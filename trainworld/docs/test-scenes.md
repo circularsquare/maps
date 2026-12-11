@@ -54,6 +54,7 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 
 | Save | What it shows | Tasks |
 |---|---|---|
+| `scratch/t6145/fetched/trainsworld-helsinki-day-107.save` | Tallinn, Mõigu: Line 51's stops on the quad `e882` (11 tangent arcs R≈1110 m, `a=998 b=999`); saved after her 12-11 I3 banner and gives no I3 on master (`mend_tests.rs` `t6145_her_moigu_curve_split`) | T-6145 |
 | `scratch/t6141/fetched/her-helsinki-day-106.save` | 140 false unusable badges at crossovers and two-way tracks on 12-11's master; 3 real unfed one-way lanes (`mend_tests.rs` `t6141_her_tallinn_badges`) | T-6141 |
 | `scratch/t6118/fetched/trainsworld-helsinki-day-106.save` | Lines 49 and 50 (Rohu to Tallinn Baltic station): the single 859-860-861 every train runs one way shows "single track at 93% of capacity"; the double's slot 0 at node 987 left two-way and set by a corrected exact-stop click | T-6118, T-6119 |
 | `scratch/t6117/fetched/trainsworld-helsinki-day-105.save` | Line 19 runs out on single 540 and back on double 538; near Kaupmehe at z15 its ribbon swaps sides with its neighbour for 115 m (yellow/teal, and pink/blue likewise). Also the grey crossing links on lines 4, 2 and 17 | T-6117, T-6111 |

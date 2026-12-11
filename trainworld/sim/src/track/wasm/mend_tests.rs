@@ -820,3 +820,59 @@ fn t6141_her_tallinn_badges() {
     assert!(crossover_nodes.is_empty(), "T6141: badged node holds a crossover single's end: {crossover_nodes:?}");
     assert_eq!(badged.len(), 3, "T6141: expected 3 badged nodes, got {}: {badged:?}", badged.len());
 }
+
+/// T-6145: Anita's 12-11 Tallinn/Helsinki day-107 save (Mõigu, Line 51, 4-track curved quad `e882`):
+/// splitting `e882` by a 58.1 m crossover moves no rail over 1 cm and notes no I3 break.
+/// `T6145_SAVE` names the save (default: `artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save`).
+/// `python trainworld/tools/agent_cargo.py test t6145_her_moigu_curve_split -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6145_her_moigu_curve_split() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6145_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save"));
+    let mut a = load_real(&path).unwrap_or_else(|| panic!("T6145: no save at {path}"));
+    let host = 882u32;
+    assert!(a.w.net.edge_ok(host) && a.w.net.edge_tracks[host as usize] == 4, "T6145: expected 4t host e882");
+    let len_before = a.w.net.edge_len[host as usize];
+    let pts: Vec<(f64, f64)> = (0..=60)
+        .map(|j| {
+            let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(host), len_before * j as f64 / 60.0);
+            (x, y)
+        })
+        .collect();
+    let (n1, e1) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
+    let (n2, e2) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
+    let s1 = Op::Split { edge: host, s: 240.0, node: n1, new_edge: e1 };
+    let s2 = Op::Split { edge: e1, s: 58.1, node: n2, new_edge: e2 };
+    let batch = Op::Batch(vec![s1.clone(), s2.clone()]);
+    let _ = crate::track::invariants::take_noted();
+    let probe = crate::track::invariants::EditProbe::before(&a.w.net, &batch, false, (0, 0), 0).unwrap();
+    a.unchecked(|t| {
+        t.w.apply(s1).unwrap();
+        t.w.apply(s2).unwrap();
+    });
+    let live: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    probe.after(&a.w.net, &Ok::<(), Vec<Issue>>(()), &live);
+    let (breaks, _) = crate::track::invariants::take_noted();
+    let i3: Vec<_> = breaks.into_iter().filter(|b| b.inv == "I3").collect();
+    assert!(i3.is_empty(), "T6145: I3 breaks on Moigu curve split: {i3:?}");
+
+    let parts = [host, e1, e2];
+    let mut worst_move = 0.0f64;
+    for (j, &(x, y)) in pts.iter().enumerate() {
+        let mut rem = len_before * j as f64 / 60.0;
+        let mut at = (parts[parts.len() - 1], 0.0);
+        for (idx, &pe) in parts.iter().enumerate() {
+            let l = a.w.net.edge_len[pe as usize];
+            if rem <= l || idx + 1 == parts.len() {
+                at = (pe, rem.min(l));
+                break;
+            }
+            rem -= l;
+        }
+        let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(at.0), at.1);
+        worst_move = worst_move.max((px - x).hypot(py - y));
+    }
+    eprintln!("T6145 e{host} split worst_move={worst_move:.5} m, i3=0");
+    assert!(worst_move < 0.01, "T6145: centre-line moved {worst_move:.5} m");
+}

@@ -547,7 +547,7 @@ fn build(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], after: &dyn Fn(usi
         }
     }
     nv.push(Pi::new(verts[n - 1].x, verts[n - 1].y, 0.0, after(ramps.len())));
-    let g = settle(f, &mut nv, scaled, along)?;
+    let g = settle(f, &nv, scaled, along)?;
     Some((nv, g))
 }
 
@@ -606,20 +606,9 @@ fn slice(piece: &Piece, scaled: bool, reqs: &[Req]) -> Option<Vec<V>> {
     }).collect())
 }
 
-/// The new alignment fits and is the old one, each chainage at the same place where `along`. Radii that
-/// the millimetre grid left a hair too big are eased.
-fn settle(f: &Fit, nv: &mut [Pi], scaled: bool, along: bool) -> Option<Fit> {
-    let mut g = fit_here(nv, scaled);
-    for _ in 0..10 {
-        let bad = g.clamped.clone();
-        if bad.is_empty() {
-            break;
-        }
-        for j in bad {
-            nv[j].radius = floor_mm(nv[j].radius * 0.9995);
-        }
-        g = fit_here(nv, scaled);
-    }
+/// The new alignment fits and is the old one, each chainage at the same place where `along`.
+fn settle(f: &Fit, nv: &[Pi], scaled: bool, along: bool) -> Option<Fit> {
+    let g = fit_here(nv, scaled);
     if !g.issues.is_empty() || g.pieces.is_empty() || (g.len - f.len).abs() > 0.05 {
         return None;
     }

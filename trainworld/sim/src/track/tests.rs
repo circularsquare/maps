@@ -556,6 +556,92 @@ fn t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line() {
 }
 
 #[test]
+fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
+    let mut w = world();
+    let a = node(&mut w, 0.0, 0.0, 0);
+    let b = node(&mut w, 874.086, 1052.255, 0);
+    let e1 = w.net.alloc_edge();
+    // Two tangent curves with no straight between them; corner 2 is slightly clamped by fit_capped.
+    let pis = vec![
+        Pi::new(300.0, 0.0, 500.0, Lv::of(0)),
+        Pi::new(897.446, 252.596, 800.0, Lv::of(0)),
+    ];
+    w.apply(Op::Edge {
+        id: e1,
+        data: Some(EdgeData {
+            a,
+            b,
+            tracks: Tracks::new(4),
+            pis,
+            built: true,
+            off: false,
+            thru: vec![],
+            kind: TrackKind::Regular,
+            sep: false,
+            day: 0,
+            limit: 0,
+            ramp: 0,
+            bundle: Default::default(),
+        }),
+    })
+    .unwrap();
+    let fit_before = w.net.fit(&w.net.edge_vertices(e1));
+    assert!(fit_before.clamped.contains(&2), "corner 2 must start narrowed by fit_capped: {:?}", fit_before.clamped);
+    let want_r2 = fit_before.radius[2];
+    let len = w.net.edge_len[e1 as usize];
+    let pts: Vec<(f64, f64)> = (0..=60)
+        .map(|j| {
+            let (x, y, _) = geom::pos_at(w.net.edge_pieces(e1), len * j as f64 / 60.0);
+            (x, y)
+        })
+        .collect();
+
+    let (n1, e2) = (w.net.alloc_node(), w.net.alloc_edge());
+    let (n2, e3) = (w.net.alloc_node(), w.net.alloc_edge());
+    let s1 = Op::Split { edge: e1, s: 240.0, node: n1, new_edge: e2 };
+    let s2 = Op::Split { edge: e2, s: 58.1, node: n2, new_edge: e3 };
+    let batch = Op::Batch(vec![s1.clone(), s2.clone()]);
+    let _ = crate::track::invariants::take_noted();
+    let probe = crate::track::invariants::EditProbe::before(&w.net, &batch, false, (0, 0), 0).unwrap();
+    w.apply(s1).unwrap();
+    w.apply(s2).unwrap();
+    let live: Vec<u32> = (0..w.net.edge_count() as u32).filter(|&e| w.net.edge_ok(e)).collect();
+    probe.after(&w.net, &Ok::<(), Vec<Issue>>(()), &live);
+    let (breaks, _) = crate::track::invariants::take_noted();
+    let i3: Vec<_> = breaks.into_iter().filter(|b| b.inv == "I3").collect();
+    assert!(i3.is_empty(), "T6145: split tripped I3: {i3:?}");
+
+    let parts = [e1, e2, e3];
+    let total: f64 = parts.iter().map(|&e| w.net.edge_len[e as usize]).sum();
+    assert!((total - len).abs() < 0.01, "length drift: {total} vs {len}");
+    for (j, &(x, y)) in pts.iter().enumerate() {
+        let mut rem = len * j as f64 / 60.0;
+        let mut at = (parts[parts.len() - 1], 0.0);
+        for (idx, &e) in parts.iter().enumerate() {
+            let l = w.net.edge_len[e as usize];
+            if rem <= l || idx + 1 == parts.len() {
+                at = (e, rem.min(l));
+                break;
+            }
+            rem -= l;
+        }
+        let (px, py, _) = geom::pos_at(w.net.edge_pieces(at.0), at.1);
+        let moved = (px - x).hypot(py - y);
+        assert!(moved < 0.001, "T6145 at sample {j}: moved {moved:.4} m");
+    }
+
+    // Carried-over corner 2 on e3 keeps at least its pre-split fitted radius (quantised to 1 mm).
+    let e3_pis = &w.net.edge_data(e3).unwrap().pis;
+    let carried = e3_pis.last().unwrap();
+    assert!(
+        carried.radius == 0.0 || carried.radius >= want_r2 - QUANT,
+        "T6145: carried corner radius shrank to {} (want >= {})",
+        carried.radius,
+        want_r2 - QUANT
+    );
+}
+
+#[test]
 fn bad_edits_are_refused_and_change_nothing() {
     let (mut w, [_, b, c], [_, e1], _) = simple();
     let before = w.net.edge_data(e1).unwrap();

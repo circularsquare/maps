@@ -516,8 +516,9 @@ impl Network {
 
     /// Where to split an edge at chainage `s` without changing its geometry (notes/T-008.md 4.1):
     /// the new node, the first part (keeps the edge's id) and the second part. A split inside an
-    /// arc gets a new PI on each side with the arc's radius; every kept corner whose radius
-    /// re-fitting would shift stores the radius it is fitted at.
+    /// arc gets a new PI on each side with the arc's radius; every kept corner stores its fitted
+    /// radius, where the grid leaves it a hair short of room the fit narrows it (T-1895), and
+    /// nothing else changes a radius.
     pub fn split_plan(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData), Issue> {
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
@@ -656,21 +657,6 @@ impl Network {
         // Keep every corner at its fitted radius (after any ramp splice, which shortens its leg).
         self.keep_radii(&mut p1, &w1);
         self.keep_radii(&mut p2, &w2);
-        // T-622: two curves back to back (a joined pair of tangent arcs) have no straight between
-        // them to spare, and the new node and PIs sit on the millimetre grid, which turns the
-        // legs by a hair (a 1,796 m curve's tangent grew 24.413 to 24.426 m). A curve with a set
-        // radius that no longer fits gives up 0.05% of it until it does.
-        for part in [&mut p1, &mut p2] {
-            for _ in 0..10 {
-                let bad = self.fit(part).clamped;
-                if bad.is_empty() {
-                    break;
-                }
-                for j in bad {
-                    part[j].radius = (part[j].radius * 0.9995 / QUANT).floor() * QUANT;
-                }
-            }
-        }
         // T-4112: a ramp is centred between its two vertices, and a cut moves any vertex it changes: cut inside an arc,
         // each part's PI sits at the middle of its own part of the arc, so a ramp that PI held slides along (225 m, onto
         // water, for a station 5 km away). A ramp the cut moved is held where it was, as a bridge holds its ramps.
