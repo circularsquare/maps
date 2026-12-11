@@ -24,6 +24,10 @@ Older history: git log of this file.
   resgap-2026-12-11.md): ru-join, t2297-ru, th, vn clean; bd-w2 widened to all 141 BD rows, after t2297-ru (~10 h);
   t2869-jak held (143 missing; widening needs png before tak, daytime planning); t4687-pe-build widens to every PE row
   after its replan (ids change).
+- 04:50 t3033-ru-join: Dagestan rows SHIPPED, but market_drives build failed (IndexError 153 in write_table): routed
+  drives table not rebuilt, new zones use the drive rule. Record removed, t2297-ru-plan now after t3033-ru-w2 and
+  running. Opus diagnosis -> artifacts/trainworld/scratch/drives-diag/diagnosis.md; then fix and queue
+  `world_run.py step market_drives build`.
 - 00:18 t3033-ru-w1 (Dagestan wave 1) running; look at 5 min and 2 h.
 - t5933 (T-5933, Neon, started 21:59): res-9 and pair files to data/built/. Reported 22:4x (r-53a0ac64: 280 tests ok,
   move.py --dry clean). Opus review: fix then land (artifacts/trainworld/t5933/opus-review.md); findings 1-4 fixed

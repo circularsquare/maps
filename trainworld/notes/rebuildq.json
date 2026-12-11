@@ -5301,33 +5301,6 @@
       "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 21 (group, members); 16 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md); fold with t5571-kh (knd into phn) into one Cambodia rebuild of every row once plan_edit.py can run"
     },
     {
-      "id": "t3033-ru-join",
-      "task": "T-3033",
-      "what": "Russia's join for the seven gated Dagestan-wave rows (krb, urb, boy, jac, mak, khy, sai) so they ship before Russia's census plan edit, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "join",
-        "--countries",
-        "RU",
-        "--jobs",
-        "{cores}"
-      ],
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-ru-w2"
-      ],
-      "est_min": 60,
-      "note": "world data orch 17 12-11 02:10: t2297-ru-plan refused gated urb; the census rebuild (t2297-ru) re-solves the same group again afterwards, one extra Russia join (61 min in T-2295, less since T-5779)"
-    },
-    {
       "id": "t2297-ru-plan",
       "task": "T-2297",
       "what": "Russia's 61 rows' plan edit for their census hook (module admin_totals, archetype C, pop_vs_plan relaxed for svt and xad), right before their rebuild",
@@ -5344,9 +5317,9 @@
         "plan"
       ],
       "est_min": 2,
-      "note": "sets the rows planned; the rebuild job after it takes them. Hold lifted 12-10 on her yes to the note (artifacts/trainworld/review/russia-census-look-2026-12-10.md). 12-11 02:08 failed: urb, khy and boy are both Dagestan-wave rows (gated, waiting for a join) and census rows, and plan_edit and --rebuild both refuse gated rows, so the Dagestan rows are joined first (t3033-ru-join)",
+      "note": "sets the rows planned; the rebuild job after it takes them. Hold lifted 12-10 on her yes to the note (artifacts/trainworld/review/russia-census-look-2026-12-10.md). 12-11 02:08 failed: urb, khy and boy are both Dagestan-wave rows (gated, waiting for a join) and census rows, and plan_edit and --rebuild both refuse gated rows, so the Dagestan rows are joined first (t3033-ru-join, shipped 04:50; only its market_drives step failed)",
       "after": [
-        "t3033-ru-join"
+        "t3033-ru-w2"
       ]
     },
     {
