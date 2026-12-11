@@ -63,10 +63,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
-- T-6175 [P1] {L:world-tooling} Rebuild jobs reuse the gate's compiled rates test (taking, 2026-12-11, agent t6175)
-  - Context: Her 12-11 yes to speedups. Each queue job spends 10-14 min compiling the gate's rates test because the frozen sim/ copy lands in a new temp folder, so cargo never reuses its build (notes/T-5548-europe-speed.md #3). About 4-5 h off Europe's rebuilds, and the same on every other job. No figure change.
-  - Goal: A job whose sim/ copy matches an earlier one's content reuses that build, so the gate's compile is paid once per sim change, not once per job.
-  - Other: notes/T-5548-europe-speed.md
+- T-6182 [P1] {L:world-tooling} Market step registers a retired zone that is still registered (taking, 2026-12-11, agent t6182)
+  - Context: Her 12-11 yes. t4823-vn's market step stopped on knd (retired from the plan at 05:27, still registered until Cambodia's rebuild): register.py refuses any id not in build_city.CITIES, though an already-registered id needs no config. About 20 min. notes/T-4823-vn-market-diag.md.
+  - Goal: register.py requires a CITIES config only for ids not yet registered, so a join whose group holds a zone between its plan edit and its unregister ships.
+  - Other: notes/T-4823-vn-market-diag.md
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
