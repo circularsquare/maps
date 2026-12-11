@@ -1,5 +1,8 @@
 # T-6191 plan: every wait counts down to one stored end (T-6184 landing 2)
 
+## Call after the replay stop rule (orchestrator 16, 12-11 17:25)
+The t3599 replay failed the stop rule (3 of 35 samples off by over a third against master's 1; mean error 43% vs 32%) because the old recordings carry no `ranN`, so edit waits are never bounded there. Accepted: the change has 0 rises against master's 3, and her 12-11 words ask for exactly that ("the 'be less optimistic' still holds ... show the full load time then jump to done"; her complaint was "a few seconds left" jumping to "4 minutes left"). The held edge keeps master's `end + (end - held.sentAt)`. The builder finishes with the two sampled game runs (does the end drop once `ranN` bounds the units live?), the ui-panels.md bullets and the changelog.
+
 Read-only plan, 2026-12-11, against master 6d61bddc4 (T-6184 landing 1 is b1f469016). Paths are under
 `trainworld/app/src/` unless they start with `trainworld/`. Nothing was run. Revised after Neon's check
 (notes/T-6191-check.md): all three findings held against the code and are folded in, marked "(check)".
