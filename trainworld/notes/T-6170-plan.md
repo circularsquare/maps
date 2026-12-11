@@ -1,5 +1,9 @@
 # T-6170 plan: a branch clicked on a station's curve moves past it
 
+**Orchestrator 11's call before build (12-11; notes/T-6170-check.md, PASS WITH FIXES):** fix every gap the check lists,
+and use its text pass's wording for the new string: `issues.stationCurve` = "Track can't split or narrow where a
+station's tracks curve apart." (one sentence; a refusal says what is in the way).
+
 Written 12-11 against master 917cc6953 from notes/branch-near-station-2026-12-11.md. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run. Rows enforced: R59 (refusal kept for what can't move), new E29 (exception to R59), R5 (its check column).
 
 ## Simplest model and invariant
