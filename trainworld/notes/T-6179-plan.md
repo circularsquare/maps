@@ -48,10 +48,12 @@ or `docs/`. Stage 1 (notes/T-6179.md in tree t6179) found the cost; nothing here
    how many stations took passing tracks, and the broken rail lines. Run it once with `T6179_SECS=600` before any
    other edit: **this is master's figure.** Also read the per-station split (passing_ops, apply_rerouted, and the
    rest, which is the two all-line checks) from one stage-1 run kept to 120 s.
-   - If the per-station `apply_rerouted` and `passing_ops` times, projected to 687 stations, plus the rest of the load,
-     come to under 60 s, do the smaller fix: `ran` computed once, and the check after each station only over the
+   - From that split, work out what the smaller fix would leave. Take master's whole load from this run, minus the
+     all-line checks. If what remains is well under a minute (her goal for this task, TASKS.md T-6179: "loads in
+     well under a minute"), do the smaller fix: `ran` computed once, and the check after each station only over the
      lines on that station's pieces. Skip step 2's batch.
    - Otherwise do step 2.
+   - Write the projection and the choice in notes/T-6179.md.
 2. **passing.rs `lay_old_passing`:**
    - Clear every station's bit in one `apply_and_derive` (one derive; today it is 687).
    - Compute `ran` once: every rail line that passes `check_line`.
@@ -91,8 +93,11 @@ or `docs/`. Stage 1 (notes/T-6179.md in tree t6179) found the cost; nothing here
    - notes/T-6179.md: the two timings, and the per-part log from the new run.
 
 **Stop rule:**
-- After step 2, the done test's whole load of day-324 must be under 60 s native (her goal, "well under a minute").
-- If it isn't, report the per-part log and stop. Don't start on another conversion here: the slow part is filed as its
+- After step 2, compare the done test's whole-load time of day-324 with master's from step 1. Both runs are in the same
+  session, under the same core claim. Report it as a share of master's wait ("about 90% off, 25 of 260 s").
+- The bar is her goal for this task, "loads in well under a minute" (TASKS.md T-6179). The test asserts no time: its
+  thread wait is only `T6179_SECS`, so a stuck load still ends.
+- If the new time is not well under a minute, or not clearly below master's, report the per-part log and stop. Don't start on another conversion here: the slow part is filed as its
   own task. If passing tracks alone are still the slow part, that is where "Clearing the bit and laying nothing" goes
   to her as an `Ask Anita:`.
 
@@ -166,14 +171,19 @@ or `docs/`. Stage 1 (notes/T-6179.md in tree t6179) found the cost; nothing here
   `joint_station_with_uneven_layouts_refused_passing_tracks` (overtake/tests.rs:502) must pass unchanged.
 - `T6179_SECS=600 venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6179_day324_loads_in_time -- --ignored --nocapture`,
   once before the edits (master) and once after, in the same session under the same core claim.
-  - After: the whole load under 60 s, and the per-part log printed.
+  - After: the whole load's seconds beside master's from the same session, as a share of master's, and the per-part log
+    printed. The test asserts no time limit; the stop rule above judges the figure.
   - Stations taking passing tracks: the same as master's count, or every difference listed with why.
   - No rail line broken that master's run left running.
   - The native progress log shows passing-track steps.
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t5531_real_saves_hold_invariants -- --ignored --nocapture`
   (NYC and Tallinn through the changed load): no new break.
 - `npm run check --prefix trainworld/app`, then `agent_cargo.py wasm`, then one game run on its own Vite. Open day-324
-  from the save file; it reaches the map, with time from pick to map, and the card's step moves during the load.
+  from the save file. It reaches the map; note the time from pick to map.
+  - The loading card's own text does not show clock steps: it renders `loadProgress`'s step (LoadingScreen.tsx:111,
+    :149). So check the steps where they land instead: `loadStep` messages arriving during `TrackApi::load`, read
+    through `clockStepNow()` (loading.ts:352) or the load log in a diagnostics export. For example, "passing tracks"
+    and "mending old lines" steps with times a second or more apart.
 - `node trainworld/checks/gates.mjs --change fix`.
 - Fixtures: her saves `artifacts/trainworld/scratch/t6179/fetched/trainsworld-game-day-324.save` and `-day-212.save`
   (docs/test-scenes.md "Her saves"); `load_real` (wasm/mend_tests.rs:369); the T-6098 Bastioni test
