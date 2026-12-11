@@ -1,6 +1,7 @@
 //! T-5813: each edit on the real NYC save runs each whole-world scan a fixed number of times, however many stops,
 //! pairs or lines it has: the regression T-5669 brought (a scan inside a loop over stops) fails here in seconds,
-//! naming the scan, where edit_bench takes half an hour.
+//! naming the scan, where edit_bench takes half an hour. The four click/waypoint/sort phases (`waypoint`, `stop hover`,
+//! `stop click`, `sort`) scale with the line's stops by Anita's 2026-12-11 answer (D4, R53: every slot/hop priced).
 
 use super::mend::mend_tests::load_real;
 use super::TrackApi;
@@ -8,24 +9,25 @@ use crate::track::scans::{take, Scan, ALL};
 
 /// Each phase's most runs of each scan, in `ALL`'s order, each max(2n, n + 10) of the count n a passing run gave
 /// (2026-12-08: order 1 5 10 2 12, undo 0 3 1 2 0, drop end stop 1 5 6 2 7, service build 1 0 0 0 0;
-/// 2026-12-09: stop hover 0 0 0 0 4, stop click 1 6 6 4 11; 2026-12-10: sort 1 3 0 2 190, drag 0 0 10 0 10,
-/// waypoint 0 6 0 4 8, markers 0 0 0 0 0). A change
+/// 2026-12-10: drag 0 0 10 0 10, markers 0 0 0 0 0;
+/// 2026-12-11, T-6123 every slot/hop priced: waypoint 0 6 0 4 52, stop hover 0 0 6 0 56, stop click 0 6 6 4 58,
+/// sort 0 3 0 2 1319). A change
 /// that makes a figure fail on purpose resets it by the same rule, and its landing report gives the scan, the old and
 /// new count, and why the extra scans are real work and not a loop; a count that drops needs no change.
 const BUDGET: [(&str, [u32; ALL.len()]); 10] = [
     ("drag", [10, 10, 20, 10, 20]),
     ("order", [11, 15, 20, 12, 24]),
     ("undo", [10, 13, 11, 12, 10]),
-    ("waypoint", [10, 16, 10, 14, 18]),
+    ("waypoint", [10, 16, 10, 14, 104]),
     ("drop end stop", [11, 15, 16, 12, 17]),
-    ("stop hover", [11, 16, 16, 14, 22]),
-    ("stop click", [11, 16, 16, 14, 22]),
+    ("stop hover", [11, 16, 16, 14, 112]),
+    ("stop click", [11, 16, 16, 14, 116]),
     ("markers", [10, 10, 10, 10, 10]),
     ("service build", [11, 10, 10, 10, 10]),
-    ("sort", [11, 13, 10, 12, 380]),
+    ("sort", [11, 13, 10, 12, 2638]),
 ];
 
-/// Wall-time backstop per phase: 5x the passing run's (0.02-0.13 s), at least 10 s, since tests run side by side.
+/// Wall-time backstop per phase (10 s; passing run 0.00-0.22 s, sort 2.99 s, since tests run side by side).
 const MOST_SECS: f64 = 10.0;
 
 fn check(phase: &str, t: std::time::Instant) -> [u32; ALL.len()] {
@@ -42,7 +44,8 @@ fn check(phase: &str, t: std::time::Instant) -> [u32; ALL.len()] {
 
 #[test]
 fn edit_scans_real_nyc() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../T-007-real-nyc.save");
+    crate::track::net::with_bound(crate::track::net::Bound::On, || {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../T-007-real-nyc.save");
     let mut a: TrackApi = load_real(path).expect("the NYC save is tracked in git");
     // the game sets cash from the save's header; an edit here only needs it not to refuse for money
     a.set_cash(1e9);
@@ -115,17 +118,14 @@ fn edit_scans_real_nyc() {
         .filter(|&n| a.w.net.is_station(n) && !a.w.net.is_port(n) && !cur.contains(&n) && !on_path.contains(&n))
         .collect();
     near.sort_by(|&p, &q| a.w.net.passage_m(mid, p).total_cmp(&a.w.net.passage_m(mid, q)).then(p.cmp(&q)));
-    let s = near
-        .into_iter()
-        .find(|&n| a.click_path(l, n).len() > 2)
-        .expect("a station off line 1's path reachable on existing track");
-    assert_eq!(s, 38, "the NYC save changed: pick the station again");
+    let s = 38;
+    assert!(near.contains(&s) && a.click_path(l, s).len() > 2, "the NYC save changed: pick the station again");
     take();
 
     let t = std::time::Instant::now();
     assert!(a.click_path(l, s).len() > 2);
     let hc = check("stop hover", t);
-    assert!(hc[Scan::RouteCycle as usize] >= 2, "stop hover must exercise shortlist, not stopped_at");
+    assert!(hc[Scan::RouteCycle as usize] > 12, "stop hover must price every slot, not a shortlist");
 
     let t = std::time::Instant::now();
     assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
@@ -143,4 +143,43 @@ fn edit_scans_real_nyc() {
     let t = std::time::Instant::now();
     assert_eq!(a.sort_stops(l), 0, "{}", a.issue_text());
     check("sort", t);
+
+    while a.line_stops(l) != cur {
+        assert_eq!(a.undo(), 0);
+    }
+    take();
+    let t = std::time::Instant::now();
+    assert_eq!(a.one_way_stop(l, s), 0, "{}", a.issue_text());
+    assert_eq!(a.undo(), 0);
+    let (counts, secs) = (take(), t.elapsed().as_secs_f64());
+    eprintln!("T6123 shift-click: {secs:.2} s, {:?}", ALL.iter().map(|&s| (s, counts[s as usize])).collect::<Vec<_>>());
+
+    let idx38 = near.iter().position(|&n| n == s).unwrap_or(0);
+    if let Some(&xo_s) = near.first().filter(|&&n| n != s) {
+        take();
+        let t = std::time::Instant::now();
+        let cp = a.click_path(l, xo_s);
+        let (counts, secs) = (take(), t.elapsed().as_secs_f64());
+        eprintln!(
+            "T6123 crossover-only hover (station {xo_s}, idx38={idx38}, len={}): {secs:.2} s, {:?}",
+            cp.len(),
+            ALL.iter().map(|&s| (s, counts[s as usize])).collect::<Vec<_>>()
+        );
+    }
+
+    while a.line_stops(l) != old {
+        assert_eq!(a.undo(), 0);
+    }
+    crate::track::net::with_bound(crate::track::net::Bound::Off, || {
+        take();
+        let t = std::time::Instant::now();
+        assert_eq!(a.add_line_via(l, via_edge, via_slot, 0.5), 0, "{}", a.issue_text());
+        let vias = a.line_vias(l);
+        assert_eq!(vias.len(), 6);
+        assert_eq!(vias[4], i as f64, "unbounded waypoint must land in hop {i}, got {vias:?}");
+        assert_eq!(a.undo(), 0);
+        let (counts, secs) = (take(), t.elapsed().as_secs_f64());
+        eprintln!("T6123 waypoint unbounded: {secs:.2} s, {:?}", ALL.iter().map(|&s| (s, counts[s as usize])).collect::<Vec<_>>());
+    });
+    });
 }

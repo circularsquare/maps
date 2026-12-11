@@ -2193,7 +2193,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                     }
                 }
             }
-            let (inp, runs) = super::vias::route_via_cand(net, *id, &d, true).map(|(i, c)| (i, c.runs))?;
+            let (inp, runs) = super::vias::route_via_cand(net, *id, &d, true, f64::INFINITY).map(|(i, c)| (i, c.runs))?;
             let r = relocated.run as usize;
             let rr = d.run_rules(net);
             let rules = StopRules { plats: &[], ..d.rules(&rr, *id) }.for_run(relocated.run);

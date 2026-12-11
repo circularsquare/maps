@@ -293,31 +293,6 @@ pub(super) fn slot_orders(old: &[u32], station: u32, balloon: bool) -> Vec<Vec<u
     out
 }
 
-/// Straight-line-nearest candidate slots/hops priced by stop clicks and waypoint edits (E22, E24).
-pub(super) const SHORTLIST_K: usize = 4;
-
-/// First `k` candidate stop orders by straight-line length (`passage_m` summed over consecutive stops),
-/// preserving try order on ties (millimetre-quantised so reversed circle laps tie identically).
-pub(super) fn shortlist(net: &Network, orders: Vec<Vec<u32>>, k: usize) -> Vec<Vec<u32>> {
-    if orders.len() <= k {
-        return orders;
-    }
-    let mut scored: Vec<(f64, Vec<u32>)> = orders
-        .into_iter()
-        .map(|o| {
-            let sum: f64 = o
-                .windows(2)
-                .map(|w| if net.node_ok(w[0]) && net.node_ok(w[1]) { net.passage_m(w[0], w[1]) } else { f64::INFINITY })
-                .sum();
-            let key = if sum.is_finite() { (sum * 1000.0).round() } else { f64::INFINITY };
-            (key, o)
-        })
-        .collect();
-    scored.sort_by(|a, b| a.0.total_cmp(&b.0));
-    scored.truncate(k);
-    scored.into_iter().map(|(_, o)| o).collect()
-}
-
 /// The sum of the distances along `path` between every two of `stops`, as the line's trains run
 /// it: smaller when a stop on a stretch run out and back is served on the pass nearer the rest
 /// of the line (T-1674). Infinite if the stops do not match the path.

@@ -1214,9 +1214,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 
 [T-109 to T-112, T-233, T-237, T-239; `map/stopMarkers.ts`] A line is made from the Lines tab
 (New line, name it, click stations; [ui-inspectors.md](ui-inspectors.md)) and its stops edited from
-the line panel (Edit stops). Map clicks price the line's pass through the station (if it already passes it) or the
-four straight-line-nearest insertion slots on the one cycle router (`choose_runs`, `route_existing` + `line_cycle_cost`,
-else the proposer's cycle with the crossovers it lays (`propose_cycle`)),
+the line panel (Edit stops). Map clicks price every insertion slot on the one cycle router (`choose_runs`,
+`route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays (`propose_cycle`)),
 keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). The hover
 preview runs the click itself in dry mode (`click_path`) and draws the existing edges of its path and return,
 drawing only existing track where the click lays new crossovers. No stop edit reorders the line's other stops (T-5684). Ties within 0.001 s in

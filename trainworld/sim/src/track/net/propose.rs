@@ -254,6 +254,6 @@ impl Network {
     /// (`Candidates::disabled` apart); None where no cycle closes. Auto stops are free to move so no crossover is laid
     /// just to keep one.
     pub fn propose_cycle(&self, c: &CycleRuns, off: &mut Candidates) -> Option<Proposal> {
-        self.route_cycle_in(c, Some(off), CYCLE_SETTLE_MAX)
+        self.route_cycle_in(c, Some(off), CYCLE_SETTLE_MAX, f64::INFINITY)
     }
 }

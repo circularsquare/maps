@@ -909,15 +909,7 @@ impl TrackApi {
             // the line's stations, run-1-only ones included (`sync_stops`)
             let order = &d.stops;
             let cx = crate::track::complexes::ComplexesOnce::new();
-            // Keep the pass-through slot first, then fill to 4 nearest: unlike a plain stop click, the pass-through
-            // may arrive the wrong way for the clicked platform.
-            let mut orders: Vec<Vec<u32>> = super::lines::stopped_at(&self.w.net, id, &d, station).into_iter().collect();
-            let rest: Vec<Vec<u32>> = super::route_search::slot_orders(order, station, d.balloon())
-                .into_iter()
-                .filter(|o| !orders.contains(o))
-                .collect();
-            orders.extend(super::route_search::shortlist(&self.w.net, rest, 4usize.saturating_sub(orders.len())));
-            let bases: Vec<Runs> = orders
+            let bases: Vec<Runs> = super::route_search::slot_orders(order, station, d.balloon())
                 .into_iter()
                 .map(|next| crate::track::runs::autofill_in(&self.w.net, &d.runs, &next, d.one_way, None, &cx))
                 .collect();
@@ -971,39 +963,16 @@ impl TrackApi {
             return Err(PlatReach::NoRoute);
         }
 
-        // 4. Add into ONE run (exact mode, or simple mode adding the opposite side to a one-way stop), shortlisted
-        // per run to pass-through slots plus straight-line-nearest slots (E22).
+        // 4. Add into ONE run (exact mode, or simple mode adding the opposite side to a one-way stop), every slot
+        // per run that passes `no_adj`.
         let no_adj = |run: &[RunStop], pos: usize| -> bool {
             (pos == 0 || run[pos - 1].node != station) && (pos == run.len() || run[pos].node != station)
         };
-        let shortlist_run = |r: usize, path: &[PathEntry]| -> Vec<Runs> {
+        let run_inserts = |r: usize| -> Vec<Runs> {
             let nodes: Vec<u32> = d.runs[r].iter().map(|s| s.node).collect();
-            let pass = super::lines::passed_slots(&self.w.net, id, path, &nodes, station);
-            let mut kept: Vec<usize> = vec![];
-            let mut rest: Vec<(usize, Vec<u32>)> = vec![];
-            for pos in super::route_search::slot_indices(&nodes) {
-                if !no_adj(&d.runs[r], pos) {
-                    continue;
-                }
-                if pass.contains(&pos) {
-                    kept.push(pos);
-                } else {
-                    let mut order = nodes.clone();
-                    order.insert(pos, station);
-                    rest.push((pos, order));
-                }
-            }
-            let surv = super::route_search::shortlist(
-                &self.w.net,
-                rest.iter().map(|(_, o)| o.clone()).collect(),
-                4usize.saturating_sub(kept.len()),
-            );
-            for o in surv {
-                if let Some((pos, _)) = rest.iter().find(|(_, ro)| ro == &o) {
-                    kept.push(*pos);
-                }
-            }
-            kept.into_iter()
+            super::route_search::slot_indices(&nodes)
+                .into_iter()
+                .filter(|&pos| no_adj(&d.runs[r], pos))
                 .map(|pos| {
                     let mut next = d.runs.clone();
                     next[r].insert(pos, new_stop);
@@ -1016,11 +985,10 @@ impl TrackApi {
                 })
                 .collect()
         };
-        let mut cands = shortlist_run(0, &d.path);
+        let mut cands = run_inserts(0);
         if !d.runs[1].is_empty() {
-            let back = self.w.net.back_path(id).unwrap_or_default();
-            cands.extend(shortlist_run(1, &back));
-            // Broken-line exception (§2.1 step 3): shared-terminus pair candidates stay outside the per-run shortlist.
+            cands.extend(run_inserts(1));
+            // Broken-line exception (§2.1 step 3): shared-terminus pair candidates alongside the per-run inserts.
             if d.path.is_empty() && !was_closed {
                 if no_adj(&d.runs[0], 0) && no_adj(&d.runs[1], d.runs[1].len()) {
                     let mut r0 = d.runs[0].clone();

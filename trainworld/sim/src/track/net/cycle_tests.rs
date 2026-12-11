@@ -206,9 +206,9 @@ fn t5415_settle_cap_per_call() {
         pass.search(s, None, &[], f64::INFINITY);
     }
     let full = net.route_cycle(&c).expect("a cycle");
-    let enough = net.route_cycle_in(&c, None, pass.settled).map(|p| p.cycle).expect("every start searched");
+    let enough = net.route_cycle_in(&c, None, pass.settled, f64::INFINITY).map(|p| p.cycle).expect("every start searched");
     assert!(!enough.capped && enough == full, "{enough:?}");
-    assert!(net.route_cycle_in(&c, None, 1).map(|p| p.cycle).is_none_or(|cy| cy.capped));
+    assert!(net.route_cycle_in(&c, None, 1, f64::INFINITY).map(|p| p.cycle).is_none_or(|cy| cy.capped));
 }
 
 /// T-5424 / T-6124: a cycle costs its running, its turns, and each stub turn's `slow_s` (40 km/h past 450 m).

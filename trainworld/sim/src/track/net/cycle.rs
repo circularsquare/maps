@@ -825,12 +825,52 @@ impl<'a> Pass<'a> {
     }
 }
 
+/// Test-only switch for `route_cycle_under` and `via_slot`'s standing equivalence check.
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Bound {
+    On,
+    Off,
+    Check,
+}
+
+#[cfg(test)]
+thread_local! {
+    static BOUND: std::cell::Cell<Bound> = const { std::cell::Cell::new(Bound::Check) };
+}
+
+#[cfg(test)]
+pub fn bound_mode() -> Bound {
+    BOUND.with(|b| b.get())
+}
+
+#[cfg(test)]
+pub fn with_bound<R>(mode: Bound, f: impl FnOnce() -> R) -> R {
+    let prev = BOUND.with(|b| b.replace(mode));
+    struct Guard(Bound);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            BOUND.with(|b| b.set(self.0));
+        }
+    }
+    let _g = Guard(prev);
+    f()
+}
+
 impl Network {
     /// T-5415: the cheapest full cycle of `c` over existing track; None where no cycle closes. Optimal (section 1.6 of
     /// the note) unless `Cycle::capped`, except through waypoints (no repeated segment after one). An Auto stop leans
     /// 0.05 s (`AUTO_MOVE_TIE_S`) to the platform it has.
     pub fn route_cycle(&self, c: &CycleRuns) -> Option<Cycle> {
-        self.route_cycle_in(c, None, CYCLE_SETTLE_MAX).map(|p| p.cycle)
+        self.route_cycle_in(c, None, CYCLE_SETTLE_MAX, f64::INFINITY).map(|p| p.cycle)
+    }
+
+    /// `route_cycle` bounded to cycles with `cost_s < ub` (router seconds, tie-breaks included): returns the same cycle
+    /// as `route_cycle` when it beats `ub`, and `None` otherwise (unless the unbounded search hits `CYCLE_SETTLE_MAX`).
+    pub fn route_cycle_under(&self, c: &CycleRuns, ub: f64) -> Option<Cycle> {
+        #[cfg(test)]
+        let ub = if bound_mode() == Bound::Off { f64::INFINITY } else { ub };
+        self.route_cycle_in(c, None, CYCLE_SETTLE_MAX, ub).map(|p| p.cycle).filter(|cy| cy.cost_s < ub)
     }
 
     /// Cheapest full cycle of `route_cycle` (falling back to `propose_cycle` when no existing-track cycle closes)
@@ -890,24 +930,28 @@ impl Network {
     /// lap 1 in lap 0's kind and the other way around (L6), with lap 0's crossovers laid already; if lap 1 fails, no
     /// cycle is returned (E26). Each search starts from the candidates `cands` disables; those the kept searches disable
     /// go back to it.
-    fn route_cycle_in(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize) -> Option<Proposal> {
+    fn route_cycle_in(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize, ub: f64) -> Option<Proposal> {
         #[cfg(test)]
         crate::track::scans::note(crate::track::scans::Scan::RouteCycle);
         let base = cands.as_deref().cloned();
         // (every lap shunts as far in as the line does: from its forward stops, as the line check and timing)
         let e = self.shunt_m(c.runs[0]);
         let (prop, disabled) = if !(c.one_way || stops_closed(c.runs[0])) {
-            self.search_one(c, false, &[], &[], base, cap, e)?
+            self.search_one(c, false, &[], &[], base, cap, e, ub)?
         } else {
             let lap = |r: usize| CycleRuns { runs: [c.runs[r], &[]], vias: [c.vias[r], &[]], exact: [c.exact[r], &[]], one_way: true, ..*c };
             let (lap0, lap1) = (lap(0), lap(1));
-            let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e)?;
+            let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e, ub)?;
             if !c.one_way && !(l0_balloon && c.lap == LapMode::Either) {
                 if !stops_closed(c.runs[1]) {
                     return None;
                 }
+                let rem = ub - l0.cycle.cost_s;
+                if rem <= 0.0 {
+                    return None;
+                }
                 let mode = if l0_balloon { LapMode::Balloon } else { LapMode::Circle };
-                let (l1, d1, _) = self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e)
+                let (l1, d1, _) = self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e, rem)
                     .filter(|(l1, _, _)| l1.cycle.runs[0] != l0.cycle.runs[0])?;
                 let [r0, _] = l0.cycle.runs;
                 let [r1, _] = l1.cycle.runs;
@@ -952,10 +996,13 @@ impl Network {
     /// the cheaper in real seconds (circle `cost_s + dwell_s` against balloon `cost_s`), tie to the circle. A lap found
     /// in balloon mode that `lap_kind` calls a circle is dropped: circle mode finds it for less.
     #[allow(clippy::too_many_arguments)]
-    fn route_lap(&self, c: &CycleRuns, mode: LapMode, mirror: &[(u32, u32)], fixed: &[Candidate], cands: Option<&Candidates>, cap: usize, e: f64) -> Option<(Proposal, Vec<Candidate>, bool)> {
-        let circle = (mode != LapMode::Balloon).then(|| self.search_one(c, true, mirror, fixed, cands.cloned(), cap, e)).flatten();
+    fn route_lap(&self, c: &CycleRuns, mode: LapMode, mirror: &[(u32, u32)], fixed: &[Candidate], cands: Option<&Candidates>, cap: usize, e: f64, ub: f64) -> Option<(Proposal, Vec<Candidate>, bool)> {
+        let circle = (mode != LapMode::Balloon).then(|| self.search_one(c, true, mirror, fixed, cands.cloned(), cap, e, ub)).flatten();
+        // `Either` compares circle `cost_s + dwell_s` against balloon `cost_s`, so a balloon up to `ub + dwell_s`
+        // can beat a circle under `ub` and change the lap pick (cut later by `route_cycle_under`).
+        let balloon_ub = if mode == LapMode::Either { ub + c.turn_s.dwell_s } else { ub };
         let balloon = matches!(mode, LapMode::Either | LapMode::Balloon)
-            .then(|| self.search_one(c, false, mirror, fixed, cands.cloned(), cap, e))
+            .then(|| self.search_one(c, false, mirror, fixed, cands.cloned(), cap, e, balloon_ub))
             .flatten()
             .filter(|(p, _)| self.lap_kind(c.runs[0], &p.cycle.runs[0]) == LoopKind::Balloon);
         match (circle, balloon) {
@@ -974,7 +1021,7 @@ impl Network {
     /// it ended with disabled: its own copy of `cands`', so a search not kept disables none for another. Its shunts
     /// reverse `e` m in (`shunt_m`).
     #[allow(clippy::too_many_arguments)]
-    fn search_one(&self, c: &CycleRuns, circle: bool, mirror: &[(u32, u32)], fixed: &[Candidate], mut cands: Option<Candidates>, cap: usize, e: f64) -> Option<(Proposal, Vec<Candidate>)> {
+    fn search_one(&self, c: &CycleRuns, circle: bool, mirror: &[(u32, u32)], fixed: &[Candidate], mut cands: Option<Candidates>, cap: usize, e: f64, ub: f64) -> Option<(Proposal, Vec<Candidate>)> {
         let mut pass = Pass::new(self, c, cap, e, cands.is_none(), circle)?;
         pass.mirror = mirror.to_vec();
         pass.fixed = fixed.to_vec();
@@ -982,15 +1029,15 @@ impl Network {
         let mut best: Option<Found> = None;
         let mut plain: Vec<(f64, PathEntry)> = vec![];
         for s in self.cycle_starts(c.runs[0][0]) {
-            let f = pass.search(s, None, &[], best.as_ref().map_or(f64::INFINITY, |b| b.cost));
+            let f = pass.search(s, None, &[], best.as_ref().map_or(ub, |b| b.cost.min(ub)));
             plain.push((f.as_ref().map_or(f64::INFINITY, |f| f.cost), s));
             best = f.or(best);
         }
         plain.sort_by(|a, b| a.0.total_cmp(&b.0));
         let starts: Vec<PathEntry> = plain.into_iter().map(|x| x.1).collect();
         if let Some(off) = cands.as_mut() {
-            let ub = best.as_ref().map_or(f64::INFINITY, |b| b.cost);
-            best = pass.propose_on(&starts, off, ub).or(best);
+            let limit = best.as_ref().map_or(ub, |b| b.cost.min(ub));
+            best = pass.propose_on(&starts, off, limit).or(best);
         }
         let f = best?;
         let mut runs = [vec![], vec![]];

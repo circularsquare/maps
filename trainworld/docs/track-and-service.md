@@ -1611,8 +1611,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `TrackApi::platform_stop`, `line_platforms` in `track/wasm/platforms.rs`): the line tool's platform buttons (ui-building.md)
   turn one platform of a station on or off for an open rail line, the others as they were. A through station that can
   be a one-way stop the player sets has two, one per side its trains arrive by; a station on one-way track or a one-track
-  station on double track one. Off to on: a station not on the line goes in as itself (comparing slots where the line
-  passes the station, then the straight-line nearest up to four — per run in exact mode — priced through `choose_runs`
+  station on double track one. Off to on: a station not on the line goes in as itself (comparing every insertion slot
+  — per run in exact mode — priced through `choose_runs`
   on the one router; on an exact line, clicking a platform past a shared end keeps the old end served both ways (its
   departing copy is unpinned, R22, falling back to serving the old end one way only when keeping both runs cannot route at all) as a
   one-way stop the player set by that side, or for a one-platform station a stop with no pick; a
@@ -1663,9 +1663,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   route (so a track edit breaks the line and a click is refused, T-6022). A forward waypoint on a
   two-way or paired track flips onto the return run's mirror hop unless the return run holds explicit waypoints there; a
   one-way track with no partner is never flipped onto the opposite run, and an explicit return-run waypoint (`run == 1`)
-  is never flipped onto the forward run. Unpinned placement (`add_line_via`) prices the four hops nearest the waypoint
-  in a straight line (plus the hop the line already passes it in, and its old hop when moved) with `route_cycle` on
-  existing track and `propose_cycle` where crossovers are needed, picking the cheapest cycle in seconds (trying run 0
+  is never flipped onto the forward run. Unpinned placement (`add_line_via`) prices every hop with `route_cycle_under`
+  on existing track (bounded by the best cycle found so far) and `propose_cycle` where crossovers are needed, picking the cheapest cycle in seconds (trying run 0
   first on two-way/paired tracks so symmetric corridors move both ways together, and both runs on unpaired one-way
   tracks); Exact
   Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)` directly. A stop put in or taken out keeps each
@@ -1753,7 +1752,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   route search may reverse at a hop's first stop for the line's turnaround less its dwell (`TurnCosts::change_ends(true)`), or at
   a track end on the way, or in a shunt, for the line's turnaround (`TurnCosts::change_ends(false)`) (T-5415, T-6027, `docs/track-rules.md` R21/R28: effective seconds only,
   no fixed reversal penalty; a hop given only the side it arrived by never reverses there); stop-insertion
-  pricing (`choose_runs`, T-5685) compares the line's pass through the station or the four straight-line-nearest slots on
+  pricing (`choose_runs`, T-5685) compares every insertion slot on
   the one cycle router (`route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays
   (`propose_cycle`)), ranking by routed cycle time in effective seconds alone
   (real reversal dwell and turnaround are already in that time, with no extra reversal charge in `choose_runs`). A reversing train

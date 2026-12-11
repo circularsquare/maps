@@ -155,7 +155,7 @@ impl TrackApi {
                     let before = pending.len();
                     let mut deferred = Vec::new();
                     for s in pending {
-                        let cands = slot_cands(net, id, &partial, &d.runs, s, false, &cx);
+                        let cands = slot_cands(net, &partial, &d.runs, s, false, &cx);
                         if let Some((idx, c, routed)) = super::platforms::choose_runs_cost(net, id, &partial, &cands, self.turnbacks_enabled()) {
                             match routed {
                                 Some(r) => partial = r,
@@ -602,7 +602,7 @@ impl TrackApi {
                 }
                 let cx = crate::track::complexes::ComplexesOnce::new();
                 let (mut one_cands, mut end_cands) = (Vec::new(), Vec::new());
-                for cand in slot_cands(net, id, &d, &d.runs, station, false, &cx) {
+                for cand in slot_cands(net, &d, &d.runs, station, false, &cx) {
                     let r0 = cand[0].iter().position(|s| s.serves == station || s.node == station);
                     let r1 = cand[1].iter().position(|s| s.serves == station || s.node == station);
                     let open_two = !d.one_way && !crate::track::runs::exact_closed(&cand[0]);
@@ -1173,7 +1173,7 @@ impl TrackApi {
             return Some(runs);
         }
         let cx = crate::track::complexes::ComplexesOnce::new();
-        let cands = slot_cands(net, id, &d, &d.runs, station, no_pick, &cx);
+        let cands = slot_cands(net, &d, &d.runs, station, no_pick, &cx);
         let (i, _) = super::platforms::choose_runs(net, id, &d, &cands, self.turnbacks_enabled())?;
         Some(cands[i].clone())
     }
@@ -1455,24 +1455,17 @@ pub(super) fn edited_stops(net: &Network, stops: &[u32], line: Option<u32>) -> O
     Some(distinct_stops(&kept))
 }
 
-/// Candidate runs for placing `station` into `d`: the four straight-line-nearest slots plus the slot where `d`'s route
-/// passes `station`, filled from `base` (carrying forward pinned and one-way stops).
+/// Candidate runs for placing `station` into every slot of `d` (`slot_orders`), filled from `base` (carrying forward
+/// pinned and one-way stops).
 fn slot_cands(
     net: &Network,
-    id: u32,
     d: &LineData,
     base: &crate::track::runs::Runs,
     station: u32,
     no_pick: bool,
     cx: &crate::track::complexes::ComplexesOnce,
 ) -> Vec<crate::track::runs::Runs> {
-    let mut orders = super::route_search::shortlist(net, super::route_search::slot_orders(&d.stops, station, d.balloon()), 4);
-    if let Some(pass) = stopped_at(net, id, d, station) {
-        if !orders.contains(&pass) {
-            orders.push(pass);
-        }
-    }
-    orders
+    super::route_search::slot_orders(&d.stops, station, d.balloon())
         .iter()
         .map(|o| {
             let mut runs = crate::track::runs::autofill_in(net, base, o, d.one_way, None, cx);
@@ -1579,7 +1572,7 @@ fn refill(net: &Network, l: u32, d: &LineData, old: &crate::track::runs::Runs, o
     crate::track::runs::autofill(net, old, edited.as_deref().unwrap_or(order), d.one_way, None)
 }
 
-/// Positions in `nodes` where `path` already passes `station` without stopping (E22 pass-through), and where
+/// Positions in `nodes` where `path` already passes `station` without stopping, and where
 /// inserting `station` still matches `path` without adding an unstopped reversal.
 pub(super) fn passed_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], station: u32) -> Vec<usize> {
     if path.is_empty() || nodes.len() < 2 {
