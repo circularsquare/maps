@@ -11,13 +11,15 @@ import type { EditOp } from "../workers/protocol";
 import { ask } from "./ui";
 import { edit, linesByNum, say, stationsByNum, stopLabel, world } from "./world";
 
-export type BrokenReason = "trackGone" | "otherWay" | "noRoute" | "noTurn";
+export type BrokenReason = "trackGone" | "otherWay" | "noRoute" | "noTurn" | "noLap";
 
-/** Why a broken line cannot run: sim `check_line` reported no turnback (`noTurn`), an edge in its non-empty path was
- * deleted (`trackGone`), an edge in its path runs one way against it (`otherWay`), or its stops have no valid route
- * while its track is intact (`noRoute`, e.g. empty path after an exact-stop removal). */
+/** Why a broken line cannot run: sim `check_line` reported no turnback (`noTurn`) or no return lap on a both-ways
+ * loop (`noLap`), an edge in its non-empty path was deleted (`trackGone`), an edge in its path runs one way against
+ * it (`otherWay`), or its stops have no valid route while its track is intact (`noRoute`, e.g. empty path after an
+ * exact-stop removal). */
 export function brokenReason(w: WorldView, path: readonly number[], issue?: string): BrokenReason {
   if (issue === "NoWayBack") return "noTurn";
+  if (issue === "NoLapBack") return "noLap";
   if (!path.length) return "noRoute";
   const edges = new Map(w.edges.map((e) => [e.id, e]));
   let against = false;

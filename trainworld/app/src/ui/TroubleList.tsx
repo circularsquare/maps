@@ -34,6 +34,7 @@ const BROKEN_TIP: Record<BrokenReason, MessageKey> = {
   otherWay: "troubleList.brokenOtherWay",
   noRoute: "troubleList.brokenNoRoute",
   noTurn: "troubleList.brokenNoTurn",
+  noLap: "troubleList.brokenNoLap",
 };
 
 const STORE = "anitabuilder-trouble-open";
@@ -80,7 +81,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
     if (!st) continue;
     if (st.status === "broken") {
       const why = brokenReason(w, st.path, st.issue);
-      const tip = why === "noTurn" ? t(BROKEN_TIP[why]) : t(BROKEN_TIP[why]) + "\n" + t("troubleList.fixBroken");
+      const tip = why === "noTurn" || why === "noLap" ? t(BROKEN_TIP[why]) : t(BROKEN_TIP[why]) + "\n" + t("troubleList.fixBroken");
       out.push({ key: "b" + l.id, tier: 0, size: 0, lead: <Chip line={l} size="sm" plain />, label: l.name,
         value: <span class="crowd-bad"><Icon.alert /></span>, tip, go: goLine(l) });
       continue;

@@ -83,6 +83,7 @@ const TEXT: Record<string, () => string> = {
   "NoSingle:Passing": () => t("issues.singlePassing"), // T-5439: `passing_cuts`' pieces that stay double
   // T-3332: one-track stations
   NoWayBack: () => t("issues.noWayBack"),
+  NoLapBack: () => t("issues.noLapBack"),
   OneWayReach: () => t("issues.oneWayReach"),
   OneTrackStop: () => t("issues.oneTrackStop"),
   OneTrackHere: () => t("issues.oneTrackHere"),

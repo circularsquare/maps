@@ -30,6 +30,7 @@ const BROKEN_TEXT: Record<BrokenReason, MessageKey> = {
   otherWay: "lineInspector.brokenOtherWay",
   noRoute: "lineInspector.brokenNoRoute",
   noTurn: "lineInspector.brokenNoTurn",
+  noLap: "lineInspector.brokenNoLap",
 };
 import { gameStamp, queryClock } from "../../workers/clockClient";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
@@ -191,6 +192,22 @@ function markTip(m: RouteMark): string {
   return tr(m.crossing ? "lineInspector.flatCrossing" : "lineInspector.flatJunction", { hasNear: !!m.near, near: m.near, hasOthers: m.others.length > 0, list: tSeries(m.others) });
 }
 
+function LoopDirection({ num, oneWay, oneWayByTrack }: { num: number; oneWay: boolean; oneWayByTrack?: boolean }) {
+  return (
+    <li>
+      <span class="grow">{tr("lineInspector.direction")}</span>
+      <Segmented<boolean>
+        options={[[true, <span data-tip={tr("lineInspector.oneWayTip")}>{tr("lineInspector.oneWay")}</span>], [false, tr("lineInspector.bothWays")]]}
+        value={pendingShown(`line:${num}`, "oneWay", oneWay)}
+        // a balloon runs once until T-5723
+        disabled={(v) => !v && !!oneWayByTrack}
+        tips={(v) => (!v && oneWayByTrack ? tr("lineInspector.oneWayTrack") : undefined)}
+        onChange={(next) => { if (next !== oneWay) void edit({ op: "lineOneWay", line: num, oneWay: next }); }}
+      />
+    </li>
+  );
+}
+
 /** The round trip at the level in force, split into running, dwell, turnaround and delay (T-031),
  * and where the delay is. */
 export function RoundTrip({ num, st, lev, stops, spots: { spots: busy, behindSpots, behind: behindAll, waits: waitsAll } = NO_SPOTS, waitSpots = [], standing }: { num: number; st: LineStats; lev: number; stops: number; spots?: Spots; waitSpots?: Spot[]; standing?: number }) {
@@ -231,19 +248,7 @@ export function RoundTrip({ num, st, lev, stops, spots: { spots: busy, behindSpo
   return (
     <>
       <ul class="rows">
-        {st.loop && (
-          <li>
-            <span class="grow">{tr("lineInspector.direction")}</span>
-            <Segmented<boolean>
-              options={[[true, <span data-tip={tr("lineInspector.oneWayTip")}>{tr("lineInspector.oneWay")}</span>], [false, tr("lineInspector.bothWays")]]}
-              value={pendingShown(`line:${num}`, "oneWay", st.oneWay)}
-              // T-3835: one-way track takes this loop round one way only
-              disabled={(v) => !v && !!st.oneWayByTrack}
-              tips={(v) => (!v && st.oneWayByTrack ? tr("lineInspector.oneWayTrack") : undefined)}
-              onChange={(oneWay) => { if (oneWay !== st.oneWay) void edit({ op: "lineOneWay", line: num, oneWay }); }}
-            />
-          </li>
-        )}
+        {st.loop && <LoopDirection num={num} oneWay={st.oneWay} oneWayByTrack={st.oneWayByTrack} />}
         <Row label={tr(st.loop ? "lineInspector.lap" : "lineInspector.roundTrip")} bold>
           {duration(total)}
         </Row>
@@ -1038,14 +1043,19 @@ function RailLineInspector({ id }: { id: string }) {
     </>
   );
 
+  const broken = st.status === "broken" ? brokenReason(w, st.path, st.issue) : null;
+
   return (
     <>
       <LineTitle l={l} t={title} />
       <LineSub flush construct={st.status === "planned" && nStops >= 2 ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
         {tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}
       </LineSub>
-      {st.status === "broken" && (
-        <ul class="alerts"><Alert>{tr(BROKEN_TEXT[brokenReason(w, st.path, st.issue)])}</Alert></ul>
+      {broken && (
+        <>
+          <ul class="alerts"><Alert>{tr(BROKEN_TEXT[broken])}</Alert></ul>
+          {broken === "noLap" && <ul class="rows"><LoopDirection num={l.num} oneWay={false} /></ul>}
+        </>
       )}
 
       {st.status !== "broken" && repeatedEdge(st) !== null && (
