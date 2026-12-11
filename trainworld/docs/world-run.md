@@ -287,7 +287,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   member): a pack with no country in its header (tor, lon, par, sao) takes the registry's
   `country`. Each solve unit a gated pack joined (a group, or one country's part of a group
   spanning countries with its neighbours held fixed, docs/zones.md 4) is solved once (members back
-  to res-9, `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
+  to res-9; with `--merged-solve`, a trial switch off by default (T-6177), a member with no res-9 copy is solved on its
+  merged pack and not merged again; `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
   `--jobs`, with four times the step's time limit for a unit of over 100 packs, until its max column error is
   under `SETTLED`, merged again) and gated
   again on what the solve writes only (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check

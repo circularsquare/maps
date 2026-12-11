@@ -18,19 +18,16 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
              --countries GB,PT (planned, built and gated rows) |
              --limit N (the next N planned or half-done rows in plan order; default 10)
              --rows a,b,c --rebuild T-123  shipped (parked, built) rows built again on today's code
-                              (T-4659, T-5711): the whole call is refused if any row is gated, held,
-                              claimed by a live run, or shipped but not registered; then the shared
-                              files and the packs of every country their joint solve touches are
-                              backed up (tools/country/backup.py T123 <batch>), and the rows set
-                              planned and claimed in one plan write, so no other run or replan
-                              takes them between. A row built, gated, shipped, or parked with its
-                              pack intact since a --rebuild of the same task set it planned
-                              (source.rebuilt_for, T-5889, T-5931) keeps its status: a retry builds
-                              only what the last try did not. Builds replace
-                              the old pack; the newest freeze keeps it, unpublished, until the new
-                              one gates (freeze.py carried/). The run exits 3 if any of them ends
-                              unshipped (restore.py names the undo). With `plan`, what it would do;
-                              nothing written.
+                              (T-4659, T-5711): the whole call is refused if any row is gated, held, claimed by a
+                              live run, or shipped but not registered; then the shared files and the packs of every
+                              country their joint solve touches are backed up (tools/country/backup.py T123 <batch>),
+                              and the rows set planned and claimed in one plan write, so no other run or replan takes
+                              them between. A row built, gated, shipped, or parked with its pack intact since a
+                              --rebuild of the same task set it planned (source.rebuilt_for, T-5889, T-5931) keeps its
+                              status: a retry builds only what the last try did not. Builds replace the old pack; the
+                              newest freeze keeps it, unpublished, until the new one gates (freeze.py carried/). The
+                              run exits 3 if any of them ends unshipped (restore.py names the undo). With `plan`, what
+                              it would do; nothing written.
              --retry-unchanged "<why>"  retry a parked or failed --rows row unchanged since it failed (T-5719), else skipped
              --origins f.json with --rebuild, {id: [lon, lat]}: those rows' new origins, set in the
                               same plan write (old kept as source.origin_was; T-1765,
@@ -46,6 +43,7 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
              --build-only     download, read and build only: rows stay "built", for a later run
                               to gate (once a rented machine's wave, T-1065)
              --keep-downloads keep the run's .osm.pbf and OSM caches
+             --merged-solve   a joint solve takes a member with no res-9 copy on its merged pack (T-6177 trial)
              --coarse T       4 km blocks where every 2 km zone makes under T trip ends a weekday
                               (T-852, coarse_zones.py, a step before routes); off by default
              --root DIR       a scratch tree instead of this one (below)
@@ -1920,10 +1918,12 @@ class Run(Rebuild):
         import intercity
         # the re-gate's baseline: the packs just before this solve, and the rates (a member already outside them is not its doing, T-3682)
         rates = [("pre-solve rates", "pack_gate", ["rates", ",".join(g), "--to", str(solve_stage.rates_before(self.root, name))])] if self.everyday else []
-        steps = [("snapshot", "pack_gate", ["snapshot", str(solve_stage.snapshot(self.root, name))]), *rates, ("merge_cells", "merge_cells", g + ["--undo"]),
+        # members solved at res-9 (undone, then merged again); --merged-solve (T-6177) solves one with no res-9 copy on its merged pack
+        back = [i for i in g if not self.o.get("merged_solve") or (solve_stage.tree(self.root, name) / built_dirs.RES9 / f"{i}.json").exists()]
+        steps = [("snapshot", "pack_gate", ["snapshot", str(solve_stage.snapshot(self.root, name))]), *rates, ("merge_cells", "merge_cells", back + ["--undo"]),
                  ("intercity", "intercity", ["--solve", ",".join(g), "--name", name] + (["--fixed", ",".join(fixed)] if fixed else [])),
-                 ("merge_cells", "merge_cells", g)]
-        for what, mod, args in steps:
+                 ("merge_cells", "merge_cells", back)]
+        for what, mod, args in [s for s in steps if s[1] != "merge_cells" or back]:
             # nothing else runs during the join: each step takes every core, and a big unit's solve the long limit
             solo = mod == "intercity"
             ok, _, tail = self.step(mod, args, f"{tag}.log", threads=1 if what == "snapshot" else None, env=env,
@@ -2037,7 +2037,7 @@ def parse(argv):
     o = {}
     flags = {"--no-browser": "no_browser", "--keep-downloads": "keep_downloads", "--no-join": "no_join",
              "--build-only": "build_only", "--market-only": "market_only",
-             "--reseam": "reseam", "--dry": "dry", "--dry-run": "dry_run"}
+             "--reseam": "reseam", "--dry": "dry", "--dry-run": "dry_run", "--merged-solve": "merged_solve"}
     valued = {"--ids": "ids", "--from-log": "from_log", "--rows": "rows", "--countries": "countries", "--limit": "limit", "--jobs": "jobs",
               "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse", "--rebuild": "rebuild",
               "--origins": "origins", "--retry-unchanged": "retry_unchanged", "--batch": "batch"}
