@@ -540,6 +540,33 @@
       "note": "packs 96.08M -> 95.63M people; can 1.66M -> 1.06M, tho 0.71x, diq 0.76x, bua 0.77x, cmk 1.36x, hip 1.27x, 38 rows move over 10%; pop_vs_plan relaxed for can, tho, diq, bua, dau, xua, trg; notes/T-4823.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
     },
     {
+      "id": "t4823-vn-market",
+      "task": "T-4823",
+      "what": "Vietnam's market step again (the failed join's 141 ids, no solves) now register.py takes knd (T-6182), then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--market-only",
+        "--from-log",
+        "artifacts/trainworld/world_run/20261211-115543/join.market.log",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "est_min": 45,
+      "note": "world data orch 14, 12-11 14:31: t4823-vn failed at the market step on knd (notes/T-4823-vn-market-diag.md); T-6182 landed 9a48a2e65. First market step on T-6175's sim cache: read its log for simbin errors. When it ships, t4823-vn's failed record leaves the queue file. Also finishes t4876-hoc-vn (removed 14:35: nha was rebuilt on 12-11 code in t4823-vn, rebuilt_for T-4823, shipped; CXR staff check was 1858/8000 before)"
+    },
+    {
       "id": "t4686-ph-succ",
       "asked": {
         "on": "2026-11-29",
@@ -6623,38 +6650,6 @@
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 6,216 (before, packs today: YNT 1101/6429; DOY 153/1041); notes/T-4876.md",
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 53 (group, members); 51 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
-    },
-    {
-      "id": "t4876-hoc-vn",
-      "task": "T-4876",
-      "what": "Nha Trang built again on today's code so CXR get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "nha",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 110,
-      "need_gb": 3.5,
-      "note": "jobs short of the staff figure near the airport: 6,142 (before, packs today: CXR 1858/8000); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 93 (group, members); 92 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)",
-      "folded_into": "t4823-vn"
     },
     {
       "id": "t4876-gra",

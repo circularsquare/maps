@@ -30,7 +30,10 @@ current when a piece is added, dropped or done.
 ## Steps, in order
 
 1. Survey targets (T-6173, done 12-11) and the open-border factor (T-6174, done 12-11; 0.07 approved).
-2. Morocco test (T-6177): can full rebuilds be skipped? Her call on the result.
+2. Morocco test (T-6177): can full rebuilds be skipped? Her call on the result. Ran 12-11 14:50: the merged-pack
+   solve came out identical to the full one, every commute between every pair of zones the same to the person
+   (15.8M commuters, 55 steps both). It saves the detailed rebuilds, not solve time (the solve itself was 7% slower).
+   Her 12-11 ~15:00: "sure", skip them. Europe's rebuilds run with `--merged-solve` (about 12-15 h on 6 cores).
 3. Measure the game against the surveys now (E2), then fit the curves (E3).
 4. Her yes, country by country: each country's before and after; what to do with European countries that have no
    travel survey; Italy, if no curve brings its commuting near its census.

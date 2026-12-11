@@ -1,22 +1,33 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 2e934148-d18c-4657-8c0a-e209e977fd67, name world data orch 9, account 1, since 2026-12-11 09:43
-Updated: 2026-12-11 09:55 (local clock, UTC-5)
+Orchestrator: session b561b053-7c01-45fa-89e2-386192de9ecc, name world data orch 14, account 1, since 2026-12-11 14:26
+Updated: 2026-12-11 14:26 (local clock, UTC-5). Took over from world data orch 9 (2e934148), which wound down for
+the account swap and is no longer running; nothing of its was in flight.
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 8** (since ~08:00 12-11).
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 14** (since ~14:24 12-11).
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
 ## Paused for an account swap (her 12-11 ~14:15: "anything that doesnt need agent supevision they can keep going
 ## i guess. we're just swapping accounts. just make sure we can pick up again neatly ont he other side")
 - Still running unsupervised: the first Drive upload (cmd pid 9920, log
-  artifacts/trainworld/scratch/orchestrator/backup-drive-1211.log, rclone sync, 5-10 h; restarted ~14:20 after a
-  brief stop, sync resumes). When it ends: Drive restore check (mza's 5 files from gdrive:trainworld-backup/current/freeze/packs, rclone check).
+  artifacts/trainworld/scratch/orchestrator/backup-drive-1211.log, which stays empty; the real log is
+  %USERPROFILE%\backups\trainworld\logs\20261211-141044.log, rclone sync, 5-10 h; started 14:10, in the Drive sync
+  step at 14:26). When it ends: Drive restore check (mza's 5 files from gdrive:trainworld-backup/current/freeze/packs, rclone check).
 - t6177 (Morocco test) stopped cleanly 14:3x: switch + test done in tree t6177 (Neon review PASS), no figures yet;
   no processes left, core claim released, live data untouched. To finish (~15 min, 2 cores): a builder in tree t6177
   runs scratch/t6177 trial.py res9, trial.py merged, compare.py (writes compare.md), cleanup.py (steps in the tree's
   notes/T-6177.md). Then the result goes to her to decide on skipping Europe's full rebuilds.
+  **14:28 orch 14:** resumed as builder t6177b; it finished 14:50: res-9 and merged solves identical to the person
+  (artifacts/trainworld/scratch/t6177/compare.md, tree notes/T-6177.md). Put to her 14:52 ("Europe: skip the full
+  rebuilds?", a-53); her ~15:00 "sure": Europe skips them (`--merged-solve`); t6177 landing 15:0x.
+  T-6182 landed 9a48a2e65 (Opus review PASS). Queue job t4823-vn-market (join --market-only --from-log, ~45 min)
+  started 14:33 by the runner (cmd pid 16148, artifacts/trainworld/scratch/orchestrator/rebuildq-run-vn-1211.cmd),
+  world_cores back to 6 at 14:52. Its market step redoes every row's market rows (sim sources changed since the
+  last copy, T-2095), so expect longer than 45 min; at 14:42 no errors. Look at 14:38 and if still going 16:33; read its log for
+  simbin errors (first on T-6175's cache). When it ships: drop t4823-vn's failed record from the queue file, close
+  T-4823's leftovers (data-register cells for Thailand and Vietnam). t4876-hoc-vn removed (nha rebuilt in t4823-vn).
   t6182 (Neon) reported done 14:2x, report r-1409cbd4, tree t6182 not yet reviewed: Opus review (`claude_audit.py --tree t6182
   --model opus`), land it, then queue Vietnam's market-only job (below).
 - Queue runner not running; nothing ready (Bangladesh held, her 12-11: not in the idle gap).
