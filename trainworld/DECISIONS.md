@@ -465,6 +465,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-12-11 (T-5826, her "less optimistic"): A kept result is not modelled in the load bar; it counts for nothing until shown, then the card ends (cost: a reload that uses its kept result shows the whole-load time for the few seconds until the result is checked). Unbounded units only raise a load's time left and lower its share; once a solve's own units have bounded it, they stay its figure.
 - 2026-12-09 (T-5678): New saves keep a line's one-way stops, stand-ins and platform picks in `LRS1` only. `LOS1`, `LPF2` and the per-stop picks are written back only for an older save not yet loaded (frame conversion). There is no level bump: each per-stop count stays 1, so builds since T-5677 read it the same way; published builds are below level 72 and refuse it.
 - 2026-12-09 (T-5677): Pre-stored-picks saves (T-3960) no longer run a separate `old_picks` rule on load; R44's settle picks the nearest serving station of the complex the same way, keeping one stand-in writer (`autofill`).
 - 2026-12-08 (her ~16:00, T-5840): The server checks only a save's outer shape (gzip, header, a network starting TWT), so save-format changes need no server change. Given up: a game bug's bad network uploaded from the start menu can become the recovery copy.
