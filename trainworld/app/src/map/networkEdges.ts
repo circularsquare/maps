@@ -14,11 +14,15 @@ import {
   F_SPLIT,
   F_TRAM,
   F_TURNBACK,
+  LOOK_MASK,
   MIN_SEG_M,
   TRACK,
+  lookFlags,
+  pairLook,
   type DrawnEdge,
   type TrackStrokes,
 } from "./networkTypes";
+import { trackLook } from "../game/trackShare";
 import { singleSplitEnds, splitValue, type SplitEnd, type SplitState } from "./terminalBays";
 import {
   HALF_GAP_M,
@@ -74,6 +78,8 @@ export interface EdgeEntry extends LanePoints {
   order: number[];
   /** T-4085: its tracks drawn as blueprint on constructed track (`ClockEdge.planned`) as a key, "" for none */
   planned: string;
+  /** T-6137: each slot's Direction-view look (`trackLook`) as a key, "" for busways */
+  looks: string;
   /** T-3212: its `SplitEnd`s and length as a key, "" for none */
   split: string;
   /** T-4677: a double drawn as one stroke, each track alone as `railLane` gives it, made when first asked */
@@ -502,6 +508,7 @@ export interface LoopKept {
   side: EdgeSide;
   splits: ReturnType<typeof singleSplitEnds>;
   split?: SplitState;
+  rightHand: boolean;
   edgePts: Map<number, Float32Array>;
   edgeDraw: ReadonlyMap<number, DrawnEdge>;
   splitEdge: Set<number>;
@@ -540,7 +547,8 @@ export function buildEdges(
   // (`edgePieceDirty`), the rest as the last build left them; all of them as they were, points, order and marks too,
   // when none did (`loopSame`)
   const railParts = s.render.edgeRails;
-  const dirty = diff && kept0 ? edgePieceDirty(diff, side, kept0.splits, splits) : null;
+  const rightHand = s.rightHand !== false;
+  const dirty = diff && kept0 && kept0.rightHand === rightHand ? edgePieceDirty(diff, side, kept0.splits, splits) : null;
   const loopSame = !!dirty && !dirty.size && !diff!.removed.length;
   let edgePts: Map<number, Float32Array>, edgeDraw: ReadonlyMap<number, DrawnEdge>, splitEdge: Set<number>, trackOrder: number[], ramps: number[];
   /** the pieces of track made again (every one not in it is the last build's) */
@@ -572,12 +580,14 @@ export function buildEdges(
     const offs = e.kind === 4 ? [0, 0, 0] : offsetsOf(e);
     const railsGiven = e.kind === 4 ? undefined : railParts?.[i];
     const apart = isApart(e);
-    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0);
+    const looks: number[] = [];
+    if (e.kind !== 4) for (let slot = 0; slot < e.tracks; slot++) looks.push(trackLook(e, slot, rightHand));
+    const looksKey = looks.join(",");
+    const baseFlags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0);
+    const baseFlags0 = baseFlags | (planned.includes(0) ? F_BLUEPRINT : 0);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
-    // T-4085: a track still in the blueprint on constructed track is drawn on its own, as blueprint
-    const flagsOf = (t: number) => flags | (planned.includes(t) ? F_BLUEPRINT : 0);
     let c = cacheEdges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && c.planned === plannedKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameBytes(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && (c.flags & ~LOOK_MASK) === baseFlags0 && c.apart === apart && c.planned === plannedKey && c.looks === looksKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameBytes(c.pts, given))) {
       if (c.given !== given) c = { ...c, given };
     } else {
       netWork.edges++;
@@ -602,24 +612,36 @@ export function buildEdges(
       const sp = split ? splitPoints(tp.lpts, split, e.lengthM) : null;
       // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
       const lp: LanePoints = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
+      let allLook = looks[0] ?? 0;
+      for (let slot = 1; slot < looks.length; slot++) allLook = pairLook(allLook, looks[slot]);
+      const railLook = (t: number) => {
+        if (!looks.length) return 0;
+        if (!lp.more?.length) return looks.length === 2 ? lookFlags(looks[0], looks[1]) : lookFlags(allLook, allLook);
+        const slot = order.indexOf(t);
+        return lookFlags(allLook, slot >= 0 ? looks[slot] : allLook);
+      };
+      // T-4085, T-6137: per-rail flags (blueprint status and Direction-view look)
+      const flagsOf = (t: number) => baseFlags | (planned.includes(t) ? F_BLUEPRINT : 0) | railLook(t);
+      const f0 = flagsOf(0);
       const b = new StrokeBuilder(false, MIN_SEG_M, true), from: number[] = [];
       // T-6116 (R38): a piece drawn track by track carries each track's metres to its centre line, which far out it is drawn on
       const toCentre = (r: Float32Array) => (lp.more?.length ? centreBand(railOffsetsM(r, ownPts)) : undefined);
-      b.add(lp.lpts, TRACK, e.id, flagsOf(0), false, 0, undefined, lp.lane, toCentre(lp.lpts), undefined, from);
-      // (T-4085: a track still in the blueprint has its own flags, so the piece keeps them per segment, `TrackStrokes.flags`)
-      const segFlags: number[] | null = planned.length ? new Array(b.count).fill(flagsOf(0)) : null;
+      b.add(lp.lpts, TRACK, e.id, f0, false, 0, undefined, lp.lane, toCentre(lp.lpts), undefined, from);
+      // per-segment flags kept whenever any rail's flags differ from rail 0's (`TrackStrokes.flags`)
+      let segFlags: number[] | null = null;
       // each stroke segment's segment of the edge's given points, for its speed
       const src = from.length === lp.lpts.length / 3 - 1 && !lp.more ? lp.src : from.map((k) => (lp.src ? lp.src[k] : k));
       for (const [j, m] of (lp.more ?? []).entries()) {
-        const f: number[] = [];
-        b.add(m.pts, TRACK, e.id, flagsOf(j + 1), false, 0, undefined, 0, toCentre(m.pts), undefined, f);
+        const f: number[] = [], fj = flagsOf(j + 1);
+        if (fj !== f0 && !segFlags) segFlags = new Array(b.count).fill(f0);
+        b.add(m.pts, TRACK, e.id, fj, false, 0, undefined, 0, toCentre(m.pts), undefined, f);
         src!.push(...f.map((k) => m.src[k] ?? 0));
-        if (segFlags) while (segFlags.length < b.count) segFlags.push(flagsOf(j + 1));
+        if (segFlags) while (segFlags.length < b.count) segFlags.push(fj);
       }
       const ramps: number[] = [];
       rampMarks(middleOf(tp, order), e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
       const kt = b.keepTrack(), strokes: TrackStrokes = segFlags ? { ...kt.strokes, flags: Float32Array.from(segFlags) } : kt.strokes;
-      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags, offs, apart, spread, railsGiven, rails, order, planned: plannedKey, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
+      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags: f0, offs, apart, spread, railsGiven, rails, order, planned: plannedKey, looks: looksKey, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const speed = speedsOf(c.src, new Float32Array(c.strokes.count));

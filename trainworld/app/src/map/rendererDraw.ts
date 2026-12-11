@@ -145,9 +145,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   const mute = MUTE && (opt.dimOthers ?? 1) < 1 ? MUTE : null;
   gl.uniform1f(u.u_dim, mute ? 1 : opt.dimOthers ?? 1);
   gl.uniform2f(u.u_mute, mute?.[0] ?? 0, mute?.[1] ?? 0);
-  gl.uniform1i(u.u_by_level, opt.paint === "level" ? 1 : 0);
-  gl.uniform1i(u.u_by_speed, opt.paint === "speed" ? 1 : 0);
-  gl.uniform1i(u.u_by_profit, opt.paint === "profit" && rnd.profitTex ? 1 : 0);
+  gl.uniform1i(u.u_paint, c.paintCode === 3 && !rnd.profitTex ? 0 : c.paintCode);
   gl.uniform1i(u.u_profit_n, rnd.profitTex ? rnd.profitN : 0);
   gl.activeTexture(gl.TEXTURE12);
   gl.bindTexture(gl.TEXTURE_2D, rnd.profitTex);
@@ -172,6 +170,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform3fv(u.u_track, TRACK_RGB);
   gl.uniform3fv(u.u_bad, BAD_RGB);
   const shades = shadeColours();
+  gl.uniform3fv(u.u_heading, headingColoursOf(shades));
   gl.uniform3fv(u.u_sel, rgbf(shades.mapInk));
   gl.uniform3fv(u.u_casing_rgb, rgbf(shades.casing));
   // T-819, T-1284, T-1549, T-1663: red dashes either side, outside the casing, of a line on full
@@ -458,13 +457,14 @@ function trackChevronStyle(rnd: NetworkRenderer, c: Ctx3, mode: 0 | 1 | 2 | 3 | 
     mode,
     levelColours: rnd.levelColours,
     headingColours: headingColoursOf(c.shades),
+    casingRgb: rgbf(c.shades.casing),
     profitTex: rnd.profitTex,
     profitN: rnd.profitN,
     trackRgb: TRACK_RGB,
     bpRgb: isLight ? BP_RAIL_RGB : rgbf(c.shades.markBlueprint),
     bpOffRail: rgbf(c.shades.offRail),
     bpOffFade: rgbf(c.shades.offFade),
-    darken: isLight ? 0.25 : 0,
+    darken: isLight ? 0.25 : mode === 4 ? -0.35 : 0,
     apartPx: LANE_APART_PX * c.dpr,
     levelHide: vis.levels,
   };

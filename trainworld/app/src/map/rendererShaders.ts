@@ -4,7 +4,7 @@
 import { CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
 import { BOATS } from "../game/boats";
 import { BUSES } from "../game/buses";
-import { BUS_CAR } from "./networkTypes";
+import { BUS_CAR, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL } from "./bandConstants";
@@ -95,6 +95,19 @@ const SEL_GLSL = `bool selectedLine(int c) {
   return false;
 }`;
 
+/** T-6137: Direction-view continuous heading colour (local x east, local y south: 0 east, 1 north, 2 west, 3 south;
+ * automatic tracks paler toward `pale`). */
+export const DIRECTION_GLSL = `vec3 headingRgb(vec2 d) {
+  float a = dot(d, d) > 0.0 ? fract(atan(-d.y, d.x) / 6.28318530718) * 4.0 : 0.0;
+  int q = int(floor(a));
+  return mix(u_heading[q & 3], u_heading[(q + 1) & 3], a - float(q));
+}
+vec3 directionRgb(int look, vec2 d, vec3 pale) {
+  int way = look & 3;
+  vec3 c = way == 3 ? u_heading[4] : headingRgb(way == 2 ? -d : d);
+  return (look & 4) != 0 ? c : mix(c, pale, 0.45);
+}`;
+
 export const STROKE_VS = `#version 300 es
 precision highp float;
 precision highp int;
@@ -125,9 +138,8 @@ uniform float u_spread;      // T-6116: the share of its true offset from its pi
 uniform int u_lane_mode;     // 0 one stroke, 1 the band under both tracks, 2 the right track, 3 the left
 uniform float u_dim;        // line strokes other than the selected line's: share of full strength (T-233)
 uniform vec2 u_mute;        // T-2058 prototype: those strokes' width share (0 as built) and colour mixed to the casing's
-uniform int u_by_level;
-uniform int u_by_speed;
-uniform int u_by_profit;      // T-2420: coloured by u_profit, per edge id (TEX_W wide), u_profit_n of them
+uniform int u_paint;          // 0 none, 1 level, 2 speed, 3 profit (u_profit per edge id), 4 direction
+uniform vec3 u_heading[5];    // east, north, west, south, two-way
 uniform highp sampler2D u_profit;
 uniform int u_profit_n;
 uniform vec3 u_level_colours[${2 * LEVEL_MAX + 1}];   // T-3691: from +5 down to -5
@@ -211,6 +223,8 @@ float unpickedAt(int at, vec2 p) {
 ${LEVEL_SHOWN_GLSL}
 ${BAND_WIDTH_GLSL}
 ${RIBBON_PULL_GLSL}
+${PAIR_LOOK_GLSL}
+${DIRECTION_GLSL}
 void main() {
   v_inner = vec4(0.0);
   v_aa = 0.0;
@@ -455,23 +469,32 @@ void main() {
   int lo = int(floor(lh));
   vec3 lc = mix(u_level_colours[lo], u_level_colours[min(lo + 1, ${2 * LEVEL_MAX})], lh - float(lo));
   bool bpMid = false;
+  int dirLook = 0;
+  if (u_paint == 4 && u_kind == 0 && !placement) {
+    int lL = (flags >> ${LOOK_SHIFT}) & 7, lR = (flags >> ${LOOK_SHIFT + 3}) & 7;
+    dirLook = lm == 3 ? lL : lm == 2 ? lR : pairLook(lL, lR);
+  }
   if (ghost && u_ghost_layer < 2) v_color = u_ghost_layer == 0 ? u_ghost_rgb : u_bp_rail;
   // T-1152: a weaker edge towards the casing's colour, not see-through, which would bead at the joints
   else if (u_casing > 0.0) v_color = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : placement && !ghost ? u_sel : fullOut ? u_casing_rgb : full ? mix(u_casing_rgb, u_full_rgb, fs) : u_casing_rgb;
   else if ((flags & 16) != 0) v_color = u_bad;
-  else if ((u_kind == 2 && !placement) || u_by_level == 1) v_color = lc;
-  else if (u_by_speed == 1) {
+  else if ((u_kind == 2 && !placement) || u_paint == 1) v_color = lc;
+  else if (u_paint == 2) {
     ${SPEED_BLEND}
   }
   // T-3130: a ghost has no profit. Nor has a stroke with no edge yet (all ones, read as -1, would find the texture's
   // zero: deep red)
-  else if (u_by_profit == 1 && !placement) {
+  else if (u_paint == 3 && !placement) {
     int ei = int(a_edge);
     float pv = ei >= 0 && ei < u_profit_n ? texelFetch(u_profit, ivec2(ei % ${TEX_W}, ei / ${TEX_W}), 0).x : 1e30;
     if (pv > 1e29) v_color = u_track;
     else {
       ${PROFIT_BLEND}
     }
+  }
+  else if (dirLook != 0) {
+    vec2 td = along < 0.5 ? vec2(a_band.x, a_band.z) : vec2(a_band.y, a_band.w);
+    v_color = directionRgb(dirLook, dot(td, td) > 1e-4 ? td : a_seg.zw - a_seg.xy, u_casing_rgb);
   }
   else if (placement) v_color = ghost ? u_bp_mid : vec3(1.0);
   else if (u_kind == 0 && bpTrack && !sel) { v_color = swOff ? u_bp_off_mid : u_bp_mid; bpMid = true; }

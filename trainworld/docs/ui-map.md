@@ -405,14 +405,17 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
     colour blindness still reads it. Plain track is drawn where there are no figures: blueprint, and any stretch
     a running line is on that demand has no figures for yet (`lineFiguresIn`: the game loading, a new line not
     yet solved). No key (as T-1499): the hover gives the numbers.
-  - **Direction** [T-6069; hover "Show track direction colors"]: the track is drawn plain grey at line width with no
-    line strokes, and every track gets chevrons coloured by its local heading at each chevron (so a curve changes colour
-    along the way): red east, purple north, blue west, yellow south (`dirEast` #d64545/#ec6b6b, `dirNorth` #8e44c6/#b583e8,
-    `dirWest` #3f7fd4/#6aa2ea, `dirSouth` #d9a520/#edc54c in `game/shadeTable.ts`), and grey two-way outward chevrons
-    (`< >`, `dirBoth` #b6b6b6/#d6d6d6) on two-way track. Automatic tracks (R55) are drawn paler (0.55 opacity) than
-    player-set tracks. Chevrons show from zoom 13 on single track, and on double and wider track once the parallel
-    tracks are drawn apart (about zoom 16.5). The track hover adds whether the hovered track's direction is automatic
-    or set manually (omitted on 2+ track zoomed out where tracks share one stroke).
+  - **Direction** [T-6069, T-6137; hover "Show track direction colors"]: the track itself is drawn at line width with no
+    line strokes, coloured by each track's local heading blended smoothly along curves (per-vertex tangents interpolated
+    across each segment, as in Level view): red east, purple north, blue west, yellow south (`dirEast` #d64545/#ec6b6b,
+    `dirNorth` #8e44c6/#b583e8, `dirWest` #3f7fd4/#6aa2ea, `dirSouth` #d9a520/#edc54c in `game/shadeTable.ts`), and grey
+    (`dirBoth` #b6b6b6/#d6d6d6) on two-way track.
+    Automatic tracks (R55) are drawn paler (mixed 45% toward the casing colour) than player-set tracks. Zoomed out,
+    before a double or wider track's parallel tracks are drawn apart (about zoom 16.5), it is one line: grey unless all
+    its tracks run the same way (and pale unless all are set). Once apart each track shows its own colour. Every track
+    also gets contrasting chevrons (darker in light theme, lighter in dark theme; outward `< >` on two-way track), from
+    zoom 13 on single track and once parallel tracks are apart on double and wider track. The track hover adds whether
+    manually (omitted on 2+ track zoomed out where tracks share one stroke).
   In Elevation, Speed, Profit and Direction the width is uniform and trains keep their line colours. Bus and ferry
   lines [T-2452] are drawn in every display but Elevation, keeping their own width, casing and dashes; in
   Speed and Profit only their colour is the display's, the plain track grey (#77746f) where a running line

@@ -98,7 +98,7 @@ try {
     const buf = window.tw.renderer.net?.oneWayTrack;
     if (!buf) return -1;
     let c = 0;
-    for (let i = 0; i + 12 <= buf.length; i += 12) if ((Math.round(buf[i + 11]) & 7) !== 4) c++;
+    for (let i = 0; i + 12 <= buf.length; i += 12) if ((Math.round(buf[i + 11]) & 3) !== 3) c++;
     return c;
   });
   check(n1 > 0, 'chevrons are laid on the one-way piece', `${n1}`);

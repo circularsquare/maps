@@ -15,31 +15,32 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
   return { pts: new Float32Array([x0, y0, 0, x1, y1, 0]), way, set, sepM, bpCode: 0, edgeId: 1, speed: 100 };
 }
 
-// 1. chevronLook headings from real toLocal points (local x east, local y south) + two-way + set bit.
+// 1. Sampled chevron directions (local x east, local y south) and chevronLook (1 one-way, 3 two-way, +4 set).
 {
   const { lng, lat } = HOME_ANCHOR;
-  const cases: [string, OneWayTrack, number][] = [
-    ["east auto", trackBetween(lng, lat, lng + 0.004, lat, 1, false), 0],
-    ["east set", trackBetween(lng, lat, lng + 0.004, lat, 1, true), 0 | 8],
-    ["west via way=2", trackBetween(lng, lat, lng + 0.004, lat, 2, false), 2],
-    ["north auto", trackBetween(lng, lat, lng, lat + 0.004, 1, false), 1],
-    ["north set", trackBetween(lng, lat, lng, lat + 0.004, 1, true), 1 | 8],
-    ["south auto", trackBetween(lng, lat, lng, lat - 0.004, 1, false), 3],
-    ["south via way=2", trackBetween(lng, lat, lng, lat + 0.004, 2, true), 3 | 8],
-    ["two-way auto", trackBetween(lng, lat, lng + 0.004, lat, 3, false), 4],
-    ["two-way set", trackBetween(lng, lat, lng + 0.004, lat, 3, true), 4 | 8],
+  const cases: [string, OneWayTrack, number, (dx: number, dy: number) => boolean][] = [
+    ["east auto", trackBetween(lng, lat, lng + 0.004, lat, 1, false), 1, (dx, dy) => dx > 0 && Math.abs(dx) > Math.abs(dy)],
+    ["east set", trackBetween(lng, lat, lng + 0.004, lat, 1, true), 1 | 4, (dx, dy) => dx > 0 && Math.abs(dx) > Math.abs(dy)],
+    ["west via way=2", trackBetween(lng, lat, lng + 0.004, lat, 2, false), 1, (dx, dy) => dx < 0 && Math.abs(dx) > Math.abs(dy)],
+    ["north auto", trackBetween(lng, lat, lng, lat + 0.004, 1, false), 1, (dx, dy) => dy < 0 && Math.abs(dy) > Math.abs(dx)],
+    ["north set", trackBetween(lng, lat, lng, lat + 0.004, 1, true), 1 | 4, (dx, dy) => dy < 0 && Math.abs(dy) > Math.abs(dx)],
+    ["south auto", trackBetween(lng, lat, lng, lat - 0.004, 1, false), 1, (dx, dy) => dy > 0 && Math.abs(dy) > Math.abs(dx)],
+    ["south via way=2", trackBetween(lng, lat, lng, lat + 0.004, 2, true), 1 | 4, (dx, dy) => dy > 0 && Math.abs(dy) > Math.abs(dx)],
+    ["two-way auto", trackBetween(lng, lat, lng + 0.004, lat, 3, false), 3, (dx, dy) => dx > 0 && Math.abs(dx) > Math.abs(dy)],
+    ["two-way set", trackBetween(lng, lat, lng + 0.004, lat, 3, true), 3 | 4, (dx, dy) => dx > 0 && Math.abs(dx) > Math.abs(dy)],
   ];
-  for (const [name, tr, expected] of cases) {
+  for (const [name, tr, expected, dirOk] of cases) {
     const out: number[] = [];
     sampleOneWayTracks([tr], emptyStops, out);
     assert(out.length >= CHEVRON_STRIDE, `${name}: expected at least 1 chevron`);
     const look = out[11];
-    assert(look === expected, `${name}: expected look ${expected}, got ${look} (dx=${out[2]}, dy=${out[3]})`);
+    assert(look === expected, `${name}: expected look ${expected}, got ${look}`);
+    assert(dirOk(out[2], out[3]), `${name}: unexpected direction (${out[2]}, ${out[3]})`);
   }
-  // Direct unit-vector check confirming local y runs south.
-  const [nx, ny] = toLocal(lng, lat + 0.01, HOME_ANCHOR);
+  // Direct unit-vector check confirming local y runs south and chevronLook bit layout.
+  const [, ny] = toLocal(lng, lat + 0.01, HOME_ANCHOR);
   assert(ny < cy, `expected north to have smaller local y (${ny} < ${cy})`);
-  assert(chevronLook(nx - cx, ny - cy, 1, false) === 1, "north vector gives 1");
+  assert(chevronLook(1, false) === 1 && chevronLook(2, true) === 5 && chevronLook(3, false) === 3 && chevronLook(3, true) === 7, "chevronLook bit layout");
 }
 
 // 2. Two-way track chevrons must not change any one-way chevron's peerM.
@@ -63,7 +64,7 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
 
   const peerMs = (buf: number[]) => {
     const res: number[] = [];
-    for (let o = 0; o < buf.length; o += CHEVRON_STRIDE) if ((buf[o + 11] & 7) !== 4) res.push(buf[o + 5]);
+    for (let o = 0; o < buf.length; o += CHEVRON_STRIDE) if ((buf[o + 11] & 3) !== 3) res.push(buf[o + 5]);
     return res;
   };
   const pa = peerMs(a), pb = peerMs(b);

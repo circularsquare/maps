@@ -33,6 +33,15 @@ export function trackIsSet(e: { tracks?: number; setWay?: number; setSlots?: rea
   return n === 1 ? !!e.setWay : !!e.setSlots?.includes(slot);
 }
 
+/** T-6137: Direction-view look for track `slot` of piece `e`: way (1 a to b, 2 b to a, 3 both) plus 4 when player-set (R55). */
+export function trackLook(
+  e: { tracks?: number; oneWay?: number; ways?: readonly number[]; setWay?: number; setSlots?: readonly number[] },
+  slot: number,
+  rightHand: boolean,
+): number {
+  return trackWay(e, slot, rightHand) | (trackIsSet(e, slot) ? 4 : 0);
+}
+
 /** T-4024 (the sim's `cost::tracks_share`): what a piece's `n` tracks cost against double track: single track `single`
  * (0.6); else each track half a double beside a track running the other way (a two-way track counts as the other
  * way), `single` of one otherwise. `ways` are its own ways by slot (`TrackEdge.ways`), else the running side's. */

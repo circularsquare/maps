@@ -6,9 +6,11 @@
 import { BAND_STRIDE } from "./bandConstants";
 import { F_EASE, type Strokes } from "./networkTypes";
 
-/** whether segment b's band differs from a's, or a's changes along it (an ease, T-1799) */
-function bandDiffers(bd: Int16Array, a: number, b: number): boolean {
+/** whether segment b's band differs from a's, or a's changes along it (an ease, T-1799).
+ * On track strokes (`onlyMid`), slots 0..3 hold vertex tangents (T-6137), so only centre-offset slots 4..5 break runs. */
+function bandDiffers(bd: Int16Array, a: number, b: number, onlyMid: boolean): boolean {
   const oa = a * BAND_STRIDE, ob = b * BAND_STRIDE;
+  if (onlyMid) return bd[ob + 4] !== bd[oa + 4] || bd[ob + 5] !== bd[oa + 5] || bd[oa + 4] !== bd[oa + 5];
   for (let x = 0; x < BAND_STRIDE; x++) if (bd[ob + x] !== bd[oa + x]) return true;
   return bd[oa] !== bd[oa + 1] || bd[oa + 2] !== bd[oa + 3] || bd[oa + 4] !== bd[oa + 5];
 }
@@ -127,7 +129,7 @@ export function significance(s: Strokes, speed: Float32Array | null, sig: Float3
       if (st && st[b] !== st[a]) break;
       // a band's shift easing at a node (T-1799) is never merged away
       // (nor one where only the Traffic view's shift eases, T-2132: merged, its S-curve became a chord)
-      if (bd && (bandDiffers(bd, a, b) || (s.flags[a] & F_EASE) !== 0)) break;
+      if (bd && (bandDiffers(bd, a, b, !st) || (s.flags[a] & F_EASE) !== 0)) break;
       if (speed && Math.abs(speed[b] - speed[a]) > SPEED_STEP) break;
     }
     sig[a] = Infinity;
@@ -162,7 +164,7 @@ export function runBreak(s: Strokes, b: number): boolean {
   if (Math.abs(seg[o] - seg[o - 2]) + Math.abs(seg[o + 1] - seg[o - 1]) > 1e-3) return true;
   if (s.colour[b] !== s.colour[a] || s.edge[b] !== s.edge[a] || s.level[b] !== s.level[a] || s.flags[b] !== s.flags[a]) return true;
   if (s.stretch && s.stretch[b] !== s.stretch[a]) return true;
-  return !!s.band && (bandDiffers(s.band, a, b) || (s.flags[a] & F_EASE) !== 0);
+  return !!s.band && (bandDiffers(s.band, a, b, !s.stretch) || (s.flags[a] & F_EASE) !== 0);
 }
 
 /**

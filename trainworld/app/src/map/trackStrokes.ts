@@ -43,7 +43,7 @@ export class StrokeBuilder {
   /** `Strokes.stretch`, only when built with `withStretch` */
   stretch = new Float32Array(0);
   lane = new Uint8Array(0);
-  /** `Strokes.band`: line strokes (`withStretch`), and (T-6116) track once an add passes one; `knot` with `withStretch` */
+  /** `Strokes.band`: line strokes (`withStretch`), and track (`track`: vertex tangents in 0..3, centre offset in 4..5); `knot` with `withStretch` */
   band = new Int16Array(0);
   knot = new Float32Array(0);
   private banded: boolean;
@@ -51,7 +51,7 @@ export class StrokeBuilder {
    * piece of track, whose colour, edge and flags are one value each, and `oneColour`, a kept line's piece, whose colour is:
    * kept by the piece, not per segment (`TrackStrokes`, `LineStrokes`) */
   constructor(private withStretch = false, private minSeg = 0, private track = false, private oneColour = track) {
-    this.banded = withStretch;
+    this.banded = withStretch || track;
   }
   /** room for `n` segments in all */
   reserve(n: number) {
@@ -126,16 +126,49 @@ export class StrokeBuilder {
       if (this.withStretch) (this.knot[c * 2] = knot ? knot[i] : -1), (this.knot[c * 2 + 1] = knot ? knot[j] : -1);
       if (band) {
         const S = 32767 / BAND_RANGE, o = c * BAND_STRIDE;
-        this.band[o] = Math.round(band[i * 3] * S);
-        this.band[o + 1] = Math.round(band[j * 3] * S);
-        this.band[o + 2] = Math.round(band[i * 3 + 1] * 32767);
-        this.band[o + 3] = Math.round(band[j * 3 + 1] * 32767);
+        if (!this.track) {
+          this.band[o] = Math.round(band[i * 3] * S);
+          this.band[o + 1] = Math.round(band[j * 3] * S);
+          this.band[o + 2] = Math.round(band[i * 3 + 1] * 32767);
+          this.band[o + 3] = Math.round(band[j * 3 + 1] * 32767);
+        }
         this.band[o + 4] = Math.round(Math.max(-1, Math.min(1, band[i * 3 + 2] / BAND_M_RANGE)) * 32767);
         this.band[o + 5] = Math.round(Math.max(-1, Math.min(1, band[j * 3 + 2] / BAND_M_RANGE)) * 32767);
       }
       d += Math.hypot(x1 - x0, y1 - y0);
       s = i;
       i = j;
+    }
+    if (this.track && this.count > first) {
+      // T-6137: pack smooth per-vertex unit tangents (ux0, ux1, uy0, uy1) into band[0..3] so Direction view
+      // blends smoothly along curves across joints, matching Level mode's per-vertex interpolation.
+      let prevUx = 0, prevUy = 0;
+      for (let c = first; c < this.count; c++) {
+        const dx = this.seg[c * 4 + 2] - this.seg[c * 4], dy = this.seg[c * 4 + 3] - this.seg[c * 4 + 1];
+        const len = Math.hypot(dx, dy);
+        const ux = len > 0 ? dx / len : prevUx, uy = len > 0 ? dy / len : prevUy;
+        const o = c * BAND_STRIDE;
+        if (c === first) {
+          this.band[o] = Math.round(ux * 32767);
+          this.band[o + 2] = Math.round(uy * 32767);
+        } else {
+          let tx = prevUx + ux, ty = prevUy + uy;
+          const tl = Math.hypot(tx, ty);
+          if (tl > 1e-6) { tx /= tl; ty /= tl; } else { tx = ux; ty = uy; }
+          const ix = Math.round(tx * 32767), iy = Math.round(ty * 32767);
+          const po = (c - 1) * BAND_STRIDE;
+          this.band[po + 1] = ix;
+          this.band[po + 3] = iy;
+          this.band[o] = ix;
+          this.band[o + 2] = iy;
+        }
+        if (c === this.count - 1) {
+          this.band[o + 1] = Math.round(ux * 32767);
+          this.band[o + 3] = Math.round(uy * 32767);
+        }
+        prevUx = ux;
+        prevUy = uy;
+      }
     }
     return d;
   }

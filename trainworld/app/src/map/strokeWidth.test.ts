@@ -44,7 +44,7 @@ const glsl = { mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidt
 const quiet = {
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
   u_band: 0, a_band: { x: 0, y: 0, z: 0, w: 0 }, a_band_m: { x: 0, y: 0 }, a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
-  u_by_level: 0, u_by_speed: 0, u_by_profit: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0, u_spread: 1,
+  u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0, u_spread: 1,
   striped: false, busway: false, road: false, hsr: false,
 };
 // the ghost's least width across its rails and its outline (rendererDraw `strokeUniforms`, dpr 1)
@@ -56,7 +56,7 @@ const Z = 16, wLine = lineRampPx(Z, 1, 1), bpU = bpRailsPx(wLine, 1);
 // a piece drawn track by track, its metres left of the piece's centre line, which its strokes carry negated)
 const env = (o: { kind: number; traffic: number; z: number; flags: number; lane: number; blueprint?: boolean; ghost?: boolean; casing?: number; mode?: number; t?: number; G?: number; width?: number; lt?: number; overlay?: boolean; bp?: Bp; tram?: boolean; hsr?: number; spread?: number; m?: number }) => ({
   ...glsl, ...quiet,
-  u_by_level: o.overlay ? 1 : 0,
+  u_paint: o.overlay ? 1 : 0,
   u_kind: o.kind, u_band_traffic: o.traffic, u_lane_mode: o.mode ?? 2, u_casing: o.casing ?? 0,
   u_lanes: { x: o.G ?? 4, y: o.t ?? 0, z: o.z, w: 0.6 * (o.G ?? 4) }, u_width: { x: o.width ?? 8.58, y: 0, z: o.lt ?? 1 }, u_bp: { x: (o.bp ?? bpU).mid, y: (o.bp ?? bpU).rail },
   u_spread: o.spread ?? 1, u_lane_off: laneOffPx({ gap: o.G ?? 4, t: o.t ?? 0, spread: o.spread ?? 1 }, true),

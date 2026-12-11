@@ -308,7 +308,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // (a patched split state is kept even when no piece changed: its read lists are of the walks as just made)
   cache.loop = eb.loopSame
     ? (splitState === kept0!.split ? kept0 : { ...kept0!, splits, split: splitState })
-    : { side, splits, split: splitState, edgePts: eb.edgePts, edgeDraw: eb.edgeDraw, splitEdge: eb.splitEdge, trackOrder: eb.trackOrder, ramps: eb.ramps };
+    : { side, splits, split: splitState, rightHand: s.rightHand !== false, edgePts: eb.edgePts, edgeDraw: eb.edgeDraw, splitEdge: eb.splitEdge, trackOrder: eb.trackOrder, ramps: eb.ramps };
   cache.counts = { rows: lb.allLines, counts: lb.counted.counts, served: lb.counted.served };
   cache.stArr = sb.stArr;
   cache.ways = { side, counts: lb.counted.counts, ways: sb.waysAt };

@@ -40,6 +40,17 @@ export const F_TRAM = 4096;
 export const F_SPLIT = 8192;
 /** T-3378: a busway (always with `F_TRAM`): a road's grey, one dashed centre line in place of the wires. */
 export const F_BUSWAY = 16384;
+/** T-6137: Direction-view track looks packed into bits 16-21 of `a_flags` (above `F_HOLE`, float32-exact below 2^24):
+ * two 3-bit looks, L (bits 16-18) and R (bits 19-21), each way (1 a to b, 2 b to a, 3 both) plus 4 when player-set; 0 none. */
+export const LOOK_SHIFT = 16;
+export const LOOK_MASK = 63 << LOOK_SHIFT;
+export const lookFlags = (l: number, r: number) => ((l & 7) | ((r & 7) << 3)) << LOOK_SHIFT;
+/** Shared look of two tracks drawn as one: their common way when both agree, else two-way; set only when both are set. */
+export const pairLook = (a: number, b: number) => ((a & 3) === (b & 3) ? a & 3 : 3) | (a & b & 4);
+export const PAIR_LOOK_GLSL = `int pairLook(int a, int b) {
+  int wa = a & 3, wb = b & 3;
+  return (wa == wb ? wa : 3) | (a & b & 4);
+}`;
 /** A tram line's `lineCars` is its sections plus this, so the car shader tells it from a train of as many cars
  * (readers of the count use `carsOf`). */
 export const TRAM_MARK = 0.5;
@@ -87,8 +98,9 @@ export interface Strokes {
   /** line strokes, BAND_STRIDE per segment (T-1799, map/lineBands.ts): its band's shift left of its
    * direction at its start and end, as a share of BAND_RANGE line widths, `1 - its width share` at
    * both, and the metres from its track to its ribbon's middle at both as a share of BAND_M_RANGE
-   * (T-2132), all Int16 normalised; absent or 0: one stroke on the centre line. T-6116: on track and previews only the
-   * metres, from a track of a piece drawn track by track to the piece's centre line (0 elsewhere) */
+   * (T-2132), all Int16 normalised; absent or 0: one stroke on the centre line. T-6116, T-6137: on track, slots 0..3
+   * hold start/end vertex unit tangents `(ux0, ux1, uy0, uy1)` for smooth Direction-view gradients and slots 4..5 the
+   * metres from a track of a piece drawn track by track to the piece's centre line (0 elsewhere) */
   band?: Int16Array;
   /** line strokes, per segment, at its start and end (T-6077): its place among the knots of its line's Traffic section
    * (bandConstants.ts `SlotTable`), counted within its line: 3.25 a quarter of the way from knot 3 to knot 4, as the Line
