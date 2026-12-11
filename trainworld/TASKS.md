@@ -607,7 +607,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5881 [P2] {L:track-rework} One function says where a rail is
+- T-5881 [P2] {L:track-rework} One function says where a rail is (taking, 2026-12-11, agent t5881)
   - Context: Her 12-08 ("rail position gets one owner", raised to P2 then; 0.5 by her track-configuration rule). Landing 1 of 3 in notes/T-5881-sizing.md: one Rail type in drawn.rs that track_off_at, RailAt and the preview's ease_spans all read; crossover speed caps onto eased doubles come out right. About 90 min; full Rust suite. Then T-6113, T-6114.
   - Goal: Drawing, previews and the simulation read one Rail for where a rail is
 - T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot
@@ -625,8 +625,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6070 [P2] {L:track-rework} {after:T-6115} Old saves drop stations' pushes from stored eases on load
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
-- T-6080 [P2] {L:track-rework} Choose each track's direction when placing track (taking, 2026-12-10, agent t6080)
-  - Context: Her 12-10: show and set each new track's direction under Advanced (red and blue arrows, right click flips; any count, AA doubles too). Her yes: one 'set by you / automatic' mark per track at every count (track-rules R55); the three count-based rules and their code go. Fixes exact clicks flipping a double she reversed. Explainer artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
+- T-6080 [P2] {L:track-rework} Choose each track's direction when placing track
+  - Context: Landing B: copy each track's direction when track is laid on from old track, folded with T-6108 L2 (notes/T-6080-redo.md section 3 B, patch notes/T-6080-copy.patch); waits on ask a-2026-12-10-31.
   - Goal: A player sees and sets each new track's direction before placing it; touched arrows lay set tracks, untouched lay automatic
   - Other: Plan: notes/T-6080-plan.md (landing 2; landing 1 is T-6082)
 - T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop

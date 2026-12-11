@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6125 [P2] {L:world-tooling} Queue jobs run any time of day (2026-12-11): is_night, the 'when' gate and the country-add night hold deleted from rebuildq.py (her 12-11 'yup no night rule'); 184 'when' keys stripped from notes/rebuildq.json; 38 tests, ruff and gates pass; Opus review: land. Close check (Neon): done.
+- T-6081 [P1] {L:track-rework} Rejoining two quad ends draws a skewed, crossing join (2026-12-11): Her quad rejoin lays one to one with no skewed or crossing join; crossover singles are never paired as ends; placed rails stay put; Opus review PASS, its findings fixed. Close check (Claude Opus): done.
+- T-6105 [P2] {L:world-rebuild} GHSL no-data read as nothing; Cairns and Mackay rebuilt (2026-12-11): tier0 reads GHSL no-data as 0 (4950af1fa); Cairns and Mackay rebuilt and Australia's unit joined in t6105-qld, shipped 23:08 (freeze 20261210-230713); join and market 30.8 min with T-5779 on 4 cores (36.6 and 40.2 before).
 - T-6116 [P2] {L:map-look} Far out, every piece draws one track wide (2026-12-10): Doubles and quads draw one track wide far out, parting on the lines' growth curve (4 to 7 px for 4 m); Neon review's picking findings fixed through one owner; her look OK. Close check (Neon): done.
 - T-6102 [P1] {L:track-rework} A plain loop line won't close at either end (2026-12-10): Right-click closes her line 36 shape at either end; Opus Code-written review PASS, its test finding fixed; noLoopEnd reworded. Close check (Claude Opus): done.
 - T-6117 [P1] {L:map-look} Side-by-side lines swap order at medium and far zoom (2026-12-10): Lines sharing track no longer swap sides zoomed out; her day-105 Kaupmehe pair holds one order at z15-13.5; Neon review PASS. Close check (Neon): done.

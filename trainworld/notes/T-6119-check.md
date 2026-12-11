@@ -1,0 +1,30 @@
+1. simpler exists (on the edge): deriving corridor openings in `derive()` from exact lines' pinned stops avoids `TrackRec::opened`, a new save body level, 18+ struct-literal edits, and `close_ops` (along with its 1-stop-click and corridor-cut repair bugs).
+- On the edge because deriving from pinned stops re-adds a `bundle_ways`-style derived map to `Network` right as T-6108 deletes `bundle_ways` ([T-6108-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6108-plan.md#L69-L70)), still stores `way_conns` on click, and narrows "no line uses it" to "no exact pinned stop on that corridor asks for it" (closing under a passing-through line without a stop there).
+- If `TrackRec::opened` + `close_ops` is kept, it is a stored cache maintained by a repair pass and needs the `close_ops` fixes in item 5 below (especially keeping an opening alive for a 1-stop or broken exact line's pinned stop).
+
+2. edit time ok
+- `close_ops` only inspects pieces in `inv` whose `opened != 0` (rare), tracing locally via `corridor_trace` ([reroute.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L179-L191)).
+- When fixing `runs_track` to see `back_path` (item 5), keep it local via `back_over` / an index rather than scanning `0..line_count()`.
+
+3. derived state: `TrackRec::opened` on `TrackRec` ([tracks.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/tracks.rs#L100-L133)), kept in sync with live line use by `close_ops` in [reroute.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L179-L191)
+- Despite the plan's "Derived state: none", `opened`'s stated invariant ("after every forward edit, every bit of `opened` is run by some rail line somewhere on that track's corridor", [T-6119-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6119-plan.md#L12-L13)) is enforced by a post-edit repair step. If a corridor is cut/split, pieces on the far side of the cut aren't in `inv` and `corridor_trace` stops at the cut, so stale `opened` bits can survive.
+
+4. visible: as asked
+- Matches Anita's 12-10 rule and D5 ([track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L80-L81)): exact-stop click opens the direction along the corridor while staying pale/unset, and reverts once unused.
+
+4b. limits: ok
+- No fixed speed/memory stop rules; the rewritten assertions in [exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L401-L407) and [exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L2932-L2950) directly encoded the old T-5140/T-6082 flip-sets-track rule that D5 reverses.
+
+5. gaps:
+- **`close_ops` immediately closes a 1-stop (or broken) exact line's opening:** `platform_stop` on an empty exact line (e.g. [exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L400) and [exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L2945)) commits `Op::Edge` (`opened != 0`) with a 1-stop line whose `line_path` and `back_path` are empty. `close_ops(&inv)` sees `Op::Edge` in `inv`, finds 0 lines running the track via `runs_track`, and closes `opened` in the same edit. Fix: `runs_track` (or `close_ops`) must also treat a live exact line's pinned stop on that corridor track/direction as using it (or skip closing bits just opened by the click).
+- **`lines_on_edge` misses `back_path`:** `rebuild_edge_lines` ([derive.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/derive.rs#L453-L462)) only indexes `self.line_path(l)` (run 0), not `back_path(l)` (compare `back_watch`/`back_over` at [derive.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/derive.rs#L277-L281)). Reading `runs_track` through `lines_on_edge(p)` will miss lines that only cross `p` on `back_path` and close their track. Fix: also check `back_over(&[p])` (or include `back_path` in the lookup).
+- **Pricing (`built_share`):** `compile.rs` `built_share` ([compile.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/compile.rs#L353-L360)) calls `self.laid_ways(e)`, not `edge_recs[e].ways(self.right_hand)`. Switching `laid_ways` to `run_ways` (or folding `laid_ways` into `slot_ways` per T-6108) makes `built_share` price `opened` tracks as two-way on pieces with planned tracks, contradicting the plan's "a stop click no longer moves a piece's built value". Fix: `built_share` must read laid `recs.ways(self.right_hand)`.
+- **T-6108 overlap:** T-6119 is ordered `{after: T-6108}`, but T-6108 deletes `run_ways_of` and folds `laid_ways` into `slot_ways` ([T-6108-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6108-plan.md#L69-L70)), while this plan lists edits to `laid_ways` and `run_ways_of`.
+- **Unlisted breakages and readers:**
+  - [save/tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/tests.rs#L351) asserts `1 << (SET_BIT + 1)` is an unknown join bit; with `OPEN_BIT = SET_BIT + 1` (2 bits), this test breaks and must move to `SET_BIT + 3`.
+  - [exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L402) (`t5140`) also asserts `.set` on the exact-flipped slot (not only the turned-track checks).
+  - 12 test files + `tracks.rs:646` have `TrackRec { ... }` literals needing `opened: 0` (`capacity/tests.rs:992`, `overtake/tests.rs:508,535,588`, `wasm/anchor_tests.rs:333,401,429,666`, `wasm/platpic_tests.rs:365`, `wasm/plats_tests.rs:211,245,286,592`, `wasm/rebuild_tests.rs:888`, `wasm/tests/platform_tests.rs:427`, `wasm/trackdraw_tests.rs:36`, `wasm/trackflip_tests.rs:585,621,654`, `wasm/trackpaths_tests.rs:40`, `wasm/trackplat_tests.rs:35`).
+  - [loops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/loops.rs#L403) spreads `..r` (the single track, `opened: 0`), not `..to`, so it zeroes `opened` rather than keeping `target`'s.
+- Done command and fixture (`scenes::double_line()`): ok once the above fixes are folded in.
+
+CHECK: PASS WITH FIXES

@@ -1,5 +1,76 @@
 # T-6111 plan: ghost crossing links (grey X marks) on lines 4, 2 and 17
 
+## Design round 2 (12-11, after the Code-written review)
+Wins over the steps below where they differ. Lines are master's unless marked (tree).
+
+**1. One predicate, checked where every write lands.** A ranking by place across the whole side (the review's fix) fails
+too: the T-6081 window pairs a drawn double with A's inner and B's inner track (side ranks 1, 2 against 0, 1), and at a
+double junction M1's meetings with M2 and the branch cross in side order. What every good shape keeps and the X breaks:
+- **Invariant (R13, R9):** between two pieces of the same count (2+) on opposite sides of a node, the tracks that meet do
+  so one to one and in order: no track meets two of the other's, and no two meetings cross (order within each port, as
+  `EndAt.pos`). Auto's rank to rank keeps it; so do the T-6081 window and a double junction.
+- **Owner:** `net/conns.rs` new `Network::off_track_pairs(n)`: for each such piece pair whose meetings
+  (`connector(.., true)`: stored pairs, else Auto) break it, its stored pairs between unequal ranks. It replaces the
+  tree's `is_same_count_cross` test in `drop_cross_pairs` (which cuts the window's pairs: finding 1).
+- **Every write is checked, not routed:** about 20 sites write pairs (`Op::Conns`: crossovers.rs:835/1199/1806,
+  flyover.rs:304/318, links.rs:1167, rebuild.rs:766/835/1643, route.rs:1063/1942/2071/2235/2305/2390/2478/2583,
+  loops.rs:383, oneway.rs:427, copy.rs:322), all applied at world/ops.rs:614. New **I6** in `invariants.rs`
+  `EditProbe::after` (:421) runs `off_track_pairs` at the end nodes of the pieces an edit touched, noted like I3, so
+  every edit test and 8800 catch a writer's slip in the session.
+- **Writers that choose pairs between same-count pieces, and how each meets it:** `auto_rank`/`connector` (conns.rs:160,
+  :181; tree's 3+ port rank rule) for compile.rs:625, `convert_node` conns.rs:213, `way_conns` oneway.rs:354,
+  `loop_link_ops` loops.rs:328, `bundle_pick` :335, partner lookups :621/:656/:672, route.rs:1580, `through`
+  bundle_ways.rs:39. The drawing tool `nearest_pairs` (conns.rs:741, from `pair_route_ends` route.rs:2022): same count
+  read from the port's piece (loose ends counted, taking no pair), drawn i-th to the port's i-th by pos (finding 3).
+  The T-6081 pick (`bundle_pick` window conns.rs:268-325, stored route.rs:2185-2195, :2235): drawn[i] to picked[i],
+  already in order, no change. `wire_crossover_end` (crossovers.rs:111): straight pairs. Old bytes come only through
+  decode (`set_conns` decode.rs:1753, :1818) and paste (copy.rs:319-323): the gated drop below.
+
+**2. Load step, gated.** `decode_at` sets `net.conns_old = level < save::TRACK_FOR_TRACK_LEVEL` (decode.rs:77, beside
+`faces_old`; `save-levels/T-6111.level`; the constant a fixed literal, as `OLD_CYCLES`). `drop_cross_pairs` takes the
+flag (`std::mem::take`, as `faces_onto_pieces`) and drops `off_track_pairs` at every node. Called from `TrackApi::load`
+right after `TrackWorld::loaded` (saves.rs:122; ports derived), and from `paste` after `src.derive` (copy.rs:161). A save
+or clip this build wrote is never touched. Lines: those passing `check_line` before the drop and failing after it go to
+the old-cycles mend as extra lines (`mend_old_cycles` mend.rs:60 takes them beside its own): `mend_cycles` lays the
+crossovers the router picks (D1, built like their hosts, free, off the undo, as old cycles were), keeps a line only if
+it then passes, else rolls it back and it stops (`mend.stopped`). **It lays crossovers** because line 2 changed track
+with none at 3-4 nodes: `on_track` routes on existing track only and would leave it broken (finding 4), and her rule is
+crossovers from the router; the mend is the one load path that already does that. New `load_stopped_links()` lists the
+stopped ones (`load_stopped` keeps NoWayBack only) for a load notice. `reroute_against_ways` goes back to master
+(finding 5). Pasted lines need nothing: paste is an edit (R33).
+
+**3. Keep / take out (tree t6111).** Keep: `auto_rank`/`connector` 3+ rule, `port_ranks`, `order_by_pos`,
+`nearest_pairs`' `pair_by_pos` (count test fixed), `through`'s rank scan gone (now safe: I6 plus the drop), the doc
+edits, the trackflip, conns_tests and t4772 changes. Take out: `drop_cross_pairs`' `is_same_count_cross` test, the drop
+in `world/load.rs` `reload_with` and `TrackWorld::dropped_cross_nodes` (world.rs), the widened `reroute_against_ways`.
+
+**4. Tests.** (a) Her save moves beside `T-007-real-nyc.save` (`trainworld/T-6111-helsinki-day105.save`, test-scenes
+row, finding 7); the test runs unignored if one load takes under about 20 s in the normal suite, else stays ignored and
+the report says so. It asserts: 449 drops at least one pair; each dropped pair was in the decoded save's
+`off_track_pairs`; no same-count lead; lines named 2, 4 and 17 not broken; `load_stopped_links` empty (else stop and
+report the printout); no I1/I2/I5 break; its own save reloaded drops nothing. (b) T-6081 shape with two side-by-side
+doubles (`t6081_loose_quad_setup`'s scene, doubles for the quad): a double drawn into the middle window, saved, loaded at
+this level and with `set_load_level(TRACK_FOR_TRACK_LEVEL - 1)`: `conns_at(far)` unchanged, no I6. (c) Old clip:
+trackflip `scene()`, the full X stored at X with `net.set_conns` (an old build's pairs, not an edit), clipped, pasted at
+the old level: rank pairs only, no I6. (d) t5531 NYC and Tallinn, t6098 Bastioni: 0 breaks, nothing stopped.
+
+**5. Production files.** `trainworld/sim/src/track/net/conns.rs#off_track_pairs#drop_cross_pairs#nearest_pairs`,
+`save/decode.rs#decode_at`, `net.rs` + `net/store.rs` (`conns_old`), `save.rs#TRACK_FOR_TRACK_LEVEL` +
+`trainworld/sim/save-levels/T-6111.level`, `wasm/saves.rs#load#reroute_against_ways#load_stopped_links`,
+`wasm/mend.rs#mend_old_cycles`, `wasm/copy.rs#paste`, `invariants.rs#after`, `world.rs` + `world/load.rs#reload_with`
+(revert), `trainworld/app/src/workers/clockMain.ts`, `app/src/ui/ToolNotes.tsx`, `app/src/i18n/messages/en.json` +
+`context.json`. **Estimate:** about 110 min from its tree (55 code, 20 tests, 35 runs). If I6 fires in an existing test,
+it stops at the first and reports: about 45 more.
+
+**6. What the player will see (adds to the plan's).** On an old save, a line that used a hidden link gets the
+crossovers it needs laid as it loads, free and built; one that can't stops and is named in a notice after loading.
+Draft string (new key `toolNotes.linkLoadNotice`): "Some lines changed track where no crossover was built. The game
+couldn't add one, so they stopped running. Add a crossover to fix." Pairs drawn at a loose node keep after a reload,
+and an old copied clip pastes without hidden links.
+
+VERDICT: simplest. One predicate in conns.rs, one check (I6) at the point every write lands, and a level-gated drop
+shared by load and paste whose broken lines go through the existing old-cycles mend; no second ranking.
+
 **Call before build (12-10, orchestrator 20, from notes/T-6111-check2.md item 5):** step 2's `drop_cross_pairs` runs
 after node ports are derived, never between `decode_at` and `TrackWorld::loaded`: on every save at body level 8 or
 more, ports keep `side = 0` until `derive_node` runs inside `TrackWorld::loaded` -> `reload_with`. Call it from the

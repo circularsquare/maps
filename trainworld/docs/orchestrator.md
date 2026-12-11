@@ -138,6 +138,7 @@ Sections of `docs/orchestrator-ref.md`'s "Trainworld orchestrator only", read at
 ### Your own cycling
 
 - **Successors and watchdog** follow `PLACE` and `APP_ACCOUNT` in `tools/ops/next_orchestrator.py` (the questions tab too).
+- **Check on the successor an hour in** (her 12-11: "chekc in with them an hour after they start and if they are stalled on some workflow thing, try to help them clear it ... it might just be ... a wrong command that they're using differently from normal orchestrators"): when you hand over, start a one-hour background timer; when it ends, read the successor's `handoff.py status --wake` and its last messages, and if a routine step is stuck, SendMessage it the form that works (from `notes/launches.jsonl` or the docs). "Stalled" is broad (her 12-11: "like if they're not advancing quickly, or like only running one task at a time, even that is not good, we should ideally be doing a couple at a time"): fewer than two agents working, or no landing or start in the hour, counts; find what holds it and help clear it. Then finish winding down.
 
 Successor: if `list_sessions` shows a `standby: trainworld A` or `B` session (her messenger tab is never one),
 take A when there is one, else B (her 12-10), and SendMessage it by its session id "Please run /takeover trainworld now (Skill takeover, args trainworld)." Otherwise `venv\Scripts\python.exe
