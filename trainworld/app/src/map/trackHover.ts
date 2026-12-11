@@ -48,7 +48,8 @@ import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import type { ComponentChild } from "preact";
 import { chip, kids, elevationFact, factRow, lineBullet, lineBullets, speedFact, trackCountIcon, trainSpeedFact, wayArrow } from "./trackTagRows";
 import { stretchLoad, tripsLanded } from "./stretchLoad";
-import { crowdColour, profitColour, rgbf } from "../game/palette";
+import { crowdColour, profitColour } from "../game/palette";
+import { directionRgb } from "./directionColour";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById, hallWaiting } from "../game/buildingView";
 import type { BuildingInput } from "../game/types";
@@ -388,23 +389,11 @@ function wayAt(ov: Overlay, edge: number, px: number, py: number): SVGSVGElement
   const label = idx >= 0 ? t("stopMarkers.platformTrack", { num: idx + 1, bound }) : t("trackInspector.oneTrack", { bound });
   const arrow = wayArrow(deg, dir === null, label);
   if (display.peek().trackColour === "direction") {
-    arrow.style.color = directionHeadingCss(pts[k + 3] - pts[k], pts[k + 4] - pts[k + 1], dir);
+    // T-6135, T-6152: the arrow takes the colour the map draws this track in, pale too while its way is automatic
+    const c = directionRgb(shadeColours(), pts[k + 3] - pts[k], pts[k + 4] - pts[k + 1], dir === null ? 3 : dir === 0 ? 1 : 2, trackIsSet(e, one?.slot ?? 0));
+    arrow.style.color = `rgb(${c.map((v) => Math.round(v * 255)).join(", ")})`;
   }
   return arrow;
-}
-
-/** T-6135: CSS colour for a track's direction in the Direction view, matching `DIRECTION_GLSL` (`headingRgb`). */
-function directionHeadingCss(dx: number, dy: number, dir: 0 | 1 | null): string {
-  const s = shadeColours();
-  if (dir === null) return s.dirBoth;
-  const vx = dir === 1 ? -dx : dx, vy = dir === 1 ? -dy : dy;
-  const cols = [s.dirEast, s.dirNorth, s.dirWest, s.dirSouth];
-  const raw = Math.atan2(-vy, vx) / (2 * Math.PI);
-  const a = (((raw % 1) + 1) % 1) * 4;
-  const q = Math.floor(a), f = a - q;
-  const c0 = rgbf(cols[q & 3]), c1 = rgbf(cols[(q + 1) & 3]);
-  const ch = (i: number) => Math.round((c0[i] + (c1[i] - c0[i]) * f) * 255);
-  return `rgb(${ch(0)}, ${ch(1)}, ${ch(2)})`;
 }
 
 /** T-1907: the riders per day of every line on an edge, each on its stretch there, as a tag row;

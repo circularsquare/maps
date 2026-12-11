@@ -17,6 +17,7 @@ import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, TRAM_WIDTH } from "./rendererShaders";
+import { headingTable } from "./directionColour";
 import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
@@ -169,7 +170,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform3fv(u.u_track, TRACK_RGB);
   gl.uniform3fv(u.u_bad, BAD_RGB);
   const shades = shadeColours();
-  gl.uniform3fv(u.u_heading, headingColoursOf(shades));
+  gl.uniform3fv(u.u_heading, headingTable(shades));
   gl.uniform3fv(u.u_sel, rgbf(shades.mapInk));
   gl.uniform3fv(u.u_casing_rgb, rgbf(shades.casing));
   // T-819, T-1284, T-1549, T-1663: red dashes either side, outside the casing, of a line on full
@@ -435,25 +436,12 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
   if (rnd.preview) rnd.oneWayGhost.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, c.lanes.share * c.G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(rnd, c, 0) });
 }
 
-const headingByShade = new WeakMap<typeof SHADES.light, Float32Array>();
-function headingColoursOf(shades: typeof SHADES.light): Float32Array {
-  let a = headingByShade.get(shades);
-  if (!a) {
-    a = new Float32Array([
-      ...rgbf(shades.dirEast), ...rgbf(shades.dirNorth), ...rgbf(shades.dirWest),
-      ...rgbf(shades.dirSouth), ...rgbf(shades.dirBoth),
-    ]);
-    headingByShade.set(shades, a);
-  }
-  return a;
-}
-
 function trackChevronStyle(rnd: NetworkRenderer, c: Ctx3, mode: 0 | 1 | 2 | 3 | 4) {
   const isLight = c.shades === SHADES.light;
   return {
     mode,
     levelColours: rnd.levelColours,
-    headingColours: headingColoursOf(c.shades),
+    headingColours: headingTable(c.shades),
     casingRgb: rgbf(c.shades.casing),
     profitTex: rnd.profitTex,
     profitN: rnd.profitN,

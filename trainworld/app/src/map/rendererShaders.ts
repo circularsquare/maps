@@ -18,6 +18,7 @@ import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
 import { LINE_K, TRACK_K } from "./strokeWidth";
+import { DIRECTION_GLSL } from "./directionColour";
 
 /** T-2926: tram track and the lines over it as a share of a rail line's width; a tram stop's dot as a share of a station's */
 export const TRAM_WIDTH = 0.75;
@@ -95,19 +96,6 @@ const SEL_GLSL = `bool selectedLine(int c) {
   return false;
 }`;
 
-/** T-6137: Direction-view continuous heading colour (local x east, local y south: 0 east, 1 north, 2 west, 3 south;
- * automatic tracks paler toward `pale`). */
-export const DIRECTION_GLSL = `vec3 headingRgb(vec2 d) {
-  float a = dot(d, d) > 0.0 ? fract(atan(-d.y, d.x) / 6.28318530718) * 4.0 : 0.0;
-  int q = int(floor(a));
-  return mix(u_heading[q & 3], u_heading[(q + 1) & 3], a - float(q));
-}
-vec3 directionRgb(int look, vec2 d, vec3 pale) {
-  int way = look & 3;
-  vec3 c = way == 3 ? u_heading[4] : headingRgb(way == 2 ? -d : d);
-  return (look & 4) != 0 ? c : mix(c, pale, 0.45);
-}`;
-
 export const STROKE_VS = `#version 300 es
 precision highp float;
 precision highp int;
@@ -138,7 +126,6 @@ uniform int u_lane_mode;     // 0 one stroke, 1 the band under both tracks, 2 th
 uniform float u_dim;        // line strokes other than the selected line's: share of full strength (T-233)
 uniform vec2 u_mute;        // T-2058 prototype: those strokes' width share (0 as built) and colour mixed to the casing's
 uniform int u_paint;          // 0 none, 1 level, 2 speed, 3 profit (u_profit per edge id), 4 direction
-uniform vec3 u_heading[5];    // east, north, west, south, two-way
 uniform highp sampler2D u_profit;
 uniform int u_profit_n;
 uniform vec3 u_level_colours[${2 * LEVEL_MAX + 1}];   // T-3691: from +5 down to -5

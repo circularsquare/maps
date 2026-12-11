@@ -416,14 +416,16 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
     line strokes, coloured by each track's local heading blended smoothly along curves (per-vertex tangents interpolated
     across each segment, as in Level view): red east, purple north, blue west, yellow south (`dirEast` #d64545/#ec6b6b,
     `dirNorth` #8e44c6/#b583e8, `dirWest` #3f7fd4/#6aa2ea, `dirSouth` #d9a520/#edc54c in `game/shadeTable.ts`), and grey
-    (`dirBoth` #b6b6b6/#d6d6d6) on two-way track.
-    Automatic tracks (R55) are drawn paler (mixed 45% toward the casing colour) than player-set tracks. Every track
+    (`dirBoth` #b6b6b6/#d6d6d6) on two-way track. Between two headings the colour turns the short way round the hue
+    wheel (HSV, T-6152), so southwest is green rather than the grey a straight blue-yellow mix gives.
+    Automatic tracks (R55) are drawn paler (mixed 33.75% toward the casing colour, T-6152) than player-set tracks. The
+    strokes, chevrons and hover arrow all take this colour from `map/directionColour.ts`. Every track
     shows its own colour at every zoom: zoomed out, while a double's two tracks touch and are drawn as one stroke
     (until about zoom 15.1 in New York), that stroke is split lengthwise, each half its own track's colour (Anita 12-11:
     "red beside blue. itll read as purple but thats okay"). Every track also gets contrasting chevrons (darker in light
     theme, lighter in dark theme; outward `< >` on two-way track), from zoom 13 on single track and once parallel tracks
     are drawn apart (4 m on screen wider than one track) on double and wider track. The track hover colours its
-    direction arrow by the track's heading (grey for two-way), adds whether the direction is automatic or set manually
+    direction arrow as the map draws that track (grey for two-way, pale while automatic), adds whether the direction is automatic or set manually
     (omitted on 2+ track zoomed out where tracks share one stroke), and with the Select tool or no tool lists the
     direction clicks (`map/directionClicks.ts`, `game/blueprintPick.ts` `directTracks` [T-6135]): right-click flips a
     one-way track, shift-click makes it two-way, either click on a two-way track sets the way its one-way neighbours

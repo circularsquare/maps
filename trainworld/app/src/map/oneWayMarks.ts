@@ -12,7 +12,8 @@ import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, RIBBON_PULL_GLSL } from "./bandC
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { PROFIT_STOPS, SPEED_STOPS } from "../game/palette";
 import { LEVEL_MAX } from "../game/types";
-import { DIRECTION_GLSL, rampBlend, TEX_W } from "./rendererShaders";
+import { rampBlend, TEX_W } from "./rendererShaders";
+import { DIRECTION_GLSL } from "./directionColour";
 
 /** A run of one-way track whose marks all sit nearer a stop than this, ground metres, gets one mark that ignores stop clearance. */
 const LONE_CLEAR_M = 100;
@@ -400,7 +401,6 @@ uniform int u_sel;           // the line kept at full strength while others are 
 uniform vec3 u_rgb;          // loop chevrons' colour
 uniform int u_mode;          // track colour mode: 0 bare/blueprint, 1 level, 2 speed, 3 profit, 4 direction
 uniform vec3 u_level_colours[${2 * LEVEL_MAX + 1}];
-uniform vec3 u_heading[5];   // east, north, west, south, two-way
 uniform vec3 u_casing_rgb;
 uniform highp sampler2D u_profit;
 uniform int u_profit_n;
