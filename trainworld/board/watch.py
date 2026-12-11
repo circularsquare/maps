@@ -3,6 +3,7 @@
     python trainworld/board/watch.py tick         # one timed pass; serve.py runs this every minute
     python trainworld/board/watch.py pending      # her pending actions, one JSON line each
     python trainworld/board/watch.py idle         # the hourly idle line once, or "busy"
+    python trainworld/board/watch.py upnext       # the hourly Up next line once, or "ok"
     python trainworld/board/watch.py shared       # the "missing:" lines since the last listing, and a new listing
     python trainworld/board/watch.py handled <id> [<id> ...] --by <orchestrator> [--note "..."]
 
@@ -14,7 +15,7 @@ look is next due, told sets, busy/disk memory, last idle line, and when the tick
 each new line as `[watch, automatic] <line>` through `tools/inbox.py` to its owner:
 - task lines (quiet, clash, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
 - machine lines (disk, missing, busy): trainworld first, world-data as fallback (disk and missing with backlog; busy without);
-- trainworld's own (idle, park): trainworld only, without backlog.
+- trainworld's own (idle, upnext, park): trainworld only, without backlog.
 
 Looks and cadences:
 - disk: free space under 30 GB / 10 GB / back to fine (every 5 minutes; tools/ops/disk.py), chiming for Anita as it falls;
@@ -25,6 +26,7 @@ Looks and cadences:
 - missing: a shared place (data/ folder, notes/, TASKS.md) lost SHARED_MIN or vanished since the last listing (every 15 minutes
   and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
 - idle: fewer than tasks.TARGET_AGENTS running (floor every 5 minutes, repeat hourly);
+- upnext: fewer than tasks.UPNEXT_MIN ready tasks queued, at any agent count (every 5 minutes, repeat hourly);
 - park: `checks/agent-tree.mjs park` once an hour, messaging only when a tree was parked.
 """
 import argparse
@@ -71,11 +73,12 @@ def _task_ids(raw):
 
 HEAD =re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 IDLE_EVERY = 3600
+UPNEXT_EVERY = 3600
 QUIET_EVERY = 300
 DISK_EVERY = 300
 PARK_EVERY = 3600   # idle trees lose their Rust build folder, checked this often
 BUSY_AT, BUSY_FOR, BUSY_EVERY, BUSY_POLL = 12, 1200, 3600, 60
-FLOOR_EVERY = 300   # the idle line is looked at this often as well as hourly
+FLOOR_EVERY = 300   # idle and upnext are looked at this often as well as hourly
 
 
 def idle_line():
@@ -91,6 +94,15 @@ def idle_line():
     parts = refill_candidates(r, upnext, others)
     picked, launch = next_launch(r, upnext, parts[3], heads=parts[0])
     return f"{head}{cores}; {launch}{refill_line(r, upnext, others, skip={picked} if picked else (), parts=parts)}"
+
+
+def upnext_line():
+    """The Up next nudge while fewer than tasks.UPNEXT_MIN ready tasks are queued, at any agent count, else None."""
+    r = tasks.Root(str(tw()))
+    _, upnext, others, _ = tasks.start_candidates(r)
+    if len(upnext) >= tasks.UPNEXT_MIN:
+        return None
+    return refill_line(r, upnext, others).removeprefix("; ")
 
 
 def next_launch(r, upnext, planned=(), heads=None):
@@ -487,16 +499,19 @@ def tick(now=None):
         for l in shared_check():
             send(l, ("main", "world"))
 
-    if now >= due.setdefault("idle", now + IDLE_EVERY) or now >= due.get("floor", 0.0):
-        if now >= due["idle"]:
-            state["last_idle"] = None
-            due["idle"] = now + IDLE_EVERY
-        l = idle_line()
-        # Only store last_idle and advance the floor when delivered (or nothing to say), so a new session gets it on its first tick.
-        if not l or l == state.get("last_idle") or send(l, ("main",), backlog=False):
-            due["floor"] = now + FLOOR_EVERY
-            if l:
-                state["last_idle"] = l
+    for key, poll_key, last_key, every, fn in (
+        ("idle", "floor", "last_idle", IDLE_EVERY, idle_line),
+        ("upnext", "upnext_poll", "last_upnext", UPNEXT_EVERY, upnext_line),
+    ):
+        if now >= due.setdefault(key, now + every) or now >= due.get(poll_key, 0.0):
+            if now >= due[key]:
+                state[last_key] = None
+                due[key] = now + every
+            l = fn()
+            # Only store last_* and advance the poll when delivered (or nothing to say), so a new session gets it on its first tick.
+            if not l or l == state.get(last_key) or send(l, ("main",), backlog=False):
+                due[poll_key] = now + FLOOR_EVERY
+                state[last_key] = l
 
     _save_state(path, state)
     return state
@@ -504,7 +519,7 @@ def tick(now=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", nargs="?", default="tick", choices=["tick", "pending", "handled", "idle", "shared"])
+    ap.add_argument("cmd", nargs="?", default="tick", choices=["tick", "pending", "handled", "idle", "upnext", "shared"])
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--by", help="who handled them (the orchestrator's name)")
     ap.add_argument("--note", default="", help="what was done, a few words")
@@ -516,6 +531,8 @@ def main():
         tick()
     elif a.cmd == "idle":
         print(idle_line() or "busy")
+    elif a.cmd == "upnext":
+        print(upnext_line() or "ok")
     elif a.cmd == "shared":
         for l in shared_check():
             print(l)

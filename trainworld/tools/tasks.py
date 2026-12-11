@@ -90,7 +90,7 @@ PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commi
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
 # The agent count (her 12-06, "1-7"): the board watch's idle line asks for another agent while fewer than TARGET_AGENTS
 # run. Up next keeps UPNEXT_MIN startable tasks. These are the only copy; docs/orchestrator.md "Current settings" names them.
-TARGET_AGENTS, MAX_AGENTS, UPNEXT_MIN = 3, 7, 5
+TARGET_AGENTS, MAX_AGENTS, UPNEXT_MIN = 3, 7, 2
 REASON_MIN_CHARS = 5
 # The retry circuit-breaker (T-5502, Anita 12-05): a launch for a task or tree that already had RETRY_RUNS runs needs
 # --diagnosis (the premise the failed runs assumed, the observation that tested it, what changed); it then tells the orchestrator to notify Anita, and is not held for her answer.

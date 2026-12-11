@@ -138,14 +138,15 @@ class IdleTest(unittest.TestCase):
             json.dumps({"agents": [{"name": "a", "task": ""}], "upnext": ["T-5486"]}), encoding="utf-8")
 
         with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)):
-            line = watch.idle_line()
-            self.assertIn(
-                "start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first; --files from its plan): "
-                "tasks.py launch t5875 --task T-5875 --tree t5875",
-                line,
-            )
-            self.assertNotIn("--files trainworld/", line)
-            self.assertTrue(line.endswith("; add T-5900 (tasks.py upnext add)"), line)
+            with mock.patch.object(watch.tasks, "UPNEXT_MIN", 3):
+                line = watch.idle_line()
+                self.assertIn(
+                    "start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first; --files from its plan): "
+                    "tasks.py launch t5875 --task T-5875 --tree t5875",
+                    line,
+                )
+                self.assertNotIn("--files trainworld/", line)
+                self.assertTrue(line.endswith("; add T-5900 (tasks.py upnext add)"), line)
 
             # When Up next is already at UPNEXT_MIN and the only add suggestion is picked for start, no bare refill tail shows.
             with mock.patch.object(watch.tasks, "UPNEXT_MIN", 1):
@@ -178,6 +179,28 @@ class IdleTest(unittest.TestCase):
             self.assertIn("start T-6101", line)
             self.assertNotIn("T-5861", line)
             self.assertNotIn("T-5877", line)
+
+    def test_upnext_line_alerts_below_min_at_any_agent_count(self):
+        root = testroot.make(self)
+        (root / "TASKS.md").write_text(
+            "# Tasks\n\n"
+            "- T-1 [P2] {L:x} First. Open.\n"
+            "- T-2 [P2] {L:x} Second. Open.\n"
+            "- T-3 [P2] {L:x} Third. Open.\n",
+            encoding="utf-8",
+        )
+        (root / "notes" / "T-1-plan.md").write_text("Change trainworld/board/watch.py.\nVERDICT: simplest\n", encoding="utf-8")
+        (root / "notes" / "T-2-plan.md").write_text("Change trainworld/tools/tasks.py.\nVERDICT: simplest\n", encoding="utf-8")
+        busy_agents = [{"name": f"a{i}", "task": ""} for i in range(watch.tasks.TARGET_AGENTS)]
+        (root / "notes" / "board-live.json").write_text(json.dumps({"agents": busy_agents, "upnext": ["T-1"]}), encoding="utf-8")
+
+        self.assertEqual(watch.tasks.UPNEXT_MIN, 2)
+        self.assertIsNone(watch.idle_line())
+        line = watch.upnext_line()
+        self.assertEqual(line, "Up next has 1 startable (keep 2); add T-2 (tasks.py upnext add); plan needed: T-3")
+
+        (root / "notes" / "board-live.json").write_text(json.dumps({"agents": busy_agents, "upnext": ["T-1", "T-2"]}), encoding="utf-8")
+        self.assertIsNone(watch.upnext_line())
 
 
 class ClashAndTickTest(unittest.TestCase):
@@ -226,7 +249,8 @@ class ClashAndTickTest(unittest.TestCase):
                 mock.patch.object(watch, "shared_check", return_value=[]) as sh_mock, \
                 mock.patch.object(watch, "disk_check", return_value=None) as dk_mock, \
                 mock.patch.object(watch, "busy_line", return_value=None), \
-                mock.patch.object(watch, "idle_line", return_value="idle: running 1 agents"):
+                mock.patch.object(watch, "idle_line", return_value="idle: running 1 agents"), \
+                mock.patch.object(watch, "upnext_line", return_value=None):
             watch.tick(now=1000.0)
 
         self.assertEqual(sent, [
@@ -247,7 +271,8 @@ class ClashAndTickTest(unittest.TestCase):
                 mock.patch.object(watch, "shared_check", side_effect=AssertionError("shared not due")), \
                 mock.patch.object(watch, "disk_check", side_effect=AssertionError("disk not due")), \
                 mock.patch.object(watch, "busy_line", return_value=None), \
-                mock.patch.object(watch, "idle_line", side_effect=AssertionError("idle not due")):
+                mock.patch.object(watch, "idle_line", side_effect=AssertionError("idle not due")), \
+                mock.patch.object(watch, "upnext_line", side_effect=AssertionError("upnext not due")):
             watch.tick(now=1060.0)
         self.assertEqual(sent, [])
         self.assertEqual(q_mock.call_count, 1)
@@ -264,7 +289,8 @@ class ClashAndTickTest(unittest.TestCase):
                 mock.patch.object(watch, "shared_check", return_value=[]), \
                 mock.patch.object(watch, "disk_check", return_value=None), \
                 mock.patch.object(watch, "busy_line", return_value=None), \
-                mock.patch.object(watch, "idle_line", return_value="idle: need agents"):
+                mock.patch.object(watch, "idle_line", return_value="idle: need agents"), \
+                mock.patch.object(watch, "upnext_line", return_value=None):
             watch.tick(now=2000.0)
             self.assertEqual(send_mock.call_count, 1)
             saved = json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8"))
@@ -276,6 +302,50 @@ class ClashAndTickTest(unittest.TestCase):
             self.assertEqual(send_mock.call_count, 2)
             saved = json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8"))
             self.assertEqual(saved["last_idle"], "idle: need agents")
+
+    def test_tick_upnext_alert_repeats_hourly_retries_on_drop_and_resets_when_refilled(self):
+        root = testroot.make(self)
+        sent = []
+
+        def fake_send(text, tw=None, roles=(), backlog=True):
+            sent.append((text, roles, backlog))
+            return roles[0]
+
+        with mock.patch.object(watch, "quiet_lines", return_value=[]), \
+                mock.patch.object(watch, "clash_lines", return_value=[]), \
+                mock.patch.object(watch, "land_lines", return_value=[]), \
+                mock.patch.object(watch, "shared_check", return_value=[]), \
+                mock.patch.object(watch, "disk_check", return_value=None), \
+                mock.patch.object(watch, "busy_line", return_value=None), \
+                mock.patch.object(watch, "idle_line", return_value=None), \
+                mock.patch.object(watch, "upnext_line", return_value="Up next has 1 startable (keep 2)") as up_mock:
+            # Dropped send (no live session): retries on next tick.
+            with mock.patch.object(watch.inbox, "send", return_value=None):
+                watch.tick(now=1000.0)
+            self.assertIsNone(json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8")).get("last_upnext"))
+
+            # Delivered on next tick.
+            with mock.patch.object(watch.inbox, "send", side_effect=fake_send):
+                watch.tick(now=1060.0)
+                self.assertEqual(sent, [("[watch, automatic] Up next has 1 startable (keep 2)", ("main",), False)])
+
+                # 5 min later, same line: suppressed.
+                sent.clear()
+                watch.tick(now=1060.0 + watch.FLOOR_EVERY)
+                self.assertEqual(sent, [])
+
+                # 1 hour after initial tick: repeats hourly.
+                watch.tick(now=1000.0 + watch.UPNEXT_EVERY)
+                self.assertEqual(sent, [("[watch, automatic] Up next has 1 startable (keep 2)", ("main",), False)])
+
+                # Recovers to >= UPNEXT_MIN, then drops again 5 min later: alerts immediately.
+                sent.clear()
+                up_mock.return_value = None
+                watch.tick(now=1000.0 + watch.UPNEXT_EVERY + watch.FLOOR_EVERY)
+                self.assertEqual(sent, [])
+                up_mock.return_value = "Up next has 1 startable (keep 2)"
+                watch.tick(now=1000.0 + watch.UPNEXT_EVERY + 2 * watch.FLOOR_EVERY)
+                self.assertEqual(sent, [("[watch, automatic] Up next has 1 startable (keep 2)", ("main",), False)])
 
 
 if __name__ == "__main__":
