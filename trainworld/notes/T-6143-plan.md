@@ -17,6 +17,9 @@ carry smooth per-vertex heading tangents in `band[0..3]` (`trackStrokes.ts#Strok
 reads only slots 4..5 on track), and its per-track colours and chevrons are gated by `LANE_APART_PX`. So: delete only
 the centre-offset slots (4..5) of track `band`, keep the tangent slots and `fillMerged`'s start/end handling, and switch
 T-6137's gate to `bareApart` as this plan already says. Re-read those readers on master before editing.
+**Her 12-11 answer on ask a-23, in scope here:** "direction view zoomed out: split lengthwise, red beside blue. itll read
+as purple but thats okay". In the Direction view, a double drawn as one stroke (before `bareApart`) colours each half by
+its own track's heading, the same colours as when drawn apart; no grey for a double whose tracks run opposite ways.
 
 ## Simplest model and invariant
 - **Invariant (track-rules R38, rewritten): a piece of n tracks is drawn exactly as n single tracks would be, each at its

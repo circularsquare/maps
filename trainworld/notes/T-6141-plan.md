@@ -1,5 +1,10 @@
 # T-6141 plan: the unusable badge marks only track no move uses (crossovers and two-way track lose it)
 
+**Call mid-build (orchestrator 8, 12-11, after her question on ack a-26):** a train reversing over a crossover uses it, so a
+stub turn (reverse) that starts or ends on an end counts as a move for the badge test. A crossover set one way in the
+direction trains reverse over it (a terminus turn-back) gets no badge; one no train can use even by reversing keeps it.
+Add a test for each. The stop rule's count on her save may then drop below 5: report the new count and which went.
+
 Written 12-11 against master f9da30c69, from the diagnosis in notes/T-6141.md (tree t6141). Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was built or run except a read of the
 diagnosis probe's output (`artifacts/trainworld/scratch/t6141/converge-29037-11406.tsv`, master's moves per badged node).

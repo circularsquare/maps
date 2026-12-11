@@ -40,10 +40,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The census now covers all Cambodia: new districts folded into COD-AB's 2018 ones by commune. Five rows moving over 10% (sip prs ruk bnl khs) have a plan edit and rebuild jobs in notes, waiting for the queue.
   - Goal: The five rows shipped on census totals (3.46M to 3.44M people in them).
   - Other: notes/T-1738.md 15; notes/T-2107.md
-- T-2297 [P3] {L:census-totals} {after:the rebuild queue} Russia's rows rebuilt on the 2021 census
-  - Context: Config RU is ready (2021 census by settlement summed into OSM municipal units). GHS-POP puts Perm city's people on Permsky district (city 0.10x the census). 61 rows move over 10%. You said yes 11-29; t2297-ru-plan and t2297-ru are in the queue, ready.
-  - Goal: Perm at about 1.03M people (about 140k now) and the other 60 rows at their census figures on 8800.
-  - Other: notes/T-2297.md
 - T-3747 [P3] {L:jobs-places} {after:the rebuild queue} Brazil rebuild for RAIS jobs
   - Context: The RAIS jobs hook is in brazil.py: formal jobs at CNEFE addresses, public and outsourcing jobs over the municipio, the rest by the proxy up to PNAD's people at work. Checked on 10 rows; packs unchanged until the rebuild.
   - Goal: The 177 rows rebuilt (job t3747-br in notes/T-3747.md, about 8 h) and shipped.
@@ -318,10 +314,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Altamira, Itaituba, Sharurah and Dawid Kruiper (118,000-145,000 people each) are dead space in countries built before reach_from_people.
   - Goal: Those four towns in the game, each in a zone, at their countries' next replan.
   - Other: notes/T-2897.md
-- T-3033 [P2] {L:region-redraws} {after:the rebuild queue, running its waves now} Dagestan's split rows and exclaves rebuilt
-  - Context: Russia's part; the other countries are T-6050 to T-6055 (her 12-10). Sosnovy Bor goes to St Petersburg, Khasavyurt city to its district zone, Dagestan's tiny exclaves to the zone around them. Waves krb, urb, boy, jac; mak; khy, sai queued, then Russia's one join in T-2297's census rebuild.
-  - Goal: The Dagestan rows and spb shipped with no exclave left, Russia joined once.
-  - Other: plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json; Plan: notes/T-3033-absorb-plan.md (Dagestan exclaves), check Plan: notes/T-3033-absorb-check.md
 - T-3514 [P3] {L:trams} {after:the rebuild queue} The rest of trams stage 3
   - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves plus junction helper and stop spacing.
   - Goal: Real network saves build tram lines as tram track, with a both-ways junction helper and stops about every N m along a new tram line, each if players want it.
@@ -629,16 +621,24 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6135 [P2] {L:track-rework} Set a track's direction from the Direction view
   - Context: Landing 2 of notes/T-6069-plan.md (her 12-10 ask): right click flips a track, shift click makes it two-way, on a two-way track either sets the way its one-way neighbours agree on, shift right click sets it automatic. Adds Network::agreed_way and track rule R65. About 80 min, Neon. Also: T-6137's game run saw a track picture right click not reverse a one-way track (Shift-click worked); check it.
   - Goal: In the Direction view, one click sets or flips a track's direction
-  - Other: Plan: notes/T-6069-plan.md (landing 2; check notes/T-6069-check.md)
+  - Other: Plan: notes/T-6069-plan.md (landing 2; check notes/T-6069-check.md). Her 12-11 ask, folded in: "in direction view when we mouse over a track, the arrow that shows the direction that the track is pointing in should be colored according to direction"
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track
-- T-6141 [P1] {L:track-rework} Her Tallinn save loads with converging one-way track (taking, 2026-12-11, agent t6141)
-  - Context: Her 12-11 on 8800 (0a5fb3ce2): entering her Tallinn save she saw lots of converging one-way track, and stopped playtesting so the save isn't damaged. Her save is level 70, so T-6070 part 1's load step only stores ends as master did; the likelier load step is T-6080 B / T-6108's (old saves' direction votes stored once at load). Diagnose first.
+- T-6141 [P1] {L:track-rework} Her Tallinn save loads with converging one-way track (taking, 2026-12-11, agent t6141b)
+  - Context: The fix: badge a node's end only when no move through it starts or ends there (notes/T-6141-plan.md)
   - Goal: Her Tallinn save loads with each track's direction as it ran before tonight's landings
-- T-6143 [P1] {L:track-rework} Tracks stay at their world position at every zoom
+- T-6143 [P1] {L:track-rework} Tracks stay at their world position at every zoom (taking, 2026-12-11, agent t6143)
   - Context: Her 12-11: 'i really never want a track's spot to change position in world space. currently they're like sliding along the map as we zoom in to spread out.' T-6116 parts tracks on a pixel growth curve (TRACK_SPREAD_PX); LANE_APART_PX gates T-6069 and T-6137. Needs a plan covering lines, trains and picking.
   - Goal: Every drawn track, line ribbon, train and pick point sits at the track's real position at every zoom
+- T-6144 [P2] {L:track-rework} Clicking a passed platform adds a stop
+  - Context: Her 12-11 quad loop (Line 51, Tallinn): she wants four stops at each middle quad station, one per platform. On exact lines, clicking another platform of a station the line stops at moves that stop: an unplanned divergence. Fix: if the route passes that platform that way without stopping, add a stop. About 45-60 min. Ack a-27.
+  - Goal: A line can stop at a station once per platform its route passes
+  - Other: notes/quadloop-2026-12-11.md
+- T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm
+  - Context: Her 12-11 I3 banner on 8800 (Tallinn, Moigu): moving both stops to a quad's other pair laid crossovers that split a curved piece; rounding the split to the 1 mm grid and refitting moved a rail 1.4 cm. 8800 only. Same family as T-6111. Likely paths.rs split_plan_in, keep_radii; geom.rs fit_capped, quant. Needs her save first.
+  - Goal: Splitting a curved piece moves no placed rail more than 1 cm
+  - Other: notes/quadloop-2026-12-11.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -792,7 +792,7 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
-- T-6033 [P3] {L:region-redraws} {after:T-3033} Tiny exclaves join the zone around them everywhere
+- T-6033 [P3] {L:region-redraws} Tiny exclaves join the zone around them everywhere
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
