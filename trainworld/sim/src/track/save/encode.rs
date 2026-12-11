@@ -9,7 +9,7 @@ use super::super::params::*;
 use super::{
     daily_saveable, ease_valid, edge_kind_bits, face_saveable, file_tracks, keyed_piece, one_way_default, plat_slot,
     push_valid, put_place, put_slot, W, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, MAGIC, MAGIC_TWT5, MAGIC_TWT6,
-    MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, SET_BIT, SET_BODY_LEVEL,
+    MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, SET_BIT, SET_BODY_LEVEL, WAYS_BODY_LEVEL,
 };
 
 enum OutPlace {
@@ -73,6 +73,12 @@ pub(crate) fn encode_level7(net: &Network) -> Vec<u8> {
 #[cfg(test)]
 pub(crate) fn encode_level9(net: &Network) -> Vec<u8> {
     encode_as(net, false, 9, &[])
+}
+
+/// T-6082: the network as body level 12 wrote it (doubles carry no set flag), for the tests of how such a save loads.
+#[cfg(test)]
+pub(crate) fn encode_level12(net: &Network) -> Vec<u8> {
+    encode_as(net, false, 12, &[])
 }
 
 fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> {
@@ -1440,8 +1446,8 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         w.i(node_id[d.b as usize] as i64 - a);
         prev_a = a;
         let recs = d.tracks.recs();
-        // (single track's way is its record's own, T-3094, and a double's is the running side's or its own: neither holds a set flag)
-        let player = |t: &TrackRec| t.set && recs.len() >= 3 && level as u64 >= SET_BODY_LEVEL;
+        // (single track's way is its record's own, T-3094; 2+ tracks carry SET_BIT from WAYS_BODY_LEVEL / SET_BODY_LEVEL)
+        let player = |t: &TrackRec| t.set && (recs.len() >= 3 && level as u64 >= SET_BODY_LEVEL || recs.len() == 2 && level as u64 >= WAYS_BODY_LEVEL);
         // (T-4727, T-4865, T-5091: a track's base offset, its varint's bit 4; 0 is stored on 2+ tracks where a shifted track sits on the centre line)
         let offset = |t: &TrackRec| t.off.filter(|&c| (c != 0 || recs.len() >= 2) && level as u64 >= OFFSET_BODY_LEVEL);
         let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned || ids && t.end != [0; 2] || player(t));

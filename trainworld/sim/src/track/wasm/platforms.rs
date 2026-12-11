@@ -61,9 +61,8 @@ fn buffer_side(net: &Network, s: u32) -> Option<u8> {
     (p.n == 1 && net.by_track(s) && net.side_places(s, p.side[0]).len() > 1).then_some(p.side[0])
 }
 
-/// T-5140: whether platform `place` of `by_track` station `s` can serve `side` (0 or 1) in Exact stops mode: either its
-/// track already carries `side`, or it is a flexible multi-track slot not manually locked one-way (`TrackRec::set` on
-/// 3+ tracks).
+/// T-5140, R55: whether platform `place` of `by_track` station `s` can serve `side` (0 or 1) in Exact stops mode:
+/// either its track already carries `side`, or it is an automatic multi-track slot (`!TrackRec::set` on 2+ tracks).
 fn place_flexible(net: &Network, s: u32, side: u8, place: u8) -> bool {
     let Some((e, slot, bit)) = net.place_track(s, side, place) else { return false };
     let recs = net.edge_recs[e as usize].recs();
@@ -72,7 +71,7 @@ fn place_flexible(net: &Network, s: u32, side: u8, place: u8) -> bool {
         return true;
     }
     let n = recs.len();
-    n >= 2 && !(n >= 3 && rec.set)
+    n >= 2 && !rec.set
 }
 
 /// T-5140: all platform places at `by_track` station `s` shown for `side` (0 or 1) on an exact line.
@@ -1174,7 +1173,6 @@ impl TrackApi {
             });
             let other_has_opp = ways_now.iter().enumerate().any(|(i, &w)| i != s as usize && w & opp_p != 0);
             let new_way = if opp_used || !other_has_opp { WAY_AB | WAY_BA } else { want_p };
-            let pin = net.voted_ways(p).is_some_and(|v| v[s as usize] & want_p == 0);
             let k = match pieces.iter().position(|x| x.0 == p) {
                 Some(k) => k,
                 None => {
@@ -1183,7 +1181,7 @@ impl TrackApi {
                     pieces.len() - 1
                 }
             };
-            pieces[k].1.tracks.set_slot_way_auto(s as usize, new_way, net.right_hand, pin);
+            pieces[k].1.tracks.set_slot_way(s as usize, new_way, net.right_hand);
         }
         if pieces.is_empty() {
             return vec![];

@@ -399,7 +399,7 @@ fn t5140_flexible_2n_exact_buttons_and_occupied_hints() {
     assert_eq!(b.w.net.slot_ways(e4)[free_e], WAY_AB, "unoccupied east track starts Eastbound");
     assert_eq!(b.platform_stop(l2, sa, 1, key_e as u32), 0, "{}", b.issues());
     assert_eq!(b.w.net.slot_ways(e4)[free_e], WAY_BA, "unoccupied east slot flipped cleanly to Westbound");
-    assert!(!b.w.net.edge_recs[e4 as usize].recs()[free_e].set, "auto-flipped slot stays unassigned/flexible");
+    assert!(b.w.net.edge_recs[e4 as usize].recs()[free_e].set, "exact-flipped slot is marked set (R55)");
     assert_eq!(b.platform_stop(l2, sc, 0, key_w as u32), 0, "{}", b.issues());
     // Main corridor through interior station B flipped unoccupied west slot to Eastbound; one undo restores it
     let e_mid = b.w.net.anchor_of(sb).unwrap().0;
@@ -2896,4 +2896,70 @@ fn t6013_ring_start_station_move() {
     assert_eq!((last.pin, last.side, last.place), (Pin::Pinned, closing_before.side, Some(other_place)), "closing copy pinned at new place");
     assert_eq!(first.place, Some(other_place), "first copy refilled to leave from the same track");
     assert_ne!(first.side, last.side, "first copy holds leave side");
+}
+
+/// T-6082 (R55): reversing both tracks of a double marks them set, so Mid keeps both sides while an exact line is
+/// offered no opposite-direction circle on slot 0 (which was offered while automatic) and clicking the other track's
+/// circle leaves both tracks' ways unchanged.
+#[test]
+fn t6080_reversed_double_keeps_its_way() {
+    use crate::track::compile::WAY_AB;
+
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    assert_eq!(s.a.remove_line(s.line), 0, "{}", s.a.issues());
+    let orig = s.a.w.net.slot_ways(s.main);
+    assert_ne!(orig[0], orig[1], "double starts with opposite ways");
+
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Exact".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+
+    let k0 = s.a.w.net.edge_recs[s.main as usize].recs()[0].key;
+    let k1 = s.a.w.net.edge_recs[s.main as usize].recs()[1].key;
+    let mid_places = |api: &TrackApi, side: u8| -> Vec<u8> {
+        api.line_platforms(l)
+            .chunks_exact(7)
+            .filter(|c| c[0] as u32 == s.mid && c[1] as u8 == side)
+            .map(|c| c[4] as u8)
+            .collect()
+    };
+
+    // Before reversing, Mid offers the opposite circle on slot 0 of the automatic double.
+    let orig_opp0: u8 = if orig[0] == WAY_AB { 1 } else { 0 };
+    assert!(mid_places(&s.a, orig_opp0).contains(&k0), "automatic double offers opposite circle on slot 0");
+
+    // Reverse both tracks so Mid keeps a platform on each side and both tracks are set.
+    assert_eq!(s.a.set_tracks_way(&[s.main, s.main], &[0, 1], &[orig[1], orig[0]]), 0, "{}", s.a.issues());
+    assert!(s.a.w.net.edge_recs[s.main as usize].recs().iter().all(|r| r.set), "both reversed tracks are set");
+
+    let opp_of_slot0: u8 = if orig[1] == WAY_AB { 1 } else { 0 };
+    let offered = mid_places(&s.a, opp_of_slot0);
+    assert!(!offered.contains(&k0), "no opposite circle offered on reversed set slot 0: {offered:?}");
+    assert!(offered.contains(&k1), "circle offered on slot 1 carrying that direction: {offered:?}");
+
+    assert_eq!(s.a.platform_stop(l, s.mid, opp_of_slot0 as u32, k1 as u32), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.slot_ways(s.main), vec![orig[1], orig[0]], "swapped ways stay unchanged");
+    assert!(s.a.w.net.edge_recs[s.main as usize].recs().iter().all(|r| r.set), "both tracks stay set");
+}
+
+/// T-6082 (R55): an exact click flips an automatic double track and marks it set.
+#[test]
+fn t6080_exact_flip_sets_the_track() {
+    use crate::track::compile::WAY_AB;
+
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    assert_eq!(s.a.remove_line(s.line), 0, "{}", s.a.issues());
+    assert!(!s.a.w.net.edge_recs[s.main as usize].recs()[0].set, "starts automatic");
+    let orig0 = s.a.w.net.slot_ways(s.main)[0];
+    let want_side: u8 = if orig0 == WAY_AB { 1 } else { 0 };
+    let k0 = s.a.w.net.edge_recs[s.main as usize].recs()[0].key;
+
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Exact".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+    assert_eq!(s.a.platform_stop(l, s.mid, want_side as u32, k0 as u32), 0, "{}", s.a.issues());
+
+    let flipped = s.a.w.net.slot_ways(s.main)[0];
+    assert_ne!(flipped, orig0, "exact click flipped the automatic track");
+    assert!(s.a.w.net.edge_recs[s.main as usize].recs()[0].set, "exact flip marks the track set");
 }

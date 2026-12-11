@@ -154,12 +154,19 @@ impl Network {
         (tracks, way)
     }
 
-    /// T-4980: the way (`WAY_*`) track `slot` of 3+ piece `e` would run if released (Use automatic way, which releases
-    /// its traced run via `spread_ways`): its unit's vote, else the running side's default.
+    /// T-4980, T-6082: the way (`WAY_*`) track `slot` of piece `e` would run if released (Use automatic way, which
+    /// releases its traced run via `spread_ways`): on a double, the running side's default; on 3+, its unit's vote,
+    /// else the running side's default.
     pub fn auto_way_of(&self, e: u32, slot: usize) -> u8 {
         let t = &self.edge_recs[e as usize];
         let n = t.n() as usize;
-        if n < 3 || slot >= n {
+        if slot >= n {
+            return 0;
+        }
+        if n == 2 {
+            return super::compile::default_way(2, slot, self.right_hand);
+        }
+        if n < 3 {
             return self.slot_ways(e).get(slot).copied().unwrap_or(0);
         }
         let mut released = HashSet::from([(e, slot)]);

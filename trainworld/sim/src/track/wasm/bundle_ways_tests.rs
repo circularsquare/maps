@@ -120,9 +120,9 @@ fn t4775_a_set_track_keeps_its_way() {
 }
 
 /// Setting every track of the 4 leaves no track to take a way from connections: the piece's entry goes, as a load of the
-/// save would have it, and a double given a way of the running side's own keeps no set flag (it reads none).
+/// save would have it, and a double given a way holds the set flag (R55).
 #[test]
-fn t4775_setting_every_track_clears_the_entry_and_a_double_holds_no_flag() {
+fn t4775_setting_every_track_clears_the_entry_and_a_double_holds_the_flag() {
     for rh in [true, false] {
         let (mut a, [w, x, ..], q) = quad(rh);
         assert!(a.w.net.voted_ways(q).is_some());
@@ -136,12 +136,12 @@ fn t4775_setting_every_track_clears_the_entry_and_a_double_holds_no_flag() {
         assert_eq!(a.w.net.slot_ways(q), (0..4).map(|s| default_way(4, s, rh)).collect::<Vec<_>>());
         same_after_load(&a, rh, "every track set");
         let d = piece(&a, w, x);
-        assert_eq!(a.set_tracks_way(&[d, d], &[0, 1], &[default_way(2, 0, rh), default_way(2, 1, rh)]), 0, "{}", a.issues());
-        let before = a.save();
+        assert_eq!(a.set_tracks_way(&[d, d], &[0, 1], &[0, 0]), 0, "{}", a.issues());
         let own = default_way(2, 0, rh);
         assert_eq!(a.set_tracks_way(&[d], &[0], &[own]), 0, "{}", a.issues());
-        assert!(a.w.net.edge_recs[d as usize].recs().iter().all(|r| !r.set), "rh {rh}: a double holds no set flag");
-        assert_eq!(a.save(), before, "rh {rh}: a double given its running side's way saves as it was");
+        assert!(a.w.net.edge_recs[d as usize].recs()[0].set, "rh {rh}: a double holds the set flag");
+        assert!(!a.w.net.edge_recs[d as usize].recs()[1].set, "rh {rh}: the other track stays automatic");
+        same_after_load(&a, rh, "double with one set track");
     }
 }
 
@@ -254,8 +254,8 @@ fn t4980_one_platform_pick_on_voted_quad_reads_voted_way() {
     }
 }
 
-/// T-4980: `set_way_tracks` (Use automatic way) lists only set 3+ tracks whose way differs from what they would run if
-/// released (including multi-piece traced runs and ignoring echo from an automatic single linked only to the set track).
+/// T-4980, T-6082: `set_way_tracks` (Use automatic way) lists only set 2+ tracks whose way differs from what they would
+/// run if released (including multi-piece traced runs and ignoring echo from an automatic single linked only to the set track).
 #[test]
 fn t4980_use_automatic_way_only_when_released_way_differs() {
     let pairs = |a: &TrackApi| -> Vec<(u32, u32)> { a.set_way_tracks().chunks_exact(2).map(|c| (c[0], c[1])).collect() };
@@ -264,7 +264,8 @@ fn t4980_use_automatic_way_only_when_released_way_differs() {
         let fed = a.w.net.slot_ways(q);
         let own = default_way(4, 1, rh);
         assert_ne!(fed[1], own);
-        assert!(pairs(&a).is_empty(), "rh {rh}: nothing set");
+        // `quad(rh)` reverses the feeding doubles with `set_tracks_way`, so those doubles are listed; `q` itself has nothing set.
+        assert!(!pairs(&a).iter().any(|&(e, _)| e == q), "rh {rh}: nothing set on q");
         // set slot 1 to own (differs from fed[1]): shown
         assert_eq!(a.set_tracks_way(&[q], &[1], &[own]), 0, "{}", a.issues());
         assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: differs from connection vote");
@@ -298,5 +299,85 @@ fn t4980_use_automatic_way_only_when_released_way_differs() {
         assert_eq!(b.set_tracks_way(&[xm], &[s_xm as u8], &[WAY_AB]), 0, "{}", b.issues());
         let ps = pairs(&b);
         assert!(!ps.contains(&(xm, s_xm)) && !ps.contains(&(my, s_my)), "rh {rh}: matches vote, both hidden: {ps:?}");
+    }
+}
+
+/// T-6082 (R55): a level-12 double with one track reversed (way off its default) and singles at both ends loads with
+/// the reversed track marked set, the other automatic, and every piece's ways and single's `edge_way` matching literals.
+#[test]
+fn t6080_a_level12_save_runs_as_it_did() {
+    for rh in [true, false] {
+        let mut a = api(rh);
+        let (d0, d1) = (default_way(2, 0, rh), default_way(2, 1, rh));
+        let rev0 = if d0 == WAY_AB { WAY_BA } else { WAY_AB };
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let (n0, n1) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0));
+        let d = piece(&a, n0, n1);
+        assert_eq!(a.set_tracks_way(&[d], &[0], &[rev0]), 0, "{}", a.issues());
+
+        // Single at n0 (Auto-joined, one-way set).
+        assert_eq!(a.add_route(&ends(at_node(&a, n0), free(-2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let n_west = node_near(&a, -2000.0, 0.0);
+        let s_west = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].n() == 1 && (a.w.net.edge_a[e as usize] == n_west || a.w.net.edge_b[e as usize] == n_west))
+            .unwrap();
+        let mut sw = a.w.net.edge_data(s_west).unwrap();
+        let west_end_n0 = usize::from(sw.b == n0);
+        sw.tracks.recs_mut()[0].join[west_end_n0] = Join::Auto;
+        sw.tracks.recs_mut()[0].end[west_end_n0] = 0;
+        sw.tracks.recs_mut()[0].way = 1;
+        assert_eq!(a.run(Op::Batch(vec![Op::Edge { id: s_west, data: Some(sw) }, Op::Conns { node: n0, conns: vec![] }])), 0, "{}", a.issues());
+
+        // Single at n1 (Link-joined with non-zero end id to slot 0 of d, which runs rev0).
+        assert_eq!(a.add_route(&ends(at_node(&a, n1), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let n_east = node_near(&a, 4000.0, 0.0);
+        let s_east = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].n() == 1 && (a.w.net.edge_a[e as usize] == n_east || a.w.net.edge_b[e as usize] == n_east))
+            .unwrap();
+        let mut se = a.w.net.edge_data(s_east).unwrap();
+        let east_end_n1 = usize::from(se.b == n1);
+        let mut dd = a.w.net.edge_data(d).unwrap();
+        let d_end_n1 = usize::from(dd.b == n1);
+        let mut next = a.w.net.next_end;
+        let id_d0 = if dd.tracks.recs()[0].end[d_end_n1] != 0 {
+            dd.tracks.recs()[0].end[d_end_n1]
+        } else {
+            next += 1;
+            dd.tracks.recs_mut()[0].end[d_end_n1] = next;
+            next
+        };
+        let id_se = if se.tracks.recs()[0].end[east_end_n1] != 0 {
+            se.tracks.recs()[0].end[east_end_n1]
+        } else {
+            next += 1;
+            se.tracks.recs_mut()[0].end[east_end_n1] = next;
+            next
+        };
+        se.tracks.recs_mut()[0].join[east_end_n1] = Join::Link;
+        assert_eq!(
+            a.run(Op::Batch(vec![
+                Op::Edge { id: d, data: Some(dd) },
+                Op::Edge { id: s_east, data: Some(se) },
+                Op::Conns { node: n1, conns: vec![(id_d0.min(id_se), id_d0.max(id_se))] },
+            ])),
+            0,
+            "{}",
+            a.issues()
+        );
+        let se_rec = a.w.net.edge_recs[s_east as usize].recs()[0];
+        assert!(se_rec.join[east_end_n1].is_link() && se_rec.end[east_end_n1] != 0, "rh {rh}: s_east is Link-joined with end id");
+        let s_east_expected: u8 = if (rev0 == WAY_AB) == (east_end_n1 == 0) { 1 } else { 2 };
+        let s_east_slot_way = if s_east_expected == 1 { WAY_AB } else { WAY_BA };
+        let mut expected_all = vec![(d, vec![rev0, d1]), (s_west, vec![WAY_AB]), (s_east, vec![s_east_slot_way])];
+        expected_all.sort_by_key(|x| x.0);
+
+        let mut b = api(rh);
+        assert!(b.load(&crate::track::save::encode_level12(&a.w.net)), "rh {rh}: load level 12");
+        assert_eq!(all_ways(&b), expected_all, "rh {rh}: all_ways match literals");
+        assert!(b.w.net.edge_recs[d as usize].recs()[0].set, "rh {rh}: reversed slot 0 loads as set");
+        assert!(!b.w.net.edge_recs[d as usize].recs()[1].set, "rh {rh}: default slot 1 stays automatic");
+        assert_eq!(b.w.net.edge_way(s_west), 1, "rh {rh}: s_west edge_way matches literal");
+        assert_eq!(b.w.net.edge_way(s_east), s_east_expected, "rh {rh}: s_east edge_way matches literal");
+        same_after_load(&b, rh, "level 12 save re-saved at level 13");
     }
 }

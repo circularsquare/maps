@@ -122,9 +122,9 @@ pub struct TrackRec {
     /// takes then: two-way single track given a second (Add a track), so the lines on it keep running until Construct.
     /// Read through `Tracks::holds`, which counts it only while a planned track is beside it.
     pub held: bool,
-    /// T-4775: its way is the player's (Reverse direction, Run one way, an old save's pin), so on a piece of 3+ tracks it
-    /// never takes its way from what it connects to (`bundle_ways.rs`); unset, it does, and `way` is only the way it was
-    /// laid. Read on 3+ tracks alone (a double keeps the running side's ways unless set, `way`).
+    /// R55: set on 2+ tracks: `way` is what it runs and only a player act changes it (Reverse direction, Run one way,
+    /// an exact-stop flip, or an old save's pin). Unset: a double runs its way as laid, a 3+ track takes its way from
+    /// connections (`bundle_ways.rs`). A single holds none; its mark is `way != 0`.
     pub set: bool,
     /// T-4727, T-4865 (01-model "offset"): its base offset, cm left of the piece's centre line looking a to b, where it is not its
     /// slot's default (`compile::layout`): a single drawn off one track of a wider piece (`TrackApi::route_shift`), or a piece drawn
@@ -183,15 +183,11 @@ impl Tracks {
     /// leaves slot 2 unpaired). Single track holds none (the compile pairs it from its way).
     pub fn repair(&mut self, right_hand: bool) {
         let n = self.0.len();
-        // (a way the player set matters on 3+ tracks alone, `TrackRec::set`: a piece that falls to two keeps none)
-        if n < 3 {
-            for t in &mut self.0 {
-                t.set = false;
-            }
-        }
         if n < 2 {
             if let Some(t) = self.0.first_mut() {
                 t.partner = None;
+                // single track holds no set flag (its mark is `way != 0`), so widening or looping it never leaks one
+                t.set = false;
             }
             return;
         }
@@ -280,7 +276,7 @@ impl Tracks {
         }
         if let Some(t) = self.0.get_mut(slot) {
             t.way = if way == 0 { default_way(n, slot, right_hand) } else { way };
-            t.set = way != 0 && n >= 3;
+            t.set = way != 0;
             // T-4520: a way the player sets runs from now
             t.held = false;
         }
@@ -294,26 +290,6 @@ impl Tracks {
                     t.partner = None;
                 }
             }
-        }
-    }
-
-    /// T-5140: adjust track `slot`'s way automatically for a flexible exact-stop click without marking it
-    /// player-pinned (`TrackRec::set` unchanged, unless `pin` is true to keep `bundle_ways` from overriding it).
-    pub fn set_slot_way_auto(&mut self, slot: usize, way: u8, right_hand: bool, pin: bool) {
-        let n = self.0.len();
-        if n < 2 {
-            return;
-        }
-        let ways = self.ways(right_hand);
-        for (t, &w) in self.0.iter_mut().zip(&ways) {
-            t.way = w;
-        }
-        if let Some(t) = self.0.get_mut(slot) {
-            t.way = if way == 0 { default_way(n, slot, right_hand) } else { way };
-            if pin && n >= 3 {
-                t.set = true;
-            }
-            t.held = false;
         }
     }
 

@@ -215,7 +215,7 @@ export interface ClockEdge {
   /** T-4067: its track ends that connect to nothing across their node (`TrackApi::loose_track_ends`), per track in
    * `offsets`' order: 1 at a, 2 at b. Absent: none */
   loose?: number[];
-  /** T-4775: on 3+ tracks, the slots whose way the player set (`TrackApi::set_way_tracks`), which take none from what they
+  /** T-4775, T-6082: on 2+ tracks, the slots whose way the player set (`TrackApi::set_way_tracks`), which take none from what they
    * connect to. Absent: none */
   setSlots?: number[];
   /** T-5789: peer edge across ends [a, b] a platform continues onto (`TrackApi::platform_continues`, R41/R42); -1 stops. Absent: [-1, -1] */

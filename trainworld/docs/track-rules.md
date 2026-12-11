@@ -89,8 +89,9 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R9 | Tracks connect end to end at a node through stored moves, and a train may take only a stored move. | rule | `compile.rs` `moves_from`, `move_ok`; `ends.rs` `leads_at` | I1, `wasm/mend_tests.rs` `t6098_bastioni_last_stop_round_trips` |
 | R10 | Two tracks crossing on one level without a move between them form a flat crossing that trains pass straight over. | rule | `wasm/stroke.rs` `trial_crossings` | `wasm/diamond_tests.rs` |
 | R11 | Tracks on different levels never meet unless a ramp joins them. | rule | `lv.rs` `levels`, `wasm/flyover.rs` `plan_flyover` | `wasm/flyover_tests.rs`, `wasm/ramp_tests.rs` |
-| R12 | One-way is a setting on a single track, and changing it never re-lays any track. | rule | `wasm/oneway.rs` `set_tracks_way` | `wasm/oneway_tests.rs` |
-| R55 | Each track at any count is set by the player, keeping its direction until she changes it, or automatic, taking it from what it connects to (target: T-6080). | rule | | |
+| R12 | Setting a track's direction never re-lays any track. | rule | `wasm/oneway.rs` `set_tracks_way` | `wasm/oneway_tests.rs` |
+| R55 | A track at any count is set by the player, or automatic: singles follow their ends, doubles keep the running side, and 3+ tracks follow their connections. | rule | `tracks.rs` `TrackRec::set`; `bundle_ways.rs` `takes_way` | `wasm/exact_tests.rs` `t6080_reversed_double_keeps_its_way`, `t6080_exact_flip_sets_the_track`; `wasm/bundle_ways_tests.rs` `t6080_a_level12_save_runs_as_it_did` |
+| D5 | An exact-stop click on an automatic 2+ track's opposite circle sets that track's direction out to the next junction. | divergence | `wasm/platforms.rs` `place_flexible`, `flex_way_ops_for` | `wasm/exact_tests.rs` `t6080_exact_flip_sets_the_track` |
 | R13 | A crossover is an ordinary single track joining two tracks, laid by the player wherever it fits. | rule | `wasm/crossovers.rs` `plan_manual_crossover` | `wasm/crossover_tests.rs` |
 
 ### Stations and platforms

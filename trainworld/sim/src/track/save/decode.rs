@@ -13,7 +13,7 @@ use super::{
     daily_saveable, ease_valid, face_saveable, file_tracks, is_newer_magic, is_old_model, join_in, keyed_piece,
     one_way_default, plat_place, push_valid, resolve_place, tracks_in, where_on, R, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT,
     FIFTHS_BODY, LEVEL, MAGIC_TWT7, NEWER_FORMAT, OFFSET_BODY_LEVEL, OLD_BUS_ROWS, OLD_CROSSOVER_KMH, PART_STEP,
-    PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL,
+    PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL, WAYS_BODY_LEVEL,
 };
 
 /// T-2871: the days of an `LBD1` block, one list per kind; None if a list is not the length this
@@ -1705,9 +1705,8 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         } else if level >= 4 && fl >> 10 & 3 != 0 {
             *unknown += 1;
         }
-        for (((((t, j), &p), &h), i), &st) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&sets) {
-            // (the set flag is read on 3+ tracks alone, `TrackRec::set`)
-            t.set = st && n >= 3;
+        for (s, (((((t, j), &p), &h), i), &st)) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&sets).enumerate() {
+            t.set = st && n >= 2 || level < WAYS_BODY_LEVEL && n == 2 && t.way != 0 && t.way != super::super::compile::default_way(2, s, net.right_hand);
             t.join = *j;
             t.end = *i;
             t.planned = p;

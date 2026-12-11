@@ -20,7 +20,7 @@ pub use decode::{decode, decode_at, decode_read};
 pub(crate) use decode::fold_links;
 pub use encode::{encode, encode_with_auto};
 #[cfg(test)]
-pub(crate) use encode::{encode_level7, encode_level9, encode_old};
+pub(crate) use encode::{encode_level12, encode_level7, encode_level9, encode_old};
 pub use frame::convert_frame;
 
 #[cfg(test)]
@@ -249,7 +249,9 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// Level 12 (T-4727): a track with a base offset of its own (`TrackRec::off`, single track's) sets bit 4 of its varint, the
 /// offset profile 07-saves reserved: after its joins, the offset in cm and its spread zones' count (0; a zone is counted
 /// unread). Below it no track has one.
-pub const BODY_LEVEL: u32 = OFFSET_BODY_LEVEL as u32;
+/// Level 13 (T-6082): a double's tracks also carry `SET_BIT`; below it a double whose way is not its default loads as
+/// set.
+pub const BODY_LEVEL: u32 = WAYS_BODY_LEVEL as u32;
 /// T-4754: the first body level whose levels are in fifths. Its own number, so a landing at a body level another change
 /// took renumbers this one line (`BODY_LEVEL` follows).
 const FIFTHS_BODY: u32 = 10;
@@ -273,6 +275,9 @@ const _: () = assert!(BODY_LEVEL as u64 >= SET_BODY_LEVEL);
 /// body level 12 first moves this (and `BODY_LEVEL`).
 const OFFSET_BODY_LEVEL: u64 = 12;
 const _: () = assert!(BODY_LEVEL as u64 >= OFFSET_BODY_LEVEL);
+/// The body level from which a double's tracks also carry `SET_BIT` (T-6082, R55).
+const WAYS_BODY_LEVEL: u64 = 13;
+const _: () = assert!(BODY_LEVEL as u64 >= WAYS_BODY_LEVEL);
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {

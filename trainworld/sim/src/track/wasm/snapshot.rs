@@ -418,12 +418,12 @@ impl TrackApi {
             })
             .collect()
     }
-    /// T-4775, T-4980: the tracks of 3+ whose way the player set (`TrackRec::set`) and differs from what they would
-    /// run if released (`Network::auto_way_of`), as pairs: edge, slot (from the left looking a to b).
+    /// T-4775, T-4980, T-6082: the tracks of 2+ whose way the player set (`TrackRec::set`) and differs from what they
+    /// would run if released (`Network::auto_way_of`), as pairs: edge, slot (from the left looking a to b).
     pub fn set_way_tracks(&self) -> Vec<u32> {
         let n = &self.w.net;
         (0..n.edge_count() as u32)
-            .filter(|&e| n.edge_ok(e) && n.edge_recs[e as usize].n() >= 3)
+            .filter(|&e| n.edge_ok(e) && n.edge_recs[e as usize].n() >= 2)
             .flat_map(|e| {
                 let ways = n.slot_ways(e);
                 n.edge_recs[e as usize]

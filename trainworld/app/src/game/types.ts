@@ -160,7 +160,7 @@ export interface TrackEdge {
   plannedSlots?: number[];
   /** T-4067: its track ends connected to nothing across their node (`ClockEdge.loose`); absent none */
   loose?: number[];
-  /** T-4775: on 3+ tracks, the slots whose way the player set (`ClockEdge.setSlots`); absent none */
+  /** T-4775, T-6082: on 2+ tracks, the slots whose way the player set (`ClockEdge.setSlots`); absent none */
   setSlots?: number[];
   /** T-5789: peer edge across ends [a, b] a platform continues onto (`ClockEdge.platNext`, R41/R42); -1 stops. Absent: none */
   platNext?: readonly [number, number];
