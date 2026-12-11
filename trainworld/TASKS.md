@@ -604,9 +604,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
-  - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
-  - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
+- T-5834 [P2] {L:track-rework} A line remembers its dropped crossover spots
+  - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it. Landing 1 of notes/T-5834-plan.md (sim: the line stores each dropped spot, the placer never lays through one; about 95 min, Neon); the click is T-6127. notes/T-5834.md
+  - Goal: A game-laid crossover dropped for a line is never laid through that spot for that line again, and the drop saves, undoes and pastes
 - T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
@@ -626,7 +626,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B: copy each track's direction when track is laid on from old track, folded with T-6108 L2 (notes/T-6080-redo.md section 3 B, patch notes/T-6080-copy.patch); waits on ask a-2026-12-10-31.
   - Goal: A player sees and sets each new track's direction before placing it; touched arrows lay set tracks, untouched lay automatic
   - Other: Plan: notes/T-6080-plan.md (landing 2; landing 1 is T-6082)
-- T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop
+- T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop (taking, 2026-12-11, agent t6094)
   - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands. Not T-5862's (its plan): likely the stop router (T-5537 chain) or count-voted ways (T-6082 removes); re-check on her save after T-6082 and T-5684.
   - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
 - T-6108 [P2] {L:track-rework} {after:T-6080} Wide track keeps the direction it was laid with (taking, 2026-12-11, agent t6080)
@@ -635,12 +635,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers
   - Context: Left from T-6111: the exact_tests t6013 crossover preview moves piece 4 track 0's rail 27.2 cm (I3), in crossovers.rs crossover laying; the test is ignored until that's fixed. It showed once T-6111 removed the hidden junction switch.
   - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
-- T-6113 [P2] {L:track-rework} Route ends aim at the drawn rails
-  - Context: Landing 2 of notes/T-5881-sizing.md. Track ends are aimed without a station's push while drawing adds it, so a ghost off a quad station's end starts off the drawn rails (her 12-10 evening, report 2 in notes/her-8800-2026-12-10-evening.md). Aim from the one Rail of T-5881. About 90 min.
-  - Goal: A ghost or new track end starts exactly on the drawn rail it meets, at a station's end too
-- T-6114 [P2] {L:track-rework} {after:T-6113} One end picker for building and the preview
-  - Context: Landing 3 of notes/T-5881-sizing.md. Two pickers choose the rail a new end meets by different rules, so the ghost's end can differ from the built one, and the ends-meet test (1 mm, without the push) disagrees with leads_at (0.5 m, drawn), giving leads nobody meant. About 90 min; may split.
-  - Goal: The ghost's ends are the built ends, and ends meet or get a lead by one test on drawn rails
+- T-6114 [P2] {L:track-rework} One end picker for building and the preview
+  - Context: Landing 3 of notes/T-5881-sizing.md. Two pickers choose the rail a new end meets by different rules, so the ghost's end can differ from the built one, and the ends-meet test (1 mm, without the push) disagrees with leads_at (0.5 m, drawn), giving leads nobody meant. Folds in T-6113 (a refused ghost starts off the drawn rails). Plan notes/T-6114-plan.md, about 85 min.
+  - Goal: The ghost's ends are the built ends, a refused ghost starts on the drawn rails, and ends meet or get a lead by one test
 - T-6119 [P2] {L:track-rework} {after:T-6080} An exact-stop click doesn't set a track's direction
   - Context: Her 12-10 answer to ask a-2026-12-10-32: 'it should only really be set if you clicked an arrow.' Since T-6082, platforms.rs flex_way_ops_for marks the double's flipped track set, so her wrong-way click on lines 49 and 50 left it two-way after she fixed the stop. Reverses track-rules D5 and the T-6080 plan's flip line. Needs a plan.
   - Goal: A direction an exact-stop click adds stays automatic and goes back once no line uses it; only the arrows set a track
@@ -664,6 +661,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6126 [P2] {L:track-rework} {after:T-6122} A broken loop says why
   - Context: Landing 2 of notes/T-6122-plan.md: after T-6122 a both-ways ring that can't run its return lap is broken with Issue::NoLapBack, but the app shows the generic 'No route between these stops'. Add NoLapBack to issues.ts, a noLap reason in oneWay.ts, the two broken-reason lists, and 3 strings. About 25 min. Must land before the next publish.
   - Goal: A loop broken because its track only goes around one way says so in its panel and the trouble list
+- T-6127 [P2] {L:track-rework} {after:T-5834} Click a game-laid crossover to drop it
+  - Context: Landing 2 of notes/T-5834-plan.md: after T-5834 stores each line's dropped crossover spots, the app gesture: while editing a line's stops, hovering a blueprint crossover the game laid for this line turns it red with the existing 'Remove crossover' tag, and a click drops it. About 50 min, Neon. Ack a-2026-12-11-9.
+  - Goal: While editing stops, a player can click a game-laid crossover to drop it, and it stays dropped
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

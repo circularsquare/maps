@@ -1,0 +1,24 @@
+VERDICT: simplest
+Storing `LineData.xo_drops: Vec<[f64; 2]>` once on the line (carried by `Op::Line` for undo, save, and frame conversion) and checking it in the placer (`lay_input`, `ensure_terminal_scissors`) avoids piece-id remapping (`TrackRemap`) and covers both cycle crossovers and Terminal scissors. (See the X-scissors midpoint note under gaps below.)
+
+2. edit time ok
+`on_dropped` does a few point-to-segment checks per laid single and is a no-op when `xo_drops` is empty; `lay_input` stays bounded by `LAY_ROUNDS` (32, [turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L37)); `droppable_crossovers` is one pass over rail lines' `line_crossovers` (same cost as `finalize_line_crossovers`, [crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L2532)) queried once per world version on first hover in L2.
+
+3. derived state: none
+`xo_drops` is a stored player act on the line; the droppable crossover list is computed on demand from `line_crossovers` and `is_blueprint_turnback`.
+
+4. visible: as asked
+L1 has no player-visible change; L2 adds red hover highlighting (reusing `tools.removeWhat` + `trackInspector.kind` `crossover`) and click-to-remove in Edit stops, matching [notes/T-5834.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-5834.md#L3).
+
+4b. limits: ok
+No fixed speed or memory numbers in stop rules; no penalty, rule, or test limit removed (D2 gets an explicit exception row for a player-removed Terminal scissors leg).
+
+5. gaps: four small fixes needed before/during build (readers table verified against `git grep` — all sim callers of `sketch_cleanup_turnbacks`, `lay_input`, `ensure_terminal_scissors`, `lay_candidate`, and `line_vias` match; minor omission: [save/decode.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/decode.rs#L1067-L1069) clears `line_exact`/`line_vias` on legacy twin lines and can clear `line_xo_drops[i]` too):
+- **Terminal test fixture is built, not blueprint:** `scenes::double_line()` ([scenes.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/scenes.rs#L118-L119)) calls `construct_all()` then `terminals(&[west, east])`, which lays the Terminal scissors **built** ([upgrades.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/upgrades.rs#L58-L72)). Because `is_blueprint_turnback` requires `!net.edge_built[xo]` ([crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1471)), `droppable_crossovers` will be empty on `scenes::double_line()`. Build the test fixture with blueprint scissors instead (e.g. `double(true)` + `set_station_upgrade(&[e], TERMINAL, true)` before `add_line`).
+- **Pricing / `settle_edit` with `pre_ops` in `commit_line_in`:**
+  1. `commit_line_in` calls `settle_edit(&self.w.net, id, &mut d, keep_kind)` at [platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L691) **before** `pre_ops` are sketched. Because `d` is read while `pre_ops` are sketched (so `d.vias` holds the rejoined piece's id/`s`), `set_via_runs` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/vias.rs#L261)) checks `via_live` against the unsketched network.
+  2. The removal fallback at [platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L714-L719) calls `self.run(op)` instead of `self.run_free(op, false)` (and [crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1926) passes `false` instead of `had_pre`), which would price/charge `unjoin_near`'s built-host rejoin if either fallback is hit. Use `run_free` when `!pre_ops.is_empty()`.
+- **X-scissors midpoint collision:** Both legs of an X scissors (`plan_parallel_crossover`, [crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1786-L1796)) share the exact same midpoint. In `t5834_a_terminal_scissors_leg_stays_dropped` the other leg survives only because it is already standing (`throat_crossover` finds it); if both legs are ever cleared and re-laid (or Terminal is bought after dropping one leg), `on_dropped` vetoes **both** diagonals, contradicting the plan's note that only the dropped leg is vetoed ([T-5834-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-5834-plan.md#L196)). Either document that a dropped spot vetoes both X diagonals at that spot, or store both endpoints if single-leg veto across re-lays is wanted.
+- **L2 `editTraits.ts`:** Plan sets `dropCrossover` `as toggleStop` ([editTraits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/editTraits.ts#L123)), which includes `replayable: true`. Match `dropVia` ([editTraits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/editTraits.ts#L120)): `TRAINS` without `replayable: true`.
+
+CHECK: PASS WITH FIXES
