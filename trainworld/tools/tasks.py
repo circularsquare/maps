@@ -42,13 +42,14 @@ start: refuses a task whose title is over 10 words; else adds "(taking, <date>, 
 done / close: moves the task block to the top of ARCHIVE.md, drops the id from other open tasks' {after:...} tags (the tag
 goes when no id or phrase is left; a phrase stays), sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
-agent reports read (tools/reports.py). done first refuses, changing nothing, while the task's newest worker report says
+agent reports read (tools/reports.py). Both first refuse, changing nothing, while any unread report for the task has an
+unfiled Ask Anita line (reports.unfiled_refusal; runs before --dry-run too). done also refuses while the task's newest worker report says
 "Fate: left" (an older one without a Fate line: a line starting "Not done") or notes/T-<id>.md or --notes (also in --tree's
 trainworld/) has a heading saying "not done" (T-5839), unless --rest names open tasks holding the rest (the archive line
-gets "Rest: T-y."); --dry-run runs only that guard, without the lock. close --declined (closed on her no) also dismisses the player-request groups whose
+gets "Rest: T-y."); --dry-run runs only those guards, without the lock. close --declined (closed on her no) also dismisses the player-request groups whose
 match is the task (board/requests.py dismiss), so a later report of the same ask joins that group instead of a new task.
 check: badly formed task lines, an {after:} naming a task that is no longer open, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
-ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no log write for 45 minutes, a long handoff.md or handoff-world.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
+ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no log write for 45 minutes, a long handoff.md or handoff-world.md, a DECISIONS.md entry over 50 words, or a DECISIONS.md entry dated on or after DECISIONS_SOURCE_FROM whose parenthesis names no source (ask/ack id or her words). Exit 1 when it finds
 anything; older long DECISIONS.md entries are one uncounted line (DECISIONS_LEGACY_BEFORE), listed with check --all.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
@@ -79,6 +80,10 @@ DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
 # its exit status, so a new long entry still fails it; `check --all` lists them. A date, not a count, so shortening an old
 # entry can't hide a new one.
 DECISIONS_LEGACY_BEFORE = "2026-12-05"
+# Entries dated on or after this must name their source (ask/ack id or her words) in the parenthesis after the date (T-6103).
+DECISIONS_SOURCE_FROM = "2026-12-11"
+DECISION_DATED = re.compile(r"^- (\d{4}-\d{2}-\d{2})\b(?:\s*\(([^)]*)\))?")
+DECISION_SOURCE = re.compile(r"\b(?:a-\d{4}-\d{2}-\d{2}-\d+|her|anita)\b", re.I)
 TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
 STALE_MIN = 45  # a board agent whose tree files and run log both stay unchanged this many minutes is quiet (check, the board watch)
 PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
@@ -1012,6 +1017,12 @@ def finish(r, a, how):
     if len(hits) != 1:
         print(f"{a.id}: {'not found in TASKS.md' if not hits else 'several head lines'}")
         return 1
+    import reports
+    unread = [rec for rec in reports.Box(r.root).unread() if rec.get("task") == a.id]
+    err = reports.unfiled_refusal(r.root, unread)
+    if err:
+        print(err)
+        return 1
     if how == "done":
         err = done_refusal(r, a, lines)
         if err:
@@ -1367,6 +1378,13 @@ def cmd_check(r, a):
                     legacy += 1
                 else:
                     problems.append(f"DECISIONS.md:{n}: {words} words (an entry is one or two sentences, at most {DECISION_WORDS})")
+            dm = DECISION_DATED.match(l)
+            if dm and dm.group(1) >= DECISIONS_SOURCE_FROM and not DECISION_SOURCE.search(dm.group(2) or ""):
+                problems.append(
+                    f'DECISIONS.md:{n}: names no source; put the ask or ack id in the parenthesis after the date, '
+                    f'"(T-1, ack a-2026-12-11-3)" (file the ack first: asks.py add --title "ack: ..."), '
+                    f'or her words, "(her 12-11: "...")"'
+                )
     for p in problems:
         print(p)
     if legacy:

@@ -114,6 +114,29 @@ class DoneGuard(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(tasks.cmd_left(self.r, a), 0)
 
+    def test_unfiled_ask_refuses_done_dry_run_and_close_until_filed(self):
+        self.report("Changed x.\nAsk Anita: keep the old fare table?\nFate: done")
+        for dry_run in (True, False):
+            code, out = self.done(dry_run=dry_run)
+            self.assertEqual(code, 1, dry_run)
+            self.assertIn("unfiled Ask Anita", out)
+            self.assertIn("--file-asks", out)
+            self.assertFalse(self.archived())
+        # close refuses too, changing nothing.
+        ca = argparse.Namespace(id="T-7", reason="superseded", notes=None, declined=False)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = tasks.finish(self.r, ca, "close")
+        self.assertEqual(code, 1)
+        self.assertIn("unfiled Ask Anita", buf.getvalue())
+        self.assertFalse(self.archived())
+        # Once filed, dry-run and done both pass.
+        rec = reports.Box(str(self.tw)).unread()[0]
+        self.assertEqual(len(reports.file_asks(str(self.tw), rec, "orch")), 1)
+        self.assertEqual(self.done(dry_run=True)[0], 0)
+        self.assertEqual(self.done()[0], 0)
+        self.assertTrue(self.archived())
+
 
 if __name__ == "__main__":
     unittest.main()

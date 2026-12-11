@@ -46,6 +46,21 @@ class DecisionsCheckTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("DECISIONS.md:3:", out)
 
+    def test_new_entry_needs_source_in_parenthesis(self):
+        d = tasks.DECISIONS_SOURCE_FROM
+        code, out = self.check([f"{d} (T-9): picked option A."])
+        self.assertEqual(code, 1)
+        self.assertIn("DECISIONS.md:3: names no source", out)
+
+        code, out = self.check([
+            f"{d} (T-9, ack a-2026-12-11-1): picked option A.",
+            f"{d} (her 12-11, T-9): picked option B.",
+            f"{d} (Anita, T-9): picked option C.",
+            "2026-12-10 (T-1): older entry without source passes.",
+            "undated bullet is not flagged.",
+        ])
+        self.assertEqual(code, 0, out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -69,12 +69,56 @@ class AnitaAsks(unittest.TestCase):
         self.assertEqual(self.cli("show", "T-7", "--file-asks")[0], 2)
         _, out = self.cli("show", "T-7", "--file-asks", "--by", "orch")
         self.assertIn("filed a-", out)
-        asks = json.loads((self.root / "notes" / "asks.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(asks), 3)
-        self.assertEqual(asks[0]["title"], "keep the old fare table for ferries?")
-        self.assertIn(self.rec["id"], asks[0]["text"])
+        saved = json.loads((self.root / "notes" / "asks.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0]["title"], "keep the old fare table for ferries?")
+        self.assertIn(self.rec["id"], saved[0]["text"])
         _, out = self.cli("show", "T-7", "--file-asks", "--by", "orch")
         self.assertIn("no new asks to file", out)
+
+    def test_read_refuses_unfiled_and_passes_after_filed_or_answered(self):
+        other = reports.Box(str(self.root)).add("fix-b", "All clear.", task="T-8")
+        code, out = self.cli("read", self.rec["id"], other["id"], "--by", "orch")
+        self.assertEqual(code, 1)
+        self.assertIn(self.rec["id"], out)
+        self.assertIn("keep the old fare table", out)
+        self.assertIn("--file-asks", out)
+        # Neither report was marked read.
+        self.assertEqual(len(reports.Box(str(self.root)).unread()), 2)
+
+        # File the ask, then answer it: it still counts as filed, read passes, and --file-asks does not re-file.
+        self.assertEqual(self.cli("show", "T-7", "--file-asks", "--by", "orch")[0], 0)
+        s = asks.Store(str(self.root))
+        aid = s.asks()[0]["id"]
+        with redirect_stdout(Out()):
+            self.assertEqual(asks.cmd_answer(s, SimpleNamespace(id=aid, note="keep it", by="orch")), 0)
+        self.assertEqual(s.asks(), [])
+        _, out = self.cli("show", "T-7", "--file-asks", "--by", "orch")
+        self.assertIn("no new asks to file", out)
+        self.assertEqual(s.asks(), [])
+        code, _ = self.cli("read", self.rec["id"], other["id"], "--by", "orch")
+        self.assertEqual(code, 0)
+        self.assertEqual(reports.Box(str(self.root)).unread(), [])
+
+    def test_ask_line_filters_non_asks_and_strips_markdown_for_title(self):
+        for nope in (
+            "Ask Anita: none.",
+            "Ask Anita: nothing.",
+            "Ask Anita: no",
+            "No `Ask Anita:` items.",
+            "### Ask Anita (from Opus review)",
+            "Prose mentioning Ask Anita in the middle.",
+        ):
+            self.assertFalse(reports.ask_line(nope), nope)
+        rec = reports.Box(str(self.root)).add(
+            "fix-md",
+            "> **Ask Anita:** keep the ferry?\n- `Ask Anita:` colour of the icon\nAsk Anita: none.\n",
+            task="T-9",
+        )
+        added = reports.file_asks(str(self.root), rec, "orch")
+        self.assertEqual(len(added), 2)
+        titles = [a["title"] for a in asks.Store(str(self.root)).asks()]
+        self.assertEqual(titles, ["keep the ferry?", "colour of the icon"])
 
     def test_add_refuses_a_repeat_and_shows_her_answer(self):
         s = asks.Store(str(self.root))
@@ -122,6 +166,8 @@ class AnitaAsks(unittest.TestCase):
         with mock.patch.object(inbox, "send") as send:
             # Helper on T-1 (which has board agent b1): still goes to read/.
             run_stop("a-helper", "T-1 review", "general-purpose", "Helper findings.")
+            # Helper with an unfiled Ask Anita line stays unread and is not announced.
+            run_stop("a-helper-ask", "T-1 ask review", "general-purpose", "Findings.\nAsk Anita: keep old fare?")
             # tw-builder on T-1 (matched on board) and T-2 (no board row): both stay unread.
             run_stop("a-builder", "b1: T-1 build", builder.AGENT_TYPE, "Builder report.")
             run_stop("a-builder-unmatched", "b2: T-2 build", builder.AGENT_TYPE, "Unmatched builder report.")
@@ -130,9 +176,11 @@ class AnitaAsks(unittest.TestCase):
         unread_ids = {r["agent_id"]: r for r in box.unread()}
         self.assertIn("a-builder", unread_ids)
         self.assertIn("a-builder-unmatched", unread_ids)
+        self.assertIn("a-helper-ask", unread_ids)
         self.assertNotIn("a-helper", unread_ids)
         read_recs = {r["agent_id"]: r for r in box.load(box.readdir)}
         self.assertIn("a-helper", read_recs)
+        self.assertNotIn("a-helper-ask", read_recs)
         self.assertNotIn("a-builder", read_recs)
         self.assertNotIn("a-builder-unmatched", read_recs)
         self.assertEqual(read_recs["a-helper"]["board"], ["b1"])

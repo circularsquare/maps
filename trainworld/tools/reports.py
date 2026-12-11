@@ -5,9 +5,9 @@ orchestrator is current reads it, not only the session that started the agent. R
   venv\Scripts\python.exe trainworld/tools/reports.py show <key> ... [--full] [--file-asks --by <name>]
                                                         first 30 lines, or all with --full (key: report id, T-id or agent name)
   list and show print every "Ask Anita" line of a report and of the notes/T-*.md it names as ASK ANITA (T-5502);
-  show --file-asks files them through asks.py (an ask already open with that text is skipped)
+  show --file-asks files the report's unfiled Ask Anita lines through asks.py (already logged or open asks are skipped)
   venv\Scripts\python.exe trainworld/tools/reports.py read <key> ... | --session <id>  --by <name> [--note "..."]
-                                                        mark read once acted on (tasks.py done/close does it for its T-id)
+                                                        mark read once acted on (refuses while a report has unfiled Ask Anita lines; tasks.py done/close does it for its T-id)
   venv\Scripts\python.exe trainworld/tools/reports.py sweep [--session <id>] [--since <ISO time>]
   venv\Scripts\python.exe trainworld/tools/reports.py hook                  the SubagentStop hook (stdin JSON)
   venv\Scripts\python.exe trainworld/tools/reports.py add --name <agent> --text-file <f> [--task T-1] [--kind gemini]
@@ -28,7 +28,7 @@ nothing loops. Reports delivered by SubagentHandback are already sent, so they a
 Files: notes/agent-reports/<id>.json unread, read/<id>.json once marked; one file per report, written by temp file
 and os.replace, so agents finishing together never clash and a repeat stop writes nothing new. A hook report from a
 spawned agent whose .meta.json agentType is not tw-builder (an Agent-tool helper) is marked read immediately (by="hook")
-and not announced, so helpers do not pile up unread.
+and not announced, unless it has an unfiled Ask Anita line (then it stays unread, not announced, until filed and read).
 sweep reads the same transcripts after the fact, for reports a hook missed (handback and SendMessage only).
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
@@ -264,38 +264,95 @@ def match(rec, key):
                  str(rec.get("agent_id", "")).lower())
 
 
-ASK_ANITA = re.compile(r"\bask anita\b", re.I)
+ASK_PREFIX = re.compile(r"^[\s\-*>`]*ask anita\b[\s*`]*:?[\s*`]*", re.I)
 NOTE_LINK = re.compile(r"\bnotes/(T-\d+[\w.-]*\.md)\b")
+
+
+def ask_line(l):
+    """True if l is an Ask Anita line (not a heading, prose mention, or 'none'/'nothing'/'no')."""
+    m = ASK_PREFIX.match(l)
+    if not m:
+        return False
+    rest = re.sub(r"[\s.*`:-]+$", "", l[m.end():].strip(" \t*`:-")).lower()
+    return rest not in ("", "none", "nothing", "no")
+
+
+def _ask_body(l):
+    return re.sub(r"^[-*\s]*", "", l)
 
 
 def anita_asks(root, rec):
     """T-5502: the "Ask Anita" lines of a report and of the notes/T-*.md it names (and notes/<its task>.md), as
     (where, line), so a question for her is never left inside a report nobody opens."""
     text = rec.get("text") or ""
-    out = [("report", l.strip()) for l in text.splitlines() if ASK_ANITA.search(l)]
+    out = [("report", l.strip()) for l in text.splitlines() if ask_line(l)]
     names = set(NOTE_LINK.findall(text)) | ({f"{rec['task']}.md"} if rec.get("task") else set())
     for n in sorted(names):
         try:
             with open(os.path.join(root, "notes", n), encoding="utf-8", errors="replace") as f:
-                out += [(f"notes/{n}", l.strip()) for l in f if ASK_ANITA.search(l)]
+                out += [(f"notes/{n}", l.strip()) for l in f if ask_line(l)]
         except OSError:
             continue
     seen = set()
     return [(w, l) for w, l in out if not (l in seen or seen.add(l))]
 
 
-def file_asks(root, rec, by):
-    """Files each Ask Anita line of rec through asks.py, skipping one whose text is already an open ask. -> ids added."""
+def filed_texts(root):
+    """Texts of every ask ever logged (add event in asks-log.jsonl) plus every open ask in asks.json."""
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
     import asks
     store = asks.Store(root)
-    have = {a.get("text", "") for a in store.asks()}
+    out = {e.get("text", "") for e in store.logged() if e.get("event") == "add"}
+    out |= {a.get("text", "") for a in store.asks()}
+    return out
+
+
+def unfiled(root, rec, have=None):
+    """Report-own Ask Anita lines (not notes/T-*.md) whose body is in none of filed_texts(root)."""
+    own = [l for where, l in anita_asks(root, rec) if where == "report"]
+    if not own:
+        return []
+    have = filed_texts(root) if have is None else have
+    return [l for l in own if not any(_ask_body(l) in h for h in have)]
+
+
+def unfiled_refusal(root, recs):
+    """'' if every report in recs has all its Ask Anita lines filed, else one refusal message naming the fix."""
+    have = None
+    missing = []
+    for rec in recs:
+        if have is None and any(where == "report" for where, _ in anita_asks(root, rec)):
+            have = filed_texts(root)
+        bad = unfiled(root, rec, have)
+        if bad:
+            missing.append((rec, bad))
+    if not missing:
+        return ""
+    lines = ["unfiled Ask Anita line(s) — file them before marking read:"]
+    for rec, bad in missing:
+        lines.append(f"  {rec['id']} ({rec.get('task') or rec.get('name') or '?'}):")
+        for l in bad:
+            lines.append(f"    {l[:220]}")
+        lines.append(f"    fix: venv\\Scripts\\python.exe trainworld/tools/reports.py show {rec['id']} --file-asks --by <you>")
+    lines.append('  (already answered in chat or settled from her words: file it, then asks.py answer <id> --note "<her words or who settled it>")')
+    return "\n".join(lines)
+
+
+def file_asks(root, rec, by):
+    """Files each unfiled report-own Ask Anita line of rec through asks.py (skipping any already logged or open). -> ids added."""
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import asks
+    store = asks.Store(root)
+    have = filed_texts(root)
     added = []
-    for where, l in anita_asks(root, rec):
-        body = re.sub(r"^[-*\s]*", "", l)
-        text = f"{body} (from {rec['id']} {rec.get('task') or rec.get('name') or ''}, {where})"
+    for l in unfiled(root, rec, have):
+        body = _ask_body(l)
         if any(body in h for h in have):
             continue
-        title = " ".join(ASK_ANITA.sub("", body).strip(" :-*").split()[:8]) or f"{rec.get('task') or rec['id']} question"
+        text = f"{body} (from {rec['id']} {rec.get('task') or rec.get('name') or ''}, report)"
+        title = " ".join(ASK_PREFIX.sub("", body).strip(" :-*>`").split()[:8]) or f"{rec.get('task') or rec['id']} question"
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             asks.cmd_add(store, argparse.Namespace(title=title, text=text, by=by, new=True))
@@ -554,7 +611,8 @@ def main():
             for rec in from_stop(box, data):
                 if box.write(rec):
                     if rec.get("agent_type") and rec["agent_type"] != builder.AGENT_TYPE:
-                        box.mark_read(rec, "hook", "delivered to the session that started it")
+                        if not unfiled(a.root, rec):
+                            box.mark_read(rec, "hook", "delivered to the session that started it")
                     else:
                         box.announce(rec)
                 box.release_from_board(rec.get("board"), keep_with_tree=True)
@@ -600,6 +658,11 @@ def main():
             what = ", ".join(a.keys) or f"session {getattr(a, 'session', '')}"
             print("no " + ("" if a.cmd == "show" else "unread ") + "report matches " + what)
             return 0 if a.cmd == "read" and not a.keys else 1
+        if a.cmd == "read":
+            err = unfiled_refusal(a.root, hits)
+            if err:
+                print(err)
+                return 1
         for rec in hits:
             if a.cmd == "show":
                 print(f"== {line(rec, 200).split(': ')[0]}" + (f"; read by {rec['read_by']}" if rec.get("read_by") else ""))
@@ -609,7 +672,7 @@ def main():
                         print("--file-asks needs --by <you>")
                         return 2
                     added = file_asks(a.root, rec, a.by)
-                    print(f"    filed {', '.join(added)}" if added else "    no new asks to file (none, or already open)")
+                    print(f"    filed {', '.join(added)}" if added else "    no new asks to file (none, or already filed)")
                 body = (rec.get("text", "") or "").splitlines()
                 print("\n".join(body if a.full else body[:SHOW_LINES]))
                 if not a.full and len(body) > SHOW_LINES:
