@@ -19,7 +19,6 @@ import {
   type DrawnEdge,
   type TrackStrokes,
 } from "./networkTypes";
-import { F_MEMBER } from "./strokeSlots";
 import { singleSplitEnds, splitValue, type SplitEnd, type SplitState } from "./terminalBays";
 import {
   HALF_GAP_M,
@@ -613,15 +612,12 @@ export function buildEdges(
     const offs = e.kind === 4 ? [0, 0, 0] : offsetsOf(e);
     const railsGiven = e.kind === 4 ? undefined : railParts?.[i];
     const apart = isApart(e);
-    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0) | ((e.tracks > 2 || apart) && e.kind !== 4 ? F_MEMBER : 0);
+    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
     // T-4085: a track still in the blueprint on constructed track is drawn on its own, as blueprint
-    // (a double the sim's rails don't pair is drawn track by track, so its strokes are members too; `c.flags` stays the
-    // flags before that, the key the cache compares, which `railsGiven` and the offsets already pin down)
-    let byTrack = 0;
-    const flagsOf = (t: number) => flags | byTrack | (planned.includes(t) ? F_BLUEPRINT : 0);
+    const flagsOf = (t: number) => flags | (planned.includes(t) ? F_BLUEPRINT : 0);
     let c = cacheEdges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && c.flags === (flags | (c.more?.length && e.kind !== 4 ? F_MEMBER : 0)) && c.apart === apart && c.planned === plannedKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameBytes(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && c.planned === plannedKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameBytes(c.pts, given))) {
       if (c.given !== given) c = { ...c, given };
     } else {
       netWork.edges++;
@@ -643,7 +639,6 @@ export function buildEdges(
         order = [0];
       }
       const tp = railPoints(ownPts, rails, apart);
-      if (tp.more?.length && e.kind !== 4) byTrack = F_MEMBER;
       const sp = split ? splitPoints(tp.lpts, split, e.lengthM) : null;
       // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
       const lp: LanePoints = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
@@ -662,7 +657,7 @@ export function buildEdges(
       const ramps: number[] = [];
       rampMarks(middleOf(tp, order), e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
       const kt = b.keepTrack(), strokes: TrackStrokes = segFlags ? { ...kt.strokes, flags: Float32Array.from(segFlags) } : kt.strokes;
-      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags: flags | byTrack, offs, apart, spread, railsGiven, rails, order, planned: plannedKey, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
+      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags, offs, apart, spread, railsGiven, rails, order, planned: plannedKey, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const speed = speedsOf(c.src, new Float32Array(c.strokes.count));

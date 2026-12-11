@@ -1,6 +1,7 @@
-// T-6066: how wide built track and the lines on it are drawn, the one owner of the rule (docs/track-rules.md R38):
-// a stroke's width is decided by its kind (bare track or line, the view) and the zoom, never by how many tracks its
-// piece has. STROKE_VS takes the scales from here; every CPU reader of a drawn width calls the helpers.
+// T-6066, T-6112: how wide track (built, blueprint, the ghost) and the lines on it are drawn, the one owner of the rule
+// (docs/track-rules.md R38): a stroke's width is decided by its kind (bare track or line, its look, the view) and the
+// zoom, never by how many tracks its piece has. STROKE_VS takes the scales from here; every CPU reader of a drawn width
+// calls the helpers.
 
 import { LINE_VIEW_WIDTH } from "./bandConstants";
 import { interp } from "./gl";
@@ -24,3 +25,19 @@ export const trackPx = (zoom: number, dpr: number, k: number, overlay: boolean) 
 export const linePx = (zoom: number, dpr: number, k: number) => LINE_K * lineRampPx(zoom, dpr, k);
 /** A piece of `n` tracks `track` wide drawn as one stroke: what its tracks cover at their true spacing `G` (same units) */
 export const pieceOuterPx = (track: number, G: number, n: number) => track + (n - 1) * G;
+
+/** Blueprint track (T-322): a dark blue rail this share of a line's width (at least a pixel) along each edge of a light
+ * blue middle; the whole, rails included, is BP_NARROW of a line's width and its rails (T-331), the rails at least a pixel */
+export const BP_RAIL_SHARE = 0.16, BP_NARROW = 0.75;
+/** Blueprint's middle at full width and each of its rails, device px, from a line's width `wLine` (device px): the
+ * stroke shader's `u_bp` */
+export const bpRailsPx = (wLine: number, dpr: number) => {
+  const rail = Math.max(1, BP_NARROW * Math.max(1, BP_RAIL_SHARE * wLine / dpr)) * dpr;
+  return { mid: Math.max(0, BP_NARROW * (wLine + 2 * Math.max(1, BP_RAIL_SHARE * wLine / dpr) * dpr) - 2 * rail), rail };
+};
+/** One blueprint rail track's width, device px, rails included, on any piece: its middle TRACK_K of full width far out,
+ * all of it once double track's stroke has grown (`grow`, laneState) */
+export const bpTrackPx = (wLine: number, dpr: number, grow: number) => {
+  const { mid, rail } = bpRailsPx(wLine, dpr);
+  return mid * (TRACK_K + (1 - TRACK_K) * grow) + 2 * rail;
+};

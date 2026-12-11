@@ -6,9 +6,6 @@
 
 /** a slot no segment holds: the stroke shader draws nothing for it (a bit no other `F_` flag of network.ts uses) */
 export const F_HOLE = 32768;
-/** T-4704, T-5068: one track of a piece drawn track by track (3 or more tracks, or a double running ways of its own): bare track
- * takes double's width scale and pixel floor far out, easing smoothly to its parted width without forcing the gap closed early */
-export const F_MEMBER = 65536;
 
 /** where a set's segments are: per block its first segment and the slot it is in, both increasing; block k holds
  * the segments up to block k + 1's first. `count` segments, `end` the slots drawn (to the last block's end),

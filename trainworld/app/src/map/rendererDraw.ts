@@ -16,10 +16,10 @@ import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
-import { DOUBLE_WIDTH, HOT_STATIONS, SEL_MAX, SEL_STRIDE, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
-import { LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
+import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, TRAM_WIDTH } from "./rendererShaders";
+import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
-import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
+import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
 import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
@@ -188,9 +188,8 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform2f(u.u_ghost_min, GHOST_MIN_PX * dpr, 2 * GHOST_OUTLINE_PX * dpr);
   gl.uniform3f(u.u_hsr, interp(zoom, HSR_WIDTH), HSR_STRIPE_PX[0] * dpr, HSR_STRIPE_PX[1] * dpr);
   gl.uniform3fv(u.u_wire, rgbf(shades.tramWire));
-  // blueprint track (T-322): a line-wide light blue middle between two thin dark blue rails
-  const bpRail = Math.max(1, BP_NARROW * Math.max(1, BP_RAIL_SHARE * wLine / dpr)) * dpr;
-  const bpMid = Math.max(0, BP_NARROW * (wLine + 2 * Math.max(1, BP_RAIL_SHARE * wLine / dpr) * dpr) - 2 * bpRail);
+  // blueprint track (T-322): a light blue middle between two thin dark blue rails
+  const { mid: bpMid, rail: bpRail } = bpRailsPx(wLine, dpr);
   gl.uniform2f(u.u_bp, bpMid, bpRail);
   gl.uniform3fv(u.u_bp_mid, BP_MID_RGB);
   gl.uniform3fv(u.u_bp_rail, BP_RAIL_RGB);
@@ -208,12 +207,11 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
-  const modes = lanes.t > 0 ? [1, 2, 3] : [0];
-  return { u, mute, lanes, bandOn, shades, fullPass, bpMid, bpRail, G, modes, bareApart };
+  return { u, mute, lanes, bandOn, shades, fullPass, bpMid, bpRail, G, bareApart };
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
-  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, lanes, fullPass, G, modes, bareApart } = c;
+  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, lanes, fullPass, G, bareApart } = c;
   const picked = new Map<StrokeVao, { vao: StrokeVao; ranges: number[] | null }>();
   if (redraw) {
     rnd.strokeInstances = 0;
@@ -250,7 +248,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // (T-2184's red edges of bands with riders waiting are drawn by the colour pass, in the line's order, T-2347)
     if (kind === 1 && fullPass && cap === 0) passes.unshift([casing, 0, 2], [casing, 0, 1]);
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
-    const strokeModes = kind === 0 && bareApart ? [1, 2, 3] : modes;
+    const strokeModes = laneModes(lanes, bareApart, kind === 0);
     for (const [cas, only, full] of passes) {
       if (phase === "over" && cas > 0) continue;
       gl.uniform1f(u.u_casing, cas);
@@ -328,21 +326,18 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
  * track opens), and the line's thickness, 1/8 of the built double width, at least a pixel. */
 function rampEndSizes(c: Ctx3) {
   const { wLine, lanes, G, bpMid, bpRail, dpr, zoom, k } = c;
-  const kS = SINGLE_WIDTH + (1 - SINGLE_WIDTH) * lanes.grow, kD = DOUBLE_WIDTH + (1 - DOUBLE_WIDTH) * lanes.grow;
-  const pair = G * (1 + lanes.share);
-  // (built: every track one width, narrowing to its lane as the tracks part; a double covers its two at their spacing)
-  const tr = trackPx(zoom, dpr, k, true), sBuilt = tr + (lanes.share * G - tr) * lanes.t;
-  const dBuilt = pieceOuterPx(sBuilt, G, 2);
+  // (every look one track width, narrowing to its lane as the tracks part; a double covers its two at their spacing)
+  const lt = lanes.share * G, track = (w: number, apart: number) => w + (apart - w) * lanes.t;
+  const single = (built: number, bp: number, ltBuilt: number) => [track(built, ltBuilt), track(bp, lt)];
+  const pair = ([b, p]: number[]) => [b, p, pieceOuterPx(b, G, 2), pieceOuterPx(p, G, 2)];
   // slots: variant (rail, tram, high speed) * 4 + built single, blueprint single, built double, blueprint double
-  const rail = [sBuilt, bpMid * kS + 2 * bpRail, dBuilt, Math.max(bpMid * kD + 2 * bpRail, pair)];
-  // tram track is a fixed share of a line's width with no single/double narrowing; double grows to the pair's outer edges
-  const tc = wLine * TRAM_WIDTH, tb = bpMid * TRAM_WIDTH + 2 * bpRail;
-  const grow = (core: number, lt: number) => core + lanes.grow * Math.max(0, G + lt - core);
-  const tram = [tc, tb, grow(tc, lanes.share * G * TRAM_WIDTH), grow(tb, lanes.share * G)];
+  const rail = single(trackPx(zoom, dpr, k, true), bpTrackPx(wLine, dpr, lanes.grow), lt);
+  // tram track is a fixed share of a line's width
+  const tram = single(wLine * TRAM_WIDTH, bpMid * TRAM_WIDTH + 2 * bpRail, lt * TRAM_WIDTH);
   // high-speed built track is wider by u_hsr.x as one stroke; blueprint is drawn as rail
   const h = interp(zoom, HSR_WIDTH);
-  const hsr = [sBuilt * h, rail[1], pieceOuterPx(sBuilt * h, G, 2), rail[3]];
-  return { w: [...rail, ...tram, ...hsr], thick: Math.max(dpr, dBuilt / 8) };
+  const dBuilt = pieceOuterPx(rail[0], G, 2);
+  return { w: [...pair(rail), ...pair(tram), ...pair([rail[0] * h, rail[1]])], thick: Math.max(dpr, dBuilt / 8) };
 }
 
 /** T-1679: picked track gets a selected station's look under the network, an ink outline (2 px) apart from the track by
@@ -408,7 +403,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
 /** The ghost, and a placed segment's stand-in until its network is drawn (T-1407), over the strokes' cached layer
  * (T-4136): a ghost that follows the pointer every frame redraws only itself, never the network under it. */
 function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
-  const { zoom, dpr, opt, gl, lc, vp, wLine, u, modes, stroke } = c;
+  const { zoom, dpr, opt, gl, lc, vp, wLine, u, lanes, bareApart, stroke } = c;
   if (!rnd.placed.length && !rnd.preview?.count && !rnd.marks.previewing) return;
   gl.useProgram(rnd.strokeProg);
   // (the cache's layer was drawn from the profit view's texture unit)
@@ -419,15 +414,14 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
   for (const g of [...rnd.placed, rnd.preview]) {
     stroke(g, 2, wLine, false);
     if (!g?.count) continue;
-    // the ghost: blueprint's outline, rails and middle, each over the last (T-1054)
+    // the ghost: blueprint's outline, rails and middle, each over the last (T-1054), its tracks parting where track's do
     gl.uniform1f(u.u_casing, 0);
     gl.uniform1f(u.u_cap, 0);
     gl.uniform1i(u.u_only_sel, 0);
     gl.bindVertexArray(g.vao);
     for (let layer = 0; layer < 3; layer++) {
       gl.uniform1i(u.u_ghost_layer, layer);
-      for (const mode of modes) {
-        if (mode === 1) continue;
+      for (const mode of laneModes(lanes, bareApart, true)) {
         gl.uniform1i(u.u_lane_mode, mode);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.count);
       }

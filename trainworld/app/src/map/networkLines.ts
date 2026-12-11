@@ -47,10 +47,8 @@ import { fault } from "./selfTest";
 import {
   StrokeBuilder,
   drawnLenM,
-  isFullS,
   type LanePoints,
 } from "./trackStrokes";
-import { F_MEMBER } from "./strokeSlots";
 
 export type LineRow = ClockState["lines"][number];
 
@@ -1062,18 +1060,13 @@ export function buildLines(
     return pick;
   };
   const tailLook: TailLook = { pts: (id) => edgePts.get(id), ends: (id) => edgeEnds.get(id), onward: continuingEdge };
-  const isCrossoverEdge = (e: number) => {
-    const ec = edgesSeen.get(e);
-    return !!ec && isFullS(ec.offs);
-  };
   /** a stroke's flags on piece `e`: faded where no train runs it yet (blueprint where its track is not built), and the
    * piece's kinds */
   const strokeFlags = (l: LineRow, e: number, faded: boolean, blueprint: boolean) =>
     (faded ? F_FADED | (blueprint ? F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0) : 0) : 0)
     | (l.fast && hsrEdge.has(e) ? F_HSR : 0)
     | (l.tram && tramEdge.has(e) ? F_TRAM : 0)
-    | (splitEdge.has(e) ? F_SPLIT : 0)
-    | ((edgeEnds.get(e)?.tracks ?? 0) >= 2 || isCrossoverEdge(e) ? F_MEMBER : 0);
+    | (splitEdge.has(e) ? F_SPLIT : 0);
   const trackShiftOf = (e: number, dr: LanePoints): TrackShift | undefined => {
     const ec = edgesSeen.get(e);
     return ec && dr.lpts !== ec.pts ? { centre: ec.pts, len: drawnLen(e, ec.pts) } : undefined;

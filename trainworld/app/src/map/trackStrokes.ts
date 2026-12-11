@@ -28,7 +28,6 @@ import {
 } from "./networkTypes";
 import { oneWayTrackChevrons } from "./oneWayMarks";
 import { platformSpans, runsAgainst, spanForRun, TRAM_BOX, type PlatformSpan } from "./stationGeometry";
-import { F_MEMBER } from "./strokeSlots";
 
 /** Stroke segments into typed arrays that grow by doubling (number[] pushes cost ~25 ms for a
  * 2,000 km network, T-063). */
@@ -203,11 +202,11 @@ export function repacked<S extends TrackStrokes>(s: S): S {
 }
 
 /** Preview strokes from a route preview polyline, with geometry speed per segment. `placement`
- * marks live-placement track; `member` marks tracks drawn one-by-one as members of a 3+ or
- * wide/spread double piece (`F_MEMBER`, T-5171). */
+ * marks live-placement track; `member`: its tracks are drawn one by one, the members of a 3+ or
+ * wide/spread double piece (T-5171), so its ramp marks are at their centre. */
 export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Float32Array, placement = false, simMarks?: ArrayLike<number>, lane: number | ArrayLike<number> = 255, hsr = false, tram = false, member = false): Strokes {
   const b = new StrokeBuilder();
-  const flags = F_BLUEPRINT | (bad ? F_BAD : 0) | (placement ? F_PLACEMENT : 0) | (member ? F_MEMBER : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
+  const flags = F_BLUEPRINT | (bad ? F_BAD : 0) | (placement ? F_PLACEMENT : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
   const parts: Float32Array[] = [];
   // the points `from` to `to` with their lanes: each point takes its own segment's, the last its segment before
   const part = (from: number, to: number) => {
@@ -278,8 +277,7 @@ export function addDrawn(
     b.add(midOf(d), TRACK, edge, flags, false, 0, undefined, d.lane);
     return;
   }
-  const f = d.rails.length > 1 ? flags | F_MEMBER : flags;
-  for (const r of d.rails) b.add(r, TRACK, edge, f, false, 0, undefined, 0);
+  for (const r of d.rails) b.add(r, TRACK, edge, flags, false, 0, undefined, 0);
 }
 
 /** T-5858: one piece drawn from its sim rails (`d`), or on `pts` when none have arrived yet, as a standalone stroke set. */

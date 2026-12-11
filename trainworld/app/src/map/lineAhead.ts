@@ -8,7 +8,6 @@
 import { BAND_STRIDE } from "./bandConstants";
 import { levelsCode } from "./levelCode";
 import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { F_MEMBER } from "./strokeSlots";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { fractionAlong } from "./stationSnap";
 import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
@@ -92,7 +91,7 @@ export function aheadStrokes(n: NetworkBuffers, ahead: ReadonlyMap<number, Ahead
     out.edge[k] = T.edge[j];
     out.level[k] = T.level[j];
     // as network.ts flags a line's own segment there
-    out.flags[k] = (look.running && !unbuilt ? 0 : F_FADED | (unbuilt ? F_BLUEPRINT | (f & F_OFF) : 0)) | (look.fast ? f & F_HSR : 0) | (look.tram ? f & F_TRAM : 0) | (f & F_SPLIT) | (f & F_MEMBER);
+    out.flags[k] = (look.running && !unbuilt ? 0 : F_FADED | (unbuilt ? F_BLUEPRINT | (f & F_OFF) : 0)) | (look.fast ? f & F_HSR : 0) | (look.tram ? f & F_TRAM : 0) | (f & F_SPLIT);
     if (T.lane) lane.set(T.lane.subarray(2 * j, 2 * j + 2), 2 * k);
     k++;
   }

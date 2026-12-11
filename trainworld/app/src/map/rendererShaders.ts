@@ -9,7 +9,7 @@ import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
-import { F_HOLE, F_MEMBER } from "./strokeSlots";
+import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
@@ -22,13 +22,6 @@ import { LINE_K, TRACK_K } from "./strokeWidth";
 /** T-2926: tram track and the lines over it as a share of a rail line's width; a tram stop's dot as a share of a station's */
 export const TRAM_WIDTH = 0.75;
 const TRAM_DOT = 0.7;
-/** T-3136: blueprint and ghost rail track's width as a share of a line's, single and double (a bundle's or crossover's
- * track too), so the two read apart zoomed out, easing back to 1 as double's two tracks grow apart (`u_lanes.z`).
- * Built track and lines take one width whatever the piece (strokeWidth.ts). */
-export const SINGLE_WIDTH = 0.71, DOUBLE_WIDTH = 1.24;
-/** Zoomed far out every stroke is at least a pixel wide; double track's least is this many (device px), so
- * the two still differ where both would be at the floor. */
-const DOUBLE_FLOOR_PX = 2.0;
 /** T-2927 (Anita: "2 thin black lines in the middle ... to indicate the cables"): on tram strokes, each
  * wire's middle this share of the stroke's width either side of its centre while drawn as one stroke
  * (one wire along each track once they part), each this share of the width across, at least WIRE_MIN_PX */
@@ -263,8 +256,10 @@ void main() {
   // the middle is a line wide, so a line planned along it fills it and the rails show either side
   bool bpTrack = blueprint && !placement && u_kind == 0;
   bool swOff = (flags & 64) != 0;
-  // (T-3378: a built busway has no casing: the bus lines are drawn under the track, and show through its road)
-  if ((u_only_sel == 1 && !sel) || (u_casing > 0.0 && blueprint && !placement && !bpTrack) || (busway && u_kind == 0 && u_casing > 0.0 && !blueprint && !placement) || (u_bp_part == 1 && blueprint) || (u_bp_part == 2 && !blueprint)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // T-3378: a built busway, drawn as one road, never two tracks parting; it has no casing: the bus lines are drawn under
+  // the track, and show through its road
+  bool road = busway && !blueprint && !placement;
+  if ((u_only_sel == 1 && !sel) || (u_casing > 0.0 && blueprint && !placement && !bpTrack) || (road && u_kind == 0 && u_casing > 0.0) || (u_bp_part == 1 && blueprint) || (u_bp_part == 2 && !blueprint)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // a line planned along blueprint fills the track's middle (T-331: narrower than a line now)
   bool bpLine = blueprint && !placement && u_kind == 1;
   // double track as its two tracks close in (T-658): first the stroke grows to the pair's width
@@ -278,20 +273,20 @@ void main() {
   bool split = (flags & 8192) != 0;
   float lfw = split ? lfm * t : lfm;
   bool bpShape = bpTrack || bpLine || ghost;
-  // built bare track drawn track by track once its tracks no longer touch
-  bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !split && !busway;
-  // T-4704, T-5068: blueprint and ghost only: one track of a piece drawn track by track (a bundle's, a crossover's)
-  // takes double's width scale and pixel floor far out, so it meets the blueprint double beside it smoothly
-  bool member = (flags & ${F_MEMBER}) != 0 && ((u_kind == 0 && (ghost || !placement)) || u_kind == 1);
-  float lfd = member ? 1.0 : lfw;
+  // T-6112 (track-rules R38): every stroke of rails, built or blueprint track, a split and the ghost, is drawn by one
+  // rule, track by track once its tracks no longer touch (\`u_lane_off\`); a built busway (a road) and a turn-back (one
+  // track crossing between two) keep the lines' shapes
+  bool bareOpen = (u_kind == 0 || ghost) && !turnback && !road;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);
   float tw = tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
   bool trafficLine = u_kind == 1 && u_band_traffic == 1;
-  // T-6066 (track-rules R38): a built stroke's scale is its kind's (strokeWidth.ts), never its piece's track count;
-  // a preview stroke (picked track's band, a delete or drag preview) takes a line's, so it covers the lines under it
+  // T-6066, T-6112 (track-rules R38): a stroke's scale is its kind's and look's (strokeWidth.ts), never its piece's track
+  // count: blueprint's and the ghost's middle eases from built track's share to all of it as double's stroke grows
+  // (\`u_lanes.z\`); a preview stroke (picked track's band, a delete or drag preview) takes a line's, so it covers the
+  // lines under it
   float tk = tram || turnback || trafficLine ? 1.0
-    : bpShape ? mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd), 1.0, u_lanes.z)
+    : bpShape ? mix(${TRACK_K.toFixed(2)}, 1.0, u_lanes.z)
     : u_kind == 0 ? ${TRACK_K.toFixed(2)} : ${LINE_K.toFixed(2)};
   // T-5464: nor its kind of track's (tram, high speed), so its colour fills the slot trafficBands.ts lays out
   float lineK = trafficLine ? 1.0 : tw * tk * (hsr ? u_hsr.x : 1.0);
@@ -313,7 +308,7 @@ void main() {
   float bandW = (1.0 - bandOut) * muteW;
   // (T-3533: bare track is never drawn narrower than its two tracks' outer edges, G + lt, from the first zoom
   // they would be; a line keeps the ramp, its width is its riders' in the Traffic view)
-  float grow = (u_kind == 0 ? 1.0 : u_lanes.z) * max(0.0, lfw * (G + lt) - (bpShape ? core : trafficLine ? u_width.x * wmul : core * wmul));
+  float grow = (u_kind == 0 ? 1.0 : u_lanes.z) * max(0.0, lfw * (G + lt) - (trafficLine ? u_width.x : core) * wmul);
   float extra = sel ? u_width.y : 0.0;
   bool full = u_full_pass == 1 || u_full_pass == 2;
   bool fullOut = u_full_pass == 2;
@@ -327,18 +322,21 @@ void main() {
   float fs = a_full.x < 0.0 ? 1.0 : a_full.x > 0.0 ? ${FULL_FLOOR.toFixed(3)} + ${(1 - FULL_FLOOR).toFixed(3)} * clamp((a_full.x - ${CROWD_LOAD_FROM.toFixed(3)}) / ${(CROWD_LOAD_STRONG - CROWD_LOAD_FROM).toFixed(3)}, 0.0, 1.0) : 0.0;
   float cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * wmul + (fullOut ? u_full_out : 0.0) : u_casing;
   float w, lane_off = 0.0;
+  // what each look draws of its rails' width (\`core\`): built track adds its casing; blueprint's casing pass is its rails,
+  // its colour pass the middle between them (T-322); the ghost's layers are drawn from it below
+  float look = bpTrack ? (u_casing > 0.0 ? 0.0 : -2.0 * u_bp.y) : cas;
   if (u_lane_mode != 0 && t <= 0.0 && !bareOpen && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int lm = u_lane_mode != 0 && t <= 0.0 && !bareOpen ? 0 : u_lane_mode;
   if (lm == 0) {
     if (bareOpen) {
-      // a double as one stroke covers its two tracks at their true spacing, so far out it is about one track wide
-      float bw = core * (hsr ? u_hsr.x : 1.0);
-      w = bw + (lfw > 0.0 ? G : 0.0) + extra + cas;
+      // a piece as one stroke covers its tracks at their true spacing, so far out it is about one track wide (blueprint
+      // high-speed track is drawn as rail)
+      float bw = core * (hsr && !bpShape ? u_hsr.x : 1.0);
+      w = bw + lfw * G + extra + look;
     } else {
-      w = (ghost ? core
-        : bpTrack ? u_bp.x * tw * tk + extra + (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0)
-        : bpLine ? u_bp.x * tw * tk * bandW + extra + cas
-        : u_width.x * wmul * bandWidth(lineK, bandOut) * muteW + extra + cas) + grow;
+      // a line planned along blueprint fills the middle of the blueprint under it
+      w = bpLine ? (u_bp.x * tw * tk + lfw * G) * bandW + extra + cas
+        : u_width.x * wmul * bandWidth(lineK, bandOut) * muteW + extra + cas + grow;
       // T-5878 (Anita 12-09): a Traffic view line on both tracks of a double, alone on them, spans the two tracks, so the
       // thinnest lines' stroke down the double's middle (the sim's pair row) still reaches the rows on each track it meets;
       // a muted line keeps its share of that (T-2058's thinning), and blueprint keeps its own width
@@ -351,12 +349,14 @@ void main() {
     }
   } else if (bareOpen) {
     float wl = mix(core, lt, t);
-    lane_off = u_lane_off;
+    // (a split's tracks part with the lanes, \`lfw\`, so it opens out of single track's width)
+    lane_off = split ? t * u_lane_off : u_lane_off;
     float band = max(core, lfw * G + wl);
     bool casing = u_casing > 0.0;
-    bool keep = lm == 1 ? (!casing && striped) : (lm == 2 || lfm > 0.0);
+    // the band (1) draws only high-speed track's centre line, over its tracks (the ghost's with its middle)
+    bool keep = lm == 1 ? (!casing && striped && (!ghost || u_ghost_layer == 2)) : (lm == 2 || lfw > 0.0);
     if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-    w = lm == 1 ? band + extra + cas : wl + (casing ? extra + cas : 0.0);
+    w = lm == 1 ? band + extra + look : wl + (casing && !bpTrack ? extra + cas : look);
     if (u_cap > 0.0 && lm > 1) w = min(w, 0.5 * u_cap);
   } else {
     // the gap opens from the middle while the pair's width stays: each track is half of what is
@@ -371,17 +371,14 @@ void main() {
     float band = max(core * (bpShape ? 1.0 : wmul), lfw * 2.0 * half_ + wl);
     bool casing = u_casing > 0.0;
     bool keep = lm == 1
-      ? !ghost && (casing ? !bpTrack : (u_kind == 1 && !blueprint) || (striped && u_kind == 0))
-      : (casing ? bpTrack : true) && (lm == 2 || lfm > 0.0);
+      ? casing || (u_kind == 1 && !blueprint) || (striped && u_kind == 0)
+      : !casing && (lm == 2 || lfm > 0.0);
     if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-    w = lm == 1 ? band + extra + cas
-      : ghost ? wl
-      : bpTrack || bpLine ? (casing ? wl : max(0.0, wl - 2.0 * u_bp.y))
-      : wl;
+    w = lm == 1 ? band + extra + cas : bpLine ? max(0.0, wl - 2.0 * u_bp.y) : wl;
     if (u_cap > 0.0 && lm > 1) w = min(w, 0.5 * u_cap);
   }
   // T-3378: a built busway is one road as wide as double track's two tracks (G + lt) once they would part
-  if (busway && u_kind == 0 && (lm == 0 || lm == 2) && !bpShape && !ghost) w = max(w, G + lt + extra + cas);
+  if (road && u_kind == 0 && (lm == 0 || lm == 2)) w = max(w, G + lt + extra + cas);
   if (u_cap > 0.0) w = min(w, u_cap);
   if (ghost) {
     w = max(w, u_ghost_min.x);
@@ -389,14 +386,7 @@ void main() {
   }
   // thinner than a pixel (zoomed far out, T-205): a pixel wide and fainter, rather than broken up
   float faint = clamp(w, 0.05, 1.0);
-  float floorPx = 1.0;
-  if (u_kind == 0 && !(tram || turnback)) {
-    // (built track keeps a line's 1 px, so far out Level/Speed/Profit track is as wide as Line view's lines)
-    floorPx = mix(1.0, ${DOUBLE_FLOOR_PX.toFixed(1)}, (bpShape ? lfd : 0.0) * (1.0 - u_lanes.z));
-    // a blueprint's middle and a ghost's inner layer sit between rails of their own
-    if ((bpShape && u_casing <= 0.0 && !ghost) || (ghost && u_ghost_layer == 2)) floorPx = max(1.0, floorPx - 2.0 * u_bp.y);
-  }
-  w = max(w, floorPx);
+  w = max(w, 1.0);
   if (late) {
     float hr = 0.5 * (u_full_px + ${FULL_WIDTH_SHARE} * w), ho = 0.5 * u_full_out;
     v_inner = vec4(0.5 * w, hr, ho, fs);
@@ -490,15 +480,17 @@ void main() {
   // the dark theme), the rail colour on blueprint; once its tracks part, the stroke's own colour
   // between them
   vec3 rail = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : ghost ? u_bp_rail : placement ? u_sel : u_casing_rgb;
-  // T-1097: on a narrow built stroke no centre line, which would leave little of the colour
-  float hs = lm == 0 ? (bpShape || placement ? max(0.3, 0.18 * w) : 0.18 * w * smoothstep(u_hsr.y, u_hsr.z, w)) : max(0.3, 0.08 * G);
+  // T-1097: on a narrow built stroke no centre line, which would leave little of the colour; blueprint's and the ghost's
+  // as wide over their tracks as over the one stroke they were, narrowing to the gap's as the tracks part
+  float hs = lm == 0 ? (bpShape || placement ? max(0.3, 0.18 * w) : 0.18 * w * smoothstep(u_hsr.y, u_hsr.z, w))
+    : max(0.3, bpShape && bareOpen ? mix(0.18 * w, 0.08 * G, t) : 0.08 * G);
   if (striped && u_casing <= 0.0 && lm < 2 && !full && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
-    v_stripe_only = lm == 1 && u_kind == 0 ? 1.0 : 0.0;
+    v_stripe_only = lm == 1 && (u_kind == 0 || ghost) ? 1.0 : 0.0;
   }
   // T-2927: a tram's two wires, coming in as high-speed track's centre line does; one along each track
-  // once they part (blueprint's only then: between its rails there is no room for two more lines)
-  if (tram && u_casing <= 0.0 && lm != 1 && !(bpShape && lm == 0) && !full && !late && (!ghost || u_ghost_layer == 2)) {
+  // once they part (blueprint's only once the lanes part: between its rails there is no room for two more lines)
+  if (tram && u_casing <= 0.0 && lm != 1 && !(bpShape && t <= 0.0) && !full && !late && (!ghost || u_ghost_layer == 2)) {
     float hw = max(${(WIRE_MIN_PX / 2).toFixed(2)}, ${(WIRE_SHARE / 2).toFixed(3)} * w) * (lm > 1 ? 1.0 : smoothstep(u_hsr.y, u_hsr.z, w));
     if (hw >= 0.1) {
       v_wire = vec4(bpShape || placement ? rail : u_wire, lm == 0 ? ${WIRE_OFF.toFixed(3)} * w : 0.0);

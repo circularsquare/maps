@@ -139,7 +139,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   to 1.6 m while the outline stays the same, each track half of what is left, until the tracks'
   centres are 4 m apart and each is 2.4 m wide; from 10 px on everything is to scale, except that
   from 10 to 16 px each track narrows to 1.92 m (80%; `LANE_NARROW`, T-713) so the riders waiting
-  behind show, the pair and its band narrowing with it. Built track and lines have one width per zoom whatever their piece's track count (track-rules R38, `map/strokeWidth.ts`): every built track is `trackPx`, 0.71 of its ramp (the line's ramp in Level/Speed/Profit), drawn track by track at ±2 m once its tracks no longer touch and as one stroke `trackPx + G` before that; every Line view line is `linePx`, 1.24 of a line's width, on any piece, and only widens as you zoom in, once the pair's width passes it. Blueprints and ghosts instead draw double wider than single, easing back to 1 as the pair grows. A station on double track then has a
+  behind show, the pair and its band narrowing with it. Track and lines have one width per zoom whatever their piece's track count (track-rules R38, `map/strokeWidth.ts`): every built track is `trackPx`, 0.71 of its ramp (the line's ramp in Level/Speed/Profit), drawn track by track at ±2 m once its tracks no longer touch and as one stroke `trackPx + G` before that; every Line view line is `linePx`, 1.24 of a line's width, on any piece, and only widens as you zoom in, once the pair's width passes it. Blueprint track and the ghost follow the same rule at blueprint's width (`bpTrackPx`: its middle 0.71 of its full width, easing to all of it as the pair grows, between its two rails), parting where built track does; high-speed track's centre line is drawn over its tracks. A station's split on single track keeps single track's width until the lanes part. A station on double track then has a
   platform each side ("Stations").
 - **Each track at its own offset** [T-3955, `trackPoints` in `map/network.ts`]: each track is drawn at its own
   offset from its piece's centre line, and at each end at the offset where the sim says it meets the node
@@ -157,7 +157,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   Two tracks of a piece are drawn as one stroke
   at their middle with their gap as its lanes, unless they run ways of their own (T-4038, `ClockEdge.ways`,
   `Network::drawn_by_track`: one track of the double reversed or two-way) or a station pushes them apart; such a double, and a piece of more tracks,
-  draws each on its own (bare track, `F_MEMBER`: each track `trackPx` with a 1 px floor, as single track is,
+  draws each on its own (bare track: each track `trackPx` with a 1 px floor, as single track is,
   then easing smoothly to its parted width `lt` so neighbouring tracks merge cleanly without
   jumping into a solid block), and there each line's ribbon
   and its trains are on the track its path names (T-4034, `TrackApi::line_path_tracks`, `line_back_tracks`): the

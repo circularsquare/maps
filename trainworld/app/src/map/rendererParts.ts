@@ -18,14 +18,10 @@ export const STAGE_WAIT_MS = 2000;
 export type TripArgs = [epoch: number, version: number, data: Float32Array, board?: Float32Array, ends?: Float32Array, nexts?: Float32Array, bays?: Float32Array];
 export const TRACK_RGB = rgbf("#77746f");
 export const BAD_RGB = rgbf(BAD_RED);
-/** Blueprint track (T-322): a light blue middle as wide as a line, with a dark blue rail this
- * share of a line width (at least a pixel) along each edge. */
+/** Blueprint track (T-322): a light blue middle between dark blue rails (their widths: strokeWidth.ts `bpRailsPx`). */
 export const BP_MID_RGB = rgbf("#a9cdf3");
 export const BP_RAIL_RGB = rgbf("#2f62b3");
-export const BP_RAIL_SHARE = 0.16;
-/** The whole blueprint track, rails included, is this share of its full width (T-331); the rails
- * stay at least a pixel. */
-export const BP_NARROW = 0.75;
+export { BP_RAIL_SHARE } from "./strokeWidth";
 /** A train's width on screen by zoom, CSS px, pills and cars alike (about 1.4 lines wide from zoom
  * 12); its true 3 m is wider only from about zoom 19. */
 export const TRAIN_PX: [number, number][] = [[10, 3], [11, 5.25], [12, 6], [15, 9]];
@@ -104,6 +100,11 @@ export function laneState(zoom: number) {
  * of 4 m on screen once they show apart, lines' lanes parting (`t`) or bare track's tracks no longer touching
  * (`bareApart`), else 0. The shader's bare-track lanes (`u_lane_off`), track picking and the build snap all read it. */
 export const laneOffPx = (lanes: { gap: number; t: number }, bareApart: boolean) => (lanes.t > 0 || bareApart ? 0.5 * lanes.gap : 0);
+/** T-6112: the lane modes (`u_lane_mode`) a stroke set is drawn in, in order: track by track (2, 3, and 1 the band
+ * between) once its tracks are drawn apart, else as one stroke (0). Rails (track of every look, and the ghost) part where
+ * `laneOffPx` puts them, their band (only high-speed track's centre line) after their tracks so it shows where
+ * blueprint's overlap; lines (and previews) part once the lanes do (`t`), their band under them. */
+export const laneModes = (lanes: { gap: number; t: number }, bareApart: boolean, rails: boolean) => (laneOffPx(lanes, rails && bareApart) <= 0 ? [0] : rails ? [2, 3, 1] : [1, 2, 3]);
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is
  * full (T-559). */

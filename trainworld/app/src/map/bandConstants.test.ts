@@ -1,7 +1,7 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_STRIDE, RIBBON_PULL, bandShiftAt, bandWidth, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk } from "./bandConstants";
 import { kAtY } from "./geo";
-import { DOUBLE_WIDTH, SINGLE_WIDTH, STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
+import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
 import { LINE_K, TRACK_K } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -12,10 +12,10 @@ function assert(cond: unknown, msg: string): asserts cond {
 const { HSR_WIDTH } = await import("./rendererParts");
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-// every width a line's stroke takes alone, as STROKE_VS multiplies them (tram, built track and line, blueprint single
-// and double track, high speed)
+// every width a line's stroke takes alone, as STROKE_VS multiplies them (tram, track and line, blueprint's middle eased
+// to all of it, high speed)
 const kinds: number[] = [];
-for (const tw of [1, TRAM_WIDTH]) for (const tk of [TRACK_K, LINE_K, SINGLE_WIDTH, DOUBLE_WIDTH, 1]) for (const [, h] of [[0, 1] as const, ...HSR_WIDTH]) kinds.push(tw * tk * h);
+for (const tw of [1, TRAM_WIDTH]) for (const tk of [TRACK_K, LINE_K, 1]) for (const [, h] of [[0, 1] as const, ...HSR_WIDTH]) kinds.push(tw * tk * h);
 const full = 1 - BAND_SHARE;
 let cases = 0;
 for (const kind of kinds) {
@@ -30,7 +30,7 @@ for (const kind of kinds) {
       cases++;
     }
     assert(near(left, -(n * BAND_SHARE) / 2), `the ribbon of ${n} ends at its right edge (kind ${kind})`);
-    if (n >= 2 && kind <= Math.max(DOUBLE_WIDTH, LINE_K)) assert(n * BAND_SHARE >= kind, `a ribbon of ${n} covers its own bare track (kind ${kind})`);
+    if (n >= 2 && kind <= LINE_K) assert(n * BAND_SHARE >= kind, `a ribbon of ${n} covers its own bare track (kind ${kind})`);
   }
   // easing into a ribbon, a line's width stays between its own and its band's
   for (let i = 0; i <= 20; i++) {
