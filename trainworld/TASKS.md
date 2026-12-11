@@ -54,16 +54,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5767 [P2] {L:world-tooling} World plan state build resumes per country after a crash
   - Context: Her 12-07 19:45: restart allowing partial progress. Since T-5756 a full rerun takes about 40 min with per-country gap-fill caches. Her 12-07 23:15: leave it; start only if a state rebuild crashes or runs past about 2 h, freeze or not. Estimate 60-90 min.
   - Goal: A rerun after a crash loads every country already finished and starts at the failed one; a test kills a build midway and resumes it.
-- T-5779 [P3] {L:world-tooling} Register step's zone summary uses more than one core
-  - Context: Spain's market-only join 12-07 (batch 20261207-221455) spent 46 of its 64 min in register, mostly zone_summary over all 4,826 packs on one core; every join pays it. Tooling freeze: after 12-14. Estimate 45 min.
-  - Goal: zone_summary in register runs on the job's granted cores and only re-reads packs that changed; the next join's register step under 10 min.
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
 - T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
   - Context: 12-10 15:36: 8800 died mid-run; the gate's Vite proxies /noritetsu to 8800, and the 502s counted as page errors, so Al-Shatra parked wrongly and Iraq's run stopped (Macau failed the same way). T-6084 makes 8800 less likely to die; nothing stops a restart mid-gate. The old one-build-per-run remainder is moot (about 6 s a chunk).
   - Goal: A gate's browser verdict never depends on 8800 being up, and every failed-load error names its URL.
-- T-5933 [P1] {L:world-tooling} Res-9 and joint files move out of data/work
+- T-5933 [P1] {L:world-tooling} Res-9 and joint files move out of data/work (taking, 2026-12-10, agent t5933)
   - Context: Fable D2 left: data/work/res9 and the joint and cross-everyday files move to data/built behind one path helper (about 15 modules plus backup.py and restore.py; a data move under the packs lock), so a data/work wipe can't reach them. Russia's rows' solve_region is set by a queue job with Russia's next run.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
@@ -271,10 +268,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
-- T-4686 [P3] {L:region-redraws} {after:the rebuild queue} Australia and Philippines regroupings, shapes fixed, queued
-  - Context: Philippines shipped 12-08 05:28 (t4686-ph-join, 98 rows, Iligan one piece; sjt, tlb, bsc relaxed, artifacts/trainworld/review/ph-build-sjt-2026-12-08.md). Left: Australia, which rides in queue job t5609-iq with Iraq (60 rows, widened for res9).
-  - Goal: Australia's regrouping built and shipped; Canberra one piece
-  - Other: notes/T-2094.md
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
@@ -333,9 +326,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves plus junction helper and stop spacing.
   - Goal: Real network saves build tram lines as tram track, with a both-ways junction helper and stops about every N m along a new tram line, each if players want it.
   - Other: notes/T-2921.md (stage 3), notes/T-3069.md
-- T-5900 [P1] {L:trams} Hotfix 0.4.7.3 for one-way tram stops
-  - Context: Her 12-09 (Discord: Demi, opa; artifacts/trainworld/scratch/tram-oneway/fetched/demi-report.png): live 0.4.7.2 (1270443ae) still adds undeletable stations near one-way tram stops (fixed on master 11-29 as T-4714, never backported) and sometimes ignores shift-click for one-way (T-4817, 11-29). Backport both onto 1270443ae; publish waits for her word.
-  - Goal: Live players can build one-way tram stops without stray undeletable stations, and shift-click makes a stop one-way
 - T-3070 [P3] {L:demand-ideas} {after:her OK on the design} Trips between two destinations
   - Context: Your 2026-11-10: "do we have a framework for destination -> destination trips?" Airports already do this; everyday trips are home-based only. A demand change, design first.
   - Goal: A design for destination to destination trips, for you to approve.
@@ -540,6 +530,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
+- T-6112 [P2] {L:map-look} Blueprint and ghost track on the built track's width rule
+  - Context: Her 6th report (notes/repeats.md 'Bare double vs quad'; 12-10 evening): at medium zoom a quad's and a double's tracks look different widths as blueprints. T-6066 put built track on one width rule and left blueprints and ghosts on their old widths. Detail: notes/her-8800-2026-12-10-evening.md report 3.
+  - Goal: Every track's rail draws the same width at a zoom whatever its piece's count, built, blueprint or ghost
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -617,9 +610,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5881 [P3] {L:track-rework} {after:0.5} One function says where a rail is
-  - Context: Her 12-08 ("rail position gets one owner"; artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 1). Widened: the preview's ease_spans copy (wasm/draw.rs), both end-target pickers (route.rs end_target_offs, ends.rs end_target), and the sim's two rail formulas, RailAt::off_at (polylines.rs) and track_off_at (drawn.rs), which disagree at leads. Needs plan; split if over one landing.
-  - Goal: Drawing, previews and the rail-stability check read one function for where a rail is
+- T-5881 [P2] {L:track-rework} One function says where a rail is
+  - Context: Her 12-08 ("rail position gets one owner", raised to P2 then; 0.5 by her track-configuration rule). Landing 1 of 3 in notes/T-5881-sizing.md: one Rail type in drawn.rs that track_off_at, RailAt and the preview's ease_spans all read; crossover speed caps onto eased doubles come out right. About 90 min; full Rust suite. Then T-6113, T-6114.
+  - Goal: Drawing, previews and the simulation read one Rail for where a rail is
 - T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
@@ -646,23 +639,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop
   - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands. Not T-5862's (its plan): likely the stop router (T-5537 chain) or count-voted ways (T-6082 removes); re-check on her save after T-6082 and T-5684.
   - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
-- T-6102 [P2] {L:track-rework} {waits:Anita} A plain loop line won't close at either end
-  - Need from Anita: a save or diagnostics download from when it happens again
-  - Context: The close half of T-6073 (her 12-10 13:30: right-clicking either end of A B C D on a plain double loop won't make it a loop line, says trains would reverse). Rust offers the close on our fixtures and she couldn't reproduce it ('we can stop worrying bout it until i recreate and download diagnostics'). Close check artifacts/trainworld/review/close-check-T-6073-2026-12-10.md.
+- T-6102 [P1] {L:track-rework} A plain loop line won't close at either end
+  - Context: Her 12-10 22:40: closing a loop has never worked for her these past days (her earlier "stop worrying until i recreate" was about the A C B D stop order, not this); line 36 in her Tallinn game (Kadaka, Rocca al Mare, Vaike-Oismae, Southwest Vaike-Oismae on a loop) refuses right-click close with "trains have to reverse here to close a loop". Her save and diagnostics: Downloads\trainsworld-helsinki-day-97.save with trainsworld-diagnostics (17).json (or day-105). Rust offers the close on our fixtures, so the fixtures miss her shape. Close check artifacts/trainworld/review/close-check-T-6073-2026-12-10.md.
   - Goal: Right-clicking either end of a plain loop line closes it into a loop with no reversal
 - T-6107 [P2] {L:track-rework} Delete the dead part-built line model
   - Context: After T-5687 (her 12-10: a partly built line is Planned until Construct), nothing runs a part of a line: Stretch, LineSvc.part and its sim readers, plus about 28 app files handling planStops and stopStart, are dead. About 100 min; players see nothing. Named in notes/T-5687-plan.md.
-- T-6110 [P2] {L:track-rework} {after:T-6107} Delete the app's part-built line fields
-  - Context: Landing 2 of notes/T-6107-plan.md (its Deletes block for this landing is there): after T-6107 nothing sets LineInput.planStops, stopStart, planStopsOf, planLoops, servedStopCount or LineQuote.planM, so their UI readers (LineInspector, GroupInspector, stopMarkers, lineTool) and four checks reading window.tw lines only see undefined. Players see nothing. About 50 min, Neon.
-  - Goal: No app code reads a part of a line's stops or path
   - Goal: No code models a line that runs only part of its stops
 - T-6108 [P2] {L:track-rework} {after:T-6080} Wide track keeps the direction it was laid with
   - Context: Her 12-10 yes: three-or-more track moves onto the double's rule (copied when laid, then only the player changes it), with a load step so her saves run as now. Single track keeps re-checking after edits (a stub becomes two-way when it gets a station). Why: artifacts/trainworld/review/track-direction-by-count-2026-12-10.md.
   - Goal: Every track that carries both directions across its tracks keeps its laid ways until the player changes them; old saves run as before
-- T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
-  - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
-  - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
-  - Other: notes/T-5472-s3b.md
+- T-6110 [P2] {L:track-rework} {after:T-6107} Delete the app's part-built line fields
+  - Context: Landing 2 of notes/T-6107-plan.md (its Deletes block for this landing is there): after T-6107 nothing sets LineInput.planStops, stopStart, planStopsOf, planLoops, servedStopCount or LineQuote.planM, so their UI readers (LineInspector, GroupInspector, stopMarkers, lineTool) and four checks reading window.tw lines only see undefined. Players see nothing. About 50 min, Neon.
+  - Goal: No app code reads a part of a line's stops or path
+- T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers
+  - Context: Her 12-10 evening on 8800: grey unselectable X marks, only on lines 4, 2 and 17 (Helsinki day 105 save and diagnostics 18). Best read: leads drawn from crossover ends stored as joined to both tracks of a double, shown since T-6098 dropped a limit; the fault is the stored joins. Detail: notes/her-8800-2026-12-10-evening.md report 1.
+  - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
+- T-6113 [P2] {L:track-rework} {after:T-5881} Route ends aim at the drawn rails
+  - Context: Landing 2 of notes/T-5881-sizing.md. Track ends are aimed without a station's push while drawing adds it, so a ghost off a quad station's end starts off the drawn rails (her 12-10 evening, report 2 in notes/her-8800-2026-12-10-evening.md). Aim from the one Rail of T-5881. About 90 min.
+  - Goal: A ghost or new track end starts exactly on the drawn rail it meets, at a station's end too
+- T-6114 [P2] {L:track-rework} {after:T-6113 and T-6081} One end picker for building and the preview
+  - Context: Landing 3 of notes/T-5881-sizing.md. Two pickers choose the rail a new end meets by different rules, so the ghost's end can differ from the built one, and the ends-meet test (1 mm, without the push) disagrees with leads_at (0.5 m, drawn), giving leads nobody meant. About 90 min; may split.
+  - Goal: The ghost's ends are the built ends, and ends meet or get a lead by one test on drawn rails
 - T-5862 [P1] {L:track-simplify} Delete slot stations and the station turning code (taking, 2026-12-10, agent t5862)
   - Context: Landing 4 of notes/T-5481-design.md: the by-slot and by-axis branches of the five edit tools, the PlatformAt::Slot variant and its ~33 test sites, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, clear_station_ops if T-5860's finding 3 was taken, and validate's "a by-track station is on its home piece" (from T-6062's plan); then `homed` (world/remap.rs) passes `&[], false` as T-6062's plan step 7 said (T-6062 kept its Slot read while platpic/passing still make slot platforms; close check artifacts/trainworld/review/close-check-T-6062-2026-12-10.md). Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Neon, about 75 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
@@ -710,9 +707,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-6109 [P2] {L:checks} Up next alert when fewer than 2 tasks are ready
-  - Context: Her 12-10 ~21:45: 'lets have up next alert if theres less than 2 tasks ready. 5 is a lot.' Today the watch's Up next count rides only on its idle line, which is quiet once 3+ agents run, so a busy round drained Up next unseen. Her yes lifts the tooling freeze for this. About 15 min, Neon.
-  - Goal: The watch sends its own Up next line whenever fewer than 2 ready tasks are queued, at any agent count, repeated hourly; UPNEXT_MIN is 2 and stays the one knob
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
@@ -884,7 +878,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: Every target row says which modes it counts; partial-mode figures are floors only; the pull and tail refitted against all-mode limits.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
 - T-6105 [P2] {L:world-rebuild} GHSL no-data read as nothing; Cairns and Mackay rebuilt
-  - Context: tier0._read_tile_window zeroes only negative values, so GHSL's no-data (65535 built surface, 4294967295 volume) over the Great Barrier Reef counts as built land and jobs: Cairns has 30% of its jobs on reef cells, Mackay's routes step ran past 60 min (artifacts/trainworld/t5609/mck-routes-diagnosis.md). About 30 min.
+  - Context: Cairns and Mackay built again on the fixed read, then Australia's unit joined (queue job).
   - Goal: No cell at sea carries built land or jobs; Cairns and Mackay rebuilt and joined with Australia's unit.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
