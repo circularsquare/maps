@@ -9,13 +9,23 @@ messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
 ## Running workers (one line each)
-- t6173 (Opus tw-builder): stopped, no web for workers. Research helper reading the survey tables via WebFetch into
-  artifacts/trainworld/scratch/t6173/fetched/bands-from-web.md; then resume the builder (SendMessage its agent id, this session) or ask her to download what's left.
+- t6173 (Opus tw-builder, tree open): Netherlands rows in (6 ODiN 2019 bands, tests pass). England, France, Italy wait
+  on her ask a-48 (use WebFetch's saved copies, in ~/.claude/projects/C--Users-anita-projects-maps/<session>/tool-results/,
+  names in fetched/bands-from-web.md: copy them into artifacts/trainworld/scratch/t6173/fetched/ on her yes); Germany waits
+  on her MiD download into that folder. Then resume the builder (SendMessage, this session).
 - t6174 (Opus tw-builder): stopped the same way; FR-DE test passes (~0.058). Research helper writing
   artifacts/trainworld/scratch/t6174/fetched/border-counts-from-web.md; then resume. Its notes/T-6174.md (in the tree) proposes `pairs` in net_commuting.json.
 - Speed survey done (notes/T-5548-europe-speed.md): orch 9 took #2 (one Europe join after --no-join country jobs;
   eu-ch, eu-lu whole) and #3 (T-6175); #1 (merged-pack solves, ~30 h saved) is her ask "Europe: skip the full rebuilds?".
-  Europe planner revising the plan with #2 and the check's gaps.
+  Plan revised (eu-prep, --no-join country jobs, one eu-join ~8 h; ~34 h total). When the European --no-join jobs
+  start, tell the trainworld orchestrator (notes/handoff.md "From world data"): no publish freeze between them and eu-join.
+- **The Europe rebuild plan** (her name, 12-11): notes/europe-rebuild-plan.md, her plain summary; keep it current.
+  She asked to go step by step and discuss before acting (12-11 ~14:00); she said go for the Morocco test and T-5960.
+  E2/E3 start only on her go.
+- t6177 (Opus tw-builder, 13:50): Morocco trial, two dry solves of cas-ma (res-9 vs merged packs) (T-6177).
+- Helper plan-t5960 (Opus): notes/T-5960-plan.md, long-trip refit on all-mode counts plus the cross-border floor;
+  then Neon check, then her look before any build.
+- Landed: T-6174 (1ec8a371a), T-6175 (305433397), T-6173 (8fb00c105).
 - t6175 (Neon, 13:16, trivial): the frozen sim copy keyed on content so the gate's rates test compiles once (T-6175).
 - Queue: t4823-th done ~11:55 (67 rows shipped); t4823-vn next (~7.5 h): look at 5 min and 2 h. At T-4823's close
   (after VN) update docs/data-register.md's Thailand and Vietnam people cells (census by amphoe/district, not GHSL alone).
