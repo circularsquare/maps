@@ -2,7 +2,10 @@
 
 Written 12-11 against master b1f469016 by a read-only planner, with tree t6150's diff read. Paths are under
 `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run. One landing with T-6188
-(notes/T-6188-plan.md, the copy half).
+(notes/T-6188-plan.md, the copy half). Revised after the Neon check (notes/T-6189-check.md, item 5: four fixes folded).
+
+**Builds after T-6150 and T-6183 land**, so the file:line references in the readers table may have moved: the builder
+rebases first, then re-finds each reader by name.
 
 ## What limits a mid-piece branch today
 - **The app sends no track pick for a mid-piece hit of 2+ tracks.** trackSnap.ts's edge loop builds `pick` only when
@@ -24,12 +27,12 @@ Written 12-11 against master b1f469016 by a read-only planner, with tree t6150's
   ways (R68). With nothing picked (tracks drawn as one at that zoom), it keeps today's rule: the middle, moved to the
   side it bends to.
 - **Model: the pick names a window once, and every step reads that window.** One helper turns a `TrackPick` into the
-  `k` slots it names; the app's end and mid-piece hovers share one window picker. The pairing keeps its one rule
-  (place the drawn tracks over a spot on the tracks across, pair nearest by position) and the pick only sets the spot,
-  as `bundle_pick`'s `aim` does at ends.
+  `k` slots it names; the app's end and mid-piece hovers share one window picker. The pairing keeps its one rule:
+  `pair_route_ends` hands `nearest_pairs` only the picked window's ends across, so its existing same-count rule pairs
+  them one to one in lateral order, whatever the drawn double's spacing. `nearest_pairs` itself is unchanged.
 - **Nothing simpler:** sending the edge hit through `bundle_pick` would need the split node before it exists
-  (`bundle_pick` reads node ports; the split is only in the sketch), and pairing the window by hand in
-  `pair_route_ends` would be a second pairing rule beside `nearest_pairs`.
+  (`bundle_pick` reads node ports; the split is only in the sketch). Moving the drawn group onto an `aim` inside
+  `nearest_pairs` (the first draft) overshoots when the double is wider spaced than the quad (12-16 m off 4 m).
 
 ## Changes
 **App**
@@ -41,7 +44,9 @@ Written 12-11 against master b1f469016 by a read-only planner, with tree t6150's
     the tracks apart (`!r.same`), take each track's nearest point (`slotLines`, `nearestPoint`), pick the window with
     `nearestWindow`, and give the hit `pick` (chainage from `fractionAlong`, as the single-track pick) and `dots`.
 - **app/src/map/toolParts.ts `Snap`:** the edge kind gets `dots?`.
-- **app/src/map/toolMarks.ts** (the T-5255 dots block): show `hTrack.dots` for edge hits too.
+- **app/src/map/toolMarks.ts** (the T-5255 dots block): show `hTrack.dots` for edge hits too. An edge `Snap` has no
+  `.node`, so the "preview dots already shown at the start node" test stays guarded by `hTrack.kind === "node"` before
+  it reads `endNode(tk.start.end) === hTrack.node`.
 - Nothing else in the app: `routePick` (trackDraw.ts) and clockEdits.ts already pass any hit's pick, `slot2` included,
   to `set_route_pick`.
 
@@ -52,12 +57,15 @@ Written 12-11 against master b1f469016 by a read-only planner, with tree t6150's
     another piece or names no window.
   - `branch_end` `branch_slots`, `k >= 2`: `pick_window` first; else the side `toward` lies, as now; the
     straight-only pick case goes.
-- **net/conns.rs `nearest_pairs`:** takes `aim: Option<f64>` (a place in the node's `pos` frame). With it, the drawn
-  group's middle is moved onto `aim` instead of onto the port's middle plus `lean`; ties still lean. Doc comment.
+- **net/conns.rs `nearest_pairs`: unchanged** (so no overlap with T-6150's edit there).
 - **wasm/route.rs**
-  - `pair_route_ends`: `Meet` gets `aim`. For a split meet with `k >= 2` and `pick_window` on the split piece (read
-    from `self.pick_at[k]` before the sketch), after the sketch `aim` is the mean `pos` of the across ends (not drawn,
-    side opposite the drawn ends) whose slot is in the window. Passed to `nearest_pairs`.
+  - `pair_route_ends`: `Meet` gets `window: Option<Vec<usize>>`. For a split meet with `k >= 2`, before the sketch,
+    find the split piece with `Self::split_orig(net, r, <the other end's Resolved>)` (not `r.ops`'s `Op::Split.edge`,
+    so a route splitting the same quad at both ends still matches `self.pick_at[k]` against the pre-edit piece), then
+    `window = pick_window(net, pick_at[k], piece, k)`. After the sketch, when `m.split` and a window is set, drop from
+    the ends handed to `nearest_pairs` the across ends (not drawn, side opposite the drawn ends) whose slot is outside
+    the window. `nearest_pairs`'s same-count rule then pairs drawn and picked tracks one to one in lateral order, for
+    any spacing. The split halves' slot-to-slot pairs are added before, from the full list, as now.
   - `end_target_offs`, `k >= 2` on a split (`split_orig`): with `pick_window`, the window tracks' unpushed offsets at the
     split, turned to the leaving frame the way the same-count case already does (one block for both: "the tracks met
     across: the picked window, else a same-count piece").
@@ -68,18 +76,20 @@ Written 12-11 against master b1f469016 by a read-only planner, with tree t6150's
   - no crossing at the node (`junction_crosses`) where the window lies on the side it bends to;
   - the double starts on the picked rails (each laid end within `MEET_M` of its partner's rail at the node);
   - T-6188's ways asserts (its plan);
-  - with no pick, the pairs equal what `nearest_pairs` gives today (lean), so unpicked branches are unchanged.
+  - with no pick, the pairs equal what `nearest_pairs` gives today (lean), so unpicked branches are unchanged;
+  - one window with the double drawn at 16 m pitch off the 4 m quad (`set_route_pitch`, as T-5255's 16 m case): still
+    the picked two, in order.
 - **Docs:** docs/track-and-service.md, the mid-piece pairing paragraph before "Into a wider end": a picked window wins.
-  docs/track-rules.md: the orchestrator writes the row (rule 11); proposed: "A route of 2+ tracks branched mid-way off a
-  wider piece joins the adjacent tracks the pointer picks, one to one; with none picked, the middle moved to the side it
-  bends to." Code `wasm/route.rs` `pair_route_ends`, `net/conns.rs` `nearest_pairs`, `app/src/map/trackSnap.ts`; check
-  the new test.
+  docs/track-rules.md: **R69 already exists** (line 85): update it in place: Code `wasm/route.rs` `pair_route_ends`,
+  `wasm/draw.rs` `pick_window`, `branch_end`, `app/src/map/trackSnap.ts` `snap`; Check the new test; drop
+  "(target: T-6189)".
 
 ## Readers, from a search
 | Thing | Reader (file:line) | Owner |
 |---|---|---|
-| `nearest_pairs` | wasm/route.rs:1994 (only caller) | net/conns.rs |
-| `Meet.lean` | wasm/route.rs:1930, :1944-1950, :1967, :1994 | wasm/route.rs `pair_route_ends` |
+| `nearest_pairs` input (ends list) | wasm/route.rs:1993-1994 (only caller) | wasm/route.rs `pair_route_ends` |
+| `Meet` | wasm/route.rs:1926-1931, :1967, :1977-1994 | wasm/route.rs `pair_route_ends` |
+| `split_orig` | wasm/route.rs:1535-1544, :1797 (`end_target_offs`) | wasm/route.rs |
 | `pick_at` | wasm/route.rs:699, :701 (`branch_end`, preview), :1127-1128, :1747 (`route_end_targets`), :2075 (`bundle_ends`) | wasm/draw.rs `set_route_pick` (:357-383) |
 | pick `key2` | wasm/draw.rs:765 (`pick_aim_at_node`), :779 (`end_pick`); route.rs:2623-2627 (test-only `test_pick_from_point`; its edge case gives no `key2`, so even-`k` tests using `set_route_join` mid-piece keep the lean rule) | wasm.rs `TrackPick` |
 | `branch_slots` pick case | wasm/draw.rs:955-966 | wasm/draw.rs `branch_end` |
@@ -104,7 +114,8 @@ it, and the branch runs their directions." Both are her asks, so no ack.
 
 ## Edit time and derived state
 - **Edit time ok.** Hover: one nearest-point pass over the hovered piece's tracks (4-6 lines), only for that piece.
-  Draw: `pick_window` is constant time; `aim` is one pass over the node's ends, already listed by `meet_ends`.
+  Draw: `pick_window` is constant time; the window filter is one pass over the node's ends, already listed by
+  `meet_ends`.
 - **Derived state: none.** The pick lives for one stroke (`route_pick`, "used once"); pairs and ways are stored at lay.
 
 ## Production files
@@ -113,7 +124,7 @@ it, and the branch runs their directions." Both are her asks, so no ack.
 - `trainworld/app/src/map/toolMarks.ts#placeMarks`
 - `trainworld/sim/src/track/wasm/draw.rs#branch_end#pick_window`
 - `trainworld/sim/src/track/wasm/route.rs#pair_route_ends#end_target_offs`
-- `trainworld/sim/src/track/net/conns.rs#nearest_pairs#carried_partner#carried_ways`
+- `trainworld/sim/src/track/net/conns.rs#carried_partner#carried_ways`
 - `trainworld/sim/src/track/wasm/conns_tests.rs#t6188_t6189_branch_joins_picked_pair_and_copies_its_ways`
 - `trainworld/sim/src/track/wasm/bundle_ways_tests.rs#t6080_carried_ways_continuations_splits_branches_and_single`
 - `trainworld/docs/track-and-service.md`, `trainworld/docs/track-rules.md`
@@ -135,11 +146,12 @@ it, and the branch runs their directions." Both are her asks, so no ack.
 - Budget: "App logic" plus Rust tests; no benchmarks, no NYC figure diff (laying only).
 
 ## Overlap and order
-- **Tree t6150 (T-6150): wait for it.** It edits `nearest_pairs` (single nearest by position, no leave/arrive) and
-  `branch_end`'s `branch_slots` (drops the extra opposite-way slot), and this plan builds on both. It does not touch
-  `carried_partner`/`carried_ways`.
-- **T-6183** (queued after T-6150) declares `draw.rs#branch_end`: launch this after T-6183 lands, or before it if
-  T-6183 is not ready, never beside it.
+- **Builds after T-6150 and T-6183 land; the builder rebases first** and re-finds every reader above by name, since
+  their file:line references will have moved.
+- **Tree t6150 (T-6150).** It edits `nearest_pairs` (single nearest by position, no leave/arrive) and `branch_end`'s
+  `branch_slots` (drops the extra opposite-way slot); this plan builds on both but no longer edits `nearest_pairs`. It
+  does not touch `carried_partner`/`carried_ways`.
+- **T-6183** (queued after T-6150) declares `draw.rs#branch_end`: this launches after it lands, never beside it.
 - **Tree t6163:** no overlap (ribbonSlots.ts only).
 - t6179 declares `wasm.rs#*`; this plan keeps `pick_window` in draw.rs so `TrackPick` (wasm.rs) is untouched.
 
@@ -152,6 +164,7 @@ it, and the branch runs their directions." Both are her asks, so no ack.
 ## Landing
 One landing for T-6188 and T-6189: same files (net/conns.rs, one shared test), one rule shape (a branch takes the
 tracks it is picked from, and their ways), and each alone leaves a visible hole (T-6189 alone lays a side-pair branch
-with one track head-on into its partner; T-6188 alone shows nothing on an untouched quad). {after:T-6150}.
+with one track head-on into its partner; T-6188 alone shows nothing on an untouched quad). {after:T-6150}, and after
+T-6183.
 
 VERDICT: simplest

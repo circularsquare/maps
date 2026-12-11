@@ -97,6 +97,8 @@ Builder: Gemini Neon. Similar: T-6080's landings (launches/landings 12-11, 326+8
 
 ## Landing
 One landing with T-6189 (same files: net/conns.rs and the same new test; T-6189 alone would lay side-pair branches
-whose one track runs head-on into its partner). {after:T-6150}. File it as T-6189's run closing both ids.
+whose one track runs head-on into its partner). {after:T-6150}, and after T-6183 (it shares `draw.rs#branch_end`);
+the builder rebases first, so the readers' file:line references may have moved. File it as T-6189's run closing both
+ids. The Neon check (notes/T-6189-check.md) passed; none of its four fixes touch this half.
 
 VERDICT: simplest
