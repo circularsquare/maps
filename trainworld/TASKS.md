@@ -540,12 +540,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-4345.md
 - T-6101 [P3] {L:fares} Scale track and station upkeep with traffic
   - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
-- T-6172 [P3] {L:track-drawing} Construct button for the selected blueprints
-  - Context: Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones.
-  - Goal: With blueprints selected, one button builds only those
   - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
   - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
 - T-4248 [P3] {L:track-drawing} {after:0.5} Track across the 180th meridian
+- T-6172 [P3] {L:track-drawing} Construct button for the selected blueprints
+  - Context: Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones.
+  - Goal: With blueprints selected, one button builds only those
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
@@ -625,6 +625,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/quadloop-2026-12-11.md
 - T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm
   - Context: Her 1.4 cm Tallinn banner is still unexplained; lead: bridge.rs settle allows 25 cm off the old line on a curved ramp split (paths.rs hold_ramps)
+- T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
+  - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Plan notes/T-6150-plan.md (about 90 min, Neon); its open gap, one wide piece splitting into several narrower ones at a node with no stored pairs, she wants covered too (12-11: "hopefully we can try to get drawing working in those other cases"): build it in this run if it fits, else report it as left.
   - Goal: Splitting a curved piece moves no placed rail more than 1 cm
   - Other: notes/quadloop-2026-12-11.md; her save artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save (saved 08:59, after the 08:53 banner: stops already on the bottom pair)
 - T-6146 [P2] {L:track-rework} A single track joins only the track it's drawn on (taking, 2026-12-11, agent t6146)
@@ -633,7 +635,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/odd-crossover-2026-12-11.md
   - Goal: Where pieces of different track counts meet, nothing draws as a crossover unless it is one
   - Other: notes/T-6150-plan.md; notes/T-6146-plan.md
-- T-6163 [P2] {L:track-rework} Lines in a ribbon ease apart together
+- T-6163 [P2] {L:track-rework} Lines in a ribbon ease apart together (taking, 2026-12-11, agent t6163)
   - Context: Split from T-6148's plan (12-11): her a-35 answer, one ease per ribbon change shared by every line (store once), so lines leave a ribbon together where tracks splay (Times Sq ends). Edits ribbonSlots lineSlots and sweepKnots, which T-6147 is changing now. Plan after T-6147's Times Sq sheet shows what is left: her 12-11 on that sheet, "still seeing a little yellow line wiggle" (artifacts/trainworld/review/her-tsq-yellow-wiggle.png); the planner says first whether it is this or a separate cause. About 90-120 min, Opus.
   - Goal: Where a ribbon changes, every line in it eases over the same stretch, so no line wanders off on its own
   - Other: notes/T-6148-plan.md; notes/sidebyside-loops-2026-12-11.md
