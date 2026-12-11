@@ -31,6 +31,10 @@ start with `trainworld/`. Nothing here was run.
 - **`map/strokeWidth.ts`** (stays the one owner):
   - `bpRailsPx(wLine, dpr)`: blueprint's middle and each rail, moved from `rendererDraw.ts#strokeUniforms`. The copy
     in strokeWidth.test.ts goes.
+  - `BP_NARROW` and `BP_RAIL_SHARE` move here from rendererParts.ts (check fix 1). rendererParts.ts re-exports
+    `BP_RAIL_SHARE`, as it does `LINE_PX`, for `buses.draw` (rendererDraw.ts:108). Importing rendererParts.ts from here
+    would close a loop (strokeWidth -> rendererParts -> rendererShaders -> strokeWidth). The tests would then crash
+    on import before `globalThis.location` is stubbed.
   - `bpTrackPx(wLine, dpr, grow)`: one blueprint track. The middle is `TRACK_K` of its ramp, easing to 1 as
     `lanes.grow` rises (today's single blueprint, by zoom only), plus its two rails.
 - **`map/rendererShaders.ts#STROKE_VS`:**
@@ -40,9 +44,12 @@ start with `trainworld/`. Nothing here was run.
     `mix(core, lt, t)`. Each look subtracts or adds its layers from that.
   - The high-speed factor stays on built one-stroke only (blueprint high speed is drawn as rail, as today).
   - `bpLine` (a planned line) has no `lfd`. As one stroke it is the blueprint middle it lies on:
-    `(u_bp.x * tw * tk + lfw * G) * bandW`. So it still fills a blueprint double's middle (T-331). In lane modes it
-    keeps the lines' T-658 shape, as built lines do.
+    `(u_bp.x * tw * tk + lfw * G) * bandW + extra + cas`, with no `+ grow` (check fix 3). Master adds `grow` to the
+    whole lane-mode-0 expression, so `bpLine` is taken out of it. Otherwise a planned line would grow past the
+    blueprint double's middle once `lanes.grow > 0`. So it still fills a blueprint double's middle (T-331). In lane
+    modes it keeps the lines' T-658 shape, as built lines do.
   - The pixel floor is 1 px for every stroke. `DOUBLE_FLOOR_PX` and the blueprint-middle floor case go.
+    strokeWidth.test.ts's slice end anchor (`w = max(w, floorPx);`, :29) moves to the new floor line.
   - `SINGLE_WIDTH`, `DOUBLE_WIDTH` and the T-3136 comment go. Their only other readers are listed below.
 - **`map/rendererDraw.ts`:**
   - `strokeUniforms`: `u_bp` from `bpRailsPx`.
@@ -54,7 +61,8 @@ start with `trainworld/`. Nothing here was run.
 - **`F_MEMBER` deleted:**
   - `map/strokeSlots.ts` (the constant).
   - `map/networkEdges.ts#buildEdges`: the flag at :616, `byTrack`, `flagsOf`'s term, the cache key's term at :624.
-  - `map/networkLines.ts#buildLines`: `strokeFlags` :1076.
+  - `map/networkLines.ts#buildLines`: `strokeFlags` :1076. That leaves `isCrossoverEdge` (:1065-1068) and its
+    `isFullS` import (:50) unused, so both go (check fix 2).
   - `map/trackStrokes.ts#strokesFromPreview#addDrawn`: the flag at :210 and :281. `strokesFromPreview`'s `member`
     argument stays: its ramp marks read it (:233).
   - `map/lineAhead.ts#aheadStrokes`: :95.
@@ -79,6 +87,8 @@ start with `trainworld/`. Nothing here was run.
   trackStrokes.ts:233, :244, clock.worker.ts:1149, clockClient.ts:1353, ghostLocal.test.ts:88, :101.
 - `bpMid`, `bpRail`: rendererDraw.ts:192-194, :212, :330-339, :352, :360; strokeWidth.test.ts:186-193. Owner
   `bpRailsPx`.
+- `BP_NARROW`, `BP_RAIL_SHARE`: rendererParts.ts:25, :28 (defs, moving to strokeWidth.ts); rendererDraw.ts:22,
+  :108 (`buses.draw`, through the re-export), :192-193; strokeWidth.test.ts:21, :186-187. Owner strokeWidth.ts.
 - `u_bp`, `u_lanes.w`, `bpShape`, `bpLine`, `bpTrack`: rendererShaders.ts:143, :264, :269, :280, :287, :294, :298,
   :316, :339-340, :371-379, :388, :397; strokeWidth.test.ts:52, :55, :193.
 - Lane modes: rendererDraw.ts:211 (`modes`), :253 (track), :429-431 (ghost). Owner: the new helper.
@@ -87,7 +97,8 @@ start with `trainworld/`. Nothing here was run.
 - bandConstants.test.ts:94-99 evaluates `trafficLine`..`lineK` with `bpShape: false`. It still parses with no `lfd`.
 
 ## Deletes
-- `F_MEMBER` and every line that sets, copies or compares it.
+- `F_MEMBER` and every line that sets, copies or compares it; `isCrossoverEdge` and the `isFullS` import in
+  networkLines.ts.
 - `member`, `lfd`, the single/double mix, `SINGLE_WIDTH`, `DOUBLE_WIDTH`, `DOUBLE_FLOOR_PX`, the per-look floor cases.
 - The blueprint/ghost cases in the lines' one-stroke and lane branches (`ghost ? core`, `bpTrack ? ...` in lane mode 0
   and in the parting code).
@@ -105,7 +116,7 @@ tracks. That gap goes only with the follow-up. No new player text. One changelog
 track you're drawing are the same width on single, double and four-track stretches" (area map, `--fix`, note
 "extends T-6066").
 
-## Follow-up to file (a second landing, not this one)
+## Follow-up (filed as T-6116; a second landing, not this one)
 "Every piece one track wide far out" (her case b, 11-30 and 12-10). Each track is drawn at its true offset times one
 spread(zoom), so far out every piece is one `rail` wide. Touches:
 - track strokes carrying each member's metres from its piece's middle (`StrokeBuilder` packs no band buffer for
@@ -126,10 +137,11 @@ compare. No scans, no skipped caches, no per-edit or per-preview work.
 None. `TRACK_K` is put into the shader at compile time, as now.
 
 ## Production files
-- `trainworld/app/src/map/strokeWidth.ts#bpRailsPx#bpTrackPx`
+- `trainworld/app/src/map/strokeWidth.ts#bpRailsPx#bpTrackPx#BP_NARROW#BP_RAIL_SHARE`
 - `trainworld/app/src/map/rendererShaders.ts#STROKE_VS`
 - `trainworld/app/src/map/rendererDraw.ts#strokeUniforms#strokeDraws#rampEndSizes#pickBand#ghostPass`
-- `trainworld/app/src/map/rendererParts.ts#laneOffPx` (the lane-modes helper beside it)
+- `trainworld/app/src/map/rendererParts.ts#laneOffPx#BP_NARROW#BP_RAIL_SHARE` (the lane-modes helper beside
+  `laneOffPx`; the two constants leave, `BP_RAIL_SHARE` re-exported)
 - `trainworld/app/src/map/strokeSlots.ts#*`
 - `trainworld/app/src/map/networkEdges.ts#buildEdges`
 - `trainworld/app/src/map/networkLines.ts#buildLines`
