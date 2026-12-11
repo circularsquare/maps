@@ -32,6 +32,8 @@ Older history: git log of this file.
   fails anyway: `world_run.py step market_drives build`.
 - 09:02 Russia's census rebuild SHIPPED (61 rows, iss and okt too; drives table ok with T-6130). T-2297 and T-3033
   closed. Thailand next (~5.5 h), then Vietnam (~7.5 h), then Bangladesh (141 rows, ~10 h).
+- Her 09:15: publish maybe this evening; she accepts Bangladesh's Feni Sadar hole ("im fine shipping with a 130k
+  hole"), no restore. Told orch 8: publish from freeze 20261211-090028.
 - 05:05 t4687-pe-replan ran (no night rule now): it retired 22 of Peru's shipped zones, the dry run said 8. Nothing
   shipped; t4687-pe-build held with the details. Daytime: read-only diagnosis of why, then her call if it stands.
 - 05:07 t3375-ua-plan done; t3375-kyi stays held (widen to Ukraine's unit, 29 without res-9).
