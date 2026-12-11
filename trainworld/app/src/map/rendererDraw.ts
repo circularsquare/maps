@@ -12,7 +12,7 @@ import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf } from "./networkEval";
 import { TAIL_ROW } from "./lineTails";
 import type { NetworkBuffers } from "./networkTypes";
-import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE } from "./bandConstants";
+import { bandGapPx, BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
@@ -165,7 +165,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform1f(u.u_band, bandOn);
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
   gl.uniform1i(u.u_band_traffic, rnd.trafficWidths ? 1 : 0);
-  gl.uniform1f(u.u_band_gap, BAND_GAP ? BAND_GAP_PX * dpr : 0);
+  gl.uniform1f(u.u_band_gap, BAND_GAP ? bandGapPx(BAND_SHARE * wLine / dpr) * dpr : 0);
   gl.uniform3fv(u.u_level_colours, rnd.levelColours);
   gl.uniform3fv(u.u_track, TRACK_RGB);
   gl.uniform3fv(u.u_bad, BAD_RGB);

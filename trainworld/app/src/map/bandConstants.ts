@@ -21,8 +21,12 @@ export const bandWidth = (kind: number, out: number) => (kind + (1 - kind) * Mat
 export const BAND_WIDTH_GLSL = `float bandWidth(float kind, float out_) {
   return mix(kind, 1.0, clamp(out_ / ${(1 - BAND_SHARE).toFixed(4)}, 0.0, 1.0)) * (1.0 - out_);
 }`;
-/** px of casing left between two bands side by side, at every zoom (Anita, T-2126: "a little like ~1px gap") */
+/** px of casing left between two bands side by side, at most (Anita, T-2126: "a little like ~1px gap") */
 export const BAND_GAP_PX = 1;
+/** T-6164: the gap's share of a slot, so two bands carry about one lone line's ink far out, where a fixed pixel would
+ * eat a big part of a slot (Anita 12-11: bundled lines look much thinner than a lone one) */
+export const BAND_GAP_SHARE = 0.15;
+export const bandGapPx = (slotPx: number) => Math.min(BAND_GAP_PX, BAND_GAP_SHARE * slotPx);
 /** where a line's slot changes at a node, its shift eases over this much of the edge, m */
 export const BAND_RAMP_M = 30;
 /** a ribbon that lasts less than this along a line is smoothed over, m: a neighbour track splaying

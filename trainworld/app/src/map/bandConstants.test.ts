@@ -1,8 +1,8 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
-import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_STRIDE, bandShiftAt, bandWidth, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk } from "./bandConstants";
+import { bandGapPx, BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_STRIDE, bandShiftAt, bandWidth, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk } from "./bandConstants";
 import { kAtY } from "./geo";
 import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
-import { LINE_K, TRACK_K } from "./strokeWidth";
+import { LINE_K, lineRampPx, TRACK_K } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -91,6 +91,11 @@ for (const [tram, hsr] of [[false, false], [true, false], [false, true]]) {
   assert(lineKOf(env(1)) === 1, `a Traffic view line is its riders' width (tram ${tram}, high speed ${hsr})`);
   assert(lineKOf(env(0)) !== 1, `the Line view keeps its track kind's width (tram ${tram}, high speed ${hsr})`);
 }
+// T-6164: two bands side by side carry about one lone line's ink at every zoom
+for (let z = 9.5; z <= 16; z += 0.5) {
+  const W = lineRampPx(z, 1, 1), slot = BAND_SHARE * W, ink = (2 * Math.max(1, slot - bandGapPx(slot))) / (LINE_K * W);
+  assert(ink >= 0.9 && ink <= 1.15, `two bands weigh a lone line's width at zoom ${z} (${ink.toFixed(2)})`);
+}
 const riders = [0.15, 0.2, 0.25, 0.4, 0.6, 0.9, 1.3, 2.0];
 let traffic = 0;
 for (const W of [2, 4.3, 8.58, 14]) {
@@ -104,13 +109,13 @@ for (const W of [2, 4.3, 8.58, 14]) {
       let left = (total / 2) * W + pull, prevRight = NaN;
       for (let s = 0; s < n; s++) {
         const slotPx = ws[s] * W, mid = left - slotPx / 2;
-        const colour = Math.max(1, slotPx * bandWidth(1, 0) - BAND_GAP_PX);
+        const colour = Math.max(1, slotPx * bandWidth(1, 0) - bandGapPx(BAND_SHARE * W));
         const a = mid + colour / 2, b = mid - colour / 2;
         const what = `line ${W} px, slot ${s} of ${n} at ${ws[s]} riders' width`;
         // a band under two pixels is a pixel wide: it spills at most half of what it lacks each side
         const spill = Math.max(0, (1 - slotPx) / 2) + 1e-9;
         assert(a <= left + spill && b >= left - slotPx - spill, `colour within its slot (${what})`);
-        if (s > 0) assert(prevRight - a <= BAND_GAP_PX + 1e-9, `at most the casing's pixel between bands, no bare track (${what})`);
+        if (s > 0) assert(prevRight - a <= bandGapPx(BAND_SHARE * W) + 1e-9, `at most the casing's gap between bands, no bare track (${what})`);
         prevRight = b;
         left -= slotPx;
         traffic++;

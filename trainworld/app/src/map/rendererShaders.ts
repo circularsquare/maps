@@ -385,6 +385,8 @@ void main() {
   // thinner than a pixel (zoomed far out, T-205): a pixel wide and fainter, rather than broken up
   float faint = clamp(w, 0.05, 1.0);
   w = max(w, 1.0);
+  // (the width the centre line is sized from: a band's colour, not its quad's smoothed edge)
+  float cw = w;
   if (late) {
     float hr = 0.5 * (u_full_px + ${FULL_WIDTH_SHARE} * w), ho = 0.5 * u_full_out;
     v_inner = vec4(0.5 * w, hr, ho, fs);
@@ -502,7 +504,7 @@ void main() {
   vec3 rail = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : ghost ? u_bp_rail : placement ? u_sel : u_casing_rgb;
   // T-1097: on a narrow built stroke no centre line, which would leave little of the colour; blueprint's and the ghost's
   // as wide over their tracks as over the one stroke they were, narrowing to the gap's as the tracks part
-  float hs = lm == 0 ? (bpShape || placement ? max(0.3, 0.18 * w) : 0.18 * w * smoothstep(u_hsr.y, u_hsr.z, w))
+  float hs = lm == 0 ? (bpShape || placement ? max(0.3, 0.18 * w) : 0.18 * cw * smoothstep(u_hsr.y, u_hsr.z, cw))
     : max(0.3, bpShape && bareOpen ? mix(0.18 * w, 0.08 * G, t) : 0.08 * G);
   if (striped && u_casing <= 0.0 && lm < 2 && !full && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
