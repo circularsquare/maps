@@ -40,7 +40,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
   a Sonnet helper is updating the TH/VN people cells in docs/data-register.md (T-4823 already archived).
   T-6185 design done (tree t6185, plan notes/T-6185-plan.md, VERDICT simplest): POSIX rename in replace_atomic, ~20
   writers moved to it plus a gates check; stage 3 (vite.config.ts stream.pipeline) is the main orch's: file it for
-  them after the Neon plan check (running, out artifacts/trainworld/gemini/t6185-plan-check.md). Then build stages 1-2. Then: only `world_run.py step market_drives build`,
+  them after the Neon plan check. Check FAIL with 5 fixes, plan revised, committed 2d5391cdd (notes/T-6185-plan.md,
+  -check.md); build of stages 1-2 running in t6185 (same Opus builder, resumed ~16:00). Stage 3 filed as T-6190 for
+  trainworld orchestrator 14 (told). T-6185 landed 4c0bdbc39 ~15:58 (Opus review PASS; Rust's rename already POSIX).
+  notes/T-4823-th-fault-diag.md's cause marked disproved; the 10:14 fault's real cause is unknown. Then: only `world_run.py step market_drives build`,
   `step @corridors`, and a freeze, not the whole job.
   world_cores back to 6 at 14:52. Its market step redoes every row's market rows (sim sources changed since the
   last copy, T-2095), so expect longer than 45 min; at 14:42 no errors. Look at 14:38 and if still going 16:33; read its log for

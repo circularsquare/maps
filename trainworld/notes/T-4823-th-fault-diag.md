@@ -1,5 +1,9 @@
 # t4823-th run fault 2026-12-11 10:12: Errno 13 on mza.boundary.geojson (read-only diagnosis)
 
+**Cause below disproved (T-6185, 12-11):** deleting one hard link does not block reading another, so the 8800 swap
+was not it; the real cause is unknown. Since T-6185, swaps into data/packs no longer fail on a reader, and reads
+retry 10 s (shared_lock.read_bytes).
+
 - **Premise the run assumed:** a pack file nobody is writing can always be opened for reading, so the gate's
   "other packs changed?" pass (pack_gate.py `other_packs_changed` -> `pack_hashes`) reads ~4,000 packs with plain `open()`.
 - **The step:** a *read*, not a write or os.replace. region1.5's gate (10:11:21, crashed at +81 s, about 10:12:42) hashed
