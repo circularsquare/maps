@@ -1223,6 +1223,7 @@
   "issues.noRoomForCrossover": "No room for a crossover here.",
   "issues.crossoverOnPlatform": "A crossover can't sit on a platform.",
   "issues.noRoomToSpread": "No room to spread out tracks here.",
+  "issues.stationCurve": "Track can't split or narrow where a station's tracks curve apart.",
   "issues.strokeTooShort": "Draw a longer segment to reach those tracks.",
   "issues.platformsThere": "These tracks have a platform here already.",
   "issues.stationOnJunction": "A station cannot be on a junction.",

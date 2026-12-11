@@ -513,31 +513,39 @@ pub(super) enum Loc {
 /// 5 m from a node).
 pub(super) const JOINT_SNAP: f64 = 8.0;
 
-/// The point chainage `s` along edge `e`, which may be off either end: walked on through plain
-/// joints (two edge ends, no station) onto the next piece. None where the track ends, meets a
-/// junction or a station first, or the point would be within a few metres of one. Err: the node it stopped at
-/// (u32::MAX: it walked too far).
-pub(super) fn locate_or_stop(net: &Network, mut e: u32, mut s: f64) -> Result<Loc, u32> {
+/// The point chainage `s` along edge `e` in slide direction `dir_fwd` (true = toward b, false = toward a), which may
+/// be off the front end: walked on through plain joints (two edge ends, no station) onto the next piece. Snaps forward
+/// onto a plain joint within `JOINT_SNAP` ahead of `s`, and never pulls `s` backward toward the station (if `s` lands
+/// within `SPLIT_ROOM` past a plain joint, advances to `SPLIT_ROOM + 0.1` so `split_room` keeps it past the joint).
+/// Err: the node it stopped at (u32::MAX: it walked too far).
+pub(super) fn locate_or_stop(net: &Network, mut e: u32, mut s: f64, mut dir_fwd: bool) -> Result<Loc, u32> {
+    let min_back = crate::track::net::SPLIT_ROOM + 0.1;
     for _ in 0..16 {
         let len = net.edge_len[e as usize];
-        if s >= JOINT_SNAP && s <= len - JOINT_SNAP {
+        if dir_fwd && s < min_back {
+            s = min_back;
+        } else if !dir_fwd && s > len - min_back {
+            s = len - min_back;
+        }
+        let which = u32::from(dir_fwd);
+        let over = if which == 0 { -s } else { s - len };
+        if over <= -JOINT_SNAP {
             return Ok(Loc::Split(e, s));
         }
-        let which = if s < len / 2.0 { 0 } else { 1 };
-        let over = if which == 0 { -s } else { s - len };
         let n = net.end_node(e, which);
         let i = n as usize;
         let p = &net.node_ports[i];
         if p.n != 2 || net.platform_len(i as u32) > 0 {
             return Err(n);
         }
-        if over.abs() < JOINT_SNAP {
+        if over <= 0.0 {
             return Ok(Loc::Node(n));
         }
         let &c = p.ends().iter().find(|&&c| c != (e << 1 | which)).ok_or(n)?;
         let (o, ow) = (c >> 1, c & 1);
+        dir_fwd = ow == 0;
         // `over` metres on from `n` into `o`
-        s = if ow == 0 { over } else { net.edge_len[o as usize] - over };
+        s = if dir_fwd { over } else { net.edge_len[o as usize] - over };
         e = o;
     }
     Err(u32::MAX)

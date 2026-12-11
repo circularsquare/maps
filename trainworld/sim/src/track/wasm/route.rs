@@ -2050,7 +2050,7 @@ impl TrackApi {
     /// more (at a double's end it keeps its Left or Right join, T-3137). Where the tracks picked are not side by side, the
     /// route parts: back along its last piece the drawn piece ends at a new node, and from there each run of picked tracks
     /// side by side is a piece of its own, linked at both ends, as long as the widest S at the route's speed needs
-    /// (`geom::s_len`), shorter where the piece is short down to the 40 km/h length, else refused (`NoRoomToSpread`).
+    /// (`geom::s_len`), shorter where the piece is short down to the 40 km/h length, else refused (`StrokeTooShort`).
     /// Takes new ids from `ids` on; returns which ends it joined.
     #[allow(clippy::too_many_arguments)]
     fn bundle_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], tracks: u8, ids: &mut u32, skip: [bool; 2], nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<[bool; 2], Issue> {

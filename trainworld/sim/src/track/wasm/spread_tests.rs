@@ -1508,41 +1508,132 @@ fn t5880_station_past_extension_keeps_rails_joined() {
 }
 
 #[test]
-fn t5880_turnout_on_station_s_refused() {
-    let mut a = api();
+fn t5880_branch_on_station_s_moves_past_it() {
     // Double in two pieces: [0..1080] and [1080..2080], island at 900 (platform [800..1000]), joint at 1080 is 80 m past platform end (inside S)
-    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1080.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
-    let e1 = a.route_pieces[0];
-    let j = a.w.net.edge_b[e1 as usize];
-    let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
-    assert_eq!(a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 1000.0, jy, 0.0], &[], 2, false), 0, "{}", a.issues());
-    assert_eq!(a.add_station_as(3, e1, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", a.issues());
-    let st = a.last_stations()[0];
-    let k0 = a.w.net.edge_recs[e1 as usize].recs()[0].key;
-    assert!(a.w.net.spread_push_at(e1, k0, a.w.net.edge_len[e1 as usize], &[]).abs() > 0.1, "joint must be inside S");
-    let spread_before = a.w.net.station_spread(st).unwrap();
+    let make_fixture = || {
+        let mut a = api();
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1080.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e1 = a.route_pieces[0];
+        let j = a.w.net.edge_b[e1 as usize];
+        let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+        assert_eq!(a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 1000.0, jy, 0.0], &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, e1, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        let k0 = a.w.net.edge_recs[e1 as usize].recs()[0].key;
+        assert!(a.w.net.spread_push_at(e1, k0, a.w.net.edge_len[e1 as usize], &[]).abs() > 0.1, "joint must be inside S");
+        assert!(a.w.net.spread_push_at(e1, k0, 1060.0, &[]).abs() > 0.1, "60 m past platform must be inside S");
+        (a, e1, j, st)
+    };
 
-    let branch = [1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 400.0, jy + 120.0, 0.0];
     for tracks in [1u8, 2u8] {
-        let _ = a.preview_route(&branch, &[], tracks, false);
-        assert!(a.issues().contains("NoRoomToSpread"), "{tracks}-track preview issues: {}", a.issues());
-        assert_ne!(a.add_route(&branch, &[], tracks, false), 0, "{tracks}-track edit should refuse turnout on station S");
-        assert!(a.issues().contains("NoRoomToSpread"), "{tracks}-track edit issues: {}", a.issues());
-        assert_eq!(a.w.net.station_spread(st).unwrap(), spread_before, "{tracks}-track refusal must not alter spread");
+        for from_edge in [false, true] {
+            let (mut a, e1, j, st) = make_fixture();
+            let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+            let st_x = a.w.net.node_x[st as usize];
+            let spread_before = a.w.net.station_spread(st).unwrap();
+            let snap = super::tests::offset_tests::snapshot_rails(&a.w.net, 2.0);
+            let label = format!("{tracks}-track {}", if from_edge { "edge-60m" } else { "joint" });
+            let branch = if from_edge {
+                [2.0, e1 as f64, 1060.0, 0.0, 0.0, 0.0, 0.0, 1460.0, 120.0, 0.0]
+            } else {
+                [1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 400.0, jy + 120.0, 0.0]
+            };
+            let _ = a.preview_route(&branch, &[], tracks, false);
+            assert!(a.issues().is_empty(), "{label} preview issues: {}", a.issues());
+            super::tests::offset_tests::assert_rails_unchanged(&format!("{label} preview"), &a.w.net, &snap, 0.001);
+            assert_eq!(a.add_route(&branch, &[], tracks, false), 0, "{label} edit issues: {}", a.issues());
+            assert!(a.issues().is_empty(), "{label} edit issues: {}", a.issues());
+            let br = a.route_pieces[0];
+            let jn = a.w.net.edge_a[br as usize];
+            assert!(
+                a.w.net.node_x[jn as usize] - st_x >= a.w.net.platform_reach(st) + crate::track::wasm::draw::PLAT_TURNOUT_CLEAR - 1e-6,
+                "{label} junction too close to station: x={}",
+                a.w.net.node_x[jn as usize]
+            );
+            for &c in a.w.net.node_ports[jn as usize].ends() {
+                let (pe, pw) = (c >> 1, c & 1);
+                if pe == br {
+                    continue;
+                }
+                let ps = if pw == 0 { 0.0 } else { a.w.net.edge_len[pe as usize] };
+                for r in a.w.net.edge_recs[pe as usize].recs() {
+                    let push = a.w.net.spread_push_at(pe, r.key, ps, &[]).abs();
+                    assert!(push < 1e-6, "{label} junction still pushed by {push:.4} m on edge {pe} key {}", r.key);
+                }
+            }
+            assert_eq!(a.w.net.station_spread(st).unwrap(), spread_before, "{label} must not alter spread");
+            super::tests::offset_tests::assert_rails_kept(&label, &a.w.net, &snap, 0.001);
+        }
     }
 
-    // 1-track extension at an island's dead end (2 -> 1 where a push reaches) is also refused
+    // Side station platform spanning a plain joint: clicking inside the platform on the far piece moves past the platform end
+    let mut c = api();
+    assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 950.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
+    let ce1 = c.route_pieces[0];
+    let cj = c.w.net.edge_b[ce1 as usize];
+    assert_eq!(c.add_route(&[1.0, cj as f64, 950.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
+    let ce2 = c.route_pieces[0];
+    assert_eq!(c.add_station_as(3, ce1, 900.0, 0.0, 200, "Span".into(), TEMPLATE_SIDE, 2, 900.0, 0.0), 0, "{}", c.issues());
+    let c_branch = [2.0, ce2 as f64, 980.0, 0.0, 0.0, 0.0, 0.0, 1400.0, 120.0, 0.0];
+    assert_eq!(c.add_route(&c_branch, &[], 2, false), 0, "platform-spanning-joint branch: {}", c.issues());
+    let c_jn = c.w.net.edge_a[c.route_pieces[0] as usize];
+    assert!(
+        c.w.net.node_x[c_jn as usize] >= 1000.0 + crate::track::wasm::draw::PLAT_TURNOUT_CLEAR - 1e-6,
+        "platform-spanning-joint branch landed inside platform: x={}",
+        c.w.net.node_x[c_jn as usize]
+    );
+
+    // Plain joint 2 m inside the S-curve (within JOINT_SNAP of S end + 5 m): steps past the joint instead of refusing as StationCurve
+    let (probe, pe1, _, pst) = make_fixture();
+    let s_end = probe
+        .w
+        .net
+        .station_spread(pst)
+        .unwrap()
+        .iter()
+        .filter(|p| p.piece == pe1 && p.d.abs() > 1e-6)
+        .map(|p| p.s[1] + p.l[1])
+        .fold(0.0f64, f64::max);
+    let joint_x = s_end - 2.0;
+    let mut d = api();
+    assert_eq!(d.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, joint_x, 0.0, 0.0], &[], 2, false), 0, "{}", d.issues());
+    let de1 = d.route_pieces[0];
+    let dj = d.w.net.edge_b[de1 as usize];
+    let (djx, djy) = (d.w.net.node_x[dj as usize], d.w.net.node_y[dj as usize]);
+    assert_eq!(d.add_route(&[1.0, dj as f64, djx, djy, 0.0, 0.0, 0.0, djx + 1000.0, djy, 0.0], &[], 2, false), 0, "{}", d.issues());
+    assert_eq!(d.add_station_as(3, de1, 900.0, 0.0, 200, "NearJoint".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", d.issues());
+    let d_branch = [2.0, de1 as f64, 1060.0, 0.0, 0.0, 0.0, 0.0, 1460.0, 120.0, 0.0];
+    assert_eq!(d.add_route(&d_branch, &[], 2, false), 0, "joint-near-S-end branch: {}", d.issues());
+    let d_br = d.route_pieces[0];
+    let d_jn = d.w.net.edge_a[d_br as usize];
+    assert_ne!(d_jn, dj, "branch must step past pushed joint instead of snapping to it");
+    for &c in d.w.net.node_ports[d_jn as usize].ends() {
+        let (pe, pw) = (c >> 1, c & 1);
+        if pe == d_br {
+            continue;
+        }
+        let ps = if pw == 0 { 0.0 } else { d.w.net.edge_len[pe as usize] };
+        for r in d.w.net.edge_recs[pe as usize].recs() {
+            let push = d.w.net.spread_push_at(pe, r.key, ps, &[]).abs();
+            assert!(push < 1e-6, "joint-near-S-end junction still pushed by {push:.4} m");
+        }
+    }
+
+    // 1-track extension at an island's dead end (2 -> 1 where a push reaches) is still refused with StationCurve
     let mut b = api();
     let eb = route(&mut b, 2);
     let len_b = b.w.net.edge_len[eb as usize];
     let nb = b.w.net.edge_b[eb as usize];
     assert_eq!(b.add_station_as(1, nb, 0.0, 0.0, 200, "End".into(), TEMPLATE_ISLAND, 2, len_b, 0.0), 0, "{}", b.issues());
+    let st_b = b.last_stations()[0];
+    let spread_b_before = b.w.net.station_spread(st_b).unwrap();
     let (bx, by) = (b.w.net.node_x[nb as usize], b.w.net.node_y[nb as usize]);
     let single_ext = [1.0, nb as f64, bx, by, 0.0, 0.0, 0.0, bx + 400.0, by, 0.0];
     let _ = b.preview_route(&single_ext, &[], 1, false);
-    assert!(b.issues().contains("NoRoomToSpread"), "1-track dead-end preview issues: {}", b.issues());
+    assert!(b.issues().contains("StationCurve"), "1-track dead-end preview issues: {}", b.issues());
     assert_ne!(b.add_route(&single_ext, &[], 1, false), 0, "1-track dead-end extension should be refused");
-    assert!(b.issues().contains("NoRoomToSpread"), "1-track dead-end edit issues: {}", b.issues());
+    assert!(b.issues().contains("StationCurve"), "1-track dead-end edit issues: {}", b.issues());
+    assert_eq!(b.w.net.station_spread(st_b).unwrap(), spread_b_before, "1-track dead-end refusal must not alter spread");
 }
 
 #[test]
@@ -2033,8 +2124,6 @@ fn t5170_edits_never_respread_a_neighbour() {
     let reloaded = crate::track::world::TrackWorld::new(crate::track::save::decode(&saved).unwrap());
     let rm = (0..reloaded.net.node_count() as u32).find(|&n| reloaded.net.node_ok(n) && reloaded.net.anchor_of(n).is_some()).unwrap();
     assert!(reloaded.net.station_spread(rm).unwrap().is_empty(), "reloaded Side station stays unspread beside parallel track");
-
-    // (T-5880: old subcase 2 tested branching inside an island's S-curve, which is now refused as NoRoomToSpread.)
 
     // 1 (review Finding 6). A Side station and an island on one piece, parallel track drawn: deleting the island must
     // not silently spread the Side station into it
@@ -3210,21 +3299,49 @@ fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
             }
         }
 
-        // 4. Turnout on the curve still refused at every count
+        // 4. Branch from nb on a pushed slot moves past the S-curve onto ext where it fits, else BranchNoRoom (never StationCurve/NoRoomToSpread)
         let pushed_slot = carried_slots
             .iter()
             .map(|&(ps, _)| ps)
             .find(|&ps| a.w.net.spread_push_at(e, keys[ps], len, &[]).abs() > 0.1)
             .expect("carried pushed slot");
         let spread_before = a.w.net.station_spread(se).unwrap();
+        let ext_s_end = spread_before
+            .iter()
+            .filter(|p| p.piece == ext && p.d.abs() > 1e-6)
+            .map(|p| if ext_w == 0 { p.s[1] + p.l[1] } else { ext_len - (p.s[0] - p.l[0]) })
+            .fold(a.w.net.platform_reach(se), f64::max);
+        let fits = ext_s_end + crate::track::wasm::draw::PLAT_TURNOUT_CLEAR <= ext_len - crate::track::wasm::stroke::JOINT_SNAP;
         let branch = [1.0, nb as f64, nx, ny, 0.0, 0.0, 0.0, nx + 400.0, ny + 120.0, 0.0];
         a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
         let _ = a.preview_route(&branch, &[], 1, false);
-        assert!(a.issues().contains("NoRoomToSpread"), "{tag} turnout preview issues: {}", a.issues());
-        a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
-        assert_ne!(a.add_route(&branch, &[], 1, false), 0, "{tag} turnout edit should be refused");
-        assert!(a.issues().contains("NoRoomToSpread"), "{tag} turnout edit issues: {}", a.issues());
-        assert_eq!(a.w.net.station_spread(se).unwrap(), spread_before, "{tag} turnout refusal must not alter spread");
+        assert!(!a.issues().contains("StationCurve") && !a.issues().contains("NoRoomToSpread"), "{tag} preview issues: {}", a.issues());
+        if fits {
+            assert!(a.issues().is_empty(), "{tag} turnout preview issues: {}", a.issues());
+            a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+            assert_eq!(a.add_route(&branch, &[], 1, false), 0, "{tag} turnout edit issues: {}", a.issues());
+            assert!(a.issues().is_empty(), "{tag} turnout edit issues: {}", a.issues());
+            let br = a.route_pieces[0];
+            let jn = a.w.net.edge_a[br as usize];
+            assert_ne!(jn, nb, "{tag} turnout must move past nb");
+            for &c in a.w.net.node_ports[jn as usize].ends() {
+                let (pe, pw) = (c >> 1, c & 1);
+                if pe == br {
+                    continue;
+                }
+                let ps = if pw == 0 { 0.0 } else { a.w.net.edge_len[pe as usize] };
+                for r in a.w.net.edge_recs[pe as usize].recs() {
+                    let push = a.w.net.spread_push_at(pe, r.key, ps, &[]).abs();
+                    assert!(push < 1e-6, "{tag} junction still pushed by {push:.4} m on edge {pe} key {}", r.key);
+                }
+            }
+        } else {
+            assert!(a.issues().contains("BranchNoRoom"), "{tag} turnout preview expected BranchNoRoom, got: {}", a.issues());
+            a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+            assert_ne!(a.add_route(&branch, &[], 1, false), 0, "{tag} turnout edit should be refused as BranchNoRoom");
+            assert!(a.issues().contains("BranchNoRoom"), "{tag} turnout edit expected BranchNoRoom, got: {}", a.issues());
+        }
+        assert_eq!(a.w.net.station_spread(se).unwrap(), spread_before, "{tag} branch must not alter spread");
     }
 }
 
@@ -3437,7 +3554,7 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     assert_eq!(both_a.add_station_as(1, bnb, 0.0, 0.0, 200, "Both".into(), TEMPLATE_ISLAND, 2, blen, 0.0), 0, "{}", both_a.issues());
     let bse = both_a.last_stations()[0];
     let bpre = both_a.w.net.stored_spread(bse).to_vec();
-    both_a.w.net.set_station_spread(bse, vec![]);
+    let bsd = both_a.w.net.set_station(bse, None).unwrap();
     both_a.w.reload();
     let (bnx, bny) = (both_a.w.net.node_x[bnb as usize], both_a.w.net.node_y[bnb as usize]);
     assert_eq!(both_a.add_route(&[1.0, bnb as f64, bnx, bny, 0.0, 0.0, 0.0, bnx + 600.0, bny, 0.0], &[], 2, false), 0, "{}", both_a.issues());
@@ -3446,6 +3563,7 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     both_a.set_route_pick(&[be as f64, 0.0, blen, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
     assert_eq!(both_a.add_route(&[1.0, bnb as f64, bnx, bny, 0.0, 0.0, 0.0, bnx + 400.0, bny + 120.0, 0.0], &[], 1, false), 0, "{}", both_a.issues());
     let bbr = both_a.route_pieces[0];
+    both_a.w.net.set_station(bse, bsd).unwrap();
     both_a.w.net.set_station_spread(bse, bpre);
     both_a.w.reload();
     let be_k0 = both_a.w.net.edge_recs[be as usize].recs()[0].key;

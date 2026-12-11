@@ -206,7 +206,7 @@ impl TrackWorld {
         }
         if validate && !plan.refused.is_empty() {
             for &node in &plan.refused {
-                spread_issues.push(Issue::NoRoomToSpread { node });
+                spread_issues.push(Issue::StationCurve { node });
             }
             return spread_issues;
         }
@@ -992,7 +992,7 @@ pub(super) struct SpreadPlan {
     s_refresh: Vec<u32>,
     /// Stations with a pushed track carrying on one to one onto a laid piece, each with the laid pieces it meets.
     pub(super) opened: Vec<(u32, Vec<u32>)>,
-    /// Nodes where a pushed track met a non-crossover laid piece as a turnout (refused `NoRoomToSpread`).
+    /// Nodes where a pushed track met a non-crossover laid piece as a turnout or narrowing (refused `StationCurve`, R59).
     pub(super) refused: Vec<u32>,
 }
 

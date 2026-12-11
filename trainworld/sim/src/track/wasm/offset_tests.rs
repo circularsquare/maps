@@ -635,8 +635,6 @@ fn t5172_set_route_pick_identity_and_standard_double_link() {
     assert_eq!(b.w.net.linked_ends(xo << 1, 0)[0].1, 0);
     assert_eq!(b.w.net.linked_ends(xo << 1 | 1, 0)[0].1, 1);
 
-    // (T-5880: old step 3 branched inside an island's S-curve, which is now refused as NoRoomToSpread.)
-
     // 4. Legacy save with `Join::Left`/`Join::Right` still loads, infers way, and draws cleanly
     super::conns_tests::as_old_save(&mut a);
     assert_eq!(a.w.net.end_join(br << 1), Join::Left, "legacy save holds Join::Left");
@@ -1047,7 +1045,7 @@ fn t5343_taper_placed_track_spacing_to_existing_rails() {
 
 /// T-5401: snapshot dense world rail polylines for every track of every live piece in `net`,
 /// including exact taper/ease/spread corner chainages so sharp linear taper corners aren't chord-cut.
-fn snapshot_rails(net: &crate::track::net::Network, step_m: f64) -> Vec<(u32, u8, Vec<[f64; 2]>)> {
+pub(in crate::track::wasm) fn snapshot_rails(net: &crate::track::net::Network, step_m: f64) -> Vec<(u32, u8, Vec<[f64; 2]>)> {
     let spreads = net.spread_all();
     let mut out = vec![];
     for e in 0..net.edge_count() as u32 {
@@ -1108,7 +1106,7 @@ fn point_to_polyline_dist(pts: &[[f64; 2]], px: f64, py: f64) -> f64 {
 }
 
 /// T-5401: assert every pre-existing rail sample in `before` still lies within `max_mm` ground mm of some rail in `net`.
-fn assert_rails_unchanged(label: &str, net: &crate::track::net::Network, before: &[(u32, u8, Vec<[f64; 2]>)], max_mm: f64) {
+pub(in crate::track::wasm) fn assert_rails_unchanged(label: &str, net: &crate::track::net::Network, before: &[(u32, u8, Vec<[f64; 2]>)], max_mm: f64) {
     let after = snapshot_rails(net, 2.0);
     let mut worst_mm = 0.0f64;
     let mut worst_info = String::new();
@@ -1137,7 +1135,7 @@ fn assert_rails_unchanged(label: &str, net: &crate::track::net::Network, before:
 /// T-5418b: `assert_rails_unchanged` measured exactly: each earlier rail point against the rail drawn now at the
 /// chainage it projects to on each piece (no polyline between samples, whose chords sag on an ease and cut the corner
 /// where a hold meets its ease, by millimetres once a split moves the sample grid).
-fn assert_rails_kept(label: &str, net: &crate::track::net::Network, before: &[(u32, u8, Vec<[f64; 2]>)], max_mm: f64) {
+pub(in crate::track::wasm) fn assert_rails_kept(label: &str, net: &crate::track::net::Network, before: &[(u32, u8, Vec<[f64; 2]>)], max_mm: f64) {
     let live: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !net.edge_pieces(e).is_empty()).collect();
     let (mut worst_mm, mut worst_info) = (0.0f64, String::new());
     for (e, key, pts) in before {
@@ -2589,63 +2587,8 @@ fn t5447_tracks_off_any_run_of_any_kind_start_on_their_rails() {
     }
 }
 
-/// T-6113 / T-6114 (R5, R36): a refused turnout ghost inside a station's S-curve starts on the drawn rails
-/// (1-track and 2-track) without moving existing rails.
-#[test]
-fn t6113_a_refused_ghost_starts_on_the_drawn_rails() {
-    let mut a = api_rich();
-    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1080.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
-    let e1 = a.route_pieces[0];
-    let j = a.w.net.edge_b[e1 as usize];
-    let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
-    assert_eq!(a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 1000.0, jy, 0.0], &[], 2, false), 0, "{}", a.issues());
-    assert_eq!(a.add_station_as(3, e1, 900.0, 0.0, 200, "Mid".into(), super::stations::TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", a.issues());
-    let len = a.w.net.edge_len[e1 as usize];
-    let keys: Vec<u8> = a.w.net.edge_recs[e1 as usize].recs().iter().map(|r| r.key).collect();
-    assert!(a.w.net.spread_push_at(e1, keys[0], len, &[]).abs() > 0.1, "joint must be inside S");
-    let drawn_pts: Vec<[f64; 2]> = keys.iter().map(|&k| { let p = a.w.net.rail(e1, k).point(len); [p[0], p[1]] }).collect();
-    let unpushed_pts: Vec<[f64; 2]> = keys.iter().map(|&k| {
-        let r = a.w.net.rail(e1, k);
-        let (x, y, th) = crate::track::geom::pos_at(a.w.net.edge_pieces(e1), len);
-        let off = r.unpushed_at(len) * a.w.net.k_at(y);
-        [x - th.sin() * off, y + th.cos() * off]
-    }).collect();
-    let branch = [1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 400.0, jy + 120.0, 0.0];
-
-    // 1 track
-    let snap = snapshot_rails(&a.w.net, 2.0);
-    let pv = a.preview_route(&branch, &[], 1, false);
-    assert!(a.issues().contains("NoRoomToSpread"), "1-track preview issues: {}", a.issues());
-    assert_rails_unchanged("t6113 1-track preview", &a.w.net, &snap, 0.001);
-    let polys = preview_polylines(&pv, &a.preview_speeds);
-    assert!(!polys.is_empty(), "1-track refused ghost emitted no polylines");
-    let p0 = polys[0][0];
-    let k_jy = a.w.net.k_at(jy);
-    let dist_cm = |g: [f64; 2], w: [f64; 2]| (g[0] - w[0]).hypot(g[1] - w[1]) / k_jy * 100.0;
-    let min_drawn = drawn_pts.iter().map(|&w| dist_cm(p0, w)).fold(f64::INFINITY, f64::min);
-    let min_unpushed = unpushed_pts.iter().map(|&w| dist_cm(p0, w)).fold(f64::INFINITY, f64::min);
-    assert!(min_drawn <= 1.5, "1-track refused ghost started {min_drawn:.2} cm off drawn rails (p0={p0:?}, drawn={drawn_pts:?})");
-    assert!(min_unpushed > 10.0, "1-track refused ghost started near push-free spot ({min_unpushed:.2} cm)");
-
-    // 2 tracks
-    let snap = snapshot_rails(&a.w.net, 2.0);
-    let pv = a.preview_route(&branch, &[], 2, false);
-    assert!(a.issues().contains("NoRoomToSpread"), "2-track preview issues: {}", a.issues());
-    assert_rails_unchanged("t6113 2-track preview", &a.w.net, &snap, 0.001);
-    assert!(a.preview_member(), "2-track refused ghost should draw individual rails");
-    let polys = preview_polylines(&pv, &a.preview_speeds);
-    let starts: Vec<[f64; 2]> = polys.iter().map(|p| p[0]).collect();
-    assert_eq!(starts.len(), 2, "2-track refused ghost should have 2 rails: {starts:?}");
-    let matched: Vec<usize> = drawn_pts.iter().map(|&w| {
-        let (idx, cm) = starts.iter().enumerate().map(|(i, &g)| (i, dist_cm(g, w))).min_by(|x, y| x.1.total_cmp(&y.1)).unwrap();
-        assert!(cm <= 1.5, "2-track refused ghost missed drawn rail {w:?} by {cm:.2} cm (starts={starts:?})");
-        idx
-    }).collect();
-    assert_ne!(matched[0], matched[1], "both drawn rails matched the same ghost rail: {starts:?}");
-}
-
 /// T-6114 (R5, R36): an unpicked single drawn dead straight off a double's island-station dead end is refused
-/// (`NoRoomToSpread`) and its ghost starts on one of the double's drawn rails, not on the centre line.
+/// (`StationCurve`) and its ghost starts on one of the double's drawn rails, not on the centre line.
 #[test]
 fn t6114_a_refused_turnout_ghost_starts_on_a_drawn_rail() {
     let mut b = api_rich();
@@ -2661,7 +2604,7 @@ fn t6114_a_refused_turnout_ghost_starts_on_a_drawn_rail() {
     let snap = snapshot_rails(&b.w.net, 2.0);
     let single_ext = [1.0, nb as f64, bx, by, 0.0, 0.0, 0.0, bx + 400.0, by, 0.0];
     let pv = b.preview_route(&single_ext, &[], 1, false);
-    assert!(b.issues().contains("NoRoomToSpread"), "1-track dead-end preview issues: {}", b.issues());
+    assert!(b.issues().contains("StationCurve"), "1-track dead-end preview issues: {}", b.issues());
     assert_rails_unchanged("t6114 1-track dead-end preview", &b.w.net, &snap, 0.001);
     let polys = preview_polylines(&pv, &b.preview_speeds);
     assert!(!polys.is_empty(), "1-track dead-end refused ghost emitted no polylines");
