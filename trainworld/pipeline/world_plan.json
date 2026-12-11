@@ -15642,13 +15642,13 @@
    "order": 162,
    "id": "isl",
    "name": "Islamabad",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PAK"
    ],
    "iso2": "PK",
-   "people": 5819899,
+   "people": 6208867,
    "origin": [
     73.0394,
     33.6283
@@ -15663,11 +15663,12 @@
    "units": {
     "PAK": [
      "9618217B34841225665801",
-     "9618217B77065930061668"
+     "9618217B77065930061668",
+     "9618217B26191403236071"
     ]
    },
    "bbox": [
-    72.63,
+    72.387,
     33.141,
     73.373,
     33.809
@@ -15678,7 +15679,11 @@
     ],
     "fua": [
      5621
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Islamabad International Airport (ISB) is in Fateh Jang tehsil of Attock, 22 km from the centre; txl is Taxila."
+    }
    },
    "run": {
     "run_batch": "20261120-062232",
@@ -387577,13 +387582,13 @@
    "id": "txl",
    "name": "TAXILA",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PAK"
    ],
    "iso2": "PK",
-   "people": 1326681,
+   "people": 937713,
    "origin": [
     72.7325,
     33.767
@@ -387598,23 +387603,25 @@
    "units": {
     "PAK": [
      "9618217B28592687647846",
-     "9618217B26191403236071",
      "9618217B7124878941911"
     ]
    },
    "bbox": [
-    72.387,
-    33.319,
-    72.932,
+    72.515,
+    33.595,
+    72.925,
     33.951
    ],
    "source": {
     "zone": "T-723",
     "unit_names": [
      "TAXILA",
-     "FATEH JANG",
      "HASSANABDAL"
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Islamabad International Airport (ISB) is in Fateh Jang tehsil of Attock, 22 km from the centre; txl is Taxila."
+    }
    },
    "run": {
     "run_batch": "20261120-062232",
