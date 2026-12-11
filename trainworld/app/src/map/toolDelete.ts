@@ -34,7 +34,7 @@ function stationMiddle(n: NonNullable<Tools["pickNet"]>, i: number): [number, nu
 
 /** What a click with the delete tool would remove: a station, a flyover, else a stretch of
  * track, else a bus line (train lines are removed from the Lines tab). In one-track mode (`oneTrack`,
- * toggled by Ctrl or the toolbar button), the drawn track under the pointer comes first, and a flyover, bus or
+ * toggled by Ctrl or the toolbar button), the drawn track under the pointer comes first (zoomed out past the station boxes a station dot comes before any track, T-6168), and a flyover, bus or
  * building is never picked; a station only off its tracks (its node, its platform). A click again where the last took
  * track and left it takes the next track under the pointer (`trackAt`, T-5823); `click`: this is the click. */
 export function deletePick(tk: Tools, px: number, py: number, oneTrack = false, click = false): (Removable & { lx: number; ly: number }) | null {
@@ -60,10 +60,16 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false, 
   const drawn = drawnTrack();
   // T-5430: one track is the track under the pointer, at a station too: it goes through the station (`removalAt`), and
   // where the track model keeps it there (the station's last platform) the click is the station's (`heldAt`)
-  if (oneTrack && drawn >= 0) return { kind: "track", edge: drawn, lx: plx, ly: ply };
   const station = timed("hover.stationAt", () => tk.overlay.renderer.stationAt(px, py, (x, y) => tk.screen(x, y), 5));
   // (T-4214: a drawn station an edit since took out is not there to pick)
-  if (station >= 0 && (w.nodes.get(Number(n.stationIds[station]))?.platform ?? 0) > 0) {
+  const stationHit = station >= 0 && (w.nodes.get(Number(n.stationIds[station]))?.platform ?? 0) > 0;
+  // T-6168: a dot has no box to tell its own track from a siding, so zoomed out the station dot is the pick in both modes
+  if (stationHit && !tk.overlay.renderer.stationStyle.boxes) {
+    const [lx, ly] = stationMiddle(n, station);
+    return { kind: "station", node: Number(n.stationIds[station]), lx, ly };
+  }
+  if (oneTrack && drawn >= 0) return { kind: "track", edge: drawn, lx: plx, ly: ply };
+  if (stationHit) {
     // T-3629: track under the box that is not the station's own platform stretch (a siding) is the pick
     const node = Number(n.stationIds[station]);
     // (T-4988: a station inside a piece owns the piece's tracks its platforms are on)
