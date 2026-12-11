@@ -54,14 +54,24 @@ pub struct MeetEnd {
     pub onto: bool,
 }
 
-/// T-4674 (T-4758 stage G): the tracks a piece drawn to a node joins on the one wider piece across it (`Network::bundle_pick`).
-#[derive(Clone, Debug)]
-pub struct BundlePick {
-    /// The wider piece and its end at the node (0 a, 1 b).
+/// One track end picked by `Network::bundle_pick`, with its piece, piece end (0 a, 1 b), slot and place (m left of
+/// the node looking out along the drawn piece).
+#[derive(Clone, Copy, Debug)]
+pub struct PickedEnd {
     pub edge: u32,
     pub w: usize,
-    /// The slots picked, left to right looking out along the drawn piece, each with its place there (m left of the node).
-    pub slots: Vec<(usize, f64)>,
+    pub slot: usize,
+    pub place: f64,
+}
+
+/// T-4674 / T-6081: the track ends a piece drawn to a node joins (`Network::bundle_pick`), either on the one wider
+/// piece across it or across several pieces at a loose (`one_sided`) node.
+#[derive(Clone, Debug)]
+pub struct BundlePick {
+    /// The picked track ends, left to right looking out along the drawn piece.
+    pub slots: Vec<PickedEnd>,
+    /// Whether the picked ends are side by side (consecutive slots on one piece, or neighbours at a loose node).
+    pub side_by_side: bool,
 }
 
 /// T-4993 (T-4758 stage G, "the other way round"): the connections when a piece of `k` tracks is drawn from a node where
@@ -229,19 +239,20 @@ impl Network {
         Some(Conversion { edges, conns })
     }
 
-    /// T-4674 (T-4758 stage G, "treat drawing 2 tracks as drawing 2 single tracks at once"): the tracks a piece of `k` tracks
-    /// drawn out of node `n` along heading `th` joins, where the one piece across the node has more than `k` (none where
-    /// several are across, a junction, which `nearest_pairs` serves, or none wider): its `k` free tracks nearest `aim` (m
-    /// left of the node looking along `th`: `Some(a)` from the pointer, `None` zoomed out), a free track being one that
-    /// connects to nothing on the other side of the node as it stands (a pair to an end no longer there counts for nothing).
+    /// T-4674 / T-6081: the track ends a piece of `k` tracks drawn out of node `n` along heading `th` joins:
+    /// - when one wider piece (> `k` tracks) lies across: its `k` free tracks nearest `aim` (m left of the node looking
+    ///   along `th`: `Some(a)` from the pointer, `None` zoomed out);
+    /// - when `k >= 2` and `n` is a loose (`one_sided`) node of several pieces all across the route: every track end
+    ///   across in compiled lateral order, taking the `k`-wide window holding every end named by `picked` whose middle
+    ///   index is nearest theirs (none named: the list's middle), ties toward `lean`.
     /// T-5121: for `k == 1`, an explicit pointer (`aim.is_some()`) may also pick an already-connected track (merging a
     /// second single onto it); zoomed out with no free tracks (e.g. a plain joint) picks the outermost track toward `lean`
-    /// (else running side). Crossover singles (`linked_onto`) are skipped when finding the piece across.
-    /// T-5255: when `explicit` names two slots on the piece across (for `k == 2`), locks those exact adjacent tracks
+    /// (else running side). Crossover singles (`linked_onto`) are skipped when finding pieces across.
+    /// T-5255: when `picked` names two slots on the piece across (for `k == 2`), locks those exact adjacent tracks
     /// (or non-adjacent when `allow_outer_parting` is on). With `allow_outer_parting` off (the default), multi-track
     /// picks (`k >= 2`) always pick a contiguous run of `k` adjacent tracks (preferring all-free runs) and never
     /// trigger A A B B outer-pair parting.
-    pub fn bundle_pick(&self, n: u32, th: f64, k: usize, aim: Option<f64>, lean: f64, explicit: Option<(u32, u8, u8)>, allow_outer_parting: bool) -> Option<BundlePick> {
+    pub fn bundle_pick(&self, n: u32, th: f64, k: usize, aim: Option<f64>, lean: f64, picked: Option<(u32, u8, Option<u8>)>, allow_outer_parting: bool) -> Option<BundlePick> {
         if !self.node_ok(n) || k == 0 {
             return None;
         }
@@ -252,8 +263,67 @@ impl Network {
             (!pcs.is_empty()).then(|| if w == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + std::f64::consts::PI })
         };
         let across: Vec<usize> = (0..p.n as usize)
-            .filter(|&j| self.linked_onto(n, &p, j).is_none() && out(p.end[j]).is_some_and(|h| (h - th).cos() < 0.0))
+            .filter(|&j| !self.is_crossover_port(n, &p, j) && out(p.end[j]).is_some_and(|h| (h - th).cos() < 0.0))
             .collect();
+        if across.len() >= 2 {
+            // T-6081: loose (one-sided) node with route arriving from its empty side — treat every piece across as one
+            // ordered list of track ends using compiled lateral position; window choice uses identity in this ordering,
+            // never drawn `place` (`place` is kept only for end targets and preview dots).
+            if k < 2 || !self.one_sided(n) || (0..p.n as usize).any(|j| !self.is_crossover_port(n, &p, j) && !across.contains(&j)) {
+                return None;
+            }
+            let pos_sign = if (th - self.node_heading[n as usize]).cos() >= 0.0 { 1.0 } else { -1.0 };
+            let mut list: Vec<(f32, PickedEnd)> = vec![];
+            for te in &self.node_compiled(n).ends {
+                let j = te.port as usize;
+                if !across.contains(&j) {
+                    continue;
+                }
+                let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
+                let recs = self.edge_recs[e as usize].recs();
+                let tr = self.track(te.track);
+                let Some(slot) = recs.iter().position(|q| q.key == tr.key) else { continue };
+                let s_end = if w == 0 { 0.0 } else { self.edge_len[e as usize] };
+                let off = self.track_off_at(e, tr.key, s_end);
+                let place = if w == 1 { off } else { -off };
+                list.push((te.pos * pos_sign, PickedEnd { edge: e, w, slot, place }));
+            }
+            let m = list.len();
+            if m < k {
+                return None;
+            }
+            list.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let mut named: Vec<usize> = vec![];
+            if let Some((pe, k1, k2)) = picked {
+                let key_of = |x: &PickedEnd| self.edge_recs[x.edge as usize].recs()[x.slot].key;
+                if let Some(i1) = list.iter().position(|(_, x)| x.edge == pe && key_of(x) == k1) {
+                    named.push(i1);
+                }
+                if let Some(k2) = k2 {
+                    if let Some(i2) = list.iter().position(|(_, x)| x.edge == pe && key_of(x) == k2) {
+                        if !named.contains(&i2) {
+                            named.push(i2);
+                        }
+                    }
+                }
+            }
+            let target_mid = if named.is_empty() {
+                (m as f64 - 1.0) * 0.5
+            } else {
+                named.iter().map(|&i| i as f64).sum::<f64>() / named.len() as f64
+            };
+            let holding: Vec<usize> = (0..=m - k).filter(|&w0| named.iter().all(|&i| i >= w0 && i < w0 + k)).collect();
+            let mut wins: Vec<usize> = if holding.is_empty() { (0..=m - k).collect() } else { holding };
+            // Index 0 is leftmost looking along `th`, so leaning left (`prefer > 0`) prefers smaller window indices.
+            let prefer = if lean != 0.0 { lean } else if self.right_hand { -1.0 } else { 1.0 };
+            let win_mid = |w0: usize| w0 as f64 + (k as f64 - 1.0) * 0.5;
+            wins.sort_by(|&a, &b| {
+                let (da, db) = ((win_mid(a) - target_mid).abs(), (win_mid(b) - target_mid).abs());
+                if (da - db).abs() < 1e-6 { ((a as f64) * prefer).total_cmp(&((b as f64) * prefer)) } else { da.total_cmp(&db) }
+            });
+            let w0 = wins[0];
+            return Some(BundlePick { slots: list[w0..w0 + k].iter().map(|x| x.1).collect(), side_by_side: true });
+        }
         let [j] = across[..] else { return None };
         let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
         let count = self.edge_recs[e as usize].n() as usize;
@@ -278,14 +348,21 @@ impl Network {
                 place[s] = if w == 1 { off } else { -off };
             }
         }
+        let make_pick = |cand: Vec<usize>| {
+            let side_by_side = cand.windows(2).all(|ww| ww[0].abs_diff(ww[1]) == 1);
+            BundlePick {
+                slots: cand.into_iter().map(|slot| PickedEnd { edge: e, w, slot, place: place[slot] }).collect(),
+                side_by_side,
+            }
+        };
         if k == 2 {
-            if let Some((pe, k1, k2)) = explicit {
+            if let Some((pe, k1, Some(k2))) = picked {
                 if pe == e {
                     if let (Some(s1), Some(s2)) = (recs.iter().position(|q| q.key == k1), recs.iter().position(|q| q.key == k2)) {
                         if s1 != s2 && (s1.abs_diff(s2) == 1 || allow_outer_parting) {
                             let mut cand = vec![s1, s2];
                             cand.sort_by(|&a, &b| place[b].total_cmp(&place[a]));
-                            return Some(BundlePick { edge: e, w, slots: cand.into_iter().map(|s| (s, place[s])).collect() });
+                            return Some(make_pick(cand));
                         }
                     }
                 }
@@ -306,7 +383,7 @@ impl Network {
             let w0 = wins[0];
             let mut cand: Vec<usize> = (w0..w0 + k).collect();
             cand.sort_by(|&a, &b| place[b].total_cmp(&place[a]));
-            return Some(BundlePick { edge: e, w, slots: cand.into_iter().map(|s| (s, place[s])).collect() });
+            return Some(make_pick(cand));
         }
         // T-3969 (03-tools' A A B B end rule, gated behind `allow_outer_parting`): on a 4-track end whose ways pair
         // 0-3 and 1-2 (A A B B), a double with the pointer on a side band takes the outer pair (0, 3) and on the middle
@@ -342,7 +419,7 @@ impl Network {
         }
         cand.truncate(k);
         cand.sort_by(|&a, &b| place[b].total_cmp(&place[a]));
-        Some(BundlePick { edge: e, w, slots: cand.into_iter().map(|s| (s, place[s])).collect() })
+        Some(make_pick(cand))
     }
 
     /// T-4993 (T-4758 stage G, "the other way round"): when a piece of `k` tracks (3 or more, end `drawn_w` at `n`) is

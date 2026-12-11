@@ -777,9 +777,9 @@ fn pick_aim_at_node(net: &Network, node: u32, th: f64, pk: TrackPick) -> Option<
 pub(super) fn end_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>, k: usize, allow_outer_parting: bool) -> Option<crate::track::net::conns::BundlePick> {
     let (th, mine) = leaving(net, r, out);
     let aim = pick.and_then(|pk| pick_aim_at_node(net, r.node, th, pk));
-    let explicit = pick.and_then(|pk| pk.key2.map(|k2| (pk.piece, pk.key, k2)));
+    let picked = pick.map(|pk| (pk.piece, pk.key, pk.key2));
     let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
-    net.bundle_pick(r.node, th, k, aim, lean, explicit, allow_outer_parting)
+    net.bundle_pick(r.node, th, k, aim, lean, picked, allow_outer_parting)
 }
 
 /// T-4993: `Network::bundle_widen` for a route of `k` tracks leaving its end `r` (`out` its corners from there, `drawn_w`

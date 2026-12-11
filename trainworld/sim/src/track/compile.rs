@@ -817,6 +817,38 @@ impl Network {
         self.crossover_host_chain(e).or_else(|| self.tail_merge_host_chain(e)).and_then(|_| self.linked_target(n, p, j))
     }
 
+    /// T-6081: whether port `j` at node `n` is a crossover (or tail-merge) single, including an orphaned crossover
+    /// single whose linked piece across `n` was deleted while its host 2+ track piece still runs beside it to the same
+    /// other node (same length and midpoint-proximity check as `parallel_host_chain`).
+    pub(crate) fn is_crossover_port(&self, n: u32, p: &Ports, j: usize) -> bool {
+        if self.linked_onto(n, p, j).is_some() {
+            return true;
+        }
+        let (e, w) = (p.end[j] >> 1, p.end[j] & 1);
+        let [r] = self.edge_recs[e as usize].recs() else { return false };
+        if !r.join[0].is_link() || !r.join[1].is_link() {
+            return false;
+        }
+        let e_len = self.edge_len[e as usize];
+        let e_pcs = self.edge_pieces(e);
+        if e_pcs.is_empty() || e_len <= 0.0 {
+            return false;
+        }
+        let (mx, my, _) = super::geom::pos_at(e_pcs, e_len * 0.5);
+        let k_mid = self.k_at(my);
+        let len_tol = (0.01 * e_len).max(0.5);
+        let other_n = self.end_node(e, 1 - w);
+        (0..p.n as usize).any(|q| {
+            q != j && p.side[q] == p.side[j] && {
+                let (m, mw) = (p.end[q] >> 1, p.end[q] & 1);
+                self.edge_recs[m as usize].n() >= 2
+                    && self.end_node(m, 1 - mw) == other_n
+                    && (self.edge_len[m as usize] - e_len).abs() <= len_tol
+                    && self.project(m, mx, my).1 <= 0.5 * k_mid
+            }
+        })
+    }
+
     /// T-5121: `e` is a crossover single (single-track piece with both ends `Join::Link` running alongside a 2+ track
     /// host piece or chain between its two nodes, `linked_onto` at both ends).
     pub(crate) fn is_crossover_single(&self, e: u32) -> bool {
@@ -1158,10 +1190,26 @@ impl Network {
         (1..p.n as usize).all(|k| p.side[k] == p.side[0])
     }
 
-    /// T-3164: one-way single track at node `n` that no train can use, from its moves. Bit `UNUSABLE_IN`: an end whose
-    /// track brings trains in with no move on (one-way pieces pointing into each other); bit `UNUSABLE_OUT`: an end
-    /// whose track takes trains out that no move reaches (pointing away from each other). A loose end (all pieces on
-    /// one side, however many) and a station (a line may end there) say nothing.
+    /// T-6081: whether compiled ends `x` and `y` lie on opposite sides of node `n` and have a live pair in `conns_at(n)`.
+    /// Shared by `node_unusable` (R58) and `track_steps`'s `unusable` fallback so line routing crosses the same dead joins.
+    pub(crate) fn ends_paired(&self, n: u32, x: &TrackEnd, y: &TrackEnd) -> bool {
+        let p = &self.node_ports[n as usize];
+        if p.side[x.port as usize] == p.side[y.port as usize] {
+            return false;
+        }
+        let pairs = self.conns_at(n);
+        if pairs.is_empty() {
+            return false;
+        }
+        let ix = self.track(x.track).end[(p.end[x.port as usize] & 1) as usize];
+        let iy = self.track(y.track).end[(p.end[y.port as usize] & 1) as usize];
+        ix != 0 && iy != 0 && pairs.binary_search(&(ix.min(iy), ix.max(iy))).is_ok()
+    }
+
+    /// T-3164 / T-6081: track end at node `n` that no train can use, from its moves: every compiled end whose end id has
+    /// a live pair across `n` in `conns_at(n)`, and every one-way single track. Bit `UNUSABLE_IN`: brings trains in with
+    /// no move on; bit `UNUSABLE_OUT`: takes trains out that no move reaches. A loose end (`one_sided`), an unpaired end
+    /// (e.g. a narrowing's stubs), and a station (a line may end there) say nothing.
     pub fn node_unusable(&self, n: u32) -> u8 {
         if self.one_sided(n) || self.platform_len(n) > 0 {
             return 0;
@@ -1171,7 +1219,7 @@ impl Network {
         let mut out = 0;
         for (k, x) in nt.ends.iter().enumerate() {
             let e = p.end[x.port as usize] >> 1;
-            if !self.one_way_single(e) {
+            if !self.one_way_single(e) && !nt.ends.iter().any(|y| self.ends_paired(n, x, y)) {
                 continue;
             }
             if x.arrive && !nt.moves.iter().any(|m| m.0 as usize == k) {

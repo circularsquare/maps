@@ -1311,7 +1311,9 @@ impl TrackApi {
             for x in nt.ends.iter().filter(|x| x.track == t) {
                 for y in &nt.ends {
                     if p.side[y.port as usize] != p.side[x.port as usize]
-                        && (net.one_way_single(p.end[x.port as usize] >> 1) || net.one_way_single(p.end[y.port as usize] >> 1))
+                        && (net.one_way_single(p.end[x.port as usize] >> 1)
+                            || net.one_way_single(p.end[y.port as usize] >> 1)
+                            || net.ends_paired(u, x, y))
                         && track_ok(y.track)
                     {
                         visit(y.track);

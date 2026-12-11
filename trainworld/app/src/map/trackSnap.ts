@@ -426,7 +426,33 @@ export function pointerJoin(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px:
     const k = buildMode(true).count;
     const atNode = edgesAt(tk, w).get(hit.node);
     const wide = atNode?.reduce<TrackEdge | null>((best, e) => (e.tracks >= k && (!best || e.tracks > best.tracks) ? e : best), null);
-    if (wide) {
+    if (k >= 2 && atNode && atNode.length >= 2 && (!wide || wide.tracks <= k)) {
+      // T-6081: at a multi-piece node with no piece wider than `k`, name the track end nearest the pointer (plus
+      // `slot2` when the next nearest is on the same piece) so `bundle_pick` places the `k`-wide window around it.
+      const all: { piece: number; slot: number; s: number; x: number; y: number; sx: number; sy: number; d: number }[] = [];
+      for (const e of atNode) {
+        for (const p of tk.trackEndPts(n, e, hit.node)) {
+          const [sx, sy] = tk.screen(p.x, p.y);
+          all.push({ piece: e.id, slot: p.slot, s: p.s, x: p.x, y: p.y, sx, sy, d: Math.hypot(p.x - px, p.y - py) });
+        }
+      }
+      if (all.length >= 2) {
+        let minSx = Infinity, maxSx = -Infinity, minSy = Infinity, maxSy = -Infinity;
+        for (const p of all) {
+          if (p.sx < minSx) minSx = p.sx;
+          if (p.sx > maxSx) maxSx = p.sx;
+          if (p.sy < minSy) minSy = p.sy;
+          if (p.sy > maxSy) maxSy = p.sy;
+        }
+        const apart = Math.hypot(maxSx - minSx, maxSy - minSy) > 2;
+        if (!(tk.overlay.renderer.laneOffPx > 0 || apart || Math.hypot(qx - nx, qy - ny) > DEAD_PX)) return undefined;
+        all.sort((a, b) => a.d - b.d);
+        const first = all[0], second = all[1];
+        const slot2 = second.piece === first.piece && Math.abs(second.slot - first.slot) === 1 ? second.slot : undefined;
+        trackPick = { piece: first.piece, slot: first.slot, s: first.s, ...(slot2 !== undefined ? { slot2 } : {}) };
+        if (Math.hypot(first.sx - nx, first.sy - ny) > 0.5) dot = [first.sx - nx, first.sy - ny];
+      }
+    } else if (wide) {
       const ends = tk.trackEndPts(n, wide, hit.node);
       if (ends.length >= k) {
         const wideMulti = wide.tracks > k;
