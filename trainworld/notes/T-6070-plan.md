@@ -1,5 +1,15 @@
 # T-6070 plan: old saves drop stations' pushes from stored eases on load
 
+**Call before build (12-10, orchestrator 20, from T-6115's plan):** T-6070 runs after T-6115 (tracks carry on one to one
+from a station's curve, decided per track in `opened_spreads`). This section wins over the lines below:
+- "Kept as stored": replace "a change in track count" with "a turnout". Old k-of-n one-to-one joints are now opened
+  and their ramps stripped.
+- Step 4's keep check is per track: keep a ramped end unless its own track now carries the owner's push at that end
+  (the question `has_own_push` asks).
+- The "Refused joint" test builds a real turnout (a straight, unpicked single). Add one case: an old quad save with a
+  double carried on from two of its tracks.
+- The load step calls `opened_spreads`; never copy its rule. R8's wording builds on T-6115's.
+
 Written 12-10 against master 34cef941e (T-5880 368fd8dc9 and T-6082 e23a35a80 landed). Paths are under
 `trainworld/sim/src/track/` unless they start otherwise. Nothing here was run. Source: the 12-10 island-end diagnosis
 (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md), T-5880's plan (notes/T-5880-plan.md).
