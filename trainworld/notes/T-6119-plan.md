@@ -1,5 +1,12 @@
 # T-6119 plan: an exact-stop click doesn't set a track's direction
 
+**Call mid-build (12-11 ~08:30, orchestrator 6, from artifacts/trainworld/claude-reviews/t6119-stub-leg.md, Opus):** a line
+"uses" an opening only if its path would stop running once the opening is closed, checked with `Network::path_runs`
+(net/validate.rs), never a second copy of the stub-turn rule. In `close_ops`: clear every bit no pinned exact stop
+needs and apply that batch; for each line whose path or back path ran a cleared bit, check `path_runs`; re-open the bits
+under any path that fails, as a second batch in the same undo record. `is_stub_leg_without_open` and its change to
+`used_openings` go. This covers stub turns and shunt reversals alike; `t6119_rider_keeps_it_open` still holds.
+
 Written 12-11 against master 522372a2e (T-6080 landing A). Read only, nothing run. Paths under `trainworld/sim/src/track/`.
 Rules: docs/track-rules.md R55, D5 (her 12-10: "it should only really be 'set' if you clicked an arrow").
 
