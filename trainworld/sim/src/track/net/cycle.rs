@@ -156,7 +156,6 @@ impl CycleInput {
             line: Some(self.line),
             turn_s: self.turn_s,
             exact: [&self.exact[0], &self.exact[1]],
-            fresh: &[],
             lap: self.lap,
             no_partway: self.no_partway,
         }
@@ -291,8 +290,6 @@ pub struct CycleRuns<'a> {
     pub line: Option<u32>,
     pub turn_s: TurnCosts,
     pub exact: [&'a [RunStop]; 2],
-    /// The crossover singles laid in this plan, each with the stop it was laid to turn at (`NEW_XO_REUSE_MAX_M`).
-    pub fresh: &'a [(u32, Option<u32>)],
     /// How a loop line's laps may run (open lines ignore it).
     pub lap: LapMode,
     /// Exact loop line (E10): keep no partway reversals when its handed lap had none.
@@ -344,12 +341,6 @@ pub enum LapMode {
     /// at stop 0) against balloon `cost_s` (its turnaround included), tie to the circle (T-6026).
     Either,
 }
-
-/// The furthest a crossover laid in this plan turns trains wrong-way back to a station other than the stop it was laid
-/// for, m (T-5424, Anita's Option 2). Past it that station lays its own: its 20 s tie would otherwise lose to up to
-/// ~900 m of wrong-way running (`stubturn::wrong_s`), and a short line would lay one crossover for both termini. Drawn
-/// and earlier crossovers have no such limit.
-const NEW_XO_REUSE_MAX_M: f64 = 400.0;
 
 /// The cheapest cycle on existing track: each run's path, its true cost, and whether the settle cap cut the search short.
 #[derive(Clone, Debug, PartialEq)]
@@ -594,7 +585,7 @@ impl<'a> Pass<'a> {
     /// candidates), candidate turn. Where it may reverse partway (`shunt` its cost), each shunt past its switch
     /// (`shunt.rs`), as one step to its way back costing that and its legs over running it whole, flagged (the last
     /// field) so the path puts its in leg back. When `from_shunt` is true (`st` is a shunt's way back), first-leg
-    /// wrong-way exits (`stub_shunt_from`) cost 0 and skip the reuse cap.
+    /// wrong-way exits (`stub_shunt_out`) cost 0.
     #[allow(clippy::type_complexity)]
     fn next(&self, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<f64>, from_shunt: bool) -> Vec<(PathEntry, f64, Option<Candidate>, bool, bool)> {
         let net = self.net;
@@ -605,14 +596,9 @@ impl<'a> Pass<'a> {
         if from_shunt {
             out.extend(net.stub_shunt_out(st).map(|q| (q, 0.0, None, false, false)));
         }
-        let reused = |q: PathEntry| {
-            net.stub_w(st, q).is_some_and(|w| {
-                w.len > NEW_XO_REUSE_MAX_M && net.platform_len(w.r) > 0 && self.c.fresh.iter().any(|&(s, at)| s == w.single && at != Some(w.r))
-            })
-        };
         out.extend(
             net.stub_steps(st, turn_s)
-                .filter(|&(q, ..)| !(from_shunt && net.stub_shunt_out_ok(st, q)) && !reused(q))
+                .filter(|&(q, ..)| !(from_shunt && net.stub_shunt_out_ok(st, q)))
                 .map(|(q, _, c)| (q, c, None, net.turns_back(st, q), false)),
         );
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
@@ -870,7 +856,7 @@ impl Network {
         let try_lap = |lap: LapMode| {
             let cr = CycleRuns {
                 runs, vias: [&v0, &v1], one_way, tram, line, turn_s,
-                exact: [&[], &[]], fresh: &[], lap, no_partway: false,
+                exact: [&[], &[]], lap, no_partway: false,
             };
             self.route_cycle(&cr).or_else(|| self.propose_cycle(&cr, &mut Candidates::default()).map(|p| p.cycle)).filter(|cy| !cy.runs[0].is_empty())
         };
@@ -894,7 +880,7 @@ impl Network {
         };
         let cr = CycleRuns {
             runs, vias: [&[], &[]], one_way, tram, line: None, turn_s,
-            exact: [&[], &[]], fresh: &[], lap: LapMode::Either, no_partway: false,
+            exact: [&[], &[]], lap: LapMode::Either, no_partway: false,
         };
         self.route_cycle(&cr).map(|cy| { let [p, _] = cy.runs; p }).filter(|p| !p.is_empty())
     }

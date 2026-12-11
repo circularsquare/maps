@@ -2169,7 +2169,6 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
         line: Some(id),
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
-        fresh: &[],
         lap: LapMode::Balloon,
         no_partway: false,
     };

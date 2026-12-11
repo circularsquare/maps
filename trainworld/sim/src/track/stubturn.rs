@@ -6,10 +6,10 @@
 //! only (`Through::Plain`), from a crossover single's end X to the first station (R where the track has a platform
 //! there) or track end (R a bare or tail end); anything else between (another crossover node, a junction, single
 //! track) and there is none. So single track set one way is never reversed down (Precedence Rule 1). A wrong-way leg
-//! inside the terminal throat (`throat::THROAT_MAX_M`) is free; past it each further `THROAT_MAX_M` costs one
-//! `XO_TIE_S` (`wrong_s`, T-5424). W stands in for running the same distance the right way on the other track, so
-//! without that cost routing would send trains wrong-way down the whole line; with it a long drawn tail or crossover
-//! is still a stub turn, used where nothing nearer beats it.
+//! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
+//! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R65). The router prices the cruise-speed seconds that cap
+//! adds (`StubW::slow_s`), matching the router's own cruise-speed model, and `service::build::build_run` caps the run's
+//! limits over the same stored stretch (`StubTurns::slow`).
 //!
 //! - **Arrival flavour** (the crossover behind the platform): the track runs from X towards R only. A train arrives at
 //!   R on it, turns, runs back down it wrong-way to X and takes the crossover onto the other track.
@@ -36,6 +36,9 @@ pub struct StubTurns {
     shunt_out: Vec<(PathEntry, PathEntry)>,
     /// Each wrong-way entry W runs on (or a shunt reverses on) and its track, sorted.
     legs: Vec<(PathEntry, TrackId)>,
+    /// Each wrong-way stub leg's piece-chainage window `[a, b]` farther than `THROAT_MAX_M` from R, where the train is
+    /// capped to `WRONG_WAY_V` (R65), sorted by entry. Shunt legs get none.
+    slow: Vec<(PathEntry, [f64; 2])>,
     /// Each stub turn's move between W and its crossover (out of W, or into it for the far flavour) and its W, sorted.
     /// Keyed there, not at R: walks from two crossovers can share R's turn and differ in length.
     wrong: Vec<((PathEntry, PathEntry), StubW)>,
@@ -43,20 +46,31 @@ pub struct StubTurns {
     arrivals: Vec<(u32, u8, TrackId)>,
 }
 
-/// A stub turn's W: its wrong-way legs' length, m, its crossover single, and R's node.
+/// A stub turn's W: the extra seconds its wrong-way legs past `THROAT_MAX_M` cost at `WRONG_WAY_V`, and R's node.
 #[derive(Clone, Copy, Debug)]
 pub struct StubW {
-    pub len: f64,
-    pub single: u32,
+    pub slow_s: f64,
     pub r: u32,
 }
 
-/// What running `len` m of one track of a multi-track corridor against its way costs on top of the running, s: nothing
-/// inside the terminal throat, then one `XO_TIE_S` per further `THROAT_MAX_M`, from where capacity holds it as single
-/// track (`throat.rs`; T-5424).
-pub(crate) fn wrong_s(len: f64) -> f64 {
-    use super::throat::THROAT_MAX_M;
-    super::params::XO_TIE_S * (len - THROAT_MAX_M).max(0.0) / THROAT_MAX_M
+/// Extra seconds to run `m` metres at `min(v, WRONG_WAY_V)` instead of `v` (R65).
+pub(crate) fn wrong_way_extra_s(m: f64, v: f64) -> f64 {
+    let cap = super::params::WRONG_WAY_V;
+    if m <= 0.0 || v <= cap { 0.0 } else { m / cap - m / v }
+}
+
+/// For a walk's stretches `(metres, wrong_way)` in order toward its turn point R, the metres of each wrong-way stretch
+/// that lie farther than `THROAT_MAX_M` from R (at its X end).
+pub(crate) fn slow_metres(stretches: &[(f64, bool)]) -> Vec<f64> {
+    let mut rem: f64 = stretches.iter().map(|x| x.0).sum();
+    stretches
+        .iter()
+        .map(|&(m, wrong)| {
+            let slow = if wrong { (rem - super::throat::THROAT_MAX_M).clamp(0.0, m.max(0.0)) } else { 0.0 };
+            rem -= m;
+            slow
+        })
+        .collect()
 }
 
 /// The entry `p` runs the other way: the same piece, track and part.
@@ -91,6 +105,8 @@ impl Network {
         st.shunt_out.dedup();
         st.legs.sort_unstable();
         st.legs.dedup_by_key(|x| x.0);
+        st.slow.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        st.slow.dedup_by_key(|x| x.0);
         st.wrong.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         st.arrivals.sort_unstable();
         st.arrivals.dedup();
@@ -153,24 +169,49 @@ impl Network {
         let last = *walk.last().expect("a walk holds its first leg");
         let last_t = *tracks.last().expect("a walk holds its first leg");
         // (W may be two-way in part: only its one-way pieces are wrong-way legs)
-        let legs: Vec<(PathEntry, TrackId)> = walk.iter().copied().zip(tracks).filter(|x| !runs(x.0) || !runs(flip(x.0))).collect();
+        let legs: Vec<(PathEntry, TrackId)> = walk.iter().copied().zip(&tracks).filter(|&(p, _)| !runs(p) || !runs(flip(p))).map(|(p, &t)| (p, t)).collect();
         if legs.is_empty() {
             return;
         }
-        let leg_len = |p: PathEntry, t: TrackId| {
-            self.d_of(t, path_part(p)).map_or_else(
-                || self.edge_len[path_edge(p) as usize],
-                |d| { let (a, b, _) = self.d_window(d); b - a },
-            )
-        };
-        let wrong = StubW { len: legs.iter().map(|&(p, t)| leg_len(p, t)).sum(), single: s, r: self.path_nodes(last).1 };
-        if walk.iter().all(|&p| runs(p)) && runs(out) {
+        let arrival = walk.iter().all(|&p| runs(p)) && runs(out);
+        let far = !arrival && walk.iter().all(|&p| runs(flip(p))) && runs(inn);
+        if !arrival && !far {
+            return;
+        }
+        let spans: Vec<(f64, f64, bool)> = walk
+            .iter()
+            .copied()
+            .zip(&tracks)
+            .map(|(p, &t)| {
+                let (a, b) = self.d_of(t, path_part(p)).map_or_else(
+                    || (0.0, self.edge_len[path_edge(p) as usize]),
+                    |d| { let (a, b, _) = self.d_window(d); (a, b) },
+                );
+                (a, b, !runs(p) || !runs(flip(p)))
+            })
+            .collect();
+        let stretches: Vec<(f64, bool)> = spans.iter().map(|&(a, b, w)| (b - a, w)).collect();
+        let mut slow_s = 0.0;
+        for ((&p, &(a, b, _)), sm) in walk.iter().zip(&spans).zip(slow_metres(&stretches)) {
+            if sm > 1e-9 {
+                let win = if path_dir(p) == 0 { [a, a + sm] } else { [b - sm, b] };
+                st.slow.push((if arrival { flip(p) } else { p }, win));
+                let e = path_edge(p);
+                slow_s += self
+                    .edge_limits(e, self.v_cap(e))
+                    .iter()
+                    .map(|l| wrong_way_extra_s((l.s1.min(win[1]) - l.s0.max(win[0])).max(0.0), l.v))
+                    .sum::<f64>();
+            }
+        }
+        let wrong = StubW { slow_s, r: self.path_nodes(last).1 };
+        if arrival {
             st.moves.push((last, flip(last)));
             st.moves.extend(walk.windows(2).map(|x| (flip(x[1]), flip(x[0]))));
             st.moves.push((flip(walk[0]), out));
             st.wrong.push(((flip(walk[0]), out), wrong));
             st.legs.extend(legs.iter().map(|&(p, t)| (flip(p), t)));
-        } else if walk.iter().all(|&p| runs(flip(p))) && runs(inn) {
+        } else {
             st.moves.push((inn, walk[0]));
             st.wrong.push(((inn, walk[0]), wrong));
             st.moves.extend(walk.windows(2).map(|x| (x[0], x[1])));
@@ -270,20 +311,16 @@ impl Network {
         m[m.partition_point(|x| x.0 < p)..].iter().take_while(move |x| x.0 == p).map(|x| x.1)
     }
 
-    /// Total `wrong_s` over a run's moves, skipping the first-leg moves into and out of each shunt (`shunt::Network::shunts`).
+    /// Total `StubW::slow_s` over a run's moves, skipping the first-leg moves into and out of each shunt (`shunt::Network::shunt_spans`).
     pub fn wrong_cost(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> f64 {
-        let sh: Vec<(usize, usize)> = self
-            .shunts(e, stops, path)
-            .into_iter()
-            .map(|k| (k, self.shunt_span(path, k).unwrap_or(1)))
-            .collect();
+        let sh = self.shunt_spans(e, stops, path);
         (0..path.len().saturating_sub(1))
             .filter(|&i| {
                 let (p, q) = (path[i], path[i + 1]);
                 !sh.iter().any(|&(k, m)| (i + m + 1 == k && self.stub_shunt_in_ok(p, q)) || (i == k + m - 1 && self.stub_shunt_out_ok(p, q)))
             })
             .filter_map(|i| self.stub_w(path[i], path[i + 1]))
-            .map(|w| wrong_s(w.len))
+            .map(|w| w.slow_s)
             .sum()
     }
 
@@ -294,10 +331,10 @@ impl Network {
     }
 
     /// `stub_from` for a search: each entry with its derived edge and what the move costs on top of running it, the turn
-    /// at R `turn_s` (none where the train may not turn there), and between W and its crossover W's `wrong_s`.
+    /// at R `turn_s` (none where the train may not turn there), and between W and its crossover W's `slow_s`.
     pub(crate) fn stub_steps(&self, p: PathEntry, turn_s: Option<f64>) -> impl Iterator<Item = (PathEntry, u32, f64)> + '_ {
         self.stub_from(p).filter_map(move |q| {
-            let c = if self.turns_back(p, q) { turn_s? } else { self.stub_w(p, q).map_or(0.0, |w| wrong_s(w.len)) };
+            let c = if self.turns_back(p, q) { turn_s? } else { self.stub_w(p, q).map_or(0.0, |w| w.slow_s) };
             Some((q, self.entry_d(q)?, c))
         })
     }
@@ -306,6 +343,11 @@ impl Network {
     pub fn stub_w(&self, p: PathEntry, q: PathEntry) -> Option<StubW> {
         let w = &self.stubs.wrong;
         w.binary_search_by_key(&(p, q), |x| x.0).ok().map(|i| w[i].1)
+    }
+
+    /// The piece-chainage window `[a, b]` where wrong-way entry `p` is capped to `WRONG_WAY_V` (R65).
+    pub fn wrong_slow(&self, p: PathEntry) -> Option<[f64; 2]> {
+        self.stubs.slow.binary_search_by_key(&p, |x| x.0).ok().map(|i| self.stubs.slow[i].1)
     }
 
     /// The entries a stub turn turns back from into entry `q` (at R): how a run leaving on `q` arrived to turn.

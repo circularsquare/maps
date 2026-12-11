@@ -81,7 +81,8 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     }
     // T-5543: a shunt's two legs run only as far in as the line's train reverses
     let shunt_m = net.shunt_m(net.line_stops(l));
-    let shunts = net.shunts(shunt_m, &stops, &psegs);
+    let shunt_spans = net.shunt_spans(shunt_m, &stops, &psegs);
+    let shunts: Vec<usize> = shunt_spans.iter().map(|&(k, _)| k).collect();
     run.shunts = shunts.iter().map(|&k| k as u32).collect();
     let mut s = 0.0;
     run.nodes.push(net.d_nodes(run.segs[0]).0);
@@ -100,7 +101,14 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
         // and a ramp's; T-4940: and its track's S at a station that spreads it
         let cap = net.v_cap(e).min(top);
-        let lims = net.track_limits(e, net.track(net.d_track(p.edge())).key, cap);
+        let mut lims = net.track_limits(e, net.track(net.d_track(p.edge())).key, cap);
+        // (shunts turn within 440 m and stay at full speed, though they share the first pieces of a long stub turn)
+        let in_shunt = shunt_spans.iter().any(|&(k, m)| i >= k - m && i < k + m);
+        if !in_shunt {
+            if let Some([a, b]) = net.wrong_slow(psegs[i]) {
+                lims = geom::cap_limits(&lims, &[(a, b, WRONG_WAY_V)]);
+            }
+        }
         let mut add = |a: f64, v: f64| match raw.last() {
             Some(l) if profile::same_limit(l[1], v) => {}
             _ => raw.push([a, v]),

@@ -76,6 +76,9 @@ pub const S_LEAST_V: f64 = 40.0 / 3.6;
 /// T-5462: the speed an auto-laid crossover is sized and priced for, or its track's own where lower, m/s (58 m on 4 m
 /// pitch, not the ~170 m 160 km/h would take). Drawn crossovers keep the length the player draws.
 pub const AUTO_XO_V: f64 = 55.0 / 3.6;
+/// T-6124 (R65): top speed of a train running against its track's way more than `throat::THROAT_MAX_M` from where it
+/// turns back, m/s (40 km/h, on-sight / restricted speed, matching `EDGE_LIMIT_MIN`).
+pub const WRONG_WAY_V: f64 = 40.0 / 3.6;
 /// T-3955 / T-5168: distance over which a single track eases from a node's drawn end offset to its own base offset, m (`network.ts::EASE_M`).
 pub const EASE_M: f64 = 80.0;
 /// T-3955 / T-5168: distance over which a multi-track piece tapers from a node's drawn end offset to its own base offset, m (`network.ts::TAPER_M`).

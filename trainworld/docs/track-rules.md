@@ -23,7 +23,7 @@ as broken. Nothing the game does moves, drops or adds a set stop. Everything not
 seconds plus these prices, each written only here:
 
 - A new crossover must save more than 20 s (`D1`).
-- Wrong-way running costs 20 s per 450 m past a station's throat; it gets a real price later (target: T-6124).
+- Running against a track's way costs only the time it really takes (`R65`).
 - Changing ends costs one price, partway or at an end.
 - An Auto stop leans 1.5 s toward the platform fewest other lines use, so lines spread over platforms about equally
   quick; the 1.5 s is Anita's for now (2026-12-09).
@@ -143,7 +143,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R29 | A train never turns back at a waypoint. | rule | `net/cycle.rs` `search` | `wasm/vias_tests.rs` |
 | R31 | No track's direction changes to let a train turn. | rule | `wasm/turns.rs` `lay_turn` | `wasm/wrongway_tests.rs` |
 | D1 | The game lays new crossovers only where the line has no round trip on existing track, or where one saves more than 20 s. | divergence | `net/propose.rs` `propose_cycle`, `cands`; `wasm/turns.rs` `lay_input`, `lay_turn`; `wasm/platforms.rs` `choose_runs`, `choose_runs_in` | `net/cycle_tests.rs`; `wasm/turns_tests.rs`; `wasm/tests/route_tests.rs` `t6073_ring_clicked_in_order_keeps_its_order`; walk.mjs |
-| D6 | A crossover the game laid can't be reused more than 400 m away, a patch to go once wrong-way running has a real price (target: T-6124). | divergence | `net/cycle.rs` `NEW_XO_REUSE_MAX_M` | `net/cycle_tests.rs` |
+| R65 | A train running against its track's way goes at most 40 km/h once it is more than 450 m from where it turns back. | rule | `stubturn.rs` `stub_at`, `wrong_cost`; `service/build.rs` `build_run`; `params.rs` `WRONG_WAY_V` | `wasm/wrongway_tests.rs` |
 | D2 | A Terminal station always gets arrival-side scissors, whatever the cycle needs. | divergence | `wasm/turns.rs` `ensure_terminal_scissors` | `wasm/crossover_tests.rs`, `wasm/turns_tests.rs` |
 | R63 | A crossover the player removes from a line's proposals is never laid again for that line through the same spot. | rule | `wasm/turns.rs` `drop_auto_crossover`, `lay_input`, `on_dropped` | `wasm/turns_tests.rs` `t5834_a_dropped_crossover_is_not_laid_again`, `t6127_a_drop_names_its_crossover_by_spot` |
 | R64 | Removing a proposed crossover is refused when the line ran before and would no longer run after. | rule | `wasm/turns.rs` `drop_auto_crossover` | `wasm/turns_tests.rs` `t6127_dropping_the_last_way_to_turn_back_is_refused` |

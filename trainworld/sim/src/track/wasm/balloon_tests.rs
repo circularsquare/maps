@@ -213,7 +213,6 @@ fn t5695_run_end_turnaround_counted_once() {
         line: Some(id),
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
-        fresh: &[],
         lap: LapMode::Balloon,
         no_partway: false,
     };
@@ -279,7 +278,6 @@ fn t5695_run_end_turnaround_counted_once() {
         line: Some(l),
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
-        fresh: &[],
         lap: LapMode::default(),
         no_partway: false,
     };
@@ -327,7 +325,6 @@ fn t5695_run_end_turnaround_counted_once() {
         line: Some(l),
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
-        fresh: &[],
         lap: LapMode::default(),
         no_partway: false,
     };
@@ -357,7 +354,6 @@ fn t6027_a_change_of_ends_costs_what_the_train_stands() {
         line: Some(id),
         turn_s: TurnCosts { terminus_s: turn_s, dwell_s: 30.0 },
         exact: [&[], &[]],
-        fresh: &[],
         lap: LapMode::Balloon,
         no_partway: false,
     };
@@ -413,7 +409,6 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
             line: Some(id),
             turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
             exact: [&[], &[]],
-            fresh: &[],
             lap: LapMode::Balloon,
             no_partway: false,
         };
@@ -591,7 +586,6 @@ fn t5683_end_walk_after_tail_turn_walks_past_first_stop() {
         line: Some(l),
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
-        fresh: &[],
         lap: LapMode::default(),
         no_partway: false,
     };

@@ -6,7 +6,7 @@ use super::loops;
 use super::net::Network;
 
 /// The longest stretch of 2+ track between a crossover and a stub end that is terminal throat, m (T-5049). Also where
-/// running wrong-way starts to cost (`stubturn::wrong_s`).
+/// running wrong-way slows to `WRONG_WAY_V` (`stubturn`).
 pub(crate) const THROAT_MAX_M: f64 = 450.0;
 
 /// Whether `p` is a short stub turn's wrong-way leg inside the terminal throat: its station's `ResKind::Terminus`

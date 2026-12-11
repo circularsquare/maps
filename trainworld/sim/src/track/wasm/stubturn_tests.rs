@@ -39,7 +39,7 @@ pub(crate) fn cycle(a: &TrackApi, stops: &[u32]) -> Option<Cycle> {
 
 /// `cycle` with run 1 over `back` (its travel order), as a line serving a one-way stop on one run only has it.
 pub(crate) fn cycle_back(a: &TrackApi, stops: &[u32], back: &[u32]) -> Option<Cycle> {
-    let c = CycleRuns { runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: Default::default(), no_partway: false };
+    let c = CycleRuns { runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
     a.w.net.route_cycle(&c)
 }
 
@@ -51,7 +51,7 @@ pub(crate) fn propose(a: &TrackApi, stops: &[u32]) -> Option<Proposal> {
 
 /// `propose` with run 1 over `back` (its travel order).
 pub(crate) fn propose_back(a: &TrackApi, stops: &[u32], back: &[u32]) -> Option<Proposal> {
-    let c = CycleRuns { runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: Default::default(), no_partway: false };
+    let c = CycleRuns { runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
     a.w.net.propose_cycle(&c, &mut Candidates::default())
 }
 
@@ -117,8 +117,8 @@ fn t5415_stub_turn_arrival_side() {
 
 /// Tests 2 and 10: the crossover 550 m past the platform with a bare tail beyond it: the far flavour (onto the north
 /// track against its way, back from the track end), with no crossover laid. Its extra running (about 45 s) beats
-/// turning back 1,850 m wrong-way to W's crossover (`wrong_s` 62 s, T-5424); with E 850 m from that crossover it would
-/// not (17.8 s).
+/// turning back 1,850 m wrong-way to W's crossover (`slow_s` ~94.5 s, T-6124); with E 850 m from that crossover it would
+/// not (~27 s).
 #[test]
 fn t5415_stub_turn_far_side_tail() {
     let mut a = double(4000.0, false);
@@ -325,13 +325,16 @@ fn t5415_stub_stops_at_corridor_break() {
 }
 
 /// Section 2.6 of notes/T-5424-T-5426.md: with no turnback near E, existing track turns E only by running back about
-/// 1,850 m wrong-way to W's crossover (`wrong_s` about 62 s): the cycle costs at least that on top.
+/// 1,850 m wrong-way to W's crossover (`slow_s` about 94.5 s at 40 km/h past 450 m, T-6124): the cycle costs at least
+/// that on top.
 fn far_reuse_only(a: &TrackApi, w: u32, es: u32) {
     let cy = cycle(a, &[w, es]).expect("E turns through W's crossover");
     let net = &a.w.net;
     let run: f64 = cy.runs.iter().flatten().map(|&p| net.entry_time(p)).sum();
-    let floor = run + 2.0 * 180.0 + crate::track::stubturn::wrong_s(1800.0);
-    assert!(cy.runs.iter().flatten().any(|&p| wrong_way(net, p)) && cy.cost_s >= floor, "{} against {floor}: {cy:?}", cy.cost_s);
+    let slow: f64 = net.stub_moves().iter().filter_map(|&(p, q)| net.stub_w(p, q)).filter(|w| w.r == es).map(|w| w.slow_s).fold(0.0, f64::max);
+    assert!(slow > 60.0, "E's long stub turn slows past 450 m: {slow}");
+    let floor = run + 2.0 * 180.0 + slow;
+    assert!(cy.runs.iter().flatten().any(|&p| wrong_way(net, p)) && cy.cost_s >= floor - 1e-6, "{} against {floor}: {cy:?}", cy.cost_s);
 }
 
 /// With no turnback near E, the candidate behind E's platform (20 s tie and its S) beats running back to W's crossover
@@ -345,7 +348,7 @@ fn t5415_candidates_disabled_are_not_laid() {
     let cy = propose(&a, &[w, es]).expect("a candidate at E");
     assert_eq!(cy.laid.len(), 1, "{cy:?}");
     let back: Vec<u32> = vec![es, w];
-    let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: Default::default(), no_partway: false };
+    let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
     let mut off = Candidates { disabled: cy.laid.clone(), ..Candidates::default() };
     let again = a.w.net.propose_cycle(&c, &mut off);
     assert!(again.is_none_or(|x| !x.laid.contains(&cy.laid[0])));

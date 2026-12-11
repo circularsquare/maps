@@ -11,7 +11,7 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal, Through};
+use crate::track::net::{Candidate, Candidates, Cycle, Proposal, Through};
 
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
 /// record, single, preview and spec.
@@ -167,8 +167,8 @@ impl TrackApi {
 
     /// Lay candidate `c` of proposal `cy`: a turnback behind where the train arrives at its stop, or a crossover from the
     /// start of the part it is crossed in; Err with the stops either side where the placer finds no room, Ok laying
-    /// nothing where `cy`'s path does not cross `c`, else Ok with the stop a turnback was laid for.
-    pub(super) fn lay_candidate(&mut self, c: Candidate, cy: &Proposal, built: bool, out: &mut Laid) -> Result<Option<u32>, (u32, u32)> {
+    /// nothing where `cy`'s path does not cross `c`.
+    pub(super) fn lay_candidate(&mut self, c: Candidate, cy: &Proposal, built: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
         let all: Vec<PathEntry> = cy.cycle.runs.iter().flatten().copied().collect();
         let keys = |p: PathEntry, q: PathEntry| [path_key(p), path_key(q)];
         let at = (0..all.len()).find(|&i| {
@@ -181,7 +181,7 @@ impl TrackApi {
                 k == [c.a_key, c.b_key] || k == [c.b_key, c.a_key]
             }
         });
-        let Some(i) = at else { return Ok(None) };
+        let Some(i) = at else { return Ok(()) };
         let (p, q) = (all[i], all[(i + 1) % all.len()]);
         let net = &self.w.net;
         let station = net.path_nodes(p).1;
@@ -199,7 +199,7 @@ impl TrackApi {
             // it is the facing leg a train crosses before running in to a platform on the leaving track only)
             let k = keys(p, q);
             let facing = c.far.is_none() && [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
-            return if self.lay_turn(&need, start, facing, built, cap, out) { Ok(Some(station)) } else { Err((station, station)) };
+            return if self.lay_turn(&need, start, facing, built, cap, out) { Ok(()) } else { Err((station, station)) };
         }
         let stops: Vec<u32> = all.iter().map(|&x| net.path_nodes(x).1).filter(|&n| net.platform_len(n) > 0).collect();
         let near = |i: usize, back: bool| {
@@ -220,7 +220,7 @@ impl TrackApi {
         let Some(([lo, hi], agg)) = spot else { return Err((from, to)) };
         let clicks = if dir == 0 { [lo, hi] } else { [hi, lo] };
         let Ok(plan) = self.plan_crossover_ex(c.piece, clicks, [sp, sq], 3, built && self.w.net.edge_built[c.piece as usize], agg) else { return Err((from, to)) };
-        if self.lay_plan(plan, keys(p, q), false, out) { Ok(None) } else { Err((from, to)) }
+        if self.lay_plan(plan, keys(p, q), false, out) { Ok(()) } else { Err((from, to)) }
     }
 
     /// Where a far-flavour turn for `need` starts past the platform: `(edge, start_s, fwd, slots)` as `arrival_start`.
@@ -296,13 +296,10 @@ impl TrackApi {
         let mut refused = None;
         let mut best_closed = f64::INFINITY;
         let mut mark_closed = out.mark();
-        // (each turnback this call lays and the stop it was laid for; the plan's other singles turn no stop of theirs)
-        let mut turned_at: Vec<(u32, u32)> = vec![];
         // (each candidate laid, with the index in `out.singles` and the id of the first single laid for it)
         let mut laid_for: Vec<(Candidate, usize, u32)> = vec![];
         for _ in 0..LAY_ROUNDS {
-            let fresh: Vec<(u32, Option<u32>)> = out.singles.iter().map(|&s| (s, turned_at.iter().find(|x| x.0 == s).map(|x| x.1))).collect();
-            let runs = CycleRuns { fresh: &fresh, ..inp.runs() };
+            let runs = inp.runs();
             if let Some(ex) = self.w.net.route_cycle(&runs) {
                 if ex.cost_s < best_closed - 1e-3 {
                     best_closed = ex.cost_s;
@@ -340,11 +337,8 @@ impl TrackApi {
                     self.unlay_to(out, mark);
                     cands.disabled.push(c);
                 }
-                Ok(stop) => {
+                Ok(()) => {
                     laid_for.extend(out.singles.get(mark[5]).map(|&s| (c, mark[5], s)));
-                    let new = &out.singles[mark[5]..];
-                    turned_at.retain(|x| !new.contains(&x.0));
-                    turned_at.extend(stop.into_iter().flat_map(|n| new.iter().map(move |&s| (s, n))));
                 }
                 Err(stops) => {
                     // Unlay speculative crossovers laid since the last closed cycle when `c` was on a piece predating

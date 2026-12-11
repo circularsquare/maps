@@ -105,6 +105,12 @@ impl Network {
         }
     }
 
+    /// Each shunt `(k, m)` of `path` (reversing between `path[k - 1]` and `path[k]`, spanning `m` pieces through plain
+    /// joints: in-legs `k - m..k`, out-legs `k..k + m`).
+    pub fn shunt_spans(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> Vec<(usize, usize)> {
+        self.shunts(e, stops, path).into_iter().map(|k| (k, self.shunt_span(path, k).unwrap_or(1))).collect()
+    }
+
     /// How far (`rem`) into the reversal leg `path[k - 1]` a shunt of total reach `e` (`shunt_m`) reverses, after
     /// subtracting any full plain-joint prefix legs. `None` if `k` is not a shunt or does not fit `e`.
     pub fn shunt_len_at(&self, e: f64, path: &[PathEntry], k: usize) -> Option<f64> {

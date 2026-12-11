@@ -155,7 +155,6 @@ fn a_loop_past_the_end_stop_turns_at_the_end_stop() {
             line: Some(id),
             turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
             exact: [&[], &[]],
-            fresh: &[],
             lap: LapMode::Balloon,
             no_partway: true,
         })

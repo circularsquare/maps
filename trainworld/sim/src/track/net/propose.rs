@@ -113,7 +113,7 @@ impl<'a> Pass<'a> {
     /// The far-flavour turn of a train arriving on `p` at its stop onto track `t2` there (section 2.6 of the note): it
     /// runs on past the platform, crosses onto `t2` against its way and runs it wrong-way to a track end R, turns, and
     /// comes back on it its own way. The candidate where the corridor past the platform first holds the tightest S, and
-    /// the running there and back, over the S and wrong-way (`stubturn::wrong_s`; the reversal at R is the caller's).
+    /// the running there and back, over the S and wrong-way (`stubturn::slow_metres`; the reversal at R is the caller's).
     fn far_cand(&self, p: PathEntry, t2: TrackId, off: &Candidates) -> Option<(Candidate, f64)> {
         let net = self.net;
         let (n, e, dir) = (net.path_nodes(p).1, path_edge(p), path_dir(p));
@@ -133,7 +133,8 @@ impl<'a> Pass<'a> {
             }
         };
         let gap = slots[0].abs_diff(slots[1]) as f64 * TRACK_PITCH_M;
-        let (mut dist, mut wrong, mut at, mut seen) = (0.0, 0.0, None, vec![]);
+        let (mut dist, mut at, mut seen) = (0.0, None, vec![]);
+        let mut stretches: Vec<(f64, bool)> = vec![];
         loop {
             let len = net.edge_len[piece as usize];
             if net.edge_tracks[piece as usize] < 2 || !(0.0..=len).contains(&s) || seen.contains(&piece) {
@@ -142,7 +143,8 @@ impl<'a> Pass<'a> {
             seen.push(piece);
             let room = if toward == 1 { len - s } else { s };
             let tight = geom::s_len(gap, geom::curve_speed(net.edge_kind[piece as usize].spec().min_radius));
-            if at.is_none() && room >= tight {
+            let just_placed = at.is_none() && room >= tight;
+            if just_placed {
                 let (s0, s1) = if toward == 1 { (s, s + tight) } else { (s - tight, s) };
                 let part = net.anchors_by_record(piece).iter().filter(|a| a.1 < s0.min(s1) + 1e-6).count() as u32;
                 let r = &net.edge_recs[piece as usize].recs();
@@ -151,12 +153,15 @@ impl<'a> Pass<'a> {
                 at = Some((Candidate { piece, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, far: Some(n) }, tight, net.v_cap(piece).max(1.0)));
             }
             dist += room;
-            // (`t2` is run here away from the platform; only where it does not run that way is it run wrong-way)
-            let mid = if toward == 1 { s + room / 2.0 } else { s - room / 2.0 };
-            let part = net.anchors_by_record(piece).iter().filter(|a| a.1 < mid).count() as u32;
-            let away = with_part(entry(piece, net.edge_recs[piece as usize].recs()[slots[1]].key, 1 - toward as u32), part);
-            if net.track_of(away).is_none() {
-                wrong += room;
+            // (`t2` is run wrong-way only past the candidate crossover's end `s1`, matching `stub_at` after it is laid)
+            if at.is_some() {
+                let rem_room = if just_placed { room - tight } else { room };
+                if rem_room > 0.0 {
+                    let mid = if toward == 1 { len - rem_room / 2.0 } else { rem_room / 2.0 };
+                    let part = net.anchors_by_record(piece).iter().filter(|a| a.1 < mid).count() as u32;
+                    let away = with_part(entry(piece, net.edge_recs[piece as usize].recs()[slots[1]].key, 1 - toward as u32), part);
+                    stretches.push((rem_room, net.track_of(away).is_none()));
+                }
             }
             let node = net.end_node(piece, toward as u32);
             if net.platform_len(node) > 0 {
@@ -171,7 +176,11 @@ impl<'a> Pass<'a> {
             s = if which == 0 { 0.0 } else { net.edge_len[o as usize] };
         }
         let (cand, len, v) = at?;
-        (!off.disabled.contains(&cand)).then_some((cand, 2.0 * dist / v + len / v + crate::track::stubturn::wrong_s(wrong)))
+        let slow: f64 = crate::track::stubturn::slow_metres(&stretches)
+            .into_iter()
+            .map(|m| crate::track::stubturn::wrong_way_extra_s(m, v))
+            .sum();
+        (!off.disabled.contains(&cand)).then_some((cand, 2.0 * dist / v + len / v + slow))
     }
 
     /// A train on `st` reaching layer `ku`'s stop where only another track has its platform: it crosses onto that track

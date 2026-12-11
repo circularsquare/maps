@@ -872,7 +872,7 @@ fn t4863_single_track_tail_stub_turns_without_arrival_crossover() {
 
 /// T-4863: a crossover manually drawn on a non-station double-track tail stub past a terminus (trailing or facing) is
 /// honored even when the arrival side also has room, without laying a redundant arrival-side crossover. (The tail ends
-/// 340 m past E's platform: its wrong-way run is inside the terminal throat and costs no `wrong_s`, T-5424.)
+/// 340 m past E's platform: its wrong-way run is inside the terminal throat and runs at full speed, T-6124.)
 #[test]
 fn t4863_drawn_far_side_crossover_on_double_tail_honored_even_with_arrival_room() {
     for (y0, y1) in [(-2.0, 2.0), (2.0, -2.0)] {
@@ -1313,16 +1313,17 @@ fn t5208_aggressive_turnback_fits_tight_and_near_crossing() {
 
     // 2. Flat crossing right outside the arrival side of a buffer-stop terminus (only 45 m to crossing, 55 m total):
     // normal auto-crossover banned ±20 m around the crossing, leaving 25 m < 42.2 m; aggressive fits overlapping it.
+    // (A at 300 and B at 2000 are far enough apart that B lays its own turnback rather than sharing A's under R65.)
     let mut b = api();
     b.set_cash(1e9);
-    assert_eq!(b.add_route(&[free(0.0, 0.0), free(1200.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
     let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
     assert_eq!(b.add_station(3, eb, 300.0, 0.0, 120, "A".into()), 0, "{}", b.issues());
-    let end_e = node_near(&b, 1200.0);
-    assert_eq!(b.add_station(1, end_e, 1200.0, 0.0, 120, "B".into()), 0, "{}", b.issues());
-    // Cross the corridor with a flat crossing at x = 1060 (20 m west of B's platform end at 1080) and x = 1010
-    assert_eq!(b.add_route(&[free(1060.0, -200.0), free(1060.0, 200.0)].concat(), &[], 1, false), 0, "{}", b.issues());
-    assert_eq!(b.add_route(&[free(1010.0, -200.0), free(1010.0, 200.0)].concat(), &[], 1, false), 0, "{}", b.issues());
+    let end_e = node_near(&b, 2000.0);
+    assert_eq!(b.add_station(1, end_e, 2000.0, 0.0, 120, "B".into()), 0, "{}", b.issues());
+    // Cross the corridor with a flat crossing at x = 1860 (20 m west of B's platform end at 1880) and x = 1810
+    assert_eq!(b.add_route(&[free(1860.0, -200.0), free(1860.0, 200.0)].concat(), &[], 1, false), 0, "{}", b.issues());
+    assert_eq!(b.add_route(&[free(1810.0, -200.0), free(1810.0, 200.0)].concat(), &[], 1, false), 0, "{}", b.issues());
     let na = node_near(&b, 300.0);
     let lb = b.new_line_id();
     assert_eq!(b.set_line_with_trains(lb, &[na, end_e], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", b.issues());
