@@ -39,18 +39,15 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 ## Choosing world work
 - Player priority (her 12-08: "like 70% of players just play in japan"): Japan, then Europe, China, Indonesia, the
   Philippines, Korea, the US, the rest of East and Southeast Asia; other regions last unless a job blocks a publish.
-- 6 cores, a ceiling: take up to 6 when free, by day too (her 12-09: "your limit is that you are allowed to use 6
-  cores, i don't care how you use them. if japan takes more you should be using 6"; the queue's day reserve never holds
-  world data below 6): queue jobs, hand-run solves and your workers together, split as the work needs. Idle cores under
-  6 mean start the next job. `cores.py` holds world claims to 6 (the `world` pool: queue jobs, world runs and world
-  workers join it themselves; a hand claim joins with `--pool world`). Set `world_cores` in `notes/rebuildq.json` to 6
-  when nothing else of your own runs beside the queue, and 4 when you want 2 for a hand run or workers (her 12-10).
+- 6 cores, a ceiling: take up to 6 when free (her 12-09: "your limit is that you are allowed to use 6
+  cores, i don't care how you use them. if japan takes more you should be using 6"): queue jobs, hand-run solves and
+  your workers together, split as the work needs. Idle cores under 6 mean start the next job. `cores.py` holds world
+  claims to 6 (the `world` pool: queue jobs, world runs and world workers join it themselves; a hand claim joins with
+  `--pool world`). Set `world_cores` in `notes/rebuildq.json` to 6 when nothing else of your own runs beside the
+  queue, and 4 when you want 2 for a hand run or workers (her 12-10).
   A running job keeps the cores it claimed: work that needs 2 more behind a 6-core run waits for it to end; never stop
   the run for it unless she asks for that work first (her 12-10: "if ur stuk with a 6 core run and u need 2 more, just
   wait, its fine").
-- Day and night are the same (her 12-11: "i think we no longer really need to care about night vs day"): queue jobs
-  get `"when": "any"`. rebuildq.py still holds `"when": "night"` and country adds (`"kind": "country"`, her 11-28) for
-  22:00-08:00; never use the first, and the second waits on her yes to remove.
 - No tooling tasks unless she asks: a repeat failure goes to her with the general fix you would file.
 - A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).
 - Any fit lever weighs a commute by distance only, never by whether it crosses a zone line (her 12-08 16:25).

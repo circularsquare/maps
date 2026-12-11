@@ -176,7 +176,7 @@ class Rules(unittest.TestCase):
 
 
 class WorldAllowance(unittest.TestCase):
-    """T-5935: world data always gets its pool allowance (6) day and night, capped only by pool claims and the shared cap."""
+    """T-5935: world data always gets its pool allowance (6), capped only by pool claims and the shared cap."""
 
     def setUp(self):
         from unittest import mock
@@ -372,6 +372,14 @@ class WorldCores(unittest.TestCase):
             self.assertEqual(rebuildq.check(), 1, f"should refuse world_cores={bad_wc!r}")
         # non-{cores} job without cores refused
         self.write_q({"world_cores": 6, "jobs": [{"id": "nocores", "what": "x", "cmd": ["{py}", str(self.script)]}]})
+        self.assertEqual(rebuildq.check(), 1)
+
+    def test_any_time_no_night_block_and_check_refuses_when(self):
+        # T-6125: country adds are ready at any hour, and removed "when" is refused as an unknown field.
+        self.assertEqual(rebuildq.job_status({"id": "c", "kind": "country"}, {"jobs": {}})[0], "ready")
+        self.write_q({"world_cores": 6, "jobs": [self.fixed_job("c", kind="country")]})
+        self.assertEqual(rebuildq.check(), 0)
+        self.write_q({"world_cores": 6, "jobs": [self.fixed_job("a", when="any")]})
         self.assertEqual(rebuildq.check(), 1)
 
 

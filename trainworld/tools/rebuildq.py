@@ -28,8 +28,7 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
                                          (default true; false when the command backs up itself);
                                          a clean end deletes it unless it is one of the 2 newest in data/work or
                                          another job of the task is still to end; a failed job keeps it
-      "kind": "rebuild",                 rebuild | check | country (a country add: night only, her 11-28)
-      "when": "any",                     any | night (22:00-08:00 local)
+      "kind": "rebuild",                 rebuild | check | country (runs like rebuild)
       "after": ["other-id"],             jobs that must have ended clean first
       "not_before": "2026-11-29T09:00",  local time
       "hold": "Anita: ...",              set: never started (waits on her word, or on something named here)
@@ -40,7 +39,7 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
                                          it her way if it fails or waits over a day (without it, the task's Context)
       "est_min": 5}]}
 
-A job is ready when it is not held, its after jobs are done, it is in its window, and its task is not marked taking in
+A job is ready when it is not held, its after jobs are done, it is past any not_before, and its task is not marked taking in
 TASKS.md (an agent is still on the task's code: a job run before that code is in does nothing, T-5708).
 A job starts only when all of these hold (status prints the first that doesn't):
   - no STOP file (data/work/rebuildq/STOP), no landing under way (data/work/landing.lock, held until its commit is in; the
@@ -49,11 +48,11 @@ A job starts only when all of these hold (status prints the first that doesn't):
   - the disk keeps MIN_FREE_GB free beyond the job's need_gb, a packs writer's room to rewrite packs; FLOOR_GB for any
     other job (REBUILDQ_MIN_FREE_GB overrides MIN_FREE_GB, for tests)
   - the job's cores fit inside the world pool (cores.py POOLS["world"]) and the ledger has them free under the shared
-    cap (no extra reserve, day or night)
+    cap
   - a packs writer: no world run owns data/packs (no batch-*, gate-* or packs lock held) and 8800 isn't building
     (data/work/snapbuild.lock, snap8800.py)
   - nothing running shares one of its writes tags
-Only the top job that is ready (not held, its after jobs done, in its window, no overlap) is considered; if it doesn't fit
+Only the top job that is ready (not held, its after jobs done, past any not_before, no overlap) is considered; if it doesn't fit
 the cores, nothing starts, so a big job isn't starved by small ones below it.
 
 Each job runs in its own process (rebuildq.py exec <id>), which claims the cores with its own pid (TW_CORES=<granted> for
@@ -89,16 +88,15 @@ _maps = HERE.parents[1]
 CORES = _maps / "cores.py"      # this tree's copy; any copy uses the main tree's ledger
 ROOT_PATHS = ("MAPS", "TW", "QUEUE", "WORK", "STATE_DIR", "STATE", "STOP", "LOGS", "PY")
 TICK_S = int(os.environ.get("REBUILDQ_TICK", 60))
-WORLD_POOL = "world"            # pool name in cores.py POOLS (6 cores, day and night)
+WORLD_POOL = "world"            # pool name in cores.py POOLS
 DEFAULT_MIN = 4                 # default minimum cores for a {cores} job sized by world_cores
 MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 60))
 FLOOR_GB = 5
 # a fault of the machinery the job runs on, not of the job (world_run.py prints RUN FAULT; a sim/ copy that won't build)
 FAULT = re.compile(r"RUN FAULT|did not compile|could not compile")
 EXIT_RE = re.compile(r" exit (-?\d+)\s*$")
-NIGHT = (22, 8)
 KINDS = ("rebuild", "check", "country")
-FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "when", "after",
+FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "after",
           "not_before", "hold", "est_min", "need_gb", "note", "asked"}
 NO_WINDOW = 0x08000000
 
@@ -140,11 +138,6 @@ def now():
 
 def stamp(t=None):
     return (t or now()).isoformat(timespec="seconds")
-
-
-def is_night(t=None):
-    h = (t or now()).hour
-    return h >= NIGHT[0] or h < NIGHT[1]
 
 
 def load_queue_data():
@@ -331,8 +324,6 @@ def job_status(job, st, taken=frozenset()):
             return "blocked", f"after {a}"
     if job.get("not_before") and now() < datetime.datetime.fromisoformat(job["not_before"]):
         return "blocked", f"not before {job['not_before']}"
-    if (job.get("when") == "night" or job.get("kind") == "country") and not is_night():
-        return "blocked", "night only"
     return "ready", ""
 
 
@@ -893,8 +884,6 @@ def check():
             bad.append(f"{jid}: unknown field {k}")
         if j.get("kind", "rebuild") not in KINDS:
             bad.append(f"{jid}: kind {j.get('kind')}")
-        if j.get("when", "any") not in ("any", "night"):
-            bad.append(f"{jid}: when {j.get('when')}")
         if j.get("locks", "packs") not in ("packs", "own"):
             bad.append(f"{jid}: locks {j.get('locks')}")
         if not re.fullmatch(r"[a-z0-9-]+", str(jid)):
