@@ -1,5 +1,11 @@
 # T-6118 plan: a single used one way isn't charged as shared
 
+**Call made mid-build (12-11, orchestrator, from the Code-written review artifacts/trainworld/claude-reviews/t6118-code-written.md
+and the first close check):** `loop_reach` reads keys off the hot edges, where `section_directed` had no usage and fell back
+to the stored way, so incremental and full builds disagreed. Fix: `Capacity::hot_single_neighbours` (capacity/places.rs)
+marks the edges next to rebuilt single-track sections hot on each incremental update, so those keys get real usage and
+`section_directed` on real usage is the only rule. No cached read-back (`key_directed` is gone). Part of this landing.
+
 Written 12-10 against master 938ebef7d. Paths are under `trainworld/sim/src/track/` unless they start otherwise. Cause:
 notes/single-capacity-oneway-2026-12-10.md. Nothing here was run.
 
