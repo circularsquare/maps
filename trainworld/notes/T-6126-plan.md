@@ -6,6 +6,11 @@ return lap is broken with `Issue::NoLapBack`; today the app shows the generic "N
 
 Invariant: every broken reason the sim can give has its own text in the line panel and the trouble list.
 
+**Call made mid-build (orchestrator 2, 04:50):** the alert says "Set the line to One way", but the One way / Both ways
+toggle only showed inside RoundTrip, which a broken line doesn't render. One `LoopDirection` row now renders in
+RoundTrip as before and under the broken alert when the reason is `noLap`, so the alert names a control the player can
+see. No Rust changes.
+
 ## Places that change (copy the `noTurn` reason's pattern)
 - app/src/game/issues.ts: entry `NoLapBack` -> `issues.noLapBack`.
 - app/src/game/oneWay.ts#brokenReason: `NoLapBack` -> new reason `noLap`.
