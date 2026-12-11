@@ -38846,6 +38846,250 @@
       {
         "name": "Comilla",
         "regionName": "Comilla region"
+      },
+      {
+        "name": "Yekaterinburg",
+        "regionName": "Yekaterinburg region"
+      },
+      {
+        "name": "Krasnoyarsk",
+        "regionName": "Krasnoyarsk region"
+      },
+      {
+        "name": "Surgut",
+        "regionName": "Surgut region"
+      },
+      {
+        "name": "Nizhnevartovsky District",
+        "regionName": "Nizhnevartovsky District region"
+      },
+      {
+        "name": "Shipunovsky District",
+        "regionName": "Shipunovsky District region"
+      },
+      {
+        "name": "Olhava District",
+        "regionName": "Olhava District region"
+      },
+      {
+        "name": "Uzhursky Rayon",
+        "regionName": "Uzhursky Rayon region"
+      },
+      {
+        "name": "Karasuksky District",
+        "regionName": "Karasuksky District region"
+      },
+      {
+        "name": "Ishimsky District",
+        "regionName": "Ishimsky District region"
+      },
+      {
+        "name": "Rybinsky Rayon",
+        "regionName": "Rybinsky Rayon region"
+      },
+      {
+        "name": "Kuybyshevsky District",
+        "regionName": "Kuybyshevsky District region"
+      },
+      {
+        "name": "Sovetsky District",
+        "regionName": "Sovetsky District region"
+      },
+      {
+        "name": "Troitsky district",
+        "regionName": "Troitsky district region"
+      },
+      {
+        "name": "Nizhneingashsky Rayon",
+        "regionName": "Nizhneingashsky Rayon region"
+      },
+      {
+        "name": "Kamensky District",
+        "regionName": "Kamensky District region"
+      },
+      {
+        "name": "Vorkuta Urban Okrug",
+        "regionName": "Vorkuta Urban Okrug region"
+      },
+      {
+        "name": "Isilkulsky District",
+        "regionName": "Isilkulsky District region"
+      },
+      {
+        "name": "Tarsky District",
+        "regionName": "Tarsky District region"
+      },
+      {
+        "name": "Velikoustyugsky District",
+        "regionName": "Velikoustyugsky District region"
+      },
+      {
+        "name": "Nizhneudinsky Rayon",
+        "regionName": "Nizhneudinsky Rayon region"
+      },
+      {
+        "name": "Borzinsky District",
+        "regionName": "Borzinsky District region"
+      },
+      {
+        "name": "Shilkinsky District",
+        "regionName": "Shilkinsky District region"
+      },
+      {
+        "name": "Ukhta Urban Okrug",
+        "regionName": "Ukhta Urban Okrug region"
+      },
+      {
+        "name": "Oktyabrsky District",
+        "regionName": "Oktyabrsky District region"
+      },
+      {
+        "name": "Krasnokamensky District",
+        "regionName": "Krasnokamensky District region"
+      },
+      {
+        "name": "Velsky District",
+        "regionName": "Velsky District region"
+      },
+      {
+        "name": "Segezhsky District",
+        "regionName": "Segezhsky District region"
+      },
+      {
+        "name": "Khanty-Mansiysk Urban Okrug",
+        "regionName": "Khanty-Mansiysk Urban Okrug region"
+      },
+      {
+        "name": "Нижнеилимский район",
+        "regionName": "Нижнеилимский район region"
+      },
+      {
+        "name": "городской округ Норильск",
+        "regionName": "городской округ Норильск region"
+      },
+      {
+        "name": "Krasnodar Municipality",
+        "regionName": "Krasnodar Municipality region"
+      },
+      {
+        "name": "Permsky District",
+        "regionName": "Permsky District region"
+      },
+      {
+        "name": "Yaroslavl",
+        "regionName": "Yaroslavl region"
+      },
+      {
+        "name": "Kavkazsky District",
+        "regionName": "Kavkazsky District region"
+      },
+      {
+        "name": "Liskinsky District",
+        "regionName": "Liskinsky District region"
+      },
+      {
+        "name": "Aleksinsky District",
+        "regionName": "Aleksinsky District region"
+      },
+      {
+        "name": "Belgorodsky District",
+        "regionName": "Belgorodsky District region"
+      },
+      {
+        "name": "Resort Town of Sochi (municipal formation)",
+        "regionName": "Resort Town of Sochi (municipal formation) region"
+      },
+      {
+        "name": "Kolomna urban okrug",
+        "regionName": "Kolomna urban okrug region"
+      },
+      {
+        "name": "Zelenodolsky District",
+        "regionName": "Zelenodolsky District region"
+      },
+      {
+        "name": "Sarov",
+        "regionName": "Sarov region"
+      },
+      {
+        "name": "Borisoglebsky District",
+        "regionName": "Borisoglebsky District region"
+      },
+      {
+        "name": "Orsk",
+        "regionName": "Orsk region"
+      },
+      {
+        "name": "Naro-Fominsky District",
+        "regionName": "Naro-Fominsky District region"
+      },
+      {
+        "name": "Berezniki",
+        "regionName": "Berezniki region"
+      },
+      {
+        "name": "Balashovsky District",
+        "regionName": "Balashovsky District region"
+      },
+      {
+        "name": "Shakhunya Urban Okrug",
+        "regionName": "Shakhunya Urban Okrug region"
+      },
+      {
+        "name": "Glazov",
+        "regionName": "Glazov region"
+      },
+      {
+        "name": "Akhtubinsky District",
+        "regionName": "Akhtubinsky District region"
+      },
+      {
+        "name": "Stavropol",
+        "regionName": "Stavropol region"
+      },
+      {
+        "name": "Groznensky District",
+        "regionName": "Groznensky District region"
+      },
+      {
+        "name": "urban okrug of Derbent",
+        "regionName": "urban okrug of Derbent region"
+      },
+      {
+        "name": "Khasavyurtovsky District",
+        "regionName": "Khasavyurtovsky District region"
+      },
+      {
+        "name": "Cherkessk",
+        "regionName": "Cherkessk region"
+      },
+      {
+        "name": "Botlikhsky District",
+        "regionName": "Botlikhsky District region"
+      },
+      {
+        "name": "Nazranovsky District",
+        "regionName": "Nazranovsky District region"
+      },
+      {
+        "name": "Budyonnovsky District",
+        "regionName": "Budyonnovsky District region"
+      },
+      {
+        "name": "Yakutsk Urban District",
+        "regionName": "Yakutsk Urban District region"
+      },
+      {
+        "name": "Skovorodinsky District",
+        "regionName": "Skovorodinsky District region"
+      },
+      {
+        "name": "Pozharsky District",
+        "regionName": "Pozharsky District region"
+      },
+      {
+        "name": "Sevastopol",
+        "regionName": "Sevastopol region"
       }
     ],
     "rule": {
@@ -101723,32 +101967,6 @@
       "realm": "belarus"
     },
     {
-      "id": "vot",
-      "name": "Vorkuta Urban Okrug",
-      "kind": "zone",
-      "origin": {
-        "lon": 64.0636,
-        "lat": 67.5095
-      },
-      "center": [
-        64.0636,
-        67.5095
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        61.573,
-        64.3,
-        70.776,
-        69.279
-      ],
-      "place": 5641,
-      "country": "RU",
-      "localTrips": 544579.0,
-      "realm": "ru-west"
-    },
-    {
       "id": "xac",
       "name": "городской округ Новый Урен",
       "kind": "zone",
@@ -101772,58 +101990,6 @@
       "place": 5661,
       "country": "RU",
       "localTrips": 295832.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "yak",
-      "name": "Yakutsk Urban District",
-      "kind": "zone",
-      "origin": {
-        "lon": 129.7393,
-        "lat": 62.03
-      },
-      "center": [
-        129.7393,
-        62.03
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        124.467,
-        60.527,
-        134.691,
-        63.75
-      ],
-      "place": 5682,
-      "country": "RU",
-      "localTrips": 1024778.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "xad",
-      "name": "городской округ Норильск",
-      "kind": "zone",
-      "origin": {
-        "lon": 88.4021,
-        "lat": 69.487
-      },
-      "center": [
-        88.4021,
-        69.487
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        86.71,
-        68.049,
-        89.087,
-        69.614
-      ],
-      "place": 5757,
-      "country": "RU",
-      "localTrips": 284977.0,
       "realm": "ru-east"
     },
     {
@@ -158520,7 +158686,7 @@
       ],
       "place": 9400,
       "country": "RU",
-      "localTrips": 49697394.0,
+      "localTrips": 49692312.0,
       "realm": "ru-west"
     },
     {
@@ -158545,32 +158711,7 @@
       ],
       "place": 9402,
       "country": "RU",
-      "localTrips": 5977948.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "yek",
-      "name": "Yekaterinburg",
-      "origin": {
-        "lon": 60.5856,
-        "lat": 56.8269
-      },
-      "center": [
-        60.5856,
-        56.8269
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        59.579,
-        56.289,
-        61.778,
-        57.731
-      ],
-      "place": 9403,
-      "country": "RU",
-      "localTrips": 4946927.0,
+      "localTrips": 5977913.0,
       "realm": "ru-east"
     },
     {
@@ -158595,7 +158736,7 @@
       ],
       "place": 9404,
       "country": "RU",
-      "localTrips": 4394582.0,
+      "localTrips": 4394513.0,
       "realm": "ru-west"
     },
     {
@@ -158620,7 +158761,7 @@
       ],
       "place": 9405,
       "country": "RU",
-      "localTrips": 4138611.0,
+      "localTrips": 4139342.0,
       "realm": "ru-west"
     },
     {
@@ -158645,7 +158786,7 @@
       ],
       "place": 9406,
       "country": "RU",
-      "localTrips": 4178398.0,
+      "localTrips": 4178519.0,
       "realm": "ru-west"
     },
     {
@@ -158670,7 +158811,7 @@
       ],
       "place": 9407,
       "country": "RU",
-      "localTrips": 4419512.0,
+      "localTrips": 4419541.0,
       "realm": "ru-west"
     },
     {
@@ -158695,7 +158836,7 @@
       ],
       "place": 9408,
       "country": "RU",
-      "localTrips": 4100355.0,
+      "localTrips": 4101262.0,
       "realm": "ru-east"
     },
     {
@@ -158720,7 +158861,7 @@
       ],
       "place": 9409,
       "country": "RU",
-      "localTrips": 3994362.0,
+      "localTrips": 3997739.0,
       "realm": "ru-west"
     },
     {
@@ -158745,7 +158886,7 @@
       ],
       "place": 9410,
       "country": "RU",
-      "localTrips": 3252609.0,
+      "localTrips": 3253041.0,
       "realm": "ru-west"
     },
     {
@@ -158770,7 +158911,7 @@
       ],
       "place": 9411,
       "country": "RU",
-      "localTrips": 3653344.0,
+      "localTrips": 3648142.0,
       "realm": "ru-east"
     },
     {
@@ -158795,7 +158936,7 @@
       ],
       "place": 9412,
       "country": "RU",
-      "localTrips": 3800026.0,
+      "localTrips": 3801042.0,
       "realm": "ru-west"
     },
     {
@@ -158820,33 +158961,8 @@
       ],
       "place": 9413,
       "country": "RU",
-      "localTrips": 3574639.0,
+      "localTrips": 3574830.0,
       "realm": "ru-west"
-    },
-    {
-      "id": "krs",
-      "name": "Krasnoyarsk",
-      "origin": {
-        "lon": 92.9131,
-        "lat": 56.0397
-      },
-      "center": [
-        92.9131,
-        56.0397
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        90.555,
-        54.708,
-        94.703,
-        56.946
-      ],
-      "place": 9414,
-      "country": "RU",
-      "localTrips": 3598076.0,
-      "realm": "ru-east"
     },
     {
       "id": "spl",
@@ -158871,7 +158987,7 @@
       ],
       "place": 9416,
       "country": "RU",
-      "localTrips": 3966610.0,
+      "localTrips": 3967152.0,
       "realm": "ru-west"
     },
     {
@@ -158897,7 +159013,7 @@
       ],
       "place": 9417,
       "country": "RU",
-      "localTrips": 3941033.0,
+      "localTrips": 3941106.0,
       "realm": "ru-east"
     },
     {
@@ -158923,7 +159039,7 @@
       ],
       "place": 9418,
       "country": "RU",
-      "localTrips": 3630401.0,
+      "localTrips": 3629486.0,
       "realm": "ru-west"
     },
     {
@@ -158949,59 +159065,7 @@
       ],
       "place": 9419,
       "country": "RU",
-      "localTrips": 3590082.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "krc",
-      "name": "Krasnodar Municipality",
-      "kind": "zone",
-      "origin": {
-        "lon": 38.9651,
-        "lat": 45.0208
-      },
-      "center": [
-        38.9651,
-        45.0208
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.359,
-        44.363,
-        40.043,
-        45.444
-      ],
-      "place": 9420,
-      "country": "RU",
-      "localTrips": 3772168.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "prm",
-      "name": "Permsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 56.1051,
-        "lat": 57.9781
-      },
-      "center": [
-        56.1051,
-        57.9781
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        54.518,
-        56.087,
-        58.155,
-        59.104
-      ],
-      "place": 9421,
-      "country": "RU",
-      "localTrips": 3494817.0,
+      "localTrips": 3592762.0,
       "realm": "ru-west"
     },
     {
@@ -159027,7 +159091,7 @@
       ],
       "place": 9422,
       "country": "RU",
-      "localTrips": 3434547.0,
+      "localTrips": 3433684.0,
       "realm": "ru-east"
     },
     {
@@ -159053,7 +159117,7 @@
       ],
       "place": 9423,
       "country": "RU",
-      "localTrips": 3507818.0,
+      "localTrips": 3510101.0,
       "realm": "ru-west"
     },
     {
@@ -159079,7 +159143,7 @@
       ],
       "place": 9424,
       "country": "RU",
-      "localTrips": 3465494.0,
+      "localTrips": 3465850.0,
       "realm": "ru-west"
     },
     {
@@ -159105,33 +159169,7 @@
       ],
       "place": 9425,
       "country": "RU",
-      "localTrips": 3313358.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "stv",
-      "name": "Stavropol",
-      "kind": "zone",
-      "origin": {
-        "lon": 41.9163,
-        "lat": 45.0024
-      },
-      "center": [
-        41.9163,
-        45.0024
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        40.82,
-        44.312,
-        44.29,
-        46.255
-      ],
-      "place": 9426,
-      "country": "RU",
-      "localTrips": 3299849.0,
+      "localTrips": 3315390.0,
       "realm": "ru-west"
     },
     {
@@ -159157,33 +159195,7 @@
       ],
       "place": 9427,
       "country": "RU",
-      "localTrips": 3267902.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "yar",
-      "name": "Yaroslavl",
-      "kind": "zone",
-      "origin": {
-        "lon": 39.8786,
-        "lat": 57.6303
-      },
-      "center": [
-        39.8786,
-        57.6303
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        37.294,
-        56.516,
-        41.228,
-        58.975
-      ],
-      "place": 9428,
-      "country": "RU",
-      "localTrips": 3295666.0,
+      "localTrips": 3269340.0,
       "realm": "ru-west"
     },
     {
@@ -159209,7 +159221,7 @@
       ],
       "place": 9429,
       "country": "RU",
-      "localTrips": 3005546.0,
+      "localTrips": 3003204.0,
       "realm": "ru-east"
     },
     {
@@ -159235,7 +159247,7 @@
       ],
       "place": 9430,
       "country": "RU",
-      "localTrips": 3064014.0,
+      "localTrips": 3064151.0,
       "realm": "ru-east"
     },
     {
@@ -159261,7 +159273,7 @@
       ],
       "place": 9431,
       "country": "RU",
-      "localTrips": 2918565.0,
+      "localTrips": 2919629.0,
       "realm": "ru-east"
     },
     {
@@ -159287,7 +159299,7 @@
       ],
       "place": 9432,
       "country": "RU",
-      "localTrips": 3117042.0,
+      "localTrips": 3118491.0,
       "realm": "ru-west"
     },
     {
@@ -159313,7 +159325,7 @@
       ],
       "place": 9433,
       "country": "RU",
-      "localTrips": 3057564.0,
+      "localTrips": 3057785.0,
       "realm": "ru-east"
     },
     {
@@ -159339,7 +159351,7 @@
       ],
       "place": 9434,
       "country": "RU",
-      "localTrips": 3242986.0,
+      "localTrips": 3242799.0,
       "realm": "ru-east"
     },
     {
@@ -159365,7 +159377,7 @@
       ],
       "place": 9435,
       "country": "RU",
-      "localTrips": 2967410.0,
+      "localTrips": 2967820.0,
       "realm": "ru-east"
     },
     {
@@ -159391,7 +159403,7 @@
       ],
       "place": 9436,
       "country": "RU",
-      "localTrips": 2853835.0,
+      "localTrips": 2854904.0,
       "realm": "ru-west"
     },
     {
@@ -159417,7 +159429,7 @@
       ],
       "place": 9437,
       "country": "RU",
-      "localTrips": 2708952.0,
+      "localTrips": 2709112.0,
       "realm": "ru-west"
     },
     {
@@ -159443,7 +159455,7 @@
       ],
       "place": 9438,
       "country": "RU",
-      "localTrips": 2771212.0,
+      "localTrips": 2772449.0,
       "realm": "ru-west"
     },
     {
@@ -159469,7 +159481,7 @@
       ],
       "place": 9439,
       "country": "RU",
-      "localTrips": 2703141.0,
+      "localTrips": 2704284.0,
       "realm": "ru-west"
     },
     {
@@ -159495,7 +159507,7 @@
       ],
       "place": 9440,
       "country": "RU",
-      "localTrips": 2569960.0,
+      "localTrips": 2570170.0,
       "realm": "ru-west"
     },
     {
@@ -159521,7 +159533,7 @@
       ],
       "place": 9441,
       "country": "RU",
-      "localTrips": 2652873.0,
+      "localTrips": 2652872.0,
       "realm": "ru-west"
     },
     {
@@ -159547,7 +159559,7 @@
       ],
       "place": 9442,
       "country": "RU",
-      "localTrips": 2677714.0,
+      "localTrips": 2678876.0,
       "realm": "ru-west"
     },
     {
@@ -159573,7 +159585,7 @@
       ],
       "place": 9443,
       "country": "RU",
-      "localTrips": 2673888.0,
+      "localTrips": 2674347.0,
       "realm": "ru-west"
     },
     {
@@ -159599,7 +159611,7 @@
       ],
       "place": 9444,
       "country": "RU",
-      "localTrips": 2607553.0,
+      "localTrips": 2607056.0,
       "realm": "ru-west"
     },
     {
@@ -159625,7 +159637,7 @@
       ],
       "place": 9445,
       "country": "RU",
-      "localTrips": 2580085.0,
+      "localTrips": 2580087.0,
       "realm": "ru-east"
     },
     {
@@ -159651,7 +159663,7 @@
       ],
       "place": 9446,
       "country": "RU",
-      "localTrips": 2440426.0,
+      "localTrips": 2440613.0,
       "realm": "ru-west"
     },
     {
@@ -159677,60 +159689,8 @@
       ],
       "place": 9447,
       "country": "RU",
-      "localTrips": 2470029.0,
+      "localTrips": 2470152.0,
       "realm": "ru-east"
-    },
-    {
-      "id": "kvk",
-      "name": "Kavkazsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 40.5626,
-        "lat": 45.4362
-      },
-      "center": [
-        40.5626,
-        45.4362
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        39.089,
-        45.039,
-        41.299,
-        46.611
-      ],
-      "place": 9448,
-      "country": "RU",
-      "localTrips": 2272079.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "grz",
-      "name": "Groznensky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 45.7616,
-        "lat": 43.2515
-      },
-      "center": [
-        45.7616,
-        43.2515
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.807,
-        42.798,
-        46.04,
-        44.029
-      ],
-      "place": 9449,
-      "country": "RU",
-      "localTrips": 1990120.0,
-      "realm": "ru-west"
     },
     {
       "id": "stb",
@@ -159755,7 +159715,7 @@
       ],
       "place": 9450,
       "country": "RU",
-      "localTrips": 2259975.0,
+      "localTrips": 2263127.0,
       "realm": "ru-west"
     },
     {
@@ -159781,33 +159741,7 @@
       ],
       "place": 9451,
       "country": "RU",
-      "localTrips": 2249375.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "lii",
-      "name": "Liskinsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 39.5001,
-        "lat": 50.978
-      },
-      "center": [
-        39.5001,
-        50.978
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.108,
-        49.539,
-        41.569,
-        51.743
-      ],
-      "place": 9452,
-      "country": "RU",
-      "localTrips": 2130476.0,
+      "localTrips": 2249356.0,
       "realm": "ru-west"
     },
     {
@@ -159833,7 +159767,7 @@
       ],
       "place": 9453,
       "country": "RU",
-      "localTrips": 2116588.0,
+      "localTrips": 2117020.0,
       "realm": "ru-west"
     },
     {
@@ -159859,7 +159793,7 @@
       ],
       "place": 9454,
       "country": "RU",
-      "localTrips": 2191481.0,
+      "localTrips": 2190958.0,
       "realm": "ru-west"
     },
     {
@@ -159885,7 +159819,7 @@
       ],
       "place": 9455,
       "country": "RU",
-      "localTrips": 2272113.0,
+      "localTrips": 2272164.0,
       "realm": "ru-west"
     },
     {
@@ -159911,7 +159845,7 @@
       ],
       "place": 9456,
       "country": "RU",
-      "localTrips": 2106736.0,
+      "localTrips": 2106337.0,
       "realm": "ru-east"
     },
     {
@@ -159937,7 +159871,7 @@
       ],
       "place": 9457,
       "country": "RU",
-      "localTrips": 2176565.0,
+      "localTrips": 2177078.0,
       "realm": "ru-west"
     },
     {
@@ -159963,7 +159897,7 @@
       ],
       "place": 9458,
       "country": "RU",
-      "localTrips": 2226747.0,
+      "localTrips": 2226784.0,
       "realm": "ru-west"
     },
     {
@@ -159989,7 +159923,7 @@
       ],
       "place": 9459,
       "country": "RU",
-      "localTrips": 1934622.0,
+      "localTrips": 1935711.0,
       "realm": "ru-west"
     },
     {
@@ -160015,33 +159949,7 @@
       ],
       "place": 9460,
       "country": "RU",
-      "localTrips": 2159628.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "alk",
-      "name": "Aleksinsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 37.0613,
-        "lat": 54.5025
-      },
-      "center": [
-        37.0613,
-        54.5025
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        35.867,
-        53.237,
-        38.561,
-        54.87
-      ],
-      "place": 9461,
-      "country": "RU",
-      "localTrips": 2221024.0,
+      "localTrips": 2162689.0,
       "realm": "ru-west"
     },
     {
@@ -160067,7 +159975,7 @@
       ],
       "place": 9462,
       "country": "RU",
-      "localTrips": 2066100.0,
+      "localTrips": 2067575.0,
       "realm": "ru-west"
     },
     {
@@ -160093,7 +160001,7 @@
       ],
       "place": 9463,
       "country": "RU",
-      "localTrips": 2030539.0,
+      "localTrips": 2030672.0,
       "realm": "ru-east"
     },
     {
@@ -160119,7 +160027,7 @@
       ],
       "place": 9464,
       "country": "RU",
-      "localTrips": 2114745.0,
+      "localTrips": 2114833.0,
       "realm": "ru-east"
     },
     {
@@ -160145,33 +160053,7 @@
       ],
       "place": 9465,
       "country": "RU",
-      "localTrips": 2043231.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "blk",
-      "name": "Belgorodsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 36.6966,
-        "lat": 50.5361
-      },
-      "center": [
-        36.6966,
-        50.5361
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        35.297,
-        50.26,
-        37.231,
-        51.222
-      ],
-      "place": 9466,
-      "country": "RU",
-      "localTrips": 1977839.0,
+      "localTrips": 2043539.0,
       "realm": "ru-west"
     },
     {
@@ -160197,7 +160079,7 @@
       ],
       "place": 9467,
       "country": "RU",
-      "localTrips": 1581516.0,
+      "localTrips": 1581682.0,
       "realm": "ru-west"
     },
     {
@@ -160223,7 +160105,7 @@
       ],
       "place": 9468,
       "country": "RU",
-      "localTrips": 1587274.0,
+      "localTrips": 1586646.0,
       "realm": "ru-west"
     },
     {
@@ -160249,7 +160131,7 @@
       ],
       "place": 9469,
       "country": "RU",
-      "localTrips": 1861287.0,
+      "localTrips": 1861813.0,
       "realm": "ru-east"
     },
     {
@@ -160275,7 +160157,7 @@
       ],
       "place": 9470,
       "country": "RU",
-      "localTrips": 1840166.0,
+      "localTrips": 1840244.0,
       "realm": "ru-west"
     },
     {
@@ -160301,7 +160183,7 @@
       ],
       "place": 9471,
       "country": "RU",
-      "localTrips": 1737127.0,
+      "localTrips": 1737374.0,
       "realm": "ru-west"
     },
     {
@@ -160327,7 +160209,7 @@
       ],
       "place": 9472,
       "country": "RU",
-      "localTrips": 1914842.0,
+      "localTrips": 1915560.0,
       "realm": "ru-west"
     },
     {
@@ -160353,7 +160235,7 @@
       ],
       "place": 9473,
       "country": "RU",
-      "localTrips": 1947258.0,
+      "localTrips": 1947436.0,
       "realm": "ru-west"
     },
     {
@@ -160379,7 +160261,7 @@
       ],
       "place": 9474,
       "country": "RU",
-      "localTrips": 1897461.0,
+      "localTrips": 1897483.0,
       "realm": "ru-east"
     },
     {
@@ -160405,7 +160287,7 @@
       ],
       "place": 9475,
       "country": "RU",
-      "localTrips": 1794044.0,
+      "localTrips": 1794157.0,
       "realm": "ru-east"
     },
     {
@@ -160431,7 +160313,7 @@
       ],
       "place": 9476,
       "country": "RU",
-      "localTrips": 1720308.0,
+      "localTrips": 1720456.0,
       "realm": "ru-west"
     },
     {
@@ -160457,7 +160339,7 @@
       ],
       "place": 9477,
       "country": "RU",
-      "localTrips": 1685506.0,
+      "localTrips": 1688573.0,
       "realm": "ru-west"
     },
     {
@@ -160483,7 +160365,7 @@
       ],
       "place": 9478,
       "country": "RU",
-      "localTrips": 1764305.0,
+      "localTrips": 1759737.0,
       "realm": "ru-west"
     },
     {
@@ -160509,33 +160391,7 @@
       ],
       "place": 9479,
       "country": "RU",
-      "localTrips": 1696493.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "res",
-      "name": "Resort Town of Sochi (municipal formation)",
-      "kind": "zone",
-      "origin": {
-        "lon": 39.7351,
-        "lat": 43.5801
-      },
-      "center": [
-        39.7351,
-        43.5801
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.582,
-        43.366,
-        40.687,
-        44.689
-      ],
-      "place": 9480,
-      "country": "RU",
-      "localTrips": 1834468.0,
+      "localTrips": 1696506.0,
       "realm": "ru-west"
     },
     {
@@ -160561,33 +160417,7 @@
       ],
       "place": 9481,
       "country": "RU",
-      "localTrips": 1482368.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "sov",
-      "name": "Sarov",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.3712,
-        "lat": 54.9395
-      },
-      "center": [
-        43.3712,
-        54.9395
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.132,
-        53.715,
-        46.217,
-        56.498
-      ],
-      "place": 9484,
-      "country": "RU",
-      "localTrips": 1594064.0,
+      "localTrips": 1482617.0,
       "realm": "ru-west"
     },
     {
@@ -160613,7 +160443,7 @@
       ],
       "place": 9485,
       "country": "RU",
-      "localTrips": 1555991.0,
+      "localTrips": 1555897.0,
       "realm": "ru-west"
     },
     {
@@ -160639,85 +160469,7 @@
       ],
       "place": 9486,
       "country": "RU",
-      "localTrips": 1518129.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "kmu",
-      "name": "Kolomna urban okrug",
-      "kind": "zone",
-      "origin": {
-        "lon": 38.8286,
-        "lat": 55.059
-      },
-      "center": [
-        38.8286,
-        55.059
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        37.641,
-        54.237,
-        39.642,
-        55.299
-      ],
-      "place": 9487,
-      "country": "RU",
-      "localTrips": 1471885.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "sug",
-      "name": "Surgut",
-      "kind": "zone",
-      "origin": {
-        "lon": 73.4243,
-        "lat": 61.2516
-      },
-      "center": [
-        73.4243,
-        61.2516
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        68.699,
-        58.645,
-        76.713,
-        63.445
-      ],
-      "place": 9488,
-      "country": "RU",
-      "localTrips": 1526141.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "zel",
-      "name": "Zelenodolsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 48.4922,
-        "lat": 55.8489
-      },
-      "center": [
-        48.4922,
-        55.8489
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.979,
-        54.609,
-        49.136,
-        56.09
-      ],
-      "place": 9489,
-      "country": "RU",
-      "localTrips": 1421371.0,
+      "localTrips": 1518217.0,
       "realm": "ru-west"
     },
     {
@@ -160743,7 +160495,7 @@
       ],
       "place": 9490,
       "country": "RU",
-      "localTrips": 1510354.0,
+      "localTrips": 1510510.0,
       "realm": "ru-east"
     },
     {
@@ -160769,7 +160521,7 @@
       ],
       "place": 9491,
       "country": "RU",
-      "localTrips": 1513998.0,
+      "localTrips": 1513640.0,
       "realm": "ru-west"
     },
     {
@@ -160795,7 +160547,7 @@
       ],
       "place": 9492,
       "country": "RU",
-      "localTrips": 1450224.0,
+      "localTrips": 1450261.0,
       "realm": "ru-west"
     },
     {
@@ -160821,7 +160573,7 @@
       ],
       "place": 9493,
       "country": "RU",
-      "localTrips": 1383746.0,
+      "localTrips": 1382709.0,
       "realm": "ru-west"
     },
     {
@@ -160847,33 +160599,7 @@
       ],
       "place": 9494,
       "country": "RU",
-      "localTrips": 1464317.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "bok",
-      "name": "Borisoglebsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.2378,
-        "lat": 50.0767
-      },
-      "center": [
-        43.2378,
-        50.0767
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        40.978,
-        49.086,
-        44.659,
-        51.824
-      ],
-      "place": 9495,
-      "country": "RU",
-      "localTrips": 1410336.0,
+      "localTrips": 1464555.0,
       "realm": "ru-west"
     },
     {
@@ -160899,7 +160625,7 @@
       ],
       "place": 9497,
       "country": "RU",
-      "localTrips": 1513323.0,
+      "localTrips": 1513336.0,
       "realm": "ru-west"
     },
     {
@@ -160925,33 +160651,7 @@
       ],
       "place": 9498,
       "country": "RU",
-      "localTrips": 1503952.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "cek",
-      "name": "Cherkessk",
-      "kind": "zone",
-      "origin": {
-        "lon": 42.0423,
-        "lat": 44.1933
-      },
-      "center": [
-        42.0423,
-        44.1933
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        40.19,
-        43.168,
-        42.707,
-        44.516
-      ],
-      "place": 9499,
-      "country": "RU",
-      "localTrips": 1322998.0,
+      "localTrips": 1504313.0,
       "realm": "ru-west"
     },
     {
@@ -160977,59 +160677,7 @@
       ],
       "place": 9500,
       "country": "RU",
-      "localTrips": 1379523.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "ors",
-      "name": "Orsk",
-      "kind": "zone",
-      "origin": {
-        "lon": 58.4809,
-        "lat": 51.2284
-      },
-      "center": [
-        58.4809,
-        51.2284
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        56.688,
-        50.477,
-        61.719,
-        52.506
-      ],
-      "place": 9501,
-      "country": "RU",
-      "localTrips": 1423106.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "naf",
-      "name": "Naro-Fominsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 36.7239,
-        "lat": 55.3782
-      },
-      "center": [
-        36.7239,
-        55.3782
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        34.831,
-        54.491,
-        37.225,
-        55.609
-      ],
-      "place": 9503,
-      "country": "RU",
-      "localTrips": 1285643.0,
+      "localTrips": 1379962.0,
       "realm": "ru-west"
     },
     {
@@ -161055,59 +160703,7 @@
       ],
       "place": 9504,
       "country": "RU",
-      "localTrips": 1410791.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "bez",
-      "name": "Berezniki",
-      "kind": "zone",
-      "origin": {
-        "lon": 56.7924,
-        "lat": 59.4026
-      },
-      "center": [
-        56.7924,
-        59.4026
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        53.185,
-        58.259,
-        59.519,
-        61.682
-      ],
-      "place": 9505,
-      "country": "RU",
-      "localTrips": 1340670.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "nih",
-      "name": "Nizhnevartovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 76.5986,
-        "lat": 60.9443
-      },
-      "center": [
-        76.5986,
-        60.9443
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        74.471,
-        59.242,
-        86.014,
-        63.176
-      ],
-      "place": 9506,
-      "country": "RU",
-      "localTrips": 1303667.0,
+      "localTrips": 1410643.0,
       "realm": "ru-east"
     },
     {
@@ -161133,7 +160729,7 @@
       ],
       "place": 9507,
       "country": "RU",
-      "localTrips": 1363920.0,
+      "localTrips": 1364066.0,
       "realm": "ru-east"
     },
     {
@@ -161159,7 +160755,7 @@
       ],
       "place": 9508,
       "country": "RU",
-      "localTrips": 1341996.0,
+      "localTrips": 1341355.0,
       "realm": "ru-west"
     },
     {
@@ -161185,7 +160781,7 @@
       ],
       "place": 9509,
       "country": "RU",
-      "localTrips": 1181451.0,
+      "localTrips": 1181591.0,
       "realm": "ru-west"
     },
     {
@@ -161211,7 +160807,7 @@
       ],
       "place": 9510,
       "country": "RU",
-      "localTrips": 1305392.0,
+      "localTrips": 1305749.0,
       "realm": "ru-east"
     },
     {
@@ -161237,34 +160833,8 @@
       ],
       "place": 9511,
       "country": "RU",
-      "localTrips": 1274584.0,
+      "localTrips": 1274629.0,
       "realm": "ru-east"
-    },
-    {
-      "id": "nzr",
-      "name": "Nazranovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.8211,
-        "lat": 43.2151
-      },
-      "center": [
-        44.8211,
-        43.2151
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.453,
-        42.596,
-        45.284,
-        43.633
-      ],
-      "place": 9512,
-      "country": "RU",
-      "localTrips": 1187235.0,
-      "realm": "ru-west"
     },
     {
       "id": "mrs",
@@ -161289,34 +160859,8 @@
       ],
       "place": 9513,
       "country": "RU",
-      "localTrips": 1252801.0,
+      "localTrips": 1252757.0,
       "realm": "ru-west"
-    },
-    {
-      "id": "siy",
-      "name": "Shipunovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 81.2105,
-        "lat": 51.4987
-      },
-      "center": [
-        81.2105,
-        51.4987
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        79.128,
-        50.712,
-        84.173,
-        52.819
-      ],
-      "place": 9514,
-      "country": "RU",
-      "localTrips": 1114024.0,
-      "realm": "ru-east"
     },
     {
       "id": "syz",
@@ -161341,7 +160885,7 @@
       ],
       "place": 9515,
       "country": "RU",
-      "localTrips": 1087273.0,
+      "localTrips": 1087376.0,
       "realm": "ru-west"
     },
     {
@@ -161367,33 +160911,7 @@
       ],
       "place": 9516,
       "country": "RU",
-      "localTrips": 995578.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "bsk",
-      "name": "Balashovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.1529,
-        "lat": 51.547
-      },
-      "center": [
-        43.1529,
-        51.547
-      ],
-      "zoom": 10.5,
-      "utcOffset": 4,
-      "market": -1,
-      "box": [
-        42.475,
-        50.98,
-        47.019,
-        52.747
-      ],
-      "place": 9517,
-      "country": "RU",
-      "localTrips": 1059858.0,
+      "localTrips": 995742.0,
       "realm": "ru-west"
     },
     {
@@ -161419,33 +160937,7 @@
       ],
       "place": 9518,
       "country": "RU",
-      "localTrips": 1022454.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "buv",
-      "name": "Budyonnovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.1619,
-        "lat": 44.7813
-      },
-      "center": [
-        44.1619,
-        44.7813
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.575,
-        43.64,
-        45.742,
-        45.619
-      ],
-      "place": 9519,
-      "country": "RU",
-      "localTrips": 1006821.0,
+      "localTrips": 1022408.0,
       "realm": "ru-west"
     },
     {
@@ -161471,7 +160963,7 @@
       ],
       "place": 9520,
       "country": "RU",
-      "localTrips": 1076411.0,
+      "localTrips": 1076350.0,
       "realm": "ru-west"
     },
     {
@@ -161497,7 +160989,7 @@
       ],
       "place": 9521,
       "country": "RU",
-      "localTrips": 1134647.0,
+      "localTrips": 1135133.0,
       "realm": "ru-west"
     },
     {
@@ -161523,7 +161015,7 @@
       ],
       "place": 9522,
       "country": "RU",
-      "localTrips": 921853.0,
+      "localTrips": 922122.0,
       "realm": "ru-west"
     },
     {
@@ -161549,33 +161041,7 @@
       ],
       "place": 9523,
       "country": "RU",
-      "localTrips": 1105412.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "skh",
-      "name": "Shakhunya Urban Okrug",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.6137,
-        "lat": 57.6712
-      },
-      "center": [
-        46.6137,
-        57.6712
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.479,
-        56.429,
-        47.807,
-        59.642
-      ],
-      "place": 9524,
-      "country": "RU",
-      "localTrips": 950901.0,
+      "localTrips": 1105997.0,
       "realm": "ru-west"
     },
     {
@@ -161601,7 +161067,7 @@
       ],
       "place": 9525,
       "country": "RU",
-      "localTrips": 926776.0,
+      "localTrips": 927124.0,
       "realm": "ru-west"
     },
     {
@@ -161627,7 +161093,7 @@
       ],
       "place": 9526,
       "country": "RU",
-      "localTrips": 1041166.0,
+      "localTrips": 1041097.0,
       "realm": "ru-west"
     },
     {
@@ -161653,59 +161119,7 @@
       ],
       "place": 9527,
       "country": "RU",
-      "localTrips": 1003761.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "olh",
-      "name": "Olhava District",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.3574,
-        "lat": 59.9031
-      },
-      "center": [
-        32.3574,
-        59.9031
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        31.526,
-        59.066,
-        35.738,
-        61.331
-      ],
-      "place": 9528,
-      "country": "RU",
-      "localTrips": 920296.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "uzh",
-      "name": "Uzhursky Rayon",
-      "kind": "zone",
-      "origin": {
-        "lon": 90.4841,
-        "lat": 56.2511
-      },
-      "center": [
-        90.4841,
-        56.2511
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        88.565,
-        53.916,
-        93.361,
-        56.565
-      ],
-      "place": 9529,
-      "country": "RU",
-      "localTrips": 849015.0,
+      "localTrips": 1003670.0,
       "realm": "ru-east"
     },
     {
@@ -161731,60 +161145,8 @@
       ],
       "place": 9530,
       "country": "RU",
-      "localTrips": 839977.0,
+      "localTrips": 840183.0,
       "realm": "ru-east"
-    },
-    {
-      "id": "krt",
-      "name": "Karasuksky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 78.0555,
-        "lat": 53.7319
-      },
-      "center": [
-        78.0555,
-        53.7319
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        76.404,
-        51.904,
-        81.049,
-        55.057
-      ],
-      "place": 9531,
-      "country": "RU",
-      "localTrips": 786546.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "glz",
-      "name": "Glazov",
-      "kind": "zone",
-      "origin": {
-        "lon": 52.6444,
-        "lat": 58.1525
-      },
-      "center": [
-        52.6444,
-        58.1525
-      ],
-      "zoom": 10.5,
-      "utcOffset": 4,
-      "market": -1,
-      "box": [
-        49.764,
-        57.392,
-        53.965,
-        60.825
-      ],
-      "place": 9532,
-      "country": "RU",
-      "localTrips": 818928.0,
-      "realm": "ru-west"
     },
     {
       "id": "syk",
@@ -161809,34 +161171,8 @@
       ],
       "place": 9533,
       "country": "RU",
-      "localTrips": 852222.0,
+      "localTrips": 852285.0,
       "realm": "ru-west"
-    },
-    {
-      "id": "isi",
-      "name": "Ishimsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 69.536,
-        "lat": 56.1403
-      },
-      "center": [
-        69.536,
-        56.1403
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        66.951,
-        55.127,
-        71.711,
-        58.689
-      ],
-      "place": 9534,
-      "country": "RU",
-      "localTrips": 720920.0,
-      "realm": "ru-east"
     },
     {
       "id": "khd",
@@ -161865,58 +161201,6 @@
       "realm": "ru-east"
     },
     {
-      "id": "ryi",
-      "name": "Rybinsky Rayon",
-      "kind": "zone",
-      "origin": {
-        "lon": 95.7102,
-        "lat": 56.2007
-      },
-      "center": [
-        95.7102,
-        56.2007
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        93.506,
-        54.215,
-        96.978,
-        56.662
-      ],
-      "place": 9536,
-      "country": "RU",
-      "localTrips": 782814.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "kuv",
-      "name": "Kuybyshevsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 78.319,
-        "lat": 55.4482
-      },
-      "center": [
-        78.319,
-        55.4482
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        75.055,
-        54.104,
-        82.187,
-        57.136
-      ],
-      "place": 9537,
-      "country": "RU",
-      "localTrips": 712390.0,
-      "realm": "ru-east"
-    },
-    {
       "id": "lgk",
       "name": "Lagansky District",
       "kind": "zone",
@@ -161939,34 +161223,8 @@
       ],
       "place": 9538,
       "country": "RU",
-      "localTrips": 673934.0,
+      "localTrips": 673603.0,
       "realm": "ru-west"
-    },
-    {
-      "id": "svt",
-      "name": "Sovetsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 63.5706,
-        "lat": 61.3684
-      },
-      "center": [
-        63.5706,
-        61.3684
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        60.781,
-        58.561,
-        69.745,
-        62.307
-      ],
-      "place": 9539,
-      "country": "RU",
-      "localTrips": 653809.0,
-      "realm": "ru-east"
     },
     {
       "id": "vyb",
@@ -161991,34 +161249,8 @@
       ],
       "place": 9540,
       "country": "RU",
-      "localTrips": 639846.0,
+      "localTrips": 639857.0,
       "realm": "ru-west"
-    },
-    {
-      "id": "try",
-      "name": "Troitsky district",
-      "kind": "zone",
-      "origin": {
-        "lon": 61.7371,
-        "lat": 54.0474
-      },
-      "center": [
-        61.7371,
-        54.0474
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        60.456,
-        53.88,
-        63.383,
-        55.006
-      ],
-      "place": 9541,
-      "country": "RU",
-      "localTrips": 616302.0,
-      "realm": "ru-east"
     },
     {
       "id": "dzn",
@@ -162043,7 +161275,7 @@
       ],
       "place": 9542,
       "country": "RU",
-      "localTrips": 610028.0,
+      "localTrips": 610043.0,
       "realm": "ru-east"
     },
     {
@@ -162073,32 +161305,6 @@
       "realm": "ru-east"
     },
     {
-      "id": "nii",
-      "name": "Nizhneingashsky Rayon",
-      "kind": "zone",
-      "origin": {
-        "lon": 92.481,
-        "lat": 58.235
-      },
-      "center": [
-        92.481,
-        58.235
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        88.467,
-        55.781,
-        97.916,
-        59.672
-      ],
-      "place": 9544,
-      "country": "RU",
-      "localTrips": 594242.0,
-      "realm": "ru-east"
-    },
-    {
       "id": "ksn",
       "name": "Krasnokamsk District",
       "kind": "zone",
@@ -162121,60 +161327,8 @@
       ],
       "place": 9545,
       "country": "RU",
-      "localTrips": 572621.0,
+      "localTrips": 577866.0,
       "realm": "ru-west"
-    },
-    {
-      "id": "bzi",
-      "name": "Borzinsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 116.526,
-        "lat": 50.3924
-      },
-      "center": [
-        116.526,
-        50.3924
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        112.255,
-        49.837,
-        118.808,
-        52.629
-      ],
-      "place": 9546,
-      "country": "RU",
-      "localTrips": 586387.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "kme",
-      "name": "Kamensky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 81.3425,
-        "lat": 53.791
-      },
-      "center": [
-        81.3425,
-        53.791
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        79.334,
-        52.192,
-        83.089,
-        54.394
-      ],
-      "place": 9547,
-      "country": "RU",
-      "localTrips": 579087.0,
-      "realm": "ru-east"
     },
     {
       "id": "src",
@@ -162199,7 +161353,7 @@
       ],
       "place": 9548,
       "country": "RU",
-      "localTrips": 604816.0,
+      "localTrips": 604063.0,
       "realm": "ru-west"
     },
     {
@@ -162225,7 +161379,7 @@
       ],
       "place": 9549,
       "country": "RU",
-      "localTrips": 585683.0,
+      "localTrips": 585853.0,
       "realm": "ru-west"
     },
     {
@@ -162251,85 +161405,7 @@
       ],
       "place": 9551,
       "country": "RU",
-      "localTrips": 441689.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "tsk",
-      "name": "Tarsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 74.3748,
-        "lat": 56.8978
-      },
-      "center": [
-        74.3748,
-        56.8978
-      ],
-      "zoom": 10.5,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        71.036,
-        55.164,
-        76.337,
-        58.594
-      ],
-      "place": 9552,
-      "country": "RU",
-      "localTrips": 393832.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "vey",
-      "name": "Velikoustyugsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.3263,
-        "lat": 60.7541
-      },
-      "center": [
-        46.3263,
-        60.7541
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.305,
-        59.103,
-        47.191,
-        61.214
-      ],
-      "place": 9553,
-      "country": "RU",
-      "localTrips": 393866.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "nik",
-      "name": "Nizhneudinsky Rayon",
-      "kind": "zone",
-      "origin": {
-        "lon": 99.0247,
-        "lat": 54.8997
-      },
-      "center": [
-        99.0247,
-        54.8997
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        95.614,
-        52.945,
-        102.626,
-        55.984
-      ],
-      "place": 9554,
-      "country": "RU",
-      "localTrips": 416051.0,
+      "localTrips": 440951.0,
       "realm": "ru-east"
     },
     {
@@ -162355,85 +161431,7 @@
       ],
       "place": 9555,
       "country": "RU",
-      "localTrips": 389707.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "sld",
-      "name": "Shilkinsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 116.0227,
-        "lat": 51.847
-      },
-      "center": [
-        116.0227,
-        51.847
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        114.967,
-        50.939,
-        119.888,
-        53.74
-      ],
-      "place": 9556,
-      "country": "RU",
-      "localTrips": 371939.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "skv",
-      "name": "Skovorodinsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 128.1296,
-        "lat": 51.3731
-      },
-      "center": [
-        128.1296,
-        51.3731
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        121.597,
-        50.875,
-        131.526,
-        54.567
-      ],
-      "place": 9557,
-      "country": "RU",
-      "localTrips": 371307.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "poy",
-      "name": "Pozharsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 133.3984,
-        "lat": 45.4639
-      },
-      "center": [
-        133.3984,
-        45.4639
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        133.059,
-        44.633,
-        137.905,
-        47.327
-      ],
-      "place": 9558,
-      "country": "RU",
-      "localTrips": 371028.0,
+      "localTrips": 389592.0,
       "realm": "ru-east"
     },
     {
@@ -162459,33 +161457,7 @@
       ],
       "place": 9559,
       "country": "RU",
-      "localTrips": 365435.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "ukh",
-      "name": "Ukhta Urban Okrug",
-      "kind": "zone",
-      "origin": {
-        "lon": 53.7222,
-        "lat": 63.5435
-      },
-      "center": [
-        53.7222,
-        63.5435
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        51.829,
-        62.566,
-        56.837,
-        64.486
-      ],
-      "place": 9560,
-      "country": "RU",
-      "localTrips": 383567.0,
+      "localTrips": 365414.0,
       "realm": "ru-west"
     },
     {
@@ -162511,33 +161483,7 @@
       ],
       "place": 9561,
       "country": "RU",
-      "localTrips": 308888.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "akh",
-      "name": "Akhtubinsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.1636,
-        "lat": 48.2924
-      },
-      "center": [
-        46.1636,
-        48.2924
-      ],
-      "zoom": 10.5,
-      "utcOffset": 4,
-      "market": -1,
-      "box": [
-        44.933,
-        47.646,
-        47.239,
-        48.882
-      ],
-      "place": 9562,
-      "country": "RU",
-      "localTrips": 310136.0,
+      "localTrips": 308875.0,
       "realm": "ru-west"
     },
     {
@@ -162563,111 +161509,7 @@
       ],
       "place": 9563,
       "country": "RU",
-      "localTrips": 313524.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "kre",
-      "name": "Krasnokamensky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 118.0438,
-        "lat": 50.0958
-      },
-      "center": [
-        118.0438,
-        50.0958
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        116.196,
-        49.49,
-        120.808,
-        52.663
-      ],
-      "place": 9564,
-      "country": "RU",
-      "localTrips": 296934.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "vex",
-      "name": "Velsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 42.102,
-        "lat": 61.0713
-      },
-      "center": [
-        42.102,
-        61.0713
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        40.894,
-        60.711,
-        48.189,
-        63.243
-      ],
-      "place": 9565,
-      "country": "RU",
-      "localTrips": 282332.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "sez",
-      "name": "Segezhsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 34.2874,
-        "lat": 63.7402
-      },
-      "center": [
-        34.2874,
-        63.7402
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        29.558,
-        60.871,
-        37.988,
-        65.14
-      ],
-      "place": 9566,
-      "country": "RU",
-      "localTrips": 285169.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "kny",
-      "name": "Khanty-Mansiysk Urban Okrug",
-      "kind": "zone",
-      "origin": {
-        "lon": 69.037,
-        "lat": 61.0078
-      },
-      "center": [
-        69.037,
-        61.0078
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        66.118,
-        59.821,
-        71.074,
-        63.006
-      ],
-      "place": 9567,
-      "country": "RU",
-      "localTrips": 257607.0,
+      "localTrips": 313507.0,
       "realm": "ru-east"
     },
     {
@@ -162693,33 +161535,7 @@
       ],
       "place": 9568,
       "country": "RU",
-      "localTrips": 271278.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "xaa",
-      "name": "Нижнеилимский район",
-      "kind": "zone",
-      "origin": {
-        "lon": 103.9299,
-        "lat": 57.1414
-      },
-      "center": [
-        103.9299,
-        57.1414
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        102.506,
-        55.682,
-        107.345,
-        58.23
-      ],
-      "place": 9569,
-      "country": "RU",
-      "localTrips": 251301.0,
+      "localTrips": 271265.0,
       "realm": "ru-east"
     },
     {
@@ -162745,33 +161561,7 @@
       ],
       "place": 9570,
       "country": "RU",
-      "localTrips": 3148259.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "sel",
-      "name": "Sevastopol",
-      "kind": "zone",
-      "origin": {
-        "lon": 33.5254,
-        "lat": 44.6054
-      },
-      "center": [
-        33.5254,
-        44.6054
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        33.353,
-        44.368,
-        34.5,
-        44.86
-      ],
-      "place": 9571,
-      "country": "RU",
-      "localTrips": 1647976.0,
+      "localTrips": 3144960.0,
       "realm": "ru-west"
     },
     {
@@ -162797,7 +161587,7 @@
       ],
       "place": 9572,
       "country": "RU",
-      "localTrips": 1169938.0,
+      "localTrips": 1169620.0,
       "realm": "ru-west"
     },
     {
@@ -165848,32 +164638,6 @@
       "realm": "australia"
     },
     {
-      "id": "urb",
-      "name": "urban okrug of Derbent",
-      "kind": "zone",
-      "origin": {
-        "lon": 48.2975,
-        "lat": 42.0525
-      },
-      "center": [
-        48.2975,
-        42.0525
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.735,
-        41.166,
-        48.617,
-        42.341
-      ],
-      "place": 9699,
-      "country": "RU",
-      "localTrips": 1529229.0,
-      "realm": "ru-west"
-    },
-    {
       "id": "krb",
       "name": "Karabudakhkentsky District",
       "kind": "zone",
@@ -165896,33 +164660,7 @@
       ],
       "place": 9700,
       "country": "RU",
-      "localTrips": 1264232.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "boy",
-      "name": "Botlikhsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.2035,
-        "lat": 42.6691
-      },
-      "center": [
-        46.2035,
-        42.6691
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.581,
-        41.784,
-        47.167,
-        43.167
-      ],
-      "place": 9701,
-      "country": "RU",
-      "localTrips": 607582.0,
+      "localTrips": 1266656.0,
       "realm": "ru-west"
     },
     {
@@ -165948,7 +164686,7 @@
       ],
       "place": 9702,
       "country": "RU",
-      "localTrips": 310347.0,
+      "localTrips": 310318.0,
       "realm": "ru-west"
     },
     {
@@ -165973,7 +164711,7 @@
       ],
       "place": 9703,
       "country": "RU",
-      "localTrips": 3168361.0,
+      "localTrips": 3168670.0,
       "realm": "ru-west"
     },
     {
@@ -165998,33 +164736,7 @@
       ],
       "place": 9704,
       "country": "RU",
-      "localTrips": 17086522.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "khy",
-      "name": "Khasavyurtovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.869,
-        "lat": 43.201
-      },
-      "center": [
-        46.869,
-        43.201
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.078,
-        43.046,
-        47.701,
-        45.01
-      ],
-      "place": 9705,
-      "country": "RU",
-      "localTrips": 1754709.0,
+      "localTrips": 17086681.0,
       "realm": "ru-west"
     },
     {
@@ -166051,6 +164763,1590 @@
       "country": "BD",
       "localTrips": 40598469.0,
       "realm": "bangladesh"
+    },
+    {
+      "id": "yek",
+      "name": "Yekaterinburg",
+      "origin": {
+        "lon": 60.5856,
+        "lat": 56.8269
+      },
+      "center": [
+        60.5856,
+        56.8269
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        59.579,
+        56.289,
+        61.778,
+        57.731
+      ],
+      "place": 9707,
+      "country": "RU",
+      "localTrips": 5531070.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "krs",
+      "name": "Krasnoyarsk",
+      "origin": {
+        "lon": 92.9131,
+        "lat": 56.0397
+      },
+      "center": [
+        92.9131,
+        56.0397
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        90.555,
+        54.708,
+        94.703,
+        56.946
+      ],
+      "place": 9708,
+      "country": "RU",
+      "localTrips": 4148880.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "sug",
+      "name": "Surgut",
+      "kind": "zone",
+      "origin": {
+        "lon": 73.4243,
+        "lat": 61.2516
+      },
+      "center": [
+        73.4243,
+        61.2516
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        68.699,
+        58.645,
+        76.713,
+        63.445
+      ],
+      "place": 9709,
+      "country": "RU",
+      "localTrips": 2094841.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "nih",
+      "name": "Nizhnevartovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 76.5986,
+        "lat": 60.9443
+      },
+      "center": [
+        76.5986,
+        60.9443
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        74.471,
+        59.242,
+        86.014,
+        63.176
+      ],
+      "place": 9710,
+      "country": "RU",
+      "localTrips": 1373711.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "siy",
+      "name": "Shipunovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 81.2105,
+        "lat": 51.4987
+      },
+      "center": [
+        81.2105,
+        51.4987
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        79.128,
+        50.712,
+        84.173,
+        52.819
+      ],
+      "place": 9711,
+      "country": "RU",
+      "localTrips": 927875.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "olh",
+      "name": "Olhava District",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.3574,
+        "lat": 59.9031
+      },
+      "center": [
+        32.3574,
+        59.9031
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        31.526,
+        59.066,
+        35.738,
+        61.331
+      ],
+      "place": 9712,
+      "country": "RU",
+      "localTrips": 794527.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "uzh",
+      "name": "Uzhursky Rayon",
+      "kind": "zone",
+      "origin": {
+        "lon": 90.4841,
+        "lat": 56.2511
+      },
+      "center": [
+        90.4841,
+        56.2511
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        88.565,
+        53.916,
+        93.361,
+        56.565
+      ],
+      "place": 9713,
+      "country": "RU",
+      "localTrips": 761491.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "krt",
+      "name": "Karasuksky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.0555,
+        "lat": 53.7319
+      },
+      "center": [
+        78.0555,
+        53.7319
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        76.404,
+        51.904,
+        81.049,
+        55.057
+      ],
+      "place": 9714,
+      "country": "RU",
+      "localTrips": 661606.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "isi",
+      "name": "Ishimsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 69.536,
+        "lat": 56.1403
+      },
+      "center": [
+        69.536,
+        56.1403
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.951,
+        55.127,
+        71.711,
+        58.689
+      ],
+      "place": 9715,
+      "country": "RU",
+      "localTrips": 636532.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "ryi",
+      "name": "Rybinsky Rayon",
+      "kind": "zone",
+      "origin": {
+        "lon": 95.7102,
+        "lat": 56.2007
+      },
+      "center": [
+        95.7102,
+        56.2007
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        93.506,
+        54.215,
+        96.978,
+        56.662
+      ],
+      "place": 9716,
+      "country": "RU",
+      "localTrips": 700126.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "kuv",
+      "name": "Kuybyshevsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.319,
+        "lat": 55.4482
+      },
+      "center": [
+        78.319,
+        55.4482
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        75.055,
+        54.104,
+        82.187,
+        57.136
+      ],
+      "place": 9717,
+      "country": "RU",
+      "localTrips": 589925.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "svt",
+      "name": "Sovetsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 63.5706,
+        "lat": 61.3684
+      },
+      "center": [
+        63.5706,
+        61.3684
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        60.781,
+        58.561,
+        69.745,
+        62.307
+      ],
+      "place": 9718,
+      "country": "RU",
+      "localTrips": 388528.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "try",
+      "name": "Troitsky district",
+      "kind": "zone",
+      "origin": {
+        "lon": 61.7371,
+        "lat": 54.0474
+      },
+      "center": [
+        61.7371,
+        54.0474
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        60.456,
+        53.88,
+        63.383,
+        55.006
+      ],
+      "place": 9719,
+      "country": "RU",
+      "localTrips": 612009.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "nii",
+      "name": "Nizhneingashsky Rayon",
+      "kind": "zone",
+      "origin": {
+        "lon": 92.481,
+        "lat": 58.235
+      },
+      "center": [
+        92.481,
+        58.235
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        88.467,
+        55.781,
+        97.916,
+        59.672
+      ],
+      "place": 9720,
+      "country": "RU",
+      "localTrips": 510508.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "kme",
+      "name": "Kamensky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 81.3425,
+        "lat": 53.791
+      },
+      "center": [
+        81.3425,
+        53.791
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        79.334,
+        52.192,
+        83.089,
+        54.394
+      ],
+      "place": 9721,
+      "country": "RU",
+      "localTrips": 468792.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "vot",
+      "name": "Vorkuta Urban Okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 64.0636,
+        "lat": 67.5095
+      },
+      "center": [
+        64.0636,
+        67.5095
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        61.573,
+        64.3,
+        70.776,
+        69.279
+      ],
+      "place": 9722,
+      "country": "RU",
+      "localTrips": 389837.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "iss",
+      "name": "Isilkulsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 71.2702,
+        "lat": 54.9196
+      },
+      "center": [
+        71.2702,
+        54.9196
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        70.408,
+        54.076,
+        73.309,
+        56.71
+      ],
+      "place": 9723,
+      "country": "RU",
+      "localTrips": 361938.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "tsk",
+      "name": "Tarsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 74.3748,
+        "lat": 56.8978
+      },
+      "center": [
+        74.3748,
+        56.8978
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        71.036,
+        55.164,
+        76.337,
+        58.594
+      ],
+      "place": 9724,
+      "country": "RU",
+      "localTrips": 326057.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "vey",
+      "name": "Velikoustyugsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.3263,
+        "lat": 60.7541
+      },
+      "center": [
+        46.3263,
+        60.7541
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.305,
+        59.103,
+        47.191,
+        61.214
+      ],
+      "place": 9725,
+      "country": "RU",
+      "localTrips": 351967.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "nik",
+      "name": "Nizhneudinsky Rayon",
+      "kind": "zone",
+      "origin": {
+        "lon": 99.0247,
+        "lat": 54.8997
+      },
+      "center": [
+        99.0247,
+        54.8997
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        95.614,
+        52.945,
+        102.626,
+        55.984
+      ],
+      "place": 9726,
+      "country": "RU",
+      "localTrips": 348407.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "bzi",
+      "name": "Borzinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 116.526,
+        "lat": 50.3924
+      },
+      "center": [
+        116.526,
+        50.3924
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        112.255,
+        49.837,
+        118.808,
+        52.629
+      ],
+      "place": 9727,
+      "country": "RU",
+      "localTrips": 478038.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "sld",
+      "name": "Shilkinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 116.0227,
+        "lat": 51.847
+      },
+      "center": [
+        116.0227,
+        51.847
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        114.967,
+        50.939,
+        119.888,
+        53.74
+      ],
+      "place": 9728,
+      "country": "RU",
+      "localTrips": 319609.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "ukh",
+      "name": "Ukhta Urban Okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 53.7222,
+        "lat": 63.5435
+      },
+      "center": [
+        53.7222,
+        63.5435
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        51.829,
+        62.566,
+        56.837,
+        64.486
+      ],
+      "place": 9729,
+      "country": "RU",
+      "localTrips": 335078.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "okt",
+      "name": "Oktyabrsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 65.4308,
+        "lat": 62.1372
+      },
+      "center": [
+        65.4308,
+        62.1372
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        64.525,
+        61.256,
+        68.077,
+        63.496
+      ],
+      "place": 9730,
+      "country": "RU",
+      "localTrips": 233748.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "kre",
+      "name": "Krasnokamensky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 118.0438,
+        "lat": 50.0958
+      },
+      "center": [
+        118.0438,
+        50.0958
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        116.196,
+        49.49,
+        120.808,
+        52.663
+      ],
+      "place": 9731,
+      "country": "RU",
+      "localTrips": 252720.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "vex",
+      "name": "Velsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 42.102,
+        "lat": 61.0713
+      },
+      "center": [
+        42.102,
+        61.0713
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.894,
+        60.711,
+        48.189,
+        63.243
+      ],
+      "place": 9732,
+      "country": "RU",
+      "localTrips": 239967.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "sez",
+      "name": "Segezhsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 34.2874,
+        "lat": 63.7402
+      },
+      "center": [
+        34.2874,
+        63.7402
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        29.558,
+        60.871,
+        37.988,
+        65.14
+      ],
+      "place": 9733,
+      "country": "RU",
+      "localTrips": 245349.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "kny",
+      "name": "Khanty-Mansiysk Urban Okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 69.037,
+        "lat": 61.0078
+      },
+      "center": [
+        69.037,
+        61.0078
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.118,
+        59.821,
+        71.074,
+        63.006
+      ],
+      "place": 9734,
+      "country": "RU",
+      "localTrips": 305554.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "xaa",
+      "name": "Нижнеилимский район",
+      "kind": "zone",
+      "origin": {
+        "lon": 103.9299,
+        "lat": 57.1414
+      },
+      "center": [
+        103.9299,
+        57.1414
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        102.506,
+        55.682,
+        107.345,
+        58.23
+      ],
+      "place": 9735,
+      "country": "RU",
+      "localTrips": 209366.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "xad",
+      "name": "городской округ Норильск",
+      "kind": "zone",
+      "origin": {
+        "lon": 88.4021,
+        "lat": 69.487
+      },
+      "center": [
+        88.4021,
+        69.487
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        86.71,
+        68.049,
+        89.087,
+        69.614
+      ],
+      "place": 9736,
+      "country": "RU",
+      "localTrips": 438231.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "krc",
+      "name": "Krasnodar Municipality",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.9651,
+        "lat": 45.0208
+      },
+      "center": [
+        38.9651,
+        45.0208
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.359,
+        44.363,
+        40.043,
+        45.444
+      ],
+      "place": 9737,
+      "country": "RU",
+      "localTrips": 4795410.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "prm",
+      "name": "Permsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 56.1051,
+        "lat": 57.9781
+      },
+      "center": [
+        56.1051,
+        57.9781
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        54.518,
+        56.087,
+        58.155,
+        59.104
+      ],
+      "place": 9738,
+      "country": "RU",
+      "localTrips": 3887321.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "yar",
+      "name": "Yaroslavl",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.8786,
+        "lat": 57.6303
+      },
+      "center": [
+        39.8786,
+        57.6303
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.294,
+        56.516,
+        41.228,
+        58.975
+      ],
+      "place": 9739,
+      "country": "RU",
+      "localTrips": 3215603.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "kvk",
+      "name": "Kavkazsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.5626,
+        "lat": 45.4362
+      },
+      "center": [
+        40.5626,
+        45.4362
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.089,
+        45.039,
+        41.299,
+        46.611
+      ],
+      "place": 9740,
+      "country": "RU",
+      "localTrips": 2023068.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "lii",
+      "name": "Liskinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.5001,
+        "lat": 50.978
+      },
+      "center": [
+        39.5001,
+        50.978
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.108,
+        49.539,
+        41.569,
+        51.743
+      ],
+      "place": 9741,
+      "country": "RU",
+      "localTrips": 1903604.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "alk",
+      "name": "Aleksinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.0613,
+        "lat": 54.5025
+      },
+      "center": [
+        37.0613,
+        54.5025
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.867,
+        53.237,
+        38.561,
+        54.87
+      ],
+      "place": 9742,
+      "country": "RU",
+      "localTrips": 2519635.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "blk",
+      "name": "Belgorodsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.6966,
+        "lat": 50.5361
+      },
+      "center": [
+        36.6966,
+        50.5361
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.297,
+        50.26,
+        37.231,
+        51.222
+      ],
+      "place": 9743,
+      "country": "RU",
+      "localTrips": 1974930.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "res",
+      "name": "Resort Town of Sochi (municipal formation)",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.7351,
+        "lat": 43.5801
+      },
+      "center": [
+        39.7351,
+        43.5801
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.582,
+        43.366,
+        40.687,
+        44.689
+      ],
+      "place": 9744,
+      "country": "RU",
+      "localTrips": 2166401.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "kmu",
+      "name": "Kolomna urban okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.8286,
+        "lat": 55.059
+      },
+      "center": [
+        38.8286,
+        55.059
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.641,
+        54.237,
+        39.642,
+        55.299
+      ],
+      "place": 9745,
+      "country": "RU",
+      "localTrips": 1300451.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "zel",
+      "name": "Zelenodolsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 48.4922,
+        "lat": 55.8489
+      },
+      "center": [
+        48.4922,
+        55.8489
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.979,
+        54.609,
+        49.136,
+        56.09
+      ],
+      "place": 9746,
+      "country": "RU",
+      "localTrips": 1264205.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "sov",
+      "name": "Sarov",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.3712,
+        "lat": 54.9395
+      },
+      "center": [
+        43.3712,
+        54.9395
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.132,
+        53.715,
+        46.217,
+        56.498
+      ],
+      "place": 9747,
+      "country": "RU",
+      "localTrips": 1515051.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "bok",
+      "name": "Borisoglebsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.2378,
+        "lat": 50.0767
+      },
+      "center": [
+        43.2378,
+        50.0767
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.978,
+        49.086,
+        44.659,
+        51.824
+      ],
+      "place": 9748,
+      "country": "RU",
+      "localTrips": 1251122.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "ors",
+      "name": "Orsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 58.4809,
+        "lat": 51.2284
+      },
+      "center": [
+        58.4809,
+        51.2284
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        56.688,
+        50.477,
+        61.719,
+        52.506
+      ],
+      "place": 9749,
+      "country": "RU",
+      "localTrips": 1243747.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "naf",
+      "name": "Naro-Fominsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.7239,
+        "lat": 55.3782
+      },
+      "center": [
+        36.7239,
+        55.3782
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.831,
+        54.491,
+        37.225,
+        55.609
+      ],
+      "place": 9750,
+      "country": "RU",
+      "localTrips": 1496632.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "bez",
+      "name": "Berezniki",
+      "kind": "zone",
+      "origin": {
+        "lon": 56.7924,
+        "lat": 59.4026
+      },
+      "center": [
+        56.7924,
+        59.4026
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        53.185,
+        58.259,
+        59.519,
+        61.682
+      ],
+      "place": 9751,
+      "country": "RU",
+      "localTrips": 1172441.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "bsk",
+      "name": "Balashovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.1529,
+        "lat": 51.547
+      },
+      "center": [
+        43.1529,
+        51.547
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        42.475,
+        50.98,
+        47.019,
+        52.747
+      ],
+      "place": 9752,
+      "country": "RU",
+      "localTrips": 932648.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "skh",
+      "name": "Shakhunya Urban Okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.6137,
+        "lat": 57.6712
+      },
+      "center": [
+        46.6137,
+        57.6712
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.479,
+        56.429,
+        47.807,
+        59.642
+      ],
+      "place": 9753,
+      "country": "RU",
+      "localTrips": 779874.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "glz",
+      "name": "Glazov",
+      "kind": "zone",
+      "origin": {
+        "lon": 52.6444,
+        "lat": 58.1525
+      },
+      "center": [
+        52.6444,
+        58.1525
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        49.764,
+        57.392,
+        53.965,
+        60.825
+      ],
+      "place": 9754,
+      "country": "RU",
+      "localTrips": 691156.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "akh",
+      "name": "Akhtubinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.1636,
+        "lat": 48.2924
+      },
+      "center": [
+        46.1636,
+        48.2924
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        44.933,
+        47.646,
+        47.239,
+        48.882
+      ],
+      "place": 9755,
+      "country": "RU",
+      "localTrips": 251605.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "stv",
+      "name": "Stavropol",
+      "kind": "zone",
+      "origin": {
+        "lon": 41.9163,
+        "lat": 45.0024
+      },
+      "center": [
+        41.9163,
+        45.0024
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.82,
+        44.312,
+        44.29,
+        46.255
+      ],
+      "place": 9756,
+      "country": "RU",
+      "localTrips": 3655690.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "grz",
+      "name": "Groznensky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.7616,
+        "lat": 43.2515
+      },
+      "center": [
+        45.7616,
+        43.2515
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.807,
+        42.798,
+        46.04,
+        44.029
+      ],
+      "place": 9757,
+      "country": "RU",
+      "localTrips": 2126223.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "urb",
+      "name": "urban okrug of Derbent",
+      "kind": "zone",
+      "origin": {
+        "lon": 48.2975,
+        "lat": 42.0525
+      },
+      "center": [
+        48.2975,
+        42.0525
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.735,
+        41.166,
+        48.617,
+        42.341
+      ],
+      "place": 9758,
+      "country": "RU",
+      "localTrips": 1289442.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "khy",
+      "name": "Khasavyurtovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.869,
+        "lat": 43.201
+      },
+      "center": [
+        46.869,
+        43.201
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.078,
+        43.046,
+        47.701,
+        45.01
+      ],
+      "place": 9759,
+      "country": "RU",
+      "localTrips": 1736738.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "cek",
+      "name": "Cherkessk",
+      "kind": "zone",
+      "origin": {
+        "lon": 42.0423,
+        "lat": 44.1933
+      },
+      "center": [
+        42.0423,
+        44.1933
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.19,
+        43.168,
+        42.707,
+        44.516
+      ],
+      "place": 9760,
+      "country": "RU",
+      "localTrips": 1162952.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "boy",
+      "name": "Botlikhsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.2035,
+        "lat": 42.6691
+      },
+      "center": [
+        46.2035,
+        42.6691
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.581,
+        41.784,
+        47.167,
+        43.167
+      ],
+      "place": 9761,
+      "country": "RU",
+      "localTrips": 541788.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "nzr",
+      "name": "Nazranovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.8211,
+        "lat": 43.2151
+      },
+      "center": [
+        44.8211,
+        43.2151
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.453,
+        42.596,
+        45.284,
+        43.633
+      ],
+      "place": 9762,
+      "country": "RU",
+      "localTrips": 1297040.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "buv",
+      "name": "Budyonnovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.1619,
+        "lat": 44.7813
+      },
+      "center": [
+        44.1619,
+        44.7813
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.575,
+        43.64,
+        45.742,
+        45.619
+      ],
+      "place": 9763,
+      "country": "RU",
+      "localTrips": 867726.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "yak",
+      "name": "Yakutsk Urban District",
+      "kind": "zone",
+      "origin": {
+        "lon": 129.7393,
+        "lat": 62.03
+      },
+      "center": [
+        129.7393,
+        62.03
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        124.399,
+        60.527,
+        134.691,
+        63.75
+      ],
+      "place": 9764,
+      "country": "RU",
+      "localTrips": 1374521.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "skv",
+      "name": "Skovorodinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 128.1296,
+        "lat": 51.3731
+      },
+      "center": [
+        128.1296,
+        51.3731
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        121.597,
+        50.875,
+        131.526,
+        54.567
+      ],
+      "place": 9765,
+      "country": "RU",
+      "localTrips": 323395.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "poy",
+      "name": "Pozharsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 133.3984,
+        "lat": 45.4639
+      },
+      "center": [
+        133.3984,
+        45.4639
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        133.059,
+        44.633,
+        137.905,
+        47.327
+      ],
+      "place": 9766,
+      "country": "RU",
+      "localTrips": 320299.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "sel",
+      "name": "Sevastopol",
+      "kind": "zone",
+      "origin": {
+        "lon": 33.5254,
+        "lat": 44.6054
+      },
+      "center": [
+        33.5254,
+        44.6054
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        33.353,
+        44.368,
+        34.5,
+        44.86
+      ],
+      "place": 9767,
+      "country": "RU",
+      "localTrips": 2107757.0,
+      "realm": "ru-west"
     }
   ]
 }
