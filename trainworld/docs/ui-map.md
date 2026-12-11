@@ -1193,7 +1193,10 @@ select tool's squares on selected points, which pass over the bubbles, their hov
 trains beneath, `map/endMarkers.ts`); the selected station (cut out of the bubbles); demand
 discs (commuter bubbles over longer-trip discs); capacity tags (under
 the discs; one that opens nothing selects what is under it); stations, so a station with a train on
-it is picked, not the train [T-1414]; trains (the selected one first), then lines, junctions and track; within a layer what is drawn under the pointer
+it is picked, not the train [T-1414]; badges, small and nearly always on other things, so they come before what lies
+under them and before a demand disc too (a flat junction's or one-way mark on a junction picks the junction, a bus stop its
+panel or station; a mark that opens nothing, a crossing or a ramp, passes the click on) [T-6167]; trains (the selected
+one first), then lines, junctions and track; within a layer what is drawn under the pointer
 wins, the last drawn where several are, else the nearest within 7 px (track, drawn thinner than that, always the
 nearest, measured to its drawn tracks once double track is drawn apart) [T-5823]. A click again on the same spot
 (within 6 px) on track already picked, with nothing left to narrow, takes the next track there, blueprint and built

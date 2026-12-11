@@ -339,9 +339,10 @@ export class GradeMarks {
 }
 
 /** The mark of the built network under a screen point (CSS px in the map), as an index into
- * `marks`, or -1. The nearest of those the point is within. */
+ * `marks`, or -1. The nearest of those the point is within; only marks `draw` shows. */
 export function markAt(ov: Overlay, marks: Float32Array, px: number, py: number, zoom: number): number {
   const [loud, quiet, ramp] = markRadii(zoom);
+  if (!loud && !quiet && !ramp) return -1;
   const flat = display.peek().flatMarks, ramps = display.peek().rampMarks, placing = tool.peek() === "track";
   let best = -1, bestD = Infinity;
   const at = new Float64Array(2);
@@ -354,7 +355,9 @@ export function markAt(ov: Overlay, marks: Float32Array, px: number, py: number,
     if (!placing && (shape === M_CROSSING || shape === M_JUNCTION) && marks[i + 4] > 1.5) continue;
     if (!ramps && isRamp || shape === M_RAMPEND) continue;
     if (levelHidden(marks[i + 5])) continue;
-    const r = isRamp ? ramp : (Math.round(marks[i + 4]) & 1) === 1 ? loud : quiet;
+    const blueprint = (Math.round(marks[i + 4]) & 1) === 1;
+    if (blueprint && hidden.blueprints) continue;
+    const r = isRamp ? ramp : blueprint ? loud : quiet;
     if (r <= 0) continue;
     ov.toScreenInto(marks[i], marks[i + 1], at);
     const d = Math.hypot(at[0] - px, at[1] - py);

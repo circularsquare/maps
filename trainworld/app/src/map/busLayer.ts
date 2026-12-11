@@ -194,7 +194,8 @@ interface Built {
 const ARROW_STRIDE = 9;
 
 /** What the last draw drew, CSS px, for the hit tests; null when it drew nothing. */
-interface Drawn { rings: boolean; ends: boolean; ringR: number; endR: number }
+/** `stations`: the stops at train stations were drawn too (`drawStationStops`; not while stations are hidden) */
+interface Drawn { rings: boolean; ends: boolean; ringR: number; endR: number; stations: boolean }
 
 const SEG_VS = `#version 300 es
 precision highp float;
@@ -1024,7 +1025,7 @@ export class BusLayer {
         for (let i = 0; i < b.stopCount && this.litAt.length < LIT_STOPS; i++) if (lit.has(b.stopId[i])) this.litAt.push(i);
       }
       this.stopPass(lc, vp, s, bus, ringR, endR, rings, this.stopVao, b.plainCount, 0);
-      this.last = { rings, ends, ringR: ringR / dpr, endR: endR / dpr };
+      this.last = { rings, ends, ringR: ringR / dpr, endR: endR / dpr, stations: false };
     }
   }
 
@@ -1078,6 +1079,7 @@ export class BusLayer {
     const b = this.built, s = this.style, L = this.last;
     if (!this.gl || !this.stopProg || !b || !s || !L || b.stopCount === b.plainCount || this.onGpu !== b) return;
     this.stopPass(lc, vp, s, s.wLine * WIDTH_SHARE, L.ringR * dpr, L.endR * dpr, L.rings, this.stationStopVao, b.stopCount - b.plainCount, b.plainCount);
+    L.stations = true;
   }
 
   /** T-3890: the lit stops' places in the stops' buffer, from the last draw */
@@ -1261,7 +1263,7 @@ export class BusLayer {
     // the ends were drawn last, so they are tried first
     for (let i = b.stopCount - 1; i >= 0; i--) {
       const end = b.stopEnd[i] === 1;
-      if (end ? !L.ends : !L.rings) continue;
+      if ((end ? !L.ends : !L.rings) || (i >= b.plainCount && !L.stations)) continue;
       ov.toScreenInto(b.stops[i * 4], b.stops[i * 4 + 1], p, 0);
       const r = (end ? L.endR : L.ringR) + 3;
       if ((p[0] - px) ** 2 + (p[1] - py) ** 2 <= r * r) return { line: b.stopLine[i], end, id: b.stopId[i] };

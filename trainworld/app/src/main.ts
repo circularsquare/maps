@@ -64,7 +64,7 @@ import { StationLabels } from "./map/stationLabels";
 import { stationIndexOf, tripAt } from "./map/networkEval";
 import { cityOverview } from "./map/intercityView";
 import { Overlay } from "./map/overlay";
-import { carryGrids, pick } from "./map/pick";
+import { badgeAt, carryGrids, pick } from "./map/pick";
 import { directionClick, directionTargetAt } from "./map/directionClicks";
 import { floorAt } from "./map/buildingFloors";
 import { carryEdgeGrid } from "./map/snapIndex";
@@ -521,8 +521,8 @@ const prevAbove = hoverAbove.at;
 const buildAbove = (x: number, y: number) => isBuildTool(tool.peek()) && (tools.tagShown || !!pick(overlay, x, y, display.peek().trains));
 // T-1515 (Anita): with the select tool a line, bus line, station or train within its own reach is
 // picked over a demand bubble drawn above it, for clicks and hovers alike; a bubble keeps its wider
-// reach (MIN_PICK_PX, bubblePad) only where none of those is near
-const NET_FIRST = new Set(["line", "station", "train", "busStop"]);
+// reach (MIN_PICK_PX, bubblePad) only where none of those is near; so is a badge, a bus stop or a junction's mark (T-6167)
+const NET_FIRST = new Set(["line", "station", "train"]);
 let netFirstAt = { x: NaN, y: NaN, t: 0, hit: false };
 const netFirst = (x: number, y: number) => {
   if (tool.peek() !== "select" || linking.peek() !== null) return false;
@@ -531,7 +531,7 @@ const netFirst = (x: number, y: number) => {
   // a pointer move asks this several times (the tag, the cursor, the track tag): one pick serves them
   const t = performance.now();
   if (netFirstAt.x === x && netFirstAt.y === y && t - netFirstAt.t < 8) return netFirstAt.hit;
-  const hit = NET_FIRST.has(pick(overlay, x, y, display.peek().trains && !onMark(x, y))?.kind ?? "");
+  const hit = NET_FIRST.has(pick(overlay, x, y, display.peek().trains && !onMark(x, y))?.kind ?? "") || !!badgeAt(overlay, x, y);
   netFirstAt = { x, y, t, hit };
   return hit;
 };

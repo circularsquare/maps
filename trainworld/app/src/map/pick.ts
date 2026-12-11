@@ -2,8 +2,8 @@
 // cannot see it; this projects the network with the overlay's camera. Within each layer the
 // last drawn object containing the pointer wins, matching the visible stacking, else the nearest within the slop
 // (track, thinner than the slop, the nearest; a click again steps through what is there, `trackTake`).
-// Trains beat stations (a train is drawn over the station it stands at; Anita, T-085) beat
-// lines beat junctions beat track (SPEC 8), blueprint track and its lines above built track and
+// Stations beat badges (`badgeAt`: small, nearly always on other things, so first whatever is under them; her T-6167)
+// beat trains beat lines beat junctions beat track (SPEC 8), blueprint track and its lines above built track and
 // its lines (T-695). Clicking the line already
 // selected selects the track under it instead. Strokes, trains and stations are first narrowed to
 // those near the pointer in local units (T-180, T-724), so a pick costs well under a millisecond.
@@ -25,6 +25,8 @@ import { profileLine } from "./profiles";
 import { movePlanStationAt } from "./movePlan";
 import { timed } from "../game/stepTimes";
 import { LINE_BLOCK, lineBlocks, type LineBlocks } from "./trainCull";
+import { markAt } from "./gradeMarks";
+import { live } from "./live";
 
 export const SLOP_PX = 7;
 /** projected points, reused (topSeg runs over every segment on each pointer move) */
@@ -457,6 +459,8 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
     const mpSt = movePlanStationAt(ov.renderer.movePlanStSrc, ov.renderer.movePlanStIds, px, py, (x, y) => ov.toScreen(x, y), ov.renderer.stationStyle, SLOP_PX);
     if (mpSt >= 0) return { kind: "station", station: String(mpSt) };
   }
+  const badge = badgeAt(ov, px, py);
+  if (badge) return badge;
 
   // trains are not drawn zoomed far out (T-205)
   if (trainsShown && !ov.renderer.trainsHidden) {
@@ -548,12 +552,9 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
   }
 
   if (track().edge >= 0) return { kind: "track", edge: track().edge };
-  // a bus line has no strokes in the buffers (map/busLayer.ts); drawn under the track, so picked after it
+  // a bus line has no strokes in the buffers (map/busLayer.ts); drawn under the track, so picked after it (its stops
+  // are badges)
   if (ov.renderer.busesShown) {
-    // T-3890: a stop selects its own panel, a train station's stop the station (a street stop, which
-    // demand does not see, its line)
-    const stop = busStopHit(ov, px, py);
-    if (stop) return stop;
     const bus = ov.renderer.buses.lineAt(ov, px, py);
     if (bus >= 0) return (chooseShared && cycleShared(ov, n, px, py, slop, current, size)) || { kind: "line", line: String(bus) };
   }
@@ -566,6 +567,21 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
   const member = floor && buildingMembersById.peek().get(floor.id)?.[0];
   if (member) return { kind: "station", station: member };
   return null;
+}
+
+/** T-6167: what a click on the small badge under the pointer (CSS px) selects, or null. A mark on a junction's node (a
+ * flat junction's fork, one-way track no train can use) its junction; a bus stop its own panel or its station (T-3890).
+ * A mark that stands for nothing to open (a crossing, a ramp) and a street stop, which demand does not see, leave the
+ * click to what is under them. The DOM badges (capacity dots, reversal signs) are above the map and take their own. */
+export function badgeAt(ov: Overlay, px: number, py: number): Selection {
+  const n = ov.renderer.net, zoom = live.map?.getZoom();
+  const i = n?.marks && zoom !== undefined ? markAt(ov, n.marks, px, py, zoom) : -1;
+  if (n && i >= 0) {
+    const x = n.marks![i], y = n.marks![i + 1], level = n.marks![i + 5], J = n.junctionIds, P = n.junctions, nodes = world.peek()?.nodes;
+    // (a mark is placed at its node's point and level, `networkMarks.ts`; junctions at two levels can share a point)
+    for (let k = 0; k < J.length; k++) if (P[k * 2] === x && P[k * 2 + 1] === y && nodes?.get(J[k])?.level === level && !nodeOff(J[k])) return { kind: "junction", node: J[k] };
+  }
+  return ov.renderer.busesShown ? busStopHit(ov, px, py) : null;
 }
 
 /** T-3890: the bus stop drawn under the pointer (CSS px) as a selection: its panel, or its train

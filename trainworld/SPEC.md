@@ -354,7 +354,9 @@ saved games button and the Settings gear, with the inspector under them, whose t
 moves. The top bar holds the mode split (the goal number) of the city in view, or zoomed far out the world's train trips a day ("11.8M trips/day", T-1440), the cash, the local time and date beside or over
 a moving sky and a band in the demand level's colours (T-861), pause, slower and faster. **Panels show what can change**: labels, numbers and states,
 no explanatory notes [T-253]. **Everything drawn that encodes a number has a hover**, always the
-game's own tag, never a browser tooltip [T-194, T-210]. Motion is allowed where it helps, never
+game's own tag, never a browser tooltip [T-194, T-210]. **A click picks what is drawn on top**, stations first, then
+the small badges whatever lies under them (a flat junction's mark picks its junction, a bus stop its stop), then trains,
+lines, junctions and track [T-486, T-6167; docs/ui-map.md "Picking"]. Motion is allowed where it helps, never
 slowing a control (Anita 2026-10-29). A new normal game shows a **Tutorial card**, a post-it
 under the search button with steps ticked as the player does them (a zoom into a city on a world
 start, track, stations, construct, a line, stops, a train, the crowding dot, trains at every level, unpausing: a new game starts paused, T-2142),

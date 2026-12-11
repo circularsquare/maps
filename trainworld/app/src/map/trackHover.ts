@@ -197,8 +197,10 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
     const bit = ov.renderer.upgradeAt(i, px, py, (x, y) => ov.toScreen(x, y));
     return bit ? upgradeTip(ov, w, i, bit) : stationTip(ov, w, i);
   }
-  // the marks for crossings, junctions, ramps and portals sit on the track, under stations and trains (T-629)
-  if (n.marks) {
+  // the marks for crossings, junctions, ramps and portals sit on the track, under stations and trains (T-629), except a
+  // badge `pick` takes before trains (a junction's mark, T-6167); a mark that opens nothing over a bus stop leaves the
+  // click to the stop, and so its tag
+  if (n.marks && hit?.kind !== "busStop") {
     const i = markAt(ov, n.marks, px, py, zoom);
     if (i >= 0) return markTip(n.marks, i, w, clock.period.peek());
   }
