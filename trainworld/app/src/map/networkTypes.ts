@@ -87,7 +87,8 @@ export interface Strokes {
   /** line strokes, BAND_STRIDE per segment (T-1799, map/lineBands.ts): its band's shift left of its
    * direction at its start and end, as a share of BAND_RANGE line widths, `1 - its width share` at
    * both, and the metres from its track to its ribbon's middle at both as a share of BAND_M_RANGE
-   * (T-2132), all Int16 normalised; absent or 0: one stroke on the centre line */
+   * (T-2132), all Int16 normalised; absent or 0: one stroke on the centre line. T-6116: on track and previews only the
+   * metres, from a track of a piece drawn track by track to the piece's centre line (0 elsewhere) */
   band?: Int16Array;
   /** line strokes, per segment, at its start and end (T-6077): its place among the knots of its line's Traffic section
    * (bandConstants.ts `SlotTable`), counted within its line: 3.25 a quarter of the way from knot 3 to knot 4, as the Line

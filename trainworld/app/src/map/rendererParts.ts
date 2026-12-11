@@ -64,6 +64,10 @@ export const GHOST_MIN_PX = 4, GHOST_OUTLINE_PX = 1;
  * stroke starts growing to the pair's width, which it reaches at LANE_PART_PX, where the two tracks
  * start parting; they are fully apart at LANE_APART_PX (zoom 16.7 to 17.2 in New York). */
 export const LANE_M = 4, LANE_GROW_PX = 4, LANE_PART_PX = 7, LANE_APART_PX = 10;
+/** T-6116 (track-rules R38): where 4 m is these CSS px on screen every piece's tracks go from drawn on its centre line
+ * (one track wide) to their true spacing, linearly (`laneState` `spread`). It is the lines' growth, so a line on a track,
+ * its train and the track part together: the lines fold onto the centre line with the bands until LANE_PART_PX. */
+export const TRACK_SPREAD_PX = [LANE_GROW_PX, LANE_PART_PX] as const;
 /** Past LANE_APART_PX each track narrows by up to LANE_NARROW (T-713, Anita: "reduce the width of
  * the individual tracks by around 20%" so the riders waiting behind them show), reached at
  * LANE_NARROW_PX; trains keep their 3 m. */
@@ -87,24 +91,26 @@ export const smoothstep = (a: number, b: number, x: number) => {
 };
 
 /** How far double track has opened into two tracks at `zoom`, by the size of 4 m on screen at the
- * view's anchor: the gap in CSS px, the growth and parting (0-1), and half the pair's drawn width
- * in CSS px once it has grown (0 before), for picking. */
+ * view's anchor: the gap in CSS px, the growth and parting (0-1), half the pair's drawn width
+ * in CSS px once it has grown (0 before), for picking, and (T-6116) `spread`, the share of its true offset from its
+ * piece's centre line every track is drawn at (TRACK_SPREAD_PX). */
 export function laneState(zoom: number) {
   const gap = LANE_M * kAtY(0) * pxPerUnitAt(zoom);
   const grow = Math.max(0, Math.min(1, (gap - LANE_GROW_PX) / (LANE_PART_PX - LANE_GROW_PX)));
   const t = Math.max(0, Math.min(1, (gap - LANE_PART_PX) / (LANE_APART_PX - LANE_PART_PX)));
   const narrow = 1 - LANE_NARROW * Math.max(0, Math.min(1, (gap - LANE_APART_PX) / (LANE_NARROW_PX - LANE_APART_PX)));
-  return { gap, grow, t, narrow, share: LANE_SHARE * narrow, reach: grow > 0 ? 0.5 * (1 + LANE_SHARE * narrow) * gap : 0 };
+  const spread = Math.max(0, Math.min(1, (gap - TRACK_SPREAD_PX[0]) / (TRACK_SPREAD_PX[1] - TRACK_SPREAD_PX[0])));
+  return { gap, grow, t, narrow, share: LANE_SHARE * narrow, reach: grow > 0 ? 0.5 * (1 + LANE_SHARE * narrow) * gap : 0, spread };
 }
 /** T-5460, T-5836: CSS px each of a one-stroke double's two tracks is drawn off its middle (`laneState` `lanes`): half
- * of 4 m on screen once they show apart, lines' lanes parting (`t`) or bare track's tracks no longer touching
- * (`bareApart`), else 0. The shader's bare-track lanes (`u_lane_off`), track picking and the build snap all read it. */
-export const laneOffPx = (lanes: { gap: number; t: number }, bareApart: boolean) => (lanes.t > 0 || bareApart ? 0.5 * lanes.gap : 0);
+ * of 4 m on screen times `spread` once they show apart, lines' lanes parting (`t`) or bare track's tracks no longer
+ * touching (`bareApart`), else 0. The shader's bare-track lanes (`u_lane_off`), track picking and the build snap all read it. */
+export const laneOffPx = (lanes: { gap: number; t: number; spread: number }, bareApart: boolean) => (lanes.t > 0 || bareApart ? 0.5 * lanes.spread * lanes.gap : 0);
 /** T-6112: the lane modes (`u_lane_mode`) a stroke set is drawn in, in order: track by track (2, 3, and 1 the band
  * between) once its tracks are drawn apart, else as one stroke (0). Rails (track of every look, and the ghost) part where
  * `laneOffPx` puts them, their band (only high-speed track's centre line) after their tracks so it shows where
  * blueprint's overlap; lines (and previews) part once the lanes do (`t`), their band under them. */
-export const laneModes = (lanes: { gap: number; t: number }, bareApart: boolean, rails: boolean) => (laneOffPx(lanes, rails && bareApart) <= 0 ? [0] : rails ? [2, 3, 1] : [1, 2, 3]);
+export const laneModes = (lanes: { gap: number; t: number; spread: number }, bareApart: boolean, rails: boolean) => (laneOffPx(lanes, rails && bareApart) <= 0 ? [0] : rails ? [2, 3, 1] : [1, 2, 3]);
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is
  * full (T-559). */

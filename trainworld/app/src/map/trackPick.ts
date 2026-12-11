@@ -11,7 +11,7 @@ import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import { kAtY } from "./geo";
 import { live } from "./live";
-import { nearestPoint, slotLines } from "./trackStrokes";
+import { drawnSlotLines, nearestPoint } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
 
 export type TrackAsk = "whole" | "piece";
@@ -104,7 +104,7 @@ export interface OneTrack { edge: number; slot: number }
 export function trackUnder(edge: number, at: [number, number] | null): OneTrack | null {
   const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, pts = live.overlay?.renderer.net?.edgePts.get(edge);
   if (!e || e.tracks < 2 || !pts || pts.length < 6) return null;
-  const lines = slotLines(pts, e);
+  const lines = drawnSlotLines(pts, e);
   if (lines.length !== e.tracks) return null;
   const [x, y] = at ?? middle(pts);
   let best = Infinity, slot = 0;

@@ -19,6 +19,7 @@ import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, TRAM_WIDTH } from "./rendererShaders";
 import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
+import { putTrackSpread } from "./trackStrokes";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
@@ -203,9 +204,13 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.laneShiftM = LANE_M / 2 * lanes.t;
   const G = lanes.gap * dpr;
   // built track draws double track's two tracks apart once they no longer touch, before lines and blueprint part
-  const bareApart = G > trackPx(zoom, dpr, k, !!(opt.byLevel || opt.bySpeed || opt.byProfit));
+  const bareApart = lanes.spread * G > trackPx(zoom, dpr, k, !!(opt.byLevel || opt.bySpeed || opt.byProfit));
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
+  // T-6116: every track at `spread` of its true offset; trains with it, except where their lines' bands already move them
+  putTrackSpread(lanes.spread);
+  rnd.trainSpread = bandOn > 0 ? 1 : lanes.spread;
+  gl.uniform1f(u.u_spread, lanes.spread);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
   return { u, mute, lanes, bandOn, shades, fullPass, bpMid, bpRail, G, bareApart };
 }
@@ -326,17 +331,17 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
  * track opens), and the line's thickness, 1/8 of the built double width, at least a pixel. */
 function rampEndSizes(c: Ctx3) {
   const { wLine, lanes, G, bpMid, bpRail, dpr, zoom, k } = c;
-  // (every look one track width, narrowing to its lane as the tracks part; a double covers its two at their spacing)
-  const lt = lanes.share * G, track = (w: number, apart: number) => w + (apart - w) * lanes.t;
+  // (every look one track width, narrowing to its lane as the tracks part; a double covers its two where they are drawn)
+  const lt = lanes.share * G, track = (w: number, apart: number) => w + (apart - w) * lanes.t, sG = lanes.spread * G;
   const single = (built: number, bp: number, ltBuilt: number) => [track(built, ltBuilt), track(bp, lt)];
-  const pair = ([b, p]: number[]) => [b, p, pieceOuterPx(b, G, 2), pieceOuterPx(p, G, 2)];
+  const pair = ([b, p]: number[]) => [b, p, pieceOuterPx(b, sG, 2), pieceOuterPx(p, sG, 2)];
   // slots: variant (rail, tram, high speed) * 4 + built single, blueprint single, built double, blueprint double
   const rail = single(trackPx(zoom, dpr, k, true), bpTrackPx(wLine, dpr, lanes.grow), lt);
   // tram track is a fixed share of a line's width
   const tram = single(wLine * TRAM_WIDTH, bpMid * TRAM_WIDTH + 2 * bpRail, lt * TRAM_WIDTH);
   // high-speed built track is wider by u_hsr.x as one stroke; blueprint is drawn as rail
   const h = interp(zoom, HSR_WIDTH);
-  const dBuilt = pieceOuterPx(rail[0], G, 2);
+  const dBuilt = pieceOuterPx(rail[0], sG, 2);
   return { w: [...pair(rail), ...pair(tram), ...pair([rail[0] * h, rail[1]])], thick: Math.max(dpr, dBuilt / 8) };
 }
 
@@ -1023,6 +1028,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     // on its line's band (T-1799)
     gl.uniform1f(rnd.trainU.u_bands, rnd.bandPx * dpr);
     gl.uniform1f(rnd.trainU.u_bands_m, rnd.bandMPx * dpr);
+    gl.uniform1f(rnd.trainU.u_spread, rnd.trainSpread);
     gl.uniform1f(rnd.trainU.u_keep, rnd.net?.keep ?? 1);
     // T-3420: cars on a hidden level, by their sample's height
     gl.uniform1i(rnd.trainU.u_level_hide, vis.levels);

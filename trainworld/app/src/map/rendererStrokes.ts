@@ -235,8 +235,8 @@ function vaoOf(rnd: NetworkRenderer, bufs: WebGLBuffer[], list: { del: () => voi
     gl.vertexAttribPointer(loc, 2, gl.UNSIGNED_BYTE, true, 0, 0);
     gl.vertexAttribDivisor(loc, 1);
   }
-  // lines side by side (T-1799): none on track and the other stroke sets; the shifts and widths, then the metres
-  // to the ribbon's middle (T-2132), from one buffer
+  // lines side by side (T-1799): the shifts and widths, then the metres to the ribbon's middle (T-2132), from one
+  // buffer; on track and previews only the metres, to the piece's centre line (T-6116)
   for (const [name, size, off] of [["a_band", 4, 0], ["a_band_m", 2, 8]] as const) {
     const bloc = gl.getAttribLocation(p, name);
     if (bloc < 0) continue;

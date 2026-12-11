@@ -121,6 +121,7 @@ uniform int u_bp_part;       // T-695: 0 every stroke, 1 all but blueprint, 2 bl
 uniform vec4 u_lanes;        // T-658: 4 m in px, how far the tracks have parted (0-1), how far the
                              // stroke has grown to their width (0-1), a blueprint track's width apart
 uniform float u_lane_off;    // T-5836: px bare double track's tracks lie off its middle (laneOffPx, the snap's too)
+uniform float u_spread;      // T-6116: the share of its true offset from its piece's centre line each track is drawn at (laneState)
 uniform int u_lane_mode;     // 0 one stroke, 1 the band under both tracks, 2 the right track, 3 the left
 uniform float u_dim;        // line strokes other than the selected line's: share of full strength (T-233)
 uniform vec2 u_mute;        // T-2058 prototype: those strokes' width share (0 as built) and colour mixed to the casing's
@@ -169,7 +170,8 @@ in vec3 a_wmul;            // width as a multiple of the line width (riders, T-0
 in vec2 a_lane;             // T-658: how far apart its two tracks are at its start and end, 0-1
 in vec2 a_full;             // T-819, T-1160: in the traffic view, the line segment's mark: below 0 track at capacity, above 0 its busiest hour's load over the rated load (T-2236), 0 none; and local units along its run to its start (T-2184)
 in vec4 a_band;             // T-1799: its band's shift left at its start and end (share of ${BAND_RANGE} line widths), 1 - its width share at both
-in vec2 a_band_m;           // T-2132: metres left from its track to its ribbon's middle at its start and end (share of ${BAND_M_RANGE})
+in vec2 a_band_m;           // T-2132: metres left from its track to its ribbon's middle at its start and end (share of ${BAND_M_RANGE});
+                            // T-6116: on rails, to its piece's centre line
 out vec3 v_color;
 out float v_alpha;
 out vec4 v_cap;             // px: along from the segment's start, along to its end, across, half the width
@@ -277,6 +279,9 @@ void main() {
   // rule, track by track once its tracks no longer touch (\`u_lane_off\`); a built busway (a road) and a turn-back (one
   // track crossing between two) keep the lines' shapes
   bool bareOpen = (u_kind == 0 || ghost) && !turnback && !road;
+  // T-6116 (R38): rails lie \`u_spread\` of their true spacing apart, so far out every piece is one track wide; lines,
+  // turn-backs and roads keep theirs
+  float sG = u_spread * G;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);
   float tw = tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
@@ -329,13 +334,12 @@ void main() {
   int lm = u_lane_mode != 0 && t <= 0.0 && !bareOpen ? 0 : u_lane_mode;
   if (lm == 0) {
     if (bareOpen) {
-      // a piece as one stroke covers its tracks at their true spacing, so far out it is about one track wide (blueprint
-      // high-speed track is drawn as rail)
+      // a piece as one stroke covers its tracks where they are drawn (blueprint high-speed track is drawn as rail)
       float bw = core * (hsr && !bpShape ? u_hsr.x : 1.0);
-      w = bw + lfw * G + extra + look;
+      w = bw + lfw * sG + extra + look;
     } else {
       // a line planned along blueprint fills the middle of the blueprint under it
-      w = bpLine ? (u_bp.x * tw * tk + lfw * G) * bandW + extra + cas
+      w = bpLine ? (u_bp.x * tw * tk + lfw * sG) * bandW + extra + cas
         : u_width.x * wmul * bandWidth(lineK, bandOut) * muteW + extra + cas + grow;
       // T-5878 (Anita 12-09): a Traffic view line on both tracks of a double, alone on them, spans the two tracks, so the
       // thinnest lines' stroke down the double's middle (the sim's pair row) still reaches the rows on each track it meets;
@@ -351,7 +355,7 @@ void main() {
     float wl = mix(core, lt, t);
     // (a split's tracks part with the lanes, \`lfw\`, so it opens out of single track's width)
     lane_off = split ? t * u_lane_off : u_lane_off;
-    float band = max(core, lfw * G + wl);
+    float band = max(core, lfw * sG + wl);
     bool casing = u_casing > 0.0;
     // the band (1) draws only high-speed track's centre line, over its tracks (the ghost's with its middle)
     bool keep = lm == 1 ? (!casing && striped && (!ghost || u_ghost_layer == 2)) : (lm == 2 || lfw > 0.0);
@@ -384,6 +388,8 @@ void main() {
     w = max(w, u_ghost_min.x);
     w = u_ghost_layer == 0 ? w + u_ghost_min.y : u_ghost_layer == 2 ? max(0.0, w - 2.0 * u_bp.y) : w;
   }
+  // T-6116: a track of a piece drawn track by track moves (1 - u_spread) of its metres toward the centre line, px left
+  float toCentre = u_kind == 1 ? 0.0 : (1.0 - u_spread) * mix(a_band_m.x, a_band_m.y, along) * ${BAND_M_RANGE.toFixed(1)} * u_band_m;
   // thinner than a pixel (zoomed far out, T-205): a pixel wide and fainter, rather than broken up
   float faint = clamp(w, 0.05, 1.0);
   w = max(w, 1.0);
@@ -413,6 +419,7 @@ void main() {
   float lv = along < 0.5 ? a_lane.x : a_lane.y;
   if (turnback) lv = 2.0 * lv - 1.0;
   if (lm > 1) off -= nrm * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
+  off += nrm * toCentre;
   // the slot in line widths from the ribbon's middle, and the middle in metres from the track, each
   // at the zoom in view (T-2132) but never pulling the line far off its own track (T-2141); through a
   // station's box (u_cap) the bands close up as they narrow to fit
@@ -483,7 +490,7 @@ void main() {
   // T-1097: on a narrow built stroke no centre line, which would leave little of the colour; blueprint's and the ghost's
   // as wide over their tracks as over the one stroke they were, narrowing to the gap's as the tracks part
   float hs = lm == 0 ? (bpShape || placement ? max(0.3, 0.18 * w) : 0.18 * w * smoothstep(u_hsr.y, u_hsr.z, w))
-    : max(0.3, bpShape && bareOpen ? mix(0.18 * w, 0.08 * G, t) : 0.08 * G);
+    : max(0.3, bpShape && bareOpen ? mix(0.18 * w, 0.08 * sG, t) : 0.08 * (bareOpen ? sG : G));
   if (striped && u_casing <= 0.0 && lm < 2 && !full && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
     v_stripe_only = lm == 1 && (u_kind == 0 || ghost) ? 1.0 : 0.0;
@@ -1244,6 +1251,7 @@ uniform highp sampler2D u_lane_tex; // RGBA32F per sample: how far apart its tra
 uniform vec2 u_lane;               // px from the centre line to a track's once parted, how far parted (0-1)
 uniform float u_bands;             // px a band's shift of one line width is drawn, 0 none (T-1799)
 uniform float u_bands_m;           // and of a metre to its ribbon's middle (T-2132)
+uniform float u_spread;            // T-6116: the share of its own track's offset a train is drawn at (renderer \`trainSpread\`)
 uniform float u_keep;              // T-3297: 1 where trains keep right of their travel, -1 left
 uniform bool u_tracks;             // T-4034: whether u_track_tex holds anything
 uniform highp sampler2D u_track_tex; // RGBA32F per sample (network.ts sampleTrack): run 0's and run 1's track, m left of run 0, and the band's share
@@ -1302,7 +1310,8 @@ vec2 trackAt(vec4 L, float d) {
  * there), and its band (T-1799, T-2132): pulled from that track as its line's stroke is from the same
  * track, so the train stays on its line at every zoom (T-2141; network.ts \`pointAt\`). */
 float shiftAt(vec4 lb, vec2 tr, float side, float across, float pxm) {
-  return side * across * u_lane.y * lb.x * u_lane.x + tr.x * pxm + lb.y * u_bands + ribbonPull((lb.z - tr.y * tr.x) * u_bands_m, u_bands);
+  float own = tr.x * u_spread;
+  return side * across * u_lane.y * lb.x * u_lane.x + own * pxm + lb.y * u_bands + ribbonPull((lb.z - tr.y * own) * u_bands_m, u_bands);
 }
 
 /** A place distance of a_bay (terminalBays.ts bayP): below 0 is a through end's, \`-p - 1\` m. */

@@ -24,9 +24,13 @@ import {
   HALF_GAP_M,
   NO_TRACKS,
   StrokeBuilder,
+  centreBand,
+  drawnLenFrac,
   offsetsOf,
+  railOffsetsM,
   type LanePoints,
 } from "./trackStrokes";
+export { centreOffsetWalker } from "./trackStrokes";
 import { sameBytes, sameNumbers } from "../same";
 
 /** checks/t4153-net.mjs --self-test strokes: a line's entries copied whatever their band's knots, which its check must catch */
@@ -108,40 +112,6 @@ export function ownRail(ec: EdgeEntry | undefined, t: number | undefined): LaneP
   return ec?.more?.length && t !== undefined && t >= 0 && t <= ec.more.length ? railLane(ec, t) : null;
 }
 
-const centreLens = new WeakMap<Float32Array, Float64Array>();
-/** cumulative local arc-length at each vertex of polyline `pts`, cached per array */
-function arcLens(pts: Float32Array): Float64Array {
-  let at = centreLens.get(pts);
-  if (!at) {
-    const n = pts.length / 3;
-    at = new Float64Array(n);
-    for (let i = 1; i < n; i++) at[i] = at[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]);
-    centreLens.set(pts, at);
-  }
-  return at;
-}
-
-/** Signed lateral offset (ground m, left looking a to b) of local point (x, y) from centre line `pts` at `s` m along it.
- * Stateful monotonic walker: O(1) amortized as `s` increases across calls (resets if `s` steps back). */
-export function centreOffsetWalker(pts: Float32Array): (s: number, x: number, y: number) => number {
-  const n = pts.length / 3;
-  if (n < 2) return () => 0;
-  const at = arcLens(pts), k0 = kAtY(pts[1]), last = n - 2;
-  let segK = 0;
-  return (s: number, x: number, y: number) => {
-    const target = Math.max(0, s * k0);
-    if (target < at[segK]) segK = 0;
-    while (segK < last && at[segK + 1] < target) segK++;
-    const seg = at[segK + 1] - at[segK];
-    const f = seg > 1e-9 ? Math.max(0, Math.min(1, (target - at[segK]) / seg)) : 0;
-    const ax = pts[segK * 3], ay = pts[segK * 3 + 1];
-    const dx = pts[(segK + 1) * 3] - ax, dy = pts[(segK + 1) * 3 + 1] - ay;
-    const d = seg || 1;
-    // (local y runs south, so left of (dx, dy) on the ground is (+dy / d, -dx / d))
-    return ((x - ax - dx * f) * (dy / d) - (y - ay - dy * f) * (dx / d)) / kAtY(y);
-  };
-}
-
 /** T-5473: per rail, its offset off its piece's centre line at each of its points, with each point's share of the way
  * along (pairs), for `railOffAt` */
 const railProfiles = new WeakMap<Float32Array, Float64Array>();
@@ -151,9 +121,9 @@ export function railOffAt(ec: Pick<EdgeEntry, "pts" | "rails">, t: number, f: nu
   if (!r || r === ec.pts) return 0;
   let p = railProfiles.get(r);
   if (!p) {
-    const n = r.length / 3, cl = drawnLenFrac(ec.pts), rf = drawnLenFrac(r), centreOff = centreOffsetWalker(ec.pts);
+    const n = r.length / 3, rf = drawnLenFrac(r), offs = railOffsetsM(r, ec.pts);
     p = new Float64Array(n * 2);
-    for (let i = 0; i < n; i++) (p[i * 2] = rf[i]), (p[i * 2 + 1] = centreOff(rf[i] * cl[cl.length - 1], r[i * 3], r[i * 3 + 1]));
+    for (let i = 0; i < n; i++) (p[i * 2] = rf[i]), (p[i * 2 + 1] = offs[i]);
     railProfiles.set(r, p);
   }
   const n = p.length / 2;
@@ -166,16 +136,6 @@ export function railOffAt(ec: Pick<EdgeEntry, "pts" | "rails">, t: number, f: nu
   const d = p[hi * 2] - p[lo * 2], u = d > 0 ? Math.max(0, Math.min(1, (f - p[lo * 2]) / d)) : 0;
   return p[lo * 2 + 1] + (p[hi * 2 + 1] - p[lo * 2 + 1]) * u;
 }
-/** each point's share of the way along polyline `pts`, then (last) its length in m */
-function drawnLenFrac(pts: Float32Array): Float64Array {
-  const n = pts.length / 3, out = new Float64Array(n + 1);
-  for (let k = 1; k < n; k++) out[k] = out[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
-  const len = n > 1 ? out[n - 1] : 0;
-  for (let k = 0; k < n; k++) out[k] = len > 0 ? out[k] / len : 0;
-  out[n] = len / kAtY(pts[1]);
-  return out;
-}
-
 /** T-5473: per segment of `pts` (a polyline along centre line `given`, a to b), the segment of `given` it lies on, found
  * walking both along together; null where `pts` is `given` */
 function segsOn(given: Float32Array, pts: Float32Array): number[] | null {
@@ -643,14 +603,16 @@ export function buildEdges(
       // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
       const lp: LanePoints = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
       const b = new StrokeBuilder(false, MIN_SEG_M, true), from: number[] = [];
-      b.add(lp.lpts, TRACK, e.id, flagsOf(0), false, 0, undefined, lp.lane, undefined, undefined, from);
+      // T-6116 (R38): a piece drawn track by track carries each track's metres to its centre line, which far out it is drawn on
+      const toCentre = (r: Float32Array) => (lp.more?.length ? centreBand(railOffsetsM(r, ownPts)) : undefined);
+      b.add(lp.lpts, TRACK, e.id, flagsOf(0), false, 0, undefined, lp.lane, toCentre(lp.lpts), undefined, from);
       // (T-4085: a track still in the blueprint has its own flags, so the piece keeps them per segment, `TrackStrokes.flags`)
       const segFlags: number[] | null = planned.length ? new Array(b.count).fill(flagsOf(0)) : null;
       // each stroke segment's segment of the edge's given points, for its speed
       const src = from.length === lp.lpts.length / 3 - 1 && !lp.more ? lp.src : from.map((k) => (lp.src ? lp.src[k] : k));
       for (const [j, m] of (lp.more ?? []).entries()) {
         const f: number[] = [];
-        b.add(m.pts, TRACK, e.id, flagsOf(j + 1), false, 0, undefined, 0, undefined, undefined, f);
+        b.add(m.pts, TRACK, e.id, flagsOf(j + 1), false, 0, undefined, 0, toCentre(m.pts), undefined, f);
         src!.push(...f.map((k) => m.src[k] ?? 0));
         if (segFlags) while (segFlags.length < b.count) segFlags.push(flagsOf(j + 1));
       }

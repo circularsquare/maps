@@ -304,8 +304,9 @@ function laneAt(n: NetworkBuffers, line: number, d: number): number {
  * metres a line width is drawn, where its line's band shifts it (T-1799, `NetworkRenderer.bandShiftM`),
  * by `band` per sample (the Traffic view's own, `NetworkRenderer.sampleBand`), and `bandOn` how far its
  * metres to the ribbon's middle are taken (`NetworkRenderer.bandOn`, T-2132). `passM`: metres out to a
- * passing station's outer track, where its trains stop (T-2233, `NetworkRenderer.passShiftM`). */
-export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: number, end = -Infinity, shiftM = 0, bandM = 0, band = n.sampleBand, bandOn = 0, passM = 0, bay?: ArrayLike<number>, bayAt = 0): { x: number; y: number; s: number; run: number; line: number; geo: number; gr: number; dx: number; dy: number; shiftM: number; bandM: number; band?: Float32Array; bandOn: number; passM: number; ex: number; lo: number; hi: number; across: (x: number) => number } | null {
+ * passing station's outer track, where its trains stop (T-2233, `NetworkRenderer.passShiftM`). `spread`: the share of its
+ * own track's offset on a piece drawn track by track it is drawn at (T-6116, `NetworkRenderer.trainSpread`). */
+export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: number, end = -Infinity, shiftM = 0, bandM = 0, band = n.sampleBand, bandOn = 0, passM = 0, bay?: ArrayLike<number>, bayAt = 0, spread = 1): { x: number; y: number; s: number; run: number; line: number; geo: number; gr: number; dx: number; dy: number; shiftM: number; bandM: number; band?: Float32Array; bandOn: number; passM: number; spread: number; ex: number; lo: number; hi: number; across: (x: number) => number } | null {
   const tau = t - dep;
   const tripS = n.meta[profile * 4 + 2];
   // `end`: drawn until then, standing at the terminal for its next departure (T-206)
@@ -320,7 +321,7 @@ export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: numbe
   const [pa, pb] = bay ? [bay[bayAt + 1], bay[bayAt + 3]] : [-1, -1];
   // the nearest its middle may come to either end of run 0 (T-3053), as the train shader clamps it
   const lo = endClear(gr === 0 ? pa : pb, trainM), hi = len - endClear(gr === 0 ? pb : pa, trainM);
-  return { ...pointAt(n, geo, d, gr, shiftM * across(d), bandM, band, bandOn, passM), s, run, line, geo, gr, shiftM, bandM, band, bandOn, passM, ex: 0, lo, hi, across };
+  return { ...pointAt(n, geo, d, gr, shiftM * across(d), bandM, band, bandOn, passM, spread), s, run, line, geo, gr, shiftM, bandM, band, bandOn, passM, spread, ex: 0, lo, hi, across };
 }
 
 /** T-3250: the line table's slot of a line's return run where it takes its own way back (the clock
@@ -358,7 +359,7 @@ function trainLengthM(n: NetworkBuffers, line: number): number {
 }
 
 /** Position and direction used by both train and car picking, `shiftM` to the side trains keep to (`keep`). */
-function pointAt(n: NetworkBuffers, line: number, d: number, run = 0, shiftM = 0, bandM = 0, band = n.sampleBand, bandOn = 0, _passM = 0) {
+function pointAt(n: NetworkBuffers, line: number, d: number, run = 0, shiftM = 0, bandM = 0, band = n.sampleBand, bandOn = 0, _passM = 0, spread = 1) {
   const [x, y] = lineAtX(n, line, d);
   const [bx, by] = lineAtX(n, line, d - 5), [fx, fy] = lineAtX(n, line, d + 5);
   const dx = fx - bx, dy = fy - by;
@@ -367,7 +368,7 @@ function pointAt(n: NetworkBuffers, line: number, d: number, run = 0, shiftM = 0
   if (len > 1e-9) {
     // left of run 0's direction (local y points south, so left of (dx, dy) is (dy, -dx)), as the train shader's `shiftAt`
     const [lw, m] = bandM && band ? bandAt(n, band, line, d) : [0, 0];
-    const t = n.sampleTrack ? sampleTrackAt(n, n.sampleTrack, line, d) : null, off = t ? (run === 0 ? t[0] : t[1]) : 0;
+    const t = n.sampleTrack ? sampleTrackAt(n, n.sampleTrack, line, d) : null, off = t ? (run === 0 ? t[0] : t[1]) * spread : 0;
     const k = bandShiftAt(lw, m, off, t ? t[2] : 0, bandM, bandOn, 1) * kAtY(y, n.anchor ?? anchor()) / len;
     ox += dy * k;
     oy -= dx * k;
@@ -416,7 +417,7 @@ export function trainCarAt(n: NetworkBuffers, at: NonNullable<ReturnType<typeof 
   const centre = Math.max(at.lo, Math.min(Math.max(at.lo, at.hi), d)) + at.ex;
   const carD = centre + (car + 0.5) * total / cars - total / 2;
   const half = Math.max(total / cars / 2 - 0.5, 1);
-  const p = pointAt(n, at.geo, carD, at.gr, at.shiftM * at.across(carD), at.bandM, at.band, at.bandOn, at.passM);
+  const p = pointAt(n, at.geo, carD, at.gr, at.shiftM * at.across(carD), at.bandM, at.band, at.bandOn, at.passM, at.spread);
   const [cx, cy] = lineAtX(n, at.geo, carD), ox = p.x - cx, oy = p.y - cy;
   const [bx, by] = lineAtX(n, at.geo, carD - half), [fx, fy] = lineAtX(n, at.geo, carD + half);
   return { ...p, back: [bx + ox, by + oy] as [number, number], front: [fx + ox, fy + oy] as [number, number] };

@@ -15,12 +15,12 @@ import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { clickWorld } from "./clickMap";
 import { toLocal } from "./geo";
-import { drawnLines, strokesFromDrawn } from "./trackStrokes";
+import { drawnLines, railOffsetsM, strokesFromDrawn } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
 import { touchInput } from "./touch";
 import { buildingAtPack } from "../game/buildingView";
 import { BuildingFloors } from "./buildingFloors";
-import { type Snap, trimPolylineLane } from "./toolParts";
+import { type Snap, trimPolyline, trimPolylineLane } from "./toolParts";
 import { touchStop } from "./toolTouch";
 import type { Tools } from "./tools";
 import { pickAt, trackUnder } from "./trackPick";
@@ -465,25 +465,30 @@ function drawGone(tk: Tools, rm: Removal | null, key: string, gone: Gone | null,
   const net = tk.pickNet, edgePts = net?.edgePts, edgeDraw = net?.edgeDraw, cw = clickWorld();
   // T-3956, T-4869, T-5146: draw the removal ghost from the rendered track polylines (`NetworkBuffers.edgeDraw`) and
   // per-piece/per-vertex lane widths, so shifted/split/tapered/track-by-track pieces never diverge from drawn track.
-  const strokes: { pts: Float32Array; lane: number | Uint8Array }[] = [];
+  const strokes: { pts: Float32Array; lane: number | Uint8Array; offs?: Float64Array }[] = [];
   for (const [id, s0, s1] of gone?.spans ?? []) {
     const pts = edgePts?.get(id), row = cw ? edgeOf(cw, id) : undefined;
     if (!pts || pts.length < 6 || !row) continue;
     // T-1161, T-4037: past a station, only what goes
     const len = row.lengthM, trimmed = len > 0 && (s0 > 0 || s1 < len);
     const fromA = trimmed ? Math.max(0, s0 / len) : 0, fromB = trimmed ? Math.max(0, 1 - s1 / len) : 0;
-    const cut = (l: Float32Array, lane: number | Uint8Array) => (trimmed ? trimPolylineLane(l, lane, fromA, fromB) : { pts: l, lane });
+    // (T-6116: `each`, one track of several drawn on its own, which far out moves toward the piece's centre line, cut as
+    // far along it)
+    const cut = (l: Float32Array, lane: number | Uint8Array, each = false) => {
+      const c = trimmed ? trimPolylineLane(l, lane, fromA, fromB) : { pts: l, lane };
+      return each ? { ...c, offs: railOffsetsM(c.pts, trimmed ? trimPolyline(pts, fromA, fromB) : pts) } : c;
+    };
     const d = edgeDraw?.get(id);
     if (rm?.kind === "track") {
       // (T-5430: the same track on the piece beyond a station it goes through, its slots reversed where the piece is)
       const own = cw && edgeOf(cw, rm.edge), ahead = !own || id === rm.edge || own.b === row.a || own.a === row.b;
       const slot = ahead ? rm.slot : row.tracks - 1 - rm.slot;
       const trackPts = d ? d.rails[slot] : pts;
-      if (trackPts && trackPts.length >= 6) strokes.push(cut(trackPts, 0));
+      if (trackPts && trackPts.length >= 6) strokes.push(cut(trackPts, 0, !!d && d.rails.length > 1));
     } else if (d) {
       const lines = drawnLines(d);
       const lane = lines.length === 1 ? d.lane : 0;
-      for (const l of lines) if (l.length >= 6) strokes.push(cut(l, lane));
+      for (const l of lines) if (l.length >= 6) strokes.push(cut(l, lane, lines.length > 1));
     } else {
       strokes.push(cut(pts, 0));
     }

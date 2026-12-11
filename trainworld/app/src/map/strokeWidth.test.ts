@@ -1,15 +1,16 @@
 // T-6066, T-6112 (docs/track-rules.md R38): a stroke's width is decided by its kind (bare track or line, its look, the
 // view) and the zoom, never by how many tracks its piece has: each track of a single, double, bundle, crossover or
 // station split is drawn one width in every lane mode the renderer draws, built, blueprint or the ghost, a line one
-// width on every piece, and a double drawn as one stroke covers its two tracks at their true spacing. The rule is run
-// from the shader's own source, not a copy.
+// width on every piece, and a double drawn as one stroke covers its two tracks where they are drawn. T-6116: every track
+// is drawn at `spread` (`u_spread`) of its true offset from its piece's centre line, so far out (spread 0) every piece is
+// one track wide. The rule is run from the shader's own source, not a copy.
 // Run with: npx vite-node src/map/strokeWidth.test.ts
 import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
 import { bpRailsPx, bpTrackPx, linePx, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M } from "./trackStrokes";
-import { LINE_VIEW_WIDTH, bandWidth } from "./bandConstants";
+import { BAND_M_RANGE, LINE_VIEW_WIDTH, bandWidth } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
 import { interp } from "./gl";
 
@@ -18,7 +19,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 }
 // (rendererParts' imports read the page's address when loaded)
 (globalThis as Record<string, unknown>).location ??= { search: "" };
-const { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_WIDTH, LINE_PX, laneModes, laneState } = await import("./rendererParts");
+const { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_WIDTH, LANE_M, LANE_PART_PX, LINE_PX, TRACK_SPREAD_PX, laneModes, laneOffPx, laneState } = await import("./rendererParts");
 // the Traffic view's thinnest line, read from demandLayers.ts's source (importing it starts the game's UI)
 const W_MIN = Number(/export const W_MIN = ([\d.]+)/.exec(demandSrc)?.[1]);
 const TRAFFIC_WIDTH = Number(/export const TRAFFIC_WIDTH = ([\d.]+) \/ LINE_VIEW_WIDTH;/.exec(demandSrc)?.[1]) / LINE_VIEW_WIDTH;
@@ -31,8 +32,9 @@ assert(from > 0 && floorAt > STROKE_VS.indexOf("  if (ghost) {") && to > from, "
 const body = STROKE_VS.slice(from, to)
   .replace(/^\s*(bool|float|int)\s+/gm, "let ")
   .replace(/\{ gl_Position = [^;]*; return; \}/g, "return null;");
-type Drawn = { core: number; w: number; lane_off: number } | null;
-const drawnOf = new Function("env", `with (env) {\n${body}\nreturn { core, w, lane_off };\n}`) as (env: object) => Drawn;
+// (`toCentre`: px a track of a piece drawn track by track is moved left toward the centre line, T-6116)
+type Drawn = { core: number; w: number; lane_off: number; toCentre: number } | null;
+const drawnOf = new Function("env", `with (env) {\n${body}\nreturn { core, w, lane_off, toCentre };\n}`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -42,7 +44,7 @@ const glsl = { mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidt
 const quiet = {
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
   u_band: 0, a_band: { x: 0, y: 0, z: 0, w: 0 }, a_band_m: { x: 0, y: 0 }, a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
-  u_by_level: 0, u_by_speed: 0, u_by_profit: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0,
+  u_by_level: 0, u_by_speed: 0, u_by_profit: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0, u_spread: 1,
   striped: false, busway: false, road: false, hsr: false,
 };
 // the ghost's least width across its rails and its outline (rendererDraw `strokeUniforms`, dpr 1)
@@ -50,12 +52,15 @@ const ghostMin = { x: GHOST_MIN_PX, y: 2 * GHOST_OUTLINE_PX };
 type Bp = { mid: number; rail: number };
 // the zoom the later checks read widths at (every ramp is flat past zoom 15), a line's width and blueprint's `u_bp` there
 const Z = 16, wLine = lineRampPx(Z, 1, 1), bpU = bpRailsPx(wLine, 1);
-const env = (o: { kind: number; traffic: number; z: number; flags: number; lane: number; blueprint?: boolean; ghost?: boolean; casing?: number; mode?: number; t?: number; G?: number; width?: number; lt?: number; overlay?: boolean; bp?: Bp; tram?: boolean; hsr?: number }) => ({
+// (`spread`: u_spread, with the lanes off a one-stroke double's middle as rendererDraw sets them once apart; `m`: a track of
+// a piece drawn track by track, its metres left of the piece's centre line, which its strokes carry negated)
+const env = (o: { kind: number; traffic: number; z: number; flags: number; lane: number; blueprint?: boolean; ghost?: boolean; casing?: number; mode?: number; t?: number; G?: number; width?: number; lt?: number; overlay?: boolean; bp?: Bp; tram?: boolean; hsr?: number; spread?: number; m?: number }) => ({
   ...glsl, ...quiet,
   u_by_level: o.overlay ? 1 : 0,
   u_kind: o.kind, u_band_traffic: o.traffic, u_lane_mode: o.mode ?? 2, u_casing: o.casing ?? 0,
   u_lanes: { x: o.G ?? 4, y: o.t ?? 0, z: o.z, w: 0.6 * (o.G ?? 4) }, u_width: { x: o.width ?? 8.58, y: 0, z: o.lt ?? 1 }, u_bp: { x: (o.bp ?? bpU).mid, y: (o.bp ?? bpU).rail },
-  u_lane_off: 0.5 * (o.G ?? 4),
+  u_spread: o.spread ?? 1, u_lane_off: laneOffPx({ gap: o.G ?? 4, t: o.t ?? 0, spread: o.spread ?? 1 }, true),
+  u_band_m: (o.G ?? 4) / LANE_M, a_band_m: { x: -(o.m ?? 0) / BAND_M_RANGE, y: -(o.m ?? 0) / BAND_M_RANGE },
   flags: o.flags, a_lane: { x: o.lane, y: o.lane }, a_wmul: { x: 1, y: 0, z: 0 },
   blueprint: !!o.blueprint || !!o.ghost, tram: !!o.tram, bpTrack: !!o.blueprint && o.kind === 0,
   // (high speed: `o.hsr` is its one-stroke multiple, u_hsr.x)
@@ -94,7 +99,9 @@ const views = viewsAt(Z, kinds[0]);
 const gapAt = (z: number, t: number) => (t > 0 ? 7 + 3 * t : 4 + 3 * z);
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 // rails draw their band (only high-speed track's centre line) after their tracks, lines theirs under them
-assert(JSON.stringify(laneModes({ gap: 4, t: 0 }, true, true)) === "[2,3,1]" && JSON.stringify(laneModes({ gap: 4, t: 0.5 }, true, false)) === "[1,2,3]", "laneModes' order");
+assert(JSON.stringify(laneModes({ gap: 4, t: 0, spread: 1 }, true, true)) === "[2,3,1]" && JSON.stringify(laneModes({ gap: 4, t: 0.5, spread: 1 }, true, false)) === "[1,2,3]", "laneModes' order");
+// far out a piece's tracks are drawn on its centre line, one stroke
+assert(JSON.stringify(laneModes({ gap: 4, t: 0, spread: 0 }, true, true)) === "[0]", "far out, one stroke");
 let n = 0;
 // far out (zoom 10: the 1 px floor and the ghost's least) and close in (zoom 16)
 for (const zoom of [10, Z]) for (const k of kinds) for (const [view0, look] of viewsAt(zoom, k)) {
@@ -107,7 +114,7 @@ for (const zoom of [10, Z]) for (const k of kinds) for (const [view0, look] of v
   for (const z of [0, 0.25, 0.5, 1]) for (const t of [0, 0.5, 1]) {
     const G = gapAt(z, t), lt = ltOf(G);
     // the lane modes the renderer draws, with built track's tracks touching or not (`bareApart`); mode 1 is the band
-    const modes = [...new Set([false, true].flatMap((apart) => laneModes({ gap: G, t }, apart, !line)))].filter((m) => m !== 1);
+    const modes = [...new Set([false, true].flatMap((apart) => laneModes({ gap: G, t, spread: 1 }, apart, !line)))].filter((m) => m !== 1);
     for (const mode of modes) {
       const drawn: [string, number][] = [];
       for (const [shape, flags, lane] of shapes) {
@@ -143,27 +150,60 @@ for (const zoom of [10, Z]) for (const k of kinds) for (const [view0, look] of v
     }
   }
 }
-// where built track's tracks start being drawn apart (`bareApart`: 4 m as wide as one built track, the lanes closed),
-// no piece of rails changes its outer width: one stroke before, its tracks at their lane offsets after
-for (const k of kinds) for (const [view0, look] of viewsAt(Z, k)) {
+// where built track's tracks start being drawn apart (`bareApart`: `spread` x 4 m as wide as one built track, the lanes
+// closed), no piece of rails changes its outer width: one stroke before, its tracks at their lane offsets after
+for (const spread of [1, 0.5]) for (const k of kinds) for (const [view0, look] of viewsAt(Z, k)) {
   const { rail } = look;
   if (!rail) continue;
-  const G = trackPx(Z, 1, 1, !!look.overlay), uz = 0.6 * G * look.width / wLine;
+  const G = trackPx(Z, 1, 1, !!look.overlay) / spread, uz = 0.6 * G * look.width / wLine;
   for (const [shape, flags, lane] of shapes) {
-    const what = `${k.name}: ${view0}, ${shape}, at 4 m = ${G.toFixed(2)} px`;
-    const one = drawnOf(env({ ...look, traffic: 0, z: 0, flags, lane, mode: 0, t: 0, G, lt: uz }));
-    const apart = [2, 3].map((mode) => drawnOf(env({ ...look, traffic: 0, z: 0, flags, lane, mode, t: 0, G, lt: uz }))).filter((d) => d !== null);
+    const what = `${k.name}: ${view0}, ${shape}, at 4 m = ${G.toFixed(2)} px, spread ${spread}`;
+    const one = drawnOf(env({ ...look, traffic: 0, z: 0, flags, lane, mode: 0, t: 0, G, lt: uz, spread }));
+    const apart = [2, 3].map((mode) => drawnOf(env({ ...look, traffic: 0, z: 0, flags, lane, mode, t: 0, G, lt: uz, spread }))).filter((d) => d !== null);
     assert(one && apart.length > 0, `${what}: drawn`);
     const outer = Math.max(...apart.map((d) => 2 * d!.lane_off * lane + d!.w));
     assert(near(one!.w, outer), `${what}: ${one!.w} px as one stroke, ${outer} px with its tracks apart`);
     n++;
   }
 }
+// T-6116: far out (spread 0) a double drawn as one stroke and each track of a four-track piece (drawn track by track, 2
+// and 6 m either side) are one track wide on the piece's centre line; halfway (spread 0.5) a double as one stroke covers
+// exactly its two tracks drawn one by one, and once apart its lanes are where those tracks are
+const centreOff = (d: NonNullable<Drawn>, m: number, G: number) => (m * G) / LANE_M + d.toCentre;
+let s0 = 0;
+for (const zoom of [10, Z]) for (const k of kinds) for (const [view0, look] of viewsAt(zoom, k)) {
+  const { rail, layer } = look;
+  if (!rail || !layer) continue;
+  const G = gapAt(0, 0), lt = 0.6 * G * look.width / lineRampPx(zoom, 1, 1), base = { ...look, traffic: 0, z: 0, t: 0, G, lt };
+  const one = layer(rail(0) * (look.oneHsr ?? 1)), view = `zoom ${zoom}, ${k.name}: ${view0}`;
+  const pair = drawnOf(env({ ...base, flags: 0, lane: 1, mode: 0, spread: 0 }));
+  assert(pair && near(pair.w, one) && near(pair.toCentre, 0), `${view}, spread 0: a double as one stroke ${pair?.w} px, not one track's ${one}`);
+  for (const m of [-6, -2, 2, 6]) {
+    const d = drawnOf(env({ ...base, flags: 0, lane: 0, mode: 0, spread: 0, m }));
+    assert(d && near(d.w, one) && Math.abs(centreOff(d, m, G)) < 1e-9, `${view}, spread 0: a four-track piece's track ${m} m off is ${d?.w} px at ${d && centreOff(d, m, G)} px, not ${one} px on its centre line`);
+    s0++;
+  }
+  // (halfway compared where no track is held at the 1 px floor or the ghost's least, which no piece's sum keeps)
+  if (zoom !== Z) continue;
+  const half = drawnOf(env({ ...base, flags: 0, lane: 1, mode: 0, spread: 0.5 }));
+  const members = [-2, 2].map((m) => [m, drawnOf(env({ ...base, flags: 0, lane: 0, mode: 0, spread: 0.5, m }))] as const);
+  const outer = Math.max(...members.map(([m, d]) => Math.abs(centreOff(d!, m, G)) + d!.w / 2));
+  assert(half && near(half.w / 2, outer), `${view}, spread 0.5: a double as one stroke ${half?.w} px, its two tracks one by one ${2 * outer} px`);
+  // (a track drawn on its own is a one-track piece's, in lane mode 2)
+  const member = drawnOf(env({ ...base, flags: 0, lane: 0, mode: 2, spread: 0.5, m: 2 }));
+  for (const mode of [2, 3]) {
+    const lanes = drawnOf(env({ ...base, flags: 0, lane: 1, mode, spread: 0.5 }));
+    assert(lanes && member && near(lanes.lane_off, centreOff(member, 2, G)) && near(lanes.w, member.w), `${view}, spread 0.5, lane mode ${mode}: a double's lane ${lanes?.lane_off} px off, ${lanes?.w} px; its track drawn on its own ${member && centreOff(member, 2, G)} px, ${member?.w} px`);
+  }
+  s0++;
+}
+console.log(`strokeWidth: ${s0} pieces far out and halfway draw their tracks at spread x their offsets; ok`);
+assert(TRACK_SPREAD_PX[1] <= LANE_PART_PX, `tracks reach their true spacing at ${TRACK_SPREAD_PX[1]} px, after the lines unfold at ${LANE_PART_PX}`);
 // a line planned along a blueprint double, as one stroke, fills the blueprint's middle under it (T-331)
-for (const z of [0, 0.25, 0.5, 1]) {
-  const G = gapAt(z, 0), planned = drawnOf(env({ kind: 1, traffic: 0, z, flags: 0, lane: 1, mode: 0, G, width: wLine, blueprint: true }))?.w;
-  const middle = drawnOf(env({ kind: 0, traffic: 0, z, flags: 0, lane: 1, mode: 0, G, width: trackRampPx(Z, 1, 1, false), blueprint: true }))?.w;
-  assert(planned !== undefined && middle !== undefined && near(planned, middle), `growth ${z}: a planned line on a blueprint double ${planned} px, the double's middle ${middle} px`);
+for (const spread of [0, 0.5, 1]) for (const z of [0, 0.25, 0.5, 1]) {
+  const G = gapAt(z, 0), planned = drawnOf(env({ kind: 1, traffic: 0, z, flags: 0, lane: 1, mode: 0, G, width: wLine, blueprint: true, spread }))?.w;
+  const middle = drawnOf(env({ kind: 0, traffic: 0, z, flags: 0, lane: 1, mode: 0, G, width: trackRampPx(Z, 1, 1, false), blueprint: true, spread }))?.w;
+  assert(planned !== undefined && middle !== undefined && near(planned, middle), `growth ${z}, spread ${spread}: a planned line on a blueprint double ${planned} px, the double's middle ${middle} px`);
   n++;
 }
 // each kind's one width, as the CPU readers take it from strokeWidth.ts: built track trackPx and a Line view line
@@ -226,7 +266,8 @@ console.log(`strokeWidth: ${m} line strokes on one track of a bundle, crossover 
 // `line_polylines_in`, track-rules E19), which I5 lets lie up to half the pitch from either rail. That is only sound if
 // the stroke the shader draws on that middle covers both rails at every zoom, in every view a line is drawn in: one
 // stroke (mode 0) while the tracks are closed, the band and the two lanes (modes 1-3) once they part (rendererDraw.ts
-// `strokeUniforms`). Each rail (+-G/2 CSS px) must lie inside a drawn stroke, half a pixel of antialiased edge allowed.
+// `strokeUniforms`). Each rail (+-spread x G/2 CSS px, T-6116) must lie inside a drawn stroke, half a pixel of antialiased
+// edge allowed.
 const pairViews: [string, { traffic: number; wmul: number; blueprint: boolean; tram: boolean }][] = [
   ["Line view line", { traffic: 0, wmul: 1, blueprint: false, tram: false }],
   ["Traffic view line, thinnest", { traffic: 1, wmul: TRAFFIC_WIDTH * W_MIN, blueprint: false, tram: false }],
@@ -243,13 +284,13 @@ for (const [view, v] of pairViews) {
     for (const mode of lanes.t > 0 ? [1, 2, 3] : [0]) {
       const d = drawnOf({
         ...env({ kind: 1, traffic: v.traffic, z: lanes.grow, flags: 0, lane: 1, blueprint: v.blueprint }),
-        u_lane_mode: mode, tram: v.tram, a_wmul: { x: v.wmul, y: 0, z: 0 },
+        u_lane_mode: mode, tram: v.tram, a_wmul: { x: v.wmul, y: 0, z: 0 }, u_spread: lanes.spread,
         u_lanes: { x: G, y: lanes.t, z: lanes.grow, w: lanes.share * G }, u_width: { x: wLine, y: 0, z: lanes.share * G }, u_bp: { x: bp.mid, y: bp.rail },
       });
       if (d) drawn.push([mode === 2 ? -d.lane_off : mode === 3 ? d.lane_off : 0, d.w]);
     }
     assert(drawn.length > 0, `${view}, zoom ${z.toFixed(1)}: no stroke drawn`);
-    for (const rail of [-G / 2, G / 2]) {
+    for (const rail of [-lanes.spread * G / 2, lanes.spread * G / 2]) {
       const margin = Math.max(...drawn.map(([c, w]) => w / 2 - Math.abs(rail - c)));
       if (margin < worst) [worst, worstZ] = [margin, z];
       if (margin < -0.5) [missFrom, missTo] = [Number.isNaN(missFrom) ? z : missFrom, z];

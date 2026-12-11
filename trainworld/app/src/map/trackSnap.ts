@@ -12,7 +12,7 @@ import { type RouteTrackPick } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
 import { LANE_PART_PX } from "./rendererParts";
 import { type TrackEdge } from "../game/types";
-import { isFullS, nearestPoint, railHit, slotLines } from "./trackStrokes";
+import { drawnRails, drawnSlotLines, isFullS, nearestPoint, railHit } from "./trackStrokes";
 import { trackDir } from "../game/oneTrack";
 import { fractionAlong, orderOverlapping } from "./stationSnap";
 import { BESIDE_PX, DEAD_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, BESIDE_SPACING_M, type Snap, type Spot } from "./toolParts";
@@ -146,7 +146,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     let outerPx = 0;
     if (station && perPx > 0) {
       let maxD = 0;
-      for (const l of slotLines(pts, { id: edge })) maxD = Math.max(maxD, nearestPoint(l, eh.lx, eh.ly)[2]);
+      for (const l of drawnSlotLines(pts, { id: edge })) maxD = Math.max(maxD, nearestPoint(l, eh.lx, eh.ly)[2]);
       outerPx = maxD / perPx;
     }
     const raw = Math.sqrt(eb);
@@ -270,7 +270,7 @@ export function withJoin(tk: Tools, hit: Snap, px: number, py: number): Snap {
 
 /**
  * T-3137 / T-5172 (Slice 4): exact track identity (`pick`: piece, slot, chainage) under the pointer (px, py, local
- * units) at node `hit`, from the drawn track ends (`slotLines`, station spreads included), plus `dot`, where the ring
+ * units) at node `hit`, from the drawn track ends (`trackEndPts`, station spreads included), plus `dot`, where the ring
  * sits in screen px off the node: on that track's end. Where two ends are drawn as one it takes neither (the sim joins
  * the track beside the route); at a double's loose end the pointer's side always picks one (T-3956).
  */
@@ -478,14 +478,15 @@ export function edgesAt(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>
   return tk.edgesAt_.at;
 }
 
-/** T-5091 / T-5171 / T-5172: each track end of piece `e` at `node` read from `slotLines` (in slot order 0..tracks-1,
- * left looking a to b; base + end easing + station spread included), with `idx` in `offsets` order for `e.loose`. */
+/** T-5091 / T-5171 / T-5172: each track end of piece `e` at `node` where it is drawn (`drawnRails`, T-6116; in slot
+ * order 0..tracks-1, left looking a to b; base + end easing + station spread included), with `idx` in `offsets` order
+ * for `e.loose`. */
 export function trackEndPts(n: NonNullable<Tools["pickNet"]>, e: Pick<TrackEdge, "id" | "a" | "lengthM">, node: number): { x: number; y: number; slot: number; idx: number; s: number }[] {
   const pts = n.edgePts.get(e.id);
   if (!pts || pts.length < 6) return [];
   const fromA = e.a === node, s = fromA ? 0 : e.lengthM;
   const d = n.edgeDraw?.get(e.id);
-  const lines = d ? d.rails : [pts];
+  const lines = drawnRails(d ? d.rails : [pts], pts);
   const order = d?.order;
   const out: { x: number; y: number; slot: number; idx: number; s: number }[] = [];
   for (let slot = 0; slot < lines.length; slot++) {

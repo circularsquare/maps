@@ -31,7 +31,7 @@ import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
 import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
-import { drawnEach, midOf, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
+import { drawnEach, midOf, previewStrokes, railOffsetsM, slotLines, strokesFromEdges } from "./trackStrokes";
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
@@ -305,14 +305,22 @@ export class BlueprintBox {
       const d = n?.edgeDraw?.get(e);
       const each = row && (s !== undefined || row.tracks === 1 || drawnEach(row, d)) ? slotLines(a, row) : null;
       const all = each ?? [d ? midOf(d) : a], spans = whole ? [] : parts.get(e) ?? [];
-      const on: Float32Array[] = [], off: Float32Array[] = [];
+      // (T-6116: `offs`, per line of `on`, its metres off the piece's centre line where the piece is drawn track by track,
+      // so its highlight moves with the track far out; the pick shapes stay at the tracks' true places, as the shader
+      // measures them)
+      const on: Float32Array[] = [], off: Float32Array[] = [], offs: (Float64Array | undefined)[] = [];
+      const moves = !!each && each.length > 1;
       all.forEach((l, k) => {
         if (s !== undefined && each && k !== s) return void off.push(l);
-        if (!spans.length) return void on.push(l);
-        for (const x of spans) on.push(spanOf(l, x.s0, x.s1, x.len));
+        if (!spans.length) return void (on.push(l), offs.push(moves ? railOffsetsM(l, a) : undefined));
+        for (const x of spans) {
+          const p = spanOf(l, x.s0, x.s1, x.len);
+          on.push(p);
+          offs.push(moves ? railOffsetsM(p, spanOf(a, x.s0, x.s1, x.len)) : undefined);
+        }
         for (const [s0, s1] of gapsOf(spans)) off.push(spanOf(l, s0, s1, spans[0].len));
       });
-      return { on, off, ones: !!each };
+      return { on, off, offs, ones: !!each };
     };
     // T-5735, T-5748: plain selecting draws the picked track selected (main.ts `selEdges`), everything else muted as for
     // a selected line; a piece picked in part is selected only where picked (renderer `setPickShapes`), so the map shows
@@ -330,10 +338,11 @@ export class BlueprintBox {
       this.overlay.renderer.setHighlight(null);
     } else {
       // (the lines of single tracks first, drawn single width: `strokesFromEdges`)
-      const ones: Float32Array[] = [], pts: Float32Array[] = [];
+      const ones: Float32Array[] = [], pts: Float32Array[] = [], offs: (Float64Array | undefined)[] = [];
       for (const e of edges) {
         const l = pickedLines(e, hover);
-        if (l) (l.ones ? ones : pts).push(...l.on);
+        if (l?.ones) (ones.push(...l.on), offs.push(...l.offs));
+        else if (l) pts.push(...l.on);
       }
       // T-3241: the track beyond the pick that the stations' ramps take, as far as it changes (T-4608: on a stretch of a
       // piece cut out, from the cut's joint or the piece's own end)
@@ -344,7 +353,7 @@ export class BlueprintBox {
         if (a && c) pts.push(c.a === b.from ? spanOf(a, c.s0, Math.min(c.s1, c.s0 + b.m), c.len) : spanOf(a, Math.max(c.s0, c.s1 - b.m), c.s1, c.len));
         else if (a && e && e.lengthM > 0) pts.push(e.a === b.from ? spanOf(a, 0, b.m, e.lengthM) : spanOf(a, e.lengthM - b.m, e.lengthM, e.lengthM));
       }
-      this.overlay.renderer.setHighlight(strokesFromEdges([...ones, ...pts], ones.length));
+      this.overlay.renderer.setHighlight(strokesFromEdges([...ones, ...pts], ones.length, offs));
     }
     // T-3059: the pieces a rebuild would refuse for their own sake, in red over the pick (T-3088)
     const refused = quote?.red ?? [];

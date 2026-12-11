@@ -2,7 +2,7 @@
 // station) the track under the pointer, the empty middle out of reach; a double drawn as one stroke zoomed out, its
 // middle with no one track told; once its tracks part on screen (`laneOffPx`), each.
 // Run with: npx vite-node src/map/railHit.test.ts
-import { putShownNet, railHit, setPatchedNetReader } from "./trackStrokes";
+import { drawnSlotLines, putShownNet, putTrackSpread, railHit, setPatchedNetReader } from "./trackStrokes";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -52,4 +52,23 @@ setPatchedNetReader(() => patchedView);
 r = railHit(patchPts, patchEdge, 0, -7.5, perPx, 0);
 setPatchedNetReader(undefined);
 assert(r && r.slot === 0 && near(r.y, -8) && near(r.px, 1) && !r.same, `patched view overrides shownNet: ${JSON.stringify(r)}`);
-console.log("railHit: 10 cases hit the track as drawn; ok");
+
+// T-6116: a four-track piece drawn track by track has its tracks at `spread` of their offsets: halfway its outer track
+// is drawn at -3, where the true -2 track would be the nearer; far out all four are on the centre line, none told
+const quadPts = line(0), quad = { id: 5, tracks: 4 };
+putShownNet({ edgePts: new Map([[5, quadPts]]), edgeDraw: new Map([[5, { rails: [line(-6), line(-2), line(2), line(6)], order: [0, 1, 2, 3], lane: 0 }]]) });
+putTrackSpread(0.5);
+r = railHit(quadPts, quad, 0, -3, perPx, 0);
+assert(r && r.slot === 0 && near(r.y, -3) && near(r.px, 0) && !r.same, `halfway, the outer track where it is drawn: ${JSON.stringify(r)}`);
+// the track pickers' ends and lines are the same drawn tracks (`drawnSlotLines`)
+const ends = drawnSlotLines(quadPts, quad).map((l) => l[1]);
+assert(ends.length === 4 && near(ends[0], -3) && near(ends[1], -1) && near(ends[2], 1) && near(ends[3], 3), `halfway, the tracks drawn at -3, -1, 1, 3: ${ends}`);
+putTrackSpread(0);
+r = railHit(quadPts, quad, 0, -0.5, perPx, 0);
+assert(r && r.same && near(r.y, 0), `far out, the four tracks on the centre line: ${JSON.stringify(r)}`);
+// the eased single keeps its place far out
+putShownNet({ edgePts: new Map([[3, leadPts]]), edgeDraw: new Map([[3, { rails: [line(-4)], order: [0], lane: 0 }]]) });
+r = railHit(leadPts, lead, 5, -4.5, perPx, 0);
+assert(r && r.slot === 0 && near(r.y, -4) && near(r.px, 1), `far out, a single eased off its centre line stays on its drawn track: ${JSON.stringify(r)}`);
+putTrackSpread(1);
+console.log("railHit: 14 cases hit the track as drawn; ok");

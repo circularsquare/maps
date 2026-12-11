@@ -18,6 +18,8 @@ import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { LOT_STRIDE } from "./facilityPlace";
 import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, ribbonPull } from "./bandConstants";
+import { kAtY } from "./geo";
+import { trackSpread } from "./trackStrokes";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
@@ -152,18 +154,23 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   const lx = at ? at[0] : 0, ly = at ? at[1] : 0, perPx = at ? at[2] : 0;
   const S = BAND_STRIDE, bands = band && slot > 0 && band.length >= count * S ? band : null;
   // T-5460: the network's track with double track drawn apart: near by its nearer drawn track
-  const T = ov.renderer.net?.track, rails = !bands && T?.seg === seg ? ov.renderer.laneOffPx : 0, lane = rails ? T!.lane : undefined;
-  // CSS px a band's metre to its ribbon's middle is drawn (T-2132)
-  const mPx = bands ? ov.renderer.bandMPx : 0, linePx = ov.renderer.bandPx;
+  const T = ov.renderer.net?.track, own = !bands && T?.seg === seg, rails = own ? ov.renderer.laneOffPx : 0, lane = rails ? T!.lane : undefined;
+  // T-6116: and a piece drawn track by track has each track (1 - spread) of its metres nearer its centre line, as the
+  // shader moves the network's strokes by their `band` metres (`drawnRails` is the same rule for the tools' rails)
+  const spread = trackSpread(), toCentre = own && at && T!.band && T!.band.length >= count * S && spread < 1 ? T!.band : null;
+  // CSS px a band's metre to its ribbon's middle is drawn (T-2132), or a track's to its centre line
+  const mPx = bands ? ov.renderer.bandMPx : toCentre ? (1 - spread) * kAtY(ly) / perPx : 0, linePx = ov.renderer.bandPx;
+  // the most any segment is moved across, CSS px
   let maxShift = 0;
-  if (bands) {
-    let had = widestShift.get(bands);
+  const moved = bands ?? toCentre;
+  if (moved) {
+    let had = widestShift.get(moved);
     if (!had) {
       let a = 0, b = 0;
-      for (let i = 0; i < bands.length; i += S) (a = Math.max(a, Math.abs(bands[i]), Math.abs(bands[i + 1]))), (b = Math.max(b, Math.abs(bands[i + 4]), Math.abs(bands[i + 5])));
-      widestShift.set(bands, (had = [a * BAND_UNIT, b * BAND_M_UNIT]));
+      for (let i = 0; i < moved.length; i += S) (a = Math.max(a, Math.abs(moved[i]), Math.abs(moved[i + 1]))), (b = Math.max(b, Math.abs(moved[i + 4]), Math.abs(moved[i + 5])));
+      widestShift.set(moved, (had = [a * BAND_UNIT, b * BAND_M_UNIT]));
     }
-    maxShift = had[0] + (had[1] * mPx) / slot;
+    maxShift = had[0] * slot + had[1] * mPx;
   }
   let near: Int32Array | null = null, nearCount = 0;
   // T-3420: what the player hid is passed over
@@ -182,7 +189,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
         widest.set(wide, maxWide);
       }
     }
-    const reachMax = (Math.max(slop, 0.5 * maxWide * widePx) + maxShift * slot + 1) * perPx;
+    const reachMax = (Math.max(slop, 0.5 * maxWide * widePx) + maxShift + 1) * perPx;
     nearCount = segsNear(seg, count, lx, ly, reachMax);
     if (nearCount >= 0) near = NEAR;
   }
@@ -193,7 +200,8 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // a line drawn wider than the slop is hit anywhere on it (T-227)
     const half = wide && widePx ? Math.max(slop, 0.5 * wide[i] * widePx) : slop;
     const reach = half + 1;
-    const o0 = bands ? bands[i * S] * BAND_UNIT * slot + ribbonPull(bands[i * S + 4] * BAND_M_UNIT * mPx, linePx) : 0, o1 = bands ? bands[i * S + 1] * BAND_UNIT * slot + ribbonPull(bands[i * S + 5] * BAND_M_UNIT * mPx, linePx) : 0;
+    const o0 = bands ? bands[i * S] * BAND_UNIT * slot + ribbonPull(bands[i * S + 4] * BAND_M_UNIT * mPx, linePx) : toCentre ? toCentre[i * S + 4] * BAND_M_UNIT * mPx : 0;
+    const o1 = bands ? bands[i * S + 1] * BAND_UNIT * slot + ribbonPull(bands[i * S + 5] * BAND_M_UNIT * mPx, linePx) : toCentre ? toCentre[i * S + 5] * BAND_M_UNIT * mPx : 0;
     const om = Math.max(Math.abs(o0), Math.abs(o1));
     if (at) {
       const rl = (reach + om) * perPx;
@@ -475,7 +483,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
       if (marked && !tripMayBeNear(n, marked, prof, dep, t)) continue;
       const owner = profileLine(prof);
       if (hidden.lines.has(owner)) continue; // T-3420
-      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, 0, r.tripBays ?? undefined, i * BAY_STRIDE);
+      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, 0, r.tripBays ?? undefined, i * BAY_STRIDE, r.trainSpread);
       if (!at || r.tripOnOffLevel(at)) continue; // T-3560
       if (r.detailedTrains) {
         const cars = Math.max(1, carsOf(n.lineCars?.[at.line] ?? 8));
