@@ -1,5 +1,10 @@
 # T-6170 plan: a branch clicked on a station's curve moves past it
 
+**Orchestrator 13's call mid-build (12-11 ~14:20, after the close check refused the `pushed_at_node` retry):** the
+retry is gone; instead `wasm/stroke.rs` `locate_or_stop` takes the slide's direction and snaps a slid landing to a
+joint only forward, away from the station, never back into the curve it was moved out of. That is the one-reach rule
+applied to the snap (the landing the reach picked is not undone by a snap), not a new placement rule; part of this plan.
+
 **Orchestrator 11's call before build (12-11; notes/T-6170-check.md, PASS WITH FIXES):** fix every gap the check lists,
 and use its text pass's wording for the new string: `issues.stationCurve` = "Track can't split or narrow where a
 station's tracks curve apart." (one sentence; a refusal says what is in the way).
