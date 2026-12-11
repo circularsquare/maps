@@ -1,5 +1,11 @@
 # T-5881 plan: one Rail says where a rail is (landing 1 of notes/T-5881-sizing.md)
 
+**Call made mid-build (12-11, orchestrator, from the Code-written review artifacts/trainworld/claude-reviews/t5881-code-written.md):**
+`crossovers.rs` `spot_on_piece_ex` is one more reader of a rail's position: it sizes auto crossovers from the drawn gap
+through `Rail` (`Rail::plain`), no longer from slot spacing unless the piece has a spread. So an auto crossover on an
+eased double with no station spread is sized for the eased S, the same S `s_cap` times, and may come out longer than
+before. Part of this landing.
+
 Written against master 57cf7d2d7 (no sim change since the sizing's 54914a143). Paths are under `trainworld/sim/src/track/`
 unless they start with `docs/`. Nothing here was run. Landings 2 and 3 are T-6113 and T-6114; this plans only landing 1.
 
