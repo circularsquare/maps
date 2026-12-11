@@ -38494,6 +38494,294 @@
       {
         "name": "Figuig",
         "regionName": "Figuig region"
+      },
+      {
+        "name": "Baghdad",
+        "regionName": "Baghdad region"
+      },
+      {
+        "name": "Mosul",
+        "regionName": "Mosul region"
+      },
+      {
+        "name": "Basra",
+        "regionName": "Basra region"
+      },
+      {
+        "name": "Erbil",
+        "regionName": "Erbil region"
+      },
+      {
+        "name": "Al Hillah",
+        "regionName": "Al Hillah region"
+      },
+      {
+        "name": "Al-Najaf",
+        "regionName": "Al-Najaf region"
+      },
+      {
+        "name": "Kirkuk",
+        "regionName": "Kirkuk region"
+      },
+      {
+        "name": "Karbala",
+        "regionName": "Karbala region"
+      },
+      {
+        "name": "Duhok",
+        "regionName": "Duhok region"
+      },
+      {
+        "name": "Al-Diwaniya",
+        "regionName": "Al-Diwaniya region"
+      },
+      {
+        "name": "Al-Kut",
+        "regionName": "Al-Kut region"
+      },
+      {
+        "name": "Al-Kahla",
+        "regionName": "Al-Kahla region"
+      },
+      {
+        "name": "Al-Sulaymaniyah",
+        "regionName": "Al-Sulaymaniyah region"
+      },
+      {
+        "name": "Balad",
+        "regionName": "Balad region"
+      },
+      {
+        "name": "Zakho",
+        "regionName": "Zakho region"
+      },
+      {
+        "name": "Al-Samawa",
+        "regionName": "Al-Samawa region"
+      },
+      {
+        "name": "Telafar",
+        "regionName": "Telafar region"
+      },
+      {
+        "name": "Al-Nasiriya",
+        "regionName": "Al-Nasiriya region"
+      },
+      {
+        "name": "Al-Khalis",
+        "regionName": "Al-Khalis region"
+      },
+      {
+        "name": "Al-Hashimiya",
+        "regionName": "Al-Hashimiya region"
+      },
+      {
+        "name": "Aqra",
+        "regionName": "Aqra region"
+      },
+      {
+        "name": "Al-Ramadi",
+        "regionName": "Al-Ramadi region"
+      },
+      {
+        "name": "Al-Falluja",
+        "regionName": "Al-Falluja region"
+      },
+      {
+        "name": "Al-Zubair",
+        "regionName": "Al-Zubair region"
+      },
+      {
+        "name": "Suq Al-Shoyokh",
+        "regionName": "Suq Al-Shoyokh region"
+      },
+      {
+        "name": "Al-Rifai",
+        "regionName": "Al-Rifai region"
+      },
+      {
+        "name": "Al-Hawiga",
+        "regionName": "Al-Hawiga region"
+      },
+      {
+        "name": "Tilkaef",
+        "regionName": "Tilkaef region"
+      },
+      {
+        "name": "Chamchamal",
+        "regionName": "Chamchamal region"
+      },
+      {
+        "name": "Al-Shirqat",
+        "regionName": "Al-Shirqat region"
+      },
+      {
+        "name": "Al-Shatra",
+        "regionName": "Al-Shatra region"
+      },
+      {
+        "name": "Al-Qurna",
+        "regionName": "Al-Qurna region"
+      },
+      {
+        "name": "Tooz Khurmato",
+        "regionName": "Tooz Khurmato region"
+      },
+      {
+        "name": "Al-Manathera",
+        "regionName": "Al-Manathera region"
+      },
+      {
+        "name": "Al-Kaim",
+        "regionName": "Al-Kaim region"
+      },
+      {
+        "name": "Halabcha",
+        "regionName": "Halabcha region"
+      },
+      {
+        "name": "Al-Amadiya",
+        "regionName": "Al-Amadiya region"
+      },
+      {
+        "name": "Al-Hamdaniya",
+        "regionName": "Al-Hamdaniya region"
+      },
+      {
+        "name": "Melbourne",
+        "regionName": "Melbourne region"
+      },
+      {
+        "name": "Sydney",
+        "regionName": "Sydney region"
+      },
+      {
+        "name": "Brisbane",
+        "regionName": "Brisbane region"
+      },
+      {
+        "name": "Newcastle (NSW)",
+        "regionName": "Newcastle (NSW) region"
+      },
+      {
+        "name": "Gold Coast",
+        "regionName": "Gold Coast region"
+      },
+      {
+        "name": "Sunshine Coast",
+        "regionName": "Sunshine Coast region"
+      },
+      {
+        "name": "Port Macquarie-Hastings",
+        "regionName": "Port Macquarie-Hastings region"
+      },
+      {
+        "name": "Latrobe (Vic.)",
+        "regionName": "Latrobe (Vic.) region"
+      },
+      {
+        "name": "Fraser Coast",
+        "regionName": "Fraser Coast region"
+      },
+      {
+        "name": "Toowoomba",
+        "regionName": "Toowoomba region"
+      },
+      {
+        "name": "Greater Shepparton",
+        "regionName": "Greater Shepparton region"
+      },
+      {
+        "name": "Dubbo",
+        "regionName": "Dubbo region"
+      },
+      {
+        "name": "Greater Bendigo",
+        "regionName": "Greater Bendigo region"
+      },
+      {
+        "name": "Geelong",
+        "regionName": "Geelong region"
+      },
+      {
+        "name": "Canberra",
+        "regionName": "Canberra region"
+      },
+      {
+        "name": "Wollongong",
+        "regionName": "Wollongong region"
+      },
+      {
+        "name": "Townsville",
+        "regionName": "Townsville region"
+      },
+      {
+        "name": "Rockhampton",
+        "regionName": "Rockhampton region"
+      },
+      {
+        "name": "Adelaide",
+        "regionName": "Adelaide region"
+      },
+      {
+        "name": "Mount Barker",
+        "regionName": "Mount Barker region"
+      },
+      {
+        "name": "Port Pirie",
+        "regionName": "Port Pirie region"
+      },
+      {
+        "name": "Whyalla",
+        "regionName": "Whyalla region"
+      },
+      {
+        "name": "Adelaide",
+        "regionName": "Adelaide region"
+      },
+      {
+        "name": "Mount Barker",
+        "regionName": "Mount Barker region"
+      },
+      {
+        "name": "Port Pirie",
+        "regionName": "Port Pirie region"
+      },
+      {
+        "name": "Whyalla",
+        "regionName": "Whyalla region"
+      },
+      {
+        "name": "Al-Shatra",
+        "regionName": "Al-Shatra region"
+      },
+      {
+        "name": "Perth",
+        "regionName": "Perth region"
+      },
+      {
+        "name": "Bunbury",
+        "regionName": "Bunbury region"
+      },
+      {
+        "name": "Launceston",
+        "regionName": "Launceston region"
+      },
+      {
+        "name": "Clarence",
+        "regionName": "Clarence region"
+      },
+      {
+        "name": "Cairns",
+        "regionName": "Cairns region"
+      },
+      {
+        "name": "Darwin",
+        "regionName": "Darwin region"
+      },
+      {
+        "name": "Whyalla",
+        "regionName": "Whyalla region"
       }
     ],
     "rule": {
@@ -73100,523 +73388,6 @@
       "country": "AT",
       "localTrips": 2830509.0,
       "realm": "ch-at"
-    },
-    {
-      "id": "mel",
-      "name": "Melbourne",
-      "origin": {
-        "lon": 144.9583,
-        "lat": -37.8217
-      },
-      "center": [
-        144.9583,
-        -37.8217
-      ],
-      "zoom": 11.2,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        143.859,
-        -38.7,
-        149.942,
-        -36.817
-      ],
-      "place": 3979,
-      "country": "AU",
-      "localTrips": 15039579.0,
-      "realm": "australia"
-    },
-    {
-      "id": "syd",
-      "name": "Sydney",
-      "origin": {
-        "lon": 151.2115,
-        "lat": -33.8799
-      },
-      "center": [
-        151.2115,
-        -33.8799
-      ],
-      "zoom": 11.2,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        149.729,
-        -34.356,
-        151.652,
-        -32.861
-      ],
-      "place": 3980,
-      "country": "AU",
-      "localTrips": 15661966.0,
-      "realm": "australia"
-    },
-    {
-      "id": "bri",
-      "name": "Brisbane",
-      "origin": {
-        "lon": 153.0336,
-        "lat": -27.4631
-      },
-      "center": [
-        153.0336,
-        -27.4631
-      ],
-      "zoom": 11.2,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        151.921,
-        -27.996,
-        153.567,
-        -26.774
-      ],
-      "place": 3981,
-      "country": "AU",
-      "localTrips": 7440606.0,
-      "realm": "australia"
-    },
-    {
-      "id": "cer",
-      "name": "Newcastle (NSW)",
-      "kind": "zone",
-      "origin": {
-        "lon": 151.7817,
-        "lat": -32.9283
-      },
-      "center": [
-        151.7817,
-        -32.9283
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        148.789,
-        -33.222,
-        152.827,
-        -29.731
-      ],
-      "place": 3982,
-      "country": "AU",
-      "localTrips": 2432045.0,
-      "realm": "australia"
-    },
-    {
-      "id": "gol",
-      "name": "Gold Coast",
-      "kind": "zone",
-      "origin": {
-        "lon": 153.2981,
-        "lat": -27.8782
-      },
-      "center": [
-        153.36043,
-        -27.97775
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        151.344,
-        -29.446,
-        153.66,
-        -27.672
-      ],
-      "place": 3983,
-      "country": "AU",
-      "localTrips": 2623526.0,
-      "realm": "australia"
-    },
-    {
-      "id": "sun",
-      "name": "Sunshine Coast",
-      "kind": "zone",
-      "origin": {
-        "lon": 153.0744,
-        "lat": -26.7276
-      },
-      "center": [
-        153.0744,
-        -26.7276
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        149.076,
-        -28.033,
-        153.212,
-        -25.58
-      ],
-      "place": 3987,
-      "country": "AU",
-      "localTrips": 1450431.0,
-      "realm": "australia"
-    },
-    {
-      "id": "grs",
-      "name": "Greater Shepparton",
-      "kind": "zone",
-      "origin": {
-        "lon": 145.4082,
-        "lat": -36.3941
-      },
-      "center": [
-        145.4082,
-        -36.3941
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        143.265,
-        -37.294,
-        148.832,
-        -34.065
-      ],
-      "place": 3988,
-      "country": "AU",
-      "localTrips": 1437891.0,
-      "realm": "australia"
-    },
-    {
-      "id": "pom",
-      "name": "Port Macquarie-Hastings",
-      "kind": "zone",
-      "origin": {
-        "lon": 152.9171,
-        "lat": -31.4448
-      },
-      "center": [
-        152.9171,
-        -31.4448
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        150.457,
-        -31.747,
-        153.398,
-        -28.615
-      ],
-      "place": 3989,
-      "country": "AU",
-      "localTrips": 936580.0,
-      "realm": "australia"
-    },
-    {
-      "id": "lab",
-      "name": "Latrobe (Vic.)",
-      "kind": "zone",
-      "origin": {
-        "lon": 146.5192,
-        "lat": -38.1936
-      },
-      "center": [
-        146.5192,
-        -38.1936
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        145.582,
-        -39.155,
-        150.0,
-        -36.594
-      ],
-      "place": 3990,
-      "country": "AU",
-      "localTrips": 695256.0,
-      "realm": "australia"
-    },
-    {
-      "id": "frs",
-      "name": "Fraser Coast",
-      "kind": "zone",
-      "origin": {
-        "lon": 152.8547,
-        "lat": -25.2955
-      },
-      "center": [
-        152.8547,
-        -25.2955
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        150.349,
-        -26.115,
-        153.381,
-        -24.373
-      ],
-      "place": 3991,
-      "country": "AU",
-      "localTrips": 614083.0,
-      "realm": "australia"
-    },
-    {
-      "id": "tow",
-      "name": "Toowoomba",
-      "kind": "zone",
-      "origin": {
-        "lon": 151.9358,
-        "lat": -27.5986
-      },
-      "center": [
-        151.9358,
-        -27.5986
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        150.682,
-        -29.087,
-        152.778,
-        -26.434
-      ],
-      "place": 3992,
-      "country": "AU",
-      "localTrips": 628250.0,
-      "realm": "australia"
-    },
-    {
-      "id": "cis",
-      "name": "Cairns",
-      "kind": "zone",
-      "origin": {
-        "lon": 145.7349,
-        "lat": -16.9127
-      },
-      "center": [
-        145.7349,
-        -16.9127
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        144.722,
-        -18.597,
-        146.243,
-        -15.884
-      ],
-      "place": 3993,
-      "country": "AU",
-      "localTrips": 670372.0,
-      "realm": "australia"
-    },
-    {
-      "id": "dbb",
-      "name": "Dubbo",
-      "kind": "zone",
-      "origin": {
-        "lon": 148.6444,
-        "lat": -32.2365
-      },
-      "center": [
-        148.6444,
-        -32.2365
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        147.275,
-        -34.224,
-        150.384,
-        -30.587
-      ],
-      "place": 3994,
-      "country": "AU",
-      "localTrips": 670653.0,
-      "realm": "australia"
-    },
-    {
-      "id": "grb",
-      "name": "Greater Bendigo",
-      "kind": "zone",
-      "origin": {
-        "lon": 144.2971,
-        "lat": -36.7633
-      },
-      "center": [
-        144.2971,
-        -36.7633
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        140.939,
-        -37.289,
-        144.877,
-        -33.962
-      ],
-      "place": 3996,
-      "country": "AU",
-      "localTrips": 638829.0,
-      "realm": "australia"
-    },
-    {
-      "id": "mck",
-      "name": "Mackay",
-      "kind": "zone",
-      "origin": {
-        "lon": 149.1917,
-        "lat": -21.1522
-      },
-      "center": [
-        149.1917,
-        -21.1522
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        146.829,
-        -21.79,
-        149.508,
-        -19.687
-      ],
-      "place": 3998,
-      "country": "AU",
-      "localTrips": 437044.0,
-      "realm": "australia"
-    },
-    {
-      "id": "ade",
-      "name": "Adelaide",
-      "kind": "zone",
-      "origin": {
-        "lon": 138.6007,
-        "lat": -34.9285
-      },
-      "center": [
-        138.6007,
-        -34.9285
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        138.071,
-        -35.684,
-        139.195,
-        -34.169
-      ],
-      "place": 4002,
-      "country": "AU",
-      "localTrips": 4254691.0,
-      "realm": "australia"
-    },
-    {
-      "id": "mtb",
-      "name": "Mount Barker",
-      "kind": "zone",
-      "origin": {
-        "lon": 138.8579,
-        "lat": -35.081
-      },
-      "center": [
-        138.8579,
-        -35.081
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        138.672,
-        -38.08,
-        140.996,
-        -34.546
-      ],
-      "place": 4003,
-      "country": "AU",
-      "localTrips": 338731.0,
-      "realm": "australia"
-    },
-    {
-      "id": "lnc",
-      "name": "Launceston",
-      "kind": "zone",
-      "origin": {
-        "lon": 147.1543,
-        "lat": -41.4471
-      },
-      "center": [
-        147.1543,
-        -41.4471
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        144.583,
-        -42.761,
-        148.384,
-        -40.37
-      ],
-      "place": 4008,
-      "country": "AU",
-      "localTrips": 738225.0,
-      "realm": "australia"
-    },
-    {
-      "id": "cln",
-      "name": "Clarence",
-      "kind": "zone",
-      "origin": {
-        "lon": 147.403,
-        "lat": -42.8782
-      },
-      "center": [
-        147.403,
-        -42.8782
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        144.886,
-        -43.662,
-        148.037,
-        -41.564
-      ],
-      "place": 4009,
-      "country": "AU",
-      "localTrips": 819709.0,
-      "realm": "australia"
-    },
-    {
-      "id": "daw",
-      "name": "Darwin",
-      "kind": "zone",
-      "origin": {
-        "lon": 130.8375,
-        "lat": -12.4563
-      },
-      "center": [
-        130.8375,
-        -12.4563
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        130.635,
-        -13.507,
-        131.416,
-        -12.125
-      ],
-      "place": 4011,
-      "country": "AU",
-      "localTrips": 404930.0,
-      "realm": "australia"
     },
     {
       "id": "phn",
@@ -134382,32 +134153,6 @@
       "realm": "in-north"
     },
     {
-      "id": "roc",
-      "name": "Bunbury",
-      "kind": "zone",
-      "origin": {
-        "lon": 115.3081,
-        "lat": -33.6629
-      },
-      "center": [
-        115.6367,
-        -33.32678
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        114.952,
-        -35.079,
-        118.011,
-        -32.426
-      ],
-      "place": 7578,
-      "country": "AU",
-      "localTrips": 591465.0,
-      "realm": "australia"
-    },
-    {
       "id": "sve",
       "name": "Nizip",
       "kind": "zone",
@@ -134432,31 +134177,6 @@
       "country": "TR",
       "localTrips": 2533441.0,
       "realm": "turkey"
-    },
-    {
-      "id": "per",
-      "name": "Perth",
-      "origin": {
-        "lon": 115.8006,
-        "lat": -31.7113
-      },
-      "center": [
-        115.86058,
-        -31.9559
-      ],
-      "zoom": 11.2,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        114.97,
-        -32.835,
-        118.23,
-        -30.056
-      ],
-      "place": 7580,
-      "country": "AU",
-      "localTrips": 6440357.0,
-      "realm": "australia"
     },
     {
       "id": "slr",
@@ -155263,781 +154983,6 @@
       "realm": "levant"
     },
     {
-      "id": "mou",
-      "name": "Mosul",
-      "origin": {
-        "lon": 43.1276,
-        "lat": 36.3414
-      },
-      "center": [
-        43.1276,
-        36.3414
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.749,
-        34.917,
-        43.565,
-        36.591
-      ],
-      "place": 8744,
-      "country": "IQ",
-      "localTrips": 5626822.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "erb",
-      "name": "Erbil",
-      "origin": {
-        "lon": 44.0533,
-        "lat": 36.1834
-      },
-      "center": [
-        44.0533,
-        36.1834
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.298,
-        35.423,
-        44.348,
-        36.449
-      ],
-      "place": 8746,
-      "country": "IQ",
-      "localTrips": 4847367.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "alh",
-      "name": "Al Hillah",
-      "origin": {
-        "lon": 44.2413,
-        "lat": 32.547
-      },
-      "center": [
-        44.2413,
-        32.547
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.015,
-        32.107,
-        44.647,
-        32.673
-      ],
-      "place": 8747,
-      "country": "IQ",
-      "localTrips": 3791429.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "kal",
-      "name": "Karbala",
-      "origin": {
-        "lon": 44.0295,
-        "lat": 32.616
-      },
-      "center": [
-        44.0295,
-        32.616
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.17,
-        32.134,
-        44.289,
-        32.866
-      ],
-      "place": 8750,
-      "country": "IQ",
-      "localTrips": 3036265.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "duo",
-      "name": "Duhok",
-      "origin": {
-        "lon": 42.98,
-        "lat": 36.865
-      },
-      "center": [
-        42.98,
-        36.865
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.355,
-        36.686,
-        43.314,
-        37.138
-      ],
-      "place": 8751,
-      "country": "IQ",
-      "localTrips": 2098926.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "alw",
-      "name": "Al-Diwaniya",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.9224,
-        "lat": 31.9866
-      },
-      "center": [
-        44.9224,
-        31.9866
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.388,
-        31.276,
-        45.82,
-        32.437
-      ],
-      "place": 8752,
-      "country": "IQ",
-      "localTrips": 3485914.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "akl",
-      "name": "Al-Kahla",
-      "kind": "zone",
-      "origin": {
-        "lon": 47.1326,
-        "lat": 31.8489
-      },
-      "center": [
-        47.1326,
-        31.8489
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.3,
-        31.105,
-        47.888,
-        32.886
-      ],
-      "place": 8753,
-      "country": "IQ",
-      "localTrips": 3106400.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aly",
-      "name": "Al-Sulaymaniyah",
-      "kind": "zone",
-      "origin": {
-        "lon": 45.3866,
-        "lat": 35.579
-      },
-      "center": [
-        45.3866,
-        35.579
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.616,
-        35.016,
-        45.918,
-        36.203
-      ],
-      "place": 8754,
-      "country": "IQ",
-      "localTrips": 3353581.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "bcj",
-      "name": "Balad",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.88,
-        "lat": 34.196
-      },
-      "center": [
-        43.88,
-        34.196
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.402,
-        33.628,
-        44.555,
-        35.386
-      ],
-      "place": 8755,
-      "country": "IQ",
-      "localTrips": 3124798.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "zak",
-      "name": "Zakho",
-      "kind": "zone",
-      "origin": {
-        "lon": 42.6972,
-        "lat": 37.1419
-      },
-      "center": [
-        42.6972,
-        37.1419
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.325,
-        36.996,
-        43.206,
-        37.399
-      ],
-      "place": 8756,
-      "country": "IQ",
-      "localTrips": 1005719.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "asm",
-      "name": "Al-Samawa",
-      "kind": "zone",
-      "origin": {
-        "lon": 45.2686,
-        "lat": 31.3074
-      },
-      "center": [
-        45.2686,
-        31.3074
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.791,
-        29.04,
-        46.666,
-        31.773
-      ],
-      "place": 8757,
-      "country": "IQ",
-      "localTrips": 2547328.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "tlf",
-      "name": "Telafar",
-      "kind": "zone",
-      "origin": {
-        "lon": 42.4549,
-        "lat": 36.3765
-      },
-      "center": [
-        42.4549,
-        36.3765
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.186,
-        35.006,
-        42.919,
-        37.079
-      ],
-      "place": 8758,
-      "country": "IQ",
-      "localTrips": 1781235.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aas",
-      "name": "Al-Nasiriya",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.2404,
-        "lat": 31.067
-      },
-      "center": [
-        46.2404,
-        31.067
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.643,
-        30.781,
-        46.876,
-        31.601
-      ],
-      "place": 8759,
-      "country": "IQ",
-      "localTrips": 2529989.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aki",
-      "name": "Al-Khalis",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.5202,
-        "lat": 33.8538
-      },
-      "center": [
-        44.5202,
-        33.8538
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.266,
-        33.557,
-        45.82,
-        35.187
-      ],
-      "place": 8760,
-      "country": "IQ",
-      "localTrips": 2636155.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "ahs",
-      "name": "Al-Hashimiya",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.6854,
-        "lat": 32.2968
-      },
-      "center": [
-        44.6854,
-        32.2968
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.95,
-        32.08,
-        45.178,
-        33.105
-      ],
-      "place": 8761,
-      "country": "IQ",
-      "localTrips": 3093338.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "afl",
-      "name": "Al-Falluja",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.7702,
-        "lat": 33.3596
-      },
-      "center": [
-        43.7702,
-        33.3596
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.492,
-        32.758,
-        44.182,
-        33.739
-      ],
-      "place": 8762,
-      "country": "IQ",
-      "localTrips": 1592901.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "azu",
-      "name": "Al-Zubair",
-      "kind": "zone",
-      "origin": {
-        "lon": 47.7119,
-        "lat": 30.3902
-      },
-      "center": [
-        47.7119,
-        30.3902
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.51,
-        29.085,
-        47.992,
-        30.764
-      ],
-      "place": 8763,
-      "country": "IQ",
-      "localTrips": 1237325.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aht",
-      "name": "Al-Shatra",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.169,
-        "lat": 31.4104
-      },
-      "center": [
-        46.169,
-        31.4104
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.906,
-        31.101,
-        46.626,
-        31.709
-      ],
-      "place": 8764,
-      "country": "IQ",
-      "localTrips": 1291358.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aqn",
-      "name": "Al-Qurna",
-      "kind": "zone",
-      "origin": {
-        "lon": 47.4325,
-        "lat": 31.0156
-      },
-      "center": [
-        47.4325,
-        31.0156
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        47.071,
-        30.573,
-        47.709,
-        31.307
-      ],
-      "place": 8765,
-      "country": "IQ",
-      "localTrips": 1139085.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "sqa",
-      "name": "Suq Al-Shoyokh",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.4714,
-        "lat": 30.887
-      },
-      "center": [
-        46.4714,
-        30.887
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.148,
-        30.513,
-        47.161,
-        31.162
-      ],
-      "place": 8766,
-      "country": "IQ",
-      "localTrips": 1060897.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "ahi",
-      "name": "Al-Hawiga",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.7806,
-        "lat": 35.3255
-      },
-      "center": [
-        43.7806,
-        35.3255
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.329,
-        34.957,
-        44.483,
-        35.875
-      ],
-      "place": 8768,
-      "country": "IQ",
-      "localTrips": 893112.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "tke",
-      "name": "Tilkaef",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.12,
-        "lat": 36.49
-      },
-      "center": [
-        43.12,
-        36.49
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.722,
-        36.373,
-        43.298,
-        36.788
-      ],
-      "place": 8769,
-      "country": "IQ",
-      "localTrips": 207046.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aqr",
-      "name": "Aqra",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.8691,
-        "lat": 36.7281
-      },
-      "center": [
-        43.8691,
-        36.7281
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.103,
-        35.794,
-        45.405,
-        37.341
-      ],
-      "place": 8770,
-      "country": "IQ",
-      "localTrips": 2973841.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "ard",
-      "name": "Al-Ramadi",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.3093,
-        "lat": 33.4203
-      },
-      "center": [
-        43.3093,
-        33.4203
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.075,
-        32.596,
-        43.837,
-        35.175
-      ],
-      "place": 8771,
-      "country": "IQ",
-      "localTrips": 2578006.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "cmm",
-      "name": "Chamchamal",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.8269,
-        "lat": 35.5353
-      },
-      "center": [
-        44.8269,
-        35.5353
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.562,
-        34.939,
-        45.459,
-        35.915
-      ],
-      "place": 8772,
-      "country": "IQ",
-      "localTrips": 243936.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "asi",
-      "name": "Al-Shirqat",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.2337,
-        "lat": 35.5178
-      },
-      "center": [
-        43.2337,
-        35.5178
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.829,
-        35.216,
-        43.521,
-        35.717
-      ],
-      "place": 8773,
-      "country": "IQ",
-      "localTrips": 580383.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "amh",
-      "name": "Al-Manathera",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.492,
-        "lat": 31.804
-      },
-      "center": [
-        44.492,
-        31.804
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.295,
-        31.578,
-        44.612,
-        31.966
-      ],
-      "place": 8775,
-      "country": "IQ",
-      "localTrips": 605328.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "akm",
-      "name": "Al-Kaim",
-      "kind": "zone",
-      "origin": {
-        "lon": 40.988,
-        "lat": 34.3926
-      },
-      "center": [
-        40.988,
-        34.3926
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        39.787,
-        33.734,
-        41.65,
-        35.079
-      ],
-      "place": 8776,
-      "country": "IQ",
-      "localTrips": 425942.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "hlb",
-      "name": "Halabcha",
-      "kind": "zone",
-      "origin": {
-        "lon": 45.9921,
-        "lat": 35.177
-      },
-      "center": [
-        45.9921,
-        35.177
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.661,
-        34.875,
-        46.37,
-        35.877
-      ],
-      "place": 8777,
-      "country": "IQ",
-      "localTrips": 569534.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "ahd",
-      "name": "Al-Hamdaniya",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.38,
-        "lat": 36.27
-      },
-      "center": [
-        43.38,
-        36.27
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.148,
-        35.946,
-        43.753,
-        36.419
-      ],
-      "place": 8779,
-      "country": "IQ",
-      "localTrips": 237198.0,
-      "realm": "iraq"
-    },
-    {
       "id": "kuw",
       "name": "Kuwait City",
       "origin": {
@@ -165339,6 +164284,1709 @@
       "country": "MA",
       "localTrips": 256288.0,
       "realm": "morocco"
+    },
+    {
+      "id": "bag",
+      "name": "Baghdad",
+      "origin": {
+        "lon": 44.41,
+        "lat": 33.325
+      },
+      "center": [
+        44.41,
+        33.325
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.822,
+        32.818,
+        46.03,
+        34.124
+      ],
+      "place": 9619,
+      "country": "IQ",
+      "localTrips": 27870942.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "mou",
+      "name": "Mosul",
+      "origin": {
+        "lon": 43.1276,
+        "lat": 36.3414
+      },
+      "center": [
+        43.1276,
+        36.3414
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.749,
+        34.917,
+        43.565,
+        36.591
+      ],
+      "place": 9620,
+      "country": "IQ",
+      "localTrips": 5619057.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "bas",
+      "name": "Basra",
+      "origin": {
+        "lon": 47.814,
+        "lat": 30.5101
+      },
+      "center": [
+        47.814,
+        30.5101
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        47.322,
+        29.809,
+        48.645,
+        31.019
+      ],
+      "place": 9621,
+      "country": "IQ",
+      "localTrips": 6752227.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "erb",
+      "name": "Erbil",
+      "origin": {
+        "lon": 44.0533,
+        "lat": 36.1834
+      },
+      "center": [
+        44.0533,
+        36.1834
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.298,
+        35.423,
+        44.348,
+        36.449
+      ],
+      "place": 9622,
+      "country": "IQ",
+      "localTrips": 4844021.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "alh",
+      "name": "Al Hillah",
+      "origin": {
+        "lon": 44.2413,
+        "lat": 32.547
+      },
+      "center": [
+        44.2413,
+        32.547
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.015,
+        32.107,
+        44.647,
+        32.673
+      ],
+      "place": 9623,
+      "country": "IQ",
+      "localTrips": 3735850.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aln",
+      "name": "Al-Najaf",
+      "origin": {
+        "lon": 44.3173,
+        "lat": 31.9952
+      },
+      "center": [
+        44.3173,
+        31.9952
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.877,
+        29.83,
+        44.79,
+        32.353
+      ],
+      "place": 9624,
+      "country": "IQ",
+      "localTrips": 4158693.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "kir",
+      "name": "Kirkuk",
+      "origin": {
+        "lon": 44.4309,
+        "lat": 35.4391
+      },
+      "center": [
+        44.4309,
+        35.4391
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.728,
+        34.668,
+        44.822,
+        35.928
+      ],
+      "place": 9625,
+      "country": "IQ",
+      "localTrips": 4054278.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "kal",
+      "name": "Karbala",
+      "origin": {
+        "lon": 44.0295,
+        "lat": 32.616
+      },
+      "center": [
+        44.0295,
+        32.616
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.17,
+        32.134,
+        44.289,
+        32.866
+      ],
+      "place": 9626,
+      "country": "IQ",
+      "localTrips": 3030495.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "duo",
+      "name": "Duhok",
+      "origin": {
+        "lon": 42.98,
+        "lat": 36.865
+      },
+      "center": [
+        42.98,
+        36.865
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.355,
+        36.686,
+        43.314,
+        37.138
+      ],
+      "place": 9627,
+      "country": "IQ",
+      "localTrips": 2091392.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "alw",
+      "name": "Al-Diwaniya",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.9224,
+        "lat": 31.9866
+      },
+      "center": [
+        44.9224,
+        31.9866
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.388,
+        31.276,
+        45.82,
+        32.437
+      ],
+      "place": 9628,
+      "country": "IQ",
+      "localTrips": 3460419.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "akx",
+      "name": "Al-Kut",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.8109,
+        "lat": 32.5297
+      },
+      "center": [
+        45.8109,
+        32.5297
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.51,
+        31.956,
+        46.62,
+        33.508
+      ],
+      "place": 9629,
+      "country": "IQ",
+      "localTrips": 3848624.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "akl",
+      "name": "Al-Kahla",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.1326,
+        "lat": 31.8489
+      },
+      "center": [
+        47.1326,
+        31.8489
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.3,
+        31.105,
+        47.888,
+        32.886
+      ],
+      "place": 9630,
+      "country": "IQ",
+      "localTrips": 3100181.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aly",
+      "name": "Al-Sulaymaniyah",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.3866,
+        "lat": 35.579
+      },
+      "center": [
+        45.3866,
+        35.579
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.616,
+        35.016,
+        45.918,
+        36.203
+      ],
+      "place": 9631,
+      "country": "IQ",
+      "localTrips": 3351698.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "bcj",
+      "name": "Balad",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.88,
+        "lat": 34.196
+      },
+      "center": [
+        43.88,
+        34.196
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.402,
+        33.628,
+        44.555,
+        35.386
+      ],
+      "place": 9632,
+      "country": "IQ",
+      "localTrips": 3075687.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "zak",
+      "name": "Zakho",
+      "kind": "zone",
+      "origin": {
+        "lon": 42.6972,
+        "lat": 37.1419
+      },
+      "center": [
+        42.6972,
+        37.1419
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.325,
+        36.996,
+        43.206,
+        37.399
+      ],
+      "place": 9633,
+      "country": "IQ",
+      "localTrips": 1002424.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "asm",
+      "name": "Al-Samawa",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.2686,
+        "lat": 31.3074
+      },
+      "center": [
+        45.2686,
+        31.3074
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.646,
+        29.04,
+        46.666,
+        31.773
+      ],
+      "place": 9634,
+      "country": "IQ",
+      "localTrips": 2537545.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "tlf",
+      "name": "Telafar",
+      "kind": "zone",
+      "origin": {
+        "lon": 42.4549,
+        "lat": 36.3765
+      },
+      "center": [
+        42.4549,
+        36.3765
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.928,
+        34.375,
+        42.919,
+        37.079
+      ],
+      "place": 9635,
+      "country": "IQ",
+      "localTrips": 1780669.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aas",
+      "name": "Al-Nasiriya",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.2404,
+        "lat": 31.067
+      },
+      "center": [
+        46.2404,
+        31.067
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.643,
+        30.781,
+        46.876,
+        31.601
+      ],
+      "place": 9636,
+      "country": "IQ",
+      "localTrips": 2528074.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aki",
+      "name": "Al-Khalis",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.5202,
+        "lat": 33.8538
+      },
+      "center": [
+        44.5202,
+        33.8538
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.266,
+        33.557,
+        45.82,
+        35.187
+      ],
+      "place": 9637,
+      "country": "IQ",
+      "localTrips": 2429773.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "ahs",
+      "name": "Al-Hashimiya",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.6854,
+        "lat": 32.2968
+      },
+      "center": [
+        44.6854,
+        32.2968
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.95,
+        32.08,
+        45.178,
+        33.105
+      ],
+      "place": 9638,
+      "country": "IQ",
+      "localTrips": 3038235.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aqr",
+      "name": "Aqra",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.8691,
+        "lat": 36.7281
+      },
+      "center": [
+        43.8691,
+        36.7281
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.103,
+        35.794,
+        45.405,
+        37.341
+      ],
+      "place": 9639,
+      "country": "IQ",
+      "localTrips": 2959602.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "ard",
+      "name": "Al-Ramadi",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.3093,
+        "lat": 33.4203
+      },
+      "center": [
+        43.3093,
+        33.4203
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.075,
+        32.596,
+        43.837,
+        35.175
+      ],
+      "place": 9640,
+      "country": "IQ",
+      "localTrips": 2572700.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "afl",
+      "name": "Al-Falluja",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.7702,
+        "lat": 33.3596
+      },
+      "center": [
+        43.7702,
+        33.3596
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.456,
+        32.667,
+        44.182,
+        33.739
+      ],
+      "place": 9641,
+      "country": "IQ",
+      "localTrips": 1635819.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "azu",
+      "name": "Al-Zubair",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.7119,
+        "lat": 30.3902
+      },
+      "center": [
+        47.7119,
+        30.3902
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.51,
+        29.085,
+        47.992,
+        30.764
+      ],
+      "place": 9642,
+      "country": "IQ",
+      "localTrips": 1100171.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "sqa",
+      "name": "Suq Al-Shoyokh",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.4714,
+        "lat": 30.887
+      },
+      "center": [
+        46.4714,
+        30.887
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.148,
+        30.513,
+        47.161,
+        31.162
+      ],
+      "place": 9643,
+      "country": "IQ",
+      "localTrips": 1057958.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "arf",
+      "name": "Al-Rifai",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.0755,
+        "lat": 31.8575
+      },
+      "center": [
+        46.0755,
+        31.8575
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.684,
+        31.33,
+        46.477,
+        32.022
+      ],
+      "place": 9644,
+      "country": "IQ",
+      "localTrips": 952008.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "ahi",
+      "name": "Al-Hawiga",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.7806,
+        "lat": 35.3255
+      },
+      "center": [
+        43.7806,
+        35.3255
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.329,
+        34.957,
+        44.483,
+        35.875
+      ],
+      "place": 9645,
+      "country": "IQ",
+      "localTrips": 836250.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "tke",
+      "name": "Tilkaef",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.12,
+        "lat": 36.49
+      },
+      "center": [
+        43.12,
+        36.49
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.722,
+        36.373,
+        43.298,
+        36.788
+      ],
+      "place": 9646,
+      "country": "IQ",
+      "localTrips": 206714.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "cmm",
+      "name": "Chamchamal",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.8269,
+        "lat": 35.5353
+      },
+      "center": [
+        44.8269,
+        35.5353
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.562,
+        34.939,
+        45.459,
+        35.915
+      ],
+      "place": 9647,
+      "country": "IQ",
+      "localTrips": 239025.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "asi",
+      "name": "Al-Shirqat",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.2337,
+        "lat": 35.5178
+      },
+      "center": [
+        43.2337,
+        35.5178
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.829,
+        35.216,
+        43.521,
+        35.717
+      ],
+      "place": 9648,
+      "country": "IQ",
+      "localTrips": 579074.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aqn",
+      "name": "Al-Qurna",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.4325,
+        "lat": 31.0156
+      },
+      "center": [
+        47.4325,
+        31.0156
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        47.071,
+        30.573,
+        47.709,
+        31.307
+      ],
+      "place": 9650,
+      "country": "IQ",
+      "localTrips": 1104650.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "toz",
+      "name": "Tooz Khurmato",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.6305,
+        "lat": 34.8978
+      },
+      "center": [
+        44.6305,
+        34.8978
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.294,
+        34.498,
+        44.968,
+        35.169
+      ],
+      "place": 9651,
+      "country": "IQ",
+      "localTrips": 387944.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "amh",
+      "name": "Al-Manathera",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.492,
+        "lat": 31.804
+      },
+      "center": [
+        44.492,
+        31.804
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.295,
+        31.578,
+        44.612,
+        31.966
+      ],
+      "place": 9652,
+      "country": "IQ",
+      "localTrips": 571263.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "akm",
+      "name": "Al-Kaim",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.988,
+        "lat": 34.3926
+      },
+      "center": [
+        40.988,
+        34.3926
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.787,
+        33.731,
+        41.655,
+        35.127
+      ],
+      "place": 9653,
+      "country": "IQ",
+      "localTrips": 426268.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "hlb",
+      "name": "Halabcha",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.9921,
+        "lat": 35.177
+      },
+      "center": [
+        45.9921,
+        35.177
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.661,
+        34.875,
+        46.37,
+        35.877
+      ],
+      "place": 9654,
+      "country": "IQ",
+      "localTrips": 567087.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aam",
+      "name": "Al-Amadiya",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.793,
+        "lat": 37.0274
+      },
+      "center": [
+        43.793,
+        37.0274
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.044,
+        36.801,
+        44.124,
+        37.378
+      ],
+      "place": 9655,
+      "country": "IQ",
+      "localTrips": 185204.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "ahd",
+      "name": "Al-Hamdaniya",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.38,
+        "lat": 36.27
+      },
+      "center": [
+        43.38,
+        36.27
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.148,
+        35.946,
+        43.753,
+        36.419
+      ],
+      "place": 9656,
+      "country": "IQ",
+      "localTrips": 237334.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "mel",
+      "name": "Melbourne",
+      "origin": {
+        "lon": 144.9583,
+        "lat": -37.8217
+      },
+      "center": [
+        144.9583,
+        -37.8217
+      ],
+      "zoom": 11.2,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        143.859,
+        -38.7,
+        149.942,
+        -36.817
+      ],
+      "place": 9657,
+      "country": "AU",
+      "localTrips": 15032504.0,
+      "realm": "australia"
+    },
+    {
+      "id": "syd",
+      "name": "Sydney",
+      "origin": {
+        "lon": 151.2115,
+        "lat": -33.8799
+      },
+      "center": [
+        151.2115,
+        -33.8799
+      ],
+      "zoom": 11.2,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        149.729,
+        -34.356,
+        151.652,
+        -32.861
+      ],
+      "place": 9658,
+      "country": "AU",
+      "localTrips": 15674696.0,
+      "realm": "australia"
+    },
+    {
+      "id": "bri",
+      "name": "Brisbane",
+      "origin": {
+        "lon": 153.0336,
+        "lat": -27.4631
+      },
+      "center": [
+        153.0336,
+        -27.4631
+      ],
+      "zoom": 11.2,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        151.921,
+        -27.996,
+        153.567,
+        -26.774
+      ],
+      "place": 9659,
+      "country": "AU",
+      "localTrips": 7438169.0,
+      "realm": "australia"
+    },
+    {
+      "id": "cer",
+      "name": "Newcastle (NSW)",
+      "kind": "zone",
+      "origin": {
+        "lon": 151.6186,
+        "lat": -32.9184
+      },
+      "center": [
+        151.6186,
+        -32.9184
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        148.789,
+        -33.222,
+        152.828,
+        -29.731
+      ],
+      "place": 9660,
+      "country": "AU",
+      "localTrips": 2436817.0,
+      "realm": "australia"
+    },
+    {
+      "id": "gol",
+      "name": "Gold Coast",
+      "kind": "zone",
+      "origin": {
+        "lon": 153.2981,
+        "lat": -27.8782
+      },
+      "center": [
+        153.2981,
+        -27.8782
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        151.344,
+        -29.446,
+        153.66,
+        -27.672
+      ],
+      "place": 9661,
+      "country": "AU",
+      "localTrips": 2632098.0,
+      "realm": "australia"
+    },
+    {
+      "id": "sun",
+      "name": "Sunshine Coast",
+      "kind": "zone",
+      "origin": {
+        "lon": 153.0744,
+        "lat": -26.7276
+      },
+      "center": [
+        153.0744,
+        -26.7276
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        149.076,
+        -28.033,
+        153.213,
+        -25.58
+      ],
+      "place": 9662,
+      "country": "AU",
+      "localTrips": 1452493.0,
+      "realm": "australia"
+    },
+    {
+      "id": "pom",
+      "name": "Port Macquarie-Hastings",
+      "kind": "zone",
+      "origin": {
+        "lon": 152.9171,
+        "lat": -31.4448
+      },
+      "center": [
+        152.9171,
+        -31.4448
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        150.457,
+        -31.747,
+        153.398,
+        -28.615
+      ],
+      "place": 9663,
+      "country": "AU",
+      "localTrips": 937729.0,
+      "realm": "australia"
+    },
+    {
+      "id": "lab",
+      "name": "Latrobe (Vic.)",
+      "kind": "zone",
+      "origin": {
+        "lon": 146.5192,
+        "lat": -38.1936
+      },
+      "center": [
+        146.5192,
+        -38.1936
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        145.582,
+        -39.155,
+        150.0,
+        -36.594
+      ],
+      "place": 9664,
+      "country": "AU",
+      "localTrips": 691465.0,
+      "realm": "australia"
+    },
+    {
+      "id": "frs",
+      "name": "Fraser Coast",
+      "kind": "zone",
+      "origin": {
+        "lon": 152.8547,
+        "lat": -25.2955
+      },
+      "center": [
+        152.8547,
+        -25.2955
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        150.349,
+        -26.115,
+        153.381,
+        -24.373
+      ],
+      "place": 9665,
+      "country": "AU",
+      "localTrips": 613325.0,
+      "realm": "australia"
+    },
+    {
+      "id": "tow",
+      "name": "Toowoomba",
+      "kind": "zone",
+      "origin": {
+        "lon": 151.9358,
+        "lat": -27.5986
+      },
+      "center": [
+        151.9358,
+        -27.5986
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        150.682,
+        -29.087,
+        152.778,
+        -26.434
+      ],
+      "place": 9666,
+      "country": "AU",
+      "localTrips": 633463.0,
+      "realm": "australia"
+    },
+    {
+      "id": "grs",
+      "name": "Greater Shepparton",
+      "kind": "zone",
+      "origin": {
+        "lon": 145.4082,
+        "lat": -36.3941
+      },
+      "center": [
+        145.4082,
+        -36.3941
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        143.265,
+        -37.294,
+        148.832,
+        -33.502
+      ],
+      "place": 9667,
+      "country": "AU",
+      "localTrips": 1496248.0,
+      "realm": "australia"
+    },
+    {
+      "id": "dbb",
+      "name": "Dubbo",
+      "kind": "zone",
+      "origin": {
+        "lon": 148.6444,
+        "lat": -32.2365
+      },
+      "center": [
+        148.6444,
+        -32.2365
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        147.275,
+        -34.926,
+        150.384,
+        -30.587
+      ],
+      "place": 9668,
+      "country": "AU",
+      "localTrips": 729202.0,
+      "realm": "australia"
+    },
+    {
+      "id": "grb",
+      "name": "Greater Bendigo",
+      "kind": "zone",
+      "origin": {
+        "lon": 144.2971,
+        "lat": -36.7633
+      },
+      "center": [
+        144.2971,
+        -36.7633
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        140.939,
+        -37.289,
+        144.877,
+        -33.962
+      ],
+      "place": 9669,
+      "country": "AU",
+      "localTrips": 641629.0,
+      "realm": "australia"
+    },
+    {
+      "id": "gte",
+      "name": "Geelong",
+      "kind": "zone",
+      "origin": {
+        "lon": 144.3329,
+        "lat": -38.1404
+      },
+      "center": [
+        144.3329,
+        -38.1404
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        140.938,
+        -38.877,
+        144.744,
+        -35.272
+      ],
+      "place": 9670,
+      "country": "AU",
+      "localTrips": 1849877.0,
+      "realm": "australia"
+    },
+    {
+      "id": "unn",
+      "name": "Canberra",
+      "kind": "zone",
+      "origin": {
+        "lon": 149.1348,
+        "lat": -35.2643
+      },
+      "center": [
+        149.1348,
+        -35.2643
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        148.178,
+        -37.524,
+        150.33,
+        -34.517
+      ],
+      "place": 9671,
+      "country": "AU",
+      "localTrips": 1819723.0,
+      "realm": "australia"
+    },
+    {
+      "id": "wox",
+      "name": "Wollongong",
+      "kind": "zone",
+      "origin": {
+        "lon": 150.9032,
+        "lat": -34.4187
+      },
+      "center": [
+        150.9032,
+        -34.4187
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        148.916,
+        -35.663,
+        151.088,
+        -33.87
+      ],
+      "place": 9672,
+      "country": "AU",
+      "localTrips": 1438765.0,
+      "realm": "australia"
+    },
+    {
+      "id": "tov",
+      "name": "Townsville",
+      "kind": "zone",
+      "origin": {
+        "lon": 146.8043,
+        "lat": -19.2463
+      },
+      "center": [
+        146.8043,
+        -19.2463
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        144.265,
+        -22.123,
+        147.684,
+        -18.295
+      ],
+      "place": 9673,
+      "country": "AU",
+      "localTrips": 666403.0,
+      "realm": "australia"
+    },
+    {
+      "id": "rop",
+      "name": "Rockhampton",
+      "kind": "zone",
+      "origin": {
+        "lon": 150.5453,
+        "lat": -23.3514
+      },
+      "center": [
+        150.5453,
+        -23.3514
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        149.3,
+        -24.811,
+        152.74,
+        -22.107
+      ],
+      "place": 9674,
+      "country": "AU",
+      "localTrips": 514915.0,
+      "realm": "australia"
+    },
+    {
+      "id": "ade",
+      "name": "Adelaide",
+      "kind": "zone",
+      "origin": {
+        "lon": 138.6107,
+        "lat": -34.9326
+      },
+      "center": [
+        138.6107,
+        -34.9326
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        138.071,
+        -35.684,
+        139.195,
+        -34.169
+      ],
+      "place": 9679,
+      "country": "AU",
+      "localTrips": 4259165.0,
+      "realm": "australia"
+    },
+    {
+      "id": "mtb",
+      "name": "Mount Barker",
+      "kind": "zone",
+      "origin": {
+        "lon": 138.8579,
+        "lat": -35.081
+      },
+      "center": [
+        138.8579,
+        -35.081
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        138.672,
+        -38.08,
+        140.996,
+        -34.546
+      ],
+      "place": 9680,
+      "country": "AU",
+      "localTrips": 339326.0,
+      "realm": "australia"
+    },
+    {
+      "id": "ppi",
+      "name": "Port Pirie",
+      "kind": "zone",
+      "origin": {
+        "lon": 137.9984,
+        "lat": -33.1951
+      },
+      "center": [
+        137.9984,
+        -33.1951
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        136.799,
+        -35.319,
+        140.988,
+        -32.924
+      ],
+      "place": 9681,
+      "country": "AU",
+      "localTrips": 275040.0,
+      "realm": "australia"
+    },
+    {
+      "id": "aht",
+      "name": "Al-Shatra",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.169,
+        "lat": 31.4104
+      },
+      "center": [
+        46.169,
+        31.4104
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.906,
+        31.101,
+        46.626,
+        31.709
+      ],
+      "place": 9683,
+      "country": "IQ",
+      "localTrips": 1278996.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "per",
+      "name": "Perth",
+      "origin": {
+        "lon": 115.8006,
+        "lat": -31.7113
+      },
+      "center": [
+        115.8006,
+        -31.7113
+      ],
+      "zoom": 11.2,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        114.97,
+        -32.835,
+        118.23,
+        -30.056
+      ],
+      "place": 9684,
+      "country": "AU",
+      "localTrips": 6437857.0,
+      "realm": "australia"
+    },
+    {
+      "id": "roc",
+      "name": "Bunbury",
+      "kind": "zone",
+      "origin": {
+        "lon": 115.3081,
+        "lat": -33.6629
+      },
+      "center": [
+        115.3081,
+        -33.6629
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        114.952,
+        -35.079,
+        118.011,
+        -32.426
+      ],
+      "place": 9685,
+      "country": "AU",
+      "localTrips": 589584.0,
+      "realm": "australia"
+    },
+    {
+      "id": "lnc",
+      "name": "Launceston",
+      "kind": "zone",
+      "origin": {
+        "lon": 147.1543,
+        "lat": -41.4471
+      },
+      "center": [
+        147.1543,
+        -41.4471
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        144.583,
+        -42.761,
+        148.384,
+        -40.37
+      ],
+      "place": 9686,
+      "country": "AU",
+      "localTrips": 734869.0,
+      "realm": "australia"
+    },
+    {
+      "id": "cln",
+      "name": "Clarence",
+      "kind": "zone",
+      "origin": {
+        "lon": 147.403,
+        "lat": -42.8782
+      },
+      "center": [
+        147.403,
+        -42.8782
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        144.886,
+        -43.662,
+        148.037,
+        -41.564
+      ],
+      "place": 9687,
+      "country": "AU",
+      "localTrips": 819131.0,
+      "realm": "australia"
+    },
+    {
+      "id": "cis",
+      "name": "Cairns",
+      "kind": "zone",
+      "origin": {
+        "lon": 145.7349,
+        "lat": -16.9127
+      },
+      "center": [
+        145.7349,
+        -16.9127
+      ],
+      "zoom": 10.5,
+      "utcOffset": 10,
+      "market": -1,
+      "box": [
+        144.722,
+        -18.597,
+        147.133,
+        -15.884
+      ],
+      "place": 9688,
+      "country": "AU",
+      "localTrips": 666675.0,
+      "realm": "australia"
+    },
+    {
+      "id": "daw",
+      "name": "Darwin",
+      "kind": "zone",
+      "origin": {
+        "lon": 130.8375,
+        "lat": -12.4563
+      },
+      "center": [
+        130.8375,
+        -12.4563
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        130.635,
+        -13.507,
+        131.416,
+        -12.125
+      ],
+      "place": 9689,
+      "country": "AU",
+      "localTrips": 404439.0,
+      "realm": "australia"
+    },
+    {
+      "id": "why",
+      "name": "Whyalla",
+      "kind": "zone",
+      "origin": {
+        "lon": 137.526,
+        "lat": -33.0308
+      },
+      "center": [
+        137.526,
+        -33.0308
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        137.257,
+        -33.344,
+        137.833,
+        -32.747
+      ],
+      "place": 9690,
+      "country": "AU",
+      "localTrips": 61812.0,
+      "realm": "australia"
     }
   ]
 }
