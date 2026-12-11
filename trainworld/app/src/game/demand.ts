@@ -398,21 +398,6 @@ export const demandWork = signal<WorkPart[] | null>(null);
 export const editHeld = signal<{ sentAt: number } | null>(null);
 /** T-3925: counts the edits' solves stopped part way by a newer network: the calculating bar starts again */
 export const solveRestarted = signal(0);
-/** before any unit has been measured, the time over which the unit in hand goes 63% of the way to 90%
- * of a unit, ms: it slows rather than stops, since a first unit can take 15 s (New York's real save) */
-const UNIT_MS = 4000;
-/** The share of stage `stage` done at `now`: units finished, and the unit in hand by the time it has
- * taken against the stage's mean (to 90% of it); null where the stage has no units. */
-export function workShare(parts: WorkPart[], stage: 0 | 1, now: number): number | null {
-  let done = 0, of = 0;
-  for (const p of parts) {
-    of += p.of[stage];
-    done += p.done[stage];
-    const t = now - p.at, mean = p.unitMs[stage];
-    if (p.busy && p.stage === stage) done += mean ? Math.min(0.9, t / mean) : 0.9 * (1 - Math.exp(-t / UNIT_MS));
-  }
-  return of > 0 ? Math.min(1, done / of) : null;
-}
 /** T-1904: how many zones the running solve covers (a load's, or an edit's whole solve), or 0 for
  * a solve of the zone in view alone (a rough solve, an edit's local solve): the status tag says
  * which, since a whole solve of a big game takes much longer */

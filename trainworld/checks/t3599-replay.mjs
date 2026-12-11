@@ -1,5 +1,6 @@
 // T-3599: replays the edits t3599-time-left.mjs recorded (artifacts/trainworld/t3599/<name>.json) against the
-// time-left estimate (app/src/game/editLeft.ts, smoothed by loadBarCore.ts `nextLeft`), with no browser: at each
+// time-left estimate (app/src/game/editLeft.ts, held as the tag holds it: one end set at the first figure and lowered only
+// by bounded ones, loadBarCore.ts `loadEnd`, T-6191), with no browser: at each
 // tenth of each wait, the estimate against the time really left (to the end of the "being recomputed" tag while
 // it shows, else to the final). For trying a change to the estimate without solving again. Each file starts from
 // the first-edit guesses, and each run from what the runs before it left, as in play (`noteEditSolve`).
@@ -8,11 +9,11 @@ import { readFileSync } from 'node:fs';
 import { join, isAbsolute } from 'node:path';
 import { ARTIFACTS, loadApp } from './lib.mjs';
 
-const { editLeft, editPrior, noteEditSolve, nextLeft, PACE_GUESS, TAIL_GUESS_MS, GAP_GUESS_MS } = await loadApp("export { editLeft, editPrior, noteEditSolve, PACE_GUESS, TAIL_GUESS_MS, GAP_GUESS_MS } from '@app/src/game/editLeft.ts'; export { nextLeft } from '@app/src/game/loadBarCore.ts';");
+const { editLeftOf, editPrior, noteEditSolve, loadEnd, PACE_GUESS, TAIL_GUESS_MS, GAP_GUESS_MS } = await loadApp("export { editLeftOf, editPrior, noteEditSolve, PACE_GUESS, TAIL_GUESS_MS, GAP_GUESS_MS } from '@app/src/game/editLeft.ts'; export { loadEnd } from '@app/src/game/loadBarCore.ts';");
 const files = process.argv.slice(2);
 if (!files.length) { console.log('usage: t3599-replay.mjs <name.json> ...'); process.exit(2); }
 const show = (ms) => (ms === null ? 'none' : ms < 60000 ? '<1 min' : `${Math.round(ms / 60000)} min`);
-let off = 0, total = 0, errSum = 0, errN = 0;
+let off = 0, total = 0, errSum = 0, errN = 0, rises = 0;
 for (const f of files) {
   const d = JSON.parse(readFileSync(isAbsolute(f) ? f : join(ARTIFACTS, 't3599', f), 'utf8'));
   Object.assign(editPrior, { pace: [...PACE_GUESS], tailMs: TAIL_GUESS_MS, gapMs: GAP_GUESS_MS });
@@ -23,8 +24,9 @@ for (const f of files) {
     const real = Math.max(r.finalMs, r.tagEndMs);
     console.log(`\n${f} ${r.spec}: ${r.what}; ${(real / 1000).toFixed(0)} s, ${n} workers, ${work.length} work messages; prior pace ${editPrior.pace.map((x) => x.toFixed(2)).join('/')}, tail ${(editPrior.tailMs / 1000).toFixed(1)} s, gap ${(editPrior.gapMs / 1000).toFixed(1)} s`);
     const REC = /being recomputed/;
-    const recEnd = (r.samples.filter((x) => REC.test(x.text ?? '')).at(-1)?.t ?? -250) + 250;
-    const shown = { all: null, view: null };
+    // (a recording from before the view's units has no `view` part)
+    const recEnd = work.some((w) => w.viewLeft) ? (r.samples.filter((x) => REC.test(x.text ?? '')).at(-1)?.t ?? -250) + 250 : 0;
+    const endAt = { all: null, view: null };
     let k = 0;
     const last = Array.from({ length: n }, () => null);
     const line = [];
@@ -32,11 +34,12 @@ for (const f of files) {
       while (k < work.length && work[k].at <= t) { last[work[k].i] = work[k]; k++; }
       const part = t < recEnd ? 'view' : 'all';
       const all = n > 0 && last.every((x) => x !== null);
-      const est = all ? editLeft(last, t, editPrior, part) : null;
-      const was = shown[part];
-      if (est !== null) shown[part] = { ms: nextLeft(was ? was.ms : null, est, was ? t - was.at : 0), at: t };
-      const s = shown[part];
-      line.push({ t, est, shown: s ? Math.max(0, s.ms - (t - s.at)) : null, part });
+      const e = all ? editLeftOf(last, t, editPrior, part) : null;
+      endAt[part] = loadEnd(endAt[part], { now: t, since: 0, model: e ? t + e.ms : null, units: e?.bounded ? e.ms : null });
+      const v = endAt[part] === null ? null : Math.max(0, endAt[part] - t);
+      const p = line.at(-1);
+      if (p && p.part === part && p.shown !== null && v !== null && p.shown > 250 && v > p.shown + 1000) rises++;
+      line.push({ t, est: e?.ms ?? null, shown: v, part });
     }
     for (let q = 0.1; q < 0.95; q += 0.1) {
       const at = q * real, x = line.findLast((y) => y.t <= at), left = (x?.part === 'view' ? recEnd : real) - at;
@@ -54,4 +57,4 @@ for (const f of files) {
     if (n && finals.every((x) => x !== null) && lastEnd !== null) noteEditSolve(finals, r.finalMs - lastEnd, localEnd !== undefined && wholeAt !== undefined && wholeAt > localEnd ? wholeAt - localEnd : null);
   }
 }
-console.log(`\n${off} of ${total} samples past 20% off by more than a third; mean error ${errN ? Math.round((100 * errSum) / errN) : 0}% where over 20 s were left`);
+console.log(`\n${off} of ${total} samples past 20% off by more than a third; mean error ${errN ? Math.round((100 * errSum) / errN) : 0}% where over 20 s were left; ${rises} rises of over 1 s before the count reached 0`);

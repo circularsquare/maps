@@ -76,7 +76,6 @@ import {
   zoneLoads,
 } from "../game/loading";
 import { clock } from "../game/clock";
-import { PERIODS } from "../game/periods";
 import { perfOff } from "../perfFlags";
 import { nearbyZones, zonesLoadForView } from "../game/zones";
 import { VIEW_SETTLE_MS } from "./demandLod";
@@ -93,7 +92,7 @@ import { awaitFirstState, onFirstState } from "./clockClient";
 import { CACHE_VERSION } from "./demandCache";
 import { DemandProgress, type LoadJob } from "./demandProgress";
 import { DemandQueries } from "./demandQueries";
-import { ROUNDS, HOLD_ROUND, isMarket, setSolveWaves } from "./demandLoadModel";
+import { ROUNDS, HOLD_ROUND, isMarket } from "./demandLoadModel";
 import {
   coresMax,
   coresPicked,
@@ -254,7 +253,6 @@ export class DemandClient {
     // T-2757: a restart put off until the player is away goes once the tab is hidden
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && this.memCtrl.restartWaits) this.memCtrl.memSoon(0); });
     addEventListener("pagehide", noteMem);
-    setSolveWaves(Math.ceil(PERIODS.length / n));
     // i18n-ignore: a stored name or a developer diagnostic
     if (new URLSearchParams(location.search).has("debug")) console.info(`demand workers: ${n} (threads ${navigator.hardwareConcurrency}, memory ${(navigator as { deviceMemory?: number }).deviceMemory ?? "not reported"})`);
     // (phones run 1 solving worker with a shared aux worker, T-4103: no split needed there)
@@ -492,11 +490,7 @@ export class DemandClient {
           const solving = demandSolving.peek();
           const aheadDone = s.ahead && (s.clusterRes?.get(s.ahead.key)?.published ?? -1) >= HOLD_ROUND ? new Set(s.ahead.cities) : null;
           const rest = s.cities.filter((id) => (solving?.has(id) ?? true) && !aheadDone?.has(id));
-          if (rest.length) {
-            this.pub.unsettled = new Set(rest);
-            // their bars start from their own solve's share (the card's load ended without them)
-            for (const id of this.pub.unsettled) this.bars.zonePlaces.delete(id);
-          }
+          if (rest.length) this.pub.unsettled = new Set(rest);
         }
         // the load in hand ends with the card: the other zones show their own bars (`zoneProgress`)
         this.bars.endJob();

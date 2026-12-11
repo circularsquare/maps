@@ -662,7 +662,6 @@ export class DemandClientSolve {
     // (T-1543: a worker's own result after the parts were shown changes nothing shown)
     if (!results || msg.summary[0] <= s.published) return;
     results[msg.period] = msg;
-    (s.roundFirstAt ??= [])[msg.summary[0]] ??= performance.now();
     (s.periodMs[msg.period] ??= [])[msg.summary[0]] = msg.ms;
     if (msg.setupMs) s.setupMs[i] = msg.setupMs;
     s.memBytes[i] = msg.memBytes;

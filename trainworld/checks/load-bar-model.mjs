@@ -1,68 +1,12 @@
-// T-2552 check: the load bar's model (app/src/game/loadBar.ts) on the timings of Anita's North America save (81 zones,
-// 2 solving workers; notes/T-2524.md): the solve stage's time left stays honest through every round, the last one's
-// quick converged period included, and a zone's own bar moves through its opening and the solve that covers it.
-// T-4264 (Anita, 11-25): a bar on a guess never shows past half; on a bounded share it runs from its place to the top,
-// never back.
+// The loading bars' model (app/src/game/loadBarCore.ts). T-6184, T-6191: every wait (the card, the solve after it, a zone,
+// the status tag's) has one stored end, set once and only counted down; T-4264 (Anita, 11-25): a bar on a guess never
+// shows past half; on a bounded share it runs from its place to the top, never back.
 //   node --experimental-strip-types trainworld/checks/load-bar-model.mjs
-import { barPlace, solveStage, zoneShare, FEW_MS, nextLeft, guessShown, GUESS_TOP, BAR_TOP, solveGuess, loadEnd, loadShare, loadPace, rememberPace, FIRST_PACE } from '../app/src/game/loadBarCore.ts';
+import { barPlace, guessShown, GUESS_TOP, BAR_TOP, loadEnd, loadShare, loadPace, rememberPace, FIRST_PACE, tickWait } from '../app/src/game/loadBarCore.ts';
 import { editLeftOf } from '../app/src/game/editLeft.ts';
 
 const results = [];
 const report = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); };
-
-// the import's whole solve (notes/T-2524.md), seconds: sent, each round's end, each period's landing per round
-const SENT = 54.1;
-const ROUND_AT = [109.4, 145.5, 172.4, 197.0];
-const LANDS = [
-  [83.8, 84.7, 95.3, 101.8, 109.4],
-  [121.4, 122.3, 132.6, 136.8, 145.5],
-  [154.7, 156.2, 166.8, 169.9, 172.3],
-  [172.9, 182.9, 188.2, 191.6, 197.0],
-];
-const PERIODS = 5, WAVES = 3, ROUNDS = 3, SETUP = 15000;
-
-/** the solve stage every 0.25 s from the solve's sending to its final, as the card would see it */
-function run(prior, later) {
-  const out = [];
-  let shown = null, at = null;
-  for (let t = SENT; t < ROUND_AT[ROUNDS]; t += 0.25) {
-    const published = ROUND_AT.findLastIndex((x) => x <= t);
-    const roundAt = ROUND_AT.filter((x) => x <= t).map((x) => x * 1000);
-    const r = published + 1;
-    const landed = LANDS[r].filter((x) => x <= t).length;
-    const firstLand = LANDS.map((l, i) => (i <= r && l[0] <= t ? l[0] * 1000 : undefined));
-    const st = solveStage(SENT * 1000, roundAt, published, landed, firstLand, ROUNDS, prior * 1000, later, t * 1000, PERIODS, WAVES, t >= LANDS[0][0] ? SETUP : 0);
-    shown = nextLeft(shown, st.left, at === null ? 0 : (t - at) * 1000);
-    at = t;
-    out.push({ t, share: st.share, left: shown, real: (ROUND_AT[ROUNDS] - t) * 1000 });
-  }
-  return out;
-}
-
-for (const [name, prior, later] of [['remembered (a reload)', 143, 0.6], ['modelled, half the real solve', 70, 0.5], ['modelled, twice the real solve', 290, 0.5]]) {
-  const r = run(prior, later);
-  // the card's bar with the solve as 70% of it after a 30% data stage: the round model is a guess, so half at most
-  const place = { best: 0 };
-  let top = 0;
-  for (const x of r) top = Math.max(top, barPlace(place, Math.min(0.99, 0.3 + 0.7 * x.share), null));
-  report(`${name}: the round model's bar stays at half or under`, top <= GUESS_TOP + 1e-9, `top ${(100 * top).toFixed(1)}%`);
-  // "A few seconds left" only in the last 15 s, and the time left never under a third of the real one past the first minute
-  const few = r.filter((x) => x.left < FEW_MS && x.real > 15000);
-  report(`${name}: "A few seconds left" only near the end`, few.length === 0, few.length ? `from ${few[0].t.toFixed(1)} s, ${(few[0].real / 1000).toFixed(0)} s still to go` : '');
-  const low = r.filter((x) => x.t > SENT + 60 && x.left < x.real / 3);
-  report(`${name}: time left at least a third of the real one after the first minute`, low.length === 0, low.length ? `${low.length} ticks, first at ${low[0].t.toFixed(1)} s: ${(low[0].left / 1000).toFixed(0)} s shown, ${(low[0].real / 1000).toFixed(0)} s real` : '');
-}
-
-// a zone loading outside the load in hand: its download, then its opening, then the solve covering it
-{
-  const dlMs = 3000, openMs = 2000, solveMs = 140000;
-  const a = zoneShare({ dlMs, dl: 1, openMs, open: 1, solveMs, solve: 0 });
-  const b = zoneShare({ dlMs, dl: 1, openMs, open: 1, solveMs, solve: 0.5 });
-  report('a zone in a solve: open is not nearly full', a < 0.1, a.toFixed(3));
-  report('a zone in a solve: moves with the solve', b > a + 0.4 && b < 0.99, b.toFixed(3));
-  const c = zoneShare({ dlMs, dl: 1, openMs, open: 1, solveMs: 0, solve: 0 });
-  report('a bare zone: full once open', c === 1, String(c));
-}
 
 // T-4264: a bounded share (the workers' units' time left, honest here) runs the bar from where the guess left it to the
 // top in step with the clock; a bound that lapses (a unit past its expected time) holds the bar, never back
@@ -127,26 +71,42 @@ for (const [name, prior, later] of [['remembered (a reload)', 143, 0.6], ['model
   report('a guess never past half', guessShown(0.999) <= GUESS_TOP && guessShown(5) <= GUESS_TOP, guessShown(0.999).toFixed(3));
 }
 
-// T-5826: units that don't bound the solve never lower the time left under the model's, nor raise the share over it
+// T-6191: every wait through `tickWait`: no figure, no end; a set end counts down with unbounded units never read and its bar
+// at half or under; bounded units then lower it and run the bar from its place to the top, never back; an event that adds
+// work (a held edit) raises it once, and it counts down after
 {
-  const model = { left: 60_000, share: 0.2 };
-  const un = solveGuess(model, { ms: 5000, bounded: false, proven: false, share: 0.6 });
-  report('unbounded units never lower the time left', un.left === 60_000 && un.share === 0.2 && !un.bounded, JSON.stringify(un));
-  const hi = solveGuess(model, { ms: 90_000, bounded: false, proven: false, share: 0.1 });
-  report('unbounded units raise the time left and lower the share', hi.left === 90_000 && hi.share === 0.1, JSON.stringify(hi));
-  const b = solveGuess(model, { ms: 5000, bounded: true, proven: true, share: 0.6 });
-  report('bounded units win outright', b.left === 5000 && b.share === 0.6 && b.bounded, JSON.stringify(b));
-  const none = solveGuess(model, null);
-  report('no units: the model', none.left === 60_000 && none.share === 0.2 && !none.bounded, JSON.stringify(none));
-  // a solve its units have bounded: a lapse and the tail after the last unit stay on their figure, never back to the model
-  let shown = null, at = 0, back = false;
-  for (const [t, u] of [[0, { ms: 20_000, bounded: true }], [10_000, { ms: 25_000, bounded: false }], [20_000, { ms: 1500, bounded: false }]]) {
-    const g = solveGuess(model, { ...u, proven: true, share: 0.5 });
-    shown = nextLeft(shown, g.left, t - at);
-    if (shown > 25_000) back = true;
-    at = t;
+  const w = { since: 0, best: 0 };
+  const none = tickWait(w, { now: 1000, model: null, units: null });
+  report('a wait with no figure: no end, bar empty, no time', w.end === undefined && none.shown === 0 && none.leftMs === null, JSON.stringify(none));
+  tickWait(w, { now: 2000, model: 122_000, units: null });
+  let rose = false, prevLeft = Infinity, prevShown = 0, back = false, top = 0;
+  // (the units here are unbounded and would say 5 s: never read)
+  for (let t = 3000; t < 60_000; t += 1000) {
+    const r = tickWait(w, { now: t, model: t + 5000, units: null });
+    if (r.leftMs > prevLeft + 1e-9) rose = true;
+    if (r.shown < prevShown - 1e-9) back = true;
+    prevLeft = r.leftMs; prevShown = r.shown; top = Math.max(top, r.shown);
   }
-  report('a bounded solve\'s lapse and tail never climb back to the model', !back && shown <= 1500, `shown ${shown}`);
+  report('a set wait counts down to its end, unbounded units unread', !rose && w.end === 122_000, `end ${w.end}`);
+  report('a set wait: its bar at half or under', top <= GUESS_TOP + 1e-9, top.toFixed(3));
+  const from = w.best;
+  let at90 = null;
+  for (let t = 60_000; t < 100_000; t += 1000) {
+    const r = tickWait(w, { now: t, model: null, units: 100_000 - t });
+    if (r.leftMs > prevLeft + 1e-9) rose = true;
+    if (r.shown < prevShown - 1e-9) back = true;
+    if (at90 === null && r.shown >= 0.9) at90 = t;
+    prevLeft = r.leftMs; prevShown = r.shown;
+  }
+  report('bounded units lower the end', w.end === 100_000 && !rose, `end ${w.end}`);
+  report('bounded units: the bar from its place to near the top, never back', from <= GUESS_TOP && prevShown >= 0.9 && prevShown <= BAR_TOP && !back, `from ${(100 * from).toFixed(0)}% to ${(100 * prevShown).toFixed(1)}%`);
+  // a held edit: the end rises once (as long again as the solve so far), then counts down
+  const h = { since: 0, best: 0 };
+  tickWait(h, { now: 0, model: 60_000, units: null });
+  tickWait(h, { now: 20_000, model: h.end + (h.end - 0), units: null, replace: true });
+  const raised = h.end;
+  const after = tickWait(h, { now: 30_000, model: 999_999, units: null });
+  report('a held edit raises the end once, then it counts down', raised === 120_000 && h.end === 120_000 && after.leftMs === 90_000, `end ${raised}, then ${h.end}`);
 }
 
 // T-6184: a load's one stored end: a set one counts down with unproven units never read, proven units only lower it, a spent

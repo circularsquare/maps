@@ -40,7 +40,7 @@ import type { ToDemand } from "./demandProtocol";
 import { dayFactor, dayResultOf, dayViews, summaryOnDay, unpackDays, type CorridorRail, type DayInput, type DayViews, type PackedDays } from "./demandSums";
 import { periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { localStep } from "./demandSteps";
-import { EARLY_ROUND, rememberSolve, ROUNDS } from "./demandLoadModel";
+import { EARLY_ROUND, ROUNDS } from "./demandLoadModel";
 import { everyPeriodOnce, mergeSums } from "./demandQueries";
 import type { DemandClient } from "./demandClient";
 import {
@@ -309,11 +309,6 @@ export class DemandClientPublish {
             this.h.levels.touchFine(now);
             this.h.levels.lodSoon();
           }
-        }
-        const t = this.h.bars.timeRest;
-        if (t?.version === s.version) {
-          this.h.bars.timeRest = undefined;
-          if (s.firstAt !== undefined) rememberSolve(Math.round(s.firstAt - s.sentAt), t.stops, t.finalMs, Math.round(s.refinedAt - s.sentAt));
         }
       }
       this.h.bars.progress();

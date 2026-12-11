@@ -238,8 +238,6 @@ export interface Solve {
   refinedAt?: number;
   /** T-793: when each round was published (the loading bar's pace) */
   roundAt?: number[];
-  /** T-793: when the first period of each round arrived */
-  roundFirstAt?: number[];
   /** T-324: when new or changed lines got the first estimate's figures early, and which */
   earlyAt?: number;
   earlyLines?: string[];

@@ -21,7 +21,7 @@ import type { DemandClient } from "./demandClient";
 import { fetchMarketDrives } from "../game/marketRule";
 import { bordersJson } from "../game/borderTable";
 import { periodsOfWorker } from "./demandPack";
-import { isMarket, marketItem, marketZone, ROUNDS, setSolveWaves, stopCount } from "./demandLoadModel";
+import { isMarket, marketItem, marketZone, ROUNDS, stopCount } from "./demandLoadModel";
 import {
   coresByRule,
   coresPicked,
@@ -579,7 +579,6 @@ export class DemandClientMemory {
     if (this.isReady.delete(old)) this.isReady.add(n);
     this.h.computeN = n;
     this.dealPeriods(n);
-    setSolveWaves(Math.ceil(PERIODS.length / n));
     this.periodsOf.forEach((periods, i) => { if (i < old || i === n) this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.marketsMsg(i) : {}), ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand); });
     for (let i = old; i < n; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
@@ -727,7 +726,6 @@ export class DemandClientMemory {
     // (T-2867: in a load, what only the stopped workers were still opening is now open everywhere)
     for (const [item, count] of this.h.packs.acks) if (count >= this.h.solvingHolders(item).length && !this.h.packs.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
     this.dealPeriods(n);
-    setSolveWaves(Math.ceil(PERIODS.length / n));
     this.periodsOf.forEach((periods, i) => this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.marketsMsg(i) : {}), ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand));
     this.h.queries.endQueries();
     this.refreshing = true;
