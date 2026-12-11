@@ -9,7 +9,7 @@ are under `trainworld/app/src/` unless they start with `trainworld/`. Nothing he
   state names the slot the open came *from* (`msg.slot = pending.from`). So `reloadIntoGame` reopens that slot.
 - **Model: the page's choice is stored once, as the address that opens it, until its open is answered.**
   - `clockSaves.ts` owns one value, `opening`: the address that opens this page's choice again. `ClockClient.start`
-    sets it; the first `loaded` or `openFailed` clears it.
+    sets it; the open's answer clears it (below, "The open's answer").
   - The pending load stays in storage exactly as long: the worker reads it without deleting it, and the page drops it
     when it clears `opening`.
 - **Invariant (I-retry):** while `opening` is set, reloading to it opens the same game the page was opening (the slot,
@@ -23,6 +23,18 @@ are under `trainworld/app/src/` unless they start with `trainworld/`. Nothing he
   - Keeping the pending past `loaded` (so a viewed network that runs out of memory later could also reopen) holds it
     for the whole view session; a second tab's open in that time would replace it, and Try again would open the
     other tab's game. Not done; see "Gaps".
+
+## The open's answer
+Every open the worker's init finishes ends in exactly one of three messages, and `openingDone` runs on each:
+- `loaded`: a slot, file, backup, view or new game whose load ran (clockMain.ts:801; new games through `newGame`).
+- `openFailed`: a load that failed and sent the page to the start menu (clock.worker.ts:320, :342, :374,
+  clockPanic.ts:317).
+- `snapshot` with `why: "start"` (clock.worker.ts:383, its only sender): the fall-through for an empty slot or an
+  empty new game on New York's clock (a `?next=new` New game, a first visit), which sends no `loaded` (found by the
+  Neon check, notes/T-6180-check.md). Without it `opening` and the pending would stay for the whole session, and a
+  later "Play without intercity trips" would start another empty game in place of the player's slot.
+- Not `state`: queued messages (`wholeState`, `anchor`) send states too, so a state is not proof the open ended.
+- `failed` (the init threw) clears nothing: the failure screen's Try again should open the same choice again.
 
 ## What `opening` is, per choice
 `againUrl(choice)` in clockSaves.ts, beside `pageWith` (one function, no table elsewhere):
@@ -45,7 +57,8 @@ are under `trainworld/app/src/` unless they start with `trainworld/`. Nothing he
   - `GameChoice` gets `url?: string` (the address it came from).
   - New module state `opening: { url: string | null; pending: boolean } | null`, with `openingFrom(choice)` (sets it
     from `againUrl(choice)`, pending = `!!choice.pending`) and `openingDone()` (clears it; when it was pending,
-    `dropPending()`). Skip both for `choice.fresh` (a check's page never touches storage, T-320).
+    `dropPending()`; returns that promise, and does nothing when already cleared). Skip both for `choice.fresh` (a
+    check's page never touches storage, T-320).
   - `reloadIntoGame`: work out the target inside `go`, at navigation time, not at the click (the tolerant path waits
     up to 10 s, and `loaded` may arrive meanwhile): `opening?.url` when set, else today's rule.
   - Fold: `reloadIntoGame`'s `hasSlot` and `canReloadIntoGame` repeat the same slot test (`st.at > 0 ||
@@ -53,8 +66,9 @@ are under `trainworld/app/src/` unless they start with `trainworld/`. Nothing he
     `reloadIntoGame` `.peek()`). Behaviour unchanged.
 - **workers/clockClient.ts**
   - `start`: `openingFrom(choice)` before anything posts.
-  - `receiveMessage`: `openingDone()` first thing in the `"loaded"` case (before its `from === "file"` error break)
-    and in the `"openFailed"` case.
+  - `receiveMessage`: `openingDone()` first thing in the `"loaded"` case (before its `from === "file"` error break),
+    in the `"snapshot"` case when `why === "start"`, and in the `"openFailed"` case, where `toStartMenu()` runs once
+    its promise settles (a navigation at once could cut the IndexedDB delete short).
 - **ui/StartMenu.tsx `choiceFromUrl`**: read `location.href` before the `history.replaceState`, and put it on every
   non-null choice it returns and on `nextNew.choice` as `url`.
 - **Not changed**: LoadingScreen.tsx (Try again and Back to start keep their calls), DemandStopped.tsx
@@ -74,9 +88,10 @@ are under `trainworld/app/src/` unless they start with `trainworld/`. Nothing he
   (file and backup picks), :353 (New game sheet); clockSaves.ts:174 `fileChoice`, :183 `backupChoice`;
   oomRetry.ts:43 `retryDiedLoad`. **Used:** main.ts:202, :225, :408, :1012-1016; clockClient.ts:432 `start`;
   loading.ts:124-126 (`waitKey`, `startGameWait`: structural, ignore `url`).
-- **`loaded` / `openFailed` answers:** handled clockClient.ts:1192, :1235. Sent: clockMain.ts:801,
-  clockSaveOpen.ts:486, :490, clock.worker.ts:320, :342, :346-347, :374, clockPanic.ts:317. The first one after
-  `start` is the open's answer; later ones (a side switch's "rebuilt") find `opening` already cleared.
+- **`loaded` / `openFailed` / `snapshot` answers:** handled clockClient.ts:1192, :1235, :1370. Sent: clockMain.ts:801,
+  clockSaveOpen.ts:486, :490, clock.worker.ts:320, :342, :346-347, :374, :383 (`why: "start"`), clockPanic.ts:317.
+  The first one after `start` is the open's answer; later ones (a side switch's "rebuilt", edit snapshots) find
+  `opening` already cleared.
 
 ## Deletes
 - `takePending` (saveFile.ts), replaced by `readPending` and `dropPending`.
@@ -97,7 +112,7 @@ Nothing per edit or preview. One IndexedDB delete per page open whose choice was
 
 ## Derived state
 - `opening` and the stored pending must end together: both cleared in `openingDone`, the only place either is
-  dropped on the page side.
+  dropped on the page side, on the open's one answer (`loaded`, `openFailed`, or the `"start"` snapshot).
 - A tab closed or killed mid-open leaves its pending in storage. Harmless: only a page whose address says `?load=`
   or `?next=new` reads it, and every such address comes from a write of a new pending or from this page's own Try
   again. The next pending written replaces it.
@@ -117,7 +132,8 @@ Nothing per edit or preview. One IndexedDB delete per page open whose choice was
     `loadGame`; a data file the page serves the worker through `serveDataFiles` is the likely one, since routes see
     it); open SB that way; wait for `.loading-screen`; click Try again (`.loading-screen .loading-actions button`,
     the first); release the hold;
-  - must show: view: `saveSlotsState.viewing` is "viewed" and `active` is not A; file: a new slot named "gap check"
+  - must show: view: `saveSlotsState.viewing?.name` is "viewed" (as the check's `slots` call reads it) and
+    `active` is not A; file: a new slot named "gap check"
     and `active` is not A; both: `readPending()` is null once loaded.
   - On master the view case must FAIL (reopens A); say so in the report with the line it printed.
   - If no hold after the read reproduces in 2 runs, stall the track script as part 2 does (`stallNow`; then the
@@ -137,12 +153,15 @@ Nothing per edit or preview. One IndexedDB delete per page open whose choice was
 - **Overlap with open trees:** none. t6179 (the hang itself) touches the load in the track model, not these files;
   t5900's diff against master is an old hotfix branch with no live edits to them.
 
-## Gaps, with owners
+## Gaps
 - A viewed network that runs out of memory *after* its network is in: "Play without intercity trips" still goes to
   the start menu (as today). Fixing it means keeping the pending for the whole view session; see the model's last
   point. Worth a task only if she meets it; the orchestrator can file it as an ack.
 - A tab that died while opening a file or view (iOS): `retryDiedLoad` still says "not in a slot yet" and shows the
   out of memory screen, although the pending is now still in storage. Rare; not filed unless she wants it.
+- A retried Community view opens without its like button: the share id rides the reload in sessionStorage
+  `tw.community.viewed`, which community.ts:89-96 removes as the first page starts, so the retry has no
+  `viewedShare`. The network itself is right. Small; listed with the other two, not filed.
 
 ## Estimate and builder
 - About 60-80 lines of app code plus about 50 of check. Similar finished runs: T-6178 (loading, 29/24 lines) 10 min,
@@ -152,6 +171,7 @@ Nothing per edit or preview. One IndexedDB delete per page open whose choice was
 
 VERDICT: simplest
 edit time ok
-derived state: `opening` and the stored pending, cleared together in `openingDone`
+derived state: `opening` and the stored pending, cleared together in `openingDone` on the open's one answer
 visible: Try again after a failed load opens the game that was loading (shared network, file, backup, slot); New game sheet games still go to the menu
-gaps: two, above (a view out of memory after its network is in; a died tab's file or view open)
+gaps: three, above (a view out of memory after its network is in; a died tab's file or view open; a retried view's like button)
+revised 12-11 after Neon's check (notes/T-6180-check.md): the "start" snapshot also ends the open; openFailed navigates after the drop; the check reads `viewing?.name`; the like-button gap listed
