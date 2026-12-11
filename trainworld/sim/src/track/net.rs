@@ -620,6 +620,10 @@ pub struct LineData {
     /// and bound to an exact hop and run (`track/vias.rs`). A rail line's alone, a hidden twin none. Forward-run
     /// waypoints saved in `LRW1`, return-run waypoints in `LRW2`.
     pub vias: Vec<super::vias::Via>,
+    /// T-5834: plane midpoints of auto-laid crossovers the player removed from this line; the placer never lays a
+    /// crossover for this line through one of these spots again (for an X-scissors, a spot vetoes both diagonals
+    /// sharing that midpoint if re-laid). A rail line's alone; saved in `LXD1`.
+    pub xo_drops: Vec<[f64; 2]>,
     /// Kept return run (`Network::line_back`), stored once in the line record so every change and undo goes through `Op::Line`.
     pub back: Option<RoutedBack>,
 }
@@ -642,7 +646,7 @@ impl LineData {
     pub fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
         let bare = |d: &LineData| {
-            let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], back: None, ..d.clone() };
+            let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None, ..d.clone() };
             if let Some(r) = b.bus.as_mut() {
                 r.only.clear();
             }
@@ -1207,6 +1211,8 @@ pub struct Network {
     pub line_runs: Vec<Runs>,
     /// T-4929: per line, its waypoints (`LineData::vias`).
     pub line_vias: Vec<Vec<super::vias::Via>>,
+    /// T-5834: per line, plane midpoints of removed auto-laid crossovers (`LineData::xo_drops`).
+    pub line_xo_drops: Vec<Vec<[f64; 2]>>,
     /// Read cache of the runs' one-way stops (`write_line_views`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
     /// Read cache of the runs' platform picks (`write_line_views`), read by `aimed_platform` and run matching.

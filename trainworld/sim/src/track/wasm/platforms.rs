@@ -687,19 +687,21 @@ impl TrackApi {
         if d.bus.is_some() || d.ferry.is_some() {
             return Err(PlatReach::NoRoute);
         }
+        let had_pre = !pre_ops.is_empty();
+        // Sketch `pre_ops` before `settle_edit` so waypoints on a rejoined piece validate against the post-`pre_ops` network.
+        let pre_inv = if had_pre {
+            self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
+        } else {
+            None
+        };
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
         let vias_ok = settle_edit(&self.w.net, id, &mut d, keep_kind);
         if kind == EditKind::Removal {
-            if vias_ok {
-                let pre_inv = if pre_ops.is_empty() {
-                    None
-                } else {
-                    self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
-                };
-                let ops = self.plan_removal_ops(id, d.clone());
-                if let Some(inv) = pre_inv {
-                    self.w.unsketch(inv);
-                }
+            let ops = if vias_ok { Some(self.plan_removal_ops(id, d.clone())) } else { None };
+            if let Some(inv) = pre_inv {
+                self.w.unsketch(inv);
+            }
+            if let Some(ops) = ops {
                 let d_routed = ops.iter().rev().find_map(|op| match op {
                     Op::Line { data: Some(ld), .. } => Some(ld.clone()),
                     _ => None,
@@ -715,8 +717,11 @@ impl TrackApi {
             let mut all = pre_ops;
             all.push(Op::Line { id, data: Some(unrouted(&self.w.net, &d)) });
             let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
-            let _ = self.run(op);
+            let _ = if had_pre { self.run_free(op, false) } else { self.run(op) };
             return Ok(0);
+        }
+        if let Some(inv) = pre_inv {
+            self.w.unsketch(inv);
         }
         if !vias_ok {
             return Err(PlatReach::NoRoute);

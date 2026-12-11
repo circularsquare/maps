@@ -2,11 +2,12 @@
 //!
 //! **The rule.** A line runs its cheapest full cycle (`Network::route_cycle`), and the crossovers laid for it are
 //! exactly the candidates proposed by `Network::propose_cycle`, each where the placer finds room nearest the spot the
-//! search priced; a candidate the placer refuses is disabled and the cycle searched again. No track's way changes: a
-//! train turns on one-way double track through a stub turn (`stubturn.rs`). The one obligation outside that ranking is
-//! Rule 1: at a Terminal terminus both legs of the arrival-side scissors, whether or not the cycle crosses them. A line
-//! keeps its own routed runs where they already join into one cycle, and otherwise (or when sent with no path) takes
-//! the cycle found once its crossovers are laid, so no run jumps tracks.
+//! search priced; a candidate the placer refuses is disabled and the cycle searched again. A spot the player removed
+//! from the line's proposals (`LineData::xo_drops`, T-5834) is never laid on for that line again. No track's way
+//! changes: a train turns on one-way double track through a stub turn (`stubturn.rs`). The one obligation outside that
+//! ranking is Rule 1: at a Terminal terminus both legs of the arrival-side scissors, whether or not the cycle crosses
+//! them (save a spot the player removed). A line keeps its own routed runs where they already join into one cycle, and
+//! otherwise (or when sent with no path) takes the cycle found once its crossovers are laid, so no run jumps tracks.
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
@@ -54,6 +55,39 @@ pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) 
 }
 
 impl TrackApi {
+    /// T-5834 (I-drop): whether any single in `singles` passes through a spot in line `l`'s `xo_drops`
+    /// (the spot projects inside the single's end-to-end segment and lies within `TRACK_PITCH_M / 2` of it).
+    fn on_dropped(&self, l: u32, singles: &[u32]) -> bool {
+        let net = &self.w.net;
+        let drops = net.line_xo_drops(l);
+        if drops.is_empty() {
+            return false;
+        }
+        let tol = TRACK_PITCH_M * 0.5;
+        singles.iter().any(|&e| {
+            if !net.edge_ok(e) || net.edge_recs[e as usize].n() == 0 {
+                return false;
+            }
+            let key = net.edge_recs[e as usize].recs()[0].key;
+            let (x0, y0, _) = net.track_pos_at(e, key, 0.0);
+            let (x1, y1, _) = net.track_pos_at(e, key, net.edge_len[e as usize]);
+            let (dx, dy) = (x1 - x0, y1 - y0);
+            let len2 = dx * dx + dy * dy;
+            if len2 <= 1e-12 {
+                return false;
+            }
+            drops.iter().any(|&[px, py]| {
+                let (rx, ry) = (px - x0, py - y0);
+                let t = (rx * dx + ry * dy) / len2;
+                if !(0.0..=1.0).contains(&t) {
+                    return false;
+                }
+                let (qx, qy) = (x0 + t * dx, y0 + t * dy);
+                (px - qx).hypot(py - qy) <= tol
+            })
+        })
+    }
+
     /// Unsketch and release everything `laid` gained since `mark`.
     fn unlay_to(&mut self, laid: &mut Laid, mark: [usize; 8]) {
         for inv in laid.sketched.drain(mark[1]..).rev().collect::<Vec<_>>() {
@@ -265,6 +299,12 @@ impl TrackApi {
             match self.lay_candidate(c, &p, built, out) {
                 // (not found on the cycle's path: searching again would offer it again every round)
                 Ok(_) if out.mark() == mark => cands.disabled.push(c),
+                // T-5834 (I-drop): never lay a crossover through a spot the player removed for this line;
+                // kept apart from `refused` so a dropped spot never turns into "No room for crossovers".
+                Ok(_) if self.on_dropped(inp.line_id(), &out.singles[mark[5]..]) => {
+                    self.unlay_to(out, mark);
+                    cands.disabled.push(c);
+                }
                 Ok(stop) => {
                     laid_for.extend(out.singles.get(mark[5]).map(|&s| (c, mark[5], s)));
                     let new = &out.singles[mark[5]..];
@@ -431,8 +471,13 @@ impl TrackApi {
             for facing in [false, true] {
                 let need = self.line_turns(l).into_iter().find(|n| n.station == need.station).unwrap_or(need);
                 if self.throat_crossover(&need, Some(facing)).is_none() {
+                    let mark = out.mark();
                     let start = self.arrival_start(&need);
-                    self.lay_turn(&need, start, facing, built, None, out);
+                    if self.lay_turn(&need, start, facing, built, None, out)
+                        && self.on_dropped(l, &out.singles[mark[5]..])
+                    {
+                        self.unlay_to(out, mark);
+                    }
                 }
             }
         }
@@ -464,6 +509,196 @@ impl TrackApi {
             }
         }
         out
+    }
+
+    /// Sketch removal of one blueprint crossover `xo` (clearing its links, restoring any turnback track ways /
+    /// station pin, and rejoining the three split halves into one piece where compatible), appending ops and inverses.
+    fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
+        let (n1, n2, mid, rec) = {
+            let net = &self.w.net;
+            let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
+            let mid = net.node_ports[n1 as usize].ends().iter().map(|&c| c >> 1).find(|&q| {
+                q != xo
+                    && net.edge_ok(q)
+                    && net.edge_tracks[q as usize] >= 2
+                    && ((net.edge_a[q as usize] == n1 && net.edge_b[q as usize] == n2)
+                        || (net.edge_a[q as usize] == n2 && net.edge_b[q as usize] == n1))
+            });
+            let end0 = net.edge_recs[xo as usize].recs()[0].end[0];
+            let rec = self.placed_turnbacks.get(&(xo, end0)).cloned();
+            (n1, n2, mid, rec)
+        };
+        let mut del_ops = vec![Op::DeleteEdge { id: xo }];
+        for n in [n1, n2] {
+            if self.w.net.node_ports[n as usize].n == 1 && self.w.net.platform_len(n) == 0 {
+                del_ops.push(Op::Node { id: n, data: None });
+            }
+        }
+        del_ops.extend(self.unlink_ops(&[xo]));
+        let Ok(inv1) = self.w.sketch(Op::Batch(del_ops.clone()), false) else { return };
+        sketched.push(inv1);
+        ops_out.extend(del_ops);
+        if let Some(rec) = rec {
+            let rh = self.w.net.right_hand;
+            let mid_ways = mid
+                .filter(|&m| self.w.net.edge_ok(m) && self.w.net.edge_tracks[m as usize] >= 3)
+                .map(|m| (m, self.w.net.edge_recs[m as usize].ways(rh)));
+            let mut restore_ops = vec![];
+            let mut done_edges = vec![];
+            for &(te, _, _, _) in &rec.buffer_ways {
+                if done_edges.contains(&te) || !self.w.net.edge_ok(te) {
+                    continue;
+                }
+                done_edges.push(te);
+                let Some(mut td) = self.w.net.edge_data(te) else { continue };
+                let n = td.tracks.n() as usize;
+                // Only restore if at least one recorded slot is still `way == 3` (never overwrite ways changed by hand).
+                let has_two_way = rec
+                    .buffer_ways
+                    .iter()
+                    .any(|&(e, tslot, _, _)| e == te && tslot < n && td.tracks.ways(rh).get(tslot).copied() == Some(3));
+                if !has_two_way {
+                    continue;
+                }
+                // T-5148: only count a way-3 slot as another crossover's stub if the middle piece's matching slot is
+                // not two-way (a track set two-way by hand runs through `mid` too).
+                let other_two_way = n >= 3
+                    && (0..n).any(|s| {
+                        td.tracks.ways(rh).get(s).copied() == Some(3)
+                            && !rec.buffer_ways.iter().any(|&(e, ts, _, _)| e == te && ts == s)
+                            && !mid_ways.as_ref().is_some_and(|&(m, ref mw)| {
+                                mid_slot_for(&self.w.net, te, s, m).and_then(|ms| mw.get(ms).copied()) == Some(3)
+                            })
+                    });
+                let mut changed = false;
+                for &(e, tslot, old_way, old_set) in &rec.buffer_ways {
+                    if e != te || tslot >= n {
+                        continue;
+                    }
+                    let is_two_way = td.tracks.ways(rh).get(tslot).copied() == Some(3);
+                    let is_frozen = n >= 3 && !other_two_way && !old_set && td.tracks.recs().get(tslot).is_some_and(|r| r.set);
+                    if is_two_way || is_frozen {
+                        if old_way == 0 {
+                            td.tracks.set_slot_way(tslot, 0, rh);
+                        } else if let Some(r) = td.tracks.recs_mut().get_mut(tslot) {
+                            r.way = old_way;
+                            r.set = old_set;
+                        }
+                        changed = true;
+                    }
+                }
+                if changed {
+                    restore_ops.push(Op::Edge { id: te, data: Some(td) });
+                }
+            }
+            if !restore_ops.is_empty() {
+                if let Ok(inv_r) = self.w.sketch(Op::Batch(restore_ops.clone()), false) {
+                    sketched.push(inv_r);
+                    ops_out.extend(restore_ops);
+                }
+            }
+            for &(st, ref old_at, buf_edge) in &rec.pinned_stations {
+                if self.w.net.node_ok(st)
+                    && self.w.net.is_station(st)
+                    && self.w.net.edge_ok(buf_edge)
+                    && !self.w.net.edge_recs[buf_edge as usize].own_ways()
+                {
+                    if let Some(mut sd) = self.w.net.station_data(st) {
+                        sd.at = old_at.clone();
+                        let st_op = Op::Station { node: st, data: Some(sd) };
+                        if let Ok(inv_s) = self.w.sketch(st_op.clone(), false) {
+                            sketched.push(inv_s);
+                            ops_out.push(st_op);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(mid_e) = mid {
+            if self.w.net.edge_ok(mid_e) {
+                let mid_len = self.w.net.edge_len[mid_e as usize];
+                if let Some((join_ops, _)) = self.w.unjoin_near(mid_e, mid_len * 0.5, mid_len * 0.5 + 0.01) {
+                    if let Ok(inv2) = self.w.sketch(Op::Batch(join_ops.clone()), false) {
+                        sketched.push(inv2);
+                        ops_out.extend(join_ops);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Sketch removal of any unused blueprint crossovers in `old_xos`, appending ops and inverses.
+    pub(super) fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
+        for &xo in old_xos {
+            if !self.is_blueprint_turnback(xo) || self.is_crossover_used(xo) {
+                continue;
+            }
+            self.drop_turnback_ops(xo, sketched, ops_out);
+        }
+    }
+}
+
+#[wasm_bindgen]
+impl TrackApi {
+    /// T-5834: proposed blueprint auto crossovers of rail line `line` that no other rail line uses,
+    /// so the player may click to remove them while editing stops.
+    pub fn droppable_crossovers(&self, line: u32) -> Vec<u32> {
+        let net = &self.w.net;
+        if !net.line_ok(line) || net.is_bus(line) || net.is_ferry(line) {
+            return vec![];
+        }
+        let mut mine: Vec<u32> = self.line_crossovers(line).into_iter().filter(|&xo| self.is_blueprint_turnback(xo)).collect();
+        if mine.is_empty() {
+            return mine;
+        }
+        for other in 0..net.line_count() as u32 {
+            if other == line || !net.line_ok(other) || net.is_bus(other) || net.is_ferry(other) {
+                continue;
+            }
+            let ox = self.line_crossovers(other);
+            mine.retain(|xo| !ox.contains(xo));
+            if mine.is_empty() {
+                break;
+            }
+        }
+        mine
+    }
+
+    /// T-5834: remove proposed blueprint auto crossover `xo` from rail line `line`, record its plane midpoint in
+    /// `line_xo_drops` so the game never lays a crossover through that spot for `line` again, and re-lay `line` as
+    /// a single undoable removal edit.
+    pub fn drop_auto_crossover(&mut self, line: u32, xo: u32) -> u32 {
+        self.issues.clear();
+        self.money_short = None;
+        if !self.droppable_crossovers(line).contains(&xo) {
+            return self.refuse(Issue::LinePath { line });
+        }
+        let spot = {
+            let net = &self.w.net;
+            let key = net.edge_recs[xo as usize].recs()[0].key;
+            let (x0, y0, _) = net.track_pos_at(xo, key, 0.0);
+            let (x1, y1, _) = net.track_pos_at(xo, key, net.edge_len[xo as usize]);
+            [quant((x0 + x1) * 0.5), quant((y0 + y1) * 0.5)]
+        };
+        let mut sketched = vec![];
+        let mut pre_ops = vec![];
+        self.drop_turnback_ops(xo, &mut sketched, &mut pre_ops);
+        // Read `d` while `pre_ops` are sketched so any waypoint on the rejoined host piece comes remapped.
+        let line_data = self.w.net.line_data(line);
+        for inv in sketched.into_iter().rev() {
+            self.w.unsketch(inv);
+        }
+        let Some(mut d) = line_data else {
+            return self.refuse(Issue::LinePath { line });
+        };
+        if pre_ops.is_empty() {
+            return self.refuse(Issue::LinePath { line });
+        }
+        d.xo_drops.push(spot);
+        match self.commit_line(line, d, pre_ops, EditKind::Removal, true) {
+            Ok(r) => r,
+            Err(_) => self.refuse(Issue::LinePath { line }),
+        }
     }
 }
 

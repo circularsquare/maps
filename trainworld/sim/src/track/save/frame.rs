@@ -82,6 +82,11 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
             *p = at_pt(*p);
         }
     }
+    for drops in &mut net.line_xo_drops {
+        for p in drops {
+            *p = at_pt(*p);
+        }
+    }
     for k in net.keeps.iter_mut().flatten() {
         (k.x, k.y) = at(k.x, k.y);
     }

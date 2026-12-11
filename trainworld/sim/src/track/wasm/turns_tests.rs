@@ -363,3 +363,104 @@ fn t5415_kadaka_and_bastioni() {
     assert!(no_two_way_double(&b));
     cheapest_over_candidates(&b, 0);
 }
+
+/// T-5834 (R63): dropping a proposed blueprint auto crossover removes it, records its spot on the line,
+/// prevents any auto crossover from being laid through that spot again (even on a later stop edit),
+/// and one `undo` restores the crossover and clears the recorded spot.
+#[test]
+fn t5834_a_dropped_crossover_is_not_laid_again() {
+    let (mut a, w, es) = double(true);
+    let l = 0;
+    add_line(&mut a, l, w, es);
+    let droppable = a.droppable_crossovers(l);
+    let xo_x = |a: &TrackApi, xo: u32| {
+        let net = &a.w.net;
+        let (na, nb) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
+        (net.node_x[na as usize] + net.node_x[nb as usize]) * 0.5
+    };
+    let e_xo = droppable.iter().copied().find(|&xo| xo_x(&a, xo) > 2000.0).expect("E turnback is droppable");
+    let orig_end0 = a.w.net.edge_recs[e_xo as usize].recs()[0].end[0];
+    let orig_x = xo_x(&a, e_xo);
+    let xo_mid = |a: &TrackApi, xo: u32| {
+        let net = &a.w.net;
+        let (na, nb) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
+        [(net.node_x[na as usize] + net.node_x[nb as usize]) * 0.5, (net.node_y[na as usize] + net.node_y[nb as usize]) * 0.5]
+    };
+    let no_single_near = |a: &TrackApi, spot: [f64; 2]| {
+        for s in singles(a) {
+            let m = xo_mid(a, s);
+            let dist = (m[0] - spot[0]).hypot(m[1] - spot[1]);
+            assert!(dist > 30.0, "single {s} at {m:?} was laid within {dist:.1} m of dropped spot {spot:?}");
+        }
+    };
+
+    assert_eq!(a.drop_auto_crossover(l, e_xo), 0, "{}", a.issues());
+    assert!(
+        !a.w.net.edge_ok(e_xo) || a.w.net.edge_recs[e_xo as usize].recs()[0].end[0] != orig_end0,
+        "dropped crossover single is gone"
+    );
+    assert_eq!(a.w.net.line_xo_drops(l).len(), 1, "spot recorded on line");
+    let spot = a.w.net.line_xo_drops(l)[0];
+    assert!((spot[0] - orig_x).abs() < 1.0, "stored spot matches dropped crossover x: {spot:?} vs {orig_x}");
+    no_single_near(&a, spot);
+
+    // One undo gives back the crossover and an empty drop list.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.w.net.edge_ok(e_xo), "undo brings back the crossover");
+    assert_eq!(a.w.net.edge_recs[e_xo as usize].recs()[0].end[0], orig_end0, "undo restores the same crossover");
+    assert!((xo_x(&a, e_xo) - orig_x).abs() < 1e-3, "undo restores crossover at original spot");
+    assert!(a.w.net.line_xo_drops(l).is_empty(), "undo clears the drop list");
+
+    // Drop again and re-set the same stops: no auto crossover is laid through the dropped spot.
+    assert_eq!(a.drop_auto_crossover(l, e_xo), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_xo_drops(l).len(), 1);
+    assert_eq!(a.set_stops(l, &[w, es]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_xo_drops(l).len(), 1, "stop edit keeps the dropped spot");
+    no_single_near(&a, a.w.net.line_xo_drops(l)[0]);
+}
+
+/// T-5834 (E28): dropping one leg of a Terminal's blueprint arrival-side scissors leaves the other leg standing,
+/// and a later stop edit leaves the dropped leg unlaid.
+#[test]
+fn t5834_a_terminal_scissors_leg_stays_dropped() {
+    let (mut a, w, es) = double(true);
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = 0;
+    add_line(&mut a, l, w, es);
+    let xo_x = |a: &TrackApi, xo: u32| {
+        let net = &a.w.net;
+        let (na, nb) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
+        (net.node_x[na as usize] + net.node_x[nb as usize]) * 0.5
+    };
+    let e_legs: Vec<u32> = a.droppable_crossovers(l).into_iter().filter(|&xo| xo_x(&a, xo) > 2000.0).collect();
+    assert_eq!(e_legs.len(), 2, "Terminal E has two blueprint scissors legs: {e_legs:?}");
+    let (drop_leg, keep_leg) = (e_legs[0], e_legs[1]);
+
+    assert_eq!(a.drop_auto_crossover(l, drop_leg), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_ok(drop_leg), "dropped leg is gone");
+    assert!(a.w.net.edge_ok(keep_leg), "other leg stays standing");
+    assert_eq!(a.w.net.line_xo_drops(l).len(), 1);
+
+    // Next stop edit leaves the dropped leg unlaid and the other leg standing.
+    assert_eq!(a.set_stops(l, &[w, es]), 0, "{}", a.issues());
+    assert!(a.w.net.edge_ok(keep_leg), "other leg still standing after stop edit");
+    let e_singles_after: Vec<u32> = singles(&a).into_iter().filter(|&xo| xo_x(&a, xo) > 2000.0).collect();
+    assert_eq!(e_singles_after, vec![keep_leg], "dropped leg stays unlaid: {e_singles_after:?}");
+}
+
+/// T-5834: a blueprint auto crossover used by another rail line is excluded from `droppable_crossovers`
+/// and `drop_auto_crossover` refuses it.
+#[test]
+fn t5834_a_crossover_another_line_uses_is_not_droppable() {
+    let (mut a, w, es) = double(true);
+    add_line(&mut a, 0, w, es);
+    let xos_before = a.droppable_crossovers(0);
+    assert!(!xos_before.is_empty(), "line 0 alone has droppable turnbacks");
+    let shared_xo = xos_before[0];
+
+    add_line(&mut a, 1, w, es);
+    assert!(!a.droppable_crossovers(0).contains(&shared_xo), "shared crossover is not droppable");
+    assert_ne!(a.drop_auto_crossover(0, shared_xo), 0, "dropping a shared crossover is refused");
+    assert!(a.w.net.edge_ok(shared_xo), "refused drop leaves crossover standing");
+    assert!(a.w.net.line_xo_drops(0).is_empty(), "refused drop records no spot");
+}

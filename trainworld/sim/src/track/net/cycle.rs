@@ -74,6 +74,11 @@ pub struct CycleInput {
 }
 
 impl CycleInput {
+    /// The line id this cycle search belongs to.
+    pub fn line_id(&self) -> u32 {
+        self.line
+    }
+
     /// Line `id` running `d`: each run's stops as its runs name them. Bus and ferry lines have no cycle.
     pub fn of(net: &Network, id: u32, d: &LineData, _routed: bool) -> Option<CycleInput> {
         if d.bus.is_some() || d.ferry.is_some() || d.runs[0].len() < 2 {

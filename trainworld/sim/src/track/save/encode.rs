@@ -1278,6 +1278,31 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             for i in ids { w.u(i as u64); }
         }
     }
+    // T-5834: after LKU1, per-line plane midpoints of player-removed auto crossovers (`LineData::xo_drops`):
+    // count, then per line its index, count, and points on the 1 mm grid as deltas from (0, 0).
+    let xo_drops: Vec<(usize, &[[f64; 2]])> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, &l)| net.line_bus[l as usize].is_none() && net.line_ferry[l as usize].is_none())
+        .filter_map(|(i, &l)| {
+            let pts = net.line_xo_drops(l);
+            (!pts.is_empty()).then_some((i, pts))
+        })
+        .collect();
+    if !xo_drops.is_empty() {
+        w.0.extend_from_slice(b"LXD1");
+        w.u(xo_drops.len() as u64);
+        for (i, pts) in xo_drops {
+            w.u(i as u64);
+            w.u(pts.len() as u64);
+            let (mut px, mut py) = (0.0, 0.0);
+            for &[x, y] in pts {
+                w.mm(x - px);
+                w.mm(y - py);
+                (px, py) = (x, y);
+            }
+        }
+    }
     w.0
 }
 

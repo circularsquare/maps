@@ -110,6 +110,7 @@ impl Network {
             line_exact: vec![],
             line_runs: vec![],
             line_vias: vec![],
+            line_xo_drops: vec![],
             line_ones: vec![],
             line_plats: vec![],
             load_table: LoadTable::default(),
@@ -509,6 +510,7 @@ impl Network {
         self.line_exact.push(false);
         self.line_runs.push([vec![], vec![]]);
         self.line_vias.push(vec![]);
+        self.line_xo_drops.push(vec![]);
         self.line_ones.push(vec![]);
         self.line_plats.push(vec![]);
         self.line_only.push(vec![]);
@@ -625,6 +627,7 @@ impl Network {
                 exact: self.line_exact[i],
                 runs: self.line_runs[i].clone(),
                 vias: self.line_vias[i].clone(),
+                xo_drops: self.line_xo_drops[i].clone(),
                 back: self.line_back[i].clone(),
                 only: self.line_only[i].clone(),
                 one_way: self.line_one_way[i],
@@ -636,6 +639,10 @@ impl Network {
                 fare_dist: self.line_fare_dist[i],
             }
         })
+    }
+    /// T-5834: plane midpoints of auto-laid crossovers the player removed from line `l`.
+    pub fn line_xo_drops(&self, l: u32) -> &[[f64; 2]] {
+        self.line_xo_drops.get(l as usize).map_or(&[], |v| &v[..])
     }
     /// The car's local street speed at a point of the plane, km/h (T-1577): open country's where no
     /// street grid covers it.

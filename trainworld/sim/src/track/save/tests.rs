@@ -18,7 +18,7 @@ fn sample() -> Vec<u8> {
     net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     let l = net.alloc_line();
     let path = vec![net.entry_for(e, 0)];
-    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None })).unwrap();
+    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None })).unwrap();
     encode(&net)
 }
 
@@ -216,7 +216,7 @@ fn stored_picks_read_back_and_a_later_code_is_unread() {
     let mut net = varied(FrameKind::Merc, true);
     let l = net.alloc_line();
     let path = vec![net.entry_for(0, 0), net.entry_for(1, 0)];
-    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None };
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None };
     net.set_line(l, Some(d)).unwrap();
     let none = encode(&net);
     net.load_table.lines.resize(l as usize + 1, Default::default());
@@ -1351,6 +1351,7 @@ fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
     d0.stops = vec![0, 1, 0];
     d0.weekend.share = 50;
     d0.vias = vec![Via { piece: e0, key: k0, s: 250.0, hop: (0, 1), hop_idx: 0, run: 0 }];
+    d0.xo_drops = vec![[quant((net.node_x[0] + net.node_x[1]) * 0.5), quant((net.node_y[0] + net.node_y[1]) * 0.5)]];
     net.set_line(0, Some(d0)).unwrap();
     net.load_table.lines.resize_with(1, Default::default);
     net.load_table.lines[0].ones = vec![(1, 0)];
@@ -1379,6 +1380,7 @@ fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
     bd.path = vec![];
     bd.bus = Some(br);
     bd.vias = vec![];
+    bd.xo_drops = vec![];
     net.set_line(bl, Some(bd)).unwrap();
 
     let orig_bytes = encode(&net);
@@ -1425,6 +1427,7 @@ fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
         assert_eq!(got.move_plan.nodes.len(), orig.move_plan.nodes.len(), "{label}: LMP1 nodes");
         assert_eq!(got.move_plan.edges.len(), orig.move_plan.edges.len(), "{label}: LMP1 edges");
         assert_eq!(got.line_vias[l0].len(), orig.line_vias[l0].len(), "{label}: LRW1 vias");
+        assert_eq!(got.line_xo_drops[l0].len(), orig.line_xo_drops[l0].len(), "{label}: LXD1 xo_drops");
         assert_eq!(got.stored_spread(0).len(), orig.stored_spread(0).len(), "{label}: LSS1 spread");
         let gb = got.line_bus[bl as usize].as_ref().unwrap();
         let ob = orig.line_bus[bl as usize].as_ref().unwrap();
@@ -1439,6 +1442,7 @@ fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
     let bb = back.line_bus[bl as usize].as_ref().unwrap();
     assert!((ob.exact[0][0] - bb.exact[0][0]).hypot(ob.exact[0][1] - bb.exact[0][1]) < 0.05, "LBE1 exact round-trip");
     assert!((orig.line_vias[l0][0].s - back.line_vias[l0][0].s).abs() < 0.2, "LRW1 via s round-trip");
+    assert!((orig.line_xo_drops[l0][0][0] - back.line_xo_drops[l0][0][0]).hypot(orig.line_xo_drops[l0][0][1] - back.line_xo_drops[l0][0][1]) < 0.05, "LXD1 xo_drops round-trip");
     // Suppress unused import if PlatformPlace was only checked via type
     let _ = PlatformPlace::Axis(false);
 }
@@ -2173,7 +2177,7 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
     let lap = cy.runs[0].clone();
     assert!(!a.w.net.turns_back(*lap.last().unwrap(), lap[0]), "tail-turning lap closes carrying straight on");
     let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(&lap)));
-    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([4, 2, 1]), auto: None, name: "B".into(), colour: 0, stops, path: lap, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None };
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([4, 2, 1]), auto: None, name: "B".into(), colour: 0, stops, path: lap, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], xo_drops: vec![], back: None };
     a.w.net.set_line(id, Some(d)).unwrap();
     a.w.reload();
     assert_eq!(a.w.net.line_loop(id), LoopKind::Balloon);
@@ -2618,4 +2622,35 @@ fn t5481_home_station_carried_by_split_join_and_relay() {
     }
     assert_eq!(a.w.net.station_data(east).unwrap().at, before_at, "undo restores End platforms");
     assert_eq!(a.save(), before_bytes, "undo restores exact bytes");
+}
+
+/// T-5834: `LineData::xo_drops` round-trips through `LXD1` on the 1 mm grid, and `convert_frame` moves the spots
+/// with the track.
+#[test]
+fn t5834_dropped_spots_round_trip() {
+    let mut net = decode(&convert_frame(&sample(), FrameKind::Merc).unwrap()).unwrap();
+    let mut d = net.line_data(0).unwrap();
+    let p0 = [quant(net.node_x[0] + 123.456), quant(net.node_y[0] - 45.678)];
+    let p1 = [quant(net.node_x[1] - 12.345), quant(net.node_y[1] + 67.891)];
+    d.xo_drops = vec![p0, p1];
+    net.set_line(0, Some(d)).unwrap();
+
+    let bytes = encode(&net);
+    assert!(bytes.windows(4).any(|w| w == b"LXD1"), "LXD1 block written");
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.line_xo_drops(0), &[p0, p1]);
+    assert_eq!(encode(&back), bytes);
+
+    // Frame conversion moves the spots with the track.
+    let lcc = convert_frame(&bytes, FrameKind::Lcc).unwrap();
+    let (n_lcc, u_lcc) = decode_read(&lcc).unwrap();
+    assert_eq!(u_lcc, 0);
+    assert_eq!(n_lcc.line_xo_drops(0).len(), 2);
+    let back_merc = convert_frame(&lcc, FrameKind::Merc).unwrap();
+    let (n_merc, u_merc) = decode_read(&back_merc).unwrap();
+    assert_eq!(u_merc, 0);
+    for (a, b) in [p0, p1].iter().zip(n_merc.line_xo_drops(0)) {
+        assert!((a[0] - b[0]).hypot(a[1] - b[1]) < 0.05, "converted spot round-trips: {a:?} vs {b:?}");
+    }
 }

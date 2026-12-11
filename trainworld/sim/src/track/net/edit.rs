@@ -411,6 +411,7 @@ impl Network {
                 self.line_exact[i] = is_exact;
                 self.line_runs[i] = if is_rail { d.runs } else { [vec![], vec![]] };
                 self.line_vias[i] = if !is_rail { vec![] } else { d.vias };
+                self.line_xo_drops[i] = if !is_rail { vec![] } else { d.xo_drops };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]
                 } else if d.bus.is_some() {
@@ -458,6 +459,7 @@ impl Network {
                 self.line_exact[i] = false;
                 self.line_runs[i] = [vec![], vec![]];
                 self.line_vias[i].clear();
+                self.line_xo_drops[i].clear();
                 self.line_ones[i].clear();
                 self.line_plats[i].clear();
                 self.line_only[i].clear();
