@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 632e99da-0d2b-44cb-b48c-d42807d3102f, name trainworld orchestrator 22 (was "standby: trainworld B"), account 1, since 2026-12-10 22:34
-Updated: 2026-12-11 02:35
+Orchestrator: session 8b13b35c-2a5d-433f-8464-48f309e1d61b, name trainworld orchestrator 2 (was "standby: trainworld A"), account 1, since 2026-12-11 02:10
+Updated: 2026-12-11 02:10
 
 ## Next (what is true now; rewritten in place, history is in git)
 Running, one line per worker (stage), 02:15 (she is asleep; overnight plan below):
