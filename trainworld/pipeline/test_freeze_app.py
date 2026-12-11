@@ -123,18 +123,27 @@ class FreezeAppTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_tree(root)
+            cache = simbin.sim_cache_dir(root)
             top, sim = simbin.freeze_sim(root)
             try:
-                self.assertEqual(sorted(p.name for p in top.iterdir()), ["app", "checks", "data", "pipeline", "sim"])
+                self.assertEqual(top.parent, cache)
+                self.assertNotIn(root.resolve(), top.resolve().parents)  # outside root and data/ (no junction loop)
+                self.assertEqual(sorted(p.name for p in top.iterdir() if not p.name.startswith(".")),
+                                 ["app", "checks", "data", "pipeline", "sim"])
                 self.assertFalse((sim / "target").exists())
                 self.assertEqual([p.name for p in top.iterdir() if simbin._is_link(p)], ["app", "checks", "data", "pipeline"])
                 self.assertTrue((top / "app" / "node_modules" / "keep.txt").exists())
                 (root / "tools").mkdir()  # a folder added after the freeze is no matter to the drop
             finally:
                 simbin.drop_frozen_sim(top)
-            self.assertFalse(top.exists())
-            for p in ["app/node_modules/keep.txt", "app/vite.config.ts", "data/packs/keep.bin", "checks/x.mjs", "sim/Cargo.toml"]:
-                self.assertTrue((root / p).exists(), p)
+            try:
+                self.assertTrue(top.exists())  # T-6175: cached for reuse after the lease is released
+                simbin.drop_linked(top)
+                self.assertFalse(top.exists())
+                for p in ["app/node_modules/keep.txt", "app/vite.config.ts", "data/packs/keep.bin", "checks/x.mjs", "sim/Cargo.toml"]:
+                    self.assertTrue((root / p).exists(), p)
+            finally:
+                simbin.drop_linked(cache)
 
     def test_unresolved_import_stops_the_step(self):
         with tempfile.TemporaryDirectory() as tmp:

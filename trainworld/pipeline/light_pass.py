@@ -203,25 +203,12 @@ class Run:
               f"{len(new)} with a FAIL the baseline lacks ({self.logs / 'gate-new-fails.txt'})", flush=True)
 
     def everyday_exe(self):
+        import simbin
         sim = Path(os.environ.get("TW_SIM_DIR") or SIM)
-        e = {"CARGO_BUILD_JOBS": str(self.jobs),
-             "PATH": os.path.join(os.path.expanduser("~"), ".cargo", "bin") + os.pathsep + os.environ.get("PATH", "")}
-        cargo = shutil.which("cargo", path=e["PATH"])
-        p = subprocess.run([cargo, "test", "--release", "--features", "demand", "--lib", "--no-run", "--message-format", "json",
-                            "--manifest-path", str(sim / "Cargo.toml")], env=dict(os.environ, **e),
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
-        exe = None
-        for ln in p.stdout.splitlines():
-            if ln.startswith("{"):
-                m = json.loads(ln)
-                if m.get("reason") == "compiler-artifact" and m.get("executable") and m.get("profile", {}).get("test"):
-                    exe = m["executable"]
+        exe, _ = simbin.build_everyday(TW, sim=sim, jobs=self.jobs, log=self.logs / "everyday-test.log")
         if not exe:
             print("  the rates test did not build; each gate process builds it", flush=True)
-            return None
-        out = self.logs / f"everyday{Path(exe).suffix}"
-        shutil.copy2(exe, out)
-        return out
+        return exe
 
     def load(self):
         self.step("load", [*self.tw("t2213_packs_load"), self.logs / "packs_load_after.json",

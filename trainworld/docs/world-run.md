@@ -71,9 +71,12 @@ waits, under the `osm-open` lock, until its node index (up to 6 GB) fits under W
 which run with no build, take all N. `--port` its own Vite
 for the browser check (default 6360); a run stops at its start, and before each gate, when
 something already answers on that port (T-1079, T-1986). Unless `TW_SIM_DIR` is already set, a run (and every
-`tools/rebuildq.py` job) freezes `sim/` into a temp copy with `data` and `app` junctions at its start, waiting out any
-`landing.lock` merge first, so landings mid-run neither recompile nor break steps in flight (T-5050; removed when the run
-ends). Set `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR` to point at a specific copy instead (`docs/adding-a-city-by-hand.md` 4);
+`tools/rebuildq.py` job) freezes `sim/` into a content-keyed cache outside `trainworld/`
+(`%TEMP%/tw-sim-cache/<tree-id>/<key>`, keyed on the staged `sim/` copy and files its `.rs` sources include via
+`include_str!`/`include_bytes!`) with its own `target/` and junctions to every other folder of `trainworld/`,
+waiting out any `landing.lock` merge first, so landings mid-run neither recompile nor break steps in flight, and
+jobs with the same key reuse the frozen copy and its compiled binaries (T-5050, T-6175; keeps `SIM_CACHE_KEEP = 2`
+old keys and deletes older unused ones). Set `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR` to point at a specific copy instead (`docs/adding-a-city-by-hand.md` 4);
 the run prints, and reports as a note, every file where an external copy is not HEAD's `sim/`, saying which match the
 tree (a change not yet committed). Run it in the background and wait once for the process.
 
@@ -203,10 +206,11 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   its pack, `built_sha` and `built_on` (T-5931), so after a relax, threshold change or gate fix, `run --rows` re-gates
   that pack without rebuilding or downloading; it rebuilds only when its pack is missing, `built_sha` is missing, its
   build inputs changed, or `--rebuild` is given.
-- **Gate**: the rates test the gate runs (`every_pack_everyday`) is built once at
-  the run's start from the sim the gate reads (`TW_SIM_DIR`, else the tree's sim/) and copied to
-  `data/work/world_run/everyday-<batch>.exe`, so a change to sim/ mid-run recompiles nothing
-  (T-931; if it does not build, each gate builds it as before). The rest are registered with their market packs (`register.py
+- **Gate**: the rates test the gate runs (`every_pack_everyday`) is built once per `sim/` (and included-file) content
+  hash at the run's start from the sim the gate reads (`TW_SIM_DIR`, else the tree's sim/) into its cargo target dir as
+  `tw-everyday-<key>.exe` (`simbin.build_everyday`, under `sim-build-<key>`), so a change to `sim/` mid-run
+  recompiles nothing and later jobs with the same key reuse the cached binary without invoking cargo
+  (T-931, T-6175; if it does not build, each gate builds it as before). The rest are registered with their market packs (`register.py
   --market`; the browser check needs them; only the rows within reach of the new packs are
   worked out again, T-929, and only the joint and everyday files with pairs from the new packs
   read, T-1976), a snapshot of every registered pack taken first, and

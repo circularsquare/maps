@@ -5,6 +5,8 @@ that tree. TW_SIM_DIR names a copy of sim/ to build from while the tree's own is
 TW_CARGO_TARGET_DIR a target of its own so the shared binaries are not overwritten.
 """
 import contextlib
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -12,8 +14,15 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
+
+SIM_CACHE_KEEP = 2  # old content-keyed frozen sim copies kept alongside the current one (T-6175)
+_SIM_INCLUDE = re.compile(r"""include_(?:str|bytes)!\(\s*"([^"]+)"\s*\)""")
+_LEASES = {}  # resolved cache entry Path -> [(fd, lease_path), ...]
+_LEASE_GUARD = threading.Lock()
+_LEASE_SEQ = 0
 
 # T-5050: cargo/rustc compile or manifest errors (never a compiled binary's own runtime panic or exit)
 _COMPILE_ERR = re.compile(
@@ -30,12 +39,17 @@ def compile_error(text):
     return m.group(0).strip() if m else None
 
 
-def _wait_landing(root, say=None):
-    """Wait while a landing is merging in `root` (data/work/landing.lock), so sim/ is not copied mid-merge."""
+def _shared_lock():
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
     import shared_lock
+    return shared_lock
+
+
+def _wait_landing(root, say=None):
+    """Wait while a landing is merging in `root` (data/work/landing.lock), so sim/ is not copied mid-merge."""
+    shared_lock = _shared_lock()
     lock = Path(root) / "data/work/landing.lock"
     said = False
     while shared_lock.lock_file_live(lock):
@@ -89,24 +103,209 @@ def drop_linked(top):
     shutil.rmtree(top, ignore_errors=True)
 
 
-def freeze_sim(root, say=None):
-    """T-5050: copy `root/sim` (without target/ and pkg/) into a temp folder with every other folder of
-    `root` linked beside it, so a data run builds from the sim it started with even if landings change or
-    break the main tree's sim/ mid-run. Returns (top, sim_dir), or (None, None) when root has no
-    sim/Cargo.toml."""
-    root = Path(root).resolve()
-    src = root / "sim"
-    if not (src / "Cargo.toml").exists():
-        return None, None
-    _wait_landing(root, say=say)
-    top = Path(tempfile.mkdtemp(prefix="tw-frozen-sim-"))
+def sim_hash(sim_dir):
+    """T-6175: content hash of `sim_dir` (excluding target/ and pkg/) and any external files its .rs sources
+    include via include_str!/include_bytes!, so a frozen copy and its compiled rates test are reused across
+    jobs until sim/ or an included file changes."""
+    sim_dir = Path(sim_dir).resolve()
+    h = hashlib.sha256()
+    ext = {}
+    for top, dirs, files in os.walk(sim_dir):
+        dirs[:] = sorted(d for d in dirs if d not in ("target", "pkg"))
+        for f in sorted(files):
+            if f in ("target", "pkg"):
+                continue
+            p = Path(top) / f
+            rel = p.relative_to(sim_dir).as_posix()
+            data = p.read_bytes()
+            h.update(b"F\0" + rel.encode("utf-8") + b"\0" + str(len(data)).encode() + b"\0" + data + b"\0")
+            if p.suffix == ".rs":
+                for ref in _SIM_INCLUDE.findall(data.decode("utf-8", errors="ignore")):
+                    cand = Path(os.path.normpath(p.parent / ref))
+                    try:
+                        cand.relative_to(sim_dir)
+                    except ValueError:
+                        if cand.is_file():
+                            try:
+                                erel = os.path.relpath(cand, sim_dir.parent).replace(os.sep, "/")
+                            except ValueError:
+                                erel = str(cand)
+                            ext[erel] = cand
+    for erel in sorted(ext):
+        data = ext[erel].read_bytes()
+        h.update(b"E\0" + erel.encode("utf-8") + b"\0" + str(len(data)).encode() + b"\0" + data + b"\0")
+    return h.hexdigest()[:16]
+
+
+def _acquire_lease(cache_dir, key, entry):
+    global _LEASE_SEQ
+    sl = _shared_lock()
+    with _LEASE_GUARD:
+        _LEASE_SEQ += 1
+        seq = _LEASE_SEQ
+    path = Path(cache_dir) / f".use-{key}-{os.getpid()}-{seq}.lock"
+    fd = os.open(str(path), os.O_RDWR | os.O_CREAT)
+    if not sl._try(fd):
+        os.close(fd)
+        raise OSError(f"could not lease sim cache entry {key}")
+    with _LEASE_GUARD:
+        _LEASES.setdefault(Path(entry).resolve(), []).append((fd, path))
+
+
+def _release_lease(entry):
+    sl = _shared_lock()
+    key = Path(entry).resolve()
+    with _LEASE_GUARD:
+        stack = _LEASES.get(key)
+        item = stack.pop() if stack else None
+        if stack is not None and not stack:
+            _LEASES.pop(key, None)
+    if item is None:
+        return False
+    fd, path = item
     try:
-        shutil.copytree(src, top / "sim", ignore=shutil.ignore_patterns("target", "pkg"))
-        link_into(root, top, beside(root, "sim"))
+        sl._free(fd)
+    except OSError:
+        pass
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+    return True
+
+
+def _key_in_use(cache_dir, key, root):
+    sl = _shared_lock()
+    if sl.is_held(f"sim-build-{key}", root=root):
+        return True
+    for p in Path(cache_dir).glob(f".use-{key}-*.lock"):
+        try:
+            fd = os.open(str(p), os.O_RDWR)
+        except FileNotFoundError:
+            continue
+        except PermissionError:
+            return True
+        except OSError:
+            continue
+        try:
+            if not sl._try(fd):
+                return True
+            sl._free(fd)
+        finally:
+            os.close(fd)
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return False
+
+
+def _prune_sim_cache(cache_dir, keep_key, root, keep_old=SIM_CACHE_KEEP):
+    sl = _shared_lock()
+    cache_dir = Path(cache_dir)
+    if not cache_dir.is_dir():
+        return
+    old = []
+    for d in cache_dir.iterdir():
+        if not d.is_dir():
+            continue
+        if d.name.startswith(".stage-"):
+            pid_s = d.name.rsplit("-", 1)[-1]
+            if pid_s.isdigit() and int(pid_s) != os.getpid() and not sl.pid_alive(int(pid_s)):
+                drop_linked(d)
+            continue
+        if d.name.startswith(".") or d.name == keep_key:
+            continue
+        ready = d / ".ready"
+        try:
+            mt = ready.stat().st_mtime if ready.is_file() else 0.0
+        except OSError:
+            mt = 0.0
+        old.append((mt, d))
+    old.sort(key=lambda item: item[0], reverse=True)
+    for _, d in old[keep_old:]:
+        if not _key_in_use(cache_dir, d.name, root):
+            drop_linked(d)
+
+
+def sim_cache_dir(root):
+    """T-6175: content-keyed frozen sim cache outside `root` (and outside `data/`), so junctions back to
+    `root/data` never create a directory loop or enter nightly backups."""
+    tag = hashlib.sha256(str(Path(root).resolve()).lower().encode("utf-8")).hexdigest()[:12]
+    return Path(tempfile.gettempdir()) / "tw-sim-cache" / tag
+
+
+def _stage_sim(root, cache_dir, say=None):
+    """Copy `root/sim` into a private stage dir outside `root` with `root`'s other folders linked beside it,
+    retrying if `landing.lock` appears mid-copy, and return `(stage, sim_hash(stage / 'sim'))`."""
+    global _LEASE_SEQ
+    sl = _shared_lock()
+    src = Path(root).resolve() / "sim"
+    lock = Path(root).resolve() / "data/work/landing.lock"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    while True:
+        _wait_landing(root, say=say)
+        with _LEASE_GUARD:
+            _LEASE_SEQ += 1
+            seq = _LEASE_SEQ
+        stage = cache_dir / f".stage-{seq}-{os.getpid()}"
+        if stage.exists():
+            drop_linked(stage)
+        try:
+            shutil.copytree(src, stage / "sim", ignore=shutil.ignore_patterns("target", "pkg"))
+            link_into(root, stage, [n for n in beside(root, "sim") if n != "target"])
+            if sl.lock_file_live(lock):
+                drop_linked(stage)
+                continue
+            return stage, sim_hash(stage / "sim")
+        except BaseException:
+            drop_linked(stage)
+            raise
+
+
+def freeze_sim(root, say=None, keep_old=SIM_CACHE_KEEP):
+    """T-5050, T-6175: ensure a content-keyed frozen copy of `root/sim` (without target/ and pkg/) under
+    `sim_cache_dir(root)/<key>` (outside `root` and `data/`) with every other folder of `root` linked beside it,
+    so jobs with the same sim/ reuse the copy and its cargo target dir (`top / "target"`). Stages first and
+    hashes the staged copy so a mid-edit sim/ is never miskeyed. Keeps `keep_old` older keys and deletes older
+    unused ones. Returns (top, sim_dir), or (None, None) when root has no sim/Cargo.toml."""
+    root = Path(root).resolve()
+    if not (root / "sim" / "Cargo.toml").exists():
+        return None, None
+    sl = _shared_lock()
+    cache_dir = sim_cache_dir(root)
+    stage, key = _stage_sim(root, cache_dir, say=say)
+    entry = cache_dir / key
+    try:
+        with sl.held("sim-cache", f"freeze sim {key}", root=root, say=say or (lambda m: print(m, flush=True))):
+            ready = entry / ".ready"
+            if ready.is_file() and (entry / "sim" / "Cargo.toml").is_file():
+                drop_linked(stage)
+                stage = None
+                missing = [n for n in beside(root, "sim") if n != "target" and not os.path.lexists(entry / n)]
+                if missing:
+                    link_into(root, entry, missing)
+                try:
+                    os.utime(ready, None)
+                except OSError:
+                    pass
+            else:
+                if entry.exists():
+                    drop_linked(entry)
+                (stage / ".ready").write_text(key + "\n", encoding="utf-8")
+                os.rename(stage, entry)
+                stage = None
+            _acquire_lease(cache_dir, key, entry)
+            _prune_sim_cache(cache_dir, key, root, keep_old=keep_old)
     except BaseException:
-        drop_frozen_sim(top)
+        if stage is not None:
+            drop_linked(stage)
         raise
-    return top, top / "sim"
+    return entry, entry / "sim"
 
 
 def freeze_app(root):
@@ -126,7 +325,14 @@ def freeze_app(root):
 
 
 def drop_frozen_sim(top):
-    drop_linked(top)
+    """Release this process's lease on a cached frozen sim copy (leaving the copy cached for reuse); removes
+    non-cached legacy copies directly."""
+    if top is None:
+        return
+    if _release_lease(top):
+        return
+    if Path(top).parent.parent.name != "tw-sim-cache":
+        drop_linked(top)
 
 
 @contextlib.contextmanager
@@ -283,3 +489,76 @@ def exe(root, name, jobs="3"):
     subprocess.run([_cargo(e), "build", "--quiet", "--release", "--features", "demand", "--bin", name,
                     "--manifest-path", _manifest(root)], env=e, check=True)
     return Path(e["CARGO_TARGET_DIR"]) / "release" / (name + (".exe" if os.name == "nt" else ""))
+
+
+def build_everyday(root, sim=None, target=None, jobs=2, log=None, say=None):
+    """T-931, T-6175: the gate's `every_pack_everyday` test binary, keyed by `sim_hash(sim)` inside `target`.
+    Returns `(path, built)` (`built` is False on a cache hit), or `(None, False)` if it could not build."""
+    root = Path(root).resolve()
+    sim = Path(sim or os.environ.get("TW_SIM_DIR") or (root / "sim")).resolve()
+    target = Path(target or os.environ.get("TW_CARGO_TARGET_DIR") or (root / "data" / "work" / "target")).resolve()
+    key = sim_hash(sim)
+    suffix = ".exe" if os.name == "nt" else ""
+    cached = target / f"tw-everyday-{key}{suffix}"
+
+    def _hit():
+        if not cached.is_file():
+            return None
+        if log is not None:
+            Path(log).parent.mkdir(parents=True, exist_ok=True)
+            Path(log).write_text(f"reused {cached}\n", encoding="utf-8")
+        return cached, False
+
+    if (res := _hit()) is not None:
+        return res
+    sl = _shared_lock()
+    with sl.held(f"sim-build-{key}", f"build everyday {key}", root=root, say=say or (lambda m: print(m, flush=True))):
+        if (res := _hit()) is not None:
+            return res
+        e = dict(os.environ, CARGO_BUILD_JOBS=str(jobs), CARGO_TARGET_DIR=str(target))
+        e["PATH"] = os.path.join(os.path.expanduser("~"), ".cargo", "bin") + os.pathsep + e.get("PATH", "")
+        cargo = shutil.which("cargo", path=e["PATH"])
+        if not cargo:
+            if log is not None:
+                Path(log).parent.mkdir(parents=True, exist_ok=True)
+                Path(log).write_text("cargo not found\n", encoding="utf-8")
+            return None, False
+        cmd = [cargo, "test", "--release", "--features", "demand", "--lib", "--no-run",
+               "--message-format", "json-render-diagnostics", "--manifest-path", str(sim / "Cargo.toml")]
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        if log is not None:
+            Path(log).parent.mkdir(parents=True, exist_ok=True)
+            with open(log, "w", encoding="utf-8") as f:
+                p = subprocess.run(cmd, env=e, stdout=subprocess.PIPE, stderr=f, text=True,
+                                   encoding="utf-8", errors="replace", creationflags=flags)
+        else:
+            p = subprocess.run(cmd, env=e, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", creationflags=flags)
+        built_exe = None
+        for ln in p.stdout.splitlines():
+            if ln.startswith("{"):
+                m = json.loads(ln)
+                if m.get("reason") == "compiler-artifact" and m.get("executable") and m.get("profile", {}).get("test"):
+                    built_exe = m["executable"]
+        if p.returncode != 0 or not built_exe:
+            return None, False
+        # Live-tree builds can change mid-compile: only cache under `key` if the sources still match it.
+        if sim_hash(sim) != key:
+            return Path(built_exe), True
+        with sl.staged(cached) as part:
+            shutil.copy2(built_exe, part)
+
+        def _mtime(q):
+            try:
+                return q.stat().st_mtime
+            except OSError:
+                return 0.0
+
+        old = sorted((q for q in target.glob(f"tw-everyday-*{suffix}") if q != cached and not q.name.endswith(".part")),
+                     key=_mtime, reverse=True)
+        for q in old[SIM_CACHE_KEEP:]:
+            try:
+                q.unlink(missing_ok=True)
+            except OSError:
+                pass
+        return cached, True

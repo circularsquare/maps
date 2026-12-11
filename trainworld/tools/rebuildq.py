@@ -693,6 +693,7 @@ def exec_job(jid, spawn=None):
                 sim = hold.enter_context(simbin.frozen_sim(q.TW, say=lambda s: out.write(f"{stamp()} {s.strip()}\n")))
                 if sim is not None:
                     env["TW_SIM_DIR"] = str(sim)
+                    env.setdefault("TW_CARGO_TARGET_DIR", str(sim.parent / "target"))
                     out.write(f"{stamp()} sim/ frozen at {sim}\n")
             out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
             out.flush()

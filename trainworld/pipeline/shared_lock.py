@@ -21,6 +21,8 @@ use, always taken in this order when nested:
     sea             osm_water's coastline FlatGeobuf, while one process makes it from the zip
     wikidata-cache  data/raw/tier0/wikidata_students.json and wikidata_parents.json, read, merged and written (T-3217)
     rebuildq        data/work/rebuildq/state.json (tools/rebuildq.py); rebuildq-runner: held by its one runner
+    sim-cache       %TEMP%/tw-sim-cache/<tree-id>/ creation and pruning (simbin.freeze_sim, T-6175)
+    sim-build-<key> building the cached rates test binary for sim content key `<key>` (simbin.build_everyday, T-6175)
 """
 import contextlib
 import datetime

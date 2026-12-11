@@ -540,6 +540,7 @@ class Run(Rebuild):
                  RAYON_NUM_THREADS=str(t), CARGO_BUILD_JOBS=str(t), PYTHONIOENCODING="utf-8", **(env or {}))
         if self.frozen_sim and "TW_SIM_DIR" not in e:
             e["TW_SIM_DIR"] = str(self.frozen_sim / "sim")
+            e.setdefault("TW_CARGO_TARGET_DIR", str(self.frozen_sim / "target"))
         if self.scratch and not (env or {}).get("TW_RUN_ROOT"):  # a solve's step runs in its stage
             e["TW_RUN_ROOT"] = str(self.root)
         log = Path(log)
@@ -929,9 +930,13 @@ class Run(Rebuild):
             return Path(os.environ["TW_SIM_DIR"])
         return (self.frozen_sim / "sim") if self.frozen_sim else None
 
+    def sim_target(self):
+        """Cargo target dir for this run's sim/ copy (caller's TW_CARGO_TARGET_DIR, else the frozen copy's own)."""
+        return os.environ.get("TW_CARGO_TARGET_DIR") or str(self.frozen_sim / "target" if self.frozen_sim else self.work / "target")
+
     def freeze_sim(self):
-        """T-5050: freeze sim/ for the run when the caller set no TW_SIM_DIR (and not a --root scratch
-        tree), so landings mid-run neither recompile nor break steps in flight."""
+        """T-5050, T-6175: freeze sim/ into a content-keyed cache entry when the caller set no TW_SIM_DIR
+        (and not a --root scratch tree), so landings mid-run neither recompile nor break steps in flight."""
         if os.environ.get("TW_SIM_DIR") or self.scratch or self.frozen_sim is not None:
             return
         try:
@@ -943,11 +948,9 @@ class Run(Rebuild):
             print(f"  sim/ is frozen at {sim}", flush=True)
 
     def drop_frozen_sim(self):
-        """At a batch's end: the frozen sim/ and the gate's rates test built on it."""
-        top, self.frozen_sim, test, self.everyday = self.frozen_sim, None, self.everyday, None
+        """At a batch's end: release this run's lease on the cached frozen sim/."""
+        top, self.frozen_sim, self.everyday = self.frozen_sim, None, None
         simbin_mod().drop_frozen_sim(top)
-        if test:
-            test.unlink(missing_ok=True)
 
     def check_sim(self):
         """The TW_SIM_DIR (or frozen) copy's `data` and `app` junctions beside it, which the gate's rates test and
@@ -976,41 +979,21 @@ class Run(Rebuild):
                            " (junctions: docs/world-run.md, Running the pipeline)")
 
     def build_everyday(self):
-        """T-931: the gate's `every_pack_everyday` test binary, built once at the run's start from
-        the sim the gate reads (TW_SIM_DIR, else the tree's sim/) and copied beside the run's locks,
-        so every region's gate runs the same binary however sim/ changes meanwhile (a recompile
-        took 10-65 minutes). None if it does not build: each gate then builds the test itself."""
+        """T-931, T-6175: the gate's `every_pack_everyday` test binary, built or reused from the frozen sim's
+        cache (`simbin.build_everyday`). None if it does not build: each gate then builds the test itself."""
         sim = self.sim_dir() or (self.root / "sim")
         log = self.logs / "everyday-test.log"
-        e = dict(os.environ, CARGO_BUILD_JOBS=str(self.jobs))
-        e["CARGO_TARGET_DIR"] = os.environ.get("TW_CARGO_TARGET_DIR") or str(self.root / "data/work/target")
-        e["PATH"] = os.path.join(os.path.expanduser("~"), ".cargo", "bin") + os.pathsep + e.get("PATH", "")
         t0 = time.time()
-        cargo = shutil.which("cargo", path=e["PATH"])
-        if not cargo:
-            print("  cargo not found: each gate builds the rates test itself", flush=True)
-            return None
-        with open(log, "w", encoding="utf-8") as f:
-            p = subprocess.run([cargo, "test", "--release", "--features", "demand", "--lib", "--no-run",
-                                "--message-format", "json-render-diagnostics", "--manifest-path", str(sim / "Cargo.toml")],
-                               env=e, stdout=subprocess.PIPE, stderr=f, text=True, encoding="utf-8", errors="replace")
-        exe = None
-        for ln in p.stdout.splitlines():
-            if ln.startswith("{"):
-                m = json.loads(ln)
-                if m.get("reason") == "compiler-artifact" and m.get("executable") and m.get("profile", {}).get("test"):
-                    exe = m["executable"]
-        if p.returncode != 0 or not exe:
+        exe, built = simbin_mod().build_everyday(self.root, sim=sim, target=self.sim_target(), jobs=self.jobs, log=log)
+        if not exe:
             err = step_compile_error(log)
             if err:
                 raise RunFault(f"sim/ did not compile ({err}; see {log})")
             print(f"  the gate's rates test did not build ({log}); each gate builds it", flush=True)
             return None
-        out = self.work / "world_run" / f"everyday-{self.batch}{Path(exe).suffix}"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(exe, out)
-        print(f"  the gate's rates test built from {sim} in {time.time() - t0:.0f} s", flush=True)
-        return out
+        how = f"built from {sim} in {time.time() - t0:.0f} s" if built else f"reused from {exe}"
+        print(f"  the gate's rates test {how}", flush=True)
+        return exe
 
     def country_inputs(self, rows):
         """T-1979: the national figures every planned row's build reads (pipeline/netget.py), fetched
@@ -1906,7 +1889,7 @@ class Run(Rebuild):
         self.check_sim()
         # every step runs in the stage, which has no sim/ or cargo target of its own
         env = {"TW_RUN_ROOT": str(solve_stage.tree(self.root, name)), "TW_SIM_DIR": str(self.sim_dir() or self.root / "sim"),
-               "TW_CARGO_TARGET_DIR": os.environ.get("TW_CARGO_TARGET_DIR") or str(self.work / "target"),
+               "TW_CARGO_TARGET_DIR": self.sim_target(),
                "TW_QUIET_S": str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(g))), **({"TW_EVERYDAY_EXE": str(self.everyday)} if self.everyday else {})}
         state = solve_stage.kept(self.root, u)
         if state:
