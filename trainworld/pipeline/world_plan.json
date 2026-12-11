@@ -9965,7 +9965,7 @@
    "order": 102,
    "id": "com",
    "name": "Comilla",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BGD"
@@ -10526,31 +10526,40 @@
     "hand_edit": {
      "task": "T-3033",
      "why": "Feni Sadar (132k, 7 units) is tiny and surrounded by Cumilla (15.35M); retire it into Cumilla (Anita 11-30, T-3033)"
-    }
+    },
+    "rebuilt_for": "T-3033"
    },
    "split_of": "Dhaka",
    "run": {
-    "run_batch": "20261120-062235",
+    "run_batch": "20261211-022140",
+    "built": "2026-12-11T02:59:43",
+    "shipped": "2026-11-20T10:19:54",
+    "claim": "20261211-022140",
     "steps": {
-     "build": 75.6,
-     "stations": 1.2,
-     "places": 4.4,
-     "routes": 87.3,
-     "merge": 1.3,
-     "nocar": 2.0,
+     "build": 86.7,
+     "stations": 10.2,
+     "places": 4.2,
+     "routes": 77.3,
+     "merge": 1.7,
      "everyday": 1.2
     },
-    "built": "2026-11-20T06:37:07",
+    "built_sha": {
+     "json_sha256": "17dfcbbdbd075912b7b148843d4702c14c7bb99a7929888af178a9d1322497c5",
+     "bin_sha256": "031d00b5defee9ae5980b7eabf9beb5506bdd329f4ceb9a209b2a946d68cc6a2"
+    },
+    "built_on": "c1b156d7c59ce549",
+    "gated": "2026-12-11T03:01:48",
     "gate": {
      "warn": [
-      "pop_vs_fua 0.442647680696656",
-      "top_school_cell_pupils 7873.66064453125",
+      "pop_vs_fua 0.44634374046205666",
+      "top_school_cell_pupils 7866.5244140625",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-11-20T06:42:34",
-    "gated": "2026-11-20T07:54:35",
-    "shipped": "2026-11-20T10:19:54"
+    "gate_sha": {
+     "json_sha256": "17dfcbbdbd075912b7b148843d4702c14c7bb99a7929888af178a9d1322497c5",
+     "bin_sha256": "031d00b5defee9ae5980b7eabf9beb5506bdd329f4ceb9a209b2a946d68cc6a2"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "T-3764: delta FUA metro rows: GHS-UCDB's 'Dhaka' centre is a 37M blob over the middle of the delta (Cumilla 0.44 of the FUAs it touches), Savar and Kishoreganj 2.0-2.2 of their 2015 FUAs, as T-2111's FUA rows"
