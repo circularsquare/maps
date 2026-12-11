@@ -1,5 +1,59 @@
 # T-6098 plan: the I5 break at node 419 on her Bastioni save
 
+**Plan after step 1 (12-10):** read-only diagnosis (Opus helper) of step 1's printout in tree t6098 (notes/T-6098.md
+there), against master 86c579dd0 (ends.rs, drawn.rs, polylines.rs unchanged since the tree's base 3918ae835). Save
+fields read with scratch copies of readsave.py (artifacts/trainworld/scratch/diag6098/, show.txt and eases.txt).
+**This section replaces Steps 2 and 4 and the (L)/(E) fixes below. Step 1 and step 3 (`i5_breaks`) are done in the tree.**
+
+- **What the save holds at 419.** 306's track end there has `Join::Auto`, no link, base offset -2 m (laid on 308's
+  slot 1 line, T-4727). 419's pairs join 306's end to *both* of 308's tracks (ids 11783-11784, 11783-11785). 308 slot 0
+  (key 0, +2 m) runs b to a, slot 1 (key 1, -2 m) a to b. Her save stores no ease on 306 or 308 (LTE2), so key 0 ends
+  at +2 m at 419, 4 m from the single: the double was there before the single was drawn onto key 1's line, and
+  `end_eases` leaves track an edit doesn't lay where it is (ends.rs module doc). That is a legal stored state.
+- **So 419 holds a stored move that is never drawn.** The compile gives the move key 0 (b to a) -> 306 (compile.rs
+  `compile_node`; `auto_rank` is None at a 1-to-2 joint, so every end across connects, ways deciding). `reached`
+  (ends.rs:80) finds it from 306's end. But `leads_at` skips the single first: ends.rs:332 `if !self.leads_off(c, t)
+  { continue; }`, and `leads_off` (ends.rs:104) is true only for a two-way single with a counted Left/Right join.
+  306's join is Auto, so no `Lead`, on load as well. The rail map has had no switch drawn onto key 0 at 419 all along.
+- **Why the break shows only after the round trip.** On load Line 2 runs both ways on key 1 (stored path slot 1),
+  the track the single meets, so its rows join. Re-routed with bare stop ids, both runs take key 0 (run 0 into the
+  stub wrong way, R27; run 1 out on its own way), crossing the undrawn move. `lead_ends` has no Lead to match, so the
+  308 row keeps its +2 m end: 7.87 m in the plane at Helsinki's `k_at`.
+- **Cause, in one line:** `leads_at` decides whether a stored move gets a lead from the single's join kind and way
+  (a re-derived policy), not from the stored move and the two stored ends. The distance test at ends.rs:351
+  (`(to - from).abs() > LEAD_M`) is already the whole rule.
+- **Fix (ends.rs `leads_at`, one place):** delete the `leads_off` gate at ends.rs:332-334. Every move the single's end
+  reaches on the straightest wider piece across gets a lead exactly when its two drawn ends are more than `LEAD_M`
+  apart. A double that closes onto the single (the usual passing loop end, `end_target`) still meets it and gets none.
+  - `leads_off` keeps one reader, `end_target`'s `kept` (ends.rs:146: a side-joined two-way single keeps the double
+    apart). Rename it `holds_double_apart` and reword its doc so it no longer says it decides leads. `kept`'s
+    behaviour is unchanged: laying stays as it is.
+  - Reword `leads_at`'s doc first bullet: "a single's end gets a lead along the straightest wider piece across to each
+    track its moves reach there whose end is drawn apart from it".
+  - `lead_ends` (polylines.rs:263) needs nothing: the new Lead has `track` = 306's track, `to` = key 0's +2 m end,
+    `end` 0 on 308, so both runs' 308 rows move onto `from` (-2 m) and meet 306. The (L) TrackId match and (E) are
+    not needed for this break; leave them out (a separate task only if a test shows the metre match missing).
+- **Not removed by a chain task.** T-5862 (station homes), T-5687 (stop router), T-6082/T-6080 (track ways and the set
+  mark) don't touch `leads_at`, `leads_off` or `lead_ends`. After this fix `leads_at` reads no way at all, so T-6080
+  can't bring the gate back. The router's key 0 pick is legal (R9 move, R27 wrong-way stub), so it isn't the fault.
+- **Tests.** The tree's `t6098_bastioni_last_stop_round_trips` passing (0 on load, 0 after) is the test. No new unit
+  test: `a_move_between_tracks_of_multi_track_pieces_is_drawn_once` covers lead drawing, and the real save covers this
+  shape. Then `t5531_real_saves_hold_invariants` (NYC and Tallinn stay at 0 on all three kinds) and the full
+  `agent_cargo.py test`. A test that expected no lead where a stored move's ends are apart is the stop rule (CLAUDE.md):
+  stop and ask, don't change it.
+- **What the player will see.** The rail map now draws the switch (a lead over `TAPER_M`) wherever a single meets one
+  track of a double and the other track it connects to ends apart: at 419 in her save on load. Line 2 no longer steps
+  sideways there after a stop edit. Changelog (area track, `--fix`): "Switches where single track meets the far track
+  of a double are drawn, and lines no longer jump sideways there".
+- **Docs.** track-rules.md R9 row, code column, adds `ends.rs` `leads_at` (a stored move is drawn) and the test column
+  the real-save test. test-scenes.md "Her saves" Bastioni row names the test.
+- **Production files:** trainworld/sim/src/track/ends.rs#leads_at#leads_off#end_target;
+  trainworld/sim/src/track/wasm/mend_tests.rs#t6098_bastioni_last_stop_round_trips#load_breaks (done);
+  trainworld/sim/src/track/wasm/polylines_tests.rs#i5_breaks#check_i5 (done); trainworld/docs/track-rules.md;
+  trainworld/docs/test-scenes.md.
+- **Estimate:** about 30 min for the Neon worker continuing in tree t6098: about 5 min for the edit, the rest for the
+  real-save test, t5531, the full suite and gates. About 45 if a suite test expects no lead and has to be reported.
+
 **Neon check folded (orchestrator 18, 12-10; notes/T-6098-check.md, PASS WITH FIXES):** (L) also stores `t: TrackId` on `RailAt` (polylines.rs) so `lead_ends` can compare it with the `Lead`'s reached track. (E) as written changes nothing: for a 2+ track piece `linked_end_offs` already gives the same sum as `RailAt::off_at`. If step 1 points at (E), check `linked_end_offs` returning `None` (`!is_link()` or `wide.len() != 1`) and the sign at drawn.rs:96, and stop and report instead of rewriting the formula.
 
 Written against master e67c905ae, read only. Paths are under `trainworld/sim/src/track/` unless they start with `app/`
