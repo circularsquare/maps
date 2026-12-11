@@ -37,12 +37,19 @@ pub struct LaidEnds {
     pub ends: Vec<u32>,
     pub pinned: Vec<u32>,
     pub joints: Vec<(u32, f64, usize)>,
+    /// T-6080: newly drawn strokes (pieces in a->b order) whose unset tracks carry ways from their ends (`carried_ways`).
+    pub runs: Vec<Vec<u32>>,
 }
 
 impl LaidEnds {
     /// Every end of `pieces`.
     pub fn of(pieces: &[u32]) -> Self {
-        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), pinned: vec![], joints: vec![] }
+        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), pinned: vec![], joints: vec![], runs: vec![] }
+    }
+
+    /// T-6080: every end of `pieces`, also marked as one newly drawn run (`runs`) for lay-time way copying.
+    pub fn run(pieces: &[u32]) -> Self {
+        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), pinned: vec![], joints: vec![], runs: if pieces.is_empty() { vec![] } else { vec![pieces.to_vec()] } }
     }
 }
 

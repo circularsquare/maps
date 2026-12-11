@@ -1,6 +1,6 @@
-//! T-4775 (T-4758 stage E): a track of a piece of 3+ tracks the player gave no way takes its way from what it connects to
-//! (`bundle_ways.rs`); a set one keeps the player's; stations and converting a junction change no way; a save from before
-//! loads running as it did. After each step a load and a derive from scratch give the same ways.
+//! T-4775, T-6080, T-6108: every 2+ track stores its way in its record (picked arrow: set; else copied at laying from
+//! the track it carries on from; else the running side's default); after laying only a player act changes it; body
+//! levels 11-13 run `store_old_votes` once on load so old saves run as they did.
 
 use super::connect_tests::{connect, new_key, scene, Scene};
 use super::*;
@@ -63,75 +63,126 @@ fn quad(rh: bool) -> (TrackApi, [u32; 5], u32) {
     (a, ns, q)
 }
 
-/// Her sentence (11-29) on one piece of 4: an A B double into the middle two makes the four B B A A from the left, no
-/// way set, the outer two keeping the running side's (the other pair's way); the compile pairs them 1-2 and 0-3, and a
-/// line runs through on the middle two both ways.
+/// T-6108: a level-13 save (where unset 3+ tracks took their ways from connections) loads running as it did:
+/// Part 1: `quad(rh)` built now runs default; loaded from level 13 it stores `[default(4,0), wx[0], wx[1], default(4,3)]`,
+/// unset, partners 0-1 and 2-3, and a line W to E runs. Part 2: `scene(rh)` + linked single loads with the fed track
+/// running eastbound, unset, on both `xm` and `my`, and the single running eastbound.
 #[test]
-fn t4775_a_double_into_the_middle_two_of_4_makes_it_b_b_a_a() {
+fn t6108_a_level13_save_runs_as_it_did() {
     for rh in [true, false] {
-        let (mut a, [w, _, _, _, e], q) = quad(rh);
-        let net = &a.w.net;
-        let wx = net.slot_ways(piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0)));
+        // Part 1: quad(rh)
+        let (a, [w, x, _, _, e], q) = quad(rh);
+        let laid = Tracks::new(4).ways(rh);
+        assert_eq!(a.w.net.slot_ways(q), laid, "rh {rh}: built now runs default");
+        let wx = a.w.net.slot_ways(piece(&a, w, x));
         let want = vec![default_way(4, 0, rh), wx[0], wx[1], default_way(4, 3, rh)];
-        assert_eq!(net.slot_ways(q), want, "rh {rh}");
-        assert_ne!(want[0], want[1], "rh {rh}: A B A B voted from feeding double, not default A A B B");
-        assert!(net.edge_recs[q as usize].recs().iter().all(|r| !r.set && r.way == 0), "no way set: {:?}", net.edge_recs[q as usize].recs());
+        let bytes13 = crate::track::save::encode_level13(&a.w.net);
+        let mut b = api(rh);
+        assert!(b.load(&bytes13), "rh {rh}: load level 13");
+        assert_eq!(b.w.net.slot_ways(q), want, "rh {rh}: level 13 stores voted ways");
+        assert!(b.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "rh {rh}: no slot set");
         let partner = |s: usize| {
-            let key = net.edge_recs[q as usize].recs()[s].key;
-            let t = net.piece_tracks(q).find(|&t| net.track(t).key == key).unwrap();
-            let p = net.track(net.track(t).partner.unwrap()).key;
-            net.edge_recs[q as usize].slot_of(p).unwrap() as usize
+            let key = b.w.net.edge_recs[q as usize].recs()[s].key;
+            let t = b.w.net.piece_tracks(q).find(|&t| b.w.net.track(t).key == key).unwrap();
+            let p = b.w.net.track(b.w.net.track(t).partner.unwrap()).key;
+            b.w.net.edge_recs[q as usize].slot_of(p).unwrap() as usize
         };
         assert_eq!([partner(0), partner(1), partner(2), partner(3)], [1, 0, 3, 2], "rh {rh}: pairs 0-1 and 2-3");
-        assert!(net.piece_own_ways(q), "drawn with its arrows as they run");
-        let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-        assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok(), "rh {rh}");
-        same_after_load(&a, rh, "B B A A");
-        // undone to the double: its own ways again
-        assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_eq!(a.w.net.slot_ways(q), wx, "rh {rh}");
-        assert!(a.w.net.voted_ways(q).is_none());
+        assert!(b.w.net.piece_own_ways(q), "rh {rh}: drawn with its arrows as they run");
+        let l = b.new_line_id();
+        assert_eq!(b.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+        assert!(!b.w.net.line_broken[l as usize] && b.w.net.check_line(l).is_ok(), "rh {rh}");
+        same_after_load(&b, rh, "level 13 quad");
+
+        // Part 2: scene(rh) + linked single (T-4775's feeding single)
+        let Scene { mut a, nodes, xm, my } = scene(rh);
+        let [_, x, ..] = nodes;
+        let west = new_key(&a, xm, WAY_BA);
+        let slots = [xm, my].map(|p| a.w.net.edge_recs[p as usize].slot_of(west).unwrap() as usize);
+        let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
+        let ow = {
+            let net = &a.w.net;
+            net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == west).unwrap().off as f64 * k
+        };
+        let south = if rh { -2.0 } else { 2.0 };
+        let single = connect(&mut a, x, ow, 1300.0, south, 1700.0, 60.0);
+        let bytes13 = crate::track::save::encode_level13(&a.w.net);
+        let mut c = api(rh);
+        assert!(c.load(&bytes13), "rh {rh}: load level 13 scene");
+        for (i, p) in [xm, my].into_iter().enumerate() {
+            assert_eq!(c.w.net.slot_ways(p)[slots[i]], WAY_AB, "rh {rh}: fed eastbound on {p}");
+            assert!(!c.w.net.edge_recs[p as usize].recs()[slots[i]].set, "rh {rh}: unset on {p}");
+        }
+        assert_eq!(c.w.net.edge_way(single), 2, "rh {rh}: single runs eastbound (b -> a)");
+        same_after_load(&c, rh, "level 13 linked single");
     }
 }
 
-/// A track the player set keeps its way whatever connects to it, after an unrelated edit and a save and load; Use
-/// automatic way (way 0) gives it back to its connections.
+/// T-6108: wide track keeps its stored ways after later edits (linking a single, reversing or deleting a neighbouring double).
+#[test]
+fn t6108_wide_track_keeps_its_way_after_edits() {
+    for rh in [true, false] {
+        let (mut a, [w, x, ..], q) = quad(rh);
+        let laid = Tracks::new(4).ways(rh);
+        assert_eq!(a.w.net.slot_ways(q), laid, "rh {rh}: starts as laid");
+        let d = piece(&a, w, x);
+        let (d0, d1) = (default_way(2, 0, rh), default_way(2, 1, rh));
+        assert_eq!(a.set_tracks_way(&[d, d], &[0, 1], &[d0, d1]), 0, "{}", a.issues());
+        assert_eq!(a.w.net.slot_ways(q), laid, "rh {rh}: reversing neighbouring double changes nothing");
+        assert_eq!(a.delete_edge(d), 0, "{}", a.issues());
+        assert_eq!(a.w.net.slot_ways(q), laid, "rh {rh}: deleting neighbouring double changes nothing");
+
+        // Linking a single into an unset 4-track piece leaves its way unchanged
+        let Scene { mut a, nodes, xm, my } = scene(rh);
+        let [_, x, ..] = nodes;
+        let west = new_key(&a, xm, WAY_BA);
+        let slots = [xm, my].map(|p| a.w.net.edge_recs[p as usize].slot_of(west).unwrap() as usize);
+        let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
+        let ow = {
+            let net = &a.w.net;
+            net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == west).unwrap().off as f64 * k
+        };
+        let south = if rh { -2.0 } else { 2.0 };
+        let _single = connect(&mut a, x, ow, 1300.0, south, 1700.0, 60.0);
+        for (i, p) in [xm, my].into_iter().enumerate() {
+            assert_eq!(a.w.net.slot_ways(p)[slots[i]], WAY_BA, "rh {rh}: linked single leaves {p} westbound");
+        }
+    }
+}
+
+/// A track the player set keeps its way after an unrelated edit and a save and load; Use automatic way (way 0) resets
+/// it to the running side's default.
 #[test]
 fn t4775_a_set_track_keeps_its_way() {
     for rh in [true, false] {
         let (mut a, [.., y, _], q) = quad(rh);
-        let fed = a.w.net.slot_ways(q);
-        let own = default_way(4, 1, rh);
-        assert_ne!(fed[1], own);
-        assert_eq!(a.set_tracks_way(&[q], &[1], &[own]), 0, "{}", a.issues());
+        let def = a.w.net.slot_ways(q);
+        let flip = if def[1] == WAY_AB { WAY_BA } else { WAY_AB };
+        assert_eq!(a.set_tracks_way(&[q], &[1], &[flip]), 0, "{}", a.issues());
         assert!(a.w.net.edge_recs[q as usize].recs()[1].set);
         let set = a.w.net.slot_ways(q);
-        assert_eq!(set, vec![fed[0], own, fed[2], fed[3]], "rh {rh}: only the set track");
+        assert_eq!(set, vec![def[0], flip, def[2], def[3]], "rh {rh}: only the set track");
         let (yx, yy) = (a.w.net.node_x[y as usize], a.w.net.node_y[y as usize]);
         assert_eq!(a.add_station(1, y, yx, yy, 200, "Y".into()), 0, "{}", a.issues());
         assert_eq!(a.w.net.slot_ways(q), set, "rh {rh}: after an unrelated edit");
         same_after_load(&a, rh, "a set track");
         assert_eq!(a.set_tracks_way(&[q], &[1], &[0]), 0, "{}", a.issues());
         assert!(!a.w.net.edge_recs[q as usize].recs()[1].set);
-        assert_eq!(a.w.net.slot_ways(q), fed, "rh {rh}: its connections' way again");
+        assert_eq!(a.w.net.slot_ways(q), def, "rh {rh}: default way again");
     }
 }
 
-/// Setting every track of the 4 leaves no track to take a way from connections: the piece's entry goes, as a load of the
-/// save would have it, and a double given a way holds the set flag (R55).
+/// Setting every track of the 4 to its default keeps `set` on all of them with `!piece_own_ways`, and a double given
+/// a way holds the set flag (R55).
 #[test]
-fn t4775_setting_every_track_clears_the_entry_and_a_double_holds_the_flag() {
+fn t4775_setting_every_track_keeps_the_flags_and_a_double_holds_the_flag() {
     for rh in [true, false] {
         let (mut a, [w, x, ..], q) = quad(rh);
-        assert!(a.w.net.voted_ways(q).is_some());
         for s in 0..4 {
             let own = default_way(4, s, rh);
             assert_eq!(a.set_tracks_way(&[q], &[s as u8], &[own]), 0, "{}", a.issues());
         }
         assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| r.set));
-        assert!(a.w.net.voted_ways(q).is_none(), "rh {rh}: no stale entry");
         assert!(!a.w.net.piece_own_ways(q), "rh {rh}: all the running side's");
         assert_eq!(a.w.net.slot_ways(q), (0..4).map(|s| default_way(4, s, rh)).collect::<Vec<_>>());
         same_after_load(&a, rh, "every track set");
@@ -146,8 +197,7 @@ fn t4775_setting_every_track_clears_the_entry_and_a_double_holds_the_flag() {
 }
 
 /// A station placed on the 4 and a junction at its end (a single branching off there, then the node converted by an edit
-/// of its own, or the one drawing it wrote) change no way: stations say nothing, a fork that both brings and takes trains says nothing, and the pairs
-/// converting writes are the connections the node had.
+/// of its own, or the one drawing it wrote) change no way.
 #[test]
 fn t4775_stations_and_junctions_change_no_way() {
     for rh in [true, false] {
@@ -173,8 +223,7 @@ fn t4775_stations_and_junctions_change_no_way() {
     }
 }
 
-/// A save from before (body level 9): its 3+ tracks ran as laid, so the two the double now feeds are pinned to that
-/// (set), the outer two left to their connections; loaded again it pins nothing more.
+/// A save from body level 9 loads as laid with nothing set (now the rule for 3+ tracks).
 #[test]
 fn t4775_a_save_from_before_runs_as_it_did() {
     for rh in [true, false] {
@@ -183,58 +232,19 @@ fn t4775_a_save_from_before_runs_as_it_did() {
         assert!(b.load(&crate::track::save::encode_level9(&a.w.net)));
         let laid = Tracks::new(4).ways(rh);
         assert_eq!(b.w.net.slot_ways(q), laid, "rh {rh}: as laid, as before");
-        assert_eq!(b.w.net.edge_recs[q as usize].recs().iter().map(|r| r.set).collect::<Vec<_>>(), [false, true, true, false], "rh {rh}");
+        assert_eq!(b.w.net.edge_recs[q as usize].recs().iter().map(|r| r.set).collect::<Vec<_>>(), [false, false, false, false], "rh {rh}");
         same_after_load(&b, rh, "an old save");
     }
 }
 
-/// The player's way today (T-4067's scene: a double given two tracks on its left, the new pair loose): a single drawn
-/// from the new westbound track's end at X to the eastbound track beyond feeds it eastbound, so it runs east all along
-/// X - M - Y (its end at Y still loose), the record untouched; the single deleted, it runs as laid again, and the undo
-/// feeds it again. A save from before pins the track the single is linked to, and every 3+ track then runs as laid.
+/// T-4980, T-5062: on a 4-track piece, placing one platform by pointer picks the track under the pointer directly
+/// (`lane_window`) and derives `station_one` from its slot way.
 #[test]
-fn t4775_a_single_linked_into_a_new_track_feeds_it() {
-    for rh in [true, false] {
-        let Scene { mut a, nodes, xm, my } = scene(rh);
-        let [_, x, ..] = nodes;
-        let west = new_key(&a, xm, WAY_BA);
-        // (by slot: a load numbers keys again, slots stay)
-        let slots = [xm, my].map(|p| a.w.net.edge_recs[p as usize].slot_of(west).unwrap() as usize);
-        let slot = |_: &TrackApi, p: u32| slots[(p == my) as usize];
-        let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
-        let ow = {
-            let net = &a.w.net;
-            net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == west).unwrap().off as f64 * k
-        };
-        let south = if rh { -2.0 } else { 2.0 };
-        let single = connect(&mut a, x, ow, 1300.0, south, 1700.0, 60.0);
-        for p in [xm, my] {
-            assert_eq!(a.w.net.slot_ways(p)[slot(&a, p)], WAY_AB, "rh {rh}: fed eastbound on {p}");
-            assert_eq!(a.w.net.laid_ways(p)[slot(&a, p)], WAY_BA, "rh {rh}: laid westbound");
-        }
-        same_after_load(&a, rh, "fed by a single");
-        let mut b = api(rh);
-        assert!(b.load(&crate::track::save::encode_level9(&a.w.net)));
-        assert!(b.w.net.edge_recs[xm as usize].recs()[slot(&b, xm)].set, "rh {rh}: pinned, a single is linked to it");
-        for p in [xm, my] {
-            assert_eq!(b.w.net.slot_ways(p), b.w.net.laid_ways(p), "rh {rh}: every 3+ track as laid");
-        }
-        same_after_load(&b, rh, "an old save with a linked single");
-        assert_eq!(a.delete_edge(single), 0, "{}", a.issues());
-        assert_eq!(a.w.net.slot_ways(xm)[slot(&a, xm)], WAY_BA, "rh {rh}: as laid with nothing feeding it");
-        assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_eq!(a.w.net.slot_ways(xm)[slot(&a, xm)], WAY_AB, "rh {rh}: fed again");
-    }
-}
-
-/// T-4980, T-5062: on a 4 made A A B B by connections (default records), placing one platform by pointer picks the
-/// track under the pointer directly (`lane_window`) and derives `station_one` from its voted way.
-#[test]
-fn t4980_one_platform_pick_on_voted_quad_reads_voted_way() {
+fn t4980_one_platform_pick_on_quad_reads_slot_way() {
     for rh in [true, false] {
         for slot in [1usize, 2] {
             let (mut a, _, q) = quad(rh);
-            let fed = a.w.net.slot_ways(q);
+            let ways = a.w.net.slot_ways(q);
             let mid = a.w.net.edge_len[q as usize] * 0.5;
             let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(q), mid);
             let k = kk(a.w.net.frame().scaled(), y);
@@ -249,33 +259,29 @@ fn t4980_one_platform_pick_on_voted_quad_reads_voted_way() {
             assert_eq!(plats.len(), 1, "rh {rh} slot {slot}: single platform only");
             assert!(matches!(plats[0], PlatformAt::On { piece, key: k, .. } if *piece == q && *k == key), "rh {rh} slot {slot}: picked track {key}, got {:?}", plats[0]);
             assert_ne!(sd.one, 0, "rh {rh} slot {slot}: derived one-track way");
-            assert_ne!(fed[slot] & Network::platform_way(along, (sd.one - 1) as usize), 0, "rh {rh} slot {slot}: derived way {} matches voted way {}", sd.one, fed[slot]);
+            assert_ne!(ways[slot] & Network::platform_way(along, (sd.one - 1) as usize), 0, "rh {rh} slot {slot}: derived way {} matches slot way {}", sd.one, ways[slot]);
         }
     }
 }
 
-/// T-4980, T-6082, T-6080: `auto_way_of` computes what a set 2+ track would run if released (including multi-piece
-/// traced runs and ignoring echo from an automatic single linked only to the set track), while `set_way_tracks` lists
-/// every set 2+ track (even when its way matches `auto_way_of`, so Shift-right-click can release it).
+/// T-4980, T-6082, T-6080, T-6108: `set_way_tracks` lists every set 2+ track (even when its way matches default, so
+/// Shift-right-click can release it), and omits released tracks across traced runs.
 #[test]
-fn t4980_set_way_tracks_lists_every_set_track_and_auto_way_of_checks_release() {
+fn t4980_set_way_tracks_lists_every_set_track() {
     let pairs = |a: &TrackApi| -> Vec<(u32, u32)> { a.set_way_tracks().chunks_exact(2).map(|c| (c[0], c[1])).collect() };
     for rh in [true, false] {
         let (mut a, _, q) = quad(rh);
-        let fed = a.w.net.slot_ways(q);
         let own = default_way(4, 1, rh);
-        assert_ne!(fed[1], own);
+        let flip = if own == WAY_AB { WAY_BA } else { WAY_AB };
         // `quad(rh)` reverses the feeding doubles with `set_tracks_way`, so those doubles are listed; `q` itself has nothing set.
         assert!(!pairs(&a).iter().any(|&(e, _)| e == q), "rh {rh}: nothing set on q");
-        // set slot 1 to own (differs from fed[1]): listed and auto_way_of differs
-        assert_eq!(a.set_tracks_way(&[q], &[1], &[own]), 0, "{}", a.issues());
+        // set slot 1 to flip: listed
+        assert_eq!(a.set_tracks_way(&[q], &[1], &[flip]), 0, "{}", a.issues());
         assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: set track listed");
-        assert_eq!(a.w.net.auto_way_of(q, 1), fed[1], "rh {rh}: auto_way_of returns connection vote");
-        // set slot 1 to fed[1] (matches connection vote): still listed because it is set (locked against edits)
-        assert_eq!(a.set_tracks_way(&[q], &[1], &[fed[1]]), 0, "{}", a.issues());
+        // set slot 1 to default: still listed because it is set (locked against exact flips)
+        assert_eq!(a.set_tracks_way(&[q], &[1], &[own]), 0, "{}", a.issues());
         assert!(a.w.net.edge_recs[q as usize].recs()[1].set, "rh {rh}: still set");
-        assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: set track still listed even when matching vote");
-        assert_eq!(a.w.net.auto_way_of(q, 1), fed[1], "rh {rh}: auto_way_of still matches connection vote");
+        assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: set track still listed even when matching default");
         // release slot 1 back to automatic: no longer listed
         assert_eq!(a.set_tracks_way(&[q], &[1], &[0]), 0, "{}", a.issues());
         assert!(!pairs(&a).contains(&(q, 1)), "rh {rh}: released track omitted");
@@ -283,30 +289,15 @@ fn t4980_set_way_tracks_lists_every_set_track_and_auto_way_of_checks_release() {
         assert_eq!(a.set_tracks_way(&[q], &[1], &[WAY_AB | WAY_BA]), 0, "{}", a.issues());
         assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: two-way set track listed");
 
-        // Multi-piece traced run (xm -- my) fed by a linked single
-        let Scene { a: mut b, nodes, xm, my } = scene(rh);
-        let [_, x, ..] = nodes;
+        // Multi-piece traced run (xm -- my)
+        let Scene { a: mut b, xm, my, .. } = scene(rh);
         let west = new_key(&b, xm, WAY_BA);
         let s_xm = b.w.net.edge_recs[xm as usize].slot_of(west).unwrap() as u32;
         let s_my = b.w.net.edge_recs[my as usize].slot_of(west).unwrap() as u32;
-        let k = kk(b.w.net.frame().scaled(), b.w.net.node_y[x as usize]);
-        let ow = {
-            let net = &b.w.net;
-            net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == west).unwrap().off as f64 * k
-        };
-        let south = if rh { -2.0 } else { 2.0 };
-        let _single = connect(&mut b, x, ow, 1300.0, south, 1700.0, 60.0);
         assert!(pairs(&b).is_empty(), "rh {rh}: automatic");
-        // Reverse the whole traced run (sets both xm and my to WAY_BA, opposing the single's WAY_AB)
-        assert_eq!(b.set_tracks_way(&[xm], &[s_xm as u8], &[WAY_BA]), 0, "{}", b.issues());
-        let ps = pairs(&b);
-        assert!(ps.contains(&(xm, s_xm)) && ps.contains(&(my, s_my)), "rh {rh}: both pieces in traced run listed: {ps:?}");
-        assert_eq!(b.w.net.auto_way_of(xm, s_xm as usize), WAY_AB, "rh {rh}: xm auto_way_of ignores echo");
-        assert_eq!(b.w.net.auto_way_of(my, s_my as usize), WAY_AB, "rh {rh}: my auto_way_of ignores echo");
-        // Reverse back to WAY_AB (matches the single's vote): still listed because both are set; release clears them
         assert_eq!(b.set_tracks_way(&[xm], &[s_xm as u8], &[WAY_AB]), 0, "{}", b.issues());
         let ps = pairs(&b);
-        assert!(ps.contains(&(xm, s_xm)) && ps.contains(&(my, s_my)), "rh {rh}: still listed while set: {ps:?}");
+        assert!(ps.contains(&(xm, s_xm)) && ps.contains(&(my, s_my)), "rh {rh}: both pieces in traced run listed: {ps:?}");
         assert_eq!(b.set_tracks_way(&[xm], &[s_xm as u8], &[0]), 0, "{}", b.issues());
         let ps = pairs(&b);
         assert!(!ps.contains(&(xm, s_xm)) && !ps.contains(&(my, s_my)), "rh {rh}: released traced run omitted: {ps:?}");
@@ -532,14 +523,13 @@ fn t6080_old_quad_splits_route_ways_by_side() {
     assert_eq!(a.w.net.slot_ways(expr2), vec![WAY_BA, WAY_BA], "side < 0: express (right) pair gets slots 2..4");
 }
 
-/// T-6080 (finding 4): on a 4-track piece whose neighbours vote its running ways to A B A B,
-/// `route_slot_ways` reads `laid_ways` (A A B B, 2.2x) — matching the charge — rather than voted `slot_ways` (2.0x).
+/// T-6080 (Landing B): preview `route_slot_ways` and preview cost include lay-time copied ways (side-by-side merge
+/// of two doubles lays A B A B at 2.0x, matching explicit A B A B).
 #[test]
-fn t6080_preview_slot_ways_reads_laid_ways_not_votes() {
+fn t6080_preview_slot_ways_and_price_match_carried_ways() {
     for rh in [true, false] {
         let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
         let mut a = api(rh);
-        // Side-by-side merge of two doubles at j = (2000, 0), same setup as t5186 part 2
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let d1 = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
         assert_eq!(a.add_route(&ends(free(0.0, -500.0), [2.0, d1 as f64, 2000.0, 0.0, 0.0]), &[], 2, false), 0, "{}", a.issues());
@@ -558,12 +548,211 @@ fn t6080_preview_slot_ways_reads_laid_ways_not_votes() {
         let pv_abab_cost = a.preview_route(&quad_ends, &[], 4, false)[1];
 
         a.set_route_ways(&[]);
+        let before = a.save();
         assert_eq!(a.add_route(&quad_ends, &[], 4, false), 0, "{}", a.issues());
         let q = piece(&a, j, node_near(&a, 4500.0, 0.0));
-        assert_eq!(a.w.net.slot_ways(q), vec![left_w, right_w, left_w, right_w], "rh {rh}: neighbours vote quad A B A B");
-        assert_eq!(a.w.net.laid_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: quad laid as default A A B B");
-        assert_eq!(pv_auto_ways, a.w.net.laid_ways(q), "rh {rh}: preview route_slot_ways reads laid_ways, not voted slot_ways");
-        assert_ne!(pv_auto_ways, a.w.net.slot_ways(q), "rh {rh}: voted ways differ from laid ways");
-        assert!(pv_auto_cost > pv_abab_cost, "rh {rh}: auto quad priced by laid 2.2x ({pv_auto_cost}) > ABAB 2.0x ({pv_abab_cost})");
+        let want = vec![left_w, right_w, left_w, right_w];
+        assert_eq!(a.w.net.slot_ways(q), want, "rh {rh}: quad lays A B A B by copying both doubles");
+        assert_eq!(pv_auto_ways, want, "rh {rh}: preview route_slot_ways equals laid");
+        assert!((pv_auto_cost - pv_abab_cost).abs() < 1e-6, "rh {rh}: auto quad priced at copied 2.0x ({pv_auto_cost} vs {pv_abab_cost})");
+        assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "rh {rh}: nothing set");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "rh {rh}: undo restores");
+    }
+}
+
+/// T-6080 (Landing B, Shape 2): widening off a reversed double (t4993's shape) copies pair by pair with no crossing
+/// and nothing set (quad -> [right, right, left, left], triple likewise); an A A double widens to A A A A.
+#[test]
+fn t6080_t6108_wider_off_reversed_and_same_way_double() {
+    for rh in [true, false] {
+        let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
+
+        // 1. Quad off reversed double -> [right_w, right_w, left_w, left_w], q0/q1 to d0, q2/q3 to d1, no crossing
+        let mut a = api(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let end = node_near(&a, 3000.0, 0.0);
+        let d = piece(&a, node_near(&a, 0.0, 0.0), end);
+        assert_eq!(a.set_tracks_way(&[d, d], &[0, 1], &[right_w, left_w]), 0, "{}", a.issues());
+        let stroke = ends(at_node(&a, end), free(5000.0, 0.0));
+        let pv = a.preview_route(&stroke, &[], 4, false);
+        assert_eq!(pv[0], 1.0, "rh {rh}: quad preview ok");
+        let pv_ways = a.route_slot_ways();
+        assert_eq!(a.add_route(&stroke, &[], 4, false), 0, "{}", a.issues());
+        let q = piece(&a, end, node_near(&a, 5000.0, 0.0));
+        let want_q = vec![right_w, right_w, left_w, left_w];
+        assert_eq!(a.w.net.slot_ways(q), want_q, "rh {rh}: quad off reversed double lays E E W W / W W E E");
+        assert_eq!(pv_ways, want_q, "rh {rh}: preview equals laid");
+        assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "rh {rh}: nothing set");
+        assert!(!crate::track::capacity::junction_crosses(&a.w.net, end), "rh {rh}: no crossing at widen node");
+        let conns = a.w.net.conns_at(end);
+        let d_id = |s: usize| a.w.net.edge_recs[d as usize].recs()[s].end[1];
+        let q_id = |s: usize| a.w.net.edge_recs[q as usize].recs()[s].end[0];
+        let has = |x: u32, y: u32| conns.contains(&(x.min(y), x.max(y)));
+        assert!(has(q_id(0), d_id(0)) && has(q_id(1), d_id(0)) && has(q_id(2), d_id(1)) && has(q_id(3), d_id(1)), "rh {rh}: q0/q1 to d0, q2/q3 to d1");
+
+        // 2. Triple off reversed double: no crossing, nothing set, copies each paired track's way
+        let mut b = api(rh);
+        assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+        let end_b = node_near(&b, 3000.0, 0.0);
+        let d_b = piece(&b, node_near(&b, 0.0, 0.0), end_b);
+        assert_eq!(b.set_tracks_way(&[d_b, d_b], &[0, 1], &[right_w, left_w]), 0, "{}", b.issues());
+        assert_eq!(b.add_route(&ends(at_node(&b, end_b), free(5000.0, 0.0)), &[], 3, false), 0, "{}", b.issues());
+        let t3 = piece(&b, end_b, node_near(&b, 5000.0, 0.0));
+        let want_t3 = if rh { vec![right_w, right_w, left_w] } else { vec![right_w, left_w, left_w] };
+        assert_eq!(b.w.net.slot_ways(t3), want_t3, "rh {rh}: triple off reversed double");
+        assert!(b.w.net.edge_recs[t3 as usize].recs().iter().all(|r| !r.set), "rh {rh}: triple nothing set");
+        assert!(!crate::track::capacity::junction_crosses(&b.w.net, end_b), "rh {rh}: triple no crossing");
+
+        // 3. Quad off A A double -> A A A A, no crossing, nothing set
+        let mut c = api(rh);
+        assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+        let end_c = node_near(&c, 3000.0, 0.0);
+        let d_c = piece(&c, node_near(&c, 0.0, 0.0), end_c);
+        assert_eq!(c.set_tracks_way(&[d_c, d_c], &[0, 1], &[WAY_AB, WAY_AB]), 0, "{}", c.issues());
+        assert_eq!(c.add_route(&ends(at_node(&c, end_c), free(5000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
+        let q_c = piece(&c, end_c, node_near(&c, 5000.0, 0.0));
+        assert_eq!(c.w.net.slot_ways(q_c), vec![WAY_AB, WAY_AB, WAY_AB, WAY_AB], "rh {rh}: A A double -> A A A A");
+        assert!(c.w.net.edge_recs[q_c as usize].recs().iter().all(|r| !r.set), "rh {rh}: A A A A nothing set");
+        assert!(!crate::track::capacity::junction_crosses(&c.w.net, end_c), "rh {rh}: A A A A no crossing");
+    }
+}
+
+/// T-6080 (Landing B): lay-time copying across continuations (b end, a end, drawn onto bare end, Shift-right-click
+/// reset), A A B B split by picks, mid-piece branch and fork (no copy), and one-way single continued as double (A A).
+#[test]
+fn t6080_carried_ways_continuations_splits_branches_and_single() {
+    for rh in [true, false] {
+        let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
+
+        // 1. A A double continued from b end, a end, and drawn onto bare end -> A A, unset; Shift-right-click -> default
+        let mut a = api(rh);
+        a.set_route_ways(&[WAY_AB, WAY_AB]);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        a.set_route_ways(&[]);
+        let (n0, n1) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0));
+        // Continue from b end (n1 -> east)
+        assert_eq!(a.add_route(&ends(at_node(&a, n1), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let d_b = piece(&a, n1, node_near(&a, 4000.0, 0.0));
+        assert_eq!(a.w.net.slot_ways(d_b), vec![WAY_AB, WAY_AB], "rh {rh}: continued from b end");
+        assert!(a.w.net.edge_recs[d_b as usize].recs().iter().all(|r| !r.set), "rh {rh}: b-end copy unset");
+        // Drawn onto bare a end (west -> n0)
+        assert_eq!(a.add_route(&ends(free(-2000.0, 0.0), at_node(&a, n0)), &[], 2, false), 0, "{}", a.issues());
+        let n_w = node_near(&a, -2000.0, 0.0);
+        let d_to = piece(&a, n_w, n0);
+        assert_eq!(a.w.net.slot_ways(d_to), vec![WAY_AB, WAY_AB], "rh {rh}: drawn onto bare a end");
+        assert!(a.w.net.edge_recs[d_to as usize].recs().iter().all(|r| !r.set), "rh {rh}: drawn-onto copy unset");
+        // Continue from a end going west (n_w -> far west): flipped sense -> WAY_BA, WAY_BA
+        assert_eq!(a.add_route(&ends(at_node(&a, n_w), free(-4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let d_a = piece(&a, n_w, node_near(&a, -4000.0, 0.0));
+        assert_eq!(a.w.net.slot_ways(d_a), vec![WAY_BA, WAY_BA], "rh {rh}: continued from a end (reversed sense)");
+        assert!(a.w.net.edge_recs[d_a as usize].recs().iter().all(|r| !r.set), "rh {rh}: a-end copy unset");
+        // Shift-right-click (way 0) on the copied slot resets to default one each way
+        let non_def = usize::from(left_w == WAY_AB);
+        assert_eq!(a.set_tracks_way(&[d_b], &[non_def as u8], &[0]), 0, "{}", a.issues());
+        assert_eq!(a.w.net.slot_ways(d_b), vec![left_w, right_w], "rh {rh}: Shift-right-click resets to one each way");
+
+        // 2. Branch mid-piece and at a fork -> default one each way (no copy)
+        let mut b = api(rh);
+        b.set_route_ways(&[WAY_AB, WAY_AB]);
+        assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+        let n_mid = node_near(&b, 3000.0, 0.0);
+        assert_eq!(b.add_route(&ends(at_node(&b, n_mid), free(6000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+        b.set_route_ways(&[]);
+        let d_first = piece(&b, node_near(&b, 0.0, 0.0), n_mid);
+        // Branch mid-piece
+        assert_eq!(b.add_route(&ends([2.0, d_first as f64, 1500.0, 0.0, 0.0], free(2500.0, 1200.0)), &[], 2, false), 0, "{}", b.issues());
+        let br_mid = piece(&b, node_near(&b, 1500.0, 0.0), node_near(&b, 2500.0, 1200.0));
+        assert_eq!(b.w.net.slot_ways(br_mid), vec![left_w, right_w], "rh {rh}: mid-piece branch takes default");
+        // Branch at an existing joint (fork)
+        assert_eq!(b.add_route(&ends(at_node(&b, n_mid), free(4500.0, -1200.0)), &[], 2, false), 0, "{}", b.issues());
+        let br_fork = piece(&b, n_mid, node_near(&b, 4500.0, -1200.0));
+        assert_eq!(b.w.net.slot_ways(br_fork), vec![left_w, right_w], "rh {rh}: fork branch takes default");
+
+        // 3. A A B B split by picks -> left pair A A, right pair B B, unset
+        let mut c = api(rh);
+        assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
+        let q_end = node_near(&c, 3000.0, 0.0);
+        let q_e = piece(&c, node_near(&c, 0.0, 0.0), q_end);
+        let q_len = c.w.net.edge_len[q_e as usize];
+        c.set_route_pick(&[q_e as f64, 0.0, q_len, 1.0, -1.0, -1.0, -1.0, -1.0]);
+        assert_eq!(c.add_route(&ends(at_node(&c, q_end), free(5500.0, 900.0)), &[], 2, false), 0, "{}", c.issues());
+        let d_left = piece(&c, q_end, node_near(&c, 5500.0, 900.0));
+        assert_eq!(c.w.net.slot_ways(d_left), vec![left_w, left_w], "rh {rh}: left pick copies A A");
+        assert!(c.w.net.edge_recs[d_left as usize].recs().iter().all(|r| !r.set), "rh {rh}: left pick unset");
+        c.set_route_pick(&[q_e as f64, 2.0, q_len, 3.0, -1.0, -1.0, -1.0, -1.0]);
+        assert_eq!(c.add_route(&ends(at_node(&c, q_end), free(5500.0, -900.0)), &[], 2, false), 0, "{}", c.issues());
+        let d_right = piece(&c, q_end, node_near(&c, 5500.0, -900.0));
+        assert_eq!(c.w.net.slot_ways(d_right), vec![right_w, right_w], "rh {rh}: right pick copies B B");
+        assert!(c.w.net.edge_recs[d_right as usize].recs().iter().all(|r| !r.set), "rh {rh}: right pick unset");
+        c.set_route_pick(&[]);
+
+        // 4. Lone one-way single continued as double -> A A, unset, preview == laid, undo restores;
+        //    two one-way singles meeting a double side by side at a loose node also copy A A, unset.
+        let mut d = api(rh);
+        d.set_route_ways(&[WAY_AB]);
+        assert_eq!(d.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", d.issues());
+        d.set_route_ways(&[]);
+        let s_end = node_near(&d, 2000.0, 0.0);
+        let stroke = ends(at_node(&d, s_end), free(4000.0, 0.0));
+        let pv = d.preview_route(&stroke, &[], 2, false);
+        assert_eq!(pv[0], 1.0, "rh {rh}: double off one-way single preview ok");
+        assert_eq!(d.route_slot_ways(), vec![WAY_AB, WAY_AB], "rh {rh}: preview copies A A from lone one-way single");
+        let before = d.save();
+        assert_eq!(d.add_route(&stroke, &[], 2, false), 0, "{}", d.issues());
+        let dbl = piece(&d, s_end, node_near(&d, 4000.0, 0.0));
+        assert_eq!(d.w.net.slot_ways(dbl), vec![WAY_AB, WAY_AB], "rh {rh}: lone one-way single continued as double -> A A");
+        assert!(d.w.net.edge_recs[dbl as usize].recs().iter().all(|r| !r.set), "rh {rh}: lone single->double copy unset");
+        assert_eq!(d.undo(), 0, "{}", d.issues());
+        assert_eq!(d.save(), before, "rh {rh}: lone single->double undo restores");
+
+        // Two one-way singles at a loose node meeting a double -> copies both (WAY_AB, WAY_AB), unset
+        let mut d2 = api(rh);
+        assert_eq!(d2.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", d2.issues());
+        let ln = node_near(&d2, 2000.0, 0.0);
+        let s_west = piece(&d2, node_near(&d2, 0.0, 0.0), ln);
+        assert_eq!(d2.add_route(&ends(at_node(&d2, ln), free(4000.0, 0.0)), &[], 1, false), 0, "{}", d2.issues());
+        assert_eq!(d2.add_route(&ends(at_node(&d2, ln), free(4000.0, 800.0)), &[], 1, false), 0, "{}", d2.issues());
+        assert_eq!(d2.delete_edge(s_west), 0, "{}", d2.issues());
+        let s_e1 = piece(&d2, ln, node_near(&d2, 4000.0, 0.0));
+        let s_e2 = piece(&d2, ln, node_near(&d2, 4000.0, 800.0));
+        assert_eq!(d2.set_edges_oneway(&[s_e1, s_e2], &[WAY_AB, WAY_AB]), 0, "{}", d2.issues());
+        let stroke2 = ends(free(0.0, 0.0), at_node(&d2, ln));
+        let pv2 = d2.preview_route(&stroke2, &[], 2, false);
+        assert_eq!(pv2[0], 1.0, "rh {rh}: double onto two one-way singles preview ok");
+        assert_eq!(d2.route_slot_ways(), vec![WAY_AB, WAY_AB], "rh {rh}: preview copies A A from two one-way singles");
+        let before2 = d2.save();
+        assert_eq!(d2.add_route(&stroke2, &[], 2, false), 0, "{}", d2.issues());
+        let dbl_s = piece(&d2, node_near(&d2, 0.0, 0.0), ln);
+        assert_eq!(d2.w.net.slot_ways(dbl_s), vec![WAY_AB, WAY_AB], "rh {rh}: laid copies A A from two one-way singles");
+        assert!(d2.w.net.edge_recs[dbl_s as usize].recs().iter().all(|r| !r.set), "rh {rh}: copied double unset");
+        assert_eq!(d2.undo(), 0, "{}", d2.issues());
+        assert_eq!(d2.save(), before2, "rh {rh}: undo restores");
+
+        // 5. Finding 2: a single stored as two-way (way 3) continued as double lays default one each way (not two-way)
+        let mut e = api(rh);
+        e.set_route_ways(&[WAY_AB | WAY_BA]);
+        assert_eq!(e.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", e.issues());
+        e.set_route_ways(&[]);
+        let s2_end = node_near(&e, 2000.0, 0.0);
+        assert_eq!(e.add_route(&ends(at_node(&e, s2_end), free(4000.0, 0.0)), &[], 2, false), 0, "{}", e.issues());
+        let dbl2 = piece(&e, s2_end, node_near(&e, 4000.0, 0.0));
+        assert_eq!(e.w.net.slot_ways(dbl2), vec![left_w, right_w], "rh {rh}: two-way single does not copy two-way onto double");
+
+        // 6. Finding 1 (partial fork): reversed double [right_w, left_w] ends at n where a single already branches
+        // off slot 0; a quad drawn east out of n lays the usual default [left, left, right, right] (all-or-nothing copy)
+        let mut f = api(rh);
+        assert_eq!(f.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", f.issues());
+        let fn_end = node_near(&f, 3000.0, 0.0);
+        let fd = piece(&f, node_near(&f, 0.0, 0.0), fn_end);
+        assert_eq!(f.set_tracks_way(&[fd, fd], &[0, 1], &[right_w, left_w]), 0, "{}", f.issues());
+        let flen = f.w.net.edge_len[fd as usize];
+        f.set_route_pick(&[fd as f64, 0.0, flen, -1.0, -1.0, -1.0, -1.0, -1.0]);
+        assert_eq!(f.add_route(&ends(at_node(&f, fn_end), free(4500.0, 800.0)), &[], 1, false), 0, "{}", f.issues());
+        f.set_route_pick(&[]);
+        assert_eq!(f.add_route(&ends(at_node(&f, fn_end), free(5000.0, 0.0)), &[], 4, false), 0, "{}", f.issues());
+        let fq = piece(&f, fn_end, node_near(&f, 5000.0, 0.0));
+        assert_eq!(f.w.net.slot_ways(fq), vec![left_w, left_w, right_w, right_w], "rh {rh}: partial fork lays default, not all-one-way");
+        assert!(f.w.net.edge_recs[fq as usize].recs().iter().all(|r| !r.set), "rh {rh}: partial fork unset");
     }
 }

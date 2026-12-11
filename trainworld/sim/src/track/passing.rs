@@ -125,9 +125,9 @@ fn sides(ways: &[u8], right_hand: bool) -> Vec<(u8, bool)> {
 /// Piece `e`'s tracks with its passing tracks (`sides`, by the ways its tracks run), each track's way as laid kept, the
 /// new ones laid their way, partners of each other, meeting the ends across by `Auto`'s rule, `planned` on constructed
 /// track. Also the new tracks' keys and whether one went on the left (the old slots then one on).
-fn passing_tracks(net: &Network, e: u32, d: &EdgeData, planned: bool) -> (Tracks, Vec<(u8, usize)>, bool) {
+fn passing_tracks(net: &Network, _e: u32, d: &EdgeData, planned: bool) -> (Tracks, Vec<(u8, usize)>, bool) {
     let rh = net.right_hand;
-    let run = net.run_ways_of(e, &d.tracks);
+    let run = d.tracks.ways(rh);
     let mut all = d.tracks.ways(rh);
     let mut recs: Vec<TrackRec> = d.tracks.recs().to_vec();
     let mut keys: Vec<u8> = vec![];

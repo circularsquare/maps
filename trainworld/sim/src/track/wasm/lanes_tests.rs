@@ -859,21 +859,6 @@ fn t3344_which_track_a_single_joins_at_a_double() {
     let m = node_near(&a, 2930.0, 70.0);
     assert_eq!(a.add_route(&ends(at_node(&a, n), at_node(&a, m)), &[], 1, false), 0, "{}", a.issues());
     for right_hand in [true, false] {
-        for into in [true, false] {
-            let mut a = api(right_hand);
-            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 1, false), 0);
-            let n = node_near(&a, 3000.0, 0.0);
-            let s = singles(&a)[0];
-            let way = if (a.w.net.end_node(s, 1) == n) == into { 1 } else { 2 };
-            assert_eq!(a.set_edge_oneway(s, way), 0, "{}", a.issues());
-            assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-            let (net, c) = (&a.w.net, end_at(&a, s, n));
-            assert!(net.join_applies(c));
-            assert_eq!(a.edge_oneway(s), way, "the set way stays");
-            assert_eq!(net.end_join(c), Join::Link, "right hand {right_hand}, into {into}");
-            assert_eq!(net.linked_ends(c, 0).len(), 1, "paired with one matching track");
-            assert_eq!(net.edge_way(s), way);
-        }
         // (first single's start, tangent drawing, second drawn to the node, the second's far end)
         let mut seconds = vec![((1000.0, -300.0), false, false, (500.0, 400.0))];
         for tangent in [false, true] {

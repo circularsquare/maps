@@ -773,7 +773,7 @@ fn legacy_auto_conns(a: &mut TrackApi) {
                     if d.tracks.recs()[0].join[w] == Join::Link {
                         let linked = a.w.net.linked_ends(e << 1 | w as u32, 0);
                         d.tracks.recs_mut()[0].join[w] = if let Some(&(o, slot)) = linked.iter().find(|&&(o, _)| a.w.net.edge_recs[(o >> 1) as usize].n() == 2) {
-                            let way = a.w.net.laid_ways(o >> 1)[slot];
+                            let way = a.w.net.slot_ways(o >> 1)[slot];
                             let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
                             let away = (way & arrive != 0) && (way & leave == 0);
                             crate::track::ways::join_for(away, rh)

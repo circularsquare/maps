@@ -78,7 +78,7 @@ export function TrackPicture() {
     if (tgt.single) return tgt.single.some((e) => !!e.setWay);
     return tgt.multi.some((o) => {
       const e = row(o.edge);
-      return !!e.setSlots?.includes(o.slot) || (e.tracks === 2 && !!e.ways?.[o.slot] && e.ways[o.slot] !== defaultWay(o.slot, e.tracks));
+      return !!e.setSlots?.includes(o.slot) || (e.tracks >= 2 && !!e.ways?.[o.slot] && e.ways[o.slot] !== defaultWay(o.slot, e.tracks));
     });
   };
   // T-5457, T-6080: Shift-click flips one way / two way, right-click turns a one-way track around,

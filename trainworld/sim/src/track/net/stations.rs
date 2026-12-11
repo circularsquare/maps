@@ -572,9 +572,8 @@ impl Network {
         let ab = if self.right_hand { n - 1 } else { 0 };
         let along = one_for_travel(th);
         let slots = if along == 1 { [ab, n - 1 - ab] } else { [n - 1 - ab, ab] };
-        // the ways as the tracks run now: a track held until Construct runs both (`Tracks::holds`), one taking its way
-        // from what it connects to by that (T-4775)
-        let ways = self.run_ways_of(e, tracks);
+        // the ways as the tracks run now: a track held until Construct runs both (`Tracks::holds`)
+        let ways = tracks.ways(self.right_hand);
         let runs = |r: &super::super::tracks::TrackRec| {
             let s = tracks.slot_of(r.key).map_or(0, usize::from);
             if !planned && tracks.holds(s) { WAY_AB | WAY_BA } else { ways[s] }

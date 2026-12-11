@@ -12,7 +12,7 @@ use super::super::params::*;
 use super::{
     daily_saveable, ease_valid, face_saveable, file_tracks, is_newer_magic, is_old_model, join_in, keyed_piece,
     one_way_default, plat_place, push_valid, resolve_place, tracks_in, where_on, R, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT,
-    FIFTHS_BODY, LEVEL, MAGIC_TWT7, NEWER_FORMAT, OFFSET_BODY_LEVEL, OLD_BUS_ROWS, OLD_CROSSOVER_KMH, PART_STEP,
+    FIFTHS_BODY, LAID_BODY_LEVEL, LEVEL, MAGIC_TWT7, NEWER_FORMAT, OFFSET_BODY_LEVEL, OLD_BUS_ROWS, OLD_CROSSOVER_KMH, PART_STEP,
     PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL, WAYS_BODY_LEVEL,
 };
 
@@ -1370,9 +1370,10 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         fold_links(&mut net, &old_links);
         net.take_touch();
     }
-    // T-4775: below body level 11 no 3+ track took its way from its connections; those that would now are pinned
-    if (body as u64) < SET_BODY_LEVEL {
-        net.pin_old_bundle_ways();
+    // T-6108: body levels 11-13 derived unset 3+ tracks from connections; store those ways once on load (below 11 they
+    // already ran as laid, which is now the rule)
+    if (body as u64) >= SET_BODY_LEVEL && (body as u64) < LAID_BODY_LEVEL {
+        net.store_old_votes();
         net.take_touch();
     }
     Ok((net, bytes.len() - r.1 + unknown))

@@ -238,9 +238,7 @@ impl TrackApi {
             let s = if left != rev { 0 } else { n };
             // a bundle's ways as laid: a track held both ways until Construct by the way it takes then
             let ways = if n == 1 { net.slot_ways(e) } else { d.tracks.ways(rh) };
-            // (beside a track taking its way from what it connects to, by the way it took, T-4775)
-            let runs = if n == 1 { ways.clone() } else { net.run_ways_of(e, &d.tracks) };
-            let beside = runs[if s == 0 { 0 } else { n - 1 }];
+            let beside = ways[if s == 0 { 0 } else { n - 1 }];
             let both = WAY_AB | WAY_BA;
             let mut all: Vec<u8> = ways.clone();
             let mut hold = false;
@@ -254,7 +252,7 @@ impl TrackApi {
                 default_way(2, s.min(1), rh)
             } else {
                 // beside a two-way track, the other way from the first one-way track inward, else two-way too
-                let inward: Vec<u8> = if s == 0 { runs.clone() } else { runs.iter().rev().copied().collect() };
+                let inward: Vec<u8> = if s == 0 { ways.clone() } else { ways.iter().rev().copied().collect() };
                 inward.iter().find(|&&w| w != both).map_or(both, |&w| w ^ both)
             };
             all.insert(s, new_way);

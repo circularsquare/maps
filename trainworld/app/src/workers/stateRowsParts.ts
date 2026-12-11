@@ -421,7 +421,7 @@ export function trackSets(a: TrackApi) {
     while (v.length <= lt[k + 1]) v.push(0);
     v[lt[k + 1]] |= 1 << lt[k + 2];
   }
-  // T-4775: tracks of 3+ whose way the player set, per piece their slots
+  // T-4775, T-6080, T-6108: tracks of 2+ whose way the player set, per piece their slots
   const st = a.set_way_tracks(), setSlots = new Map<number, number[]>();
   for (let k = 0; k + 1 < st.length; k += 2) {
     let v = setSlots.get(st[k]);

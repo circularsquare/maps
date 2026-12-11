@@ -378,9 +378,8 @@ impl TrackApi {
         // T-3348: a return run to a one-track station beside may leave the path on two-way track too
         if back == backward(n.line_path(id)) { vec![] } else { back }
     }
-    /// T-4038: the pieces of two or more tracks running ways of their own (`Tracks::own_ways`) or, T-4775, from what they
-    /// connect to (`Network::piece_own_ways`), drawn track by track, each as its edge id, its track count and each slot's way
-    /// (`WAY_*`, slots from the left looking a to b).
+    /// T-4038, T-6108: the pieces of two or more tracks running ways other than the running side's (`Tracks::own_ways`),
+    /// drawn track by track, each as its edge id, its track count and each slot's way (`WAY_*`, slots from the left looking a to b).
     pub fn own_way_pieces(&self) -> Vec<u32> {
         let n = &self.w.net;
         (0..n.edge_count() as u32)

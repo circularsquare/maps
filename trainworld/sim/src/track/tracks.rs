@@ -122,9 +122,9 @@ pub struct TrackRec {
     /// takes then: two-way single track given a second (Add a track), so the lines on it keep running until Construct.
     /// Read through `Tracks::holds`, which counts it only while a planned track is beside it.
     pub held: bool,
-    /// R55: set on 2+ tracks: `way` is what it runs and only a player act changes it (Reverse direction, Run one way,
-    /// an exact-stop flip, or an old save's pin). Unset: a double runs its way as laid, a 3+ track takes its way from
-    /// connections (`bundle_ways.rs`). A single holds none; its mark is `way != 0`.
+    /// R55 (T-6080, T-6108): set on 2+ tracks when the player chose its direction (placing arrow, Reverse direction,
+    /// Run one way, or an exact-stop flip). Unset 2+ tracks run their way as laid (copied from what they continue at
+    /// laying, else the running side's default). A single holds none; its mark is `way != 0`.
     pub set: bool,
     /// T-4727, T-4865 (01-model "offset"): its base offset, cm left of the piece's centre line looking a to b, where it is not its
     /// slot's default (`compile::layout`): a single drawn off one track of a wider piece (`TrackApi::route_shift`), or a piece drawn
@@ -204,8 +204,7 @@ impl Tracks {
     }
 
     /// Each slot's partner's slot were the tracks running `ways`, by 01-model's rule (`repair`): a two-way track its own,
-    /// a stored pair kept while it runs opposite ways, then the rest by the bracket match. The compile pairs a piece
-    /// whose ways come from what it connects to by it too (T-4775).
+    /// a stored pair kept while it runs opposite ways, then the rest by the bracket match.
     pub fn pairs(&self, ways: &[u8]) -> Vec<Option<usize>> {
         let n = self.0.len();
         let both = WAY_AB | WAY_BA;
@@ -220,14 +219,6 @@ impl Tracks {
                 }
             }
         }
-        Self::finish_pairs(ways, &mut pair);
-        pair
-    }
-
-    /// T-5186: bracket-match pairing from `ways` alone without keeping prior default partners.
-    pub fn bracket_pairs(ways: &[u8]) -> Vec<Option<usize>> {
-        let both = WAY_AB | WAY_BA;
-        let mut pair: Vec<Option<usize>> = ways.iter().enumerate().map(|(s, &w)| (w == both).then_some(s)).collect();
         Self::finish_pairs(ways, &mut pair);
         pair
     }
@@ -263,8 +254,8 @@ impl Tracks {
 
     /// Track `slot`'s way set to `way` (`TrackRec::way`; 0 its default) on a piece of two or more tracks, the other
     /// tracks keeping theirs: every record takes its way as laid, then `repair` (run by `set_edge`) gives them all
-    /// back to the running side where they are its defaults. T-4775: a way given is the player's (`TrackRec::set`); 0 gives
-    /// the track back to what it connects to.
+    /// back to the running side where they are its defaults. R55 (T-6108): a way given is the player's (`TrackRec::set`);
+    /// 0 resets the track to the running side's default and clears `set`.
     pub fn set_slot_way(&mut self, slot: usize, way: u8, right_hand: bool) {
         let n = self.0.len();
         if n < 2 {

@@ -546,11 +546,11 @@ impl Network {
         Some(make_pick(cand))
     }
 
-    /// T-4993 (T-4758 stage G, "the other way round"): when a piece of `k` tracks (3 or more, end `drawn_w` at `n`) is
-    /// drawn out of node `n` along heading `th` and the one piece across has fewer tracks, its active tracks carry on
-    /// into the drawn tracks nearest them (centred on theirs, left to right, ties toward `lean`, else running side),
-    /// and each other drawn track pairs with the nearest same-way track of the piece across.
-    pub fn bundle_widen(&self, n: u32, th: f64, k: usize, drawn_w: usize, lean: f64) -> Option<BundleWiden> {
+    /// T-4993, T-6080: when a piece of `k` tracks (3 or more, end `drawn_w` at `n`) is drawn out of node `n` along
+    /// heading `th` and the one piece across has fewer tracks, its active tracks carry on into the drawn tracks nearest
+    /// them (centred on theirs, left to right, ties toward `lean`, else running side), and each outer drawn track pairs
+    /// with the nearest track across by place alone (ways follow joins, never the reverse).
+    pub fn bundle_widen(&self, n: u32, th: f64, k: usize, _drawn_w: usize, lean: f64) -> Option<BundleWiden> {
         if !self.node_ok(n) || k < 3 {
             return None;
         }
@@ -568,8 +568,6 @@ impl Network {
         if count == 0 || count >= k {
             return None;
         }
-        let ways = self.slot_ways(e);
-        let (out_t, in_t) = if w == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
         let s_end = if w == 0 { 0.0 } else { self.edge_len[e as usize] };
         let mut place = vec![0.0f64; count];
         for t in self.piece_tracks(e) {
@@ -582,12 +580,10 @@ impl Network {
         struct Their {
             slot: usize,
             place: f64,
-            arrive: bool,
-            leave: bool,
         }
         let mut theirs: Vec<Their> = (0..count)
             .filter(|&s| recs[s].join[w] != Join::Loose)
-            .map(|s| Their { slot: s, place: place[s], arrive: ways[s] & in_t != 0, leave: ways[s] & out_t != 0 })
+            .map(|s| Their { slot: s, place: place[s] })
             .collect();
         if theirs.is_empty() {
             return None;
@@ -604,32 +600,16 @@ impl Network {
         carry.truncate(theirs.len());
         carry.sort_unstable();
         let mut pairs: Vec<(usize, usize)> = carry.iter().enumerate().map(|(idx, &di)| (di, theirs[idx].slot)).collect();
-        let (out_d, in_d) = if drawn_w == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
         for i in 0..k {
             if carry.contains(&i) {
                 continue;
             }
-            let slot = if drawn_w == 0 { i } else { k - 1 - i };
-            let way = default_way(k, slot, self.right_hand);
-            let (d_arrive, d_leave) = (way & in_d != 0, way & out_d != 0);
             let at = drawn_place[i];
-            let nearest = |fits: &dyn Fn(&Their) -> bool| {
-                theirs.iter().filter(|t| fits(t)).min_by(|a, b| {
-                    let (da, db) = ((a.place - at).abs(), (b.place - at).abs());
-                    if (da - db).abs() < 1e-3 { (b.place * prefer).total_cmp(&(a.place * prefer)) } else { da.total_cmp(&db) }
-                })
-            };
-            if d_arrive {
-                if let Some(t) = nearest(&|t| t.leave) {
-                    pairs.push((i, t.slot));
-                }
-            }
-            if d_leave {
-                if let Some(t) = nearest(&|t| t.arrive) {
-                    if !pairs.contains(&(i, t.slot)) {
-                        pairs.push((i, t.slot));
-                    }
-                }
+            if let Some(t) = theirs.iter().min_by(|a, b| {
+                let (da, db) = ((a.place - at).abs(), (b.place - at).abs());
+                if (da - db).abs() < 1e-3 { (b.place * prefer).total_cmp(&(a.place * prefer)) } else { da.total_cmp(&db) }
+            }) {
+                pairs.push((i, t.slot));
             }
         }
         Some(BundleWiden { edge: e, w, pairs })
@@ -823,6 +803,85 @@ impl Network {
     /// an end has no id). Does not stop at a station at the node (`track_on` does).
     pub fn track_partner(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
         self.track_partner_inner(e, end, slot, false)
+    }
+
+    /// T-6080 (redo): the one partner across `(e, end, slot)` that a newly laid stroke `run` carries a way from:
+    /// mutual 1-to-1 as `track_partner`, plus a widening fan-out from an existing piece whose only connections on the
+    /// drawn side are slots of this same new piece end `(e, end)` (never a split, fork or junction).
+    fn carried_partner(&self, e: u32, end: usize, slot: usize, run: &[u32]) -> Option<(u32, usize, usize)> {
+        if !self.edge_ok(e) || slot >= self.edge_recs[e as usize].recs().len() {
+            return None;
+        }
+        let n = self.end_node(e, end as u32);
+        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+            return None;
+        }
+        let p = &self.node_ports[n as usize];
+        let ends = self.node_ends(n);
+        let mine = ends.iter().position(|x| x.edge == e && x.w == end && x.slot == slot)?;
+        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+        let connect = self.connector(n, p, &at, true);
+        let mut partner: Option<usize> = None;
+        for y in 0..ends.len() {
+            if connect(mine, y) {
+                if partner.is_some() {
+                    return None;
+                }
+                partner = Some(y);
+            }
+        }
+        let other = partner?;
+        let x = ends[other];
+        if x.edge == e || run.contains(&x.edge) || self.end_node(x.edge, 1 - x.w as u32) == n {
+            return None;
+        }
+        for z in 0..ends.len() {
+            if z != mine && connect(other, z) && !(ends[z].edge == e && ends[z].w == end) {
+                return None;
+            }
+        }
+        Some((x.edge, x.w, x.slot))
+    }
+
+    /// T-6080 (redo): per-slot ways (in `run`'s a->b sense; empty where neither end carries one) that each unset track
+    /// of newly laid stroke `run` (pieces a->b) copies from its partner at `run[0]`'s a end, else `run.last()`'s b end.
+    /// All-or-nothing per piece end so a partial fork lays the usual pattern instead of mixing copied and default ways.
+    /// Reads stored ways only (`r.way`, else `default_way` on 2+; on a single, `WAY_AB`/`WAY_BA` only).
+    pub fn carried_ways(&self, run: &[u32]) -> Vec<u8> {
+        let (Some(&first), Some(&last)) = (run.first(), run.last()) else { return vec![] };
+        if !self.edge_ok(first) || !self.edge_ok(last) {
+            return vec![];
+        }
+        let n = self.edge_recs[first as usize].n() as usize;
+        if n < 2 || self.edge_recs[last as usize].n() as usize != n {
+            return vec![];
+        }
+        let flip = |w: u8| if w == WAY_AB { WAY_BA } else if w == WAY_BA { WAY_AB } else { w };
+        let partner_way = |e: u32, end: usize, slot: usize| -> u8 {
+            let Some((oe, ow, oslot)) = self.carried_partner(e, end, slot, run) else { return 0 };
+            let recs = self.edge_recs[oe as usize].recs();
+            let r = &recs[oslot];
+            let w = if recs.len() == 1 {
+                if r.way == WAY_AB || r.way == WAY_BA { r.way } else { 0 }
+            } else if r.way != 0 {
+                r.way
+            } else {
+                default_way(recs.len(), oslot, self.right_hand)
+            };
+            if w == 0 { 0 } else if end != ow { w } else { flip(w) }
+        };
+        let end_ways = |e: u32, end: usize| -> Option<Vec<u8>> {
+            let mut out = Vec::with_capacity(n);
+            for s in 0..n {
+                let w = partner_way(e, end, s);
+                if w == 0 {
+                    return None;
+                }
+                out.push(w);
+            }
+            Some(out)
+        };
+        end_ways(first, 0).or_else(|| end_ways(last, 1)).unwrap_or_default()
     }
 
     /// T-4940 / T-5169: where track `slot` of piece `e` runs on past its end `end`: its unique mutual partner across

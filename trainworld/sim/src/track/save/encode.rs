@@ -81,6 +81,12 @@ pub(crate) fn encode_level12(net: &Network) -> Vec<u8> {
     encode_as(net, false, 12, &[])
 }
 
+/// T-6108: the network as body level 13 wrote it (unset 3+ tracks took their ways from connections), for load-step tests.
+#[cfg(test)]
+pub(crate) fn encode_level13(net: &Network) -> Vec<u8> {
+    encode_as(net, false, 13, &[])
+}
+
 fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> {
     let nodes: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n)).collect();
     let edges: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).collect();

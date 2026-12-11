@@ -2257,8 +2257,7 @@ impl TrackApi {
                 }
                 done[end_k] = true;
             } else if let Some(mut widen) = end_widen(net, r, out, k, w, shifted.map_or(node, |s| s.2)) {
-                // T-4993: the narrower end's tracks carry on into the nearest drawn tracks, the rest start from the
-                // nearest same-way track (`Network::bundle_widen`)
+                // T-4993, T-6080: narrower end's tracks carry on into nearest drawn tracks, outer tracks to nearest across (`Network::bundle_widen`)
                 let count = net.edge_recs[widen.edge as usize].n() as usize;
                 let (mut base, mut their_ids) = if let Some((stub_e, stub_w, _)) = shifted {
                     (widen.edge, widen.w) = (stub_e, stub_w);
@@ -2304,10 +2303,10 @@ impl TrackApi {
                 }
                 ops.push(Op::Conns { node, conns: base });
                 done[end_k] = true;
-            } else if k == 2 && shifted.is_none() && net.node_ok(node) {
-                // T-3344 / T-5172: a double drawn out of a node where one-way single ends already sit across links each
-                // such `Join::Auto` single (`Join::Link` + `Op::Conns`) to the track of the new double that carries its
-                // way; two-way singles stay unjoined (`Join::Auto`).
+            } else if k == 2 && shifted.is_none() && net.node_ok(node) && net.node_ports[node as usize].n >= 2 {
+                // T-3344 / T-5172: a double drawn out of a multi-port node (split pair merging) where one-way single
+                // ends sit across links each `Join::Auto` single (`Join::Link` + `Op::Conns`) to the matching track;
+                // a lone bare one-way single (`p.n == 1`) widens onto both tracks so `carried_ways` lays A A (T-6080).
                 let (th, _) = leaving(net, r, out);
                 let p = &net.node_ports[node as usize];
                 let oneway_singles: Vec<(u32, usize, u8)> = p
@@ -2570,7 +2569,7 @@ impl TrackApi {
         // (the far half's outer end is the piece's: laid only if the route still marks it, R7)
         let outer = ops.iter().any(|o| matches!(o, Op::Laid(l) if l.ends.contains(&(piece << 1 | (1 - w) as u32))));
         let far_ends = [far_id << 1 | w as u32].into_iter().chain(outer.then_some(far_id << 1 | (1 - w) as u32));
-        ops.push(Op::Laid(LaidEnds { ends: LaidEnds::of(&laid.iter().map(|l| l.0).collect::<Vec<_>>()).ends.into_iter().chain(far_ends).collect(), pinned: vec![], joints: vec![] }));
+        ops.push(Op::Laid(LaidEnds { ends: LaidEnds::of(&laid.iter().map(|l| l.0).collect::<Vec<_>>()).ends.into_iter().chain(far_ends).collect(), pinned: vec![], joints: vec![], runs: vec![] }));
         for (id, d) in laid {
             if !self.route_pieces.contains(&id) {
                 self.route_pieces.push(id);

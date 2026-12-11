@@ -402,7 +402,7 @@ fn t6081_quad_rejoins_loose_ends_one_to_one() {
     targets.dedup();
     assert_eq!(targets.len(), 4, "4 distinct loose ends paired 1:1");
     assert!(!junction_crosses(&a.w.net, far), "quad rejoin has no crossings at far");
-    assert_eq!(a.w.net.slot_ways(new_quad), vec![WAY_BA, WAY_BA, WAY_BA, WAY_AB], "new quad takes ways from loose ends");
+    assert_eq!(a.w.net.slot_ways(new_quad), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "new quad copies ways from drawn-from mid (T-6108)");
     // R3: existing loose ends' rails stay put after the quad rejoin
     let loose_after = decode_rails(&a.rail_polylines_of(&[s0, s1, east_d]));
     assert_eq!(loose_before.len(), loose_after.len());
@@ -517,8 +517,10 @@ fn t6081_a_quad_into_a_junction_pairs_one_to_one() {
     assert!(!a.w.net.one_sided(far), "far node is two-sided (not loose)");
 
     let s_d1 = if a.w.net.edge_a[east_d1 as usize] == far { 0.0 } else { a.w.net.edge_len[east_d1 as usize] };
+    a.set_route_ways(&[WAY_BA, WAY_AB, WAY_BA, WAY_AB]);
     a.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, east_d1 as f64, 0.0, s_d1, 1.0]);
     assert_eq!(a.add_route(&ends(at_node(&a, mid), at_node(&a, far)), &[], 4, false), 0, "quad into junction: {}", a.issues());
+    a.set_route_ways(&[]);
     let new_q = *alive(&a).iter().find(|&&e| {
         let (na, nb) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
         (na == mid && nb == far) || (na == far && nb == mid)
@@ -570,8 +572,10 @@ fn t6081_opposite_ways_join_shows_unusable_badge() {
     assert_eq!(a.set_edges_oneway(&east, &dirs), 0, "{}", a.issues());
     assert_eq!(a.w.net.node_unusable(n), 0, "loose node shows no badge before join");
     let seg = ends(free(0.0, 0.0), at_node(&a, n));
+    a.set_route_ways(&[WAY_BA, WAY_AB]);
     assert_eq!(a.preview_route(&seg, &[], 2, false)[0], 1.0, "opposite-way join preview succeeds: {}", a.issues());
     assert_eq!(a.add_route(&seg, &[], 2, false), 0, "opposite-way join commits: {}", a.issues());
+    a.set_route_ways(&[]);
     assert!(!junction_crosses(&a.w.net, n), "paired 1:1 without crossing");
     assert_ne!(a.w.net.node_unusable(n), 0, "opposite-way join shows converging/diverging badge");
 

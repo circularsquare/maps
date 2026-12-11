@@ -376,17 +376,52 @@ impl TrackWorld {
 }
 
 impl TrackWorld {
-    /// T-5474: `Op::Edge`s storing the ends of `laid` (`Network::end_eases`), each piece otherwise as it is.
+    /// T-5474, T-6080: `Op::Edge`s storing the ends (`Network::end_eases`) and lay-time copied ways
+    /// (`Network::carried_ways`) of `laid`, each piece otherwise as it is.
     pub(crate) fn end_ops(&self, laid: &LaidEnds) -> Vec<Op> {
         let net = &self.net;
-        net.end_eases(laid)
-            .into_iter()
-            .filter_map(|(e, recs)| {
-                let mut data = net.edge_data(e)?;
-                data.tracks.set_eases(recs);
-                Some(Op::Edge { id: e, data: Some(data) })
-            })
-            .collect()
+        let mut by_edge: Vec<(u32, EdgeData)> = vec![];
+        let get = |by_edge: &mut Vec<(u32, EdgeData)>, e: u32| -> Option<usize> {
+            if let Some(k) = by_edge.iter().position(|x| x.0 == e) {
+                return Some(k);
+            }
+            let d = net.edge_data(e)?;
+            by_edge.push((e, d));
+            Some(by_edge.len() - 1)
+        };
+        for (e, recs) in net.end_eases(laid) {
+            if let Some(k) = get(&mut by_edge, e) {
+                by_edge[k].1.tracks.set_eases(recs);
+            }
+        }
+        for run in &laid.runs {
+            let carried = net.carried_ways(run);
+            if !carried.iter().any(|&w| w != 0) {
+                continue;
+            }
+            for &e in run {
+                if !net.edge_ok(e) {
+                    continue;
+                }
+                let cur = net.edge_recs[e as usize].ways(net.right_hand);
+                let recs = net.edge_recs[e as usize].recs();
+                let changes = carried.iter().enumerate().any(|(s, &w)| w != 0 && s < recs.len() && !recs[s].set && cur[s] != w);
+                if !changes {
+                    continue;
+                }
+                if let Some(k) = get(&mut by_edge, e) {
+                    let rs = by_edge[k].1.tracks.recs_mut();
+                    for (s, r) in rs.iter_mut().enumerate() {
+                        // Clear partners so `Tracks::repair` re-pairs bracket-style for the copied ways (T-6108).
+                        r.partner = None;
+                        if !r.set && carried.get(s).copied().unwrap_or(0) != 0 {
+                            r.way = carried[s];
+                        }
+                    }
+                }
+            }
+        }
+        by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect()
     }
 }
 
@@ -394,7 +429,7 @@ impl TrackWorld {
 fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
     fn walk(op: &Op, laid: &mut LaidEnds, outer: &mut [Vec<u32>; 2]) {
         match op {
-            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.pinned.extend(&l.pinned); laid.joints.extend(&l.joints); }
+            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.pinned.extend(&l.pinned); laid.joints.extend(&l.joints); laid.runs.extend(l.runs.iter().cloned()); }
             Op::Outer { stations, through } => outer[usize::from(*through)].extend(stations),
             Op::Batch(v) => v.iter().for_each(|o| walk(o, laid, outer)),
             _ => {}

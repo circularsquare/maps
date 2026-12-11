@@ -1,18 +1,11 @@
-//! T-4775 (T-4758 stage E, notes/T-4758.md "Stage E" and g2): a track of a piece of 3+ tracks that the player gave no way
-//! (`TrackRec::set` off) takes its way from what it connects to, as single track does (`ways.rs`). Its unit is the track
-//! traced on through each node along its through connection onto such a track of another 3+ piece (`through`). At every
-//! node on the way and at its two ends, whatever else the unit's tracks connect to says which way trains come: single
-//! track by the way its run takes (two-way says nothing), a double or a set track by its way as laid, another 3+ track
-//! taking its way from connections nothing. An end that sees trains both come and go at one node says nothing there (a
-//! fork, as an unconverted junction meets every track across). Where all that says agrees the unit runs that way, else
-//! each track keeps the way it was laid. Stations say nothing: a station turns every arriving track into every leaving one,
-//! so placing one never changes a way. Read from the records and the node ports alone, after single track's ways and
-//! before the compile, and single track reads such a track as saying nothing (`link_vote`), so the ways depend on the
-//! records alone, never on the order of edits. Held per piece in `Network::bundle_ways`, not saved.
+//! T-6108: one-time load step (`Network::store_old_votes`) for TWT7 body levels 11-13, where unset 3+ tracks took
+//! their ways from connections (`T-4775` / `T-5121`). Runs the old unit tracer once on load, stores each voted way in
+//! the track's record (`set` stays false), and pins any single-track group whose old Pass-1 way would change now that
+//! 3+ tracks are read by their stored ways. Saves are then written at body level 14 (`LAID_BODY_LEVEL`).
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::net::conns::{EndAt, NodeEnd};
-use super::net::Network;
+use super::net::{Join, Network};
 use std::collections::{HashMap, HashSet};
 
 /// One node's track ends (`Network::node_ends`) and, per end, the ends across it connects to (`Network::connector`).
@@ -26,12 +19,6 @@ struct At {
 type Unit = (Vec<(u32, usize, bool)>, Option<bool>);
 
 impl Network {
-    /// Track `slot` of piece `e` takes its way from what it connects to: a track of 3+ the player gave no way.
-    pub fn takes_way(&self, e: u32, slot: usize) -> bool {
-        let t = &self.edge_recs[e as usize];
-        t.n() >= 3 && t.recs().get(slot).is_some_and(|r| !r.set)
-    }
-
     fn node_at(&self, n: u32) -> At {
         let ends = self.node_ends(n);
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
@@ -41,14 +28,11 @@ impl Network {
         At { ends, conn }
     }
 
-    /// The end across node `at` that end `x` carries on onto within a unit: the one track taking its way from connections
-    /// that it connects to; else, where it connects to several (e.g. a 4-track piece meeting a 4-track piece and a
-    /// different-count branch across), the end on the one piece across with as many tracks (`connector` already limits
-    /// same-count 2+ pieces to rank-to-rank). Each must be the other's.
-    fn through(&self, at: &At, x: usize, released: &HashSet<(u32, usize)>) -> Option<usize> {
+    /// The end across node `at` that end `x` carries on onto within a unit of tracks in `a`.
+    fn through(&self, at: &At, x: usize, a: &HashSet<(u32, usize)>) -> Option<usize> {
         let takes = |y: usize| {
             let o = &at.ends[y];
-            self.takes_way(o.edge, o.slot) || released.contains(&(o.edge, o.slot))
+            a.contains(&(o.edge, o.slot))
         };
         let one = |x: usize| -> Option<usize> {
             let taking: Vec<usize> = at.conn[x].iter().copied().filter(|&y| takes(y)).collect();
@@ -67,23 +51,12 @@ impl Network {
 
     /// What track end `end`, connected to a unit's track across its node, says: Some(true) trains come into the node on
     /// it, Some(false) they leave on it, None nothing.
-    fn says(&self, end: &NodeEnd, released: &HashSet<(u32, usize)>) -> Option<bool> {
+    fn says(&self, end: &NodeEnd, a: &HashSet<(u32, usize)>) -> Option<bool> {
         let (e, s) = (end.edge, end.slot);
-        if self.takes_way(e, s) || released.contains(&(e, s)) {
+        if a.contains(&(e, s)) {
             return None;
         }
-        let way = if self.edge_recs[e as usize].n() == 1 {
-            if self.oneway_of(e) == 0 {
-                if self.infer_from_bundle.contains(&e) {
-                    return None;
-                }
-                if released.is_empty() { self.slot_ways(e)[0] } else { self.single_way_ignoring(e, released) }
-            } else {
-                self.slot_ways(e)[0]
-            }
-        } else {
-            self.laid_ways(e)[s]
-        };
+        let way = self.slot_ways(e)[s];
         // trains come into the node at a piece's end a on a track running b to a
         let (inn, out) = if end.w == 0 { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
         match (way & inn != 0, way & out != 0) {
@@ -95,10 +68,10 @@ impl Network {
 
     /// What node `at` says of a unit's track end `x` (leaving out the unit's own carry-on `skip`): Some(true) trains
     /// leave the node on it, Some(false) arrive; None where nothing says or the ends there disagree.
-    fn node_says(&self, at: &At, x: usize, skip: Option<usize>, released: &HashSet<(u32, usize)>) -> Option<bool> {
+    fn node_says(&self, at: &At, x: usize, skip: Option<usize>, a: &HashSet<(u32, usize)>) -> Option<bool> {
         let mut said = None;
         for &y in at.conn[x].iter().filter(|&&y| Some(y) != skip) {
-            match (self.says(&at.ends[y], released), said) {
+            match (self.says(&at.ends[y], a), said) {
                 (Some(s), Some(t)) if s != t => return None,
                 (Some(s), _) => said = Some(s),
                 _ => {}
@@ -108,15 +81,13 @@ impl Network {
     }
 
     /// The unit through track `slot` of piece `e` (walked a to b), each of its tracks entered in `seen`; `nodes` caches
-    /// what each node holds. `released`: set 3+ tracks treated as taking their way from connections (T-4980).
-    fn unit(&self, e: u32, slot: usize, seen: &mut HashSet<(u32, usize)>, nodes: &mut HashMap<u32, At>, released: &HashSet<(u32, usize)>) -> Unit {
+    /// what each node holds.
+    fn unit(&self, e: u32, slot: usize, seen: &mut HashSet<(u32, usize)>, nodes: &mut HashMap<u32, At>, a: &HashSet<(u32, usize)>) -> Unit {
         seen.insert((e, slot));
         let mut tracks = vec![(e, slot, true)];
         let (mut along, mut against) = (false, false);
-        // a track end (piece end `w`, walked a to b `f`) told trains leave the node on it (`leave`): which way the unit runs
         let mut vote = |w: usize, f: bool, leave: Option<bool>| {
             if let Some(v) = leave {
-                // it runs a to b where trains leave by its end a or arrive by its end b
                 if (v == (w == 0)) == f {
                     along = true;
                 } else {
@@ -125,19 +96,17 @@ impl Network {
             }
         };
         for back in [false, true] {
-            // leaving piece `cur` by its end `w`, the track in slot `s`, walked a to b along the unit when `f`
             let (mut cur, mut s, mut w, mut f) = (e, slot, if back { 0 } else { 1 }, true);
             loop {
                 let n = self.end_node(cur, w as u32);
                 let at = nodes.entry(n).or_insert_with(|| self.node_at(n));
                 let Some(x) = at.ends.iter().position(|o| o.edge == cur && o.slot == s && o.w == w) else { break };
-                let next = self.through(at, x, released);
-                vote(w, f, self.node_says(at, x, next, released));
+                let next = self.through(at, x, a);
+                vote(w, f, self.node_says(at, x, next, a));
                 let Some(y) = next else { break };
                 let o = at.ends[y];
-                // entered by its end a: walked a to b, along the unit when walking ahead
                 let of = (o.w == 0) != back;
-                vote(o.w, of, self.node_says(at, y, Some(x), released));
+                vote(o.w, of, self.node_says(at, y, Some(x), a));
                 if !seen.insert((o.edge, o.slot)) {
                     break;
                 }
@@ -153,147 +122,129 @@ impl Network {
         (tracks, way)
     }
 
-    /// T-4980, T-6082: the way (`WAY_*`) track `slot` of piece `e` would run if released (Use automatic way, which
-    /// releases its traced run via `spread_ways`): on a double, the running side's default; on 3+, its unit's vote,
-    /// else the running side's default.
-    pub fn auto_way_of(&self, e: u32, slot: usize) -> u8 {
-        let t = &self.edge_recs[e as usize];
-        let n = t.n() as usize;
-        if slot >= n {
-            return 0;
-        }
-        if n == 2 {
-            return super::compile::default_way(2, slot, self.right_hand);
-        }
-        if n < 3 {
-            return self.slot_ways(e).get(slot).copied().unwrap_or(0);
-        }
-        let mut released = HashSet::from([(e, slot)]);
-        for (p, s, _) in self.track_trace(e, slot as u8) {
-            if self.edge_recs[p as usize].n() >= 3 {
-                released.insert((p, s as usize));
+    /// T-6108: one-time load step for saves at TWT7 body levels 11-13. Replays the old Pass 1 + Pass 2 vote on unset
+    /// 3+ tracks, writes each voted way into its record (`set` stays false, held tracks too), re-pairs pieces that had
+    /// no own ways by the bracket rule via `repair`, and pins any single-track group whose old Pass-1 way would change
+    /// now that 3+ tracks are read by their stored ways. Returns `(tracks_stored, runs_pinned)`.
+    pub fn store_old_votes(&mut self) -> (usize, usize) {
+        let mut a: HashSet<(u32, usize)> = HashSet::new();
+        let mut a_list: Vec<(u32, usize)> = vec![];
+        for e in 0..self.edge_count() as u32 {
+            if !self.edge_ok(e) || self.edge_recs[e as usize].n() < 3 {
+                continue;
             }
-        }
-        let (_, way) = self.unit(e, slot, &mut HashSet::new(), &mut HashMap::new(), &released);
-        match way {
-            Some(true) => WAY_AB,
-            Some(false) => WAY_BA,
-            None => super::compile::default_way(n, slot, self.right_hand),
-        }
-    }
-
-    /// The ways of the 3+ tracks that take theirs from what they connect to, again for every unit through a 3+ piece in
-    /// `edges`, at a node in `nodes`, or at an end of the single track `singles` whose way just changed (single track's ways
-    /// are derived first, `derive_ways`). Returns the pieces whose trains' ways changed, and the touched ones running ways
-    /// from connections.
-    pub(super) fn derive_bundle_ways(&mut self, edges: &[u32], nodes: &[u32], singles: &[u32]) -> Vec<u32> {
-        let many = |net: &Self, e: u32| net.edge_ok(e) && net.edge_recs[e as usize].n() >= 3;
-        let mut seeds: Vec<u32> = edges.iter().copied().filter(|&e| (e as usize) < self.edge_count()).collect();
-        let mut at_node = |net: &Self, n: u32| {
-            if net.node_ok(n) {
-                seeds.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
-            }
-        };
-        for &n in nodes {
-            at_node(self, n);
-        }
-        for &e in singles.iter().filter(|&&e| self.edge_ok(e)) {
-            for w in 0..2 {
-                at_node(self, self.end_node(e, w));
-            }
-        }
-        seeds.sort_unstable();
-        seeds.dedup();
-        let mut changed: Vec<u32> = seeds.iter().copied().filter(|&e| !many(self, e) && self.bundle_ways.contains_key(&e)).collect();
-        for e in &changed {
-            self.bundle_ways.remove(e);
-        }
-        seeds.retain(|&e| many(self, e));
-        // a piece whose every track is now the player's takes no way from connections: its entry would go on voting
-        let all_set: Vec<u32> = seeds.iter().copied().filter(|&e| self.bundle_ways.contains_key(&e) && !(0..self.edge_recs[e as usize].n() as usize).any(|s| self.takes_way(e, s))).collect();
-        for e in all_set {
-            self.bundle_ways.remove(&e);
-            changed.push(e);
-        }
-        let (mut seen, mut cache, none) = (HashSet::new(), HashMap::new(), HashSet::new());
-        let mut fresh: HashMap<u32, Vec<u8>> = HashMap::new();
-        for &e in &seeds {
-            for s in 0..self.edge_recs[e as usize].n() as usize {
-                if !self.takes_way(e, s) || seen.contains(&(e, s)) {
-                    continue;
-                }
-                let (tracks, way) = self.unit(e, s, &mut seen, &mut cache, &none);
-                for (p, q, f) in tracks {
-                    let laid = self.edge_recs[p as usize].ways(self.right_hand);
-                    let v = fresh.entry(p).or_insert_with(|| {
-                        let t = &self.edge_recs[p as usize];
-                        // (a set track runs its way as laid; the ones no unit here reaches keep what they took)
-                        let old = self.voted_ways(p);
-                        (0..laid.len()).map(|k| if t.recs()[k].set { laid[k] } else { old.map_or(laid[k], |o| o[k]) }).collect()
-                    });
-                    v[q] = match way {
-                        Some(d) => if d == f { WAY_AB } else { WAY_BA },
-                        None => laid[q],
-                    };
+            for (s, r) in self.edge_recs[e as usize].recs().iter().enumerate() {
+                if !r.set {
+                    a.insert((e, s));
+                    a_list.push((e, s));
                 }
             }
         }
-        for (p, v) in fresh {
-            let before = self.slot_ways(p);
-            if v == self.edge_recs[p as usize].ways(self.right_hand) {
-                self.bundle_ways.remove(&p);
-            } else {
-                self.bundle_ways.insert(p, v);
-            }
-            // (a touched piece's way before the edit is not known here: it counts as changed where connections decide one)
-            if self.slot_ways(p) != before || self.bundle_ways.contains_key(&p) && edges.contains(&p) {
-                changed.push(p);
-            }
-        }
-        changed.sort_unstable();
-        changed
-    }
-
-    /// T-4775: a network from a save before 3+ tracks took their way from connections (TWT7 body level below 10) runs as it
-    /// did. Every 3+ track a single is linked to is set, so single track reads it by its way as laid, as it did; after a
-    /// derive, so is every 3+ track that would now take a way other than the way it was laid, until none would. "Use
-    /// automatic way" gives one back. Nothing for a network with no 3+ piece.
-    pub fn pin_old_bundle_ways(&mut self) {
-        let many: Vec<u32> = (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e) && self.edge_recs[e as usize].n() >= 3).collect();
-        if many.is_empty() {
-            return;
-        }
-        let linked: HashSet<u32> = (0..self.edge_count() as u32)
-            .filter(|&e| self.edge_ok(e) && self.edge_recs[e as usize].n() == 1)
-            .flat_map(|e| self.edge_recs[e as usize].recs()[0].join.iter().zip(self.edge_recs[e as usize].recs()[0].end).filter(|(j, id)| j.is_link() && *id != 0).map(|x| x.1).collect::<Vec<_>>())
-            .collect();
-        let mates: HashSet<u32> = self.node_conns.iter().flatten().flat_map(|&(a, b)| [(a, b), (b, a)]).filter(|(a, _)| linked.contains(a)).map(|x| x.1).collect();
-        for &e in &many {
-            for r in self.edge_recs[e as usize].recs_mut() {
-                if r.end.iter().any(|id| *id != 0 && mates.contains(id)) {
-                    r.set = true;
-                }
-            }
+        if a.is_empty() {
+            return (0, 0);
         }
         self.touch_all();
         let t = self.take_touch();
         self.derive(&t);
-        loop {
-            let mut pinned = false;
-            for &e in &many {
-                let Some(v) = self.voted_ways(e).map(|v| v.to_vec()) else { continue };
-                let laid = self.edge_recs[e as usize].ways(self.right_hand);
-                for (s, r) in self.edge_recs[e as usize].recs_mut().iter_mut().enumerate() {
-                    if !r.set && v[s] != laid[s] {
-                        r.set = true;
-                        pinned = true;
-                    }
+
+        // Old Pass 1: single-track ways with unset 3+ tracks saying nothing at Link ends.
+        let singles: Vec<u32> = (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e) && self.edge_recs[e as usize].n() == 1).collect();
+        self.derive_ways_ignoring(&singles, &[], &a);
+        let p1: HashMap<u32, u8> = singles.iter().map(|&e| (e, self.edge_infer[e as usize])).collect();
+
+        // Old Pass 2: each unit through `a` takes its vote, else its way as laid.
+        let (mut seen, mut cache) = (HashSet::new(), HashMap::new());
+        let mut voted: HashMap<u32, Vec<u8>> = HashMap::new();
+        for &(e, s) in &a_list {
+            if seen.contains(&(e, s)) {
+                continue;
+            }
+            let (tracks, way) = self.unit(e, s, &mut seen, &mut cache, &a);
+            for (p, q, f) in tracks {
+                let laid = self.edge_recs[p as usize].ways(self.right_hand);
+                let v = voted.entry(p).or_insert_with(|| laid.clone());
+                v[q] = match way {
+                    Some(d) => if d == f { WAY_AB } else { WAY_BA },
+                    None => laid[q],
+                };
+            }
+        }
+
+        // Write V into `a`'s records (`set` stays false; held tracks too), then `repair` (bracket-pairing when no own ways).
+        let mut stored = 0usize;
+        let mut pieces: Vec<u32> = voted.keys().copied().collect();
+        pieces.sort_unstable();
+        for p in pieces {
+            let v = &voted[&p];
+            let laid = self.edge_recs[p as usize].ways(self.right_hand);
+            let had_own = self.edge_recs[p as usize].own_ways();
+            let mut changed = 0usize;
+            for (s, r) in self.edge_recs[p as usize].recs().iter().enumerate() {
+                if !r.set && v[s] != laid[s] {
+                    changed += 1;
                 }
             }
-            if !pinned {
-                break;
+            if changed == 0 {
+                continue;
             }
-            self.derive_bundle_ways(&many, &[], &[]);
+            stored += changed;
+            let recs = self.edge_recs[p as usize].recs_mut();
+            if !had_own {
+                for r in recs.iter_mut() {
+                    r.partner = None;
+                }
+            }
+            for (s, r) in recs.iter_mut().enumerate() {
+                if !r.set {
+                    r.way = v[s];
+                }
+            }
+            self.edge_recs[p as usize].repair(self.right_hand);
         }
+
+        // Step 5: derive single-track ways reading `a` by V; pin any group whose old way was P1 and now differs.
+        self.derive_ways_ignoring(&singles, &[], &HashSet::new());
+        let mut seen_s: HashSet<u32> = HashSet::new();
+        let mut runs_pinned = 0usize;
+        for &e in &singles {
+            if !self.in_run(e) || seen_s.contains(&e) {
+                continue;
+            }
+            let runs = self.run_group(e);
+            for (run, _) in &runs {
+                for &(p, _) in run {
+                    seen_s.insert(p);
+                }
+            }
+            let p1_decided = runs.iter().any(|(run, _)| run.iter().any(|&(p, _)| self.oneway_of(p) == 0 && p1.get(&p).copied().unwrap_or(0) != 0));
+            let links_a = runs.iter().any(|(run, closed)| {
+                !*closed
+                    && Self::run_ends(run).iter().any(|&(c, _)| {
+                        self.end_join(c) == Join::Link && self.linked_ends(c, 0).iter().any(|&(o, slot)| a.contains(&(o >> 1, slot)))
+                    })
+            });
+            let old_was_p1 = p1_decided || !links_a;
+            if !old_was_p1 {
+                continue;
+            }
+            let differs = runs.iter().any(|(run, _)| run.iter().any(|&(p, _)| self.oneway_of(p) == 0 && self.edge_infer[p as usize] != p1.get(&p).copied().unwrap_or(0)));
+            if !differs {
+                continue;
+            }
+            for (run, _) in &runs {
+                let mut any = false;
+                for &(p, _) in run {
+                    if self.oneway_of(p) == 0 {
+                        let w = p1.get(&p).copied().unwrap_or(0);
+                        self.edge_recs[p as usize].set_way(if w == 0 { 3 } else { w });
+                        any = true;
+                    }
+                }
+                if any {
+                    runs_pinned += 1;
+                }
+            }
+        }
+        (stored, runs_pinned)
     }
 }

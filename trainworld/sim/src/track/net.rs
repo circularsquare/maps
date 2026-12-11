@@ -1179,13 +1179,6 @@ pub struct Network {
     /// Derived (T-3137): the way single track's run takes by itself (`ways.rs` `derive_ways`): 0
     /// both, 1 a to b, 2 b to a.
     pub edge_infer: Vec<u8>,
-    /// Derived (T-5121): single-track pieces whose `edge_infer` came from Pass 3 (`derive_linked_ways`, reading
-    /// unpinned 3+ bundle ways) rather than Pass 1; Pass 2 (`bundle_ways.rs`) ignores them so ways stay order-independent.
-    pub(crate) infer_from_bundle: std::collections::HashSet<u32>,
-    /// Derived (T-4775, `bundle_ways.rs`): on a piece of 3+ tracks, each slot's way where a track that takes its way from
-    /// what it connects to was given one other than the way it was laid; no entry where none was. Read through
-    /// `Network::slot_ways`, never saved.
-    pub bundle_ways: std::collections::HashMap<u32, Vec<u8>>,
     pub edge_len: Vec<f64>,
     pub edge_pieces: Vec<Span>,
     pub edge_vert: Vec<Span>,

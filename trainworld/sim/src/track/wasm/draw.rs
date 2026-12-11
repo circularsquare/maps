@@ -170,9 +170,9 @@ impl TrackApi {
             |w| {
                 let crosses = js.iter().map(|&n| crate::track::capacity::junction_crosses(&w.net, n)).collect::<Vec<_>>();
                 let ways = pieces.iter().map(|&e| w.net.edge_way(e)).collect::<Vec<u8>>();
-                let mut slot_ways = pieces.first().map_or_else(Vec::new, |&e| w.net.laid_ways(e));
+                let mut slot_ways = pieces.first().map_or_else(Vec::new, |&e| w.net.slot_ways(e));
                 if let Some((ex_e, ex_left)) = ex_first {
-                    let ex_ways = w.net.laid_ways(ex_e);
+                    let ex_ways = w.net.slot_ways(ex_e);
                     if ex_left {
                         let mut both = ex_ways;
                         both.extend(slot_ways);
@@ -524,7 +524,7 @@ impl TrackApi {
         if let Some((ex_left, true)) = quad_half {
             self.route_express_first = edges.get(first).map(|&e| (e, ex_left));
         }
-        ops.push(Op::Laid(LaidEnds::of(&edges[first..])));
+        ops.push(Op::Laid(LaidEnds::run(&edges[first..])));
     }
 
     /// T-6080 (finding 3): route a single track's picked direction through `oneway::set_way` and `way_conns` so its

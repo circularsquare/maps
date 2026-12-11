@@ -337,7 +337,7 @@ fn t5121_merge_second_single_onto_connected_bundle_track() {
 /// T-5121 Stage 2: Pass 3 direction inheritance from an unpinned 4-track bundle is strictly order-independent:
 /// connecting a double track later flips the bundle's tracks and updates the linked single to match a fresh reload.
 #[test]
-fn t5121_pass3_way_inheritance_is_order_independent() {
+fn t5121_single_off_wide_track_reads_stored_way_and_later_double_changes_neither() {
     use crate::track::compile::{WAY_AB, WAY_BA};
     let mut a = api();
     // 4-track bundle (RHT default W,W,E,E: slot 0=BA, 1=BA, 2=AB, 3=AB)
@@ -345,19 +345,19 @@ fn t5121_pass3_way_inheritance_is_order_independent() {
     let q = edge_over(&a, 1500.0);
     let east_end = a.route_end();
     let k = a.w.net.k_at(0.0);
-    // Draw a single track branching off slot 1 (currently BA / westbound)
+    // Draw a single track branching off slot 1 (BA / westbound)
     a.set_route_join(&[1500.0, 2.0 * k, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends([2.0, q as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
     let s = a.route_pieces[0];
-    assert_eq!(a.w.net.edge_way(s), 2, "initially inherits westbound (WAY_BA) from slot 1");
+    assert_eq!(a.w.net.edge_way(s), 2, "inherits westbound (WAY_BA) from slot 1");
 
-    // Now connect a reversed double track (E, W) to the east end of the 4-track bundle (middle two slots 1 & 2 flip to AB & BA -> W,E,W,E)
+    // T-6108: connecting and reversing a double at the east end changes neither the 4-track bundle nor the single
     assert_eq!(a.add_route(&ends(node(east_end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let d_east = edge_over(&a, 4000.0);
     assert_eq!(a.set_tracks_way(&[d_east, d_east], &[0, 1], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
     let q_west = edge_over(&a, 500.0);
-    assert_eq!(a.w.net.slot_ways(q_west), vec![WAY_BA, WAY_AB, WAY_BA, WAY_AB], "bundle flipped to W,E,W,E");
-    assert_eq!(a.w.net.edge_way(s), 1, "single flipped to eastbound (WAY_AB) with slot 1");
+    assert_eq!(a.w.net.slot_ways(q_west), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "bundle keeps its laid ways W,W,E,E");
+    assert_eq!(a.w.net.edge_way(s), 2, "single keeps westbound (WAY_BA) with slot 1");
 
     // Reload from scratch must give the exact same ways
     let bytes = a.save();

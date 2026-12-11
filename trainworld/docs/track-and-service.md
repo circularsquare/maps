@@ -356,21 +356,20 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
   `link_vote`, and `join_for_end` when set one way), with the edit's own line pass (T-5417) checking lines on affected singles in the same
   edit (T-4039). Removing one track names it by slot and keeps the other's way; a station on a piece made single keeps both platforms on the surviving track (`anchor_followed`, T-5041). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station on its home piece keeps every surviving platform by key (one left with none re-lays onto the surviving tracks).
-  **3+ tracks from what they connect to** (T-4775, R55, T-6082, `bundle_ways.rs`): every track on a piece of 2 or more
-  is either set by the player (`TrackRec::set`: the switch, Reverse, an exact-stop flip, or an old save's pin; way 0
-  clears it) or automatic. A single track holds no `set` flag; its stored `way != 0` is its mark. An automatic double
-  keeps the running side's ways; an automatic track of 3 or more takes its way from its connections. Its unit carries on
-  through each node onto the one such track of another 3+ piece it connects to (connected to several, the i-th of the
-  one piece across with as many tracks); at every node of the unit what else its tracks connect to says which way trains
-  come: single track by its run's way (two-way says nothing), a double or a set track by its way as laid, a fork both
-  bringing and taking trains nothing, stations nothing (placing one changes no way). All agreeing sets the unit's way,
-  else each track keeps the way it was laid. Single track reads such a track as saying nothing (`link_vote`), so the
-  ways follow from the records alone, whatever the order of edits. Odd `n >= 3` bundles default to the middle track
-  (`n / 2`) running both ways (`[Westbound, Two-way, Eastbound]` on 3-track, T-5140). Prices and the saved ways and
-  partners stay as laid; the compile pairs the ways it lays by the bracket rule. A save below TWT7 body level 11 sets
-  each 3+ track a single is linked to and each that would now take another way (`pin_old_bundle_ways`), so it runs as it
-  did; from body level 13 a double's tracks also carry `SET_BIT`, and below 13 a double track whose way is not its
-  default loads as set.
+  **Stored ways and lay-time copying on 2+ tracks** (R55, T-6080, T-6082, T-6108, `net/conns.rs` `carried_ways`,
+  `world/reroute.rs` `end_ops`): every track on a piece of 2 or more stores its way once in `TrackRec::way` (`0` = the
+  count's default) and is either set by the player (`TrackRec::set`: placing arrow, the switch, Reverse, or an exact-stop
+  flip; way `0` resets to default and clears `set`) or automatic. A single track holds no `set` flag; its stored `way != 0`
+  is its mark, and automatic singles still work their direction out after edits (`ways.rs`). When a 2+ stroke is laid,
+  `bundle_widen` pairs outer tracks by place alone, and `end_ops` copies stored ways onto unset slots from the drawn-from
+  end (else drawn-to end) all-or-nothing when every slot at that end meets a unique continuation partner (bare end or
+  widening, never a split, fork or junction; a single gives its way only when stored one-way), clearing partners so
+  `Tracks::repair` re-pairs by the bracket rule. After laying, only a player act changes a 2+ track's way. Odd `n >= 3`
+  bundles default to the middle track (`n / 2`) running both ways (`[Westbound, Two-way, Eastbound]` on 3-track, T-5140).
+  From TWT7 body level 13 a double's tracks also carry `SET_BIT` (below 13, a non-default double track loads as set);
+  from body level 14 (`LAID_BODY_LEVEL`) 3+ tracks keep their stored ways directly, and saves at body levels 11-13 run
+  `Network::store_old_votes` (`bundle_ways.rs`) once on load to store what their unset 3+ tracks ran and pin any
+  single-track group whose Pass-1 way would change.
   Route searches
   (`route_cycle`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops

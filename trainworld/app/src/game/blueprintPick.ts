@@ -462,7 +462,7 @@ export function setTracks(tracks: readonly OneTrack[]): OneTrack[] {
   return tracks.filter((o) => !!rows.get(o.edge)?.setSlots?.includes(o.slot));
 }
 
-/** T-4775, T-6080: return picked 2+ tracks to automatic direction (default on doubles, from connections on 3+). */
+/** T-4775, T-6080, T-6108: return picked 2+ tracks to automatic (the running side's default, `set` cleared). */
 export function autoTracks(tracks: readonly OneTrack[]) {
   return setTrackWays(tracks.map((o) => ({ ...o, way: 0 as const })));
 }

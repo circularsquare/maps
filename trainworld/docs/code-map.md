@@ -20,7 +20,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `boarding.rs`, `boarding/day.rs`, `boarding/hour.rs`: train loads, crowds, rolling 24h and hourly cache
 - `bridge.rs`: ground segments over water -> bridges
 - `building.rs`: station building outlines, members, refusals
-- `bundle_ways.rs`: inferred ways on 3+ track pieces
+- `bundle_ways.rs`: one-time load step (`store_old_votes`) storing old body-level 11-13 voted ways on 3+ tracks
 - `bus.rs`, `bus/busway.rs`, `bus/keep.rs`, `bus/lanes.rs`: bus routes, stops, pace, busways, kept stops, BRT lanes
 - `capacity.rs`, `capacity/limits.rs`, `capacity/places.rs`: track resources, Kingman delay, per-line limits, place index
 - `compile.rs`: derived track graph, track ends, node moves, turns

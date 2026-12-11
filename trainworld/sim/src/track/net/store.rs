@@ -89,8 +89,6 @@ impl Network {
             auto_turnbacks: vec![],
             cycle_lenient: false,
             edge_infer: vec![],
-            infer_from_bundle: Default::default(),
-            bundle_ways: Default::default(),
             edge_len: vec![],
             edge_pieces: vec![],
             edge_vert: vec![],

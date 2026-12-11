@@ -250,7 +250,7 @@ pub(super) fn as_old_save(a: &mut TrackApi) {
             }
             let linked = a.w.net.linked_ends((p as u32) << 1 | w as u32, 0);
             if let Some(&(o, slot)) = linked.iter().find(|&&(o, _)| a.w.net.edge_recs[(o >> 1) as usize].n() == 2) {
-                let way = a.w.net.laid_ways(o >> 1)[slot];
+                let way = a.w.net.slot_ways(o >> 1)[slot];
                 let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
                 let away = (way & arrive != 0) && (way & leave == 0);
                 legacy_joins.push((p, w, crate::track::ways::join_for(away, rh)));
@@ -1180,6 +1180,8 @@ fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
         assert_eq!(b.add_route(&ends(at_node(&b, j), free(4500.0, 0.0)), &[], 4, false), 0, "{}", b.issues());
         let q_side = piece_to(&b, j, 4500.0, 0.0);
         assert_eq!(b.w.net.slot_ways(q_side), vec![left_w, right_w, left_w, right_w], "rh {rh}: side-by-side merge preserves W,E,W,E");
+        let side_partners: Vec<Option<u8>> = b.w.net.edge_recs[q_side as usize].recs().iter().map(|r| r.partner).collect();
+        assert_eq!(side_partners, vec![Some(1), Some(0), Some(3), Some(2)], "rh {rh}: side-by-side merge partners 0-1 and 2-3");
         assert!(!has_crossing_move(&b, j), "rh {rh}: side-by-side merge has no flat crossings");
 
         // 3. Inner + outer merge of two doubles onto a 4-track end preserves W,W,E,E.
