@@ -641,6 +641,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 boblovespi save: two high-speed lines share Fanwood to Plainfield, and that stretch looks much thinner and lighter than where each runs alone, most at medium-far zoom; she calls today's a strong overshoot. Likely the gap between bands, or bands under half a lone line's width at low zoom. About 30-45 min.
   - Goal: Two bundled lines together look about as heavy as one lone line at every zoom
   - Other: notes/T-6164.md
+- T-6166 [P2] {L:track-rework} {after:T-6163} Lines join a bundle right beside it at every zoom
+  - Context: Her 12-11: an ease into a bundle starts and stops at fixed world points, but the bundle's width changes with zoom, so zoomed in the joining line sits too far and zoomed out it overlaps (LIRR N). Ease knots are stored in metres; needs a new band format or shader path. Design round first; about 2-3 h.
+  - Goal: A line easing into or out of a bundle lands right beside it at every zoom
+  - Other: notes/T-6163-plan.md (top)
+- T-6167 [P2] {L:track-rework} Map badges win the click over lines and track (taking, 2026-12-11, agent t6167)
+  - Context: Her 12-11: a flat junction badge is almost impossible to click; clicks keep selecting the line or track under it. Badges are small and nearly always sit on other things, so a click on a badge should pick the badge first. Check every badge kind the map draws, not only flat junctions.
+  - Goal: A click on any map badge selects that badge, whatever lies under it
+- T-6164 [P2] {L:track-rework} Bundled lines weigh as much as a lone line
+  - Context: Her 12-11 boblovespi save: two high-speed lines share Fanwood to Plainfield, and that stretch looks much thinner and lighter than where each runs alone, most at medium-far zoom; she calls today's a strong overshoot. Likely the gap between bands, or bands under half a lone line's width at low zoom. About 30-45 min.
+  - Goal: Two bundled lines together look about as heavy as one lone line at every zoom
+  - Other: notes/T-6164.md
   - Goal: Where pieces of different track counts meet, nothing draws as a crossover unless it is one
   - Other: notes/T-6150-plan.md; notes/T-6146-plan.md
 - T-6163 [P2] {L:track-rework} Lines in a ribbon ease apart together
