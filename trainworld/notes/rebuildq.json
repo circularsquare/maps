@@ -3382,6 +3382,38 @@
       "note": "lifted 12-07 22:40 (maps-a4): state.pkl rebuilt 22:01 and checked, IRQ has 0 missing unit ids (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): IRQ builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md) | T-5725 12-07: widened for res9 and batched (one join's overhead): Iraq's 38 rows (its 30 shipped too) and Australia's 22 (gte,ppi,rop,tov,unn,why,wox new, dbb and grs rebuilt, and the 13 shipped members of their two units; per, roc, cis, mck, daw, lnc, cln are in other groups and stay). Replaces t4686-au-build. Also rebuilds mel and cer on today's code (t4876-mel). Waits for state.pkl (Iraq's units). --rebuild backs up IQ, AU and the neighbours; exit 3 names the restore.py undo | world data orch 23 12-10 16:45: widened by cis cln daw lnc mck per roc (Australia's packs with no res-9 copy; the 15:41 rerun faulted at cis-mck-tov's undo); whole AU now"
     },
     {
+      "id": "t6105-qld",
+      "task": "T-6105",
+      "what": "Cairns and Mackay built again now GHSL's no-data over the reef reads as nothing, then Australia's unit joined and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "cis,mck",
+        "--rebuild",
+        "T-6105",
+        "--retry-unchanged",
+        "T-6105 landed 4950af1fa: tier0 reads GHSL no-data as 0, the cause of mck's 60-minute routes step",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6394"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 90,
+      "need_gb": 0.6
+    },
+    {
       "id": "t4656-kw-plan",
       "task": "T-4656",
       "what": "the KWT rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
@@ -6089,38 +6121,6 @@
       "need_gb": 2.8,
       "note": "jobs short of the staff figure near the airport: 18,873 (before, packs today: YVR 4354/21531; YHZ 1410/3105); notes/T-4876.md",
       "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
-    },
-    {
-      "id": "t4876-mel",
-      "task": "T-4876",
-      "what": "Melbourne, Newcastle (NSW) built again on today's code so MEL, NTL get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "mel,cer",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "est_min": 100,
-      "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 18,511 (before, packs today: MEL 11951/29707; NTL 205/960); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): folded into t5609-iq (the Iraq and Australia batch rebuilds mel and cer on today's code); drop once that ships"
     },
     {
       "id": "t4876-mos-ru",

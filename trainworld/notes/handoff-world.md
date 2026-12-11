@@ -5,28 +5,22 @@ Updated: 2026-12-10 18:10 (local clock, UTC-5)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 18** (local_a3f2ed25).
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 20** (since ~20:10; orch 18 done).
 Older history: git log of this file.
 
 ## Running workers (one line each)
-- t5779 (T-5779, Neon, off the board): code done and reviewed (artifacts/trainworld/t5779/opus-review.md, fixes in).
-  Left: `artifacts/trainworld/scratch/t5779/check_local_trips.py` on 6 world cores, then land between queue jobs.
+- T-6105's code landed 20:47 (4950af1fa); queue job t6105-qld (Cairns, Mackay, Australia's join) running since 21:57.
+  When it ships: `tasks.py done T-6105`, remove t5609-iq's failed record from notes/rebuildq.json.
+- T-5779 landed 21:55 (24685e390). Time the next join's join.market.log against 36.6 and 40.2 min.
+- t5933 (T-5933, Neon, started 21:59): res-9 and pair files to data/built/. Opus review, then land BETWEEN queue jobs:
+  rebuildq stop, land (code refuses to run until moved), clear its taking mark, queue t5933-move at the top under the
+  packs lock, restart the runner. One board "missing: data/work lost about 2 GB" line after is planned.
 
 ## Next
-1. **Queue (running).** t5609-iq since 16:43 (Iraq + all of Australia, 67 rows; retries Whyalla under the 2 km commute
-   floor). Look at 18:45 (2 h; a wakeup is set). When it ships: drop t4876-mel (folded in); close T-4686 (Australia
-   shipped). Then in file order: t4823-kg, t3033-bd-plan and the bd waves (T-6050), t2869-jak, the Dagestan waves
+1. **Queue (runner restarted 21:57, pid 29432).** Iraq and Australia shipped 20:07 (Mackay rebuilds in t6105-qld);
+   Kyrgyzstan shipped 20:4x. After t6105-qld: t3033-bd-plan and the bd waves (T-6050), t2869-jak, the Dagestan waves
    (t3033-ru-plan, -w1, -w1b, -w2), t2297-ru-plan, t2297-ru (Russia's 61-row census rebuild, about 5 h; iss and okt
-   should gate under 0.35).
-2. **Between t5609-iq and t4823-kg:** `rebuildq.py stop`, run t5779's check (claim 6 `--pool world`), land T-5779
-   (`agent-tree.mjs finish t5779 ... --change tooling`), restart the runner. Then time the next join's join.market.log
-   against 36.6 and 40.2 min.
-3. **T-5933** (P1, res-9 and pair files to data/built/ behind pipeline/built_dirs.py): launch after T-5779 lands (both
-   touch light_pass.py and market_zones.py). Plan notes/T-5933-plan.md + check, brief artifacts/trainworld/t5933/brief.md.
-   `tasks.py launch t5933 --task T-5933 --tree t5933 --model gemini-4-neon-medium --files <the plan's 25 files,
-   light_pass.py#id_lists#__init__#backup>`, then `gemini_agent.py start t5933 --brief ... --task T-5933 --tree t5933
-   --new-tree`. Landing (plan's check section): rebuildq stop, land, clear its taking mark, queue t5933-move at the top
-   under the packs lock, restart the runner. One board "missing: data/work lost about 2 GB" line after is planned.
+   should gate under 0.35). Look at every run at 5 min and 2 h.
 4. **Cores.** `world_cores` is 4 (notes/rebuildq.json). Back to 6 before Russia once T-5779 and T-5933 have landed:
    `venv\Scripts\python.exe -I artifacts/trainworld/scratch/orchestrator/world_cores.py set 6`, then `rebuildq.py check`.
 5. **Res-9 widening holds (daytime planning).** Held until widened to their whole solve units: t5571-in-w1,
@@ -37,16 +31,15 @@ Older history: git log of this file.
    setup_sim.py copy before lifting; t4876-bit's hold is stale (check its unit for res-9 before lifting); T-6033
    (worldwide exclaves) plan later; T-6047 after release work.
 7. **Freeze:** each freeze carries rows still rebuilding (freeze.py list): not publishable until they ship. Deploy is hers.
-8. **Standby:** world data B (local_326a8e1e-219c-41c3-baad-abc877b7856d) is the only one. Her card task_bca94c9d
-   proposes a replacement (not re-asked); on a turn she begins, start one (`next_orchestrator.py trainworld --role world
-   --standby`) if `list_sessions` still shows fewer than two.
+8. **Standbys:** world data B (local_326a8e1e-219c-41c3-baad-abc877b7856d) and a new one started 19:07
+   (local_3cbe29a4-591e-466d-aa8b-e48272282163, takes the free A name). Orch 23's old card task_bca94c9d is now unneeded.
 
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
 
 ## Only a person knows
-- Persistent, don't kill: the queue runner (`rebuildq.py run`, started 16:42 via start_hidden on
-  artifacts/trainworld/scratch/orchestrator/rebuildq-run-8800.cmd, cmd pid 15172; restart the same way, which clears
+- Persistent, don't kill: the queue runner (`rebuildq.py run`, started 21:57 via start_hidden on
+  artifacts/trainworld/scratch/orchestrator/rebuildq-run-8800.cmd, cmd pid 29432; restart the same way, which clears
   STOP) and serve.py on 8800 (pid 28960 under WmiPrvSE; restart only with tools/ops/restart_serve.py).
 - Uncommitted on purpose: `pipeline/{world_plan,borders}.json` and the files runs write in `app/src/game/`
   (`local-splits`, `market-rows`, `registry`, `zone-aliases`, `zone-names`.json).
