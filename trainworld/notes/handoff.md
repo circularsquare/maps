@@ -1,11 +1,25 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 9a400cf9-3fa6-45b3-990f-318061f23aef, name trainworld orchestrator 8 (was "standby: trainworld A"), account 1, since 2026-12-11 08:48
-Updated: 2026-12-11 09:57
+Orchestrator: session 00d479dd-c42c-40ff-adbf-f8a1d351ce73, name trainworld orchestrator 11 (was "standby: trainworld A"), account 1, since 2026-12-11 11:20
+Previous: session 9a400cf9-3fa6-45b3-990f-318061f23aef, name trainworld orchestrator 8, handed over 2026-12-11 11:20, finishing in-flight work
+Updated: 2026-12-11 11:20
 
 ## Next (what is true now; rewritten in place, history is in git)
 Running (Neon workers stop at "Code written" for a review by the other model; Neon workers can't write in their scratch folder (T-6136, after the freeze): they put scripts in their notes under '## check script' and the orchestrator copies them with `venv\Scripts\python.exe artifacts/trainworld/scratch/orchestrator/extract_block.py .tw-trees/<t>/trainworld/notes/T-x.md "## check script" artifacts/trainworld/scratch/<t>/<file>`, then `gemini_agent.py say <t> "Copied"`):
-- t6114b (T-6114 structural ends, Neon): Opus code-written review PASS (artifacts/trainworld/claude-reviews/t6114b-code-written.md); resumed 09:50 to fix nits, rebase, run --full. Two tests failed in its first full run: told to stop and report if they still fail.
+- LANDED since 09:57: T-6142 (landing guard, tooling), T-6114 (b26367d6c, WASM rebuilt; review finding 2 recorded as a mid-build call), T-6151 (8af7fd5d2). 8800 rebuilt at c04e64396 (10:15; she was told what to try).
+- t6146 (T-6146 A, Neon): Code written; Opus review running into artifacts/trainworld/claude-reviews/t6146-code-written.md: read its VERDICT, then `gemini_agent.py resume t6146 --note "review findings: <path>; fix, rebase, run test --full and gates, report"`. Moves routes: NYC figure diff at landing (pattern artifacts/trainworld/scratch/fd6124/run.sh + scratchpad linediff).
+- t6145 (T-6145): couldn't reproduce her banner on master (worst 0.99 mm); told to build the deletion anyway with a synthetic test that fails on master.
+- t6152 (T-6152): landing ~11:10 (hover arrow shares the shader's heading-colour rule now).
+- t6147: resumed only to make a W 4th St before/after sheet (artifacts/trainworld/review/t6147-w4th.png); her ask; show her only once it exists (her 12-11: "please dont tell me to check things that are not ready yet").
+- T-6147 HELD (tree t6147 kept, worker stopped 11:0x): her 12-11 on the Times Sq sheet: "it doesn't really look good. we're not realyl targetting the thing i want ... my main isue is that these three gaps, highlighted in cyan, are like unnecessarily wide" (artifacts/trainworld/review/her-8800-2026-12-11/times-sq-gaps-cyan.png). Neon review FAIL (t6147-review.md) not fixed. Helper diag-tsqgaps (Opus, orchestrator 8's) measures what makes those gaps wide (notes/tsq-gaps-2026-12-11.md); decide T-6147's fate (land, rework, or close) from it, and refile T-6148 around her actual ask.
+- (old) t6147 (claude_agent): resumed ~10:30 to fix the Times Sq approach regression (lines that agreed on master disagree by 13.6-16 m at -60..20 m). Master baseline for its t2222 band sweep (t6147m, Sonnet, own Vite): 109 jumps real save, 71 Tokyo, Tokyo short segment fails on master too: none are T-6147's. Tell it at its next report (claude_agent.py has no `say`). Its ask a-35 decided: one shared ease per ribbon change, in T-6148. Then a Neon adversarial review (Opus built it). Never point checks at 8800 (her 12-11 "thats maybe not a normal pathway"): a master tree on its own Vite.
+- t6135c (T-6135 taken over by Opus via claude_agent, tree t6135, 10:22): fixing the Opus review's FAIL (station clicks edit the track under it) and the one game run on her Helsinki save.
+- T-6124 LANDED (86c6cc598). NYC figure diff: rail trips 12,947,951 -> 12,947,054 (-0.007%); 102 of 104 lines within 1%; line 20 80,393 -> 61,099 (-24%), line 9 +1.05%. Told her; line 20 likely runs against a track's way far from its turn and now pays the 40 km/h price.
+- T-6152 (Direction colours, Opus claude_agent): done, waits to land after t6135; ask a-36 (other in-between colours more saturated) open.
+- T-6146 (Neon, 10:41): told to rebase after t6135 (joined_ends in conns.rs follows its connector rule).
+- t6145 (T-6145 curve split, Neon, 10:19): bridge.rs settle's loop included (plan's top).
+- t6135: Opus review running (artifacts/trainworld/claude-reviews/t6135-review.md); worker resumed for one game run on her Helsinki day-107 save (NYC has no line-free edges); its earlier report r-1309c40d was Fate: left on that run only.
+- T-6146 waits for T-6124 to land (both move routes; one at a time). T-6144 waits for a track slot.
 - t6124 (T-6124 wrong-way price, Neon, moves routes): Code written; Opus review running into artifacts/trainworld/claude-reviews/t6124-code-written.md: read its VERDICT, then `gemini_agent.py resume t6124 --note "review findings: <path>; fix, rebase, run test --full and gates, report"`. NYC figure diff at landing.
 - t6135 (T-6135 Direction clicks + her hover-arrow colour, Neon): building; told to rebase onto T-6143 (blueprintBox.ts onUp is its) and fix only its test's setup (agreed_way is right).
 - t6147 (T-6147 shared ribbon middle, Opus via claude_agent.py, 09:56): plan's top has the check's three fixes; her save artifacts/trainworld/scratch/t6147/fetched/trainsworld-new-york-boblovespi-day-506.save.

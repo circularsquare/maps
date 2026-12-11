@@ -1,5 +1,12 @@
 # T-6123 plan: a stop click prices every slot (and every platform, as it already does)
 
+**Second plan check's fixes, folded before launch (orchestrator 11, 12-11; notes/T-6123-check2.md, PASS WITH FIXES):**
+(1) `cycle_tests.rs` `t5415_settle_cap_per_call` calls `route_cycle_in` twice: pass `f64::INFINITY`. (2)
+`wasm/crossovers.rs` `PendingLineEdit::Via` (about :2196) calls `route_via_cand`: pass `f64::INFINITY`; it is a
+production file of this landing. (3) `route_cycle_under` filters `.filter(|cy| cy.cost_s < ub)`, and `route_lap` adds
+`dwell_s` to the balloon's bound only for `LapMode::Either`, so nothing at or over `ub` is ever returned. (4) The
+`passed_slots` doc in lines.rs drops its "E22 pass-through" mention.
+
 **Call before build (12-11, orchestrator 6, her answer to a-2026-12-11-4: "yeah this is fine, build with speedup"):**
 option (b): the bounded search is part of this landing, not a follow-up. Each search takes the best round trip found so
 far as its upper bound (`search` already takes `ub`) and stops once it can't beat it; the answer is unchanged. A test
