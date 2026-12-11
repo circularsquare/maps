@@ -1,5 +1,12 @@
 # T-6163 design round (12-11, revised after Carbon's review): lines pack side by side only where they'd overlap, at the zoom in view
 
+## Call (orchestrator, 12-11, her ok on ack a-51)
+Her words: "lets do 6163 in a reversibly way especially considering that we're possibly hoping to deploy 0.5 beta at
+some point soonish, and it does sound a little potentially risky. but it sounds good to me." So every landing of this
+design (T-6163, T-6181, the band format, T-6166) keeps today's drawing beside the new one behind one switch, read in one
+place: new packing on in dev builds and 8800, off in a published build (beta included) until she says it goes on. Turning
+it off draws exactly as master does before T-6163. The last landing deletes the old path only after her word.
+
 For Anita: T-6163 (lines in a group curve apart together) and T-6166 (a line joins a group right beside it at every zoom)
 get one fix. Where tracks run beside each other, lines are packed side by side only where they would overlap at the zoom
 you are looking at; otherwise each stays on its own track. As tracks part, the group opens up smoothly at any zoom, with

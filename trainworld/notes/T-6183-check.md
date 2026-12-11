@@ -1,0 +1,21 @@
+VERDICT: simplest
+Reads existing saved track pairs via [conns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/conns.rs#L512) (`bundle_pick`) and [conns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/conns.rs#L904) (`has_track_partner`) at the single decision point in [draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L1125-L1156) (`branch_end`). No new state, no repair step, and no overlap with T-6017.
+
+2. edit time ok
+One `bundle_pick` plus up to `tracks` `has_track_partner` checks at a single node `j` inside `branch_end` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L1125-L1156)), only for plain two-port joints (or `End::Edge` within `SPLIT_ROOM` of one). No world scan, no cache skipped, no whole-save work.
+
+3. derived state: none
+Uses existing node port/connection state only.
+
+4. visible: as asked
+Matches Anita's R66 rule (carrying on loose tracks off a quad end past a station stays at the clicked end; branching off a carried track still slides) and her approved `issues.stationCurve` wording ([en.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/messages/en.json#L1226)).
+
+4b. limits: ok
+No fixed speed/memory stop rules; no penalty, rule, or test limit removed (`t5880_branch_on_station_s_moves_past_it` and `t6115_tracks_carry_on_one_to_one_from_a_station_curve` in [spread_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/spread_tests.rs#L1511-L1637) stay intact).
+
+5. gaps: one minor wording slip in Step 2
+- **Readers table verified against master:** `branch_end` ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L699-L701), [route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1129-L1137)), `has_track_partner` ([spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L878), [conns_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/conns_tests.rs#L1155), [conns_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/conns_tests.rs#L1180)), `bundle_pick` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L781)), and `issues.stationCurve` ([issues.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/issues.ts#L42), [context.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/context.json#L1224), [en.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/messages/en.json#L1226), [track-and-service.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-and-service.md#L673); no other locale has it; no other live `en.json` string uses split/narrow for track count).
+- **Fix needed in Step 2 ([T-6183-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6183-plan.md#L50-L51)):** says *"Case C failing alone: the `End::Edge` arm makes the same call..."* — change to *"If Case C fails"* (not only when failing alone), because `branch_end` runs before `split_room` at [route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L699-L702) and [route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1129-L1130), so both Case A and Case C will fail on master and `End::Edge` needs the `split_room` + `joins_only_loose_tracks` guard whenever Case C fails. Also in `joins_only_loose_tracks`, pass `pick` to `pick_aim_at_node` and `bundle_pick` identically to `end_pick` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L778-L781)) without restricting `pick` to the piece across, so a single pick on the carried-on double near `j` still resolves to the carried track and slides.
+- **Fixture, done command, pricing:** Fixture matches `t5880` ([spread_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/spread_tests.rs#L1513-L1526)) and `set_route_join` populates `pick_at` ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L66-L78)); done command covers Rust tests, app typecheck, and `gates.mjs --change fix`; no post-edit step added so no pricing change.
+
+CHECK: PASS WITH FIXES
