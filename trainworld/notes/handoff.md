@@ -1,18 +1,19 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 8b13b35c-2a5d-433f-8464-48f309e1d61b, name trainworld orchestrator 2 (was "standby: trainworld A"), account 1, since 2026-12-11 02:10
-Updated: 2026-12-11 02:25
+Updated: 2026-12-11 04:40
 
 ## Next (what is true now; rewritten in place, history is in git)
-Running, one line per worker (stage), 02:25 (she is asleep):
-Updated 03:25:
-- t6080 (Neon, T-6080 landing B + T-6108 L2, structural): Opus code-written review FAIL on the lay-time copy (artifacts/trainworld/claude-reviews/t6080b-code-written.md findings 1-3; t4980's old expectation judged stale); resumed 03:10 to fix, run full tests and report "Code written" again for a second Opus look. Lands before t6122 (both change world/reroute.rs; t6122 told to rebase after).
-- t6122 (Neon, T-6122 ring broken when one way can't run): started 03:01. Its strings are T-6126 (after it). Ack a-2026-12-11-6.
-- t6094 (Neon, T-6094 group-view stop removal on exact lines): started 03:19.
-- Landed this session: T-6107, T-6110, T-6111 (left open for t6013's crossover preview rail move; c513), T-6120 (b20425738, c514; NYC figure diff: no change), T-6115 (a78010730, c515). T-6113 folded into T-6114 (closed). Strings to list to her: T-6111's toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running."
-- Up next: T-5834 (L1 sim, ~95 min; its click is T-6127; ack a-2026-12-11-9), T-6070, T-6114 (folds in T-6113, ~85 min): all three overlap t6080's files, so they start as it lands. T-6119 after T-6080. Waiting on her: T-6124 (R62 wording, a-2026-12-11-5), T-6123 (speed call, a-2026-12-11-4; no plan check yet).
-- T-6118: NYC figure diff showed no change (12,947,951 rail trips, all 108 lines same; expected). Told her, with the clamp_auto odd number (notes/T-6118-diagnosis.md 2).
-- T-6119 plan done (notes/T-6119-plan.md, committed; after T-6080 landing B). Open asks: a-2026-12-11-1, -4, -5, -6.
+Running, one line per worker (stage), 04:40 (she is asleep); each sim worker stops at "Code written" for an Opus review (claude_audit.py --tree), then resume with the findings path:
+- t6128 (Neon, T-6128 a set stop must stand where its route stands; step 1 confirms T-6111 as the cause by bisect, stop rules in its plan): started 04:35.
+- t6126 (Neon, T-6126 broken-loop reason strings, app only; strings to list to her at landing): started 04:35.
+- t5834 (Neon, T-5834 L1: a line stores its dropped crossover spots; the click is T-6127 after it; ack a-2026-12-11-9): started 04:36.
+- t6114 (Neon, T-6114 one end picker, folds in T-6113; built straight from master, see the note at its brief's end): started 04:36.
+- Landed this session: T-6107, T-6110, T-6111 (left open for t6013's crossover preview rail move; c513), T-6120 (c514; NYC diff: no change), T-6115 (c515), T-6094 (c516), T-6122 (c517; rest T-6128), T-6080 B + T-6108 L2 (507c85742, c518; DECISIONS entry). Pushed 04:34. Strings to list to her: T-6111's toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running."
+- Up next: T-6070, T-6119 (both planned). Waiting on her: T-6124 (R62 wording, a-2026-12-11-5), T-6123 (speed call, a-2026-12-11-4; no plan check yet). Open acks: a-2026-12-11-6 (T-6122), -9 (T-5834).
+- Owed: a NYC figure diff for T-6122 and T-6080 B (both can move routes): artifacts/trainworld/scratch/fd6120/run.sh is the pattern.
+- Repeat friction: planners' "Ask Anita: none/nothing new" lines block finish until filed and answered (3 times tonight); a candidate check fix once the tooling freeze ends (12-14).
+- Open asks: a-2026-12-11-1, -4, -5, -6, -9.
 - Leftovers: ui-building.md noLoopEnd wording (:453, :1333) to "No track leads around from here to close a loop"; protocolState.ts F_MEMBER comment (T-6112 finding 5); track rules R54/R45 kept old wording (unclear in code), R53 omits the return-run preference (review S10).
 - Landed tonight: T-6117 (040808f9e), T-6116 (17b70901c), T-6102 (0fc65441d), T-6081 (e286160bd), T-6080 A (522372a2e), T-5881 L1 (4eb978108); orchestrator 20 earlier: T-5687, T-6092, T-6104, T-6109, T-5862, T-6112. Track rules reworded e27744c64 (80 rows, targets T-6120..T-6124). Changelog items added by hand: c509 (T-6081), c511 (T-5881). Strings to list to her: T-6080's three (toolBar.trackWays "Track directions"; toolBar.trackWayRow "Track {num}, runs the way you draw / runs back toward the start / runs both ways"; trackPicture.makeAuto "Shift-right-click to make automatic"; Neon kept all three), T-6102's noLoopEnd.
 - Her 12-11 order: core track model first (docs/orchestrator.md "Core track model first").
