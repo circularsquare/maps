@@ -10,9 +10,11 @@ a single track (should go fine) in one segment. then try to connect the second A
 track in one segment and it should reject as being in the same place." Both singles run node Q (quad end) to node D
 (double end), cornerless, so the stroke fit (`wasm/stroke.rs` `end_leads`, `tighten_leads`) gives them the same centre
 line. Single 1 carries on quad A1 to double A1, single 2 quad A2 to double A2: the same left-to-right order at both
-ends, one pitch apart at each.
+ends, one pitch apart at each. Her singles were short, under 160 m, so they never had room to ease back to the middle
+(notes/T-6186.md, her 12-11 ~17:45: "they just looked separate"): only fault 2 below refused her. Fault 1 refuses
+longer strokes, and she agreed not easing makes sense.
 
-## What goes wrong today (two faults, each enough to refuse her)
+## What goes wrong today (two faults: 2 alone refuses her short repro, both refuse a long one)
 1. **The rails really do meet in the middle.** `ends.rs` `end_eases` stores each single's two end moves as one record
    whose ramps come from `lateral.rs` `taper_lens`: for a single, 80 m (`EASE_M`) from each end back to its own line,
    unless the ends lie either side of it (then the whole piece). With quad offsets +6 +2 and double +2 -2, single 1
@@ -60,13 +62,28 @@ ends, one pitch apart at each.
     `piece_tracks`; a piece with no compiled track is its centre line). They meet where two rail polylines intersect or
     come within `LEAD_M`, ignoring points within `SHARED_NODE_CLEAR` of a node both pieces share (the rule hits
     already follow).
+  - Units and seam (check gap 3): `geom::project` and `Rail::pos_at` work in plane units, so every ground-metre
+    tolerance (`LEAD_M`, the widest offsets, `SHARED_NODE_CLEAR`) is scaled by `self.k_at(y)` where it is compared, as
+    `find_crossings` already does for `SHARED_NODE_CLEAR`. `f`'s centre line is the `cross::same_copy`-shifted copy
+    `find_crossings` already makes, and `f`'s rail points get the same x shift (or every x difference goes through
+    `frame::wrap_dx`), so merc_tests.rs:297 (a crossing across 180 degrees) still finds its one crossing.
 - **net/derive.rs `find_crossings`:** for `e != f`, a hit that passes today's filters is stored only if `rails_meet`.
   Kind, place and chainages stay today's (centre-line place, Overlap when the centre lines run together, else Flat or
   Bad by level), so every crossing that really exists keeps the record capacity and prices already read.
-- **net/derive.rs `derive_with`:** drawn rails now decide crossings, so the crossing pass also re-finds crossings of
-  pieces whose rails an edit moves without touching them: `t.spread_edges` (station spreads) and `linked` (E16 singles
-  at touched nodes, already listed above the crossing pass). Their old crossings are dropped and found again like a
-  touched piece's.
+- **net/derive.rs `derive_with`** (check gap 2): drawn rails now decide crossings, so the crossing pass works on a
+  refresh set: the re-fitted pieces (`fresh`), plus `t.spread_edges` (station spreads), plus every live 1-track piece
+  with **any** `Join::Link` end (as `drawn.rs` `linked_end_offs` reads it, not the both-ends filter of the existing
+  `linked` list) at a node of a `fresh` or spread piece. Filtered by `edge_ok`, sorted and deduplicated. The set
+  replaces `fresh` in the crossing pass only: `is_touched` drops their old crossings, `grid.near` finds candidates,
+  and "pairs of two set members are tested once, from the smaller id" uses the set, so no pair is tested twice.
+- **world/reroute.rs `apply_rerouted_inner`, the `end_ops` step** (check gap 1): pass 1 derives the new single before
+  its eases are stored, so it can list a crossing that pass 2 (the eases) drops again, and `merge_derived` would then
+  carry both spots into `der.crossings`: a ghost X in the preview (`trial_crossings`) and a needless capacity rebuild
+  (`cap_dirty`, `moves_no_train`). Pass 2 removes exactly the crossings pass 1 stored on the pieces it re-derives, and
+  those are the laid pieces `end_ops` names. So, before applying the `end_ops` batch, take the spots of
+  `self.net.crossings` on those pieces; after `merge_derived`, remove each such spot from `der.crossings` twice (pass 1's
+  listing and pass 2's removal). What stays is pass 1's removals plus pass 2's finds: the edit's real change. One scan
+  of the crossings list per laid edit, as `validate` already does.
 - **Docs:** docs/track-rules.md R6 (check column adds the t6186 test), R10 (code adds `net/derive.rs`
   `find_crossings`, `rails_meet`; check adds the t6186 tests). docs/track-and-service.md 6.2 "Flat crossings are not
   nodes": crossings are found where two pieces' drawn tracks meet (within 0.5 m). wiki/tracks.md "Where track meets
@@ -85,7 +102,10 @@ ends, one pitch apart at each.
   net/costs.rs:91, :172, :204, :235, :287, :323, :368, :409; net/stations.rs:1094, :1157; wasm/stations.rs:570;
   wasm/crossovers.rs:319; wasm/service.rs:614, :730; wasm/kept.rs:1346, :1390, :1412; wasm/snapshot.rs:224 (marks);
   wasm/money.rs:243; wasm/rebuild.rs:1202; world/history.rs:262 (`flat_crossings_of`), :736 (`moves_no_train`),
-  :1498; ghost marks wasm/stroke.rs:957 (`trial_crossings`, through `dirty.crossings`); counts bin/realsave.rs:563,
+  :1498; ghost marks wasm/stroke.rs:957 (`trial_crossings`, through `dirty.crossings`, called from wasm/edits.rs:728
+  and :1070). The changed-spot list `der.crossings` travels: derive.rs:230, :243 push; world/reroute.rs:671
+  (`merge_derived`); world/ops.rs:106; world/history.rs:292, :558, :1026, :1180, :1381 (`Dirty`), :736
+  (`moves_no_train`), :1190 (`cap_dirty`). Counts bin/realsave.rs:563,
   bench.rs:248. Tests: tests.rs:677-710, merc_tests.rs:115-117, :297, :311, capacity/tests.rs:1032,
   crossover_tests.rs:1030, flyover_tests.rs:151, ramp_tests.rs:19, tests/blueprint_tests.rs:225,
   tests/platform_tests.rs:99, tests/quad_tests.rs:403, tram_tests.rs:122.
@@ -111,15 +131,22 @@ middle; redrawing the old one fixes that.
   together. Ask for one `perf_bench` NYC load run at landing.
 
 ## Derived state
-Crossings stay derived, now from drawn rails. They must be re-found when a piece's drawn rails move without its
-centre line: its own records (`Op::Edge`, already touched), a station spread (`t.spread_edges`), an E16 neighbour
-(`linked`). The `derive_with` change covers all three.
+`Network::crossings` stays derived, with no new field, but now reads three drawn-rail inputs besides the centre
+lines, and `derive_with` refreshes each where it changes. A piece's own stored profile (`TrackEase`) changes only by
+`Op::Edge`, which touches and re-fits the piece, so it is in `fresh`; that includes the `end_ops` pass of every laid
+edit, whose leftover spots the reroute.rs step above cancels. A station spread push changes only by `Op::Spread`,
+which lists its pieces in `t.spread_edges`, added to the refresh set. An E16 linked end follows the wide piece across
+its joint (`linked_end_offs` reads that track's records and pushes), so every 1-track piece with any linked end at a
+node of a `fresh` or spread piece joins the refresh set. Undo and redo replay the same ops, so they refresh the same
+way, and load derives every piece. Pairing at nodes (net/conns.rs) moves no rail by itself: it reaches rails only
+through `end_eases` (an `Op::Edge`) or E16, both covered.
 
 ## Production files
 - trainworld/sim/src/track/lateral.rs#taper_lens
 - trainworld/sim/src/track/ends.rs#LEAD_M
 - trainworld/sim/src/track/net/derive.rs#find_crossings#rails_meet#derive_with#crossover_pair_exempt (doc only)
-- trainworld/sim/src/track/wasm/diamond_tests.rs#t6186_second_single_quad_to_double_builds#t6186_singles_double_to_double_store_no_crossing#t6186_singles_that_swap_sides_are_refused
+- trainworld/sim/src/track/world/reroute.rs#apply_rerouted_inner
+- trainworld/sim/src/track/wasm/diamond_tests.rs#t6186_second_single_quad_to_double_builds#t6186_long_second_single_quad_to_double_builds#t6186_singles_double_to_double_store_no_crossing#t6186_singles_that_swap_sides_are_refused
 - trainworld/sim/src/track/wasm/offset_tests.rs#t6186_a_single_between_two_tracks_holds_its_place
 - docs/track-rules.md (R6, R10), docs/track-and-service.md (6.2 flat crossings), wiki/tracks.md
 - Read only: drawn.rs, cross.rs, net/validate.rs, capacity.rs, wasm/route.rs, wasm/stroke.rs.
@@ -131,15 +158,22 @@ centre line: its own records (`Op::Edge`, already touched), a station spread (`t
 ## Tests and stop rules
 - **Fixture, by the player's path** (as conns_tests.rs:324): `api()`; `add_route` a quad (4 tracks, default ways)
   and, a few hundred metres on, a double; `set_tracks_way` its two tracks one way (AA); `set_route_join` on quad A1 and
-  double A1, cornerless `add_route` of 1 track node to node; then A2 to A2. Stroke over 160 m.
-- **t6186_second_single_quad_to_double_builds** (diamond_tests.rs): single 1 builds; single 2 builds (0 issues); no
-  crossing record between them; along both, the drawn rails stay at least a pitch apart less `LEAD_M`. Run it on
-  master first: it must fail with `Issue::Crossing { overlap: true }`. If master refuses with anything else (from
-  `drawn_tail_merge`, or another issue), stop and report.
+  double A1, cornerless `add_route` of 1 track node to node; then A2 to A2. Put D off Q's line and at an angle, so the
+  stroke fits with leads and a curve whose seams lie more than 25 m from both nodes: a single straight piece between
+  two shared nodes overlaps only at 0 and its length, which `SHARED_NODE_CLEAR` skips, and master would not refuse.
+- **t6186_second_single_quad_to_double_builds** (diamond_tests.rs), her case: the stroke **under 160 m**, so neither
+  single eases back to the middle and only the centre-line test refuses. Single 1 builds; single 2 builds (0 issues);
+  no crossing record between them; along both, the drawn rails stay at least a pitch apart less `LEAD_M`; and the
+  preview of single 2 (`trial_crossings`) marks no crossing (check gap 1). Run it on master first: it must fail with
+  `Issue::Crossing { overlap: true }`. If master refuses with anything else (from `drawn_tail_merge`, or another
+  issue), stop and report. If no short shape refuses on master in 2 tries, stop and report the shape needed.
+- **t6186_long_second_single_quad_to_double_builds:** the same fixture with the stroke **over 160 m**, where fault 1
+  also bites (on master both singles' rails sit on the centre line in the middle). The same assertions.
 - **t6186_singles_double_to_double_store_no_crossing:** the same between two doubles, the second single drawn the
   other way round (b to a); no Flat crossing between them.
 - **t6186_singles_that_swap_sides_are_refused:** single 2 carries on from the other side (quad A2 to double A1's
-  partner side, crossing single 1): still refused. Guards rule 2 against letting real crossings through.
+  partner side, crossing single 1): still refused. Guards rule 2 against letting real crossings through. Q and D
+  off-line and angled here too, for the same reason as the fixture.
 - **t6186_a_single_between_two_tracks_holds_its_place** (offset_tests.rs): single 1's mid offset is between its two end
   offsets (not 0), and a single eased at one end only still returns to its line over `EASE_M`.
 - **Stop:** an existing test that asserts a same-side single returning to its line between two eased ends is the old
@@ -156,11 +190,13 @@ centre line: its own records (`Op::Edge`, already touched), a station spread (`t
   where a false crossing held trains) plus one `perf_bench` NYC run for load time.
 
 ## Estimate and builder
-- About 140 lines: `taper_lens` 3, `rails_meet` 60-80, the refresh set 10-15, tests 70, docs.
+- About 170 lines: `taper_lens` 3, `rails_meet` 70-90 (with units and seam), the refresh set 15-20, the `end_ops`
+  spot cancel 10, tests 80, docs.
 - Like T-6146 (232 added, 89 removed over two runs, landings.jsonl:564) and T-6114's rest (74/111,
-  landings.jsonl:544): **85-100 min, Gemini Neon.**
-- If it runs long, split by landing: (1) "A single between two tracks holds its place", `taper_lens` and its test,
-  about 30 min; (2) "Crossings are found on drawn rails", the rest, about 60-70 min. Her repro passes only after (2).
+  landings.jsonl:544): **95-110 min, Gemini Neon.**
+- If it runs long, split by landing: (1) "Crossings are found on drawn rails" (`rails_meet`, the refresh set, the
+  `end_ops` cancel, the short test), about 70-80 min, which already fixes her short repro; (2) "A single between two
+  tracks holds its place" (`taper_lens`, the long test and the offset test), about 30 min.
 - Player text: none. Changelog: one fix item (two singles side by side between the same tracks build, with no flat
   crossing between them). Ack for her: it changes what track can be laid (CLAUDE.md "big design").
 
