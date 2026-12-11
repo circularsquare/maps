@@ -1,5 +1,19 @@
 # T-6150 plan: tracks of different counts meet in fans
 
+## Call after the full-suite diagnosis (12-11 ~16:30; notes/T-6150-diagnosis.md)
+9 tests failed under the call below; the diagnosis sorts them. Do exactly this, nothing outside it:
+1. Rule fix: an odd extra track's place in a taper is fixed in the wider piece's own frame (running side looking from its
+   end a to end b, the same at both ends), so each wider track meets the same narrower rank at both ends; even extras
+   unchanged. Add one 2-3-2 assertion to the t6150 conns test. t4033 and t4035's return run should then pass unchanged.
+2. Fixture setups that only worked through hidden switches (every assert kept): trackdraw_tests four_tracks (t4034,
+   t4814, vias): the double's key matches the fan; trackplat_tests triple (t4035 x2): single-track two-way approaches;
+   plats_tests t4772 and quad_stations (t5199): a crossover plus two-way W-J.
+3. t4796 (orchestrator's call): give the fixture's terminal throats crossovers, as a real station has, so a local on the
+   inner main reaches the outer passing tracks; keep every assert. No change to passing.rs.
+4. Remove the debug eprintln in overtake/tests.rs t4796. Then one full run (agent_cargo.py test --full).
+Stop rule: any failing test not named here, or any of these still failing after its fix, means stop and report it
+(test, expected, got, your read) before changing anything else.
+
 ## Call after the Code-written review (12-11)
 Her words (12-11, on this task's ack): "i think it just draws from the two closest tracks to wherver you click, and
 matches their directions. which i like. id like to keep it this way". So nothing here changes which tracks a drawn
