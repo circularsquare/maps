@@ -134,6 +134,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: The time left shown while loading a big save is about right and does not grow.
 - T-6178 [P2] {L:loading} Diagnostics say the game version and channel
   - Context: From the beta prep survey (notes/beta-prep-2026-12-11.md): the diagnostics download (game/freezeTrace.ts) records only the build stamp, so a beta player's diagnostics don't say beta or the version. About 10 min.
+- T-6180 [P2] {L:loading} Try again retries the game that failed to load
+  - Context: Her 12-11: after the Asahikawa hang, Try again opened her previous save. Until a load finishes the page keeps no record of what it was opening, so retry reloads the last active slot; community views, save files, backup restores and new games all hit it, and 'play without intercity' too (notes/load-retry-optin-2026-12-11.md). About 40 min.
+  - Goal: Try again after a failed load opens the same game again
   - Goal: A diagnostics file says which version and channel it came from
 - T-6179 [P1] {L:loading} An Asahikawa community save hangs while loading
   - Context: Her 12-11 on 8800 (0fd3d81e): an Asahikawa community save sat at 0% and timed out. The clock worker never returned from TrackApi::load (the old-save conversions; nine landed 12-10/12-11). Not CPU contention (notes/asahikawa-load-2026-12-11.md). Needs her save; precedent T-3238.
