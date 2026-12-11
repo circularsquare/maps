@@ -3,6 +3,31 @@
   "line": "",
   "items": [
     {
+      "id": "c511",
+      "text": "A crossover where double track narrows or widens gets the speed limit of the curve it is drawn with",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5881",
+      "by": "agent",
+      "at": "2026-12-11T06:38:27Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "T-5881 landed 4eb978108; worker's item didn't reach the tree"
+    },
+    {
+      "id": "c510",
+      "text": "Pick each track's direction before placing under Advanced, and Shift-right-click returns a set track to automatic.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6080",
+      "by": "t6080",
+      "at": "2026-12-11T05:32:21Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c509",
       "text": "Laying track between loose quad ends joins them one to one, as the ghost shows, with no skewed or crossing join",
       "edited": null,

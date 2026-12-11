@@ -607,9 +607,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5881 [P2] {L:track-rework} One function says where a rail is (taking, 2026-12-11, agent t5881)
-  - Context: Her 12-08 ("rail position gets one owner", raised to P2 then; 0.5 by her track-configuration rule). Landing 1 of 3 in notes/T-5881-sizing.md: one Rail type in drawn.rs that track_off_at, RailAt and the preview's ease_spans all read; crossover speed caps onto eased doubles come out right. About 90 min; full Rust suite. Then T-6113, T-6114.
-  - Goal: Drawing, previews and the simulation read one Rail for where a rail is
 - T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
@@ -644,7 +641,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers (taking, 2026-12-11, agent t6111)
   - Context: Her 12-10 evening on 8800: grey unselectable X marks, only on lines 4, 2 and 17 (Helsinki day 105 save and diagnostics 18). Best read: leads drawn from crossover ends stored as joined to both tracks of a double, shown since T-6098 dropped a limit; the fault is the stored joins. Detail: notes/her-8800-2026-12-10-evening.md report 1.
   - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
-- T-6113 [P2] {L:track-rework} {after:T-5881} Route ends aim at the drawn rails
+- T-6113 [P2] {L:track-rework} Route ends aim at the drawn rails
   - Context: Landing 2 of notes/T-5881-sizing.md. Track ends are aimed without a station's push while drawing adds it, so a ghost off a quad station's end starts off the drawn rails (her 12-10 evening, report 2 in notes/her-8800-2026-12-10-evening.md). Aim from the one Rail of T-5881. About 90 min.
   - Goal: A ghost or new track end starts exactly on the drawn rail it meets, at a station's end too
 - T-6114 [P2] {L:track-rework} {after:T-6113} One end picker for building and the preview

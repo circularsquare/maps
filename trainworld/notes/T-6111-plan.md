@@ -1,5 +1,49 @@
 # T-6111 plan: ghost crossing links (grey X marks) on lines 4, 2 and 17
 
+## Design round 3: platforms kept (12-11)
+Wins over round 2 where they differ. Read on master 4eb978108 and the tree's diff (worker report r-db8b47a9). No code run.
+
+**1. t4772's Line 2 stop is automatic, so the cheapest is right and the test encodes the old hidden switch.** Line 2 is
+made by `set_line_with_trains(l, [w, s, e], ..)` (trackflip_tests.rs `line`), which writes `Pin::Auto` stops
+(lines.rs:1478: `Pinned` only on an exact line); nothing in the test clicks a platform. Its "takes the other platform"
+was the 1.5 s lean toward the platform fewest lines use (track-rules.md, "What the player set stays"), which only
+splits platforms about equally quick. With track for track at X, k2 is reached from W only through new crossovers, and
+D1 lays one only where it saves more than 20 s; a 1.5 s lean can't buy one. So Line 2 on k1 is the rule's answer.
+
+**2. No production change.** The one owner already does the set case: a clicked platform is `Pin::Pinned`
+(`wasm/platforms.rs#plan_click` -> `pin_with_twin`), and `commit_line_in` lays the crossovers it needs (t6030's
+`platform_stop` now lays one). In T-6111, rewrite t4772's middle (comment: "T-6111: k2 needs crossovers; an Auto stop
+doesn't buy them, a clicked platform does"): Line 2 runs at `(s, 0, k1)`; then `platform_stop(l2, s, 0, k2)` with
+auto crossovers on (accept `crossover_offer_info` if one shows, as t6030 does) -> Line 2 runs at k2 and a crossover was
+laid; then the existing tail (Line 1 adds t, still k1; Line 2 untouched). Capture k2 before the way flip. If that
+click is refused or Line 2 doesn't run, stop and report: a set stop kept at any cost is rule 1, and T-6111 removed
+the only way there, so the fix would be T-6111's (owner `platforms.rs#commit_line_in`).
+
+**3. Judging the other six.** For each, find on master whether the line's path changes rank between two same-count
+2+ pieces at a node with no crossover (the move `off_track_pairs` now forbids).
+- Yes, and the test claims something else: reach the same state with real crossovers (`construct_all` after an
+  auto-laid one, or a drawn crossover), keep every claim, one comment "T-6111: no track change without a crossover".
+  Expected: t5121_s4 (diamond marks; the pinned ways were only fixture), t4897 and t5665 (construct the laid
+  crossover, then `line_constructed`), t6030 (R48 pins; the turn at M needs a turn offer on track: lay what it needs
+  in the fixture, or don't make the loop's doubles two-way if the turn doesn't need it).
+- Yes, and the asserted value was the hidden switch's effect: update the value with that reason. Expected:
+  stop_tiers' C going tier 1 -> 2 only if no other assert still covers "a branch past an end is tier 1"; else move
+  the branch onto the line's own track so the claim keeps.
+- Anything else (a player act refused where crossovers fit, an I1-I6 break, a rail moving): stop and report.
+  t6013 is this kind: I3, piece 4's rail moved 27.2 cm in the preview of a crossover the router now lays at a branch
+  (R3, R36). If the move comes from T-6111's own `crossings.rs#segment_ops` end-id clear or `loops.rs` change, fix it
+  there; else report the trace and the orchestrator files it as its own task (owner: crossover laying in
+  `crossovers.rs`), with t6013 ignored naming that task, since the hidden switch was only masking it.
+
+**4. Loose-node fixture:** draw the middle double from `free(2100.0, 0.0)`, inside the 2000-2500 m gap that deleting
+quad_ext leaves; the tree already has it, and rerun 4's 11 failures don't include this test.
+
+**5. Estimate:** about 80 min from the tree: t4772 10, the five 25, t6013's trace 15, wasm + typecheck + i18n + gates
++ full suite 30. If t6013's move is in T-6111's diff, about 30 more.
+
+VERDICT: simplest. The rules already settle it (Auto stop -> cheapest; set platform -> crossovers), and the code does
+both; only tests that leaned on hidden switches change, and one masked rail move is reported, not patched here.
+
 ## Design round 2 (12-11, after the Code-written review)
 Wins over the steps below where they differ. Lines are master's unless marked (tree).
 

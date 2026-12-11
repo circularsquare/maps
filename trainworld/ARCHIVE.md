@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5881 [P2] {L:track-rework} One function says where a rail is (2026-12-11): Rail position has one owner; crossover speed caps and auto crossover sizing on eased doubles come out right; rails end exactly at b and the ghost follows; full suite and real-save invariants pass. Close check (Claude Opus): done.
 - T-6125 [P2] {L:world-tooling} Queue jobs run any time of day (2026-12-11): is_night, the 'when' gate and the country-add night hold deleted from rebuildq.py (her 12-11 'yup no night rule'); 184 'when' keys stripped from notes/rebuildq.json; 38 tests, ruff and gates pass; Opus review: land. Close check (Neon): done.
 - T-6081 [P1] {L:track-rework} Rejoining two quad ends draws a skewed, crossing join (2026-12-11): Her quad rejoin lays one to one with no skewed or crossing join; crossover singles are never paired as ends; placed rails stay put; Opus review PASS, its findings fixed. Close check (Claude Opus): done.
 - T-6105 [P2] {L:world-rebuild} GHSL no-data read as nothing; Cairns and Mackay rebuilt (2026-12-11): tier0 reads GHSL no-data as 0 (4950af1fa); Cairns and Mackay rebuilt and Australia's unit joined in t6105-qld, shipped 23:08 (freeze 20261210-230713); join and market 30.8 min with T-5779 on 4 cores (36.6 and 40.2 before).
