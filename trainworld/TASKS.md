@@ -189,9 +189,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5902 [P3] {L:small-fixes} Achievements wait for final figures
   - Context: Discord 12-07 (Max Xiong): Money train awarded from a brief profit spike while trips were calculating; a newly met achievement is awarded at once. Live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: An achievement is awarded only on figures after trips are calculated
-- T-6067 [P2] {L:small-fixes} Station refusal says how to place it (taking, 2026-12-10, agent t6067)
-  - Context: Her 12-10 on 8800 (artifacts/trainworld/review/her-8800-2026-12-10/track-changes-partway-alert.png): placing a station over a joint gives 'The track changes partway along the platform.', which 'is pretty vague and does not answer my questions for how to place this station'. Say what changes (track count, curve, a joint) and what to do, and mark where.
-  - Goal: A refused station placement names what is in the way and how to move the station so it fits
 - T-6089 [P3] {L:small-fixes} Save panel drops two tooltips and says Save and Open
   - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
   - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
@@ -543,9 +540,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6104 [P2] {L:map-look} Lines step outward at a short single-track stretch
-  - Context: Found by T-6078 (12-10): easeChain puts both eases on the narrower side, so on a single track shorter than an ease (150 m between doubles) the lines move outward up to 0.275 line widths on straight track, the sideways step she objected to (draw-redesign-design.md). Fix: two eases that would cross fit inside the piece. First test: shape B, in notes/T-6104.md.
-  - Goal: On straight track lines never step sideways at a short single-track stretch; shape B passes
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -617,9 +611,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5687 [P1] {L:track-rework} Delete the rest of the stop router
-  - Context: The chain's final delete (notes/T-5537-reslice.md landing 9). From T-5877 (12-10): part_back step 3's open return on built double track with no built crossover at the far stop (tests t5870, upkeep_of_a_ten_km_line, t4036) has no closed cycle; give it one way on the router or bring the rule to her. Run-once lines (one-way loops, balloons) route with CycleInput::on_track on load; bench.rs and lanes_parity move to route_cycle; route, the hop searches (find_hop, route_hops_t, route_exact_hops, route_hops_relaxed), order_cost with T-1899's metre charge, perdir.rs' route_legs family, the line_ones and line_plats caches and the insertStop worker query go. Delete, about 90 minutes, Neon.
-  - Goal: No stop router left beside the one router
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
@@ -629,7 +620,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5881 [P3] {L:track-rework} {after:0.5} One function says where a rail is
   - Context: Her 12-08 ("rail position gets one owner"; artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 1). Widened: the preview's ease_spans copy (wasm/draw.rs), both end-target pickers (route.rs end_target_offs, ends.rs end_target), and the sim's two rail formulas, RailAt::off_at (polylines.rs) and track_off_at (drawn.rs), which disagree at leads. Needs plan; split if over one landing.
   - Goal: Drawing, previews and the rail-stability check read one function for where a rail is
-- T-5919 [P2] {L:track-rework} {after:T-5687} Recheck the six track reports closed 12-07 as moot
+- T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
@@ -644,30 +635,26 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
-- T-6080 [P2] {L:track-rework} {after:T-6082} Choose each track's direction when placing track
+- T-6080 [P2] {L:track-rework} Choose each track's direction when placing track (taking, 2026-12-10, agent t6080)
   - Context: Her 12-10: show and set each new track's direction under Advanced (red and blue arrows, right click flips; any count, AA doubles too). Her yes: one 'set by you / automatic' mark per track at every count (track-rules R55); the three count-based rules and their code go. Fixes exact clicks flipping a double she reversed. Explainer artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
   - Goal: A player sees and sets each new track's direction before placing it; touched arrows lay set tracks, untouched lay automatic
   - Other: Plan: notes/T-6080-plan.md (landing 2; landing 1 is T-6082)
-- T-6081 [P1] {L:track-rework} {after:T-6082} Rejoining two quad ends draws a skewed, crossing join
+- T-6081 [P1] {L:track-rework} Rejoining two quad ends draws a skewed, crossing join (taking, 2026-12-10, agent t6081)
   - Context: Her 12-10 quad rejoin (shots her-8800-2026-12-10/quad-rejoin-*.png). Diagnosis artifacts/trainworld/review/t6081-diagnosis-2026-12-10.md: end targets per piece not per free end, pairing blind to direction, 2-track scissors, false converging marker (node_unusable). New track meets loose ends one to one. Marker fix ~20 min any time; rejoin ~90 min Neon after T-5880, Rust test first.
   - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost; opposite ways meeting show the converging or diverging badge
   - Other: Plan: notes/T-6081-plan.md (landing 2; landing 1 is T-6085)
-- T-6082 [P2] {L:track-rework} One set-or-automatic mark for every track (taking, 2026-12-10, agent t6082)
-  - Context: Landing 1 of notes/T-6080-plan.md (track-rules R55, her 12-10): each track stores one mark, set by you or automatic, at any count; the three count-based rules and their code go. tracks.rs, bundle_ways.rs, compile.rs voted_ways, platforms.rs place_flexible, snapshot.rs, save encode/decode; save level 13; old doubles off the default way load as set. One edit_bench NYC owed. About 85 min, Neon.
-  - Goal: Each track is set or automatic at any count, from one stored mark, and the count-based direction rules are gone
-  - Other: Plan: notes/T-6080-plan.md
-- T-6094 [P2] {L:track-rework} {after:T-6082} Removing a loop's middle stop makes a one-way stop
+- T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop
   - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands. Not T-5862's (its plan): likely the stop router (T-5537 chain) or count-voted ways (T-6082 removes); re-check on her save after T-6082 and T-5684.
   - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
-- T-6098 [P2] {L:track-rework} Restoring a last stop leaves its stand off the line (taking, 2026-12-10, agent t6098)
-  - Context: 12-10: red I5 'line 1 Line 2, node 419' on her Bastioni save (scratch/bastioni/fetched/bastioni-helsinki-day-97.save) after dropping and restoring three lines' last stops. Diagnosis artifacts/trainworld/review/i5-banner-diagnosis-2026-12-10.md: likely a terminus stand point past every drawn row (polylines.rs stop_stands_in vs line_polylines_in). mend_tests.rs real-save I5 counts only join gaps. Read the pill's text first. Needs a plan.
-  - Goal: Every stop's stand point lies on a drawn row of its line after any stop edit; I5 is 0 on her Bastioni save after the three round trips
 - T-6102 [P2] {L:track-rework} {waits:Anita} A plain loop line won't close at either end
   - Need from Anita: a save or diagnostics download from when it happens again
   - Context: The close half of T-6073 (her 12-10 13:30: right-clicking either end of A B C D on a plain double loop won't make it a loop line, says trains would reverse). Rust offers the close on our fixtures and she couldn't reproduce it ('we can stop worrying bout it until i recreate and download diagnostics'). Close check artifacts/trainworld/review/close-check-T-6073-2026-12-10.md.
   - Goal: Right-clicking either end of a plain loop line closes it into a loop with no reversal
-- T-6107 [P2] {L:track-rework} {after:T-5687} Delete the dead part-built line model
+- T-6107 [P2] {L:track-rework} Delete the dead part-built line model
   - Context: After T-5687 (her 12-10: a partly built line is Planned until Construct), nothing runs a part of a line: Stretch, LineSvc.part and its sim readers, plus about 28 app files handling planStops and stopStart, are dead. About 100 min; players see nothing. Named in notes/T-5687-plan.md.
+- T-6110 [P2] {L:track-rework} {after:T-6107} Delete the app's part-built line fields
+  - Context: Landing 2 of notes/T-6107-plan.md (its Deletes block for this landing is there): after T-6107 nothing sets LineInput.planStops, stopStart, planStopsOf, planLoops, servedStopCount or LineQuote.planM, so their UI readers (LineInspector, GroupInspector, stopMarkers, lineTool) and four checks reading window.tw lines only see undefined. Players see nothing. About 50 min, Neon.
+  - Goal: No app code reads a part of a line's stops or path
   - Goal: No code models a line that runs only part of its stops
 - T-6108 [P2] {L:track-rework} {after:T-6080} Wide track keeps the direction it was laid with
   - Context: Her 12-10 yes: three-or-more track moves onto the double's rule (copied when laid, then only the player changes it), with a load step so her saves run as now. Single track keeps re-checking after edits (a stub becomes two-way when it gets a station). Why: artifacts/trainworld/review/track-direction-by-count-2026-12-10.md.
@@ -676,7 +663,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5862 [P1] {L:track-simplify} Delete slot stations and the station turning code
+- T-5862 [P1] {L:track-simplify} Delete slot stations and the station turning code (taking, 2026-12-10, agent t5862)
   - Context: Landing 4 of notes/T-5481-design.md: the by-slot and by-axis branches of the five edit tools, the PlatformAt::Slot variant and its ~33 test sites, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, clear_station_ops if T-5860's finding 3 was taken, and validate's "a by-track station is on its home piece" (from T-6062's plan); then `homed` (world/remap.rs) passes `&[], false` as T-6062's plan step 7 said (T-6062 kept its Slot read while platpic/passing still make slot platforms; close check artifacts/trainworld/review/close-check-T-6062-2026-12-10.md). Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Neon, about 75 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
@@ -723,9 +710,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
-  - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
-  - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
+- T-6109 [P2] {L:checks} Up next alert when fewer than 2 tasks are ready
+  - Context: Her 12-10 ~21:45: 'lets have up next alert if theres less than 2 tasks ready. 5 is a lot.' Today the watch's Up next count rides only on its idle line, which is quiet once 3+ agents run, so a busy round drained Up next unseen. Her yes lifts the tooling freeze for this. About 15 min, Neon.
+  - Goal: The watch sends its own Up next line whenever fewer than 2 ready tasks are queued, at any agent count, repeated hourly; UPNEXT_MIN is 2 and stays the one knob
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
