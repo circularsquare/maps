@@ -220,18 +220,45 @@ def _is_try(run):
     return not readonly_kind(run) and run.get("changed") != []
 
 
-def _pid_alive(pid):
-    try:
-        pid = int(pid)
-    except (TypeError, ValueError):
-        return False
-    if pid <= 0:
-        return False
+def _cores():
     maps = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     if maps not in sys.path:
         sys.path.append(maps)
     import cores
-    return cores.alive(pid)
+    return cores
+
+
+def _parse_pid(pid):
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return None
+    return pid if pid > 0 else None
+
+
+def _pid_alive(pid):
+    pid = _parse_pid(pid)
+    return bool(pid) and _cores().alive(pid)
+
+
+def born(pid):
+    pid = _parse_pid(pid)
+    return _cores().born(pid) if pid else None
+
+
+def same_process(pid, born=None, since=None):
+    pid = _parse_pid(pid)
+    if not pid or (born is None and since is None):
+        return False
+    return _cores().alive(pid, born=born, since=since)
+
+
+def run_alive(r, pid_alive=None):
+    if r.get("status") != "running" or not r.get("pid"):
+        return False
+    if pid_alive is not None:
+        return bool(pid_alive(r["pid"]))
+    return same_process(r["pid"], r.get("born"), latest_start(r))
 
 
 def _latest_runner(agent, runs):
@@ -249,16 +276,15 @@ def run_folder(root, agent):
 
 
 def stale_runner_agents(root, agents, alive_fn=None):
-    """Board agent names whose matching runner state.json is non-'running' or whose PID is dead.
+    """Board agent names whose matching runner state.json is non-'running' or whose runner process is gone.
     Agents with no matching runner state.json (e.g. Claude subagents or freshly-launched rows) are never stale."""
     if not agents:
         return set()
     runs = runner_runs(root)
-    check_alive = alive_fn or _pid_alive
     stale = set()
     for a in agents:
         latest = _latest_runner(a, runs)
-        if latest and (latest.get("status") != "running" or not check_alive(latest.get("pid"))):
+        if latest and not run_alive(latest, pid_alive=alive_fn):
             stale.add(a.get("name"))
     return stale
 

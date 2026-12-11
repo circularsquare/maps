@@ -12,7 +12,7 @@ resume continues the conversation of the latest run of <name> (as the write-up d
 model, effort, game and run folder, with the note as what changed (review findings, a new allow rule); one run record, so
 no new try (claude_agent.py resume works the same way). A resume with --note also starts the play.mjs call cap again.
 
-say appends a message to <run dir>/messages.jsonl for a live run (status running and pid alive); the runner delivers
+say appends a message to <run dir>/messages.jsonl for a live run (status running and its runner process alive); the runner delivers
 unread messages at the next turn end (with CARRY_ON) or before taking a report (asking for the report again), without
 counting them as nudges. Messages still unread when the run ends appear in the report footer, and list shows "N unread".
 
@@ -346,7 +346,7 @@ def _resolve_game(tree, what):
 
 def open_game(tree, what, timeout_min, run_dir, say):
     """T-4261: agy's job object ends everything a tool call starts, so the harness (outside that job) starts the agent's Vite
-    and its play.mjs game, and close_game stops them. Returns {port, vite_pid}."""
+    and its play.mjs game, and close_game stops them. Returns {port, vite_pid, vite_born}."""
     target = _resolve_game(tree, what)
     port = free_port()
     vite_log = run_dir / "vite.log"
@@ -354,7 +354,7 @@ def open_game(tree, what, timeout_min, run_dir, say):
     vite = subprocess.Popen(["node", str(tree / "trainworld" / "checks" / "dev-nowatch.mjs"), str(port)], cwd=str(tree),
                             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, close_fds=True,
                             creationflags=0x08000000 | 0x200)   # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP
-    game = {"port": port, "vite_pid": vite.pid}
+    game = {"port": port, "vite_pid": vite.pid, "vite_born": run_history.born(vite.pid)}
     say("vite pid %d on :%d" % (vite.pid, port))
     try:
         t0 = time.time()
@@ -389,11 +389,15 @@ def close_game(tree, game, say):
         say("play.mjs stop: exit %d %s" % (code, out.strip()[-200:]))
     except Exception as ex:
         say("play.mjs stop failed: %s" % ex)
-    try:
-        code, out = end_tree(game["vite_pid"])
-        say("vite stop: exit %d" % code)
-    except Exception as ex:
-        say("vite stop failed: %s" % ex)
+    vite_pid = game.get("vite_pid")
+    if run_history.same_process(vite_pid, game.get("vite_born")):
+        try:
+            code, out = end_tree(vite_pid)
+            say("vite stop: exit %d" % code)
+        except Exception as ex:
+            say("vite stop failed: %s" % ex)
+    elif vite_pid:
+        say("vite pid %s not stopped: not running, or not the process this run started" % vite_pid)
 
 
 TREE_MARKER = "tw-copied-game-json.json"   # written last by agent-tree.mjs new (overlap.mjs's setup-complete marker)
@@ -437,7 +441,7 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     if a.game:
         try:
             game = open_game(tree, a.game, a.timeout, run_dir, say)
-            state["game"] = {"port": game["port"], "vite_pid": game["vite_pid"]}
+            state["game"] = {"port": game["port"], "vite_pid": game["vite_pid"], "vite_born": game.get("vite_born")}
             save_json(state_path, state)
             game_text = GAME_TEXT.format(what=a.game, port=game["port"])
         except Exception as ex:   # the run goes on without a game, and the agent is told
@@ -529,7 +533,8 @@ def continued(state, note, at):
     stopped = run_history.local_epoch(state.get("ended"))
     idle = max(0, run_history.local_epoch(at) - stopped) if stopped else 0
     return {**{k: v for k, v in state.items() if k not in over},
-            "status": "running", "pid": os.getpid(), "resumed": at, "idle_s": state.get("idle_s", 0) + idle,
+            "status": "running", "pid": os.getpid(), "born": run_history.born(os.getpid()),
+            "resumed": at, "idle_s": state.get("idle_s", 0) + idle,
             "continued": [*state.get("continued", []), {"at": at, "after": state.get("status"), "note": note}]}
 
 
@@ -819,7 +824,8 @@ def run(a):
     run_dir = Path(a.run_dir) if a.run_dir else runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M")))
     run_dir.mkdir(parents=True, exist_ok=True)
     state_path = run_dir / "state.json"
-    state = {"name": a.name, "pid": os.getpid(), "status": "running", "started": now(), "tree": a.tree,
+    state = {"name": a.name, "pid": os.getpid(), "born": run_history.born(os.getpid()),
+             "status": "running", "started": now(), "tree": a.tree,
              "task": a.task, "model": a.model, "trial": a.trial, "effort": a.effort or None, "timeout": a.timeout,
              "game_arg": a.game, "pool": getattr(a, "pool", None)}
     changed_before = []
@@ -883,9 +889,8 @@ def run(a):
                     why.append("warn")
             return bool(why)
         sess.stop_check = check
-        state["agy_pid"] = sess.start()
-        save_json(state_path, state)
-        say("agy started, pid %s" % state["agy_pid"])
+        agy_pid = sess.start()
+        say("agy started, pid %s" % agy_pid)
         holds = []
         while True:
             res, nudges = agy_session.work(
@@ -905,9 +910,8 @@ def run(a):
                 sess.steps = old_steps
                 sess.turns = old_turns
                 sess.stop_check = check
-                state["agy_pid"] = sess.start()
-                save_json(state_path, state)
-                say("agy restarted for time warning, pid %s" % state["agy_pid"])
+                agy_pid = sess.start()
+                say("agy restarted for time warning, pid %s" % agy_pid)
                 left_min = max(1, round((until - time.time()) / 60))
                 prompt = (worker_clock.warning(left_min, until, note)
                           + "\nCarry on in this session and end with your report as the instructions say.")
@@ -1020,7 +1024,7 @@ def run_rows(runs_dir, all_=False, now_t=None):
     rows, left = [], 0
     for r in runs_in(runs_dir):
         t = run_history.latest_start(r)
-        live = r.get("status") == "running" and bool(r.get("pid")) and alive(r["pid"])
+        live = run_history.run_alive(r)
         if not (all_ or live or (t is not None and now_t - t < RECENT_H * 3600)):
             left += 1
             continue
@@ -1046,13 +1050,6 @@ def list_runs(runs_dir, all_=False):
         print("no runs" + ("" if all_ else " running or started in the last %d h" % RECENT_H))
     if left:
         print("%d older run(s) not shown: list --all" % left)
-
-
-def alive(pid):
-    if str(TW.parent) not in sys.path:   # this checkout's cores.py (code only: it finds the ledger itself)
-        sys.path.append(str(TW.parent))
-    import cores
-    return cores.alive(int(pid))
 
 
 def spawn_detached(run_dir, args):
@@ -1102,7 +1099,7 @@ def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda 
         print("no %s agent run named %s" % (label, a.name))
         return 1
     r = max(mine, key=lambda r: run_history.latest_start(r) or 0)
-    why = ("it is still running" if r.get("status") == "running" and alive(r["pid"]) else
+    why = ("it is still running" if run_history.run_alive(r) else
            "it has no %s" % key.replace("_", " ") if not r.get(key) else
            "its tree %s is gone" % r["tree"] if not (trees_dir() / r["tree"] / ".git").exists() else
            held(r))
@@ -1131,7 +1128,7 @@ def stop_runs(runs_dir, name, kind, log_name, label, session=None):
         print("no running %s agent named %s" % (label, name))
         return 1
     for r in live:
-        if alive(r["pid"]):
+        if run_history.run_alive(r):
             end_tree(r["pid"])
         close_game(trees_dir() / r["tree"], r.get("game"), lambda m: print(m))
         text = "Stopped by the orchestrator before it reported. Log: %s" % (Path(r["dir"]) / log_name)
@@ -1142,7 +1139,7 @@ def stop_runs(runs_dir, name, kind, log_name, label, session=None):
         d = r.pop("dir")
         save_json(Path(d) / "state.json", r)
         release_from_board(name)
-        print("stopped %s (pid %s), report %s" % (name, r["pid"], rec["id"]))
+        print("stopped %s (pid %s), report %s" % (name, r.get("pid"), rec["id"]))
     return 0
 
 
@@ -1157,7 +1154,7 @@ def say_cmd(a):
         print("no Gemini agent run named %s" % a.name)
         return 1
     r = max(mine, key=lambda r: run_history.latest_start(r) or 0)
-    live = r.get("status") == "running" and bool(r.get("pid")) and alive(r["pid"])
+    live = run_history.run_alive(r)
     if not live:
         st = "dead?" if r.get("status") == "running" else (r.get("status") or "unknown")
         print('%s is not running (%s, run folder %s): use resume %s --note "..."' % (a.name, st, r["dir"], a.name))

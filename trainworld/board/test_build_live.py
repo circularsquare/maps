@@ -95,7 +95,7 @@ class BoardSelfHealTests(unittest.TestCase):
         runs_dir = self.maps / "artifacts" / "trainworld" / "gemini" / "agents"
         self._write_state("gemini", "alpha", "running", pid=99999999)
         with mock.patch.object(gemini_agent, "TW", self.root), \
-                mock.patch.object(gemini_agent, "alive", return_value=False), \
+                mock.patch.object(gemini_agent.run_history, "same_process", return_value=False), \
                 mock.patch.object(gemini_agent, "close_game"), \
                 redirect_stdout(io.StringIO()):
             rc = gemini_agent.stop_runs(runs_dir, "alpha", "gemini", "agy.log", "Gemini")
@@ -106,7 +106,7 @@ class BoardSelfHealTests(unittest.TestCase):
         runs_dir = self.maps / "artifacts" / "trainworld" / "gemini" / "agents"
         self._write_state("gemini", "alpha", "running", pid=4708)
         with mock.patch.object(gemini_agent, "TW", self.root), \
-                mock.patch.object(gemini_agent, "alive", return_value=True), \
+                mock.patch.object(gemini_agent.run_history, "same_process", return_value=True), \
                 mock.patch.object(gemini_agent, "sh", return_value=(0, "")) as sh, \
                 mock.patch.object(gemini_agent, "close_game"), \
                 redirect_stdout(io.StringIO()):

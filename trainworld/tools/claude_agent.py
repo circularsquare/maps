@@ -430,6 +430,7 @@ def run(a):
     state = {
         "name": a.name,
         "pid": os.getpid(),
+        "born": run_history.born(os.getpid()),
         "status": "running",
         "started": gemini_agent.now(),
         "tree": a.tree,

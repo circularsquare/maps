@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -237,6 +238,46 @@ class Pools(unittest.TestCase):
         args = gemini_agent.run_args(gemini_agent.__file__, ns, root / "r")
         self.assertIn("--pool", args)
         self.assertEqual(args[args.index("--pool") + 1], "world")
+
+
+class ReusedPid(unittest.TestCase):
+    """T-6092: claims and waiters match both pid and start time, not a reused pid."""
+
+    def setUp(self):
+        testroot.make(self)
+        maps_dir = str(CORES.parent)
+        if maps_dir not in sys.path:
+            sys.path.insert(0, maps_dir)
+        import cores as cores_mod
+        self.cores_mod = cores_mod
+
+    def test_reused_pid_claim_dropped_and_matching_born_kept(self):
+        pid = os.getpid()
+        real_born = self.cores_mod.born(pid)
+        self.assertIsNotNone(real_born)
+        now_t = int(time.time())
+        ledger = twpaths.ledgers()["cores"]
+        ledger.write_text(json.dumps({
+            "cap": 10,
+            "claims": [
+                {"name": "same-proc", "cores": 2, "pid": pid, "born": real_born, "t": now_t, "note": ""},
+                {"name": "old-live", "cores": 2, "pid": pid, "t": now_t, "note": ""},
+                {"name": "wrong-born", "cores": 2, "pid": pid, "born": real_born - 3600, "t": now_t, "note": ""},
+                {"name": "old-reused", "cores": 2, "pid": pid, "t": int(real_born - 600), "note": ""},
+            ],
+            "over": 0.0,
+        }), encoding="utf-8")
+        r = cores("list")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        kept = [c["name"] for c in json.loads(ledger.read_text())["claims"]]
+        self.assertEqual(kept, ["same-proc", "old-live"])
+
+    def test_claim_writes_born(self):
+        pid = os.getpid()
+        r = cores("claim", 2, "mine", "--pid", pid, "--timeout", 0)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        claims = json.loads(twpaths.ledgers()["cores"].read_text())["claims"]
+        self.assertEqual(claims[0]["born"], self.cores_mod.born(pid))
 
 
 if __name__ == "__main__":

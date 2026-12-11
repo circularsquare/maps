@@ -48,7 +48,7 @@ class RunRowsTest(RunsCase):
         self.add("ghost-new", "running", 2, 13)       # dead runner, recent: shown as dead?
         self.add("done-new", "done", 1, 14)
         self.add("done-old", "done", 30, 15)
-        self.alive = mock.patch.object(gemini_agent, "alive", side_effect=lambda pid: int(pid) == 11)
+        self.alive = mock.patch.object(gemini_agent.run_history, "same_process", side_effect=lambda pid, *_: int(pid) == 11)
         self.alive.start()
 
     def tearDown(self):
@@ -113,7 +113,7 @@ class LandingLineTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.work = Path(self.tmp.name)
-        self.alive = mock.patch.object(gemini_agent, "alive", side_effect=lambda pid: int(pid) == 7)
+        self.alive = mock.patch.object(handoff.run_history, "_pid_alive", side_effect=lambda pid: int(pid) == 7)
         self.alive.start()
 
     def tearDown(self):

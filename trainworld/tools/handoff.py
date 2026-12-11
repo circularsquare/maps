@@ -148,7 +148,7 @@ def worker_lines(rows, procs, now_t, cap=8):
 def landing_line(work):
     """landing.lock's holder and the owed WASM rebuild markers (data/work/wasm-rebuild/<pid>.json), with whether each owner
     lives. The lock's full rules (45-minute staleness, waits) stay in checks/agent-tree.mjs; this only names who holds."""
-    alive = _gemini_agent().alive
+    alive = run_history._pid_alive
     path = os.path.join(work, "landing.lock")
     if not os.path.exists(path):
         lock = "landing.lock free"

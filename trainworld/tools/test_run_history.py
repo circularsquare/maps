@@ -42,13 +42,15 @@ class Fixture(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def runner(self, kind, name, task, tree, minutes, status="done", launch=False, readonly=None, pid=None):
+    def runner(self, kind, name, task, tree, minutes, status="done", launch=False, readonly=None, pid=None, born=None):
         d = self.maps / "artifacts" / "trainworld" / kind / "agents" / f"{name}-{time.time_ns()}"
         d.mkdir(parents=True)
         t0 = time.time() - minutes * 60 - 60
         st = {"name": name, "task": task, "tree": tree, "status": status, "started": time.strftime(LOCAL, time.localtime(t0))}
         if pid is not None:
             st["pid"] = pid
+        if born is not None:
+            st["born"] = born
         if status != "running":
             st["ended"] = time.strftime(LOCAL, time.localtime(t0 + minutes * 60))
         (d / "state.json").write_text(json.dumps(st), encoding="utf-8")
@@ -502,7 +504,8 @@ class RetryGate(Fixture):
         # Prior finished + crashed rows on tree fix-a should retire; live runner + Claude subagent stay.
         self.runner("gemini", "done-old", "T-1", "fix-a", 20, status="done")
         self.runner("claude", "dead-old", "T-2", "fix-a", 20, status="running", pid=99999999)
-        self.runner("claude", "live-now", "", "fix-a", 5, status="running", pid=os.getpid())
+        self.runner("claude", "live-now", "", "fix-a", 5, status="running", pid=os.getpid(),
+                    born=run_history.born(os.getpid()))
         self.r.save_board({
             "agents": [
                 {"name": "done-old", "tree": "fix-a", "task": "T-1"},

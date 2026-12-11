@@ -275,7 +275,7 @@ class SayAndListTests(unittest.TestCase):
     def run_say(self, name, text, is_alive=True):
         buf = io.StringIO()
         a = argparse.Namespace(name=name, text=text)
-        with mock.patch.object(gemini_agent, "alive", return_value=is_alive), redirect_stdout(buf):
+        with mock.patch.object(gemini_agent.run_history, "same_process", return_value=is_alive), redirect_stdout(buf):
             rc = gemini_agent.say_cmd(a)
         return rc, buf.getvalue()
 
@@ -303,7 +303,7 @@ class SayAndListTests(unittest.TestCase):
         self.assertEqual(json.loads(lines[0])["text"], "switch to the small save")
 
         buf = io.StringIO()
-        with mock.patch.object(gemini_agent, "alive", return_value=True), redirect_stdout(buf):
+        with mock.patch.object(gemini_agent.run_history, "same_process", return_value=True), redirect_stdout(buf):
             gemini_agent.list_runs(gemini_agent.runs_dir())
         self.assertIn("  1 unread", buf.getvalue())
 
@@ -500,12 +500,12 @@ class QuestionTests(unittest.TestCase):
         gemini_agent.save_json(self.state_path, self.state)
 
         buf = io.StringIO()
-        with mock.patch.object(gemini_agent, "alive", return_value=True), redirect_stdout(buf):
+        with mock.patch.object(gemini_agent.run_history, "same_process", return_value=True), redirect_stdout(buf):
             gemini_agent.list_runs(gemini_agent.runs_dir())
         self.assertIn("  question waiting", buf.getvalue())
 
         buf = io.StringIO()
-        with mock.patch.object(gemini_agent, "alive", return_value=True), redirect_stdout(buf):
+        with mock.patch.object(gemini_agent.run_history, "same_process", return_value=True), redirect_stdout(buf):
             rc = gemini_agent.say_cmd(argparse.Namespace(name="t1", text="go with option a"))
         self.assertEqual(rc, 0)
         self.assertIn("a question is waiting, so it gets this within 5 seconds as its answer", buf.getvalue())
@@ -638,6 +638,69 @@ class SpinningAndAnnounceTests(unittest.TestCase):
         self.assertEqual(roles, ("main", "world"))
         self.assertTrue(msg.startswith("[report, automatic] a1 (T-1) timeout: " + state["report"]))
         self.assertNotIn("secret worker text", msg)
+
+
+class ReusedPidTests(unittest.TestCase):
+    """T-6092: reused pids read dead?, and stop_runs / close_game never taskkill another process."""
+
+    def setUp(self):
+        self.root = testroot.make(self)
+        self.run_dir = gemini_agent.runs_dir() / "reused-20261210-1000"
+        self.run_dir.mkdir(parents=True)
+        self.pid = os.getpid()
+        self.real_born = gemini_agent.run_history.born(self.pid)
+        self.assertIsNotNone(self.real_born)
+
+    def test_reused_pid_shows_dead_and_stop_does_not_taskkill(self):
+        state = {
+            "name": "reused", "status": "running", "pid": self.pid, "born": self.real_born - 3600,
+            "started": gemini_agent.now(), "tree": "reused", "task": "T-1", "model": "gemini-4-neon-medium",
+        }
+        gemini_agent.save_json(self.run_dir / "state.json", state)
+
+        rows, _ = gemini_agent.run_rows(gemini_agent.runs_dir(), all_=True)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["state"], "dead?")
+
+        with mock.patch.object(gemini_agent, "TW", self.root), \
+                mock.patch.object(gemini_agent, "sh", return_value=(0, "")) as sh, \
+                mock.patch.object(gemini_agent, "close_game"), \
+                redirect_stdout(io.StringIO()):
+            rc = gemini_agent.stop_runs(gemini_agent.runs_dir(), "reused", "gemini", "agy.log", "Gemini")
+        self.assertEqual(rc, 0)
+        sh.assert_not_called()
+        saved = gemini_agent.load_json(self.run_dir / "state.json", {})
+        self.assertEqual(saved["status"], "stopped")
+
+    def test_old_record_without_born_stays_running_when_process_preceded_it(self):
+        state = {
+            "name": "legacy-live", "status": "running", "pid": self.pid,
+            "started": gemini_agent.now(), "tree": "legacy-live", "task": "T-1", "model": "gemini-4-neon-medium",
+        }
+        gemini_agent.save_json(self.run_dir / "state.json", state)
+        rows, _ = gemini_agent.run_rows(gemini_agent.runs_dir(), all_=True)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["state"], "running")
+
+    def test_close_game_skips_taskkill_for_wrong_or_missing_vite_born(self):
+        for game in (
+            {"port": 6150, "vite_pid": self.pid, "vite_born": self.real_born - 3600},
+            {"port": 6150, "vite_pid": self.pid},
+        ):
+            said = []
+            with mock.patch.object(gemini_agent, "sh", return_value=(0, "")) as sh:
+                gemini_agent.close_game(self.root, game, said.append)
+            cmds = [c.args[0][0] for c in sh.call_args_list]
+            self.assertNotIn("taskkill", cmds)
+            self.assertTrue(any("not running, or not the process this run started" in s for s in said), said)
+
+    def test_close_game_taskkills_matching_vite_born(self):
+        said = []
+        game = {"port": 6150, "vite_pid": self.pid, "vite_born": self.real_born}
+        with mock.patch.object(gemini_agent, "sh", return_value=(0, "")) as sh:
+            gemini_agent.close_game(self.root, game, said.append)
+        cmds = [c.args[0] for c in sh.call_args_list]
+        self.assertIn(["taskkill", "/F", "/T", "/PID", str(self.pid)], cmds)
 
 
 if __name__ == "__main__":
