@@ -70,6 +70,8 @@ Only these hold a task back: the track lane and agent count ("Current settings")
 
 ## Her standing calls
 
+- **Tell her each ack you file** (her 12-11: "when you file an ack could you please tell me?"): the message that files it says so on a line of its own, starting "Ack filed:", with what it acks in plain words.
+
 - **Say what each filed task is** (her 12-09): when you file a task, the same message to her says in plain words what it is and why, not only its id.
 
 - **Name the model at every start** (her 12-08): whenever you start an agent on a task, tell her in that message which model it runs on (Neon, Opus, Sonnet, Fable) and, when it isn't the default in "Current settings", why.
