@@ -620,8 +620,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 quad loop (Line 51, Tallinn): she wants four stops at each middle quad station, one per platform. On exact lines, clicking another platform of a station the line stops at moves that stop: an unplanned divergence. Fix: if the route passes that platform that way without stopping, add a stop. About 45-60 min. Ack a-27.
   - Goal: A line can stop at a station once per platform its route passes
   - Other: notes/quadloop-2026-12-11.md
-- T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm (taking, 2026-12-11, agent t6145)
-  - Context: Her 12-11 I3 banner on 8800 (Tallinn, Moigu): moving both stops to a quad's other pair laid crossovers that split a curved piece; rounding the split to the 1 mm grid and refitting moved a rail 1.4 cm. 8800 only. Same family as T-6111. Likely paths.rs split_plan_in, keep_radii; geom.rs fit_capped, quant. Needs her save first.
+- T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm
+  - Context: Her 1.4 cm Tallinn banner is still unexplained; lead: bridge.rs settle allows 25 cm off the old line on a curved ramp split (paths.rs hold_ramps)
   - Goal: Splitting a curved piece moves no placed rail more than 1 cm
   - Other: notes/quadloop-2026-12-11.md; her save artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save (saved 08:59, after the 08:53 banner: stops already on the bottom pair)
 - T-6146 [P2] {L:track-rework} A single track joins only the track it's drawn on (taking, 2026-12-11, agent t6146)
@@ -641,9 +641,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A ribbon's order changes only where a track joins or leaves it
   - Other: notes/sidebyside-loops-2026-12-11.md
 - T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
-  - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Needs a plan.
+  - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Plan notes/T-6150-plan.md (about 90 min, Neon); its open gap, one wide piece splitting into several narrower ones at a node with no stored pairs, she wants covered too (12-11: "hopefully we can try to get drawing working in those other cases"): build it in this run if it fits, else report it as left.
   - Goal: Where pieces of different track counts meet, nothing draws as a crossover unless it is one
-  - Other: notes/T-6146-plan.md
+  - Other: notes/T-6150-plan.md; notes/T-6146-plan.md
+- T-6163 [P2] {L:track-rework} {after:T-6147} Lines in a ribbon ease apart together
+  - Context: Split from T-6148's plan (12-11): her a-35 answer, one ease per ribbon change shared by every line (store once), so lines leave a ribbon together where tracks splay (Times Sq ends). Edits ribbonSlots lineSlots and sweepKnots, which T-6147 is changing now. Plan after T-6147's Times Sq sheet shows what is left. About 90-120 min, Opus.
+  - Goal: Where a ribbon changes, every line in it eases over the same stretch, so no line wanders off on its own
+  - Other: notes/T-6148-plan.md; notes/sidebyside-loops-2026-12-11.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
