@@ -54,6 +54,7 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 
 | Save | What it shows | Tasks |
 |---|---|---|
+| `scratch/t6179/fetched/trainsworld-game-day-324.save`, `...-day-212.save` | Community saves she downloaded from live 12-11 (one is Asahikawa; the other came in the same minute): Asahikawa hangs on 8800 0fd3d81e inside TrackApi::load (old-save conversions); her diagnostics beside them | T-6179 |
 | `scratch/t6145/fetched/trainsworld-helsinki-day-107.save` | Tallinn, Mõigu: Line 51's stops on the quad `e882` (11 tangent arcs R≈1110 m, `a=998 b=999`); saved after her 12-11 I3 banner and gives no I3 on master (`mend_tests.rs` `t6145_her_moigu_curve_split`) | T-6145 |
 | `scratch/t6141/fetched/her-helsinki-day-106.save` | 140 false unusable badges at crossovers and two-way tracks on 12-11's master; 3 real unfed one-way lanes (`mend_tests.rs` `t6141_her_tallinn_badges`) | T-6141 |
 | `scratch/t6118/fetched/trainsworld-helsinki-day-106.save` | Lines 49 and 50 (Rohu to Tallinn Baltic station): the single 859-860-861 every train runs one way shows "single track at 93% of capacity"; the double's slot 0 at node 987 left two-way and set by a corrected exact-stop click | T-6118, T-6119 |
