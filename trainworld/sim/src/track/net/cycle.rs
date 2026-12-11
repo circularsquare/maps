@@ -316,6 +316,15 @@ impl CycleRuns<'_> {
         }
         out
     }
+
+    /// Real round-trip seconds for a cycle of `kind` priced by `cycle_cost`/`Cycle::cost_s` (`cost_s`):
+    /// adds `turn_s.dwell_s` for every non-end stop visit, which `cycle_cost` omits (and `change_ends(true)`
+    /// subtracts on a partway reversal at a stop). Used when comparing cycles of different `LoopKind` or stop counts.
+    pub fn real_cost_s(&self, cost_s: f64, kind: LoopKind) -> f64 {
+        let end_stops = if kind == LoopKind::Circle { 1 } else { 2 };
+        let dwells: usize = self.runs.iter().map(|r| r.len().saturating_sub(end_stops)).sum();
+        cost_s + dwells as f64 * self.turn_s.dwell_s
+    }
 }
 
 /// Which kind of lap a loop line's search may return (`Network::lap_kind` says which a lap is).
@@ -341,6 +350,16 @@ pub struct Cycle {
     pub runs: [Vec<PathEntry>; 2],
     pub cost_s: f64,
     pub capped: bool,
+}
+
+/// Tie window (s) when comparing two round-trip costs in `quicker`.
+const QUICKER_TIE_S: f64 = 0.001;
+
+/// Whether candidate `a` beats `b` when comparing automatic round-trip choices: quicker by more than
+/// 0.001 s wins, and fewer reversals only break a tie (reversal turnaround time is already in `cost_s`).
+pub fn quicker(a: (f64, usize), b: (f64, usize)) -> bool {
+    let d = b.0 - a.0;
+    d > QUICKER_TIE_S || (d.abs() <= QUICKER_TIE_S && a.1 < b.1)
 }
 
 /// Tiny non-negative tie-break penalty (s) when an `Auto` stop moves off its current `(side, place)`:
@@ -954,7 +973,7 @@ impl Network {
             .filter(|(p, _)| self.lap_kind(c.runs[0], &p.cycle.runs[0]) == LoopKind::Balloon);
         match (circle, balloon) {
             (Some(o), Some(b)) => {
-                let (ko, kb) = (o.0.cycle.cost_s + c.turn_s.dwell_s, b.0.cycle.cost_s);
+                let (ko, kb) = (c.real_cost_s(o.0.cycle.cost_s, LoopKind::Circle), c.real_cost_s(b.0.cycle.cost_s, LoopKind::Balloon));
                 Some(if kb < ko { (b.0, b.1, true) } else { (o.0, o.1, false) })
             }
             (Some(o), None) => Some((o.0, o.1, false)),

@@ -25,6 +25,20 @@ pub(super) fn line_cycle_cost(net: &Network, id: u32, d: &LineData) -> Option<f6
     net.cycle_cost(&inp.runs(), &[d.path.clone(), back])
 }
 
+/// Real round-trip seconds of `d` (cycle cost plus non-end stop dwells), for comparing open lines and loops.
+fn line_real_cycle_cost(net: &Network, id: u32, d: &LineData) -> Option<f64> {
+    let inp = crate::track::net::CycleInput::filled(net, id, d)?;
+    let cr = inp.runs();
+    let back = line_back(net, d);
+    let cost = net.cycle_cost(&cr, &[d.path.clone(), back])?;
+    let kind = if closed(&d.stops) {
+        if d.balloon() { LoopKind::Balloon } else { LoopKind::Circle }
+    } else {
+        LoopKind::None
+    };
+    Some(cr.real_cost_s(cost, kind))
+}
+
 /// Partway reversals of `d` per round trip (lap 0 for a closed loop, both runs for an open line).
 fn line_partway_reversals(net: &Network, d: &LineData) -> usize {
     if closed(&d.stops) {
@@ -93,14 +107,14 @@ pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> 
 }
 
 /// Tier 7 (R36): the turns `line`'s ends can take (either end of an open line, or the first stop's end of a balloon),
-/// each accepted only when `route_existing(turn_data)` closes a cycle on existing track with no more partway reversals
-/// per round trip than the line now and `cycle_cost` no greater than the line's now. Bus and ferry lines take none.
+/// each accepted only when `route_existing(turn_data)` closes a cycle on existing track that the line now does not beat
+/// under `net::quicker` (quicker round trip, fewer partway reversals only breaking a tie). Bus and ferry lines take none.
 pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
     let Some(cur) = net.line_data(line) else { return vec![] };
     if !net.line_ok(line) || cur.bus.is_some() || cur.ferry.is_some() || cur.stops.len() < 2 || cur.path.is_empty() {
         return vec![];
     }
-    let Some(old_cost) = line_cycle_cost(net, line, &cur) else { return vec![] };
+    let Some(old_cost) = line_real_cycle_cost(net, line, &cur) else { return vec![] };
     let old_rev = line_partway_reversals(net, &cur);
     let tram = net.line_tram(line);
 
@@ -111,10 +125,13 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         let t = Turn { stops: every_pass(net, &stops, &lap), lap, branch };
         let d = turn_data(net, line, &t)?;
         let ld = super::platforms::route_existing(net, line, &d, false)?;
-        if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() || line_partway_reversals(net, &ld) > old_rev {
+        if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() {
             return None;
         }
-        line_cycle_cost(net, line, &ld).is_some_and(|c| c <= old_cost).then_some(t)
+        let rev = line_partway_reversals(net, &ld);
+        line_real_cycle_cost(net, line, &ld)
+            .is_some_and(|c| !crate::track::net::quicker((old_cost, old_rev), (c, rev)))
+            .then_some(t)
     };
 
     let stops = &cur.stops;

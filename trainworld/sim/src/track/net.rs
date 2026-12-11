@@ -1646,7 +1646,7 @@ pub mod conns;
 mod corridor;
 pub use corridor::{Run, Through, Win};
 mod cycle;
-pub use cycle::{line_runs_once, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, LapMode, Proposal, TurnCosts};
+pub use cycle::{line_runs_once, quicker, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, LapMode, Proposal, TurnCosts};
 mod spread;
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 

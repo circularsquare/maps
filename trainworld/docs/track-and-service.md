@@ -1594,9 +1594,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   way only, at any plain station through which track runs both ways (not a station on one-way track, which is one already,
   nor one with its platform on one track). It is served once a round trip as a station on one-way track is (routing, passes,
   half dots, departures), by the run arriving by the side it keeps (its port side); the other run passes through it
-  without stopping or keeps to other track. Its way is the one that makes sense: of the two, the one whose line turns
-  back fewer times over both runs; on a tie the way it had, or for one just set, the way the line goes there in its
-  stop list. No later edit changes its way. A shift-click on a station on
+  without stopping or keeps to other track. Its way is the one with the quicker round trip, ties broken as for any
+  clicked stop (after the last stop, then closest stops, then run 0; D4). No later edit changes its way. A shift-click on a station on
   one-way track (`leg_stop`) goes through the click pricer (`best_runs`) with no stand-in pick (T-5684); a two-way
   station made one-way by the player (`can_one_stop`) expands each interior candidate from `slot_cands` into its two
   one-way variants (run 0 or run 1, `one = true`) and prices all of them on `choose_runs` (T-5686). So a stop on each leg of a split single goes in side by
@@ -1784,8 +1783,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   at the first stop, set one way. So the loop runs one way and the stem both ways. From an open line
   either end may be turned (the line is reversed for its first end); a balloon's first stop's end can
   be turned later the same way, its stops from the first after the rejoin. Offered only when the
-  turned line, routed on existing track by the same router and writer as the click, costs no more
-  than the line now and has no more partway reversals per round trip; finding the loop is one search per end, cut
+  turned line, routed on existing track by the same router and writer as the click, is at least as quick
+  as the line now (fewer partway reversals per round trip only break a tie); finding the loop is one search per end, cut
   off at that budget. On a balloon, the open marker sits at its rejoin stop, read from the stored lap. At an open line's terminus,
   reversing in-place on a turnback crossover pays no mid-run reversal penalty (`Arrived::Terminus`),
   so a faster crossover always beats detouring around a far end loop (players who want a slower end

@@ -479,18 +479,18 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                 };
                 let mut cy = route_keep(&keep);
                 if let Some(ref mut cur) = cy {
-                    // E23: a one-way station neither run passes goes in the run whose cycle turns back fewer times, then costs less.
+                    // E23: a one-way station neither run passes goes in the run with the quicker round trip; fewer reversals break a tie.
                     for j in 1..order.len().saturating_sub(1) {
                         let st = order[j];
                         if keep[0][j] || keep[1][j] || cur.runs.iter().any(|p| net.path_serves(p, st, &[])) { continue; }
-                        let mut best: Option<(usize, usize, f64, crate::track::net::Cycle)> = None;
+                        let mut best: Option<(usize, f64, usize, crate::track::net::Cycle)> = None;
                         for r in 0..2 {
                             let mut trial = keep.clone();
                             trial[r][j] = true;
                             let Some(c) = route_keep(&trial) else { continue };
                             let rev: usize = c.runs.iter().map(|p| net.path_reversals(p).len()).sum();
-                            if best.as_ref().is_none_or(|b| rev < b.1 || (rev == b.1 && c.cost_s < b.2 - 0.001)) {
-                                best = Some((r, rev, c.cost_s, c));
+                            if best.as_ref().is_none_or(|b| crate::track::net::quicker((c.cost_s, rev), (b.1, b.2))) {
+                                best = Some((r, c.cost_s, rev, c));
                             }
                         }
                         if let Some((r, _, _, c)) = best { keep[r][j] = true; *cur = c; }

@@ -614,3 +614,24 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
     assert_eq!(lap_exact[0][1].node, s.mid, "settle_auto settles stand-in onto serves (Mid)");
     assert_eq!(lap_exact[0][1].serves, s.mid);
 }
+
+/// T-6120: `quicker` ranks round trips by seconds first (0.001 s tie window), with fewer reversals only breaking a tie.
+#[test]
+fn t6120_quicker_prefers_seconds_then_reversals() {
+    // Quicker by more than 0.001 s beats fewer reversals.
+    assert!(quicker((100.0, 2), (105.0, 0)));
+    assert!(!quicker((105.0, 0), (100.0, 2)));
+    assert!(quicker((100.0, 1), (100.002, 0)));
+    assert!(!quicker((100.002, 0), (100.0, 1)));
+
+    // Within the 0.001 s tie window, fewer reversals win.
+    assert!(quicker((100.0, 0), (100.0, 1)));
+    assert!(!quicker((100.0, 1), (100.0, 0)));
+    assert!(quicker((100.0005, 0), (100.0, 1)));
+    assert!(!quicker((100.0, 1), (100.0005, 0)));
+
+    // Full tie beats neither way.
+    assert!(!quicker((100.0, 1), (100.0, 1)));
+    assert!(!quicker((100.0, 1), (100.0005, 1)));
+    assert!(!quicker((100.0005, 1), (100.0, 1)));
+}
