@@ -1030,13 +1030,14 @@ fn t4914_rebuild_keeps_converted_pairs() {
         let w = piece(&a, node_near(&a, 0.0, 0.0), j);
         let b = piece_to(&a, j, 2500.0, 700.0);
         let w0 = id_of(&a, w, 0, j);
-        // T-6146: a single beside a continuing 4-track piece keeps only the outer track `w0` on its side (no hidden switch).
-        let want_mates = vec![w0];
+        // T-6146 / T-6150: a branch beside a continuing 4-track piece keeps 1-to-1 pairs (`w0` on slot 0, none on a
+        // widened slot 1 that has no second stored mate, no hidden merge).
         let check = |a: &TrackApi, what: &str| {
             assert_eq!(a.w.net.edge_recs[b as usize].n(), to, "{what}");
             for slot in 0..to as usize {
                 let mut got = mates(a, b, slot, j);
                 got.sort();
+                let want_mates = if slot == 0 { vec![w0] } else { vec![] };
                 assert_eq!(got, want_mates, "{what}: slot {slot} keeps the converted pairs, not all 4");
             }
         };
@@ -1267,4 +1268,211 @@ fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
         assert_eq!(c.add_route(&ends(at_node(&c, end), free(5000.0, 700.0)), &[], 2, false), 0, "{}", c.issues());
         assert_eq!(c.w.net.slot_ways(q_io), vec![left_w, left_w, right_w, right_w], "rh {rh}: inner+outer merge keeps W,W,E,E");
     }
+}
+
+/// T-6150 (R13): pieces of different track counts (3x2, 4x2, 4x3) meet in a fan; a full mesh (as her node 504) flags
+/// every pair off Auto's fan in `off_track_pairs`, and pasting it as an old clip keeps Auto's fan with I6 clean and no
+/// crossover-like lead.
+#[test]
+fn t6150_a_wider_end_meets_a_narrower_one_in_a_fan() {
+    for (wide, narrow) in [(3u8, 2u8), (4, 2), (4, 3)] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], wide, false), 0, "{}", a.issues());
+        let n = node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, n), free(4000.0, 0.0)), &[], narrow, false), 0, "{}", a.issues());
+        let w_edge = piece(&a, node_near(&a, 0.0, 0.0), n);
+        let n_edge = piece_to(&a, n, 4000.0, 0.0);
+        let w_ids: Vec<u32> = (0..wide as usize).map(|s| id_of(&a, w_edge, s, n)).collect();
+        let n_ids: Vec<u32> = (0..narrow as usize).map(|s| id_of(&a, n_edge, s, n)).collect();
+
+        // Inject full mesh (every wider track to every narrower one, as her node 504).
+        let mut full = vec![];
+        for &u in &w_ids {
+            for &v in &n_ids {
+                full.push((u.min(v), u.max(v)));
+            }
+        }
+        full.sort_unstable();
+        a.w.net.set_conns(n, full.clone());
+
+        let bad = a.w.net.off_track_pairs(n);
+        assert_eq!(bad.len(), (wide as usize) * (narrow as usize) - wide as usize, "{wide}x{narrow}: off_track_pairs drops non-fan pairs: {bad:?}");
+        for pr in &bad {
+            assert!(full.contains(pr), "{wide}x{narrow}: off_track pair {pr:?} not in full mesh");
+        }
+
+        // Paste as an old clip (below FAN_TRACK_LEVEL): keeps Auto's fan, I6 clean, no crossover-like lead.
+        let clip = a.save();
+        let mut b = api();
+        assert_eq!(b.paste(&clip, crate::track::save::FAN_TRACK_LEVEL - 1), 0, "{}", b.issues());
+        let pn = node_near(&b, 2000.0, 0.0);
+        assert!(b.w.net.off_track_pairs(pn).is_empty(), "{wide}x{narrow}: I6 clean after paste: {:?}", b.w.net.off_track_pairs(pn));
+
+        let ends_p = b.w.net.node_ends(pn);
+        let pw = ends_p.iter().find(|e| b.w.net.edge_tracks[e.edge as usize] == wide).unwrap().edge;
+        let pnr = ends_p.iter().find(|e| b.w.net.edge_tracks[e.edge as usize] == narrow).unwrap().edge;
+        let pairs = b.w.net.conns_at(pn);
+        assert_eq!(pairs.len(), wide as usize, "{wide}x{narrow}: Auto's fan has {wide} pairs, got {pairs:?}");
+
+        let rank_of = |id: u32| {
+            let me = ends_p.iter().find(|x| x.at.id == id).unwrap();
+            ends_p.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count()
+        };
+        let mut mapped = vec![];
+        for s in 0..wide as usize {
+            let wid = id_of(&b, pw, s, pn);
+            let ms: Vec<u32> = pairs.iter().filter_map(|&(x, y)| if x == wid { Some(y) } else if y == wid { Some(x) } else { None }).collect();
+            assert_eq!(ms.len(), 1, "{wide}x{narrow}: wider slot {s} meets 1 narrower track, got {ms:?}");
+            mapped.push((rank_of(wid), rank_of(ms[0])));
+        }
+        mapped.sort_unstable();
+        for w in mapped.windows(2) {
+            assert!(w[0].1 <= w[1].1, "{wide}x{narrow}: fan meetings cross: {mapped:?}");
+        }
+        for s in 0..narrow as usize {
+            let nid = id_of(&b, pnr, s, pn);
+            assert!(pairs.iter().any(|&(x, y)| x == nid || y == nid), "{wide}x{narrow}: narrower slot {s} met");
+        }
+
+        // No lead at `pn` joins two tracks that each meet another of the other piece.
+        let leads = b.w.net.leads_at(&[pw, pnr]);
+        for l in leads.iter().filter(|l| l.node == pn) {
+            let p_deg = pairs.iter().filter(|&&(x, y)| {
+                let tr = b.w.net.track(l.track);
+                let id = tr.end[l.end as usize];
+                x == id || y == id
+            }).count();
+            // Every track of the wider piece has degree 1, so no pair has both ends with degree >= 2.
+            let other_has_deg2 = (0..wide as usize).any(|s| {
+                let wid = id_of(&b, pw, s, pn);
+                pairs.iter().filter(|&&(x, y)| x == wid || y == wid).count() >= 2
+            });
+            assert!(!(p_deg >= 2 && other_has_deg2), "{wide}x{narrow}: crossover-like lead {l:?}");
+        }
+    }
+
+    // T-6150: Auto 2-3-2 corridor (two doubles flanking a triple, unconverted): the odd extra track stays on the same
+    // physical side at both ends of the triple, so no triple track meets d0 at one end and d1 at the other.
+    for rh in [true, false] {
+        let mut a = api_rich_side(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let x = node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, x), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let y = node_near(&a, 4000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, y), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let (wx, xy, ye) = (piece(&a, node_near(&a, 0.0, 0.0), x), piece(&a, x, y), piece(&a, y, node_near(&a, 6000.0, 0.0)));
+        lay(&mut a, xy, &[3, 3, 3], &[]);
+        for s in 0..3 {
+            let at_x = a.w.net.joined_ends(xy, 0, s);
+            let at_y = a.w.net.joined_ends(xy, 1, s);
+            assert_eq!(at_x.len(), 1, "rh {rh} slot {s} at X: {at_x:?}");
+            assert_eq!(at_y.len(), 1, "rh {rh} slot {s} at Y: {at_y:?}");
+            assert_eq!(at_x[0].0, wx);
+            assert_eq!(at_y[0].0, ye);
+            assert_eq!(at_x[0].2, at_y[0].2, "rh {rh}: triple slot {s} meets the same double slot at both ends (X={}, Y={})", at_x[0].2, at_y[0].2);
+        }
+    }
+}
+
+/// T-6150 (R13, R57): a double drawn mid-way off a grouped (W W E E) 4-track main to one side pairs each branch track
+/// with one track of the quad half across (the two tracks nearest the click, in order, each drawn track running the way
+/// of the track it joins), while that quad half carries on into the other track for track, I6 clean, with no lead
+/// across a quad track.
+#[test]
+fn t6150_a_double_off_a_grouped_quad_meets_one_track_each() {
+    let mut s = crate::track::wasm::test_util::scenes::four_track();
+    // Precondition: bare 4-track in right-hand running is W W E E.
+    assert_eq!(s.a.w.net.slot_ways(s.main), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "four_track main is W W E E");
+    s.a.set_route_ramp(false);
+    // Branch north (+y, left of east-bound main) mid-way at s = 1200 (between station A at 500 and B at 2000).
+    assert_eq!(s.a.add_route(&ends([2.0, s.main as f64, 1200.0, 0.0, 0.0], free(2500.0, 1200.0)), &[], 2, true), 0, "{}", s.a.issues());
+    let j = node_near(&s.a, 1200.0, 0.0);
+    assert!(s.a.w.net.off_track_pairs(j).is_empty(), "I6 clean at branch node: {:?}", s.a.w.net.off_track_pairs(j));
+
+    let ps = pieces_at(&s.a, j);
+    let branch = *ps.iter().find(|&&e| s.a.w.net.edge_tracks[e as usize] == 2).expect("2-track branch");
+    let quads: Vec<u32> = ps.iter().copied().filter(|&e| s.a.w.net.edge_tracks[e as usize] == 4).collect();
+    assert_eq!(quads.len(), 2, "two quad halves at branch node");
+
+    let p = &s.a.w.net.node_ports[j as usize];
+    let ends_j = s.a.w.net.node_ends(j);
+    let b_port = ends_j.iter().find(|e| e.edge == branch).unwrap().at.port as usize;
+    let b_side = p.side[b_port];
+    let q_across = *quads.iter().find(|&&q| p.side[ends_j.iter().find(|e| e.edge == q).unwrap().at.port as usize] != b_side).expect("quad half across");
+    let q_same = *quads.iter().find(|&&q| q != q_across).expect("quad half on same side");
+
+    let pairs = s.a.w.net.conns_at(j);
+    let rank_of = |id: u32| {
+        let me = ends_j.iter().find(|x| x.at.id == id).unwrap();
+        ends_j.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count()
+    };
+
+    // The quad half across carries on into the other quad half track for track.
+    for sl in 0..4 {
+        let a_id = id_of(&s.a, q_across, sl, j);
+        let on_other: Vec<u32> = ends_j
+            .iter()
+            .filter(|e| e.edge == q_same && pairs.contains(&(a_id.min(e.at.id), a_id.max(e.at.id))))
+            .map(|e| e.at.id)
+            .collect();
+        assert_eq!(on_other.len(), 1, "quad slot {sl} carries on to 1 track of other half, got {on_other:?}");
+        assert_eq!(rank_of(a_id), rank_of(on_other[0]), "quad halves pair track for track at slot {sl}");
+    }
+
+    // Branch joins the two north tracks (slots 0 and 1, nearest the click) of `q_across`, one each, in order;
+    // mid-piece branch ways stay T-6080's default one-each-way (WAY_BA, WAY_AB).
+    let q_ends: Vec<_> = ends_j.iter().filter(|e| e.edge == q_across).collect();
+    let north_ids: Vec<u32> = (0..2).map(|sl| id_of(&s.a, q_across, sl, j)).collect();
+    assert_eq!(s.a.w.net.slot_ways(branch), vec![WAY_BA, WAY_AB], "mid-piece branch keeps T-6080 default ways");
+    let mut mapped = vec![];
+    for bsl in 0..2 {
+        let bid = id_of(&s.a, branch, bsl, j);
+        let on_q: Vec<_> = q_ends
+            .iter()
+            .filter(|qe| pairs.contains(&(bid.min(qe.at.id), bid.max(qe.at.id))))
+            .collect();
+        assert_eq!(on_q.len(), 1, "branch slot {bsl} has 1 mate on quad half across, got {on_q:?}");
+        let qe = on_q[0];
+        assert!(north_ids.contains(&qe.at.id), "branch slot {bsl} joins a north quad track (slot {})", qe.slot);
+        mapped.push((rank_of(bid), rank_of(qe.at.id)));
+    }
+    mapped.sort_unstable();
+    assert!(mapped[0].1 < mapped[1].1, "branch joins the two north tracks in lateral order: {mapped:?}");
+
+    // No lead at `j` crosses over another quad track.
+    let leads = s.a.w.net.leads_at(&ps);
+    for l in leads.iter().filter(|l| l.node == j && quads.contains(&l.piece)) {
+        let s_end = if l.end == 0 { 0.0 } else { s.a.w.net.edge_len[l.piece as usize] };
+        let (lo, hi) = (l.from.min(l.to) as f64, l.from.max(l.to) as f64);
+        for rec in s.a.w.net.edge_recs[l.piece as usize].recs() {
+            let off = s.a.w.net.track_off_at(l.piece, rec.key, s_end);
+            assert!(!(off > lo + 1e-2 && off < hi - 1e-2), "lead {l:?} crosses quad track key {} at off {off}", rec.key);
+        }
+    }
+
+    // Old-save branch repair (Findings 1 & 5): injecting the old A A B B crossing pairs onto slot 2 flags only the two
+    // crossing pairs and keeps the branch's 1-to-1 window on slots 0 and 1.
+    let q2_id = id_of(&s.a, q_across, 2, j);
+    let b0_id = id_of(&s.a, branch, 0, j);
+    let b1_id = id_of(&s.a, branch, 1, j);
+    let mut bad_conns = pairs.to_vec();
+    let stray = [(b0_id.min(q2_id), b0_id.max(q2_id)), (b1_id.min(q2_id), b1_id.max(q2_id))];
+    bad_conns.extend(stray);
+    s.a.w.net.set_conns(j, bad_conns);
+    let mut want_bad = stray.to_vec();
+    want_bad.sort_unstable();
+    assert_eq!(s.a.w.net.off_track_pairs(j), want_bad, "branch repair drops only the two crossing pairs onto slot 2");
+
+    // Drawing a double off a bare W W E E quad end (north side) joins the two north tracks in order and copies their
+    // ways (WAY_BA, WAY_BA) via T-6080.
+    let mut e_api = api_rich_side(true);
+    assert_eq!(e_api.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", e_api.issues());
+    let q_end = piece(&e_api, node_near(&e_api, 0.0, 0.0), node_near(&e_api, 3000.0, 0.0));
+    assert_eq!(e_api.w.net.slot_ways(q_end), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB]);
+    let end_n = node_near(&e_api, 3000.0, 0.0);
+    e_api.set_route_join(&[3000.0, 4.0, f64::NAN, f64::NAN]);
+    assert_eq!(e_api.add_route(&ends(at_node(&e_api, end_n), free(5000.0, 400.0)), &[], 2, false), 0, "{}", e_api.issues());
+    let d_end = piece_to(&e_api, end_n, 5000.0, 400.0);
+    assert_eq!(e_api.w.net.slot_ways(d_end), vec![WAY_BA, WAY_BA], "quad-end draw matches joined north tracks' ways");
+    assert!(e_api.w.net.off_track_pairs(end_n).is_empty(), "quad-end draw is I6 clean");
 }

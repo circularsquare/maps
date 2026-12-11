@@ -206,6 +206,10 @@ fn t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal() {
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
     let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+    // T-6150: fan (two-way W-J plus crossover so trains reach all 4 platforms of q and reverse via J through Auto's 4x2 fan).
+    let wj = piece(&a, w, j);
+    assert_eq!(a.set_tracks_way(&[wj, wj], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    TrackApi::lay_test_turnback(&mut a.w, wj, false);
     let q = piece(&a, j, end);
     let mut d = a.w.net.edge_data(q).unwrap();
     d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
@@ -281,6 +285,10 @@ fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
     let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+    // T-6150: fan (two-way W-J plus crossover so trains reach all 4 platforms of q and reverse via J through Auto's 4x2 fan).
+    let wj = piece(&a, w, j);
+    assert_eq!(a.set_tracks_way(&[wj, wj], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    TrackApi::lay_test_turnback(&mut a.w, wj, false);
     let q = piece(&a, j, end);
     let mut d = a.w.net.edge_data(q).unwrap();
     d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());

@@ -76,8 +76,8 @@ fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
     }
 }
 
-/// T-6111 / T-6146: whether `path` steps between two opposite pieces at an unconverted 3+-port node on an Auto move
-/// that `connector(.., false)` now refuses (a hidden cross-rank or branch-single switch).
+/// T-6111 / T-6146 / T-6150: whether `path` steps between two opposite pieces at an unconverted node (2+ ports) on an
+/// Auto move that `connector(.., false)` now refuses (a hidden cross-rank, branch-single, or off-fan switch).
 fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::PathEntry]) -> bool {
     for w in path.windows(2) {
         let (e1, d1) = (crate::track::net::path_edge(w[0]), crate::track::net::path_dir(w[0]));
@@ -87,7 +87,7 @@ fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::PathEntry])
         }
         let node = if d1 == 0 { net.edge_b[e1 as usize] } else { net.edge_a[e1 as usize] };
         let node2 = if d2 == 0 { net.edge_a[e2 as usize] } else { net.edge_b[e2 as usize] };
-        if node != node2 || !net.node_ok(node) || !net.conns_at(node).is_empty() || net.node_ports[node as usize].n < 3 {
+        if node != node2 || !net.node_ok(node) || !net.conns_at(node).is_empty() || net.node_ports[node as usize].n < 2 {
             continue;
         }
         let p = &net.node_ports[node as usize];
@@ -169,8 +169,8 @@ impl TrackApi {
                 if level <= save::OLD_STATION_WAYS && self.w.net.pin_station_runs() {
                     self.w.reload_with(false, true);
                 }
-                // T-6111: drop old cross-rank pairs once after ports are derived; rail lines that ran before and break
-                // after (or broke on an unconverted 3+-port Auto cross jump) go to `mend_old_cycles` for crossovers.
+                // T-6111 / T-6146 / T-6150: drop old off-track pairs once after ports are derived; rail lines that ran
+                // before and break after (or broke on an unconverted Auto off-track jump) go to `mend_old_cycles` for crossovers.
                 let mut link_broken = vec![];
                 if self.w.net.conns_old {
                     let was_ok: Vec<u32> = self.rail_lines().filter(|&l| self.w.net.check_line(l).is_ok()).collect();

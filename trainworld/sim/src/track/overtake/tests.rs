@@ -552,6 +552,33 @@ fn t4796_four_track_aabb_anchor_becomes_six_tracks() {
         let local = line(&mut w, &[n0, mid, n1], [6.0, 4.0, 0.0]);
         let express = line(&mut w, &[n0, n1], [6.0, 4.0, 0.0]);
         let mut a = crate::track::wasm::TrackApi::of_world(w);
+        // T-6150: fan (terminal throat crossovers so a local on the inner main reaches the outer main feeding the passing tracks).
+        a.set_cash(1e9);
+        let lay_xo = |a: &mut crate::track::wasm::TrackApi, x0: f64, y0: f64, x1: f64, y1: f64| {
+            let xm = 0.5 * (x0 + x1);
+            let e = (0..a.w.net.edge_count() as u32)
+                .find(|&e| {
+                    a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4 && {
+                        let (ax, bx) = (a.w.net.node_x[a.w.net.edge_a[e as usize] as usize], a.w.net.node_x[a.w.net.edge_b[e as usize] as usize]);
+                        ax.min(bx) <= xm && xm <= ax.max(bx)
+                    }
+                })
+                .expect("4-track piece at throat");
+            a.set_route_join(&[x0, y0, x1, y1]);
+            assert_eq!(a.add_route(&[2.0, e as f64, x0, y0, 0.0, 2.0, e as f64, x1, y1, 0.0], &[], 1, false), 0, "{}", a.issue_text());
+        };
+        if ways[0] == WAY_AB {
+            lay_xo(&mut a, 600.0, 2.0, 800.0, 6.0);
+            lay_xo(&mut a, 1200.0, -6.0, 1000.0, -2.0);
+            lay_xo(&mut a, 4800.0, 6.0, 5000.0, 2.0);
+            lay_xo(&mut a, 5400.0, -2.0, 5200.0, -6.0);
+        } else {
+            lay_xo(&mut a, 800.0, 6.0, 600.0, 2.0);
+            lay_xo(&mut a, 1000.0, -2.0, 1200.0, -6.0);
+            lay_xo(&mut a, 5000.0, 2.0, 4800.0, 6.0);
+            lay_xo(&mut a, 5200.0, -6.0, 5400.0, -2.0);
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
         assert_eq!(a.station_passing_state(mid), 0, "no passing tracks before ({ways:?})");
         assert!(a.passing_cost(&[mid]) > 0.0, "passing tracks offered on 4-track AABB ({ways:?})");
         assert_eq!(a.add_passing_tracks(&[mid]), 0, "{}", a.issue_text());

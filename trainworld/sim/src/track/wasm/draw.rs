@@ -948,7 +948,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         }
         let (px, py, th) = geom::pos_at(net.edge_pieces(e), s);
         let cross = (toward.0 - px) * (-th.sin()) + (toward.1 - py) * th.cos();
-        let mut slots: Vec<usize> = if cross > 1e-3 {
+        let slots: Vec<usize> = if cross > 1e-3 {
             (0..k).collect()
         } else if cross < -1e-3 {
             (n - k..n).collect()
@@ -967,17 +967,6 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         } else {
             return None;
         };
-        // `nearest_pairs` links a 2+ track branch to both directions (`leave` and `arrive`), so if the chosen
-        // side's `k` slots are all one-way it also reaches the nearest opposite-way slot on the piece.
-        let ways = net.slot_ways(e);
-        let have = slots.iter().fold(0u8, |acc, &sl| acc | ways.get(sl).copied().unwrap_or(0));
-        if have != 3 {
-            let need = 3 & !have;
-            let anchor_sl = if cross < -1e-3 { *slots.first().unwrap_or(&0) } else { *slots.last().unwrap_or(&0) };
-            if let Some(extra) = (0..n).filter(|&sl| ways.get(sl).copied().unwrap_or(0) & need != 0).min_by_key(|&sl| sl.abs_diff(anchor_sl)) {
-                slots.push(extra);
-            }
-        }
         Some(slots)
     };
     let hits_station = |e: u32, s: f64, m: u32| -> bool {

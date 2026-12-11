@@ -30,9 +30,13 @@ pub(super) fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
         assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
     }
     let quads = [piece(&a, x, m), piece(&a, m, y)];
+    let both = WAY_AB | WAY_BA;
+    // T-6150: fan (two-way approaches so all 4 tracks of `quads` reach W/E through Auto's 4x2 fan).
+    for p in [piece(&a, w, x), piece(&a, y, e)] {
+        assert_eq!(a.set_tracks_way(&[p, p], &[0, 1], &[both, both]), 0, "{}", a.issues());
+    }
     for &p in &quads {
         let mut d = a.w.net.edge_data(p).unwrap();
-        let both = WAY_AB | WAY_BA;
         d.tracks = Tracks::from_recs([both, both, WAY_AB, WAY_BA].iter().enumerate().map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
         assert_eq!(a.run(Op::Edge { id: p, data: Some(d) }), 0, "{}", a.issues());
     }
@@ -45,16 +49,16 @@ pub(super) fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
         // the router takes the first track each time: each line is put on its own (and its return on the partner track)
         let mut d = a.w.net.line_data(l).unwrap();
         let ret_k = if k == 2 { 3u8 } else { k as u8 };
+        // T-6150: fan (4x2 fan joins quad 0,1 to double 0 and quad 2,3 to double 1).
+        let app_k = |qk: u8| if qk < 2 { 0u8 } else { 1u8 };
         for p in d.path.iter_mut() {
-            if quads.contains(&path_edge(*p)) {
-                *p = entry(path_edge(*p), k as u8, path_dir(*p));
-            }
+            let e = path_edge(*p);
+            *p = entry(e, if quads.contains(&e) { k as u8 } else { app_k(k as u8) }, path_dir(*p));
         }
         if let Some(b) = &mut d.back {
             for p in b.path.iter_mut() {
-                if quads.contains(&path_edge(*p)) {
-                    *p = entry(path_edge(*p), ret_k, path_dir(*p));
-                }
+                let e = path_edge(*p);
+                *p = entry(e, if quads.contains(&e) { ret_k } else { app_k(ret_k) }, path_dir(*p));
             }
         }
         assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());

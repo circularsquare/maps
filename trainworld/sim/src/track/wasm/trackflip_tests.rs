@@ -1058,7 +1058,7 @@ fn t6111_old_clip_with_full_x_pastes_rank_to_rank() {
     // An old build's clip bytes (same format as `clip`, without running a current-build edit on the injected full X).
     let clip = a.save();
     let mut b = api(true);
-    assert_eq!(b.paste(&clip, crate::track::save::BRANCH_TRACK_LEVEL - 1), 0, "{}", b.issues());
+    assert_eq!(b.paste(&clip, crate::track::save::FAN_TRACK_LEVEL - 1), 0, "{}", b.issues());
     let px = node_near(&b, xx, xy);
     assert!(b.w.net.off_track_pairs(px).is_empty(), "pasted old clip has no off_track_pairs");
     let double_pairs = b

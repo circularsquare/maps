@@ -355,14 +355,14 @@ pub const BALLOON_LEVEL: u32 = 78;
 /// T-6029: the first level whose `LRS1` flag 16 stores `RunStop::one` (a player's one-way stop); a save below it sets
 /// `one` once from its pins on load (`runs::ones_from_old_pins`).
 pub const ONES_LEVEL: u32 = 81;
-/// T-6111 / T-6146: the first level whose stored node pairs obey both R13 rules (same-count 2+ track-for-track, and a
-/// single beside a continuing 2+ piece meets one track); a save or clip below it drops `off_track_pairs` once after
-/// its first derive (`Network::drop_cross_pairs`).
-pub const BRANCH_TRACK_LEVEL: u32 = 89;
+/// T-6111 / T-6146 / T-6150: the first level whose stored node pairs obey all R13 rules (same-count 2+ track-for-track,
+/// a single beside a continuing 2+ piece meets one track, and different-count 2+ pieces meet in fans); a save or clip
+/// below it drops `off_track_pairs` once after its first derive (`Network::drop_cross_pairs`).
+pub const FAN_TRACK_LEVEL: u32 = 90;
 /// T-6070: the first level whose stored track eases hold no station push; a save below it has its ramped ends stored
 /// again once on load and stations re-spread onto plain continuations (`TrackWorld::ends_push_free`).
 pub const PUSHFREE_LEVEL: u32 = 87;
-const _: () = assert!(LEVEL >= BRANCH_TRACK_LEVEL);
+const _: () = assert!(LEVEL >= FAN_TRACK_LEVEL);
 /// How many blocks `BLOCKS` held at save-levels/BASE; each `*.level` file that adds one lists it.
 #[cfg(test)]
 const BLOCKS_AT_BASE: usize = 54;
