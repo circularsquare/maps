@@ -1,7 +1,8 @@
 // T-6079: side-by-side tracks steadied once per pair (corridors.ts#steadyBeside): a brief graze dropped, a platform splay
 // and a long gap within HOLD_M held on both tracks, a gap past it not, and a piece reshaped inside a held gap redone on
 // both tracks as a whole pass would; a branch's graze with the track beside its trunk dropped, and its delete leaving
-// no pairs behind.
+// no pairs behind. T-6181, with a hold reach: a 14-degree splay held through a plain joint out to 70 m on both tracks
+// and not past a track's end, a 31-degree one not, and a piece bent out, in and deleted redone as a whole pass would.
 // Run with: npx vite-node src/map/corridors.test.ts
 import { besideSamples, newBesideState, steadyBeside, type Beside } from "./corridors";
 import { makeAnchor, setAnchor } from "./geo";
@@ -77,17 +78,21 @@ const inc = steadyBeside(besideSamples(ids, pts, ends, undefined, st, changes), 
 const fresh = newBesideState(), whole = steadyBeside(besideSamples(ids, pts, ends, undefined, fresh), pts, ends, fresh);
 check(!seeing(inc, 40, 42).length && !seeing(inc, 42, 40).length, "5: the moved piece is no longer held on either track");
 check(inc.remade && inc.remade.includes(40), `5: track 40 is among those remade (${inc.remade})`);
-for (const [e, s] of whole.edges) {
-  const t = inc.edges.get(e)!;
-  const same = t && t.n === s.n && ["first", "edge", "off", "at", "rel"].every((k) => {
-    const x = s[k as "edge"], y = t[k as "edge"];
-    return x.length === y.length && x.every((v, i) => Object.is(v, y[i]));
-  });
-  check(same, `5: edge ${e}'s samples after the edit equal a whole pass's`);
-  if (e < 40) check(t === before.get(e), `5: edge ${e}, far from the edit, keeps its samples object`);
-}
 const pairText = (b: Beside) => [...b.pair].map(([e, m]) => `${e}:${[...m].map(([f, x]) => `${f}=${x.join(",")}`).sort().join(";")}`).sort().join("|");
-check(pairText(inc) === pairText(whole), `5: the pairs after the edit equal a whole pass's\n${pairText(inc)}\n${pairText(whole)}`);
+/** every edge's samples and the pairs after an edit's call equal a whole pass's */
+const asWhole = (inc: Beside, whole: Beside, what: string) => {
+  for (const [e, s] of whole.edges) {
+    const t = inc.edges.get(e)!;
+    const same = t && t.n === s.n && ["first", "edge", "off", "at", "rel"].every((k) => {
+      const x = s[k as "edge"], y = t[k as "edge"];
+      return x.length === y.length && x.every((v, i) => Object.is(v, y[i]));
+    });
+    check(same, `${what}: edge ${e}'s samples equal a whole pass's`);
+  }
+  check(pairText(inc) === pairText(whole), `${what}: the pairs equal a whole pass's\n${pairText(inc)}\n${pairText(whole)}`);
+};
+asWhole(inc, whole, "5: after the edit");
+for (const e of whole.edges.keys()) if (e < 40) check(inc.edges.get(e) === before.get(e), `5: edge ${e}, far from the edit, keeps its samples object`);
 
 // 6: the branch deleted: no samples or pairs of it left, and every edge's pairs as a whole pass gives them
 pts.delete(53);
@@ -96,4 +101,60 @@ const inc2 = steadyBeside(besideSamples(ids, pts, ends, undefined, st, gone), pt
 const fresh2 = newBesideState(), whole2 = steadyBeside(besideSamples(ids, pts, ends, undefined, fresh2), pts, ends, fresh2);
 check(!inc2.edges.has(53) && !inc2.pair.has(53), "6: the deleted branch has no samples or pairs left");
 check(pairText(inc2) === pairText(whole2), `6: the pairs after the delete equal a whole pass's\n${pairText(inc2)}\n${pairText(whole2)}`);
+
+// ---- T-6181: with a hold reach (the pack's SPAN_M), on a state of their own
+// 7: track 61-62 12 m north of track 60 for 600 m, then splaying 0.25 m a metre (14 degrees) out to 100 m, cut into a
+// new piece 62 where 40 m out (a plain joint): 70 m out at 832 m
+edge(60, 60, 61, 6, [[0, 0], [1200, 0]]);
+edge(61, 62, 63, 6, [[0, 12], [600, 12], [712, 40]]);
+edge(62, 63, 64, 6, [[712, 40], [952, 100]]);
+// 8: the same splay at 0.6 m a metre (31 degrees)
+edge(70, 70, 71, 7, [[0, 0], [1200, 0]]);
+edge(71, 72, 73, 7, [[0, 12], [600, 12], [646.67, 40]]);
+edge(72, 73, 74, 7, [[646.67, 40], [746.67, 100]]);
+const ids7 = [...pts.keys()];
+const SPAN = 70;
+const st7 = newBesideState(), out7 = steadyBeside(besideSamples(ids7, pts, ends, undefined, st7), pts, ends, st7, [], SPAN);
+const off7 = newBesideState(), out0 = steadyBeside(besideSamples(ids7, pts, ends, undefined, off7), pts, ends, off7);
+/** the east metres of edge e's samples (case rows 6 and 7 run west to east) */
+const eastOf = (e: number, i: number) => {
+  const p = pts.get(e)!, m = p.length / 3, cum = [0];
+  for (let j = 1; j < m; j++) cum.push(cum[j - 1] + Math.hypot(p[j * 3] - p[j * 3 - 3], p[j * 3 + 1] - p[j * 3 - 2]));
+  const want = ((i + 0.5) / out7.edges.get(e)!.n) * cum[m - 1];
+  let j = 0;
+  while (j < m - 2 && cum[j + 1] < want) j++;
+  return p[j * 3] + ((p[j * 3 + 3] - p[j * 3]) * (want - cum[j])) / (cum[j + 1] - cum[j]);
+};
+/** the samples of edge e seeing any of `of` */
+const seeingAny = (b: Beside, e: number, of: number[]) => [...new Set(of.flatMap((f) => seeing(b, e, f)))].sort((x, y) => x - y);
+for (const [e, of] of [[60, [61, 62]], [62, [60]]] as [number, number[]][]) {
+  const seen = new Set(seeingAny(out7, e, of));
+  for (let i = 0; i < out7.edges.get(e)!.n; i++) {
+    const x = eastOf(e, i);
+    if (x < 832 - 25) check(seen.has(i), `7: edge ${e}'s sample at ${x.toFixed(0)} m, under 70 m out, sees the other track`);
+    if (x > 832 + 25) check(!seen.has(i), `7: edge ${e}'s sample at ${x.toFixed(0)} m, past 70 m out, sees nothing`);
+  }
+}
+check(seeing(out7, 62, 60).length > 0, "7: the new piece is held");
+check(!seeing(out0, 62, 60).length, "7: with no reach the new piece sees nothing");
+for (const [e, of] of [[70, [71, 72]], [71, [70]], [72, [70]]] as [number, number[]][]) {
+  check(seeingAny(out7, e, of).join() === seeingAny(out0, e, of).join(), `8: edge ${e} at 31 degrees sees no more than the raw records (${seeingAny(out7, e, of)} vs ${seeingAny(out0, e, of)})`);
+}
+
+// 9: the new piece bent out (27 degrees to 80 m), back in (to 60 m, then straight), then deleted: each call with
+// `changes` equals a whole pass
+for (const [what, p] of [["bent out", [[712, 40], [790, 80], [952, 100]]], ["bent in", [[712, 40], [790, 60], [952, 60]]], ["deleted", null]] as [string, number[][] | null][]) {
+  if (p) edge(62, 63, 64, 6, p);
+  else pts.delete(62);
+  const ch = { edges: [[62]], has: (e: number) => pts.has(e) };
+  const inc9 = steadyBeside(besideSamples(ids7, pts, ends, undefined, st7, ch), pts, ends, st7, ch.edges, SPAN);
+  const fresh9 = newBesideState(), whole9 = steadyBeside(besideSamples(ids7, pts, ends, undefined, fresh9), pts, ends, fresh9, [], SPAN);
+  check(inc9.remade !== null, `9, ${what}: the call kept its last state`);
+  asWhole(inc9, whole9, `9, ${what}`);
+  if (what !== "bent in") continue;
+  check(seeing(inc9, 62, 60).length === inc9.edges.get(62)!.n, `9, bent in: every sample of the piece 60 m out is held (${seeing(inc9, 62, 60).length} of ${inc9.edges.get(62)!.n})`);
+  // (track 60 within 70 m of the piece's last point out to 988 m, but past its end)
+  const past = seeing(inc9, 60, 62).filter((i) => eastOf(60, i) > 952 + 25);
+  check(!past.length, `9, bent in: track 60 sees nothing past the piece's end (samples ${past})`);
+}
 console.log(`corridors: ${checked} checks passed`);

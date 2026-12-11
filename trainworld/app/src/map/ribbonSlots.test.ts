@@ -588,11 +588,10 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
 
 // ---- 19. Times Sq north end (T-6163, her 12-11 "yellow line wiggle" on the day-506 save), at z15.5's pitch in New York
 // (8.8 m): four tracks straight and side by side for 200 m, two lines each, Q/W at 0, N/R 12 m north, 2/3 27 m, 1/1X 35 m
-// (its track cut 22 m before the splay); then N/R splays 0.25 m a metre off Q/W, 2/3 and 1/1X 0.6 m a metre. Where a
-// line moves between packs of one walk (the same lines drawn beside each other both sides), its drawn place at a line
-// width of 11 m and of 27 m (z15.5 and z14) stays between the packs' places, within a metre (the packs themselves move
-// with the tracks): nothing swings out and back. (Where a walk ends with its lines still packed, as N/R's does at 30 m
-// from 2/3, a line still eases on its own: notes/T-6163-design.md, T-6181.)
+// (its track cut 22 m before the splay); then N/R splays 0.25 m a metre off Q/W, 2/3 and 1/1X 0.6 m a metre. Wherever a
+// line eases between two places clear of eases (along its strokes joined in travel order, 1/1X's two pieces one chain),
+// its drawn place at a line width of 11 m and of 27 m (z15.5 and z14) stays between those two places, within a metre
+// (the packs themselves move with the tracks): nothing swings out and back. Every line that eases is checked at least once.
 {
   const n = net([
     [1, 1, 2, [[0, 0], [700, 0]]], [2, 3, 4, [[0, 12], [200, 12], [700, 137]]],
@@ -602,35 +601,35 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   const r = run(n, lines, undefined, 8.8);
   checkAll(r, "Times Sq north");
   let moves = 0;
-  for (const l of lines) r.strokes.get(l.id)!.forEach((s, at) => {
-    // (per knot: its metres and shift, its pack where clear of eases, and the lines of the walk just before and after it)
-    const S = r.read.samples.get(s.e)!, o = r.out.get(l.id)!, walkAt = (f: number) => {
-      const code = r.read.at(s.e, Math.max(0, Math.min(S.n - 1, Math.floor(f * S.n))));
-      return [...new Set(code < 0 ? [] : Array.from(r.read.ids(code >> 1)))].sort().join();
-    };
-    const ks = knotsOf(o, at).map((k) => {
+  for (const l of lines) {
+    // (per knot along the chain: its metres and shift, and its pack where clear of eases)
+    const o = r.out.get(l.id)!, ks = r.strokes.get(l.id)!.flatMap((s, at) => knotsOf(o, at).map((k) => {
       const mix = trafficKnot(o, k.t);
-      return { ...k, rib: k.rec >= 0 && mix.length === 1 ? mix[0].rib : -1, before: walkAt(k.f - 1e-6), after: walkAt(k.f + 1e-6) };
-    });
-    for (let i = 1; i < ks.length; ) {
+      return { ...k, e: s.e, rib: k.rec >= 0 && mix.length === 1 ? mix[0].rib : -1 };
+    }));
+    let eases = false, steps = 0;
+    for (let i = ks.findIndex((k) => k.rib >= 0) + 1; i > 0 && i < ks.length; ) {
       if (ks[i].rib >= 0) { i++; continue; }
       let j = i;
       while (j < ks.length && ks[j].rib < 0) j++;
       const A = ks[i - 1], B = ks[j];
-      if (B && A.rib !== B.rib && A.before === B.after && A.after === B.before) {
-        moves++;
+      eases = true;
+      if (B) {
+        steps++;
         for (const lw of [11, 27]) {
           const drawn = (k: { m: number; v: number }) => k.m + k.v * lw, a = drawn(A), b = drawn(B);
           for (let q = i; q < j; q++) {
-            assert(drawn(ks[q]) >= Math.min(a, b) - 1 && drawn(ks[q]) <= Math.max(a, b) + 1, `Times Sq north: line ${l.id} at a line width of ${lw} m stays between ${a.toFixed(2)} and ${b.toFixed(2)} m off its track as it moves between packs (${drawn(ks[q]).toFixed(2)} at ${ks[q].f.toFixed(3)} along piece ${s.e})`);
+            assert(drawn(ks[q]) >= Math.min(a, b) - 1 && drawn(ks[q]) <= Math.max(a, b) + 1, `Times Sq north: line ${l.id} at a line width of ${lw} m stays between ${a.toFixed(2)} and ${b.toFixed(2)} m off its track as it eases (${drawn(ks[q]).toFixed(2)} at ${ks[q].f.toFixed(3)} along piece ${ks[q].e})`);
             checked++;
           }
         }
       }
       i = j;
     }
-  });
-  assert(moves > 0, `Times Sq north: some line moves between packs of one walk`);
+    assert(!eases || steps > 0, `Times Sq north: line ${l.id} eases but no ease of it lies between two clear places`);
+    moves += steps;
+  }
+  assert(moves > 0, `Times Sq north: some line eases between two clear places`);
 }
 
 // ---- 20. A splay inside one walk (T-6163): track 1 straight, line 1; track 2 8 m north, line 2, splaying to 26 m over

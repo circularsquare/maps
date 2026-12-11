@@ -299,7 +299,10 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   drawn at a place are packed there instead (`placeAt` in `map/ribbonSlots.ts`): left to right in the ribbon's order, a
   line merges with its neighbours only while their bands, a pitch each at zoom 15 round their tracks' mean, would
   overlap, and never past 70 m across; where the same lines change packs (tracks splaying), each moves between the two
-  over the 25 m between samples, slot and metres together, with no ease of its own. Its tracks' order
+  over the 25 m between samples, slot and metres together, with no ease of its own. With the pack on, a pair once
+  beside stays beside where its tracks part (T-6181, `steadyBeside`'s reach): along either track through plain joints
+  while each place is beside the other track (not past its end) within 70 m and 25 degrees, up to 2 km, so a walk opens
+  up as its tracks part. Its tracks' order
   is decided once for the whole network, pair by pair (T-2058, so two lines never swap sides where
   their tracks do not): of two tracks, by their lowest numbered lines, the one whose track is on the
   left over all the places the two are beside each other (offsets summed along the way, in the lower

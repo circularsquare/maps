@@ -706,6 +706,8 @@ interface Steady {
   fillTo: Map<number, Set<number>>;
   made: Map<number, { samples: EdgeSamples; sums: Map<number, [number, number, number]> }>;
   out: Beside;
+  /** the hold reach (m) it was made with */
+  reach: number;
 }
 const FILL = 5;
 /** how far along a partner's track (through plain joints) `steadyBeside` takes its pieces as one track: twice a gap, so
@@ -722,12 +724,15 @@ const KEY_M = 2 ** 21;
  * runs on past a junction stays).
  * A short gap is held: where a pair parts for at most HOLD_RUN_M along a track (through joints of exactly two lined
  * edges) and every sample of the gap is within HOLD_M of the other track's pieces, the gap's samples see the nearest
- * piece, mirrored onto it. Both tracks of a pair come out alike. `changed`: the edges whose points or ends may differ
- * besides those `beside.remade` names; an edge whose result is the same keeps the same samples object.
+ * piece, mirrored onto it. T-6181, with a `reach` (m): a pair held where it parts, from each end of where it is beside,
+ * along either track through plain joints while each sample is beside the other track's pieces (not past its end)
+ * within `reach` and within 25 degrees of their way, up to HOLD_RUN_M (a pack never spans more than SPAN_M, so the
+ * pack's caller holds out to it). Both tracks of a pair come out alike. `changed`: the edges whose points or ends may differ besides those
+ * `beside.remade` names; an edge whose result is the same keeps the same samples object.
  */
-export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, st: BesideState = sharedBeside, changed: readonly Iterable<number>[] = []): Beside {
-  const raw = beside.edges, old = st.steady, whole = !old || !beside.remade;
-  const S: Steady = whole ? { raw: new Map(), ends: new Map(), at: new Map(), own: new Map(), consultedBy: new Map(), fillTo: new Map(), made: new Map(), out: { edges: new Map(), pair: new Map(), remade: null } } : old;
+export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, st: BesideState = sharedBeside, changed: readonly Iterable<number>[] = [], reach = 0): Beside {
+  const raw = beside.edges, old = st.steady, whole = !old || !beside.remade || old.reach !== reach;
+  const S: Steady = whole ? { raw: new Map(), ends: new Map(), at: new Map(), own: new Map(), consultedBy: new Map(), fillTo: new Map(), made: new Map(), out: { edges: new Map(), pair: new Map(), remade: null }, reach } : old;
   st.steady = S;
   const C = new Set<number>(whole ? raw.keys() : beside.remade);
   if (!whole) for (const list of changed) for (const e of list) if (raw.has(e) || S.raw.has(e)) C.add(e);
@@ -930,9 +935,10 @@ export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Arr
     const dx = p[j * 3 + 3] - p[j * 3], dy = p[j * 3 + 4] - p[j * 3 + 1], dl = Math.hypot(dx, dy) || 1;
     return [p[j * 3] + dx * f, p[j * 3 + 1] + dy * f, dx / dl, dy / dl];
   };
-  /** the record sample i of edge g would have of the nearest of `track`'s pieces: [edge, off, at, rel], or null past HOLD_M */
-  const nearest = (g: number, i: number, track: readonly number[]): [number, number, number, number] | null => {
-    const [px, py, tx, ty] = placeOf(g, i), k = kAtY(py), r = HOLD_M * k;
+  /** the record sample i of edge g would have of the nearest of `track`'s pieces: [edge, off, at, rel], or null past
+   * HOLD_M (a gap's), or for a `hold` past its reach, more than COS_MIN off the piece's way, or past the track's end */
+  const nearest = (g: number, i: number, track: readonly number[], hold: boolean): [number, number, number, number] | null => {
+    const [px, py, tx, ty] = placeOf(g, i), k = kAtY(py), r = (hold ? reach : HOLD_M) * k;
     let best = r * r, bc = -1, bj = 0, bt = 0;
     for (const c of track) {
       const { p, box } = geoOf(c);
@@ -946,6 +952,12 @@ export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Arr
     }
     if (bc < 0) return null;
     const { p, cum } = geoOf(bc), ex = p[bj * 3 + 3] - p[bj * 3], ey = p[bj * 3 + 4] - p[bj * 3 + 1], el = Math.hypot(ex, ey) || 1;
+    if (hold) {
+      if (Math.abs(tx * ex + ty * ey) / el < COS_MIN) return null;
+      // (a sample past a track's end is near its last point, not beside it)
+      const end = bt === 0 && bj === 0 ? S.ends.get(bc)!.a : bt === 1 && bj === p.length / 3 - 2 ? S.ends.get(bc)!.b : -1;
+      if (end >= 0 && !track.some((c) => c !== bc && (S.ends.get(c)!.a === end || S.ends.get(c)!.b === end))) return null;
+    }
     const qx = p[bj * 3] + ex * bt, qy = p[bj * 3 + 1] + ey * bt, n = raw.get(bc)!.n;
     const u = (cum[bj] + bt * el) / cum[cum.length - 1];
     return [bc, ((qx - px) * ty - (qy - py) * tx) / k, Math.min(n - 1, Math.floor(u * n)), tx * ex + ty * ey >= 0 ? 1 : -1];
@@ -982,19 +994,49 @@ export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Arr
     tracks.forEach((tr, id) => {
       if (tr.some((g) => mine.has(g))) return;
       const at = (w: number) => wSees[w].some((f) => group.get(f) === id);
-      for (let w = 0; w < wE.length; w++) {
-        if (at(w) || w === 0 || !at(w - 1)) continue;
-        let w1 = w, len = 0;
-        while (w1 < wE.length && !at(w1) && len <= HOLD_RUN_M) len += wLen[w1++];
-        if (w1 >= wE.length || len > HOLD_RUN_M || w1 - 1 < e0 || w > e1) { w = w1; continue; }
+      /** from window sample `from`, a step `dir` at a time, the samples holding the track (`nearest`'s hold) up to
+       * HOLD_RUN_M, those of e's lo..hi filled; the first sample the other end's walk may still hold */
+      const walk = (from: number, dir: number, lo: number, hi: number): number => {
+        const first = dir > 0 ? lo : hi;
+        let len = 0;
+        for (let v = from; v !== first; v += dir) len += wLen[v];
+        if (len + wLen[first] > HOLD_RUN_M) return from;
         for (const g of tr) consulted.add(g);
-        const got: [number, number, number, number][] = [];
-        for (let v = w; v < w1; v++) {
-          const r = nearest(wE[v], wI[v], tr);
-          if (!r) break;
-          got.push(r);
+        len = 0;
+        let v = from;
+        for (; dir > 0 ? v <= hi : v >= lo; v += dir) {
+          if ((len += wLen[v]) > HOLD_RUN_M) return v;
+          const r = nearest(wE[v], wI[v], tr, true);
+          if (!r) return v + dir;
+          if (v >= lo && v <= hi) fills.push(wI[v], ...r);
         }
-        if (got.length === w1 - w) for (let v = Math.max(w, e0); v <= Math.min(w1 - 1, e1); v++) fills.push(wI[v], ...got[v - w]);
+        return v;
+      };
+      // each stretch of the window not seeing the track that reaches e's samples, after a run seeing it, before one, or both
+      for (let w = 0; w < wE.length; ) {
+        if (at(w)) { w++; continue; }
+        let w1 = w, len = 0;
+        while (w1 < wE.length && !at(w1)) len += wLen[w1++];
+        const after = w > 0, before = w1 < wE.length, lo = Math.max(w, e0), hi = Math.min(w1 - 1, e1);
+        if (lo > hi || (!after && !before)) { w = w1; continue; }
+        if (after && before && len <= HOLD_RUN_M) {
+          for (const g of tr) consulted.add(g);
+          const got: [number, number, number, number][] = [];
+          for (let v = w; v < w1; v++) {
+            const r = nearest(wE[v], wI[v], tr, false);
+            if (!r) break;
+            got.push(r);
+          }
+          if (got.length === w1 - w) {
+            for (let v = lo; v <= hi; v++) fills.push(wI[v], ...got[v - w]);
+            w = w1;
+            continue;
+          }
+        }
+        if (reach > 0) {
+          const held = after ? walk(w, 1, lo, hi) : lo;
+          if (before && Math.max(held, lo) <= hi) walk(w1 - 1, -1, Math.max(held, lo), hi);
+        }
         w = w1;
       }
     });
