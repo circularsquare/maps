@@ -1,9 +1,6 @@
-//! T-4772 (stage 2b of notes/T-4758.md): routing aims at platforms. Where a station's platforms name their tracks, a
-//! hop of a line arrives on a track with a platform serving the way it comes in: the line's pick there
-//! (`RunStop::place`, cached in `line_plats`) where it has one and can reach it, else the first platform reached, platforms reached within
-//! `PLAT_TIE_S` of it counting as equally quick (the one fewest lines' picks use, then the one nearest the running side).
-//! A pick it cannot reach gives way to the serving platform reached nearest it, and a station with no serving platform
-//! reachable to the first arrival, as before. A line's stored path wins: its picks follow where it stops (the load's settle, `settle_lines`).
+//! Platform places, picks and the cycle router's platform lean (`aimed_platform`). Where a station's platforms name
+//! their tracks, each arrival maps to its platform (`arrive_place`), and a line's stored path sets its picks
+//! (`RunStop::place`, cached in `line_plats` for the router's lean and readback).
 //!
 //! Everything here goes by the single track a train arrives on and the platform beside it (`stop_point`); the key a
 //! pick names a platform by is read in `platform_place` alone, and a track's place across the tracks beside it in
@@ -11,33 +8,6 @@
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::net::{path_dir, Network, PathEntry, PlatformId, StopRules};
-
-/// Platforms reached within this long of the first count as equally quick (her 11-29: "maybe 20s"), s.
-pub const PLAT_TIE_S: f64 = 20.0;
-/// How much longer than the first arrival at a stop a hop looks on for a platform it aims at, s: a detour longer than
-/// this to reach a platform is no way to serve it (and keeps a hop's search bounded).
-pub const PLAT_REACH_S: f64 = 120.0;
-
-/// A line's platform picks at a hop's two ends, per port side trains arrive by: at `from` read only where the hop starts
-/// a run (it stands there first, `first_stop_point`), at `to` where it arrives. T-4929: and the waypoints the hop goes
-/// through, in running order (`vias::hop_vias_of`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct HopEnds {
-    pub from: [Option<u8>; 2],
-    pub to: [Option<u8>; 2],
-    /// Required leaving side at `from` when starting a run (`Arrived::None`), matching `Network::leave_side`.
-    pub from_side: Option<u8>,
-    /// T-3973: the line (`StopRules::line`), as the tracks open only to some lines are searched for it.
-    pub line: Option<u32>,
-    pub vias: [Option<super::vias::HopVia>; super::vias::MAX_HOP_VIAS],
-}
-
-impl HopEnds {
-    /// The ends of hop `hop_idx` from `from` to `to` by `rules`' picks; `start`: the hop starts the run.
-    pub fn of(rules: StopRules, from: u32, to: u32, hop_idx: usize, start: bool) -> HopEnds {
-        HopEnds { from: if start { picks_at(rules, from) } else { [None; 2] }, to: picks_at(rules, to), from_side: None, line: rules.line, vias: super::vias::hop_vias_of(rules.vias, hop_idx as u32) }
-    }
-}
 
 /// `rules`' platform picks at station `n`, per side.
 pub fn picks_at(rules: StopRules, n: u32) -> [Option<u8>; 2] {
@@ -48,146 +18,6 @@ pub fn picks_at(rules: StopRules, n: u32) -> [Option<u8>; 2] {
         }
     }
     a
-}
-
-/// Where a hop's search ends at its stop `to` (`Network::find_hop`): fed each entry settled (`tick`)
-/// and each arrival at `to` (`offer`) in time order, it says when the search may stop, and `finish` names the arrival.
-pub(crate) struct Aim {
-    to: u32,
-    want: Option<u8>,
-    picks: [Option<u8>; 2],
-    /// per side, the places of the platforms serving it; None where `to`'s platforms do not name their tracks
-    serving: Option<[Vec<u8>; 2]>,
-    /// the first arrival (on the side wanted), any track: time, entry, side
-    first: Option<(f64, u64, u8)>,
-    /// the first arrival at each serving platform: time, side, place, entry
-    cands: Vec<(f64, u8, u8, u64)>,
-    /// the first arrival at a platform of a side with two or more and no pick, whose leeway is running
-    lead: Option<(f64, u8)>,
-    hit: Option<(u64, u8)>,
-    /// T-3975: relaxed search waits past `PLAT_REACH_S` and never falls back to a non-picked / non-platform track.
-    strict: bool,
-    /// T-3975: when `strict`, refuse arriving on an unserved side if the other side has a platform (e.g. a terminus).
-    must_stop: bool,
-}
-
-impl Aim {
-    pub(crate) fn new(net: &Network, to: u32, want: Option<u8>, picks: [Option<u8>; 2]) -> Aim {
-        let serving = net.by_track(to).then(|| [net.side_places(to, 0), net.side_places(to, 1)]);
-        let picks = match &serving {
-            Some(s) => [0, 1].map(|k: usize| picks[k].filter(|p| s[k].contains(p))),
-            None => [None; 2],
-        };
-        Aim { to, want, picks, serving, first: None, cands: vec![], lead: None, hit: None, strict: false, must_stop: false }
-    }
-
-    pub(crate) fn new_strict(net: &Network, to: u32, want: Option<u8>, picks: [Option<u8>; 2], must_stop: bool) -> Aim {
-        let mut a = Aim::new(net, to, want, picks);
-        a.strict = true;
-        a.must_stop = must_stop;
-        a
-    }
-
-    /// An entry settled at time `t`: whether the search may stop.
-    pub(crate) fn tick(&mut self, net: &Network, t: f64) -> bool {
-        if self.hit.is_some() {
-            return true;
-        }
-        if let Some((t0, side)) = self.lead {
-            if t > t0 + PLAT_TIE_S {
-                self.hit = self.tied(net, t0, side);
-                return true;
-            }
-            return false;
-        }
-        if self.strict {
-            return false;
-        }
-        self.first.is_some_and(|f| t > f.0 + PLAT_REACH_S)
-    }
-
-    /// An arrival at `to` at time `t` from `side` on entry `p`: whether the search may stop.
-    pub(crate) fn offer(&mut self, net: &Network, t: f64, side: u8, p: PathEntry) -> bool {
-        if self.tick(net, t) {
-            return true;
-        }
-        if self.want.is_some_and(|w| w != side) {
-            return false;
-        }
-        if self.first.is_none() {
-            self.first = Some((t, p.raw(), side));
-        }
-        let Some(serving) = &self.serving else {
-            self.hit = Some((p.raw(), side));
-            return true;
-        };
-        let s = &serving[side as usize];
-        if s.is_empty() {
-            if self.strict && self.must_stop && !serving[1 - side as usize].is_empty() {
-                return false;
-            }
-            // (no platform serves that way: a run passes, as before)
-            if self.lead.is_none() {
-                self.hit = Some((p.raw(), side));
-            }
-            return self.lead.is_none();
-        }
-        let Some(place) = net.entry_track(p).and_then(|tr| net.arrive_place(self.to, side, tr)).filter(|x| s.contains(x)) else { return false };
-        if !self.cands.iter().any(|c| (c.1, c.2) == (side, place)) {
-            self.cands.push((t, side, place, p.raw()));
-        }
-        if self.lead.is_some() {
-            return false;
-        }
-        match self.picks[side as usize] {
-            Some(want) if want != place => false,
-            None if s.len() > 1 => {
-                self.lead = Some((t, side));
-                false
-            }
-            _ => {
-                self.hit = Some((p.raw(), side));
-                true
-            }
-        }
-    }
-
-    /// Whether this aim takes an arrival at `to` on `p` from `side` as the one it ends at, taken alone: on the side wanted and
-    /// at a platform it aims at.
-    pub(crate) fn takes(mut self, net: &Network, side: u8, p: PathEntry) -> bool {
-        self.offer(net, 0.0, side, p);
-        if let (Some((t0, lead)), None) = (self.lead, self.hit) {
-            self.hit = self.tied(net, t0, lead);
-        }
-        self.hit.is_some()
-    }
-
-    /// The arrival the search ends at, once it has stopped or run out: the entry and its side.
-    pub(crate) fn finish(mut self, net: &Network) -> Option<(u64, u8)> {
-        if let Some((t0, side)) = self.lead.filter(|_| self.hit.is_none()) {
-            self.hit = self.tied(net, t0, side);
-        }
-        if self.hit.is_some() {
-            return self.hit;
-        }
-        if self.strict && self.serving.is_some() {
-            return None;
-        }
-        // a pick it cannot reach: the serving platform reached nearest it, then the first such; with none, the first arrival
-        let near = |c: &(f64, u8, u8, u64)| self.picks[c.1 as usize].map_or(0, |p| (net.place_slot(self.to, c.2) - net.place_slot(self.to, p)).abs());
-        let best = self.cands.iter().min_by(|a, b| near(a).cmp(&near(b)).then(a.0.total_cmp(&b.0)));
-        best.map(|c| (c.3, c.1)).or(self.first.map(|f| (f.1, f.2)))
-    }
-
-    /// Of the platforms of `side` reached within the leeway of `t0`, the one fewest lines' picks use, then the one
-    /// nearest the running side, then the first reached.
-    fn tied(&self, net: &Network, t0: f64, side: u8) -> Option<(u64, u8)> {
-        self.cands
-            .iter()
-            .filter(|c| c.1 == side && c.0 <= t0 + PLAT_TIE_S)
-            .min_by_key(|c| (net.plat_users(self.to, side, c.2), net.running_rank(PathEntry::from_raw(c.3))))
-            .map(|c| (c.3, side))
-    }
 }
 
 impl Network {
@@ -357,25 +187,6 @@ impl Network {
             }
         }
         out
-    }
-
-    /// `path_serves` (a one-way station's stop passed on its own platform, or a one-way stop the player set arrived at
-    /// by its side), and where the line has a pick there for the way `path` arrives, on that platform: a one-way
-    /// station is routed through as a stop of its own (`route_legs_with`) when the route through the rest passes it on
-    /// another.
-    pub fn path_serves_at(&self, path: &[PathEntry], s: u32, rules: StopRules) -> bool {
-        if !self.path_serves(path, s, rules.ones) {
-            return false;
-        }
-        let picks = picks_at(rules, s);
-        if picks.iter().all(|p| p.is_none()) {
-            return true;
-        }
-        path.iter().filter(|&&p| self.path_nodes(p).1 == s).all(|&p| {
-            let Some(side) = self.arrive_side(p) else { return true };
-            let Some(want) = picks[side as usize].filter(|w| self.side_places(s, side).contains(w)) else { return true };
-            self.entry_track(p).and_then(|t| self.arrive_place(s, side, t)) == Some(want)
-        })
     }
 
     /// T-4776: the stations of a run over `stops` (its own order) and `path` it passes on a track with no platform there

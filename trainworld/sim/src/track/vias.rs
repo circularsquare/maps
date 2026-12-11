@@ -1,14 +1,14 @@
 //! T-4929: rail waypoints, points a rail line passes through without stopping (docs/track-and-service.md "Waypoints").
 //! A waypoint sits on one single track, a piece's track by its key at a chainage, and belongs to one hop of the line,
-//! named by the stops either side of it (`Via::hop`). A fresh route of that hop goes through it (`Network::find_hop`,
-//! by `HopEnds::vias`); after every edit each waypoint takes the hop its path passes it in, one whose track is gone is
+//! named by the stops either side of it (`Via::hop`). A fresh route of that hop goes through it (`Network::route_cycle`);
+//! after every edit each waypoint takes the hop its path passes it in, one whose track is gone is
 //! dropped, and a live waypoint its path does not pass stays as it is (`Network::vias_now`, `TrackWorld::via_ops`).
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::geom;
 use super::net::{path_edge, path_key, path_part, Network, PathEntry, StopRules};
 
-/// Most waypoints one hop goes through: `HopEnds` holds them by value, as a hop memo's key.
+/// Most waypoints one hop goes through.
 pub const MAX_HOP_VIAS: usize = 4;
 
 /// One waypoint of a rail line (`LineData::vias`), bound to an exact hop occurrence (`hop_idx`) and run direction
@@ -29,23 +29,13 @@ pub struct Via {
     pub run: u8,
 }
 
-/// A waypoint as a hop's search carries it (`HopEnds::vias`): piece, key and chainage in decimetres.
+/// A waypoint as the cycle router carries it: piece, key and chainage in decimetres.
 pub type HopVia = (u32, u8, u32);
 
 impl Via {
     pub fn hop_via(&self) -> HopVia {
         (self.piece, self.key, (self.s.max(0.0) * 10.0).round() as u32)
     }
-}
-
-/// `vias`' waypoints on hop `hop_idx`, in running order (`vias` as `Network::hop_vias` leaves them: each resolved to an
-/// exact hop index of the stop list being routed). At most `MAX_HOP_VIAS`.
-pub fn hop_vias_of(vias: &[Via], hop_idx: u32) -> [Option<HopVia>; MAX_HOP_VIAS] {
-    let mut out = [None; MAX_HOP_VIAS];
-    for (o, v) in out.iter_mut().zip(vias.iter().filter(|v| v.hop_idx == hop_idx)) {
-        *o = Some(v.hop_via());
-    }
-    out
 }
 
 /// Nearest forward `(ia < ib)` span of `(a, b)` in `stops` to `(idx, idx + 1)`, preferring narrower spans on ties (so

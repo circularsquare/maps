@@ -236,17 +236,6 @@ pub(crate) fn every_pass(net: &Network, stops: &[u32], path: &[PathEntry]) -> Ve
     out
 }
 
-/// What a path costs the stop insertion search: its length, and per reversal twice that length, at
-/// least `REVERSAL_INSERT_M` (T-1899). Stops that lie along one way through the track then run
-/// straight along it unless that way is over three times as long: a flat 5 km let a long way round
-/// lose to reversing at a stop, and clicks then built lines that went back and forth.
-#[cfg(test)]
-pub(super) fn order_cost(net: &Network, path: &[PathEntry]) -> f64 {
-    let len: f64 = path.iter().map(|&p| net.entry_len(p)).sum();
-    let rev = (1..path.len()).filter(|&k| net.turns_back(path[k - 1], path[k])).count();
-    len + rev as f64 * REVERSAL_INSERT_M.max(2.0 * len)
-}
-
 fn insert_at(old: &[u32], slot: usize, station: u32) -> Vec<u32> {
     let mut stops = old.to_vec();
     stops.insert(slot, station);

@@ -243,29 +243,19 @@ fn single_piece(w: &mut TrackWorld, a: u32, b: u32, built: bool) -> u32 {
     edge_with(w, a, b, &[], 0, Tracks::new(1), built).unwrap()
 }
 
-fn stretch_of(w: &TrackWorld, l: u32) -> (u32, u32, u32, u32) {
-    let s = w.net.line_stretch(l).expect("a stretch");
-    (s.stop0, s.stop1, s.path0, s.path1)
-}
-
 #[test]
-fn a_line_runs_the_built_part_of_its_plan_and_keeps_the_rest_planned() {
+fn a_partly_built_line_waits_for_construct_and_runs_once_whole() {
     use super::net::LoopKind;
     let (mut w, [a, b, c, d]) = straight([true, true, false]);
     let l = line(&mut w, &[a, b, c, d], [8.0, 4.0, 2.0]);
-    assert_eq!(stretch_of(&w, l), (0, 3, 0, 2));
+    assert!(w.net.line_stretch(l).is_none());
     assert!(!w.net.line_constructed(l), "the plan as a whole is not built");
     assert_eq!(w.net.line_stops(l), &[a, b, c, d], "the plan keeps its unbuilt stop");
     assert_eq!(w.net.line_path(l).len(), 3, "and its unbuilt track");
     let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && ls.running);
-    assert_eq!(ls.stops, vec![a, b, c]);
-    assert_eq!(ls.part.map(|s| (s.stop0, s.stop1)), Some((0, 3)));
+    assert!(ls.ok && !ls.running && ls.part.is_none());
+    assert_eq!(ls.stops, vec![a, b, c, d]);
     assert_eq!(ls.kind, LoopKind::None);
-    assert_eq!(ls.runs[0].piece_path(&w.net), w.net.line_path(l)[..2].to_vec());
-    let back: Vec<PathEntry> = ls.runs[0].piece_path(&w.net).iter().rev().map(|&p| w.net.reverse_entry(p)).collect();
-    assert_eq!(ls.runs[1].piece_path(&w.net), back);
-    assert_eq!((ls.runs[0].stop_s.len(), ls.runs[1].stop_s.len()), (3, 3), "the planned stop is not called at");
     // once the rest is built the whole plan runs
     let cd = crate::track::net::path_edge(w.net.line_path(l)[2]);
     let mut e = w.net.edge_data(cd).unwrap();
@@ -276,118 +266,38 @@ fn a_line_runs_the_built_part_of_its_plan_and_keeps_the_rest_planned() {
     assert_eq!(ls.stops, vec![a, b, c, d]);
 }
 
-/// T-5803: a partly built line's `line_stretch` builds the complex partition at most once regardless of stop count;
-/// T-5814: and a service build, once whatever its count of partly built lines.
 #[test]
-fn partly_built_line_stretch_scans_complexes_once() {
-    use super::scans::{take, Scan};
-    let mut w = world();
-    let ns: Vec<u32> = (0..7).map(|i| node(&mut w, 3000.0 * i as f64, 0.0, 0)).collect();
-    for i in 0..6 {
-        single_piece(&mut w, ns[i], ns[i + 1], i < 5);
-    }
-    for &n in &ns {
-        station(&mut w, n, 200);
-    }
-    let l = line(&mut w, &ns, [8.0, 4.0, 2.0]);
-    let l2 = line(&mut w, &ns[1..], [8.0, 4.0, 2.0]);
-    assert!(!w.net.line_constructed(l2) && w.net.back_run(l2).is_some(), "premise: a second such line");
-    assert!(!w.net.line_constructed(l), "premise: line is partly built");
-    assert!(w.net.back_run(l).is_some(), "premise: line has a stored return");
-    take();
-    let s = w.net.line_stretch(l).expect("built stretch exists");
-    assert_eq!((s.stop0, s.stop1, s.path0, s.path1), (0, 6, 0, 5));
-    assert_eq!(take()[Scan::Complexes as usize], 1, "one complex table per line_stretch, zero complex_of calls");
-    w.svc.update_all(&w.net);
-    assert_eq!(take()[Scan::Complexes as usize], 1, "one complex table per service build of two partly built lines");
-}
-
-/// The invariant: a line running part of its plan runs it as a line planned over that part alone does
-/// (its ends turn back as any terminal: at a dead end on the platform's middle, else at the node).
-#[test]
-fn a_partly_built_line_runs_as_a_line_planned_over_its_built_part() {
-    for built in [[true, true, false], [false, true, true]] {
-        let (mut w1, s1) = straight(built);
-        let l1 = line(&mut w1, &s1, [8.0, 4.0, 2.0]);
-        let (mut w2, s2) = straight(built);
-        let part = if built[0] { &s2[..3] } else { &s2[1..] };
-        let l2 = line(&mut w2, part, [8.0, 4.0, 2.0]);
-        let (x, y) = (&w1.svc.lines[l1 as usize], &w2.svc.lines[l2 as usize]);
-        assert!(x.part.is_some() && y.part.is_none() && x.running && y.running, "{built:?}");
-        assert_eq!((x.stops.clone(), x.cars, x.round_trip, x.trains, x.delay), (y.stops.clone(), y.cars, y.round_trip, y.trains, y.delay), "{built:?}");
-        for r in 0..2 {
-            assert_eq!(x.runs[r].segs, y.runs[r].segs, "{built:?}");
-            assert_eq!(x.runs[r].stop_s, y.runs[r].stop_s, "{built:?}");
-            assert_eq!(x.runs[r].free, y.runs[r].free, "{built:?}");
-            assert_eq!(x.runs[r].prof, y.runs[r].prof, "{built:?}");
-        }
-    }
-}
-
-#[test]
-fn a_line_runs_a_built_middle_with_planned_ends() {
-    let mut w = world();
-    let ns: Vec<u32> = (0..5).map(|i| node(&mut w, 3000.0 * i as f64, 0.0, 0)).collect();
-    for (i, built) in [false, true, true, false].into_iter().enumerate() {
-        single_piece(&mut w, ns[i], ns[i + 1], built);
-    }
-    for &n in &ns {
-        station(&mut w, n, 200);
-    }
-    let l = line(&mut w, &ns, [8.0, 4.0, 2.0]);
-    assert_eq!(stretch_of(&w, l), (1, 4, 1, 3));
-    let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && ls.running);
-    assert_eq!(ls.stops, ns[1..4].to_vec());
-    assert_eq!(w.net.line_stops(l), &ns[..], "both planned ends stay planned");
-}
-
-#[test]
-fn a_gap_leaves_the_shorter_side_of_the_plan_planned() {
-    let mut w = world();
-    let ns: Vec<u32> = (0..5).map(|i| node(&mut w, 3000.0 * i as f64, 0.0, 0)).collect();
-    let pieces: Vec<u32> = [true, false, true, true].into_iter().enumerate().map(|(i, built)| single_piece(&mut w, ns[i], ns[i + 1], built)).collect();
-    let gap = pieces[1];
-    for &n in &ns {
-        station(&mut w, n, 200);
-    }
-    let l = line(&mut w, &ns, [8.0, 4.0, 2.0]);
-    assert_eq!(stretch_of(&w, l), (2, 5, 2, 4), "the longer built stretch, beyond the gap");
-    let ls = &w.svc.lines[l as usize];
-    assert!(ls.running && ls.runs[0].piece_path(&w.net).iter().chain(&ls.runs[1].piece_path(&w.net)).all(|&p| crate::track::net::path_edge(p) != gap));
-    assert_eq!(ls.stops, ns[2..].to_vec());
-}
-
-#[test]
-fn an_unbuilt_station_cuts_the_stretch() {
+fn an_unbuilt_station_keeps_a_line_planned() {
     let (mut w, [a, b, c, d]) = straight([true, true, true]);
     let mut st = w.net.station_data(b).unwrap();
     st.built = false;
     w.apply(Op::Station { node: b, data: Some(st) }).unwrap();
     let l = line(&mut w, &[a, b, c, d], [8.0, 4.0, 2.0]);
-    assert_eq!(stretch_of(&w, l), (2, 4, 2, 3));
-    assert_eq!(w.svc.lines[l as usize].stops, vec![c, d]);
+    assert!(w.net.line_stretch(l).is_none());
+    assert!(!w.svc.lines[l as usize].running);
+    let mut st = w.net.station_data(b).unwrap();
+    st.built = true;
+    w.apply(Op::Station { node: b, data: Some(st) }).unwrap();
+    assert!(w.svc.lines[l as usize].running);
+    assert_eq!(w.svc.lines[l as usize].stops, vec![a, b, c, d]);
 }
 
 #[test]
-fn a_built_arc_of_a_planned_loop_runs_both_ways() {
+fn a_built_arc_of_a_planned_loop_waits_for_construct() {
     use super::net::LoopKind;
     let (mut w, ns) = ring_fixture();
     let l = line(&mut w, &closed(&ns), [8.0, 4.0, 2.0]);
     set_one_way(&mut w, l, true);
     assert!(w.svc.lines[l as usize].one_way);
-    // leave only the closing arc planned: the rest of the ring runs, as an open line
+    // leave only the closing arc planned: the loop stays Planned until the closing arc is built
     let close = crate::track::net::path_edge(w.net.line_path(l)[w.net.line_path(l).len() - 1]);
     let mut arc = w.net.edge_data(close).unwrap();
     arc.built = false;
     w.apply(Op::Edge { id: close, data: Some(arc) }).unwrap();
     assert!(!w.net.line_constructed(l));
-    assert_eq!(stretch_of(&w, l), (0, 6, 0, 5));
-    assert!(!w.net.stretch_runs_once(l));
+    assert!(w.net.line_stretch(l).is_none());
     let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && ls.running && !ls.one_way && ls.kind == LoopKind::None);
-    assert_eq!(ls.stops, ns);
-    assert!(ls.runs[0].piece_path(&w.net).iter().chain(&ls.runs[1].piece_path(&w.net)).all(|&p| crate::track::net::path_edge(p) != close));
+    assert!(ls.ok && !ls.running && ls.part.is_none());
     // once the closing arc is built the whole loop runs, one way again
     let mut arc = w.net.edge_data(close).unwrap();
     arc.built = true;
@@ -408,7 +318,7 @@ fn a_wholly_planned_line_previews_its_plan_without_running() {
 }
 
 #[test]
-fn a_partly_built_one_way_stretch_never_returns_over_unbuilt_track() {
+fn a_partly_built_one_way_line_waits_for_construct() {
     let mut w = world();
     let d = node(&mut w, -3000.0, 0.0, 0);
     let a = node(&mut w, 0.0, 0.0, 0);
@@ -426,36 +336,16 @@ fn a_partly_built_one_way_stretch_never_returns_over_unbuilt_track() {
         station(&mut w, n, 200);
     }
     let l = line(&mut w, &[d, a, b], [8.0, 4.0, 2.0]);
-    // A-B's way back is the unbuilt B->J: the stretch stops at A
-    assert_eq!(stretch_of(&w, l).0..stretch_of(&w, l).1, 0..2);
-    let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && ls.running && ls.stops == vec![d, a]);
-    assert!(ls.runs[1].piece_path(&w.net).iter().all(|&p| w.net.edge_built[crate::track::net::path_edge(p) as usize]), "the return run stays on built track");
-    // A-B alone has built track out and none back: it previews
+    // B->J is unbuilt: the whole line stays Planned until constructed
+    assert!(w.net.line_stretch(l).is_none());
+    assert!(!w.svc.lines[l as usize].running);
     let l2 = line(&mut w, &[a, b], [8.0, 4.0, 2.0]);
     assert!(w.net.line_stretch(l2).is_none());
     assert!(!w.svc.lines[l2 as usize].running);
-}
-
-#[test]
-fn a_partly_built_one_way_loop_arc_is_watched_for_its_way_back() {
-    let mut one_way = Tracks::new(1);
-    one_way.set_way(1);
-    let (mut w, ns) = ring_of(one_way);
-    let l = line(&mut w, &closed(&ns), [8.0, 4.0, 2.0]);
-    set_one_way(&mut w, l, true);
-    // only ns[0] and ns[1] constructed: A-B runs both ways, back round the built one-way ring
-    for &s in &ns[2..] {
-        let mut st = w.net.station_data(s).unwrap();
-        st.built = false;
-        w.apply(Op::Station { node: s, data: Some(st) }).unwrap();
-    }
-    assert!(w.net.line_runs_once(l) && !w.net.stretch_runs_once(l));
-    let ls = &w.svc.lines[l as usize];
-    assert_eq!(ls.stops, ns[..2].to_vec());
-    // T-3954: its stretch's return is worked out (no kept return for a loop run one way), so any edit looks again
-    assert!(w.net.back_watch(&[]).contains(&l), "its way back takes track off its path");
-    assert!(!ls.one_way && ls.runs[1].segs.len() >= 2);
+    let mut e = w.net.edge_data(bj).unwrap();
+    e.built = true;
+    w.apply(Op::Edge { id: bj, data: Some(e) }).unwrap();
+    assert!(w.svc.lines[l as usize].running && w.svc.lines[l2 as usize].running);
 }
 
 /// A - B - C, stations at all three; B-C bends at a PI.
@@ -1487,7 +1377,15 @@ fn with_line_data(op: Op, f: &dyn Fn(&mut LineData)) -> Op {
 
 /// Line `id`'s data along `stops`, at the game's starting rate.
 pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[u32; 3]>) -> LineData {
-    let path = w.net.route(stops, crate::track::net::StopRules::NONE).expect("no route");
+    let path = if stops.len() < 2 {
+        vec![]
+    } else {
+        let runs = super::runs::autofill(&w.net, &[vec![], vec![]], stops, false, None);
+        let r0: Vec<u32> = runs[0].iter().map(|s| s.node).collect();
+        let r1: Vec<u32> = if super::net::stops_closed(stops) { vec![] } else { runs[1].iter().map(|s| s.node).collect() };
+        let [p, _] = w.net.plain_cycle([&r0, &r1], None, &[]).expect("no route").runs;
+        p
+    };
     let loop_kind = w.net.lap_kind(stops, &path);
     LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None }
 }
@@ -1805,9 +1703,10 @@ fn a_route_without_a_reversal_wins_when_similar() {
         station(&mut w, n, 200);
     }
     let len = |w: &TrackWorld, path: &[PathEntry]| path.iter().map(|&x| w.net.edge_len[crate::track::net::path_edge(x) as usize]).sum::<f64>();
-    let path = w.net.route(&[p, s, q], crate::track::net::StopRules::NONE).unwrap();
+    let [path, _] = w.net.plain_cycle([&[p, s, q], &[q, s, p]], None, &[]).unwrap().runs;
     assert!(w.net.path_reversals(&path).is_empty());
-    let back = 6000.0 + len(&w, &w.net.route(&[p, q], crate::track::net::StopRules::NONE).unwrap());
+    let [pq, _] = w.net.plain_cycle([&[p, q], &[q, p]], None, &[]).unwrap().runs;
+    let back = 6000.0 + len(&w, &pq);
     let fwd = len(&w, &path);
     assert!(fwd > back && fwd < back + 3000.0, "{fwd} vs {back}");
     // A stop on the far side of the loop only by turning back is still found.
@@ -2552,7 +2451,9 @@ fn loops_save_round_trip_and_open_again() {
     // opening the loop again (the closing stop removed) makes a plain line
     let mut d = w.net.line_data(c).unwrap();
     d.stops.pop();
-    d.path = w.net.route(&d.stops, crate::track::net::StopRules::NONE).unwrap();
+    let rev: Vec<u32> = d.stops.iter().rev().copied().collect();
+    let [path, _] = w.net.plain_cycle([&d.stops, &rev], None, &[]).unwrap().runs;
+    d.path = path;
     edit_line(&mut w, c, d).unwrap();
     let ls = &w.svc.lines[c as usize];
     assert!(ls.ok && ls.kind == LoopKind::None);

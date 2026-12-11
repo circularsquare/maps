@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::track::net::conns::NodeEnd;
-use crate::track::net::path_key;
 use crate::track::wasm::stations::TEMPLATE_ISLAND;
 use crate::track::wasm::test_util::free;
 
@@ -785,33 +784,15 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
     let r1: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[13] == -1.0).collect();
     assert!(!r0.is_empty() && !r1.is_empty(), "both spines emitted before construct_all: r0={} r1={}", r0.len(), r1.len());
     let ls = &a.w.svc.lines[l as usize];
-    assert!(ls.running, "premise: partly built line is running");
-    let part = ls.part.expect("premise: line runs a part while turnback crossovers are blueprint");
+    assert!(ls.ok && !ls.running && ls.part.is_none(), "not wholly built: Planned until Construct");
     let net = &a.w.net;
-    let (back_stops, back_path) = net.back_run(l).expect("premise: line has a stored return spine");
-    let mut run1 = ls.runs[1].segs.clone();
-    run1.sort();
-    let spine0: Vec<DEntry> = net.line_path(l).iter().map(|&p| net.d_entry(p).unwrap()).collect();
-    let spine1: Vec<DEntry> = back_path.iter().map(|&p| net.d_entry(p).unwrap()).collect();
-    let off: Vec<DEntry> = run1.iter().copied().filter(|x| !spine0.contains(x) && !spine1.contains(x)).collect();
-    assert!(!off.is_empty() && off.len() < run1.len(), "premise: run 1 has off-spine turn entries and reaches the return spine: {off:?}");
-    assert!(off.iter().all(|&x| net.entry_built(net.d_path_entry(x))), "off-spine run-1 track is built");
-    let turn_rows: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[8] as u32 & LINE_TURN != 0).collect();
-    assert_eq!(turn_rows.len(), off.len(), "every off-spine run-1 entry is emitted as a turn row: {turn_rows:?} vs {off:?}");
-    for &x in &off {
-        let p = net.d_path_entry(x);
-        assert!(
-            turn_rows.iter().any(|r| r[1] == 1.0 && r[3] == path_edge(p) as f64 && r[4] == path_key(p) as f64 && r[5] == path_dir(p) as f64 && r[13] >= 0.0),
-            "missing turn row for {x:?} ({p:?})"
-        );
-    }
+    let (back_stops, _) = net.back_run(l).expect("premise: line has a stored return spine");
     for (k, r) in r0.iter().enumerate() {
-        assert_eq!(r[8] as u32 & LINE_FADED != 0, !(part.path0 as usize..part.path1 as usize).contains(&k), "fwd row {k}");
+        assert_ne!(r[8] as u32 & LINE_FADED, 0, "fwd row {k} faded while Planned");
     }
     for (k, r) in r1.iter().enumerate() {
-        assert_eq!(r[8] as u32 & LINE_FADED != 0, run1.binary_search(&spine1[k]).is_err(), "return row {k}");
+        assert_ne!(r[8] as u32 & LINE_FADED, 0, "return row {k} faded while Planned");
     }
-    assert!(rows.iter().filter(|r| r[0] == l as f64 && r[8] as u32 & LINE_FADED == 0).all(|r| r[8] as u32 & LINE_BLUEPRINT == 0), "no running row is blueprint");
     let xo_rows: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[13] == -1.0 && net.edge_tracks[r[3] as usize] == 1).collect();
     assert!(!xo_rows.is_empty(), "crossover rows present on spines");
     for r in &xo_rows {
@@ -840,9 +821,9 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
 }
 
 /// T-5870: a line whose stops and outward path are all built while its stored return still crosses
-/// blueprint track keeps `part_back`'s built return and stays partly built until the rest is constructed.
+/// blueprint track stays Planned (not running) until the rest is constructed.
 #[test]
-fn t5870_whole_outward_built_blueprint_return_keeps_part_back() {
+fn t5870_whole_outward_built_blueprint_return_stays_planned_until_construct() {
     let mut a = TrackApi::new(-73.985, 40.758, false);
     a.set_cash(1e10);
     a.set_auto_crossovers(true);
@@ -869,23 +850,13 @@ fn t5870_whole_outward_built_blueprint_return_keeps_part_back() {
     assert!(!outward_bp.is_empty(), "premise: outward path has at least one blueprint single-track crossover");
     assert_eq!(a.construct(&outward_bp, &[]), 0, "construct outward blueprint pieces: {}", a.issues());
 
-    let whole = crate::track::net::Stretch {
-        stop0: 0,
-        stop1: a.w.net.line_stops(l).len() as u32,
-        path0: 0,
-        path1: a.w.net.line_path(l).len() as u32,
-    };
     assert!(!a.w.net.line_constructed(l), "premise: line is not wholly constructed while return crosses blueprint");
-    assert_eq!(a.w.net.line_stretch(l), Some(whole), "premise: built stretch covers the whole outward plan");
+    assert!(a.w.net.line_stretch(l).is_none(), "not wholly built: no running stretch");
     let (_, back_path) = a.w.net.back_run(l).expect("premise: line has a stored return");
     assert!(back_path.iter().any(|&p| !a.w.net.entry_built(p)), "premise: stored return still has an unbuilt entry");
 
     let ls = &a.w.svc.lines[l as usize];
-    assert!(ls.ok && ls.running && ls.part == Some(whole), "line runs as partly built with whole outward stretch: ok={} running={} part={:?}", ls.ok, ls.running, ls.part);
-    assert!(
-        ls.runs[1].segs.iter().all(|&x| a.w.net.entry_built(a.w.net.d_path_entry(x))),
-        "every run-1 entry must be built"
-    );
+    assert!(ls.ok && !ls.running && ls.part.is_none(), "line previews as Planned until return is built: ok={} running={} part={:?}", ls.ok, ls.running, ls.part);
     let lv = a.line_polylines();
     let (rows, _) = unpack(&lv, LINE_STRIDE);
     assert!(

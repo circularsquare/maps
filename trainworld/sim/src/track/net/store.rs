@@ -962,7 +962,7 @@ impl Network {
     pub fn line_stops(&self, l: u32) -> &[u32] {
         self.stops.get(self.line_stops[l as usize])
     }
-    /// Read cache of the runs' one-way stops (`write_line_views`), until T-5687.
+    /// Read cache of the runs' one-way stops (`write_line_views`).
     pub fn line_ones(&self, l: u32) -> &[(u32, u8)] {
         self.line_ones.get(l as usize).map_or(&[], |v| &v[..])
     }
@@ -970,7 +970,7 @@ impl Network {
     pub fn line_rules(&self, l: u32) -> super::StopRules<'_> {
         super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: self.line_vias(l), line: Some(l), run: 0 }
     }
-    /// Read cache of the runs' platform picks (`write_line_views`), until T-5687.
+    /// Read cache of the runs' platform picks (`write_line_views`).
     pub fn line_plats(&self, l: u32) -> &[(u32, u8, u8)] {
         self.line_plats.get(l as usize).map_or(&[], |v| &v[..])
     }

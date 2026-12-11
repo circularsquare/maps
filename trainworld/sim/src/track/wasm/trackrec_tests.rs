@@ -46,11 +46,11 @@ fn t4031_a_loose_track_end_connects_nothing_across_its_node_and_keeps_through_sa
     let (mut a, [na, nb, nc], e) = abc();
     let before = moves(&a.w.net, nb);
     assert_eq!(before, 2, "a plain node between two doubles: each track carries on");
-    assert!(a.w.net.find_path(na, nc, None).is_some() && a.w.net.find_path(nc, na, None).is_some());
+    assert!(a.hop_reaches(na, nc, false, true, false) && a.hop_reaches(nc, na, false, true, false));
     let d = loosen(&mut a, e);
     assert_eq!(moves(&a.w.net, nb), 1, "the loose track's move through B is gone, the other track's stays");
-    assert!(a.w.net.find_path(na, nc, None).is_none(), "no way east: the eastbound track stops at B");
-    assert!(a.w.net.find_path(nc, na, None).is_some(), "the westbound track still runs through");
+    assert!(!a.hop_reaches(na, nc, false, true, false), "no way east: the eastbound track stops at B");
+    assert!(a.hop_reaches(nc, na, false, true, false), "the westbound track still runs through");
     assert!(a.w.net.piece_tracks(e).any(|t| a.w.net.track(t).loose == [false, true]));
     // a save holds it (TWT7 body level 4) and a load compiles it the same
     let b = loaded(&a.save());
@@ -126,7 +126,7 @@ fn t4031_a_loose_end_at_a_station_a_line_runs_through() {
     eprintln!("loose at a station a line runs through: run {r} ({}), line broken {broken}, path {:?}", a.issues(), a.w.net.line_path(l));
     // the line cannot run east through B on that track: either the edit is refused or the line is left broken,
     // never left running across a move the node does not hold
-    assert!(r != 0 || broken || a.w.net.find_path(na, nc, None).is_some());
+    assert!(r != 0 || broken || a.hop_reaches(na, nc, false, true, false));
 }
 
 #[test]

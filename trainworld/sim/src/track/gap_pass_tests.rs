@@ -207,7 +207,9 @@ fn an_edit_works_out_only_the_components_it_touches() {
     // (a line cut short ends mid-double-track, so it is laid with its turnbacks as the game does)
     let shorter = {
         let mut d = w.net.line_data(b2).unwrap();
-        (d.stops, d.path) = (nb[..4].to_vec(), w.net.route(&nb[..4], crate::track::net::StopRules::NONE).unwrap());
+        let rev: Vec<u32> = nb[..4].iter().rev().copied().collect();
+        let [path, _] = w.net.plain_cycle([&nb[..4], &rev], None, &[]).unwrap().runs;
+        (d.stops, d.path) = (nb[..4].to_vec(), path);
         super::wasm::mend::cycle_line(&mut w, b2, d)
     };
     let ops: Vec<(&str, Op, bool)> = vec![

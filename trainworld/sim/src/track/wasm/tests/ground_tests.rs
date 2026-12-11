@@ -268,21 +268,24 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &st[..6], 6, 4, 2, 30.0, 180.0, 0, 0x2d7dd2, "L2".into()), 0, "{}", a.issues());
     assert_eq!(a.set_auto_headway(l2, 600, 900, 1800), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let xo2 = 0.05813 * 0.06;
+    let up2 = a.upkeep();
+    assert!((up2[0] - (up[0] + xo2)).abs() < 1e-9, "{up2:?} vs {up:?}");
     let s = a.line_upkeep(&hours);
     let share = |l: f64| s.chunks(2).find(|c| c[0] == l).map_or(0.0, |c| c[1]);
-    // (both turn over the west crossover and share what it saves)
-    assert!((share(l1 as f64) - (2.35 - turn / 2.0)).abs() < 1e-9 && (share(l2 as f64) - (0.85 - turn / 2.0)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up[0]).abs() < 1e-9, "{s:?}");
+    // (both turn over the west crossover and share what it saves; l2's built st[5] crossover is unrun)
+    assert!((share(l1 as f64) - (2.35 - turn / 2.0)).abs() < 1e-9 && (share(l2 as f64) - (0.85 - turn / 2.0)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up2[0]).abs() < 1e-9, "{s:?}");
     // without trains the first line carries nothing; its own half goes to the rest
     assert_eq!(a.set_train_counts(l1, 0, 0, 0), 0, "{}", a.issues());
     let s = a.line_upkeep(&hours);
     assert!(!s.chunks(2).any(|c| c[0] == l1 as f64), "{s:?}");
-    assert!(s.len() == 4 && s[0] == l2 as f64 && (s[1] - (1.7 - turn)).abs() < 1e-9 && (s[3] - (1.5 + unrun)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up[0]).abs() < 1e-9, "{s:?}");
+    assert!(s.len() == 4 && s[0] == l2 as f64 && (s[1] - (1.7 - turn)).abs() < 1e-9 && (s[3] - (1.5 + unrun + xo2)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up2[0]).abs() < 1e-9, "{s:?}");
 }
 
-/// T-3474: a line running part of its plan shares the upkeep of that part only; the built track and
-/// stations past an unbuilt station in its plan go to the rest.
+/// A line with an unbuilt station is Planned (not running) and pays no upkeep share until constructed.
 #[test]
-fn a_partly_built_line_pays_upkeep_on_the_part_it_runs() {
+fn a_partly_built_line_pays_no_upkeep_until_constructed() {
     let mut a = api();
     a.set_auto_crossovers(false);
     a.set_cash(1e6);
@@ -302,18 +305,16 @@ fn a_partly_built_line_pays_upkeep_on_the_part_it_runs() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "L1".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    // S5 back to blueprint: S0-S4 and S6-S10 tie at 4 km and five stops, and the earlier runs
+    // S5 back to blueprint: the line is Planned and does not run until Construct
     let mut s5 = a.w.net.station_data(st[5]).unwrap();
     s5.built = false;
     a.w.apply(Op::Station { node: st[5], data: Some(s5) }).unwrap();
-    // (S0's turnback cuts piece 0 in three, and the path runs the crossover between its outer parts)
-    assert_eq!(a.line_part(l), vec![0, 5, 0, 6]);
-    assert_eq!(a.line_run_stops(l), st[..5].to_vec());
-    // 10 km at $100k and 10 built underground stations at $200k a day; the line's part is 4 km and 5 stations
+    assert!(a.line_part(l).is_empty());
+    assert!(!a.w.svc.lines[l as usize].running);
     let s = a.line_upkeep(&[8.0, 10.0, 6.0]);
     let share = |l: f64| s.chunks(2).find(|c| c[0] == l).map_or(0.0, |c| c[1]);
-    // (the line turns over S0's turnback crossover, 58.13 m at $60k a km, not the double stub beside it at $100k; that
-    // stub and the S10 crossover no train runs go to the rest)
-    let (turn, unrun) = (0.05813 * (0.1 - 0.06), 0.05813 * (0.1 + 0.06));
-    assert!((share(l as f64) - (1.4 - turn)).abs() < 1e-9 && (share(-1.0) - (1.6 + unrun)).abs() < 1e-9 && (share(l as f64) + share(-1.0) - a.upkeep()[0]).abs() < 1e-9, "{s:?}");
+    assert_eq!(share(l as f64), 0.0, "{s:?}");
+    assert!((share(-1.0) - a.upkeep()[0]).abs() < 1e-9, "{s:?}");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
 }

@@ -384,20 +384,6 @@ fn exact_return_hop_via_on_two_way_detour_moves_only_return() {
     assert!(b.w.net.back_run(l).unwrap().1.iter().any(|&p| path_edge(p) == far));
 }
 
-/// T-5175: `find_hop` and `find_hop_relaxed` repeat-segment guard prevents a wrong-way 1-way bypass waypoint from
-/// traversing any segment twice in a giant loop.
-#[test]
-fn find_hop_repeat_segment_guard_blocks_giant_loop() {
-    let (mut a, l, [sa, _, _, sb], far, detour_edges) = single_bypass_line();
-    assert_eq!(a.set_edges_oneway(&detour_edges, &[2, 2, 2]), 0, "{}", a.issues());
-    let mut ends = crate::track::platgoal::HopEnds { line: Some(l), ..Default::default() };
-    ends.vias[0] = Some((far, 0, (a.w.net.edge_len[far as usize] * 5.0).round() as u32));
-    // `find_hop` refuses a wrong-way 1-way via outright rather than looping or passing over it (T-6022).
-    assert!(a.w.net.find_hop(sa, sb, crate::track::net::Arrived::None, None, false, ends).is_none());
-    // `find_hop_relaxed` refuses the looping route outright.
-    assert!(a.w.net.find_hop_relaxed(sa, sb, crate::track::net::Arrived::None, None, false, ends, true).is_none());
-}
-
 /// T-5175 (Finding 1): a return-run (`run == 1`) waypoint next to a picked stand-in station on a line whose partner
 /// return stops at the stand-in (run 1's own stops != `stops.rev()`) must not be dropped by `LRW2` and must round-trip
 /// with identical `line_vias`, `Via::hop`, and saved bytes.

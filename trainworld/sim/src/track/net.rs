@@ -694,16 +694,15 @@ impl LineData {
 }
 
 /// Owned `ones` and `plats` derived from a candidate `LineData::runs`, held for one `StopRules` borrow.
-/// Deleted by T-5687 when the old stop router drops `StopRules::{ones, plats}`.
 #[derive(Clone, Debug, Default)]
 pub struct RunRules {
     pub ones: Vec<(u32, u8)>,
     pub plats: Vec<(u32, u8, u8)>,
 }
 
-/// T-4771 (stage 2a of notes/T-4758.md): what a line asks of its stops past stopping there, as routing and run building
-/// read it: its one-way stops and platform picks, derived from `runs`. Passed whole, so a reader is never handed one
-/// without the other. T-4929: and its waypoints, which a hop's route goes through (`HopEnds::of`).
+/// T-4771 (stage 2a of notes/T-4758.md): what a line asks of its stops past stopping there, as run building and
+/// matching read it: its one-way stops, platform picks (derived from `runs`), and waypoints. Passed whole, so a
+/// reader is never handed one without the other.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StopRules<'a> {
     pub ones: &'a [(u32, u8)],
@@ -1249,9 +1248,9 @@ pub struct Network {
     pub line_runs: Vec<Runs>,
     /// T-4929: per line, its waypoints (`LineData::vias`).
     pub line_vias: Vec<Vec<super::vias::Via>>,
-    /// Read cache of the runs for the old stop router (`write_line_views`), until T-5687.
+    /// Read cache of the runs' one-way stops (`write_line_views`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
-    /// Read cache of the runs for the old stop router (`write_line_views`), until T-5687.
+    /// Read cache of the runs' platform picks (`write_line_views`), read by `aimed_platform` and run matching.
     pub line_plats: Vec<Vec<(u32, u8, u8)>>,
     pub load_table: LoadTable,
     /// T-4013: per line, its boarding-only and getting-off-only stops (`LineData::only`).
@@ -1703,7 +1702,6 @@ pub use cycle::{line_runs_once, run_stop_nodes, Candidate, Candidates, Cycle, Cy
 mod spread;
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 
-pub use paths::{extract_virtual_hops, Arrived, VirtualHop};
 mod keeps;
 pub mod move_plan;
 pub use move_plan::{MoveGroup, MovePlan};

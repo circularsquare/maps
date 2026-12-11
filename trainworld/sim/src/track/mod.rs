@@ -113,8 +113,8 @@ pub(crate) mod scans {
     use std::cell::Cell;
 
     #[derive(Clone, Copy, Debug)]
-    pub(crate) enum Scan { Complexes, AnyOneWay, RouteHops, SpreadAll, TotalCost, RouteCycle }
-    pub(crate) const ALL: [Scan; 6] = [Scan::Complexes, Scan::AnyOneWay, Scan::RouteHops, Scan::SpreadAll, Scan::TotalCost, Scan::RouteCycle];
+    pub(crate) enum Scan { Complexes, AnyOneWay, SpreadAll, TotalCost, RouteCycle }
+    pub(crate) const ALL: [Scan; 5] = [Scan::Complexes, Scan::AnyOneWay, Scan::SpreadAll, Scan::TotalCost, Scan::RouteCycle];
 
     thread_local! {
         static COUNTS: [Cell<u32>; ALL.len()] = const { [const { Cell::new(0) }; ALL.len()] };

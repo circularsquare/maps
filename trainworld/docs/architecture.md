@@ -229,7 +229,7 @@ Web first, so it can be shared as a link.
   what was there before the run once its later clicks are undone, unless a line they did not move moved since; a later
   click's undo settles as an edit does. One that sets a line's trains, rates or rows goes the whole way at the click
   (`sets_rates`), unrefused too. Rows sent to answer an edit before its state hold them, and the patch leaves out a
-  line whose owed services could say otherwise of it (broken or mended, a partly built line's run, its return run's
+  line whose owed services could say otherwise of it (broken or mended, planned or running, its return run's
   stops). The client's rows the worker's changes are posted against are never patched. **Clicks wait for the
   map** [T-4214]: a click on the map with a tool (a tap, the touch bar's confirm) made while an edit sent before it is not
   yet in the map the tools pick on waits, the tool's tag showing the spinner after 0.3 s, and is carried out at the same

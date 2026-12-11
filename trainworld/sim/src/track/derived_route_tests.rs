@@ -65,11 +65,15 @@ fn t4036_terminus_at_anchor_as_split() {
         for w in [split, cut] {
             let (b0, a, d) = (at(&w, -3000.0, 0.0), at(&w, 0.0, 0.0), at(&w, 9000.0, 0.0));
             let mut api = api_of(w);
+            api.set_cash(1e9);
             for stops in [vec![b0, a, m], vec![m, d]] {
                 let id = api.world_mut().net.alloc_line();
                 assert_eq!(api.set_line_with_trains(id, &stops, 4, 2, 1, 30.0, 180.0, 0, 0, format!("T{id}")), 0, "{what}: {}", api.issue_text());
                 assert_eq!(api.world_mut().net.line_stops(id), &stops[..], "{what}");
                 assert!(!api.world_mut().net.line_broken[id as usize], "{what}");
+            }
+            if api.blueprint_cost() > 0.0 {
+                assert_eq!(api.construct_all(), 0, "{what}: {}", api.issue_text());
             }
             api.world_mut().reload();
             out.push(api.into_world());
@@ -102,10 +106,14 @@ fn t4036_reads_of_a_line_ending_at_anchor_as_split() {
         for w in [split, cut] {
             let (b0, a, d) = (at(&w, -3000.0, 0.0), at(&w, 0.0, 0.0), at(&w, 9000.0, 0.0));
             let mut api = api_of(w);
+            api.set_cash(1e9);
             let mut out = vec![];
             for stops in [vec![b0, a, m], vec![m, d]] {
                 let id = api.world_mut().net.alloc_line();
                 assert_eq!(api.set_line_with_trains(id, &stops, 4, 2, 1, 30.0, 180.0, 0, 0, format!("T{id}")), 0, "{what}");
+                if api.blueprint_cost() > 0.0 {
+                    assert_eq!(api.construct_all(), 0, "{what}: {}", api.issue_text());
+                }
                 // read for no failure only: these name pieces, which the split renumbers
                 let _ = (api.line_path(id), api.line_run_path(id), api.line_back_path(id), api.line_part(id), api.lines_info(), api.nodes_info());
                 out.push(format!("{:?}", (api.line_run_stops(id), api.line_back_stops(id), api.line_fwd_stops(id), api.line_path_tracks(id), api.line_back_tracks(id))));

@@ -573,7 +573,7 @@ fn t5970_add_exact_stop_after_beats_cheaper_slot() {
     // Measure the cheapest cycle via plain click (Branch between First and B).
     assert_eq!(s.a.add_stop(id, branch), 0, "{}", s.a.issues());
     assert_eq!(s.a.w.net.line_stops(id), &[s.first, branch, b, s.mid, s.k, s.mid, b, s.first]);
-    let cheap_s = super::route_search::order_cost(&s.a.w.net, s.a.w.net.line_path(id));
+    let cheap_s = super::route_search::line_cycle_cost(&s.a.w.net, id, &s.a.w.net.line_data(id).unwrap()).unwrap();
     assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
 
     // Add Branch after B (row 1): strictly more expensive (backtracks past the junction), yet obeyed (E23).
@@ -583,7 +583,7 @@ fn t5970_add_exact_stop_after_beats_cheaper_slot() {
         &[s.first, b, branch, s.mid, s.k, s.mid, b, s.first],
         "add_exact_stop_after puts Branch right after B even though after First is cheaper"
     );
-    let after_s = super::route_search::order_cost(&s.a.w.net, s.a.w.net.line_path(id));
+    let after_s = super::route_search::line_cycle_cost(&s.a.w.net, id, &s.a.w.net.line_data(id).unwrap()).unwrap();
     assert!(after_s > cheap_s + 1.0, "expected strictly costlier cycle ({after_s}s vs {cheap_s}s)");
 }
 

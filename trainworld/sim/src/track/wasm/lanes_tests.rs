@@ -135,7 +135,6 @@ fn t3137_routing_reads_the_table() {
     a.allow_invariant_breaks();
     a.w.net.drop_moves(y, i, j);
     assert!(!a.w.net.move_ok(p, q));
-    assert_eq!(a.w.net.route(&[w, b], crate::track::net::StopRules::NONE), None);
     assert!(a.w.net.check_line(l).is_err());
     assert_eq!(a.w.net.node_compiled(y).moves.len(), 2, "only the main's two moves are left");
     assert!(!junction_crosses(&a.w.net, y));
@@ -234,10 +233,14 @@ fn t3952_turns_read_the_table() {
     let w = near(&a, 0.0, 0.0);
     let ew = a.w.net.node_ports[w as usize].end[0] >> 1;
     assert_eq!(a.set_tracks_way(&[ew, ew], &[0, 1], &[3, 3]), 0, "{}", a.issues());
-    let path = a.w.net.route(&[m, b], crate::track::net::StopRules::NONE).expect("a route turning at the west end");
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &[m, b], 4, 2, 0, 30.0, 180.0, 0, 0, "MB".into()), 0, "{}", a.issues());
+    let d2 = a.w.net.line_data(l2).unwrap();
+    let [path, _] = crate::track::net::CycleInput::route(&a.w.net, l2, &d2).expect("a route turning at the west end");
     assert!(a.w.net.path_reversals(&path).iter().any(|&k| a.w.net.path_nodes(path[k]).0 == w), "{path:?}");
+    a.allow_invariant_breaks();
     a.w.net.drop_turns(w);
-    assert_eq!(a.w.net.route(&[m, b], crate::track::net::StopRules::NONE), None);
+    assert!(crate::track::net::CycleInput::route(&a.w.net, l2, &d2).is_none());
 }
 
 // ---- C2: single track joined to one track of double track, and the way it runs

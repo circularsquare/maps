@@ -739,7 +739,7 @@ fn t5441_the_quote_is_what_construct_all_charges() {
     assert!(rows.chunks_exact(7).any(|r| r[0] == 18.0), "{rows:?}");
     assert!(paid > 1.0 && (quote - paid).abs() < 1e-6, "moves: quoted {quote}, paid {paid}: {rows:?}");
 
-    // a line running its built part only, every line running: Construct lengthens it and buys its cars
+    // a line extended onto a blueprint station is Planned until Construct builds it and buys its cars
     let Scene { mut a, nodes: [w, _, m, _, e], .. } = scene(true);
     let l = line(&mut a, &[w, m]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -749,8 +749,9 @@ fn t5441_the_quote_is_what_construct_all_charges() {
     assert_eq!(a.set_line_with_trains(l, &[w, m, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     // (by headway, so the trains follow the run's length)
     assert_eq!(a.set_auto_headway(l, 180, 450, 900), 0, "{}", a.issues());
-    assert!(a.w.svc.lines.iter().all(|s| !s.ok || s.running) && a.line_run_stops(l) == vec![w, m], "{:?}", a.line_run_stops(l));
+    assert!(!a.w.svc.lines[l as usize].running, "extended onto blueprint station: Planned until Construct");
     let (rows, quote, paid) = quote_then_paid(&mut a);
+    assert!(a.w.svc.lines[l as usize].running, "runs once Construct builds station e");
     assert!(rows.chunks_exact(7).any(|r| r[0] == 5.0), "the cars the longer run needs: {rows:?}");
     assert!((quote - paid).abs() < 1e-6, "running line: quoted {quote}, paid {paid}: {rows:?}");
 }

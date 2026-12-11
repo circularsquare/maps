@@ -605,11 +605,17 @@ fn t3651_side_platforms_beside_passing_tracks() {
             assert_off_centre(&a, c, &centre, &format!("{what}, clicked"));
 
             // a save with the line as master made it: T, one leg's station, Q, the other's
-            let first = if a.w.net.route_hops_plain(&[t, n, q]).is_ok_and(|p| a.w.net.path_reversals(&p).is_empty()) { n } else { s };
-            let bad = [t, first, q, if first == n { s } else { n }];
+            let fwd = a.w.net.line_path(l).to_vec();
+            let first = if fwd.iter().any(|&p| a.w.net.path_nodes(p).1 == n) { n } else { s };
+            let second = if first == n { s } else { n };
+            let bad = [t, first, q, second];
+            let back = a.w.net.back_path(l).unwrap();
+            let to_second = back.iter().position(|&p| a.w.net.path_nodes(p).1 == second).unwrap();
+            let mut bad_path = fwd;
+            bad_path.extend_from_slice(&back[..=to_second]);
             let mut d = a.w.net.line_data(l).unwrap();
             a.allow_invariant_breaks();
-            d.path = a.w.net.route_hops_plain(&bad).unwrap();
+            d.path = bad_path;
             d.stops = bad.to_vec();
             d.back = None;
             assert!(a.w.net.set_line(l, Some(d)).is_ok());

@@ -47,7 +47,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `net/edit.rs`: network setters and ground installs
 - `net/keeps.rs`: kept bus stop storage and edits
 - `net/move_plan.rs`: pending built-track/station moves
-- `net/paths.rs`: track-end route search, stretches, paths
+- `net/paths.rs`: line construction checks, loop-back search, projections and splits
 - `net/service.rs`: service rows, train slots, hours
 - `net/spread.rs`: station platform spread and S-curve caps
 - `net/stations.rs`: station/platform records and checks
@@ -58,7 +58,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `params.rs`: track model tuning constants
 - `passing.rs`: passing tracks as real track (cuts, extra tracks, old-save conversion)
 - `perdir.rs`: per-direction stops (one-track/one-way)
-- `platgoal.rs`: platform-targeted routing and picks
+- `platgoal.rs`: platform places, picks and the cycle router's platform lean
 - `profile.rs`: run-time speed profiles along paths
 - `related.rs`: lines beside or crossing a line
 - `roads.rs`: road lines crossed by ground track
@@ -115,7 +115,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `rebuild.rs`: level/type/count rebuild planner
 - `related.rs`: related-lines diagram routes
 - `route.rs`: draw-tool route layout, joins, bundles
-- `route_search.rs`: route search, hop memo, reachability
+- `route_search.rs`: loop turns, stop slot ordering and reachability
 - `runrows.rs`: per-run track rows and continuations
 - `saves.rs`: save/load exports, build dates, migrations
 - `schedule.rs`: trains, headways, weekends, periods, nudges, moves

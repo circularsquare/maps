@@ -244,7 +244,7 @@ fn stopping_twins(single: bool, curved: bool) -> (TrackWorld, TrackWorld, u32, u
     stops.insert(2, m);
     let mut d = split.net.line_data(1).unwrap();
     d.stops = stops.clone();
-    d.path = split.net.route(&stops, crate::track::net::StopRules::NONE).unwrap();
+    d.path = split.net.fixture_path(&stops).unwrap();
     d.back = None;
     edit_line(&mut split, 1, d).unwrap();
     let mut d = cut.net.line_data(1).unwrap();

@@ -1324,7 +1324,7 @@ impl TrackApi {
     /// Directed reach from station `a` to station `b` over stored moves (R9) and stored turns at
     /// `turn_end` nodes (plus multi-track turnback at a `turn_end` when `end_xo` is set, matching
     /// `net/cycle.rs`'s fresh run-end turnback crossover), respecting each track's `way` (R12) when `ways` is true.
-    fn hop_reaches(&self, a: u32, b: u32, tram: bool, ways: bool, end_xo: bool) -> bool {
+    pub(crate) fn hop_reaches(&self, a: u32, b: u32, tram: bool, ways: bool, end_xo: bool) -> bool {
         use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
         use std::collections::VecDeque;
         let net = &self.w.net;

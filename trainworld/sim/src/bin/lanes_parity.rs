@@ -210,7 +210,11 @@ fn fingerprint(a: &mut TrackApi) -> (String, Vec<(String, f64)>) {
     s += "## reroute\n";
     let t = Instant::now();
     for &l in &rail {
-        writeln!(s, "{l} {:?}", net.route(net.line_stops(l), net.line_rules(l)).map(|p| app_path(&p))).unwrap();
+        let routed = net
+            .line_data(l)
+            .and_then(|d| trainworld_sim::track::net::CycleInput::route(net, l, &d))
+            .map(|[p, _]| app_path(&p));
+        writeln!(s, "{l} {routed:?}").unwrap();
     }
     times.push(("reroute every rail line".into(), ms(t)));
     s += "## pairs\n";
@@ -222,10 +226,10 @@ fn fingerprint(a: &mut TrackApi) -> (String, Vec<(String, f64)>) {
         if p == q {
             continue;
         }
-        let arrived = [None, Some(0u8), Some(1u8)][i % 3];
-        writeln!(s, "{p} {q} {arrived:?} {:?}", net.find_path(p, q, arrived).map(|(path, side)| (app_path(&path), side))).unwrap();
+        let path = net.plain_cycle([&[p, q], &[q, p]], None, &[]).map(|cy| app_path(&cy.runs[0]));
+        writeln!(s, "{p} {q} {path:?}").unwrap();
     }
-    times.push((format!("find_path for {pairs} station pairs"), ms(t)));
+    times.push((format!("plain_cycle for {pairs} station pairs"), ms(t)));
     s += "## badges\n";
     let t = Instant::now();
     let badges: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && junction_crosses(net, n)).collect();

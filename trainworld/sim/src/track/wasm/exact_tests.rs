@@ -1305,12 +1305,10 @@ fn t5244_stage2_lxs2_roundtrip_legacy_derivation_and_malformed() {
     assert_eq!(net.line_runs(l)[0], vec![RunStop::pinned(a, EXACT_ONLY, None)]);
 }
 
-/// T-5244 Stage 2: `route_exact_hops` uses strict platform aim (`Aim::new_strict`, no `PLAT_REACH_S` fallback),
-/// ignores `ones`/`picks`/`plats`/`hand`, and `Op::Line` undo/redo restores `exact_stops` for free.
+/// T-5244 Stage 2: `Op::Line` undo/redo restores `exact_stops` for free.
 #[test]
 fn t5244_stage2_strict_exact_aim_and_undo() {
     use super::draw::TEMPLATE_SIDE;
-    use crate::track::net::{Arrived, RunStop, StopRules};
 
     let mut t = api();
     t.set_cash(1e9);
@@ -1330,32 +1328,6 @@ fn t5244_stage2_strict_exact_aim_and_undo() {
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
 
     let orig = t.w.net.line_runs(l).clone();
-    let places_b0 = t.w.net.side_places(b, 0);
-    assert!(places_b0.len() >= 2, "4-track station B has 2+ platforms on side 0");
-    let used_b = orig[0][1].place.unwrap();
-    let other_b = *places_b0.iter().find(|&&p| p != used_b).unwrap();
-
-    // Without crossovers between A and B, switching ONLY B's platform to `other_b` is unreachable:
-    // strict `route_exact_hops` must return Err instead of falling back to `used_b`.
-    let mut unreachable = orig[0].clone();
-    unreachable[1] = RunStop::pinned(b, 0, Some(other_b));
-    let rules = t.w.net.line_rules(l);
-    assert!(
-        t.w.net.route_exact_hops(&unreachable, rules, false, Arrived::None).is_err(),
-        "strict exact routing must refuse unreachable platform without falling back"
-    );
-
-    // Even with conflicting `ones` and `plats` in StopRules, `route_exact_hops` ignores them and follows `exact_stops`.
-    let bogus_ones = [(b, 1u8)];
-    let bogus_plats = [(b, 0u8, other_b)];
-    let conflict_rules = StopRules { ones: &bogus_ones, plats: &bogus_plats, vias: &[], line: Some(l), run: 0 };
-    let routed = t
-        .w
-        .net
-        .route_exact_hops(&orig[0], conflict_rules, false, Arrived::None)
-        .expect("route_exact_hops ignores conflicting ones/plats");
-    let derived = t.w.net.derive_run_exact_stops(&[a, b, c], &routed, StopRules::NONE, crate::track::runs::Pin::Pinned, &[], None);
-    assert_eq!(derived[1].place, Some(used_b), "followed exact_stops[0], not conflicting plats");
 
     // Op::Line undo/redo carries exact_stops for free, and plat_ops never rewrites an exact line's plats.
     let mut d = t.w.net.line_data(l).unwrap();
@@ -1561,13 +1533,13 @@ fn t5244_review_rename_preserves_stops_when_exact_stops_shorter() {
     assert_eq!(a.w.net.line_stops(l), &[na, nc], "set_line derives stops from runs[0]");
 }
 
-/// T-5244 Stage 2 review Finding 3: `route_exact_hops` hop-0 check refuses a start on the wrong terminus platform
-/// when a by-track terminus has a one-way inbound track (place 1) and a two-way track (place 0) and `stops[0]`
-/// asks for place 1.
+/// T-5244 Stage 2 review Finding 3: `CycleInput::route` refuses a start on the wrong terminus platform
+/// when a by-track terminus has a one-way inbound track (place 1) and a two-way track (place 0) and `runs[0][0]`
+/// asks for place 1 (R24).
 #[test]
 fn t5244_review_hop0_refuses_wrong_terminus_platform() {
     use super::draw::TEMPLATE_SIDE;
-    use crate::track::net::{Arrived, RunStop, StopRules};
+    use crate::track::net::{CycleInput, RunStop};
 
     let mut t = api();
     t.set_cash(1e9);
@@ -1591,24 +1563,37 @@ fn t5244_review_hop0_refuses_wrong_terminus_platform() {
     let places_a1 = t.w.net.side_places(a, 1);
     assert!(places_a1.contains(&p0) && places_a1.contains(&p1), "both tracks have platforms on side 1 at A");
 
-    // Asking to start at place p1 (one-way inbound) must be refused instead of silently starting at p0 (two-way).
-    let wrong = [
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    let mut d = t.w.net.line_data(l).unwrap();
+
+    // Asking to start/turn at place p1 (one-way inbound) must be refused instead of silently starting at p0 (two-way).
+    d.runs[0] = vec![
         RunStop::pinned(a, 1, Some(p1)),
         RunStop::pinned(b, 0, Some(p0)),
     ];
+    d.runs[1] = vec![
+        RunStop::pinned(b, 0, Some(p0)),
+        RunStop::pinned(a, 1, Some(p1)),
+    ];
     assert!(
-        t.w.net.route_exact_hops(&wrong, StopRules::NONE, false, Arrived::None).is_err(),
-        "hop-0 must refuse wrong terminus platform p1 when only two-way track p0 leaves"
+        CycleInput::route(&t.w.net, l, &d).is_none(),
+        "router must refuse wrong terminus platform p1 when only two-way track p0 leaves"
     );
 
-    // Asking to start at place p0 (two-way) succeeds.
-    let right = [
+    // Asking to start/turn at place p0 (two-way) succeeds.
+    d.runs[0] = vec![
         RunStop::pinned(a, 1, Some(p0)),
         RunStop::pinned(b, 0, Some(p0)),
     ];
+    d.runs[1] = vec![
+        RunStop::pinned(b, 0, Some(p0)),
+        RunStop::pinned(a, 1, Some(p0)),
+    ];
     assert!(
-        t.w.net.route_exact_hops(&right, StopRules::NONE, false, Arrived::None).is_ok(),
-        "hop-0 must accept matching two-way terminus platform p0"
+        CycleInput::route(&t.w.net, l, &d).is_some(),
+        "router must accept matching two-way terminus platform p0"
     );
 }
 
@@ -1910,7 +1895,7 @@ fn t5393_exact_loop_closure_by_node_only() {
         (t, l, [n0, n1, n2, n3])
     };
 
-    // 1. Through-running exact loop has first.node == last.node with opposite sides; exact_closed, route_exact_hops
+    // 1. Through-running exact loop has first.node == last.node with opposite sides; exact_closed, CycleInput::route
     //    (same-track closure), and exact_stops_has_new_dup all recognize it as closed.
     let (mut t, l, [_n0, n1, n2, n3]) = build_loop();
     let d = t.w.net.line_data(l).unwrap();
@@ -1918,10 +1903,10 @@ fn t5393_exact_loop_closure_by_node_only() {
     assert!(crate::track::net::exact_closed(ex0), "exact_closed recognizes through-running loop");
     assert_ne!(ex0.first(), ex0.last(), "through-running loop first (leave side) != last (arrive side)");
     assert!(!crate::track::net::exact_stops_has_new_dup(&t.w.net, &[vec![], vec![]], &d.runs), "closed loop is not a dup");
-    let rerouted = t.w.net.route_exact_hops(ex0, t.w.net.line_rules(l).for_run(0), false, crate::track::net::Arrived::None).unwrap();
+    let [rerouted, _] = crate::track::net::CycleInput::route(&t.w.net, l, &d).unwrap();
     assert!(
         t.w.net.closes_on_track(rerouted[0], *rerouted.last().unwrap()),
-        "route_exact_hops preserves same-track loop closure"
+        "CycleInput::route preserves same-track loop closure"
     );
 
     // 2. Removing the first station via remove_exact_stop on a one-way loop keeps the loop closed on [n1, n2, n3, n1].
@@ -2233,10 +2218,9 @@ fn t5407_broken_exact_stop_removal_recovery_and_reach_invariant() {
     }
 }
 
-/// T-5669: a part-built asymmetric exact line runs back on the built slice of its stored return,
-/// not on a worked-out symmetric return over the built stretch.
+/// T-5669: a part-built asymmetric exact line stays Planned until constructed, then runs its stored asymmetric return.
 #[test]
-fn a_part_built_asymmetric_exact_line_runs_back_on_its_stored_slice() {
+fn a_part_built_asymmetric_exact_line_waits_for_construct() {
     use crate::track::wasm::test_util::{
         at_node, ends, free,
         scenes::{double_line, piece_near, station_named, TEMPLATE_SIDE},
@@ -2252,27 +2236,28 @@ fn a_part_built_asymmetric_exact_line_runs_back_on_its_stored_slice() {
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
     assert_eq!(set_exact_back_stops(&mut s.a, l, &[far, s.east, s.west]), 0, "{}", s.a.issues());
 
-    // Premise: part-built asymmetric exact line whose stored return skips Mid and whose built stretch is West..=East.
+    // Premise: part-built asymmetric exact line whose stored return skips Mid; not wholly built so Planned until Construct.
     assert!(!s.a.line_broken(l), "premise: line is not broken");
     assert!(!s.a.w.net.line_constructed(l), "premise: line has unbuilt Far extension");
     assert!(s.a.w.net.exact_asymmetric(l), "premise: line is exact asymmetric");
     let (stored_stops, stored_path) = s.a.w.net.back_run(l).expect("premise: stored return exists");
     assert_eq!(stored_stops, vec![far, s.east, s.west], "premise: stored return skips Mid");
-    let stretch = s.a.w.net.line_stretch(l).expect("premise: built stretch exists");
-    assert_eq!(stretch.stops(s.a.w.net.line_stops(l)), &[s.west, s.mid, s.east], "premise: built stretch is West..=East");
+    assert!(s.a.w.net.line_stretch(l).is_none(), "not wholly built: Planned, no running stretch");
 
-    // Behaviour: the part-built service runs West -> Mid -> East out and East -> West back on the stored return's slice.
     let ls = &s.a.w.svc.lines[l as usize];
-    assert!(ls.ok && ls.running && ls.part.is_some(), "part-built line runs");
-    assert!(ls.asymmetric, "part-built service stays asymmetric");
-    assert_eq!(ls.stops, vec![s.west, s.mid, s.east]);
-    assert_eq!(ls.runs[0].stop_s.len(), 3, "forward run stops at West, Mid, East");
+    assert!(ls.ok && !ls.running && ls.part.is_none(), "partly built line previews as Planned until Construct");
+    assert!(ls.asymmetric, "planned service stays asymmetric");
+    assert_eq!(ls.stops, vec![s.west, s.mid, s.east, far]);
+
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    let ls = &s.a.w.svc.lines[l as usize];
+    assert!(ls.ok && ls.running && ls.part.is_none(), "runs whole asymmetric plan once constructed");
+    assert!(ls.asymmetric, "constructed service stays asymmetric");
+    assert_eq!(ls.stops, vec![s.west, s.mid, s.east, far]);
     let run1_stops: Vec<u32> = (0..ls.run_stop_count(1)).filter_map(|k| ls.stop_node(1, k)).collect();
-    assert_eq!(run1_stops, vec![s.east, s.west], "return run follows stored slice (East, West), skipping Mid");
+    assert_eq!(run1_stops, vec![far, s.east, s.west], "return run follows stored return (Far, East, West), skipping Mid");
     let run1_path = ls.runs[1].piece_path(&s.a.w.net);
-    assert!(!run1_path.is_empty());
-    assert!(run1_path.iter().all(|&p| s.a.w.net.entry_built(p)), "return slice stays on built track");
-    assert!(stored_path.windows(run1_path.len()).any(|w| w == run1_path.as_slice()), "return path is a slice of stored return");
+    assert_eq!(run1_path, stored_path, "return path matches stored return");
 }
 
 /// T-5665: asymmetry is read from `line_runs` alone, not `line_back`: clearing `line_back` on an

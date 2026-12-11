@@ -657,23 +657,11 @@ impl TrackWorld {
             if !net.line_ok(l) || !net.line_broken[li] || was_broken.get(li).copied().unwrap_or(false) {
                 continue;
             }
-            let stops = net.line_stops(l);
-            let once = net.set_once(l, stops, net.line_path(l));
-            let rules = net.line_rules(l);
             if let Some(mut d) = net.line_data(l) {
-                if !once && !net.cycle_lenient && super::net::CycleInput::on_track(net, l, &mut d) {
+                if super::net::CycleInput::on_track(net, l, &mut d) {
                     ops.push(Op::Line { id: l, data: Some(d) });
                     moved.push(l);
                     continue;
-                }
-                if once {
-                    if let Ok(path) = net.route_hops(stops, rules) {
-                        d.path = path;
-                        d.back = None;
-                        ops.push(Op::Line { id: l, data: Some(d) });
-                        moved.push(l);
-                        continue;
-                    }
                 }
             }
             broken.push(l);

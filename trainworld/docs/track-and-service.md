@@ -372,23 +372,22 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   did; from body level 13 a double's tracks also carry `SET_BIT`, and below 13 a double track whose way is not its
   default loads as set.
   Route searches
-  (`find_path_turn`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
+  (`route_cycle`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
-  (`route_hops`), in the same edit (`TrackWorld::way_reroutes`); one with no such way is left broken,
+  (`CycleInput::on_track`), in the same edit (`TrackWorld::apply_rerouted`); one with no such way is left broken,
   never refused. Every two-way open rail line stores its return run once (`Network::line_back`, saved, set by `Op::Line`
   so an undo puts it back); `back_run` reads only that store (and `None` for a line that runs once), and `build_run`
-  builds the return run from it (a part-built line takes the built slice of its stored return, else its partner tracks
-  where built, else `route_hops_t` over its return stops kept only where every entry is built; a loop that runs one way
+  builds the return run from it (a rail line runs only when all its track, stations and platforms are built; a loop that runs one way
   has no return run and needs none). On load and reload
   (`Network::keep_backs`), any two-way rail line saved without a return — or with a stale one that fails the route check
-  while the worked-out return passes — stores `runnable_back` (each track's **partner** lookup `Network::partner_back`
-  where every step is a valid move or turn, else the stops routed in reverse order via `back_run_with`), so loading
+  while the worked-out return passes — stores its return (`Network::partner_back`
+  where every step is a valid move or turn, else the cycle router), so loading
   moves no route. A stored return is judged as stored
   by `check_line`; an edit that breaks it routes the line again in `rederive_ops`, while new track elsewhere never moves
   it, as for forward paths. A line with no way back is broken (`check_line`) and is looked for again after every
   edit (`Network::back_watch`, which also names the lines keeping a return over the touched pieces, since
   `lines_on_edge` holds forward paths only). Setting the flag also moves the **forward** path of
-  every line that ran against it, through its same stops (`route_hops_turn`), in the same edit (a Batch);
+  every line that ran against it, through its same stops (`CycleInput::on_track`), in the same edit (a Batch);
   the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects`) and
   those whose trains would then stop at another platform or station for a stop ("{line} will stop at another platform at
   {station}", T-4772: rows of three, line, kind and stop), and the edit is refused (`OneWayNoWay`) when a line has no other way. A line already on its way keeps it. A line
@@ -1577,11 +1576,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Stations on one-way track** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`): a station on
   one-way single track (both its pieces single and one way, or an anchor on a one-way single piece, T-3961; a
   one-track station on double track is none) is a station on one-way track. A line stopping at one is served there once a round trip, by the run whose track passes it, where
-  that run passes it; the other run goes by on its own track, neither turning back nor looping to reach it. Routing
-  skips stations on the other run's one-way track (`route_legs`, first in `route_hops`). One that neither run's
-  quickest route through the other stops passes (faster track beside its leg, as passing tracks between two side
-  platforms) is taken by the run that can reach it without turning back more often (T-3651, `leg_run`, `take_legs`);
-  one no run can take that way is routed through as any stop. The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
+  that run passes it; the other run goes by on its own track, neither turning back nor looping to reach it. The cycle router
+  places stations on one-way track in the run that can serve them (`runs.rs` `autofill_in`, `net/cycle.rs` `route_cycle`). The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
   `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there). A station on
   one-way track keeps the place its click or the player's order gave it, served once at each wherever it is (T-5684).
   Sort stops replays clicks one station at a time (`slot_cands` + `choose_runs_cost`), putting stations on one-way track last and deferring any stop that cannot yet close a cycle, and keeps the order only when its round trip is quicker (or the stops had a repeat). Clicked alone, a station on one-way track is a two-way
@@ -1637,13 +1633,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's
   platform in `LRS1`; `LPF2` and `LPF1` are read from older saves). Its stored path wins: after every edit (`apply_runs`), a load and a
   running-side switch (`settle_lines`) the picks are set again from where the path and the return run stop, so a pick follows its line, and one whose platform no longer serves that way goes. A pick steers
-  only a fresh route (a stop edit, a reroute): each hop arrives on a track with a platform serving the way it comes
-  in (`find_hop`'s aim; none serving that way, any track as before), at the pick where it can reach it within
-  `PLAT_REACH_S` (120 s) of its first arrival there, else the serving platform reached nearest the pick, else the
-  first arrival; a run's first hop leaves from its pick at the first stop, where a train turning back stands first on
-  the track it leaves by if that runs both ways, else on that track's partner (`first_stop_point`). A stop with no pick takes the first platform
-  reached; those reached within `PLAT_TIE_S` (20 s) of it count as equally quick (Anita 11-29), and of them the one
-  fewest lines' picks use wins, then the one nearest the running side. A loop's closing hop arrives on the platform it
+  only a fresh route (a stop edit, a reroute): the cycle router leans toward the line's pick or least-used platform
+  by 1.5 s (`aimed_platform`, track-rules.md), and exact stops require their pinned platform track (R24). A loop's closing hop arrives on the platform it
   leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). The return run is the
   partner lookup only where that stops at run 1's picks, else it is routed to them (`partner_return`). A way change
   never moves a line silently: the question lists it (above).
@@ -2306,20 +2297,12 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   there: all of it, what one line still lacks (the line panel shows its price), one stretch of
   track, or one station. Only constructed track carries trains. Lines can be planned over
   blueprint track: they show their stop times, and run (load capacity, have trains, count for
-  demand) over what of them is constructed (below), all of it once every edge and stop they use
-  is, so a line drawn over constructed track runs as soon as it has trains; Construct with nothing
+  demand) once every edge, station and platform they use is constructed (`Network::line_constructed`, `service/build.rs` `build_line`),
+  so a line drawn over constructed track runs as soon as it has trains; Construct with nothing
   left to build is refused with the issue `NothingToConstruct` (T-849).
-  **A partly built line** (T-3474, from CinnamonVII's PR 21; `Network::line_stretch`) runs the
-  longest stretch of its plan whose consecutive stops are constructed, joined by constructed track,
-  with a constructed way back (ties to more stops, then the earlier stretch): back on the built slice
-  of its stored return between the stretch's end stops, or, with no stored slice or one not yet built
-  (such as a loop with one lap), on the stretch's built partner tracks, else routed through its return stops (`route_hops_t`,
-  kept only where every entry is built). Its trains turn back at
-  that stretch's end stations as at any line end, and its service, capacity, demand, upkeep share and
-  cars are that stretch's. An unbuilt station cuts the stretch there. A
-  loop's built arc is an open line, run both ways, until the loop is whole. With no two stops so joined
-  the whole plan stays a preview. The rest of the plan stays the line's: stop edits, Construct and its
-  price, and the line tool work on all of it, and the map draws it faded. A junction is paid when its third
+  **A partly built line** stays planned (no trains, no riders, "Planned" in the Lines tab) until all of its track,
+  stations and platforms are built; stop edits, Construct and its price, and the line tool work on all of it, and the
+  map draws it faded. A junction is paid when its third
   edge is constructed, a flat crossing when its second is.
   **Rebuilding constructed track** (T-3059, Anita 2026-11-10; `rebuild_pieces`, `rebuild_quote` in `wasm/rebuild.rs`):
   constructed edges and stations change level (as `set_edges_level` does for blueprint) and double track changes

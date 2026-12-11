@@ -728,7 +728,7 @@ impl<'a> Pass<'a> {
             let hop0 = self.hop_start[ku];
             for (q, run_s, cand, k2, rev, shunt) in steps {
                 // Within a hop that has passed a waypoint, never repeat a directed `(piece, part, dir)` segment
-                // (matching `find_hop_vias`, so a wrong-way one-way waypoint cannot be reached by a giant loop).
+                // (so a wrong-way one-way waypoint cannot be reached by a giant loop).
                 if k2 == ku && hop0 < ku {
                     let seg = (path_edge(q), path_part(q), path_dir(q));
                     let same_piece_cand = cand.is_some() && seg == (path_edge(st.p), path_part(st.p), path_dir(st.p));
@@ -849,6 +849,28 @@ impl Network {
             self.route_cycle(&cr).or_else(|| self.propose_cycle(&cr, &mut Candidates::default()).map(|p| p.cycle)).filter(|cy| !cy.runs[0].is_empty())
         };
         if prefer_circle { try_lap(LapMode::Circle).or_else(|| try_lap(LapMode::Either)) } else { try_lap(LapMode::Either) }
+    }
+
+    /// Test-only fixture path on existing track (`route_cycle`, never the proposer): routes `stops` out and back
+    /// (or a closed list as one lap) and returns run 0.
+    #[cfg(test)]
+    pub fn fixture_path(&self, stops: &[u32]) -> Option<Vec<PathEntry>> {
+        if stops.len() < 2 {
+            return None;
+        }
+        let one_way = stops_closed(stops);
+        let rev: Vec<u32> = if one_way { vec![] } else { stops.iter().rev().copied().collect() };
+        let runs = if one_way { [stops, &[][..]] } else { [stops, &rev[..]] };
+        let tram = self.stops_tram(stops);
+        let turn_s = TurnCosts {
+            terminus_s: crate::track::params::DEFAULT_TURNAROUND_S as f64,
+            dwell_s: crate::track::params::DEFAULT_DWELL_S as f64,
+        };
+        let cr = CycleRuns {
+            runs, vias: [&[], &[]], one_way, tram, line: None, turn_s,
+            exact: [&[], &[]], fresh: &[], lap: LapMode::Either, no_partway: false,
+        };
+        self.route_cycle(&cr).map(|cy| { let [p, _] = cy.runs; p }).filter(|p| !p.is_empty())
     }
 
     /// `route_cycle` / `propose_cycle` settling at most `cap` states in each search. A loop line is routed one lap at a

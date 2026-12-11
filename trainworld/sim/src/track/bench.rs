@@ -196,7 +196,8 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         let express = k >= ends.len();
         k += 1;
         let (a, b) = ends[c];
-        let Some(path) = w.net.route(&[a, b], crate::track::net::StopRules::NONE) else { continue };
+        let Some(cy) = w.net.plain_cycle([&[a, b], &[b, a]], None, &[]) else { continue };
+        let [path, _] = cy.runs;
         let mut stops = station_nodes(&w.net, &path);
         if express {
             let last = *stops.last().unwrap();

@@ -39,15 +39,17 @@ fn routing_never_runs_against_one_way_track() {
     // (the ring has no branch points: the way goes all round it, T-3957)
     assert_eq!(a.oneway_edges(), vec![e[0], 1, e[1], 1, e[2], 1]);
     let net = &a.w.net;
-    assert_eq!(net.find_path(n[0], n[1], None).unwrap().0, vec![net.entry_for(e[0], 0)], "A to B goes with it");
-    let back = net.find_path(n[1], n[0], None).unwrap().0;
+    let cy = net.plain_cycle([&[n[0], n[1]], &[n[1], n[0]]], None, &[]).unwrap();
+    assert_eq!(cy.runs[0], vec![net.entry_for(e[0], 0)], "A to B goes with it");
+    let back = &cy.runs[1];
     assert!(back.iter().all(|&p| net.dir_ok(p)) && !back.contains(&net.entry_for(e[0], 1)), "B to A goes round by C: {back:?}");
     assert_eq!(back.len(), 2);
     // flipped, the other way round
     assert_eq!(a.set_edge_oneway(e[0], 2), 0, "{}", a.issues());
     let net = &a.w.net;
-    assert_eq!(net.find_path(n[1], n[0], None).unwrap().0, vec![net.entry_for(e[0], 1)]);
-    assert_eq!(net.find_path(n[0], n[1], None).unwrap().0.len(), 2);
+    let cy = net.plain_cycle([&[n[0], n[1]], &[n[1], n[0]]], None, &[]).unwrap();
+    assert_eq!(cy.runs[1], vec![net.entry_for(e[0], 1)]);
+    assert_eq!(cy.runs[0].len(), 2);
     // double track has no flag
     let (mut a, _, e) = of_triangle(triangle_ab(crate::track::tracks::Tracks::new(2)));
     assert_eq!(a.edge_oneway(e[0]), 0);

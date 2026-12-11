@@ -468,13 +468,12 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
     );
 }
 
-/// T-5244 (Stage 1): interior `ones` stops belong to whichever run naturally arrives on that side; `hop_want_side`
-/// must never force the outbound run to detour or fail when the return run serves the clicked platform.
+/// T-5244 (Stage 1): interior `ones` stops belong to whichever run naturally arrives on that side,
+/// never forcing the outbound run to detour or fail when the return run serves the clicked platform.
 #[test]
 fn t5244_interior_return_side_ones_never_forces_outbound_run() {
     // 1. Madara shape (no turnaround loop) & 2. Kaubamaja shape (one-way turnaround loop past E).
-    // Straight 2-track bypass W - X - Y - E is faster than bowed 2-track branch X - M - Y, so `route_legs_with`
-    // puts interior station M in `off` and tries `leg_run` on run 0 before run 1.
+    // Straight 2-track bypass W - X - Y - E is faster than bowed 2-track branch X - M - Y.
     for with_loop in [false, true] {
         for exact in [false, true] {
             let mut a = api();
@@ -495,7 +494,7 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
 
             let nk = if with_loop {
                 // One-way turnaround loop past E around K, letting a train reverse direction without a switchback
-                // if `hop_want_side` forced run 0 to arrive at M on the return side.
+                // if the outbound run tried to arrive at M on the return side.
                 let e_start = a.w.net.edge_count() as u32;
                 assert_eq!(a.add_route(&ends(at_node(&a, ne), free(9000.0, 500.0)), &[], 1, false), 0, "{}", a.issues());
                 let k1 = node_near(&a, 9000.0, 500.0);
@@ -526,7 +525,7 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
             }
 
             // Determine M's return-direction arrival side (heading E -> Y -> M -> X -> W).
-            let ret_path = a.w.net.route(&[ne, nm, nw], StopRules::NONE).unwrap();
+            let ret_path = a.w.net.fixture_path(&[ne, nm, nw]).unwrap();
             let ret_entry = *ret_path.iter().find(|&&p| a.w.net.path_nodes(p).1 == nm).unwrap();
             let ret_side = a.w.net.arrive_side(ret_entry).unwrap();
 
