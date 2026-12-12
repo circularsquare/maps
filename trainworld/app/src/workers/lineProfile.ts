@@ -3,7 +3,7 @@
 
 import type { TrackApi } from "../wasm/track/sim";
 import { EARTH_R } from "../game/frame";
-import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 
 /** grid cell for finding crossings, m */
 const CELL = 250;
@@ -135,7 +135,7 @@ export async function lineProfile(api: TrackApi, line: number, lngLat: (x: numbe
   // stops: each placed at the nearest point of the line past the stop before
   const nodes = api.nodes_info();
   const nodeXY = new Map<number, [number, number]>();
-  for (let i = 0; i < nodes.length; i += NODE_INFO_STRIDE) nodeXY.set(nodes[i], [nodes[i + 1], nodes[i + 2]]);
+  for (let i = 0; i < nodes.length; i += NODE_INFO_STRIDE) nodeXY.set(nodes[i], [nodes[i + NODE_COL.x], nodes[i + NODE_COL.y]]);
   const stops: number[] = [];
   let from = 0;
   for (const node of api.line_stops(line)) {
@@ -186,7 +186,7 @@ export async function lineProfile(api: TrackApi, line: number, lngLat: (x: numbe
     for (let i = 0; i < edges.length; i += EDGE_INFO_STRIDE) {
       const e = edges[i], lines = linesOf.get(e);
       if (!lines) continue;
-      const a = nodeXY.get(edges[i + 1]), len = edges[i + 5];
+      const a = nodeXY.get(edges[i + EDGE_COL.a]), len = edges[i + EDGE_COL.length];
       if (!a || a[0] < x0 - len || a[0] > x1 + len || a[1] < y0 - len || a[1] > y1 + len) continue;
       if (!(await pause())) return none;
       const r = api.edge_render(e), n = r.length / 3;

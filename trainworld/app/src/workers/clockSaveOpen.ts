@@ -24,7 +24,7 @@ import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, loadRegions, mergeLedger, regions, rounded, savedLineDays, savedRegions, settle, todayState, unsettleAfter } from "./clockMoney";
 import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { city, copyOf, cs, dayPinned, dayShift, frameSpec, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
-import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { RUNNING_RELEASE } from "../game/release";
 
 /** `m`: the network and counts kept after the last edit, for a model that has stopped (a download still works) */
@@ -167,8 +167,8 @@ async function drawSummary(): Promise<SlotSummary> {
   const byCity = new Map<string, number>();
   const stationXY: { city: string | null; x: number; y: number }[] = [];
   for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
-    if (ni[i + 7] <= 0) continue;
-    const [lng, lat] = packLngLat(ni[i + 1], ni[i + 2]);
+    if (ni[i + NODE_COL.platform] <= 0) continue;
+    const [lng, lat] = packLngLat(ni[i + NODE_COL.x], ni[i + NODE_COL.y]);
     const c = cityWithin(lng, lat); // T-318: a station over dead space is in no city
     if (c) byCity.set(c, (byCity.get(c) ?? 0) + 1);
     const [x, y] = toLocal(lng, lat);
@@ -202,10 +202,10 @@ async function drawSummary(): Promise<SlotSummary> {
     }
     const routes: { colour: string; xy: ArrayLike<number> }[] = [];
     for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-      if (li[i + 2] !== 1) continue;
+      if (li[i + LINE_COL.ok] !== 1) continue;
       const id = li[i];
       const d = drawnLine(a, id);
-      routes.push({ colour: hexOf(li[i + 1]), xy: d });
+      routes.push({ colour: hexOf(li[i + LINE_COL.colour]), xy: d });
     }
     type Box = [number, number, number, number];
     const boxOf = (pts: Iterable<[number, number]>): Box => {

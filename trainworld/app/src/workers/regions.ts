@@ -7,7 +7,7 @@
 // leaves where stations came or went, and an undo gives back the regions from before. Every node and edge belongs
 // to one leaf (an edge to its a end's); a leaf is dirty from a change to anything in it until it is taken.
 
-import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 
 /** half the root cell's width, plane units: wider than any frame reaches */
 const ROOT_HALF = 2 ** 26;
@@ -120,7 +120,7 @@ export class Regions {
     if (only && ni.length / NODE_INFO_STRIDE === this.at.size && ei.length / EDGE_INFO_STRIDE === this.ends.size) return this.syncTouched(ni, ei, only);
     const seen = new Set<number>();
     for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
-      const id = ni[i], x = ni[i + 1], y = ni[i + 2], station = ni[i + 7] > 0;
+      const id = ni[i], x = ni[i + NODE_COL.x], y = ni[i + NODE_COL.y], station = ni[i + NODE_COL.platform] > 0;
       seen.add(id);
       const was = this.at.get(id);
       if (was && was.x === x && was.y === y && was.station === station) continue;
@@ -130,7 +130,7 @@ export class Regions {
     if (this.at.size > seen.size) for (const [id, was] of this.at) if (!seen.has(id)) this.dropNode(id, was);
     const seenE = new Set<number>();
     for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
-      const id = ei[i], a = ei[i + 1], b = ei[i + 2];
+      const id = ei[i], a = ei[i + EDGE_COL.a], b = ei[i + EDGE_COL.b];
       seenE.add(id);
       const was = this.ends.get(id);
       if (was && was[0] === a && was[1] === b) continue;
@@ -147,7 +147,7 @@ export class Regions {
     const seenN = new Set<number>(), seenE = new Set<number>();
     for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
       if (!only.nodes.has(ni[i])) continue;
-      const id = ni[i], x = ni[i + 1], y = ni[i + 2], station = ni[i + 7] > 0, was = this.at.get(id);
+      const id = ni[i], x = ni[i + NODE_COL.x], y = ni[i + NODE_COL.y], station = ni[i + NODE_COL.platform] > 0, was = this.at.get(id);
       seenN.add(id);
       if (was && was.x === x && was.y === y && was.station === station) continue;
       if (was) this.dropNode(id, was);
@@ -156,7 +156,7 @@ export class Regions {
     for (const id of only.nodes) { const was = this.at.get(id); if (was && !seenN.has(id)) this.dropNode(id, was); }
     for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
       if (!only.edges.has(ei[i])) continue;
-      const id = ei[i], a = ei[i + 1], b = ei[i + 2], was = this.ends.get(id);
+      const id = ei[i], a = ei[i + EDGE_COL.a], b = ei[i + EDGE_COL.b], was = this.ends.get(id);
       seenE.add(id);
       if (was && was[0] === a && was[1] === b) continue;
       if (was) this.dropEdge(id, was);

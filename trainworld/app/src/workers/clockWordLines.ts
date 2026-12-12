@@ -7,7 +7,7 @@ import type { Applied } from "./clockEdits";
 import type { EditOp, EditWord } from "./protocol";
 import { lineEdges, type Posted } from "./clockWord";
 import { TRAITS } from "./editTraits";
-import { LINE_INFO_STRIDE } from "./infoRows";
+import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 
 /** An edit whose panel and list entries are all in the rows (the world and its money): they go before the full state,
  * which the drawn network follows with, and the answer goes with them. A line's name alone is rows-only already
@@ -19,7 +19,7 @@ export function rowsFirst(op: EditOp): boolean {
 const rgbOf = (c: number): [number, number, number] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 const colourOfLine = (api: TrackApi, line: number): number | undefined => {
   const info = api.lines_info();
-  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) if (info[i] === line) return info[i + 1];
+  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) if (info[i] === line) return info[i + LINE_COL.colour];
   return undefined;
 };
 

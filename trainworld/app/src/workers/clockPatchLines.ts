@@ -4,7 +4,7 @@
 import type { TrackApi } from "../wasm/track/sim";
 import { backPathOf, runRowsOf } from "../map/runRows";
 import type { ClockLine, PatchLine } from "./protocol";
-import { LINE_INFO_STRIDE } from "./infoRows";
+import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 
 const ALL = 0xffffffff;
 
@@ -49,7 +49,7 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
       continue;
     }
     if (i === undefined) { goneLines.push(id); continue; }
-    const now = [li[i + 2], li[i + 3]];
+    const now = [li[i + LINE_COL.ok], li[i + LINE_COL.running]];
     const broken = api.line_broken(id);
     if (!row.broken && broken) { lines.push({ id, path: [...api.line_path(id)], broken: true }); continue; }
     if (owed && (row.bus || broken !== row.broken || row.backStops?.length)) return NEED_SETTLE;

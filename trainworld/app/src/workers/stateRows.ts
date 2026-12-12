@@ -24,7 +24,7 @@
 // (checks/incremental-state-rows.mjs, which runs it on the Asia save too; `?patch=check` compares them in the page).
 import type { TrackApi } from "../wasm/track/sim";
 import { backPathOf } from "../map/runRows";
-import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { Complexes } from "../game/complexes";
 import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
@@ -384,8 +384,8 @@ export class StateRows {
       for (const k of pn) if (!pw.has(k)) { mark(Math.floor(k / PAIR)); mark(k % PAIR); }
     };
     for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-      const id = li[i], ok = li[i + 2] === 1, running = li[i + 3] === 1;
-      const active = ok && running && (li[i + 5] > 0 || li[i + 6] > 0 || li[i + 7] > 0);
+      const id = li[i], ok = li[i + LINE_COL.ok] === 1, running = li[i + LINE_COL.running] === 1;
+      const active = ok && running && (li[i + LINE_COL.tph] > 0 || li[i + LINE_COL.tph + 1] > 0 || li[i + LINE_COL.tph + 2] > 0);
       const prev = this.lineKept.get(id);
       const kept = !linesAll && !!prev && !dirty.has(id);
       const isBus = kept ? !!prev!.row.bus : a.is_bus(id) || a.is_ferry(id);
@@ -411,7 +411,7 @@ export class StateRows {
       const now = new Set<number>(); for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) now.add(li[i]);
       for (const [id, k] of this.lineKept) if (!now.has(id) && !k.row.bus) { moved(k.heavy.path, []); moved(backPathOf(k.heavy.runRows), []); }
     }
-    if (mine.size) for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) if (mine.has(ei[i])) own.push(ei[i + 1], ei[i + 2]);
+    if (mine.size) for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) if (mine.has(ei[i])) own.push(ei[i + EDGE_COL.a], ei[i + EDGE_COL.b]);
     const taken = R.take(focus ? { ...focus, nodes: [...(focus.nodes ?? []), ...own] } : undefined, StateRows.focusBudget);
     for (const n of taken.nodes) nodes.add(n);
     for (const e of taken.edges) edges.add(e);
@@ -473,7 +473,7 @@ export class StateRows {
       const id = ei[i];
       live.add(id);
       this.work.edges++;
-      const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + 3]);
+      const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
       const r = kept.get(id);
       if (r && edgeSame(r, ei, i, sets, tk, kind, setWay, autoWay)) continue;
       if (!r) order = true;
@@ -495,10 +495,10 @@ export class StateRows {
     for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
       const id = ei[i];
       const off = offEdges.has(id), hsr = hsrEdges.has(id);
-      const tracks = ei[i + 3], built = ei[i + 4] === 1, oneWay = oneWays.get(id) ?? 0, join = joins.get(id) ?? 0, limit = limits.get(id) ?? 0, ramp = ramps.get(id) ?? 0;
+      const tracks = ei[i + EDGE_COL.tracks], built = ei[i + EDGE_COL.built] === 1, oneWay = oneWays.get(id) ?? 0, join = joins.get(id) ?? 0, limit = limits.get(id) ?? 0, ramp = ramps.get(id) ?? 0;
       let r = kept.get(id);
       // T-4113: the edge's own calls where the read takes it again, or anything bulk about it moved
-      const deep = !r || sc.all || sc.edges.has(id) || (r.a !== ei[i + 1] || r.b !== ei[i + 2] || r.tracks !== tracks || r.built !== built || r.off !== off || r.hsr !== hsr || r.oneWay !== oneWay || r.join !== join || r.limit !== limit || r.ramp !== ramp);
+      const deep = !r || sc.all || sc.edges.has(id) || (r.a !== ei[i + EDGE_COL.a] || r.b !== ei[i + EDGE_COL.b] || r.tracks !== tracks || r.built !== built || r.off !== off || r.hsr !== hsr || r.oneWay !== oneWay || r.join !== join || r.limit !== limit || r.ramp !== ramp);
       if (deep) this.work.edges++;
       const { kind, setWay, autoWay } = !deep ? r! : edgeOwn(a, id, tracks);
       if (!r || !edgeSame(r, ei, i, sets, tk, kind, setWay, autoWay)) {
@@ -604,7 +604,7 @@ export class StateRows {
   /** a node in the read's scope: its own calls made, and its row, the kept one `r` where that is what it would be now */
   private nodeRead(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<number>, i: number, sets: NodeSets, ups: Map<number, number>, r: ClockNode | undefined): ClockNode {
     const { offStations, namedStations, unbound, ones, onePlatforms, fares, upUpkeep } = sets;
-    const platform = ni[i + 7];
+    const platform = ni[i + NODE_COL.platform];
     const stationOff = offStations.has(id), upgrades = ups.get(id) ?? 0;
     const name = platform > 0 ? this.name(a, id) : "";
     const named = platform > 0 && namedStations.has(id);
@@ -626,9 +626,9 @@ export class StateRows {
     const seen = new Set<number>();
     for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
       const id = ni[i];
-      const platform = ni[i + 7];
-      const stationBuilt = ni[i + 8] === 1, stationOff = offStations.has(id), upgrades = ups.get(id) ?? 0, flying = (ni[i + 6] & 1) === 1, crosses = (ni[i + 6] & 2) === 2, geomCrosses = (ni[i + 6] & 16) === 16;
-      const unusable = ((ni[i + 6] >> 2) & 3) as 0 | 1 | 2 | 3;
+      const platform = ni[i + NODE_COL.platform];
+      const stationBuilt = ni[i + NODE_COL.built] === 1, stationOff = offStations.has(id), upgrades = ups.get(id) ?? 0, flying = (ni[i + NODE_COL.flags] & 1) === 1, crosses = (ni[i + NODE_COL.flags] & 2) === 2, geomCrosses = (ni[i + NODE_COL.flags] & 16) === 16;
+      const unusable = ((ni[i + NODE_COL.flags] >> 2) & 3) as 0 | 1 | 2 | 3;
       const name = platform > 0 ? this.name(a, id) : "";
       const named = platform > 0 && namedStations.has(id);
       const own = platform > 0 && unbound.has(id) ? this.own(a, id) : "";
@@ -637,8 +637,8 @@ export class StateRows {
       let r = kept.get(id);
       // T-4113: the node's own calls where the read takes it again, or anything bulk about it moved
       const was = this.nodeOwn.get(id);
-      const deep = !r || !was || sc.all || sc.nodes.has(id) || (r.x !== ni[i + 1] || r.y !== ni[i + 2] || r.level !== ni[i + 3] || r.ports !== ni[i + 4] || r.builtPorts !== ni[i + 5] || r.flying !== flying || !!r.crosses !== crosses || !!r.geomCrosses !== geomCrosses || (r.unusable ?? 0) !== unusable || r.platform !== platform
-        || r.stationBuilt !== stationBuilt || r.stationOff !== stationOff || r.upgrades !== upgrades || r.name !== name || !!r.named !== named || (r.own ?? "") !== own || !Object.is(r.heading, ni[i + 9]) || (r.one ?? 0) !== one || !!r.onePlatform !== onePlatform || (r.fare ?? 0) !== fare || (r.upgradeUpkeep ?? 0) !== upgradeUpkeep);
+      const deep = !r || !was || sc.all || sc.nodes.has(id) || (r.x !== ni[i + NODE_COL.x] || r.y !== ni[i + NODE_COL.y] || r.level !== ni[i + NODE_COL.level] || r.ports !== ni[i + NODE_COL.ports] || r.builtPorts !== ni[i + NODE_COL.builtPorts] || r.flying !== flying || !!r.crosses !== crosses || !!r.geomCrosses !== geomCrosses || (r.unusable ?? 0) !== unusable || r.platform !== platform
+        || r.stationBuilt !== stationBuilt || r.stationOff !== stationOff || r.upgrades !== upgrades || r.name !== name || !!r.named !== named || (r.own ?? "") !== own || !Object.is(r.heading, ni[i + NODE_COL.heading]) || (r.one ?? 0) !== one || !!r.onePlatform !== onePlatform || (r.fare ?? 0) !== fare || (r.upgradeUpkeep ?? 0) !== upgradeUpkeep);
       let o: NodeOwn;
       if (deep) {
         this.work.nodes++;
@@ -768,15 +768,15 @@ export class StateRows {
       const ei = a.edges_info_of(edgeIds), sets = edgeSetsOf(a, edgeIds), tk = trackSets(a);
       for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
         const id = ei[i];
-        const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + 3]);
+        const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
         edges.push(edgeRow(id, ei, i, sets, tk, kind, setWay, autoWay));
-        changed.set(id, [ei[i + 1], ei[i + 2]]);
+        changed.set(id, [ei[i + EDGE_COL.a], ei[i + EDGE_COL.b]]);
       }
     }
     if (nodeIds.length) {
       const ni = a.nodes_info_of(nodeIds), s = nodeSetsOf(a, nodeIds);
       for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
-        const id = ni[i], platform = ni[i + 7];
+        const id = ni[i], platform = ni[i + NODE_COL.platform];
         const name = platform > 0 ? a.node_name(id) : "", own = platform > 0 && s.unbound.has(id) ? a.station_own(id) : "";
         const one: 0 | 1 | 2 = s.ones.get(id) ?? 0;
         const f = { stationOff: s.offStations.has(id), upgrades: s.ups.get(id) ?? 0, name, named: platform > 0 && s.namedStations.has(id), own, one, onePlatform: s.onePlatforms.has(id), fare: s.fares.get(id) ?? 0, upgradeUpkeep: s.upUpkeep.get(id) ?? 0 };
@@ -894,7 +894,7 @@ export class StateRows {
     for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
       const id = li[i];
       seen.add(id);
-      const ok = li[i + 2] === 1, running = li[i + 3] === 1;
+      const ok = li[i + LINE_COL.ok] === 1, running = li[i + LINE_COL.running] === 1;
       const bus = busOf.get(id) ?? (a.is_bus(id) || a.is_ferry(id));
       const prev = kept.get(id);
       const raw = li.subarray(i, i + LINE_INFO_STRIDE);
@@ -963,12 +963,12 @@ export class StateRows {
   /** the row the next read makes for rail line `id` at `lines_info` entry `i` (`li`), read alone with nothing
    * kept, for a patch's new line. */
   newLineRow(a: TrackApi, env: RowEnv, li: ArrayLike<number>, i: number): ClockLine {
-    const id = li[i], ok = li[i + 2] === 1;
+    const id = li[i], ok = li[i + LINE_COL.ok] === 1;
     const lu = a.line_upkeep_periods(env.periodHours);
     let upkeep = 0;
     for (let k = 0; k + 1 < lu.length; k += 2) if (lu[k] === id) upkeep = lu[k + 1];
     const own = lineOwnOf(a, id, weekendsOf(a, [id]).get(id)!);
-    return lineRowOf(li, i, { id, ok, running: li[i + 3] === 1, heavy: readHeavy(a, id, ok), upkeep, ...own, busRow: undefined }, lineIssue(a, li, i));
+    return lineRowOf(li, i, { id, ok, running: li[i + LINE_COL.running] === 1, heavy: readHeavy(a, id, ok), upkeep, ...own, busRow: undefined }, lineIssue(a, li, i));
   }
 
   /** A bus line's stops that are no station join the nodes once each, after the model's (T-1464), in line order; T-4291:

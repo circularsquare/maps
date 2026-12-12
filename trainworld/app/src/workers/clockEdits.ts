@@ -21,7 +21,7 @@ import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
 import { gameNow, renumberLineDays } from "./clockMoney";
 import { cs, freezeCheckpoint, loanOp, send, TRAM_MAX_CARS, TRAM_NEW_CARS } from "./clockState";
-import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 
 // ---------------------------------------------------------------- edits
 
@@ -44,7 +44,7 @@ function hsrShare(a: TrackApi, line: number): number {
   const path = a.line_path(line);
   if (!path.length) return 0;
   const hsr = new Set(a.hsr_edges()), len = new Map<number, number>(), info = a.edges_info();
-  for (let i = 0; i < info.length; i += EDGE_INFO_STRIDE) len.set(info[i], info[i + 5]);
+  for (let i = 0; i < info.length; i += EDGE_INFO_STRIDE) len.set(info[i], info[i + EDGE_COL.length]);
   let all = 0, fast = 0;
   for (const p of path) {
     const m = len.get(p >> 1) ?? 0;
@@ -402,7 +402,7 @@ function applyInner(op: EditOp): Applied {
         const nm = a.line_name(info[i]);
         existing.add(nm);
         symbols.add((a.line_symbol(info[i]) || letterOf(nm)).toLowerCase());
-        if (info[i] === op.line) colour = info[i + 1];
+        if (info[i] === op.line) colour = info[i + LINE_COL.colour];
       }
       const from = a.line_name(op.line);
       let name = cloneName(from, existing);
@@ -561,7 +561,7 @@ function applyInner(op: EditOp): Applied {
       let colour = 0;
       if (op.colour === undefined) {
         const info = a.lines_info();
-        for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) if (info[i] === op.line) colour = info[i + 1];
+        for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) if (info[i] === op.line) colour = info[i + LINE_COL.colour];
       }
       const name = op.name ?? a.line_name(op.line), col = op.colour === undefined ? colour : hexInt(op.colour);
       return { r: op.letter === undefined ? a.set_line_look(op.line, name, col) : a.set_line_badge(op.line, name, col, op.letter.trim()) };
@@ -731,7 +731,7 @@ function stepPastedNames(a: TrackApi, pasted: number[]) {
     symbols.add((symbol || letterOf(name)).toLowerCase());
     if (name === nm && symbol === a.line_symbol(id)) continue;
     a.join_edit(true);
-    a.set_line_badge(id, name, info[i + 1], symbol);
+    a.set_line_badge(id, name, info[i + LINE_COL.colour], symbol);
   }
 }
 

@@ -4,7 +4,7 @@
 import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
 import type { ClockEdge, EditOp } from "./protocol";
-import { EDGE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
 import { pieceWord } from "./clockWordPieces";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -38,11 +38,11 @@ function packEdges(edges: FakeEdge[]): Float64Array {
   edges.forEach((e, idx) => {
     const base = idx * EDGE_INFO_STRIDE;
     out[base] = e.id;
-    out[base + 3] = e.tracks;
-    out[base + 4] = e.built ? 1 : 0;
-    out[base + 5] = e.lengthM ?? 1000;
-    out[base + 8] = e.levelMin;
-    out[base + 9] = e.levelMax;
+    out[base + EDGE_COL.tracks] = e.tracks;
+    out[base + EDGE_COL.built] = e.built ? 1 : 0;
+    out[base + EDGE_COL.length] = e.lengthM ?? 1000;
+    out[base + EDGE_COL.levelMin] = e.levelMin;
+    out[base + EDGE_COL.levelMax] = e.levelMax;
   });
   return out;
 }

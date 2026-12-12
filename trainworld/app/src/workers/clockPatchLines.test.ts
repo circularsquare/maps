@@ -3,7 +3,7 @@
 // Run with: npx vite-node src/workers/clockPatchLines.test.ts
 import type { TrackApi } from "../wasm/track/sim";
 import type { ClockLine } from "./protocol";
-import { LINE_INFO_STRIDE } from "./infoRows";
+import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 import { applyLinePatch, movedPaths, NEED_SETTLE } from "./clockPatchLines";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -90,9 +90,9 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
       opts.live.forEach((l, idx) => {
         const base = idx * LINE_INFO_STRIDE;
         out[base] = l.id;
-        out[base + 2] = l.ok ? 1 : 0;
-        out[base + 3] = l.running ? 1 : 0;
-        out[base + 4] = l.broken ? 1 : 0;
+        out[base + LINE_COL.ok] = l.ok ? 1 : 0;
+        out[base + LINE_COL.running] = l.running ? 1 : 0;
+        out[base + LINE_COL.broken] = l.broken ? 1 : 0;
       });
       return out;
     },

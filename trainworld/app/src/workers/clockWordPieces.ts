@@ -7,7 +7,7 @@ import type { Applied } from "./clockEdits";
 import { WHOLE_PIECE, type EdgeLook, type EdgeSpan, type EditOp, type EditWord } from "./protocol";
 import { tracksLook } from "./protocolState";
 import type { Posted } from "./clockWord";
-import { EDGE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
 
 const ALL = 0xffffffff;
 
@@ -23,7 +23,7 @@ const REMOVALS = new Set<EditOp["op"]>(["removePieces", "deleteTracks"]);
 type Row = [number, number, number, number, number];
 function table(info: Float64Array): Map<number, Row> {
   const out = new Map<number, Row>();
-  for (let i = 0; i + EDGE_INFO_STRIDE <= info.length; i += EDGE_INFO_STRIDE) out.set(info[i], [info[i + 3], info[i + 4], info[i + 8], info[i + 9], info[i + 5]]);
+  for (let i = 0; i + EDGE_INFO_STRIDE <= info.length; i += EDGE_INFO_STRIDE) out.set(info[i], [info[i + EDGE_COL.tracks], info[i + EDGE_COL.built], info[i + EDGE_COL.levelMin], info[i + EDGE_COL.levelMax], info[i + EDGE_COL.length]]);
   return out;
 }
 

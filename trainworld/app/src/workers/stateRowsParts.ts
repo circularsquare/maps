@@ -8,6 +8,7 @@ import type { ComplexInputs } from "../game/complexBuilder";
 import { runRowsOf, type RunRows } from "../map/runRows";
 import type { Taken } from "./regions";
 import { sameNumbers } from "../same";
+import { EDGE_COL, LINE_COL, NODE_COL } from "./infoRows";
 
 /** T-4113: stations per region at most (notes/T-4113.md: the curve it was picked from) */
 export const REGION_CAP = 64;
@@ -283,18 +284,18 @@ export function lineOwnOf(a: TrackApi, id: number, w: [Float64Array, Float64Arra
 
 /** why the line at `lines_info` entry `i` is broken, undefined when it is not */
 export function lineIssue(a: TrackApi, li: ArrayLike<number>, i: number): string | undefined {
-  return (li[i + 4] === 1 && (a as TrackApi & { line_issue?: (id: number) => string }).line_issue?.(li[i])) || undefined;
+  return (li[i + LINE_COL.broken] === 1 && (a as TrackApi & { line_issue?: (id: number) => string }).line_issue?.(li[i])) || undefined;
 }
 
 /** a line's row from its `lines_info` entry at `i` and what was read of it (the state read's, and a patch's line new to the page) */
 export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i" | "bus" | "prev" | "fresh">, issue: string | undefined): ClockLine {
   const { id, ok, running, heavy, upkeep, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, shift, tphP, periods, periodsOwn, hours, hoursOwn, rows, busRow } = r;
-  const broken = li[i + 4] === 1;
+  const broken = li[i + LINE_COL.broken] === 1;
   const t3 = (k: number) => [li[i + k], li[i + k + 1], li[i + k + 2]] as [number, number, number];
   return {
     upkeep,
-    id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hexOf(li[i + 1]), ok, running, broken, issue, tph: t3(5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
-    lengthM: li[i + 9], roundTrip: t3(10), trains: t3(13), auto: autoOf(auto), delay: t3(16), dwell: li[i + 19], turnaround: li[i + 20],
+    id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hexOf(li[i + LINE_COL.colour]), ok, running, broken, issue, tph: t3(LINE_COL.tph), cars: li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars], carsSet: li[i + LINE_COL.cars],
+    lengthM: li[i + LINE_COL.length], roundTrip: t3(LINE_COL.roundTrip), trains: t3(LINE_COL.trains), auto: autoOf(auto), delay: t3(LINE_COL.delay), dwell: li[i + LINE_COL.dwell], turnaround: li[i + LINE_COL.turn],
     stops: heavy.stops, path: heavy.path,
     ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
     ...(heavy.runRows ? { runRows: heavy.runRows } : {}),
@@ -475,9 +476,9 @@ export function tracksMoved(was: TrackSets, now: TrackSets, into: Set<number>) {
 /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */
 export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, kind: number, setWay: 0 | 1 | 2 | 3, autoWay: 0 | 1 | 2): ClockEdge {
   const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id), pn = tk.platNext.get(id);
-  return { id, a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3], built: ei[i + 4] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
-    lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
-    bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(pn ? { platNext: pn } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
+  return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
+    lengthM: ei[i + EDGE_COL.length], cost: ei[i + EDGE_COL.cost], vminKmh: ei[i + EDGE_COL.speed], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
+    bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(pn ? { platNext: pn } : {}), levelMin: ei[i + EDGE_COL.levelMin], levelMax: ei[i + EDGE_COL.levelMax] };
 }
 
 /** an edge's own calls: its kind, and on single track its way as set and as worked out */
@@ -490,19 +491,19 @@ export function edgeOwn(a: TrackApi, id: number, tracks: number): { kind: number
 /** whether kept row `r` is what `edgeRow` would make now */
 export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, kind: number, setWay: number, autoWay: number): boolean {
   const id = ei[i], bs = tk.bundles.get(id), pt = tk.planned.get(id);
-  return r.a === ei[i + 1] && r.b === ei[i + 2] && r.tracks === ei[i + 3] && r.built === (ei[i + 4] === 1) && r.off === s.offEdges.has(id) && r.hsr === s.hsrEdges.has(id) && r.kind === kind && r.oneWay === (s.oneWays.get(id) ?? 0)
+  return r.a === ei[i + EDGE_COL.a] && r.b === ei[i + EDGE_COL.b] && r.tracks === ei[i + EDGE_COL.tracks] && r.built === (ei[i + EDGE_COL.built] === 1) && r.off === s.offEdges.has(id) && r.hsr === s.hsrEdges.has(id) && r.kind === kind && r.oneWay === (s.oneWays.get(id) ?? 0)
     && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay
     && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.spread ?? NO_OFFSETS, tk.spread.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
     && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.setSlots ?? NO_OFFSETS, tk.setSlots.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.platNext ?? NO_OFFSETS, tk.platNext.get(id) ?? NO_OFFSETS)
-    && Object.is(r.lengthM, ei[i + 5]) && Object.is(r.cost, ei[i + 6]) && Object.is(r.vminKmh, ei[i + 7]) && r.levelMin === ei[i + 8] && r.levelMax === ei[i + 9];
+    && Object.is(r.lengthM, ei[i + EDGE_COL.length]) && Object.is(r.cost, ei[i + EDGE_COL.cost]) && Object.is(r.vminKmh, ei[i + EDGE_COL.speed]) && r.levelMin === ei[i + EDGE_COL.levelMin] && r.levelMax === ei[i + EDGE_COL.levelMax];
 }
 
 /** a node's own calls (T-2194: a port has no track, so no platform line) */
 export function nodeOwnOf(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<number>, i: number, one: number, changed?: ReadonlyMap<number, readonly [number, number] | null>): NodeOwn {
-  const platform = ni[i + 7];
+  const platform = ni[i + NODE_COL.platform];
   const port = platform > 0 && a.is_port(id);
   const brtStation = platform > 0 && !port && a.is_brt_station(id);
   const kind = a.node_kind(id) >= 2 ? a.node_kind(id) : 0;
@@ -511,33 +512,33 @@ export function nodeOwnOf(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<nu
   // stands inside that piece (an anchor)
   const sp = platform > 0 && !port && !brtStation ? a.station_slot_place(id) : undefined, place = sp?.length ? sp[0] : undefined;
   const placeSlots = sp && sp.length > 2 ? Array.from(sp.subarray(2)) : undefined;
-  const anchor = ni[i + 4] === 0 ? place : undefined, slotsOn = ni[i + 4] === 0 ? undefined : place, anchorM = anchor !== undefined ? sp![1] : undefined;
+  const anchor = ni[i + NODE_COL.ports] === 0 ? place : undefined, slotsOn = ni[i + NODE_COL.ports] === 0 ? undefined : place, anchorM = anchor !== undefined ? sp![1] : undefined;
   const sl = place !== undefined ? a.station_slots(id) : undefined, slots = sl?.length ? Array.from(sl) : undefined;
   const so = place !== undefined ? a.station_slot_offs(id) : undefined, slotOffs = so?.length ? Array.from(so) : undefined;
-  const psl = place !== undefined && ni[i + 8] === 1 ? a.station_planned_slots(id) : undefined, plannedSlots = psl?.length ? Array.from(psl) : undefined;
+  const psl = place !== undefined && ni[i + NODE_COL.built] === 1 ? a.station_planned_slots(id) : undefined, plannedSlots = psl?.length ? Array.from(psl) : undefined;
   const fc = place !== undefined ? a.station_faces(id) : undefined, faces = fc?.length ? Array.from(fc) : undefined;
   const legacy = anchor !== undefined && a.station_legacy(id);
-  const line = platform > 0 && !port ? (changed ? env.platformLineNow?.(a, id, ni[i + 1], ni[i + 2], platform, changed) : env.platformLine?.(a, id, ni[i + 1], ni[i + 2], platform)) : undefined;
+  const line = platform > 0 && !port ? (changed ? env.platformLineNow?.(a, id, ni[i + NODE_COL.x], ni[i + NODE_COL.y], platform, changed) : env.platformLine?.(a, id, ni[i + NODE_COL.x], ni[i + NODE_COL.y], platform)) : undefined;
   return { port, brtStation, kind, oneHeading, anchor, anchorM, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line };
 }
 
 /** a node's row from its `nodes_info` numbers at `ni[i]`, before names are folded (T-4214: the one place a row is made) */
 export function nodeRow(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<number>, i: number, f: NodeFields, o: NodeOwn): ClockNode {
-  const flying = (ni[i + 6] & 1) === 1, crosses = (ni[i + 6] & 2) === 2, geomCrosses = (ni[i + 6] & 16) === 16, unusable = ((ni[i + 6] >> 2) & 3) as 0 | 1 | 2 | 3;
+  const flying = (ni[i + NODE_COL.flags] & 1) === 1, crosses = (ni[i + NODE_COL.flags] & 2) === 2, geomCrosses = (ni[i + NODE_COL.flags] & 16) === 16, unusable = ((ni[i + NODE_COL.flags] >> 2) & 3) as 0 | 1 | 2 | 3;
   const { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep } = f, { port, brtStation, kind, oneHeading, anchor, anchorM, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line } = o;
-  const [lng, lat] = env.lngLat(ni[i + 1], ni[i + 2]);
+  const [lng, lat] = env.lngLat(ni[i + NODE_COL.x], ni[i + NODE_COL.y]);
   const berth = port ? a.port_berth(id) : null;
-  return { id, x: ni[i + 1], y: ni[i + 2], lng, lat, level: ni[i + 3], ports: ni[i + 4], builtPorts: ni[i + 5], flying, ...(crosses ? { crosses: true as const } : {}), ...(geomCrosses ? { geomCrosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + 7], stationBuilt: ni[i + 8] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + 9], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(kind ? { kind } : {}),
+  return { id, x: ni[i + NODE_COL.x], y: ni[i + NODE_COL.y], lng, lat, level: ni[i + NODE_COL.level], ports: ni[i + NODE_COL.ports], builtPorts: ni[i + NODE_COL.builtPorts], flying, ...(crosses ? { crosses: true as const } : {}), ...(geomCrosses ? { geomCrosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + NODE_COL.platform], stationBuilt: ni[i + NODE_COL.built] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + NODE_COL.heading], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(kind ? { kind } : {}),
     ...(one ? { one } : {}), ...(oneHeading !== undefined ? { oneHeading } : {}), ...(onePlatform ? { onePlatform: true as const } : {}), ...(anchor !== undefined ? { anchor, anchorM } : {}), ...(slotsOn !== undefined ? { slotsOn } : {}), ...(placeSlots ? { placeSlots } : {}), ...(slots ? { slots } : {}), ...(slotOffs ? { slotOffs } : {}), ...(plannedSlots ? { plannedSlots } : {}), ...(faces ? { faces } : {}), ...(legacy ? { legacy: true as const } : {}), ...(upgradeUpkeep ? { upgradeUpkeep } : {}),
     ...(berth && berth.length === 2 ? { port: env.lngLat(berth[0], berth[1]) } : {}), ...(brtStation ? { brtStation: true as const } : {}) };
 }
 
 /** whether kept row `r` is what `nodeRow` would make now from these */
 export function nodeSame(r: ClockNode, ni: ArrayLike<number>, i: number, f: NodeFields, o: NodeOwn): boolean {
-  const flags = ni[i + 6];
-  return r.x === ni[i + 1] && r.y === ni[i + 2] && r.level === ni[i + 3] && r.ports === ni[i + 4] && r.builtPorts === ni[i + 5] && r.flying === ((flags & 1) === 1) && !!r.crosses === ((flags & 2) === 2) && !!r.geomCrosses === ((flags & 16) === 16)
-    && (r.unusable ?? 0) === ((flags >> 2) & 3) && r.platform === ni[i + 7] && r.stationBuilt === (ni[i + 8] === 1) && r.stationOff === f.stationOff && r.upgrades === f.upgrades && r.name === f.name && !!r.named === f.named
-    && (r.own ?? "") === f.own && Object.is(r.heading, ni[i + 9]) && r.line === o.line && !!r.port === o.port && !!r.brtStation === o.brtStation && (r.kind ?? 0) === o.kind && (r.one ?? 0) === f.one
+  const flags = ni[i + NODE_COL.flags];
+  return r.x === ni[i + NODE_COL.x] && r.y === ni[i + NODE_COL.y] && r.level === ni[i + NODE_COL.level] && r.ports === ni[i + NODE_COL.ports] && r.builtPorts === ni[i + NODE_COL.builtPorts] && r.flying === ((flags & 1) === 1) && !!r.crosses === ((flags & 2) === 2) && !!r.geomCrosses === ((flags & 16) === 16)
+    && (r.unusable ?? 0) === ((flags >> 2) & 3) && r.platform === ni[i + NODE_COL.platform] && r.stationBuilt === (ni[i + NODE_COL.built] === 1) && r.stationOff === f.stationOff && r.upgrades === f.upgrades && r.name === f.name && !!r.named === f.named
+    && (r.own ?? "") === f.own && Object.is(r.heading, ni[i + NODE_COL.heading]) && r.line === o.line && !!r.port === o.port && !!r.brtStation === o.brtStation && (r.kind ?? 0) === o.kind && (r.one ?? 0) === f.one
     && r.oneHeading === o.oneHeading && r.anchor === o.anchor && r.anchorM === o.anchorM && r.slotsOn === o.slotsOn && sameNumbers(r.placeSlots ?? NO_OFFSETS, o.placeSlots ?? NO_OFFSETS) && sameNumbers(r.slots ?? NO_OFFSETS, o.slots ?? NO_OFFSETS) && sameNumbers(r.slotOffs ?? NO_OFFSETS, o.slotOffs ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, o.plannedSlots ?? NO_OFFSETS) && sameNumbers(r.faces ?? NO_OFFSETS, o.faces ?? NO_OFFSETS) && !!r.legacy === o.legacy && !!r.onePlatform === f.onePlatform && (r.fare ?? 0) === f.fare && (r.upgradeUpkeep ?? 0) === f.upgradeUpkeep;
 }
 

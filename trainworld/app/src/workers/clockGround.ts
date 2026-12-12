@@ -12,7 +12,7 @@ import { scheduleSnapshot } from "./clockDemand";
 import { sendStateOutside, stale } from "./clockFollowUp";
 import { patchOutside } from "./clockPatch";
 import { cs, send, syncFrame } from "./clockState";
-import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import type { WaterDepth } from "./lineProfile";
 
 // ---------------------------------------------------------------- water masks on demand (T-302)
@@ -489,7 +489,7 @@ export function blueprintPolylines(): number[][] {
   const off = new Set(a.off_edges());
   const ei = a.edges_info();
   for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
-    if (ei[i + 4] === 1 || off.has(ei[i])) continue;
+    if (ei[i + EDGE_COL.built] === 1 || off.has(ei[i])) continue;
     const r = a.edge_render(ei[i]);
     const xy: number[] = [];
     for (let k = 0; k + 2 < r.length; k += 3) xy.push(r[k], r[k + 1]);
@@ -734,7 +734,7 @@ async function masksForLoaded() {
   syncFrame();
   const xy: number[] = [];
   const ni = a.nodes_info();
-  for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) xy.push(ni[i + 1], ni[i + 2]);
+  for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) xy.push(ni[i + NODE_COL.x], ni[i + NODE_COL.y]);
   const ei = a.edges_info();
   for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
     const r = a.edge_render(ei[i]);

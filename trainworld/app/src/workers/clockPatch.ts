@@ -15,7 +15,7 @@ import { drawnEdgeNow, planeToLocal, rowEnv, rowsCanGo, stateRows } from "./cloc
 import { railsByPiece } from "./railPolylines";
 import { posted } from "./clockPost";
 import { send } from "./clockState";
-import { EDGE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
 import { movedPaths, NEED_SETTLE } from "./clockPatchLines";
 
 /** past this many records an edit's patch is not sent: the page waits for the network as before (a big Rebuild) */
@@ -113,7 +113,7 @@ export function patchOutside(api: TrackApi, read = false) {
   const moved: number[] = [];
   if (api.peek_touched()[0] !== ALL) {
     const ei = api.edges_info_of(Uint32Array.from(held.keys()));
-    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) if (held.get(ei[i]) !== ei[i + 6]) moved.push(ei[i]);
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) if (held.get(ei[i]) !== ei[i + EDGE_COL.cost]) moved.push(ei[i]);
     if (!moved.length) return;
   }
   const patch = mapPatch(api, moved);

@@ -17,6 +17,7 @@ import { between, lagged, table, type KindOf, type PerHour } from "../game/money
 import { type PackedOutlines } from "../map/coarseOutlines";
 import { NEW_LINE_CARS, START_CLOCK, type GameMode, type DayLedger, type HourLedger, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved, type SaveLineage } from "./saveFile";
 import type { FromClock } from "./protocol";
+import { LINE_COL } from "./infoRows";
 
 /** Run 0 of each line is resampled this often (m) for the renderer's line texture. */
 export const SAMPLE_STEP = 50;
@@ -137,7 +138,7 @@ export const costHour = (run: number[], tl: number, tail: number[][] | undefined
  * period and kind of day as `costHour`'s, `tph` trains an hour likewise, from `lines_info` entry `i`.
  * Per kind of day and period, US$M a day (the period after the day's last taken on the same kind). */
 export function runTail(li: ArrayLike<number>, i: number, run: number[], tph: number[]): number[][] {
-  const lead = Math.min(7200, Math.max(0, (li[i + 11] - 2 * li[i + 20]) / 4));
+  const lead = Math.min(7200, Math.max(0, (li[i + LINE_COL.roundTrip + 1] - 2 * li[i + LINE_COL.turn]) / 4));
   return [0, 1].map((r) => PERIODS.map((p, q) => {
     const next = PERIODS.findIndex((x) => x.from === p.to % 24);
     const nextTph = next >= 0 ? tph[r * NP + next] : 0;

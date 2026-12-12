@@ -17,7 +17,7 @@ import { kept } from "./clockPanic";
 import { moneyPost, postCfg } from "./clockPost";
 import { workedInputs } from "./clockWorked";
 import { copyOf, costHour, cs, dayShift, fareHour, gameNow, heldCharges, holidayData, hourShape, kindOfLine, LEDGER_DAYS, LEDGER_HOURS, ledgerDay, lineCountries, mode, moneyNow, NP, peakC, rideHour, rowOfLine, runTail, send, syncHolidays, TEN } from "./clockState";
-import { LINE_INFO_STRIDE } from "./infoRows";
+import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
 
 export { gameNow, moneyNow };
@@ -165,8 +165,8 @@ function regionLines() {
   const a = cs.api!, li = a.lines_info(), unit = cs.prices.economy / 1e6;
   const costs: { id: number; shift: number; run: number[]; tail: number[][]; rowOf: (day: number) => DayRow; shares: [string, number][] }[] = [];
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-    if (li[i + 3] !== 1) continue;
-    const id = li[i], km = li[i + 9] / 1000, cars = li[i + 21] || li[i + 8];
+    if (li[i + LINE_COL.running] !== 1) continue;
+    const id = li[i], km = li[i + LINE_COL.length] / 1000, cars = li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars];
     const [perTrainKm, perCarKm] = a.line_fast(id) ? [cs.prices.hsRunCostTrainKm, cs.prices.hsRunCostCarKm] : [cs.prices.runCostTrainKm, cs.prices.runCostCarKm];
     const f = a.line_run_factor(id); // T-2669: its countries' prices
     const ways = a.line_one_way(id) ? 1 : 2; // T-2981

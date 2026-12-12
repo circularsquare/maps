@@ -24,7 +24,7 @@ import { platformLineOf, stateRows, termEnds, version } from "./clockMain";
 import { dayEntry, gameNow, hourEntry, moneyNow, regionEntries, shapeHour, todayState } from "./clockMoney";
 import { postCfg } from "./clockPost";
 import { city, cs, frameSpec, heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays } from "./clockState";
-import { LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
 
 let snapVersion = 0;
@@ -330,8 +330,8 @@ const DEMAND_ROW = 7, ROW_IN_BUILDING = 1;
 export const groundK = (y: number) => (cs.frame.kind === "merc" ? mercK(y) : 1);
 export type { StationGeo };
 function stationGeo(a: TrackApi, ni: ArrayLike<number>, i: number): StationGeo {
-  const line = platformLineOf(a, ni[i], ni[i + 1], ni[i + 2], ni[i + 7]);
-  return { id: String(ni[i]), x: ni[i + 1], y: ni[i + 2], heading: ni[i + 9], length: ni[i + 7], ...(line ? { line } : {}) };
+  const line = platformLineOf(a, ni[i], ni[i + NODE_COL.x], ni[i + NODE_COL.y], ni[i + NODE_COL.platform]);
+  return { id: String(ni[i]), x: ni[i + NODE_COL.x], y: ni[i + NODE_COL.y], heading: ni[i + NODE_COL.heading], length: ni[i + NODE_COL.platform], ...(line ? { line } : {}) };
 }
 /** T-2217: the station buildings as the track model lists them; "" for a name nobody gave (T-3750) */
 function buildingsOf(a: TrackApi) {
@@ -518,7 +518,7 @@ export function buildSnapshot(): NetworkSnapshot {
   const islAt = new Map<number, number[]>(), di = a.demand_islands();
   for (let k = 0; k + 2 < di.length; k += 3) { const v = islAt.get(di[k]); if (v) v.push(di[k + 1], di[k + 2]); else islAt.set(di[k], [di[k + 1], di[k + 2]]); }
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-    if (li[i + 3] !== 1) continue; // running lines only
+    if (li[i + LINE_COL.running] !== 1) continue; // running lines only
     const id = li[i];
     const ferry = a.is_ferry(id);
     // T-3892: a boat holds its size's cars' riders, and its fares take its size's multiple
@@ -598,10 +598,10 @@ export function buildSnapshot(): NetworkSnapshot {
       // T-3758: what fare zones read, only while the fares have areas
       ...(cs.fares.zones && a.line_fare_dist(id) ? { fareDist: true } : {}),
       ...passFaresObj,
-      turnaroundS: li[i + 20], cars: bus ? BUSES[a.bus_size(id) as BusSize].cars : ferry ? BOATS[boat].cars : li[i + 21],
+      turnaroundS: li[i + LINE_COL.turn], cars: bus ? BUSES[a.bus_size(id) as BusSize].cars : ferry ? BOATS[boat].cars : li[i + LINE_COL.carsFit],
       ...(bus ? { catches: bus } : {}),
       // T-798: a circle's riders ride on round through its first stop, standing the dwell there
-      ...(a.line_loop(id) === 1 ? { wrapS: Math.max(1, li[i + 19]) } : {}),
+      ...(a.line_loop(id) === 1 ? { wrapS: Math.max(1, li[i + LINE_COL.dwell]) } : {}),
       ...(spanOut ? { span: spanOut } : {}),
       ...(gapsOut ? { gaps: gapsOut } : {}),
       ...(islandsOut ? { islands: islandsOut } : {}),
@@ -865,7 +865,7 @@ export function stationsKey(ni = cs.api!.nodes_info()): string {
   // the heading round, and a few microradians off (it follows the node's first edge end), which
   // moves nothing demand reads: the axis as its doubled angle, to a milliradian
   const axis = (h: number) => `${Math.round(Math.cos(2 * h) * 1e3)};${Math.round(Math.sin(2 * h) * 1e3)}`;
-  for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0 && ni[i + 8] === 1) out.push(ni[i], ni[i + 1], ni[i + 2], ni[i + 3], ni[i + 7], axis(ni[i + 9]));
+  for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0 && ni[i + NODE_COL.built] === 1) out.push(ni[i], ni[i + NODE_COL.x], ni[i + NODE_COL.y], ni[i + NODE_COL.level], ni[i + NODE_COL.platform], axis(ni[i + NODE_COL.heading]));
   // T-3740: and their fare zones, where the fares have areas (the snapshot's only then)
   // T-4083: and the connections from bus stops (their complexes are the snapshot's)
   return `${out.join(",")}|${cs.api!.station_upgrades().join(",")}${cs.fares.zones ? `|${cs.api!.station_fares().join(",")}` : ""}|${cs.api!.keep_connections().join(",")}`;
@@ -888,7 +888,7 @@ export function complexOfNodes(): Uint32Array {
   let cx: Complexes;
   if (whole) {
     const ni = a.nodes_info(), geo: StationGeo[] = [];
-    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0) geo.push(stationGeo(a, ni, i));
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0) geo.push(stationGeo(a, ni, i));
     cx = complexesOf(nodeComplexes, geo);
     nodeRead = -1;
     nodeLive.clear();
@@ -908,14 +908,14 @@ export function complexOfNodes(): Uint32Array {
     // (a touched node the model has no numbers for is gone)
     if (touched.size) {
       const ids = Uint32Array.from(touched), ni = a.nodes_info_of(ids), now = new Map<number, StationGeo>();
-      for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0) now.set(ni[i], stationGeo(a, ni, i));
+      for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0) now.set(ni[i], stationGeo(a, ni, i));
       for (const id of ids) { changes.push([String(id), now.get(id) ?? null]); nodeLive.add(id); }
     }
     cx = rows && !changes.length ? rows : nodeComplexes.patch(changes, c.links, c.kAt, c.frame, c.apart, c.buildings);
   }
   if (postCfg.patchMode === "check" && !whole) {
     const ni = a.nodes_info(), geo: StationGeo[] = [];
-    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0) geo.push(stationGeo(a, ni, i));
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0) geo.push(stationGeo(a, ni, i));
     const d = complexesDiffer(cx, geo, c.links, c.kAt, c.apart, c.buildings);
     if (d) console.error(`T-4300 check: every station's complexes kept from the rows and the edits since differ from a whole build of the model's (${d})`);
   }
