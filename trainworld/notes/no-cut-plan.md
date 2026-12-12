@@ -87,8 +87,10 @@ first, the rest of Europe together.
 ## Order from here
 
 1. Measure (open items 1-2), then her yes on Europe's figures.
-2. One settings change: the reaches, the open-border factor, and the country-by-country switch; the old tools
-   that softened the cut go (the continuous-city list, the near-line fade).
+2. One settings change: the reaches, the open-border factor, and the country-by-country switch. The old tools
+   that softened the cut (the continuous-city list, the near-line fade) stay while any country still has its cut,
+   since they only soften it there (China's, India's and Indonesia's twin cities would otherwise get the full cut at
+   their next solve), and go with the last country's switch (orchestrator's call 12-12, T-6298).
 3. Europe re-solved: Switzerland and Luxembourg first, then the rest of Europe together, then the check against the
    published cross-border counts (T-5549).
 4. The rest of the world, country by country as each is looked at; the US with its state lines.
