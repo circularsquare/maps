@@ -194,7 +194,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6239 [P2] {L:small-fixes} Settings has a Redraw legacy stations button under Game
+- T-6239 [P2] {L:small-fixes} Settings has a Redraw legacy stations button under Game (taking, 2026-12-11, agent t6239)
   - Context: Her 12-11: 'lets actually add a settings button under game thats like redraw legacy stations that just runs it again.' Today the prompt shows once per save, and never on community views (asked flag in the save, ToolNotes.tsx, clockMain.ts). The button runs the same redraw on demand. About 30-45 min. After the beta.
   - Goal: Settings, under Game, has a Redraw legacy stations button that redraws every legacy station in the open game
 - T-6240 [P3] {L:small-fixes} Settings' Auto buttons look the same
@@ -524,9 +524,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
-- T-6088 [P1] {L:map-look} A train standing at a shunt turnback flickers
-  - Context: Anita checks on 8800 that a train standing at a shunt turnback past the last station draws steady on one track (no scene of ours could make a train turn there); if the 20-30 min hold she saw remains, its guard rule becomes its own task. Repeat 12-11 in her Tallinn line 61 (day-112 save, notes/line61-tallinn-diagnosis.md): the long pause and the flickering ghost second train are one cause, trainGuard.ts holdOnSingles (and holdAtConflicts) treating a train's own next trip as an opposing train on a single, so it waits for itself; fix: skip pairs where one trip is the other's next
-  - Goal: A train standing at a turnback draws on one track, steady, for its whole stand
+- T-6088 [P1] {L:map-look} A 1-train line keeps one train at a timetable change (taking, 2026-12-12, agent t6088c)
+  - Context: The probe on her Tallinn save (notes/T-6088.md): the second train is two vehicles in the timetable. At a slot change, sim service.rs hand_over misses the arriving train at a 0 s run-on turn and starts a new one; the old one stands a whole headway. Plan 2 (guard) held. Plan first, Astra.
+  - Goal: On her Tallinn save Line 61 (1 train) shows one train at every hour, through both daily slot changes
 - T-6100 [P3] {L:map-look} Rescale profit map colors up to 1000%
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
@@ -606,25 +606,25 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-6192 [P1] {L:releases} Profile cold load, memory and edit speed before the beta
+- T-6192 [P1] {L:releases} Profile cold load, memory and edit speed before the beta (taking, 2026-12-12, agent benchbeta)
   - Context: Her 12-11: once 0.5's feature tasks are nearly done, a final general profiling pass (cold load, memory, etc.). The release run on all three real saves (perf_bench, edit_bench, Auto cores and a picked count), against the last publish, plus the benches owed from earlier landings (handoff.md 'Owed'). Sonnet bench builder with the core hold; big regressions go to her.
   - Goal: Load time, memory and edit waits on the real saves are known against v0.4.7.2, and nothing got much worse
 - T-6198 [P1] {L:releases} Live v0.4.7.3 with tram stop fixes and a beta button
   - Context: deploy.py's preflight fix is on master; the v0.4.7.3 build itself is being made in tree t5900
   - Goal: A v0.4.7.3 build ready to publish: tram fixes, save isolation, and a Save and try the 0.5 beta button shown once the beta is up
   - Other: notes/beta-release-plan.md
-- T-6237 [P1] {L:releases} 0.4.7.3's beta button warns that the beta is buggy (taking, 2026-12-11, agent t5900)
+- T-6237 [P1] {L:releases} 0.4.7.3's beta button warns that the beta is buggy
   - Context: Her 12-11: the warning goes in the hover of 0.4.7.3's 'Try the 0.5 beta' button. Draft hover: 'The beta will be buggy. Please help by submitting feedback! Saves are kept separate from 0.4.' Tree t5900 plus 12 locales, then rebuild dist, smoke, serve trainworld-hotfix, dry run again. Before the publish.
   - Goal: The 0.4.7.3 Settings button to try the beta carries her warning, in every language
-- T-6241 [P1] {L:releases} The start menu logo's trains move again
-  - Context: 0.4.7.3 (tree t5900) still draws the logo still under reduced motion: port StartLogo.tsx's part there with T-6237's hover, before the publish.
-  - Goal: The logo and every other animation in the game move whatever the player's reduced-motion setting, on 0.4.7.3 and the beta
 - T-6244 [P1] {L:releases} {after:T-6243} Loading a 0.4 save shows its own converting bar (taking, 2026-12-11, agent t6244)
   - Context: Her 12-11: 'maybe we need a separate loading bar also for the like converting save from v0.4.x'. Today the old-save conversion (passing tracks, mending old lines) sits under 'Loading 0%'; the clock worker already counts its steps ('passing tracks one at a time 169 of 559'). Her design 12-11 ~22:30: a pre-loading panel that looks like the loading panel, shows only the conversion with its own bar, then the normal panel as now. Time left may jump (her ok). Plan: 55-70 min after T-6243 lands, so after the beta (her rule: only if within 60 min). The bar empties once between stations and lines (decided from her 'time left jumping is fine').
   - Goal: Opening a 0.4 save shows a converting bar that moves with the real conversion work
 - T-6250 [P1] {L:releases} Panning a big save runs as fast as on live
   - Context: Confirm the fps: her pan on 8800 against live, and the release perf run's fps on the Tokyo pan (master 20.6, live 39.8). Workers can't run fpsdiag.mjs yet.
   - Goal: The diagnosis's Tokyo pan runs within 10% of live's fps on master, with identical train positions
+- T-6258 [P3] {L:releases} The loading card drops its v0.5 beta label
+  - Context: Her 12-12: 'i dont think we need v0.5 beta in the loading card lol ... can just remove it for later.' T-6236 put beta.version on the start menu and the loading card; keep the start menu's. Trivial, after the beta.
+  - Goal: The beta's loading card shows no version label; the start menu keeps v0.5 beta
 - T-5456 [P3] {L:track-simplify} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
   - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
   - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
@@ -648,7 +648,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track
-- T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm
+- T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm (taking, 2026-12-11, agent t6145)
   - Context: Her 1.4 cm Tallinn banner is still unexplained; lead: bridge.rs settle allows 25 cm off the old line on a curved ramp split (paths.rs hold_ramps)
   - Goal: Splitting a curved piece moves no placed rail more than 1 cm
   - Other: notes/quadloop-2026-12-11.md; her save artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save (saved 08:59, after the 08:53 banner: stops already on the bottom pair)
@@ -663,7 +663,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
-- T-6197 [P1] {L:track-rework} Two doubles off a terminal quad station carry on
+- T-6197 [P1] {L:track-rework} Two doubles off a terminal quad station carry on (taking, 2026-12-11, agent t6197)
   - Context: From T-6183's Opus review (finding 7): a second double off a quad whose dead end is a station node (from_node_station, sim wasm/draw.rs) still slides or is refused instead of carrying on as R66 says. Her 12-11: such a quad end 'should be allowed to split into two doubles, or four singles'. Likely the same joins_only_loose_tracks rule. About 30-45 min, Neon.
   - Goal: Extending a terminal quad station into two doubles or four singles carries on, as off a plain quad end
 - T-6233 [P3] {L:track-rework} A single between two tracks runs straight
@@ -678,17 +678,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6243 [P1] {L:track-rework} A big save's old passing tracks load in few edits (taking, 2026-12-11, agent t6243)
+- T-6243 [P1] {L:track-rework} A big save's old passing tracks load in few edits
   - Context: Her 12-11: community save 'A realistic united korea' sat at 0% on 8800 for 5+ min; live gets past it. lay_old_passing (not in v0.4.7.2) fell back to one station at a time: 559 stations at 2-3 s each. Blocks the beta. Needs her save to confirm which batch breaks.
   - Goal: Old passing tracks lay in a number of edits that grows with the breaks, not the stations; her Korea save's passing step takes a fraction of master's 856 s and keeps at least master's 565 stations' passing tracks
   - Other: notes/community-load-stall-diagnosis.md
-- T-6251 [P2] {L:track-rework} Wrong-way turnback moves are drawn joined at a node (taking, 2026-12-11, agent t6251)
-  - Context: Her Shanghai save, node 1943: lines 19 and 20 drawn 4.68 m apart where trains run a double's track the wrong way into a single. These stub-turn moves live in stubs.moves, and reached() in ends.rs reads only the compiled node moves, so no lead is drawn. Fix: one list of every move trains take at a node. notes/T-6211-diagnosis2.md item 3. Unverified lead: ends_seen (net/derive.rs) snapshots only node tables, so a stub-move change may not trigger a line recheck.
-  - Goal: Every move a train takes at a node is drawn joined; her Shanghai save has no I5 break at node 1943
 - T-6252 [P2] {L:track-rework} {after:T-6243} Mending a 0.4 save's old lines on load takes seconds
   - Context: Split from T-6243's plan: on her Korea save the beta's mend of old lines takes 180 s and its reload 39 s on load; live v0.4.7.2 has no mend. Cause not looked at yet: a read-only diagnosis first. notes/T-6243-plan.md.
   - Goal: Her Korea save's old-line mend and reload take a small share of today's 219 s
-- T-6253 [P2] {L:track-rework} {after:T-6243} A 0.4 save's passing tracks lay in one edit
+- T-6253 [P2] {L:track-rework} {after:T-6243} A 0.4 save's passing tracks lay in one edit (taking, 2026-12-12, agent t6253)
   - Context: Split from T-6243's plan: on her Korea save every station keeps its passing tracks one at a time, yet laying many together breaks lines. Leads: the cycle search cap CYCLE_SETTLE_MAX, or one piece cut by two stations in the same edit; T-6243's probe records which. One edit would take about 110 s. Also T-6252's diagnosis: a failing cycle search runs to the 200,000-state cap with no lower bound (net/cycle.rs#Pass::search); a bound there is the shared fix.
   - Goal: Her Korea save's old passing tracks lay in one edit with no line broken
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
@@ -764,6 +761,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
   - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
   - Other: notes/demand-simplification.md
+- T-6257 [P3] {L:code-health} Fortnightly code health review
+  - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
+  - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -775,10 +775,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
-- T-6245 [P2] {L:airports} Okinawa rebuilt with Naha airport
-  - Context: Fix landed: an airport no zone covers goes to its country's nearest zone within 1 km (oka takes Naha, 10.56M boardings 2024, Wikidata). Left: queue job t6245-oka rebuilds Okinawa once the beta's freeze hold lifts; changelog item then.
-  - Goal: Okinawa's pack holds Naha airport's ground trips (about 28,700 outings a day) after its queued rebuild.
-  - Other: notes/T-6245-plan.md; her 12-11: rebuild only Okinawa
 - T-4405 [P3] {L:world-rebuild} {after:the rebuild queue} Japan's small inhabited islands and the Kurils
   - Context: Code landed 12-07: Izu whole and Ogasawara clipped to the inhabited Bonins go into tyo (no new zones, her 12-07). Left: the queued tyo rebuild (job t4405-tyo, delete the old tyo caches listed in notes/T-4405.md first), then one look at japan.py outline tyo.
   - Goal: At the next country adds, every Japanese island with people in the 2020 census mesh (Izu, Ogasawara) and the inhabited Kurils are in packs.

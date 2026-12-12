@@ -98,21 +98,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
   then the Drive restore check (mza's 5 files from gdrive:trainworld-backup/current/freeze/packs, rclone check), then close T-6160's leftovers.
 
 ## Next
-0. **T-6245, airports just off a zone's coast (her 12-11 ~21:50 yes: "fix that airport rule and rebuild just
-   okinawa"):** plan notes/T-6245-plan.md (4790fe663); fix landed d73f3e033 (Naha: 10.56M boardings
-   2024, Wikidata; `world_plan.py airports` now also lists orphans). Queue job t6245-oka RUNNING since 23:10 (her 12-11
-   "would be nice to have builds running" in the dead time; runner cmd
-   artifacts/trainworld/scratch/orchestrator/rebuildq-run-oka-1211.cmd), then t6245-jp-join (Japan's 41, as jp-join).
-   First try 23:07 was refused at once (Japan's packs are not plan rows: built by build_city.py, like jp-b5; the job
-   needs a `rows` list). Only the join freezes (152850 is marked kept now). The build
-   step passed 23:22: Naha 10,559,884 boardings (Wikidata 2024), pack share 0.97, 27,929 outings a day; Okinawa's
-   airports 34,722 a day (was 6,794). At the join's end: check it ended clean and froze. Changelog item at that rebuild's landing (Naha's trips appear). Background:
-   `enrich_airports.airports_in` takes only airports whose OurAirports point the boundary covers. Naha (ROAH, ~21M
-   passengers a year) is 18 m outside oka, so Okinawa's 6,794 outings a day are its nine island airports only. Six
-   more under 1 km: Sint Maarten (sxm), Itanagar (lki), Sibu (sib), Barra (hih), Bokhtar (bkd), Gibraltar (cad,
-   another territory). List: scratchpad airport_gap.py (rerun from notes if lost: every scheduled airport no boundary
-   covers, within 10 km of one). Proposed fix: no zone covers it, nearest within ~1 km takes it; then rebuild those
-   zones (oka with Japan's join, ~2 h) after the beta's freeze hold; the other five wait for their next rebuild.
+0. **T-6245 done** (Okinawa with Naha airport): Japan's join ended clean 00:41, freeze 20261212-003948; oka 34,722
+   airport outings a day (Naha 27,929; was 6,794). Left: one changelog item AFTER the v0.5 beta's publish (23 was
+   deploying 12-12 ~00:40 from next.json; the beta ships 152850, without Naha): `changelog.py add "Naha airport's
+   passengers now travel to and from it in Okinawa" --area <demand area> --task T-6245`.
 0b. **T-6255 done** (c42f90f8c, cca6c1860): `freeze.py keep <stamp> "<why>"` / `--off`; 152850 marked.
 1. **Queue order (her 12-11):** Vietnam done (freeze 20261211-152850); next Europe's T-5548/T-5549 rebuilds
    (notes/T-5548-europe-plan.md: E1 survey targets + E-B border factors now, no cores; E2/E3 on 1 core; her yes; E4
