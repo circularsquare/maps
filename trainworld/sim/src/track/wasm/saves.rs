@@ -125,11 +125,16 @@ impl TrackApi {
         self.load_level = level;
     }
 
+    pub fn set_load_older_update(&mut self, older: bool) {
+        self.load_older = older;
+    }
+
     /// Replace the network with a saved one. False if the bytes are not a save.
     pub fn load(&mut self, bytes: &[u8]) -> bool {
         let _posting = crate::progress::during_load();
         crate::progress::step("decoding the network");
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
+        let older = std::mem::take(&mut self.load_older);
         let (bytes, eras) = split_eras(bytes);
         match save::decode_at(bytes, level) {
             Ok(mut net) => {
@@ -163,7 +168,7 @@ impl TrackApi {
                 self.mend = Default::default();
                 // T-3961: a save from before stations were anchors has its station nodes joined into anchors
                 self.w = TrackWorld::loaded(net, level <= save::OLD_NODE_STATIONS);
-                if self.w.net.saved_placer.is_some_and(|v| v < save::PLACER_VERSION) {
+                if older {
                     self.mend.retries = self.rail_lines().filter(|&l| !self.w.net.line_legacy_ends(l).is_empty()).collect();
                 }
                 self.impact.clear();
@@ -199,13 +204,13 @@ impl TrackApi {
                     link_broken.dedup();
                 }
                 // (before `reroute_against_ways`, so mid-run reversals at headshunts and switchbacks keep their crossovers)
-                let mut beta = vec![];
-                if level > save::OLD_CYCLES && self.w.net.saved_placer.is_none() {
-                    beta.extend(self.rail_lines().filter(|&l| self.w.net.line_broken[l as usize]
-                        && matches!(self.w.net.check_line(l), Err(Issue::NoWayBack { .. }))));
+                let mut retry = vec![];
+                if level > save::OLD_CYCLES && older {
+                    retry.extend(self.rail_lines().filter(|&l| self.w.net.line_broken[l as usize]
+                        && self.no_return(l)));
                 }
-                if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() || !beta.is_empty() {
-                    self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken, &beta);
+                if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() || !retry.is_empty() {
+                    self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken, &retry);
                 }
                 crate::progress::step("line repairs");
                 let was = self.lines_before_repairs();

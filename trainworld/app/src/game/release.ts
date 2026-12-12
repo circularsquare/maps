@@ -24,6 +24,11 @@ export function compareRelease(a: string, b: string): number | null {
   return 0;
 }
 
+export function isOlderRelease(saved: unknown): boolean {
+  const current = runningRelease();
+  return typeof saved !== "string" || (saved !== current && (compareRelease(saved, current) ?? -1) < 0);
+}
+
 const isStamped = (u: { version: string }) => (compareRelease(u.version, FIRST_STAMPED) ?? 0) >= 0;
 
 /** The release a save was made in: the one it records, else (a record from before stamping) the newest release

@@ -899,7 +899,7 @@ fn ltw2_malformed_entries_are_counted_unread_and_truncated_refused() {
 fn with_empty_llt1(bytes: Vec<u8>) -> Vec<u8> {
     let mut w = W(bytes);
     w.0.extend_from_slice(b"LLT1");
-    w.u(PLACER_VERSION);
+    w.u(LLT1_REVISION);
     w.u(0);
     w.0
 }

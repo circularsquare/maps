@@ -1221,8 +1221,6 @@ pub struct Network {
     /// T-5834: per line, plane midpoints of removed auto-laid crossovers (`LineData::xo_drops`).
     pub line_xo_drops: Vec<Vec<[f64; 2]>>,
     pub line_legacy_ends: Vec<Vec<u32>>,
-    /// None distinguishes a beta save that has never had the D6 load repair.
-    pub saved_placer: Option<u64>,
     /// Read cache of the runs' one-way stops (`write_line_views`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
     /// Read cache of the runs' platform picks (`write_line_views`), read by `aimed_platform` and run matching.

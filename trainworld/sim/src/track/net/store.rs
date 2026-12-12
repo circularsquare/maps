@@ -112,7 +112,6 @@ impl Network {
             line_vias: vec![],
             line_xo_drops: vec![],
             line_legacy_ends: vec![],
-            saved_placer: None,
             line_ones: vec![],
             line_plats: vec![],
             load_table: LoadTable::default(),

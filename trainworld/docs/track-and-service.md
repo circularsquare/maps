@@ -437,9 +437,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   then both. A cycle using a legacy turn must have no slow wrong-way turn at either end (R73).
   Trains can leave on another track of the same piece after the usual turnaround. This applies only
   between the two runs at the saved end. Moving the end removes the permission. Stop edits cannot add one.
-  The save records these stations and the crossover placer's version in `LLT1`. A 0.5 beta save without that
-  block gets one repair attempt for lines already stopped with `NoWayBack`. After loading a save from an earlier
-  placer version, the app can retry each affected line for free without adding an undo step.
+  The save records these stations in `LLT1`. On the first load in a newer update, or when the save has no release
+  in its header, lines stopped with `NoWayBack` or `NoLapBack` get one more free repair attempt off the undo history.
+  The same update rule allows another crossover attempt at a legacy turnback.
 - **Crossovers** (`docs/track-rules.md` R13, D1, D2): manual crossovers are ordinary single tracks laid wherever
   they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one
   makes the cycle more than 20 s faster, D1) and as arrival-side scissors for Terminal stations, on the arrival track and its partner (D2).

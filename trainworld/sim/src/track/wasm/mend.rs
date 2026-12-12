@@ -57,36 +57,50 @@ fn pins(d: &LineData) -> Vec<RunStop> {
 }
 
 impl TrackApi {
+    pub(super) fn no_return(&self, l: u32) -> bool {
+        matches!(self.w.net.check_line(l), Err(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }))
+    }
+
     /// Close the load's lenient window, and mend each line that ran under it (including `NoWayBack` lines whose
     /// old save had no stored return and no partner lookup) but closes no cycle now (Option A), plus (`mend_loops`)
     /// any loop whose lap does not close (I1), plus (`link_broken`, T-6111) lines broken by dropping old cross-track
     /// links. The window is closed whatever happens.
-    pub(super) fn mend_old_cycles(&mut self, mend_loops: bool, link_broken: &[u32], beta: &[u32]) {
+    pub(super) fn mend_old_cycles(&mut self, mend_loops: bool, link_broken: &[u32], retry: &[u32]) {
         let net = &mut self.w.net;
         let lenient = std::mem::replace(&mut net.cycle_lenient, false);
         let net = &self.w.net;
-        let no_return = |l: u32| matches!(net.check_line(l), Err(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }));
-        let ran = |l: u32| !net.line_broken[l as usize] || no_return(l);
+        let ran = |l: u32| !net.line_broken[l as usize] || self.no_return(l);
         let open_lap = |l: u32| mend_loops && crate::track::net::stops_closed(net.line_stops(l))
-            && no_return(l) && !self.runs_join(l);
-        let m: Vec<u32> = self.rail_lines().filter(|&l| (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l) || link_broken.contains(&l) || beta.binary_search(&l).is_ok()).collect();
+            && self.no_return(l) && !self.runs_join(l);
+        // Only lines admitted by the old save rules can change direction or count as newly stopped.
+        let mut old = Vec::new();
+        let mut m = Vec::new();
+        for l in self.rail_lines() {
+            let old_rule = (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l) || link_broken.contains(&l);
+            if old_rule {
+                old.push(l);
+            }
+            if old_rule || retry.binary_search(&l).is_ok() {
+                m.push(l);
+            }
+        }
         if m.is_empty() {
             return;
         }
         let fleet = SavedFleet::of(net);
         self.mend.mended = self.mend_cycles(&m, link_broken);
         // Try One way only after the mend has had its chance to save both laps.
-        let rings = self.one_way_old_rings(&m);
+        let rings = self.one_way_old_rings(&old);
         self.mend.mended.extend(rings);
         self.mend.mended.sort_unstable();
         fleet.restore(&mut self.w.net);
         self.reload_as_saved(&m);
         let net = &self.w.net;
         self.mend.stopped_links = link_broken.iter().copied().filter(|&l| net.line_broken[l as usize]).collect();
-        self.mend.stopped = m
+        self.mend.stopped = old
             .iter()
             .copied()
-            .filter(|&l| !link_broken.contains(&l) && beta.binary_search(&l).is_err() && net.line_broken[l as usize])
+            .filter(|&l| !link_broken.contains(&l) && net.line_broken[l as usize])
             .filter_map(|l| Some((l, net.check_line(l).err()?)))
             .collect();
     }

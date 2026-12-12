@@ -1325,7 +1325,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LLT1") {
         r.1 += 4;
-        net.saved_placer = Some(r.u()?);
+        r.u()?;
         for _ in 0..r.u()? {
             let i = r.ux()?;
             let mut ends = Vec::new();

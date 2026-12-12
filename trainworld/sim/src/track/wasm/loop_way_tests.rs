@@ -33,16 +33,27 @@ fn t6332_old_ring_on_one_way_track_loads_one_way() {
     assert_eq!(a.set_train_counts(l, 4, 2, 2), 0, "{}", a.issues());
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
     let bytes = a.save();
-    let load = |level| {
+    let load = |level, older| {
         let mut b = api();
         b.set_load_level(level);
+        b.set_load_older_update(older);
         assert!(b.load(&bytes));
         b
     };
-    let current = load(LEVEL);
+    let current = load(LEVEL, false);
     assert!(!current.line_one_way(l) && current.line_broken(l));
     assert_eq!(current.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
-    let old = load(OLD_CYCLES);
+    let retry = load(LEVEL, true);
+    assert!(!retry.line_one_way(l) && retry.line_broken(l));
+    assert_eq!(retry.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+    assert!(retry.load_stopped().is_empty());
+
+    let overlap = load(crate::track::save::LOOPS_LEVEL - 1, true);
+    assert_eq!(overlap.load_mended(), vec![l]);
+    assert!(overlap.line_one_way(l) && !overlap.line_broken(l));
+    assert!(overlap.load_stopped().is_empty());
+
+    let old = load(OLD_CYCLES, true);
     assert_eq!(old.load_mended(), vec![l]);
     assert!(old.load_stopped().is_empty());
     assert!(old.line_one_way(l) && !old.line_broken(l) && old.w.svc.lines[l as usize].running);

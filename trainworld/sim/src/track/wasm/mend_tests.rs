@@ -118,11 +118,16 @@ fn t6299_mend_rollback_keeps_the_turnback() {
 }
 
 #[test]
-fn t6299_beta_save_stopped_line_tried_once() {
+fn t6353_stopped_line_retried_once_per_update() {
     let (bytes, _) = old_save();
-    let block = bytes.windows(4).rposition(|w| w == b"LLT1").unwrap();
     let mut a = api();
-    assert!(a.load(&bytes[..block]));
+    assert!(a.load(&bytes));
+    assert!(a.line_broken(0));
+    assert!(a.load_mended().is_empty());
+
+    a.set_load_older_update(true);
+    assert!(a.load(&bytes));
+    assert!(a.load_stopped().is_empty());
     assert_eq!(a.load_mended(), [0]);
     assert!(!a.line_broken(0));
     assert_eq!(a.w.net.line_trains[0], Some([4, 2, 0]));
@@ -146,10 +151,9 @@ fn t6299_retry_lays_the_crossover_once_room_is_made() {
 }
 
 fn older_placer_save() -> TrackApi {
-    let mut bytes = rolled_back_save().save();
-    let block = bytes.windows(4).rposition(|w| w == b"LLT1").unwrap();
-    bytes[block + 4] = 0;
+    let bytes = rolled_back_save().save();
     let mut a = api();
+    a.set_load_older_update(true);
     assert!(a.load(&bytes));
     assert!(a.retry_legacy_due());
     a
@@ -576,6 +580,7 @@ pub(crate) fn load_real_at(path: &str, override_level: Option<u32>) -> Option<Tr
 fn load_real_bytes(path: &str, level: u32, bytes: &[u8]) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_load_level(level);
+    a.set_load_older_update(true);
     assert!(a.load(bytes), "{path} loads");
     a
 }

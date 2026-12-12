@@ -58,7 +58,7 @@ use encode::body;
 /// same format, indexed into the return run's stop list.
 /// A trailing `LXD1` block (T-5834), after `LKU1`, gives each rail line's dropped auto-crossover spots (`LineData::xo_drops`):
 /// count, then per line its index, count, and plane midpoints on the 1 mm grid; without it none has any.
-/// `LLT1` after `LXD1` stores the placer revision, line count and each line index with its count of legacy end station ids.
+/// `LLT1` after `LXD1` stores the retired revision, line count and each line index with its count of legacy end station ids.
 /// A trailing `LFC1` block (T-3976), after `LRW1`, gives the platforms' faces (`PlatformAt::On`): count, then per stop node its index,
 /// its count and per platform with a face its track's slot on the anchor's piece and the faces; without it none has any.
 /// A trailing `LHO1` block (T-2895) lists the lines whose stop order the player set by hand (count,
@@ -387,8 +387,8 @@ pub const OLD_STATION_WAYS: u32 = 18;
 /// fixed literal (not `LEVEL - 1`), so later save-level bumps never run the mend again.
 pub const OLD_CYCLES: u32 = 73;
 
-/// Bump when the placer can fit a turn where an earlier version could not.
-pub const PLACER_VERSION: u64 = 1;
+/// Retired placer revision kept for LLT1 byte compatibility. The header now determines retries.
+const LLT1_REVISION: u64 = 1;
 /// T-5668: first save level where a loop's laps must close (I1) and runs-once is read from the stored return;
 /// saves below this level have any loop whose lap does not close mended once, free, on load (`wasm/mend.rs`).
 pub const LOOPS_LEVEL: u32 = 80;
