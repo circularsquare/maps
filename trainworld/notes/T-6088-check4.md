@@ -1,0 +1,20 @@
+VERDICT: simplest
+Every weekend reader outside `settle.rs` already sizes and draws on weekday `svc.lines[l].round_trip`; routing `settle.rs`'s sizing reads through one `TrackWorld::drawn_trip` accessor while `settle_weekend` holds the weekday `Service` in `svc_week` fixes the single fault instead of clamping rates after the fact. (Passing `&Service` to `settle_counts`/`pace_merges`/`reshare_full` would avoid touching [world.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world.rs#L388) and [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L17), but is the same model.)
+
+2. edit time ok
+No new scan or loop; skipping the 1% probe during `settle_weekend` removes one probe per round and lets count lines settle in one step on weekends, with zero change on weekdays or saves without weekend settings.
+
+3. derived state: none
+`svc_week` is the existing weekday `Service` moved out of `self.svc` at [settle.rs:755](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/settle.rs#L755) and moved back at [settle.rs:817](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/settle.rs#L817) with no early return or `?` between them.
+
+4. visible: count lines on shared track whose weekend track is quieter lose the extra weekend departures they were running (and lines on busier weekend track gain up to their set count), while weekdays and saves with no weekend overrides are unchanged; the plan already flags the capacity-rule ack and notes old saves keep saved `LWE1` rates until an edit.
+
+4b. limits: ok
+Step 1's stop rule (`line_tph_rest * svc_rest.round_trip / 3600` within `1e-3` of 1) is a hypothesis check on the save, not a speed or memory threshold; no penalty, rule, or test limit is removed.
+
+5. gaps: two small fixes needed; readers, done command, and pricing otherwise match the code:
+- **Probe block on `full == true`** ([settle.rs:944-961](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/settle.rs#L944-L961)): the plan only names skipping `probe_trips` (`:960`), but `settle_train_counts(true)` ([load.rs:120](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L120), [load.rs:624](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L624), [load.rs:647](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L647)) calls `settle_weekend(true)`, which hits the `if full` branch (`:954-958`: 1.01 bump + full `update_scoped`). Gate the entire probe block (`:944-961`) on `self.svc_week.is_none()` so neither the 1.01 bump nor `update_scoped`/`probe_trips` runs when `svc_week` is held.
+- **Wrong fixture pointer**: `capacity/tests.rs:767` ([capacity/tests.rs:763-779](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity/tests.rs#L763-L779), `following_loss_formula`) only builds dummy `User` structs with no track or lines; use `shinkansen()` (double track with express/local following delay, already imported in [world_tests.rs:44](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world_tests.rs#L44)) or a small single-track pair instead.
+- **Verified**: all 12 `round_trip` reads in [settle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/settle.rs#L366-L1190) match `git grep`; all other non-test readers (`boarding/day.rs`, `service/lattice.rs`, `wasm.rs`, `wasm/schedule.rs`, `wasm/snapshot.rs`, `wasm/service.rs`, `wasm/kept.rs`, `world/history.rs`) already read weekday `svc`; [world_tests.rs:120](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world_tests.rs#L120) and [:169](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world_tests.rs#L169) are the only tests reading `svc_rest.round_trip`; the day-118 save exists at `artifacts/trainworld/scratch/t6088c/fetched/trainsworld-helsinki-day-118.save`; the done command matches [CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L170); no edit pricing/charging is added.
+
+CHECK: PASS WITH FIXES
