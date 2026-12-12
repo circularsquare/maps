@@ -234,6 +234,14 @@ impl Network {
             keys.sort_unstable_by_key(|k| k.0);
             for (key, mut d) in keys {
                 let owes = d.map(|v| v.abs() > 1e-4);
+                // A single needs both offsets in one blend even when the ends were laid separately.
+                if n == 1 {
+                    for r in recs.iter_mut().filter(|r| r.key == key && r.holds(0.0) && r.holds(len)) {
+                        d[0] += r.value(0.0);
+                        d[1] += r.value(len);
+                        r.d = [0, 0];
+                    }
+                }
                 for w in (0..2).filter(|&w| owes[w]) {
                     let s = if w == 0 { 0.0 } else { len };
                     for r in recs.iter_mut().filter(|r| r.key == key && r.holds(s)) {

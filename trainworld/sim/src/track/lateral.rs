@@ -82,7 +82,7 @@ pub fn ease_value(shape: Shape, d: [f64; 2], pos: [f64; 2], rlen: [f64; 2], s: f
 }
 
 /// End ramp lengths `[len_a, len_b]` for end deltas `d` on a piece `len` m long of `n_tracks`: single track uses
-/// `EASE_M` (or the whole piece for an S whose ends lie either side) and 2+ tracks use `TAPER_M`. When both ends ease
+/// `EASE_M` (or the whole piece when both ends ease) and 2+ tracks use `TAPER_M`. When both ends ease
 /// on a 2+ track piece shorter than their sum, both run the whole piece.
 #[inline]
 pub fn taper_lens(n_tracks: usize, d: [f64; 2], len: f64) -> [f64; 2] {
@@ -93,7 +93,7 @@ pub fn taper_lens(n_tracks: usize, d: [f64; 2], len: f64) -> [f64; 2] {
     let base = if n_tracks == 1 { EASE_M } else { TAPER_M };
     let want = [0, 1].map(|k| if has[k] { base } else { 0.0 });
     if has[0] && has[1] {
-        let full = (n_tracks == 1 && d[0] * d[1] < -1e-6) || (n_tracks >= 2 && len < want[0] + want[1]);
+        let full = n_tracks == 1 || (n_tracks >= 2 && len < want[0] + want[1]);
         if full {
             return [len, len];
         }

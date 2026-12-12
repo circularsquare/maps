@@ -554,6 +554,59 @@ fn t5147_t5171_unified_preview_matches_built_track() {
     assert!((pv_ws[wsp0 + 1].abs() - 3.0 * wsk).abs() < 0.05, "wide double track at +-3 m: {}", pv_ws[wsp0 + 1] / wsk);
 }
 
+#[test]
+fn t6233_single_between_tracks_runs_straight() {
+    use crate::track::ends::{EndFrame, LaidEnds};
+    use crate::track::lateral::{taper_lens, Shape, TrackEase};
+
+    for target in [6.0, 2.0] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(2100.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let d = node_near(&a, 1500.0, 0.0);
+        let q = node_near(&a, 2100.0, 0.0);
+        let k = a.w.net.k_at(0.0);
+        a.set_route_join(&[1500.0, 2.0 * k, 2100.0, target * k]);
+        assert_eq!(a.add_route(&ends(at_node(&a, d), at_node(&a, q)), &[], 1, false), 0, "{}", a.issues());
+        a.set_route_join(&[]);
+        let e = single_near(&a, 1500.0, 0.0);
+        let key = a.w.net.edge_recs[e as usize].recs()[0].key;
+        let len = a.w.net.edge_len[e as usize];
+        let check = |net: &Network| {
+            let mut prev = 2.0;
+            for i in 0..=(len / 5.0).ceil() as usize {
+                let s = (i as f64 * 5.0).min(len);
+                let off = net.track_pos_at(e, key, s).1 / k;
+                assert!(off >= 1.999 && off <= target + 0.001 && off >= prev - 1e-9, "target {target}, s={s}, {prev} -> {off}");
+                prev = off;
+            }
+            assert!((prev - target).abs() < 0.001);
+            if target == 6.0 {
+                assert_eq!(net.edge_recs[e as usize].eases().len(), 1);
+            }
+        };
+        check(&a.w.net);
+        if target == 6.0 {
+            let mut data = a.w.net.edge_data(e).unwrap();
+            let delta = [2.0, 0.0];
+            data.tracks.set_eases(vec![TrackEase::from_m(key, delta, [0.0, len], taper_lens(1, delta, len), Shape::of(1))]);
+            a.w.net.set_edge(e, Some(data)).unwrap();
+            a.w.reload();
+            let laid = LaidEnds { ends: vec![e << 1 | 1], ..Default::default() };
+            let changes = a.w.net.end_eases(&laid, EndFrame::Laid);
+            assert_eq!(changes.len(), 1);
+            let (piece, records) = changes.into_iter().next().unwrap();
+            assert_eq!(piece, e);
+            assert_eq!(records.len(), 1);
+            let mut data = a.w.net.edge_data(e).unwrap();
+            data.tracks.set_eases(records);
+            a.w.net.set_edge(e, Some(data)).unwrap();
+            a.w.reload();
+            check(&a.w.net);
+        }
+    }
+}
+
 /// T-5171 (Slice 2): golden-vector contract for shared rail-drawing constants (`draw_params`) and evaluator
 /// (a stored end record as `ends.rs` lays it, `push_at`) matching `network.ts`.
 #[test]
@@ -573,6 +626,7 @@ fn t5171_draw_params_and_golden_vectors() {
     assert!((eased(1, 0.0, 2.0, 0.0, 80.0, 400.0) - 0.0).abs() < 1e-12);
     // 2. Full-S crossover (own = +1.0, end_a = +4.0, end_b = -2.0 -> monotonic S over len = 100 m)
     assert_eq!(taper_lens(1, [3.0, -3.0], 100.0), [100.0, 100.0]);
+    assert!((eased(1, 0.0, 2.0, 6.0, 200.0, 400.0) - 4.0).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 0.0, 100.0) - 4.0).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 25.0, 100.0) - 3.0625).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 50.0, 100.0) - 1.0).abs() < 1e-12);
