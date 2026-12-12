@@ -4,7 +4,8 @@
 // no pairs behind. T-6181, with a hold reach: a 14-degree splay held through a plain joint out to 70 m on both tracks
 // and not past a track's end, a 31-degree one not, and a piece bent out, in and deleted redone as a whole pass would.
 // T-6261: a piece moved beside a long held pair redone as a whole pass would, the pair still held there, and a track's
-// points in a new array of the same values remaking nothing.
+// points in a new array of the same values remaking nothing. T-6275: a moved line's unchanged edges steadied again
+// nowhere, and a piece whose ends alone changed named as changed and steadied as a whole pass would.
 // Run with: npx vite-node src/map/corridors.test.ts
 import { besideSamples, newBesideState, steadyBeside, type Beside } from "./corridors";
 import { makeAnchor, setAnchor } from "./geo";
@@ -76,7 +77,7 @@ check(seeing(out, 52, 51).length > 60, "6: 52 still sees the trunk piece beside 
 const before = new Map(out.edges);
 pts.set(42, Float32Array.from([[600, 40], [700, 60], [2000, 60], [2100, 40]].flatMap(([x, n]) => [x, -(n + 40000), 0])));
 const changes = { edges: [[42]], has: (e: number) => pts.has(e) };
-const inc = steadyBeside(besideSamples(ids, pts, ends, undefined, st, changes), pts, ends, st, changes.edges);
+const inc = steadyBeside(besideSamples(ids, pts, ends, undefined, st, changes), pts, ends, st);
 const fresh = newBesideState(), whole = steadyBeside(besideSamples(ids, pts, ends, undefined, fresh), pts, ends, fresh);
 check(!seeing(inc, 40, 42).length && !seeing(inc, 42, 40).length, "5: the moved piece is no longer held on either track");
 check(inc.remade && inc.remade.includes(40), `5: track 40 is among those remade (${inc.remade})`);
@@ -99,7 +100,7 @@ for (const e of whole.edges.keys()) if (e < 40) check(inc.edges.get(e) === befor
 // 6: the branch deleted: no samples or pairs of it left, and every edge's pairs as a whole pass gives them
 pts.delete(53);
 const gone = { edges: [[53]], has: (e: number) => pts.has(e) };
-const inc2 = steadyBeside(besideSamples(ids, pts, ends, undefined, st, gone), pts, ends, st, gone.edges);
+const inc2 = steadyBeside(besideSamples(ids, pts, ends, undefined, st, gone), pts, ends, st);
 const fresh2 = newBesideState(), whole2 = steadyBeside(besideSamples(ids, pts, ends, undefined, fresh2), pts, ends, fresh2);
 check(!inc2.edges.has(53) && !inc2.pair.has(53), "6: the deleted branch has no samples or pairs left");
 check(pairText(inc2) === pairText(whole2), `6: the pairs after the delete equal a whole pass's\n${pairText(inc2)}\n${pairText(whole2)}`);
@@ -116,7 +117,7 @@ edge(71, 72, 73, 7, [[0, 12], [600, 12], [646.67, 40]]);
 edge(72, 73, 74, 7, [[646.67, 40], [746.67, 100]]);
 const ids7 = [...pts.keys()];
 const SPAN = 70;
-const st7 = newBesideState(), out7 = steadyBeside(besideSamples(ids7, pts, ends, undefined, st7), pts, ends, st7, [], SPAN);
+const st7 = newBesideState(), out7 = steadyBeside(besideSamples(ids7, pts, ends, undefined, st7), pts, ends, st7, SPAN);
 const off7 = newBesideState(), out0 = steadyBeside(besideSamples(ids7, pts, ends, undefined, off7), pts, ends, off7);
 /** the east metres of edge e's samples (case rows 6 and 7 run west to east) */
 const eastOf = (e: number, i: number) => {
@@ -149,8 +150,8 @@ for (const [what, p] of [["bent out", [[712, 40], [790, 80], [952, 100]]], ["ben
   if (p) edge(62, 63, 64, 6, p);
   else pts.delete(62);
   const ch = { edges: [[62]], has: (e: number) => pts.has(e) };
-  const inc9 = steadyBeside(besideSamples(ids7, pts, ends, undefined, st7, ch), pts, ends, st7, ch.edges, SPAN);
-  const fresh9 = newBesideState(), whole9 = steadyBeside(besideSamples(ids7, pts, ends, undefined, fresh9), pts, ends, fresh9, [], SPAN);
+  const inc9 = steadyBeside(besideSamples(ids7, pts, ends, undefined, st7, ch), pts, ends, st7, SPAN);
+  const fresh9 = newBesideState(), whole9 = steadyBeside(besideSamples(ids7, pts, ends, undefined, fresh9), pts, ends, fresh9, SPAN);
   check(inc9.remade !== null, `9, ${what}: the call kept its last state`);
   asWhole(inc9, whole9, `9, ${what}`);
   if (what !== "bent in") continue;
@@ -182,7 +183,7 @@ const east80 = eastIs(80, 2400);
 check(east80.every((i) => seeing(out10, 80, 81).includes(i)), "10: track 80 sees 81 at 25 m by its east end before the edit");
 edge(82, 84, 85, 8, [[2500, -40], [2800, -40]]);
 const ch10 = { edges: [[82]], has: (e: number) => pts.has(e) };
-const inc10 = steadyBeside(besideSamples(ids10, pts, ends, undefined, st10, ch10), pts, ends, st10, ch10.edges);
+const inc10 = steadyBeside(besideSamples(ids10, pts, ends, undefined, st10, ch10), pts, ends, st10);
 const fresh10 = newBesideState(), whole10 = steadyBeside(besideSamples(ids10, pts, ends, undefined, fresh10), pts, ends, fresh10);
 check(inc10.remade !== null, "10: the call kept its last state");
 asWhole(inc10, whole10, "10: after the edit");
@@ -196,9 +197,35 @@ pts.set(80, Float32Array.from(pts.get(80)!));
 const ch11 = { edges: [[80]], has: (e: number) => pts.has(e) };
 const raw11 = besideSamples(ids10, pts, ends, undefined, st10, ch11);
 check(raw11.remade?.length === 0, `11: no raw samples remade (${raw11.remade})`);
-const inc11 = steadyBeside(raw11, pts, ends, st10, ch11.edges);
+const inc11 = steadyBeside(raw11, pts, ends, st10);
 check(inc11.remade?.length === 0, `11: no samples remade (${inc11.remade})`);
 for (const [e, s] of inc11.edges) check(s === before11.get(e), `11: edge ${e} keeps its samples object`);
 const fresh11 = newBesideState(), whole11 = steadyBeside(besideSamples(ids10, pts, ends, undefined, fresh11), pts, ends, fresh11);
 asWhole(inc11, whole11, "11: after the new array");
+
+// ---- T-6275: steadied again only where the raw samples, points or ends changed, not along a moved line's whole path
+// 12: case 7's state, with the reach, given the edges of lines whose paths moved but whose points did not
+const before12 = new Map(st7.steady!.out.edges);
+const ch12 = { edges: [[60, 61, 70, 71, 72]], has: (e: number) => pts.has(e) };
+const raw12 = besideSamples(ids7, pts, ends, undefined, st7, ch12);
+check(raw12.remade?.length === 0, `12: no raw samples remade (${raw12.remade})`);
+const inc12 = steadyBeside(raw12, pts, ends, st7, SPAN);
+check(inc12.remade?.length === 0, `12: no samples remade (${inc12.remade})`);
+for (const [e, s] of inc12.edges) check(s === before12.get(e), `12: edge ${e} keeps its samples object`);
+const fresh12 = newBesideState(), whole12 = steadyBeside(besideSamples(ids7, pts, ends, undefined, fresh12), pts, ends, fresh12, SPAN);
+asWhole(inc12, whole12, "12: after the moved lines");
+// 13: case 7's new piece put back, its far end's node renamed (its ends changed, its points and samples not), then its
+// joint with 61 cut: held, held, then not, each call as a whole pass gives it
+edge(62, 63, 64, 6, [[712, 40], [952, 100]]);
+for (const [what, a, b] of [["put back", 63, 64], ["far end renamed", 63, 98], ["cut", 99, 98]] as [string, number, number][]) {
+  ends.set(62, { a, b });
+  const ch = { edges: [[62]], has: (e: number) => pts.has(e) };
+  const raw13 = besideSamples(ids7, pts, ends, undefined, st7, ch);
+  check(raw13.remade?.includes(62), `13, ${what}: the piece is named as changed (${raw13.remade})`);
+  const inc13 = steadyBeside(raw13, pts, ends, st7, SPAN);
+  const fresh13 = newBesideState(), whole13 = steadyBeside(besideSamples(ids7, pts, ends, undefined, fresh13), pts, ends, fresh13, SPAN);
+  check(inc13.remade !== null, `13, ${what}: the call kept its last state`);
+  asWhole(inc13, whole13, `13, ${what}`);
+  check(!!seeing(inc13, 62, 60).length === (what !== "cut"), `13, ${what}: the new piece is ${what !== "cut" ? "" : "not "}held`);
+}
 console.log(`corridors: ${checked} checks passed`);

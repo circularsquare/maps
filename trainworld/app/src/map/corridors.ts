@@ -42,8 +42,8 @@ export interface Beside {
   /** per edge, per edge beside it anywhere: [its offset averaged over every sample where they are
    * side by side (m, left of the first's a to b), rel, samples] */
   pair: Map<number, Map<number, [number, number, number]>>;
-  /** T-4153: the edges whose samples or pairs the call made again, null when any may differ from the last call's (the
-   * maps are the last call's, changed in place, when it gives a list) */
+  /** T-4153: the edges whose samples, pairs, points or ends may differ from the last call's, null when any may (the maps
+   * are the last call's, changed in place, when it gives a list) */
   remade?: readonly number[] | null;
 }
 
@@ -474,7 +474,9 @@ function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) =
     out.edges.set(f, m.samples);
   }
   for (const f of remade) for (const [g, x] of made.get(f)!.sums) putPair(out, f, g, x);
-  out.remade = touched;
+  // (a fresh edge whose samples came out the same is named too, as its points or ends differ; not in `touched` above,
+  // whose unpairing only `remade`'s pairs put back)
+  out.remade = [...new Set([...touched, ...fresh.keys()])];
   return out;
 }
 
@@ -792,15 +794,15 @@ const KEY_M = 2 ** 21;
  * piece, mirrored onto it. T-6181, with a `reach` (m): a pair held where it parts, from each end of where it is beside,
  * along either track through plain joints while each sample is beside the other track's pieces (not past its end)
  * within `reach` and within 25 degrees of their way, up to HOLD_RUN_M (a pack never spans more than SPAN_M, so the
- * pack's caller holds out to it). Both tracks of a pair come out alike. `changed`: the edges whose points or ends may differ besides those
- * `beside.remade` names; an edge whose result is the same keeps the same samples object.
+ * pack's caller holds out to it). Both tracks of a pair come out alike. Its input is `beside` and the points and ends
+ * of its edges, so an edit's call looks again only where `beside.remade` names; an edge whose result is the same keeps
+ * the same samples object.
  */
-export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, st: BesideState = sharedBeside, changed: readonly Iterable<number>[] = [], reach = 0): Beside {
+export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, st: BesideState = sharedBeside, reach = 0): Beside {
   const raw = beside.edges, old = st.steady, whole = !old || !beside.remade || old.reach !== reach;
   const S: Steady = whole ? { raw: new Map(), ends: new Map(), at: new Map(), own: new Map(), consultedBy: new Map(), fillTo: new Map(), made: new Map(), out: { edges: new Map(), pair: new Map(), remade: null }, reach } : old;
   st.steady = S;
   const C = new Set<number>(whole ? raw.keys() : beside.remade);
-  if (!whole) for (const list of changed) for (const e of list) if (raw.has(e) || S.raw.has(e)) C.add(e);
   if (!C.size) {
     S.out.remade = whole ? null : [];
     return S.out;
