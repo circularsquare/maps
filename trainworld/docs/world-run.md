@@ -355,6 +355,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   join). Batch small fixes in a big country with its next rebuild.
 - **Seamless pairs** (T-2112): every join runs `seams.py` first, so a solve reads the seamless list (zone lines
   through one continuous city, `borders.json`) that the registered packs make now. A failed `seams.py` only warns.
+  The list goes with the cut it softens, as countries switch to no cut (notes/no-cut-plan.md).
   A pair whose factor moved with neither pack in a unit the join solved is named in the report's notes: its
   packs' solves are stale. `join --reseam` runs `seams.py` and solves again every unit holding a registered pack
   of a moved pair or a pack whose record is stale (T-4692, below), with the market step and freeze after (`--ids a,b` names the packs instead: a solve that failed,

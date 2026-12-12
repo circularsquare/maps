@@ -1,8 +1,8 @@
 # The no-cut plan
 
-Plain summary for Anita, one page: the plan of record for taking the commuter cut off. When anything below changes,
-change it here first; the working detail (queue jobs, code) is notes/T-5548-europe-plan.md, the Europe steps in
-notes/europe-rebuild-plan.md, the rule history in DECISIONS.md Demand (12-07, 12-12).
+Plain summary for Anita: the plan of record for taking the commuter cut off, the Europe round (her "Europe
+rebuild plan") included. When anything below changes, change it here first; the working detail (code, settings,
+queue jobs) is notes/T-5548-europe-plan.md, the reasons in DECISIONS.md Demand.
 
 ## The rule (decided)
 
@@ -11,39 +11,49 @@ notes/europe-rebuild-plan.md, the rule history in DECISIONS.md Demand (12-07, 12
 - US state lines count as zone lines: their cut goes too (her 12-12, "lets remove the state boundaries").
 - A solve with a cut is a point of comparison only. A country that misses its census gets another function, never a
   cut under another name (Italy).
-- Instead of the cut, a commute curve (how fast commuting falls off with distance) is fitted, so that a country's trips
-  by distance match its travel survey and its commuters between zones match its census.
+- Instead of the cut, each country has one **commute reach** (her 12-12): the length of its commute curve (how fast
+  commuting falls off with distance), one shape everywhere (pow 1.0, no flat near end). It is set so the country's
+  trips by distance match its travel survey and its commuters between zones its census; about 10 km for a country
+  with neither ("something like a 10km default"). Japan 10 km, Italy 9, the other surveyed European countries 16
+  unless their no-cut solves say otherwise.
+- Fewer commuters where people work from home: every country with a published work-from-home share takes it off its
+  commuters, capped at 20% (her 12-12, T-6307); a country with no figure stays at 0. Taken instead of T-6294's idea
+  of counting only commuters with a fixed workplace.
+- What a reach leaves is left in: Italy keeps about 1.6x its census's commuters between zones, a real province-line
+  effect in the census, with no line factor (her 12-12, "we can leave the 1.6 times in").
 - **A country ships with no cut only after its no-cut solve has been looked at** (her 12-12): against its travel
   survey, each number within 40%, where it has one; otherwise checked for reasonableness against comparable countries
-  (how, still open: item 5 below). The fit board (T-6292) is where it is looked at.
-- Country borders keep a factor: 0.05 by default, 0.07 on Europe's open land borders (her 12-11), 0.08 Mexico-US,
-  0 where a border is closed.
-
-## Done
-
-- Japan: no cut, curve pow 1.0 at 10 km with no flat near end; shipped 12-10.
-- Europe's survey targets and open-border factor (12-11); full rebuilds skipped for Europe, re-solving the existing
-  zones instead (her yes to the Morocco test, 12-11).
-- Europe's curve measured with zones solved alone: pow 1.0 at 16 km, no flat near end (12-12, notes/T-5548.md L).
-- Fit board designed, mockup at http://localhost:8800/twfit/ (12-12, T-6292).
-
-## Open, in the order they get answered
-
-1. **Europe with no cut** (T-6263, running): every surveyed country's trips by distance and census commuters, solved
-   with no cut. These are the figures her yes rests on, not the zones-alone ones.
-2. **One curve for the world?** Japan fits at 10 km, Europe at 16 km, same shape. More countries (India found; the US
-   waits on her download; T-6293) on the fit board to see whether one curve works or its length follows something simple.
-3. **Italy** (T-6294): about 3x its census's commuters between zones with no cut; looking for the real cause.
-4. **The fit board's numbers and when it holds a rebuild** (her asks a-2026-12-12-30, -31).
-5. **Checks for a country with no travel survey** (her yes 12-12): required, its census commuting between zones where
-   the census publishes one, and each fit-board number inside the range of surveyed countries of similar income and
-   density; a warning, a zone sending an implausible share of its workers to one other zone, or an average commute far
-   outside any surveyed country's. Which sources, and how far the ranges reach, is still to settle.
+  (how, still open: item 4 below). The fit board (T-6292) is where it is looked at.
+- Country borders keep a factor: 0.05 by default, 0.07 on Europe's open land borders (her 12-11; it lands with
+  Europe's re-solve), 0.08 Mexico-US, 0 where a border is closed.
 
 **Like for like, always** (her 12-12): every comparison sets the same kind of thing side by side: commutes against
 commutes (a census of workers, India's distance to work), all trips against all trips (a travel survey), people
 against people or trips against trips, and the same day (average or weekday). Where a source can only be matched
 roughly, the fit board says so beside the number.
+
+## Done
+
+- Japan: no cut, reach 10 km; shipped 12-10.
+- Europe's survey targets and open-border factor (12-11); full rebuilds skipped for Europe, re-solving the existing
+  zones instead (her yes to the Morocco test, 12-11).
+- Europe's reach measured with zones solved alone: 16 km (12-12, notes/T-5548.md section L).
+- Fit board designed, mockup at http://localhost:8800/twfit/ (12-12, T-6292).
+- Italy diagnosed (12-12, notes/T-6294.md): its 3.15x the census's commuters between zones is too many commuters
+  (1.27x; the work-from-home share takes some off), too long a reach (about 1.6x; 9 km fixes it) and the
+  province-line effect (about 1.55x, left in).
+
+## Open, in the order they get answered
+
+1. **Europe with no cut** (T-6263, running): every surveyed country's trips by distance and census commuters, solved
+   with no cut. These are the figures her yes rests on, not the zones-alone ones.
+2. **Each country's reach** (T-6293): more countries (India found; the US waits on her download) on the fit board,
+   to compare reaches and see whether the 10 km default follows something simple (income, density).
+3. **The fit board's numbers and when it holds a re-solve** (her asks a-2026-12-12-30, -31).
+4. **Checks for a country with no travel survey** (her yes 12-12): required, its census commuting between zones where
+   the census publishes one, and each fit-board number inside the range of surveyed countries of similar income and
+   density; a warning, a zone sending an implausible share of its workers to one other zone, or an average commute far
+   outside any surveyed country's. Which sources, and how far the ranges reach, is still to settle.
 
 ## How countries switch
 
@@ -52,11 +62,33 @@ country keeps the old cut, and a rebuild of it ships with the old cut (the airpo
 takes no cut at its next re-solve after it is looked at. A re-solve recalculates commuting on the zones already built;
 it is not a rebuild.
 
+## Europe (her "Europe rebuild plan")
+
+What players get once Europe's re-solve ships:
+- Commuting no longer halved at the lines between a country's zones (more trips between the Ruhr cities, across the
+  Randstad, around Milan and Venice, at the edges of London and Paris), with each country's reach from its travel
+  survey: the Netherlands (ODiN 2019), England (NTS 2019), Germany (MiD 2017), France (EMP 2019), Italy (Audimob 2019
+  and its census).
+- Open land borders at 0.07 for commutes and everyday outings (her 12-11, T-6174); Italy-Slovenia stays 0.05.
+- The cross-border hotspots at their published counts, as named rows: Luxembourg (about 229k cross-border workers,
+  about 6k in the game today), Geneva, Basel, Ticino (414k across the Swiss cantons).
+- Fixes that ride along: the 23 held rows rebuilt in the same round (about 20 European airports' staff figures;
+  Munich's airport, Erding, into Munich's zone).
+- Long trips, side by side (her 12-11; the fit her yes of 12-12): T-5960 refits the long-trip pull on all-mode counts
+  and the cross-border long-trip factor (0.5 today; its rule in DECISIONS.md Demand 12-12). If its values are in before Europe's re-solve they ride along, otherwise
+  one market-only pass picks them up later.
+
+Not in it: the one-way cross-border flows (into the Netherlands from Germany and Belgium, from France into Belgium);
+the game keeps them too even, and only named rows like Luxembourg's would fix them; not planned.
+
+Machine time: the re-solve on merged packs takes about 12-15 h on 6 cores (est.); Switzerland and Luxembourg ship
+first, the rest of Europe together.
+
 ## Order from here
 
-1. Measure (open items 1-3), then her yes on the curve(s) and Italy.
-2. One settings change: the fitted curves, the open-border factor, and the country-by-country switch; the old tools
+1. Measure (open items 1-2), then her yes on Europe's figures.
+2. One settings change: the reaches, the open-border factor, and the country-by-country switch; the old tools
    that softened the cut go (the continuous-city list, the near-line fade).
 3. Europe re-solved: Switzerland and Luxembourg first, then the rest of Europe together, then the check against the
-   published cross-border counts.
+   published cross-border counts (T-5549).
 4. The rest of the world, country by country as each is looked at; the US with its state lines.

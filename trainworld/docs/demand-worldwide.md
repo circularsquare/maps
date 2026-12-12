@@ -387,11 +387,12 @@ notes/T-420.md has the tables.
   suburbs, office workers do not, T-465), then MLIT's 2024 telework survey share of the region's
   employed, judged at 2 days in 5, on the rest: Greater Tokyo 0.15 (37.5%), Keihanshin 0.098
   (Kinki's 24.4%), Chukyo 0.078 (19.6%), every other pack 0.067 (16.8% outside the three).
-- **Commutes between packs**: Japan's 45 packs are one joint commute gravity (docs/zones.md 4), each
-  pair across packs on the home pack's curve, cut at 150 km, times 0.4, so the commuters between
-  packs match the 2020 census's between the same prefectures less telework. Prefecture lines
-  inside a pack take no factor, as the curves were fitted. Why it may not carry over: a symmetric
-  crow-flies gravity misses one-way pulls (Shiga into Kyoto and Osaka) and mountain ranges.
+- **Commutes between packs**: Japan's packs are one joint commute gravity (docs/zones.md 4), each
+  pair across packs on the home pack's curve, cut at 150 km, with no cut at the lines between packs
+  (`admin1_default` JP 1.0, Anita 2026-12-09, T-5548; was 0.5). With the curve above the solve sends
+  1.72x the 2020 census's commuters between packs (less telework; notes/T-5548.md J), shipped so.
+  Prefecture lines inside a pack take no factor. Why it may not carry over: a
+  symmetric crow-flies gravity misses one-way pulls (Shiga into Kyoto and Osaka) and mountain ranges.
 - **Schools**: KSJ P29 points (no pupil counts); each 500 m mesh's children 0-14 x 0.9 go to the
   nearest elementary, junior high, compulsory or secondary school. Universities stay tier 0 (where
   no campus has a Wikidata count, as in Fukuoka, the national total is split by campus area).
@@ -464,7 +465,8 @@ notes/T-420.md has the tables.
 - **Border factor.** Cross-state US commutes are multiplied by 0.23 (Washington 0.45), fitted to
   LODES; outside the US the policy is national borders only, weaker inside Schengen (T-181). It
   does not stop NJ to NYC commuting (Hudson to Manhattan stays near the real figure); it removes
-  the excess the plain gravity produced. Anita is unsure state lines matter much in practice.
+  the excess the plain gravity produced. Anita is unsure state lines matter much in practice; the factor goes when
+  the US is re-solved with no cut (her 12-12, notes/no-cut-plan.md).
   Neither the distance curve, water or toll crossings nor a factor between metros explains the
   gap, so in the US the effect is the state line itself, inside metros too (T-171, T-185, T-198).
   Check: for each new country, whether its regional
@@ -1404,12 +1406,14 @@ notes/T-420.md has the tables.
   An optional near-line domestic commute taper (`borders.json` `domestic_taper_km`, 0 off by default until fitted;
   US and `domestic_taper_off` off) smoothly eases domestic pack-line pairs near the boundary via
   `base + (1 - base) * exp(-(d_g + d_h) / L)` and records `taper_km` in each solved pack's `gravity.joint`.
+  The zone-line cut, the continuous-city list, the fade and the US state-line factor go country by country, each
+  country taking one commute reach instead (notes/no-cut-plan.md).
   Why it may not carry over: GHS-POP's 1 km grid and the 1,500 threshold find dense
-  cities cut by county lines but no low-density suburb-to-suburb line; a country whose cities sprawl at lower density relies on the near-line taper once fitted.
+  cities cut by county lines but no low-density suburb-to-suburb line.
   Checked, not fitted, against LODES jobs between packs (notes/T-268.md). Why it may not carry over: where
   commuting crosses national borders freely (Schengen: Basel, Geneva, Luxembourg) 0.05 is far too
-  strong (the long trips' open area, T-809, does not apply to commutes; T-810); a country whose pack lines do not cut commuting as Japan's do would want a lower or
-  higher country value in `admin1_default`. Check: the country's census commuting flows between its zones.
+  strong (the long trips' open area, T-809, does not apply to commutes; T-810; Europe's open land borders take 0.07
+  with Europe's re-solve, her 12-11, T-6174). Check: the country's census commuting flows between its zones.
   **Cross-border job-magnet hubs** (`pipeline/net_commuting.json`, `sim/src/demand/border_slice.rs`,
   `bin/joint_gravity.rs`): where a published cross-border worker count exists (e.g. Luxembourg, Swiss
   cantons, Hong Kong, Macau; Monaco stays inside Nice with no separate pack), a fixed border-commuter

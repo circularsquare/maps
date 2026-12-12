@@ -1,28 +1,3 @@
-VERDICT: simplest
-Fits curves to European travel surveys (E1-E3) and open-border factors (E-B), lands all values once in [borders.json](file:///C:/Users/anita/projects/maps/trainworld/pipeline/borders.json) and country curve configs (E4), dry-tests `zur-ch` and `lum-lu` (E5), then runs one whole-unit rebuild per country folding all 13 overlapping held jobs so no unit is solved twice. Section 7 correctly notes that the only shorter alternatives (merging small countries into shared jobs, or merged-pack solves without res-9 copies) either bend the one-task-per-country rule or require new tooling.
+# T-5548-europe-check
 
-2. edit time ok
-World-data pipeline and offline rebuilds only; no app or sim edit-path code is touched.
-
-3. derived state: none
-Values live once in [borders.json](file:///C:/Users/anita/projects/maps/trainworld/pipeline/borders.json) (`pack_line_default`, `national`, `commute_far_km`), each country's curve config ([build_city.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/build_city.py#L285-L455) / [tier0.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/tier0.py#L1281-L1286)), and [flat_near_km](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/kernel/gravity.rs#L763-L770).
-
-4. visible: as asked
-No-cut domestic commutes, survey-calibrated trip lengths, T-5547 cross-border worker counts, E-B open-border factors, and the folded airport/Munich fixes; all queue jobs stay on `hold` until Anita approves E3's curves, E-B's factors, and the non-surveyed country rule.
-
-4b. limits: ok
-No fixed speed/memory stop rules; no penalties, rules, or test limits are relaxed (value-pinning tests move to the new landed values).
-
-5. gaps: two fixes needed before execution (one will fault `eu-gb`, `eu-fr`, `eu-de` immediately)
-- **Missing `osm_features.py` prep in `eu-gb`, `eu-fr`, `eu-de` hand chains** ([T-5548-europe-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-5548-europe-plan.md#L211-L213)): all three chains run `world_run.py step pack_gate stations <id> --extracts <extract>` right after `build_city.py`. [pack_gate.py](file:///C:/Users/anita/projects/maps/trainworld/checks/pack_gate.py#L336-L338) raises `SystemExit` when `<extract>.stations.fgb` is absent. None of `europe_united-kingdom_england.stations.fgb`, `europe_france_ile-de-france.stations.fgb`, or `europe_germany_brandenburg.stations.fgb` exist in `trainworld/data/raw/osm/`, and `build_city.py` does not build them ([tier0.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/tier0.py#L1342-L1353) skips `osm_features.read` when education caches exist; `lon` uses `gias_schools`; [osm_features.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/osm_features.py#L381) passes `stations=False`). This is the exact failure `jp-b1` hit on 12-09 ([rebuildq.json](file:///C:/Users/anita/projects/maps/trainworld/notes/rebuildq.json#L680-L711)). Fix: prepend `osm_features.py <extract>` to each of those three chains (or add one `eu-prep` job ahead of them).
-- **Unlisted readers of `borders.json["national"]` in E4** ([T-5548-europe-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-5548-europe-plan.md#L88-L96)): because E4 adds E-B's open-border factors to `borders.json["national"]` (unlike [T-5548-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-5548-plan.md#L227)), note and verify all readers beyond `joint_gravity.rs`:
-  - [cross_everyday.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/cross_everyday.rs#L24-L41): scales cross-border everyday outings by the same `national` factor (E-B only mentions commuters).
-  - [market_zones.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/market_zones.py#L754-L758) -> [borderMults.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/borderMults.ts#L42): writes `BORDERS["national"]` into `registry.json` (`market.national.pairs`), which sandbox border multipliers read.
-  - [tier0.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/tier0.py#L1931-L1955): reads `borders.national` for out-of-boundary points during pack builds.
-  - Value-pinning tests: [cross.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/cross.rs#L779-L786) pins both `FR|DE == 0.05` and `pack_line_default == 0.5`; [test_crossunit_borders.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_crossunit_borders.py#L269-L273) pins `FR|DE == 0.05`. Update `FR|DE` in both if E-B moves it.
-- **Verified ok (with minor cleanup)**:
-  - **Folded jobs**: all 13 overlapping European `t4876-*` and `t5571-de-w1/w2` jobs in [rebuildq.json](file:///C:/Users/anita/projects/maps/trainworld/notes/rebuildq.json) are folded, `t4876-mad-es` and `t5571-de-plan` are handled, and `eu-de`'s two-step `rse` build works with `rebuilt_already` ([rebuild.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/rebuild.py#L15-L56)). Minor: also drop the 6 obsolete `t5548-*-dry` jobs ([rebuildq.json](file:///C:/Users/anita/projects/maps/trainworld/notes/rebuildq.json#L7863-L8096)) at E4 alongside `t1193-*`.
-  - **Test small before hours**: E1 tests France first, E-B checks FR-DE near 0.05, E2 tests Netherlands (16 packs) first, E5 dry-solves `zur-ch` and `lum-lu`, and the queue runs `eu-ch` (10) and `eu-lu` (1) before the large countries.
-  - **6-core budget**: `world_cores` is 6 ([rebuildq.json](file:///C:/Users/anita/projects/maps/trainworld/notes/rebuildq.json#L2), [cores.py](file:///C:/Users/anita/projects/maps/cores.py#L36-L38)) under the 10-core shared cap, so E2/E3 (1 core each, non-world) fit beside Vietnam, and the queue jobs omit `cores` with `min: 2` ([rebuildq.py](file:///C:/Users/anita/projects/maps/trainworld/tools/rebuildq.py#L21)).
-
-CHECK: PASS WITH FIXES
+Archived 12-12 (T-6298) to notes/archive/t5500-5999/T-5548-europe-check.md: both its fixes are in notes/T-5548-europe-plan.md.

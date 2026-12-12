@@ -14,10 +14,11 @@ station buildings and T-2278's parking by income). The full rules are in demand.
 - **Commutes.** Homes to jobs, from each country's census where it has commuting flows (New York,
   Tokyo, London...), or from a curve borrowed from the fitted cities where it has none (Lagos).
   Jobs come from official counts where they exist, otherwise from buildings, OSM places and
-  population. Outside the US a job in your own 2 km square counts the same as one in the next
+  population. Outside the US and Japan a job in your own 2 km square counts the same as one in the next
   square: those curves were fitted on whole boroughs and towns, and taken at face value they kept
   two to three times too many people walking to work in their own square (London 18.5% walking
-  against the census's 9.4%). The US curve was fitted block by block and already gets that right.
+  against the census's 9.4%). The US curve was fitted block by block and already gets that right; Japan's was set
+  against its travel survey, near end included.
   Countries built before this take it at their next rebuild or join.
   Every job is filled from homes nearby, but no place's jobs pull workers more than 20
   times harder than usual for its area: where the job estimate puts far more jobs in one desert
@@ -51,7 +52,8 @@ station buildings and T-2278's parking by income). The full rules are in demand.
   trips, but long trips to single spots, so a station at the Met gets riders it would not have.
 - **Between cities.** A world market of longer trips by rail, car and air, plus commuters between
   neighbouring cities. Where two cities meet, commuting across the line is damped to half (0.5;
-  the US keeps its own: none inside a state, 0.23 across one). Errands, visits, school and doctor's trips cross the line
+  the US keeps its own: none inside a state, 0.23 across one; Japan has none since 12-10). That cut is
+  coming off country by country, each country getting one commute reach instead: notes/no-cut-plan.md. Errands, visits, school and doctor's trips cross the line
   as if it were not there: a place right on the Guangzhou - Foshan line gets about a quarter of its
   visitors from the other side. Airport trips cross too: an airport in a county zone outside its
   city (Wuhan's, Istanbul's) takes its passengers from the city, up to the airport's published

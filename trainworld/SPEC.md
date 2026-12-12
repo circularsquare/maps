@@ -122,7 +122,8 @@ line** is counted inside a pack, commute or outing [T-5980].
   T-463] (the Northeast; Japan's 45 packs), solved offline (`joint_gravity`); the cross-pack part
   travels in the regional layer. Each pack carries its own distance curve (US
   d^-0.8 exp(-d / 30 km), T-198) and border factor (US states 0.23, Washington 0.45; a line between
-  two packs of one country elsewhere 0.5, Japan's too, T-1163; abroad, national borders only, T-181).
+  two packs of one country elsewhere 0.5, T-1163, but none in Japan, T-5548; abroad, national borders only, T-181).
+  The cut between a country's own zones is coming off country by country: notes/no-cut-plan.md.
 - **Everyday outings cross zone lines** [T-1163, T-1175]: errands, social, school, university and
   medical are drawn offline over the neighbouring packs' zones too; each zone keeps its own pack's
   share of them (`everyday_kept_<purpose>`, its budget times it) and the rest travel in the regional

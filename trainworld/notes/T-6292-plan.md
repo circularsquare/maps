@@ -45,8 +45,9 @@ Left out on purpose:
 | People in dense areas (1,500+ a km²) | the game's own packs: share of residents in gravity zones (2 km squares) at or over 1,500 a km² | every built country, no fetch |
 | Cars per 1,000 people | Eurostat road_eqs_carhab (cached at `data/raw/t562/`), 2019 | Europe only; Japan and the US need a national register figure (AIRIA, FHWA) added to one cars table |
 
-Her lean is one curve worldwide: the board shows whether the misses line up with a trait (if trips over 10 km run
-short in poorer or denser countries, a length that grows with income would be the simple rule).
+Her 12-12 rule is one commute reach per country, about 10 km where a country has no figures (notes/no-cut-plan.md):
+the board compares the countries' reaches and shows whether the misses line up with a trait (if trips over 10 km run
+short in poorer or denser countries, a reach that grows with income would be the simple default).
 
 ## Mockup figures (12-12, game / real)
 
@@ -97,14 +98,18 @@ Italy 1.66 to 3.15, her open Italy ask).
 A census figure of commuters by distance to work (India's B-28, the US LODES) is a different kind of number; if two
 or more countries bring one, it becomes a fourth plot ("commutes over 10 km").
 
-### When it is read: before a region rebuild ships
+### When it is read: before a re-solve or rebuild ships
 
-- A rebuild that changes demand for a country with fit rows (a curve change, a cut change, a new survey) measures
-  its candidate on the staged packs, after the solve and market, before the freeze: `measure.py <cc> --candidate
-  <stage root>` writes the candidate record.
-- The step exits non-zero, and the rebuild job ends held, when a number that was within 20% of real leaves it, or
-  any ratio moves more than 0.1 further from 1. A held job waits for her look at `twfit` and her yes; a clean one
-  goes on, and the board still shows it.
+The bar (her 12-12, notes/no-cut-plan.md): a country ships with no cut only after its no-cut solve is looked at, each
+number within 40% of its survey; when exactly the board holds a job is her open ask (a-2026-12-12-30, -31). The
+mechanism below is the proposal.
+
+- A re-solve or rebuild that changes demand for a country with fit rows (a reach change, its switch to no cut, a new
+  survey) measures its candidate on the staged packs, after the solve and market, before the freeze: `measure.py <cc>
+  --candidate <stage root>` writes the candidate record.
+- The step exits non-zero, and the job ends held, when a number falls outside 40% of real, or any ratio moves more
+  than 0.1 further from 1. A held job waits for her look at `twfit` and her yes; a clean one goes on, and the board
+  still shows it.
 - After the freeze, the candidate record becomes the shipped one (measure again on the shipped packs, so the board
   never shows a candidate as shipped).
 - Where exactly the step sits in `world_run.py join` is to be read from its join and freeze stages at the first
@@ -120,7 +125,7 @@ or more countries bring one, it becomes a fourth plot ("commutes over 10 km").
 
 Title "Commute fit board"; line "Each country's survey or census figure beside the game's, one number per plot";
 switches "Game: Now, Next rebuild" and "Across: Income, Dense areas, Cars"; key "survey or census", "game",
-"within 20%", "more than 20% off"; plots "Trips a person a day", "Trips over 10 km" (share of all trips),
+"within 40%", "more than 40% off" (her 12-12 bar; the mockup still shows 20%); plots "Trips a person a day", "Trips over 10 km" (share of all trips),
 "Commuters to another zone" (a day per 100 people, between zones of the same country); axis labels "GDP per person
 (PPP, thousand $)", "people in dense areas (1,500+ a km²)", "cars per 1,000 people"; table "game / real",
 "Game, next rebuild", "pending", "game pending", "or more" (Germany's lower bound); seven source notes under the table.

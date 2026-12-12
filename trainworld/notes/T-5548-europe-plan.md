@@ -1,11 +1,17 @@
-# T-5548 / T-5549, Europe's stage: what is done, what is left, the queue jobs
+# T-5548: the no-cut working detail (where the cut lives, the settings change, Europe's steps and queue jobs)
 
-**12-12: the rule and the open questions now live in notes/no-cut-plan.md, which wins where this differs** (section 5's
-"countries with no survey" and Italy questions are superseded there; her 12-12: no region rebuilt with a cut).
+The plan of record is notes/no-cut-plan.md (hers, plain); it wins where this differs, and the rule, the open questions
+and her answers live only there. This file is the agents' detail behind it. The 12-08 worldwide plan this replaced is
+notes/archive/t5500-5999/T-5548-plan.md; what happened for Japan: notes/T-5548.md F-K, Europe's measurements: L.
 
-Read-only plan (helper plan-eu-5548, 2026-12-11, written while t4823-vn runs). Plan of record: notes/T-5548-plan.md
-(sections 3-6, with its 12-08 "Target changed"); what happened for Japan: notes/T-5548.md F-K. Everything below was
-read from the code, git log, the queue and data/built/res9 today, not from the plan's wording. "(est.)" marks estimates.
+**Status 12-12** (T-6298): E1 (T-6173) and E-B (T-6174, 0.07 approved) done 12-11; the Morocco test (T-6177) let
+Europe skip whole-unit rebuilds (her 12-11 "sure": re-solve the existing zones on merged packs, `--merged-solve`); E2
+and E3 done (notes/T-5548.md L: pow 1.0, 16 km, no flat end); the no-cut solves for her yes are T-6263. Her 12-12
+calls change three things below, marked where they apply: each country switches to no cut on its own once looked at
+(not one switch for the world); each country has its own reach (10 km default); no region is rebuilt with a cut.
+
+Sections 1-7 below are the helper's read-only plan (plan-eu-5548, 2026-12-11), read from the code, git log, the queue
+and data/built/res9 that day. "(est.)" marks estimates.
 Scripts and outputs: `%TEMP%\claude\dce1fefcc1d43aef\2e934148-d18c-4657-8c0a-e209e977fd67\scratchpad\plan-eu\`
 (`eu_units.py`/`.json`: European units, members, res-9 copies, queue jobs on their rows; `gen_jobs.py` makes the JSON
 in section 6; `check_jobs.py` runs rebuildq's `problems()` on the live queue plus these jobs in memory: 0 new problems).
@@ -52,18 +58,15 @@ Plainly: **partly coded, nothing of it live in Europe yet, and the border factor
   (T-5539): Luxembourg's 229k from France, Belgium and Germany (the game has about 6k today), Geneva, Basel, Vaud,
   Ticino and the other Swiss cantons' 414k. Plus the rescale and seam fixes. They take effect only when Luxembourg's,
   Switzerland's and their neighbours' units are solved again, which is these rebuilds.
-- **Still to fit**: the factor for open (Schengen) land borders and Ireland-Northern Ireland. T-4053 measured only
-  France-Germany (about right at 0.05) and France-Belgium (about 1.5x short, so about 0.07); Germany-Netherlands,
-  Belgium-Netherlands, Germany-Poland, Austria-Germany, Austria-Slovakia, Denmark-Sweden and the rest are unmeasured.
-  Step E-B (T-6174) below fits it.
+- **Fitted 12-11** (E-B, T-6174, her "ok yeah 0.07 is fine"): 0.07 for every open land border in Europe (Schengen
+  inner land borders, the microstates, Ireland-Northern Ireland), Italy-Slovenia left at 0.05 (notes/T-6174.md).
 - **One pass**: a border factor changes both countries' solves, so the fitted values go into borders.json in the same
   values landing (E4) as no cut and the curves, before the first European job. Then no unit is solved twice.
   Long-trip border rules (`longhaul.json`) are not part of this.
 
 ## 3. What is left, in order (each one run of at most about 90 minutes of agent time, or one queue job)
 
-Vietnam holds the world pool's 6 cores until about 19:30 (est.). E1 and E-B need no cores (web and arithmetic); E2
-and E3 need 1 core each, so all four fit beside Vietnam.
+Steps 1-4 are done (status above); they stay below as the record of how each was done.
 
 1. **E1 (T-6173), survey targets for Europe** [world data, Opus, about 75 min, no cores]. Distance bands from each national
    travel survey into `survey_targets.json` through `survey_targets.py`, in the game's trip (one-way legs, all
@@ -87,18 +90,19 @@ and E3 need 1 core each, so all four fit beside Vietnam.
    flat end), packs alone, as notes/T-5548.md H and J; then one dry no-cut joint solve with the chosen curves for the
    Netherlands and one for Italy (the census side checks, plan section 2 exits 1-4). Done when: a curve per surveyed
    country with its band table (each band within about 20%, 0-2 km looser), or a write-up of what no curve reaches.
-   Results go in notes/T-5548.md as section L. **Then her yes** (section 5).
-5. **E4, the values landing** [world data, with the trainworld orchestrator's OK on `sim/src/demand/cross.rs` and
-   `pipeline/test_crossunit_borders.py`; Opus, about 60 min, Neon review]: borders.json `pack_line_default` 1,
-   `seamless` emptied, E-B's open-border factors, the pinned tests and rule text (plan section 1's table); Europe's
-   curves in one place each, as K did for Japan (`build_city`'s hand configs for par/lon/ber, and the country rule
-   tier0 reads for plan rows), with `kernel::flat_near_km` if a country loses its flat end. Land only after
-   t4823-vn ends and with no join in flight (a join reads the main tree's borders.json). NYC: no change (no US value
-   moves; check with one dry tyo-jp solve that `by_pack` is unchanged, as L1's landing check did).
-   Note: `pack_line_default` 1 also takes the cut off every other country at its next join (Bangladesh's and Peru's
-   included), as the plan of record says. Drop t1193-stale, -dry, -in, -rest and the six t5548-*-dry jobs at this
-   landing (plan section 4; the dry jobs ran by hand in M0).
-   **Other readers of `borders.json["national"]`** (Neon check, notes/T-5548-europe-check.md), to verify when E-B's
+   Results go in notes/T-5548.md as section L. **Then her yes** (no-cut-plan.md; the bar to ship is 40% a number, her
+   12-12, on the fit board, T-6292).
+5. **E4, the settings change** [world data, with the trainworld orchestrator's OK on `sim/src/demand/cross.rs` and
+   `pipeline/test_crossunit_borders.py`; Opus, about 60 min, Neon review]. **Changed 12-12: Europe's countries only.**
+   Each country switches on its own once looked at, so `pack_line_default` stays 0.5 for the countries not yet
+   switched, and each European country takes an `admin1_default` entry of 1.0, as Japan's (a per-country switch that
+   already exists). Plus E-B's open-border pairs in `national`, the pinned tests and the rule text (the table in
+   section 8); each country's reach in one place, as K did for Japan (`build_city`'s hand configs for par/lon/ber, and
+   the country rule tier0 reads for plan rows), with `kernel::flat_near_km` for the countries losing their flat end.
+   Land with no join in flight (a join reads the main tree's borders.json). NYC: no change (no US value moves; check
+   with one dry tyo-jp solve that `by_pack` is unchanged, as L1's landing check did). Drop t1193-stale, -dry, -in, -rest
+   (T-1193 is moot: no country is re-solved with a cut any more) and the six t5548-*-dry jobs (they ran by hand in M0).
+   **Other readers of `borders.json["national"]`** (Neon check, notes/archive/t5500-5999/T-5548-europe-check.md), to verify when E-B's
    factors go in: `sim/src/bin/cross_everyday.rs` scales cross-border everyday outings by the same factor (so E-B moves
    outings too, not only commutes: say so in her figures); `pipeline/market_zones.py` writes the table into
    registry.json (`market.national.pairs`), which the sandbox border multipliers read (`app/src/game/borderMults.ts`);
@@ -108,7 +112,8 @@ and E3 need 1 core each, so all four fit beside Vietnam.
 6. **E5, smallest test of the landed values** [world data, 1-2 cores, about 30 min]: dry joint solves
    (`joint_gravity --dry`, the queue jobs' `--packs`/`--fixed`) of zur-ch and lum-lu: the log's "border slice ...
    placed X/Y" line for every hub, the solve settling under 0.5%, no-cut flows between Swiss packs. Then lift the jobs.
-7. **The queue jobs** (section 6), first eu-ch, then eu-lu, eu-prep, the country builds with no join, and eu-join.
+7. **The queue jobs** (section 6, to be rewritten for the re-solve first), first eu-ch, then eu-lu, eu-prep, the
+   country runs with no join, and eu-join.
 8. **T-5549's check** (section 4), then T-5548's band check on the shipped packs (`trip_bands` again, as E2).
 
 ## 4. T-5549's check at the end
@@ -126,35 +131,19 @@ and E3 need 1 core each, so all four fit beside Vietnam.
 
 ## 5. For her
 
-- **Europe's commute curves** (E3's result, like Japan's B), with each country's band table before and after. Big
-  figure change: the jobs stay on `hold` until she says yes.
-- **Countries with no travel survey** (Spain, Poland, Switzerland, Austria, Belgium and the rest): keep their curves,
-  or take the surveyed countries' new rule too? I'd follow whatever E3 shows: if every surveyed country loses its flat
-  near end for the same reason Japan did, the fault is general and all of Europe should take it now, else each
-  country is rebuilt twice. Needed before the first European job.
-- **Italy**: at no cut it sends 2.6 times the census between its zones. If no curve gets it near, that is hers
-  (her 12-07 rule).
-- **Open-border factor** (E-B): the value and which pairs, with the shift in each country's crossings.
-- **If her answers are not in when Vietnam ends** (about 19:30): may Bangladesh (t3033-bd-w2, about 10 h) run in the
-  gap, so the cores don't sit idle? It touches no European row.
-- Machine time to tell her: about 34 hours of the queue on 6 cores (est.), about a day and a half; about 26-28 h if
-  the speed survey's compile-once and hand-chains-beside changes land first (notes/T-5548-europe-speed.md #3, #4).
-  Switzerland and Luxembourg ship first (about 3 h in); every other country ships together at the end, with the one
-  Europe join (about 8 h), not country by country.
-- **Open alternative, asked separately**: no whole-unit rebuilds at all (joint solves on merged packs, speed survey
-  #1): Europe in about 12-15 h, but it replaces "every European unit built again on today's code". Not in this plan.
-
-What she would see in the game, once Europe's join ships: commuters no longer stop at the lines between a
-country's zones (more trips between the Ruhr cities, across the Randstad, around Milan and Venice, at the edges of
-London and Paris); trip lengths closer to each country's travel survey; tens of thousands more people commuting into
-Luxembourg from France, Belgium and Germany and into Geneva, Basel and Ticino from France and Italy (and none running
-the wrong way); more trips across the easy borders E-B raises; Munich's airport (Erding) inside Munich's zone; the
-airport staff fixes at Milan, Venice, Bristol, Belfast, Katowice, Athens, Stockholm, Prague, Bucharest, Oslo, Split,
-Pristina, Gran Canaria and three Spanish airports.
+Her questions, her answers and what players will see live in notes/no-cut-plan.md (12-12, T-6298); the questions
+this section held on 12-11 are all answered there or listed as open. The airports whose staff figures ride along:
+Milan, Venice, Bristol, Belfast, Katowice, Athens, Stockholm, Prague, Bucharest, Oslo, Split, Pristina, Gran Canaria
+and three Spanish airports.
 
 ## 6. Queue jobs (for the world-data orchestrator to paste)
 
-Shape (orchestrator's call 12-11, speed survey #2 in notes/T-5548-europe-speed.md): eu-ch and eu-lu stay whole jobs
+**Out of date, do not paste as is (T-6298, 12-12).** Written for whole-unit rebuilds before her 12-11 yes to skip them
+(T-6177: re-solve on merged packs, `--merged-solve`, about 12-15 h). Before anything is pasted it needs rewriting for
+that: which rows still build (the held airport rows), every run with `--merged-solve`, and a hold naming Europe's own
+switch (12-12: each country switches on its own), not a worldwide "values landing".
+
+Shape (orchestrator's call 12-11, speed survey #2 in notes/archive/t5500-5999/T-5548-europe-speed.md): eu-ch and eu-lu stay whole jobs
 with their own join (the small test; they ship first). eu-prep builds the station caches the three hand chains need
 (Neon check: `pack_gate stations` exits without `<extract>.stations.fgb`, as jp-b1 did 12-09; none of England's,
 Ile-de-France's or Brandenburg's exist). Every larger country job builds and gates with `--no-join`, and one final
@@ -208,23 +197,43 @@ Edits beside the paste:
   eu-join and eu-prep keep T-5549.
 - Not included: other European units with no held job (Finland, Hungary, Portugal, Ireland, Denmark, Bulgaria,
   Serbia, Bosnia, Slovakia, Albania, the Baltics, Moldova, Belarus, Slovenia, North Macedonia, Montenegro, Ukraine
-  kyi-ua with t3375-kyi): they take the new values at their next rebuild (her 12-07).
+  kyi-ua with t3375-kyi): each switches at its own re-solve once looked at (12-12; was "at their next rebuild").
 - `rebuildq.py check` after pasting. In memory today, with these edits: 0 new problems (the one standing problem,
   t4876-hoc-vn, is Vietnam's).
 
 Hold text for all of them:
 `T-5548 Europe plan (notes/T-5548-europe-plan.md): lift only after the values landing (no cut, Europe's curves, Schengen factors) is committed and t4823-vn has ended`
 
-## 7. The open alternative
+## 7. The alternative, taken 12-11
 
 Speed survey #1, no whole-unit rebuilds (a join that solves merged packs for members with no res-9 copy, plus a
-header step if a curve changes): Europe in about 12-15 h instead of 34, building only the 23 held rows. It trades
-"every European unit built again on today's code" for those hours and moves some cross-pack commutes between
-neighbouring squares; the test is one dry solve of a unit with copies (cas-ma) on res-9 and on merged packs. It goes
-to her separately and is not built into this plan. Folding small countries into shared jobs is dropped: the one
-Europe join saves more and keeps her one-task-per-country rule.
+header step if a curve changes): Europe in about 12-15 h instead of 34, building only the 23 held rows. The Morocco
+test (T-6177) found the merged-pack solve identical to the full one to the person; her 12-11 "sure" took it, so it
+replaces "every European unit built again on today's code". The header step that writes a new reach into each pack
+is the same tool as T-6012's. Folding small countries into shared jobs is dropped: the one Europe join saves more and
+keeps her one-task-per-country rule.
 
 VERDICT: simplest
+
+## 8. Where the cut lives, every country (moved here 12-12 from the archived 12-08 plan, fates updated)
+
+Read 12-08 (T-5548 plan section 1); file names checked 12-12, line numbers left out (they drift). Live values today:
+`pipeline/borders.json` `pack_line_default` 0.5, `admin1_default` US 0.23 and JP 1.0, `domestic_taper_km` 0.
+
+| Piece | Where | Fate (her 12-12 rules) |
+|---|---|---|
+| Zone-line cut 0.5 | `borders.json` `pack_line_default`; read in `sim/src/bin/joint_gravity.rs` and `pipeline/seams.py` | Each country switches with an `admin1_default` entry of 1.0, as Japan's, once looked at; the default goes to 1 (the key stays: `seams.py` indexes it) when no country is left on it |
+| Continuous-city list | `borders.json` `seamless`; `seams.py`, `test_seams.py`, `seam_record.py`, the seams step in `world_run.py`, `joint_gravity.rs` and its tests, `tools/worker_allowlist.py`; queue jobs t1193-* | Moot for a switched country (its lines are 1). Code deleted at cleanup; T-1193 and its jobs closed |
+| Near-line fade | `joint_gravity.rs` (`--taper-km`), `borders.json` `domestic_taper_km`, `domestic_taper_off`; `seam_record.py` | Off (0) since built. Code deleted at cleanup |
+| US state cut across packs | `borders.json` `admin1_default` US 0.23, `joint_gravity.rs` | 1.0 at the US's no-cut re-solve (her 12-12); was to be 0.3 (12-07) |
+| US state cut inside a pack | `build_city.py` `BORDER_FACTOR_US` 0.23 (Washington's own 0.45), used by `usa.py`; applied in `sim/src/demand/pack.rs` and `kernel/gravity.rs` | Set at build, so the US switch needs each pack's gravity re-solved on its own zones (`pack_gravity --keep-zones`, the T-6012 tool) or a rebuild |
+| Value-pinning tests | `sim/src/demand/cross.rs`, `pipeline/test_crossunit_borders.py`, `joint_gravity.rs` tests | Move with each settings change |
+| Each country's reach | Japan: `build_city.DECAY_JP` and `kernel::flat_near_km`; plan rows: the country rule tier0 reads; hand packs: `build_city` configs | One number per country (her 12-12), pow 1.0, no flat near end; about 10 km where a country has no figures |
+| The solver's far end | `joint_gravity.rs` `--far-km`, `borders.json` `commute_far_km` (L1, 12-08) | Unused so far: Japan's and Europe's reaches are set in the pack's own curve |
+| Rule text | `docs/demand-worldwide.md` "Commutes between zones", `docs/demand-kernel.md` 1, `docs/demand-plain.md`, `SPEC.md` 4, `docs/zones.md` 4, `docs/world-run.md` "Seamless pairs", `docs/adding-a-city-by-hand.md`, `docs/code-map.md` | Rewritten as each country switches; the code paths' lines at cleanup |
+
+Untouched: country borders (but Europe's 0.07), `border_pairs.json`, `net_commuting.json`, everyday outings inside a
+country (already 1), long trips, the app.
 
 ## Appendix: the paste (one job per line), then the folds
 

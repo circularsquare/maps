@@ -37,8 +37,9 @@ levels:
    the Ramallah pack 0.2; it also sets those packs' everyday outings and airport trips in
    `demand/cross.rs`), else from `pipeline/borders.json`:
    the pack's own where one pack holds both regions, else the country's `admin1_default` (US 0.23,
-   Japan 0.5), else `pack_line_default` 0.5 (T-584, T-1163), and across a national border
-   `national` for the pair or `national_default`.
+   Japan 1.0: no cut, T-5548), else `pack_line_default` 0.5 (T-584, T-1163), and across a national border
+   `national` for the pair or `national_default`. The cut between a country's own zones is coming off country by
+   country (notes/no-cut-plan.md).
 
    **4 km blocks in thin country** (T-852, `zone_size`). A pack may join an aligned 2x2 block of
    squares (even `gx`, `gy` at its lower-left) into one zone when at least two of its zones of one
