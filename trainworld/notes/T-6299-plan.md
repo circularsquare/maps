@@ -1,3 +1,10 @@
+**Mid-build call (12-12 14:30, orchestrator 13, on the Korea diagnosis artifacts/trainworld/claude-reviews/t6299-diag-korea2.md):**
+(4) The Korea test is wrong, not the code: line 24 has two open ends, 1998 and 2435, and both get legacy ends (2435 has
+no turn at all on today's track). Assert both, and print for each end whether no crossover fit or `keeps_mend` refused
+it. Restore the plan's rule that legacy trials keep only a cycle with no slow wrong-way end turn (`slow_turn_at`, R73,
+plan step 2): the check was taken out of `try_turns` only to make this test pass, on a premise the diagnosis refuted.
+A line that runs on a slow real turn without any legacy permission still keeps it (call 3).
+
 **Mid-build calls (12-12 14:25, orchestrator 11, on the Opus Code-written review artifacts/trainworld/claude-reviews/t6299.md):**
 (1) The retry never clears undo or redo: commit it outside the player's history (not `final_`), as load-time mends do.
 (2) The new LLT1 block raises the save level per the LEVEL rule (`save-levels/T-6299.level`); the plan's "No level

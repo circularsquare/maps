@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 54c8a57c-8a86-4d4c-a70f-9a89ff557db6, name trainworld orchestrator 11, account 1, since 2026-12-12 11:56
-Updated: 2026-12-12 13:45
+Orchestrator: session 13bd4cb0-30e9-44c1-982b-3f269bffc941, name trainworld orchestrator 13, account 1, since 2026-12-12 13:46
+Updated: 2026-12-12 13:46
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
 **Her direction (12-12, DECISIONS.md Track):** beta 0.5.0.1 when more automatic crossover cases work (T-6299, T-6332, T-6323), tonight if ready (her yes to publish). Beta exit conditions (docs/orchestrator.md Scope): no line newly stopped on held community saves; >99% of real world network starts' lines running (T-6330); speed within 20% of 0.4.7; every track tool by tap. Her plan doc: notes/plan-0.5.0.1.md, keep it current. She is out, reachable by remote control: decide what's reversible, don't stall on her.
