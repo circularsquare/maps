@@ -1,0 +1,24 @@
+VERDICT: simplest
+- Zero game code changes: all worker and page timestamps already exist in master (`clock.worker.ts:217,648,709`, `clockState.ts:215-227`, `clockFollowUp.ts:243-265`, `edit_bench.mjs:115-207`).
+- Touches only [edit_bench.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs) and [T-4139.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-4139.md), reusing `serveStatic` ([static-serve.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/static-serve.mjs#L17)), `STOP_WHY` ([edit_bench.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs#L339)), and the click run's CDP firing helper ([edit_bench.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs#L714-L716)), with one `splitOf` owner for both single and burst clicks.
+
+2. edit time ok
+- No game code is changed; bench-only tooling allowed during the freeze.
+
+3. derived state: none
+- All splits and summaries are computed on the fly from `window.__eb.ev` during the bench run.
+
+4. visible: as asked
+- No player-visible changes, strings, or changelog entries.
+
+4b. limits: ok
+- The done stop rule checks structural correctness (32/32 `toggleStop` edits with line path, split sums `n/n`, single stop rows still sampled and diffed against baseline) with no fixed speed or memory threshold; the measuring run compares master against `v0472` back-to-back on the same held cores. No penalty, rule, or test limit is removed.
+
+5. gaps: three `edit_bench.mjs` timing/attribution bugs in the plan's spec need fixing before or during build (readers table, done command, `worker_allowlist.py` forms, `?debug=1` exposing `window.tw` in `--dist` builds via [play.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/lib/play.mjs#L135) and [main.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/main.ts#L1024-L1109), and NYC fixture all check out; no edit pricing/charging touched):
+- **`editsOf` burst state attribution**: the plan puts `rowsIn` as "first `arrive` state with rows after the post" and reuses `editsOf`'s `take`, `netIn`, `netTake`, `net` (`after(i, ...)`, [edit_bench.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs#L224-L229)). In a burst, click 2 posts while click 1 is still in the worker, so click 1's `rows`/`net` states can arrive after click 2's `post` and be misattributed to click 2 (yielding negative `rows out` / "unordered"). Because the worker always sends `applied` (`word`, [clock.worker.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clock.worker.ts#L725)) synchronously before `rowsSoon()`/`:749` and `later()`/`:781`, `rowsIn`, `take`, `netIn`, `netTake`, and `net` must search `after(word >= 0 ? word : i, ...)`.
+- **`finalizeLineCrossovers` noop on Stop editing**: removing 4 middle stops and adding the same 4 back leaves no new blueprint crossovers, so `finalizeLineCrossovers` returns `{ r: 0, noop: true }` ([clockEdits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockEdits.ts#L479-L485)), which sends `applied` (`noNet: true`) and `edited` with no `state`/`net` and no `r.setNetwork` ([clock.worker.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clock.worker.ts#L674-L681)). Timing "Stop editing" only to `built` (network drawn) will yield `null` on a noop; time to `built ?? answer` and note whether it was a noop.
+- **Two `splitOf` overlap/timestamp details**:
+  1. `takeForced()` drains all forced follow-ups *since the last edit* (not clipped to `msg.sent`) and `runFollowUp` runs inside `lappedAsync(msgLap(msg), ...)` ([clockFollowUp.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockFollowUp.ts#L243-L265), [clock.worker.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clock.worker.ts#L214)), so `forced:*` overlaps `behind:*` and can precede `msg.sent`. Itemise `queued` from `behind:*` only (already clipped to `[sent, now]` in [clockState.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockState.ts#L215-L227)) and print `forced:*` alongside as context rather than summing both into `queued`.
+  2. `takeStateNow` calls `this.onState(msg.state)` -> `renderer.setNetwork` synchronously ([clockClient.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockClient.ts#L1013)), and `INSTALL` pushes `take` in `finally` ([edit_bench.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs#L141)), so `ev[netTake].t` is the *end* of `takeStateNow` (existing [edit_bench.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs#L237) `ev[netTake].t + ev[netTake].ms - t0` double-adds `ms`). Telescope `netIn` -> `ev[netTake].t - t0` (network take, which includes `setNetwork`) -> `built` (rAF + `draw`), with `setNetMs` as a sub-note if desired.
+
+CHECK: PASS WITH FIXES
