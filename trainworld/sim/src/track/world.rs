@@ -388,8 +388,7 @@ pub struct TrackWorld {
     svc_rest: Option<Box<Service>>,
     /// Weekend rates use the weekday profiles even while the weekend capacity solve occupies svc.
     svc_week: Option<Box<Service>>,
-    /// T-3521: a load keeps the save's weekend rates as they are (`reload`), to the bit, and the
-    /// weekend service is worked out at the first edit that settles them.
+    /// Keep saved weekend rates until the drawn round trips are ready to check them.
     weekend_as_saved: bool,
     /// T-4249: every edit rebuilds every bus line and way back, as before `lines_touched` took only those it
     /// reached (tests and timings compare with it).

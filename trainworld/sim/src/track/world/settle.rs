@@ -2,6 +2,12 @@ use super::*;
 
 /// Trains off its fleet a settle stops at: a line within it is settled.
 pub(super) const SETTLED: f64 = 0.0001;
+
+// A paired loop splits its trains evenly between directions.
+fn paired_count(n: u32) -> u32 {
+    n + n % 2
+}
+
 /// Most rounds of one settle.
 pub(super) const SETTLE_ROUNDS: usize = 80;
 /// T-3482: trains an hour a round may move a line the edit changed by before its share of full
@@ -86,6 +92,11 @@ pub(super) struct Swing {
 }
 
 impl Swing {
+    fn bounds(runs: f64, auto: bool) -> (f64, f64) {
+        let wide = SWING_SHARE * runs;
+        if auto { (SETTLE_SWING_NEAR, wide.min(SWING_SPARE_MAX)) } else { (SWING_NEAR, wide) }
+    }
+
     /// The round's shortfall `short`, with T-1283's bound `near` and T-4239's `wide` (trains).
     /// The side (0 fleet short, 1 trains to spare) a turn came back to for the `SWING_TURNS`th
     /// time at the size it left, where the wider catch may hold the line.
@@ -724,6 +735,34 @@ impl TrackWorld {
         self.put_back_weekdays(week);
     }
 
+    // Older saves sized weekend rates on a different round trip from the one drawn.
+    pub(crate) fn stale_weekend_lines(&self) -> Vec<u32> {
+        if !self.net.rest_solved { return vec![]; }
+        // A saved cycle can stop outside both swing bounds. End waits are rebuilt on load,
+        // so the same held rate can have a different trip before the first edit.
+        let kept: std::collections::HashSet<_> = self.net.settle_kept_rest.iter()
+            .map(|&(id, lev, rate, _, _)| (id, lev, rate)).collect();
+        (0..self.net.line_count()).filter(|&l| self.settled_line(l)).filter_map(|l| {
+            let counts = self.net.count_fleet(l, WEEKEND)?;
+            let trip = self.drawn_trip(l);
+            let paired = self.svc.lines[l].paired();
+            self.net.slots().any(|lev| {
+                let count = if paired { paired_count(counts[lev]) } else { counts[lev] } as f64;
+                let rate = self.net.line_tph_on(l, WEEKEND, lev);
+                let (near, wide) = Swing::bounds(count, false);
+                rate as f64 * trip[lev] / 3600.0 > count + near.max(wide)
+                    && !kept.contains(&(l as u32, lev, rate.to_bits()))
+            }).then_some(l as u32)
+        }).collect()
+    }
+
+    pub(super) fn settle_weekend_for(&mut self, lines: &[u32]) -> Vec<u32> {
+        let outer = self.settle_scope.replace(self.sharing_closure(lines));
+        let moved = self.settle_weekend(false);
+        self.settle_scope = outer;
+        moved
+    }
+
     /// T-3521: weekends' settle, after the weekdays' (`settle_train_counts`), where some line runs
     /// other trains then: every line runs at once on weekends too, so their rates come from a settle
     /// of their own over the same track (`settle_counts` on the weekend counts and service,
@@ -838,12 +877,10 @@ impl TrackWorld {
         if all.is_empty() { return vec![]; }
         // T-4785: only the lines in scope are stepped, probed, filled and rescheduled; the rest hold still
         let ids: Vec<u32> = all.iter().copied().filter(|&l| self.in_scope(l as usize)).collect();
-        // a loop's trains split evenly between its two directions: an odd count rounds up (T-798)
         for &id in &all {
             if self.svc.lines[id as usize].paired() {
                 if let Some(c) = self.net.line_trains[id as usize].as_mut() {
-                    c.iter_mut().for_each(|x| *x += *x % 2);
-                    self.net.line_x[id as usize].trains.iter_mut().for_each(|x| *x += *x % 2);
+                    c.iter_mut().chain(self.net.line_x[id as usize].trains.iter_mut()).for_each(|x| *x = paired_count(*x));
                 }
             }
         }
@@ -913,8 +950,8 @@ impl TrackWorld {
                     // T-1283's, where `auto_counts` buys it no train the next settle.
                     let sign = if short >= SETTLED { 1 } else if short <= -SETTLED { -1 } else { 0 };
                     let auto = self.net.line_auto[id as usize].is_some();
-                    let near = if auto { SETTLE_SWING_NEAR } else { SWING_NEAR };
-                    let (wide, side) = if auto { ((SWING_SHARE * runs).min(SWING_SPARE_MAX), 1) } else { (SWING_SHARE * runs, 0) };
+                    let (near, wide) = Swing::bounds(runs, auto);
+                    let side = auto as usize;
                     let sw = &mut swings[j][lev];
                     let came = sw.turn(short, near, wide);
                     sw.held &= if side == 0 { short < 0.0 } else { short > 0.0 };

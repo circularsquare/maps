@@ -129,7 +129,10 @@ impl TrackWorld {
         } else {
             self.settle_train_counts(!self.net.rates_from_save);
         }
-        self.weekend_as_saved = false;
+        let stale = if std::mem::take(&mut self.weekend_as_saved) { self.stale_weekend_lines() } else { vec![] };
+        if !stale.is_empty() {
+            self.settle_weekend_for(&stale);
+        }
         step("departures and timetables");
         // T-1925: a network without phases (an older save, a new world) has every line placed once,
         // in id order; a reload for new water keeps them
@@ -142,6 +145,8 @@ impl TrackWorld {
         if !self.net.rest_solved || self.net.line_phase_rest.is_empty() {
             let all: Vec<u32> = (0..self.net.line_count() as u32).collect();
             self.place_weekend(&all);
+        } else if !stale.is_empty() {
+            self.place_weekend(&stale);
         }
         self.retime();
     }
@@ -424,8 +429,8 @@ impl TrackWorld {
     /// T-3542: after an edit split or joined the slots (`Network::refresh_slots`, from `old`): the
     /// slots it split off start from what their periods ran (`Network::seed_slots`), those it joined
     /// go back to as made, and everything is worked out again as a load with saved rates does, the
-    /// rates and pacing taken as they stand and the departures kept. The weekends keep their rates
-    /// until the next edit settles them, as after a load (London's weekends at 70% took 9 s natively).
+    /// rates and pacing taken as they stand and the departures kept. Only stale weekend rates
+    /// trigger a weekend settle here, as on load (London's weekends at 70% took 9 s natively).
     pub(super) fn reslot(&mut self, old: [usize; 5]) {
         self.net.seed_slots(old);
         let settled = self.net.rates_settled;

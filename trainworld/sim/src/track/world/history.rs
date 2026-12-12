@@ -1330,11 +1330,9 @@ impl TrackWorld {
             svc.recomputed.sort_unstable(); svc.recomputed.dedup();
         } else if !t.weekend.is_empty() {
             // T-3521: an edit of weekends alone settles only them, the weekdays left to the bit
-            self.settle_scope = Some(self.sharing_closure(&t.weekend));
             self.settle_edited_rest = a.none_at(&t.weekend, 1);
-            svc.recomputed.extend(self.settle_weekend(false));
+            svc.recomputed.extend(self.settle_weekend_for(&t.weekend));
             self.settle_edited_rest.clear();
-            self.settle_scope = None;
             svc.recomputed.sort_unstable(); svc.recomputed.dedup();
         }
         let mut direct = lines.clone();

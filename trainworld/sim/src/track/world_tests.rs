@@ -73,13 +73,60 @@ mod circle_tests {
     use super::*;
     use crate::track::overtake::tests::{set_passing, shinkansen};
 
-    #[test]
-    fn a_count_line_runs_its_trains_on_weekends() {
+    fn weekend_express() -> (TrackWorld, u32) {
         let (mut w, _, local, express) = shinkansen();
         for (id, count) in [(local, 10), (express, 12)] {
             w.apply(Op::AutoTrains { id, auto: None, trains: Some([count; 3]) }).unwrap();
         }
         w.apply(Op::Weekend { id: local, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
+        (w, express)
+    }
+
+    #[test]
+    fn a_stale_saved_weekend_rate_is_settled_at_load() {
+        use crate::track::save::{decode, encode};
+        let reload = |w: &TrackWorld| TrackWorld::new(decode(&encode(&w.net)).unwrap());
+        let (mut w, express) = weekend_express();
+        let back = reload(&w);
+        assert!(back.svc_rest.is_none());
+        assert!(back.stale_weekend_lines().is_empty());
+        for (saved, loaded) in w.net.line_tph_rest.iter().zip(&back.net.line_tph_rest) {
+            for lev in w.net.slots() {
+                assert_eq!(saved[lev].to_bits(), loaded[lev].to_bits());
+            }
+        }
+        let l = express as usize;
+        for rate in &mut w.net.line_tph_rest[l] { *rate *= 2.0; }
+        assert_eq!(w.stale_weekend_lines(), [express]);
+        let back = reload(&w);
+        back.assert_weekend_fleet(l, back.svc.ref_day_row(l, WEEKEND), 12);
+        assert!(reload(&back).svc_rest.is_none(), "a repaired save settles only once");
+    }
+
+    #[test]
+    fn saved_weekend_holds_and_swings_load_without_a_weekend_settle() {
+        use crate::track::save::{decode, encode};
+        let (mut w, express) = weekend_express();
+        let l = express as usize;
+        let trip = w.svc.lines[l].round_trip;
+        // A cycle stopped outside the swing bounds with a different end wait.
+        let held = (13.0 * 3600.0 / trip[HIGH]) as f32;
+        w.net.line_tph_rest[l][HIGH] = held;
+        w.net.settle_kept_rest.push((express, HIGH, held.to_bits(), (trip[HIGH] + 1.0).to_bits(), 12));
+        w.net.line_tph_rest[l][MEDIUM] = (12.2 * 3600.0 / trip[MEDIUM]) as f32;
+        let back = TrackWorld::new(decode(&encode(&w.net)).unwrap());
+        assert!(back.svc_rest.is_none(), "a valid save leaves the weekend service unbuilt");
+        assert_eq!(back.net.settle_kept_rest, w.net.settle_kept_rest);
+        for lev in w.net.slots() {
+            assert_eq!(back.net.line_tph_rest[l][lev].to_bits(), w.net.line_tph_rest[l][lev].to_bits());
+        }
+        w.net.line_tph_rest[l][HIGH] *= 2.0;
+        assert_eq!(w.stale_weekend_lines(), [express], "a hold covers only its saved rate");
+    }
+
+    #[test]
+    fn a_count_line_runs_its_trains_on_weekends() {
+        let (w, express) = weekend_express();
         let l = express as usize;
         let week = &w.svc.lines[l];
         let rest = &w.service_for(true).lines[l];

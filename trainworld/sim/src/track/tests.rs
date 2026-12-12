@@ -2265,6 +2265,15 @@ fn a_loops_odd_weekend_count_runs_even() {
     set_weekend(&mut w, id, 100, Some([5, 3, 0]));
     assert_eq!(w.net.line_weekend[id as usize].counts, Some([6, 4, 0]));
     assert!(w.net.rest_solved);
+
+    set_counts(&mut w, id, [10; 3]);
+    set_weekend(&mut w, id, 50, None);
+    let l = id as usize;
+    assert!(w.net.line_tph_rest[l][HIGH] as f64 * w.svc.lines[l].round_trip[HIGH] / 3600.0 > 5.0);
+    assert!(w.stale_weekend_lines().is_empty());
+    let back = TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&w.net)).unwrap());
+    assert!(back.stale_weekend_lines().is_empty());
+    assert_eq!(back.net.line_tph_rest[l], w.net.line_tph_rest[l]);
 }
 
 /// A weekend count leaves the weekdays as they ran for every line on the track, not only its own:

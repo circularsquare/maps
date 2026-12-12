@@ -1926,8 +1926,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`line_tph_rest`), over the weekdays' service's occupancies (`Capacity::line_limits_at`); the weekdays' limit where no line
   runs other trains on weekends. The fleet a line needs is its most trains on
   either kind of day (`cars_needed`); running cost is per kind of day (`running_cost` 3-5). Saved
-  in a trailing `LWE1` block (save level 21) with the weekend rates to the bit; a save without it
-  runs every line's weekends at 100%. New rail lines start at 0 / 0 / 0 and each level is
+  in a trailing `LWE1` block (save level 21). A load keeps the exact saved weekend rates unless a
+  count line needs more trains than its weekend fleet on the drawn round trip by more than the
+  settle's swing bounds. A saved hold matching the line, slot and exact rate stays valid even
+  outside those bounds, since rebuilding end waits can change the trip. A stale line and those
+  sharing its track settle their weekends again. Without the block every line
+  runs weekends at 100%. New rail lines start at 0 / 0 / 0 and each level is
   set on its own, so a line given trains at high alone stops at 20:00 (T-2123; the tutorial's last
   steps ask for trains at every level); bus lines start with buses at every level; zero means no new departures. The panel shows the integer allocation and resulting headway.
   Frequency is derived from the capacity-adjusted round trip, with a bounded solve on edits (at

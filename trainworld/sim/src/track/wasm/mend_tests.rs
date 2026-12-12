@@ -1542,6 +1542,10 @@ fn day118_tram() -> TrackApi {
 #[ignore]
 fn t6088_her_day118_one_tram_drawn() {
     let mut a = day118_tram();
+    let stale = a.w.stale_weekend_lines();
+    eprintln!("after load: stale {stale:?}, line 67 weekend rates {:?}", a.w.net.line_tph_rest[67]);
+    assert!(stale.is_empty());
+    a.w.assert_weekend_fleet(67, 118, 1);
     let loaded = a.w.check_drawn_fleet(67, 117, 2, false);
     for share in [105, 100] {
         assert_eq!(a.set_line_weekend_share(67, share), 0, "{}", a.issues());
