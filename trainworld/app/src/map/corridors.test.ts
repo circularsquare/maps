@@ -3,6 +3,8 @@
 // both tracks as a whole pass would; a branch's graze with the track beside its trunk dropped, and its delete leaving
 // no pairs behind. T-6181, with a hold reach: a 14-degree splay held through a plain joint out to 70 m on both tracks
 // and not past a track's end, a 31-degree one not, and a piece bent out, in and deleted redone as a whole pass would.
+// T-6261: a piece moved beside a long held pair redone as a whole pass would, the pair still held there, and a track's
+// points in a new array of the same values remaking nothing.
 // Run with: npx vite-node src/map/corridors.test.ts
 import { besideSamples, newBesideState, steadyBeside, type Beside } from "./corridors";
 import { makeAnchor, setAnchor } from "./geo";
@@ -157,4 +159,46 @@ for (const [what, p] of [["bent out", [[712, 40], [790, 80], [952, 100]]], ["ben
   const past = seeing(inc9, 60, 62).filter((i) => eastOf(60, i) > 952 + 25);
   check(!past.length, `9, bent in: track 60 sees nothing past the piece's end (samples ${past})`);
 }
+
+// ---- T-6261: an edit re-records only the samples near what changed, and an unchanged edge in a new array is unchanged
+// 10: track 81 25 m north of track 80 for 3 km but 15 m for 300 m near the west end (so held all along); piece 82 10 m
+// south of 80 near the east end, moved to 40 m south; piece 83 25 m south of 80 around it, never within 20 m of 80 (so
+// dropped by the hold there)
+edge(80, 80, 81, 8, [[0, 0], [3000, 0]]);
+edge(81, 82, 83, 8, [[0, 25], [200, 25], [250, 15], [550, 15], [600, 25], [3000, 25]]);
+edge(82, 84, 85, 8, [[2500, -10], [2800, -10]]);
+edge(83, 86, 87, 8, [[2300, -25], [2900, -25]]);
+const ids10 = [...pts.keys()];
+const st10 = newBesideState();
+const out10 = steadyBeside(besideSamples(ids10, pts, ends, undefined, st10), pts, ends, st10);
+const before10 = new Map(out10.edges);
+/** the samples of edge e east of `x` m */
+const eastIs = (e: number, x: number) => {
+  const p = pts.get(e)!, n = out10.edges.get(e)!.n, x0 = p[0], x1 = p[p.length - 3], v: number[] = [];
+  for (let i = 0; i < n; i++) if (x0 + ((i + 0.5) / n) * (x1 - x0) > x) v.push(i);
+  return v;
+};
+const east80 = eastIs(80, 2400);
+check(east80.every((i) => seeing(out10, 80, 81).includes(i)), "10: track 80 sees 81 at 25 m by its east end before the edit");
+edge(82, 84, 85, 8, [[2500, -40], [2800, -40]]);
+const ch10 = { edges: [[82]], has: (e: number) => pts.has(e) };
+const inc10 = steadyBeside(besideSamples(ids10, pts, ends, undefined, st10, ch10), pts, ends, st10, ch10.edges);
+const fresh10 = newBesideState(), whole10 = steadyBeside(besideSamples(ids10, pts, ends, undefined, fresh10), pts, ends, fresh10);
+check(inc10.remade !== null, "10: the call kept its last state");
+asWhole(inc10, whole10, "10: after the edit");
+check(east80.every((i) => seeing(inc10, 80, 81).includes(i)), `10: track 80 still sees 81 at 25 m by the moved piece (${seeing(inc10, 80, 81).filter((i) => east80.includes(i)).length} of ${east80.length})`);
+check(!seeing(inc10, 80, 82).length, "10: track 80 no longer sees the moved piece");
+for (const e of whole10.edges.keys()) if (e < 80) check(inc10.edges.get(e) === before10.get(e), `10: edge ${e}, of another case, keeps its samples object`);
+
+// 11: track 80's points in a new array of the same values
+const before11 = new Map(inc10.edges);
+pts.set(80, Float32Array.from(pts.get(80)!));
+const ch11 = { edges: [[80]], has: (e: number) => pts.has(e) };
+const raw11 = besideSamples(ids10, pts, ends, undefined, st10, ch11);
+check(raw11.remade?.length === 0, `11: no raw samples remade (${raw11.remade})`);
+const inc11 = steadyBeside(raw11, pts, ends, st10, ch11.edges);
+check(inc11.remade?.length === 0, `11: no samples remade (${inc11.remade})`);
+for (const [e, s] of inc11.edges) check(s === before11.get(e), `11: edge ${e} keeps its samples object`);
+const fresh11 = newBesideState(), whole11 = steadyBeside(besideSamples(ids10, pts, ends, undefined, fresh11), pts, ends, fresh11);
+asWhole(inc11, whole11, "11: after the new array");
 console.log(`corridors: ${checked} checks passed`);

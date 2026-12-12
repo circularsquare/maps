@@ -66,19 +66,24 @@ interface Prep {
 /** how far along an edge the direction it leaves a node in is measured, m */
 const CONT_M = 30;
 
-/** one edge's raw records, before the mirror ones are added: per sample `i`, records `first[i]` to `first[i + 1]` of
- * `edge`, `off`, `at`, `rel` (as `EdgeSamples`', with `off` unrounded); `first` null when no sample has any
- * (T-4184: typed arrays, where a JS array a sample took several times the memory) */
-interface Raw { prep: Prep; first: Int32Array | null; edge: Int32Array; off: Float64Array; at: Int32Array; rel: Int8Array }
+/** per sample `i`, records `first[i]` to `first[i + 1]` of `edge`, `off`, `at`, `rel` (as `EdgeSamples`', with `off`
+ * unrounded); `first` null when no sample has any (T-4184: typed arrays, where a JS array a sample took several times
+ * the memory) */
+interface Recs { first: Int32Array | null; edge: Int32Array; off: Float64Array; at: Int32Array; rel: Int8Array }
+/** one edge's raw records, before the mirror ones are added, as the hold kept them; `pre` (T-6261) the records before
+ * the hold (the held ones' arrays when it dropped none), which an edit's call splices new samples into before holding
+ * the whole edge again, as the hold needs a neighbour's runs along all of it */
+interface Raw extends Recs { prep: Prep; pre: Recs }
 
 const NO_EDGE = new Int32Array(0), NO_OFF = new Float64Array(0), NO_REL = new Int8Array(0);
-const noRecords = (prep: Prep): Raw => ({ prep, first: null, edge: NO_EDGE, off: NO_OFF, at: NO_EDGE, rel: NO_REL });
+const NO_RECS: Recs = { first: null, edge: NO_EDGE, off: NO_OFF, at: NO_EDGE, rel: NO_REL };
+const noRecords = (prep: Prep): Raw => ({ prep, ...NO_RECS, pre: NO_RECS });
 
 /** `rec`: per sample, [edge, off, at, rel] fours */
-function packRaw(prep: Prep, rec: number[][]): Raw {
+function packRecs(rec: readonly number[][]): Recs {
   let total = 0;
   for (const v of rec) total += v.length / 4;
-  if (!total) return noRecords(prep);
+  if (!total) return NO_RECS;
   const first = new Int32Array(rec.length + 1), edge = new Int32Array(total), off = new Float64Array(total), at = new Int32Array(total), rel = new Int8Array(total);
   let o = 0;
   rec.forEach((v, i) => {
@@ -91,8 +96,21 @@ function packRaw(prep: Prep, rec: number[][]): Raw {
     }
   });
   first[rec.length] = o;
-  return { prep, first, edge, off, at, rel };
+  return { first, edge, off, at, rel };
 }
+/** `held` the records the hold kept of `pre`; `dropped` whether it dropped any */
+function packRaw(prep: Prep, held: readonly number[][], pre: readonly number[][], dropped: boolean): Raw {
+  const h = packRecs(held);
+  return { prep, ...h, pre: dropped ? packRecs(pre) : h };
+}
+const sameRecs = (a: Recs, b: Recs) => (a.first && b.first ? sameArr(a.first, b.first) && sameArr(a.edge, b.edge) && sameArr(a.off, b.off) && sameArr(a.at, b.at) && sameArr(a.rel, b.rel) : a.first === b.first);
+/** whether two records of the same edge (the same prep) are the same, held and before the hold */
+const sameRaw = (a: Raw, b: Raw) => a.prep === b.prep && sameRecs(a, b) && sameRecs(a.pre, b.pre);
+/** whether an edge's points and ends are those `prep` was made from: the same values, not only the same array, as the
+ * network hands a new array for a piece remade with the same centre line (T-6261) */
+const samePoints = (prep: Prep, p: Float32Array, ed: { a: number; b: number }) => prep.a === ed.a && prep.b === ed.b && (prep.p === p || sameArr(prep.p, p));
+/** `r` taking edge points `p` of the same values (so `shiftBeside` finds it by them) */
+const withPoints = (r: Raw, p: Float32Array): Raw => (r.prep.p === p ? r : { ...r, prep: { ...r.prep, p } });
 
 /** the last call's records by edge, kept while an edge and everything near it is as it was */
 let cache = new Map<number, Raw>();
@@ -271,8 +289,10 @@ export function besideSamples(ids: readonly number[] | ReadonlyMap<number, unkno
     const p = pts.get(id), ed = ends.get(id);
     if (!p || !ed) continue;
     seen.add(id);
-    const old = cache.get(id);
-    if (old && old.prep.p === p && old.prep.a === ed.a && old.prep.b === ed.b) {
+    let old = cache.get(id);
+    if (old && samePoints(old.prep, p, ed)) {
+      // (the cache takes it too, so the check below finds it unchanged)
+      if (old.prep.p !== p) cache.set(id, (old = withPoints(old, p)));
       list.push(old.prep);
       raw.set(id, old);
       if (old.prep.k > kMax) kMax = old.prep.k;
@@ -373,7 +393,10 @@ function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) =
     if (looked.has(id)) continue;
     looked.add(id);
     const old = cache.get(id), p = pts.get(id), ed = ends.get(id), carries = !!p && !!ed && changes.has(id);
-    if (carries && old && old.prep.p === p && old.prep.a === ed!.a && old.prep.b === ed!.b) continue;
+    if (carries && old && samePoints(old.prep, p!, ed!)) {
+      cache.set(id, withPoints(old, p!));
+      continue;
+    }
     if (old) changed.push(old.prep.box);
     const e = carries ? prepOf(id, p!, ed!.a, ed!.b) : null;
     if (e) {
@@ -401,22 +424,25 @@ function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) =
   if (changed.length * n > MANY_TESTS) return null;
   const reach = HOLD * within * kMax, all = boxOfAll(changed);
   const goneSet = new Set(gone);
-  /** (T-4153: the kept edges the index finds near a box, and every edge made again) */
-  const nearBy = (boxes: readonly Prep["box"][], fn: (e: Prep) => void) => {
-    const ids = new Set<number>();
-    for (const b of boxes) ixNear(ix, b, reach, ids);
-    for (const id of ids) if (!fresh.has(id) && !goneSet.has(id)) { const r = cache.get(id); if (r) fn(r.prep); }
-    for (const e of fresh.values()) fn(e);
-  };
-  const redo: Prep[] = [];
-  nearBy(changed, (e) => { if (fresh.has(e.id) || (overlaps(all, e.box, reach) && changed.some((b) => overlaps(b, e.box, reach)))) redo.push(e); });
+  // edges to work out again: the fresh ones whole, and each kept one whose box comes within reach of a changed box at its
+  // samples within reach of one (T-6261: only those can see a changed edge); the edges those samples may see are within
+  // twice that of a changed box
+  const redo: Prep[] = [], near: Prep[] = [], masked = new Map<number, Raw>(), ids = new Set<number>();
+  for (const b of changed) ixNear(ix, b, 2 * reach, ids);
+  for (const id of ids) {
+    const r = cache.get(id);
+    if (!r || fresh.has(id) || goneSet.has(id) || !overlaps(all, r.prep.box, 2 * reach) || !changed.some((b) => overlaps(b, r.prep.box, 2 * reach))) continue;
+    near.push(r.prep);
+    if (changed.some((b) => overlaps(b, r.prep.box, reach))) (redo.push(r.prep), masked.set(id, r));
+  }
+  for (const e of fresh.values()) (redo.push(e), near.push(e));
   // (in id order, as a whole call works them out)
   redo.sort((a, b) => a.id - b.id);
-  const area = boxOfAll(redo.map((e) => e.box)), near: Prep[] = [];
-  nearBy([area], (e) => { if (overlaps(e.box, area, reach)) near.push(e); });
   near.sort((a, b) => a.id - b.id);
-  const got = recordsOf(redo, near, reach, within);
-  const redone = [...got.keys(), ...gone];
+  const named = new Map<number, Set<number>>();
+  const got = recordsOf(redo, near, reach, within, { masked, changed, named });
+  // (an edge whose records came out the same kept its object)
+  const redone = [...[...got].filter(([id, r]) => r !== cache.get(id)).map(([id]) => id), ...gone];
   const was = new Map<number, Raw | undefined>();
   for (const g of redone) was.set(g, cache.get(g));
   for (const [id, r] of got) cache.set(id, r);
@@ -427,7 +453,7 @@ function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) =
     if (o) ixDrop(ix, o);
     if (p && fault !== "corridors") ixAdd(ix, p);
   }
-  const remake = seersMoved(redone, (g) => was.get(g), (g) => cache.get(g));
+  const remake = seersMoved(redone, (g) => was.get(g), (g) => cache.get(g), (g) => named.get(g));
   const oldSums = new Map<number, Map<number, [number, number, number]> | undefined>();
   for (const id of gone) {
     oldSums.set(id, made.get(id)?.sums);
@@ -452,8 +478,22 @@ function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) =
   return out;
 }
 
-/** each sample's records of the edges `redo` (in id order): the other edges of `near` beside it there */
-function recordsOf(redo: readonly Prep[], near: readonly Prep[], reach: number, within: number): Map<number, Raw> {
+/** sample `i`'s records of `r`, as fours */
+function recsAt(r: Recs, i: number): number[] {
+  if (!r.first || r.first[i] === r.first[i + 1]) return NONE;
+  const v: number[] = [];
+  for (let x = r.first[i]; x < r.first[i + 1]; x++) v.push(r.edge[x], r.off[x], r.at[x], r.rel[x]);
+  return v;
+}
+
+/**
+ * each sample's records of the edges `redo` (in id order): the other edges of `near` beside it there. T-6261, an edge of
+ * `mask.masked` (its last records by id): only its samples within `reach` of a `mask.changed` box are looked at again
+ * (no other can see a changed edge), the rest keep their records before the hold, and the hold runs over the whole edge;
+ * it keeps its last records object when they come out the same, and `mask.named` gets the edges its looked-at samples
+ * named before or name now (the only ones its held records of may have changed)
+ */
+function recordsOf(redo: readonly Prep[], near: readonly Prep[], reach: number, within: number, mask?: { masked: ReadonlyMap<number, Raw>; changed: readonly Prep["box"][]; named: Map<number, Set<number>> }): Map<number, Raw> {
   const raw = new Map<number, Raw>();
   const cell = 3 * reach;
   // a grid of the segments of every edge near those, cells several reaches wide
@@ -481,25 +521,29 @@ function recordsOf(redo: readonly Prep[], near: readonly Prep[], reach: number, 
     const me = index.get(e.id)!, P = e.p, m = P.length / 3, total = e.cum[m - 1];
     const rec: number[][] = [];
     const carry = new Map<number, boolean>();
+    const old = mask?.masked.get(e.id), names = old && new Set<number>();
     // the other edges in or next to its cells: none (most track in the country) and every sample
-    // is empty; else a sample is only looked at near one of their boxes
-    const cells = new Set<number>(), cand = new Set<number>();
-    for (let j = 0; j + 1 < m; j++) {
-      const cx0 = Math.floor(Math.min(P[j * 3], P[j * 3 + 3]) / cell) - 1, cx1 = Math.floor(Math.max(P[j * 3], P[j * 3 + 3]) / cell) + 1;
-      const cy0 = Math.floor(Math.min(P[j * 3 + 1], P[j * 3 + 4]) / cell) - 1, cy1 = Math.floor(Math.max(P[j * 3 + 1], P[j * 3 + 4]) / cell) + 1;
-      for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) cells.add(key(cx, cy));
-    }
-    for (const c of cells) for (const code of grid.get(c) ?? []) {
-      const fi = Math.floor(code / 1048576);
-      if (fi !== me) cand.add(fi);
-    }
+    // is empty; else a sample is only looked at near one of their boxes (a masked edge's `near` holds only the edges
+    // near its looked-at samples, so it looks those up instead)
     const boxes: Prep["box"][] = [];
-    for (const fi of cand) if (!carriesOn(e, near[fi]) && overlaps(e.box, near[fi].box, reach)) boxes.push(near[fi].box);
-    if (!boxes.length) {
-      raw.set(e.id, noRecords(e));
-      continue;
+    if (!old) {
+      const cells = new Set<number>(), cand = new Set<number>();
+      for (let j = 0; j + 1 < m; j++) {
+        const cx0 = Math.floor(Math.min(P[j * 3], P[j * 3 + 3]) / cell) - 1, cx1 = Math.floor(Math.max(P[j * 3], P[j * 3 + 3]) / cell) + 1;
+        const cy0 = Math.floor(Math.min(P[j * 3 + 1], P[j * 3 + 4]) / cell) - 1, cy1 = Math.floor(Math.max(P[j * 3 + 1], P[j * 3 + 4]) / cell) + 1;
+        for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) cells.add(key(cx, cy));
+      }
+      for (const c of cells) for (const code of grid.get(c) ?? []) {
+        const fi = Math.floor(code / 1048576);
+        if (fi !== me) cand.add(fi);
+      }
+      for (const fi of cand) if (!carriesOn(e, near[fi]) && overlaps(e.box, near[fi].box, reach)) boxes.push(near[fi].box);
+      if (!boxes.length) {
+        raw.set(e.id, noRecords(e));
+        continue;
+      }
     }
-    let seg = 0;
+    let seg = 0, looked = false;
     for (let i = 0; i < e.n; i++) {
       const want = ((i + 0.5) / e.n) * total;
       while (seg < m - 2 && e.cum[seg + 1] < want) seg++;
@@ -507,14 +551,24 @@ function recordsOf(redo: readonly Prep[], near: readonly Prep[], reach: number, 
       const dx = P[seg * 3 + 3] - P[seg * 3], dy = P[seg * 3 + 4] - P[seg * 3 + 1], dl = Math.hypot(dx, dy) || 1;
       const px = P[seg * 3] + dx * f, py = P[seg * 3 + 1] + dy * f, tx = dx / dl, ty = dy / dl;
       const r = HOLD * within * e.k;
-      let inBox = false;
-      for (let q = 0; q < boxes.length && !inBox; q++) {
-        const b = boxes[q];
-        inBox = px > b[0] - r && px < b[2] + r && py > b[1] - r && py < b[3] + r;
-      }
-      if (!inBox) {
-        rec.push(NONE);
-        continue;
+      if (old) {
+        const was = recsAt(old.pre, i);
+        if (!mask!.changed.some((b) => px >= b[0] - reach && px <= b[2] + reach && py >= b[1] - reach && py <= b[3] + reach)) {
+          rec.push(was);
+          continue;
+        }
+        for (let q = 0; q < was.length; q += 4) names!.add(was[q]);
+        looked = true;
+      } else {
+        let inBox = false;
+        for (let q = 0; q < boxes.length && !inBox; q++) {
+          const b = boxes[q];
+          inBox = px > b[0] - r && px < b[2] + r && py > b[1] - r && py < b[3] + r;
+        }
+        if (!inBox) {
+          rec.push(NONE);
+          continue;
+        }
       }
       const found: number[] = [];
       for (let cx = Math.floor((px - r) / cell); cx <= Math.floor((px + r) / cell); cx++) for (let cy = Math.floor((py - r) / cell); cy <= Math.floor((py + r) / cell); cy++) {
@@ -553,7 +607,12 @@ function recordsOf(redo: readonly Prep[], near: readonly Prep[], reach: number, 
         bestD[fi] = Infinity;
       }
       touched.length = 0;
+      if (names) for (let q = 0; q < found.length; q += 4) names.add(found[q]);
       rec.push(found);
+    }
+    if (old && !looked) {
+      raw.set(e.id, old);
+      continue;
     }
     // past `within` (up to HOLD times it) a neighbour stays beside only along from where it was
     // within, so a track at about `within` does not come and go
@@ -569,30 +628,36 @@ function recordsOf(redo: readonly Prep[], near: readonly Prep[], reach: number, 
       for (let i = 1; i < h.length; i++) if (h[i] === 1 && h[i - 1] === 2) h[i] = 2;
       for (let i = h.length - 2; i >= 0; i--) if (h[i] === 1 && h[i + 1] === 2) h[i] = 2;
     }
-    rec.forEach((v, i) => {
-      if (!v.length) return;
+    let dropped = false;
+    const kept = rec.map((v, i) => {
+      if (!v.length) return v;
       const keep: number[] = [];
       for (let q = 0; q < v.length; q += 4) if (held.get(v[q])![i] === 2) keep.push(v[q], v[q + 1], v[q + 2], v[q + 3]);
-      rec[i] = keep;
+      if (keep.length < v.length) dropped = true;
+      return keep;
     });
-    raw.set(e.id, packRaw(e, rec));
+    const now = packRaw(e, kept, rec, dropped);
+    raw.set(e.id, old && sameRaw(old, now) ? old : now);
+    if (names) mask!.named.set(e.id, names);
   }
   return raw;
 }
 
 /** the edges whose samples are to be made again: each edge redone, and every edge its records named before (`was`) or
- * name now (`now`); `seenBy` brought up to date */
-function seersMoved(redone: readonly number[], was: (g: number) => Raw | undefined, now: (g: number) => Raw | undefined): Set<number> {
+ * name now (`now`), of those `only` names for it when it gives a set (the only ones its records of may have changed);
+ * `seenBy` brought up to date */
+function seersMoved(redone: readonly number[], was: (g: number) => Raw | undefined, now: (g: number) => Raw | undefined, only: (g: number) => ReadonlySet<number> | undefined = () => undefined): Set<number> {
   const targets = (r: Raw | undefined, f: (t: number) => void) => { if (r) for (let x = 0; x < r.edge.length; x++) f(r.edge[x]); };
   const remake = new Set<number>();
   for (const g of redone) {
     if (now(g)) remake.add(g);
-    targets(was(g), (t) => { seenBy.get(t)?.delete(g); remake.add(t); });
+    const o = only(g);
+    targets(was(g), (t) => { seenBy.get(t)?.delete(g); if (!o || o.has(t)) remake.add(t); });
     targets(now(g), (t) => {
       let s = seenBy.get(t);
       if (!s) seenBy.set(t, (s = new Set()));
       s.add(g);
-      remake.add(t);
+      if (!o || o.has(t)) remake.add(t);
     });
   }
   return remake;
