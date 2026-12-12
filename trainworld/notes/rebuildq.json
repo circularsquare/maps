@@ -3335,6 +3335,42 @@
       "need_gb": 0.6
     },
     {
+      "id": "t6245-oka",
+      "task": "T-6245",
+      "asked": {
+        "on": "2026-12-11",
+        "words": "yeah lets fix that airport rule and rebuild just okinawa, i think its by far the most prominent case."
+      },
+      "what": "Okinawa built again so Naha airport (18 m off its coastline, in no zone until T-6245) gets its ground trips, then Japan's unit joined and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "oka",
+        "--rebuild",
+        "T-6245",
+        "--retry-unchanged",
+        "T-6245: airports_in gives an airport no zone covers to its country's nearest zone within 1 km, so oka takes Naha",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "est_min": 120,
+      "need_gb": 1,
+      "hold": "world data orch 14 12-11: lift once T-6245's fix has landed on master and the v0.5 beta's --verify has passed (the main orchestrator messages; the beta ships freeze 20261211-152850 and a new freeze could rotate it out)"
+    },
+    {
       "id": "t4656-kw-plan",
       "task": "T-4656",
       "what": "the KWT rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
