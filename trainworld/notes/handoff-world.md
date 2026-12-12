@@ -5,7 +5,7 @@ Updated: 2026-12-12 11:25 (local clock, UTC-5)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 10** (session aa8a4638).
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 13** (session local_d110b4b9, since 13:46).
 Older history: git log of this file (12-11 14:26 to 12-12 15:50 is orch 14's day).
 
 **The plan of record for the commuter cut is `notes/no-cut-plan.md`** (one page, hers; T-6298 made every other
@@ -14,38 +14,23 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 
 ## In flight
 
-- **Queue paused** (STOP written 12:10): Egypt's join ended 12:03 done; the runner exits once t4876-alm-kz
-  (Kazakhstan, started 12:03) ends, then land t5960f and t6307b and restart the runner (start_hidden.ps1 on the .cmd
-  below, which clears STOP).
-- **Queue runner** (cmd pid 29892, artifacts/trainworld/scratch/orchestrator/rebuildq-run-bd-1212.cmd, log
-  data/work/rebuildq/runner-stdout.log). Running **t4876-eg-join** (Egypt's join after ngh, qia, all were relaxed by
-  setbuilt.py and re-gated). Then, already lifted with --rows widened to whole solve units (12-12 07:20, her rule:
-  idle cores take whatever is ready): Kazakhstan, Tunisia, Argentina cor-ar, Chile san-cl, Ecuador, Iran, Malaysia
-  kta-my, Israel, Tasmania cln, Bintulu. These ship with the old cut (her OK 12-12) and are re-solved later.
-- **Europe's reaches: her yes 12-12 ~12:45** (NL, FR, DE 16 km, England 12 km, Italy 9; notes/T-5548.md L2; twfit
-  mockup refreshed, artifacts/trainworld/review/twfit-2026-12-12-nocut.png). Plan done and
-  checked (notes/T-6263-plan.md, -check.md): T-6327 sim (handed to trainworld orchestrator 11, 13:30), T-6328
-  pipeline (after it, no join running), T-6329 test small on lum-lu and zur-ch; then queue eu-chlu and eu-rest (~20 h),
-  which also wait for T-6325, T-6292, T-6326 (the hold, with a first-measure bar check). Her ask at the eu-chlu look:
-  are the five surveyed countries' lowest-to-highest values the range for the 26 unsurveyed ones.
-- **t5960f** (Opus, T-5960 L2, agent ad230d726d1374f00, tree t5960f, **done, ready to land**): her yes 12-12 to
-  gamma 0.74 and open_area_border 0.55 with Madrid - Valencia reported unmet. The rule is in: an all-mode row anchors
-  only where it gets at least 0.25 of the pull (`MIN_FADE`, about 400 km on the 300-700 km window); --check 1.000 on 23
-  rows, --fit 0.74 / 0.55 again; 22 tests, ruff, gates ok; also touches market_zones.py (`Field.with_rule`). Table and
-  fit.json copied to artifacts/trainworld/t5960/. **Land after t4876-eg-join ends** (market_zones.py is read by a
-  join's market step): `agent-tree.mjs finish t5960f "..." --left T-5960 "<values landing with the world pass>"
-  --change feature`. Land code and rule text only. **The values (market_pull.json, longhaul.json, the pinned Python and two
-  Rust tests, docs/wiki values) land later, timed with one world market pass** (notes/T-5960-plan.md "Edit time and
-  derived state", "Cost of the worldwide market-only pass"); the Rust tests need orchestrator 23's OK. Tables:
-  artifacts/trainworld/t5960/table.md. longtrip_fit.py --check/--fit are in worker_allowlist PIPELINE_READS (her yes);
-  --write stays the orchestrator's.
-- **t6307b** (Sonnet, T-6307 work from home, agent a02699217d9686a0e, tree t6307b, not landed): built; Opus review
-  (artifacts/trainworld/review/t6307b-review.md) FAILED on one blocker (scale_pack left gravity unscaled, so the
-  --through re-merge's read_pack check refuses the pack); the builder fixed it plus three smaller items, 24 tests and
-  gates pass, proved by read_pack.check on a scaled copy of real pack loi. Opus re-review PASSED 12-12 11:50
-  (artifacts/trainworld/review/t6307b-rereview.md; only the bare ons.gov.uk url left, a nit). Land **only while no join runs**
-  (it changes world_run.solve_staged), and **before Europe's re-solve**. The GB entry's url is the bare ons.gov.uk
-  (unverified article link). Changelog item waits for Europe's re-solve.
+- **Queue runner** (restarted 14:29, cmd pid 22752 / python 34504, .cmd
+  artifacts/trainworld/scratch/orchestrator/rebuildq-run-bd-1212.cmd, log data/work/rebuildq/runner-stdout.log):
+  running Ecuador (t4876-amt-ec, 6 cores). world_cores set to 3 at 14:30 so T-6329 gets 3; set back to 6 when it ends.
+  Then Tunisia, Argentina, Chile, Iran, Malaysia, Israel, Tasmania, Bintulu (old cut, her OK). Edit rebuildq.json only
+  as UTF-8 without BOM (PowerShell's Set-Content broke it once, 14:30).
+- **Europe (T-6263), her reaches yes 12-12 ~12:45** (NL, FR, DE 16, GB 12, IT 9). Landed: T-6327 sim (c4354dc84),
+  T-6328 reach table (eecf7b47f, borders.json committed with it). **T-6329** test small (Sonnet builder t6329, tree
+  t6329, started 14:32; dry solves of tyo-jp twice, lum-lu, zur-ch per notes/T-6263-plan.md T0). Then queue eu-chlu
+  and eu-rest (~20 h; paste in the plan's appendix), which also wait for T-6307, T-6325, T-6292, T-6326. Her ask at
+  the eu-chlu look: are the five surveyed countries' lowest-to-highest values the range for the 26 unsurveyed ones.
+- **T-5960** long-trip fit rule landed 14:10 (9bba5d50d). Left: the values, with one world market pass after
+  Europe's re-solve (notes/T-5960-plan.md); the two pinned Rust tests need the trainworld orchestrator's OK.
+- **t6307b** (T-6307 work from home): landing refused 14:13 after the rebase:
+  test_presolve_rates_failure_raises_runfault_and_drops_the_stage (work_from_home now fails first on the mocked rates
+  timeout). Astra fixer on tree t6307b since 14:24 (brief artifacts/trainworld/scratch/orchestrator/t6307b-fix-brief.md).
+  Land only while no join runs: write data/work/rebuildq/STOP between jobs, as at 12:10. Changelog item waits for
+  Europe's re-solve.
 
 ## Next
 
