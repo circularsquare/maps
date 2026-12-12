@@ -162,6 +162,7 @@ impl TrackApi {
         let js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
         let pieces = self.route_pieces.clone();
         let ex_first = self.route_express_first;
+        let added_slot = self.route_added_slot;
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
         // T-5171 (Slice 3): every route preview reads its laid pieces' polylines from the trial network via the
         // unified evaluator (`preview_route_pieces`), matching built track with zero drift.
@@ -170,7 +171,14 @@ impl TrackApi {
             |w| {
                 let crosses = js.iter().map(|&n| crate::track::capacity::junction_crosses(&w.net, n)).collect::<Vec<_>>();
                 let ways = pieces.iter().map(|&e| w.net.edge_way(e)).collect::<Vec<u8>>();
-                let mut slot_ways = pieces.first().map_or_else(Vec::new, |&e| w.net.slot_ways(e));
+                let mut slot_ways = if let Some((slot, rev)) = added_slot {
+                    pieces.first().map_or_else(Vec::new, |&e| {
+                        let way = w.net.slot_ways(e).get(slot).copied().unwrap_or(0);
+                        vec![if rev && (way == crate::track::compile::WAY_AB || way == crate::track::compile::WAY_BA) { 3 - way } else { way }]
+                    })
+                } else {
+                    pieces.first().map_or_else(Vec::new, |&e| w.net.slot_ways(e))
+                };
                 if let Some((ex_e, ex_left)) = ex_first {
                     let ex_ways = w.net.slot_ways(ex_e);
                     if ex_left {
@@ -877,6 +885,25 @@ pub(super) fn leaving(net: &Network, r: &Resolved, out: &[Pi]) -> (f64, f64) {
         }
     };
     (th, mine)
+}
+
+/// T-6186: resolve both non-free ends of a corner-free single stroke through `branch_end`, `back_on_bare` and `split_room`.
+pub(super) fn resolve_plain_ends(net: &Network, ends: &[f64], picks: [Option<TrackPick>; 2], tracks: u8) -> Option<[End; 2]> {
+    let (ea0, eb0) = (end_from(&ends[0..5]), end_from(&ends[5..10]));
+    if matches!(ea0, End::Free { .. }) || matches!(eb0, End::Free { .. }) {
+        return None;
+    }
+    let end_pt = |end: End| -> Option<(f64, f64)> {
+        match end {
+            End::Free { x, y, .. } | End::Edge { x, y, .. } => Some((x, y)),
+            End::Node(n) if net.node_ok(n) => Some((net.node_x[n as usize], net.node_y[n as usize])),
+            End::Node(_) => None,
+        }
+    };
+    let (pt_a, pt_b) = (end_pt(ea0)?, end_pt(eb0)?);
+    let ea = split_room(net, back_on_bare(net, branch_end(net, ea0, pt_b, picks[0], tracks).ok()?.0, pt_b), pt_b);
+    let eb = split_room(net, back_on_bare(net, branch_end(net, eb0, pt_a, picks[1], tracks).ok()?.0, pt_a), pt_a);
+    Some([ea, eb])
 }
 
 /// T-4067 / T-5172: the picked track end across the node at route end `r` (an existing node; `out` the route's corners

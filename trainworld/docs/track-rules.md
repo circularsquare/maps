@@ -74,6 +74,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R59 | A turnout inside a station's spread is refused, except a crossover, a limit to lift after 0.5 (target: T-6121). | rule | `net/stations.rs` `set_station_spread`, `ends.rs` `opened_spreads`, `world/ops.rs` `apply_spread_updates` | `wasm/spread_tests.rs` `t5880_branch_on_station_s_moves_past_it`, `t6115_tracks_carry_on_one_to_one_from_a_station_curve` |
 | R72 | A track crossing a station's moved tracks on one level never stops the spread; they cross it flat, and only a crossing at the platforms is refused. | rule | `net/spread.rs` `spread_clear`; `net/stations.rs` `check_anchor` | `wasm/spread_tests.rs` `t6206_a_crossing_track_never_stops_a_spread` |
 | E16 | A single track joined onto one track of a wider piece is drawn on that track at the joint. | exception to R4 | `drawn.rs` `Rail`, `linked_end_offs` | `wasm/polylines_tests.rs` |
+| R70 | A single drawn with no corners between the two ends of a piece it runs along joins that piece as one more track, on the side its ends lie. | rule | `wasm/crossings.rs` `drawn_added_track` | `wasm/connect_tests.rs` `t6186_two_singles_double_to_quad_make_one_double`, `t6186_two_singles_double_to_double_make_one_double`, `t6186_ramped_singles_and_third_track_never_pinch` |
 
 ### Switches, crossings and levels
 

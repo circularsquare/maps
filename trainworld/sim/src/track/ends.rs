@@ -21,7 +21,7 @@ use super::net::{Join, Network};
 use super::params::TRACK_PITCH_M;
 
 /// Placement precision, m: rails this close meet.
-const MEET_M: f64 = 1e-3;
+pub(crate) const MEET_M: f64 = 1e-3;
 /// I5's join tolerance, m: a drawn gap this small is joined (polylines_tests.rs `JOIN_M`).
 const LEAD_M: f64 = 0.5;
 
