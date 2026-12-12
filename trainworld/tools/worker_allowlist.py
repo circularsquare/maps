@@ -56,6 +56,7 @@ PIPELINE_READS = {
     "seams.py": ("--dry",),
     "zone_successors.py": ("--dry",),
     "seam_record.py": ("",),
+    "longtrip_fit.py": ("--check", "--fit"),   # her 12-12 yes; --write stays the orchestrator's (T-5960)
 }
 # A worker runs any script directly in tools/ and under board/ and checks/ (but the refused names); not tools/ subfolders,
 # whose country scripts download into data/raw with curl, outside the write guard.
