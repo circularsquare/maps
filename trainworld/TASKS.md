@@ -164,18 +164,21 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6311 [P1] {L:edit-speed} Stop edits show up faster
   - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' Beta exit condition: edits within 20% of 0.4.7. Survey: notes/T-6311-survey.md. Its parts: T-6320 (measure the players' 10-20 s wait first), T-6321 (panel stop edits send rows before the network), T-6322 (bounded slot search, needs her OK).
   - Goal: Adding, removing or moving a stop shows up within 20% of 0.4.7 on the three test saves
-- T-6320 [P1] {L:edit-speed} Find what makes stop edits take 10-20 s for players (taking, 2026-12-12, agent t6320b)
-  - Context: Players report 10-20 s per stop on big saves (1796822222, 1796881829), but edit_bench stop rows read 0.5-1.4 s on NYC, so the wait is outside them. Her 12-12 leads: big networks where many stops are reachable, lines with hundreds of stops. Her yes to the edit_bench burst mode during the freeze. Add a burst pass (quick stop clicks while trips calculate) and a --steps split, on NYC, Tokyo, Belgrade and v0472. notes/T-6311-survey.md
+- T-6320 [P1] {L:edit-speed} Find what makes stop edits take 10-20 s for players
+  - Context: Split NYC's and Tokyo's stop waits on master and v0472 with the new burst mode (run with T-6342's final bench).
   - Goal: The players' stop wait is split into its steps on NYC, Tokyo and Belgrade, master and v0472
-- T-6321 [P1] {L:edit-speed} Panel stop edits send their rows before the network
-  - Context: Dropping a stop, ending a line or reordering stops in a panel waits for the whole network (520-1440 ms on NYC, 2-4x 0.4.7), while a stop click sends its rows first. Send theirs the same way and keep the crossover finalize (world.ts:201 skips it for rows-first edits). notes/T-6311-survey.md fix A
-  - Goal: Panel stop edits update their panel within about 0.3 s on NYC, crossovers still finalized
 - T-6322 [P2] {L:edit-speed} Bound the stop click's slot search on existing track
   - Context: T-6123's option 2: an added stop prices every slot (NYC line 1, native: click 0.20 s, hover 0.16 s, Sort stops 2.99 s). A bound on existing track would cut about 10-20% of an added stop's wait. It can pick a different slot where the quickest needs a new crossover, so it needs Anita's OK. Overlaps T-6282. notes/T-6311-survey.md fix D
   - Goal: An added stop, a hover and Sort stops take less time on NYC line 1
 - T-6324 [P2] {L:edit-speed} A load doesn't search again for lines saved broken
-  - Context: T-6282's diagnosis (notes/T-6282-diagnosis.md): each load's fill searches the cycle of every open line again, including the ~100 lines day-324 saved broken. First a cheap read: does a re-saved day-324 still fill about 100 lines? If so, store that verdict once. Bigger load steps there: passing tracks 28 s (48%), the mend 19.7 s (34%).
+  - Context: T-6282's diagnosis (notes/T-6282-diagnosis.md): each load's fill searches the cycle of every open line again, including the ~100 lines day-324 saved broken. First a cheap read: does a re-saved day-324 still fill about 100 lines? If so, store that verdict once. Bigger load steps there: passing tracks 28 s (48%), the mend 19.7 s (34%). Lead (Korea probe 12-12): an existing-track search that can't get past a turn spends its whole 200,000-state cap each load.
   - Goal: A re-saved game skips the searches whose answer it already saved
+- T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
+  - Context: Plan: notes/T-6342-plan.md, L2. The click reuses the hover's worked-out slot, kept per model state (cleared in done and load, keyed with turnbacks_enabled), and turn offers are bounded by the line's own round trip. About 90 min. Its final bench: Belgrade stop rows within 20% of v0472, NYC not worse, NYC and Tokyo splits (T-6320's rest).
+  - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
+- T-6351 [P2] {L:edit-speed} Blueprint cost shows at once on very long lines
+  - Context: Her 12-12: a ~1,760 km line's cost estimate took about a minute. Each quote waits up to 20 s for road tiles (groundForBlueprint, clockGround.ts; ~800 tiles, 6 at a time), and each tile burst starts a new wait. Quote at once on the ground in hand, marked as an estimate; Construct keeps its wait. notes/flicker-2026-12-12.md. About 45 min.
+  - Goal: A long blueprint's cost shows within about a second, refined as road tiles arrive
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -651,6 +654,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
+- T-6348 [P2] {L:track-simplify} One price for a line's round trip
+  - Context: From T-6342's diagnosis (notes/T-6342-diag.md): the router charges a change_ends(false) reversal at an open line's end, while cycle_cost (cycle.rs:1212) counts that reversal as the end's own turn and charges nothing. Two prices for one move. Making cycle_cost match moves D4 prices and line figures, so the NYC figure diff decides.
+  - Goal: One reversal price that the router, cycle_cost and the sim all call, so a line's round trip has one price (survey done: notes/T-6342-diag3.md, ten differences; 3 landings, about 2.5 h; after T-6342 lands)
 - T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
@@ -698,22 +704,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6285 [P2] {L:track-rework} Old saves' lines turn back at the last built track
   - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. T-3422 fixed this for trains in 0.4. Also check 1581071450419499009 (buses over an unbuilt busway bridge). Reach: some.
   - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
-- T-6299 [P1] {L:track-rework} Old saves load with every line running (taking, 2026-12-12, agent t6299m)
-  - Context: Her 12-12 yes (Fable v0.5 assessment change 1, a must goal): where no crossover fits at a line end when a 0.4 save loads, that end keeps a 0.4-style turnback, stored once on the end, marked, with a Build crossover button. Ideally a crossover gets built (T-6276). Plan (Opus), Fable review, explain the design to her before building.
-  - Goal: Every line of an old save runs after loading at its 0.4 trains per hour, on the community saves we hold
-  - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
-- T-6300 [P1] {L:track-rework} A line still runs when its automatic crossover fails
+- T-6300 [P1] {L:track-rework} A line still runs when its automatic crossover fails (taking, 2026-12-12, agent t6300)
   - Context: Her 12-12 yes (Fable change 3, a must goal): a new line with no room for a crossover runs with no added delay (rule D6) instead of stopping, and its message names the fix: 'Trains turn back here without a crossover' with a button that builds one (today: 'delay from single track'). Shares the turnback rule with T-6299. Plan first.
   - Goal: No line stops running only because the game couldn't fit a crossover, and its message offers to build one
-  - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
-- T-6301 [P1] {L:track-rework} Direction arrows and crossover marks show only when needed
-  - Context: Her 12-12 yes (Fable change 3, a must goal): direction arrows, track numbers and crossover marks stay hidden unless the track bar's Advanced row is open or something is wrong there, so the default view stays as simple as 0.4. UI; three looks on one sheet if no numbers decide it.
-  - Goal: A player who never opens Advanced sees no direction or crossover marks unless one needs attention
   - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
   - Context: Her 12-12: 'people keep complaining about how extending track near station eased track is wonky ... i notice / is annoying too. that should definitely be a task. people mention it in several forms.' Related: T-6121 (branch inside a spread refused, after 0.5), T-6234 (spreads feel long). First a read-only diagnosis collecting the player reports' forms and what each hits.
   - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
-- T-6305 [P3] {L:track-rework} {after:T-6299} A card says what changed when a 0.4 save opens
+- T-6305 [P3] {L:track-rework} A card says what changed when a 0.4 save opens
   - Context: Fable's v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md), her 12-12: 'yeah this would be nice to have'. Shown once when a 0.4 save first opens in 0.5: how many lines got crossovers or kept a legacy turnback, with pictures. Offer its design with T-6299's.
   - Goal: A player opening a 0.4 save in 0.5 sees once what the game changed on their lines
 - T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room
@@ -732,36 +730,44 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
   - Context: max xiong, Anita agrees, low prio, not needed in 0.5: 'we should maybe be able to snap next to and lay a high speed next to a normal track, and have that recognized as one bundle and have stations on them be joined as one station.' No fast way to lay mixed classes needed.
   - Goal: Parallel tracks of different class and speed form one bundle with one joint station
-- T-6323 [P1] {L:track-rework} Turnback search walks on through turnouts where both tracks continue
+- T-6323 [P1] {L:track-rework} Turnback search walks on through turnouts where both tracks continue (taking, 2026-12-12, agent t6323)
   - Context: T-6313 survey's top fix (notes/T-6313-survey.md, about 90 min): every no-room refusal stops at a turnout close behind the platform (crossovers.rs spot_on_side_ex, conns.rs track_partner_inner). Try past the turnout only after both fits fail before it, so no spot found today moves. Covers beta saves' 20 m passing tracks without a save migration, and Korea lines 66 and 129. Plan first.
   - Goal: A turnback crossover fits past a turnout behind the platform where a real railway would put one
 - T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5
   - Context: Real network starts reach more than 99% of lines running once T-6335, T-6332 and T-6336 land; re-run the probe then
   - Goal: More than 99% of the real world network starts' lines run on v0.5 (her 12-12, a beta exit condition)
-- T-6332 [P1] {L:track-rework} Old saves' two-way lines get a return run before mending (taking, 2026-12-12, agent t6332)
-  - Context: Korea group A (notes/korea-lines-2026-12-12.md: lines 9 23 76 78 79 117): an open two-way line with no stored run 1 never searches for a crossover; the load's writer pass fills run 1 only in a copy. One helper fills it, called in mend_one before lay_line. Group C folded in: her 12-12, an old save's both-ways ring that can't run both ways is set One way at load (E26). Probe first. About 75-100 min Astra.
-  - Goal: Every two-way open line the load mends has a return run to search, and an old ring that runs only one way loads One way
 - T-6333 [P1] {L:track-rework} {after:T-6300} A crossover search that runs out retries after loading
-  - Context: Korea probe (notes/T-6332-plan.md last section): a 2,000,000 cap mends 8 of group B (60 105 61 97 143 153 158 160) but nearly doubles load (178 to 342 s), so not at load. Put the bigger budget in T-6300's retry after the game shows. Lines 6 and 14 find no cycle: room cases (T-6323). Re-run the probe after T-6299 lands first.
+  - Context: Korea probe (notes/T-6332-plan.md last section): a 2,000,000 cap mends 8 of group B (60 105 61 97 143 153 158 160) but nearly doubles load (178 to 342 s), so not at load. Put the bigger budget in T-6300's retry after the game shows. Lines 6 and 14 find no cycle: room cases (T-6323). Korea 61 and 97 are the two community-save lines left (T-6337). Re-run the probe after T-6299 lands first.
   - Goal: Lines whose crossover search ran out of budget get their crossover after the game shows, with no added load time
 - T-6334 [P1] {L:track-rework} Track rules trimmed and reworded to read plainly
   - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
   - Goal: Every track rule reads plainly, once, and still matches the code and its check
-- T-6335 [P1] {L:track-rework} Real network starts run old-network repairs on load (taking, 2026-12-12, agent t6335)
-  - Context: T-6330 probe (notes/T-6330.md): on master only 9 of 1,838 real network start lines run (v0.4.7.2: all). Fresh starts skip the old-save repairs; loading the same packs as player files brings 1,705 lines back (93%). About 60 min.
-  - Goal: A new real network game runs every line its old network ran, as loading it as a save would
-- T-6336 [P1] {L:track-rework} {after:T-6335} 25 real network lines fail path checks after repairs
-  - Context: T-6330 probe: after old-save repairs, 25 real network start lines still fail with LinePath (and 99 NoWayBack, which T-6332 should cover). Diagnosis first, list in notes/T-6330.md.
+- T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs
+  - Context: T-6330 probe: 25 real network start lines still fail LinePath after repairs (notes/T-6330.md). T-6337 (notes/T-6337.md): 14 community-save lines reverse partway onto the other track with no crossover (0.4 allowed it), and Korea 9 has an old off-track link. Proposal: old saves send every line failing the strict check through the mend, partway crossovers allowed.
   - Goal: Those 25 lines run on their original stops without stopping another line
-- T-6337 [P1] {L:track-rework} Community saves still load with lines stopped
-  - Context: After T-6299, held community saves still load with lines stopped, all already stopped on master: Asahikawa day-324 97 of its rail lines, day-212 22, Korea day-1737 13 (lists in notes/T-6299.md step 6). Diagnosis first: group the causes and say which T-6332, T-6335, T-6300 or T-6336 cover.
-  - Goal: Every rail line on the three held community saves runs after load, or has a filed cause
-- T-6338 [P3] {L:track-rework} {after:T-6335, T-6332 and T-6336} Ship real network starts already repaired
-  - Context: Her 12-12: real network starts repair on load for now (T-6335); later, once repairing stops changing, convert the 41 packs once so players don't repair every start: 'so that we dont have to do this many times every time we make a change to how repairing works, we can maybe do this later in general'.
-  - Goal: New real network games load already repaired, with no repair wait at the start
-- T-6339 [P2] {L:track-rework} Icons for the phone track directions box
-  - Context: Her 12-12 on T-6295's box: 'lets make these icons i think, ilke flip can be a u turning arrow, two way can bea 2 sided arrow, one way can be a one sided arrow, auto can be a A'. The four words stay as each button's accessible name. About 30 min.
-  - Goal: The phone directions box shows four icon buttons: U-turn arrow, one-sided arrow, two-sided arrow, A
+- T-6338 [P3] {L:track-rework} {after:T-6336} Ship real network starts already repaired
+  - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
+  - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
+- T-6340 [P1] {L:track-rework} Built automatic crossovers move out of a lengthened platform's way
+  - Context: Her 12-12 on E32: 'yeah lets move it and charge for the new crossover ... if theres no room to fit in the new crossover in its full length we can also squish it a bit'. Today E32 moves only planned automatic crossovers; a built one refuses the lengthen. Saves must know which built crossovers the game laid. Plan first.
+  - Goal: Lengthening an end platform moves a built automatic crossover beyond it, charged as new, shortened when full length won't fit
+- T-6343 [P2] {L:track-rework} A branch leaves from the track it branches off
+  - Context: Her 12-12: players are confused that a track branched off one track of a double or quad eases toward the middle line first. The laid track does it: when the two ends sit on different lines, or the shift squeezes a lead-in, the route goes on the centre line, eased out 80 m (route_end_targets). About 150 min. Plan first.
+  - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
+  - Other: notes/branch-easing-2026-12-12.md
+- T-6349 [P1] {L:track-rework} Blueprint track past a platform no longer blocks Construct (taking, 2026-12-12, agent t6349)
+  - Context: Beta, ttcm on Discord 12-12: Line 1's Construct is refused every time with 'Built and blueprint track meet partway along the platform.', and its bill shows only trains. Likely: construct_line builds only the line's own pieces, while a platform reaching onto unbuilt track past the stop trips continues_across (stations.rs). notes/ttcm-cant-build-2026-12-12.md. Save asked for.
+  - Goal: Constructing one line also builds the track under its stops' platforms, so the line builds
+- T-6353 [P1] {L:track-rework} Stopped lines are retried once on each new update (taking, 2026-12-12, agent t6353)
+  - Context: From notes/beta-saves-repair-2026-12-12.md: a beta save's stopped lines get the crossover repair once, on its first 0.5.0.1 load; after that, fixes like T-6323 and T-6333 never reach them. Her 12-12: 'quite important. once per save if it is on a new update.' Key the load's retry (saves.rs:203) to the game version that wrote the save. For 0.5.0.1. About 45 min.
+  - Goal: The first time a save opens in a newer update, its stopped lines are retried once
+- T-6361 [P1] {L:track-rework} Old saves keep a stored outward run that already passes
+  - Context: T-6337 (notes/T-6337.md cause C): on Korea day-1737, T-6332's load fill re-filled both runs of line 23 when only the return was empty. The saved outward run went from 35 to 37 stops and now fails StopsOffPath, which the mend skips, so the line stops. Fix: the load fill never rewrites a stored run that passes its check. About 30 min.
+  - Goal: Korea line 23 runs after loading, with its saved outward stops
+  - Other: notes/T-6337.md
+- T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
+  - Context: Her 12-12 on T-6349: 'we should be able to divorce the station from the track, and have a station blueprint sit above any pattern of track under it.' Today R41 lets a platform cross a joint only where pieces are built or planned alike, so T-6349 bundles the station's switch with its track. Design first.
+  - Goal: A station blueprint can sit over any mix of built and planned track, and its switch no longer moves the track with it
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -770,10 +776,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet
   - Other: notes/T-6088-cousins.md
-- T-6281 [P2] {L:timetables} Old saves re-settle count lines' stale weekend rates (taking, 2026-12-12, agent t6281)
-  - Context: T-6088's cousin D: old saves keep a saved weekend rate until edited, and running costs and riders count departures hand-over drops: her Tallinn Line 61 is charged about 2.2x its weekend train-km (9.84/h charged, one tram at 4.56/h). Helsinki day 118 drops 587 departures on lines 7, 66, 67, none on day 117 (T-6279's check). Re-settle on load. About 30 min.
-  - Goal: A count line's weekend costs and riders match the trains it runs, on old saves too
-  - Other: notes/T-6088-cousins.md
+- T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
+  - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
+  - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
@@ -867,6 +872,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6312 [P3] {L:board} {after:the tooling freeze (12-14)} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
+- T-6347 [P2] {L:board} {after:the tooling freeze (12-14)} Astra workers can stage files during a rebase
+  - Context: Twice on 12-12 (t6335, t6332) an Astra worker resolved a rebase conflict but git add was refused: its sandbox can't write .git/worktrees/<tree>/index.lock, so the orchestrator staged and continued by hand. Add the tree's own git dir to worker_allowlist.sandbox_roots, reviewed by Opus first.
+  - Goal: An Astra worker finishes its own rebase without the orchestrator
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

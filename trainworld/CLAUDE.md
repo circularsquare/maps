@@ -45,7 +45,7 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 - **Voice**: her global CLAUDE.md "User-facing text", the wiki included. "Trips" for what people want to take
   (demand); "rides" and "riders" only for what happens on the player's system. "Manually", never "by hand". "Disembark", never "get off".
   "Segment" for a stretch of track, never "run". "Reverse" for a train or tram changing direction partway (her
-  11-24: normal train terminology). "Turn back" for a train or tram changing direction at the end of a line (her 12-06); American "around", never "round". Units, rates and durations: `docs/text-style.md`.
+  11-24: normal train terminology). "Turn back" for a train or tram changing direction at the end of a line (her 12-06); "v0.4 turning" for a turnback with no crossover, the 0.4 way ("no crossover fits, so trains use v0.4 turning", her 12-12); American "around", never "round". Units, rates and durations: `docs/text-style.md`.
 - **Speed and waiting**, game text and changelog alike, one phrase per wait: a game or city "loads"; the map catching
   up to an edit "shows up" ("deleting a station shows up faster"); the numbers updating after a change are
   "calculating trips" ("trips are calculated 10x faster"), never "settle", "demand" or "rides"; memory "uses N MB

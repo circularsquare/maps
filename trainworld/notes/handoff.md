@@ -12,11 +12,13 @@ Updated: 2026-12-12 17:59
 **Landed 12-12 (orch 15):** T-6299, T-6339, T-6341, T-6320 (left: NYC/Tokyo splits), T-6344, T-6346, T-6281, T-6335, T-6332, T-6342 (5adcd4af5, first build by her call, DECISIONS Track). T-6350 landing (in orch 15's session). T-6301, T-6321 closed. NYC figure diff T-6266..T-6332: identical. Pushed at 0e4310567.
 
 **Running:**
-- t6349 T-6349 (Astra, ttcm's can't-build): done, full suite green; Opus review running (claude-reviews/t6349.md, orch 15's session). PASS: land it, then release prep.
+- t6349 T-6349 (Astra, ttcm's can't-build): Opus review FAIL, redo simpler (claude-reviews/t6349.md): one on/off switch per platform; reverses her a-126 Enable rule, so ask a-2026-12-12-129 waits on her. Either way: an explicit Construct of a line or station with a disabled station builds it whole (player act first; orch 17's call). Then a design round, a rebuild on tree t6349, land, release prep.
 - t6337 T-6337 (Opus builder, orch 15's session, agent ac85d0a8b0896a305): report due ~19:30. Stopped now: day-324 5/164, day-212 7/44, Korea 6/161, Melbourne 0. Causes: (a) mid-line reversal with no crossover (0.4 free turn): all 12 + Korea 87, 141 -> file as top track task; (b) search budget: Korea 61, 97 (T-6333); (c) Korea 23 broken by T-6332's fill (follow-up); (d) Korea 9 off-track link. Melbourne "double read as single" is a separate diagnosis.
 - t6323 T-6323 (Astra): stopped again 17:58, Korea lines 143 and 153 still newly stop (report r-0fae515e). Opus read-only diagnosis running (orch 17, notes/T-6323-diag3.md); resume after it. Not for 0.5.0.1; lands after T-6353 (both touch mend.rs).
-- T-6353 (retry stopped lines once per new update, her "quite important", for 0.5.0.1): Neon check PASS WITH FIXES (notes/T-6353-check.md); Sonnet helper folding the four fixes into notes/T-6353-plan.md (orch 17). Then commit the plan and launch on Astra. Rings keep the player's One way setting (decided).
-- t6300 T-6300 (Astra, orch 17, started 18:03): line alert at legacy turnbacks plus after-show retry. Player-visible: Opus visual review of its screenshots before landing, and she sees the look first (plan top).
+- t6353 T-6353 (Astra, started 18:07; retry stopped lines once per new update, her "quite important", for 0.5.0.1): plan with check fixes folded (080d5530d). Rings keep the player's One way setting (decided).
+- t6300 T-6300 (Astra, started 18:03, resumed 18:06 after its D6 ask, settled from her T-6353 words: retry only when retry_legacy_due(), tooltip ends "A newer version of the game may try again."). Player-visible: Opus visual review of its screenshots before landing, and she sees the look first (plan top). At its next report: hover text becomes "No crossover fits, so trains use v0.4 turning, with no extra wait. A newer version of the game may try again." (her 12-12 wording, "v0.4 turning").
+- T-6349 plan 2 (one switch per platform, her call, DECISIONS Stations): Opus planner writing; then Neon check, rebuild on tree t6349. T-6362 (filed, design first) is her wish to divorce station from track; one switch ships now, T-6362 may undo it later.
+- T-6336 plan (Opus) + Neon check PASS WITH FIXES; planner folding; launch after T-6323 and T-6353 land.
 - T-6283 L1 waits for T-6353: both change saves.rs#load.
 - T-6348 one price (survey notes/T-6342-diag3.md): 3 landings, Opus, after T-6342 (now landed): next track slot.
 
@@ -34,7 +36,7 @@ Updated: 2026-12-12 17:59
 
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900).
 
-**Standbys:** B local_6030e730; new A local_caf7d1a2 (started 12-12 15:25). Orchestrator 15 is local_85f13744.
+**Standbys:** B local_6030e730; new one local_df9436c0 (started 12-12 18:05). Orchestrator 17 (this) was standby A; orchestrator 15 (local_85f13744) is done.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
