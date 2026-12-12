@@ -120,7 +120,14 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    kernel::flat_near_km (sim/, the main orch's) and the 31 packs on 1.8/80 plus par, lon, ber hand configs.
    **Bangladesh done 04:43** (all 141 rows shipped, joint group com-bd passed, freeze 20261212-044218, run commit
    a4c5daa95; backup batch 20261212-013947 can go once restore.py lists it clean). Peru: t4687-pe-plan done 04:44,
-   t4687-pe-retire started 04:44:50, t4687-pe-build follows on its own.
+   t4687-pe-retire started 04:44:50, t4687-pe-build follows on its own. **Peru done 07:14** (26 rows, joint group
+   lim-pe passed, freeze 20261212-071314; changelog c564; T-6050 closed).
+   **07:20, cores idle, so by her rule 11 T-4876 airport jobs lifted** with --rows widened to every unit member
+   lacking a res-9 copy (scratchpad widen.py / widen.json, the resgap method): Kazakhstan 28, Egypt 73, Tunisia 16,
+   Argentina's cor-ar 39, Chile's san-cl 15, Ecuador 18, Iran 84, Malaysia's kta-my 8, Israel 4, Tasmania cln 1,
+   Bintulu 1 (~287 rows). Runner restarted (cmd pid 29892); Egypt first, from 07:22. Left held: Seoul (hand pack,
+   join --reseam like Japan), Riyadh (same unit as t3033-sa waves: fold), Goa (India's plan chain), Europe and China
+   (T-5548 no-cut).
 1. **Queue order (her 12-11):** Vietnam done (freeze 20261211-152850); next Europe's T-5548/T-5549 rebuilds
    (notes/T-5548-europe-plan.md: E1 survey targets + E-B border factors now, no cores; E2/E3 on 1 core; her yes; E4
    values landing after vn; E5 dry solves; 19 held queue jobs, ~63 h on 6 cores). Neon plan check running to

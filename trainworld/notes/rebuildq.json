@@ -3344,14 +3344,56 @@
       "what": "Okinawa built again (build_city, as jp-b5 built it: Japan's packs are not plan rows) so Naha airport (18 m off its coastline, in no zone until T-6245) gets its ground trips, gated; no join (t6245-jp-join)",
       "kind": "rebuild",
       "cmd": [
-        "{py}", "-I", "trainworld/tools/chain.py",
-        "{py}", "-I", "trainworld/pipeline/build_city.py", "oka",
-        "--then", "{py}", "-I", "trainworld/pipeline/world_run.py", "step", "pack_gate", "stations", "oka", "--extracts", "asia/japan/kyushu",
-        "--then", "{py}", "-I", "trainworld/pipeline/world_run.py", "step", "places", "oka",
-        "--then", "{py}", "-I", "trainworld/pipeline/routes.py", "oka", "--extracts", "asia/japan/kyushu", "--workers", "{cores}",
-        "--then", "{py}", "-I", "trainworld/pipeline/world_run.py", "step", "merge_cells", "oka",
-        "--then", "{py}", "-I", "trainworld/pipeline/everyday_rates.py", "oka",
-        "--then", "{py}", "-I", "trainworld/checks/pack_gate.py", "oka"
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/build_city.py",
+        "oka",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "pack_gate",
+        "stations",
+        "oka",
+        "--extracts",
+        "asia/japan/kyushu",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "places",
+        "oka",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/routes.py",
+        "oka",
+        "--extracts",
+        "asia/japan/kyushu",
+        "--workers",
+        "{cores}",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "merge_cells",
+        "oka",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/everyday_rates.py",
+        "oka",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/checks/pack_gate.py",
+        "oka"
       ],
       "min": 2,
       "writes": [
@@ -3373,10 +3415,18 @@
       "what": "Japan's joint solve of all 41 packs again (as jp-join) with Okinawa's new pack, the market and one freeze",
       "kind": "rebuild",
       "cmd": [
-        "{py}", "-I", "trainworld/tools/chain.py",
-        "{py}", "-I", "trainworld/pipeline/world_run.py", "join", "--reseam", "--ids",
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
         "tyo,spk,fuk,ngo,osa,hij,sdj,aom,iwt,akt,ygt,fks,tcg,gnm,nig,tym,isk,fki,yns,ngn,szo,shg,wky,ttr,smn,oky,ymg,tks,kgw,ehm,kch,sag,ngs,kmm,oit,mzk,kgs,oka,kmk,tkc,osh",
-        "--jobs", "{cores}"
+        "--jobs",
+        "{cores}"
       ],
       "min": 2,
       "writes": [
@@ -6093,7 +6143,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "hud,shl",
+        "cai,elm,ale,lux,asy,suh,alz,bah,duu,elr,mrz,tta,kbu,als,bnw,fay,mrm,mrb,kay,ngh,all,miq,mkz,ahu,ity,abs,azh,mks,faq,mif,bbw,ats,tmy,abg,abm,qut,aai,abl,mrq,isy,adi,scc,dut,sds,amn,mzl,bil,auh,mib,kmh,abk,rfa,asw,ggx,ari,afa,kfr,ghy,qia,ahn,tlx,skm,myr,msr,asd,kfs,brt,hud,rmd,eli,idk,shl,adk",
         "--rebuild",
         "T-4876",
         "--jobs",
@@ -6110,8 +6160,7 @@
       "backup": false,
       "est_min": 125,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 16,027 (before, packs today: HRG 1255/9140; RMF 254/2254; SSH 1096/7237); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 73 (group, members); 71 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 16,027 (before, packs today: HRG 1255/9140; RMF 254/2254; SSH 1096/7237); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-trd-no",
@@ -6383,7 +6432,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "alm,ast,aqt",
+        "alm,ast,shm,mkr,bkz,aqt,aqo,pvl,tkt,uln,qos,zhm,tld,zer,zee,atu,qyz,smy,kyz,kdy,enb,pnf,tly,kza,uly,zhl,urd,akg",
         "--rebuild",
         "T-4876",
         "--jobs",
@@ -6400,8 +6449,7 @@
       "backup": false,
       "est_min": 130,
       "need_gb": 3.9,
-      "note": "jobs short of the staff figure near the airport: 9,918 (before, packs today: ALA 4252/9141; NQZ 2358/6652; SCO 88/824); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 28 (group, members); 25 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 9,918 (before, packs today: ALA 4252/9141; NQZ 2358/6652; SCO 88/824); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-buc-ro",
@@ -6724,7 +6772,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "qui",
+        "guy,qui,amt,prj,quv,ccx,ibx,mcx,esm,loj,dul,std,mir,rim,lgr,azo,stl,cbg",
         "--rebuild",
         "T-4876",
         "--jobs",
@@ -6741,8 +6789,7 @@
       "backup": false,
       "est_min": 75,
       "need_gb": 0.7,
-      "note": "jobs short of the staff figure near the airport: 2,974 (before, packs today: UIO 1056/4030); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 0, 18 (group, members); 17 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 2,974 (before, packs today: UIO 1056/4030); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-bao-cn-innermongolia",
@@ -6817,7 +6864,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "xan,xak",
+        "tun,elh,xaj,xak,xam,jeb,xan,xao,xap,xaq,xar,xas,xav,xaw,xax,kke",
         "--rebuild",
         "T-4876",
         "--jobs",
@@ -6834,8 +6881,7 @@
       "backup": false,
       "est_min": 100,
       "need_gb": 0.7,
-      "note": "jobs short of the staff figure near the airport: 2,021 (before, packs today: DJE 495/1575; NBE 222/1163); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 16 (group, members); 14 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 2,021 (before, packs today: DJE 495/1575; NBE 222/1163); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-cor-ar",
@@ -6848,7 +6894,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "cof,obe",
+        "bue,cor,roa,men,cpt,rit,lac,gen,ger,cpl,lal,cof,cps,cpc,drn,ccd,raw,obe,zaa,cmt,srf,bhb,cpn,foo,orn,cvi,pbb,lai,sfr,tnl,gea,geb,esc,cpv,cph,cpm,pbc,ras,crl",
         "--rebuild",
         "T-4876",
         "--jobs",
@@ -6865,8 +6911,7 @@
       "backup": false,
       "est_min": 110,
       "need_gb": 2.2,
-      "note": "jobs short of the staff figure near the airport: 2,000 (before, packs today: BRC 52/1248; IGR 67/871); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 0, 39 (group, members); 37 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 2,000 (before, packs today: BRC 52/1248; IGR 67/871); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-san-cl",
@@ -6879,7 +6924,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "anf,iqu",
+        "san,peo,cne,coq,tlc,tmc,vlp,rag,qul,iqu,anf,cbe,lol,mlp,coh",
         "--rebuild",
         "T-4876",
         "--jobs",
@@ -6896,8 +6941,7 @@
       "backup": false,
       "est_min": 100,
       "need_gb": 0.9,
-      "note": "jobs short of the staff figure near the airport: 1,917 (before, packs today: ANF 225/1522; IQQ 337/957); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 0, 15 (group, members); 13 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 1,917 (before, packs today: ANF 225/1522; IQQ 337/957); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-psh-xk",
@@ -6972,7 +7016,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "isc",
+        "teh,mas,ahw,isf,tab,sfb,kbh,urx,qom,qav,hmd,rsx,mvn,rur,sfd,yzd,bcq,ssh,znj,ark,kdh,gal,kkl,sff,ghc,sfg,lrs,mbv,sfh,neb,bon,faj,kbj,kbk,ksx,boe,arl,zad,grm,mvs,toj,dbx,bnb,nja,rfs,cbp,aol,lhj,mbw,kbl,swh,ilx,tnb,ssu,xba,kbm,kbg,sfj,mbu,bcr,dsi,szv,jhm,isc,bjn,izh,mma,zbo,aiu,sqq,qes,jav,sdz,ghe,sej,bcs,dmv,svx,nza,ssn,tkx,kkh,kva,tbs",
         "--rebuild",
         "T-4876",
         "--jobs",
@@ -6989,8 +7033,7 @@
       "backup": false,
       "est_min": 105,
       "need_gb": 1.3,
-      "note": "jobs short of the staff figure near the airport: 1,480 (before, packs today: IFN 25/1505); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 84 (group, members); 83 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 1,480 (before, packs today: IFN 25/1505); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-lnc",
@@ -7020,8 +7063,7 @@
       "backup": false,
       "est_min": 65,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 1,240 (before, packs today: HBA 985/2225); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 9, 2 (group, members); 1 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 1,240 (before, packs today: HBA 985/2225); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-kta-my",
@@ -7034,7 +7076,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "sep",
+        "kta,kuh,sep,sna,sib,keg,tua,mii",
         "--rebuild",
         "T-4876",
         "--jobs",
@@ -7051,8 +7093,7 @@
       "backup": false,
       "est_min": 70,
       "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 1,188 (before, packs today: TWU 278/1466); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 10, 8 (group, members); 7 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 1,188 (before, packs today: TWU 278/1466); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-bse-il",
@@ -7065,7 +7106,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "bse",
+        "tel,jer,hif,bse",
         "--rebuild",
         "T-4876",
         "--jobs",
@@ -7082,8 +7123,7 @@
       "backup": false,
       "est_min": 65,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 1,094 (before, packs today: ETM 133/1227); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 4 (group, members); 3 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "note": "jobs short of the staff figure near the airport: 1,094 (before, packs today: ETM 133/1227); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t4876-chg-cn-sichuan",
@@ -7175,8 +7215,7 @@
       "backup": false,
       "est_min": 60,
       "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 639 (before, packs today: BTU 253/891); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): every world run claims its rows under the plan lock, held by pid 8768 (world_plan.py row tor rebuilding state.pkl, hours more); lift when it ends; Bintulu has no joint group"
+      "note": "jobs short of the staff figure near the airport: 639 (before, packs today: BTU 253/891); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t3375-ua-plan",
