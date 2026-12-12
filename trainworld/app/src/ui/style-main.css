@@ -454,9 +454,18 @@ button.save-add:hover { color: var(--text); }
 .blueprint-bar .count { min-width: 58px; }
 /* T-3956: the track picture, one stroke per track, a click on one picks it */
 .blueprint-bar .track-picture { display: inline-flex; align-items: center; }
-.blueprint-bar .track-picture svg, .way-picker svg { display: block; overflow: visible; width: 36px; height: auto; }
+.blueprint-bar .track-picture svg, .way-picker svg, .directions-pop svg { display: block; overflow: visible; width: 36px; height: auto; }
 .blueprint-bar .track-picture .tp-track, .way-picker .tp-track { cursor: pointer; }
 .way-picker { display: inline-flex; align-items: center; margin-left: 2px; }
+.directions-toggle { min-height: max(36px, 36px / var(--ui, 1)); padding: 0; border: 0; background: transparent; }
+.directions-pop {
+  position: fixed; z-index: 40; width: max-content; max-width: calc(100vw - 16px); overflow-y: auto;
+  padding: 6px; background: var(--bg); border: 1px solid var(--rule); font: 13px/1.25 var(--font);
+}
+.directions-pop > div { display: flex; align-items: center; gap: 4px; }
+.directions-pop > div + div { margin-top: 6px; }
+.directions-pop .btn { height: auto; min-height: 36px; min-width: 0; padding: 4px 6px; overflow-wrap: anywhere; }
+.directions-pop svg, .directions-pop .btn:first-child { flex: none; }
 /* T-4024: a small + above and below the strokes adds a track on that side */
 .blueprint-bar .track-picture.with-add { flex-direction: column; gap: 1px; }
 .blueprint-bar .track-picture .btn.icon.tp-add { width: 36px; height: 12px; min-height: 0; padding: 0; border-color: transparent; background: transparent; display: flex; align-items: center; justify-content: center; }

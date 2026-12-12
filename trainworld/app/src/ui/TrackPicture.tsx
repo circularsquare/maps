@@ -72,25 +72,16 @@ export function TrackPicture() {
     }
     return { multi: picked && isPicked(tr, picked, []) ? picked : [{ edge: tr.edge, slot: tr.slot }] };
   };
-  const tip = (tr: PlaceTrack, i: number) => [
-    label(tr, i),
-    ...(tr.dir === null ? [t("trackPicture.makeOneWay")] : [t("trackPicture.reverse"), t("trackPicture.makeTwoWay")]),
-    ...(canMakeAuto(targetsFor(tr)) ? [t("trackPicture.makeAuto")] : []),
-  ].join("\n");
   const rows: TrackArrowRow[] = tracks.map((tr, i) => ({
     key: `${tr.edge}:${tr.slot}`,
     dir: heading(tr),
     bold: isPicked(tr, picked, p.edges),
     label: label(tr, i),
-    tip: tip(tr, i),
+    oneWay: tr.dir !== null,
+    canAuto: canMakeAuto(targetsFor(tr)),
     pressed: isPicked(tr, picked, p.edges),
-    onClick: (e) => (e.shiftKey ? directTracks(targetsFor(tr), "toggle") : pickTrack(tr)),
-    onContextMenu: (e) => {
-      e.preventDefault();
-      const tgt = targetsFor(tr);
-      if (e.shiftKey) { if (canMakeAuto(tgt)) directTracks(tgt, "auto"); }
-      else directTracks(tgt, "turn");
-    },
+    pick: () => pickTrack(tr),
+    act: (a) => directTracks(targetsFor(tr), a),
   }));
   const plus = (a: ReturnType<typeof useAddTrack>, e: TrackEdge, side: -1 | 1) => (
     <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}

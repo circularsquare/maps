@@ -466,6 +466,29 @@ export function autoTracks(tracks: readonly OneTrack[]) {
 
 /** Target of a direction gesture: single-track piece(s) or multi-track slot(s). */
 export type DirectionTarget = { single: readonly TrackEdge[] } | { multi: readonly OneTrack[] };
+export type DirAct = "turn" | "toggle" | "auto";
+
+export function directionActs(oneWay: boolean, canAuto: boolean): DirAct[] {
+  const acts: DirAct[] = oneWay ? ["turn", "toggle"] : ["toggle"];
+  if (canAuto) acts.push("auto");
+  return acts;
+}
+
+export function directionGesture(right: boolean, shift: boolean): DirAct | null {
+  return right ? (shift ? "auto" : "turn") : shift ? "toggle" : null;
+}
+
+export function directionHint(act: DirAct, oneWay: boolean) {
+  if (act === "turn") return t("trackPicture.reverse");
+  if (act === "auto") return t("trackPicture.makeAuto");
+  return t(oneWay ? "trackPicture.makeTwoWay" : "trackPicture.makeOneWay");
+}
+
+export function directionLabel(act: DirAct, oneWay: boolean) {
+  if (act === "turn") return t("trackPicture.flip");
+  if (act === "auto") return t("trackPicture.automatic");
+  return t(oneWay ? "trackPicture.twoWay" : "trackPicture.oneWay");
+}
 
 /** T-6135: whether `target` has any track that can be returned to automatic direction (set by the player, or a 2+ track
  * not on its running-side default). */
@@ -482,7 +505,7 @@ export function canMakeAuto(target: DirectionTarget): boolean {
 /** T-5457, T-6080, T-6135: apply a direction gesture to `target` — `turn` (right-click) flips one-way track or turns
  * two-way track one way (R65); `toggle` (shift-click) flips between one-way (R65) and two-way; `auto` (shift-right-click)
  * restores automatic direction. */
-export function directTracks(target: DirectionTarget, action: "toggle" | "turn" | "auto") {
+export function directTracks(target: DirectionTarget, action: DirAct) {
   if ("single" in target) {
     if (action === "auto") return void setOneWays(target.single.map((e) => ({ edge: e.id, dir: 0 })));
     if (action === "turn") return void (target.single.some((e) => e.oneWay) ? reversePicked(target.single) : oneWayPicked(target.single));

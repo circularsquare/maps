@@ -34,7 +34,7 @@ import { nearestPoint } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
 import { boundOf, placeTracks, trackDir } from "../game/oneTrack";
 import { trackIsSet } from "../game/trackShare";
-import { canMakeAuto, type DirectionTarget } from "../game/blueprintPick";
+import { canMakeAuto, directionActs, directionHint, type DirectionTarget } from "../game/blueprintPick";
 import { shadeColours } from "../game/shades";
 import { tphRow } from "./capacityMarkers";
 import { hiddenRealmTip } from "./realmOverlay";
@@ -353,11 +353,8 @@ function trackFacts(ov: Overlay, edge: number, px: number, py: number, slop: num
         const curTool = tool.peek();
         if (curTool === "select" || curTool === "blueprint") {
           const target: DirectionTarget = e.tracks === 1 ? { single: [e] } : { multi: [one!] };
-          const dir = trackDir(e, slot);
-          rows.push(
-            ...(dir === null ? [t("trackPicture.makeOneWay")] : [t("trackPicture.reverse"), t("trackPicture.makeTwoWay")]),
-            ...(canMakeAuto(target) ? [t("trackPicture.makeAuto")] : []),
-          );
+          const oneWay = trackDir(e, slot) !== null;
+          rows.push(...directionActs(oneWay, canMakeAuto(target)).map((act) => directionHint(act, oneWay)));
         }
       }
     }

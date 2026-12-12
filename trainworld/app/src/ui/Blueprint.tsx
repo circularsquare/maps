@@ -296,7 +296,7 @@ export function BlueprintBar() {
   const lengthTip = m ? `${t("blueprint.lengthTip")}\n${tipGrid([[t("trackInspector.upkeep"), t("inspector.perDay", { value: money(upkeep) })]])}` : t("blueprint.lengthTip");
   return (
     <>
-      <div class={"blueprint-bar" + (keys ? " under-bar" : "")} role="group" aria-label={t("blueprint.selection")}>
+      <div ref={watchSelectionHeight} class={"blueprint-bar" + (keys ? " under-bar" : "")} role="group" aria-label={t("blueprint.selection")}>
         <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
         {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
         <TrackPicture />
@@ -341,6 +341,18 @@ export function BlueprintBar() {
       )}
     </>
   );
+}
+
+// The track picture can be taller than the other controls. The phone's notices live outside the map.
+function watchSelectionHeight(bar: HTMLDivElement | null) {
+  const main = bar?.closest<HTMLElement>("#main");
+  if (!bar || !main) return;
+  const observer = new ResizeObserver(() => main.style.setProperty("--selection-height", bar.offsetHeight + "px"));
+  observer.observe(bar, { box: "border-box" });
+  return () => {
+    observer.disconnect();
+    main.style.removeProperty("--selection-height");
+  };
 }
 
 /** The quote's rows of the kinds in `only`, under their kinds' headings, each with its price worked out. */

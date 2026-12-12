@@ -1,6 +1,12 @@
 // T-6080: stacked track-direction arrows shared by the selection bar's TrackPicture and the track tool's WayPicker.
 // Red points right (east/north in TrackPicture, forward in WayPicker), blue left, grey both ways.
 
+import { createPortal } from "preact/compat";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { directionActs, directionGesture, directionHint, directionLabel, type DirAct } from "../game/blueprintPick";
+import { t } from "../i18n";
+import { touchInput } from "../map/touch";
+
 export const ARROW_W = 36, ARROW_STEP = 8, ARROW_PAD = 4;
 /** T-4848: an arrowhead's length and half its height, px, on a bold stroke and a thin one: under half ARROW_STEP, so
  * the heads of tracks side by side stay apart. */
@@ -15,15 +21,32 @@ export interface TrackArrowRow {
   /** row opacity (defaults to bold ? 1 : 0.55) */
   opacity?: number;
   label: string;
-  tip?: string;
+  oneWay: boolean;
+  canAuto: boolean;
   pressed?: boolean;
-  onClick?: (e: MouseEvent) => void;
-  onContextMenu?: (e: MouseEvent) => void;
+  act: (a: DirAct) => void;
+  pick?: () => void;
 }
 
 const colour = (h: -1 | 0 | 1) => (h === 0 ? "var(--none-grey)" : h > 0 ? "var(--dl-high)" : "var(--dl-low)");
 
-export function TrackArrows({ rows }: { rows: readonly TrackArrowRow[] }) {
+type Rows = { rows: readonly TrackArrowRow[] };
+
+function mouseActions(r: TrackArrowRow) {
+  const gesture = (right: boolean, shift: boolean) => {
+    const a = directionGesture(right, shift);
+    if (!a) r.pick?.();
+    else if (a !== "auto" || r.canAuto) r.act(a);
+  };
+  return {
+    role: "button" as const,
+    "data-tip": [r.label, ...directionActs(r.oneWay, r.canAuto).map((a) => directionHint(a, r.oneWay))].join("\n"),
+    onClick: (e: MouseEvent) => gesture(false, e.shiftKey),
+    onContextMenu: (e: MouseEvent) => { e.preventDefault(); gesture(true, e.shiftKey); },
+  };
+}
+
+function Arrows({ rows, mouse = false }: Rows & { mouse?: boolean }) {
   const h = ARROW_PAD * 2 + ARROW_STEP * Math.max(0, rows.length - 1);
   return (
     <svg width={ARROW_W} height={h} viewBox={`0 0 ${ARROW_W} ${h}`}>
@@ -34,8 +57,7 @@ export function TrackArrows({ rows }: { rows: readonly TrackArrowRow[] }) {
         // the stroke runs into the head, its round end inside it
         const head = (to: 1 | -1) => { const tip = to > 0 ? ARROW_W - 1 : 1, base = tip - to * len; return `M${tip} ${y}L${base} ${y - half}L${base} ${y + half}Z`; };
         return (
-          <g key={r.key} class="tp-track" role="button" aria-label={r.label} data-tip={r.tip}
-            aria-pressed={r.pressed} onClick={r.onClick} onContextMenu={r.onContextMenu}>
+          <g key={r.key} class="tp-track" aria-label={r.label} aria-pressed={r.pressed} {...(mouse && mouseActions(r))}>
             <rect x={0} y={y - ARROW_STEP / 2} width={ARROW_W} height={ARROW_STEP} fill="transparent" stroke="none" />
             <g opacity={op}>
               <line x1={r.dir <= 0 ? 1 + len : 2} x2={r.dir >= 0 ? ARROW_W - 1 - len : ARROW_W - 2} y1={y} y2={y}
@@ -48,4 +70,58 @@ export function TrackArrows({ rows }: { rows: readonly TrackArrowRow[] }) {
       })}
     </svg>
   );
+}
+
+export function TrackArrows({ rows }: Rows) {
+  return touchInput.value ? <TouchArrows rows={rows} /> : <Arrows rows={rows} mouse />;
+}
+
+function TouchArrows({ rows }: Rows) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  return <>
+    <button class="directions-toggle" ref={anchor} aria-label={t("toolBar.trackWays")} aria-expanded={open}
+      onClick={() => setOpen(!open)}><Arrows rows={rows} /></button>
+    {open && anchor.current && <DirectionsPop anchor={anchor.current} rows={rows} close={() => setOpen(false)} />}
+  </>;
+}
+
+function DirectionsPop({ anchor, rows, close }: Rows & { anchor: HTMLElement; close: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const panel = anchor.closest(".blueprint-bar, .tool-bar-pop, .tool-bar") ?? anchor;
+    const place = () => {
+      const gap = 6, margin = 8;
+      const edge = panel.getBoundingClientRect();
+      const above = edge.top - gap - margin, below = innerHeight - edge.bottom - gap - margin;
+      el.style.maxHeight = Math.max(above, below) + "px";
+      const { width, height } = el.getBoundingClientRect();
+      const up = above >= below || above >= height;
+      el.style.left = Math.max(margin, Math.min(anchor.getBoundingClientRect().left, innerWidth - width - margin)) + "px";
+      el.style.top = (up ? edge.top - gap - height : edge.bottom + gap) + "px";
+    };
+    const away = (e: PointerEvent) => {
+      if (!el.contains(e.target as Node) && !anchor.contains(e.target as Node)) close();
+    };
+    place();
+    addEventListener("resize", place);
+    document.addEventListener("pointerdown", away, true);
+    return () => {
+      removeEventListener("resize", place);
+      document.removeEventListener("pointerdown", away, true);
+    };
+  }, [anchor]);
+  // The selection bar scrolls and the speed pop-up's transform would trap fixed descendants.
+  return createPortal(<div class="directions-pop" ref={box}>
+    {rows.map((r) => (
+      <div key={r.key} role="group" aria-label={r.label}>
+        {r.pick ? <button class="btn" aria-label={r.label} aria-pressed={r.pressed}
+          onClick={() => { r.pick?.(); close(); }}><Arrows rows={[r]} /></button> : <Arrows rows={[r]} />}
+        {directionActs(r.oneWay, r.canAuto).map((a) => (
+          <button key={a} class="btn" onClick={() => { r.act(a); close(); }}>{directionLabel(a, r.oneWay)}</button>
+        ))}
+      </div>
+    ))}
+  </div>, document.body);
 }

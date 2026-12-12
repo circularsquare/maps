@@ -118,27 +118,22 @@ function WayPicker() {
     const shown = (exp || (pv.length === n ? pv[i] : 0) || defWay(i)) as 1 | 2 | 3;
     const dir: -1 | 0 | 1 = shown === 1 ? 1 : shown === 2 ? -1 : 0;
     const label = t("toolBar.trackWayRow", { num: i + 1, way: shown === 1 ? "ahead" : shown === 2 ? "back" : "both" });
-    const tip = [
-      label,
-      ...(shown === 3 ? [t("trackPicture.makeOneWay")] : [t("trackPicture.reverse"), t("trackPicture.makeTwoWay")]),
-      ...(isSet ? [t("trackPicture.makeAuto")] : []),
-    ].join("\n");
     return {
       key: String(i),
       dir,
       opacity: isSet ? 1 : 0.55,
       label,
-      tip,
+      oneWay: shown !== 3,
+      canAuto: isSet,
       pressed: isSet,
-      onClick: (e) => {
-        if (!e.shiftKey) return;
+      act: (a) => {
+        if (a === "auto") return setSlot(i, 0);
+        if (a === "turn") {
+          if (shown !== 3) setSlot(i, shown === 1 ? 2 : 1);
+          return;
+        }
         const one = defWay(i);
         setSlot(i, shown === 3 ? (one === 3 ? 1 : one) : 3);
-      },
-      onContextMenu: (e) => {
-        e.preventDefault();
-        if (e.shiftKey) setSlot(i, 0);
-        else if (shown === 1 || shown === 2) setSlot(i, shown === 1 ? 2 : 1);
       },
     };
   });

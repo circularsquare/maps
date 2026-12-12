@@ -238,6 +238,10 @@ mouse moving again takes it back).
   end there, and the end can be dragged by its handle (a 44 px ring round the point); a tap on the
   end or the handle, or confirm, places the segment, and with keep placing the next starts at its
   end. A tap on the start with no end waiting ends the run, as a click on it does.
+- **Track directions**: tap the track picture in the selection bar or the arrows in the track tool's
+  speed pop-up or Advanced settings. Each track has its own row. Tap to flip a one-way track, change
+  between one-way and two-way, or restore automatic direction where available. In the selection bar,
+  tap a row's arrow to pick that track alone or tap the picked track's arrow to pick the whole place.
 - **Stations**: on track, a tap shows the platform ghost and its tag, a second tap or confirm
   places it. On open ground the first tap is the platform's end and the next places it toward that tap; a BRT station
   or a port is placed by one tap (T-3999). After
@@ -261,7 +265,8 @@ mouse moving again takes it back).
   a fling is no tap (MapLibre's own rule).
 - **Select tool**: a one-finger drag pans; a tap adds the piece under it to the pick or takes it
   out (Shift+click's rule, since a finger has no Shift); a press held 450 ms without moving more than
-  8 px then dragged draws a box that adds to the pick; a press on the pick drags it, as with the
+  8 px then dragged draws a box that adds to the pick. Lifting the hold without dragging counts as
+  Shift+click. A press on the pick drags it, as with the
   mouse. Clear in the selection bar empties the pick.
 
 ## Drawing track
@@ -970,10 +975,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   two-way; Shift-right-click makes a set track automatic again. With one track of a double picked, Remove
   takes that track alone (`TrackApi::delete_tracks`, by slot, on any count; T-4797): a double becomes single track running the other track's way, set as the player's, joined to that track at nodes of double track, and staying at that track's offset (`TrackRec::off`, T-5006); a piece of 3 or more keeps the other tracks' keys, ways and joins, and a station across it keeps its surviving platforms by key; its lines take
   another way through their stops, or it is refused naming the line ("{line} has no other way between its
-  stations."). The bar's 1, 2 and 4 hide while one track is picked. Its "Run trains one way" switch (on when every
-  picked track runs one way; off makes them two-way, on gives a two-way one the running side's way) and "Reverse
-  direction" act on the picked tracks alone, with single track's question, notice ("Reversed 1.7 km of track, out to
-  the junctions.") and spread (T-4038, `setTrackWays` in `game/oneWay.ts`; track-and-service.md, the way rule). A double click picks the
+  stations."). The bar's 1, 2 and 4 hide while one track is picked. Changing direction on a picked
+  stroke acts on the picked tracks with single track's question, notice and spread (T-4038,
+  `setTrackWays` in `game/oneWay.ts`). A double click picks the
   runs of all the tracks there; on track that was already the pick there (whole, or one track of it) it **traces the
   track under the pointer** instead [T-3957; `traceAt` in `map/trackPick.ts`, `TrackApi::trace_track`]: that track
   of every piece out to the nearest branch points both ways, through stations (single track: its pieces). Which one
@@ -1186,11 +1190,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   `ui/Blueprint.tsx`]: the bar's controls work on a pick of one piece as on many: the levels, track type and count,
   Rebuild for built track (its choices dropped when a click picks other track; one grown or cut by Shift+click keeps
   them), Disable and Enable for blueprint, **4 tracks** [T-708, T-1680, T-3950] for double track, the **Speed limit**
-  ([below](#the-select-tool) "Speed limit"), Remove and Clear. On single rail track **Run trains one way**,
-  **Reverse direction** and **Use automatic way** for the pieces pinned against the way their run gives (T-3137,
-  [track-and-service.md](track-and-service.md) 6.1 "Track settings"), the switch's hover "Set by the track it joins"
-  while all of them run one way by themselves; one piece running one way shows its way as an arrow beside the
-  switch. Each spreads along the track to the nearest junctions (T-3957, track-and-service.md 6.1); when it went
+  ([below](#the-select-tool) "Speed limit"), Remove and Clear. On single rail track the track picture's
+  direction actions apply to the picked single-track pieces. Each spreads along the track to the nearest
+  junctions (T-3957, [track-and-service.md](track-and-service.md) 6.1). When it went
   past the pieces picked the notice says how far: "Set one way for 1.7 km, out to the junctions." ("Reversed 1.7 km
   of track, ...", "Set both ways for ...", "Set the automatic way for ..."). A pick of one blueprint piece adds **Add point** [T-2951] (an icon of track with a square on it and a plus,
   a point halfway along the piece; hover "Add a point halfway

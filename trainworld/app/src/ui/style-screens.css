@@ -351,17 +351,18 @@
   .tool-bar-pop.tb-pop-speeds { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--rule); }
   .tool-bar-pop .btn.lv { min-width: calc(40px / var(--ui, 1)); }
   /* the tool notes (the mode's descriptor first) right above a bar */
-  #main:has(.tool-bar, .blueprint-bar) #tools { bottom: calc(36px / var(--ui, 1) + 26px); }
+  #main:has(.tool-bar) #tools { bottom: calc(36px / var(--ui, 1) + 26px); }
   /* T-4330: the selection bar over the Select tool's bar, the tool notes and the level choices over both */
-  .blueprint-bar.under-bar { top: auto; margin: 0 0 calc(36px / var(--ui, 1) + 17px); }
-  #main:has(.under-bar) #tools { bottom: calc(72px / var(--ui, 1) + 43px); }
+  #main:has(.blueprint-bar.under-bar) { --select-offset: calc(36px / var(--ui, 1) + 17px); }
+  .blueprint-bar { margin-bottom: var(--select-offset, 0px); }
+  #main:has(.blueprint-bar) #tools, .blueprint-levels { bottom: calc(var(--select-offset, 0px) + var(--selection-height) + 16px); }
   /* T-3516: the track bar's one row is about 500 px of buttons, so on a phone the snap buttons take a row of their own under the rest */
   @media (max-width: 540px) {
     .track-bar { flex-wrap: wrap; overflow-x: hidden; }
     .track-bar .build-toggles { order: 5; flex-basis: 100%; }
     #main:has(.track-bar) #tools, #main:has(.track-bar) .tool-bar-pop { bottom: calc(76px / var(--ui, 1) + 30px); }
   }
-  #main:has(.tool-bar-pop, .blueprint-levels) #tools { visibility: hidden; }
+  #main:has(.tool-bar-pop, .blueprint-levels, .directions-toggle[aria-expanded="true"]) #tools { visibility: hidden; }
   .blueprint-bar > * { flex: none; }
   .blueprint-bar .bp-label, .blueprint-bar .bp-levels { display: none; }
   .blueprint-bar .bp-short { display: inline; }
@@ -372,10 +373,9 @@
   .blueprint-bar > .btn.text:not(:has(svg)), .blueprint-bar > .group > .btn:not(:has(svg)), .blueprint-bar .bp-limit > .btn { padding: 0 8px; }
   .blueprint-bar .btn.bp-level { display: inline-grid; }
   .blueprint-levels .btn.lv { min-width: calc(40px / var(--ui, 1)); }
-  .blueprint-levels { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 8; }
+  .blueprint-levels { display: block; position: absolute; left: 50%; transform: translateX(-50%); z-index: 8; }
   /* T-3691: eleven levels are wider than a phone held upright: two rows there */
   :is(.tool-bar-pop, .blueprint-levels) .group.levels { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw / var(--ui, 1) - 32px); }
-  .under-bar ~ .blueprint-levels { bottom: calc(72px / var(--ui, 1) + 43px); }
 }
 
 /* T-195: the trip explorer's inspector and its canvas over the demand views' */
