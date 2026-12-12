@@ -1,21 +1,5 @@
 [
   {
-    "id": "a-2026-12-12-3",
-    "title": "ack: weekend count lines sized like weekdays (T-6088)",
-    "text": "Ack (work doesn't wait): a line set by train count gets its weekend departure rate from the same round trip its trains are drawn on. Today, with a hand-set weekend on any line, every count line is re-sized at weekends on a round trip that leaves out most of the waiting for room on the track, so it gets extra departures and extra trains (Line 61: 3 trams instead of 1, 9.8/h against 4.6/h on weekdays). After the fix, count lines on track that is quieter at weekends lose those extra weekend departures; weekdays are unchanged, and NYC has no weekend block so nothing moves there. Old saves keep their saved weekend rates until that line or its weekend setting is edited.",
-    "since": "2026-12-12",
-    "by": "trainworld orchestrator 23",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-12-11",
-    "title": "T-6269: how to time the first map's steps",
-    "text": "To find why NYC and Tokyo's first map loads about twice as slow as 0.4.7.2 (T-6269), a Sonnet bench builder wrote a script that times each step of loading a save, both builds side by side. It needs the core hold (bench_hold), which lets workers run only the two standard benchmarks, and the tooling freeze (to 12-14) stops me widening that. Options: (1) allow workers to run their own scratch script under the hold, a one-line permission change reviewed by Neon first, as a freeze exception; (2) wait until the freeze ends 12-14; (3) let me run the script from my own session this once. I'd pick (1). T-6269 waits meanwhile; nothing else does.",
-    "since": "2026-12-12",
-    "by": "trainworld orchestrator 1",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-12-12",
     "title": "Italy commutes between areas 3x census",
     "text": "T-6263: with no cut between areas, Italy sends about 3 times the 2011 census's commuters between its own areas, by the same factor at every distance, so no commute curve fixes it (real Italian commuting is much more local than Dutch). Keep Italy's cut between areas, give Italy its own factor, or ship with the overshoot?",
@@ -24,43 +8,11 @@
     "role": "world"
   },
   {
-    "id": "a-2026-12-12-16",
-    "title": "T-6253 hit the retry limit",
-    "text": "T-6253 (an old 0.4 save's passing tracks in one edit) has now landed twice: plan 2 (a refused edit puts track ends back as they were) and the cycle-search limit. Her Korea save now loads in about 8 min instead of 23, with 64 broken lines instead of 79. Nine lines that used to run now break. A third run, a 35-minute read-only probe of those nine lines, went past the retry counter, which says to tell you. What I'd change: once a task has landed twice, file what is left as a new task instead of relaunching the same id. I'll do that for T-6253 when the probe reports. No tool change, because of the tooling freeze. Anything you'd rather I did differently?",
+    "id": "a-2026-12-12-25",
+    "title": "Player design requests from the 12-12 feedback sort",
+    "text": "The feedback sort (96 in-game reports, 14 days of Discord bug reports) found these design requests. Nothing is filed for them. For each: file it, leave it, or talk it through. 1) Phones: make the new track tools work on phones (tap to flip a track's direction; the beta is hard to use on a phone), and decide what phones do with big saves. You said after the core bugs. 2) Fare multipliers: a line's own multiplier scales the whole fare, the bus mode multiplier only the distance part. Make them work the same? (1 player). 3) Fares by mode or service type: 12 players over time, e.g. limited express as a seated service, subway vs train. 4) Upkeep: high-speed upkeep looks about 30x real; cheaper upkeep for slower track (2 players; T-6101 touches upkeep scaling). 5) Express trains: some want riders to favour express more, one wants riders spread over several services (3 players, opposite ways). 6) New things to build, 1-2 players each: signalling upgrades, signal stations, several vehicles per platform, depots, a bulk waiting-room button, transfers shown at bus stops, bus status on hover, two side panels, monorail. 7) Places: Scranton and Wilkes-Barre, Palau and Micronesia, Sakhalin north of Poronaysk has no trips, Chicago's real network in sandbox. 8) Timetables: set departure times per train, a timetable per station (4 players; T-3346 is the timetables task). 9) One player asks to keep the old version: live 0.4.7.4 stays beside the beta. Should we tell players that, and where? Track requests (changing a track's direction after laying it, copy and paste track, tighter tram curves) I'm treating as in for 0.5 under your 11-29 rule; changing direction is already in the beta's Direction view.",
     "since": "2026-12-12",
-    "by": "trainworld orchestrator 1",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-12-18",
-    "title": "ack: nine Korea lines left broken",
-    "text": "On the community Korea save, today's two T-6253 fixes take the load from 23 to 8 minutes and broken lines from 79 to 64. Nine lines that the old load managed to mend now stay broken (21, 66, 91, 99, 112, 129, 131, 138, 159). A probe shows each gets a crossover offer that won't fit where it's proposed, because the one-edit passing tracks leave different room. A second mend pass doesn't help. I closed T-6253 and filed no follow-up, since the save is better overall and live 0.4 isn't affected. Want me to file a task to look at crossover room on those nine lines (start: pieces 1249 and 3805)?",
-    "since": "2026-12-12",
-    "by": "trainworld orchestrator 1",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-12-19",
-    "title": "the converting card's bar empties once when it",
-    "text": "Ask Anita: the converting card's bar empties once when it moves from stations to lines (\"559/559 stations\", then \"0/147 lines\"), because the lines to fix aren't known until the stations are done. Is that OK, or would you rather wait for T-6252, which makes the lines part take seconds? (from r-a65d39e6 T-6244, report)",
-    "since": "2026-12-12",
-    "by": "trainworld orchestrator 1",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-12-23",
-    "title": "T-6239 redraw alert wording",
-    "text": "Settings now has a Redraw legacy stations button (landed). When no station can be redrawn it shows: 'Couldn't redraw any legacy stations. There isn't room to widen their tracks.' Neon offered: 'Couldn't redraw any legacy stations. Make room to widen their tracks and try again.' Which one? I'd take Neon's, since it says what to do. The button label 'Redraw legacy stations' stays.",
-    "since": "2026-12-12",
-    "by": "trainworld orchestrator 6",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-12-24",
-    "title": "T-6267 worst slot on 3-row lines",
-    "text": "T-6267 is a code clean-up that is parked. To finish it, a line with 3 timetable rows would show each row's worst time slot on its panel, the way lines with 4 and 5 rows already do. That changes figures only in games that mix row counts, and it is what lets the old service code be removed. I'd leave it parked unless you want it.",
-    "since": "2026-12-12",
-    "by": "trainworld orchestrator 6",
+    "by": "trainworld orchestrator 9",
     "role": "main"
   }
 ]

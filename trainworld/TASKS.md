@@ -201,6 +201,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
+- T-6289 [P3] {L:small-fixes} Open file shows on the main page with no saves
+  - Context: Live, report 1796983921: with no saved game the main page shows only New game, so a player who cleared browser data can't open a save file. Reach: some.
+  - Goal: The main page always shows Open file
+- T-6290 [P3] {L:small-fixes} A copied line's symbol follows its new name
+  - Context: Live, Discord 1581067962071388161: renaming a copied line keeps the old symbol. Report 1796574581: a two-character Chinese symbol sits off centre. Reach: few.
+  - Goal: Renaming a copied line changes its symbol, and two-character symbols sit centred
+- T-6291 [P3] {L:small-fixes} A Madrid sandbox save loads
+  - Context: Live, Discord 1579565548491243651 (12-07): a day-73 world sandbox save of Madrid (60 KB, attached on Discord, not downloaded) fails to load. Needs the file; check it on the beta first. Reach: few.
+  - Goal: The player's Madrid save loads on the beta
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -553,6 +562,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
   - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
   - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
+- T-6286 [P2] {L:fares} A loaded save keeps its fares and train counts
+  - Context: Live, report 1796958654: fares reset or rise on every launch; Discord 1579266705442734133: fare multiples and frequencies change by themselves. T-5634 was closed 12-07 as already fixed, so check the beta first, then live. Reach: some (2 sources).
+  - Goal: Saving and loading leaves every fare and train count exactly as the player set it
+- T-6287 [P3] {L:fares} The same intercity network always shows the same profit
+  - Context: Live, report 1796732708: small changes to train count or stops flip intercity lines between big loss and profit, and undoing the change doesn't bring the old figure back. Needs a player save to reproduce. Reach: some.
+  - Goal: Undoing an edit brings an intercity line's profit back to what it was
 - T-4248 [P3] {L:track-drawing} {after:0.5} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -587,6 +602,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5954 [P2] {L:buses} Bus figure shift on NYC and Belgrade after this round
   - Context: One before/after (base before T-5901, head after T-5950) covering T-5901, T-5910 and T-5950: total rail and bus trips, the lines that move most, fares and profit. t5910's probe.js is ready (4-core game needed). Sonnet board worker with the core hold.
   - Goal: She sees how much this round's bus changes move NYC and Belgrade
+- T-6288 [P3] {L:buses} Bus stops can be picked like stations
+  - Context: Live: report 1796707055, stops on a BRT line along a busway can't be selected to rename (T-4080 added renaming); report 1796985869, Ctrl-click on a bus stop selects only other bus stops. Reach: few.
+  - Goal: Any bus stop can be picked, renamed and Ctrl-click selected together with stations
 - T-3377 [P3] {L:open-source} {after:her OK on the design} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -659,6 +677,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6276 [P2] {L:track-rework} Nine Korea lines get their automatic crossovers again
   - Context: Her 12-12: 'yes please look into crossover room, our goal is to get all auto crossovers working somehow'. Since T-6253, lines 21, 66, 91, 99, 112, 129, 131, 138, 159 on the community Korea save stay broken: each crossover offer won't fit where proposed (pieces 1249, 3805; notes/T-6253-diag-nine.md). Diagnosis first.
   - Goal: Every line master mended before T-6253 mends again on her Korea save, with no new broken line
+- T-6283 [P2] {L:track-rework} Lines through loops with one-way stations keep their stop order
+  - Context: Beta and live, 12-12: a line through a city loop with one-way or island stations reorders stops, runs the loop again or says no track connects them in this order; one ran 100 km past its end. T-6073 fixed the plain loop. Evidence: feedback-sort-2026-12-12.md bug 1 (8 Discord posts). Reach: some. Diagnosis first.
+  - Goal: A line through a loop stops in the order given and runs the loop once
+  - Other: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md
+- T-6284 [P2] {L:track-rework} A station clicked past a track end snaps onto it
+  - Context: Beta, report 1797072876: in 0.4 a station placed just beyond a dangling track end moved onto it; in the beta it stays off. T-5296 (archived 12-03) added the end snap: find why it no longer reaches this click. Reach: some.
+  - Goal: A station clicked up to 30 m past a dangling end lands on the end
+- T-6285 [P2] {L:track-rework} Old saves' lines turn back at the last built track
+  - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. T-3422 fixed this for trains in 0.4. Also check 1581071450419499009 (buses over an unbuilt busway bridge). Reach: some.
+  - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -754,7 +782,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
-- T-6267 [P3] {L:code-health} Service edits use the row functions only
+- T-6267 [P3] {L:code-health} Service edits use the row functions only (taking, 2026-12-12, agent t6267)
   - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #4): world.ts keeps a three-level set of service functions reached only through 14 'no rows' fallbacks beside the row versions. Check first that 3-row lines always have rows and weekend values match; then delete the three-level set (350-450 lines). Medium risk, 75-90 min.
   - Goal: Train counts, headways and weekend service go through one set of row functions
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
