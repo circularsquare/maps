@@ -3671,6 +3671,7 @@
   "settingsSearch.aliasAbout": "Never shown. Search keywords, comma-separated, that find the About this game link and the changelog at the foot of Settings. The English list is always searched too.",
   "settingsSearch.aliasStations": "Never shown. Search keywords, comma-separated, that find the Stations checkbox in Settings (draw or hide stations on the map). The English list is always searched too.",
   "beta.badge": "Short badge shown in the beta channel's start menu, saves panel and top bar identifying the 0.5 beta build.",
+  "beta.version": "Small muted version label shown in the beta channel's start menu footer (in place of the build number) and on its loading card.",
   "beta.topTip": "Hover tooltip on the beta badge in the top bar, start menu and saves panel.",
   "beta.returnTo04": "Link in the beta channel's start menu that goes back to the live 0.4.x version.",
   "beta.saveAndReturnTo04": "Button in the beta channel's Settings tab and link in its saves panel that saves the running game first and then goes back to the live 0.4.x version.",

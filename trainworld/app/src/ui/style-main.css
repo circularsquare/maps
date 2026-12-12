@@ -217,6 +217,7 @@ body:has(.guide.open) .install-banner { display: none; }
 .loading-card p + p { margin-top: 2px; }
 /* T-1479: the share done at the bar's left end, the time left at its right */
 .loading-card .load-left { display: flex; justify-content: space-between; gap: 12px; margin-top: 0; }
+.loading-card .load-version { margin-top: 6px; }
 /* T-677: the start menu, over the bare map until the player picks a game; the game's own chrome
    waits under it */
 .start-menu { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;

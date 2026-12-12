@@ -17,6 +17,7 @@ import { leftText, STAGE_TEXT } from "../game/loadBar";
 import { isMemoryFailure, loadFailText } from "../game/loadText";
 import { leaveToMenu, pageWith, reloadIntoGame, reloadTarget } from "../workers/clockClient";
 import { marketOff } from "../game/ui";
+import { BETA_BUILD } from "../game/trackBuild";
 import { playWithoutIntercity } from "./DemandStopped";
 import { FeedbackOpen, feedbackOpen, startFeedbackUi } from "./FeedbackPanel";
 import { blockKeysOutside } from "../game/keys";
@@ -150,6 +151,7 @@ function LoadingCard() {
         <p class="big">{step}</p>
         <LoadBar fraction={fraction} step={step} />
         <p class="load-left small muted num"><span>{Math.floor(fraction * 100)}%</span>{left != null && <span>{leftText(left)}</span>}</p>
+        {BETA_BUILD && <p class="small muted load-version">{t("beta.version")}</p>}
       </div>
     </div>
   </div>;

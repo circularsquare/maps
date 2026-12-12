@@ -3697,6 +3697,7 @@
   "settingsSearch.aliasAbout": "credits, licence, license, attribution, sources, version, updates",
   "settingsSearch.aliasStations": "hide stations, hide stops, platforms",
   "beta.badge": "0.5 beta",
+  "beta.version": "v0.5 beta",
   "beta.topTip": "0.5 beta. Saves are kept separate from v0.4.x.",
   "beta.returnTo04": "Return to 0.4.x",
   "beta.saveAndReturnTo04": "Save and return to 0.4.x",

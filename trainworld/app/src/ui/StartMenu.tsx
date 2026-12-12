@@ -173,7 +173,7 @@ function StartFoot({ update }: { update: ComponentChildren }) {
     <div class="start-foot" ref={foot}>
       {open && <StartSettings />}
       <div class="start-foot-line">
-        <span class="start-version">{t("startMenu.build", { version: VERSION })}</span>
+        <span class="start-version">{BETA_BUILD ? t("beta.version") : t("startMenu.build", { version: VERSION })}</span>
         <AboutLink class="start-link" />
         <FeedbackOpen class="start-link" />
         <LanguageSelect class="start-lang" />
