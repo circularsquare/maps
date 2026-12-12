@@ -43,6 +43,9 @@ and both talk to Anita.
 
    If the project has a board (trainworld), also set the orchestrator's name on it:
    `venv\Scripts\python.exe trainworld/tools/tasks.py set --orchestrator "<id short> (<name>)"`.
+   trainworld: then run `venv\Scripts\python.exe trainworld/tools/handoff.py status` once more: it records your inbox
+   only once the Orchestrator line names you, and until then every board report goes to world data
+   (notes/board-routing-2026-12-12.md).
 4. **Tell the old session.** `SendMessage` to the name on the old Orchestrator line, something like:
    "I've taken over $ARGUMENTS as <your name>. No rush: wind down per /handoff (no new work, land
    what's in flight), then message me when you're done." If the old line has no name (an
@@ -75,6 +78,6 @@ or work stops. Each time an agent reports,
 and at least every couple of hours, look over what is not done (tasks, her open asks, follow-ups
 agents filed) and start whatever can go ahead, up to the core cap and the files agents can own
 without colliding. Hold back only for a stated reason: a run that must not be disturbed, a decision
-only she can make, a cost she would want to weigh (a usage stance in the handoff counts), or her
+only she can make, a cost she would want to weigh, or her
 asking to go slow. When everything waits on her, tell her what you need. On the same sweep, archive
 task lines that are already done.
