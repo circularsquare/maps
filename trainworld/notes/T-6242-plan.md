@@ -1,5 +1,15 @@
 # T-6242 plan: Astra workers can run every routine step Neon workers run
 
+## Settled after the stage 1 spike (orchestrator 21, 12-11; facts in notes/T-6242-spike.md)
+- G4 is dropped: `:workspace` already grants `:tmpdir`. The sandbox writing her whole temp folder is accepted (Neon
+  workers' write guard allows the temp folder too); `":tmpdir"="read"` is not tried.
+- Write roots (scratch, run folder, G1's `.vite-temp`) go as absolute "write" keys in the permissions profile on every
+  call, fresh and resume; `--add-dir` goes. Bookkeeping read entries use absolute keys, never `":workspace_roots"`.
+- No bare `--` anywhere an allow rule must match: fix the test:ts rule and every prompt line and probe that writes one;
+  agent_cargo forms that need `--` get another spelling or are documented as running sandboxed. cores.py#Locked's
+  message names `--` as well as chaining.
+- G1 stands as planned. Stage 1 is done; the build starts at the grants.
+
 Written 12-11 against master 8257fd92b by an Opus planner. Builds on notes/T-6231-plan.md, whose "Settled 12-11" list
 stands: model A (an execpolicy `allow` match runs outside the sandbox), rules in `<tree>/.codex/rules/`, the permissions
 profile for bookkeeping, localhost reachable from the sandbox, the job object kept, no read limits sought. Nothing here

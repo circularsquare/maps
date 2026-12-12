@@ -49,6 +49,8 @@ A test's empty world comes from the same file's start helpers (`api_bare`, `api_
 
 ## Her saves
 
+- `C:\Users\anita\Downloads\trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save` (community save, 12-11): a big 0.4 Korea network; on master sat at "Loading 0%" 20+ min in lay_old_passing's one-station fallback (559 stations; T-6243).
+
 Saves Anita sent for a bug, newest first: start a reproduction here, and copy a fixture's shape from them (her 12-10:
 no invented maps). Add each new one with what it shows. Under `artifacts/trainworld/`:
 
