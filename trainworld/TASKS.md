@@ -615,13 +615,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6192 [P1] {L:releases} Profile cold load, memory and edit speed before the beta (taking, 2026-12-12, agent benchbeta)
   - Context: Her 12-11: once 0.5's feature tasks are nearly done, a final general profiling pass (cold load, memory, etc.). The release run on all three real saves (perf_bench, edit_bench, Auto cores and a picked count), against the last publish, plus the benches owed from earlier landings (handoff.md 'Owed'). Sonnet bench builder with the core hold; big regressions go to her.
   - Goal: Load time, memory and edit waits on the real saves are known against v0.4.7.2, and nothing got much worse
-- T-6198 [P1] {L:releases} Live v0.4.7.3 with tram stop fixes and a beta button
-  - Context: deploy.py's preflight fix is on master; the v0.4.7.3 build itself is being made in tree t5900
-  - Goal: A v0.4.7.3 build ready to publish: tram fixes, save isolation, and a Save and try the 0.5 beta button shown once the beta is up
-  - Other: notes/beta-release-plan.md
-- T-6237 [P1] {L:releases} 0.4.7.3's beta button warns that the beta is buggy
-  - Context: Her 12-11: the warning goes in the hover of 0.4.7.3's 'Try the 0.5 beta' button. Draft hover: 'The beta will be buggy. Please help by submitting feedback! Saves are kept separate from 0.4.' Tree t5900 plus 12 locales, then rebuild dist, smoke, serve trainworld-hotfix, dry run again. Before the publish.
-  - Goal: The 0.4.7.3 Settings button to try the beta carries her warning, in every language
 - T-6244 [P1] {L:releases} {after:T-6243} Loading a 0.4 save shows its own converting bar (taking, 2026-12-11, agent t6244)
   - Context: Her 12-11: 'maybe we need a separate loading bar also for the like converting save from v0.4.x'. Today the old-save conversion (passing tracks, mending old lines) sits under 'Loading 0%'; the clock worker already counts its steps ('passing tracks one at a time 169 of 559'). Her design 12-11 ~22:30: a pre-loading panel that looks like the loading panel, shows only the conversion with its own bar, then the normal panel as now. Time left may jump (her ok). Plan: 55-70 min after T-6243 lands, so after the beta (her rule: only if within 60 min). The bar empties once between stations and lines (decided from her 'time left jumping is fine').
   - Goal: Opening a 0.4 save shows a converting bar that moves with the real conversion work
@@ -654,10 +647,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track
-- T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm (taking, 2026-12-11, agent t6145)
-  - Context: Her 1.4 cm Tallinn banner is still unexplained; lead: bridge.rs settle allows 25 cm off the old line on a curved ramp split (paths.rs hold_ramps)
-  - Goal: Splitting a curved piece moves no placed rail more than 1 cm
-  - Other: notes/quadloop-2026-12-11.md; her save artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save (saved 08:59, after the 08:53 banner: stops already on the bottom pair)
 - T-6166 [P2] {L:track-rework} Lines join a bundle right beside it at every zoom
   - Context: Her 12-11: an ease into a bundle starts and stops at fixed world points, but the bundle's width changes with zoom, so zoomed in the joining line sits too far and zoomed out it overlaps (LIRR N). Ease knots are stored in metres; needs a new band format or shader path. Also: 6 swap-backs within 200 m on her day-506 save, from fitGroups judging fit at zoom 15 (T-6148's review). Design round first; about 2-3 h.
   - Goal: A line easing into or out of a bundle lands right beside it at every zoom
@@ -669,9 +658,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
-- T-6197 [P1] {L:track-rework} Two doubles off a terminal quad station carry on (taking, 2026-12-11, agent t6197)
-  - Context: From T-6183's Opus review (finding 7): a second double off a quad whose dead end is a station node (from_node_station, sim wasm/draw.rs) still slides or is refused instead of carrying on as R66 says. Her 12-11: such a quad end 'should be allowed to split into two doubles, or four singles'. Likely the same joins_only_loose_tracks rule. About 30-45 min, Neon.
-  - Goal: Extending a terminal quad station into two doubles or four singles carries on, as off a plain quad end
 - T-6233 [P3] {L:track-rework} A single between two tracks runs straight
   - Context: Her 12-11 (ack a-60, then a-84 'can file task to make it run straight for later. not urgent'): a single drawn between two tracks shouldn't ease, but every single eases back toward the middle over about 80 m (taper_lens(1), one place for all singles). Changes how every single is laid, so its own task; plan first. After the beta.
   - Goal: A single drawn beside or between other tracks runs straight on its own offset, with no ease back to the middle
@@ -773,6 +759,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
+- T-6264 [P3] {L:code-health} Packed row columns read by name, not number
+  - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #1): about 70 reads in 14 worker files use bare offsets into packed rows (clockDemand.ts:868, stateRows.ts, stateRowsParts.ts) though infoRows.ts names every column. Extend the snapshot cargo test to check the column tables. About 45 min.
+  - Goal: Every packed-row read names its column from infoRows.ts, and a test checks the tables against the row builders
+- T-6265 [P3] {L:code-health} One distance helper and one hex parser in the app
+  - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #3 and #7): flat lng/lat distance is written inline in about 9 places and M_PER_DEG redeclared (one with another value); hex-colour parsing is rewritten in about 10 places. Owners: game/frame.ts and game/palette.ts. About 60 min.
+  - Goal: Distances and colour parsing each come from one helper; no inline copies left
+- T-6266 [P3] {L:code-health} One round-averaging function for demand loads
+  - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #2): solve.rs, everyday.rs and bench.rs each average Loads fields by hand, differently. One Loads::msa beside impl Loads. Figures must stay bit-identical; everyday's dropped never being averaged is a question for world data, not changed here. About 30 min.
+  - Goal: One function averages demand loads between rounds, with figures unchanged to the bit
+- T-6267 [P3] {L:code-health} Service edits use the row functions only
+  - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #4): world.ts keeps a three-level set of service functions reached only through 14 'no rows' fallbacks beside the row versions. Check first that 3-row lines always have rows and weekend values match; then delete the three-level set (350-450 lines). Medium risk, 75-90 min.
+  - Goal: Train counts, headways and weekend service go through one set of row functions
+- T-6268 [P3] {L:code-health} Second sweep of demand measurement switches
+  - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #5): perfFlags.ts declares 67 switches; checks name 10. About 14 unused ones (restart, rough, share, alone, firm, ...) keep dead branches in the demand client. The orchestrator confirms the list first. Figure diff on NYC at landing. About 50 min.
+  - Goal: Unused demand measurement switches and their branches are gone, with NYC figures unchanged
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on

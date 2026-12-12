@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6197 [P1] {L:track-rework} Two doubles off a terminal quad station carry on (2026-12-12): terminal quad ends carry on; shifted-end pick kept and both joint pieces checked. Close check (Claude Opus): done.
+- T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm (2026-12-12): one midpoint scale rule for PI radii; ramp-split move 1.6 cm -> under 0.5 mm. Close check (Claude Opus): done.
+- T-6237 [P1] {L:releases} 0.4.7.3's beta button warns that the beta is buggy (2026-12-12): closed without code: Shipped in v0.4.7.3: the beta button's hover carries her warning in every language; --verify passed.
+- T-6198 [P1] {L:releases} Live v0.4.7.3 with tram stop fixes and a beta button (2026-12-12): closed without code: Published v0.4.7.3 (tw/t5900 235edb51e, tag v0.4.7.3) on 12-12 with the beta, then v0.4.7.4 (443cd7b69: the beta link takes no vertical space); both --verify passed.
 - T-6245 [P2] {L:airports} Okinawa rebuilt with Naha airport (2026-12-12): Okinawa rebuilt (build_city) and Japan's 41 joined (freeze 20261212-003948): Naha (ROAH) 10.56M boardings 2024, 27,929 outings a day; Okinawa's airports 34,722 a day, was 6,794; changelog item after the v0.5 beta publish. Closed by the orchestrator from the pack header and the run logs (no tree: a data rebuild).
 - T-6241 [P1] {L:releases} The start menu logo's trains move again (2026-12-11): closed without code: Nothing left: master's part landed and the 0.4.7.3 port is in tw/t5900 (c8a96b0f4, 235edb51e), which ships with 0.4.7.3.
 - T-6251 [P2] {L:track-rework} Wrong-way turnback moves are drawn joined at a node (2026-12-11): end_moves is the one answer of which ends trade trains at a node; reached and end_unusable read it; her Shanghai node 1943 has no break. Close check (Claude Opus): done.

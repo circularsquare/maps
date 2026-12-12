@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c557",
+      "text": "two doubles or four singles drawn off the dead end of a terminal quad station now carry on, as off any quad end",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6197",
+      "by": "agent",
+      "at": "2026-12-12T06:36:47Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c556",
       "text": "Naha airport is now part of Okinawa, so its passengers make about 28,000 trips a day to and from it. It was left out because it sits just off the zone's coastline.",
       "edited": null,
