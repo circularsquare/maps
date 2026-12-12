@@ -14,12 +14,12 @@ does. Publishing still waits for Anita's yes.
 | Task | What it does for players | Where it stands |
 |---|---|---|
 | T-6299 | Old saves' lines that have no room to turn back get a crossover, or keep a 0.4-style turnback as a fallback when a save from an older version loads | Test on the real Korea save running; then the build |
-| T-6332 | Old saves' two-way lines that never stored a return trip get one, so the game can look for their crossover (6 Korea lines). Rings that can only run one way load as One way (3 Korea lines, Anita's 12-12 yes) | A probe on the Korea save is being written to confirm the cause; then a plan and the build |
-| T-6333 | When the crossover search runs out of steps, the game doesn't give up silently (10 Korea lines) | Waits on the same probe: does a longer search find them? |
+| T-6332 | Old saves' two-way lines that never stored a return trip get one, so the game can look for their crossover (6 Korea lines). Rings that can only run one way load as One way (3 Korea lines, Anita's 12-12 yes) | Causes confirmed on the Korea save; plan written, being checked; builds after T-6299 lands (about 75 min) |
+| T-6333 | When the crossover search runs out of steps, the game tries again with a longer search after the game has loaded (8 Korea lines) | A longer search at load finds them but nearly doubles Korea's load time, so it moves to after loading; after T-6300, likely after 0.5.0.1 |
 | T-6323 | Room for a crossover just past where tracks merge | Planned and checked; starts once T-6299 lands (same file) |
 | T-6283 | Stops on a loop keep the order clicked; the loop runs once; Sort stops fixed on loops | Bug reproduced; fix being built |
 | T-6315 | A station clicked near the end of a track goes against the end, and lengthens back from it | Being built |
-| T-6279 | Late timed trains and their next departure | The planned fix made expresses run through locals; being undone. Closes if the real saves show no missed departures |
+| T-6279 | Late timed trains and their next departure | Closed, nothing changed: the fix made expresses run through locals, and the real saves show no missed departures on weekdays. The weekend gaps on Helsinki go to T-6281 |
 
 Before publishing: the speed check on the three test saves (loads and edits within 20% of 0.4.7), the changelog
 for Anita's look, and her yes.
