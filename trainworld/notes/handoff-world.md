@@ -6,7 +6,7 @@ the account swap and is no longer running; nothing of its was in flight.
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 21** (took over from 20 on 12-11 late evening; told of the freeze hold).
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 23** (after 21; told of the kept freeze 12-11 ~23:50).
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
 ## The v0.5 beta's freeze is marked kept (T-6255, 12-11 23:40)
