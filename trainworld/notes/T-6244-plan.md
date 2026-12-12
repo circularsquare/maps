@@ -40,15 +40,20 @@ when a new step starts. In the beta only if it lands within about 60 min (see "E
 - **workers/clockClient.ts `receiveMessage`** `loadStep` case: `noteClockStep` as now, and `noteConverting(msg.count)`
   when present.
 - **game/loading.ts**: `converting` (one record, with the game wait's `seq`), `noteConverting` (same stretch: set
-  `done`; else a new record, `since` now, `best` 0), `convertingNow()` (the record if its seq is this load's) and
-  `endConverting()` (drops it, says whether there was one). `LoadProgress` gains `count?` (the record's unit, done, of).
+  `done`; else a new record, `since` now, `best` 0), `endConverting()` (stamps the record's `endedAt` = now),
+  `convertingNow()` (the record if its seq is this load's and it has no `endedAt`) and `convertedAt()` (its `endedAt`
+  for this load, else 0). `LoadProgress` gains `count?` (the record's unit, done, of). The game wait's own `since` is
+  left alone (the long-load chime, loading.ts:178, still counts from the pick).
 - **game/loadBarCore.ts `Stage`** + "convert"; **game/loadBar.ts `STAGE_TEXT`** + `convert`.
 - **workers/demandProgress.ts `jobProgress`**: in the `!netIn` branch, with `convertingNow()`: `fraction` and `leftMs`
   from the record as above, step `STAGE_TEXT.convert`, `count` set; the job's own `Wait` is not ticked. Everything else
   in `jobProgress` unchanged.
-- **workers/demandClient.ts `submitNetwork`**: on a game load, `endConverting()`; when it was converting, the new job
-  starts at `now` with an empty bar (no carry of `since`, `best`, `anchor`), so the normal card starts as on any load
-  and its remembered wait (`rememberWait`, `job.since`) leaves the conversion out.
+- **workers/demandClient.ts `submitNetwork`**: `endConverting()` right after `takeGameLoadHold()` returns true, so it
+  runs whether or not a job exists then (check: placing it at the job carry missed a null job and `key === lastKey`).
+  The carry of `since`, `best`, `anchor` happens only when `convertedAt()` is 0. **`newJob`**: `since` =
+  max(its figure today, `convertedAt()`) (check: `newJob` alone takes `gameWait().since`, the pick, so the card would
+  open at 50% and `rememberWait` would count the conversion). So the normal card starts from an empty bar at the
+  conversion's end, by either path, and its remembered wait leaves the conversion out.
 - **ui/LoadingScreen.tsx `LoadingCard`**: with `load.count`, the left of the line under the bar shows the count text in
   place of the percentage; the time left as now.
 - **Docs**: docs/ui-panels.md "Loading": one bullet for the converting card (counted steps, units, bar per count, the
@@ -71,10 +76,10 @@ when a new step starts. In the beta only if it lands within about 60 min (see "E
 | `progress::step_of` | sim/src/track/loops.rs:471; passing.rs:474, :493 (master; t6243 tree :513, :532); wasm/mend.rs:107 | progress.rs |
 | `twLoadStep` | sim/src/progress.rs:76 (extern); workers/clockGround.ts:644 | clockGround.ts |
 | `loadStep` message | workers/protocolState.ts:955; clockClient.ts:1053, :1055, :1072; clock.worker.ts:279, :325; clockSaveOpen.ts:306, :333 (plain, unchanged) | protocolState.ts |
-| `noteClockStep`, `clockStepNow`, `loadStepNow` | clockClient.ts:439, :442, :551, :1068, :1073; ui/LoadingScreen.tsx:191; game/diagnostics.ts:35 | unchanged (text as now) |
+| `noteClockStep`, `clockStepNow`, `loadStepNow` | clockClient.ts:346, :439, :442, :551, :1068, :1073; ui/LoadingScreen.tsx:191; game/diagnostics.ts:35 | unchanged (text as now) |
 | `LoadProgress`, `loadProgress` | LoadingScreen.tsx:83, :184; StatusTag.tsx:227, :244; editNote.ts:203; lineFigures.ts:67; points.ts:114, :130; DemandSelector.tsx:96; demandTrace.ts:47; demandClient.ts:485 | game/loading.ts (`count` optional: none of these read it but the card) |
 | `Stage`, `STAGE_TEXT` | loadBar.ts:7; LoadingScreen.tsx:85, :113; StatusTag.tsx:62, :244; demandProgress.ts:122, :137, :147, :273; demandTrace.ts:47 | loadBar.ts |
-| `job.since` carry | demandClient.ts:651 (`submitNetwork`); demandProgress.ts:228 (`rememberWait`) | demandClient.ts |
+| `job.since` carry, `newJob` | demandClient.ts:427 (`newJob`), :589 (`takeGameLoadHold`), :651 (`submitNetwork`); demandProgress.ts:197 (`newJob`), :228 (`rememberWait`) | demandClient.ts |
 | `barPlace`, `leftOf` | reused, unchanged | loadBarCore.ts |
 StatusTag.tsx:244 shows "Loading city data" for any non-demand step; the tag shows only when the card is closed or a load
 is quiet, and the converting card can't be closed (`canDismiss` needs `STAGE_TEXT.demand`): left as is.
@@ -98,6 +103,8 @@ Her Korea save (565 stations with the old bit, 147 old lines to mend; T-6243's n
   the pace's floor, a fifth of the lines' time, so about "About 40 s left".
 - Then the normal card exactly as today, started fresh: "Loading city data 6%, About 2 min left", and so on.
 - A save from this beta, or a 0.4 save with no old passing tracks and no old lines to mend: no converting card.
+- Opened with trips off (`?trips=off`, e.g. a community light view): no demand pool, so no `jobProgress` and the card
+  stays "Loading 0%" through the conversion, as today (check). Out of scope.
 - The bar's hover (reused): "42% loaded" over "Converting save from v0.4".
 
 ## Player text (old -> new)
@@ -122,10 +129,10 @@ Her Korea save (565 stations with the old bit, 147 old lines to mend; T-6243's n
 - `trainworld/app/src/workers/clockGround.ts#loadStep`
 - `trainworld/app/src/workers/protocolState.ts#FromClock`
 - `trainworld/app/src/workers/clockClient.ts#receiveMessage`
-- `trainworld/app/src/game/loading.ts#LoadProgress#noteConverting#convertingNow#endConverting`
+- `trainworld/app/src/game/loading.ts#LoadProgress#noteConverting#convertingNow#convertedAt#endConverting`
 - `trainworld/app/src/game/loadBarCore.ts#Stage`, `trainworld/app/src/game/loadBar.ts#STAGE_TEXT`
 - `trainworld/app/src/workers/demandProgress.ts#jobProgress`
-- `trainworld/app/src/workers/demandClient.ts#submitNetwork`
+- `trainworld/app/src/workers/demandClient.ts#submitNetwork#newJob`
 - `trainworld/app/src/ui/LoadingScreen.tsx#LoadingCard`
 - `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
 - `trainworld/docs/ui-panels.md`, `trainworld/docs/architecture.md`, `trainworld/docs/code-map.md`, `trainworld/DECISIONS.md`
