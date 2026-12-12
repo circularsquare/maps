@@ -25,7 +25,7 @@ import { gameNow, lineDays, loadLineDays, loadRegions, mergeLedger, regions, rou
 import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { city, copyOf, cs, dayPinned, dayShift, frameSpec, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
-import { RUNNING_RELEASE } from "../game/release";
+import { runningRelease } from "../game/release";
 
 /** `m`: the network and counts kept after the last edit, for a model that has stopped (a download still works) */
 function header(m: typeof kept = null): SaveHeader {
@@ -179,7 +179,7 @@ async function drawSummary(): Promise<SlotSummary> {
   const li = a.lines_info();
   const hops = lineage?.hops, parent = hops?.at(-1), orig = hops && hops.length > 1 ? hops[0] : undefined;
   const summary: SlotSummary = {
-    cities, lines: li.length / LINE_INFO_STRIDE, stations, cash: a.cash(), mode, release: RUNNING_RELEASE,
+    cities, lines: li.length / LINE_INFO_STRIDE, stations, cash: a.cash(), mode, release: runningRelease(),
     ...(copyOf ? {
       copy: true,
       ...(parent?.by ? { copyBy: parent.by } : {}),

@@ -7,7 +7,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { Modal } from "./Modal";
-import { AREAS, UPDATES, type Area, type Change, type Update } from "./updates";
+import { AREAS, visibleUpdates, type Area, type Change, type Update } from "./updates";
 import { Icon, Segmented } from "./widgets";
 import { mobileDevice } from "../workers/deviceMemory";
 import { t, tDate, tNumber, tRich, type MessageKey } from "../i18n";
@@ -102,8 +102,8 @@ function UpdateBody({ u }: { u: Update }) {
 
 /** "v0.3" for v0.3, v0.3.1, v0.3.5 */
 const pageOf = (version: string) => version.split(".").slice(0, 2).join(".");
-/** the pages, newest first, each with its updates (UPDATES is newest first) */
-const PAGES: [string, Update[]][] = [...UPDATES.reduce((m, u) => m.set(pageOf(u.version), [...(m.get(pageOf(u.version)) ?? []), u]), new Map<string, Update[]>())];
+/** the pages, newest first, each with its updates (visibleUpdates is newest first) */
+const PAGES: [string, Update[]][] = [...visibleUpdates().reduce((m, u) => m.set(pageOf(u.version), [...(m.get(pageOf(u.version)) ?? []), u]), new Map<string, Update[]>())];
 
 /** T-3585: *word* and **word** in an item's text are bold; a lone asterisk stays as typed. Everything else is plain
  * text (Preact escapes it), so item text can't inject markup. */

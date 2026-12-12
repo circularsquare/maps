@@ -21,7 +21,7 @@ import { BETA_BUILD, OTHER_SAVE_DB, otherChannelHref } from "../game/trackBuild"
 import { copying, copyPickTo } from "../game/clips";
 import { describeIssues } from "../game/issues";
 import { accountConfig, accountOpen, accountState, cloudContext, session } from "../game/account";
-import { compareRelease, releaseOf, RUNNING_RELEASE } from "../game/release";
+import { compareRelease, releaseOf, runningRelease } from "../game/release";
 import { accountList, accountOnly, accountOtherOnly, addToAccount, cardOf, damagedAccount, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, elsewhereAt, fetchAccountGame, refreshAccountGames, restoreAccountBackup, restorePinned } from "../game/accountGames";
 import { saveRefusal } from "../game/memoryCheck";
 import { estimateGB, gbText, overBudget } from "../game/memoryEstimate";
@@ -130,7 +130,7 @@ export function SlotFacts({ slot, now, autosaved, mark, unsaved }: { slot: SaveS
 function ReleaseTag({ release, at }: { release: unknown; at: number }) {
   const r = releaseOf(release, at);
   if (!r) return null;
-  const c = compareRelease(r, RUNNING_RELEASE);
+  const c = compareRelease(r, runningRelease());
   const [cls, tip] = !c ? [undefined, undefined] : c < 0 ? ["save-release-older", t("savesPanel.releaseOlder")] : ["save-release-newer", t("savesPanel.releaseNewer")];
   return <span class="save-release"> · <span class={cls} data-tip={tip}>{r}</span></span>;
 }

@@ -424,7 +424,8 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
         </ul>
       </>}
     </div>}
-    <StartFoot update={!sheet && <><BetaOptInRow /><UpdateRow onChangelog={() => setChangelog(true)} /></>} />
+    {/* T-6310: the update row on the new game sheet too, where a first visit lands (a beta player new to this browser) */}
+    <StartFoot update={<>{!sheet && <BetaOptInRow />}<UpdateRow onChangelog={() => setChangelog(true)} /></>} />
     <Changelog open={changelog} onClose={() => setChangelog(false)} />
   </div>;
 }

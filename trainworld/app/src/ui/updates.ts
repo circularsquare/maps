@@ -1,10 +1,11 @@
 // T-2810: what each published update brought, newest first, for the start menu's row and its changelog.
 // Adding an update is one entry here, with its strings in i18n/messages/en.json and context.json. The row's line is
 // at most 80 characters in English (checks/i18n.mjs).
-// The row shows the newest entry for two days from its `at`, unless this browser has dismissed that version.
+// The row shows the newest entry this channel sees (visibleUpdates) for two days from its `at`, a beta entry for as
+// long as it is in the build, unless this browser has dismissed that version.
 
 import type { MessageKey } from "../i18n";
-import { BETA_BUILD, PREVIEW_OPTIN, TRACK_BUILD } from "../game/trackBuild";
+import { BETA_BUILD, PREVIEW_OPTIN, TRACK_BUILD, isBetaChannel } from "../game/trackBuild";
 
 /** What a change is about, shown as its icon (Changelog.tsx); the list is sorted in this order (T-3466). "other"
  * fits none of Anita's areas and gets a plain dot; "bug" is a fix that fits no area. */
@@ -34,6 +35,9 @@ export interface Update {
   collapsed?: MessageKey[];
   /** group changes under collapsible area headings when the update is long enough (v0.5+) */
   sections?: true;
+  /** T-6310: published to the beta channel only; the live build never sees it (visibleUpdates). Set by hand after
+   * `changelog.py publish`, and dropped when the release itself is published. */
+  channel?: "beta";
 }
 
 /** When v0.1 went out: set at publish. */
@@ -566,10 +570,17 @@ const SHOW_MS = 2 * 24 * 3600_000;
 const STORE = "trainworld-update-dismissed";
 const BETA_BANNER_STORE = "trainworld-beta-banner-dismissed";
 
-/** The update the start menu's row should show, or null. */
+/** The updates this build's channel shows, newest first: every reader of UPDATES goes through this, so a beta entry
+ * never reaches the live build. A function, since a worker learns its channel at init (setBetaChannel). */
+export function visibleUpdates(): Update[] {
+  return isBetaChannel() ? UPDATES : UPDATES.filter((u) => u.channel !== "beta");
+}
+
+/** The update the start menu's row should show, or null. A beta entry has no time limit: it stays up for the whole
+ * beta (Anita 12-12). */
 export function updateToShow(now = Date.now()): Update | null {
-  const u = UPDATES[0];
-  if (!u || now > Date.parse(u.at) + SHOW_MS) return null;
+  const u = visibleUpdates()[0];
+  if (!u || (u.channel !== "beta" && now > Date.parse(u.at) + SHOW_MS)) return null;
   try { if (localStorage.getItem(STORE) === u.version) return null; } catch { /* storage unavailable */ }
   return u;
 }

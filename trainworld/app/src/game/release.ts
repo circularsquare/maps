@@ -1,10 +1,11 @@
 // T-5799: the game release a save was made in ("v0.4.7.2"), shown on the saves menu's cards and versions.
 
-import { UPDATES } from "../ui/updates";
+import { visibleUpdates } from "../ui/updates";
 
-/** The release this build is: the newest entry in updates.ts, the same one tools/deploy.py publishes it as. A build
- * before the next entry is added (a dev or beta build) reads as the last published release. */
-export const RUNNING_RELEASE = UPDATES[0]?.version ?? "dev";
+/** The release this build is: the newest entry its channel sees in updates.ts (a beta entry on the beta), the same
+ * one tools/deploy.py publishes it as. A build before the next entry is added (a dev or beta build) reads as the last
+ * published release. A function, since the clock worker learns its channel at init. */
+export const runningRelease = (): string => visibleUpdates()[0]?.version ?? "dev";
 
 /** The first release whose saves record their own release (`SlotSummary.release`). */
 const FIRST_STAMPED = "v0.5";
@@ -24,15 +25,14 @@ export function compareRelease(a: string, b: string): number | null {
 }
 
 const isStamped = (u: { version: string }) => (compareRelease(u.version, FIRST_STAMPED) ?? 0) >= 0;
-/** Releases before stamping, newest first: a record without a release was written by one of these. */
-const UNSTAMPED = UPDATES.filter((u) => !isStamped(u)).map((u) => ({ version: u.version, at: Date.parse(u.at) }));
-/** When the first stamping release was published: an unstamped record from then on (an account backup, which carries
- * no facts) may be from any release, so it reads none. */
-const STAMPED_AT = Math.min(...UPDATES.filter(isStamped).map((u) => Date.parse(u.at)));
 
 /** The release a save was made in: the one it records, else (a record from before stamping) the newest release
- * published by `at`; undefined before the first release and from the first stamping one on. */
+ * published by `at`; undefined before the first release and from the first stamping one on. Once the first stamping
+ * release is published, an unstamped record from then on (an account backup, which carries no facts) may be from any
+ * release, so it reads none. */
 export function releaseOf(release: unknown, at: number): string | undefined {
   if (typeof release === "string" && release) return release;
-  return at < STAMPED_AT ? UNSTAMPED.find((u) => u.at <= at)?.version : undefined;
+  const updates = visibleUpdates();
+  const stampedAt = Math.min(...updates.filter(isStamped).map((u) => Date.parse(u.at)));
+  return at < stampedAt ? updates.find((u) => !isStamped(u) && Date.parse(u.at) <= at)?.version : undefined;
 }
