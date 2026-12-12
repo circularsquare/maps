@@ -5,7 +5,9 @@
 //
 //   node trainworld/tools/edit_bench.mjs [--url http://localhost:PORT/] [--save asia|nyc|<file>[,..]] [--runs 3]
 //        [--calculating] [--no-ledger] [--label L] [--compare <hash or run id>] [--only a,b] [--cores 4]
-//        [--baseline]
+//        [--baseline] [--dist <perf build folder>] [--steps]
+//   --only stop,burst   single stops then running-clock bursts with a step split (also for singles with --steps)
+//   --dist serves a perf build instead of starting Vite. --build overrides its label and commit.
 //
 //   Without --url it times this tree's own app, on a Vite it starts on a free port and stops at the end.
 //   Inside .tw-trees/<name>/ --runs defaults to 1, the save to nyc, and a run is diffed against master's stored lines
@@ -122,13 +124,13 @@ function INSTALL() {
   const tw = window.tw, c = tw.client, r = tw.renderer;
   if (typeof c.post === 'function') {
     const post = c.post.bind(c);
-    c.post = (msg, tr) => { if (msg.kind !== 'epoch') push('post', { kind: msg.kind, op: msg.op?.op, seq: msg.seq, q: msg.q?.what, ticket: msg.op?.ticket }); return post(msg, tr); };
+    c.post = (msg, tr) => { if (msg.kind !== 'epoch') push('post', { kind: msg.kind, op: msg.op?.op, seq: msg.seq, q: msg.q?.what, ticket: msg.op?.ticket, station: msg.op?.station }); return post(msg, tr); };
   }
   if (typeof c.arrive === 'function') {
     const arrive = c.arrive.bind(c);
     c.arrive = (msg) => {
       if (msg.kind === 'edited') push('arrive', { kind: 'edited', seq: msg.seq, ok: msg.ok, ms: msg.ms, issues: msg.ok ? undefined : msg.issues });
-      else if (msg.kind === 'applied') push('arrive', { kind: 'applied', seq: msg.seq });
+      else if (msg.kind === 'applied') push('arrive', { kind: 'applied', seq: msg.seq, noNet: msg.noNet });
       else if (msg.kind === 'state') { const s = msg.state; push('arrive', { kind: 'state', rows: !!s.rows, net: !!s.net, service: !!s.service, ms: s.ms, timing: msg.timing }); }
       // (--steps: no frame is owed for these)
       else if (msg.kind === 'trips') eb.ev.push({ t: now(), k: 'trips', boardMs: msg.boardMs, timing: msg.timing });
@@ -195,12 +197,22 @@ function INSTALL() {
   };
   eb.trailStop = () => { eb.trailOn = false; return { trail: eb.trail, answers: eb.answers, lastMove: eb.ptr?.t ?? null }; };
   /** resolves when the client has nothing in flight and no edit-path event happened for quietMs (or after maxMs: -1) */
-  eb.quiet = async (maxMs = 25000, quietMs = 1500) => {
+  eb.quiet = async (maxMs = 25000, quietMs = 1500, burstStart) => {
     const t0 = now();
+    let cursor = burstStart, last = t0, owed = null;
     while (now() - t0 < maxMs) {
       await new Promise((res) => setTimeout(res, 100));
-      const last = eb.ev.filter((e) => e.k !== 'input').at(-1)?.t ?? 0;
-      if ((c.pending?.size ?? 0) === 0 && now() - last > quietMs) return Math.round(now() - t0);
+      if (cursor === undefined) last = eb.ev.findLast((e) => e.k !== 'input')?.t ?? 0;
+      // With the clock running the panel polls today every 250 ms, marking even unrelated draws.
+      // A stop answer can precede its network by seconds, and one network can cover several words.
+      else for (; cursor < eb.ev.length; cursor++) {
+        const e = eb.ev[cursor];
+        if (e.kind === 'applied' && !e.noNet) owed = 'r.setNetwork';
+        else if (e.k === owed) owed = owed === 'r.setNetwork' ? 'draw' : null;
+        else if (e.kind !== 'edit' && e.kind !== 'edited' && e.kind !== 'applied' && !(e.k === 'take' && (e.rows || e.net))) continue;
+        last = e.t;
+      }
+      if (!owed && (c.pending?.size ?? 0) === 0 && now() - last > quietMs) return Math.round(now() - t0);
     }
     return -1;
   };
@@ -209,33 +221,38 @@ function INSTALL() {
 // ------------------------------------------------------------------------------------------ reading the events
 
 /** one record per edit message: input to the frames that show it; `long`: the page's long tasks, for --steps */
-function editsOf(ev, long = []) {
+function editsOf(ev, long = [], burst = false) {
   const out = [];
   const r0 = (x) => (x == null ? null : Math.round(x));
   for (const [i, p] of ev.entries()) {
     if (!(p.k === 'post' && p.kind === 'edit')) continue;
-    const inp = ev.slice(0, i).reverse().find((e) => e.k === 'input' && e.t <= p.t && p.t - e.t < 3000);
+    const inp = ev.slice(0, i).reverse().find((e) => e.k === 'input' && e.t <= p.t && (burst || p.t - e.t < 3000));
     const t0 = inp?.t ?? p.t;
     const after = (j, pred) => { for (let k = j; k < ev.length; k++) if (pred(ev[k])) return k; return -1; };
     const frameAfter = (k) => { if (k < 0) return null; const d = ev[after(k, (e) => e.k === 'draw')]; return d ? d.t + (d.ms ?? 0) - t0 : null; };
     const placed = after(i, (e) => e.k === 'r.keepPreviewAsPlaced' || e.k === 'r.addPlaced');
     // (an edit shown ahead is drawn at its click, before its message)
     const aheadAt = after(inp ? ev.indexOf(inp) : Math.max(0, i - 6), (e) => e.k === 'r.setAhead' && e.t >= t0 - 30);
-    const take = after(i, (e) => e.k === 'take' && e.rows);
-    const net = after(i, (e) => e.k === 'r.setNetwork' || e.k === 'r.setService' || e.k === 'r.staged');
     const ans = after(i, (e) => e.k === 'arrive' && e.kind === 'edited' && e.seq === p.seq);
     const word = after(i, (e) => e.k === 'arrive' && e.kind === 'applied' && e.seq === p.seq);
-    const netIn = after(i, (e) => e.k === 'arrive' && e.kind === 'state' && e.net);
-    const netTake = after(i, (e) => e.k === 'take' && e.net);
+    // Earlier edits can still send states until this edit's word. Several words can share the next state.
+    const start = word >= 0 ? word : i;
+    const rowsIn = after(start, (e) => e.k === 'arrive' && e.rows);
+    const take = after(start, (e) => e.k === 'take' && e.rows);
+    const netIn = after(start, (e) => e.k === 'arrive' && e.net);
+    const netTake = after(start, (e) => e.k === 'take' && e.net);
+    const noop = p.op === 'finalizeLineCrossovers' && ev[word]?.noNet;
+    const net = noop ? -1 : after(start, (e) => e.k === 'r.setNetwork' || e.k === 'r.setService' || e.k === 'r.staged');
     const rows = frameAfter(take), built = frameAfter(net), drawnAhead = aheadAt >= 0 && (net < 0 || aheadAt < net) ? frameAfter(aheadAt) : null;
     // (T-4210: the track tool's stand-in for a placed segment is drawn ahead too)
     const standIn = [frameAfter(placed), drawnAhead].filter((x) => x != null).reduce((m, x) => Math.min(m, x), Infinity);
     const shows = [standIn, rows, built, drawnAhead].filter((x) => x != null && Number.isFinite(x));
-    out.push({ op: p.op, seq: p.seq, post: r0(p.t - t0), answer: ans >= 0 ? r0(ev[ans].t - t0) : null, ok: ans >= 0 ? ev[ans].ok : null,
+    out.push({ op: p.op, station: p.station, noNet: ev[word]?.noNet, ...(burst ? { press: inp?.t } : {}),
+      rowsIn: rowsIn >= 0 ? r0(ev[rowsIn].t - t0) : null, seq: p.seq, post: r0(p.t - t0), answer: ans >= 0 ? r0(ev[ans].t - t0) : null, ok: ans >= 0 ? ev[ans].ok : null,
       standIn: Number.isFinite(standIn) ? r0(standIn) : null, rows: r0(rows), built: r0(built), shows: shows.length ? r0(Math.min(...shows)) : null, work: ans >= 0 ? ev[ans].ms ?? null : null,
       // the steps between (T-4097): the edit's word in, the drawn-ahead frame, the network's state in and taken
-      word: word >= 0 ? r0(ev[word].t - t0) : null, ahead: r0(drawnAhead), netIn: netIn >= 0 ? r0(ev[netIn].t - t0) : null, netTake: netTake >= 0 ? r0(ev[netTake].t + (ev[netTake].ms ?? 0) - t0) : null,
-      ...(STEPS ? stepDetail(ev, long, i, t0, netIn, netTake, built) : {}) });
+      word: word >= 0 ? r0(ev[word].t - t0) : null, ahead: r0(drawnAhead), netIn: netIn >= 0 ? r0(ev[netIn].t - t0) : null, netTake: netTake >= 0 ? r0(ev[netTake].t - t0) : null,
+      ...(STEPS || burst ? stepDetail(ev, long, i, t0, netIn, netTake, built) : {}) });
   }
   return out;
 }
@@ -247,7 +264,7 @@ function stepDetail(ev, long, i, t0, netIn, netTake, built) {
   const r0 = (x) => (x == null ? null : Math.round(x));
   const after = (j, pred) => { for (let k = Math.max(0, j); k < ev.length; k++) if (pred(ev[k])) return k; return -1; };
   const trips = after(netIn, (e) => e.k === 'trips');
-  const setNet = after(netTake >= 0 ? netTake - 3 : -1, (e) => e.k === 'r.setNetwork');
+  const setNet = netIn < 0 ? -1 : after(netIn, (e) => e.k === 'r.setNetwork');
   const snap = after(i, (e) => e.k === 'snapshot');
   const end = t0 + (built ?? 0);
   const round = (o) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 10) / 10 : v]));
@@ -264,7 +281,7 @@ function stepDetail(ev, long, i, t0, netIn, netTake, built) {
 
 /** Places that depend on the save, from the save itself: a stretch of open ground off the end of its biggest rail
  * line (the same on every run of one save), and that line's stops. */
-function PLACES() {
+function PLACES(burst) {
   const s = window.tw.world.value.save, w = window.tw.world.value;
   const byId = new Map(s.stations.map((x) => [String(x.id), x]));
   const km = (a, b) => Math.hypot((b.lng - a.lng) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 111;
@@ -287,7 +304,17 @@ function PLACES() {
   });
   const n = L.stops.length;
   const pick = (i) => { const st = byId.get(String(L.stops[i])); return { id: st.id, name: st.name, lng: st.lng, lat: st.lat }; };
-  return { line: { num: L.num, name: L.name, n, id: L.id }, sites, ghost: at(at(e0, u, 2.0), perp, -1.6), mid: pick(n >> 1), swaps: Array.from({ length: 8 }, (_, k) => Math.min((n >> 1) + 2 * k, n - 3)) };
+  const lineOf = (l) => ({ num: l.num, name: l.name, n: l.stops.length, id: l.id });
+  const candidates = [];
+  if (burst) {
+    // Keep the comparison sample consistent with the runs that picked rows by title.
+    const names = new Map();
+    for (const l of s.lines) names.set(l.name, (names.get(l.name) ?? 0) + 1);
+    for (const l of rail) if (l !== L && names.get(l.name) === 1 && l.stops.length >= 6 && w.lineStats[l.id]?.status === 'running')
+      candidates.push({ ...lineOf(l), stops: l.stops });
+    candidates.reverse();
+  }
+  return { line: lineOf(L), candidates, top: rail.slice(0, 3).map((l) => l.stops.length), stations: byId.size, sites, ghost: at(at(e0, u, 2.0), perp, -1.6), mid: pick(n >> 1), swaps: Array.from({ length: 8 }, (_, k) => Math.min((n >> 1) + 2 * k, n - 3)) };
 }
 
 /** T-4267: up to `n` built edges on running rail lines other than `skip` (the line the stop actions use) with a stretch
@@ -365,9 +392,9 @@ function clickRunOf(ev, presses, long = []) {
     const refusedTries = answers.slice(0, k >= 0 ? k : tries.length - 1).map((a) => a?.issues ?? null);
     // T-4281: the follow-ups the worker ran whole in one block since the edit before (what ran each, ms), and the questions
     // the page asked since the press before
-    const forced = Object.fromEntries(Object.entries(ans?.ms ?? {}).filter(([k]) => k.startsWith('forced:')).map(([k, v]) => [k.slice(7), Math.round(v)]));
+    const forced = lapsOf(ans?.ms, 'forced:');
     // T-4281: from its post to its apply in the worker (`queued`), and what the worker ran meanwhile (each task's ms of it)
-    const behind = Object.fromEntries(Object.entries(ans?.ms ?? {}).filter(([k, v]) => k.startsWith('behind:') && v >= 1).map(([k, v]) => [k.slice(7), Math.round(v)]));
+    const behind = lapsOf(ans?.ms, 'behind:', 1);
     const asked = ev.filter((e) => e.k === 'post' && e.kind === 'query' && e.t >= (i ? presses[i - 1] : t0 - 1000) && e.t <= tries[0].t).map((e) => e.q);
     // T-4442: the page's side from the press to the confirm, ms from the press: its long tasks (at+ms), what it sent other
     // than edits, what arrived, and its takes and renderer calls that took 5 ms or more (at+ms)
@@ -377,6 +404,57 @@ function clickRunOf(ev, presses, long = []) {
       .map((e) => e.k === 'post' ? at(e.t) + ' sent ' + e.kind : e.k === 'arrive' ? at(e.t) + ' ' + e.kind : at(e.t - e.ms) + '+' + Math.round(e.ms) + ' ' + e.k);
     return { post: tries[0].t - t0, confirm: confirm ? confirm.t - t0 : null, answer: ans ? ans.t - t0 : null, ok: ans?.ok ?? null, tries: tries.length, refusedTries, issues: ans?.ok ? undefined : ans?.issues, queued: ans?.ms?.queued ?? null, behind, apply: ans?.ms?.apply ?? null, forced, asked, pageLong, page };
   });
+}
+
+// Forced follow-ups can start before the post and overlap behind:* laps. Only the latter divide queued.
+const lapsOf = (ms, prefix, min = 0, round = Math.round) => Object.fromEntries(Object.entries(ms ?? {})
+  .filter(([k, v]) => k.startsWith(prefix) && v >= min).map(([k, v]) => [k.slice(prefix.length), round(v)]));
+
+function splitOf(e, answerMs) {
+  const { queued, apply } = answerMs ?? {};
+  const ends = { page: e.post, queue: e.post + Math.round(queued), apply: e.post + Math.round(queued + apply),
+    'rows out': e.rowsIn, 'rows taken and drawn': e.rows, 'network wait': e.netIn, 'network take': e.netTake, drawn: e.built };
+  const steps = {};
+  let prev = 0;
+  for (const [name, end] of Object.entries(ends)) {
+    if (!Number.isFinite(end) || end < prev) return { unordered: name };
+    steps[name] = end - prev;
+    prev = end;
+  }
+  const behind = lapsOf(answerMs, 'behind:', 0, (v) => v);
+  behind.rest = Math.max(0, queued - sum(Object.values(behind)));
+  const pageLong = sum(e.long.map(([at, ms]) => Math.max(0, Math.min(e.built, at + ms) - Math.max(0, at))));
+  return { steps, behind, forced: lapsOf(answerMs, 'forced:'), pageLong };
+}
+
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+
+function summarize(label, clicks, note) {
+  const ordered = clicks.filter((c) => c.split?.steps);
+  const whole = sum(ordered.map((c) => c.built));
+  const sums = ordered.filter((c) => sum(Object.values(c.split.steps)) === c.built).length;
+  note(label + ': split sums ' + sums + '/' + ordered.length + ', unordered ' + (clicks.length - ordered.length));
+  if (!ordered.length) return;
+  const row = (name, values) => note('    ' + name.padEnd(28) + ' median ' + r1(median(values)) + ' ms, ' + r1(100 * sum(values) / whole) + '%');
+  for (const key of Object.keys(ordered[0].split.steps)) row(key, ordered.map((c) => c.split.steps[key]));
+  const names = new Set(ordered.flatMap((c) => Object.keys(c.split.behind)));
+  const items = [...names].map((key) => [key, ordered.map((c) => c.split.behind[key] ?? 0)]);
+  for (const [key, values] of items.sort((a, b) => sum(b[1]) - sum(a[1])).slice(0, 3)) row('  queue: ' + key, values);
+  note('    page long tasks (overlap) median ' + median(ordered.map((c) => c.split.pageLong)) + ' ms');
+}
+
+// CDP queues a player's next press even when the page is still handling the last one.
+async function fireClicks(page, pts, gapMs, leadMs) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (delay, event) => new Promise((resolve, reject) => setTimeout(() =>
+    cdp.send('Input.dispatchMouseEvent', event).then(resolve, reject), delay));
+  try {
+    await Promise.all(pts.flatMap((p, i) => {
+      const xy = { x: Math.round(p.x), y: Math.round(p.y) };
+      return [send(i * gapMs, { type: 'mouseMoved', ...xy }),
+        ...['mousePressed', 'mouseReleased'].map((type) => send(i * gapMs + leadMs, { type, ...xy, button: 'left', clickCount: 1 }))];
+    }));
+  } finally { await cdp.detach().catch(() => {}); }
 }
 
 /** pacing: `fn(i)` every 16.7 ms on an absolute clock */
@@ -392,16 +470,18 @@ async function paced(n, fn) {
 // ------------------------------------------------------------------------------------------ one game, all actions
 
 /** Plays every action on `g` (an open game), pushing samples into `acc` as `acc[name] = [ms, ...]`. */
-async function play(g, runs, only, acc, note) {
+async function play(g, runs, only, acc, note, records) {
   const page = g.page;
   const add = (name, v) => { if (typeof v === 'number') (acc[name] ??= []).push(v); };
   const want = (a) => !only || only.includes(a);
   await page.evaluate(INSTALL);
-  const C = await page.evaluate(PLACES);
-  note('places: line ' + C.line.name + ' (' + C.line.n + ' stops), ' + Math.min(runs, C.sites.length) + ' sites');
-  const quiet = (ms = 25000, q = 1500) => page.evaluate(([a, b]) => window.__eb.quiet(a, b), [ms, q]);
+  const C = await page.evaluate(PLACES, only?.includes('burst'));
+  note('places: line ' + C.line.name + ' (' + C.line.n + ' stops), ' + Math.min(runs, C.sites.length) + ' sites, top rail stop counts ' + C.top.join('/') + ', stations ' + C.stations);
+  const quiet = (ms = 25000, q = 1500, burstStart) => page.evaluate((args) => window.__eb.quiet(...args), [ms, q, burstStart]);
   const mark = () => page.evaluate(() => window.__eb.ev.length);
-  const since = async (m) => { const x = await page.evaluate((m) => ({ ev: window.__eb.ev.slice(m), long: window.__eb.long ?? [] }), m); return editsOf(x.ev, x.long); };
+  const events = (m) => page.evaluate((m) => ({ ev: window.__eb.ev.slice(m), long: window.__eb.long }), m);
+  const since = async (m) => { const { ev, long } = await events(m); return editsOf(ev, long); };
+  const stopOps = ['toggleStop', 'insertStop', 'dropStop', 'setStops', 'stopPassed'];
   const sample = async (fn, ops, keys, label) => {
     await quiet(20000, 1000);
     const m = await mark();
@@ -417,7 +497,11 @@ async function play(g, runs, only, acc, note) {
       return null;
     }
     if (e.ok === false) note('  ' + label + ': refused');
-    if (opt('steps', false)) note('  ' + label + ': ' + JSON.stringify(e));
+    if (STEPS && ops === stopOps) {
+      e.split = splitOf(e, e.work);
+      records.push({ label, clicks: [e] });
+    }
+    if (STEPS) note('  ' + label + ': ' + JSON.stringify(e));
     for (const [k, name] of Object.entries(keys)) add(name, e[k]);
     return e;
   };
@@ -565,18 +649,31 @@ async function play(g, runs, only, acc, note) {
     await g.act.key('Escape').catch(() => {});
   }
 
-  // stops, reorder, undo on the save's biggest line
-  if (want('stop') || want('reorder') || want('undo')) {
+  const openStops = async (line) => {
     await g.act.key('Escape');
-    const opened = await g.act.openLine(C.line.name);
-    if (opened.again) note('  stop: the Lines tab opened another line ' + opened.again + 'x before ' + C.line.name + ' (the list sorted again under the press)');
+    await g.act.tab('lines');
+    // The previous burst can leave the camera in a different place from the next line.
+    await g.driver.control({ css: '#dock .line-list-actions .scope button:last-child' });
+    const row = '#dock .pane li[data-drop="l:' + line.id + '"]';
+    for (let i = 0; i < 3; i++) {
+      await g.driver.control({ css: row });
+      const selected = await page.waitForFunction((id) => {
+        const s = window.tw.selection.value;
+        return s?.kind === 'line' && s.line === id;
+      }, line.id, { timeout: 3000 }).then(() => true, () => false);
+      if (selected) break;
+      if (i === 2) throw new Error('could not select line ' + line.id + ' (' + line.name + ')');
+      note('  stop: the Lines tab sorted under the press, retrying ' + line.name);
+    }
     await g.act.click('Edit stops', { exact: false });
-    // T-4294: the stops edited are the line's (openLine checks its panel; Edit stops goes in its turn after clicks waiting)
-    const editing = await page.waitForFunction((num) => window.tw.tools.stops?.line?.num === num, C.line.num, { timeout: 10000 }).then(() => true, () => false);
+    return page.waitForFunction((num) => window.tw.tools.stops?.line?.num === num, line.num, { timeout: 10000 }).then(() => true, () => false);
+  };
+
+  if (want('stop') || want('reorder') || want('undo')) {
+    const editing = await openStops(C.line);
     if (!editing && want('stop')) note('  stop: Edit stops is not on line ' + C.line.name + ' (' + JSON.stringify(await page.evaluate(STOP_WHY, [0, 0, C.mid.id])) + '): its stop clicks are not sampled');
     await g.act.camera([C.mid.lng, C.mid.lat], 15);
     await sleep(1500);
-    const stopOps = ['toggleStop', 'insertStop', 'dropStop', 'setStops', 'stopPassed'];
     // T-4234: every click brings its station to the middle of the map first, as a player pans to a stop before clicking
     // it. The camera was left where the line's stops had put it (Edit stops, the earlier lines' panels, a click's own
     // selection) and the station sat outside the view for the second press.
@@ -594,6 +691,7 @@ async function play(g, runs, only, acc, note) {
       await stopSample({ shows: 'stop click, removed: shows', rows: 'stop click, removed: panel rows', built: 'stop click, removed: line path' }, 'stop remove ' + (k + 1));
       await stopSample({ shows: 'stop click, added: shows', rows: 'stop click, added: panel rows', built: 'stop click, added: line path' }, 'stop add ' + (k + 1));
     }
+    if (records.length) summarize('single stops', records.flatMap((r) => r.clicks), note);
     await g.act.click('Stop editing', { exact: false }).catch(() => {});
     await g.act.key('Escape');
     for (let k = 0; k < runs && (want('reorder') || want('undo')); k++) {
@@ -607,6 +705,98 @@ async function play(g, runs, only, acc, note) {
       }, [C.line.num, i]), ['setStops'], { shows: 'stop reorder: shows', built: 'stop reorder: built' }, 'reorder ' + (k + 1));
       if (e) await sample(() => g.act.key('Control+Z'), ['undo'], { shows: 'undo: shows', built: 'undo: built' }, 'undo ' + (k + 1));
     }
+  }
+
+  if (only?.includes('burst')) {
+    const running = (on) => page.evaluate((on) => window.tw.clock.setRunning(on), on);
+    const stopsOf = (num) => page.evaluate((num) => window.tw.world.value.save.lines.find((l) => l.num === num).stops, num);
+    const still = async (start) => { if (await quiet(120000, 2000, start) < 0) note('  burst: quiet timed out'); };
+    await running(true);
+    let short;
+    for (const size of ['long', 'short']) {
+      const line = size === 'long' ? C.line : short;
+      if (!line) { note('  burst: no other uniquely named running rail line with at least six stops'); continue; }
+      for (const gap of [400, 1500]) for (let k = 0; k < runs; k++) {
+        const label = 'stop burst ' + gap / 1000 + ' s, ' + size + ' line';
+        if (!await openStops(line)) throw new Error(label + ': failed to enter Edit stops on ' + line.name);
+        const before = await stopsOf(line.num);
+        const fit = await page.evaluate((ids) => {
+          const stations = new Map(window.tw.world.value.save.stations.map((s) => [String(s.id), s]));
+          const stops = ids.map((id) => {
+            const { lng, lat, num, name } = stations.get(String(id));
+            return { id, num, name, point: [lng, lat] };
+          });
+          // The highest fitting zoom gives the smallest spread relative to the usable map in both axes.
+          let best = null;
+          for (let i = 0; i + 4 <= stops.length; i++) {
+            const targets = stops.slice(i, i + 4);
+            if (new Set(targets.map((s) => s.id)).size !== targets.length) continue;
+            const lng = targets.map((s) => s.point[0]), lat = targets.map((s) => s.point[1]);
+            const bounds = [[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]];
+            const view = window.tw.map.cameraForBounds(bounds, { padding: 100 });
+            if (view && (!best || view.zoom > best.zoom))
+              best = { targets, center: view.center.toArray(), zoom: view.zoom };
+          }
+          return best;
+        }, before);
+        if (!fit) throw new Error(label + ': cannot fit four consecutive distinct stops on ' + line.name);
+        const { targets, center, zoom } = fit;
+        await g.act.camera(center, zoom, { bearing: 0, pitch: 0 });
+        await still(await mark());
+        const reachable = new Set(await page.evaluate(() => {
+          const markers = window.tw.tools.stops;
+          // Before isRefused, stopMarkers kept its no-click tiers private.
+          const refused = typeof markers.isRefused === 'function'
+            ? (id) => markers.isRefused(id)
+            : (id) => ['cut', 'tram', 'port'].includes(markers.tiers.get(id));
+          return [...markers.tiers.keys()].filter((id) => !refused(id));
+        }));
+        if (size === 'long' && short === undefined) {
+          // Some saves (NYC) give each line its own isolated track.
+          const connected = C.candidates.find((l) => l.stops.every((id) => reachable.has(String(id))));
+          short = connected ?? C.candidates[0] ?? null;
+          if (short && !connected) note('  burst: no connected candidate, using shortest running line ' + short.name + ' on separate track');
+        }
+        note(label + ' ' + (k + 1) + ': ' + line.name + ', ' + before.length + ' stops, reachable ' + reachable.size + '/' + C.stations);
+        const pts = await g.toScreen(targets.map((s) => s.point));
+        if (pts.some((p) => !p.onMap)) throw new Error(label + ': four stops not visible ' + JSON.stringify(pts));
+        const m = await mark();
+        await fireClicks(page, pts.concat(pts), gap, 150);
+        await still(m);
+        const { ev, long } = await events(m);
+        const presses = ev.filter((e) => e.k === 'input' && e.typ === 'pointerdown');
+        const edits = editsOf(ev, long, true);
+        const clicks = [];
+        for (const [i, station] of targets.concat(targets).entries()) {
+          const press = presses[i]?.t;
+          const edit = edits.find((e) => press != null && e.press === press && stopOps.includes(e.op));
+          if (!edit) {
+            const { x, y } = pts[i % pts.length];
+            throw new Error(label + ' press ' + (i + 1) + ' sent no edit. STOP_WHY ' + JSON.stringify(await page.evaluate(STOP_WHY, [x, y, station.id])));
+          }
+          const click = { ...edit, target: station, action: i < 4 ? 'remove' : 'add', split: splitOf(edit, edit.work) };
+          clicks.push(click);
+          note('  ' + click.action + ' ' + station.name + ' ' + JSON.stringify(click));
+          add(label + ': panel rows', edit.rows);
+          add(label + ': line path', edit.built);
+        }
+        summarize(label, clicks, note);
+        const good = clicks.filter((e) => e.ok && e.op === 'toggleStop' && e.station === e.target.num && e.built != null).length;
+        note('  toggleStop with line path ' + good + '/' + clicks.length);
+        const exit = await mark();
+        await g.act.click('Stop editing', { exact: false });
+        await still(exit);
+        const leave = (await since(exit)).find((e) => e.op === 'finalizeLineCrossovers');
+        const ms = leave?.built ?? leave?.answer;
+        note('  leave Edit stops: ' + ms + ' ms ' + (leave?.noNet ? 'noop' : 'network') + ' ' + JSON.stringify(leave));
+        add('stop burst: leave Edit stops, network', ms);
+        const restored = JSON.stringify(before) === JSON.stringify(await stopsOf(line.num));
+        if (!restored) note('  ' + line.name + ' stops differ after burst');
+        records.push({ label, line: line.name, stops: before.length, reachable: reachable.size, stations: C.stations, clicks, leave, restored });
+      }
+    }
+    await running(false);
+    await g.act.key('Escape');
   }
 
   // T-4147: stop order and the group panel's stop edits, line groups, bus and ferry panels, on the save's own lines (each
@@ -709,12 +899,7 @@ async function play(g, runs, only, acc, note) {
       const m0 = await mark();
       await g.driver.move(pts[0].x, pts[0].y, { steps: 4 });
       await sleep(700);
-      // each click's mouse events sent at its own time, none waiting for the page to take the click before (a player's
-      // clicks queue in the browser while the page is busy; awaited presses would space them out by the page's work)
-      const cdp = await page.context().newCDPSession(page);
-      const fire = (p) => { const b = { x: Math.round(p.x), y: Math.round(p.y), button: 'left', clickCount: 1 }; return Promise.all(['mouseMoved', 'mousePressed', 'mouseReleased'].map((type) => cdp.send('Input.dispatchMouseEvent', type === 'mouseMoved' ? { type, x: b.x, y: b.y } : { type, ...b }))); };
-      await Promise.all(pts.map((p, i) => new Promise((res) => setTimeout(() => res(fire(p)), i * 300))));
-      await cdp.detach().catch(() => {});
+      await fireClicks(page, pts, 300, 0);
       await quiet(40000, 2000);
       const { x, long } = await page.evaluate((m) => ({ x: window.__eb.ev.slice(m), long: window.__eb.long ?? [] }), m0);
       const presses = x.filter((e) => e.k === 'input' && e.typ === 'pointerdown').map((e) => e.t).slice(0, 4);
@@ -885,13 +1070,18 @@ async function main() {
   const runs = Number(opt('runs', TREE_NAME ? 1 : 3));
   const only = opt('only', null) ? String(opt('only')).split(',') : null;
   const passes = opt('calculating', false) === 'only' ? ['calc'] : opt('calculating', false) ? ['quiet', 'calc'] : ['quiet'];
-  const hash = String(opt('build', hashNow()));
+  const dist = opt('dist', null);
+  if (dist && url) throw new Error('choose --url or --dist');
+  const meta = dist && !opt('build') ? JSON.parse(readFileSync(join(dist, 'perf-build.json'), 'utf8')) : null;
+  const hash = String(opt('build', meta ? meta.label + '-' + meta.commit : hashNow()));
   const name = 'editbench-' + process.pid;
   if (spawnSync('python', [join(MAPS, 'cores.py'), 'total'], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status !== 0) throw new Error('the cores ledger is over its cap: not measured (no measuring on an overbooked machine)');
   const drop = await takeLock();
   // T-5762: a landing's or agent's WASM build is light; the bench times the shipped profile
-  const full = spawnSync('python', [join(TREE, 'trainworld', 'tools', 'snap_wasm.py'), '--if-light', join(HOME, 'target-track'), join(HOME, 'target-demand'), join(TREE, 'trainworld', 'app')], { stdio: 'inherit', windowsHide: true, cwd: MAPS });
-  if (full.status !== 0) throw new Error('the full WASM build failed: not measured');
+  if (!dist) {
+    const full = spawnSync('python', [join(TREE, 'trainworld', 'tools', 'snap_wasm.py'), '--if-light', join(HOME, 'target-track'), join(HOME, 'target-demand'), join(TREE, 'trainworld', 'app')], { stdio: 'inherit', windowsHide: true, cwd: MAPS });
+    if (full.status !== 0) throw new Error('the full WASM build failed: not measured');
+  }
   const want = Number(opt('cores', 4));
   const cores = claim(want, name, 'edit_bench ' + hash, Math.min(want, 3));
   if (!cores) throw new Error('no free cores within 30 minutes: not measured');
@@ -901,6 +1091,7 @@ async function main() {
   const quietest = [...Array(q0.length).keys()].filter((i) => i >= 2).map((i) => [i, busyOn(q0, q1, [i])]).sort((a, b) => a[1] - b[1] || b[0] - a[0]).slice(0, cores).map(([i]) => i);
   if (!process.env.TW_CORE_MASK) process.env.TW_CORE_MASK = String(quietest.reduce((m, i) => m | (1 << i), 0));
   const { openGame } = await import('../checks/lib/play.mjs');
+  const { dismissLoadDialogs, pickFreePort, startVite } = await import('../checks/lib.mjs');
   const { corePlan } = await import('../checks/cores.mjs');
   const plan = corePlan();
   const noise = noiseWatch(cores);
@@ -908,11 +1099,15 @@ async function main() {
   const since = Math.floor(Date.now() / 1000);
   const RUN = hash + '@' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + '-' + process.pid;
   const all = [];
-  let vite = null;
+  const splits = [];
+  let vite = null, srv = null;
   try {
     // started after the WASM build, so it serves what was just built
-    if (!url) {
-      const { pickFreePort, startVite } = await import('../checks/lib.mjs');
+    if (dist) {
+      const { serveStatic } = await import('../checks/static-serve.mjs');
+      srv = await serveStatic(resolve(dist));
+      url = srv.url;
+    } else if (!url) {
       vite = await startVite(await pickFreePort());
       url = vite.url;
     }
@@ -935,6 +1130,7 @@ async function main() {
         const t0 = Date.now();
         const boosting = boost(g.chrome.profile ?? g.chrome.dir ?? 'tw-editbench-');
         try {
+          await dismissLoadDialogs(g.page);
           if (pass === 'quiet') {
             // (held: the load's card stays up while its clock is held, which can outlast the main view's final, T-4284)
             await g.waitDemand({ timeout: Number(opt('final-wait', 900)) * 1000, held: true }).then(() => { final = true; }, () => { final = false; });
@@ -946,7 +1142,16 @@ async function main() {
             else await g.page.locator('.loading-card-close').click({ timeout: 120000 }).catch(() => log('  the load card never offered its close button'));
             finalWatch = setInterval(() => { if (finalAtS === null) loading(g).then((l) => { if (!l && finalAtS === null) finalAtS = Math.round((Date.now() - t0) / 1000); }, () => {}); }, 2000);
           }
-          await play(g, runs, only, acc, (s) => log(s));
+          const records = [];
+          await play(g, runs, only, acc, log, records);
+          if (records.length) {
+            splits.push({ save: sn, pass, records });
+            const folder = join(HOME, 'splits');
+            mkdirSync(folder, { recursive: true });
+            const path = join(folder, RUN.replace(/[<>:"/\\|?*]/g, '_') + '.json');
+            writeFileSync(path, JSON.stringify({ run: RUN, splits }, null, 2));
+            log('  splits: ' + path);
+          }
           if (finalWatch) {
             clearInterval(finalWatch);
             const d = await g.state.demand();
@@ -963,7 +1168,7 @@ async function main() {
       }
     }
     noise.sample();
-  } finally { vite?.child.kill(); release(name); drop(); }
+  } finally { srv?.close(); vite?.child.kill(); release(name); drop(); }
   const noisy = noise.stamp();
   if (noisy) { log('\nNOISY: ' + noisy + ' other cores were claimed during the run (limit 4): report these numbers as noisy and stop'); for (const r of all) r.noisy = noisy; }
   if (TREE_NAME) for (const r of all) r.tree = TREE_NAME;
