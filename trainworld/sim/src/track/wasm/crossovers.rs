@@ -2034,7 +2034,7 @@ impl TrackApi {
             for l in lines {
                 let built = self.line_turns(l).iter().filter(|n| stations.contains(&n.station)).all(|n| self.w.net.station_built(n.station));
                 self.ensure_terminal_scissors(l, built, &mut laid);
-                self.write_cycle_runs(l, false, Some(&mut laid));
+                self.write_cycle_runs(l, false, Some((&mut laid, &mut None)));
             }
         } else {
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
@@ -2264,7 +2264,7 @@ impl TrackApi {
         let Some(inp) = CycleInput::of(&self.w.net, id, d, false) else { return (PlacerOutcome::Unreachable, None) };
         let inp = if via { inp.without_plats() } else { inp };
         let mut laid = Laid::default();
-        let res = self.lay_input(&inp, false, MidRun::Lay, &mut laid);
+        let res = self.lay_input(&inp, false, MidRun::Lay, &mut laid, &mut None);
         let verified = (!laid.ops.is_empty()).then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld)| {
             self.w.net.fit_kind(lid, &mut ld);
             self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()

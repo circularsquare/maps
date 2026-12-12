@@ -67,6 +67,7 @@ pub fn run_stop_nodes(d: &LineData) -> [Vec<u32>; 2] {
 }
 
 /// A line's cycle to search, owned (`CycleRuns` borrows it).
+#[derive(Clone, PartialEq)]
 pub struct CycleInput {
     pub runs: [Vec<u32>; 2],
     vias: [Vec<(usize, HopVia)>; 2],
@@ -221,9 +222,14 @@ impl CycleInput {
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.
     /// For an exact loop with a no-partway handed lap (E10), searches bounded first and falls back to the kind alone.
     pub fn route(net: &Network, l: u32, d: &LineData) -> Option<[Vec<PathEntry>; 2]> {
+        Self::route_with(net, l, d, None)
+    }
+
+    // Some(None) means the first search already failed. Only the relaxed lap still needs searching.
+    fn route_with(net: &Network, l: u32, d: &LineData, first: Option<Option<Cycle>>) -> Option<[Vec<PathEntry>; 2]> {
         let inp = Self::of(net, l, d, true)?;
         let mut cr = inp.runs();
-        net.route_cycle(&cr)
+        first.unwrap_or_else(|| net.route_cycle(&cr))
             .or_else(|| {
                 if !cr.no_partway {
                     return None;
@@ -237,8 +243,12 @@ impl CycleInput {
     /// Line `l` running `d` as its cheapest cycle on existing track: `d` written by `apply_runs` (with `d.back` set;
     /// empty lap 1 is stored as None for a loop, L7). Returns false (leaving `d` as it was) where no such cycle closes.
     pub fn on_track(net: &Network, l: u32, d: &mut LineData) -> bool {
+        Self::on_track_with(net, l, d, None)
+    }
+
+    pub(crate) fn on_track_with(net: &Network, l: u32, d: &mut LineData, first: Option<Option<Cycle>>) -> bool {
         let is_loop = exact_closed(&d.runs[0]);
-        let Some(runs) = Self::route(net, l, d).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
+        let Some(runs) = Self::route_with(net, l, d, first).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
             return false;
         };
         if !is_loop && net.runs_gap(false, [&runs[0], &runs[1]]).is_some() {

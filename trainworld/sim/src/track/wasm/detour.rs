@@ -101,7 +101,8 @@ impl TrackApi {
         let via_xys = d.vias.iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();
         // (one candidate per round, as an edit lays them: a split piece leaves a second candidate on it a dead id)
         let mut laid = Laid::default();
-        let _ = self.lay_input(&inp, false, MidRun::Lay, &mut laid);
+        let mut known = Some((laid.mark(), inp.clone(), Some(now.clone())));
+        let _ = self.lay_input(&inp, false, MidRun::Lay, &mut laid, &mut known);
         let fits = !laid.singles.is_empty();
         let edit = PendingLineEdit::Detour { id, data: d, via_xys };
         let verified = fits.then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld)| {

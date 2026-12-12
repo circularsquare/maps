@@ -28,7 +28,7 @@ pub(in crate::track::wasm) struct Laid {
 }
 
 impl Laid {
-    fn mark(&self) -> [usize; 8] {
+    pub(super) fn mark(&self) -> [usize; 8] {
         [self.ops.len(), self.sketched.len(), self.nodes.len(), self.edges.len(), self.placed.len(), self.singles.len(), self.previews.len(), self.specs.len()]
     }
 }
@@ -54,7 +54,35 @@ pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) 
     Candidates { turns_only: closed_on_track && mid == MidRun::UntilClosed, ..Candidates::default() }
 }
 
+// Each round refreshes this slot before trying one candidate. An unlay restores the earlier
+// sketch, but a split can change the vias or lap bounds when the input is rebuilt.
+type Known = Option<([usize; 8], CycleInput, Option<Cycle>)>;
+
+#[cfg(test)]
+thread_local! {
+    static CHECK_REUSE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
 impl TrackApi {
+    #[cfg(test)]
+    pub(in crate::track::wasm) fn disable_reuse_check_for_timing() {
+        CHECK_REUSE.set(false);
+    }
+
+    fn existing_cycle(&self, inp: &CycleInput, out: &Laid, known: &mut Known) -> Option<Cycle> {
+        let mark = out.mark();
+        if let Some((_, _, answer)) = known.as_ref().filter(|(m, input, _)| *m == mark && input == inp) {
+            #[cfg(test)]
+            if CHECK_REUSE.get() {
+                assert_eq!(*answer, self.w.net.route_cycle(&inp.runs()), "line {} at {mark:?}", inp.line_id());
+            }
+            return answer.clone();
+        }
+        let answer = self.w.net.route_cycle(&inp.runs());
+        *known = Some((mark, inp.clone(), answer.clone()));
+        answer
+    }
+
     /// T-6127 / T-5834: quantised plane midpoint of crossover single `xo`.
     pub(super) fn crossover_spot(&self, xo: u32) -> [f64; 2] {
         let net = &self.w.net;
@@ -291,7 +319,7 @@ impl TrackApi {
     /// Lay the crossovers cycle `inp` needs, one per round so each subsequent candidate sees fresh piece ids after
     /// earlier splits; on a refusal disable that candidate and search again. Mid-run lane-change candidates as `mid`
     /// allows. Err with the stops either side of a candidate no room was found for when no cycle closes without it.
-    pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, out: &mut Laid) -> Result<(), (u32, u32)> {
+    pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, out: &mut Laid, known: &mut Known) -> Result<(), (u32, u32)> {
         let mut cands = Candidates { turns_only: mid == MidRun::Never, ..Candidates::default() };
         let mut refused = None;
         let mut best_closed = f64::INFINITY;
@@ -300,7 +328,7 @@ impl TrackApi {
         let mut laid_for: Vec<(Candidate, usize, u32)> = vec![];
         for _ in 0..LAY_ROUNDS {
             let runs = inp.runs();
-            if let Some(ex) = self.w.net.route_cycle(&runs) {
+            if let Some(ex) = self.existing_cycle(inp, out, known) {
                 if ex.cost_s < best_closed - 1e-3 {
                     best_closed = ex.cost_s;
                     mark_closed = out.mark();
@@ -362,17 +390,20 @@ impl TrackApi {
     /// Write line `l`'s cheapest existing cycle onto the sketched world (and into `out` when recording a plan),
     /// skipping lines with no path or whose runs already join unless `force` (a line sent with no path takes the cycle
     /// found once its crossovers are laid). Returns whether `l` was rewritten.
-    pub(in crate::track::wasm) fn write_cycle_runs(&mut self, l: u32, force: bool, out: Option<&mut Laid>) -> bool {
+    pub(in crate::track::wasm) fn write_cycle_runs(&mut self, l: u32, force: bool, mut out: Option<(&mut Laid, &mut Known)>) -> bool {
         let Some(mut d) = self.w.net.line_data(l) else { return false };
         if !force && (d.path.is_empty() || self.runs_join(l)) {
             return false;
         }
-        if !CycleInput::on_track(&self.w.net, l, &mut d) {
+        let first = out.as_mut().and_then(|(laid, known)| {
+            CycleInput::of(&self.w.net, l, &d, true).map(|inp| self.existing_cycle(&inp, laid, known))
+        });
+        if !CycleInput::on_track_with(&self.w.net, l, &mut d, first) {
             return false;
         }
         let op = Op::Line { id: l, data: Some(d) };
         let Ok(inv) = self.w.sketch(op.clone(), false) else { return false };
-        if let Some(out) = out {
+        if let Some((out, _)) = out {
             out.sketched.push(inv);
             out.ops.push(op);
         }
@@ -407,8 +438,8 @@ impl TrackApi {
         })
     }
 
-    fn terminal_scissors(&mut self, l: u32, built: bool, out: &mut Laid) {
-        let existing = CycleInput::line(&self.w.net, l).and_then(|inp| self.w.net.route_cycle(&inp.runs()));
+    fn terminal_scissors(&mut self, l: u32, built: bool, out: &mut Laid, known: &mut Known) {
+        let existing = CycleInput::line(&self.w.net, l).and_then(|inp| self.existing_cycle(&inp, out, known));
         if !existing.as_ref().is_some_and(|cy| self.cycle_has_terminal_scissors(cy)) {
             self.ensure_terminal_scissors(l, built, out);
         }
@@ -419,19 +450,20 @@ impl TrackApi {
     /// then write its runs as one cycle (forced when sent with no path or after laying crossovers, else where they do
     /// not already join). Err as `lay_input`, only where `refuse`.
     pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
+        let mut known = None;
         let had_path = !self.w.net.line_path(l).is_empty();
         if had_path {
-            self.terminal_scissors(l, built, out);
+            self.terminal_scissors(l, built, out, &mut known);
         }
         let Some(inp) = CycleInput::line(&self.w.net, l) else { return Ok(()) };
         let before = out.singles.len();
-        let res = self.lay_input(&inp, built, mid, out);
-        self.write_cycle_runs(l, !had_path || out.singles.len() > before, Some(out));
+        let res = self.lay_input(&inp, built, mid, out, &mut known);
+        self.write_cycle_runs(l, !had_path || out.singles.len() > before, Some((out, &mut known)));
         if !had_path && !self.w.net.line_path(l).is_empty() {
             let before_sc = out.singles.len();
-            self.terminal_scissors(l, built, out);
+            self.terminal_scissors(l, built, out, &mut known);
             if out.singles.len() > before_sc {
-                self.write_cycle_runs(l, true, Some(out));
+                self.write_cycle_runs(l, true, Some((out, &mut known)));
             }
         }
         if refuse { res } else { Ok(()) }

@@ -52,6 +52,7 @@ fn t6179_day324_loads_in_time() {
     std::thread::Builder::new()
         .stack_size(256 << 20)
         .spawn(move || {
+            TrackApi::disable_reuse_check_for_timing();
             let _ = tx.send(load_timed(&p));
         })
         .unwrap();
