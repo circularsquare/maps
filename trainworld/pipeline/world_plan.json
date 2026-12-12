@@ -11542,7 +11542,6 @@
     "run_batch": "20261212-054110",
     "built": "2026-12-12T06:17:14",
     "shipped": "2026-12-12T07:07:18",
-    "claim": "20261212-054110",
     "steps": {
      "build": 85.8,
      "stations": 3.2,
@@ -42658,7 +42657,6 @@
     "run_batch": "20261212-054110",
     "built": "2026-12-12T06:15:47",
     "shipped": "2026-12-12T07:07:18",
-    "claim": "20261212-054110",
     "steps": {
      "build": 60.3,
      "stations": 2.3,
@@ -326308,7 +326306,6 @@
     "run_batch": "20261212-054110",
     "built": "2026-12-12T06:17:30",
     "shipped": "2026-12-12T07:07:23",
-    "claim": "20261212-054110",
     "steps": {
      "build": 52.4,
      "stations": 3.0,
@@ -440154,7 +440151,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 51.2,
@@ -440233,7 +440229,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 47.4,
@@ -440332,7 +440327,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 145.3,
@@ -440430,7 +440424,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 70.8,
@@ -440527,7 +440520,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 84.8,
@@ -440607,7 +440599,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 31.9,
@@ -440698,7 +440689,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 66.3,
@@ -440791,7 +440781,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 48.9,
@@ -440889,7 +440878,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 84.6,
@@ -440973,7 +440961,6 @@
     "run_batch": "20261212-054110",
     "built": "2026-12-12T06:15:37",
     "shipped": "2026-12-12T07:07:19",
-    "claim": "20261212-054110",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 59.6,
@@ -441050,7 +441037,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 41.3,
@@ -441130,7 +441116,6 @@
     "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines (carried by a replan from lco, which shared 3 of this zone's 5 units)"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 65.2,
@@ -441219,7 +441204,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 48.7,
@@ -441305,7 +441289,6 @@
     "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines (carried by a replan from huz, which shared 1 of this zone's 6 units)"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 57.5,
@@ -441385,7 +441368,6 @@
     "run_batch": "20261212-054110",
     "built": "2026-12-12T06:15:39",
     "shipped": "2026-12-12T07:07:21",
-    "claim": "20261212-054110",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 55.5,
@@ -441461,7 +441443,6 @@
     "run_batch": "20261212-054110",
     "built": "2026-12-12T06:17:52",
     "shipped": "2026-12-12T07:07:24",
-    "claim": "20261212-054110",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 67.3,
@@ -441564,7 +441545,6 @@
     "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines (carried by a replan from huz, which shared 15 of this zone's 15 units)"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 43.0,
@@ -441641,7 +441621,6 @@
     "run_batch": "20261212-054110",
     "built": "2026-12-12T06:17:13",
     "shipped": "2026-12-12T07:07:20",
-    "claim": "20261212-054110",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 101.6,
@@ -441729,7 +441708,6 @@
     "run_batch": "20261212-054110",
     "built": "2026-12-12T06:17:12",
     "shipped": "2026-12-12T07:07:22",
-    "claim": "20261212-054110",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 57.3,
@@ -441811,7 +441789,6 @@
     "run_batch": "20261212-054110",
     "built": "2026-12-12T06:18:36",
     "shipped": "2026-12-12T07:07:25",
-    "claim": "20261212-054110",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 41.1,
@@ -441881,7 +441858,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 30.9,
@@ -441952,7 +441928,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 30.0,
@@ -442029,7 +442004,6 @@
     "rebuilt_for": "T-4687"
    },
    "run": {
-    "claim": "20261212-054110",
     "run_batch": "20261212-054110",
     "steps": {
      "build": 43.6,
