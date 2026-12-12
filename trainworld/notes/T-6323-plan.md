@@ -1,6 +1,11 @@
 **Mid-build call (orchestrator 15, 12-12, from notes/T-6323-diag.md):** the fixture's line runs on master by turning at
 the far track end (T-3595), so "fails before the change for the planned reason" means "no turn at B", not "line broken".
 Platform 160 m (20 m steps).
+**Second mid-build call (12-12, from notes/T-6323-diag2.md):** Korea 143/153 break because the load's trial loop takes the
+first turn set whose runs join, and `keeps_mend` then refuses it with no next try. First a Korea probe (prints in
+`mend_one` for 143 and 153: set taken, crossovers laid, which `keeps_mend` part refuses); if `check_line` refuses a cycle
+the router found, fix the forked stub moves first. Then `try_turns` takes an acceptance test: `mend_one` and
+`retry_legacy` pass `keeps_mend`, ordinary edits keep `runs_join`. Rule row ids: R80 (E35 for an exception).
 
 # T-6323 plan: the turnback search walks on past a merge behind the platform
 
