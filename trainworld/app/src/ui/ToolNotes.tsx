@@ -206,10 +206,16 @@ export function ToolNotes() {
   useEffect(() => {
     if (VIDEO || !ready || !w) return;
     if (stopped.length) {
-      turnbackNoticePending.value = [];
       const byNum = linesByNum(w);
-      const lines = stopped.map((id) => byNum.get(id)).filter((l): l is NonNullable<typeof l> => !!l).map((l) => ({ line: l.num, text: l.name }));
-      if (lines.length) ask.value = { text: t("toolNotes.turnbackLoadNotice"), no: t("modal.close"), plain: true, lines };
+      const laps: number[] = [], turns: number[] = [];
+      for (const id of stopped) {
+        const l = byNum.get(id);
+        if (l) (w.lineStats[l.id]?.issue === "NoLapBack" ? laps : turns).push(id);
+      }
+      const lapNotice = laps.length > 0;
+      turnbackNoticePending.value = lapNotice ? turns : [];
+      const lines = (lapNotice ? laps : turns).map((id) => ({ line: id, text: byNum.get(id)!.name }));
+      if (lines.length) ask.value = { text: lapNotice ? t("issues.noLapBack") : t("toolNotes.turnbackLoadNotice"), no: t("modal.close"), plain: true, lines };
       return;
     }
     if (stoppedLinks.length) {

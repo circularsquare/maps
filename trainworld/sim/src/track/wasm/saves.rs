@@ -269,7 +269,7 @@ impl TrackApi {
     }
     /// The lines that ran in the last load's save but that its mend could not give a full cycle: they stop.
     pub fn load_stopped(&self) -> Vec<u32> {
-        self.mend.stopped.iter().filter(|x| matches!(x.1, Issue::NoWayBack { .. })).map(|x| x.0).collect()
+        self.mend.stopped.iter().filter(|x| matches!(x.1, Issue::NoWayBack { .. } | Issue::NoLapBack { .. })).map(|x| x.0).collect()
     }
     /// T-6111: the lines that used a hidden cross-track link on an old save and could not be given crossovers on load.
     pub fn load_stopped_links(&self) -> Vec<u32> {

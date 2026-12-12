@@ -180,17 +180,53 @@ fn t5875_hover_of_a_click_that_lays_crossovers() {
     }
 }
 
-/// T-5668: a save below `LOOPS_LEVEL` (79) with a loop whose lap does not close (I1) is mended free and off the undo
-/// history on load; at `LEVEL` (80) it is not mended.
-#[test]
-fn t5668_old_loops_mends_open_lap() {
+fn open_balloon() -> TrackApi {
     let (w, [s, m, _, k]) = crate::track::tests::balloon_fixture();
     let mut a = api();
     a.w = w;
     a.set_auto_crossovers(false);
-    a.allow_invariant_breaks();
     old_line(&mut a, 0, &[s, m, k, m, s]);
-    assert!(!a.line_broken(0) && !a.runs_join(0), "setup: balloon runs without closing its lap at S");
+    assert!(a.line_broken(0));
+    assert_eq!(a.w.net.check_line(0), Err(Issue::NoWayBack { line: 0 }));
+    a
+}
+
+#[test]
+fn t6270_a_balloon_that_cannot_turn_at_its_first_stop_is_broken() {
+    let a = open_balloon();
+    let net = &a.w.net;
+    let path = net.line_path(0);
+    assert_eq!(net.runs_gap(true, [path, &[]]), Some((0, path.len() - 1)));
+    assert_eq!(net.line_gap(net.line_runs(0), path, &[]), Some((0, path.len() - 1)));
+}
+
+#[test]
+fn t6270_mend_rewrites_a_ring_whose_second_lap_cannot_close() {
+    let (w, [s, b, c], [sb, bc, _]) = crate::track::tests::triangle_ab(Tracks::new(2));
+    let mut a = api();
+    a.w = w;
+    let l = crate::track::tests::line(&mut a.w, &[s, b, c, s], [8.0, 4.0, 2.0]);
+    let net = &mut a.w.net;
+    // The return visits C via B and reverses on single track at C. At S it needs to cross tracks.
+    let path = [(sb, 0), (bc, 0), (bc, 1), (sb, 1)].map(|(e, d)| net.entry_for(e, d));
+    net.line_back[l as usize].as_mut().unwrap().path = path.to_vec();
+    assert_eq!(net.line_gap(net.line_runs(l), net.line_path(l), &path), Some((1, 3)));
+    assert_eq!(net.check_line(l), Err(Issue::NoLapBack { line: l }));
+    net.touch_all();
+    let touched = net.take_touch();
+    net.derive(&touched);
+    assert!(a.line_broken(l));
+    a.mend_old_cycles(true, &[]);
+    assert_eq!(a.load_mended(), vec![l]);
+    assert!(a.w.net.check_line(l).is_ok() && a.runs_join(l));
+}
+
+/// T-5668: a save below `LOOPS_LEVEL` (79) with a loop whose lap does not close (I1) is mended free and off the undo
+/// history on load; at `LEVEL` (80) it is not mended.
+#[test]
+fn t5668_old_loops_mends_open_lap() {
+    let a = open_balloon();
+    assert!(!a.runs_join(0));
     let bytes = a.save();
 
     let mut b = api();
@@ -205,7 +241,7 @@ fn t5668_old_loops_mends_open_lap() {
     let mut c = api();
     c.set_load_level(LEVEL);
     assert!(c.load(&bytes));
-    c.allow_invariant_breaks();
+    assert!(c.line_broken(0));
     assert!(c.load_mended().is_empty(), "current level does not mend");
     assert!(!c.runs_join(0), "left unmended at current level");
 }

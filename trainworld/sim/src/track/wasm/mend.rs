@@ -64,9 +64,10 @@ impl TrackApi {
         let net = &mut self.w.net;
         let lenient = std::mem::replace(&mut net.cycle_lenient, false);
         let net = &self.w.net;
-        let ran = |l: u32| !net.line_broken[l as usize] || matches!(net.check_line(l), Err(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }));
-        let open_lap = |l: u32| mend_loops && !net.line_broken[l as usize] && !net.line_path(l).is_empty()
-            && crate::track::net::stops_closed(net.line_stops(l)) && !self.runs_join(l);
+        let no_return = |l: u32| matches!(net.check_line(l), Err(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }));
+        let ran = |l: u32| !net.line_broken[l as usize] || no_return(l);
+        let open_lap = |l: u32| mend_loops && crate::track::net::stops_closed(net.line_stops(l))
+            && no_return(l) && !self.runs_join(l);
         let m: Vec<u32> = self.rail_lines().filter(|&l| (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l) || link_broken.contains(&l)).collect();
         if m.is_empty() {
             return;
@@ -126,7 +127,6 @@ impl TrackApi {
         let keep = !laid.sketched.is_empty()
             && net.opened_spreads(&laid_ends).1.is_empty()
             && net.check_line(l).is_ok()
-            && self.runs_join(l)
             && (0..ok.len() as u32).filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok());
         if keep {
             laid.sketched.clear();

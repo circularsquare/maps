@@ -107,7 +107,7 @@ fn valid_lines_break_nothing() {
         let (t, l, _) = scene_line(tracks, exact);
         assert!(t.w.net.invariant_line(l));
         let back = t.w.net.back_path(l).expect("a way back");
-        assert!(t.w.net.runs_join(t.w.net.line_path(l), &back), "{tracks} tracks, exact {exact}");
+        assert!(t.w.net.runs_gap(false, [t.w.net.line_path(l), &back]).is_none(), "{tracks} tracks, exact {exact}");
         assert_eq!(t.w.net.line_breaks(l), vec![], "{tracks} tracks, exact {exact}");
         assert!(t.invariant_lines().contains(&l));
         assert_eq!(t.check_invariants_lines(&[l]), "", "{tracks} tracks, exact {exact}");
@@ -259,12 +259,12 @@ fn i1_quiet_on_crossover_turnbacks() {
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", t.issue_text());
     assert_ne!(t.w.net.leave_side(t.w.net.back_path(l).unwrap()[0]), t.w.net.arrive_side(*t.w.net.line_path(l).last().unwrap()), "turns on the crossover past S2, not in place");
     let back = t.w.net.back_path(l).expect("a way back");
-    assert!(t.w.net.runs_join(t.w.net.line_path(l), &back));
+    assert!(t.w.net.runs_gap(false, [t.w.net.line_path(l), &back]).is_none());
     assert_eq!(t.w.net.cycle_gap(&[t.w.net.line_path(l), &back]), None);
     assert_eq!(t.w.net.line_breaks(l), vec![]);
 }
 
-/// T-5526 (I1, R1, R9, R13): `runs_join` and `cycle_gap` reject parallel-track jumps without a crossover and
+/// T-5526 (I1, R1, R9, R13): `cycle_gap` rejects parallel-track jumps without a crossover and
 /// non-contiguous same-piece teleports, while accepting valid same-track continuations across anchor cuts.
 #[test]
 fn i1_rejects_parallel_track_jump_and_teleport() {
@@ -282,7 +282,7 @@ fn i1_rejects_parallel_track_jump_and_teleport() {
     assert_eq!(net.path_nodes(a).1, net.path_nodes(b).0);
     assert!(net.steps_on(a, b), "same-track continuation across anchor cut is valid");
     assert_eq!(net.cycle_gap(&[path, &back]), None);
-    assert!(net.runs_join(path, &back));
+    assert!(net.runs_gap(false, [path, &back]).is_none());
 
     // Find another track key on the same piece running the same direction
     let e = path_edge(a);
@@ -293,14 +293,12 @@ fn i1_rejects_parallel_track_jump_and_teleport() {
     let jump_b = entry_part(e, other_key, path_part(b), d);
     assert_eq!(net.path_nodes(a).1, net.path_nodes(jump_b).0, "contiguous at anchor node");
     assert!(!net.steps_on(a, jump_b), "parallel jump without crossover must be rejected");
-    assert!(!net.runs_join(&[a], &[jump_b]), "runs_join rejects parallel jump");
     let mut jumped = path.to_vec();
     jumped[cut_i + 1] = jump_b;
     assert_eq!(net.cycle_gap(&[&jumped, &back]), Some(cut_i), "cycle_gap catches parallel jump");
 
     // Non-contiguous same-entry teleport on the same piece, key, and dir
     assert_ne!(net.path_nodes(a).1, net.path_nodes(a).0);
-    assert!(!net.runs_join(&[a], &[a]), "runs_join rejects non-contiguous same-entry teleport");
     assert_eq!(net.cycle_gap(&[&[a]]), Some(0), "cycle_gap rejects non-contiguous same-entry teleport");
 }
 

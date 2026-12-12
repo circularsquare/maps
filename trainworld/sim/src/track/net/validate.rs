@@ -421,22 +421,14 @@ impl Network {
         if one(stops) || one(&fwd) || back.as_ref().is_some_and(|b| one(&b.0)) {
             self.check_one_track(l, stops, path, &at, back.as_ref().map(|b| (&b.0[..], &b.1[..])), rules)?;
         }
-        // an open line is one cycle, each run stepping on into the other at both ends (after the one-track
-        // check, whose issue says more)
-        if let Some(b) = back.as_ref().filter(|_| !self.cycle_lenient && !stops_closed(stops)) {
-            if !self.runs_join(path, &b.1) {
-                return Err(Issue::NoWayBack { line: l });
+        // The one-track issue says more. Load also checks an open line's outward run alone.
+        if !self.cycle_lenient && (closed || !once) {
+            let return_path = back.as_ref().map_or(&[][..], |b| b.1.as_slice());
+            if let Some((run, _)) = self.line_gap(runs, path, return_path) {
+                return Err(if closed && run == 1 { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
             }
         }
         Ok(nodes)
-    }
-
-    /// Run 0 `path` and run 1 `back` close into one cycle: each run's last entry steps on into the other's first.
-    pub fn runs_join(&self, path: &[PathEntry], back: &[PathEntry]) -> bool {
-        match (path.first(), path.last(), back.first(), back.last()) {
-            (Some(&p0), Some(&p1), Some(&b0), Some(&b1)) => self.steps_on(p1, b0) && self.steps_on(b1, p0),
-            _ => false,
-        }
     }
 
     /// T-3332: a line's stops at one-track stations on double track: each stopped at by at least one of

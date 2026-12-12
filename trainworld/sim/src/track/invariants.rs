@@ -131,7 +131,16 @@ impl Network {
         (0..n).find(|&i| if i + 1 < n { !self.steps_on_at(&all, i + 1) } else { !self.steps_on(all[i], all[0]) })
     }
 
-    /// I1's rule for a line's two runs `[r0, r1]`: each lap closes onto itself for a loop (`is_loop`), else run 0 then
+    /// Requires a nonempty outward path. A missing return strands an open line even if that path closes on itself.
+    pub fn line_gap(&self, runs: &Runs, path: &[PathEntry], back: &[PathEntry]) -> Option<(usize, usize)> {
+        let closed = exact_closed(&runs[0]);
+        if !closed && back.is_empty() {
+            return Some((0, path.len() - 1));
+        }
+        self.runs_gap(closed, [path, back])
+    }
+
+    /// Shared by line_gap and cycle settling. Each lap closes onto itself for a loop (is_loop), else run 0 then
     /// run 1 make one cycle. Returns `(run, step)` of the first step no train takes (`steps_on`), or None.
     pub fn runs_gap(&self, is_loop: bool, paths: [&[PathEntry]; 2]) -> Option<(usize, usize)> {
         if is_loop {
@@ -188,11 +197,11 @@ impl Network {
             return out;
         }
         let runs = self.line_runs(l);
-        let gap = self.runs_gap(exact_closed(&runs[0]), paths);
+        let gap = self.line_gap(runs, paths[0], paths[1]);
         if let Some((r, k)) = gap {
             let a = paths[r][k];
             let wrap = k + 1 == paths[r].len();
-            let detail = format!("run {r} step {k} of {} at {} is no move, turn or stub turn{}", paths[r].len(), path_edge(a), if wrap { " (the wrap onto the next run)" } else { "" });
+            let detail = format!("run {r} step {k} of {} at {} is no move, turn or stub turn{}", paths[r].len(), path_edge(a), if wrap { " (the wrap)" } else { "" });
             out.push(Break { inv: "I1", line: l, node: self.path_nodes(a).1, detail });
         }
         for (r, gap) in self.stop_gaps(runs, paths, self.line_balloon(l)).into_iter().enumerate() {

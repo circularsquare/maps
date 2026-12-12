@@ -1061,7 +1061,7 @@ fn t5671_open_line_without_partner_return_loaded_with_none_gets_writers_return()
     assert_eq!(b.w.net.line_path(l), saved_path.as_slice(), "first load keeps saved run 0");
     assert_eq!(b.w.net.line_stops(l), saved_stops.as_slice(), "first load keeps saved stops");
     let back = b.w.net.line_back[l as usize].clone().expect("writer stored return");
-    assert!(b.w.net.runs_join(b.w.net.line_path(l), &back.path), "runs join");
+    assert!(b.w.net.runs_gap(false, [b.w.net.line_path(l), &back.path]).is_none(), "runs join");
     let bytes2 = b.save();
     let mut c = api();
     assert!(c.load(&bytes2), "second load");

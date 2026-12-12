@@ -437,20 +437,14 @@ impl TrackApi {
         if refuse { res } else { Ok(()) }
     }
 
-    /// Line `l`'s stored runs joined (`Network::runs_gap`, invariant I1's rule): each lap for a loop, else run 0 and
-    /// run 1 as one cycle.
+    /// Whether the stored runs close under I1.
     pub(in crate::track::wasm) fn runs_join(&self, l: u32) -> bool {
         let net = &self.w.net;
         let path = net.line_path(l);
         if path.is_empty() {
             return false;
         }
-        let is_loop = crate::track::runs::exact_closed(&net.line_runs(l)[0]);
-        let back = net.back_path(l).unwrap_or_default();
-        if !is_loop && back.is_empty() {
-            return false;
-        }
-        net.runs_gap(is_loop, [path, &back]).is_none()
+        net.line_gap(net.line_runs(l), path, &net.back_path(l).unwrap_or_default()).is_none()
     }
 
     /// Whether live line `l` closes a cycle on existing track now.
