@@ -40850,6 +40850,78 @@
       {
         "name": "Aktogayskiy",
         "regionName": "Aktogayskiy region"
+      },
+      {
+        "name": "Guayaquil",
+        "regionName": "Guayaquil region"
+      },
+      {
+        "name": "Quito",
+        "regionName": "Quito region"
+      },
+      {
+        "name": "Ambato",
+        "regionName": "Ambato region"
+      },
+      {
+        "name": "Portoviejo",
+        "regionName": "Portoviejo region"
+      },
+      {
+        "name": "Quevedo",
+        "regionName": "Quevedo region"
+      },
+      {
+        "name": "Cuenca",
+        "regionName": "Cuenca region"
+      },
+      {
+        "name": "Ibarra",
+        "regionName": "Ibarra region"
+      },
+      {
+        "name": "Machala",
+        "regionName": "Machala region"
+      },
+      {
+        "name": "Esmeraldas",
+        "regionName": "Esmeraldas region"
+      },
+      {
+        "name": "Loja",
+        "regionName": "Loja region"
+      },
+      {
+        "name": "Daule",
+        "regionName": "Daule region"
+      },
+      {
+        "name": "Santo Domingo",
+        "regionName": "Santo Domingo region"
+      },
+      {
+        "name": "Milagro",
+        "regionName": "Milagro region"
+      },
+      {
+        "name": "Riobamba",
+        "regionName": "Riobamba region"
+      },
+      {
+        "name": "Lago Agrio",
+        "regionName": "Lago Agrio region"
+      },
+      {
+        "name": "Azogues",
+        "regionName": "Azogues region"
+      },
+      {
+        "name": "Santa Elena",
+        "regionName": "Santa Elena region"
+      },
+      {
+        "name": "Chone",
+        "regionName": "Chone region"
       }
     ],
     "rule": {
@@ -40939,19 +41011,62 @@
       "pairs": {
         "AM|AZ": 0,
         "AM|TR": 0,
+        "AT|CH": 0.07,
+        "AT|CZ": 0.07,
+        "AT|DE": 0.07,
+        "AT|HU": 0.07,
+        "AT|IT": 0.07,
+        "AT|LI": 0.07,
+        "AT|SI": 0.07,
+        "AT|SK": 0.07,
         "AZ|GE": 0,
         "AZ|RU": 0,
+        "BE|DE": 0.07,
+        "BE|FR": 0.07,
+        "BE|LU": 0.07,
+        "BE|NL": 0.07,
+        "BG|GR": 0.07,
+        "BG|RO": 0.07,
         "BY|UA": 0,
         "CA|US": 0.05,
+        "CH|DE": 0.07,
+        "CH|FR": 0.07,
+        "CH|IT": 0.07,
+        "CH|LI": 0.07,
         "CN|HK": 0.05,
+        "CZ|DE": 0.07,
+        "CZ|PL": 0.07,
+        "CZ|SK": 0.07,
+        "DE|DK": 0.07,
+        "DE|FR": 0.07,
+        "DE|LU": 0.07,
+        "DE|NL": 0.07,
+        "DE|PL": 0.07,
         "DZ|MA": 0,
+        "EE|LV": 0.07,
+        "ES|FR": 0.07,
+        "ES|PT": 0.07,
+        "FI|NO": 0.07,
         "FI|RU": 0,
+        "FI|SE": 0.07,
+        "FR|IT": 0.07,
+        "FR|LU": 0.07,
+        "GB|IE": 0.07,
+        "HR|HU": 0.07,
+        "HR|SI": 0.07,
+        "HU|RO": 0.07,
+        "HU|SI": 0.07,
+        "HU|SK": 0.07,
         "IL|PS": 0.01,
         "IN|PK": 0,
         "KP|KR": 0,
+        "LT|LV": 0.07,
+        "LT|PL": 0.07,
         "MF|SX": 0.5,
         "MX|US": 0.08,
         "MY|SG": 0.5,
+        "NO|SE": 0.07,
+        "PL|SK": 0.07,
         "RU|UA": 0
       },
       "default": 0.05,
@@ -120739,240 +120854,6 @@
       "localTrips": 269661.0
     },
     {
-      "id": "amt",
-      "name": "Ambato",
-      "kind": "zone",
-      "origin": {
-        "lon": -78.6213,
-        "lat": -1.2415
-      },
-      "center": [
-        -78.6213,
-        -1.2415
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.358,
-        -2.628,
-        -75.566,
-        -0.437
-      ],
-      "place": 6989,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 3395447.0
-    },
-    {
-      "id": "prj",
-      "name": "Portoviejo",
-      "kind": "zone",
-      "origin": {
-        "lon": -80.4442,
-        "lat": -1.0555
-      },
-      "center": [
-        -80.4442,
-        -1.0555
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -81.103,
-        -1.97,
-        -79.854,
-        -0.044
-      ],
-      "place": 6990,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 3103324.0
-    },
-    {
-      "id": "quv",
-      "name": "Quevedo",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.4658,
-        "lat": -1.0231
-      },
-      "center": [
-        -79.4658,
-        -1.0231
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.897,
-        -2.222,
-        -78.825,
-        -0.52
-      ],
-      "place": 6991,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 2570558.0
-    },
-    {
-      "id": "mcx",
-      "name": "Machala",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.9571,
-        "lat": -3.2641
-      },
-      "center": [
-        -79.9571,
-        -3.2641
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -80.325,
-        -3.909,
-        -79.347,
-        -3.028
-      ],
-      "place": 6992,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1777451.0
-    },
-    {
-      "id": "esm",
-      "name": "Esmeraldas",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.6545,
-        "lat": 0.9584
-      },
-      "center": [
-        -79.6545,
-        0.9584
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -80.121,
-        -0.058,
-        -78.408,
-        1.472
-      ],
-      "place": 6993,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1499257.0
-    },
-    {
-      "id": "loj",
-      "name": "Loja",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.2079,
-        "lat": -4.0006
-      },
-      "center": [
-        -79.2079,
-        -4.0006
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -80.503,
-        -5.034,
-        -78.349,
-        -3.311
-      ],
-      "place": 6994,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1440509.0
-    },
-    {
-      "id": "dul",
-      "name": "Daule",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.9832,
-        "lat": -1.8724
-      },
-      "center": [
-        -79.9832,
-        -1.8724
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -80.465,
-        -2.133,
-        -79.483,
-        -0.818
-      ],
-      "place": 6995,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1213476.0
-    },
-    {
-      "id": "std",
-      "name": "Santo Domingo",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.1691,
-        "lat": -0.2548
-      },
-      "center": [
-        -79.1691,
-        -0.2548
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.635,
-        -0.717,
-        -78.727,
-        0.346
-      ],
-      "place": 6996,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1449668.0
-    },
-    {
-      "id": "mir",
-      "name": "Milagro",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.592,
-        "lat": -2.1394
-      },
-      "center": [
-        -79.592,
-        -2.1394
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.839,
-        -2.868,
-        -79.079,
-        -1.909
-      ],
-      "place": 6997,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1250351.0
-    },
-    {
       "id": "moe",
       "name": "Montevideo",
       "origin": {
@@ -121048,238 +120929,6 @@
       "country": "UY",
       "realm": "ar-uy",
       "localTrips": 1617483.0
-    },
-    {
-      "id": "ccx",
-      "name": "Cuenca",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.0016,
-        "lat": -2.8999
-      },
-      "center": [
-        -79.0016,
-        -2.8999
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.782,
-        -3.388,
-        -78.724,
-        -2.197
-      ],
-      "place": 7001,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 2253799.0
-    },
-    {
-      "id": "ibx",
-      "name": "Ibarra",
-      "kind": "zone",
-      "origin": {
-        "lon": -78.1319,
-        "lat": 0.3599
-      },
-      "center": [
-        -78.1319,
-        0.3599
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.294,
-        -0.214,
-        -77.507,
-        1.216
-      ],
-      "place": 7002,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 2024590.0
-    },
-    {
-      "id": "rim",
-      "name": "Riobamba",
-      "kind": "zone",
-      "origin": {
-        "lon": -78.6604,
-        "lat": -1.6702
-      },
-      "center": [
-        -78.6604,
-        -1.6702
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.273,
-        -2.586,
-        -78.34,
-        -1.412
-      ],
-      "place": 7003,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1327655.0
-    },
-    {
-      "id": "lgr",
-      "name": "Lago Agrio",
-      "kind": "zone",
-      "origin": {
-        "lon": -76.8938,
-        "lat": 0.093
-      },
-      "center": [
-        -76.8938,
-        0.093
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -77.998,
-        -1.583,
-        -75.174,
-        0.681
-      ],
-      "place": 7004,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1102816.0
-    },
-    {
-      "id": "azo",
-      "name": "Azogues",
-      "kind": "zone",
-      "origin": {
-        "lon": -78.845,
-        "lat": -2.7381
-      },
-      "center": [
-        -78.845,
-        -2.7381
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.327,
-        -3.647,
-        -76.674,
-        -1.43
-      ],
-      "place": 7005,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1034627.0
-    },
-    {
-      "id": "stl",
-      "name": "Santa Elena",
-      "kind": "zone",
-      "origin": {
-        "lon": -80.8627,
-        "lat": -2.2284
-      },
-      "center": [
-        -80.8627,
-        -2.2284
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -81.03,
-        -2.526,
-        -80.181,
-        -1.65
-      ],
-      "place": 7006,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 1025743.0
-    },
-    {
-      "id": "cbg",
-      "name": "Chone",
-      "kind": "zone",
-      "origin": {
-        "lon": -80.0903,
-        "lat": -0.6996
-      },
-      "center": [
-        -80.0903,
-        -0.6996
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -80.305,
-        -1.174,
-        -79.388,
-        0.393
-      ],
-      "place": 7007,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 934441.0
-    },
-    {
-      "id": "guy",
-      "name": "Guayaquil",
-      "origin": {
-        "lon": -79.9109,
-        "lat": -2.1232
-      },
-      "center": [
-        -79.90774,
-        -2.17047
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -80.582,
-        -3.083,
-        -79.427,
-        -1.428
-      ],
-      "place": 7008,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 9603219.0
-    },
-    {
-      "id": "qui",
-      "name": "Quito",
-      "origin": {
-        "lon": -78.4905,
-        "lat": -0.2062
-      },
-      "center": [
-        -78.4905,
-        -0.2062
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.188,
-        -0.914,
-        -77.238,
-        0.275
-      ],
-      "place": 7009,
-      "country": "EC",
-      "realm": "ecuador",
-      "localTrips": 8626022.0
     },
     {
       "id": "ras",
@@ -167977,6 +167626,447 @@
       "country": "KZ",
       "localTrips": 262816.0,
       "realm": "central-asia"
+    },
+    {
+      "id": "qui",
+      "name": "Quito",
+      "origin": {
+        "lon": -78.4905,
+        "lat": -0.2062
+      },
+      "center": [
+        -78.4905,
+        -0.2062
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.188,
+        -0.914,
+        -77.238,
+        0.275
+      ],
+      "place": 10209,
+      "country": "EC",
+      "localTrips": 8620067.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "amt",
+      "name": "Ambato",
+      "kind": "zone",
+      "origin": {
+        "lon": -78.6213,
+        "lat": -1.2415
+      },
+      "center": [
+        -78.6213,
+        -1.2415
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.358,
+        -2.628,
+        -75.566,
+        -0.437
+      ],
+      "place": 10210,
+      "country": "EC",
+      "localTrips": 3395401.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "prj",
+      "name": "Portoviejo",
+      "kind": "zone",
+      "origin": {
+        "lon": -80.4442,
+        "lat": -1.0555
+      },
+      "center": [
+        -80.4442,
+        -1.0555
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -81.103,
+        -1.97,
+        -79.854,
+        -0.044
+      ],
+      "place": 10211,
+      "country": "EC",
+      "localTrips": 3122098.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "quv",
+      "name": "Quevedo",
+      "kind": "zone",
+      "origin": {
+        "lon": -79.4658,
+        "lat": -1.0231
+      },
+      "center": [
+        -79.4658,
+        -1.0231
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.897,
+        -2.222,
+        -78.825,
+        -0.52
+      ],
+      "place": 10212,
+      "country": "EC",
+      "localTrips": 2600876.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "ccx",
+      "name": "Cuenca",
+      "kind": "zone",
+      "origin": {
+        "lon": -79.0016,
+        "lat": -2.8999
+      },
+      "center": [
+        -79.0016,
+        -2.8999
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.782,
+        -3.388,
+        -78.724,
+        -2.197
+      ],
+      "place": 10213,
+      "country": "EC",
+      "localTrips": 2260358.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "ibx",
+      "name": "Ibarra",
+      "kind": "zone",
+      "origin": {
+        "lon": -78.1319,
+        "lat": 0.3599
+      },
+      "center": [
+        -78.1319,
+        0.3599
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.294,
+        -0.214,
+        -77.507,
+        1.216
+      ],
+      "place": 10214,
+      "country": "EC",
+      "localTrips": 2021602.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "mcx",
+      "name": "Machala",
+      "kind": "zone",
+      "origin": {
+        "lon": -79.9571,
+        "lat": -3.2641
+      },
+      "center": [
+        -79.9571,
+        -3.2641
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -80.458,
+        -3.909,
+        -79.347,
+        -3.028
+      ],
+      "place": 10215,
+      "country": "EC",
+      "localTrips": 1797604.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "esm",
+      "name": "Esmeraldas",
+      "kind": "zone",
+      "origin": {
+        "lon": -79.6545,
+        "lat": 0.9584
+      },
+      "center": [
+        -79.6545,
+        0.9584
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -80.121,
+        -0.058,
+        -78.408,
+        1.472
+      ],
+      "place": 10216,
+      "country": "EC",
+      "localTrips": 1517033.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "loj",
+      "name": "Loja",
+      "kind": "zone",
+      "origin": {
+        "lon": -79.2079,
+        "lat": -4.0006
+      },
+      "center": [
+        -79.2079,
+        -4.0006
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -80.503,
+        -5.034,
+        -78.349,
+        -3.311
+      ],
+      "place": 10217,
+      "country": "EC",
+      "localTrips": 1439268.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "dul",
+      "name": "Daule",
+      "kind": "zone",
+      "origin": {
+        "lon": -79.9832,
+        "lat": -1.8724
+      },
+      "center": [
+        -79.9832,
+        -1.8724
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -80.465,
+        -2.133,
+        -79.483,
+        -0.818
+      ],
+      "place": 10218,
+      "country": "EC",
+      "localTrips": 1349837.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "std",
+      "name": "Santo Domingo",
+      "kind": "zone",
+      "origin": {
+        "lon": -79.1691,
+        "lat": -0.2548
+      },
+      "center": [
+        -79.1691,
+        -0.2548
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.635,
+        -0.717,
+        -78.727,
+        0.346
+      ],
+      "place": 10219,
+      "country": "EC",
+      "localTrips": 1451174.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "mir",
+      "name": "Milagro",
+      "kind": "zone",
+      "origin": {
+        "lon": -79.592,
+        "lat": -2.1394
+      },
+      "center": [
+        -79.592,
+        -2.1394
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.839,
+        -2.868,
+        -79.079,
+        -1.909
+      ],
+      "place": 10220,
+      "country": "EC",
+      "localTrips": 1293216.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "rim",
+      "name": "Riobamba",
+      "kind": "zone",
+      "origin": {
+        "lon": -78.6604,
+        "lat": -1.6702
+      },
+      "center": [
+        -78.6604,
+        -1.6702
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.273,
+        -2.586,
+        -78.34,
+        -1.412
+      ],
+      "place": 10221,
+      "country": "EC",
+      "localTrips": 1325443.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "lgr",
+      "name": "Lago Agrio",
+      "kind": "zone",
+      "origin": {
+        "lon": -76.8938,
+        "lat": 0.093
+      },
+      "center": [
+        -76.8938,
+        0.093
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -77.998,
+        -1.583,
+        -75.174,
+        0.681
+      ],
+      "place": 10222,
+      "country": "EC",
+      "localTrips": 1100189.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "azo",
+      "name": "Azogues",
+      "kind": "zone",
+      "origin": {
+        "lon": -78.845,
+        "lat": -2.7381
+      },
+      "center": [
+        -78.845,
+        -2.7381
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.327,
+        -3.647,
+        -76.674,
+        -1.43
+      ],
+      "place": 10223,
+      "country": "EC",
+      "localTrips": 1036267.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "stl",
+      "name": "Santa Elena",
+      "kind": "zone",
+      "origin": {
+        "lon": -80.8627,
+        "lat": -2.2284
+      },
+      "center": [
+        -80.8627,
+        -2.2284
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -81.03,
+        -2.526,
+        -80.181,
+        -1.65
+      ],
+      "place": 10224,
+      "country": "EC",
+      "localTrips": 1043369.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "cbg",
+      "name": "Chone",
+      "kind": "zone",
+      "origin": {
+        "lon": -80.0903,
+        "lat": -0.6996
+      },
+      "center": [
+        -80.0903,
+        -0.6996
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -80.305,
+        -1.174,
+        -79.388,
+        0.393
+      ],
+      "place": 10225,
+      "country": "EC",
+      "localTrips": 934695.0,
+      "realm": "ecuador"
     }
   ]
 }
