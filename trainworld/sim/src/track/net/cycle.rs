@@ -230,22 +230,41 @@ impl CycleInput {
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.
     /// For an exact loop with a no-partway handed lap (E10), searches bounded first and falls back to the kind alone.
     pub fn route(net: &Network, l: u32, d: &LineData) -> Option<[Vec<PathEntry>; 2]> {
-        Self::route_with(net, l, d, None)
+        Self::route_under(net, l, d, f64::INFINITY).0
+    }
+
+    pub(crate) fn route_under(net: &Network, l: u32, d: &LineData, limit: f64) -> (Option<[Vec<PathEntry>; 2]>, bool) {
+        let mut cut = false;
+        let runs = Self::route_with(net, l, d, None, limit, &mut cut);
+        (runs, cut)
     }
 
     // Some(None) means the first search already failed. Only the relaxed lap still needs searching.
-    fn route_with(net: &Network, l: u32, d: &LineData, first: Option<Option<Cycle>>) -> Option<[Vec<PathEntry>; 2]> {
+    fn route_with(net: &Network, l: u32, d: &LineData, first: Option<Option<Cycle>>, limit: f64, cut: &mut bool) -> Option<[Vec<PathEntry>; 2]> {
         let inp = Self::of(net, l, d, true)?;
         let mut cr = inp.runs();
-        first.unwrap_or_else(|| net.route_cycle(&cr))
-            .or_else(|| {
-                if !cr.no_partway {
-                    return None;
-                }
-                cr.no_partway = false;
-                net.route_cycle(&cr)
-            })
-            .map(|cy| cy.runs)
+        // Only a proven failure permits relaxing the handed lap.
+        if cr.no_partway {
+            if let Some(cy) = first.unwrap_or_else(|| net.route_cycle(&cr)) {
+                return Some(cy.runs);
+            }
+            cr.no_partway = false;
+        } else if let Some(cy) = first {
+            return cy.map(|cy| cy.runs);
+        }
+        if !limit.is_finite() {
+            return net.route_cycle(&cr).map(|cy| cy.runs);
+        }
+        // Test the margin on a complete cycle. Partial paths can reach the cutoff
+        // long before a losing slot closes, causing needless full searches.
+        let ub = inp.slot_bound(limit);
+        let margin = inp.slot_ties() + crate::track::params::DEFAULT_TURNAROUND_S as f64;
+        let (cy, pruned) = net.route_cycle_bounded(&cr, (ub + margin).next_up());
+        if cy.as_ref().is_some_and(|cy| cy.cost_s >= ub) {
+            return net.route_cycle(&cr).map(|cy| cy.runs);
+        }
+        *cut = pruned;
+        cy.map(|cy| cy.runs)
     }
 
     /// Line `l` running `d` as its cheapest cycle on existing track: `d` written by `apply_runs` (with `d.back` set;
@@ -256,7 +275,7 @@ impl CycleInput {
 
     pub(crate) fn on_track_with(net: &Network, l: u32, d: &mut LineData, first: Option<Option<Cycle>>) -> bool {
         let is_loop = exact_closed(&d.runs[0]);
-        let Some(runs) = Self::route_with(net, l, d, first).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
+        let Some(runs) = Self::route_with(net, l, d, first, f64::INFINITY, &mut false).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
             return false;
         };
         if !is_loop && net.runs_gap(false, [&runs[0], &runs[1]], &d.legacy_ends).is_some() {
@@ -388,6 +407,22 @@ pub fn quicker(a: (f64, usize), b: (f64, usize)) -> bool {
 /// Tiny non-negative tie-break penalty (s) when an `Auto` stop moves off its current `(side, place)`:
 /// smaller than any real path-cost difference, and non-negative so A*'s heuristic stays admissible.
 const AUTO_MOVE_TIE_S: f64 = 0.05;
+const UNAIMED_S: f64 = 1.5;
+const STAND_IN_TIE_S: f64 = 0.01;
+
+impl CycleInput {
+    fn slot_ties(&self) -> f64 {
+        let stops = self.runs[0].len() + self.runs[1].len();
+        stops as f64 * (UNAIMED_S + AUTO_MOVE_TIE_S + STAND_IN_TIE_S)
+    }
+
+    /// Stored costs omit platform preferences and can include a reversal in each
+    /// open end's turnaround that the router charges separately.
+    pub(crate) fn slot_bound(&self, best: f64) -> f64 {
+        let reversals = if stops_closed(&self.runs[0]) { 0.0 } else { 2.0 * self.turn_s.change_ends(false) };
+        best + reversals + 2.0 * QUICKER_TIE_S + self.slot_ties()
+    }
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum Layer {
@@ -511,6 +546,7 @@ struct Pass<'a> {
     cap: usize,
     settled: usize,
     capped: bool,
+    cut: bool,
 }
 
 impl<'a> Pass<'a> {
@@ -596,6 +632,7 @@ impl<'a> Pass<'a> {
             successors: RefCell::default(),
             cap,
             settled: 0,
+            cut: false,
             capped: false,
         })
     }
@@ -696,9 +733,9 @@ impl<'a> Pass<'a> {
         }
         let matches_pref = pref.is_none_or(|(pr_s, pr_pl)| side == pr_s && pr_pl.is_none_or(|pl| place.is_none_or(|x| x == pl)));
         // (no platform of its own here: gentle tie-break toward the aimed platform, smaller than crossover differences)
-        let unaimed = if pref.is_none_or(|p| p.1.is_none()) && !self.net.aimed_platform(arr, side, st, self.c.line) { 1.5 } else { 0.0 };
+        let unaimed = if pref.is_none_or(|p| p.1.is_none()) && !self.net.aimed_platform(arr, side, st, self.c.line) { UNAIMED_S } else { 0.0 };
         if serves != node {
-            Some(if arr == serves { unaimed } else if matches_pref { 0.01 + unaimed } else { AUTO_MOVE_TIE_S })
+            Some(if arr == serves { unaimed } else if matches_pref { STAND_IN_TIE_S + unaimed } else { AUTO_MOVE_TIE_S })
         } else {
             Some(if matches_pref { unaimed } else { AUTO_MOVE_TIE_S })
         }
@@ -712,8 +749,13 @@ impl<'a> Pass<'a> {
         let mut labels: Vec<Label> = vec![];
         let mut best_at: HashMap<State, usize> = HashMap::new();
         let mut heap = BinaryHeap::new();
+        let cut = std::cell::Cell::new(false);
         let push = |labels: &mut Vec<Label>, heap: &mut BinaryHeap<Heap>, best_at: &mut HashMap<State, usize>, l: Label, f: f64| {
-            if f >= ub || best_at.get(&l.st).is_some_and(|&i| (labels[i].cost, labels[i].lays) <= (l.cost, l.lays)) {
+            if f >= ub {
+                cut.set(true);
+                return;
+            }
+            if best_at.get(&l.st).is_some_and(|&i| (labels[i].cost, labels[i].lays) <= (l.cost, l.lays)) {
                 return;
             }
             best_at.insert(l.st, labels.len());
@@ -838,7 +880,9 @@ impl<'a> Pass<'a> {
                         continue;
                     }
                     let rank = (c2, lays, st.start);
-                    if c2 < ub && best.as_ref().is_none_or(|b| rank < b.0) {
+                    if c2 >= ub {
+                        cut.set(true);
+                    } else if best.as_ref().is_none_or(|b| rank < b.0) {
                         best = Some((rank, i, cand));
                     }
                     continue;
@@ -865,6 +909,12 @@ impl<'a> Pass<'a> {
                 push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, st: st2, prev: Some(i), cand, lays, shunt }, c2 + self.rest(&st2));
             }
         }
+        self.cut |= cut.get();
+        #[cfg(test)]
+        SEARCH_COUNTS.with(|counts| {
+            let (settled, capped, proposals) = counts.get();
+            counts.set((settled + self.settled, capped + usize::from(self.settled == self.cap), proposals));
+        });
         let ((cost, ..), i, last) = best?;
         let (mut path, mut uses): (Vec<State>, Vec<Candidate>) = (vec![], last.into_iter().collect());
         let mut at = Some(i);
@@ -904,6 +954,7 @@ pub enum Bound {
 #[cfg(test)]
 thread_local! {
     static BOUND: std::cell::Cell<Bound> = const { std::cell::Cell::new(Bound::Check) };
+    static SEARCH_COUNTS: std::cell::Cell<(usize, usize, usize)> = const { std::cell::Cell::new((0, 0, 0)) };
 }
 
 #[cfg(test)]
@@ -935,9 +986,22 @@ impl Network {
     /// `route_cycle` bounded to cycles with `cost_s < ub` (router seconds, tie-breaks included): returns the same cycle
     /// as `route_cycle` when it beats `ub`, and `None` otherwise (unless the unbounded search hits `CYCLE_SETTLE_MAX`).
     pub fn route_cycle_under(&self, c: &CycleRuns, ub: f64) -> Option<Cycle> {
+        self.route_cycle_bounded(c, ub).0
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take_search_counts() -> (usize, usize, usize) {
+        SEARCH_COUNTS.with(|counts| counts.take())
+    }
+
+    fn route_cycle_bounded(&self, c: &CycleRuns, ub: f64) -> (Option<Cycle>, bool) {
         #[cfg(test)]
         let ub = if bound_mode() == Bound::Off { f64::INFINITY } else { ub };
-        self.route_cycle_in(c, None, CYCLE_SETTLE_MAX, ub).map(|p| p.cycle).filter(|cy| cy.cost_s < ub)
+        let mut cut = false;
+        let cycle = self.route_cycle_search(c, None, CYCLE_SETTLE_MAX, ub, &mut cut).map(|p| p.cycle);
+        // Either can admit a balloon up to one dwell above the limit.
+        cut |= cycle.as_ref().is_some_and(|cy| cy.cost_s >= ub);
+        (cycle.filter(|cy| cy.cost_s < ub), cut)
     }
 
     /// Cheapest full cycle of `route_cycle` (falling back to `propose_cycle` when no existing-track cycle closes)
@@ -1000,27 +1064,39 @@ impl Network {
     /// cycle is returned (E26). Each search starts from the candidates `cands` disables; those the kept searches disable
     /// go back to it.
     fn route_cycle_in(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize, ub: f64) -> Option<Proposal> {
+        self.route_cycle_search(c, cands, cap, ub, &mut false)
+    }
+
+    fn route_cycle_search(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize, ub: f64, cut: &mut bool) -> Option<Proposal> {
+        #[cfg(test)]
+        if cands.is_some() {
+            SEARCH_COUNTS.with(|counts| {
+                let (settled, capped, proposals) = counts.get();
+                counts.set((settled, capped, proposals + 1));
+            });
+        }
         #[cfg(test)]
         crate::track::scans::note(crate::track::scans::Scan::RouteCycle);
         let base = cands.as_deref().cloned();
         // (every lap shunts as far in as the line does: from its forward stops, as the line check and timing)
         let e = self.shunt_m(c.runs[0]);
         let (prop, disabled) = if !(c.one_way || stops_closed(c.runs[0])) {
-            self.search_one(c, false, &[], &[], base, cap, e, ub)?
+            self.search_one(c, false, &[], &[], base, cap, e, ub, cut)?
         } else {
             let lap = |r: usize| CycleRuns { legacy: &[], runs: [c.runs[r], &[]], vias: [c.vias[r], &[]], exact: [c.exact[r], &[]], one_way: true, ..*c };
             let (lap0, lap1) = (lap(0), lap(1));
-            let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e, ub)?;
+            let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e, ub, cut)?;
             if !c.one_way && !(l0_balloon && c.lap == LapMode::Either) {
                 if !stops_closed(c.runs[1]) {
                     return None;
                 }
                 let rem = ub - l0.cycle.cost_s;
                 if rem <= 0.0 {
+                    *cut = true;
                     return None;
                 }
                 let mode = if l0_balloon { LapMode::Balloon } else { LapMode::Circle };
-                let (l1, d1, _) = self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e, rem)
+                let (l1, d1, _) = self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e, rem, cut)
                     .filter(|(l1, _, _)| l1.cycle.runs[0] != l0.cycle.runs[0])?;
                 let [r0, _] = l0.cycle.runs;
                 let [r1, _] = l1.cycle.runs;
@@ -1065,13 +1141,13 @@ impl Network {
     /// the cheaper in real seconds (circle `cost_s + dwell_s` against balloon `cost_s`), tie to the circle. A lap found
     /// in balloon mode that `lap_kind` calls a circle is dropped: circle mode finds it for less.
     #[allow(clippy::too_many_arguments)]
-    fn route_lap(&self, c: &CycleRuns, mode: LapMode, mirror: &[(u32, u32)], fixed: &[Candidate], cands: Option<&Candidates>, cap: usize, e: f64, ub: f64) -> Option<(Proposal, Vec<Candidate>, bool)> {
-        let circle = (mode != LapMode::Balloon).then(|| self.search_one(c, true, mirror, fixed, cands.cloned(), cap, e, ub)).flatten();
+    fn route_lap(&self, c: &CycleRuns, mode: LapMode, mirror: &[(u32, u32)], fixed: &[Candidate], cands: Option<&Candidates>, cap: usize, e: f64, ub: f64, cut: &mut bool) -> Option<(Proposal, Vec<Candidate>, bool)> {
+        let circle = (mode != LapMode::Balloon).then(|| self.search_one(c, true, mirror, fixed, cands.cloned(), cap, e, ub, cut)).flatten();
         // `Either` compares circle `cost_s + dwell_s` against balloon `cost_s`, so a balloon up to `ub + dwell_s`
         // can beat a circle under `ub` and change the lap pick (cut later by `route_cycle_under`).
         let balloon_ub = if mode == LapMode::Either { ub + c.turn_s.dwell_s } else { ub };
         let balloon = matches!(mode, LapMode::Either | LapMode::Balloon)
-            .then(|| self.search_one(c, false, mirror, fixed, cands.cloned(), cap, e, balloon_ub))
+            .then(|| self.search_one(c, false, mirror, fixed, cands.cloned(), cap, e, balloon_ub, cut))
             .flatten()
             .filter(|(p, _)| self.lap_kind(c.runs[0], &p.cycle.runs[0]) == LoopKind::Balloon);
         match (circle, balloon) {
@@ -1090,13 +1166,15 @@ impl Network {
     /// it ended with disabled: its own copy of `cands`', so a search not kept disables none for another. Its shunts
     /// reverse `e` m in (`shunt_m`).
     #[allow(clippy::too_many_arguments)]
-    fn search_one(&self, c: &CycleRuns, circle: bool, mirror: &[(u32, u32)], fixed: &[Candidate], mut cands: Option<Candidates>, cap: usize, e: f64, ub: f64) -> Option<(Proposal, Vec<Candidate>)> {
+    fn search_one(&self, c: &CycleRuns, circle: bool, mirror: &[(u32, u32)], fixed: &[Candidate], mut cands: Option<Candidates>, cap: usize, e: f64, ub: f64, cut: &mut bool) -> Option<(Proposal, Vec<Candidate>)> {
         let mut pass = Pass::new(self, c, cap, e, cands.is_none(), circle, mirror, fixed)?;
         let starts = self.cycle_starts(c.runs[0][0]);
         let f = match cands.as_mut() {
             Some(off) => pass.propose_on(&starts, off, ub),
             None => pass.search(&starts, None, &[], ub),
-        }?;
+        };
+        *cut |= pass.cut;
+        let f = f?;
         let mut runs = [vec![], vec![]];
         for st in &f.path {
             runs[(st.k as usize > pass.k0) as usize].push(st.p);

@@ -45,6 +45,60 @@ fn y_fixture() -> (TrackWorld, [u32; 8]) {
     (w, [s0, s1, t, j, m, b1, b2, b3])
 }
 
+#[test]
+fn t6342_near_miss_retries_unbounded() {
+    use crate::track::net::CycleInput;
+    use crate::track::scans::{take, Scan};
+
+    let (w, [s0, _, t, ..]) = y_fixture();
+    let mut a = api();
+    a.w = w;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0);
+    let net = &a.w.net;
+    let d = net.line_data(id).unwrap();
+    let inp = CycleInput::of(net, id, &d, true).unwrap();
+    let full = net.route_cycle(&inp.runs()).unwrap();
+    // Put the complete route one second beyond the ordinary cutoff.
+    let limit = full.cost_s - inp.slot_bound(0.0) - 1.0;
+    take();
+    let (runs, cut) = CycleInput::route_under(net, id, &d, limit);
+    assert_eq!(take()[Scan::RouteCycle as usize], 2);
+    assert!(!cut);
+    assert_eq!(runs, Some(full.runs));
+}
+
+#[test]
+fn t6342_bounded_pick_matches() {
+    use crate::track::net::{with_bound, Bound};
+    use crate::track::wasm::platforms::{beats_choice, take_slot_cuts};
+
+    let click = |mode| with_bound(mode, || {
+        let (w, [s0, s1, t, _, _, b1, b2, b3]) = y_fixture();
+        let mut a = api();
+        a.w = w;
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0);
+        for s in [b3, b1, b2] {
+            assert_eq!(a.toggle_stop(id, s), 0, "{}", a.issues());
+        }
+        let before = a.w.net.line_data(id).unwrap();
+        take_slot_cuts();
+        assert_eq!(a.toggle_stop(id, s1), 0, "{}", a.issues());
+        assert_eq!(take_slot_cuts() > 0, mode == Bound::On, "only the bounded click prunes slots");
+        let net = &a.w.net;
+        assert_eq!(net.line_stops(id), &[s0, s1, t, b1, b2, b3]);
+        let near = net.line_data(id).unwrap();
+        let mut far = near.runs.clone();
+        far[0].swap(1, 3);
+        // Equal proposal prices have no routed spread. The farther, earlier slot was tried last.
+        assert!(beats_choice(net, id, &before, (3, 100.0, &near.runs, None), &mut None, (1, 100.0, &far, None)));
+        assert!(beats_choice(net, id, &before, (3, 100.0, &near.runs, Some(&near)), &mut None, (1, 100.0, &near.runs, Some(&near))));
+        near.runs
+    });
+    assert_eq!(click(Bound::On), click(Bound::Off));
+}
+
 /// The stations a line's path runs through in order, stops or not, and where it turns back.
 fn path_stations(a: &TrackApi, l: u32) -> (Vec<u32>, Vec<u32>) {
     let net = &a.w.net;

@@ -7,6 +7,55 @@ use super::mend::mend_tests::load_real;
 use super::TrackApi;
 use crate::track::scans::{take, Scan, ALL};
 
+#[test]
+#[ignore = "requires the Belgrade save"]
+fn belgrade_stop_probe() {
+    use crate::track::net::{with_bound, Bound, Network};
+    use super::route_search::{close_offer, turn_offers, unturn_at};
+
+    fn measure<T>(name: &str, f: impl FnOnce() -> T) -> (T, f64) {
+        take();
+        Network::take_search_counts();
+        let start = std::time::Instant::now();
+        let result = f();
+        let ms = start.elapsed().as_secs_f64() * 1000.0;
+        let routes = take()[Scan::RouteCycle as usize];
+        let (settled, capped, proposals) = Network::take_search_counts();
+        eprintln!("{name} {ms:.2} ms routes={routes} settled={settled} capped={capped} proposals={proposals}");
+        (result, ms)
+    }
+
+    let path = std::env::var("TW_PROBE_SAVE").or_else(|_| std::env::var("T6179_SAVE")).expect("TW_PROBE_SAVE or agent_cargo --save");
+    let load = || {
+        let mut a = load_real(&path).expect("Belgrade");
+        a.set_cash(1e9);
+        a
+    };
+    let a = load();
+    let l = a.rail_lines().find(|&l| a.line_stops(l).len() == 58).expect("58-stop line");
+    let net = &a.w.net;
+    measure("turn", || turn_offers(net, l));
+    measure("unturn", || unturn_at(net, l));
+    measure("close", || close_offer(net, l));
+    for s in [1796, 1543, 1790, 1789, 1563] {
+        let run = |mode| with_bound(mode, || {
+            let mut a = load();
+            assert!(a.line_stops(l).contains(&s));
+            assert_eq!(a.toggle_stop(l, s), 0, "{}", a.issue_text());
+            eprintln!("{s} {mode:?}");
+            let (hover, _) = measure("hover", || a.click_path(l, s));
+            let (code, ms) = measure("add", || a.toggle_stop(l, s));
+            assert_eq!(code, 0, "{}", a.issue_text());
+            assert!(a.line_stops(l).contains(&s));
+            ((hover, a.w.net.line_runs(l).clone()), ms)
+        });
+        let (off, baseline) = run(Bound::Off);
+        let (on, bounded) = run(Bound::On);
+        assert_eq!(off, on, "station {s}");
+        eprintln!("{s} same pick, add {:.2}x", baseline / bounded);
+    }
+}
+
 /// Each phase's most runs of each scan, in `ALL`'s order, each max(2n, n + 10) of the count n a passing run gave
 /// (2026-12-08: order 1 5 10 2 12, undo 0 3 1 2 0, drop end stop 1 5 6 2 7, service build 1 0 0 0 0;
 /// 2026-12-10: drag 0 0 10 0 10, markers 0 0 0 0 0;
