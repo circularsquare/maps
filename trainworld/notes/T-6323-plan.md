@@ -1,3 +1,7 @@
+**Mid-build call (orchestrator 15, 12-12, from notes/T-6323-diag.md):** the fixture's line runs on master by turning at
+the far track end (T-3595), so "fails before the change for the planned reason" means "no turn at B", not "line broken".
+Platform 160 m (20 m steps).
+
 # T-6323 plan: the turnback search walks on past a merge behind the platform
 
 **Revised after Neon's check (notes/T-6323-check.md item 5, verified in the code):** a turn back on one-way
