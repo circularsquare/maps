@@ -40434,6 +40434,298 @@
       {
         "name": "Chivay",
         "regionName": "Chivay region"
+      },
+      {
+        "name": "Alexandria",
+        "regionName": "Alexandria region"
+      },
+      {
+        "name": "Luxor",
+        "regionName": "Luxor region"
+      },
+      {
+        "name": "Asyut",
+        "regionName": "Asyut region"
+      },
+      {
+        "name": "Suhaj",
+        "regionName": "Suhaj region"
+      },
+      {
+        "name": "Al Zaqaziq",
+        "regionName": "Al Zaqaziq region"
+      },
+      {
+        "name": "Banha",
+        "regionName": "Banha region"
+      },
+      {
+        "name": "Dusuq",
+        "regionName": "Dusuq region"
+      },
+      {
+        "name": "El Mahalla El Kubra",
+        "regionName": "El Mahalla El Kubra region"
+      },
+      {
+        "name": "Markz Mallawi",
+        "regionName": "Markz Mallawi region"
+      },
+      {
+        "name": "Tanta",
+        "regionName": "Tanta region"
+      },
+      {
+        "name": "El Mansura",
+        "regionName": "El Mansura region"
+      },
+      {
+        "name": "Kum Umbu",
+        "regionName": "Kum Umbu region"
+      },
+      {
+        "name": "Al-Husayniya",
+        "regionName": "Al-Husayniya region"
+      },
+      {
+        "name": "Bani Swayf",
+        "regionName": "Bani Swayf region"
+      },
+      {
+        "name": "Fayyum",
+        "regionName": "Fayyum region"
+      },
+      {
+        "name": "Kafr Al-Shaykh",
+        "regionName": "Kafr Al-Shaykh region"
+      },
+      {
+        "name": "Nag Hammadi",
+        "regionName": "Nag Hammadi region"
+      },
+      {
+        "name": "Al-Balyana",
+        "regionName": "Al-Balyana region"
+      },
+      {
+        "name": "Minya al-Qamh",
+        "regionName": "Minya al-Qamh region"
+      },
+      {
+        "name": "Markz Maghagha",
+        "regionName": "Markz Maghagha region"
+      },
+      {
+        "name": "Markz Al Minya",
+        "regionName": "Markz Al Minya region"
+      },
+      {
+        "name": "Markz Bani Mazar",
+        "regionName": "Markz Bani Mazar region"
+      },
+      {
+        "name": "Al Hamul",
+        "regionName": "Al Hamul region"
+      },
+      {
+        "name": "Itay Al-Barud",
+        "regionName": "Itay Al-Barud region"
+      },
+      {
+        "name": "Abshaway",
+        "regionName": "Abshaway region"
+      },
+      {
+        "name": "Faqus",
+        "regionName": "Faqus region"
+      },
+      {
+        "name": "Minuf",
+        "regionName": "Minuf region"
+      },
+      {
+        "name": "Biba",
+        "regionName": "Biba region"
+      },
+      {
+        "name": "Atsa",
+        "regionName": "Atsa region"
+      },
+      {
+        "name": "Tamya",
+        "regionName": "Tamya region"
+      },
+      {
+        "name": "Cairo",
+        "regionName": "Cairo region"
+      },
+      {
+        "name": "Al-Zohour",
+        "regionName": "Al-Zohour region"
+      },
+      {
+        "name": "Markz Samalut",
+        "regionName": "Markz Samalut region"
+      },
+      {
+        "name": "Abu Tig",
+        "regionName": "Abu Tig region"
+      },
+      {
+        "name": "Abu Hammad",
+        "regionName": "Abu Hammad region"
+      },
+      {
+        "name": "Qutur",
+        "regionName": "Qutur region"
+      },
+      {
+        "name": "Al-Arbiin",
+        "regionName": "Al-Arbiin region"
+      },
+      {
+        "name": "Abu-l-Matamir",
+        "regionName": "Abu-l-Matamir region"
+      },
+      {
+        "name": "Markz Abu Qurqas",
+        "regionName": "Markz Abu Qurqas region"
+      },
+      {
+        "name": "Sinuras",
+        "regionName": "Sinuras region"
+      },
+      {
+        "name": "Ismailiyya 2",
+        "regionName": "Ismailiyya 2 region"
+      },
+      {
+        "name": "Al-Dilingat",
+        "regionName": "Al-Dilingat region"
+      },
+      {
+        "name": "Dumyat",
+        "regionName": "Dumyat region"
+      },
+      {
+        "name": "Sidi Salim",
+        "regionName": "Sidi Salim region"
+      },
+      {
+        "name": "Al-Minshat",
+        "regionName": "Al-Minshat region"
+      },
+      {
+        "name": "Manzala",
+        "regionName": "Manzala region"
+      },
+      {
+        "name": "Bilqas",
+        "regionName": "Bilqas region"
+      },
+      {
+        "name": "Abu Hummus",
+        "regionName": "Abu Hummus region"
+      },
+      {
+        "name": "Mitubas",
+        "regionName": "Mitubas region"
+      },
+      {
+        "name": "Kum Hamada",
+        "regionName": "Kum Hamada region"
+      },
+      {
+        "name": "Abu Kabir",
+        "regionName": "Abu Kabir region"
+      },
+      {
+        "name": "Rafah",
+        "regionName": "Rafah region"
+      },
+      {
+        "name": "Girga",
+        "regionName": "Girga region"
+      },
+      {
+        "name": "Al- Badari",
+        "regionName": "Al- Badari region"
+      },
+      {
+        "name": "Al Fashn",
+        "regionName": "Al Fashn region"
+      },
+      {
+        "name": "Kafr Al-Zayyat",
+        "regionName": "Kafr Al-Zayyat region"
+      },
+      {
+        "name": "Guhayna Al-Gharbiyya",
+        "regionName": "Guhayna Al-Gharbiyya region"
+      },
+      {
+        "name": "Qina",
+        "regionName": "Qina region"
+      },
+      {
+        "name": "Ahnasya",
+        "regionName": "Ahnasya region"
+      },
+      {
+        "name": "Tala",
+        "regionName": "Tala region"
+      },
+      {
+        "name": "Minya Al-Nasr",
+        "regionName": "Minya Al-Nasr region"
+      },
+      {
+        "name": "Marsa Matruh",
+        "regionName": "Marsa Matruh region"
+      },
+      {
+        "name": "Al-Shuhada",
+        "regionName": "Al-Shuhada region"
+      },
+      {
+        "name": "Kafr Saqr",
+        "regionName": "Kafr Saqr region"
+      },
+      {
+        "name": "Zifta",
+        "regionName": "Zifta region"
+      },
+      {
+        "name": "Hurghada 1",
+        "regionName": "Hurghada 1 region"
+      },
+      {
+        "name": "10 Ramadan 2",
+        "regionName": "10 Ramadan 2 region"
+      },
+      {
+        "name": "El-Ibrahimiya",
+        "regionName": "El-Ibrahimiya region"
+      },
+      {
+        "name": "Idku",
+        "regionName": "Idku region"
+      },
+      {
+        "name": "Sharm el-Sheikh",
+        "regionName": "Sharm el-Sheikh region"
+      },
+      {
+        "name": "Aswan",
+        "regionName": "Aswan region"
+      },
+      {
+        "name": "A-Dakhla Oasis",
+        "regionName": "A-Dakhla Oasis region"
+      },
+      {
+        "name": "Shibin al-Kum",
+        "regionName": "Shibin al-Kum region"
       }
     ],
     "rule": {
@@ -122370,107 +122662,6 @@
       "realm": "algeria-tunisia"
     },
     {
-      "id": "asy",
-      "name": "Asyut",
-      "origin": {
-        "lon": 31.1682,
-        "lat": 27.1839
-      },
-      "center": [
-        31.1682,
-        27.1839
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.585,
-        26.943,
-        31.758,
-        27.661
-      ],
-      "place": 7112,
-      "country": "EG",
-      "localTrips": 8668429.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "alz",
-      "name": "Al Zaqaziq",
-      "origin": {
-        "lon": 31.4939,
-        "lat": 30.5957
-      },
-      "center": [
-        31.4939,
-        30.5957
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.319,
-        30.459,
-        31.705,
-        30.726
-      ],
-      "place": 7114,
-      "country": "EG",
-      "localTrips": 3861462.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "bah",
-      "name": "Banha",
-      "origin": {
-        "lon": 31.1836,
-        "lat": 30.4673
-      },
-      "center": [
-        31.1836,
-        30.4673
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.075,
-        30.351,
-        31.369,
-        30.634
-      ],
-      "place": 7115,
-      "country": "EG",
-      "localTrips": 1785214.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "duu",
-      "name": "Dusuq",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.6485,
-        "lat": 31.1357
-      },
-      "center": [
-        30.6485,
-        31.1357
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.21,
-        30.77,
-        30.829,
-        31.307
-      ],
-      "place": 7116,
-      "country": "EG",
-      "localTrips": 5611661.0,
-      "realm": "egypt"
-    },
-    {
       "id": "tun",
       "name": "Tunis",
       "origin": {
@@ -122728,240 +122919,6 @@
       "country": "TN",
       "localTrips": 1293462.0,
       "realm": "algeria-tunisia"
-    },
-    {
-      "id": "mrz",
-      "name": "Markz Mallawi",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.8468,
-        "lat": 27.7426
-      },
-      "center": [
-        30.8468,
-        27.7426
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.448,
-        27.552,
-        31.37,
-        27.989
-      ],
-      "place": 7144,
-      "country": "EG",
-      "localTrips": 3137165.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "kbu",
-      "name": "Kum Umbu",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.9493,
-        "lat": 24.4729
-      },
-      "center": [
-        32.9493,
-        24.4729
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        32.425,
-        24.185,
-        33.323,
-        25.568
-      ],
-      "place": 7145,
-      "country": "EG",
-      "localTrips": 3231843.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "als",
-      "name": "Al-Husayniya",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.9208,
-        "lat": 30.8612
-      },
-      "center": [
-        31.9208,
-        30.8612
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.568,
-        30.714,
-        32.23,
-        31.135
-      ],
-      "place": 7146,
-      "country": "EG",
-      "localTrips": 2006960.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "mrm",
-      "name": "Markz Al Minya",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.7419,
-        "lat": 28.1241
-      },
-      "center": [
-        30.7419,
-        28.1241
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.089,
-        27.844,
-        31.159,
-        28.307
-      ],
-      "place": 7147,
-      "country": "EG",
-      "localTrips": 2513893.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "mrb",
-      "name": "Markz Bani Mazar",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.7983,
-        "lat": 28.4977
-      },
-      "center": [
-        30.7983,
-        28.4977
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.129,
-        28.262,
-        31.337,
-        28.623
-      ],
-      "place": 7148,
-      "country": "EG",
-      "localTrips": 2108206.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "ngh",
-      "name": "Nag Hammadi",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.2831,
-        "lat": 26.0191
-      },
-      "center": [
-        32.2831,
-        26.0191
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.948,
-        25.969,
-        32.631,
-        26.51
-      ],
-      "place": 7150,
-      "country": "EG",
-      "localTrips": 3162728.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "all",
-      "name": "Al-Balyana",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.999,
-        "lat": 26.2298
-      },
-      "center": [
-        31.999,
-        26.2298
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.805,
-        26.093,
-        32.424,
-        26.851
-      ],
-      "place": 7151,
-      "country": "EG",
-      "localTrips": 2071856.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "miq",
-      "name": "Minya al-Qamh",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.347,
-        "lat": 30.5186
-      },
-      "center": [
-        31.347,
-        30.5186
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.245,
-        30.381,
-        31.511,
-        30.633
-      ],
-      "place": 7152,
-      "country": "EG",
-      "localTrips": 1489782.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "mkz",
-      "name": "Markz Maghagha",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.8477,
-        "lat": 28.6506
-      },
-      "center": [
-        30.8477,
-        28.6506
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.172,
-        28.502,
-        31.347,
-        28.892
-      ],
-      "place": 7153,
-      "country": "EG",
-      "localTrips": 1960477.0,
-      "realm": "egypt"
     },
     {
       "id": "tlm",
@@ -123536,344 +123493,6 @@
       "realm": "algeria-tunisia"
     },
     {
-      "id": "bnw",
-      "name": "Bani Swayf",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.1135,
-        "lat": 29.0334
-      },
-      "center": [
-        31.1135,
-        29.0334
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.949,
-        28.974,
-        31.528,
-        29.285
-      ],
-      "place": 7196,
-      "country": "EG",
-      "localTrips": 2548356.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "fay",
-      "name": "Fayyum",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.8375,
-        "lat": 29.2974
-      },
-      "center": [
-        30.8375,
-        29.2974
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.699,
-        29.178,
-        31.132,
-        29.422
-      ],
-      "place": 7197,
-      "country": "EG",
-      "localTrips": 2430110.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "mks",
-      "name": "Markz Samalut",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.7106,
-        "lat": 28.3108
-      },
-      "center": [
-        30.7106,
-        28.3108
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.061,
-        28.038,
-        31.023,
-        28.448
-      ],
-      "place": 7199,
-      "country": "EG",
-      "localTrips": 1793470.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "bbw",
-      "name": "Biba",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.9845,
-        "lat": 28.9228
-      },
-      "center": [
-        30.9845,
-        28.9228
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.481,
-        28.611,
-        31.571,
-        29.184
-      ],
-      "place": 7200,
-      "country": "EG",
-      "localTrips": 1567020.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "ats",
-      "name": "Atsa",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.7471,
-        "lat": 29.2207
-      },
-      "center": [
-        30.7471,
-        29.2207
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.09,
-        28.825,
-        30.912,
-        29.335
-      ],
-      "place": 7201,
-      "country": "EG",
-      "localTrips": 1383850.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "tmy",
-      "name": "Tamya",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.9582,
-        "lat": 29.4764
-      },
-      "center": [
-        30.9582,
-        29.4764
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.838,
-        29.356,
-        31.165,
-        29.758
-      ],
-      "place": 7202,
-      "country": "EG",
-      "localTrips": 936772.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "abg",
-      "name": "Abu Tig",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.3164,
-        "lat": 27.0486
-      },
-      "center": [
-        31.3164,
-        27.0486
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.039,
-        26.825,
-        31.86,
-        27.33
-      ],
-      "place": 7203,
-      "country": "EG",
-      "localTrips": 1367233.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "abm",
-      "name": "Abu Hammad",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.6788,
-        "lat": 30.5357
-      },
-      "center": [
-        31.6788,
-        30.5357
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.555,
-        30.381,
-        32.196,
-        30.752
-      ],
-      "place": 7204,
-      "country": "EG",
-      "localTrips": 1138704.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "qut",
-      "name": "Qutur",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.9561,
-        "lat": 30.9727
-      },
-      "center": [
-        30.9561,
-        30.9727
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.72,
-        30.857,
-        31.097,
-        31.07
-      ],
-      "place": 7205,
-      "country": "EG",
-      "localTrips": 1106361.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "aai",
-      "name": "Al-Arbiin",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.5565,
-        "lat": 29.9628
-      },
-      "center": [
-        32.5565,
-        29.9628
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.509,
-        28.958,
-        32.876,
-        30.304
-      ],
-      "place": 7206,
-      "country": "EG",
-      "localTrips": 1903481.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "abl",
-      "name": "Abu-l-Matamir",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.1761,
-        "lat": 30.9127
-      },
-      "center": [
-        30.1761,
-        30.9127
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        29.611,
-        30.064,
-        30.548,
-        31.076
-      ],
-      "place": 7207,
-      "country": "EG",
-      "localTrips": 1340312.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "mrq",
-      "name": "Markz Abu Qurqas",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.8259,
-        "lat": 27.929
-      },
-      "center": [
-        30.8259,
-        27.929
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.334,
-        27.769,
-        31.333,
-        28.302
-      ],
-      "place": 7208,
-      "country": "EG",
-      "localTrips": 1322331.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "adi",
-      "name": "Al-Dilingat",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.5321,
-        "lat": 30.827
-      },
-      "center": [
-        30.5321,
-        30.827
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.3,
-        30.364,
-        30.841,
-        30.978
-      ],
-      "place": 7210,
-      "country": "EG",
-      "localTrips": 1205777.0,
-      "realm": "egypt"
-    },
-    {
       "id": "ela",
       "name": "El Abiodh Sidi Cheikh",
       "kind": "zone",
@@ -124108,292 +123727,6 @@
       "realm": "algeria-tunisia"
     },
     {
-      "id": "faq",
-      "name": "Faqus",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.7847,
-        "lat": 30.7327
-      },
-      "center": [
-        31.7847,
-        30.7327
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.689,
-        30.587,
-        32.073,
-        30.911
-      ],
-      "place": 7226,
-      "country": "EG",
-      "localTrips": 1516468.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "scc",
-      "name": "Sinuras",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.7774,
-        "lat": 29.3826
-      },
-      "center": [
-        30.7774,
-        29.3826
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.577,
-        29.325,
-        30.956,
-        29.737
-      ],
-      "place": 7228,
-      "country": "EG",
-      "localTrips": 1173956.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "amn",
-      "name": "Al-Minshat",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.7967,
-        "lat": 26.4828
-      },
-      "center": [
-        31.7967,
-        26.4828
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.649,
-        26.316,
-        31.892,
-        26.586
-      ],
-      "place": 7230,
-      "country": "EG",
-      "localTrips": 1212429.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "mzl",
-      "name": "Manzala",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.9394,
-        "lat": 31.1614
-      },
-      "center": [
-        31.9394,
-        31.1614
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.796,
-        31.053,
-        32.105,
-        31.299
-      ],
-      "place": 7231,
-      "country": "EG",
-      "localTrips": 1406798.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "bil",
-      "name": "Bilqas",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.3566,
-        "lat": 31.2129
-      },
-      "center": [
-        31.3566,
-        31.2129
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.23,
-        31.16,
-        31.586,
-        31.529
-      ],
-      "place": 7232,
-      "country": "EG",
-      "localTrips": 1082531.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "mib",
-      "name": "Mitubas",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.5275,
-        "lat": 31.2988
-      },
-      "center": [
-        30.5275,
-        31.2988
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.305,
-        31.238,
-        30.672,
-        31.498
-      ],
-      "place": 7234,
-      "country": "EG",
-      "localTrips": 1199050.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "sds",
-      "name": "Sidi Salim",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.7862,
-        "lat": 31.273
-      },
-      "center": [
-        30.7862,
-        31.273
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.542,
-        31.166,
-        31.028,
-        31.55
-      ],
-      "place": 7236,
-      "country": "EG",
-      "localTrips": 1192150.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "kmh",
-      "name": "Kum Hamada",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.6939,
-        "lat": 30.7584
-      },
-      "center": [
-        30.6939,
-        30.7584
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.565,
-        30.462,
-        30.874,
-        30.847
-      ],
-      "place": 7237,
-      "country": "EG",
-      "localTrips": 883160.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "afa",
-      "name": "Al Fashn",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.9006,
-        "lat": 28.8207
-      },
-      "center": [
-        30.9006,
-        28.8207
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.424,
-        28.64,
-        31.274,
-        28.919
-      ],
-      "place": 7241,
-      "country": "EG",
-      "localTrips": 949553.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "ahn",
-      "name": "Ahnasya",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.9342,
-        "lat": 29.1185
-      },
-      "center": [
-        30.9342,
-        29.1185
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.777,
-        28.981,
-        31.041,
-        29.26
-      ],
-      "place": 7244,
-      "country": "EG",
-      "localTrips": 724994.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "tlx",
-      "name": "Tala",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.9416,
-        "lat": 30.6813
-      },
-      "center": [
-        30.9416,
-        30.6813
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.771,
-        30.572,
-        31.048,
-        30.768
-      ],
-      "place": 7245,
-      "country": "EG",
-      "localTrips": 625867.0,
-      "realm": "egypt"
-    },
-    {
       "id": "scb",
       "name": "Saïda",
       "kind": "zone",
@@ -124472,136 +123805,6 @@
       "realm": "algeria-tunisia"
     },
     {
-      "id": "ghy",
-      "name": "Guhayna Al-Gharbiyya",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.4986,
-        "lat": 26.6769
-      },
-      "center": [
-        31.4986,
-        26.6769
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        29.379,
-        23.357,
-        32.763,
-        26.991
-      ],
-      "place": 7257,
-      "country": "EG",
-      "localTrips": 821469.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "myr",
-      "name": "Minya Al-Nasr",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.7161,
-        "lat": 31.1443
-      },
-      "center": [
-        31.7161,
-        31.1443
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.58,
-        31.066,
-        31.908,
-        31.375
-      ],
-      "place": 7259,
-      "country": "EG",
-      "localTrips": 664251.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "asd",
-      "name": "Al-Shuhada",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.9026,
-        "lat": 30.5957
-      },
-      "center": [
-        30.9026,
-        30.5957
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.767,
-        30.504,
-        30.976,
-        30.698
-      ],
-      "place": 7261,
-      "country": "EG",
-      "localTrips": 538060.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "kfs",
-      "name": "Kafr Saqr",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.6325,
-        "lat": 30.7927
-      },
-      "center": [
-        31.6325,
-        30.7927
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.523,
-        30.731,
-        31.783,
-        30.941
-      ],
-      "place": 7262,
-      "country": "EG",
-      "localTrips": 483316.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "rmd",
-      "name": "10 Ramadan 2",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.7012,
-        "lat": 30.3218
-      },
-      "center": [
-        31.7012,
-        30.3218
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.565,
-        30.018,
-        31.845,
-        30.361
-      ],
-      "place": 7264,
-      "country": "EG",
-      "localTrips": 365230.0,
-      "realm": "egypt"
-    },
-    {
       "id": "tmm",
       "name": "Timimoun",
       "kind": "zone",
@@ -124652,394 +123855,6 @@
       "country": "DZ",
       "localTrips": 193519.0,
       "realm": "algeria-tunisia"
-    },
-    {
-      "id": "asw",
-      "name": "Aswan",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.9085,
-        "lat": 24.0875
-      },
-      "center": [
-        32.9085,
-        24.0875
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.879,
-        22.052,
-        33.288,
-        24.363
-      ],
-      "place": 7269,
-      "country": "EG",
-      "localTrips": 1439370.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "adk",
-      "name": "A-Dakhla Oasis",
-      "kind": "zone",
-      "origin": {
-        "lon": 28.9834,
-        "lat": 25.4889
-      },
-      "center": [
-        28.9834,
-        25.4889
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        24.976,
-        21.982,
-        32.74,
-        27.768
-      ],
-      "place": 7273,
-      "country": "EG",
-      "localTrips": 288081.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "lux",
-      "name": "Luxor",
-      "origin": {
-        "lon": 32.6439,
-        "lat": 25.6992
-      },
-      "center": [
-        32.6439,
-        25.6992
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        32.408,
-        25.467,
-        33.233,
-        26.248
-      ],
-      "place": 7274,
-      "country": "EG",
-      "localTrips": 5558901.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "suh",
-      "name": "Suhaj",
-      "origin": {
-        "lon": 31.6922,
-        "lat": 26.5588
-      },
-      "center": [
-        31.6922,
-        26.5588
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.297,
-        26.411,
-        32.182,
-        27.033
-      ],
-      "place": 7275,
-      "country": "EG",
-      "localTrips": 6927996.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "kay",
-      "name": "Kafr Al-Shaykh",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.9457,
-        "lat": 31.0842
-      },
-      "center": [
-        30.9457,
-        31.0842
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.742,
-        30.992,
-        31.107,
-        31.39
-      ],
-      "place": 7277,
-      "country": "EG",
-      "localTrips": 1965079.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "ahu",
-      "name": "Al Hamul",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.0148,
-        "lat": 31.5823
-      },
-      "center": [
-        31.0148,
-        31.5823
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.774,
-        31.121,
-        31.423,
-        31.62
-      ],
-      "place": 7278,
-      "country": "EG",
-      "localTrips": 1672651.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "ity",
-      "name": "Itay Al-Barud",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.6646,
-        "lat": 30.887
-      },
-      "center": [
-        30.6646,
-        30.887
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.503,
-        30.776,
-        30.814,
-        31.103
-      ],
-      "place": 7279,
-      "country": "EG",
-      "localTrips": 1498543.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "abs",
-      "name": "Abshaway",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.6857,
-        "lat": 29.357
-      },
-      "center": [
-        30.6857,
-        29.357
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        29.96,
-        29.1,
-        30.816,
-        29.739
-      ],
-      "place": 7280,
-      "country": "EG",
-      "localTrips": 1699503.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "auh",
-      "name": "Abu Hummus",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.3121,
-        "lat": 31.1014
-      },
-      "center": [
-        30.3121,
-        31.1014
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.119,
-        30.943,
-        30.529,
-        31.269
-      ],
-      "place": 7283,
-      "country": "EG",
-      "localTrips": 1121238.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "rfa",
-      "name": "Rafah",
-      "kind": "zone",
-      "origin": {
-        "lon": 33.7984,
-        "lat": 31.1313
-      },
-      "center": [
-        33.7984,
-        31.1313
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        32.504,
-        29.495,
-        34.902,
-        31.343
-      ],
-      "place": 7285,
-      "country": "EG",
-      "localTrips": 1151180.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "ggx",
-      "name": "Girga",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.8882,
-        "lat": 26.331
-      },
-      "center": [
-        31.8882,
-        26.331
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.73,
-        26.208,
-        31.964,
-        26.398
-      ],
-      "place": 7286,
-      "country": "EG",
-      "localTrips": 1089187.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "ari",
-      "name": "Al- Badari",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.444,
-        "lat": 26.981
-      },
-      "center": [
-        31.444,
-        26.981
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.287,
-        26.825,
-        31.955,
-        27.206
-      ],
-      "place": 7287,
-      "country": "EG",
-      "localTrips": 878699.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "kfr",
-      "name": "Kafr Al-Zayyat",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.8357,
-        "lat": 30.8098
-      },
-      "center": [
-        30.8357,
-        30.8098
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.736,
-        30.679,
-        30.918,
-        30.936
-      ],
-      "place": 7288,
-      "country": "EG",
-      "localTrips": 814983.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "qia",
-      "name": "Qina",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.7899,
-        "lat": 26.0528
-      },
-      "center": [
-        32.7899,
-        26.0528
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        32.512,
-        25.965,
-        33.151,
-        26.471
-      ],
-      "place": 7289,
-      "country": "EG",
-      "localTrips": 1451539.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "idk",
-      "name": "Idku",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.2872,
-        "lat": 31.3074
-      },
-      "center": [
-        30.2872,
-        31.3074
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.119,
-        31.205,
-        30.446,
-        31.393
-      ],
-      "place": 7294,
-      "country": "EG",
-      "localTrips": 387950.0,
-      "realm": "egypt"
     },
     {
       "id": "oue",
@@ -125482,84 +124297,6 @@
       "country": "TN",
       "localTrips": 28040.0,
       "realm": "algeria-tunisia"
-    },
-    {
-      "id": "tta",
-      "name": "Tanta",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.0025,
-        "lat": 30.767
-      },
-      "center": [
-        31.0025,
-        30.767
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.85,
-        30.685,
-        31.133,
-        30.934
-      ],
-      "place": 7319,
-      "country": "EG",
-      "localTrips": 2884636.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "abk",
-      "name": "Abu Kabir",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.6733,
-        "lat": 30.7241
-      },
-      "center": [
-        31.6733,
-        30.7241
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.578,
-        30.618,
-        31.81,
-        30.847
-      ],
-      "place": 7320,
-      "country": "EG",
-      "localTrips": 824287.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "eli",
-      "name": "El-Ibrahimiya",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.5892,
-        "lat": 30.7413
-      },
-      "center": [
-        31.5892,
-        30.7413
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.478,
-        30.667,
-        31.644,
-        30.797
-      ],
-      "place": 7321,
-      "country": "EG",
-      "localTrips": 268677.0,
-      "realm": "egypt"
     },
     {
       "id": "bse",
@@ -130923,135 +129660,6 @@
       "realm": "in-south"
     },
     {
-      "id": "ale",
-      "name": "Alexandria",
-      "origin": {
-        "lon": 29.9656,
-        "lat": 31.2387
-      },
-      "center": [
-        29.9656,
-        31.2387
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        29.357,
-        30.634,
-        30.262,
-        31.35
-      ],
-      "place": 7586,
-      "country": "EG",
-      "localTrips": 16900460.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "azh",
-      "name": "Al-Zohour",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.269,
-        "lat": 31.2644
-      },
-      "center": [
-        32.269,
-        31.2644
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        32.038,
-        30.879,
-        32.572,
-        31.384
-      ],
-      "place": 7587,
-      "country": "EG",
-      "localTrips": 1945038.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "isy",
-      "name": "Ismailiyya 2",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.2621,
-        "lat": 30.6042
-      },
-      "center": [
-        32.2621,
-        30.6042
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.705,
-        30.176,
-        32.954,
-        31.021
-      ],
-      "place": 7588,
-      "country": "EG",
-      "localTrips": 3468259.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "msr",
-      "name": "Marsa Matruh",
-      "kind": "zone",
-      "origin": {
-        "lon": 27.2371,
-        "lat": 31.3503
-      },
-      "center": [
-        27.2371,
-        31.3503
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        24.673,
-        28.281,
-        28.988,
-        31.689
-      ],
-      "place": 7590,
-      "country": "EG",
-      "localTrips": 971578.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "hud",
-      "name": "Hurghada 1",
-      "kind": "zone",
-      "origin": {
-        "lon": 33.8199,
-        "lat": 27.2516
-      },
-      "center": [
-        33.8199,
-        27.2516
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.298,
-        25.197,
-        34.663,
-        29.156
-      ],
-      "place": 7591,
-      "country": "EG",
-      "localTrips": 875072.0,
-      "realm": "egypt"
-    },
-    {
       "id": "bus",
       "name": "Busan",
       "origin": {
@@ -131361,32 +129969,6 @@
       "realm": "in-east"
     },
     {
-      "id": "shl",
-      "name": "Sharm el-Sheikh",
-      "kind": "zone",
-      "origin": {
-        "lon": 34.3236,
-        "lat": 27.9121
-      },
-      "center": [
-        34.3236,
-        27.9121
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        32.611,
-        27.708,
-        34.93,
-        29.964
-      ],
-      "place": 7611,
-      "country": "EG",
-      "localTrips": 284555.0,
-      "realm": "egypt"
-    },
-    {
       "id": "joo",
       "name": "Johor Bahru",
       "origin": {
@@ -131488,31 +130070,6 @@
       "country": "MY",
       "localTrips": 292692.0,
       "realm": "malaysia"
-    },
-    {
-      "id": "cai",
-      "name": "Cairo",
-      "origin": {
-        "lon": 31.1816,
-        "lat": 30.0141
-      },
-      "center": [
-        31.1816,
-        30.0141
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.569,
-        29.144,
-        31.821,
-        30.53
-      ],
-      "place": 7616,
-      "country": "EG",
-      "localTrips": 69582110.0,
-      "realm": "egypt"
     },
     {
       "id": "clt",
@@ -145823,161 +144380,6 @@
       "country": "US",
       "localTrips": 3971605.0,
       "realm": "us-northeast"
-    },
-    {
-      "id": "elm",
-      "name": "El Mansura",
-      "origin": {
-        "lon": 31.3745,
-        "lat": 31.0327
-      },
-      "center": [
-        31.3745,
-        31.0327
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.195,
-        30.569,
-        31.882,
-        31.376
-      ],
-      "place": 8555,
-      "country": "EG",
-      "localTrips": 11745406.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "elr",
-      "name": "El Mahalla El Kubra",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.1774,
-        "lat": 30.9813
-      },
-      "center": [
-        31.1774,
-        30.9813
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.002,
-        30.822,
-        31.338,
-        31.182
-      ],
-      "place": 8556,
-      "country": "EG",
-      "localTrips": 3670423.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "mif",
-      "name": "Minuf",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.9219,
-        "lat": 30.5272
-      },
-      "center": [
-        30.9219,
-        30.5272
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        28.428,
-        28.631,
-        31.166,
-        30.911
-      ],
-      "place": 8557,
-      "country": "EG",
-      "localTrips": 2663611.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "dut",
-      "name": "Dumyat",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.7974,
-        "lat": 31.4276
-      },
-      "center": [
-        31.7974,
-        31.4276
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        31.457,
-        31.141,
-        32.085,
-        31.542
-      ],
-      "place": 8558,
-      "country": "EG",
-      "localTrips": 3555312.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "brt",
-      "name": "Zifta",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.244,
-        "lat": 30.714
-      },
-      "center": [
-        31.244,
-        30.714
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.991,
-        30.562,
-        31.299,
-        30.9
-      ],
-      "place": 8559,
-      "country": "EG",
-      "localTrips": 2359935.0,
-      "realm": "egypt"
-    },
-    {
-      "id": "skm",
-      "name": "Shibin al-Kum",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.011,
-        "lat": 30.555
-      },
-      "center": [
-        31.011,
-        30.555
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        30.897,
-        30.453,
-        31.279,
-        30.668
-      ],
-      "place": 8560,
-      "country": "EG",
-      "localTrips": 2495918.0,
-      "realm": "egypt"
     },
     {
       "id": "tig",
@@ -167561,6 +165963,1818 @@
       "country": "PE",
       "localTrips": 664662.0,
       "realm": "peru"
+    },
+    {
+      "id": "ale",
+      "name": "Alexandria",
+      "origin": {
+        "lon": 29.9656,
+        "lat": 31.2387
+      },
+      "center": [
+        29.9656,
+        31.2387
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        29.357,
+        30.634,
+        30.303,
+        31.35
+      ],
+      "place": 10104,
+      "country": "EG",
+      "localTrips": 21770082.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "lux",
+      "name": "Luxor",
+      "origin": {
+        "lon": 32.6439,
+        "lat": 25.6992
+      },
+      "center": [
+        32.6439,
+        25.6992
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        32.408,
+        25.467,
+        33.233,
+        26.248
+      ],
+      "place": 10105,
+      "country": "EG",
+      "localTrips": 7180125.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "asy",
+      "name": "Asyut",
+      "origin": {
+        "lon": 31.1682,
+        "lat": 27.1839
+      },
+      "center": [
+        31.1682,
+        27.1839
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.585,
+        26.943,
+        31.758,
+        27.661
+      ],
+      "place": 10106,
+      "country": "EG",
+      "localTrips": 10116148.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "suh",
+      "name": "Suhaj",
+      "origin": {
+        "lon": 31.6922,
+        "lat": 26.5588
+      },
+      "center": [
+        31.6922,
+        26.5588
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.297,
+        26.409,
+        32.182,
+        27.033
+      ],
+      "place": 10107,
+      "country": "EG",
+      "localTrips": 7246284.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "alz",
+      "name": "Al Zaqaziq",
+      "origin": {
+        "lon": 31.4939,
+        "lat": 30.5957
+      },
+      "center": [
+        31.4939,
+        30.5957
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.319,
+        30.459,
+        31.705,
+        30.726
+      ],
+      "place": 10108,
+      "country": "EG",
+      "localTrips": 3901242.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "bah",
+      "name": "Banha",
+      "origin": {
+        "lon": 31.1836,
+        "lat": 30.4673
+      },
+      "center": [
+        31.1836,
+        30.4673
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.073,
+        30.351,
+        31.369,
+        30.636
+      ],
+      "place": 10109,
+      "country": "EG",
+      "localTrips": 1764116.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "duu",
+      "name": "Dusuq",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.6485,
+        "lat": 31.1357
+      },
+      "center": [
+        30.6485,
+        31.1357
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.21,
+        30.77,
+        30.829,
+        31.307
+      ],
+      "place": 10110,
+      "country": "EG",
+      "localTrips": 5662264.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "elr",
+      "name": "El Mahalla El Kubra",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.1774,
+        "lat": 30.9813
+      },
+      "center": [
+        31.1774,
+        30.9813
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.002,
+        30.822,
+        31.34,
+        31.182
+      ],
+      "place": 10111,
+      "country": "EG",
+      "localTrips": 4023434.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "mrz",
+      "name": "Markz Mallawi",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.8468,
+        "lat": 27.7426
+      },
+      "center": [
+        30.8468,
+        27.7426
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.448,
+        27.552,
+        31.37,
+        27.989
+      ],
+      "place": 10112,
+      "country": "EG",
+      "localTrips": 3518323.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "tta",
+      "name": "Tanta",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.0025,
+        "lat": 30.767
+      },
+      "center": [
+        31.0025,
+        30.767
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.85,
+        30.685,
+        31.133,
+        30.934
+      ],
+      "place": 10113,
+      "country": "EG",
+      "localTrips": 2920427.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "elm",
+      "name": "El Mansura",
+      "origin": {
+        "lon": 31.3745,
+        "lat": 31.0327
+      },
+      "center": [
+        31.3745,
+        31.0327
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.195,
+        30.569,
+        31.882,
+        31.376
+      ],
+      "place": 10114,
+      "country": "EG",
+      "localTrips": 11838813.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "kbu",
+      "name": "Kum Umbu",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.9493,
+        "lat": 24.4729
+      },
+      "center": [
+        32.9493,
+        24.4729
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        32.425,
+        24.185,
+        33.323,
+        25.568
+      ],
+      "place": 10115,
+      "country": "EG",
+      "localTrips": 3786796.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "als",
+      "name": "Al-Husayniya",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.9208,
+        "lat": 30.8612
+      },
+      "center": [
+        31.9208,
+        30.8612
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.568,
+        30.714,
+        32.23,
+        31.135
+      ],
+      "place": 10116,
+      "country": "EG",
+      "localTrips": 2424896.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "bnw",
+      "name": "Bani Swayf",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.1135,
+        "lat": 29.0334
+      },
+      "center": [
+        31.1135,
+        29.0334
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.949,
+        28.974,
+        31.528,
+        29.285
+      ],
+      "place": 10117,
+      "country": "EG",
+      "localTrips": 2569718.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "fay",
+      "name": "Fayyum",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.8375,
+        "lat": 29.2974
+      },
+      "center": [
+        30.8375,
+        29.2974
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.699,
+        29.178,
+        31.132,
+        29.422
+      ],
+      "place": 10118,
+      "country": "EG",
+      "localTrips": 2539938.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "kay",
+      "name": "Kafr Al-Shaykh",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.9457,
+        "lat": 31.0842
+      },
+      "center": [
+        30.9457,
+        31.0842
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.742,
+        30.992,
+        31.107,
+        31.39
+      ],
+      "place": 10119,
+      "country": "EG",
+      "localTrips": 1958734.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "miq",
+      "name": "Minya al-Qamh",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.347,
+        "lat": 30.5186
+      },
+      "center": [
+        31.347,
+        30.5186
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.245,
+        30.381,
+        31.511,
+        30.633
+      ],
+      "place": 10122,
+      "country": "EG",
+      "localTrips": 1361538.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "mkz",
+      "name": "Markz Maghagha",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.8477,
+        "lat": 28.6506
+      },
+      "center": [
+        30.8477,
+        28.6506
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.172,
+        28.502,
+        31.347,
+        28.892
+      ],
+      "place": 10123,
+      "country": "EG",
+      "localTrips": 2199021.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "mrm",
+      "name": "Markz Al Minya",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.7419,
+        "lat": 28.1241
+      },
+      "center": [
+        30.7419,
+        28.1241
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.089,
+        27.844,
+        31.159,
+        28.307
+      ],
+      "place": 10124,
+      "country": "EG",
+      "localTrips": 2667325.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "mrb",
+      "name": "Markz Bani Mazar",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.7983,
+        "lat": 28.4977
+      },
+      "center": [
+        30.7983,
+        28.4977
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.129,
+        28.262,
+        31.337,
+        28.623
+      ],
+      "place": 10125,
+      "country": "EG",
+      "localTrips": 2326692.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "ahu",
+      "name": "Al Hamul",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.0148,
+        "lat": 31.5823
+      },
+      "center": [
+        31.0148,
+        31.5823
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.774,
+        31.121,
+        31.423,
+        31.62
+      ],
+      "place": 10126,
+      "country": "EG",
+      "localTrips": 1644914.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "ity",
+      "name": "Itay Al-Barud",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.6646,
+        "lat": 30.887
+      },
+      "center": [
+        30.6646,
+        30.887
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.503,
+        30.776,
+        30.816,
+        31.105
+      ],
+      "place": 10127,
+      "country": "EG",
+      "localTrips": 1380376.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "abs",
+      "name": "Abshaway",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.6857,
+        "lat": 29.357
+      },
+      "center": [
+        30.6857,
+        29.357
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        29.96,
+        29.1,
+        30.816,
+        29.739
+      ],
+      "place": 10128,
+      "country": "EG",
+      "localTrips": 1703255.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "faq",
+      "name": "Faqus",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.7847,
+        "lat": 30.7327
+      },
+      "center": [
+        31.7847,
+        30.7327
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.689,
+        30.587,
+        32.073,
+        30.911
+      ],
+      "place": 10129,
+      "country": "EG",
+      "localTrips": 1505656.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "mif",
+      "name": "Minuf",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.9219,
+        "lat": 30.5272
+      },
+      "center": [
+        30.9219,
+        30.5272
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        28.428,
+        28.631,
+        31.166,
+        30.927
+      ],
+      "place": 10130,
+      "country": "EG",
+      "localTrips": 2599041.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "bbw",
+      "name": "Biba",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.9845,
+        "lat": 28.9228
+      },
+      "center": [
+        30.9845,
+        28.9228
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.481,
+        28.611,
+        31.571,
+        29.184
+      ],
+      "place": 10131,
+      "country": "EG",
+      "localTrips": 1635541.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "ats",
+      "name": "Atsa",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.7471,
+        "lat": 29.2207
+      },
+      "center": [
+        30.7471,
+        29.2207
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.09,
+        28.825,
+        30.912,
+        29.335
+      ],
+      "place": 10132,
+      "country": "EG",
+      "localTrips": 1516712.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "tmy",
+      "name": "Tamya",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.9582,
+        "lat": 29.4764
+      },
+      "center": [
+        30.9582,
+        29.4764
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.838,
+        29.356,
+        31.165,
+        29.758
+      ],
+      "place": 10133,
+      "country": "EG",
+      "localTrips": 965326.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "cai",
+      "name": "Cairo",
+      "origin": {
+        "lon": 31.1816,
+        "lat": 30.0141
+      },
+      "center": [
+        31.1816,
+        30.0141
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.569,
+        29.144,
+        31.821,
+        30.53
+      ],
+      "place": 10134,
+      "country": "EG",
+      "localTrips": 75317206.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "azh",
+      "name": "Al-Zohour",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.269,
+        "lat": 31.2644
+      },
+      "center": [
+        32.269,
+        31.2644
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        32.038,
+        30.879,
+        32.572,
+        31.384
+      ],
+      "place": 10135,
+      "country": "EG",
+      "localTrips": 1954286.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "mks",
+      "name": "Markz Samalut",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.7106,
+        "lat": 28.3108
+      },
+      "center": [
+        30.7106,
+        28.3108
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.061,
+        28.038,
+        31.023,
+        28.448
+      ],
+      "place": 10136,
+      "country": "EG",
+      "localTrips": 2093443.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "abg",
+      "name": "Abu Tig",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.3164,
+        "lat": 27.0486
+      },
+      "center": [
+        31.3164,
+        27.0486
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.039,
+        26.825,
+        31.86,
+        27.33
+      ],
+      "place": 10137,
+      "country": "EG",
+      "localTrips": 1205527.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "abm",
+      "name": "Abu Hammad",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.6788,
+        "lat": 30.5357
+      },
+      "center": [
+        31.6788,
+        30.5357
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.555,
+        30.381,
+        32.196,
+        30.752
+      ],
+      "place": 10138,
+      "country": "EG",
+      "localTrips": 1074354.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "qut",
+      "name": "Qutur",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.9561,
+        "lat": 30.9727
+      },
+      "center": [
+        30.9561,
+        30.9727
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.717,
+        30.857,
+        31.097,
+        31.07
+      ],
+      "place": 10139,
+      "country": "EG",
+      "localTrips": 1090237.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "aai",
+      "name": "Al-Arbiin",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.5565,
+        "lat": 29.9628
+      },
+      "center": [
+        32.5565,
+        29.9628
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.509,
+        28.958,
+        32.876,
+        30.304
+      ],
+      "place": 10140,
+      "country": "EG",
+      "localTrips": 1925800.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "abl",
+      "name": "Abu-l-Matamir",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.1761,
+        "lat": 30.9127
+      },
+      "center": [
+        30.1761,
+        30.9127
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        29.611,
+        30.064,
+        30.548,
+        31.076
+      ],
+      "place": 10141,
+      "country": "EG",
+      "localTrips": 1434346.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "mrq",
+      "name": "Markz Abu Qurqas",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.8259,
+        "lat": 27.929
+      },
+      "center": [
+        30.8259,
+        27.929
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.334,
+        27.769,
+        31.333,
+        28.302
+      ],
+      "place": 10142,
+      "country": "EG",
+      "localTrips": 1390739.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "scc",
+      "name": "Sinuras",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.7774,
+        "lat": 29.3826
+      },
+      "center": [
+        30.7774,
+        29.3826
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.577,
+        29.325,
+        30.956,
+        29.737
+      ],
+      "place": 10143,
+      "country": "EG",
+      "localTrips": 1179170.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "isy",
+      "name": "Ismailiyya 2",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.2621,
+        "lat": 30.6042
+      },
+      "center": [
+        32.2621,
+        30.6042
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.705,
+        30.051,
+        32.954,
+        31.291
+      ],
+      "place": 10144,
+      "country": "EG",
+      "localTrips": 3512141.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "adi",
+      "name": "Al-Dilingat",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.5321,
+        "lat": 30.827
+      },
+      "center": [
+        30.5321,
+        30.827
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.3,
+        30.364,
+        30.841,
+        30.978
+      ],
+      "place": 10145,
+      "country": "EG",
+      "localTrips": 1330980.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "dut",
+      "name": "Dumyat",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.7974,
+        "lat": 31.4276
+      },
+      "center": [
+        31.7974,
+        31.4276
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.457,
+        31.141,
+        32.085,
+        31.546
+      ],
+      "place": 10146,
+      "country": "EG",
+      "localTrips": 3686178.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "sds",
+      "name": "Sidi Salim",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.7862,
+        "lat": 31.273
+      },
+      "center": [
+        30.7862,
+        31.273
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.542,
+        31.166,
+        31.028,
+        31.55
+      ],
+      "place": 10147,
+      "country": "EG",
+      "localTrips": 1286660.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "amn",
+      "name": "Al-Minshat",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.7967,
+        "lat": 26.4828
+      },
+      "center": [
+        31.7967,
+        26.4828
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.649,
+        26.316,
+        31.893,
+        26.589
+      ],
+      "place": 10148,
+      "country": "EG",
+      "localTrips": 1287760.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "mzl",
+      "name": "Manzala",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.9394,
+        "lat": 31.1614
+      },
+      "center": [
+        31.9394,
+        31.1614
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.796,
+        31.053,
+        32.105,
+        31.299
+      ],
+      "place": 10149,
+      "country": "EG",
+      "localTrips": 1537933.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "bil",
+      "name": "Bilqas",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.3566,
+        "lat": 31.2129
+      },
+      "center": [
+        31.3566,
+        31.2129
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.23,
+        31.16,
+        31.586,
+        31.529
+      ],
+      "place": 10150,
+      "country": "EG",
+      "localTrips": 1042980.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "auh",
+      "name": "Abu Hummus",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.3121,
+        "lat": 31.1014
+      },
+      "center": [
+        30.3121,
+        31.1014
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.119,
+        30.943,
+        30.529,
+        31.269
+      ],
+      "place": 10151,
+      "country": "EG",
+      "localTrips": 1086330.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "mib",
+      "name": "Mitubas",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.5275,
+        "lat": 31.2988
+      },
+      "center": [
+        30.5275,
+        31.2988
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.305,
+        31.238,
+        30.758,
+        31.501
+      ],
+      "place": 10152,
+      "country": "EG",
+      "localTrips": 1370758.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "kmh",
+      "name": "Kum Hamada",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.6939,
+        "lat": 30.7584
+      },
+      "center": [
+        30.6939,
+        30.7584
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.565,
+        30.462,
+        30.875,
+        30.848
+      ],
+      "place": 10153,
+      "country": "EG",
+      "localTrips": 806426.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "abk",
+      "name": "Abu Kabir",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.6733,
+        "lat": 30.7241
+      },
+      "center": [
+        31.6733,
+        30.7241
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.578,
+        30.618,
+        31.81,
+        30.847
+      ],
+      "place": 10154,
+      "country": "EG",
+      "localTrips": 831639.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "rfa",
+      "name": "Rafah",
+      "kind": "zone",
+      "origin": {
+        "lon": 33.7984,
+        "lat": 31.1313
+      },
+      "center": [
+        33.7984,
+        31.1313
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        32.504,
+        29.495,
+        34.902,
+        31.343
+      ],
+      "place": 10155,
+      "country": "EG",
+      "localTrips": 1151179.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "ggx",
+      "name": "Girga",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.8882,
+        "lat": 26.331
+      },
+      "center": [
+        31.8882,
+        26.331
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.73,
+        26.208,
+        31.964,
+        26.399
+      ],
+      "place": 10156,
+      "country": "EG",
+      "localTrips": 1331617.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "ari",
+      "name": "Al- Badari",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.444,
+        "lat": 26.981
+      },
+      "center": [
+        31.444,
+        26.981
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.287,
+        26.825,
+        31.955,
+        27.206
+      ],
+      "place": 10157,
+      "country": "EG",
+      "localTrips": 942939.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "afa",
+      "name": "Al Fashn",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.9006,
+        "lat": 28.8207
+      },
+      "center": [
+        30.9006,
+        28.8207
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.424,
+        28.64,
+        31.274,
+        28.919
+      ],
+      "place": 10158,
+      "country": "EG",
+      "localTrips": 968957.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "kfr",
+      "name": "Kafr Al-Zayyat",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.8357,
+        "lat": 30.8098
+      },
+      "center": [
+        30.8357,
+        30.8098
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.734,
+        30.677,
+        30.918,
+        30.936
+      ],
+      "place": 10159,
+      "country": "EG",
+      "localTrips": 788074.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "ghy",
+      "name": "Guhayna Al-Gharbiyya",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.4986,
+        "lat": 26.6769
+      },
+      "center": [
+        31.4986,
+        26.6769
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        29.379,
+        23.362,
+        32.763,
+        26.991
+      ],
+      "place": 10160,
+      "country": "EG",
+      "localTrips": 1188070.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "ahn",
+      "name": "Ahnasya",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.9342,
+        "lat": 29.1185
+      },
+      "center": [
+        30.9342,
+        29.1185
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.777,
+        28.981,
+        31.041,
+        29.26
+      ],
+      "place": 10162,
+      "country": "EG",
+      "localTrips": 727650.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "tlx",
+      "name": "Tala",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.9416,
+        "lat": 30.6813
+      },
+      "center": [
+        30.9416,
+        30.6813
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.771,
+        30.572,
+        31.048,
+        30.768
+      ],
+      "place": 10163,
+      "country": "EG",
+      "localTrips": 617723.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "myr",
+      "name": "Minya Al-Nasr",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.7161,
+        "lat": 31.1443
+      },
+      "center": [
+        31.7161,
+        31.1443
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.58,
+        31.066,
+        31.908,
+        31.375
+      ],
+      "place": 10164,
+      "country": "EG",
+      "localTrips": 597977.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "msr",
+      "name": "Marsa Matruh",
+      "kind": "zone",
+      "origin": {
+        "lon": 27.2371,
+        "lat": 31.3503
+      },
+      "center": [
+        27.2371,
+        31.3503
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        24.673,
+        28.281,
+        28.988,
+        31.689
+      ],
+      "place": 10165,
+      "country": "EG",
+      "localTrips": 1034363.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "asd",
+      "name": "Al-Shuhada",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.9026,
+        "lat": 30.5957
+      },
+      "center": [
+        30.9026,
+        30.5957
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.766,
+        30.504,
+        30.976,
+        30.698
+      ],
+      "place": 10166,
+      "country": "EG",
+      "localTrips": 559528.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "kfs",
+      "name": "Kafr Saqr",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.6325,
+        "lat": 30.7927
+      },
+      "center": [
+        31.6325,
+        30.7927
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.523,
+        30.731,
+        31.783,
+        30.941
+      ],
+      "place": 10167,
+      "country": "EG",
+      "localTrips": 431701.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "brt",
+      "name": "Zifta",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.244,
+        "lat": 30.714
+      },
+      "center": [
+        31.244,
+        30.714
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.991,
+        30.562,
+        31.301,
+        30.9
+      ],
+      "place": 10168,
+      "country": "EG",
+      "localTrips": 2092083.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "hud",
+      "name": "Hurghada 1",
+      "kind": "zone",
+      "origin": {
+        "lon": 33.8199,
+        "lat": 27.2516
+      },
+      "center": [
+        33.8199,
+        27.2516
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.298,
+        25.197,
+        34.663,
+        29.156
+      ],
+      "place": 10169,
+      "country": "EG",
+      "localTrips": 942594.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "rmd",
+      "name": "10 Ramadan 2",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.7012,
+        "lat": 30.3218
+      },
+      "center": [
+        31.7012,
+        30.3218
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.565,
+        30.018,
+        31.845,
+        30.361
+      ],
+      "place": 10170,
+      "country": "EG",
+      "localTrips": 385039.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "eli",
+      "name": "El-Ibrahimiya",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.5892,
+        "lat": 30.7413
+      },
+      "center": [
+        31.5892,
+        30.7413
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.478,
+        30.667,
+        31.644,
+        30.797
+      ],
+      "place": 10171,
+      "country": "EG",
+      "localTrips": 284982.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "idk",
+      "name": "Idku",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.2872,
+        "lat": 31.3074
+      },
+      "center": [
+        30.2872,
+        31.3074
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.119,
+        31.205,
+        30.446,
+        31.393
+      ],
+      "place": 10172,
+      "country": "EG",
+      "localTrips": 417892.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "shl",
+      "name": "Sharm el-Sheikh",
+      "kind": "zone",
+      "origin": {
+        "lon": 34.3236,
+        "lat": 27.9121
+      },
+      "center": [
+        34.3236,
+        27.9121
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        32.611,
+        27.708,
+        34.93,
+        29.964
+      ],
+      "place": 10173,
+      "country": "EG",
+      "localTrips": 460437.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "asw",
+      "name": "Aswan",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.9085,
+        "lat": 24.0875
+      },
+      "center": [
+        32.9085,
+        24.0875
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.879,
+        22.052,
+        33.288,
+        24.363
+      ],
+      "place": 10174,
+      "country": "EG",
+      "localTrips": 1751610.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "adk",
+      "name": "A-Dakhla Oasis",
+      "kind": "zone",
+      "origin": {
+        "lon": 28.9834,
+        "lat": 25.4889
+      },
+      "center": [
+        28.9834,
+        25.4889
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        24.667,
+        21.976,
+        31.825,
+        31.399
+      ],
+      "place": 10175,
+      "country": "EG",
+      "localTrips": 337403.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "skm",
+      "name": "Shibin al-Kum",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.011,
+        "lat": 30.555
+      },
+      "center": [
+        31.011,
+        30.555
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        30.897,
+        30.453,
+        31.281,
+        30.668
+      ],
+      "place": 10176,
+      "country": "EG",
+      "localTrips": 3044630.0,
+      "realm": "egypt"
     }
   ]
 }
