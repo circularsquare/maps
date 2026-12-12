@@ -753,6 +753,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6333 [P1] {L:track-rework} {after:T-6332} A crossover search that runs out isn't read as none
   - Context: Korea group B (notes/korea-lines-2026-12-12.md: 60 61 97 105 143 153 158 160 6 14): the cycle search hits CYCLE_SETTLE_MAX and lay_input returns Ok, so the line stays stopped silently. If T-6332's probe shows a bigger cap closes them: at load, retry a capped line once with a larger cap. About 60-75 min; mind load time (T-6324).
   - Goal: Lines whose search ran out of budget at load get their crossover where a cycle exists
+- T-6334 [P1] {L:track-rework} Track rules trimmed and reworded to read plainly
+  - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
+  - Goal: Every track rule reads plainly, once, and still matches the code and its check
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
