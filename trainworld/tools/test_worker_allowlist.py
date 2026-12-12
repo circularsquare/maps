@@ -407,13 +407,30 @@ class SharedRules(Rooted):
         hold = "powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1"
         edit, perf = "node trainworld/tools/edit_bench.mjs", "node trainworld/tools/perf_bench.mjs"
         dist = f"{twpaths.maps().as_posix()}/artifacts/trainworld/perfbench/dist/mine"
+        mine, other = wl.scratch_dir("mine"), wl.scratch_dir("other")
+        py = f"{twpaths.maps().as_posix()}/{wl.VENV_PY}"
+        win_py, win_mine = py.replace("/", "\\"), mine.replace("/", "\\")
         for cmd in (f'{hold} -Run "{edit}"', f'{hold} -Cores 4 -Run "{edit} --url http://localhost:6210/ --save nyc"',
+                    f'{hold} -Cores 4 -Run "node {mine}/t6269_steps.mjs"',
+                    f'{hold} -Run "node {mine}/timing/steps.mjs --save nyc --runs=2"',
+                    f'{hold} -Run "python {mine}/steps.py --save nyc"',
+                    f'{hold} -Run "venv/Scripts/python.exe {mine}/steps.py"',
+                    rf'{hold} -Run "venv\Scripts\python.exe -I {mine}/timing/steps.py --runs 2"',
+                    rf'{hold} -Run "{win_py} {win_mine}\steps.py --save nyc"',
+                    f'{hold} -Run "{py} -I {mine}/steps.py"', f'{hold} -Run "{py} {mine}/steps.py"',
                     f'{hold} -Run "{edit} --compare abc12345+changes"', f'{hold} -Timeout 600 -Run "{perf} build . --label mine"',
                     f'{hold} -Run "{perf} build . --label mine-before"', f'{hold} -Run "{perf} run {dist} --label mine --saves nyc"',
                     f'{hold} -Run "{perf} compare {dist} {dist}-before --runs 1"',
                     f"{edit} --show", f"{edit} --show abc12345@20261208101112-42"):
             self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
         refused = [f'{hold} -Run "{edit} --baseline"', f'{hold} -Run "{perf} run {dist} --label mine --baseline"',
+                   f'{hold} -Run "node {other}/steps.mjs"', f'{hold} -Run "{py} {other}/steps.py"',
+                   f'{hold} -Run "node {mine}/../other/steps.mjs"', f'{hold} -Run "node {mine}.mjs"',
+                   f'{hold} -Run "node {mine}/steps.py"', f'{hold} -Run "{py} -S {mine}/steps.py"',
+                   f'{hold} -Run "node {mine}/steps.mjs & del x"',
+                   rf'{hold} -Run "venv\Scripts\python.exe {win_mine}\..\other\steps.py"',
+                   f'{hold} -Run "python {mine}/steps.py --save nyc > x"',
+                   f'{hold} -Run "py {mine}/steps.py"',
                    f'{hold} -Run "{perf} run {dist} --published v1.2.3"', f'{hold} -Run "{edit} --shots trainworld/data/x"',
                    f'{hold} -Run "{perf} run {dist} --label a/../../x"', f'{hold} -Run "{perf} prune --days 0"',
                    f'{hold} -Run "{perf} published mine v1.2.3"', f'{hold} -Run "{perf} build ."',

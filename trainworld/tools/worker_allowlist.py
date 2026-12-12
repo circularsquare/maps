@@ -313,7 +313,7 @@ def agy_allow(sep, arg, tree=None):
 
 
 def bench_forms(sep, tree):
-    """The whole commands that run a benchmark script, as regexes, less BENCH_DENY. Under the core hold: edit_bench, or
+    """The whole timing commands as regexes, less BENCH_DENY. Under the core hold: an own scratch script, edit_bench, or
     perf_bench run, compare or a build of the own tree. A build empties its label's dist folder, which every tree shares,
     so the label starts with the tree's name. Without the hold: edit_bench --show, which only prints (--compare starts a
     run). None with no tree: the paths are from a tree's root."""
@@ -321,7 +321,13 @@ def bench_forms(sep, tree):
         return []
     tools = "trainworld%stools%s" % (sep, sep)
     perf = r"perf_bench\.mjs ((run|compare)( %s)+|build \. --label %s(-[A-Za-z0-9_-]+)?)" % (_BENCH_WORD, _lit(tree))
-    run = r"node %s(edit_bench\.mjs( %s)*|%s)" % (tools, _BENCH_WORD, perf)
+    bench = r"node %s(edit_bench\.mjs( %s)*|%s)" % (tools, _BENCH_WORD, perf)
+    # cmd /c needs Windows paths, without the Bash spellings or shell syntax.
+    win = agy_session.SEP
+    script = _path_lit(scratch_dir(tree), win) + rf"({win}{_SEG})+"
+    py = "|".join(_path_lit(s, win) for s in py_spellings() if not s.startswith(("/", "'")))
+    scratch = rf"(node {script}\.mjs|({py})( -I)? {script}\.py)( {_BENCH_WORD})*"
+    run = rf"({bench}|{scratch})"
     hold = r"powershell -NoProfile -ExecutionPolicy Bypass -File %sops%s%s" % (tools, sep, _lit(BENCH_HOLD))
     return ['%s( -(Cores [1-8]|Timeout [0-9]+))* -Run "%s"' % (hold, run),
             r"node %sedit_bench\.mjs --show( [A-Za-z0-9_.@+-]+)?" % tools]
@@ -561,7 +567,8 @@ def prompt_lines(tree=None):
                    "reproduction of a failing build step on real data")
         hold = f"powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/{BENCH_HOLD}"
         out += [f'{hold} [-Cores 4] -Run "node trainworld/tools/edit_bench.mjs ..." (or perf_bench.mjs run | compare ..., '
-                f"or perf_bench.mjs build . --label {tree}[-name]), only the benchmarks your brief asks for; never "
+                f"or perf_bench.mjs build . --label {tree}[-name], or either read-only scratch command above "
+                r"with simple arguments, using venv\Scripts\python.exe for Python), only the timings your brief asks for; never "
                 "--baseline, --published or --shots",
                 "node trainworld/tools/edit_bench.mjs --show [run id]   (prints a stored run)"]
     return out
