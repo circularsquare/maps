@@ -1,5 +1,10 @@
 # T-6335 plan: a real network start loads at its pack's save level, as opening the pack as a file does
 
+**Mid-build call (orchestrators 13 and 15, 12-12, from the code-written review artifacts/trainworld/claude-reviews/t6335.md):**
+the pack writers stamp the encoder's save level in the header they write (pipeline/realnet.py `_game_bytes`, realsave.rs
+`level` and the resave output), so a pack written from new track bytes never carries an older level and re-runs
+repairs it already has. Same invariant as the plan's, enforced at write time too.
+
 Written 12-12 against master 4d5f55b91, read only; nothing was run. Source: notes/T-6330.md (the probe, master
 3b0b92a90). Paths under `trainworld/` unless they start with `sim/src/track/` (written in full below).
 
