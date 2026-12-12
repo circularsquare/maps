@@ -124,7 +124,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    no-cut bands for NL and IT; told to drop the Italy 0.32 run), t6294 (Opus design round, Italy without a cut),
    t6292 (Opus design round, fit board mockup on 8800 as twfit + plan), t6293r (Sonnet web helper, US NHTS, India
    census B-28, one more developing country, to artifacts/trainworld/scratch/t6293/). Her yes on Europe's curve waits
-   on these. The 12-07 ask a-2026-12-07-5 was about re-solving the world with no cut, not the curve: don't cite it for that.
+   on these. t6293r done ~10:00 (artifacts/trainworld/scratch/t6293/sources.md): India census B-28 good (commute km
+   bands); US only coarse passive-data bands (NHTS distance tables need a browser: asked her for the 2022 public-use
+   trip file into scratch/t6293/fetched/us); Mexico commute time only; South Africa NHTS 2020 PDF refused scripts
+   (asked her). Plan of record for the cut: notes/no-cut-plan.md (12-12). The 12-07 ask a-2026-12-07-5 was about re-solving the world with no cut, not the curve: don't cite it for that.
    **Bangladesh done 04:43** (all 141 rows shipped, joint group com-bd passed, freeze 20261212-044218, run commit
    a4c5daa95; backup batch 20261212-013947 can go once restore.py lists it clean). Peru: t4687-pe-plan done 04:44,
    t4687-pe-retire started 04:44:50, t4687-pe-build follows on its own. **Peru done 07:14** (26 rows, joint group
