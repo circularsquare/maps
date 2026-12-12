@@ -5,7 +5,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { applyRowGuesses } from "../../game/stopRowGuess";
 import { nearestStation } from "../../game/places";
-import { demandAt, lineSeconds } from "../../game/clock";
+import { lineSeconds } from "../../game/clock";
 import { count, distance, duration, forecast, length, money, runCostLineFactor, speed, trainCostLine, trainKind } from "../../game/format";
 import { lineRunFactor } from "../../game/regionMoney";
 import { t as tr, tList, tNumber, tSeries, type MessageKey } from "../../i18n";
@@ -15,7 +15,7 @@ import { peakLoadText, today, useToday } from "../../game/today";
 import { CAR_M, CRUSH_PER_CAR, PLATFORM_MAX_M, RATED_PER_CAR, type CrowdedStretch } from "../../game/boarding";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
-import { DEMAND_INDEX, loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
+import { loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
 import { display, lineDraft, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool, TRAM_PLATFORM } from "../../game/ui";
 import { purposeName } from "../../game/purposes";
 import { dailyRiders } from "../../map/trackHover";
@@ -72,7 +72,7 @@ import { TRACK_SPECS } from "../../game/trackKinds";
 
 const stationsNow = (): ReadonlyMap<number, StationInput> => (world.value ? stationsByNum(world.value) : new Map());
 
-/** Where a line waits, in words (T-031): from `TrackApi.line_delays`. `behind`: the part of its
+/** Where a line waits, in words (T-031): from `TrackApi.line_delays_in`. `behind`: the part of its
  * delay spent following slower trains on shared track (kind 11, T-1924); `waits`: standing at
  * passing tracks for faster trains (kind 13, T-2231), whose places come from `lineWaits`; the rest
  * is waiting at busy track. */
@@ -107,7 +107,7 @@ function spotsFrom(d: Float64Array, v: Vehicle): Spots {
 }
 const NO_SPOTS: Spots = { spots: [], behindSpots: [], behind: 0, waits: 0 };
 
-/** T-2232: the stations a line stands at for faster trains, from `TrackApi.line_waits`' triples,
+/** T-2232: the stations a line stands at for faster trains, from `TrackApi.line_waits_in`' triples,
  * both directions summed: "At E, for Express trains". */
 function waitSpotsFrom(d: Float64Array, v: Vehicle): Spot[] {
   const st = stationsNow();
@@ -123,7 +123,7 @@ function waitSpotsFrom(d: Float64Array, v: Vehicle): Spot[] {
   return [...by].map(([node, x]) => ({ text: tr("lineInspector.waitSpot", { name: st.get(node)?.name ?? "", faster: x.faster.length > 0, list: tList(x.faster), vehicle: v }), s: x.s }));
 }
 
-/** Where full track holds a line's fleet back, per level (T-517): from `TrackApi.line_held`. */
+/** Where full track holds a line's fleet back, per row (T-517): from `TrackApi.line_row_held`. */
 /** `row`: its row (T-3542: of `rows`, 3 to 5; high, medium, low for three) */
 interface Held { row: number; rows: number; wait: number; place: string; head: string; name: string; tail: string; at: { id: string; lng: number; lat: number } | null; tip: string }
 const rowsIn = (v: Float64Array) => Math.round(v.length / HELD_STRIDE);
@@ -147,7 +147,7 @@ function heldFrom(v: Float64Array, vehicle: Vehicle): Held[] {
   return out;
 }
 
-/** What limits a line per row (T-679, `Limit`); null where nothing does. From `TrackApi.line_held` (`line_row_held`). */
+/** What limits a line per row (T-679, `Limit`); null where nothing does. From `TrackApi.line_row_held`. */
 export function limitsFrom(v: Float64Array, vehicle: Vehicle): (Limit | null)[] {
   const st = stationsNow(), n = rowsIn(v);
   return Array.from({ length: n }, (_, lev) => {
@@ -562,18 +562,15 @@ function RailLineInspector({ id }: { id: string }) {
   const [copying, setCopying] = useState(false);
   const l = w ? linesById(w).get(id) : undefined;
   const title = useLineTitle(id, l);
-  // T-309: the demand level now in the line's own local time
-  const now = demandAt(lineSeconds(w?.lineStats[id]));
-  // T-3542: a line of four or five rows reads its row now (`lev` indexes its rows' figures) and asks by period
+  // T-3542: the line reads its row now (`lev` indexes its rows' figures, by its own hours) and asks its delays by the
+  // period now, in the line's own local time (T-309), whose slot its trains run in
   const own = w?.lineStats[id], rv: Vehicle = own ? vehicleOf(own) : "train";
-  const period = periodAt(lineSeconds(own)), byRow = !!own?.rows;
-  // (its row by its own hours; the delays asked by the period now, whose slot its trains run in)
-  const lev = rowAt(own?.hours ?? CUTS_DEFAULT, byRow ? rowCount(own) : 3, lineSeconds(own));
-  const at = byRow ? { period } : {};
-  // where it loses time to busy track, asked again after every edit and when the level turns
-  const spots = useClockQuery(l ? { what: "lineDelays", line: l.num, level: DEMAND_INDEX[now], ...at } : null, [l?.num, w?.version, lev, rv, byRow], (d) => spotsFrom(d, rv)) ?? NO_SPOTS;
-  const waitSpots = useClockQuery(l ? { what: "lineWaits", line: l.num, level: DEMAND_INDEX[now], ...at } : null, [l?.num, w?.version, lev, rv, byRow], (d) => waitSpotsFrom(d, rv)) ?? [];
-  const heldAnswer = useClockQuery(l ? { what: "lineHeld", line: l.num, rows: true } : null, [l?.num, w?.version, rv], (d) => ({ held: heldFrom(d, rv), limits: limitsFrom(d, rv) }));
+  const period = periodAt(lineSeconds(own));
+  const lev = rowAt(own?.hours ?? CUTS_DEFAULT, rowCount(own), lineSeconds(own));
+  // where it loses time to busy track, asked again after every edit and when the period turns
+  const spots = useClockQuery(l ? { what: "lineDelays", line: l.num, period } : null, [l?.num, w?.version, period, rv], (d) => spotsFrom(d, rv)) ?? NO_SPOTS;
+  const waitSpots = useClockQuery(l ? { what: "lineWaits", line: l.num, period } : null, [l?.num, w?.version, period, rv], (d) => waitSpotsFrom(d, rv)) ?? [];
+  const heldAnswer = useClockQuery(l ? { what: "lineHeld", line: l.num } : null, [l?.num, w?.version, rv], (d) => ({ held: heldFrom(d, rv), limits: limitsFrom(d, rv) }));
   const held = heldAnswer?.held ?? [], limits = heldAnswer?.limits ?? NO_LIMITS;
   if (l && heldAnswer) noteHeadwayLimits(l.id, limits.map((x) => x?.s ?? 0));
   const marks = useClockQuery(l ? { what: "lineMarks", line: l.num } : null, [l?.num, w?.version], marksFrom) ?? [];
@@ -608,7 +605,7 @@ function RailLineInspector({ id }: { id: string }) {
   if (!w || !l) return null;
   const st0 = w.lineStats[l.id];
   // T-3542: the round trip and delay at the row now (`lev`)
-  const st = st0.rows ? { ...st0, roundTripByLevel: st0.rows.roundTrip as LineStats["roundTripByLevel"], delayS: st0.rows.delay as LineStats["delayS"] } : st0;
+  const st = { ...st0, roundTripByLevel: st0.rows.roundTrip as LineStats["roundTripByLevel"], delayS: st0.rows.delay as LineStats["delayS"] };
   const name = stationNames(w);
   const looks = traffic && st.status === "running" ? stretchLooks(l, l.stops.map((s) => name.get(s) ?? ""), crowded) : null;
   const times = st.fromStartByLevel[lev] ?? st.fromStartS;

@@ -46,17 +46,12 @@ export function lineStopped() {
 const small = (was: number, now: number) => was > 0 && now > 0 && Math.abs(now - was) < 0.5 * was;
 const same = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a));
 
-function baselineOf(l: LineInput, st: LineStats, byRow: boolean) {
-  const want = byRow ? st.rows?.trains.length ?? 0 : 3;
+function baselineOf(l: LineInput, st: LineStats) {
+  const r = st.rows;
   let b = baseline.get(l.num);
-  if (!b || b.trains.length !== want) {
-    if (byRow && st.rows) {
-      const freq = st.rows.auto ? st.rows.auto.map((s) => (s > 0 ? 3600 / s : 0)) : [...st.rows.tph];
-      baseline.set(l.num, (b = { trains: [...st.rows.trains], freq }));
-    } else {
-      const freq = st.autoS ? st.autoS.map((s) => (s > 0 ? 3600 / s : 0)) : [l.tph.high, l.tph.medium, l.tph.low];
-      baseline.set(l.num, (b = { trains: [...st.trainsNeeded], freq }));
-    }
+  if (!b || b.trains.length !== r.trains.length) {
+    const freq = r.auto ? r.auto.map((s) => (s > 0 ? 3600 / s : 0)) : [...r.tph];
+    baseline.set(l.num, (b = { trains: [...r.trains], freq }));
   }
   return b;
 }
@@ -74,10 +69,9 @@ function isQuiet(op: EditOp, w: WorldView): boolean {
       if ((op.op === "setHeadway" && !op.seconds) || (op.op === "setRowHeadways" && !op.seconds.length)) return true; // back to counts: no train comes or goes
       // a line that is not running carries nobody
       if (st.status !== "running") return true;
-      const byRow = op.op === "setRowTrains" || op.op === "setRowHeadways";
-      if (byRow && !st.rows) return false;
-      const b = baselineOf(l, st, byRow);
-      const inForce = rowAt(st.hours ?? CUTS_DEFAULT, byRow ? st.periods : 3, lineSeconds(st));
+      // (an edit of three levels on a line of four or five rows fails the length test below: not quiet)
+      const b = baselineOf(l, st);
+      const inForce = rowAt(st.hours ?? CUTS_DEFAULT, st.periods, lineSeconds(st));
       const n = op.op === "setRowTrains" ? op.trains.length : op.op === "setRowHeadways" ? op.seconds.length : 3;
       if (b.trains.length !== n) return false;
       for (let lev = 0; lev < n; lev++) {
@@ -123,7 +117,7 @@ function isQuiet(op: EditOp, w: WorldView): boolean {
       const st = w.lineStats[l.id];
       return l.tph.high === 0 && l.tph.medium === 0 && l.tph.low === 0
         && (st?.trainsNeeded ?? []).every((n) => n === 0)
-        && (!st?.rows || st.rows.trains.every((n) => n === 0));
+        && (!st || st.rows.trains.every((n) => n === 0));
     }
     default:
       return false;

@@ -95,7 +95,7 @@ try {
   await panel?.screenshot({ path: join(OUT, 't3521_panel_percent.png') });
 
   // a weekday change moves the weekends
-  await S(({ w }, p) => w.setTrainCount(p.id, 'high', p.trains[0] + 4), { id: pick.id, trains: at70.trains });
+  await S(({ w }, p) => w.setRowCount(p.id, 0, p.trains[0] + 4), { id: pick.id, trains: at70.trains });
   await settle((a) => window.tw.world.value.lineStats[a.id]?.trainsNeeded[0] === a.n, { id: pick.id, n: at70.trains[0] + 4 }).catch(() => {});
   await settle((a) => window.tw.world.value.lineStats[a.id]?.weekend?.[2] === Math.ceil(a.n * 0.7 - 1e-9), { id: pick.id, n: at70.trains[0] + 4 }).catch(() => {});
   const moved = await S(({ tw }, id) => tw.world.value.lineStats[id].weekend, pick.id);
@@ -116,7 +116,7 @@ try {
   const grey = await page.$eval('dialog.sched-panel .sched-day-row .stepper .muted', (e) => getComputedStyle(e).color).catch(() => null);
   check(!!grey, `the percent greys (${grey})`);
   await (await page.$('dialog.sched-panel .sp-left'))?.screenshot({ path: join(OUT, 't3521_custom.png') });
-  await S(({ w }, p) => w.setTrainCount(p.id, 'high', p.n), { id: pick.id, n: at70.trains[0] + 6 });
+  await S(({ w }, p) => w.setRowCount(p.id, 0, p.n), { id: pick.id, n: at70.trains[0] + 6 });
   await settle((a) => window.tw.world.value.lineStats[a.id]?.trainsNeeded[0] === a.n, { id: pick.id, n: at70.trains[0] + 6 }).catch(() => {});
   await page.waitForTimeout(1500);
   const kept = await S(({ tw }, id) => tw.world.value.lineStats[id].weekend, pick.id);
@@ -189,7 +189,7 @@ try {
     await goTo(at(days.sat, 15) + 600);
     const [before, on] = [await trips(at(days.sat - 1, 13)), await trips(at(days.sat, 13))];
     check(on < before * 0.75 && on > 0, `Saturday (day ${days.sat}): ${on} trips leave 13:00-14:00, ${before} on the Friday`);
-    const now = await S(({ lr, tw }, id) => ({ n: lr.trainsNowAt(id, 0), wk: tw.world.value.lineStats[id].weekend }), pick.id);
+    const now = await S(({ lr, tw }, id) => ({ n: lr.trainsNowAt(id), wk: tw.world.value.lineStats[id].weekend }), pick.id);
     check(now.n === now.wk?.[2], `Saturday: the Lines tab counts ${now.n} trains now, the weekend's ${now.wk?.[2]}`);
     // the panel: the bold row is in the Weekends section
     await S(({ tw }, id) => { tw.selection.value = { kind: 'line', line: id }; }, pick.id);
@@ -208,7 +208,7 @@ try {
     const [before, on] = [await trips(at(days.hol - 7, 13)), await trips(at(days.hol, 13))];
     check(on < before * 0.75 && on > 0, `public holiday (day ${days.hol}): ${on} trips leave 13:00-14:00, ${before} a week before`);
     await goTo(at(days.hol, 13));
-    const now = await S(({ lr, tw }, id) => ({ n: lr.trainsNowAt(id, 0), wk: tw.world.value.lineStats[id].weekend }), pick.id);
+    const now = await S(({ lr, tw }, id) => ({ n: lr.trainsNowAt(id), wk: tw.world.value.lineStats[id].weekend }), pick.id);
     check(now.n === now.wk?.[2], `public holiday: the Lines tab counts ${now.n} trains now, the weekend's ${now.wk?.[2]}`);
   }
 

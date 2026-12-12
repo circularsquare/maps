@@ -11,7 +11,7 @@ import { AVERAGE_DAY } from "./days";
 import { cityDemandViews, demandByDay, zoneView } from "./demand";
 import { moneyState } from "./money";
 import { display, guideFinished, guideVerbose, selection, tab, type MapRow } from "./ui";
-import { trainsShown, world } from "./world";
+import { rowTrainsShown, world } from "./world";
 import { zoomedOut } from "../map/intercityView";
 import type { WorldView } from "./types";
 import { saveGuide } from "../workers/clockClient";
@@ -119,7 +119,7 @@ function firstSteps(w: WorldView, g: GuideSave): GuideStep[] {
   return steps;
 }
 
-/** The second card's steps: running the line. `trains`: a line's trains per demand level. */
+/** The second card's steps: running the line. `trains`: a line's trains per row. */
 function secondSteps(w: WorldView, trains: (line: string) => readonly number[] | null): GuideStep[] {
   const lines = w.save.lines;
   const anyTrain = lines.some((l) => Math.max(0, ...(trains(l.id) ?? [])) >= 1);
@@ -140,7 +140,7 @@ function secondSteps(w: WorldView, trains: (line: string) => readonly number[] |
 }
 
 /** The steps of the card in hand. */
-export function guideSteps(w: WorldView, g: GuideSave, trains: (line: string) => readonly number[] | null = trainsShown): GuideStep[] {
+export function guideSteps(w: WorldView, g: GuideSave, trains: (line: string) => readonly number[] | null = rowTrainsShown): GuideStep[] {
   return g.card === 2 ? secondSteps(w, trains) : firstSteps(w, g);
 }
 

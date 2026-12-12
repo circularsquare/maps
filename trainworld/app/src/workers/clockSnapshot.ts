@@ -9,10 +9,13 @@ import { backPathOf } from "../map/runRows";
 import { parseMovePlan } from "../map/movePlan";
 import { letterOf } from "../game/lineLetter";
 
-/** T-3542: a line of four or five rows' figures (`ClockLine.rows`) as the panels read them. */
-function rowFigsOf(r: NonNullable<ClockLine["rows"]>): RowFigs {
-  const n = r.set.length, f = (k: number) => Array.from({ length: n }, (_, i) => r.figs[i * 5 + k] ?? 0);
-  return { roundTrip: f(0), trains: f(1), delay: f(2), tph: f(3), restTph: f(4), auto: r.auto ?? null, weekend: r.weekend };
+/** T-3542: a line's figures per row (`ClockLine.rows`) as the panels read them. A line never given trains has no
+ * weekends in the sim (`line_row_weekend` empty): they show as its weekdays at 100%. */
+function rowFigsOf(r: ClockLine["rows"]): RowFigs {
+  const n = Math.floor(r.figs.length / 5), f = (k: number) => Array.from({ length: n }, (_, i) => r.figs[i * 5 + k]);
+  const trains = f(1);
+  const weekend = r.weekend.length ? r.weekend : [100, 0, ...trains, ...trains.map(() => 0)];
+  return { roundTrip: f(0), trains, delay: f(2), tph: f(3), restTph: f(4), auto: r.auto ?? null, weekend };
 }
 
 /** T-4929, T-4984, T-5175: `TrackApi.line_vias`, six numbers a waypoint */
@@ -569,7 +572,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       periodsOwn: l.periodsOwn,
       hours: l.hours,
       hoursOwn: l.hoursOwn,
-      ...(l.rows ? { rows: rowFigsOf(l.rows) } : {}),
+      rows: rowFigsOf(l.rows),
       ...(l.bus ? { bus: l.bus } : {}),
     };
   }

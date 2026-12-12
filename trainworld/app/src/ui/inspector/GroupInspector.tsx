@@ -23,7 +23,7 @@ import { GroupPill } from "../GroupPill";
 import { LINE, ROUND_MAX, TALL_MAX, barOffset, pillHeight } from "../../game/relatedLayout";
 import { today, useToday } from "../../game/today";
 import { count } from "../../game/format";
-import { DEMAND_INDEX, type LineInput, type WorldView } from "../../game/types";
+import type { LineInput, WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
 import { sortByLine } from "../../game/placeLineOrder";
 import { busStopsById, edit, stationNames, stopsById, world } from "../../game/world";
@@ -51,7 +51,7 @@ const STOP_CHIPS = 2;
 function trainsNow(w: WorldView, l: LineInput) {
   const st = w.lineStats[l.id];
   const lev = demandAt(lineSeconds(st));
-  return { n: st?.status === "running" ? trainsNowAt(l.id, DEMAND_INDEX[lev]) : 0, lev };
+  return { n: st?.status === "running" ? trainsNowAt(l.id) : 0, lev };
 }
 
 /** One stop edit at a time: a second click before the world has the first would count from stale indices. */

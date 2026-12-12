@@ -15,7 +15,7 @@ import { awayNear, DAY_KINDS, kindMade, PLAIN_KIND, rushRun } from "./days";
 import { mainDemandByDay, type DemandView } from "./demand";
 import { boatFleet } from "./boats";
 import { busFleet } from "./buses";
-import { setCarBuyCheck, setTrainBuyCheck, world } from "./world";
+import { fleetOf, setCarBuyCheck, setTrainBuyCheck, world } from "./world";
 import { zonesLoaded } from "./zones";
 import type { LineId, LineStats, WorldView } from "./types";
 import { checkPatches, freshly, sameBuilt } from "./worldDiff";
@@ -44,8 +44,8 @@ export function setMoneyState(m: MoneyState) {
 export function trainShortfall(id: LineId, trains: readonly number[]): { need: number; have: number } | null {
   const st = world.peek()?.lineStats[id];
   if (!st) return null;
-  // T-3542: a line of four or five rows needs its busiest row's
-  const more = Math.max(...trains) - Math.max(...(st.rows ? st.rows.trains : st.trainsNeeded));
+  // T-3542: a line needs its busiest row's
+  const more = Math.max(...trains) - fleetOf(st);
   return more > 0 ? carShortfall(id, more * (st.bus ? 1 : st.cars)) : null;
 }
 /** The same rule for `more` cars (buses on a bus line) a running line would need beyond the ones in

@@ -375,3 +375,55 @@ fn mixed_hours_none_low_reads_zero_trains_and_tph() {
     assert_eq!(rest[2], 0.0, "weekend low tph must be 0, not mixed-slot blend");
     assert!(rest[0] > 0.0 && rest[1] > 0.0, "weekend high/medium still run");
 }
+
+/// T-6267: a line of three rows in a game of three at the default hours, built and run.
+fn three_row_line() -> (TrackApi, u32) {
+    let mut a = api();
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(5000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[2500.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    let nodes = a.nodes_info();
+    let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
+    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0);
+    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[n0, n1], 4, 3, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.construct_all(), 0);
+    assert_eq!(a.line_period_count(id), 3);
+    (a, id)
+}
+
+#[test]
+fn t6267_row_setters_match_three_level_on_three_rows() {
+    // the row setters (`a`) and the three-level ones (`b`) on twin worlds: the same line data after each edit, and one
+    // undo takes each back to the same state
+    let ((mut a, id), (mut b, _)) = (three_row_line(), three_row_line());
+    let data = |w: &TrackApi| w.w.net.line_data(id).unwrap();
+    let same = |a: &mut TrackApi, b: &mut TrackApi, ra: u32, rb: u32, what: &str| {
+        assert_eq!((ra, rb), (0, 0), "{what}: {} / {}", a.issues(), b.issues());
+        assert_eq!(data(a), data(b), "{what}");
+        let before = data(a);
+        assert_eq!((a.undo(), b.undo()), (0, 0), "{what}: undo");
+        assert_eq!(data(a), data(b), "{what}: undone");
+        assert_eq!((a.redo(), b.redo()), (0, 0), "{what}: redo");
+        assert_eq!(data(a), before, "{what}: redone");
+    };
+    let (ra, rb) = (a.set_line_row_trains(id, vec![5, 3, 2]), b.set_train_counts(id, 5, 3, 2));
+    same(&mut a, &mut b, ra, rb, "trains");
+    let (ra, rb) = (a.set_line_row_weekend(id, vec![3, 2, 1], vec![]), b.set_line_weekend_counts(id, 3, 2, 1));
+    same(&mut a, &mut b, ra, rb, "weekend counts");
+    let (ra, rb) = (a.set_line_row_headways(id, vec![600, 900, 1800]), b.set_auto_headway(id, 600, 900, 1800));
+    same(&mut a, &mut b, ra, rb, "headways");
+    let (ra, rb) = (a.set_line_row_weekend(id, vec![2, 2, 1], vec![900, 0, 3600]), b.set_line_weekend_headways(id, 2, 2, 1, 900, 0, 3600));
+    same(&mut a, &mut b, ra, rb, "weekend headways");
+    let (ra, rb) = (a.set_line_row_trains(id, vec![6, 3, 1]), b.set_train_counts(id, 6, 3, 1));
+    same(&mut a, &mut b, ra, rb, "trains on a headway line");
+    // `line_rows` reads what `lines_info` does for every row
+    let (info, rows) = (a.lines_info(), a.line_rows(id));
+    assert_eq!(rows.len(), 15);
+    for r in 0..3 {
+        let f = &rows[r * 5..r * 5 + 5];
+        assert!((f[0] - info[10 + r]).abs() < 1e-6, "row {r} round trip {} vs {}", f[0], info[10 + r]);
+        assert_eq!(f[1], info[13 + r], "row {r} trains");
+        assert!((f[3] - info[5 + r]).abs() < 1e-4, "row {r} trains an hour {} vs {}", f[3], info[5 + r]);
+    }
+}

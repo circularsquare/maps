@@ -411,10 +411,9 @@ export interface ClockLine {
    * (`line_hours_own`) */
   hours: number[];
   hoursOwn: boolean;
-  /** T-3542: a line of four or five rows: per row in the day's order its figures (`line_rows`), its
-   * whole trains as set (`line_row_trains`), its headways (`line_row_headways`, absent on counts) and
-   * its weekends (`line_row_weekend`) */
-  rows?: { figs: number[]; set: number[]; auto?: number[]; weekend: number[] };
+  /** T-3542: per row in the day's order (3, 4 or 5 rows) its figures (`line_rows`, five each), its headways
+   * (`line_row_headways`, absent on counts) and its weekends (`line_row_weekend`, empty for a line never given trains) */
+  rows: { figs: number[]; auto?: number[]; weekend: number[] };
   /** T-1464: a bus line's route and stops; absent for a rail line, whose `path` this replaces
    * (a bus line's `path` is empty, its `stops` its `bus.stops`' ids) */
   bus?: ClockBus;

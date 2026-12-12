@@ -2,14 +2,13 @@
 // tab's order), ungrouped lines after them, and within a group by riders (most first).
 
 import { cityById } from "../game/cities";
-import { demandAt, lineSeconds } from "../game/clock";
 import { byHand, handOrder } from "../game/handOrder";
 import { groupChain, groupName, groupTree, lineGroups } from "../game/lineGroups";
 import { trainsNowAt } from "../game/lineRunning";
 import { linesView } from "../game/linesView";
 import { distFromCentre, stationZone, viewCentre } from "../game/listScope";
 import { profitKnown, runningToday, today, upkeepToday, type LineToday } from "../game/today";
-import { DEMAND_INDEX, type LineInput, type LineStats, type WorldView } from "../game/types";
+import type { LineInput, LineStats, WorldView } from "../game/types";
 import { lineSort } from "../game/ui";
 import { lineTypeRank, natural, sortLines as inPickedOrder } from "../game/placeLineOrder";
 import { stationsById, stopsById } from "../game/world";
@@ -63,8 +62,7 @@ export function stationLineOrder(w: WorldView, lineDist?: Map<string, number>): 
     const sum = (ls: LineInput[], f: (l: LineInput) => number) => ls.reduce((n, l) => n + f(l), 0);
     const riders = (ls: LineInput[]) => sum(ls, (l) => tod.get(l.id)?.riders ?? 0);
     const net = (ls: LineInput[]) => sum(ls, (l) => lineNet(tod.get(l.id), l, w.lineStats[l.id]));
-    const levOf = (id: string) => DEMAND_INDEX[demandAt(lineSeconds(w.lineStats[id]))];
-    const trains = (ls: LineInput[]) => sum(ls, (l) => (w.lineStats[l.id]?.status === "running" ? trainsNowAt(l.id, levOf(l.id)) : 0));
+    const trains = (ls: LineInput[]) => sum(ls, (l) => (w.lineStats[l.id]?.status === "running" ? trainsNowAt(l.id) : 0));
     const typeOf = (ls: LineInput[]) => {
       const n = [0, 0, 0, 0, 0];
       for (const l of ls) n[lineTypeRank(w.lineStats[l.id])]++;

@@ -10,7 +10,7 @@ import { Fragment, type JSX } from "preact";
 import { COUNT_MS, countingRiders, openings } from "../game/openingDay";
 import { createLine } from "../game/lineActions";
 import { boatsText, busesText, count, money } from "../game/format";
-import { DEMAND_INDEX, type Demand, type LineInput, type LineStats } from "../game/types";
+import type { Demand, LineInput, LineStats } from "../game/types";
 import { lineSort, selection, uiScale } from "../game/ui";
 import { busStopsById, edit, renameLine, stationsById } from "../game/world";
 import { closedGroups, groupName, groupTree, lineGroups, setAllGroups, toggleGroup } from "../game/lineGroups";
@@ -231,8 +231,6 @@ export function LinesTab() {
   const usable = (l: LineInput, v: Float64Array | undefined) => (v && v.length >= PERIODS.length * PERIOD_STRIDE && lineFiguresIn(demandView.value, l.id, l.stops.length) ? v : undefined);
   const crowdOf = (l: LineInput) => usable(l, kindAt[kindOf(l)].get(l.num));
   const sel = selection.value;
-  // T-309: each line's demand level now in its own local time
-  const levOf = (id: string) => DEMAND_INDEX[demandAt(lineSeconds(w.lineStats[id]))];
   const tod = today.peek();
   const newLine = async () => {
     if (creating) return;
@@ -241,7 +239,7 @@ export function LinesTab() {
   };
   // a line that is not running has no train count and no riders: it sorts as zero
   // T-3521: today's kind of day's trains
-  const trains = (id: string) => (w.lineStats[id]?.status === "running" ? trainsNowAt(id, levOf(id)) : 0);
+  const trains = (id: string) => (w.lineStats[id]?.status === "running" ? trainsNowAt(id) : 0);
   // T-1813: while the player's hand order holds, no sort
   const hand = handOrder.value.lines;
   // T-3799: the columns the gear turned off
@@ -546,7 +544,7 @@ export function LinesTab() {
           <>
             {col("riders") && <RidersToday l={l} />}
             {col("money") && <MoneyToday l={l} st={st} />}
-            {col("trains") && <TrainsNow line={l.id} n={trainsNowAt(l.id, levOf(l.id))} period={periodOf(l)} at={periodAt(lineSeconds(st))} bus={!!st.bus} ferry={!!st.bus?.ferry} tram={!!st.tram} v={crowdOf(l)} lev={demandAt(lineSeconds(st))} stops={l.stops.length} flip={lineReversed(l, w, !!st.loop)} ends={endNames(l)} />}
+            {col("trains") && <TrainsNow line={l.id} n={trainsNowAt(l.id)} period={periodOf(l)} at={periodAt(lineSeconds(st))} bus={!!st.bus} ferry={!!st.bus?.ferry} tram={!!st.tram} v={crowdOf(l)} lev={demandAt(lineSeconds(st))} stops={l.stops.length} flip={lineReversed(l, w, !!st.loop)} ends={endNames(l)} />}
           </>
         )}
         {col("kind") && <TypeCell rank={lineTypeRank(st)} />}

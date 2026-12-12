@@ -370,8 +370,8 @@ function applyInner(op: EditOp): Applied {
       }
       // T-3543, T-3588: the headways the player made the default for this kind of line; a refused edit (cash) leaves it on its counts
       // T-3767: one for each of the line's rows
-      const rows = a.line_period_count(id), wanted = headwaysFor(tram ? "tram" : fast ? "fast" : "rail", cs.newLineHeadway, rows);
-      if (wanted && (rows === 3 ? a.set_auto_headway(id, wanted[0], wanted[1], wanted[2]) : a.set_line_row_headways(id, Uint32Array.from(wanted))) === 0) {
+      const wanted = headwaysFor(tram ? "tram" : fast ? "fast" : "rail", cs.newLineHeadway, a.line_period_count(id));
+      if (wanted && a.set_line_row_headways(id, Uint32Array.from(wanted)) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
       }
@@ -421,8 +421,8 @@ function applyInner(op: EditOp): Applied {
       // T-3834: a copy starts on the new-line default of its kind in every period the line uses, as a new line does
       let charge = 0, trainCharge = 0;
       const kind = a.is_ferry(op.line) ? "ferry" : a.is_bus(op.line) ? "bus" : a.line_tram(op.line) ? "tram" : a.line_fast(op.line) ? "fast" : "rail";
-      const rows = a.line_period_count(id), wanted = headwaysFor(kind, cs.newLineHeadway, rows);
-      if (wanted && (rows === 3 ? a.set_auto_headway(id, wanted[0], wanted[1], wanted[2]) : a.set_line_row_headways(id, Uint32Array.from(wanted))) === 0) {
+      const wanted = headwaysFor(kind, cs.newLineHeadway, a.line_period_count(id));
+      if (wanted && a.set_line_row_headways(id, Uint32Array.from(wanted)) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
       }

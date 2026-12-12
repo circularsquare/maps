@@ -242,7 +242,7 @@ try {
     const { wm, pm } = window.t4170, w = wm.world.peek(), p0 = w.nodes.get(site.plat).platform, l = w.save.lines.find((x) => x.num === site.line);
     const a = wm.edit({ op: 'stationProps', node: site.plat, platform: 5000, name: site.name });
     const b = wm.edit({ op: 'stationProps', node: site.plat, platform: p0, name: site.name });
-    const t = wm.trainsShown(l.id);
+    const t = wm.rowTrainsShown(l.id);
     const c = pm.ahead({ hideStations: [site.plat] }).send(() => wm.edit({ op: 'setTrainCount', line: site.line, trains: [t[0] + 1, t[1], t[2]] }));
     const r = await Promise.all([a, b, c]);
     return r.map((x) => x.ok);
@@ -256,7 +256,7 @@ try {
     const r = await page.evaluate(async ([what, far, site]) => {
       const { wm, pm } = window.t4170, c = window.tw.client, R = window.tw.renderer, map = window.tw.map, w = wm.world.peek();
       const l = w.save.lines.find((x) => x.num === site.line);
-      const t = wm.trainsShown(l.id);
+      const t = wm.rowTrainsShown(l.id);
       const e = await wm.edit(what === 'a train count' ? { op: 'setTrainCount', line: site.line, trains: [t[0] + 1, t[1], t[2]] } : { op: 'removeLine', line: site.line });
       const idle = async (rows) => { const t0 = performance.now(); while (!window.t4170.settled(rows) && performance.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => setTimeout(r, 1500)); };
       await idle(what === 'a train count');

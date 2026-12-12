@@ -8,18 +8,18 @@ import { computed } from "@preact/signals";
 import { lineSeconds } from "./clock";
 import { lineCountry, rowIn } from "./holidays";
 import type { LineStats } from "./types";
-import { linesById, restShown, rowTrainsShown, rowWeekendShown, world } from "./world";
+import { linesById, rowHeadwayShown, rowTrainsShown, rowWeekendShown, world } from "./world";
 import { CUTS_DEFAULT, rowAt } from "./periods";
 
-/** T-3521: a line's trains at level `lev` on its kind of day now in its own local time (weekdays or
- * weekends, by its country's calendar; `restShown`). */
-export function trainsNowAt(id: string, lev: number): number {
-  const row = rowNow(id);
-  if (row === null) return 0;
-  // T-3542: a line of four or five rows reads its row now, by its hours in its local time
-  const st = world.value?.lineStats[id];
-  if (st?.rows) return (row === 0 ? rowTrainsShown(id) : rowWeekendShown(id)?.counts)?.[rowAt(st.hours ?? CUTS_DEFAULT, st.periods, lineSeconds(st))] ?? 0;
-  return restShown(id, row)?.[lev] ?? 0;
+/** T-3542: the row in force on a line now, by its hours in its own local time. */
+const rowInForce = (st: LineStats): number => rowAt(st.hours ?? CUTS_DEFAULT, st.periods, lineSeconds(st));
+
+/** T-3521: a line's trains in its row now on its kind of day now in its own local time (weekdays or
+ * weekends, by its country's calendar). */
+export function trainsNowAt(id: string): number {
+  const day = rowNow(id), st = world.value?.lineStats[id];
+  if (day === null || !st) return 0;
+  return (day === 0 ? rowTrainsShown(id) : rowWeekendShown(id)?.counts)?.[rowInForce(st)] ?? 0;
 }
 
 /** A line's kind of day now in its own local time (0 weekdays, 1 weekends), by its country's
@@ -31,7 +31,7 @@ function rowNow(id: string): number | null {
 
 /** The ids of the lines with no trains at their level now (T-1783's test: a train count of 0, or a
  * headway of 0), or that cannot carry any (a planned or broken line). Counts typed but not yet
- * applied are counted (`pendingTrains`). A line without figures yet is not listed. */
+ * applied are counted (`rowTrainsShown`). A line without figures yet is not listed. */
 let last: ReadonlySet<string> = new Set();
 export const idleLines = computed<ReadonlySet<string>>(() => {
   const w = world.value;
@@ -39,12 +39,10 @@ export const idleLines = computed<ReadonlySet<string>>(() => {
   if (w) {
     for (const id in w.lineStats) {
       const st: LineStats = w.lineStats[id];
-      // (T-3542: its row by its own hours)
-      const lev = rowAt(st.hours ?? CUTS_DEFAULT, 3, lineSeconds(st));
       // a line whose weekend count is 0 is idle on a Saturday though its weekday count is not
-      const n = trainsNowAt(id, lev);
+      const n = trainsNowAt(id);
       // a headway is the weekdays' alone: a weekend or holiday count runs whatever it says
-      if (st.status !== "running" || !(n > 0) || (st.autoS?.[lev] === 0 && rowNow(id) === 0)) out.add(id);
+      if (st.status !== "running" || !(n > 0) || (rowHeadwayShown(id)?.[rowInForce(st)] === 0 && rowNow(id) === 0)) out.add(id);
     }
   }
   // the same ids keep the same set, so a bullet is drawn again only when its line changes

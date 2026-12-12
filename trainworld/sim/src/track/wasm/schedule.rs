@@ -66,7 +66,12 @@ impl TrackApi {
         if !net.line_ok(id) || net.rows(id as usize) == ROWS_MIN { return op; }
         let mut x = net.line_x[id as usize];
         set(&mut x);
-        if x == net.line_x[id as usize] { op } else { Op::Batch(vec![op, Op::Extra { id, x }]) }
+        self.with_extra(id, op, x)
+    }
+    /// T-6267: `main`, with line `id`'s midday and afternoon rows set to `x` in the same edit only where that changes
+    /// them, so an edit that leaves them alone (any edit of a line of three rows) is `main` alone.
+    fn with_extra(&self, id: u32, main: Op, x: Extra) -> Op {
+        if self.w.net.line_x.get(id as usize) == Some(&x) { main } else { Op::Batch(vec![main, Op::Extra { id, x }]) }
     }
 
     /// T-3521: a line's weekends: its percent, 1 where its counts are set by hand (else 0), then its
@@ -340,7 +345,8 @@ impl TrackApi {
         for (&k, &n) in rows.iter().zip(&trains) { p[k] = n; }
         let (m, x) = unplace(p);
         let main = if d.auto.is_some() { Op::AutoTrains { id, auto: None, trains: Some(m) } } else { Op::TrainCounts { id, trains: Some(m), tph: d.tph } };
-        self.run(Op::Batch(vec![main, Op::Extra { id, x: Extra { trains: x, ..d.x } }]))
+        let op = self.with_extra(id, main, Extra { trains: x, ..d.x });
+        self.run(op)
     }
     /// T-3542: line `id`'s trains follow a headway in seconds per row (`line_row_trains`'s order and
     /// count; 0 no service), as `set_auto_headway` does for three rows.
@@ -370,7 +376,7 @@ impl TrackApi {
             }
         };
         let ((am, ax), (tm, tx)) = (unplace(a), unplace(trains));
-        let op = Op::Batch(vec![Op::AutoTrains { id, auto: Some(am), trains: Some(tm) }, Op::Extra { id, x: Extra { auto: ax, trains: tx, ..d.x } }]);
+        let op = self.with_extra(id, Op::AutoTrains { id, auto: Some(am), trains: Some(tm) }, Extra { auto: ax, trains: tx, ..d.x });
         if recorded { self.run(op) } else { self.run_off_history(op, true) }
     }
     /// T-3542: line `id`'s settled trains an hour in each of the five periods (its slot's), on
@@ -515,11 +521,17 @@ impl TrackApi {
                 if h[p] == 0 && c[p] > 0 { if let Some(a) = cur { h[p] = a[p]; } }
             }
         }
-        let ((cm, cx), (hm, hx)) = (unplace(c), unplace(h));
+        let ((cm, mut cx), (hm, mut hx)) = (unplace(c), unplace(h));
+        // (T-6267: the places none of its rows use, a line of three's midday and afternoon, keep what they hold, as the
+        // weekdays' setters leave them)
+        for k in 0..2 {
+            if !rows.contains(&(ROWS + k)) { (cx[k], hx[k]) = (d.x.weekend_counts[k], d.x.weekend_headways[k]); }
+        }
         let weekend = Weekend { counts: Some(cm), headways: hm, ..d.weekend };
         let x = Extra { weekend_counts: cx, weekend_headways: hx, ..d.x };
         if weekend == d.weekend && x == d.x { return 0; }
-        self.run(Op::Batch(vec![Op::Weekend { id, weekend }, Op::Extra { id, x }]))
+        let op = self.with_extra(id, Op::Weekend { id, weekend }, x);
+        self.run(op)
     }
 
     /// The line's headways in seconds per level when its counts follow them, else empty (T-625).

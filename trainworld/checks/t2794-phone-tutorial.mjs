@@ -97,7 +97,7 @@ try {
 
   // card 2
   await page.evaluate((id) => window.tw.select({ kind: 'line', line: id }), L);
-  await mod((w, id) => w.setTrainCount(id, 'high', 4), L);
+  await mod((w, id) => w.setRowCount(id, 0, 4), L);
   check(await waitStep('play', 12000), `trains ticks (now ${await stepNow()})`);
   await tap('[data-guide="play"]');
   check(await waitStep('crowd', 12000), `play ticks (now ${await stepNow()})`);
@@ -113,7 +113,7 @@ try {
   const crowdTapped = await waitStep('levels', 8000);
   check(crowdTapped, `tapping the crowding dot ticks (now ${await stepNow()})`);
   if (!crowdTapped) await page.$eval('[data-guide="crowd"]', (e) => e.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })));
-  await mod((w, id) => { w.setTrainCount(id, 'medium', 2); w.setTrainCount(id, 'low', 1); }, L);
+  await mod((w, id) => { w.setRowCount(id, 1, 2); w.setRowCount(id, 2, 1); }, L);
   check(await waitStep('traffic', 12000), `levels tick (now ${await stepNow()})`);
   await tap('[data-guide="traffic"]');
   check(await waitStep('star', 8000), `Traffic ticks (now ${await stepNow()})`);

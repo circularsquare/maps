@@ -2171,8 +2171,8 @@ Greedy on
   11), so a game saved mid-change loads with its trains where they were. Deterministic: the drawn
   trips are a function of the service, its eras and the hour asked for, and every window agrees.
 - **Changing a train count** (T-229, notes/T-229.md). The stepper shows the new count at
-  once (`game/world.ts` `pendingTrains`), and clicks made while an edit is in flight are folded
-  into one edit sent when it lands. The headway stepper (`pendingHeadway`) and the train length
+  once (`game/world.ts` `pendingRowTrains`), and clicks made while an edit is in flight are folded
+  into one edit sent when it lands. The headway stepper (`pendingRowHeadway`) and the train length
   stepper (`pendingCars`, T-1526) work the same way, each click counting from the length shown. The worker sends a service-only state for it: no geometry
   moved, so it skips rebuilding the renderer's buffers and the main thread swaps in only the new
   run profiles (`renderer.setService`). A count or headway edit takes effect a moment ahead of the

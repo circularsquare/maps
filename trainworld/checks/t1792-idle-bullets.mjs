@@ -31,7 +31,7 @@ try {
     const l = lines.find((x) => x.name === 'subway 2') ?? lines.find((x) => /(^|\s)2$/.test(x.name)) ?? lines[1];
     const st = tw.world.value.lineStats[l.id];
     const lev = ck.demandAt(ck.lineSeconds(st));
-    w.setTrainCount(l.id, lev, 0);
+    w.setRowCount(l.id, ty.DEMAND_INDEX[lev], 0);
     ui.tab.value = 'lines';
     return { id: l.id, name: l.name, lev, before: st.trainsNeeded, sample: lines.slice(0, 5).map((x) => x.name) };
   });

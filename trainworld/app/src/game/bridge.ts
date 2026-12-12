@@ -11,8 +11,7 @@ import { kindIn, lineCountry } from "./holidays";
 import { moneyState } from "./money";
 import { PERIOD_CODE, PERIODS, rowHoursText, rowsOf } from "./periods";
 import { crowdGrade, HOURS, PERIOD_STRIDE, readToday, stretchLoad, today } from "./today";
-import type { Demand, LineInput, LineStats, StationInput, WorldView } from "./types";
-import { DEMAND_INDEX } from "./types";
+import type { LineInput, LineStats, StationInput, WorldView } from "./types";
 import { busStopsById, edit, linesAtMap, linesById, stationNames, stationsById, stopsById, world } from "./world";
 import { queryClock } from "../workers/clockClient";
 import { lineTrips } from "../ui/inspector/lineTrips";
@@ -321,21 +320,18 @@ function peaksOffset(v: ArrayLike<number>, stops: number): number {
     : -1;
 }
 
-function buildScheduleRows(l: LineInput, st: LineStats): BridgeScheduleRow[] {
+function buildScheduleRows(st: LineStats): BridgeScheduleRow[] {
   const rows = rowsOf(st.periods);
   const cuts = st.hours;
-  const hasRows = !!st.rows && st.periods > 3;
-  const wk = hasRows ? st.rows!.weekend : st.weekend;
+  const fig = st.rows, wk = fig.weekend;
   const n = rows.length;
   return rows.map((r, i) => {
-    const demand = PERIODS[r.periods[0]].demand as Demand;
-    const di = DEMAND_INDEX[demand];
-    const trains = hasRows ? (st.rows!.trains[i] ?? 0) : (st.trainsNeeded[di] ?? 0);
-    const headwayS = hasRows ? (st.rows!.auto ? st.rows!.auto[i] ?? null : null) : (st.autoS ? st.autoS[di] ?? null : null);
-    const tph = hasRows ? (st.rows!.tph[i] ?? 0) : (l.tph[demand] ?? 0);
-    const delayS = hasRows ? (st.rows!.delay[i] ?? 0) : (st.delayS[di] ?? 0);
-    const roundTripS = hasRows ? (st.rows!.roundTrip[i] ?? 0) : (st.roundTripByLevel[di] ?? 0);
-    const weekendTph = hasRows ? (st.rows!.restTph[i] ?? null) : (st.restTph ? st.restTph[di] ?? null : null);
+    const trains = fig.trains[i] ?? 0;
+    const headwayS = fig.auto ? fig.auto[i] ?? null : null;
+    const tph = fig.tph[i] ?? 0;
+    const delayS = fig.delay[i] ?? 0;
+    const roundTripS = fig.roundTrip[i] ?? 0;
+    const weekendTph = fig.restTph[i] ?? null;
     const weekendTrains = wk && wk.length >= 2 + n ? (wk[2 + i] ?? null) : null;
     const weekendHeadwayS = wk && wk.length >= 2 + 2 * n ? (wk[2 + n + i] || null) : null;
     return {
@@ -668,7 +664,7 @@ async function getTimetable(opts: GetTimetableOpts): Promise<BridgeTimetable> {
     dwellS: round(st.dwellS, 1),
     turnaroundS: round(st.turnaroundS, 1),
     hasTimetable,
-    rows: buildScheduleRows(l, st),
+    rows: buildScheduleRows(st),
     stops: l.stops.map((sid, k) => ({
       id: sid,
       nodeId: byId.get(sid)?.num ?? Number(sid),

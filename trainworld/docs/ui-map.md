@@ -967,9 +967,9 @@ those who got on, less the load carried on.
   sounded. The exception is the construct sound (below), which plays after the worker accepts, via
   `setAfterEdit`, so a construct refused for cash is the knock alone [T-1683]. A train count step the
   cash will not cover is refused before it is sent (`trainShortfall` in `game/money.ts`, the worker's
-  rule: the cars the line's busiest level needs beyond the cars owned, at the car price, against the
+  rule: the cars the line's busiest row needs beyond the cars owned, at the car price, against the
   cash): the knock alone, nothing changes [T-1797]; so is a headway step (or typed headway) at or
-  over the level's shortest headway (`headwayTrains` in `game/world.ts`, from the limits the line's
+  over the row's shortest headway (`rowHeadwayTrains` in `game/world.ts`, from the limits the line's
   panel last read) whose trains the cash will not cover; a shorter headway, a line whose limits are
   unread and a bus line go to the worker, which may then refuse after the pop [T-1800]. One sound per click however many pieces it places (a pasted schedule or a folded train
   count is one sound per click, not per edit). Recordings (`app/public/sounds/`, with

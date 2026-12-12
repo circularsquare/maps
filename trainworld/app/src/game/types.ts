@@ -378,16 +378,16 @@ export interface LineStats {
   /** T-3542: the hours it splits its day at (five, `Cuts`), and whether they are its own */
   hours: number[];
   hoursOwn: boolean;
-  /** T-3542: a line of four or five rows: its figures per row in the day's order (`RowFigs`) */
-  rows?: RowFigs;
+  /** T-3542: its figures per row in the day's order (`RowFigs`), 3, 4 or 5 rows */
+  rows: RowFigs;
   /** T-1464: a bus line's route and stops (its stops that are no station are in `nodes` only,
    * never in the save's stations); absent for a rail line */
   bus?: import("../workers/protocol").ClockBus;
 }
 
-/** T-3542: a line of four or five rows, per row in the day's order (sim `line_rows`, `line_row_trains`,
- * `line_row_headways`, `line_row_weekend`). A row over several slots shows the longest round trip,
- * the most trains and the fewest trains an hour of them. */
+/** T-3542: every line's figures per row in the day's order (sim `line_rows`, `line_row_headways`,
+ * `line_row_weekend`). A row over several slots shows the longest round trip, the most trains and
+ * delay, and the fewest trains an hour of them. */
 export interface RowFigs {
   roundTrip: number[];
   /** trains the service runs (as `LineStats.trainsNeeded`) */

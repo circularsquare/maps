@@ -1546,7 +1546,11 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   gives the line its own (at the rows it has), shown as a "This line" 3 / 4 / 5 under the game's with "Same as game"
   at the end of its row. A change of periods shows its rows before the trains and riders catch up (T-3795). Three rows are High, Medium, Low under "Demand" (as before); four are
   Rush (06:00-10:00 and 16:00-20:00), Midday, Evening, Night and five Morning, Midday, Afternoon, Evening, Night,
-  under "Period", each name's hover its hours ("Rush: 06:00-10:00, 16:00-20:00"). **Hours** (stage 2): a column
+  under "Period", each name's hover its hours ("Rush: 06:00-10:00, 16:00-20:00"). On every line, a row over more than
+  one stretch the game works out (High on three rows in a game where some line has five, or a row whose hours reach
+  into another stretch) shows the longest round trip, the most trains and delay and the fewest trains an hour of those
+  stretches, weekdays and weekends, and takes the tightest shortest-headway limit (sim `line_rows`, `line_row_held`;
+  T-6267). **Hours** (stage 2): a column
   "Hours" after the names in the Weekdays rows, each row's hours in a box ("6-10", rush "6-10, 16-20", an evening
   past midnight "20-1"), typed in whole hours; the game's, or the line's own once it has its own periods. Hours that
   leave a row under two hours (high on three rows under six) are refused: the box shakes with the refusal's knock

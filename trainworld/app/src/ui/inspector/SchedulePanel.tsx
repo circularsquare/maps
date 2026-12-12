@@ -315,7 +315,7 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
     const timer = setTimeout(() => setAutoSpaceAlert(null), 7000);
     return () => clearTimeout(timer);
   }, [autoSpaceAlert]);
-  const limits = useClockQuery({ what: "lineHeld", line: l.num, rows: true }, [l.num, w.version, rv], (d) => limitsFrom(d, rv)) ?? NO_LIMITS;
+  const limits = useClockQuery({ what: "lineHeld", line: l.num }, [l.num, w.version, rv], (d) => limitsFrom(d, rv)) ?? NO_LIMITS;
   if (limits !== NO_LIMITS) noteHeadwayLimits(l.id, limits.map((x) => x?.s ?? 0));
   // the weekends' own: with every other line's weekend rate (T-4728)
   const restLimits = useClockQuery({ what: "lineHeld", line: l.num, weekend: true }, [l.num, w.version, rv], (d) => limitsFrom(d, rv)) ?? limits;

@@ -62,7 +62,7 @@ try {
   // its trains kept to a headway, so stops put back need trains again (bought, or refused when the cash is short)
   pick.auto = await page.evaluate(async (id) => {
     const tw = window.tw, wm = await import('/src/game/world.ts');
-    if (!tw.world.value.lineStats[id].autoS) wm.setAutoTrains(id, true);
+    if (!tw.world.value.lineStats[id].autoS) wm.setRowAuto(id, true);
     const until = performance.now() + 30000;
     while (performance.now() < until && !tw.world.value.lineStats[id].autoS) await new Promise((r) => setTimeout(r, 50));
     return tw.world.value.lineStats[id].autoS;

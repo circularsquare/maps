@@ -111,22 +111,21 @@ const headwayText = (s: number) => (s > 0 ? headwaySet(s) : t("schedule.noHeadwa
 /** How long a refused edit's control shakes, ms (T-625; style.css `.shake`) */
 const SHAKE_MS = 300;
 
-/** T-3542: a line's figures per row (its own for four or five rows, else its three levels'), as the
- * schedule table reads them. */
+/** T-3542: a line's figures per row, as the schedule table reads them. */
 interface RowsOf { n: number; rows: PeriodRow[]; trip: readonly number[]; settled: readonly number[]; autoSettled: readonly number[] | null }
 function rowsFigs(st: LineStats): RowsOf {
   const r = st.rows, n = rowCount(st);
-  return { n, rows: rowsOf(n), trip: r ? r.roundTrip : st.roundTripByLevel, settled: r ? r.trains : st.trainsNeeded, autoSettled: r ? r.auto : st.autoS };
+  return { n, rows: rowsOf(n), trip: r.roundTrip, settled: r.trains, autoSettled: r.auto };
 }
 /** Row `i`'s trains an hour on weekdays. */
-function rowTph(l: LineInput, st: LineStats, i: number): number {
-  return st.rows ? st.rows.tph[i] ?? 0 : l.tph[DEMANDS[i]];
+function rowTph(st: LineStats, i: number): number {
+  return st.rows.tph[i] ?? 0;
 }
 
 /** Why a count's headway differs from the same count's in another row: this row's round trip is over 5% longer than the
  * shortest of the rows that run, the difference being time waiting at track other lines' trains use. */
 function busyTip(st: LineStats, f: RowsOf, counts: readonly number[], lev: number): string | undefined {
-  const trip = f.trip[lev], delay = (st.rows ? st.rows.delay : st.delayS)[lev] ?? 0;
+  const trip = f.trip[lev], delay = st.rows.delay[lev] ?? 0;
   const least = Math.min(...f.trip.filter((x, i) => x > 0 && counts[i] > 0));
   return delay >= 1 && trip > least * 1.05 ? t("schedule.busyTip", { trip: duration(trip), wait: duration(delay) }) : undefined;
 }
@@ -163,7 +162,7 @@ function LevelCells({ l, st, lev, auto, limits }: { l: LineInput; st: LineStats;
   const k = loop ? 2 : 1;
   if (!auto) {
     const over = limit !== null && counts[lev] > 0 && counts[lev] - trip / limit.s > 0.01;
-    const tph = counts[lev] <= 0 ? 0 : countPending ? (trip > 0 ? (counts[lev] * 3600) / trip : 0) : rowTph(l, st, lev);
+    const tph = counts[lev] <= 0 ? 0 : countPending ? (trip > 0 ? (counts[lev] * 3600) / trip : 0) : rowTph(st, lev);
     // T-3165: one train more than the track lets run, so one is held and the held messages show
     const cap = trainCap(st, trip, limit?.capS ?? null);
     const full = counts[lev] >= cap;

@@ -587,10 +587,10 @@ export type ToClock =
         | { what: "droppableCrossovers"; line: number }
         | { what: "orderGap"; line: number; from: number; gap: number }
         | { what: "junction"; node: number }
-        | { what: "lineDelays"; line: number; level: number; period?: number }
+        | { what: "lineDelays"; line: number; period: number }
         | { what: "lineFollowSegments"; line: number; period: number; weekend: boolean }
-        | { what: "lineWaits"; line: number; level: number; period?: number }
-        | { what: "lineHeld"; line: number; rows?: boolean; weekend?: boolean }
+        | { what: "lineWaits"; line: number; period: number }
+        | { what: "lineHeld"; line: number; weekend?: boolean }
         | { what: "lineNudges"; line: number; weekend?: boolean }
         | { what: "lineMoveCount"; line: number }
         | { what: "lineAutospace"; line: number }

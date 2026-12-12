@@ -50,7 +50,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineCrowdingDetail: (a, q) => a.line_crowding_detail(q.line, q.day),
   linesPeriods: (a, q) => linesPeriods(a, q.lines, q.day),
   today: () => today(),
-  lineHeld: (a, q) => (q.weekend ? a.line_row_limits_rest(q.line) : q.rows && a.line_period_count(q.line) > 3 ? a.line_row_held(q.line) : a.line_held(q.line)),
+  lineHeld: (a, q) => (q.weekend ? a.line_row_limits_rest(q.line) : a.line_row_held(q.line)),
   lineNudges: (a, q) => a.line_nudges(q.line, !!q.weekend),
   lineMoveCount: (a, q) => Float64Array.of(a.line_move_count(q.line)),
   lineAutospace: (a, q) => Float64Array.of(a.line_autospace(q.line) ? 1 : 0),
@@ -83,8 +83,8 @@ const QUERY_HANDLERS: QueryHandlers = {
   movePlanGroupCost: (a, q) => Float64Array.of(a.move_plan_group_cost(q.root)),
   lineCost: (a, q) => new Float64Array([a.line_build_cost(q.line), a.line_train_cost(q.line), ...a.line_plan_info(q.line)]),
   buildingQuote: (_a, q) => buildingQuoteAnswer(q.id, q.corners),
-  lineWaits: (a, q) => (q.period !== undefined ? a.line_waits_in(q.line, q.period) : a.line_waits(q.line, q.level)),
-  lineDelays: (a, q) => (q.period !== undefined ? a.line_delays_in(q.line, q.period) : a.line_delays(q.line, q.level)),
+  lineWaits: (a, q) => a.line_waits_in(q.line, q.period),
+  lineDelays: (a, q) => a.line_delays_in(q.line, q.period),
   lineFollowSegments: (a, q) => a.line_follow_segments(q.line, q.period, q.weekend),
 };
 

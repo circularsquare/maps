@@ -64,10 +64,9 @@ function opDay(shift: number, dayOverride?: number | null): { localDay: number; 
 /** Whether a running line has a distinct weekend schedule. */
 function hasWeekendDiff(st: LineStats | undefined): boolean {
   if (!st || st.status !== "running") return false;
-  const wk = st.rows?.weekend ?? st.weekend;
-  if (wk && (wk[0] !== 100 || wk[1] !== 0)) return true;
-  if (st.rows) return st.rows.restTph.some((v, i) => Math.abs(v - (st.rows!.tph[i] ?? 0)) > 1e-6);
-  return false;
+  const r = st.rows, wk = r.weekend;
+  if (wk[0] !== 100 || wk[1] !== 0) return true;
+  return r.restTph.some((v, i) => Math.abs(v - (r.tph[i] ?? 0)) > 1e-6);
 }
 
 /** Station/complex scheduled departures totals row under Boardings today in StationInspector. */

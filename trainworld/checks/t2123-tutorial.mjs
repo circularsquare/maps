@@ -199,7 +199,7 @@ const startGame = async (page) => {
     check((await stepNow(page)) === 'trains', `the second card starts with trains (${await stepNow(page)})`);
     await shotCard(page, '08-card-two');
     const mod = (fn, arg) => page.evaluate(async ([src, arg]) => (0, eval)(src)(await import('/src/game/world.ts'), arg), [fn.toString(), arg]);
-    await mod((w, id) => w.setTrainCount(id, 'high', 4), L);
+    await mod((w, id) => w.setRowCount(id, 0, 4), L);
     await page.waitForTimeout(1500);
     const t1 = await page.evaluate((id) => window.tw.world.value.lineStats[id]?.trainsNeeded, L);
     check(JSON.stringify(t1) === '[4,0,0]', `4 trains at High leave Medium and Low at 0 (${t1})`);
@@ -224,7 +224,7 @@ const startGame = async (page) => {
     await page.waitForTimeout(1500);
     check(await ringOn(page, '[data-guide="levels"]'), 'the levels step ripples the Medium stepper');
     await shotCard(page, '11-levels-step');
-    await mod((w, id) => { w.setTrainCount(id, 'medium', 2); w.setTrainCount(id, 'low', 1); }, L);
+    await mod((w, id) => { w.setRowCount(id, 1, 2); w.setRowCount(id, 2, 1); }, L);
     check(await waitStep(page, 'traffic', 10000), `trains at every level tick (now ${await stepNow(page)})`);
     await page.waitForTimeout(1500);
     check(await ringOn(page, '[data-guide="traffic"]'), 'the traffic step ripples Traffic');
