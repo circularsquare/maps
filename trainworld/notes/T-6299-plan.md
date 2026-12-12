@@ -1,3 +1,11 @@
+**Mid-build calls (12-12 14:25, orchestrator 11, on the Opus Code-written review artifacts/trainworld/claude-reviews/t6299.md):**
+(1) The retry never clears undo or redo: commit it outside the player's history (not `final_`), as load-time mends do.
+(2) The new LLT1 block raises the save level per the LEVEL rule (`save-levels/T-6299.level`); the plan's "No level
+change" was wrong. (3) A line today's mend runs keeps that result: when the trial without a legacy permission closes the
+line (even slowly), keep it; a legacy turnback is only for a line that otherwise would not run. This keeps today's
+behaviour; it is not a new fallback. Fix the review's other findings (neighbour check on pre-sketch state, one end per
+retry, no train charge on retry) as it says.
+
 **Her call 12-12 (orchestrator 10, a-2026-12-12-77): "retry old style turnbacks on old version i think is fine."** The retry runs only when the save was written by an older crossover-placer version (the plan's "cheaper option"); a save from the same version loads with no retry. D6 now says so. Where this plan says "every load", read "a load in a newer version".
 
 # T-6299 plan: a loaded line end where no crossover fits keeps a legacy turnback (D6), stored once, retried each load
