@@ -81,7 +81,10 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   flow shift to her if it is big (her 12-08).
 - Spare cores go to the rebuild queue (T-4655; `tools/rebuildq.py`, whose help says when a job starts or waits): after
   landing work that readies a job, add it to `notes/rebuildq.json` (`rebuildq.py check`); when cores sit idle, start
-  the runner. Big figure changes go in with `hold` until she says yes.
+  the runner. Big figure changes go in with `hold` until she says yes. No strict order between countries (her 12-12:
+  "we do europe if we're ready to, we do whatever else is already ready to go if europe is not ready to go and we have
+  free cores"): when the world cores are idle, or a job failed and nothing else is running, lift whatever ready job is
+  held only for ordering, without waiting for her.
 - The queue file is edited by hand: find a job by its id, never by its place in the list, then `rebuildq.py check`.
   The runner: `rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; after a STOP (or `again <id>`),
   land the fix or change the entry or rows first (else pass `--why "<40+ char diagnosis or T-id>"`), then run again.

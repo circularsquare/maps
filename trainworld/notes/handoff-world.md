@@ -103,6 +103,13 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    deploying 12-12 ~00:40 from next.json; the beta ships 152850, without Naha): `changelog.py add "Naha airport's
    passengers now travel to and from it in Okinawa" --area <demand area> --task T-6245`.
 0b. **T-6255 done** (c42f90f8c, cca6c1860): `freeze.py keep <stamp> "<why>"` / `--off`; 152850 marked.
+0c. **Overnight 12-12 (her ~01:35 before bed: start Bangladesh or Peru to use the cores; no strict order, rule now
+   in docs/orchestrator-world.md):** runner started ~01:37 (cmd artifacts/trainworld/scratch/orchestrator/
+   rebuildq-run-bd-1212.cmd): t3033-bd-w2 (Bangladesh, 141 rows, ~10 h), then Peru's t4687-pe-* chain follows.
+   Look ~5 min and ~2 h in. Builder t5960 (Opus, T-5960 L1: long-trip pair rows + MITMA Spain fetch, her 12-12 yes)
+   running. T-6263 (Europe E2/E3, split from T-5548, her 12-12 go): brief in this session's scratchpad
+   (t5548eu-brief.md); NOT launched: the board was at her max of 7 agents; launch (`tasks.py launch t5548eu --task
+   T-6263 --tree t5548eu --model opus --files trainworld/notes/T-5548.md`, then builder.py new) when a slot frees.
 1. **Queue order (her 12-11):** Vietnam done (freeze 20261211-152850); next Europe's T-5548/T-5549 rebuilds
    (notes/T-5548-europe-plan.md: E1 survey targets + E-B border factors now, no cores; E2/E3 on 1 core; her yes; E4
    values landing after vn; E5 dry solves; 19 held queue jobs, ~63 h on 6 cores). Neon plan check running to
