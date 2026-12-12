@@ -562,6 +562,8 @@ mod wrongway_tests;
 #[cfg(test)]
 mod scan_tests;
 #[cfg(test)]
+mod load_timing_tests;
+#[cfg(test)]
 pub(crate) mod balloon_tests;
 mod bus;
 mod keeps;

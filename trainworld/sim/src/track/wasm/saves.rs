@@ -127,6 +127,8 @@ impl TrackApi {
 
     /// Replace the network with a saved one. False if the bytes are not a save.
     pub fn load(&mut self, bytes: &[u8]) -> bool {
+        let _posting = crate::progress::during_load();
+        crate::progress::step("decoding the network");
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
         let (bytes, eras) = split_eras(bytes);
         match save::decode_at(bytes, level) {
@@ -167,12 +169,14 @@ impl TrackApi {
                 self.old_names = level <= save::OLD_BOUND_NAMES;
                 // (a station pinned two-way may now want its passing loop, T-3971: laid by the reload)
                 if level <= save::OLD_STATION_WAYS && self.w.net.pin_station_runs() {
+                    crate::progress::step("old single track pinned two-way");
                     self.w.reload_with(false, true);
                 }
                 // T-6111 / T-6146 / T-6150: drop old off-track pairs once after ports are derived; rail lines that ran
                 // before and break after (or broke on an unconverted Auto off-track jump) go to `mend_old_cycles` for crossovers.
                 let mut link_broken = vec![];
                 if self.w.net.conns_old {
+                    crate::progress::step("old off-track links");
                     let was_ok: Vec<u32> = self.rail_lines().filter(|&l| self.w.net.check_line(l).is_ok()).collect();
                     let auto_jumped: Vec<u32> = self
                         .rail_lines()
@@ -195,6 +199,7 @@ impl TrackApi {
                 if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() {
                     self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken);
                 }
+                crate::progress::step("line repairs");
                 let was = self.lines_before_repairs();
                 let mut changed = vec![];
                 reroute_against_ways(&mut self.w.net, &mut changed);
@@ -217,6 +222,7 @@ impl TrackApi {
                         self.w.reload();
                     }
                 }
+                crate::progress::step("trains and stops");
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again
                 self.run_factor.clear();
                 self.placed_turnbacks.clear();

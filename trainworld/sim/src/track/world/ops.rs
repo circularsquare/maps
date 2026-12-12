@@ -812,10 +812,9 @@ impl TrackWorld {
                 // where the split falls on the piece (its geometry does not change; lengths are derived later)
                 // (from the pieces as the vertices fit them: after an earlier op of the batch on this piece, such as a join
                 // or an earlier split in the same batch, the stored pieces are the old ones or empty)
+                // (and its length from that fit too: `edge_len` is the old one's until the batch is derived, T-6179)
                 let (len1, orig_len) = if anchors.is_empty() && !has_spread && !has_ease && !n.edge_pieces(edge).is_empty() {
                     (n.project(edge, nd.x, nd.y).0, n.edge_len[edge as usize])
-                } else if !n.edge_pieces(edge).is_empty() {
-                    (n.project_fitted(edge, nd.x, nd.y).0, n.edge_len[edge as usize])
                 } else {
                     let f = super::geom::with_ramps(n.edge_ramps(edge), || n.fit(&n.edge_vertices(edge)));
                     let nx = super::frame::near_x(nd.x, n.node_x[n.edge_a[edge as usize] as usize]);

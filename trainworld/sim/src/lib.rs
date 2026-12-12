@@ -4,6 +4,9 @@
 /// Milliseconds on the page's clock (`performance.now()` in wasm), for the laps the DEV timing reads.
 pub mod clock;
 
+/// T-6179: a load's inner steps, posted to the page while `TrackApi::load` runs.
+pub mod progress;
+
 /// The demand kernel and the demand workers' API. Behind the `demand` feature; the app's demand
 /// module enables it (`wasm:demand`), the clock worker's module leaves it out.
 #[cfg(feature = "demand")]

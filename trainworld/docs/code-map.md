@@ -11,6 +11,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `src/lib.rs`: crate root and features (`demand`, `diagram`)
 - `src/heap.rs`: wasm32 dlmalloc allocator
 - `src/clock.rs`: monotonic ms (native or wasm)
+- `src/progress.rs`: a load's inner steps, posted to the page's `twLoadStep` while `TrackApi::load` runs (a log natively)
 - `src/diagram.rs`: WASM multigrid carry solver for the diagram
 
 ### src/track/

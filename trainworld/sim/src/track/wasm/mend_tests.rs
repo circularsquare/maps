@@ -356,7 +356,7 @@ fn inflate(d: &[u8]) -> Vec<u8> {
 }
 
 /// A game save's level and network bytes (`checks/save_net.py`).
-fn save_net(path: &str) -> Option<(u32, Vec<u8>)> {
+pub(crate) fn save_net(path: &str) -> Option<(u32, Vec<u8>)> {
     let b = gunzip(&std::fs::read(path).ok()?);
     assert_eq!(&b[..4], b"TWG1");
     let n = u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize;
@@ -377,7 +377,7 @@ pub(crate) fn load_real(path: &str) -> Option<TrackApi> {
 }
 
 /// Every I1, I2 and I5 break of a loaded network, as text.
-fn load_breaks(a: &TrackApi) -> Vec<String> {
+pub(crate) fn load_breaks(a: &TrackApi) -> Vec<String> {
     let mut out: Vec<String> = a.invariant_lines().into_iter().flat_map(|l| a.w.net.line_breaks(l)).map(|b| format!("{} line {} node {}: {}", b.inv, b.line, b.node, b.detail)).collect();
     out.extend(super::polylines::polylines_tests::i5_breaks(a).1.into_iter().map(|g| format!("I5 {g}")));
     out

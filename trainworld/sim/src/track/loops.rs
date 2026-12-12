@@ -467,7 +467,8 @@ impl TrackWorld {
             let plans = loop_plans(&self.net, &stations);
             // (an edit's follow-ups can make lines of their own, twins/shares: the rates are kept of the lines there are)
             let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l)).map(|l| (l, self.net.line_tph[l as usize])).collect();
-            for p in &plans {
+            for (k, p) in plans.iter().enumerate() {
+                crate::progress::step_of("old passing loops", k, plans.len());
                 let ran: Vec<u32> = self.net.lines_on_edge(p.edge).iter().copied().filter(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
                 let (splits, parts, fresh) = self.loop_splits(p);
                 let inv = if splits.is_empty() {

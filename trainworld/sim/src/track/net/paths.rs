@@ -475,14 +475,6 @@ impl Network {
         None
     }
 
-    /// `project` onto edge `e` as its vertices fit it now, for an edit batch whose earlier ops changed the piece and have
-    /// not been derived (a join under a platform, then a split).
-    pub fn project_fitted(&self, e: u32, x: f64, y: f64) -> (f64, f64) {
-        let x = frame::near_x(x, self.node_x[self.edge_a[e as usize] as usize]);
-        let f = geom::with_ramps(self.edge_ramps(e), || self.fit(&self.edge_vertices(e)));
-        geom::project(&f.pieces, x, y)
-    }
-
     /// Chainage spans of edge `e` that lie on a ramp (the height changes along them), as the edge is fitted now.
     pub fn ramp_spans(&self, e: u32) -> Vec<(f64, f64)> {
         let f = geom::with_ramps(self.edge_ramps(e), || self.fit(&self.edge_vertices(e)));

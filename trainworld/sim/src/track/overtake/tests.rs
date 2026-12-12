@@ -45,15 +45,8 @@ pub(crate) fn set_passing(w: &mut TrackWorld, nodes: &[u32], on: bool) {
 
 /// The ops laying passing tracks at `nodes`, each station's on the track the ones before leave.
 pub(crate) fn passing_on(w: &mut TrackWorld, nodes: &[u32]) -> Vec<Op> {
-    let (mut ops, mut invs) = (vec![], vec![]);
-    for &x in nodes {
-        let (o, _) = w.passing_ops(x, true).unwrap();
-        invs.push(w.apply_and_derive(Op::Batch(o.clone())).unwrap().0);
-        ops.extend(o);
-    }
-    for inv in invs.into_iter().rev() {
-        w.apply_and_derive(inv).unwrap();
-    }
+    let (ops, took) = w.passing_batch(nodes);
+    assert_eq!(took.iter().map(|x| x.0).collect::<Vec<_>>(), nodes, "every station takes passing tracks");
     ops
 }
 

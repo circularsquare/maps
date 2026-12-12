@@ -25,6 +25,9 @@ impl TrackWorld {
     }
 
     pub(crate) fn reload_with(&mut self, merge: bool, load: bool) {
+        // (posted only inside a load, its later reloads included: `progress` is off at any other time)
+        use crate::progress::step;
+        step("deriving the network");
         // (everything is worked out below)
         self.owed = None;
         self.owed_done = None;
@@ -79,6 +82,7 @@ impl TrackWorld {
         }
         if fill_ops { self.net.touch_all(); let t = self.net.take_touch(); self.net.derive(&t); }
         if merge {
+            step("merging old stations into anchors");
             self.merge_old_stations();
         }
         if load {
@@ -87,6 +91,7 @@ impl TrackWorld {
             // T-3972: and one saved with passing tracks gets them as real track
             self.lay_old_passing();
         }
+        step("settling lines");
         if self.settle_lines() {
             self.net.touch_all();
             let t = self.net.take_touch();
@@ -97,8 +102,10 @@ impl TrackWorld {
             self.net.init_legacy_spreads();
         }
         if self.net.ends_state != super::net::EndsState::PushFree {
+            step("track ends");
             self.ends_push_free();
         }
+        step("service");
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
         self.pace_in.clear();
@@ -113,6 +120,7 @@ impl TrackWorld {
             self.settle_train_counts(!self.net.rates_from_save);
         }
         self.weekend_as_saved = false;
+        step("departures and timetables");
         // T-1925: a network without phases (an older save, a new world) has every line placed once,
         // in id order; a reload for new water keeps them
         if !self.net.phases_placed {

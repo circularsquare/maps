@@ -1,0 +1,100 @@
+//! T-6179: a game load is one synchronous call into the track model, so a slow load and a stuck one look the same from
+//! the page. While `TrackApi::load` runs (`during_load`), its inner steps are posted to the page's global `twLoadStep`
+//! (the clock worker's `loadStep`, which counts as alive for the loading watchdog and names the step if it fails);
+//! natively they go to a log a test reads. Off at any other time, so an edit's reload never posts.
+
+use std::cell::RefCell;
+
+/// The last step posted, and when (ms).
+struct Last {
+    name: String,
+    at: f64,
+}
+
+thread_local! {
+    static ON: RefCell<Option<Last>> = const { RefCell::new(None) };
+}
+
+/// Posting on while it lives; dropped on every way out of the load, a panic's included.
+pub struct Guard {
+    outer: bool,
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        if !self.outer {
+            ON.with(|s| *s.borrow_mut() = None);
+        }
+    }
+}
+
+/// Steps post until the guard is dropped (a load inside a load leaves it on).
+pub fn during_load() -> Guard {
+    let outer = ON.with(|s| s.borrow().is_some());
+    if !outer {
+        ON.with(|s| *s.borrow_mut() = Some(Last { name: String::new(), at: f64::NEG_INFINITY }));
+        #[cfg(not(target_arch = "wasm32"))]
+        LOG.with(|l| l.borrow_mut().clear());
+    }
+    Guard { outer }
+}
+
+/// The load has reached step `name`.
+pub fn step(name: &str) {
+    post(name, None);
+}
+
+/// Step `name`, `k` of `n` done.
+pub fn step_of(name: &str, k: usize, n: usize) {
+    post(name, Some((k, n)));
+}
+
+/// A step with a new name posts at once; the same one at most once a second (a counted loop's).
+fn post(name: &str, count: Option<(usize, usize)>) {
+    let now = crate::clock::now_ms();
+    let go = ON.with(|s| {
+        let mut s = s.borrow_mut();
+        let Some(last) = s.as_mut() else { return false };
+        if last.name == name && now - last.at < 1000.0 {
+            return false;
+        }
+        last.name = name.to_string();
+        last.at = now;
+        true
+    });
+    if go {
+        emit(&count.map_or_else(|| name.to_string(), |(k, n)| format!("{name} {k} of {n}")), now);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod js {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        // (`catch`: a page or Node check with no such global loads as before)
+        #[wasm_bindgen(catch, js_name = twLoadStep)]
+        pub fn load_step(step: &str) -> Result<(), JsValue>;
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn emit(text: &str, _at: f64) {
+    let _ = js::load_step(text);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+thread_local! {
+    static LOG: RefCell<Vec<(String, f64)>> = const { RefCell::new(Vec::new()) };
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn emit(text: &str, at: f64) {
+    LOG.with(|l| l.borrow_mut().push((text.to_string(), at)));
+}
+
+/// The steps the last load on this thread posted, each with when (ms on `clock::now_ms`).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn take_log() -> Vec<(String, f64)> {
+    LOG.with(|l| std::mem::take(&mut *l.borrow_mut()))
+}

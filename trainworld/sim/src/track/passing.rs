@@ -339,18 +339,7 @@ impl TrackWorld {
             if !net.node_ok(n) || !net.is_station(n) || !net.by_track(n) {
                 continue;
             }
-            let pieces: Vec<u32> = match net.anchor_of(n) {
-                Some((e, _)) => vec![e],
-                None => net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).collect(),
-            };
-            let mut lines: Vec<u32> = vec![];
-            for &e in &pieces {
-                if net.edge_ok(e) {
-                    lines.extend(net.lines_on_edge(e).iter().copied().filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l)));
-                }
-            }
-            lines.sort_unstable();
-            lines.dedup();
+            let lines = rail_lines_at(net, n);
             if lines.is_empty() {
                 continue;
             }
@@ -422,40 +411,68 @@ impl TrackWorld {
     }
 
     /// T-3972 (07-saves 9): every station saved with passing tracks (the `PASSING` bit) gets them as real track, free,
-    /// before the service is worked out, each through an edit's follow-ups (`apply_rerouted`), and the bit goes; where
-    /// they can't be laid (single track, where the bit did nothing, a station across pieces, no room) or a line that
-    /// ran would not, only the bit goes. Every line keeps the rates it was loaded with. How many stations took them.
+    /// before the service is worked out, and the bit goes; where they can't be laid (single track, where the bit did
+    /// nothing, a station across pieces, no room) or a line that ran would not, only the bit goes. Every line keeps the
+    /// rates it was loaded with. How many stations took them.
+    /// T-6179: the whole save's passing tracks are one edit (`passing_batch`), so its follow-ups and the check of every
+    /// line that ran are paid once, not per station (687 stations took 4 minutes one by one). Where that edit breaks a
+    /// line, the stations on the broken lines are left out of a second one and laid one by one after it.
     pub fn lay_old_passing(&mut self) -> usize {
         let stations: Vec<u32> = (0..self.net.node_count() as u32).filter(|&n| self.net.node_ok(n) && self.net.station_upgrades(n) & upgrades::PASSING != 0).collect();
         if stations.is_empty() {
             return 0;
         }
-        for &n in &stations {
-            if let Some(mut d) = self.net.station_data(n) {
-                d.upgrades &= !upgrades::PASSING;
-                let _ = self.apply_and_derive(Op::Station { node: n, data: Some(d) });
+        crate::progress::step("passing tracks: clearing old bits");
+        let bits_off = |w: &mut TrackWorld, ns: &[u32]| {
+            let ops: Vec<Op> = ns
+                .iter()
+                .filter_map(|&n| {
+                    let mut d = w.net.station_data(n)?;
+                    d.upgrades &= !upgrades::PASSING;
+                    Some(Op::Station { node: n, data: Some(d) })
+                })
+                .collect();
+            w.apply_and_derive(Op::Batch(ops)).is_ok()
+        };
+        // (a station whose data no longer passes on its own keeps its bit, as before)
+        if !bits_off(self, &stations) {
+            for &n in &stations {
+                bits_off(self, &[n]);
             }
         }
         let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l)).map(|l| (l, self.net.line_tph[l as usize])).collect();
-        let mut laid = 0;
-        for n in stations {
-            let ran: Vec<u32> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
-            let Ok((ops, fresh)) = self.passing_ops(n, true) else { continue };
-            match self.apply_rerouted(Op::Batch(ops), true) {
-                Ok((inv, _, _)) if ran.iter().all(|&l| self.net.check_line(l).is_ok()) => {
-                    let _ = inv;
-                    laid += 1;
-                }
-                Ok((inv, _, _)) => {
-                    let _ = self.apply_rerouted(inv, false);
-                    fresh.0.iter().for_each(|&x| self.net.release_node(x));
-                    fresh.1.iter().for_each(|&x| self.net.release_edge(x));
-                }
-                Err(_) => {
-                    fresh.0.iter().for_each(|&x| self.net.release_node(x));
-                    fresh.1.iter().for_each(|&x| self.net.release_edge(x));
+        let ran: Vec<u32> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
+        // one edit of every station's passing tracks: Ok with the stations it took, or (undone) Err with those and the
+        // stations on the lines it broke, all of them where it was refused or none stands on one
+        let batch = |w: &mut TrackWorld, ns: &[u32]| -> Result<Vec<u32>, (Vec<u32>, Vec<u32>)> {
+            let (ops, took) = w.passing_batch(ns);
+            if took.is_empty() {
+                return Ok(vec![]);
+            }
+            crate::progress::step(&format!("passing tracks: one edit for {} stations", took.len()));
+            let all: Vec<u32> = took.iter().map(|x| x.0).collect();
+            let Ok((inv, _, _)) = w.apply_rerouted(Op::Batch(ops), true) else { return Err((all.clone(), all)) };
+            let broken: Vec<u32> = ran.iter().copied().filter(|&l| w.net.check_line(l).is_err()).collect();
+            if broken.is_empty() {
+                return Ok(all);
+            }
+            let _ = w.apply_rerouted(inv, false);
+            let on: Vec<u32> = took.iter().filter(|x| x.1.iter().any(|l| broken.contains(l))).map(|x| x.0).collect();
+            Err((all.clone(), if on.is_empty() { all } else { on }))
+        };
+        let (mut laid, suspects) = match batch(self, &stations) {
+            Ok(took) => (took.len(), vec![]),
+            Err((took, suspects)) => {
+                let rest: Vec<u32> = took.iter().copied().filter(|n| !suspects.contains(n)).collect();
+                match batch(self, &rest) {
+                    Ok(laid) => (laid.len(), suspects),
+                    Err(_) => (0, took),
                 }
             }
+        };
+        for (k, &n) in suspects.iter().enumerate() {
+            crate::progress::step_of("passing tracks one at a time", k, suspects.len());
+            laid += usize::from(self.lay_one_passing(n, &ran));
         }
         for (l, r) in rates {
             if self.net.line_ok(l) {
@@ -464,4 +481,60 @@ impl TrackWorld {
         }
         laid
     }
+
+    /// T-6179: the ops laying passing tracks at each of `stations` in id order (`passing_ops`, free), each on the
+    /// network the ones before it leave, and the stations taken with the rail lines on their pieces before the cut;
+    /// a station refused is left out. The network is left as it was: each station's ops are applied to read the next
+    /// one's (its cuts' new ids would otherwise be handed out again), then all undone, so one edit can lay them all and
+    /// claim the same ids back.
+    pub(crate) fn passing_batch(&mut self, stations: &[u32]) -> (Vec<Op>, Vec<(u32, Vec<u32>)>) {
+        let (mut ops, mut took, mut invs) = (vec![], vec![], vec![]);
+        for (k, &n) in stations.iter().enumerate() {
+            crate::progress::step_of("passing tracks", k, stations.len());
+            let lines = rail_lines_at(&self.net, n);
+            let Ok((o, fresh)) = self.passing_ops(n, true) else { continue };
+            match self.apply_and_derive(Op::Batch(o.clone())) {
+                Ok((inv, _, _)) => {
+                    invs.push(inv);
+                    ops.push(Op::Batch(o));
+                    took.push((n, lines));
+                }
+                Err(_) => {
+                    fresh.0.iter().for_each(|&x| self.net.release_node(x));
+                    fresh.1.iter().for_each(|&x| self.net.release_edge(x));
+                }
+            }
+        }
+        for inv in invs.into_iter().rev() {
+            let _ = self.apply_and_derive(inv);
+        }
+        (ops, took)
+    }
+
+    /// Station `n`'s passing tracks as an edit of their own, kept where every line of `ran` still runs.
+    fn lay_one_passing(&mut self, n: u32, ran: &[u32]) -> bool {
+        let Ok((ops, fresh)) = self.passing_ops(n, true) else { return false };
+        match self.apply_rerouted(Op::Batch(ops), true) {
+            Ok(_) if ran.iter().all(|&l| self.net.check_line(l).is_ok()) => return true,
+            Ok((inv, _, _)) => {
+                let _ = self.apply_rerouted(inv, false);
+            }
+            Err(_) => {}
+        }
+        fresh.0.iter().for_each(|&x| self.net.release_node(x));
+        fresh.1.iter().for_each(|&x| self.net.release_edge(x));
+        false
+    }
+}
+
+/// The rail lines on the pieces station `n` stands on: its anchor's piece, or a node station's pieces.
+fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
+    let pieces: Vec<u32> = match net.anchor_of(n) {
+        Some((e, _)) => vec![e],
+        None => net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).collect(),
+    };
+    let mut lines: Vec<u32> = pieces.iter().filter(|&&e| net.edge_ok(e)).flat_map(|&e| net.lines_on_edge(e).iter().copied()).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l)).collect();
+    lines.sort_unstable();
+    lines.dedup();
+    lines
 }
