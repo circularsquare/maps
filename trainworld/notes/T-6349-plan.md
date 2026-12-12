@@ -15,18 +15,24 @@ nothing was run. No save is coming (her 12-12: "figure it out from the code"), s
    walk stops there.
 5. **Construct all and disabled pieces (quote vs charge):** taken, then settled by her 12-12 in two steps: "we should
    just have the platform turned disabled as well", then "literally just disable the platform if we construct all, or
-   when we disable the track just disable the platform too". So it is stored: the disabled flag, nothing derived.
+   when we disable the track just disable the platform too", then "we dont need enabling a track to enable the
+   platform ... one way gate".
    - **Disable** in the blueprint panel, on track, also disables every station whose platform sits on that track,
-     and the rest of the track under those platforms. **Enable** on track does the same back, so an Enable is never
-     undone by the next Construct all.
-   - **Construct all** first disables, in the same edit, any station whose platform sits on disabled track (a station
-     placed later across a disabled piece, or an older save), with the rest of the track under it, then builds.
-   - Why the rest of the track goes with the station: a disabled station is still checked (`check_station` has no
-     built or disabled filter, stations.rs:1033; validate.rs:291), so building enabled track against disabled blueprint
-     track under its platform would stop the walk with `Built` and refuse Construct all again.
-   - The Construct all quote reads the stored flags (`Network::blueprint_cost_items` skips disabled pieces and stations),
-     so it matches the charge with no change. The one exception is the leftover case just above, and only until that
-     first Construct all (limits).
+     and the rest of the track under those platforms (stored). **Enable** enables only what she picked.
+   - So a platform can be mixed: she enables one piece under a still-disabled platform (or places a station later
+     across disabled track, or loads an older save). Construct all then has three choices for the enabled piece:
+     disable it again (undoes her Enable), build it (built track meets the disabled blueprint track under the platform;
+     a disabled station is still checked, `check_station` has no built or disabled filter, stations.rs:1033,
+     validate.rs:291, so Construct all is refused), or build the disabled rest with it (undoes her Disable, and charges
+     for track the quote leaves out). None works. **The simplest that never undoes a click and never refuses: Construct
+     all leaves that enabled track out**, flag unchanged, still enabled blueprint, and builds everything else. Building
+     it later works once the rest of that platform's track is enabled too (or through Construct on it, which builds the
+     rest under the platform by the first rule).
+   - **The station** of such a platform: Construct all disables it first, in the same edit (her "disable the platform if
+     we construct all"). It is not built, so no built station sits on blueprint track.
+   - **The quote** must leave the same track out, or it would show more than the charge. So the left-out set is one
+     function, `Network::held_off`, read where "disabled" is read for Construct all: `blueprint_edges`,
+     `blueprint_stations` and `blueprint_cost_items`. It walks only beside disabled pieces; none when nothing is disabled.
 6. **Single-piece Construct button shows one piece's price:** left as is and named under limits. That price is already
    only the piece's own (it leaves out the junctions it completes, which `construct_cost` adds), and the message after
    the click gives the real charge. A true quote needs a new wasm query and app plumbing; follow-up only if she wants it.
@@ -58,7 +64,8 @@ Every Construct builds its ops in `construct_ops_with_plan` (links.rs:279), so o
 - **Blueprint panel, one piece** (app/src/ui/Blueprint.tsx:222, `construct` with one edge): constructing one piece of a
   blueprint platform that spans a joint is refused the same way.
 - **Construct all** (links.rs:271): only where one piece under a platform is disabled and the other is not. Her call:
-  that platform's station and track are disabled (stored), by Disable and, for leftovers, by Construct all itself.
+  Disable takes the platform's station and track with it; where a platform is still mixed, Construct all skips its
+  enabled track and disables its station (finding 5).
 - **Station panel Construct** (app/src/ui/inspector/StationInspector.tsx:277): builds the station only, no track: not hit.
 - **Move groups** (`move_plan_construct_ops`, wasm/move_plan.rs:313) build their own set: not changed here (gap).
 
@@ -75,9 +82,9 @@ Every Construct builds its ops in `construct_ops_with_plan` (links.rs:279), so o
     Construct already builds whole pieces (a terminus mid-piece builds the track past it today). Possible later refinement.
 
 ## Changes
-- **`platform_closure(seed) -> (pieces, anchors)`**, one function for all three uses below. Its three callers are all
-  in wasm/links.rs, so a private `TrackApi` fn there is enough; if the t6349 worker already put it on `Network` in
-  net/stations.rs, leave it there. Worklist seeded with the pieces of `seed` not wholly built (`!built` or any planned
+- **net/stations.rs `Network::platform_closure(seed) -> (pieces, anchors)`**, one function for every use below. It
+  lives on `Network` beside `platforms_on` because compile.rs and net/costs.rs read it through `held_off`; if the
+  t6349 worker put it in wasm/links.rs, it moves. Worklist seeded with the pieces of `seed` not wholly built (`!built` or any planned
   track). A piece is looked at only where one of its end nodes meets a live piece outside the set that is not wholly
   built (any number of ports). For such a piece, every anchor from `platforms_on(piece, 1.0)` joins `anchors` and adds
   all its platform's pieces: its anchor piece (`anchor_of`) and every hop piece of its `platform_walk`. Each piece added
@@ -86,16 +93,19 @@ Every Construct builds its ops in `construct_ops_with_plan` (links.rs:279), so o
   through `platform_closure` before the move-plan roots and the edge ops read it (the `edges.contains` test at the
   T-4085 line must see the grown set). Construct all's set already holds every enabled blueprint piece; it never adds
   disabled ones.
-- **wasm/links.rs `set_blueprint_off`** (the blueprint panel's Disable and Enable): the picked edges go through
-  `platform_closure`; every blueprint piece and blueprint station it returns gets the same `off` value as the pick, in
-  the same one undoable edit. Stations picked on their own are unchanged (a station alone disabled leaves its track as
-  it was, which never trips the walk).
-- **wasm/links.rs `construct_all_ops`**: `platform_closure` seeded with the disabled blueprint pieces (`edge_off`);
-  an `Op::Edge` / `Op::Station` setting `off` for each enabled blueprint piece and station it returns goes first in the
-  batch, and those pieces and stations leave the edge and station lists. With nothing disabled, or every platform
-  already whole (the Disable rule above), it adds nothing and walks nothing.
-- `Network::blueprint_edges`, `blueprint_stations` (compile.rs) and `Network::blueprint_cost_items` (net/costs.rs)
-  unchanged: they read the stored flag.
+- **wasm/links.rs `set_blueprint_off`** (the blueprint panel's Disable and Enable): on Disable only, the picked edges
+  go through `platform_closure`, and every blueprint piece and blueprint station it returns is disabled too, in the
+  same one undoable edit. Enable is unchanged: only what she picked. Stations picked on their own are unchanged (a
+  station alone disabled leaves its track as it was, which never trips the walk).
+- **net/stations.rs `Network::held_off() -> (pieces, stations)`**: `platform_closure` seeded with the disabled
+  blueprint pieces (`edge_off`); its enabled blueprint pieces and its enabled blueprint stations. Empty, with no
+  walks, when nothing is disabled.
+- **compile.rs `Network::blueprint_edges`, `Network::blueprint_stations`**: a piece or station in `held_off()` is
+  left out, as a disabled one is. These are Construct all's set (links.rs:273).
+- **net/costs.rs `Network::blueprint_cost_items`**: the same for its piece rows and station rows; its junction and
+  crossing rows treat a held piece as they treat a disabled one. So the quote equals the charge.
+- **wasm/links.rs `construct_all_ops`**: an `Op::Station` disabling each station in `held_off()` goes first in the
+  batch (her "disable the platform if we construct all"). Held track keeps its flag: never disabled again.
 - `construct_line`, `line_parts`, `construct_cost` unchanged: the line quote and the panel's "crossovers only" read
   (`line_plan_info`, wasm/lines.rs:834) go through `construct_ops`, so they price the grown set.
 - **wasm/tests/blueprint_tests.rs**: one test, `t6349_construct_line_builds_the_track_under_its_end_platform` (below).
@@ -103,18 +113,22 @@ Every Construct builds its ops in `construct_ops_with_plan` (links.rs:279), so o
   t6342 took it, both have the file dirty), in her wording: "When you construct track that a platform sits on, the game
   also constructs the rest of the track under that platform, up to the next joint." Code `platform_closure`,
   `wasm/links.rs` `construct_ops_with_plan`; check the new test. Then a second new row, plain words (draft for her):
-  "Disabling track also disables any station whose platform sits on it, and the rest of the track under that platform;
-  enabling it does the same back. Construct all disables such a station first." Code `wasm/links.rs`
-  `set_blueprint_off`, `construct_all_ops`; check the new test's last steps. R41, R42 and R56 need no rewording (R56
+  "Disabling track also disables any station whose platform sits on it, and the rest of the track under that
+  platform. Construct all skips enabled track under a platform that also sits on disabled track, and disables that
+  platform's station." Code `wasm/links.rs` `set_blueprint_off`, `construct_all_ops`; `net/stations.rs` `held_off`;
+  `compile.rs` `blueprint_edges`, `blueprint_stations`; `net/costs.rs` `blueprint_cost_items`; check the new test's
+  last steps. R41, R42 and R56 need no rewording (R56
   already says platforms must be built for a line to run).
 
 ## What this changes in the t6349 worker's run
 - Its main part stands: `platform_closure` and `construct_ops_with_plan` growing the set, the first rule row, and the
   test's line, single-piece and cash cases.
-- `held_off` (from the plan's previous revision) and any edits to compile.rs `blueprint_edges`/`blueprint_stations` or net/costs.rs `blueprint_cost_items`
-  are dropped (back to master) if it made them.
-- New: `platform_closure` also returns the anchors it found; `set_blueprint_off` and `construct_all_ops` call it; the
-  second rule row; the test's last steps below.
+- If it followed the "disable at Construct all" revision: Construct all must no longer disable track (only
+  stations), and Enable must not spread. If it followed the revision before that, its `held_off` and the compile.rs
+  and costs.rs reads come back, with `held_off` now holding stations too.
+- New either way: `platform_closure` on `Network` (net/stations.rs) returning the anchors it found; Disable in
+  `set_blueprint_off` calls it; `construct_all_ops` disables the held stations; the second rule row; the test's last
+  steps below.
 
 ## Deletes
 None.
@@ -125,8 +139,8 @@ None.
   lanes_tests.rs:1037 also calls `construct_cost` (test only).
 - `construct_all_ops`: links.rs:415 `construct_all`; money.rs:557 `blueprint_cost_items` (the Construct all quote; its
   rows come from `Network::blueprint_cost_items`, net/costs.rs:10, which skips disabled pieces and stations).
-- The disabled flag (one owner: `EdgeData.off` / `StationData.off`, written only by `set_blueprint_off` and now
-  `construct_all_ops`): read by `blueprint_edges`/`blueprint_stations` (compile.rs:278/:284), `blueprint_cost_items`
+- The disabled flag (one owner: `EdgeData.off` / `StationData.off`, written only by `set_blueprint_off` and now, for
+  stations, `construct_all_ops`): read by `blueprint_edges`/`blueprint_stations` (compile.rs:278/:284), `blueprint_cost_items`
   (costs.rs:21, :51, :56, :63), `off_edges`/`off_stations` (links.rs:404/:408, for clockGround.ts:489 and
   stateRowsParts.ts:364/:438, what the map draws as disabled and the Disabled count).
 - `set_blueprint_off` (links.rs:422): clockEdits.ts:318 (`blueprintOff`); blueprint_tests.rs:136-179 (its test: the
@@ -151,13 +165,16 @@ None.
   one, and it uses the same loop over the pieces meeting a node.
 - Last steps, for the second row:
   - On a fresh copy, disable the piece past the joint (`set_blueprint_off`). `off_stations` is now Av E and
-    `off_edges` holds both pieces under its platform. Enable that piece again: both pieces and Av E are enabled. Undo
-    the Enable.
+    `off_edges` holds both pieces under its platform.
+  - Enable Av E's own piece only: it alone is enabled (`off_edges` is the piece past the joint, `off_stations` still
+    Av E).
   - Then the Construct all quote (`blueprint_cost_items`) totals the same as the charge, and `construct_all` succeeds:
-    W 2nd St and its track are built; Av E and the two pieces under it stay disabled blueprint.
+    W 2nd St and its track are built; Av E's own piece stays enabled blueprint, unbuilt; the piece past the joint and
+    Av E stay disabled.
   - The leftover case, by the player's path: on a fresh copy, disable the piece past the joint before Av E is placed,
-    then place Av E across the joint. `construct_all` succeeds and leaves Av E and both pieces disabled (`off_stations`
-    is Av E). On master both cases are refused with `PlatformRoom:Built`.
+    then place Av E across the joint. The quote equals the charge, `construct_all` succeeds, Av E is now disabled
+    (`off_stations` is Av E) and its own piece is enabled and unbuilt. On master both Construct all cases are refused
+    with `PlatformRoom:Built`.
 - Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test` (not `--full`: no route or capacity moves),
   `node trainworld/checks/gates.mjs --change fix`. No WASM build, no game run, no benchmarks.
 
@@ -167,35 +184,39 @@ piece is built whole, up to its next joint, as Construct already does for a piec
 one blueprint piece from the blueprint panel also builds the rest of the track under a platform on it; its button still
 shows the one piece's price, and the message after the click gives the full charge. Disabling track in the
 blueprint panel also disables any station whose platform sits on it, with the rest of the track under that platform,
-drawn disabled on the map and counted with the disabled pieces; Enable brings them back together. Construct all is no
-longer refused where a platform sits partly on disabled track: it disables that station and the rest of its track
-first, then builds the rest. No new text. Changelog: one `--fix` item in the track
+drawn disabled on the map and counted with the disabled pieces; Enable brings back only what she picks. Construct
+all is no longer refused where a platform sits partly on disabled track: it skips the enabled track under that
+platform (left enabled, in the blueprint, priced out of the Construct all total) and disables its station, then
+builds the rest. No new text. Changelog: one `--fix` item in the track
 area ("Construct on a line whose end platform runs onto track past the line no longer refuses"), `--note "fixes unreleased
 T-5722 (beta only; the Built stop came in 02bb4e936, its message in T-6067)"` so the batch pass can hide it.
 
 ## Edit time and derived state
 - Edit time ok. Walks only for pieces not wholly built at the edge of the Construct set (a line: its two ends and
-  branch points), each one bounded `platforms_on` search. Disable and Enable walk only beside the picked pieces.
-  Construct all adds one pass over the pieces for the disabled ones (as `blueprint_edges` already makes) and walks
-  only beside disabled pieces; none when nothing is disabled. The quote adds nothing. No cache skipped.
-- Derived state: none. The disabled flag is stored, as now; Disable and Construct all keep a platform's pieces and
-  station in one state.
+  branch points), each one bounded `platforms_on` search. Disable walks only beside the picked pieces. Construct all
+  and its quote add `held_off`: one pass over the pieces for the disabled ones (as `blueprint_edges` already makes)
+  and walks only beside disabled pieces; none when nothing is disabled. No cache skipped.
+- Derived state: what Construct all skips (`held_off`) is worked out from the stored disabled flags on each read, in
+  one function read by its three readers; nothing to keep in sync. Storing it instead would mean disabling her
+  enabled track (undoing her click).
 
 ## Production files
-- `trainworld/sim/src/track/wasm/links.rs#platform_closure#construct_ops_with_plan#set_blueprint_off#construct_all_ops`
-  (or `trainworld/sim/src/track/net/stations.rs#platform_closure` if the worker already put it there)
+- `trainworld/sim/src/track/net/stations.rs#platform_closure#held_off`
+- `trainworld/sim/src/track/wasm/links.rs#construct_ops_with_plan#set_blueprint_off#construct_all_ops`
+- `trainworld/sim/src/track/compile.rs#blueprint_edges#blueprint_stations`
+- `trainworld/sim/src/track/net/costs.rs#blueprint_cost_items`
 - `trainworld/sim/src/track/wasm/tests/blueprint_tests.rs#t6349_construct_line_builds_the_track_under_its_end_platform`
 - `trainworld/docs/track-rules.md`
-- Overlap: tw/t5900 changes net/stations.rs (only if the closure lives there: merge risk small); t6332 and t6342 have
+- Overlap: tw/t5900 changes net/stations.rs (new functions only here: merge risk small); t6332 and t6342 have
   track-rules.md dirty (row numbers only).
 
 ## Estimate and builder
-About 80 min in all, Neon (track work) or Astra; about 90 lines. For the t6349 worker already running, the Disable and
-Construct all part adds about 25 min. Similar: T-6276's fix (+91/-58, one sim rule and a test).
+About 90 min in all, Neon (track work) or Astra; about 110 lines. For the t6349 worker already running, the Disable and
+Construct all part adds about 35 min. Similar: T-6276's fix (+91/-58, one sim rule and a test).
 
 VERDICT: simplest
 edit time ok (edge-of-set pieces only; Disable walks beside the pick; Construct all walks only beside disabled pieces)
-derived state: none (the disabled flag is stored; Disable and Construct all keep a platform's pieces and station in one state)
-visible: Line 1 constructs; the bill includes the whole blueprint piece past the platform's joint; disabling track under a platform disables its station and the rest of its track; Construct all disables such a platform first instead of refusing
-limits: Construct builds whole pieces, so a long piece past the platform is built whole (the cut-at-platform refinement is later, if she wants it); move-group Construct not covered; the blueprint panel's one-piece button shows that piece's price only; for a leftover mixed platform (placed later or an older save) the Construct all quote includes its enabled track until that Construct all disables it
+derived state: `held_off`, worked out from the stored disabled flags on each read, one function for its three readers; nothing kept in sync
+visible: Line 1 constructs; the bill includes the whole blueprint piece past the platform's joint; disabling track under a platform disables its station and the rest of its track (Enable is one way); Construct all skips enabled track under a half-disabled platform and disables its station instead of refusing
+limits: Construct builds whole pieces, so a long piece past the platform is built whole (the cut-at-platform refinement is later, if she wants it); move-group Construct not covered; the blueprint panel's one-piece button shows that piece's price only; track Construct all skips gets no message of its own (it stays enabled blueprint, outside the Construct all total)
 gaps: a refused trial still quotes trains only (`construct_cost` gives 0), for any other refusal reason; follow-up only if judged worth it
