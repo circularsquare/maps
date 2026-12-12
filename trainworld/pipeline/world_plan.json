@@ -11490,7 +11490,7 @@
    "order": 114,
    "id": "lim",
    "name": "Lima",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -11535,27 +11535,38 @@
       "86281439B11462215509346",
       "86281439B90649514172231"
      ]
-    }
+    },
+    "rebuilt_for": "T-4687"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-054110",
+    "built": "2026-12-12T06:17:14",
+    "shipped": "2026-12-12T07:07:18",
+    "claim": "20261212-054110",
     "steps": {
-     "build": 76.3,
-     "stations": 1.6,
-     "places": 4.8,
-     "routes": 141.6,
-     "merge": 1.5,
-     "nocar": 3.4,
-     "everyday": 1.7
+     "build": 85.8,
+     "stations": 3.2,
+     "places": 3.8,
+     "routes": 101.6,
+     "merge": 1.6,
+     "everyday": 1.5
     },
-    "built": "2026-11-07T00:57:31",
+    "built_sha": {
+     "json_sha256": "126ad9c271c91c862a1056f406dce9e4338a30e06d9e33ceae04634958693280",
+     "bin_sha256": "bb9e2bf7b3f437acda3f4bdc45a32d3b7952fb2fc1c9549ce2c8625dc38c9a37"
+    },
+    "built_on": "e4fc10293c343833",
+    "gated": "2026-12-12T06:22:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5076.96044921875"
+      "top_school_cell_pupils 5401.3974609375",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:28:00",
-    "shipped": "2026-11-07T05:45:23"
+    "gate_sha": {
+     "json_sha256": "3e8c88b21ce846825b279e1c0e275fe708065cc3212ca3303725bfb631906207",
+     "bin_sha256": "e2edb3acf12b5951faa79a566ffbe0d8d605e022835321a72a584296aa5a9064"
+    }
    }
   },
   {
@@ -42594,7 +42605,7 @@
    "order": 502,
    "id": "are",
    "name": "Arequipa",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -42640,27 +42651,37 @@
       "86281439B92685441035465",
       "86281439B8928059178056"
      ]
-    }
+    },
+    "rebuilt_for": "T-4687"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-054110",
+    "built": "2026-12-12T06:15:47",
+    "shipped": "2026-12-12T07:07:18",
+    "claim": "20261212-054110",
     "steps": {
-     "build": 51.0,
-     "stations": 1.3,
-     "places": 2.9,
-     "routes": 64.2,
-     "merge": 1.6,
-     "nocar": 2.1,
-     "everyday": 1.6
+     "build": 60.3,
+     "stations": 2.3,
+     "places": 2.7,
+     "routes": 42.8,
+     "merge": 1.2,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:55:43",
+    "built_sha": {
+     "json_sha256": "994b8e8eb5f4630fca5ceae889674201af9b0e8339eb9ff0825dc4d91bc528f8",
+     "bin_sha256": "53ab0f9b3fddd57f394f771daaf75852c69d3add6797d1edc586c6269ce9f4c3"
+    },
+    "built_on": "b8e087d671c86862",
+    "gated": "2026-12-12T06:22:58",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.3517402802139367"
+      "pop_vs_fua_other 1.672097389880359"
      ]
     },
-    "gated": "2026-11-07T02:28:01",
-    "shipped": "2026-11-07T05:45:36"
+    "gate_sha": {
+     "json_sha256": "aff456b08a5348c6b46e9d32af85713919cae5747ca444ef217d706a5e05a666",
+     "bin_sha256": "28d15e00fa9195bd63f6eccde5b29b36cbedf8a8fc93cd4a66dfa15ebd06f47d"
+    }
    }
   },
   {
@@ -326227,7 +326248,7 @@
    "id": "hma",
    "name": "Huamanga",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -326280,30 +326301,39 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Huamanga stays as shipped; the Peru replan works round it"
-    }
+    },
+    "rebuilt_for": "T-4687"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-054110",
+    "built": "2026-12-12T06:17:30",
+    "shipped": "2026-12-12T07:07:23",
+    "claim": "20261212-054110",
     "steps": {
-     "build": 55.8,
-     "stations": 1.4,
-     "places": 4.6,
-     "routes": 69.7,
-     "merge": 4.2,
-     "nocar": 10.4,
-     "everyday": 7.5
+     "build": 52.4,
+     "stations": 3.0,
+     "places": 5.3,
+     "routes": 45.0,
+     "merge": 1.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-07T01:08:05",
+    "built_sha": {
+     "json_sha256": "294e067a850193c52f07c6d199c02950a2609d85dee7de7687d88c07c4ffd76c",
+     "bin_sha256": "39d500f5333650465a678512636bef889a81bb5033cf5212211a4ca262b3387d"
+    },
+    "built_on": "b8a48f0950602a00",
+    "gated": "2026-12-12T06:22:58",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.24584067501009266",
+      "top_zone_jobs_share 0.2524548149767053",
       "drive_factor_median 2.718281828459045",
-      "fleet_range 2"
+      "fleet_range 3"
      ]
     },
-    "parked": "2026-11-07T01:27:56",
-    "gated": "2026-11-07T02:41:27",
-    "shipped": "2026-11-07T05:46:40"
+    "gate_sha": {
+     "json_sha256": "fb1647ba5fa35a2acf9630ed0a40db4988d89d252ff68a2d8fdf103a6c6b43c1",
+     "bin_sha256": "504c1e9ee3752ff211cd3bb2391a8d9918db143e79ed4cf7ad6c75a9f4783d51"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-2695: one town's centre holds the jobs of a rural or small zone (Trelew, Rio Gallegos, Punta Arenas, Pereira, Riohacha, Florencia, Ayacucho, Girardot, Fusagasuga, Leticia), as Mexico's San Cristobal and Brazil's Cruzeiro do Sul"
@@ -440071,7 +440101,7 @@
    "id": "tji",
    "name": "Trujillo",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440120,7 +440150,37 @@
      "Gran Chimu",
      "Julcan",
      "Bolivar"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 51.2,
+     "stations": 2.3,
+     "places": 2.6,
+     "routes": 44.1,
+     "merge": 1.9,
+     "everyday": 1.8
+    },
+    "built": "2026-12-12T06:19:01",
+    "built_sha": {
+     "json_sha256": "1064b21495f9f555bee7369056b9c0b60c3151e82bfb1d429eacfdb01c00b165",
+     "bin_sha256": "5de9be67346ce21b68634dafb32c91a74c3c67a1acc5db801c62b007ef4c70c3"
+    },
+    "built_on": "8962893376894be4",
+    "gated": "2026-12-12T06:22:58",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.593802640698535"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "07522963a1e1ab26e24638ac38edeeb84668c4d99e25d0216f51967899839b7b",
+     "bin_sha256": "e0e2ad73b18972788cc32ef84bc15810df7427994ebb72f71665d55331d623be"
+    },
+    "shipped": "2026-12-12T07:07:26"
    }
   },
   {
@@ -440128,7 +440188,7 @@
    "id": "pbm",
    "name": "Piura",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440169,7 +440229,37 @@
      "Ayabaca",
      "Huancabamba",
      "Sechura"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 47.4,
+     "stations": 5.7,
+     "places": 2.4,
+     "routes": 45.6,
+     "merge": 2.4,
+     "everyday": 1.7
+    },
+    "built": "2026-12-12T06:19:03",
+    "built_sha": {
+     "json_sha256": "453e12a35a5d7b1000bd93e1b929f5239451db2018f75e25b3e282c2b4ec1e72",
+     "bin_sha256": "8cb12b5704bc268d48484c03892cfbc68e07937a6ce44714ca0bfa88496f5e06"
+    },
+    "built_on": "cce0b023a3ca0b21",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.5139997230375233"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "67d7dd1ecade66623fffee14a9f6cefc95c084ced3c91bbfdf0a917736acf0e1",
+     "bin_sha256": "564762d1c668ab6bb5e7b32929cc94b7de16c3967d0004224f2ea9ad630b18a1"
+    },
+    "shipped": "2026-12-12T07:07:26"
    }
   },
   {
@@ -440177,7 +440267,7 @@
    "id": "jlc",
    "name": "Juliaca",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440238,7 +440328,38 @@
      "San Antonio de Putina",
      "Manu",
      "Moho"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 145.3,
+     "stations": 21.9,
+     "places": 6.7,
+     "routes": 167.3,
+     "merge": 8.2,
+     "everyday": 1.1
+    },
+    "built": "2026-12-12T06:23:23",
+    "built_sha": {
+     "json_sha256": "8e0f89bd23bfe91432b310d20b632937dace4989d4f96cdb7cba410160b24a48",
+     "bin_sha256": "dacd5534f86292a9bf38cbd509ad3b136cb4e0b164bae1c9585886e27db4850b"
+    },
+    "built_on": "3b7c87b9c62a9729",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": [
+      "area_km2 138063.73857260268",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "74b339647258cd3112414bbfb9b921fa6214700218205bcb19ba719e9cdf6085",
+     "bin_sha256": "65c590c779e65e65b3605aa16857ecdb36f89ad7e816aac2754809d631d5791c"
+    },
+    "shipped": "2026-12-12T07:07:28"
    }
   },
   {
@@ -440246,7 +440367,7 @@
    "id": "hca",
    "name": "Huancayo",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440305,7 +440426,39 @@
      "Junin",
      "Huaytara",
      "Castrovirreyna"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 70.8,
+     "stations": 3.6,
+     "places": 4.0,
+     "routes": 72.1,
+     "merge": 2.8,
+     "everyday": 1.1
+    },
+    "built": "2026-12-12T06:20:28",
+    "built_sha": {
+     "json_sha256": "9a7d78a93e964e902a052865cfbf7d225d4f2b15c6ab01f07b4a985e06427d37",
+     "bin_sha256": "28a38ca72b8c2d34cea0922a7a00d696488e5dfc9470f40366c58b911ad51244"
+    },
+    "built_on": "ed5af74638b0ce18",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": [
+      "area_km2 42799.49721989593",
+      "drive_factor_median 2.6346490888156313",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "70bcf62c0e8bcccae892ba75baae37c5d171ac91565947e2984b37982e96699f",
+     "bin_sha256": "b5c9902e4484ef9fe079bad1a4d7dd88e3824d4a0562e02d6931bedd9868fca3"
+    },
+    "shipped": "2026-12-12T07:07:29"
    }
   },
   {
@@ -440313,7 +440466,7 @@
    "id": "tpo",
    "name": "Tarapoto",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440370,7 +440523,40 @@
      "Picota",
      "El Dorado",
      "Huallaga"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 84.8,
+     "stations": 20.8,
+     "places": 2.8,
+     "routes": 58.9,
+     "merge": 3.0,
+     "everyday": 1.2
+    },
+    "built": "2026-12-12T06:21:30",
+    "built_sha": {
+     "json_sha256": "37d892500e823638a198c2247ceb2e3e022cc54d1fe167d1c12ae5e992e7cc61",
+     "bin_sha256": "d682a77131bd731bc69af75525dddd3cfdd08e3ee5c8f8f7c87fa86f7a0ce281"
+    },
+    "built_on": "bfc7934957ce22fb",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": [
+      "area_km2 148943.25996253075",
+      "drive_factor_median 2.289022796332201",
+      "road_snap_median_m 388.6",
+      "fleet_range 3"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "6390495ed6fae99868614c95737e1d0d6d1e2e1c94ad5563e251292f087b554f",
+     "bin_sha256": "0f95d85d72e931f7d0974b2436cc2cf5f11368009162f37452326516718c10de"
+    },
+    "shipped": "2026-12-12T07:07:29"
    }
   },
   {
@@ -440378,7 +440564,7 @@
    "id": "ccy",
    "name": "Chiclayo",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440417,7 +440603,35 @@
      "Pacasmayo",
      "FerreÃ±afe",
      "Chepen"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 31.9,
+     "stations": 1.7,
+     "places": 1.8,
+     "routes": 24.7,
+     "merge": 1.0,
+     "everyday": 1.1
+    },
+    "built": "2026-12-12T06:20:05",
+    "built_sha": {
+     "json_sha256": "800170ae0fab39bd023f68779d3b6c32ff2708ac040da4fe1f2bfb507b791b6d",
+     "bin_sha256": "e27ba6dc63ccb3afc6c89b558eb93c290d40ebfcf866572c4286a7c41a6de71a"
+    },
+    "built_on": "3b6dce53f6f693fe",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "7a28bf639ce1997eb1f4bfe6d3988c1311cd793953de41806acf8853eddefbe5",
+     "bin_sha256": "5a12d2f9f040093b042696284fecb6c8a35846c17f3ac1b0affa5a3b4a53c06c"
+    },
+    "shipped": "2026-12-12T07:07:30"
    }
   },
   {
@@ -440425,7 +440639,7 @@
    "id": "cbw",
    "name": "Cusco",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440480,7 +440694,39 @@
      "Canas",
      "Paruro",
      "Acomayo"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 66.3,
+     "stations": 5.6,
+     "places": 5.0,
+     "routes": 85.4,
+     "merge": 4.2,
+     "everyday": 1.1
+    },
+    "built": "2026-12-12T06:26:12",
+    "built_sha": {
+     "json_sha256": "bcab6d265a790a465cf4a2e81ed12be969399096a7a728f096816c660214aae0",
+     "bin_sha256": "ac3ec07177745e16d5960fa2ac27d6cda2145dbca6d7b453bd2f1d1016915ad6"
+    },
+    "built_on": "fefb71734ecf7718",
+    "gated": "2026-12-12T06:31:24",
+    "gate": {
+     "warn": [
+      "area_km2 40381.59189128922",
+      "drive_factor_median 2.593802640698535",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "155c13fa7a7c5b695b59b2624a24564244494c70ca6460e38664f3dae3e22032",
+     "bin_sha256": "2e81529263ef53f7b43068f90380de5550787ddff9eec96ed6b5fc49ad5d40f5"
+    },
+    "shipped": "2026-12-12T07:07:36"
    }
   },
   {
@@ -440488,7 +440734,7 @@
    "id": "cjm",
    "name": "Cajamarca",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440541,7 +440787,38 @@
      "Santa Cruz",
      "Contumaza",
      "San Pablo"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 48.9,
+     "stations": 2.7,
+     "places": 3.5,
+     "routes": 47.1,
+     "merge": 2.7,
+     "everyday": 1.1
+    },
+    "built": "2026-12-12T06:25:11",
+    "built_sha": {
+     "json_sha256": "4bacc7f7f88b1045541ff17d59bec1447df77ce33ce40c0cb8e12b250fcce05d",
+     "bin_sha256": "05b20f2d7544923b899f9fd28a252f480feb1170c306e9f59c9faa1a361a3520"
+    },
+    "built_on": "ae1b7f31a4a0f8de",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.893595944171761",
+      "fleet_range 3"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "f2d7b6f91bb6be198fe2ad41fdf63b1cd7a2e2bea8d6a617b303deec88cfb561",
+     "bin_sha256": "4ac3c93218d89a4c10f3c18730e9a10313a33058feba7d43d32282fe822fde31"
+    },
+    "shipped": "2026-12-12T07:07:31"
    }
   },
   {
@@ -440549,7 +440826,7 @@
    "id": "hco",
    "name": "Huánuco",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440608,7 +440885,39 @@
      "Yarowilca",
      "Lauricocha",
      "Huacaybamba"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 84.6,
+     "stations": 6.2,
+     "places": 3.1,
+     "routes": 68.1,
+     "merge": 4.7,
+     "everyday": 1.3
+    },
+    "built": "2026-12-12T06:23:18",
+    "built_sha": {
+     "json_sha256": "c870dddda70bc21bbf780ab0717ed5170257b6a908e2cbf8653c29783abb2a7c",
+     "bin_sha256": "338e52036d08610f4fde12f8270090e7bbeb3e44ed9edd39eb2b8d0c3b275655"
+    },
+    "built_on": "19509309eb658eef",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": [
+      "area_km2 61734.11763282111",
+      "drive_factor_median 2.6346490888156313",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "4d936bebb278d95b04a850e5acebb784eb79389d100521b104495af1cd4c1350",
+     "bin_sha256": "3574927f943d5917a1297ea869c78c816c485db980c62a9811b311532cff6cc2"
+    },
+    "shipped": "2026-12-12T07:07:32"
    }
   },
   {
@@ -440657,25 +440966,36 @@
      "Pisco",
      "Nasca",
      "Palpa"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-054110",
+    "built": "2026-12-12T06:15:37",
+    "shipped": "2026-12-12T07:07:19",
+    "claim": "20261212-054110",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 84.9,
-     "stations": 1.6,
-     "places": 5.0,
-     "routes": 38.1,
-     "merge": 2.1,
-     "nocar": 3.0,
-     "everyday": 3.4
+     "build": 59.6,
+     "stations": 2.0,
+     "places": 3.4,
+     "routes": 34.2,
+     "merge": 1.3,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T01:01:44",
+    "built_sha": {
+     "json_sha256": "b7d38a79b3a72f04fd666239b98e62ac40a6754f179378e7252bb01610f5defc",
+     "bin_sha256": "05ab613870a2e29d286afc016527769ffc0564ce6fa8ac2ae49c52938c597afb"
+    },
+    "built_on": "cb13aea192e0d451",
+    "gated": "2026-12-12T06:22:58",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-07T02:28:05",
-    "shipped": "2026-11-07T05:46:34"
+    "gate_sha": {
+     "json_sha256": "cc317ebe64258517d83a5ed405d3b77b223a0d210827f78ac5d04e18ebf53471",
+     "bin_sha256": "a467aca6424684b2f4bcddeb2c30bfa6863dd411ba29351818e388eefc4a25a2"
+    }
    }
   },
   {
@@ -440683,7 +441003,7 @@
    "id": "sjv",
    "name": "Sullana",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440726,7 +441046,35 @@
      "Paita",
      "Zarumilla",
      "Contralmirante Villar"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 41.3,
+     "stations": 4.1,
+     "places": 2.5,
+     "routes": 26.5,
+     "merge": 0.9,
+     "everyday": 1.0
+    },
+    "built": "2026-12-12T06:22:48",
+    "built_sha": {
+     "json_sha256": "9735ff968680f0593e577239442b4717f4147764dfcb56770a677901897a30d5",
+     "bin_sha256": "07dfd6d4ddfc55392b8b8321a0e361635c45007d7509cc3f77a31ac31c35d02a"
+    },
+    "built_on": "540db767ab4c8a1d",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "801f7b4c495f772d2b54e8dd3112d7324dc9cdb23a4dd3de4db16d4dfa300bea",
+     "bin_sha256": "babead897bb4225b339e613a772a8c1f605db1fb189828ab3395cca0799c9765"
+    },
+    "shipped": "2026-12-12T07:07:33"
    }
   },
   {
@@ -440734,7 +441082,7 @@
    "id": "sjz",
    "name": "Satipo",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440775,10 +441123,42 @@
      "Chanchamayo",
      "Huanta",
      "La Mar"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
    },
    "gate_relax": {
     "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines (carried by a replan from lco, which shared 3 of this zone's 5 units)"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 65.2,
+     "stations": 15.9,
+     "places": 4.1,
+     "routes": 75.7,
+     "merge": 3.1,
+     "everyday": 1.1
+    },
+    "built": "2026-12-12T06:25:34",
+    "built_sha": {
+     "json_sha256": "db5df1ba42f7669a449f8ad96ae300624a166deae186ecf8d42b004091d88052",
+     "bin_sha256": "8665140a67285d19d3d982460b27bca8e0138801d04d1434202f87bf3c29d971"
+    },
+    "built_on": "d955d4067fb419c1",
+    "gated": "2026-12-12T06:31:24",
+    "gate": {
+     "warn": [
+      "area_km2 64196.891379885994",
+      "drive_factor_median 2.8045693562372267",
+      "fleet_range 3"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "065ae5e57669394cf37e75481f36f5029af80cec6919c2165ca2ec3073db523b",
+     "bin_sha256": "e761529f4b561bc6b0bb269023440e55d6939a94b02a2d979c83596b7178d1e8"
+    },
+    "shipped": "2026-12-12T07:07:36"
    }
   },
   {
@@ -440786,7 +441166,7 @@
    "id": "jba",
    "name": "Jaén",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440835,7 +441215,39 @@
      "Luya",
      "Rodriguez de Mendoza",
      "Bongara"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 48.7,
+     "stations": 8.5,
+     "places": 3.5,
+     "routes": 39.2,
+     "merge": 2.3,
+     "everyday": 1.3
+    },
+    "built": "2026-12-12T06:25:05",
+    "built_sha": {
+     "json_sha256": "16d50d12c87816b5f5c967e61d3d9f9ee1e3245cbfdc7f779269c0974e0372c7",
+     "bin_sha256": "f58f54166f0e2ec4a0e25875a27ae522521e3086585fc362746b1f2b4b08aba4"
+    },
+    "built_on": "1cd25e4a984c6d21",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": [
+      "area_km2 49454.85654423632",
+      "drive_factor_median 2.848734897170399",
+      "fleet_range 5"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "c715a2a6a0164c883cf82bfdd1d55544e9b7735e2d4a900a0232e6f6e577b502",
+     "bin_sha256": "ab4a4ff3cb59ec5204ad6a9a7864fb93c911f8b4b133febd3d77bf0453604669"
+    },
+    "shipped": "2026-12-12T07:07:34"
    }
   },
   {
@@ -440843,7 +441255,7 @@
    "id": "cbz",
    "name": "Chimbote",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -440886,10 +441298,38 @@
      "Huarmey",
      "Pallasca",
      "Corongo"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
    },
    "gate_relax": {
     "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines (carried by a replan from huz, which shared 1 of this zone's 6 units)"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 57.5,
+     "stations": 2.8,
+     "places": 3.2,
+     "routes": 27.5,
+     "merge": 1.1,
+     "everyday": 1.3
+    },
+    "built": "2026-12-12T06:25:00",
+    "built_sha": {
+     "json_sha256": "0e958ec60fafd59141d522af4297ccdfc9aa9001a0bee488e8488e5c0f284d2a",
+     "bin_sha256": "7b7054f1183a3b010b1588946e22d210b201080b2005485c68c0a15fc2c1e789"
+    },
+    "built_on": "d38c4d9180fdc2da",
+    "gated": "2026-12-12T06:28:50",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "62e837a306b6383c347f53c7a0fb02278de1a5a6e3a92e043cc6e733cdef1ba0",
+     "bin_sha256": "db32d0216d3534dced03821bfadc56d10891cb60a60d5485763e61c9be3dbf52"
+    },
+    "shipped": "2026-12-12T07:07:35"
    }
   },
   {
@@ -440938,27 +441378,38 @@
      "Barranca",
      "Oyon",
      "Cajatambo"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-054110",
+    "built": "2026-12-12T06:15:39",
+    "shipped": "2026-12-12T07:07:21",
+    "claim": "20261212-054110",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 38.6,
-     "stations": 2.1,
-     "places": 5.9,
-     "routes": 37.9,
-     "merge": 1.6,
-     "nocar": 2.2,
-     "everyday": 2.1
+     "build": 55.5,
+     "stations": 2.3,
+     "places": 2.3,
+     "routes": 38.9,
+     "merge": 1.5,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T01:03:21",
+    "built_sha": {
+     "json_sha256": "cb73257a8ba960fcc5dba16b8545a1083953bf7e3c40fe39b4f0bc38b2e05280",
+     "bin_sha256": "2cf1bfe44970b74382d31fb4d88a36c680cb3d9a429f6490eadfdaf2c020c971"
+    },
+    "built_on": "f1445e0fd01dd67c",
+    "gated": "2026-12-12T06:22:58",
     "gate": {
      "warn": [
       "drive_factor_median 2.0200555277086965"
      ]
     },
-    "gated": "2026-11-07T02:28:09",
-    "shipped": "2026-11-07T05:46:37"
+    "gate_sha": {
+     "json_sha256": "8d8e536cff35973c21d013f7832aa71653677a649a756d95bb568cd954c36e5f",
+     "bin_sha256": "035bbc4d9297a275b5291d7a9d3eecac68cd5cd904d42e12658e3a57d2303f18"
+    }
    }
   },
   {
@@ -441003,31 +441454,41 @@
      "Coronel Portillo",
      "Padre Abad",
      "Atalaya"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-054110",
+    "built": "2026-12-12T06:17:52",
+    "shipped": "2026-12-12T07:07:24",
+    "claim": "20261212-054110",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 73.9,
-     "stations": 2.9,
-     "places": 4.3,
-     "routes": 68.4,
-     "merge": 3.0,
-     "nocar": 2.6,
-     "everyday": 1.7
+     "build": 67.3,
+     "stations": 9.1,
+     "places": 2.8,
+     "routes": 40.9,
+     "merge": 1.6,
+     "everyday": 1.2
     },
-    "built": "2026-11-07T01:11:07",
+    "built_sha": {
+     "json_sha256": "9e1cfe04ca1441c723f1ea034cc1527f43251e1e8d0c975e603290f84892b4d7",
+     "bin_sha256": "68d44f5941f62966d3f7a6d40b13030611768057df01ed4c56ad8df479ea53f2"
+    },
+    "built_on": "2f6649c48e29d86b",
+    "gated": "2026-12-12T06:22:58",
     "gate": {
      "warn": [
-      "area_km2 87457.92965688088",
-      "top_zone_jobs_share 0.15670816492891723",
+      "area_km2 87457.95187933027",
       "drive_factor_median 2.325069660277121",
       "road_snap_median_m 671.3",
       "fleet_range 3"
      ]
     },
-    "gated": "2026-11-07T02:28:14",
-    "shipped": "2026-11-07T05:46:43"
+    "gate_sha": {
+     "json_sha256": "de877dd9563c7898c0cd0d4d315f9595209a2c8a1c7a5cd27121e9a70a29d397",
+     "bin_sha256": "3b61bcbc9603a4343456a4b397b5264fd2a4efe4c75fdeb9136d2390152b15ba"
+    }
    }
   },
   {
@@ -441035,7 +441496,7 @@
    "id": "hra",
    "name": "Huaraz",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -441096,10 +441557,41 @@
      "Ocros",
      "Asuncion",
      "Aija"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
    },
    "gate_relax": {
     "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines (carried by a replan from huz, which shared 15 of this zone's 15 units)"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 43.0,
+     "stations": 2.3,
+     "places": 3.2,
+     "routes": 29.2,
+     "merge": 1.3,
+     "everyday": 1.0
+    },
+    "built": "2026-12-12T06:26:22",
+    "built_sha": {
+     "json_sha256": "924cd103ad9571f70d5e45988c303150ca85a6bd4d5e4e69c18d6d6b1290a38a",
+     "bin_sha256": "9b3c53f1bacef5cddbb119494f864aa0343cb2adf3d6a03792237b4ea634cc62"
+    },
+    "built_on": "c76f3bca3177b0f4",
+    "gated": "2026-12-12T06:31:24",
+    "gate": {
+     "warn": [
+      "drive_factor_median 3.032462512963828",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "52f5dabf2ad0de1e192b91a17a2070052cbb88ba6c8aebd1f17b6dfdcf51fe3d",
+     "bin_sha256": "c481cb58294206e647ed4a0ca65cd0f9db0f287663aaf6e0cabb31786ed2fdd5"
+    },
+    "shipped": "2026-12-12T07:07:37"
    }
   },
   {
@@ -441142,31 +441634,41 @@
     "unit_names": [
      "Maynas",
      "Mariscal Ramon Castilla"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-054110",
+    "built": "2026-12-12T06:17:13",
+    "shipped": "2026-12-12T07:07:20",
+    "claim": "20261212-054110",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 94.5,
-     "stations": 2.3,
-     "places": 3.0,
-     "routes": 107.6,
-     "merge": 1.5,
-     "nocar": 2.7,
-     "everyday": 1.6
+     "build": 101.6,
+     "stations": 30.8,
+     "places": 2.2,
+     "routes": 61.0,
+     "merge": 1.6,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T01:05:20",
+    "built_sha": {
+     "json_sha256": "4ad1823cedf285220ee8d62e135aa8fd8523ae98f615a528ee41b5e6bae9b842",
+     "bin_sha256": "acfbf48a672bee1d74e0c1202b73d94edd50bf1dbb435d40779ec7bf71477180"
+    },
+    "built_on": "55b2a7f5fb9f3920",
+    "gated": "2026-12-12T06:22:58",
     "gate": {
      "warn": [
-      "area_km2 114384.62302108675",
-      "drive_factor_median 4.552265403793883",
-      "road_snap_median_m 36371.0",
-      "fleet_range 3"
+      "area_km2 114524.20274369318",
+      "drive_factor_median 4.412206921513906",
+      "road_snap_median_m 36738.7",
+      "fleet_range 4"
      ]
     },
-    "parked": "2026-11-07T01:27:53",
-    "gated": "2026-11-07T02:41:26",
-    "shipped": "2026-11-07T05:46:36"
+    "gate_sha": {
+     "json_sha256": "f85fa06ae3e8857a4416cd69ace73f6c493b4c32e5a64e7be266b3138bc282a7",
+     "bin_sha256": "f670ecf408712a2be03d83b4341cb465529a0622e4d41b4a171f061df9b6918a"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines"
@@ -441220,27 +441722,36 @@
      "Jorge Basadre",
      "Candarave",
      "Tarata"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-054110",
+    "built": "2026-12-12T06:17:12",
+    "shipped": "2026-12-12T07:07:22",
+    "claim": "20261212-054110",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 41.8,
-     "stations": 2.0,
-     "places": 4.4,
-     "routes": 44.1,
-     "merge": 1.4,
-     "nocar": 2.5,
-     "everyday": 1.5
+     "build": 57.3,
+     "stations": 3.0,
+     "places": 2.8,
+     "routes": 27.6,
+     "merge": 1.2,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T01:12:44",
+    "built_sha": {
+     "json_sha256": "c149d8c996b955d63de5f7ce29f58caf91efaa9be60baef0e866cff5eaba1c18",
+     "bin_sha256": "d986a548a6921dd70e10fbf40146b04725f7f2f4514376893ed90354846f82c6"
+    },
+    "built_on": "ae16acba1eb6f5c5",
+    "gated": "2026-12-12T06:22:58",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.13393401256477802"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-07T02:28:12",
-    "shipped": "2026-11-07T05:46:39"
+    "gate_sha": {
+     "json_sha256": "89bb72145bb36953d8dff6c8f5255c29fff266ede4a17c83ce4aa261b89d7aee",
+     "bin_sha256": "439bf5b98cb5ee549204695c97eddeb076276656498350bda5126a292224a989"
+    }
    }
   },
   {
@@ -441293,28 +441804,39 @@
      "Aymaraes",
      "Grau",
      "Antabamba"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-054110",
+    "built": "2026-12-12T06:18:36",
+    "shipped": "2026-12-12T07:07:25",
+    "claim": "20261212-054110",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 43.1,
-     "stations": 1.9,
+     "build": 41.1,
+     "stations": 2.2,
      "places": 3.8,
-     "routes": 39.1,
-     "merge": 2.6,
-     "nocar": 2.4,
-     "everyday": 1.7
+     "routes": 31.2,
+     "merge": 1.7,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T01:14:28",
+    "built_sha": {
+     "json_sha256": "4f85d392a18c9b05650cc9a3e2f8fe77ca04628c08f0822e1dd6d79af72b2d6d",
+     "bin_sha256": "129b2683a303700eec889628eef4b2c876c009189a61809cbb1298c3af2c8f8e"
+    },
+    "built_on": "7511e663ee76731e",
+    "gated": "2026-12-12T06:22:58",
     "gate": {
      "warn": [
       "drive_factor_median 2.893595944171761",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:28:16",
-    "shipped": "2026-11-07T05:46:44"
+    "gate_sha": {
+     "json_sha256": "63b6f41cae96e83a7f36eca2a38411d45b3fe84b6967c87001c75851fb7ea92e",
+     "bin_sha256": "fb0d8240a653ac9b17cad6d5cf4f9deb2c64261f48df4e13bce77a08fa76f83d"
+    }
    }
   },
   {
@@ -441322,7 +441844,7 @@
    "id": "lma",
    "name": "Lambayeque",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -441355,7 +441877,35 @@
     "zone": "T-723",
     "unit_names": [
      "Lambayeque"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 30.9,
+     "stations": 1.3,
+     "places": 1.8,
+     "routes": 20.9,
+     "merge": 1.1,
+     "everyday": 1.2
+    },
+    "built": "2026-12-12T06:26:04",
+    "built_sha": {
+     "json_sha256": "f1c245b1c04ae45a8edae7b2a0e4985d83776ae611a6c2be500ff022f7fa58fa",
+     "bin_sha256": "af348fc155338fe1625eee517f7dfaf962f09cc8feefb9f1c7e5b8df44655874"
+    },
+    "built_on": "f978ef5b60321427",
+    "gated": "2026-12-12T06:31:24",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "d55ac0e5013dd2bc738f2ea4c3eeba8923fc913320b9304e56880d24bab5544a",
+     "bin_sha256": "93735f8a1c24cf3e4dfc3ba4bf7e9dae57008c2e152e705554249edb3b19aa3d"
+    },
+    "shipped": "2026-12-12T07:07:38"
    }
   },
   {
@@ -441363,7 +441913,7 @@
    "id": "ccb",
    "name": "Cañete",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -441398,7 +441948,35 @@
     "unit_names": [
      "CaÃ±ete",
      "Yauyos"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 30.0,
+     "stations": 1.9,
+     "places": 2.0,
+     "routes": 20.9,
+     "merge": 1.1,
+     "everyday": 1.3
+    },
+    "built": "2026-12-12T06:26:10",
+    "built_sha": {
+     "json_sha256": "cc98819dcfe3e7d733c707822327b3dde2133a5910b8033f80440a5278b6830c",
+     "bin_sha256": "ed90664cb1d7c2641f98441869ad237b6334f85a542df1367620a84b1059ab36"
+    },
+    "built_on": "6b9871d806a1886f",
+    "gated": "2026-12-12T06:31:24",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "56b3a221dccf98c531b558a27dd7956e94fbd1bf14c4767bb2af1bb64fa706fa",
+     "bin_sha256": "b9fdbfeb8ae344aa81954c2c13663c03d0f029b61e1605eeb6018a4aeea4b9ed"
+    },
+    "shipped": "2026-12-12T07:07:39"
    }
   },
   {
@@ -441406,7 +441984,7 @@
    "id": "ccf",
    "name": "Chivay",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PER"
@@ -441447,7 +442025,39 @@
      "Castilla",
      "Condesuyos",
      "La Union"
-    ]
+    ],
+    "rebuilt_for": "T-4687"
+   },
+   "run": {
+    "claim": "20261212-054110",
+    "run_batch": "20261212-054110",
+    "steps": {
+     "build": 43.6,
+     "stations": 1.9,
+     "places": 3.1,
+     "routes": 36.2,
+     "merge": 1.4,
+     "everyday": 1.2
+    },
+    "built": "2026-12-12T06:27:39",
+    "built_sha": {
+     "json_sha256": "dcf2b6425f26646fd25223afabdc4f80b4e6751e5f9814696a82827ce82d6e99",
+     "bin_sha256": "c474f051222f620d09e2e383b2548ad97914755e7c4d78eb6c4d6dabb4a94809"
+    },
+    "built_on": "642d6e8d0f8205d8",
+    "gated": "2026-12-12T06:31:24",
+    "gate": {
+     "warn": [
+      "area_km2 45998.04158185214",
+      "drive_factor_median 2.3616841797309096",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "b15538813b734f556669ba65cc7caeb98f3fde24f852907f77b43bacde2c21b7",
+     "bin_sha256": "520da48b94d2597bece0416e24201caef8ae58c6368b2940d067d908e0bc9b95"
+    },
+    "shipped": "2026-12-12T07:07:40"
    }
   }
  ],
