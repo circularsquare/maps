@@ -267,6 +267,17 @@ fn day_stretches(lat: &Lattice, day: i64) -> Vec<Stretch> {
     out.into_iter().map(|x| x.0).collect()
 }
 
+fn stretch_start(lat: &Lattice, day: i64, st: &Stretch) -> f64 {
+    day as f64 * DAY_S + st.h0 * 3600.0 - lat.lead
+}
+
+#[cfg(test)]
+impl Lattice {
+    pub(crate) fn stretch_starts(&self, day: i64) -> Vec<(f64, usize)> {
+        day_stretches(self, day).iter().map(|st| (stretch_start(self, day, st) - self.shift, st.lev % SLOTS)).collect()
+    }
+}
+
 /// A stretch (`day_stretches`) of `day` for run `r` of a pattern: (first departure, headway,
 /// departures), or None without service.
 /// `next`: the trains an hour of the stretch after (the next day's first for the day's last).
@@ -276,11 +287,10 @@ fn stretch_points(lat: &Lattice, r: usize, day: i64, st: &Stretch, next: f32) ->
         return None;
     }
     let hw = 3600.0 / tph;
-    let (h0, h1) = (st.h0, st.h1);
     // a period followed by no service runs to its own end, so a line's last trains of the evening
     // or of a peak are not pulled early (T-835)
     let end_lead = if next > 0.0 { lat.lead } else { 0.0 };
-    let (start, end) = (day as f64 * DAY_S + h0 * 3600.0 - lat.lead, day as f64 * DAY_S + h1 * 3600.0 - end_lead);
+    let (start, end) = (stretch_start(lat, day, st), day as f64 * DAY_S + st.h1 * 3600.0 - end_lead);
     let ps = start + phase + if r == 1 { off } else { 0.0 };
     // the points ps + k hw before the period's end
     let mut n = ((end - ps) / hw).ceil() as i64;

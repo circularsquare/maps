@@ -386,6 +386,8 @@ pub struct TrackWorld {
     /// T-3521: the weekend service (`settle_weekend`) where weekends were settled on their own; not
     /// saved. None: worked out again from the weekdays' at the next weekend settle.
     svc_rest: Option<Box<Service>>,
+    /// Weekend rates use the weekday profiles even while the weekend capacity solve occupies svc.
+    svc_week: Option<Box<Service>>,
     /// T-3521: a load keeps the save's weekend rates as they are (`reload`), to the bit, and the
     /// weekend service is worked out at the first edit that settles them.
     weekend_as_saved: bool,

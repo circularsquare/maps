@@ -1903,7 +1903,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   for the panel, run as a count line's (a headway line's too); picking a percent again drops them.
   One edit sets every line's percent (`set_weekend_share_all`). Every line runs at once on weekends
   too, so where any line's weekend counts or headways differ from its weekday ones the weekends are settled on their own after the weekdays'
-  (`TrackWorld::settle_weekend`: the same settle on the weekend counts, rates in
+  (`TrackWorld::settle_weekend`: weekend counts use the weekday round trip that trains run
+  on both days, with capacity limited by the weekend track, rates in
   `Network::line_tph_rest`, `rest_solved`), on a weekend service kept between edits (`svc_rest`,
   following each edit's rebuild; not saved, worked out again at the first edit after a load); the
   weekdays' figures and service are left to the bit. With no line's weekends other than 100% there
@@ -2053,7 +2054,8 @@ Greedy on
   (`Network::line_phase_rest`, `line_split_rest`), placed the same way among every line's weekend trains
   (`TrackWorld::place_weekend`: the lines an edit changes, its weekend-only edits' too, with the weekend
   rates, headways and pacing swapped in). Every other line runs its weekday departures on weekends too,
-  so the weekday pattern of every line is left to the bit. The run times are the weekdays': weekend
+  so the weekday pattern of every line is left to the bit. A quieter weekend track cannot shorten
+  the round trip used to set a count line's headway (`TrackWorld::drawn_trip`). The run times are the weekdays': weekend
   trains run their slot's timetable (6.2), and the weekend service's run times differ only where the
   holds do (DECISIONS 2026-11-20). Saved in a trailing
   `LWP1` block with the weekend pacing (save level 32); a save without it places them on load.

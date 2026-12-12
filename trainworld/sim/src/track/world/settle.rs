@@ -226,6 +226,10 @@ pub fn clamp_auto(want: u32, trip_s: f64, headway_s: u32, most_tph: f64) -> u32 
 }
 
 impl TrackWorld {
+    fn drawn_trip(&self, l: usize) -> [f64; SLOTS] {
+        self.svc_week.as_deref().unwrap_or(&self.svc).lines[l].round_trip
+    }
+
     /// `full`: every line of an unsettled level is stepped, as a load without saved rates needs;
     /// otherwise (an edit) only the lines off their fleet are (T-1787). Then count lines meeting at
     /// a merge are put in step (T-2973) and settled again, until they hold.
@@ -363,8 +367,9 @@ impl TrackWorld {
                             hs.push((h, l, true, if last.h == h { last.set } else { NO_SET }));
                         }
                     } else if self.net.line_trains[l].is_some() {
-                        if c > 0 && ls.round_trip[lev] > 0.0 {
-                            let h = ls.round_trip[lev] / c as f64;
+                        let trip = self.drawn_trip(l)[lev];
+                        if c > 0 && trip > 0.0 {
+                            let h = trip / c as f64;
                             let keeps = was[l][lev] == 0.0 || h <= was[l][lev] as f64;
                             if !adopt && last.fresh && last.h > 0.0 && keeps {
                                 // just paced: its headway moved with its own pacing, which is what
@@ -551,7 +556,7 @@ impl TrackWorld {
             // takes its headway's count, or a new line switched straight to headways never runs,
             // and follows its round trip as any headway line's (T-3482)
             let keep = match self.switching { Some((s, empty)) if s == l as u32 => empty.map(|e| !e), _ => [false; 5] };
-            let trip = self.svc.lines[l].round_trip;
+            let trip = self.drawn_trip(l);
             // a loop's two directions each keep the headway with half its trains (T-798)
             let each = if self.svc.lines[l].paired() { 2 } else { 1 };
             let mut counts = old;
@@ -581,7 +586,7 @@ impl TrackWorld {
         for l in lines {
             let Some(mut counts) = self.net.trains_of(l) else { continue };
             let empty = match self.switching { Some((s, e)) if s == l as u32 => e, Some(_) | None => [true; 5] };
-            let trip = self.svc.lines[l].round_trip;
+            let trip = self.drawn_trip(l);
             for (k, slots) in self.net.row_slots(l).into_iter().filter(|(k, _)| empty[*k]) {
                 // T-3542: a row over several slots keeps what its busiest needs: the fewest any of
                 // them leaves waiting (none where its track is over full)
@@ -751,8 +756,9 @@ impl TrackWorld {
             // (or after a load) the weekdays' worked out again on the weekend rates below
             let kept = self.svc_rest.take().filter(|_| before.1);
             let fresh = kept.is_none();
-            let rest = kept.map_or_else(|| self.svc.clone(), |b| *b);
-            let week_svc = std::mem::replace(&mut self.svc, rest);
+            let mut service = kept.unwrap_or_else(|| Box::new(self.svc.clone()));
+            std::mem::swap(&mut self.svc, &mut service);
+            self.svc_week = Some(service);
             // a settle steps from where the last one left the weekends' rates, at first from the
             // weekdays', as a weekday count change steps from the old rates: a start already at its
             // fleet's rate would be taken as settled and never meet the track's capacity (`cap.fill`)
@@ -814,7 +820,9 @@ impl TrackWorld {
             }
             self.net.line_tph = week_tph;
             self.net.rates_settled = settled;
-            self.svc_rest = Some(Box::new(std::mem::replace(&mut self.svc, week_svc)));
+            let mut service = self.svc_week.take().unwrap();
+            std::mem::swap(&mut self.svc, &mut service);
+            self.svc_rest = Some(service);
             self.net.rest_solved = true;
         }
         let on = |l: usize, t: &[[f32; SLOTS]], s: bool| if s { t.get(l).copied() } else { self.net.line_tph.get(l).copied() };
@@ -856,7 +864,7 @@ impl TrackWorld {
         let mut stop_at: Option<(usize, usize)> = None;
         let mut last_rates: Option<Vec<[f32; SLOTS]>> = None;
         for round in 0..SETTLE_ROUNDS {
-            let trips: Vec<[f64; SLOTS]> = ids.iter().map(|&id| self.svc.lines[id as usize].round_trip).collect();
+            let trips: Vec<[f64; SLOTS]> = ids.iter().map(|&id| self.drawn_trip(id as usize)).collect();
             let rates: Vec<[f32; SLOTS]> = ids.iter().map(|&id| self.net.line_tph[id as usize]).collect();
             match stop_at {
                 Some((s, _)) if round >= s => break,
@@ -939,25 +947,26 @@ impl TrackWorld {
                 }
             }
             if !active.contains(&true) { break; }
-            // A common 1% upward probe measures the sum of positive congestion derivatives.
-            // Dividing by this bound damps shared-track feedback even close to saturation.
-            let bumped: Vec<usize> = (0..ids.len()).filter(|&j| (0..SLOTS).any(|lev| active[lev] && (full || off[j][lev]))).collect();
-            for &j in &bumped {
-                for lev in (0..SLOTS).filter(|&lev| active[lev] && (full || off[j][lev])) { self.net.line_tph[ids[j] as usize][lev] *= 1.01; }
-            }
-            let bumped_ids: Vec<u32> = bumped.iter().map(|&j| ids[j]).collect();
-            // the rates the service is worked out at, per line: a capacity resource none of the lines off them uses solves as
-            // it did, so the service is updated for those lines alone (T-4785, as `reshare_full`)
             let mut solved = rates.clone();
-            // T-1787: an edit probes from the capacity solve alone (`Service::probe_trips`), the
-            // profiles worked out once a round; a full settle probes with them, as before
-            let probed = if full {
-                let d = self.svc.update_scoped(&self.net, &[], &bumped_ids, true, Some((&[], &[])));
-                affected.extend(d.recomputed);
-                bumped.iter().for_each(|&j| solved[j] = self.net.line_tph[ids[j] as usize]);
-                None
+            // Weekend rates cannot change the drawn trip, so its rise is already zero.
+            let probed = if self.svc_week.is_none() {
+                // A common 1% upward probe bounds the congestion response near saturation.
+                let bumped: Vec<usize> = (0..ids.len()).filter(|&j| (0..SLOTS).any(|lev| active[lev] && (full || off[j][lev]))).collect();
+                for &j in &bumped {
+                    for lev in (0..SLOTS).filter(|&lev| active[lev] && (full || off[j][lev])) { self.net.line_tph[ids[j] as usize][lev] *= 1.01; }
+                }
+                let bumped_ids: Vec<u32> = bumped.iter().map(|&j| ids[j]).collect();
+                if full {
+                    let d = self.svc.update_scoped(&self.net, &[], &bumped_ids, true, Some((&[], &[])));
+                    affected.extend(d.recomputed);
+                    bumped.iter().for_each(|&j| solved[j] = self.net.line_tph[ids[j] as usize]);
+                    None
+                } else {
+                    // An edit needs only capacity here, leaving profiles to the real update.
+                    Some((bumped, self.svc.probe_trips(&self.net, &bumped_ids)))
+                }
             } else {
-                Some(self.svc.probe_trips(&self.net, &bumped_ids))
+                None
             };
             for (j, &id) in ids.iter().enumerate() {
                 let i = id as usize;
@@ -968,8 +977,7 @@ impl TrackWorld {
                         continue;
                     }
                     let trip = trips[j][lev];
-                    // (a line off at an active level was bumped, so probed)
-                    let probe = probed.as_ref().map_or(self.svc.lines[i].round_trip[lev], |p| p[bumped.binary_search(&j).unwrap()][lev]);
+                    let probe = probed.as_ref().map_or_else(|| self.drawn_trip(i)[lev], |(bumped, p)| p[bumped.binary_search(&j).unwrap()][lev]);
                     let rise = ((probe - trip) / 0.01).max(0.0);
                     let old = rates[j][lev] as f64;
                     let runs = self.net.running_trains(i, lev, trip);
@@ -995,7 +1003,7 @@ impl TrackWorld {
             SETTLE_UPDATES.with(|c| c.set(c.get() + 1));
             // T-747: a round that ends where it began repeats itself to the cap, ~12 ms a round on
             // 143 lines
-            let still = ids.iter().enumerate().all(|(j, &id)| self.net.line_tph[id as usize] == rates[j] && self.svc.lines[id as usize].round_trip == trips[j]);
+            let still = ids.iter().enumerate().all(|(j, &id)| self.net.line_tph[id as usize] == rates[j] && self.drawn_trip(id as usize) == trips[j]);
             if still { break; }
             last_rates = Some(rates);
         }
@@ -1016,7 +1024,7 @@ impl TrackWorld {
         let mut kept = std::mem::take(&mut self.net.settle_kept);
         kept.retain(|e| !self.in_scope(e.0 as usize));
         for (j, &id) in ids.iter().enumerate() {
-            kept.extend((0..SLOTS).filter(|&lev| kept_now[j][lev]).map(|lev| (id, lev, self.net.line_tph[id as usize][lev].to_bits(), self.svc.lines[id as usize].round_trip[lev].to_bits(), self.net.kept_key(id as usize, lev))));
+            kept.extend((0..SLOTS).filter(|&lev| kept_now[j][lev]).map(|lev| (id, lev, self.net.line_tph[id as usize][lev].to_bits(), self.drawn_trip(id as usize)[lev].to_bits(), self.net.kept_key(id as usize, lev))));
         }
         kept.sort_unstable();
         self.net.settle_kept = kept;
@@ -1088,7 +1096,7 @@ impl TrackWorld {
             let most = if pass == 0 { self.svc.cap.line_limits(&self.net) } else { vec![] };
             for &id in ids {
                 let i = id as usize;
-                let trip = self.svc.lines[i].round_trip;
+                let trip = self.drawn_trip(i);
                 for lev in self.net.slots() {
                     let short = self.net.running_trains(i, lev, trip[lev]) - self.net.line_tph[i][lev] as f64 * trip[lev] / 3600.0;
                     let full = self.on_full_track(&worst, id, lev);
@@ -1117,7 +1125,7 @@ impl TrackWorld {
                         for u in us.iter().filter(|u| cap.caps(r, u)) {
                             let i = u.line as usize;
                             if i >= n || !settled[i] || group[i][lev] || new[i][lev] { continue; }
-                            if self.on_full_track(&worst, u.line, lev) && !kept(self, i, lev, self.svc.lines[i].round_trip[lev]) {
+                            if self.on_full_track(&worst, u.line, lev) && !kept(self, i, lev, self.drawn_trip(i)[lev]) {
                                 more.push((i, lev));
                             }
                         }
@@ -1138,7 +1146,7 @@ impl TrackWorld {
             let was = self.net.line_tph.clone();
             for lev in (0..SLOTS).filter(|&lev| levels[lev]) {
                 let want: Vec<(u32, f64)> = (0..n).filter(|&i| group[i][lev]).map(|i| {
-                    let trip = self.svc.lines[i].round_trip[lev];
+                    let trip = self.drawn_trip(i)[lev];
                     let fleet = if self.net.trains_in(i, lev) == 0.0 || trip <= 0.0 { 0.0 } else { self.net.running_trains(i, lev, trip) * 3600.0 / trip };
                     let x = self.net.line_tph[i][lev] as f64;
                     // a line the last fill left at its fleet's rate: the rate its fleet runs at the
@@ -1187,7 +1195,7 @@ impl TrackWorld {
         let levels: [bool; SLOTS] = std::array::from_fn(|lev| (0..n).any(|i| group[i][lev]));
         if !levels.contains(&true) { return; }
         let off = |w: &TrackWorld, worst: &[[(f64, u32); SLOTS]], i: usize, lev: usize| -> Option<(f64, f64)> {
-            let t = w.svc.lines[i].round_trip[lev];
+            let t = w.drawn_trip(i)[lev];
             let short = w.net.running_trains(i, lev, t) - w.net.line_tph[i][lev] as f64 * t / 3600.0;
             let kept = w.net.settle_kept.contains(&(i as u32, lev, w.net.line_tph[i][lev].to_bits(), t.to_bits(), w.net.kept_key(i, lev)));
             (settled[i] && levels[lev] && short.abs() >= SETTLED && !(short > 0.0 && w.on_full_track(worst, i as u32, lev)) && !kept).then_some((short, t))

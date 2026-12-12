@@ -1305,3 +1305,27 @@ fn t6215_her_line63_terminal_x() {
     assert!(!a.line_broken(l), "line 71 stays unbroken");
     assert!(a.w.net.edge_ok(1034) && a.w.net.edge_ok(1035), "built X 1034/1035 stays live after toggle");
 }
+
+#[test]
+#[ignore]
+fn t6088_her_day118_one_tram() {
+    use crate::track::params::{SLOTS, WEEKEND};
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6088_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6088c/fetched/trainsworld-helsinki-day-118.save"));
+    let mut a = load_real(&path).unwrap_or_else(|| panic!("T6088: no save at {path}"));
+    a.set_time_zones(&[-5.0, 120000.0]);
+    eprintln!("saved rates {:?}, shift {}", a.w.net.line_tph_rest[67], a.line_shift(67));
+    for share in [105, 100] {
+        assert_eq!(a.set_line_weekend_share(67, share), 0, "{}", a.issues());
+        a.settle_owed();
+    }
+    let w = &a.w;
+    let week = &w.svc.lines[67];
+    let rest = &w.service_for(true).lines[67];
+    for lev in 0..SLOTS {
+        let rate = w.net.line_tph_on(67, WEEKEND, lev) as f64;
+        eprintln!("slot {lev}: weekday trip {:.4} delay {:.4} tph {:.6}, weekend trip {:.4} delay {:.4} tph {rate:.6}, weekend product {:.6}",
+            week.round_trip[lev], week.delay[lev], w.net.line_tph[67][lev], rest.round_trip[lev], rest.delay[lev], rate * rest.round_trip[lev] / 3600.0);
+    }
+    w.assert_weekend_fleet(67, 118, 1);
+}

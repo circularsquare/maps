@@ -1,5 +1,35 @@
 use super::*;
 
+impl TrackWorld {
+    pub(crate) fn assert_weekend_fleet(&self, l: usize, day: i64, count: usize) {
+        let line = &self.svc.lines[l];
+        let start = day as f64 * 86400.0 - line.shift;
+        let lat = self.svc.lattice(&self.net, l).unwrap();
+        assert_eq!(lat.row_at(start), WEEKEND);
+        // Tomorrow's first departures can start before local midnight.
+        let windows: Vec<_> = (day..=day + 1).flat_map(|d| lat.stretch_starts(d))
+            .map(|(at, lev)| at..at + line.round_trip[lev]).collect();
+        let trips = self.svc.line_trips(&self.net, l, start, start + 86400.0);
+        assert!(!trips.is_empty());
+        let mut transient = 0;
+        for second in 0..86400 {
+            let t = start + second as f64;
+            let active = trips.iter().filter(|x| x.draw <= t && t < x.end).count();
+            if active > count {
+                assert!(windows.iter().any(|w| w.contains(&t)),
+                    "line {l} has {active} trips at second {second}, fleet {count}, start {start}, windows {windows:?}");
+                transient += 1;
+            }
+        }
+        eprintln!("line {l}: {transient} seconds above fleet within one round trip of a stretch start");
+        for lev in 0..SLOTS {
+            let rate = self.net.line_tph_on(l, WEEKEND, lev) as f64;
+            let fleet = rate * line.round_trip[lev] / 3600.0;
+            assert!(fleet <= count as f64 + 1e-4, "line {l} slot {lev} needs {fleet} trains for {count}");
+        }
+    }
+}
+
 mod settle_repeat_tests {
     use super::{repeat_period, CYCLE_MAX};
     use std::collections::VecDeque;
@@ -42,6 +72,21 @@ mod settle_repeat_tests {
 mod circle_tests {
     use super::*;
     use crate::track::overtake::tests::{set_passing, shinkansen};
+
+    #[test]
+    fn a_count_line_runs_its_trains_on_weekends() {
+        let (mut w, _, local, express) = shinkansen();
+        for (id, count) in [(local, 10), (express, 12)] {
+            w.apply(Op::AutoTrains { id, auto: None, trains: Some([count; 3]) }).unwrap();
+        }
+        w.apply(Op::Weekend { id: local, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
+        let l = express as usize;
+        let week = &w.svc.lines[l];
+        let rest = &w.service_for(true).lines[l];
+        eprintln!("express delays {} / {}, rates {} / {}", week.delay[HIGH], rest.delay[HIGH], w.net.line_tph[l][HIGH], w.net.line_tph_on(l, WEEKEND, HIGH));
+        assert!(rest.delay[HIGH] < week.delay[HIGH]);
+        w.assert_weekend_fleet(l, w.svc.ref_day_row(l, WEEKEND), 12);
+    }
 
     #[test]
     fn a_local_circling_at_its_passing_waits_settles_where_its_fleet_falls_short() {
@@ -117,7 +162,7 @@ mod circle_tests {
         let auto = w.net.line_auto[l].unwrap();
         w.apply(Op::Weekend { id: local, weekend: Weekend { share: 100, counts: Some(trains), headways: [620, auto[1], auto[2]] } }).unwrap();
         let tph = w.net.line_tph_rest[l][HIGH];
-        let trip = w.svc_rest.as_ref().unwrap().lines[l].round_trip[HIGH];
+        let trip = w.svc.lines[l].round_trip[HIGH];
         assert!((tph - 3600.0 / 620.0).abs() < 1e-3, "{tph} tph");
         w.net.settle_kept_rest.push((local, HIGH, tph.to_bits(), trip.to_bits(), trains[0]));
         w.apply(Op::Weekend { id: local, weekend: Weekend { share: 100, counts: Some(trains), headways: [640, auto[1], auto[2]] } }).unwrap();
@@ -166,7 +211,7 @@ mod circle_tests {
         midday(&mut fresh, l, 900, true);
         let (mut w, _) = world();
         midday(&mut w, l, 600, true);
-        let (tph, trip) = (w.net.line_tph_rest[l][1], w.svc_rest.as_ref().unwrap().lines[l].round_trip[1]);
+        let (tph, trip) = (w.net.line_tph_rest[l][1], w.svc.lines[l].round_trip[1]);
         // (the key as the weekend settle reads it: its rates in `line_tph`, its trains the weekdays')
         std::mem::swap(&mut w.net.line_tph, &mut w.net.line_tph_rest);
         let key = w.net.kept_key(l, 1);
