@@ -131,6 +131,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6210 [P3] {L:loading} Measure what the first network derive spends its time on
   - Context: Left from T-6179: the first derive of her Asahikawa day-324 save takes 12-22 s. Split it to see whether the whole-network derive or the per-line return fill costs most, then speed up that part. About 45-60 min.
   - Goal: The first derive of a big old save is measurably faster
+- T-6260 [P2] {L:loading} NYC's load splits its trips across every demand worker
+  - Context: Release bench 12-12 (notes/T-6192-bench-read.md): on the beta one demand worker does most of NYC's load solve (89/17/15 s against 41/31/30 on v0.4.7.2): the split pool gives all 5 NYC periods to one holder. NYC trips 109 s against 52 s. Comes and goes between builds; a split=0 run is under way.
+  - Goal: NYC's load calculates trips in about v0.4.7.2's time, with the work spread across the workers
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -161,6 +164,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
+- T-6261 [P2] {L:edit-speed} An edit shows up about 1 s sooner again
+  - Context: Release bench 12-12 (notes/T-6192-bench-read.md): removing a station takes 1.2-2.0 s to show up on master since 12-04 (fd5468c4a), against 0.3-0.8 s up to 11-29 (df210148c): NYC 0.4 -> 1.5 s, Tokyo 0.6 -> 1.8, Belgrade 2.1 -> 3.4. Find the commit by bisecting edit_bench between the two (about 8 builds), then fix the cause.
+  - Goal: Removing a station on NYC shows up in under 0.8 s again
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -194,7 +200,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6239 [P2] {L:small-fixes} Settings has a Redraw legacy stations button under Game (taking, 2026-12-11, agent t6239)
+- T-6239 [P2] {L:small-fixes} Settings has a Redraw legacy stations button under Game
   - Context: Her 12-11: 'lets actually add a settings button under game thats like redraw legacy stations that just runs it again.' Today the prompt shows once per save, and never on community views (asked flag in the save, ToolNotes.tsx, clockMain.ts). The button runs the same redraw on demand. About 30-45 min. After the beta.
   - Goal: Settings, under Game, has a Redraw legacy stations button that redraws every legacy station in the open game
 - T-6240 [P3] {L:small-fixes} Settings' Auto buttons look the same
@@ -745,6 +751,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Astra reviews diffs Opus or Neon review anyway, then 2-3 builds outside track, over a few days on her 20 dollar ChatGPT plan.
   - Goal: A short write-up for her: what Astra found or built, minutes, how far the allowance went; she places it in the model split.
   - Other: notes/T-6230.md
+- T-6262 [P3] {L:checks} {after:the tooling freeze (12-14)} perf_bench reads trips and worker memory right again
+  - Context: Release bench 12-12 (notes/T-6192-bench-read.md): PROBE takes the near-empty first solve (since ~12-04) as trips final, so trips equals map load on Tokyo and Belgrade (real figure: playable); the demand workers' memory reports stopped after 12-06 (T-5895 moved the demand client's state), so solving memory lands in native. Base builds open no markets on today's packs.
+  - Goal: perf_bench's trips and per-worker memory match what the player waits for and uses
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
@@ -764,6 +773,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
+- T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
+  - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
+  - Goal: During a release, the watch sends only lines the orchestrator can act on
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -817,6 +829,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
+- T-6263 [P1] {L:borders} Europe's commute curves fitted to five travel surveys
+  - Context: Split from T-5548 (E2, E3 of the Europe rebuild plan): the game's trip bands now against NL, GB, DE, FR and IT surveys, then a curve per country. Her 12-12 go.
+  - Goal: A commute curve per surveyed country with each distance band within about 20% of its survey, or a write-up of what no curve reaches.
+  - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md section 3, steps 3-4)
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
@@ -914,7 +930,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Ships with the Japan rebuild (the market files are rebuilt there); the 12 Japanese market files that lost their resort weight in the 12-07 loss get it back then.
   - Goal: Players see two to three times the long trips into Hakone, Atami, Kusatsu, Kinosaki and Miyajima once the Japan rebuild ships.
   - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
-- T-5960 [P2] {L:world-rebuild} Long-trip pull refitted on all-mode figures only
+- T-5960 [P2] {L:world-rebuild} Long-trip pull refitted on all-mode figures only (taking, 2026-12-12, agent t5960)
   - Context: Fitted under rail-only or rail + air counts, so 250-700 km pairs run low (Berlin - Munich 9.1k vs 18k by rail and air alone; T-5957). Her 12-11: part of the Europe rebuild plan, run beside it; adds cross-border pairs to fit the open-area long-trip border floor (0.5, never checked). Rides Europe's join if ready (notes/europe-rebuild-plan.md).
   - Goal: Every target row says which modes it counts; partial-mode figures are floors only; the pull and tail refitted against all-mode limits.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
