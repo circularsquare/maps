@@ -1,0 +1,20 @@
+VERDICT: simplest
+Storing `Station::legacy: bool` once on `Station` ([net.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net.rs#L475-L492)), carried through the single `Station` constructor in `set_station` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L944-L949)) and set only on load (`< LEGACY_LEVEL` or `LLG1`), eliminates the whole class of face-0 placement false positives. Splitting placement auto-facing (`is_unfaced_station`) from the player redraw offer (`is_legacy_station` = `legacy && is_unfaced_station`) avoids touching any placement path or face bit.
+
+2. edit time ok
+`is_legacy_station` ([spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1854-L1874)) gains an O(1) `legacy` check that exits early on every new station; `is_unfaced_station` keeps today's cost. `mark_legacy_stations` runs once per load of a save below `LEGACY_LEVEL` in `reload_with` ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L89-L95)), and `LLG1` writes once per save only when a station is still legacy.
+
+3. derived state: none
+`Station::legacy` is stored input set only at load and never cleared or repaired after edits; platform faces remain read live by `is_unfaced_station`, so redrawing ends the offer and undo restores it without extra sync state.
+
+4. visible: as asked
+Matches Anita's 12-12 request ("if im adding a station now it should already be updated" / only old-save stations offer the legacy redraw) with no new controls or player text.
+
+4b. limits: ok
+No fixed speed or memory threshold in any stop rule, and no penalty, rule, or test limit is removed.
+
+5. gaps: `upgrade_all_legacy_stations` over-counts non-legacy unfaced neighbours in `[upgraded, failed]`
+- **Fix needed:** Because `legacy_cluster_around_spans` and `legacy_cluster_of` ([spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1910-L1983)) switch to `is_unfaced_station`, a legacy station's cluster can include an adjacent *non-legacy* unfaced station (e.g. a new passing-loop or no-room station placed beside it). In `upgrade_all_legacy_stations` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L285-L308)), `upgraded += cluster_roots.len()` and `failed += cluster_roots.len()` would count those non-legacy neighbours in `[upgraded, failed]`, which feeds the player toast's skipped count ([ToolNotes.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/ToolNotes.tsx#L210)) and [convert_legacy_saves.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/convert_legacy_saves.mjs#L136-L141). Filter `cluster_roots` by `self.w.net.is_legacy_station(r)` when tallying `upgraded` and `failed` (and add `wasm/stations.rs#upgrade_all_legacy_stations` to Production files).
+- **Verified ok:** All readers of `is_legacy_station`, `station_legacy`, `legacy_station_count`, and `is_looped_single` match the plan's table. `strip_faces` ([spread_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/spread_tests.rs#L826)) covers all 9 legacy test call sites; `single_loop()` ([scenes.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/scenes.rs#L138-L149)) is a real standing fixture; `every_written_block_is_listed_and_counted_in_the_level` ([tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/tests.rs#L461-L484)) validates `LLG1` + `T-6363.level` (`LEVEL` = 59 + 32 + 1 = 92; add `const _: () = assert!(LEVEL >= LEGACY_LEVEL);` beside [save.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save.rs#L366)); `mend_tests.rs` `LLT1` slices ([mend_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L123-L150)) have no legacy stations so `LLG1` is omitted; `convert_frame` ([frame.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/frame.rs#L14-L26)) preserves `LLG1` cleanly; done command and pricing (`run_free`) are complete.
+
+CHECK: PASS WITH FIXES
