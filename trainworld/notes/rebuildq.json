@@ -3367,8 +3367,7 @@
       "locks": "own",
       "backup": false,
       "est_min": 120,
-      "need_gb": 1,
-      "hold": "world data orch 14 12-11: T-6245's fix landed (d73f3e033); lift once the v0.5 beta's --verify has passed (the main orchestrator messages; the beta ships freeze 20261211-152850 and a new freeze could rotate it out)"
+      "need_gb": 1
     },
     {
       "id": "t4656-kw-plan",

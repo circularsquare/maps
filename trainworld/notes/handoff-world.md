@@ -105,8 +105,11 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
 ## Next
 0. **T-6245, airports just off a zone's coast (her 12-11 ~21:50 yes: "fix that airport rule and rebuild just
    okinawa"):** plan notes/T-6245-plan.md (4790fe663); fix landed d73f3e033 (Naha: 10.56M boardings
-   2024, Wikidata; `world_plan.py airports` now also lists orphans). Queue job t6245-oka held until the beta's --verify
-   passes, then lift it (~2 h with Japan's join); check oka's header lists ROAH with ~28.7k outings. Changelog item at that rebuild's landing (Naha's trips appear). Background:
+   2024, Wikidata; `world_plan.py airports` now also lists orphans). Queue job t6245-oka RUNNING since 23:07 (her 12-11
+   "would be nice to have builds running" in the dead time; runner pid 35312, cmd
+   artifacts/trainworld/scratch/orchestrator/rebuildq-run-oka-1211.cmd). Safe under the hold: its one freeze rotates out
+   only 152128 (KEEP 3), 152850 stays; 21 told. No second freeze until the beta's --verify passes. Look at it ~5 min and
+   at its end; check oka's header lists ROAH with ~28.7k outings. Changelog item at that rebuild's landing (Naha's trips appear). Background:
    `enrich_airports.airports_in` takes only airports whose OurAirports point the boundary covers. Naha (ROAH, ~21M
    passengers a year) is 18 m outside oka, so Okinawa's 6,794 outings a day are its nine island airports only. Six
    more under 1 km: Sint Maarten (sxm), Itanagar (lki), Sibu (sib), Barra (hih), Bokhtar (bkd), Gibraltar (cad,
