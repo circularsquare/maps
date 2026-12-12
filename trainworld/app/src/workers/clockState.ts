@@ -387,5 +387,6 @@ export const cs = {
   freezeMemory: undefined as WebAssembly.Memory | undefined,
   freezeTimer: undefined as ReturnType<typeof setInterval> | undefined,
   messages: Promise.resolve(),
+  editsQueued: 0,
   trackVersion: 0,
 };

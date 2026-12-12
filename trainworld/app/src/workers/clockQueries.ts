@@ -88,9 +88,14 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineFollowSegments: (a, q) => a.line_follow_segments(q.line, q.period, q.weekend),
 };
 
-export function handleQuery(msg: QueryMsg) {
-  const a = cs.api!;
+export async function handleQuery(msg: QueryMsg) {
   const q = msg.q;
+  if (q.what === "loopTiers") {
+    // The promise queue can drain before onmessage gets the next click already posted by the page.
+    if (!cs.editsQueued) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    if (cs.editsQueued) return send({ kind: "answer", seq: msg.seq, skipped: true, data: new Float64Array(0) });
+  }
+  const a = cs.api!;
   if (q.what === "lineProfile") {
     // T-2734: worked between the other messages, and answered when done
     const seq = msg.seq;

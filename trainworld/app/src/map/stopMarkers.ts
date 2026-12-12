@@ -26,7 +26,7 @@ import { inkOn, levelColour } from "../game/palette";
 import type { LineInput, LineVia, TrackEdge, WorldView } from "../game/types";
 import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { noRoomForCrossovers } from "../game/issues";
-import { say, world } from "../game/world";
+import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
 import { exactRows, platNumbers } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
@@ -36,7 +36,7 @@ import { CHEV_PX_PER_UNIT, headingChevron } from "./trackTagRows";
 import { slotLines } from "./trackStrokes";
 import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
-import { gameStamp, queryClock } from "../workers/clockClient";
+import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
 import { GapFlash } from "./gapFlash";
 import { hoverStop, hoverTier } from "./lineToolAhead";
 import { pointerRead } from "../workers/oneRead";
@@ -389,11 +389,22 @@ export class StopMarkers {
       this.applyGuesses();
       // ask markers and loop offers before platforms so non-stop markers don't queue behind `askPlats`
       const asked = ++this.asked;
+      const live = () => asked === this.asked && world.peek() === w && this.line?.num === id;
+      const askLoops = async () => {
+        for (;;) {
+          if (stopsQueued.peek()) await afterStopEdits();
+          if (!live()) return null;
+          const loops = await queryClock({ what: "loopTiers", line: id }, false, live);
+          if (loops !== SKIPPED_QUERY) return loops;
+          // A refused edit can leave this world in place with a right-click still waiting.
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        }
+      };
       const markersP = queryClock({ what: "markerTiers", line: id });
-      const loopsP = queryClock({ what: "loopTiers", line: id });
+      const loopsP = askLoops();
       this.askPlats();
       void markersP.then((d) => {
-        if (!d || asked !== this.asked || world.peek() !== w || !this.line) return;
+        if (!d || !live()) return;
         const base = tiersFrom(d, w);
         const shown = new Map(base);
         if (prev) {
@@ -408,7 +419,7 @@ export class StopMarkers {
         this.place();
         this.overlay.invalidate();
         void loopsP.then((ld) => {
-          if (!ld || asked !== this.asked || world.peek() !== w || !this.line) return;
+          if (!ld || !live()) return;
           this.tiers = this.fromWorker = tiersFrom(ld, w, base);
           this.workerStops = stopsKey;
           this.applyGuesses();

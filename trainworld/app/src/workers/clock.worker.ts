@@ -130,7 +130,7 @@ function rowsOwed() {
 // T-4272: demand's results kept while a follow-up waited go into the queue, in order, once none waits; one from a game no
 // longer in hand is dropped (the message that ran the follow-up may open another, whose restart clears riders)
 // (T-4281: a question kept so is answered empty, as one the model cannot answer is)
-whenStateWent((msgs) => { for (const k of msgs) cs.messages = cs.messages.then(() => k.game === game ? lappedAsync(msgLap(k.m), () => processMessage(k.m)) : failAnswer(k.m, [])).then(pumpBlocks).catch((err) => send({ kind: "error", message: String(err) })); });
+whenStateWent((msgs) => { for (const k of msgs) enqueue(k.m, k.game); });
 onmessage = (e: MessageEvent<ToClock>) => {
   const msg = e.data;
   if (msg.kind === "freezeTrace") {
@@ -210,8 +210,13 @@ onmessage = (e: MessageEvent<ToClock>) => {
   if (waitsGroundBeforeQueue(msg) && cs.api) return void groundForBlueprint().catch(() => null).then(() => enqueue(msg));
   enqueue(msg);
 };
-function enqueue(msg: ToClock) {
-  cs.messages = cs.messages.then(() => lappedAsync(msgLap(msg), () => processMessage(msg))).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) }));
+function enqueue(msg: ToClock, keptGame?: number) {
+  if (msg.kind === "edit") cs.editsQueued++;
+  cs.messages = cs.messages.then(() => {
+    if (msg.kind === "edit") cs.editsQueued--;
+    if (keptGame !== undefined && keptGame !== game) return failAnswer(msg, []);
+    return lappedAsync(msgLap(msg), () => processMessage(msg));
+  }).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) }));
 }
 /** T-4281: a message's name as a task an edit waited behind */
 const msgLap = (m: ToClock) => m.kind === "query" ? "question " + m.q.what : m.kind === "edit" ? "edit " + m.op.op : m.kind;

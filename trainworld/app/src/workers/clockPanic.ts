@@ -307,7 +307,8 @@ export async function recover(err: unknown, what: string, notice: string, at: nu
 /** A panic found outside a message (a timer, a save), rebuilt in turn with the messages. */
 export function panicLater(err: unknown, what: string) {
   const at = performance.now();
-  cs.messages = cs.messages.then(() => recover(err, what, MODEL_RESTORED, at));
+  cs.messages = cs.messages.then(() => recover(err, what, MODEL_RESTORED, at))
+    .catch((error) => send({ kind: "error", message: String(error) }));
 }
 /** T-3788: a load into the running game failed (the slot is untouched): the same ending as an open that failed */
 export function failInPlace(err: unknown, name: string) {

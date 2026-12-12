@@ -86,7 +86,9 @@ export function workerText(s: string | undefined): string | undefined {
 const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount"]);
 const PANEL_HOLD_MS = 250;
 /** T-2766: the line tool's reads of the track model's lines, which pass while a stop click is out */
-const STOP_READS = new Set(["stopTiers", "markerTiers", "loopTiers", "linePlatforms", "linePlatformUsers", "linePlatformVisits", "platformReach", "stopGap", "clickPath", "passedStations", "orderGap"]);
+const STOP_READS = new Set(["stopTiers", "markerTiers", "linePlatforms", "linePlatformUsers", "linePlatformVisits", "platformReach", "stopGap", "clickPath", "passedStations", "orderGap"]);
+/** Identity distinguishes a skipped read from a computed empty answer. */
+export const SKIPPED_QUERY = new Float64Array(0);
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
 /** One asker of a read waiting on the page. `live` false once its panel no longer wants the answer (closed, or
  * asking anew): it is then never answered, and a read no live asker wants is dropped unsent, so a reopened panel's
@@ -104,7 +106,7 @@ function addAsker(waits: Map<string, Waiting>, key: string, q: ClockQ, a: Asker)
 }
 /** each live asker its own copy */
 function answer(h: Waiting, d: Float64Array) {
-  h.askers.filter((a) => a.live()).forEach((a, k) => a.res(k ? d.slice() : d));
+  h.askers.filter((a) => a.live()).forEach((a, k) => a.res(k && d !== SKIPPED_QUERY ? d.slice() : d));
 }
 /** T-3801: the panels' reads, asked again as the clock, the network or the account moves (docs/architecture.md
  * "Workers"). The worker answers in turn, so an edit waits behind every one sent before it: they wait on the page
@@ -1302,7 +1304,7 @@ export class ClockClient {
         const f = this.queries.get(msg.seq);
         this.queries.delete(msg.seq);
         this.sent.delete(msg.seq);
-        f?.(msg.data);
+        f?.(msg.skipped ? SKIPPED_QUERY : msg.data);
         this.pollAnswered(msg.seq, msg.ms);
         break;
       }
