@@ -973,13 +973,23 @@ export class TrainGuard {
       const ox = cand[x] * BAY_STRIDE;
       return B[ox] >= 4 && cs[x] - half[x] < Math.max(bayP(B[ox + 1]), 2 * half[x] + 5);
     };
-    const taken = new Set<number>();
+    const add = (m: Map<number, number[]>, k: number, c: number) => {
+      const v = m.get(k);
+      if (v) v.push(c);
+      else m.set(k, [c]);
+    };
+    // per place, the trains standing at it and those leaving from it, grouped once so each train
+    // below reads only its own place's (linear in trains, not every pair, each frame)
+    const taken = new Set<number>(), standing = new Map<number, number[]>(), leavers = new Map<number, number[]>();
     for (let c = 0; c < cand.length; c++) {
       if (this.drop.has(cand[c])) continue;
-      const o = cand[c] * BAY_STRIDE;
+      const o = cand[c] * BAY_STRIDE, lv = leaving(c);
       // (by one on its way in too: the nearest takes it first, below)
       if (B[o + 2] >= 4) taken.add(B[o + 2]);
-      if (leaving(c)) taken.add(leftFrom(B[o]));
+      if (lv) taken.add(leftFrom(B[o]));
+      if (this.singleWait.has(cand[c])) continue;
+      if (stand[c]) add(standing, B[o + 2], c);
+      if (lv) add(leavers, leftFrom(B[o]), c);
     }
     if (!taken.size) return;
     const toEnd = (c: number) => meta[f.trips[cand[c] * 2] * 4 + 3] - (Number.isNaN(prevS[cand[c]]) ? cs[c] : prevS[cand[c]]);
@@ -987,11 +997,6 @@ export class TrainGuard {
     // it (`queued`), as drawn this frame. Nearest first, so the one ahead is placed when the next is
     // looked at: the following rule ran before this, behind where the one ahead would be unheld.
     const going = new Map<number, number[]>(), queued = new Map<number, number[]>();
-    const add = (m: Map<number, number[]>, k: number, c: number) => {
-      const v = m.get(k);
-      if (v) v.push(c);
-      else m.set(k, [c]);
-    };
     const order = cand.map((_, c) => c).sort((a, b) => toEnd(a) - toEnd(b) || a - b);
     for (const c of order) {
       const i = cand[c], p = f.trips[i * 2], o = i * BAY_STRIDE, place = B[o + 2];
@@ -1017,12 +1022,10 @@ export class TrainGuard {
         const bx = was + half[c] > platNear ? bodyBack : platBack;
         behind = Math.min(behind, L - (meta[q * 4 + 3] - bx) - GUARD_GAP_M - half[c]);
       };
-      for (let x = 0; x < cand.length; x++) {
-        if (x === c || this.drop.has(cand[x]) || this.singleWait.has(cand[x])) continue;
-        if (B[cand[x] * BAY_STRIDE + 2] === place && stand[x]) ahead(x, true);
-        else if (leftFrom(B[cand[x] * BAY_STRIDE]) === place && leaving(x)) other = true;
-      }
-      for (const x of going.get(place) ?? []) ahead(x, true);      for (const x of queued.get(place) ?? []) ahead(x, false);
+      for (const x of standing.get(place) ?? []) if (x !== c) ahead(x, true);
+      if (!other) other = (leavers.get(place) ?? []).some((x) => x !== c);
+      for (const x of going.get(place) ?? []) ahead(x, true);
+      for (const x of queued.get(place) ?? []) ahead(x, false);
       // already over the crossover: it goes on, behind the one ahead
       const cap = other && was <= hold + 1 ? Math.min(hold, behind) : behind;
       if (sNew[c] > cap) {
