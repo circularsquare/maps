@@ -344023,7 +344023,7 @@
    "id": "ngh",
    "name": "Nag Hammadi",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "EGY"
@@ -344083,19 +344083,20 @@
      "bin_sha256": "7eb831aefb2f9ef59fd4d51d3c8195904453c5dd3d5e87b1bbcf30431b5fbfd8"
     },
     "built_on": "08127dbfb994fb10",
-    "reason": "gate: pop_vs_plan 2.042616697017825",
     "gate": {
-     "fail": [
-      "pop_vs_plan 2.042616697017825"
-     ],
      "warn": [
       "university_rate 0.0",
+      "pop_vs_plan 2.042616697017825",
       "pop_vs_ghsl_other 2.0024478198865854",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-12-12T08:07:17",
-    "ran_on": "3b55c63f9373c661"
+    "claim": "20261212-100342",
+    "gated": "2026-12-12T10:33:34",
+    "gate_sha": {
+     "json_sha256": "d73d612dd85e0fbc90931313d82466f347cdb037a69f08b842983deab8a6ab11",
+     "bin_sha256": "7eb831aefb2f9ef59fd4d51d3c8195904453c5dd3d5e87b1bbcf30431b5fbfd8"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-4876: people scaled to CAPMAS 2023 (2017 census base); Qena governorate has no district figures, so its rest-of-governorate total (1.94x GHSL) is spread over GHSL's people, as T-2956's Luxor rows"
@@ -344106,7 +344107,7 @@
    "id": "all",
    "name": "Al-Balyana",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "EGY"
@@ -344164,10 +344165,18 @@
      "bin_sha256": "5920db89afcf4fd24cdcf852db88944b41344e543377033750bd1e82b389be86"
     },
     "built_on": "1f6ced42bf943994",
-    "gated": "2026-12-12T08:06:53",
-    "reason": "joint group ale (ale lux asy suh alz bah duu elr mrz tta elm kbu als bnw fay kay all miq mkz mrm mrb ahu ity abs faq mif bbw ats tmy cai azh mks abg abm qut aai abl mrq scc isy adi dut sds amn mzl bil auh mib kmh abk rfa ggx ari afa kfr ghy ahn tlx myr msr asd kfs brt hud rmd eli idk shl asw adk skm): after the joint solve: university_rate 0.00091",
-    "parked": "2026-12-12T09:02:47",
-    "ran_on": "d910e4e81450b501"
+    "gated": "2026-12-12T10:33:34",
+    "claim": "20261212-100342",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6167.58154296875",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "d1c2460fb674c46672a4b05ab170193888ce305052b9089a805689095c93dcce",
+     "bin_sha256": "5920db89afcf4fd24cdcf852db88944b41344e543377033750bd1e82b389be86"
+    }
    },
    "gate_relax": {
     "university_rate": "T-4876: one small campus by area for 1.15M people; the CAPMAS census lifted its people, so the rate fell just under 0.001 (0.00091); its students go to Sohag's and Qena's campuses"
@@ -347061,7 +347070,7 @@
    "id": "qia",
    "name": "Qina",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "EGY"
@@ -347119,20 +347128,21 @@
      "bin_sha256": "8e877e2a74642765ab0652ab6b5077d4a4fd1212379da70a40113367d9eec3c4"
     },
     "built_on": "2c26992670410ed6",
-    "reason": "gate: pop_vs_plan 1.9775851120280348",
     "gate": {
-     "fail": [
-      "pop_vs_plan 1.9775851120280348"
-     ],
      "warn": [
+      "pop_vs_plan 1.9775851120280348",
       "pop_vs_ghsl_other 1.925924980193465",
       "top_zone_jobs_share 0.32425144382131565",
       "top_school_cell_pupils 6015.96337890625",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-12T08:24:56",
-    "ran_on": "e91d5ef2f93de2bc"
+    "claim": "20261212-100342",
+    "gated": "2026-12-12T10:33:34",
+    "gate_sha": {
+     "json_sha256": "0ba9870ec91b922d114b0a434ed061570776e87d83870b2707d724bb0943f281",
+     "bin_sha256": "8e877e2a74642765ab0652ab6b5077d4a4fd1212379da70a40113367d9eec3c4"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-2897: a one-town zone (or Luxor's and Sohag's metros, one centre each): the town's centre holds a fifth to a third of its jobs, as Indonesia's (T-1738)",
