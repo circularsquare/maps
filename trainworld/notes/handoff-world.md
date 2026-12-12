@@ -136,6 +136,11 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    Leftovers it named: T-5548-europe-plan's queue paste still describes whole-unit rebuilds (rewrite for
    --merged-solve before any paste); 13 queue holds cite "T-5548's values commit" (now per-country switches);
    T-5865 (--far-km tests) maybe delete.
+   **t5960f stopped ~13:40, tree kept, not landed:** longtrip_fit.py built (+ market_zones Field.with_rule, test,
+   rule text) but never run: worker hook refuses it (not in worker_allowlist PIPELINE_READS). Asked her to allow
+   `"longtrip_fit.py": ("--check", "--fit")`. On her yes: allow it, resume t5960f (SendMessage) to run --check then
+   --fit --out artifacts/trainworld/t5960, then land. My call: GAMMA_CAP 3 read as a gamma ceiling is fine. Note: the
+   touristy tilt lifts Madrid - Barcelona ~12%, Milan - Rome ~22% over L1's ratios.
    T-6294 Italy diagnosis landed c90f1dc35 (left open for her calls, ask filed): 3.15x = 1.27 commuter count x 1.6
    reach x 1.55 real province-line effect; jobs not the cause. T-6298 (consistency pass, Opus) started ~11:10 in tree
    t6298 (rebased). Egypt: ngh, qia, all relaxed (setbuilt.py); t4876-eg-gate then t4876-eg-join queued.
