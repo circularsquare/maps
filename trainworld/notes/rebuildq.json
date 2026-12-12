@@ -3341,23 +3341,17 @@
         "on": "2026-12-11",
         "words": "yeah lets fix that airport rule and rebuild just okinawa, i think its by far the most prominent case."
       },
-      "what": "Okinawa built again so Naha airport (18 m off its coastline, in no zone until T-6245) gets its ground trips, then Japan's unit joined and a freeze",
+      "what": "Okinawa built again (build_city, as jp-b5 built it: Japan's packs are not plan rows) so Naha airport (18 m off its coastline, in no zone until T-6245) gets its ground trips, gated; no join (t6245-jp-join)",
       "kind": "rebuild",
       "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "oka",
-        "--rebuild",
-        "T-6245",
-        "--retry-unchanged",
-        "T-6245: airports_in gives an airport no zone covers to its country's nearest zone within 1 km, so oka takes Naha",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
+        "{py}", "-I", "trainworld/tools/chain.py",
+        "{py}", "-I", "trainworld/pipeline/build_city.py", "oka",
+        "--then", "{py}", "-I", "trainworld/pipeline/world_run.py", "step", "pack_gate", "stations", "oka", "--extracts", "asia/japan/kyushu",
+        "--then", "{py}", "-I", "trainworld/pipeline/world_run.py", "step", "places", "oka",
+        "--then", "{py}", "-I", "trainworld/pipeline/routes.py", "oka", "--extracts", "asia/japan/kyushu", "--workers", "{cores}",
+        "--then", "{py}", "-I", "trainworld/pipeline/world_run.py", "step", "merge_cells", "oka",
+        "--then", "{py}", "-I", "trainworld/pipeline/everyday_rates.py", "oka",
+        "--then", "{py}", "-I", "trainworld/checks/pack_gate.py", "oka"
       ],
       "min": 2,
       "writes": [
@@ -3366,8 +3360,37 @@
       ],
       "locks": "own",
       "backup": false,
-      "est_min": 120,
-      "need_gb": 1
+      "est_min": 30,
+      "need_gb": 1,
+      "rows": [
+        "oka"
+      ],
+      "note": "world data orch 14 23:10: first try ran world_run run --rows oka and was refused at once (oka: not a plan row), nothing changed"
+    },
+    {
+      "id": "t6245-jp-join",
+      "task": "T-6245",
+      "what": "Japan's joint solve of all 41 packs again (as jp-join) with Okinawa's new pack, the market and one freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}", "-I", "trainworld/tools/chain.py",
+        "{py}", "-I", "trainworld/pipeline/world_run.py", "join", "--reseam", "--ids",
+        "tyo,spk,fuk,ngo,osa,hij,sdj,aom,iwt,akt,ygt,fks,tcg,gnm,nig,tym,isk,fki,yns,ngn,szo,shg,wky,ttr,smn,oky,ymg,tks,kgw,ehm,kch,sag,ngs,kmm,oit,mzk,kgs,oka,kmk,tkc,osh",
+        "--jobs", "{cores}"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "need_gb": 4,
+      "est_min": 90,
+      "after": [
+        "t6245-oka"
+      ],
+      "note": "its one freeze rotates out 20261211-152128 only (KEEP 3); the beta's 152850 stays. No other freeze-making job may start before the beta's --verify passes"
     },
     {
       "id": "t4656-kw-plan",
