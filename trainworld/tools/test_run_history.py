@@ -70,7 +70,8 @@ class Fixture(unittest.TestCase):
 class History(Fixture):
     def test_sums_runner_and_token_runs_by_task_or_tree(self):
         self.runner("claude", "fix-a", "T-1", "fix-a", 30)
-        self.runner("gemini", "other", "T-9", "fix-a", 15)              # same tree, other task
+        self.runner("gemini", "other", None, "fix-a", 15)               # same tree, no task
+        self.runner("gemini", "other-task", "T-9", "fix-a", 15)         # same tree, other task: excluded
         self.tokens("T-1", "fix-a2: second pass", 45)
         self.tokens("T-2", "unrelated: x", 600)
         h = run_history.history(str(self.root), ["T-1"], "fix-a")
@@ -500,6 +501,18 @@ class RetryGate(Fixture):
         code, out = self.launch(task="T-2", name="fix-b")
         self.assertEqual(code, 2)
         self.assertIn("Not launched", out)
+
+    def test_new_task_on_long_lived_tree_does_not_inherit_other_tasks_runs(self):
+        self.runner("claude", "long-tree", "T-1", "long-tree", 30, status="done", launch=True)
+        self.runner("gemini", "long-tree", "T-1", "long-tree", 30, status="done", launch=True)
+        self.assertEqual(run_history.history(str(self.root), ["T-2"], "long-tree")["runs"], 0)
+        self.assertEqual(run_history.history(str(self.root), ["T-1"], "long-tree")["runs"], 2)
+        code_b, _ = self.launch(task="T-2", name="long-tree")
+        self.assertEqual(code_b, 0)
+        self.r.save_board({"agents": [], "upnext": []})
+        code_a, out_a = self.launch(task="T-1", name="long-tree")
+        self.assertEqual(code_a, 2)
+        self.assertIn("Not launched", out_a)
 
     def test_launch_auto_retires_stale_same_tree_rows_only(self):
         # Prior finished + crashed rows on tree fix-a should retire; live runner + Claude subagent stay.

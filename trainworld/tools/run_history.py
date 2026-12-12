@@ -20,7 +20,7 @@ or in-session run paired with it, whatever that run is called. A launch paired w
 A task's "Folds in T-a, T-b" line in TASKS.md (read once, in sources()) adds those ids' runs and hours to its own, so a fold
 can't reset a count.
 A run matches when its task is one asked for, or its tree (or agent name, which is the tree by convention) is the tree
-asked for. runs = the larger of the launches and the tries (excluding "stopped" runs); hours sum the tries' durations."""
+asked for and its task matches or is unset. runs = the larger of the launches and the tries (excluding "stopped" runs); hours sum the tries' durations."""
 import glob
 import hashlib
 import json
@@ -389,9 +389,11 @@ def history(root, tasks=(), tree=None, now=None, src=None):
     tree_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tree and tree == str(x.get("tree") or "").lower()], default=-1)
 
     def hit(row, task_ids, names, at):
-        """A run of these tasks or this tree since their last landing."""
-        by_task = bool(tasks & set(task_ids)) and (at or 0) > task_cut
-        by_tree = bool(tree and tree in {(n or "").lower() for n in names}) and (at or 0) > tree_cut
+        """A run of these tasks, or on this tree for these tasks (or with no task), since their last landing."""
+        row_tasks = {t for t in task_ids if t}
+        by_task = bool(tasks & row_tasks) and (at or 0) > task_cut
+        by_tree = (bool(tree and tree in {(n or "").lower() for n in names}) and (at or 0) > tree_cut
+                   and (not tasks or not row_tasks or bool(tasks & row_tasks)))
         return by_task or by_tree
 
     secs, done = 0.0, 0
