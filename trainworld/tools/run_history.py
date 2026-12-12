@@ -132,7 +132,7 @@ def iso_epoch(s):
         return None
 
 
-RUNNER_DIRS = (("claude", "agents"), ("gemini", "agents"))
+RUNNER_DIRS = (("claude", "agents"), ("gemini", "agents"), ("codex", "agents"))
 ALL_RUN_DIRS = (*RUNNER_DIRS, ("claude", "builders"))
 
 

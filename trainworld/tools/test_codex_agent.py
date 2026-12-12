@@ -1,0 +1,373 @@
+"""Unit tests for codex_agent.py (T-6231). Uses fixture files only; never runs Codex.
+
+Run from the maps root:
+    venv\\Scripts\\python.exe -m unittest trainworld/tools/test_codex_agent.py
+"""
+import argparse
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+TOOLS = Path(__file__).resolve().parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import agent_tokens  # noqa: E402
+import claude_agent  # noqa: E402
+import close_check  # noqa: E402
+import codex_agent  # noqa: E402
+import codex_audit  # noqa: E402
+import gemini_agent  # noqa: E402
+import reports  # noqa: E402
+import run_history  # noqa: E402
+import tasks  # noqa: E402
+import testroot  # noqa: E402
+import twpaths  # noqa: E402
+import worker_allowlist  # noqa: E402
+
+# Copied from artifacts/trainworld/scratch/plan-astra/events2.jsonl (seen 2026-12-11, npm Codex CLI 0.177.3).
+SEEN_THREAD_ID = "01a267d0-0d8b-7f80-b760-ba211d4c550b"
+SEEN_EVENTS = "\n".join([
+    '{"type":"thread.started","thread_id":"01a267d0-0d8b-7f80-b760-ba211d4c550b"}',
+    '{"type":"turn.started"}',
+    '{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"Done.","phase":"final_answer"}}',
+    '{"type":"turn.completed","usage":{"input_tokens":37846,"cached_input_tokens":34560,"output_tokens":112}}',
+]) + "\n"
+
+
+def _write_rollout(sessions_root, thread_id, events, date_path=("2026", "12", "11")):
+    d = Path(sessions_root).joinpath(*date_path)
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / f"rollout-2026-12-11T20-13-00-{thread_id}.jsonl"
+    p.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+    return p
+
+
+def _make_fake_tree(maps_root, name):
+    tree = maps_root / ".tw-trees" / name
+    (tree / "trainworld" / "notes").mkdir(parents=True, exist_ok=True)
+    (tree / "trainworld" / "sample.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tree), "init", "-q", "-b", f"tw/{name}"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(tree), "add", "."], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(tree), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base"],
+        check=True, capture_output=True,
+    )
+    git_dir = twpaths.git_dir(tree)
+    (git_dir / gemini_agent.TREE_MARKER).write_text("ok\n", encoding="utf-8")
+    return tree
+
+
+class CodexAgentTests(unittest.TestCase):
+    def setUp(self):
+        self.tw = testroot.make(self)
+        self.maps = self.tw.parent
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.sessions = Path(self.tmp.name) / "sessions"
+        self.sessions.mkdir()
+
+    def _args(self, name="t6231", brief_path=None, task="T-6231", tree=None, run_dir=None, resume=False, dry_run=False):
+        return argparse.Namespace(
+            name=name,
+            brief=str(brief_path),
+            task=task,
+            tree=tree or name,
+            new_tree=False,
+            model=codex_audit.DEFAULT_MODEL,
+            effort="medium",
+            game=None,
+            pool=None,
+            timeout=30,
+            dry_run=dry_run,
+            run_dir=str(run_dir) if run_dir else None,
+            resume=resume,
+            note=None,
+        )
+
+    def test_codex_rules_allows_trusted_entry_points_and_forbids_denies(self):
+        rules = worker_allowlist.codex_rules("t6231")
+        self.assertIn(
+            'prefix_rule(pattern=["venv/Scripts/python.exe", "trainworld/tools/agent_cargo.py"], decision="allow")',
+            rules,
+        )
+        self.assertIn(
+            'prefix_rule(pattern=["git", "clean"], decision="forbidden"',
+            rules,
+        )
+        self.assertIn(
+            'prefix_rule(pattern=["git", "commit"], decision="forbidden"',
+            rules,
+        )
+        self.assertIn(
+            'prefix_rule(pattern=["cargo"], decision="forbidden"',
+            rules,
+        )
+        self.assertIn(
+            'prefix_rule(pattern=["aws"], decision="forbidden"',
+            rules,
+        )
+        self.assertIn(
+            'prefix_rule(pattern=["venv/Scripts/python.exe", "trainworld/tools/agent_cargo.py", "warm-seed"], decision="forbidden"',
+            rules,
+        )
+        self.assertIn(
+            'prefix_rule(pattern=["venv/Scripts/python.exe", "trainworld/tools/codex_agent.py"], decision="forbidden"',
+            rules,
+        )
+        self.assertIn(
+            'prefix_rule(pattern=["node", "trainworld/checks/smoke.mjs"], decision="forbidden"',
+            rules,
+        )
+        self.assertIn(
+            'prefix_rule(pattern=["node", "trainworld/checks/agent-tree.mjs", "rebase", "t6231"], decision="allow")',
+            rules,
+        )
+        self.assertIn(
+            'prefix_rule(pattern=["npm", "run", "check", "--prefix", "trainworld/app"], decision="allow")',
+            rules,
+        )
+        # Never allow bare python or bare node outside the sandbox.
+        self.assertNotIn('pattern=["python"], decision="allow"', rules)
+        self.assertNotIn('pattern=["node"], decision="allow"', rules)
+        self.assertIn("codex_agent.py", worker_allowlist.REFUSED_SCRIPTS)
+
+    def test_build_codex_cmd_fresh_resume_and_wrapup(self):
+        tree = self.maps / ".tw-trees" / "demo"
+        run_dir = codex_agent.runs_dir() / "demo-run"
+        fresh = codex_agent.build_codex_cmd("node", "codex.js", run_dir / "last.md", tree, run_dir, effort="medium")
+        self.assertEqual(fresh[:3], ["node", "codex.js", "exec"])
+        self.assertIn("--ignore-user-config", fresh)
+        self.assertNotIn("--ignore-rules", fresh)
+        self.assertNotIn("-s", fresh)
+        self.assertEqual(fresh[fresh.index("-C") + 1], str(tree))
+        self.assertIn("--add-dir", fresh)
+        self.assertIn(str(run_dir), fresh)
+        self.assertIn(worker_allowlist.scratch_dir(tree), fresh)
+        self.assertIn('default_permissions="astra"', fresh)
+        self.assertTrue(any('trust_level="trusted"' in arg for arg in fresh))
+        self.assertTrue(any('"trainworld/TASKS.md"="read"' in arg for arg in fresh))
+
+        resumed = codex_agent.build_codex_cmd(
+            "node", "codex.js", run_dir / "last.md", tree, run_dir, effort="medium", resume=SEEN_THREAD_ID,
+        )
+        self.assertEqual(resumed[:4], ["node", "codex.js", "exec", "resume"])
+        self.assertNotIn("-C", resumed)
+        self.assertNotIn("--add-dir", resumed)
+        self.assertNotIn("--ignore-rules", resumed)
+        self.assertIn('default_permissions="astra"', resumed)
+        self.assertIn(SEEN_THREAD_ID, resumed)
+
+        wrapup = codex_agent.build_codex_cmd(
+            "node", "codex.js", run_dir / "codex-wrapup-last.md", tree, run_dir,
+            effort="medium", resume=SEEN_THREAD_ID, read_only=True,
+        )
+        self.assertEqual(wrapup[:4], ["node", "codex.js", "exec", "resume"])
+        self.assertIn("--ignore-rules", wrapup)
+        self.assertIn('sandbox_mode="read-only"', wrapup)
+        self.assertNotIn('default_permissions="astra"', wrapup)
+
+    def test_finished_run_records_largest_token_usage_and_cleans_rules(self):
+        tree = _make_fake_tree(self.maps, "demo")
+        brief = Path(self.tmp.name) / "brief.md"
+        brief.write_text("Task T-6231.\nKind: Tooling.\n", encoding="utf-8")
+        reset_ts = int(time.time()) + 3600
+        _write_rollout(self.sessions, SEEN_THREAD_ID, [
+            {"type": "event_msg", "payload": {
+                "type": "token_count",
+                "info": {"last_token_usage": {"total_tokens": 12500}},
+                "rate_limits": {"primary": {"used_percent": 12, "resets_at": reset_ts}, "secondary": {"used_percent": 3}},
+            }},
+            {"type": "event_msg", "payload": {
+                "type": "token_count",
+                "info": {"last_token_usage": {"total_tokens": 41200}},
+                "rate_limits": {"primary": {"used_percent": 20, "resets_at": reset_ts}, "secondary": {"used_percent": 4}},
+            }},
+            {"type": "event_msg", "payload": {
+                "type": "token_count",
+                "info": {"last_token_usage": {"total_tokens": 28900}},
+                "rate_limits": {"primary": {"used_percent": 25, "resets_at": reset_ts}, "secondary": {"used_percent": 5}},
+            }},
+        ])
+
+        rules_seen = []
+
+        def fake_run_until(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt"):
+            rules_path = Path(_tree) / codex_agent.RULES_REL
+            rules_seen.append(rules_path.read_text(encoding="utf-8") if rules_path.is_file() else "")
+            (rdir / out_name).write_text(SEEN_EVENTS, encoding="utf-8")
+            (rdir / err_name).write_text("", encoding="utf-8")
+            Path(cmd[cmd.index("-o") + 1]).write_text("All done.\nFate: done\nEND OF REPORT\n", encoding="utf-8")
+            return 0, None
+
+        real_stats = codex_audit.read_rollout_stats
+        with mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")), \
+             mock.patch.object(claude_agent, "run_until", side_effect=fake_run_until), \
+             mock.patch.object(codex_audit, "read_rollout_stats", side_effect=lambda tid: real_stats(tid, self.sessions)), \
+             mock.patch.object(gemini_agent, "report_held", return_value=None), \
+             mock.patch.object(gemini_agent, "release_cores"), \
+             mock.patch.object(gemini_agent, "sh", return_value=(0, "")):
+            rc = codex_agent.run(self._args(name="demo", brief_path=brief, task="T-6231", tree="demo"))
+
+        self.assertEqual(rc, 0)
+        self.assertTrue(rules_seen and 'pattern=["git", "clean"]' in rules_seen[0])
+        self.assertFalse((tree / codex_agent.RULES_REL).exists())
+
+        recs = reports.Box(str(self.tw)).all()
+        self.assertEqual(len(recs), 1)
+        rec = recs[0]
+        self.assertEqual(rec["kind"], "codex")
+        self.assertEqual(rec["session"], "codex")
+        self.assertEqual(rec["agent_id"], f"codex-demo-{SEEN_THREAD_ID}")
+        self.assertIn("5-hour window 25% used", rec["text"])
+        self.assertIn("week 5%", rec["text"])
+        self.assertNotIn("END OF REPORT", rec["text"])
+
+        toks = agent_tokens.load(str(self.tw))
+        self.assertIn(rec["agent_id"], toks)
+        trec = toks[rec["agent_id"]]
+        self.assertEqual(trec["tokens"], 41200)
+        self.assertEqual(trec["final"], 28900)
+        self.assertEqual(trec["calls"], 3)
+        self.assertEqual(trec["kind"], "Tooling")
+        self.assertEqual(trec["session"], SEEN_THREAD_ID)
+
+    def test_limit_event_files_limit_report_with_no_writeup_and_blocks_start(self):
+        _make_fake_tree(self.maps, "lim")
+        brief = Path(self.tmp.name) / "brief.md"
+        brief.write_text("Task T-6231.\nKind: Tooling.\n", encoding="utf-8")
+        reset_ts = int(time.time()) + 7200
+        _write_rollout(self.sessions, SEEN_THREAD_ID, [
+            {"type": "event_msg", "payload": {
+                "type": "token_count",
+                "info": {"last_token_usage": {"total_tokens": 15000}},
+                "rate_limits": {
+                    "primary": {"used_percent": 100, "resets_at": reset_ts},
+                    "secondary": {"used_percent": 15, "resets_at": reset_ts + 86400},
+                    "rate_limit_reached_type": "primary",
+                },
+            }},
+        ])
+        # Invented limit event wording (rollout field names are seen).
+        limit_events = "\n".join([
+            f'{{"type":"thread.started","thread_id":"{SEEN_THREAD_ID}"}}',
+            '{"type":"turn.failed","error":{"message":"You have reached your usage limit. Try again in 2 hours."}}',
+        ]) + "\n"
+
+        def fake_limit_run(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt"):
+            (rdir / out_name).write_text(limit_events, encoding="utf-8")
+            (rdir / err_name).write_text("", encoding="utf-8")
+            return 1, None
+
+        real_stats = codex_audit.read_rollout_stats
+        with mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")), \
+             mock.patch.object(claude_agent, "run_until", side_effect=fake_limit_run), \
+             mock.patch.object(codex_audit, "run_codex", side_effect=AssertionError("must not run write-up on limit")), \
+             mock.patch.object(codex_audit, "read_rollout_stats", side_effect=lambda tid: real_stats(tid, self.sessions)), \
+             mock.patch.object(gemini_agent, "release_cores"), \
+             mock.patch.object(gemini_agent, "sh", return_value=(0, "")):
+            rc = codex_agent.run(self._args(name="lim", brief_path=brief, task="T-6231", tree="lim"))
+
+        self.assertEqual(rc, 3)
+        self.assertTrue(codex_audit.limit_path().is_file())
+        recs = reports.Box(str(self.tw)).all()
+        self.assertEqual(len(recs), 1)
+        self.assertIn("Stopped at Astra's usage limit until ", recs[0]["text"])
+        self.assertIn("resume with codex_agent.py resume lim after that.", recs[0]["text"])
+
+        # A subsequent start while limit.json is in the future exits 3 without creating a run folder.
+        before_dirs = set(codex_agent.runs_dir().iterdir()) if codex_agent.runs_dir().is_dir() else set()
+        err = io.StringIO()
+        with mock.patch.object(gemini_agent, "spawn_detached", side_effect=AssertionError("must not spawn")), \
+             redirect_stderr(err):
+            rc2 = codex_agent.start(self._args(name="lim2", brief_path=brief, task="T-6231", tree="lim"))
+        self.assertEqual(rc2, 3)
+        self.assertIn("Astra's usage limit is reached until ", err.getvalue())
+        after_dirs = set(codex_agent.runs_dir().iterdir()) if codex_agent.runs_dir().is_dir() else set()
+        self.assertEqual(before_dirs, after_dirs)
+
+    def test_timeout_writeup_splits_notes_and_appends_to_notes_file(self):
+        tree = _make_fake_tree(self.maps, "to")
+        note = tree / "trainworld" / "notes" / "T-6231.md"
+        note.write_text("# Existing\n", encoding="utf-8")
+        brief = Path(self.tmp.name) / "brief.md"
+        brief.write_text("Task T-6231.\nKind: Tooling.\n", encoding="utf-8")
+
+        def fake_timeout(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt"):
+            (rdir / out_name).write_text(f'{{"type":"thread.started","thread_id":"{SEEN_THREAD_ID}"}}\n', encoding="utf-8")
+            (rdir / err_name).write_text("", encoding="utf-8")
+            return None, True
+
+        wrap_cmds = []
+
+        def fake_wrapup(cmd, prompt, cwd, events_path, stderr_path, timeout_sec):
+            wrap_cmds.append(cmd)
+            Path(events_path).write_text(SEEN_EVENTS, encoding="utf-8")
+            Path(stderr_path).write_text("", encoding="utf-8")
+            Path(cmd[cmd.index("-o") + 1]).write_text(
+                "Short report.\nFate: left: tests\n\n## Notes\nTried X, found Y.\nEND OF REPORT\n",
+                encoding="utf-8",
+            )
+            return 0, False
+
+        with mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")), \
+             mock.patch.object(claude_agent, "run_until", side_effect=fake_timeout), \
+             mock.patch.object(codex_audit, "run_codex", side_effect=fake_wrapup), \
+             mock.patch.object(codex_audit, "read_rollout_stats", return_value=None), \
+             mock.patch.object(gemini_agent, "release_cores"), \
+             mock.patch.object(gemini_agent, "sh", return_value=(0, "")):
+            rc = codex_agent.run(self._args(name="to", brief_path=brief, task="T-6231", tree="to"))
+
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(wrap_cmds), 1)
+        self.assertIn('sandbox_mode="read-only"', wrap_cmds[0])
+        self.assertIn("--ignore-rules", wrap_cmds[0])
+        self.assertIn("Tried X, found Y.", note.read_text(encoding="utf-8"))
+        rec = reports.Box(str(self.tw)).all()[-1]
+        self.assertIn("Short report.", rec["text"])
+        self.assertNotIn("Tried X, found Y.", rec["text"])
+
+    def test_runner_kinds_and_reviewers_and_session_held(self):
+        self.assertIn(("codex", "agents"), run_history.RUNNER_DIRS)
+        self.assertEqual([w for w, _ in close_check.reviewers_for("codex", True)], ["Claude Opus", "Neon"])
+        self.assertEqual([w for w, _ in close_check.reviewers_for("claude", True)], ["Neon", "Claude Opus"])
+        self.assertEqual([w for w, _ in close_check.reviewers_for(None, True)], ["Neon", "Claude Opus"])
+
+        box = reports.Box(str(self.tw))
+        box.write({"id": "r-c", "at": "2026-12-11T20:00:00Z", "name": "a", "task": "T-6231",
+                   "kind": "codex", "text": "Done.\nFate: done"})
+        r = tasks.Root(str(self.tw))
+        rec, _ = tasks.newest_report(r, "T-6231")
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec["id"], "r-c")
+
+        with mock.patch.object(claude_agent.handoff, "process_lines",
+                               return_value=[f"4321 node codex.js exec resume --json {SEEN_THREAD_ID} -"]):
+            why = claude_agent.session_held(SEEN_THREAD_ID, flags=("",))
+        self.assertIsNotNone(why)
+        self.assertIn("4321", why)
+
+    def test_dry_run_prints_cmd_rules_and_prompt(self):
+        brief = Path(self.tmp.name) / "brief.md"
+        brief.write_text("Test brief\n", encoding="utf-8")
+        buf = io.StringIO()
+        with mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")), \
+             redirect_stdout(buf):
+            rc = codex_agent._dry_run(self._args(name="dry", brief_path=brief, dry_run=True), self.maps / ".tw-trees" / "dry")
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("CMD:", out)
+        self.assertIn("RULES:", out)
+        self.assertIn("PROMPT:", out)
+        self.assertIn("agent_cargo.py", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -957,8 +957,10 @@ def newest_report(r, tid):
     progress report doesn't count."""
     sys.path.insert(0, HERE)
     import reports
+    import run_history
     box = reports.Box(r.root)
-    recs = [x for x in box.all() if x.get("task") == tid and x.get("kind") in ("claude", "gemini")
+    kinds = {k for k, _ in run_history.RUNNER_DIRS}
+    recs = [x for x in box.all() if x.get("task") == tid and x.get("kind") in kinds
             and not str(x.get("text", "")).lstrip().startswith("Code written")]
     if not recs:
         return None, None
@@ -1154,8 +1156,10 @@ def agent_keys(desc, prompt=""):
     return keys
 
 
-# The run logs that show an agent at work: a Gemini run's, and a builder's guard.log (a line per tool call, builder.py).
-RUN_LOGS = ((("gemini", "agents"), ("agy.log", "agy-cli.log", "runner.txt")), (("claude", "builders"), ("guard.log",)))
+# The run logs that show an agent at work: a Gemini or Codex run's, and a builder's guard.log (builder.py).
+RUN_LOGS = ((("gemini", "agents"), ("agy.log", "agy-cli.log", "runner.txt")),
+            (("codex", "agents"), ("codex.jsonl", "runner.txt")),
+            (("claude", "builders"), ("guard.log",)))
 
 
 def run_log_mtime(r, ag):

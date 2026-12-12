@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import reports  # noqa: E402
+import run_history  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
 
@@ -70,7 +71,8 @@ def code_written_info(r, tid, tree, maps):
     Uses existing records only (no new store): the worker's Code written report (or *code-written*.md review file)
     against the tree's git log, or the review's saved patch file when the worker did not commit."""
     name = os.path.basename(os.path.normpath(tree))
-    recs = [x for x in reports.Box(r.root).all() if x.get("task") == tid and x.get("kind") in ("claude", "gemini")]
+    kinds = {k for k, _ in run_history.RUNNER_DIRS}
+    recs = [x for x in reports.Box(r.root).all() if x.get("task") == tid and x.get("kind") in kinds]
     cw = [x for x in recs if _is_code_written(x)]
     final = [x for x in recs if not _is_code_written(x)]
     art = os.path.join(maps, "artifacts", "trainworld")
@@ -102,8 +104,8 @@ def code_written_info(r, tid, tree, maps):
 
 
 def reviewers_for(builder, has_cw):
-    """For post-'Code written' checks, ask the other model than the builder (Opus for Gemini-built work)."""
-    return list(reversed(REVIEWERS)) if (has_cw and builder == "gemini") else list(REVIEWERS)
+    """For post-'Code written' checks, ask the other model than the builder (Opus for non-Claude work)."""
+    return list(reversed(REVIEWERS)) if (has_cw and builder and builder != "claude") else list(REVIEWERS)
 
 
 def task_lines(r, tid):

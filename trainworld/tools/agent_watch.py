@@ -19,6 +19,10 @@ import time
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import run_history  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(HERE))          # maps root, or a tree's root
 if os.path.basename(os.path.dirname(ROOT)) == ".tw-trees":
     ROOT = os.path.dirname(os.path.dirname(ROOT))
@@ -335,16 +339,17 @@ def find_run(name):
     if os.path.isdir(name):
         return os.path.abspath(name)
     runs = []
-    for kind in ("claude", "gemini"):
-        for d in glob.glob(os.path.join(AGENTS, kind, "agents", glob.escape(name) + "-*")):
+    for kind, sub in run_history.RUNNER_DIRS:
+        for d in glob.glob(os.path.join(AGENTS, kind, sub, glob.escape(name) + "-*")):
             m = re.match(re.escape(name) + r"-(\d{8})-(\d{4,6})$", os.path.basename(d))
             if m or os.path.basename(d) == name:
                 runs.append(((m.group(1) + m.group(2).ljust(6, "0")) if m else "", d))
-        exact = os.path.join(AGENTS, kind, "agents", name)
+        exact = os.path.join(AGENTS, kind, sub, name)
         if os.path.isdir(exact):
             runs.append(("~", exact))
     if not runs:
-        sys.exit("No run found for %r under %s" % (name, os.path.join(AGENTS, "{claude,gemini}", "agents")))
+        kinds = ",".join(k for k, _ in run_history.RUNNER_DIRS)
+        sys.exit("No run found for %r under %s" % (name, os.path.join(AGENTS, "{%s}" % kinds, "agents")))
     return max(runs)[1]
 
 

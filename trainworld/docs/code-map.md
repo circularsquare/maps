@@ -526,7 +526,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `close_check.py`: the done / not done check of a task's goal, report, notes and diff (Neon, Opus when Neon fails) that `agent-tree.mjs finish` runs before archiving
 - `changelog.py`, `checks_index.py`, `agent_tokens.py`, `code_health.py`, `verdict.py`: changelog, checks index, tokens, health metrics, verdicts
 - `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, the full (shipped) WASM builder that marks `app/src/wasm/full.json` (landings build light), Windows spawn-time core/IO pinning (sessions, detached runs, and tools)
-- `gemini_agent.py`, `question.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `codex_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude agents, a Neon worker's question to the orchestrator, cross-model audits, and MCP playtest runner
+- `gemini_agent.py`, `question.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `codex_agent.py`, `codex_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude/Astra agents, a Neon worker's question to the orchestrator, cross-model audits, and MCP playtest runner
 - `rebuildq.py`, `inbox.py`, `chain.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, orchestrator pipe inbox, chained jobs, locks, scratch sweep, quiet tests
 - `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (the world-data orchestrator runs it)
 - `twpaths.py` (`checks/twpaths.mjs` its twin), `testroot.py`: the maps root, main tree, shared data and own tree, asked at each use (refused to a test without its own root, and the main tree to a worker run); a test's own root

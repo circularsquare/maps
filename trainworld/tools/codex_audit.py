@@ -62,22 +62,40 @@ def find_codex():
     return node, str(codex_js)
 
 
-def codex_cmd(node, codex_js, out_last, cwd, model=DEFAULT_MODEL, effort="medium", resume=None):
+def codex_cmd(node, codex_js, out_last, cwd, model=DEFAULT_MODEL, effort="medium", resume=None,
+              sandbox="read-only", ignore_rules=True, add_dirs=(), trust_dir=None, read_only_paths=()):
     """Build the `node codex.js exec ...` command; all Codex flags live here only."""
     shared = [
         "--json",
         "-o", str(out_last),
         "-m", model,
         "--ignore-user-config",
-        "--ignore-rules",
+    ]
+    if ignore_rules:
+        shared.append("--ignore-rules")
+    shared += [
         "--skip-git-repo-check",
         "-c", 'approval_policy="never"',
-        "-c", f'model_reasoning_effort="{effort}"',
-        "-c", 'windows.sandbox="elevated"',
     ]
+    if effort:
+        shared += ["-c", f'model_reasoning_effort="{effort}"']
+    shared += ["-c", 'windows.sandbox="elevated"']
+    if trust_dir is not None:
+        shared += ["-c", f"projects={{'{str(trust_dir)}'={{trust_level=\"trusted\"}}}}"]
+    if read_only_paths:
+        # sandbox_mode and default_permissions cannot both be set (Codex 0.177.3); the profile extends :workspace.
+        entries = ", ".join(f'{json.dumps(str(p))}="read"' for p in read_only_paths)
+        shared += [
+            "-c", 'default_permissions="astra"',
+            "-c", f'permissions.astra={{extends=":workspace", filesystem={{":workspace_roots"={{{entries}}}}}}}',
+        ]
     if resume:
-        return [node, codex_js, "exec", "resume", *shared, "-c", 'sandbox_mode="read-only"', resume, "-"]
-    return [node, codex_js, "exec", *shared, "-s", "read-only", "-C", str(cwd), "-"]
+        extra = [] if read_only_paths else ["-c", f'sandbox_mode="{sandbox}"']
+        return [node, codex_js, "exec", "resume", *shared, *extra, resume, "-"]
+    extra = [] if read_only_paths else ["-s", sandbox]
+    for d in add_dirs:
+        extra += ["--add-dir", str(d)]
+    return [node, codex_js, "exec", *shared, *extra, "-C", str(cwd), "-"]
 
 
 def run_codex(cmd, prompt, cwd, events_path, stderr_path, timeout_sec):
@@ -142,19 +160,19 @@ def read_events(path):
     return {"thread_id": thread_id, "usage": usage, "errors": errors}
 
 
-def _rate_limits_from_event(ev):
+def _token_count_event(ev):
     if not isinstance(ev, dict):
         return None
-    if ev.get("type") == "token_count" and isinstance(ev.get("rate_limits"), dict):
-        return ev["rate_limits"]
+    if ev.get("type") == "token_count":
+        return ev
     payload = ev.get("payload")
-    if isinstance(payload, dict) and payload.get("type") == "token_count" and isinstance(payload.get("rate_limits"), dict):
-        return payload["rate_limits"]
+    if isinstance(payload, dict) and payload.get("type") == "token_count":
+        return payload
     return None
 
 
-def read_rollout(thread_id, sessions_root=None):
-    """Read the last `rate_limits` dict from this run's Codex rollout JSONL, or None if unavailable."""
+def read_rollout_stats(thread_id, sessions_root=None):
+    """Read rate_limits, largest last_token_usage.total_tokens, final tokens, and token_count calls from rollout JSONL."""
     if not thread_id or any(c in thread_id for c in ("/", "\\", "*", "..")):
         return None
     root = Path(sessions_root) if sessions_root is not None else (Path.home() / ".codex" / "sessions")
@@ -163,7 +181,10 @@ def read_rollout(thread_id, sessions_root=None):
     matches = sorted(root.glob(f"*/*/*/rollout-*-{thread_id}.jsonl"))
     if not matches:
         return None
-    last = None
+    last_rl = None
+    max_tokens = 0
+    final_tokens = 0
+    calls = 0
     for line in matches[-1].read_text(encoding="utf-8", errors="replace").splitlines():
         line = line.strip()
         if not line or not line.startswith("{"):
@@ -172,10 +193,27 @@ def read_rollout(thread_id, sessions_root=None):
             ev = json.loads(line)
         except json.JSONDecodeError:
             continue
-        rl = _rate_limits_from_event(ev)
-        if rl is not None:
-            last = rl
-    return last
+        tok_ev = _token_count_event(ev)
+        if tok_ev is None:
+            continue
+        calls += 1
+        info = tok_ev.get("info")
+        if isinstance(info, dict):
+            ltu = info.get("last_token_usage")
+            if isinstance(ltu, dict) and isinstance(ltu.get("total_tokens"), (int, float)):
+                t = int(ltu["total_tokens"])
+                max_tokens = max(max_tokens, t)
+                final_tokens = t
+        rl = tok_ev.get("rate_limits")
+        if isinstance(rl, dict):
+            last_rl = rl
+    return {"rate_limits": last_rl, "tokens": max_tokens, "final": final_tokens, "calls": calls}
+
+
+def read_rollout(thread_id, sessions_root=None):
+    """Read the last `rate_limits` dict from this run's Codex rollout JSONL, or None if unavailable."""
+    stats = read_rollout_stats(thread_id, sessions_root=sessions_root)
+    return stats["rate_limits"] if stats is not None else None
 
 
 def format_rate_limits(rate_limits):

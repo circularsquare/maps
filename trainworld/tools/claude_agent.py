@@ -251,11 +251,12 @@ def wrapup_settings(note_path):
     }
 
 
-def run_until(cmd, prompt, tree, env, run_dir, until, tick=None):
+def run_until(cmd, prompt, tree, env, run_dir, until, tick=None,
+              out_name="claude.json", err_name="claude-stderr.txt"):
     """Run the working session; end its whole process tree early once `until` passes.
-    Returns (exit code or None, timed out bool or None). Output goes to claude.json and claude-stderr.txt."""
-    with open(run_dir / "claude.json", "w", encoding="utf-8") as out, \
-            open(run_dir / "claude-stderr.txt", "w", encoding="utf-8") as err:
+    Returns (exit code or None, timed out bool or None). Output goes to out_name and err_name in run_dir."""
+    with open(run_dir / out_name, "w", encoding="utf-8") as out, \
+            open(run_dir / err_name, "w", encoding="utf-8") as err:
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=out, stderr=err, cwd=str(tree), env=env, text=True,
                                 encoding="utf-8", errors="replace", creationflags=claude_audit.CREATE_NO_WINDOW)
         # as agy's: what the worker started (a Vite, play.mjs serve, Chrome) ends with the session, also when a
@@ -537,16 +538,17 @@ def start(a):
     return 0
 
 
-def session_held(session_id):
-    """Why the session can't be taken over, or None. A claude that outlived its runner still works in it."""
+def session_held(session_id, flags=("--session-id", "--resume")):
+    """Why the session can't be taken over, or None. A worker that outlived its runner still works in it."""
     procs = handoff.process_lines()
     if procs is None:
         return "the process list can't be read, so its session may still be held; try again"
-    pids = [pid for flag in ("--session-id", "--resume")
-            for pid in handoff.pids_running(procs, "%s %s" % (flag, session_id.lower()))]
+    sid = session_id.lower()
+    pids = [pid for flag in flags
+            for pid in handoff.pids_running(procs, f"{flag} {sid}" if flag else sid)]
     if pids:
         return "its session %s is still held by process %s; end that first" % (
-            session_id, ", ".join(map(str, sorted(pids))))
+            session_id, ", ".join(map(str, sorted(set(pids)))))
     return None
 
 

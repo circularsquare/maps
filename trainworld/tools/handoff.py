@@ -108,13 +108,13 @@ def pids_running(procs, needle):
 
 
 def agent_runs(now_t):
-    """(kind, row) for each gemini_agent.py / claude_agent.py run whose state.json says running, oldest first; a row whose
+    """(kind, row) for each runner run whose state.json says running, oldest first; a row whose
     runner died has state "dead?" (gemini_agent.run_rows)."""
     ga = _gemini_agent()
-    import claude_agent
+    art = twpaths.maps() / "artifacts" / "trainworld"
     rows = []
-    for kind, runs_dir in (("gemini", ga.runs_dir()), ("claude", claude_agent.runs_dir())):
-        rows += [(kind, r) for r in ga.run_rows(runs_dir, now_t=now_t)[0] if r.get("status") == "running"]
+    for kind, sub in run_history.RUNNER_DIRS:
+        rows += [(kind, r) for r in ga.run_rows(art / kind / sub, now_t=now_t)[0] if r.get("status") == "running"]
     return sorted(rows, key=lambda kr: kr[1]["t"])
 
 
@@ -137,7 +137,8 @@ def worker_lines(rows, procs, now_t, cap=8):
         age = ago(now_t - r["t"]) if r["t"] else "?"
         out.append(f"  {kind} {name} {r.get('task') or 'no task'} (tree {r.get('tree')}) {age}, {state}")
     if len(rows) > cap:
-        out.append(f"  {len(rows) - cap} more: gemini_agent.py list, claude_agent.py list")
+        lists = ", ".join(f"{k}_agent.py list" for k, _ in run_history.RUNNER_DIRS)
+        out.append(f"  {len(rows) - cap} more: {lists}")
     if procs is None:
         out.append("  audits: unknown (no process list; a sandboxed shell can't read it)")
     else:
