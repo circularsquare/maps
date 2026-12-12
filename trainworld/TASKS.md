@@ -125,15 +125,19 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6209 [P2] {L:loading} Reload after mending old lines redoes the whole network
+- T-6209 [P2] {L:loading} Reload after mending old lines redoes the whole network (taking, 2026-12-12, agent t6209)
   - Context: Left from T-6179 (her Asahikawa day-324 save): after mending old lines, the load re-derives everything and refills every line's return, 26-37 s natively, 36 s in the browser. Split the step first, then likely limit the reload to the mended lines. About 45-60 min.
   - Goal: An old save's load skips re-deriving lines the mend didn't touch
+  - Other: Plan: notes/T-6209-check2.md (plan notes/T-6209-plan2.md; plan 1 failed its check)
 - T-6210 [P3] {L:loading} Measure what the first network derive spends its time on
   - Context: Left from T-6179: the first derive of her Asahikawa day-324 save takes 12-22 s. Split it to see whether the whole-network derive or the per-line return fill costs most, then speed up that part. About 45-60 min.
   - Goal: The first derive of a big old save is measurably faster
-- T-6260 [P2] {L:loading} NYC's load splits its trips across every demand worker
-  - Context: Release bench 12-12 (notes/T-6192-bench-read.md): on the beta one demand worker does most of NYC's load solve (89/17/15 s against 41/31/30 on v0.4.7.2): the split pool gives all 5 NYC periods to one holder. NYC trips 109 s against 52 s. Comes and goes between builds; a split=0 run is under way.
-  - Goal: NYC's load calculates trips in about v0.4.7.2's time, with the work spread across the workers
+- T-6260 [P2] {L:loading} NYC's load calculates trips as fast as v0.4.7.2
+  - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
+  - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
+- T-6269 [P2] {L:loading} NYC and Tokyo maps load as fast as on v0.4.7.2
+  - Context: Release bench 12-12, 2 runs each (compare-2026-12-120641.json): first map NYC 6.8/7.3 s on v0.4.7.2 against 16.5/13.9 s on the beta; Tokyo 8.5/7.6 against 21.2/19.0 s. Steady across runs, so real. Master ranged 10.5-19 s (NYC) since 12-04 (notes/T-6192-bench-read.md). Find what the first map waits on now.
+  - Goal: The first map shows on NYC and Tokyo within 20% of v0.4.7.2's time
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -164,7 +168,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6261 [P2] {L:edit-speed} An edit shows up about 1 s sooner again
+- T-6261 [P2] {L:edit-speed} An edit shows up about 1 s sooner again (taking, 2026-12-12, agent t6261)
   - Context: Release bench 12-12 (notes/T-6192-bench-read.md): removing a station takes 1.2-2.0 s to show up on master since 12-04 (fd5468c4a), against 0.3-0.8 s up to 11-29 (df210148c): NYC 0.4 -> 1.5 s, Tokyo 0.6 -> 1.8, Belgrade 2.1 -> 3.4. Find the commit by bisecting edit_bench between the two (about 8 builds), then fix the cause.
   - Goal: Removing a station on NYC shows up in under 0.8 s again
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -200,9 +204,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6239 [P2] {L:small-fixes} Settings has a Redraw legacy stations button under Game
-  - Context: Her 12-11: 'lets actually add a settings button under game thats like redraw legacy stations that just runs it again.' Today the prompt shows once per save, and never on community views (asked flag in the save, ToolNotes.tsx, clockMain.ts). The button runs the same redraw on demand. About 30-45 min. After the beta.
-  - Goal: Settings, under Game, has a Redraw legacy stations button that redraws every legacy station in the open game
 - T-6240 [P3] {L:small-fixes} Settings' Auto buttons look the same
   - Context: Her 12-11 screenshot: Map tile cache's Auto button is larger and pink-filled, Cores' Auto is small and plain; 'lets make these lines look the same (i liek the smaller look)'. CSS only, about 15 min. After the beta.
   - Goal: Every Auto button in Settings has the smaller Cores look
@@ -530,9 +531,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
-- T-6088 [P1] {L:map-look} A 1-train line keeps one train at a timetable change (taking, 2026-12-12, agent t6088c)
-  - Context: The probe on her Tallinn save (notes/T-6088.md): the second train is two vehicles in the timetable. At a slot change, sim service.rs hand_over misses the arriving train at a 0 s run-on turn and starts a new one; the old one stands a whole headway. Plan 2 (guard) held. Plan first, Astra.
-  - Goal: On her Tallinn save Line 61 (1 train) shows one train at every hour, through both daily slot changes
+- T-6088 [P1] {L:map-look} Her Tallinn line shows one tram on 8800
+  - Context: Landed plan 5: count lines capped at their set count, a taken trip ends at its draw; full suite 1848 passed; her Tallinn Line 61 drawn trams 4 -> 1. Left: her own test on 8800 once rebuilt.
+  - Goal: She sees one tram on Line 61 through a stretch change on 8800
 - T-6100 [P3] {L:map-look} Rescale profit map colors up to 1000%
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
@@ -612,12 +613,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-6192 [P1] {L:releases} Profile cold load, memory and edit speed before the beta (taking, 2026-12-12, agent benchbeta)
-  - Context: Her 12-11: once 0.5's feature tasks are nearly done, a final general profiling pass (cold load, memory, etc.). The release run on all three real saves (perf_bench, edit_bench, Auto cores and a picked count), against the last publish, plus the benches owed from earlier landings (handoff.md 'Owed'). Sonnet bench builder with the core hold; big regressions go to her.
-  - Goal: Load time, memory and edit waits on the real saves are known against v0.4.7.2, and nothing got much worse
-- T-6244 [P1] {L:releases} {after:T-6243} Loading a 0.4 save shows its own converting bar (taking, 2026-12-11, agent t6244)
-  - Context: Her 12-11: 'maybe we need a separate loading bar also for the like converting save from v0.4.x'. Today the old-save conversion (passing tracks, mending old lines) sits under 'Loading 0%'; the clock worker already counts its steps ('passing tracks one at a time 169 of 559'). Her design 12-11 ~22:30: a pre-loading panel that looks like the loading panel, shows only the conversion with its own bar, then the normal panel as now. Time left may jump (her ok). Plan: 55-70 min after T-6243 lands, so after the beta (her rule: only if within 60 min). The bar empties once between stations and lines (decided from her 'time left jumping is fine').
-  - Goal: Opening a 0.4 save shows a converting bar that moves with the real conversion work
 - T-6250 [P1] {L:releases} Panning a big save runs as fast as on live
   - Context: Confirm the fps: her pan on 8800 against live, and the release perf run's fps on the Tokyo pan (master 20.6, live 39.8). Workers can't run fpsdiag.mjs yet.
   - Goal: The diagnosis's Tokyo pan runs within 10% of live's fps on master, with identical train positions
@@ -658,7 +653,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
-- T-6233 [P3] {L:track-rework} A single between two tracks runs straight
+- T-6233 [P3] {L:track-rework} A single between two tracks runs straight (taking, 2026-12-12, agent t6233)
   - Context: Her 12-11 (ack a-60, then a-84 'can file task to make it run straight for later. not urgent'): a single drawn between two tracks shouldn't ease, but every single eases back toward the middle over about 80 m (taper_lens(1), one place for all singles). Changes how every single is laid, so its own task; plan first. After the beta.
   - Goal: A single drawn beside or between other tracks runs straight on its own offset, with no ease back to the middle
 - T-6234 [P3] {L:track-rework} A station's spread can be laid for a slower speed
@@ -670,19 +665,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6243 [P1] {L:track-rework} A big save's old passing tracks load in few edits
-  - Context: Her 12-11: community save 'A realistic united korea' sat at 0% on 8800 for 5+ min; live gets past it. lay_old_passing (not in v0.4.7.2) fell back to one station at a time: 559 stations at 2-3 s each. Blocks the beta. Needs her save to confirm which batch breaks.
-  - Goal: Old passing tracks lay in a number of edits that grows with the breaks, not the stations; her Korea save's passing step takes a fraction of master's 856 s and keeps at least master's 565 stations' passing tracks
-  - Other: notes/community-load-stall-diagnosis.md
-- T-6252 [P2] {L:track-rework} {after:T-6243} Mending a 0.4 save's old lines on load takes seconds
-  - Context: Split from T-6243's plan: on her Korea save the beta's mend of old lines takes 180 s and its reload 39 s on load; live v0.4.7.2 has no mend. Cause not looked at yet: a read-only diagnosis first. notes/T-6243-plan.md.
-  - Goal: Her Korea save's old-line mend and reload take a small share of today's 219 s
-- T-6253 [P2] {L:track-rework} {after:T-6243} One passing edit breaks no more lines than master (taking, 2026-12-12, agent t6253p)
-  - Context: Landed plan 2: refused edits restore each returning end's port side and rank; her Korea load 293 s vs 1373 s. Left: the one big passing edit leaves 83 lines broken there vs master's 79. A probe on the 16 changed lines picks the next fix (notes/T-6253-diag-batch.md).
-  - Goal: Her Korea save's passing tracks lay in one or few edits with no more broken lines than master's 79
-- T-6270 [P2] {L:track-rework} A line's loop is judged closed by one rule
-  - Context: Found by T-6253's probe on her Korea save: line 93 passes the strict line check (check_line) yet fails the end-of-load invariant I1 at its run wrap (node 7189), so the load panics at drop. check_route_with and I1's runs_gap judge the join differently; notes/T-6253-diag-line93.md.
-  - Goal: check_line and I1 agree on every line's join; her Korea save loads with no I1 break
+- T-6252 [P2] {L:track-rework} Each cycle search step costs less on a mend (taking, 2026-12-12, agent t6252b)
+  - Context: Landed: search reuse; her Korea load 520 -> 362 s, mend 367 -> 231 s, all 159 lines' routes and the mended and broken lists unchanged. Left: each search state is still costly (moves, candidates and aimed_platform recomputed per state); notes/T-6252-plan.md.
+  - Goal: Her Korea save's mend takes a small share of today's 231 s, with the same mended and broken lines
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -762,24 +747,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
-- T-6264 [P3] {L:code-health} Packed row columns read by name, not number
-  - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #1): about 70 reads in 14 worker files use bare offsets into packed rows (clockDemand.ts:868, stateRows.ts, stateRowsParts.ts) though infoRows.ts names every column. Extend the snapshot cargo test to check the column tables. About 45 min.
-  - Goal: Every packed-row read names its column from infoRows.ts, and a test checks the tables against the row builders
-- T-6265 [P3] {L:code-health} One distance helper and one hex parser in the app
-  - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #3 and #7): flat lng/lat distance is written inline in about 9 places and M_PER_DEG redeclared (one with another value); hex-colour parsing is rewritten in about 10 places. Owners: game/frame.ts and game/palette.ts. About 60 min.
-  - Goal: Distances and colour parsing each come from one helper; no inline copies left
-- T-6266 [P3] {L:code-health} One round-averaging function for demand loads
-  - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #2): solve.rs, everyday.rs and bench.rs each average Loads fields by hand, differently. One Loads::msa beside impl Loads. Figures must stay bit-identical; everyday's dropped never being averaged is a question for world data, not changed here. About 30 min.
-  - Goal: One function averages demand loads between rounds, with figures unchanged to the bit
 - T-6267 [P3] {L:code-health} Service edits use the row functions only
   - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #4): world.ts keeps a three-level set of service functions reached only through 14 'no rows' fallbacks beside the row versions. Check first that 3-row lines always have rows and weekend values match; then delete the three-level set (350-450 lines). Medium risk, 75-90 min.
   - Goal: Train counts, headways and weekend service go through one set of row functions
-- T-6268 [P3] {L:code-health} Second sweep of demand measurement switches
-  - Context: Fable survey 12-12 (artifacts/trainworld/claude-reviews/refactor-survey-2026-12-12.md #5): perfFlags.ts declares 67 switches; checks name 10. About 14 unused ones (restart, rough, share, alone, firm, ...) keep dead branches in the demand client. The orchestrator confirms the list first. Figure diff on NYC at landing. About 50 min.
-  - Goal: Unused demand measurement switches and their branches are gone, with NYC figures unchanged
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on
+- T-6272 [P2] {L:board} Astra workers run the Korea load test themselves
+  - Context: Three times on 12-12 (t6253p, t6270, t6252) Astra's sandbox refused agent_cargo.py test with --save and -- --ignored: it can't create cores.json.lock at the maps root, so the orchestrator ran the load on the tree by hand. Fix: a reviewed permission (a writable path for the lock). After the tooling freeze (12-14).
+  - Goal: An Astra worker runs t6179_day324_loads_in_time with --save on its own tree
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -833,9 +809,9 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
-- T-6263 [P1] {L:borders} Europe's commute curves fitted to five travel surveys
-  - Context: Split from T-5548 (E2, E3 of the Europe rebuild plan): the game's trip bands now against NL, GB, DE, FR and IT surveys, then a curve per country. Her 12-12 go.
-  - Goal: A commute curve per surveyed country with each distance band within about 20% of its survey, or a write-up of what no curve reaches.
+- T-6263 [P1] {L:borders} Europe's commute curve waits on her yes, then rebuilds
+  - Context: E2 and E3 done (notes/T-5548.md section L): one curve, pow 1.0, 16 km, no flat end, puts the five surveyed countries within about 20% in most bands. Waits on her yes, her call on Italy (3x the census's commuters between areas at every distance), and whether unsurveyed countries take it. Then E4 adds Europe to flat_near_km and rebuilds.
+  - Goal: Europe's trips by distance within about 20% of each national travel survey
   - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md section 3, steps 3-4)
 Also T-1344's Paris and London items if those metros are rebuilt.
 
@@ -872,10 +848,6 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
-- T-6050 [P2] {L:region-redraws} Feni Sadar joins Cumilla's zone
-  - Context: Split from T-3033. Feni Sadar (132k, 7 units) is retired into Cumilla (com), which takes it as an alias: Cumilla 15.35M to 15.48M people. Queue jobs t3033-bd-plan, -w1, -w2 are ready, after Japan.
-  - Goal: Cumilla shipped with Feni Sadar's units, and Feni Sadar gone from the zone list.
-  - Other: split from T-3033 (her 12-10); plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
 - T-6051 [P2] {L:region-redraws} Rabigh, Khulays and Al Kamil move to Taif's zone
   - Context: Split from T-3033. Saudi Arabia's plan edit is done (172k move from Medina's zone to Taif's). Waves t3033-sa-w1 (atf) and -w2 (mei) are held: the join needs every row of their solve unit in the run's rows.
   - Goal: atf and mei rebuilt and shipped, with no split row left in Saudi Arabia.
@@ -934,9 +906,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Ships with the Japan rebuild (the market files are rebuilt there); the 12 Japanese market files that lost their resort weight in the 12-07 loss get it back then.
   - Goal: Players see two to three times the long trips into Hakone, Atami, Kusatsu, Kinosaki and Miyajima once the Japan rebuild ships.
   - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
-- T-5960 [P2] {L:world-rebuild} Long-trip pull refitted on all-mode figures only (taking, 2026-12-12, agent t5960)
-  - Context: Fitted under rail-only or rail + air counts, so 250-700 km pairs run low (Berlin - Munich 9.1k vs 18k by rail and air alone; T-5957). Her 12-11: part of the Europe rebuild plan, run beside it; adds cross-border pairs to fit the open-area long-trip border floor (0.5, never checked). Rides Europe's join if ready (notes/europe-rebuild-plan.md).
-  - Goal: Every target row says which modes it counts; partial-mode figures are floors only; the pull and tail refitted against all-mode limits.
+- T-5960 [P2] {L:world-rebuild} Long-trip pull fitted to the stored all-mode pairs
+  - Context: L1 landed: 23 pair rows, 17 sources, pairs() reader. Left: L2, the fit. Calls first: every cross-border row is partial-mode, so none may set open_area_border; POCL has no all-mode Paris - Lyon; Madrid - Valencia sits at 302 km. notes/T-5960.md.
+  - Goal: More long trips on 300-700 km big-city pairs where all-mode counts show the game low, shown to her as a before and after table.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 

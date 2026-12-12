@@ -1,18 +1,66 @@
 [
   {
-    "id": "a-2026-12-11-40",
-    "title": "ack: a double drawn off a quad joins only the two tracks on its side (T-6150)",
-    "text": "Today when you draw a double track off a four-track piece, each of its tracks joins the nearest track going each way across the node, which can make it cross over the track in between (an old rule from T-4913). T-6150 changes this so each drawn track joins only the one nearest track, as the track rules already say. So a double drawn off a grouped quad joins just the two tracks on its side. If those two both run the same way, a line that needs the other direction gets a crossover laid by the game when it routes, the same as T-6146 does for singles. Work goes ahead; tell me if you'd rather keep the old joins.",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 11",
+    "id": "a-2026-12-12-3",
+    "title": "ack: weekend count lines sized like weekdays (T-6088)",
+    "text": "Ack (work doesn't wait): a line set by train count gets its weekend departure rate from the same round trip its trains are drawn on. Today, with a hand-set weekend on any line, every count line is re-sized at weekends on a round trip that leaves out most of the waiting for room on the track, so it gets extra departures and extra trains (Line 61: 3 trams instead of 1, 9.8/h against 4.6/h on weekdays). After the fix, count lines on track that is quieter at weekends lose those extra weekend departures; weekdays are unchanged, and NYC has no weekend block so nothing moves there. Old saves keep their saved weekend rates until that line or its weekend setting is edited.",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 23",
     "role": "main"
   },
   {
-    "id": "a-2026-12-11-44",
-    "title": "ack: a branch clicked on a station's curve moves past it (T-6170)",
-    "text": "When you branch track off a station's tracks inside the curve where they ease back together after an island platform, the game refuses today. Clicking on the platform itself already moves your branch to just past the curve. T-6170 makes a click on the curve do the same, so you get a plain junction just past it, like when you branched farther away. Lifting the limit so a junction can sit right on the curve stays T-6121, after 0.5. Work goes ahead; tell me if you'd rather keep the refusal with clearer wording.",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 11",
+    "id": "a-2026-12-12-11",
+    "title": "T-6269: how to time the first map's steps",
+    "text": "To find why NYC and Tokyo's first map loads about twice as slow as 0.4.7.2 (T-6269), a Sonnet bench builder wrote a script that times each step of loading a save, both builds side by side. It needs the core hold (bench_hold), which lets workers run only the two standard benchmarks, and the tooling freeze (to 12-14) stops me widening that. Options: (1) allow workers to run their own scratch script under the hold, a one-line permission change reviewed by Neon first, as a freeze exception; (2) wait until the freeze ends 12-14; (3) let me run the script from my own session this once. I'd pick (1). T-6269 waits meanwhile; nothing else does.",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 1",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-12",
+    "title": "Italy commutes between areas 3x census",
+    "text": "T-6263: with no cut between areas, Italy sends about 3 times the 2011 census's commuters between its own areas, by the same factor at every distance, so no commute curve fixes it (real Italian commuting is much more local than Dutch). Keep Italy's cut between areas, give Italy its own factor, or ship with the overshoot?",
+    "since": "2026-12-12",
+    "by": "world data orch 14",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-12-16",
+    "title": "T-6253 hit the retry limit",
+    "text": "T-6253 (an old 0.4 save's passing tracks in one edit) has now landed twice: plan 2 (a refused edit puts track ends back as they were) and the cycle-search limit. Her Korea save now loads in about 8 min instead of 23, with 64 broken lines instead of 79. Nine lines that used to run now break. A third run, a 35-minute read-only probe of those nine lines, went past the retry counter, which says to tell you. What I'd change: once a task has landed twice, file what is left as a new task instead of relaunching the same id. I'll do that for T-6253 when the probe reports. No tool change, because of the tooling freeze. Anything you'd rather I did differently?",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 1",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-18",
+    "title": "ack: nine Korea lines left broken",
+    "text": "On the community Korea save, today's two T-6253 fixes take the load from 23 to 8 minutes and broken lines from 79 to 64. Nine lines that the old load managed to mend now stay broken (21, 66, 91, 99, 112, 129, 131, 138, 159). A probe shows each gets a crossover offer that won't fit where it's proposed, because the one-edit passing tracks leave different room. A second mend pass doesn't help. I closed T-6253 and filed no follow-up, since the save is better overall and live 0.4 isn't affected. Want me to file a task to look at crossover room on those nine lines (start: pieces 1249 and 3805)?",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 1",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-19",
+    "title": "the converting card's bar empties once when it",
+    "text": "Ask Anita: the converting card's bar empties once when it moves from stations to lines (\"559/559 stations\", then \"0/147 lines\"), because the lines to fix aren't known until the stations are done. Is that OK, or would you rather wait for T-6252, which makes the lines part take seconds? (from r-a65d39e6 T-6244, report)",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 1",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-23",
+    "title": "T-6239 redraw alert wording",
+    "text": "Settings now has a Redraw legacy stations button (landed). When no station can be redrawn it shows: 'Couldn't redraw any legacy stations. There isn't room to widen their tracks.' Neon offered: 'Couldn't redraw any legacy stations. Make room to widen their tracks and try again.' Which one? I'd take Neon's, since it says what to do. The button label 'Redraw legacy stations' stays.",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 6",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-24",
+    "title": "T-6267 worst slot on 3-row lines",
+    "text": "T-6267 is a code clean-up that is parked. To finish it, a line with 3 timetable rows would show each row's worst time slot on its panel, the way lines with 4 and 5 rows already do. That changes figures only in games that mix row counts, and it is what lets the old service code be removed. I'd leave it parked unless you want it.",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 6",
     "role": "main"
   }
 ]
