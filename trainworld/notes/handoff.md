@@ -13,11 +13,16 @@ Updated: 2026-12-12 11:56
 
 **Planned, waiting for a slot (her rule: one route-moving track task at a time; T-6299 moves routes):**
 - T-6283 loop order (plan + check notes/T-6283-*; her answer: A X B C, around once; brief scratch/orchestrator/t6283-brief.md ready). Her 12-12 lane rule now allows two route movers with no shared function, but launch is refused: t6299's declared --files list runs.rs#legacy_kept, a function not on master, so t6299 holds all of runs.rs. Launch when T-6299 lands: `tasks.py launch t6283 --task T-6283 --tree t6283 --model astra --files "trainworld/sim/src/track/runs.rs#autofill_in,trainworld/sim/src/track/wasm/lines.rs#sort_stops"` then `codex_agent.py start t6283 --brief ... --new-tree`. Lesson: declare only functions that exist on master.
-- T-6299: diagnosis notes/T-6299-diagnosis.md; probe added (r-39463808); Korea probe running under the core hold (artifacts/trainworld/scratch/t6299/probe.ps1 -> korea-probe-full.log, probe-done.txt). Read which broken lines are refused for room; none -> run it on day-212 too; still none -> tell her the fallback may hardly ever trigger before building it. Else resume t6299 with that geometry as its fixture (her 10-minute first-run rule).
 - T-6283 started (Astra, tree t6283; her answer A X B C; step 1 is the 10-minute proof). t6299's --files were re-declared without runs.rs so it could start.
 - T-6321: Code written (r-4cb0ad0b, unread): typecheck and gates pass; its NYC panel game run timed out before the drops; the edit_bench rows (order changed, drop end stop, drop middle stop, end line here, --steps, new build vs master) are the orchestrator's: a Sonnet bench builder under bench_hold. Then Opus code review, land.
-- T-6279: Opus Code-written review running (claude-reviews/t6279.md) on its failing test (11 missing departures); resume the worker with it.
-- T-6315: plan notes/T-6315-plan.md (~100 min Astra, no route moves, no shared functions); Neon check running -> notes/T-6315-check.md; then launch.
+- T-6315: plan + check pass (committed); brief artifacts/trainworld/scratch/orchestrator/t6315-brief.md. Launch refused at 7/7 on the board (her max; 2 are world's). Launch at the next free slot: `tasks.py launch t6315 --task T-6315 --tree t6315 --model astra --files "trainworld/sim/src/track/wasm/stations.rs#bare_end_at#station_ops_with#anchor_clear_of#planned_mid#lengthen_op#set_station_props#platform_cost,trainworld/sim/src/track/wasm/edits.rs#slid_inner,trainworld/app/src/map/stationSnap.ts#layoutIssues,trainworld/checks/t671-station-snap-check.mjs#*"` then `codex_agent.py start t6315 --brief <that brief> --task T-6315 --tree t6315 --new-tree`.
+- t6299 resumed 12:2x with notes/T-6299-diagnosis3.md (its fixture mended via a far turn to a bare end): one more hand-built try with the far side closed; else an #[ignore] Korea-save test, whose Korea load the orchestrator runs (`agent_cargo.py --tree t6299 test --save <korea save> <test> -- --ignored --nocapture` under bench_hold, as the probe did). t6283's 10-minute proof did not reproduce (wrong shape: one-track teardrop); resumed with notes/T-6283-diagnosis.md (count laps on raw path parts) to try the plan's double-loop fallback once; she won't ask players for saves (12-12), she'll try to reproduce Noyaxae's from steps given in chat.
+- Her 12-12 direction: prioritize the most noticeable beta gaps; a beta 0.5.0.1 tonight would be good if more automatic crossover cases work (T-6299, T-6323, Korea's other 21 lines). Opus diagnosis of those 21 (NoWayBack/LinePath) -> notes/korea-lines-2026-12-12.md.- T-6330 filed (her 12-12: real world network starts working on v0.5; >99% of their lines running is now a beta exit condition, DECISIONS Track): first step is a probe loading the 41 starts on master and v0.4.7 (a builder, next free slot; board 7/7).
+- T-6320: tool built (r-1f1be23d, Fate left: its check run timed out on the old Korea-probe hold). Orchestrator building dist t6320-master (log artifacts/trainworld/scratch/orchestrator/t6320-master-build.log); then a Sonnet bench builder on tree t6320, brief scratch/orchestrator/t6320-bench-brief.md (`tasks.py launch t6320 --task T-6320 --tree t6320 --model sonnet --diagnosis "..."`, then `builder.py new`). T-6321's bench rows use this tool after T-6320 lands.
+- Opus planner for T-6295 (phone track tools) -> notes/T-6295-plan.md (helper plan6295 on the board); then Neon check.
+- 12:08 started on Astra: t6327 T-6327 (L-A of notes/T-6263-plan.md, ~60 min; tell world data orch at start and landing) and t6315 T-6315 (~100 min; first step proves the refusal on master).
+- t6279 stopped at plan stop rule 2 (r-f64500f1): 3 timing tests fail, expresses pass through locals once late waits go. Opus design round -> notes/T-6279-design.md; resume with `--design` only after it.
+- 11:2x orchestrator 11 resumed t6279 (review fixes; PLAN CHANGE settled at the top of notes/T-6279-plan.md) and t6299 (Korea probe: 9 lines refused for room, 11 24 44 66 100 104 129 135 148; fixture from station 1741). The other 21 Korea lines fail NoWayBack/LinePath: a separate cause, no task yet.
 - T-6323 crossover room past a merge (plan + check notes/T-6323-*). After T-6299 (shares stubturn.rs, moves routes).
 - T-6321 panel stop edits rows-first: Opus planner running -> notes/T-6321-plan.md; then Neon check, then Astra (app side, can run beside track work).
 
@@ -35,13 +40,17 @@ Updated: 2026-12-12 11:56
 
 **Standbys:** B local_6030e730 only (A became orchestrator 11). Start a new A on the next turn she begins (`next_orchestrator.py trainworld --standby`).
 
-**Her a-26 question (12-12 16:58Z, board):** why longer passing tracks are needed for crossovers; answered in chat by orchestrator 11, ack still open.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+- 12-12 13:30 world data orch 11: **T-6327** is yours to build (sim/: one commute reach table read by the joint solve;
+  plan notes/T-6263-plan.md landing L-A, checked notes/T-6263-check.md, about 60 min). Europe's no-cut re-solve (her
+  12-12 yes on the reaches) waits on it: T-6328 (pipeline, mine) lands after it. No figure moves while borders.json has
+  no table, so the landing's NYC figure diff should show none. Also T-5960's two pinned Rust tests need your OK when its
+  values land (later, with one world market pass after Europe's re-solve).
 - 12-11 09:20 world data orch 17: for a publish (her 09:15: "publish is in view i think. maybe this evening"), use
   freeze **20261211-090028** (after Russia's census; freeze.py says publishable). Her call on Bangladesh: "im fine
   shipping with a 130k hole here" (Feni Sadar is in no zone until Bangladesh's rebuild ships, about a day). Thailand,
