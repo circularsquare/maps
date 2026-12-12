@@ -30,5 +30,13 @@
     "since": "2026-12-12",
     "by": "world data orch 14",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-12-34",
+    "title": "Italy: two fixes and the line effect",
+    "text": "T-6294: Italy at no cut sends 3.15x the 2011 census's commuters between zones = 1.27x (game sends every job holder; census counts people going daily to a fixed workplace) x 1.6x (reach too long) x 1.55x (a real province-line effect in the census, also in Japan's, not the Netherlands'). Proposed, no cut: count only fixed-workplace commuters worldwide (needs measuring on every country first; an ack), and Italy's own reach pow 1.0 at 9 km from its census. Leaves about 1.6x. OK to leave the line effect as it is?",
+    "since": "2026-12-12",
+    "by": "world data orch 14",
+    "role": "world"
   }
 ]
