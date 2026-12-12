@@ -40726,6 +40726,18 @@
       {
         "name": "Shibin al-Kum",
         "regionName": "Shibin al-Kum region"
+      },
+      {
+        "name": "Nag Hammadi",
+        "regionName": "Nag Hammadi region"
+      },
+      {
+        "name": "Al-Balyana",
+        "regionName": "Al-Balyana region"
+      },
+      {
+        "name": "Qina",
+        "regionName": "Qina region"
       }
     ],
     "rule": {
@@ -165986,7 +165998,7 @@
       ],
       "place": 10104,
       "country": "EG",
-      "localTrips": 21770082.0,
+      "localTrips": 21770541.0,
       "realm": "egypt"
     },
     {
@@ -166011,7 +166023,7 @@
       ],
       "place": 10105,
       "country": "EG",
-      "localTrips": 7180125.0,
+      "localTrips": 7068782.0,
       "realm": "egypt"
     },
     {
@@ -166036,7 +166048,7 @@
       ],
       "place": 10106,
       "country": "EG",
-      "localTrips": 10116148.0,
+      "localTrips": 10114940.0,
       "realm": "egypt"
     },
     {
@@ -166061,7 +166073,7 @@
       ],
       "place": 10107,
       "country": "EG",
-      "localTrips": 7246284.0,
+      "localTrips": 7235369.0,
       "realm": "egypt"
     },
     {
@@ -166086,7 +166098,7 @@
       ],
       "place": 10108,
       "country": "EG",
-      "localTrips": 3901242.0,
+      "localTrips": 3901202.0,
       "realm": "egypt"
     },
     {
@@ -166111,7 +166123,7 @@
       ],
       "place": 10109,
       "country": "EG",
-      "localTrips": 1764116.0,
+      "localTrips": 1764127.0,
       "realm": "egypt"
     },
     {
@@ -166137,7 +166149,7 @@
       ],
       "place": 10110,
       "country": "EG",
-      "localTrips": 5662264.0,
+      "localTrips": 5662270.0,
       "realm": "egypt"
     },
     {
@@ -166163,7 +166175,7 @@
       ],
       "place": 10111,
       "country": "EG",
-      "localTrips": 4023434.0,
+      "localTrips": 4023481.0,
       "realm": "egypt"
     },
     {
@@ -166189,7 +166201,7 @@
       ],
       "place": 10112,
       "country": "EG",
-      "localTrips": 3518323.0,
+      "localTrips": 3518292.0,
       "realm": "egypt"
     },
     {
@@ -166215,7 +166227,7 @@
       ],
       "place": 10113,
       "country": "EG",
-      "localTrips": 2920427.0,
+      "localTrips": 2920438.0,
       "realm": "egypt"
     },
     {
@@ -166240,7 +166252,7 @@
       ],
       "place": 10114,
       "country": "EG",
-      "localTrips": 11838813.0,
+      "localTrips": 11838735.0,
       "realm": "egypt"
     },
     {
@@ -166266,7 +166278,7 @@
       ],
       "place": 10115,
       "country": "EG",
-      "localTrips": 3786796.0,
+      "localTrips": 3787455.0,
       "realm": "egypt"
     },
     {
@@ -166292,7 +166304,7 @@
       ],
       "place": 10116,
       "country": "EG",
-      "localTrips": 2424896.0,
+      "localTrips": 2424911.0,
       "realm": "egypt"
     },
     {
@@ -166318,7 +166330,7 @@
       ],
       "place": 10117,
       "country": "EG",
-      "localTrips": 2569718.0,
+      "localTrips": 2569812.0,
       "realm": "egypt"
     },
     {
@@ -166344,7 +166356,7 @@
       ],
       "place": 10118,
       "country": "EG",
-      "localTrips": 2539938.0,
+      "localTrips": 2539976.0,
       "realm": "egypt"
     },
     {
@@ -166370,7 +166382,7 @@
       ],
       "place": 10119,
       "country": "EG",
-      "localTrips": 1958734.0,
+      "localTrips": 1958752.0,
       "realm": "egypt"
     },
     {
@@ -166396,7 +166408,7 @@
       ],
       "place": 10122,
       "country": "EG",
-      "localTrips": 1361538.0,
+      "localTrips": 1361562.0,
       "realm": "egypt"
     },
     {
@@ -166422,7 +166434,7 @@
       ],
       "place": 10123,
       "country": "EG",
-      "localTrips": 2199021.0,
+      "localTrips": 2199158.0,
       "realm": "egypt"
     },
     {
@@ -166448,7 +166460,7 @@
       ],
       "place": 10124,
       "country": "EG",
-      "localTrips": 2667325.0,
+      "localTrips": 2667571.0,
       "realm": "egypt"
     },
     {
@@ -166474,7 +166486,7 @@
       ],
       "place": 10125,
       "country": "EG",
-      "localTrips": 2326692.0,
+      "localTrips": 2326876.0,
       "realm": "egypt"
     },
     {
@@ -166500,7 +166512,7 @@
       ],
       "place": 10126,
       "country": "EG",
-      "localTrips": 1644914.0,
+      "localTrips": 1644930.0,
       "realm": "egypt"
     },
     {
@@ -166526,7 +166538,7 @@
       ],
       "place": 10127,
       "country": "EG",
-      "localTrips": 1380376.0,
+      "localTrips": 1380404.0,
       "realm": "egypt"
     },
     {
@@ -166552,7 +166564,7 @@
       ],
       "place": 10128,
       "country": "EG",
-      "localTrips": 1703255.0,
+      "localTrips": 1703293.0,
       "realm": "egypt"
     },
     {
@@ -166578,7 +166590,7 @@
       ],
       "place": 10129,
       "country": "EG",
-      "localTrips": 1505656.0,
+      "localTrips": 1505652.0,
       "realm": "egypt"
     },
     {
@@ -166604,7 +166616,7 @@
       ],
       "place": 10130,
       "country": "EG",
-      "localTrips": 2599041.0,
+      "localTrips": 2599298.0,
       "realm": "egypt"
     },
     {
@@ -166630,7 +166642,7 @@
       ],
       "place": 10131,
       "country": "EG",
-      "localTrips": 1635541.0,
+      "localTrips": 1635660.0,
       "realm": "egypt"
     },
     {
@@ -166656,7 +166668,7 @@
       ],
       "place": 10132,
       "country": "EG",
-      "localTrips": 1516712.0,
+      "localTrips": 1516855.0,
       "realm": "egypt"
     },
     {
@@ -166682,7 +166694,7 @@
       ],
       "place": 10133,
       "country": "EG",
-      "localTrips": 965326.0,
+      "localTrips": 965396.0,
       "realm": "egypt"
     },
     {
@@ -166707,7 +166719,7 @@
       ],
       "place": 10134,
       "country": "EG",
-      "localTrips": 75317206.0,
+      "localTrips": 75316358.0,
       "realm": "egypt"
     },
     {
@@ -166733,7 +166745,7 @@
       ],
       "place": 10135,
       "country": "EG",
-      "localTrips": 1954286.0,
+      "localTrips": 1954206.0,
       "realm": "egypt"
     },
     {
@@ -166759,7 +166771,7 @@
       ],
       "place": 10136,
       "country": "EG",
-      "localTrips": 2093443.0,
+      "localTrips": 2093475.0,
       "realm": "egypt"
     },
     {
@@ -166785,7 +166797,7 @@
       ],
       "place": 10137,
       "country": "EG",
-      "localTrips": 1205527.0,
+      "localTrips": 1205471.0,
       "realm": "egypt"
     },
     {
@@ -166837,7 +166849,7 @@
       ],
       "place": 10139,
       "country": "EG",
-      "localTrips": 1090237.0,
+      "localTrips": 1090259.0,
       "realm": "egypt"
     },
     {
@@ -166863,7 +166875,7 @@
       ],
       "place": 10140,
       "country": "EG",
-      "localTrips": 1925800.0,
+      "localTrips": 1925693.0,
       "realm": "egypt"
     },
     {
@@ -166889,7 +166901,7 @@
       ],
       "place": 10141,
       "country": "EG",
-      "localTrips": 1434346.0,
+      "localTrips": 1434334.0,
       "realm": "egypt"
     },
     {
@@ -166915,7 +166927,7 @@
       ],
       "place": 10142,
       "country": "EG",
-      "localTrips": 1390739.0,
+      "localTrips": 1390832.0,
       "realm": "egypt"
     },
     {
@@ -166941,7 +166953,7 @@
       ],
       "place": 10143,
       "country": "EG",
-      "localTrips": 1179170.0,
+      "localTrips": 1179198.0,
       "realm": "egypt"
     },
     {
@@ -166967,7 +166979,7 @@
       ],
       "place": 10144,
       "country": "EG",
-      "localTrips": 3512141.0,
+      "localTrips": 3512138.0,
       "realm": "egypt"
     },
     {
@@ -166993,7 +167005,7 @@
       ],
       "place": 10145,
       "country": "EG",
-      "localTrips": 1330980.0,
+      "localTrips": 1331008.0,
       "realm": "egypt"
     },
     {
@@ -167019,7 +167031,7 @@
       ],
       "place": 10146,
       "country": "EG",
-      "localTrips": 3686178.0,
+      "localTrips": 3686153.0,
       "realm": "egypt"
     },
     {
@@ -167045,7 +167057,7 @@
       ],
       "place": 10147,
       "country": "EG",
-      "localTrips": 1286660.0,
+      "localTrips": 1286673.0,
       "realm": "egypt"
     },
     {
@@ -167071,7 +167083,7 @@
       ],
       "place": 10148,
       "country": "EG",
-      "localTrips": 1287760.0,
+      "localTrips": 1274533.0,
       "realm": "egypt"
     },
     {
@@ -167097,7 +167109,7 @@
       ],
       "place": 10149,
       "country": "EG",
-      "localTrips": 1537933.0,
+      "localTrips": 1537918.0,
       "realm": "egypt"
     },
     {
@@ -167123,7 +167135,7 @@
       ],
       "place": 10150,
       "country": "EG",
-      "localTrips": 1042980.0,
+      "localTrips": 1042993.0,
       "realm": "egypt"
     },
     {
@@ -167149,7 +167161,7 @@
       ],
       "place": 10151,
       "country": "EG",
-      "localTrips": 1086330.0,
+      "localTrips": 1086332.0,
       "realm": "egypt"
     },
     {
@@ -167175,7 +167187,7 @@
       ],
       "place": 10152,
       "country": "EG",
-      "localTrips": 1370758.0,
+      "localTrips": 1370784.0,
       "realm": "egypt"
     },
     {
@@ -167201,7 +167213,7 @@
       ],
       "place": 10153,
       "country": "EG",
-      "localTrips": 806426.0,
+      "localTrips": 806444.0,
       "realm": "egypt"
     },
     {
@@ -167227,7 +167239,7 @@
       ],
       "place": 10154,
       "country": "EG",
-      "localTrips": 831639.0,
+      "localTrips": 831649.0,
       "realm": "egypt"
     },
     {
@@ -167253,7 +167265,7 @@
       ],
       "place": 10155,
       "country": "EG",
-      "localTrips": 1151179.0,
+      "localTrips": 1151233.0,
       "realm": "egypt"
     },
     {
@@ -167279,7 +167291,7 @@
       ],
       "place": 10156,
       "country": "EG",
-      "localTrips": 1331617.0,
+      "localTrips": 1190822.0,
       "realm": "egypt"
     },
     {
@@ -167305,7 +167317,7 @@
       ],
       "place": 10157,
       "country": "EG",
-      "localTrips": 942939.0,
+      "localTrips": 942708.0,
       "realm": "egypt"
     },
     {
@@ -167331,7 +167343,7 @@
       ],
       "place": 10158,
       "country": "EG",
-      "localTrips": 968957.0,
+      "localTrips": 969071.0,
       "realm": "egypt"
     },
     {
@@ -167357,7 +167369,7 @@
       ],
       "place": 10159,
       "country": "EG",
-      "localTrips": 788074.0,
+      "localTrips": 788096.0,
       "realm": "egypt"
     },
     {
@@ -167383,7 +167395,7 @@
       ],
       "place": 10160,
       "country": "EG",
-      "localTrips": 1188070.0,
+      "localTrips": 1004156.0,
       "realm": "egypt"
     },
     {
@@ -167409,7 +167421,7 @@
       ],
       "place": 10162,
       "country": "EG",
-      "localTrips": 727650.0,
+      "localTrips": 727645.0,
       "realm": "egypt"
     },
     {
@@ -167435,7 +167447,7 @@
       ],
       "place": 10163,
       "country": "EG",
-      "localTrips": 617723.0,
+      "localTrips": 617733.0,
       "realm": "egypt"
     },
     {
@@ -167461,7 +167473,7 @@
       ],
       "place": 10164,
       "country": "EG",
-      "localTrips": 597977.0,
+      "localTrips": 597983.0,
       "realm": "egypt"
     },
     {
@@ -167487,7 +167499,7 @@
       ],
       "place": 10165,
       "country": "EG",
-      "localTrips": 1034363.0,
+      "localTrips": 1034398.0,
       "realm": "egypt"
     },
     {
@@ -167513,7 +167525,7 @@
       ],
       "place": 10166,
       "country": "EG",
-      "localTrips": 559528.0,
+      "localTrips": 559534.0,
       "realm": "egypt"
     },
     {
@@ -167539,7 +167551,7 @@
       ],
       "place": 10167,
       "country": "EG",
-      "localTrips": 431701.0,
+      "localTrips": 431713.0,
       "realm": "egypt"
     },
     {
@@ -167565,7 +167577,7 @@
       ],
       "place": 10168,
       "country": "EG",
-      "localTrips": 2092083.0,
+      "localTrips": 2092140.0,
       "realm": "egypt"
     },
     {
@@ -167591,7 +167603,7 @@
       ],
       "place": 10169,
       "country": "EG",
-      "localTrips": 942594.0,
+      "localTrips": 942657.0,
       "realm": "egypt"
     },
     {
@@ -167617,7 +167629,7 @@
       ],
       "place": 10170,
       "country": "EG",
-      "localTrips": 385039.0,
+      "localTrips": 385042.0,
       "realm": "egypt"
     },
     {
@@ -167643,7 +167655,7 @@
       ],
       "place": 10171,
       "country": "EG",
-      "localTrips": 284982.0,
+      "localTrips": 284988.0,
       "realm": "egypt"
     },
     {
@@ -167669,7 +167681,7 @@
       ],
       "place": 10172,
       "country": "EG",
-      "localTrips": 417892.0,
+      "localTrips": 417899.0,
       "realm": "egypt"
     },
     {
@@ -167695,7 +167707,7 @@
       ],
       "place": 10173,
       "country": "EG",
-      "localTrips": 460437.0,
+      "localTrips": 460493.0,
       "realm": "egypt"
     },
     {
@@ -167721,7 +167733,7 @@
       ],
       "place": 10174,
       "country": "EG",
-      "localTrips": 1751610.0,
+      "localTrips": 1752194.0,
       "realm": "egypt"
     },
     {
@@ -167747,7 +167759,7 @@
       ],
       "place": 10175,
       "country": "EG",
-      "localTrips": 337403.0,
+      "localTrips": 337573.0,
       "realm": "egypt"
     },
     {
@@ -167773,7 +167785,85 @@
       ],
       "place": 10176,
       "country": "EG",
-      "localTrips": 3044630.0,
+      "localTrips": 3044667.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "ngh",
+      "name": "Nag Hammadi",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.2831,
+        "lat": 26.0191
+      },
+      "center": [
+        32.2831,
+        26.0191
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.949,
+        25.969,
+        32.631,
+        26.51
+      ],
+      "place": 10177,
+      "country": "EG",
+      "localTrips": 4462641.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "all",
+      "name": "Al-Balyana",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.999,
+        "lat": 26.2298
+      },
+      "center": [
+        31.999,
+        26.2298
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        31.805,
+        26.091,
+        32.424,
+        26.851
+      ],
+      "place": 10178,
+      "country": "EG",
+      "localTrips": 2199138.0,
+      "realm": "egypt"
+    },
+    {
+      "id": "qia",
+      "name": "Qina",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.7899,
+        "lat": 26.0528
+      },
+      "center": [
+        32.7899,
+        26.0528
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        32.512,
+        25.965,
+        33.151,
+        26.471
+      ],
+      "place": 10179,
+      "country": "EG",
+      "localTrips": 1935832.0,
       "realm": "egypt"
     }
   ]
