@@ -1,5 +1,7 @@
 # T-6197 plan: fewer tracks off any track end carry on, at a station's node too (R66)
 
+**Mid-build calls (orchestrator 23, 12-12), from the two Code-written reviews (artifacts/trainworld/claude-reviews/t6197.md, t6197-2.md), both "not a PLAN CHANGE":** (1) `route.rs` keeps the pick across `end_station_shift`, remapped onto the stub, as the widen branch already does. (2) `draw.rs#branch_end`'s two-port arm at a plain joint checks the station clearance of both pieces meeting there, with only the picked tracks' partners counting across the joint; a click near the joint resolves to the joint so it meets the same check (otherwise the same branch lands 2 m past the platform from a click a little to one side). Both are part of this landing; no other rule changes.
+
 Revised 12-11 after Neon's check (notes/T-6197-check.md, PASS WITH FIXES): all four of its points hold against master
 and are folded below, each marked "(check)". Written by a read-only planner against master with T-6183 landed
 (`joins_only_loose_tracks`, draw.rs:925); nothing run. Paths under `trainworld/sim/src/track/`.
