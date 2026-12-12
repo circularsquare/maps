@@ -7,6 +7,13 @@ Track 12-12) and "AXBC goes around once". A clicked stop goes after the stops al
 pick the run and platform, never a place earlier in the order. Only Sort stops reorders. Fix the Sort stops failure
 ([6,7,10,8,9] against [6,7,9,8,10]) in the same run; its expected result stays as the plan gives it.
 
+**Third mid-build call (12-12 14:20, orchestrator 11, narrowing the first):** append-only clicks apply only where a
+loop gives the click a choice of place (a stop on a loop or ring, and the loop part of a balloon). On ordinary lines and
+on a balloon's stem, a click keeps today's quickest insertion (R47 as before; `t3651`, `t5685`, `t4909`, the turned-stem
+test keep their expected results). The task's goal says "on a loop"; the first call's "a clicked stop goes after the
+stops already clicked" was wider than her ask. Shift-click on a fresh station stays as before (`t5686`). R75 (a stop
+edit moves no other stop to the other trip) holds everywhere.
+
 **Second mid-build call (12-12, orchestrator 11, from notes/T-6283-diagnosis2.md):** (a) Read run 3's
 `t6283_through_islands_to_terminus` trace in the tree's `sim/target/agent-test.log` first (no rerun needed). (b) If the
 old end (L1) changes run or place at the next click: in runs.rs `autofill_in`, a stop that was the line's end and
