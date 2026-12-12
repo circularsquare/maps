@@ -1,0 +1,37 @@
+VERDICT: simplest
+- Model A (Codex sandbox by default, trusted entry points outside via execpolicy `allow`, runner-hosted `--game`, single `worker_allowlist.sandbox_roots` list) is already settled in [T-6231-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6231-plan.md#L64-L110) and avoids widening the sandbox to `maps/`, `.git/worktrees/<tree>`, or `%TEMP%`.
+
+2. edit time ok
+- Tooling-only change; touches no game, sim, or app runtime code.
+
+3. derived state: none
+- `<tree>/.codex/rules/astra.rules` ([codex_agent.py:119-123](file:///C:/Users/anita/projects/maps/trainworld/tools/codex_agent.py#L119-L123)) and the Codex CLI command ([codex_audit.py:65-98](file:///C:/Users/anita/projects/maps/trainworld/tools/codex_audit.py#L65-L98)) are rendered fresh on each start and resume.
+
+4. visible: as asked
+- Orchestrator tooling only; players see nothing.
+
+4b. limits: ok
+- No fixed speed/memory stop rules, and no penalties, rules, or test limits removed.
+
+5. gaps: five concrete fixes needed before/during build:
+- **`cores.py#Locked` false positive on normal lock contention ([cores.py:222-239](file:///C:/Users/anita/projects/maps/cores.py#L222-L239)):** `codex_agent.py#run` sets the marker env on `run_env` ([codex_agent.py:306](file:///C:/Users/anita/projects/maps/trainworld/tools/codex_agent.py#L306)), which **both** sandboxed and allowed (`cores.py`, `agent_cargo.py`) commands inherit. `cores.py:231` catches `(FileExistsError, PermissionError)` together: exiting immediately on `FileExistsError` (or transient Windows pending-delete `PermissionError` while `self.path.exists()`) would break normal lock contention for allowed Astra commands. Trigger the fast-exit only on `PermissionError` when `not self.path.exists()` (never on `FileExistsError`).
+- **`gemini_agent.py#parse_agent_cli` breaks existing tests and `resume` ([gemini_agent.py:1247-1261](file:///C:/Users/anita/projects/maps/trainworld/tools/gemini_agent.py#L1247-L1261)):** [test_claude_agent.py:233-234](file:///C:/Users/anita/projects/maps/trainworld/tools/test_claude_agent.py#L233-L234) and [:249-251](file:///C:/Users/anita/projects/maps/trainworld/tools/test_claude_agent.py#L249-L251) mock `Path.is_file` to `True` without creating `brief.md` on disk, so reading `Path(a.brief).read_text(...)` without guarding `OSError` will raise `FileNotFoundError`. Also skip the `nyc` default when `a.resume` is set ([gemini_agent.py:1146-1149](file:///C:/Users/anita/projects/maps/trainworld/tools/gemini_agent.py#L1146-L1149)), so resuming a no-game run doesn't silently open a game.
+- **`codex_agent.py#PROMPT` still tells Astra to start its own Vite ([codex_agent.py:64](file:///C:/Users/anita/projects/maps/trainworld/tools/codex_agent.py#L64)):** line 64 says `(a Vite of your own on a port in 6100-6199, never 8800)`, contradicting the runner-hosted game fix in `brief.py`. Update line 64 alongside the single-command entry-point text.
+- **Done command & test details:** add [test_codex_audit.py](file:///C:/Users/anita/projects/maps/trainworld/tools/test_codex_audit.py#L57-L84) to the unittest done command (`codex_audit.py#codex_cmd` is in `--files`). In the `sandbox_roots` vs `twpaths.writable()` drift test ([twpaths.py:216-223](file:///C:/Users/anita/projects/maps/trainworld/tools/twpaths.py#L216-L223)), account for `tree` itself (included in `twpaths.writable()`, passed via `-C` rather than `sandbox_roots`). Note [test_codex_agent.py:156,163](file:///C:/Users/anita/projects/maps/trainworld/tools/test_codex_agent.py#L156-L163) assert the old relative read-only key and no `--add-dir` on resume and will need updating.
+- **Minor:** [brief.py:387,396](file:///C:/Users/anita/projects/maps/trainworld/tools/brief.py#L387-L396) gating on `builder.MODELS` (`("opus", "sonnet", "fable")`, [builder.py:55](file:///C:/Users/anita/projects/maps/trainworld/tools/builder.py#L55)) will still print the Vite line for `claude_agent.py --model opus|sonnet` ([claude_agent.py:573](file:///C:/Users/anita/projects/maps/trainworld/tools/claude_agent.py#L573)); acceptable while `builder.py` is the active Claude path, just worth noting.
+
+### Grants G1-G4 (second look)
+- **G1 (`<maps>/trainworld/app/node_modules/.vite-temp`, conditional on Stage 1 fact 5):**
+  - *Allows:* Vite's transient bundled-config temp file during a chained/sandboxed `npm run test:ts` ([package.json:15](file:///C:/Users/anita/projects/maps/trainworld/app/package.json#L15)).
+  - *Could write or delete:* Only files inside `.vite-temp` (shared across trees via the `node_modules` junction). Worst case: deleting another tree's in-flight config bundle fails that tree's Vite startup once. Does not open `node_modules/` packages or `.vite/`. Leaves Codex's capability-SID ACE on `.vite-temp`; ensure the folder exists before passing it as a writable root.
+- **G2 (the run folder `artifacts/trainworld/codex/agents/<run>/`, already granted on fresh `exec` at [codex_agent.py:147](file:///C:/Users/anita/projects/maps/trainworld/tools/codex_agent.py#L147), carried on resume):**
+  - *Allows:* `play.mjs`'s `play-count.txt` (`TW_PLAY_COUNT_FILE`, [gemini_agent.py:509](file:///C:/Users/anita/projects/maps/trainworld/tools/gemini_agent.py#L509)) and `warned.flag` ([codex_agent.py:309](file:///C:/Users/anita/projects/maps/trainworld/tools/codex_agent.py#L309)).
+  - *Could write or delete:* Any file in this run's own folder (`state.json`, `brief.md`, `last.md`, `report.md`, logs). Cannot touch other runs or `limit.json`; runner overwrites `state.json` and `report.md` at exit ([codex_agent.py:434,452](file:///C:/Users/anita/projects/maps/trainworld/tools/codex_agent.py#L434-L452)), though `brief.md` and `last.md` (read at `:345`) are not rewritten.
+- **G3 (the scratch folder `artifacts/trainworld/scratch/<tree>/`, already granted on fresh `exec` at [codex_agent.py:147](file:///C:/Users/anita/projects/maps/trainworld/tools/codex_agent.py#L147), carried on resume):**
+  - *Allows:* Screenshots, scratch notes, and one-off scripts for this tree.
+  - *Could write or delete:* Files inside this tree's scratch folder only; parity with Neon ([worker_allowlist.py:341](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L341)) and Claude ([worker_allowlist.py:522](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L522)).
+- **G4 (`node --test trainworld/<tools|board|checks>/<name>.test.mjs` allow rules, conditional on Stage 1 fact 3):**
+  - *Allows:* Running unit tests under `NODE_TEST_DIRS` outside the sandbox, parity with Neon's `node_test_form` ([worker_allowlist.py:201-204](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L201-L204)).
+  - *Could write or delete:* Node has no write guard (`twpaths.guard()` covers Python only, [twpaths.py:17-18](file:///C:/Users/anita/projects/maps/trainworld/tools/twpaths.py#L17-L18)), so any matching `.test.mjs` (which the worker can edit in its tree) runs outside the sandbox with Anita's full user permissions—the same trust class as the existing `node trainworld/checks/<name>.mjs` allow rules ([worker_allowlist.py:451-453](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L451-L453), which already cover all 11 existing `checks/*.test.mjs` without `--test`). **Required constraint:** enumerate per-file `["node", "--test", script]` patterns in `codex_rules`, never bare `["node", "--test"]` (which would let arbitrary files run unsandboxed).
+
+CHECK: PASS WITH FIXES
