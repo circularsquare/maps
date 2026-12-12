@@ -63,6 +63,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
+- T-6255 [P2] {L:world-tooling} Mark a freeze kept so releases don't hold rebuilds
+  - Context: A release builds on one freeze; newer freezes rotate it out, so the world queue stops from build to verify (v0.5 beta, 12-11). Plan: notes/T-6255-plan.md.
+  - Goal: Rebuilds keep running while a release is prepared, because its freeze is marked kept and never rotated out.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -194,6 +197,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
+- T-6239 [P2] {L:small-fixes} Settings has a Redraw legacy stations button under Game
+  - Context: Her 12-11: 'lets actually add a settings button under game thats like redraw legacy stations that just runs it again.' Today the prompt shows once per save, and never on community views (asked flag in the save, ToolNotes.tsx, clockMain.ts). The button runs the same redraw on demand. About 30-45 min. After the beta.
+  - Goal: Settings, under Game, has a Redraw legacy stations button that redraws every legacy station in the open game
+- T-6240 [P3] {L:small-fixes} Settings' Auto buttons look the same
+  - Context: Her 12-11 screenshot: Map tile cache's Auto button is larger and pink-filled, Cores' Auto is small and plain; 'lets make these lines look the same (i liek the smaller look)'. CSS only, about 15 min. After the beta.
+  - Goal: Every Auto button in Settings has the smaller Cores look
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -607,6 +616,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: deploy.py's preflight fix is on master; the v0.4.7.3 build itself is being made in tree t5900
   - Goal: A v0.4.7.3 build ready to publish: tram fixes, save isolation, and a Save and try the 0.5 beta button shown once the beta is up
   - Other: notes/beta-release-plan.md
+- T-6237 [P1] {L:releases} 0.4.7.3's beta button warns that the beta is buggy (taking, 2026-12-11, agent t5900)
+  - Context: Her 12-11: the warning goes in the hover of 0.4.7.3's 'Try the 0.5 beta' button. Draft hover: 'The beta will be buggy. Please help by submitting feedback! Saves are kept separate from 0.4.' Tree t5900 plus 12 locales, then rebuild dist, smoke, serve trainworld-hotfix, dry run again. Before the publish.
+  - Goal: The 0.4.7.3 Settings button to try the beta carries her warning, in every language
+- T-6241 [P1] {L:releases} The start menu logo's trains move again
+  - Context: 0.4.7.3 (tree t5900) still draws the logo still under reduced motion: port StartLogo.tsx's part there with T-6237's hover, before the publish.
+  - Goal: The logo and every other animation in the game move whatever the player's reduced-motion setting, on 0.4.7.3 and the beta
+- T-6244 [P1] {L:releases} {after:T-6243} Loading a 0.4 save shows its own converting bar (taking, 2026-12-11, agent t6244)
+  - Context: Her 12-11: 'maybe we need a separate loading bar also for the like converting save from v0.4.x'. Today the old-save conversion (passing tracks, mending old lines) sits under 'Loading 0%'; the clock worker already counts its steps ('passing tracks one at a time 169 of 559'). Her design 12-11 ~22:30: a pre-loading panel that looks like the loading panel, shows only the conversion with its own bar, then the normal panel as now. Time left may jump (her ok). Plan: 55-70 min after T-6243 lands, so after the beta (her rule: only if within 60 min). The bar empties once between stations and lines (decided from her 'time left jumping is fine').
+  - Goal: Opening a 0.4 save shows a converting bar that moves with the real conversion work
+- T-6250 [P1] {L:releases} Panning a big save runs as fast as on live
+  - Context: Confirm the fps: her pan on 8800 against live, and the release perf run's fps on the Tokyo pan (master 20.6, live 39.8). Workers can't run fpsdiag.mjs yet.
+  - Goal: The diagnosis's Tokyo pan runs within 10% of live's fps on master, with identical train positions
 - T-5456 [P3] {L:track-simplify} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
   - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
   - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
@@ -648,23 +669,31 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6197 [P1] {L:track-rework} Two doubles off a terminal quad station carry on
   - Context: From T-6183's Opus review (finding 7): a second double off a quad whose dead end is a station node (from_node_station, sim wasm/draw.rs) still slides or is refused instead of carrying on as R66 says. Her 12-11: such a quad end 'should be allowed to split into two doubles, or four singles'. Likely the same joins_only_loose_tracks rule. About 30-45 min, Neon.
   - Goal: Extending a terminal quad station into two doubles or four singles carries on, as off a plain quad end
-- T-6200 [P2] {L:track-rework} A line ending at a Terminal keeps its picked platform
-  - Context: Her Tallinn line 61: at a Terminal with a picked end platform, the sim still adds the other platform and both scissors legs, and the drawn line and capacity copy that rule (three copies, no owner). Decided from the track rules' 'player act first': the line keeps to her platform; the Terminal still lays its X.
-  - Goal: A line ending at a Terminal on a picked platform runs, draws and counts capacity on that platform only
-  - Other: notes/line61-tallinn-diagnosis.md
-- T-6207 [P1] {L:track-rework} A lit platform's number comes from the sim
-  - Context: Second half of the general fix for numberless stops (her 12-11). After T-6205 the sim has one list of stops, but the app still pairs each number to a lit circle with its own rule, so an unrouted line's Auto stop with no side, or a ring's start, can still show a circle with no number. Seen by T-6205 on her Helsinki day-113 save, line 45, station 863 (pin_with_twin blanks the departing copy while without_leave_copies lights the closing one). About 60-80 min.
-  - Goal: No lit platform on an exact line is ever drawn without its number
-  - Other: notes/T-6205-plan.md
-- T-6211 [P2] {L:track-rework} Two lines drawn 2.77 m apart at an Asahikawa node
-  - Context: Found by T-6179, also on master: her day-324 Asahikawa save opens with a red invariant banner (I5) at node 2183, lines 98 and 124 drawn 2.77 m apart. Same with or without T-6179's batch. Cause not read yet.
-  - Goal: Her Asahikawa save opens with no invariant banner
 - T-6233 [P3] {L:track-rework} A single between two tracks runs straight
   - Context: Her 12-11 (ack a-60, then a-84 'can file task to make it run straight for later. not urgent'): a single drawn between two tracks shouldn't ease, but every single eases back toward the middle over about 80 m (taper_lens(1), one place for all singles). Changes how every single is laid, so its own task; plan first. After the beta.
   - Goal: A single drawn beside or between other tracks runs straight on its own offset, with no ease back to the middle
 - T-6234 [P3] {L:track-rework} A station's spread can be laid for a slower speed
   - Context: Her 12-11: spreads feel long; maybe a target track speed setting in station placement, under advanced. After the beta. Today the S is sized for the track's speed limit there and shrinks to 40 km/h only where room is short, so lowering the track's limit already tightens it. Weigh that against a new control (big design: ack).
   - Goal: A player can get a tighter station spread without changing the whole track's speed limit
+- T-6235 [P3] {L:track-rework} An exact line's full Terminal suggests something that helps
+  - Context: From T-6200's review (finding 3): after T-6200 a Terminal at an exact line's end only lays the X and adds no turning, but the line panel's upgrade table and the Issues list still say 'build a terminal' there. One answer read by both panels, with tram wording. After the beta. About 30-45 min.
+  - Goal: At a full exact-line terminus, the line panel and the Issues list give the same advice, and it is one that helps
+- T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
+  - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
+  - Goal: A bundle keeps its width at every zoom where its tracks part
+- T-6243 [P1] {L:track-rework} A big save's old passing tracks load in few edits (taking, 2026-12-11, agent t6243)
+  - Context: Her 12-11: community save 'A realistic united korea' sat at 0% on 8800 for 5+ min; live gets past it. lay_old_passing (not in v0.4.7.2) fell back to one station at a time: 559 stations at 2-3 s each. Blocks the beta. Needs her save to confirm which batch breaks.
+  - Goal: Old passing tracks lay in a number of edits that grows with the breaks, not the stations; her Korea save's passing step takes a fraction of master's 856 s and keeps at least master's 565 stations' passing tracks
+  - Other: notes/community-load-stall-diagnosis.md
+- T-6251 [P2] {L:track-rework} Wrong-way turnback moves are drawn joined at a node (taking, 2026-12-11, agent t6251)
+  - Context: Her Shanghai save, node 1943: lines 19 and 20 drawn 4.68 m apart where trains run a double's track the wrong way into a single. These stub-turn moves live in stubs.moves, and reached() in ends.rs reads only the compiled node moves, so no lead is drawn. Fix: one list of every move trains take at a node. notes/T-6211-diagnosis2.md item 3. Unverified lead: ends_seen (net/derive.rs) snapshots only node tables, so a stub-move change may not trigger a line recheck.
+  - Goal: Every move a train takes at a node is drawn joined; her Shanghai save has no I5 break at node 1943
+- T-6252 [P2] {L:track-rework} {after:T-6243} Mending a 0.4 save's old lines on load takes seconds
+  - Context: Split from T-6243's plan: on her Korea save the beta's mend of old lines takes 180 s and its reload 39 s on load; live v0.4.7.2 has no mend. Cause not looked at yet: a read-only diagnosis first. notes/T-6243-plan.md.
+  - Goal: Her Korea save's old-line mend and reload take a small share of today's 219 s
+- T-6253 [P2] {L:track-rework} {after:T-6243} A 0.4 save's passing tracks lay in one edit
+  - Context: Split from T-6243's plan: on her Korea save every station keeps its passing tracks one at a time, yet laying many together breaks lines. Leads: the cycle search cap CYCLE_SETTLE_MAX, or one piece cut by two stations in the same edit; T-6243's probe records which. One edit would take about 110 s. Also T-6252's diagnosis: a failing cycle search runs to the 200,000-state cap with no lower bound (net/cycle.rs#Pass::search); a bound there is the shared fix.
+  - Goal: Her Korea save's old passing tracks lay in one edit with no line broken
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -718,14 +747,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6193 [P2] {L:checks} Load gap check catches Save and quit while opening
   - Context: From T-6180: checks/t3734-load-gap.mjs part 2 (Save and quit while a game opens) fails on master too: its stall on /wasm/track/sim.js no longer holds the load, so a regression in saving during an open would go uncaught. Players see nothing. Fix: hold the load on world.water as part 3 does. About 20-30 min.
   - Goal: Part 2 of the load gap check holds the load and passes on master
-- T-6231 [P3] {L:checks} Astra builds through Codex (codex_agent.py)
-  - Context: A builder runner shaped like claude_agent.py, reusing gemini_agent.py's shared parts. Open points for an Opus plan first: Codex's sandbox and the tree's shared folders, the deny list from the shared source, localhost for --game, reports and close checks knowing Astra.
-  - Goal: The orchestrator can start, resume and stop an Astra build in a tree, like a Neon one, with the same limits on what it may write and run.
-  - Other: notes/T-6230.md
-- T-6232 [P3] {L:checks} {after:T-6231} Trial Astra beside Opus and Neon, then ask her
+- T-6232 [P3] {L:checks} Trial Astra beside Opus and Neon, then ask her
   - Context: Astra reviews diffs Opus or Neon review anyway, then 2-3 builds outside track, over a few days on her 20 dollar ChatGPT plan.
   - Goal: A short write-up for her: what Astra found or built, minutes, how far the allowance went; she places it in the model split.
   - Other: notes/T-6230.md
+- T-6254 [P2] {L:checks} The retry limit counts a task's runs, not its tree's (taking, 2026-12-11, agent t6254)
+  - Context: Her 12-11: a reasonable fix, now if quick. tasks.py launch refused T-6237 on tree t5900 because the tree's two finished T-6198 runs counted (run_history.py#history: by_tree counts every run on a tree since its last landing; t5900 never lands). Count a tree's run only when it was for one of the same tasks or had no task. About 20 min.
+  - Goal: A new task on a long-lived tree launches without --diagnosis; a rerun of the same task on any tree still needs one
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
@@ -753,6 +781,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
+- T-6245 [P2] {L:airports} Okinawa rebuilt with Naha airport
+  - Context: Fix landed: an airport no zone covers goes to its country's nearest zone within 1 km (oka takes Naha, 10.56M boardings 2024, Wikidata). Left: queue job t6245-oka rebuilds Okinawa once the beta's freeze hold lifts; changelog item then.
+  - Goal: Okinawa's pack holds Naha airport's ground trips (about 28,700 outings a day) after its queued rebuild.
+  - Other: notes/T-6245-plan.md; her 12-11: rebuild only Okinawa
 - T-4405 [P3] {L:world-rebuild} {after:the rebuild queue} Japan's small inhabited islands and the Kurils
   - Context: Code landed 12-07: Izu whole and Ogasawara clipped to the inhabited Bonins go into tyo (no new zones, her 12-07). Left: the queued tyo rebuild (job t4405-tyo, delete the old tyo caches listed in notes/T-4405.md first), then one look at japan.py outline tyo.
   - Goal: At the next country adds, every Japanese island with people in the 2020 census mesh (Izu, Ogasawara) and the inhabited Kurils are in packs.
