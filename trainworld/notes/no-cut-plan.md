@@ -35,9 +35,15 @@ notes/europe-rebuild-plan.md, the rule history in DECISIONS.md Demand (12-07, 12
    waits on her download; T-6293) on the fit board to see whether one curve works or its length follows something simple.
 3. **Italy** (T-6294): about 3x its census's commuters between zones with no cut; looking for the real cause.
 4. **The fit board's numbers and when it holds a rebuild** (her asks a-2026-12-12-30, -31).
-5. **Checks for a country with no travel survey.** Candidates to settle: its census commuting between zones where the
-   census publishes one even without a survey; each fit-board number inside the range of surveyed countries of
-   similar income and density; no zone sending an implausible share of its workers to one other zone.
+5. **Checks for a country with no travel survey** (her yes 12-12): required, its census commuting between zones where
+   the census publishes one, and each fit-board number inside the range of surveyed countries of similar income and
+   density; a warning, a zone sending an implausible share of its workers to one other zone, or an average commute far
+   outside any surveyed country's. Which sources, and how far the ranges reach, is still to settle.
+
+**Like for like, always** (her 12-12): every comparison sets the same kind of thing side by side: commutes against
+commutes (a census of workers, India's distance to work), all trips against all trips (a travel survey), people
+against people or trips against trips, and the same day (average or weekday). Where a source can only be matched
+roughly, the fit board says so beside the number.
 
 ## How countries switch
 
