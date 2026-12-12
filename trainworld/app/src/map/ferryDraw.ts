@@ -50,7 +50,7 @@ import { checkStation } from "../workers/clockClient";
 import type { FerryPortIn } from "../workers/protocol";
 import type { Overlay } from "./overlay";
 import { newStationName } from "./stationNames";
-import { LONG_PRESS_MS, TOUCH_HANDLE_PX, TOUCH_SLOP_PX, touchInput, type TouchCtl } from "./touch";
+import { LONG_PRESS_MS, suppressTap, TOUCH_HANDLE_PX, TOUCH_SLOP_PX, touchInput, type TouchCtl } from "./touch";
 import { safeColour } from "./safeColour";
 import { halfFillVector, headingAtPlane } from "./halfDot";
 import { playBuild } from "./buildSound";
@@ -157,9 +157,8 @@ export class FerryDraw {
   /** a constructed line being redrawn: only its new ports are paid */
   private built = false;
   private busy = false;
-  /** a finger held on a port or on water, and whether the tap that ends a long press or drag is to be ignored */
+  /** a finger held on a port or on water */
   private hold: { x: number; y: number; timer: number } | null = null;
-  private noTap = false;
   /** the click before a double click's second one took a port out (T-3149) */
   private firstEdited = false;
   private svg: SVGSVGElement;
@@ -983,7 +982,6 @@ export class FerryDraw {
     this.holdEnd();
     if (this.fingers.size > 1) return void this.cancelDrag();
     if (!e.isPrimary) return;
-    this.noTap = false;
     if (tool.peek() !== "ferry" || this.busy || e.target !== this.map.getCanvas()) return;
     const r = this.map.getContainer().getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
@@ -991,7 +989,7 @@ export class FerryDraw {
     if (i >= 0) {
       const timer = window.setTimeout(() => {
         this.hold = null;
-        this.noTap = true;
+        suppressTap();
         navigator.vibrate?.(15);
         this.rightClick(i);
       }, LONG_PRESS_MS);
@@ -1010,7 +1008,7 @@ export class FerryDraw {
       const ll = this.map.unproject([x, y]);
       const timer = window.setTimeout(() => {
         this.hold = null;
-        this.noTap = true;
+        suppressTap();
         navigator.vibrate?.(15);
         this.addWay({ lng: ll.lng, lat: ll.lat });
       }, LONG_PRESS_MS);
@@ -1030,17 +1028,10 @@ export class FerryDraw {
     if (e.pointerType !== "touch") return;
     this.fingers.delete(e.pointerId);
     this.holdEnd();
-    if (e.type === "pointercancel" && this.wayPress?.touch) {
-      const had = this.drag !== null;
-      this.cancelDrag();
-      if (had) this.noTap = true;
-    } else if (this.wayPress?.touch) {
-      const dragged = this.drag !== null;
-      this.onUp();
-      if (dragged) this.noTap = true;
-    }
-    // the browser's tap after a long press or waypoint drag must not act again
-    if (this.noTap) setTimeout(() => (this.noTap = false), 400);
+    if (!this.wayPress?.touch) return;
+    if (this.drag) suppressTap();
+    if (e.type === "pointercancel") this.cancelDrag();
+    else this.onUp();
   }
 
   private holdEnd() {
@@ -1049,7 +1040,7 @@ export class FerryDraw {
   }
 
   tap(e: MapMouseEvent) {
-    if (this.busy || this.noTap) return;
+    if (this.busy) return;
     void this.press(e.point.x, e.point.y, { lng: e.lngLat.lng, lat: e.lngLat.lat }, true);
   }
 

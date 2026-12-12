@@ -41,7 +41,7 @@ import { BUS_KEY, keyIsTheirs } from "../game/keys";
 import { modeShown } from "../game/modes";
 import type { ClockClient } from "../workers/clockClient";
 import { metresBetween } from "../game/frame";
-import { LONG_PRESS_MS, SAME_TAP_PX, TOUCH_HANDLE_PX, TOUCH_SLOP_PX, touchInput, type TouchCtl } from "./touch";
+import { LONG_PRESS_MS, SAME_TAP_PX, suppressTap, TOUCH_HANDLE_PX, TOUCH_SLOP_PX, touchInput, type TouchCtl } from "./touch";
 import type { Overlay } from "./overlay";
 import { BusRoads, SNAP_M, type BusRefusal, type Leg } from "./busRoads";
 import { setGrabbing } from "./nodeDrag";
@@ -165,7 +165,6 @@ export class BusDraw {
   private orig: Pt[] = [];
   /** the fingers down, and whether the tap that ends a drag or a long press is to be ignored */
   private fingers = new Set<number>();
-  private noTap = false;
   /** the click before a double click's second one took a point out (T-3149) */
   private firstEdited = false;
   /** the line whose route is redrawn, null for a new line */
@@ -675,7 +674,6 @@ export class BusDraw {
   private onTouchDown(e: PointerEvent) {
     if (e.pointerType !== "touch") return;
     this.fingers.add(e.pointerId);
-    this.noTap = false;
     if (this.fingers.size > 1) return void this.cancelDrag();
     if (tool.peek() !== "bus" || this.busy || e.target !== this.map.getCanvas() || this.press) return;
     const r = this.map.getContainer().getBoundingClientRect();
@@ -701,7 +699,7 @@ export class BusDraw {
     if (!p || this.drag) return;
     this.press = null;
     this.map.dragPan.enable();
-    this.noTap = true;
+    suppressTap();
     navigator.vibrate?.(15);
     this.rightClick(p.i);
   }
@@ -710,15 +708,10 @@ export class BusDraw {
     if (e.pointerType !== "touch") return;
     this.fingers.delete(e.pointerId);
     if (e.type === "pointercancel") this.cancelDrag();
-    const edited = this.drag !== null || this.noTap;
+    if (this.drag) suppressTap();
     this.onUp();
     this.over = -1;
     if (tool.peek() === "bus") this.place();
-    // the browser's tap after a drag or a long press must not add a point
-    if (edited) {
-      this.noTap = true;
-      setTimeout(() => (this.noTap = false), 400);
-    }
   }
 
   private onDrag(e: MouseEvent) {
@@ -1160,7 +1153,7 @@ export class BusDraw {
   // ---------------------------------------------------------------- touch
 
   tap(e: MapMouseEvent) {
-    if (this.noTap || this.busy) return;
+    if (this.busy) return;
     const p = { lng: e.lngLat.lng, lat: e.lngLat.lat };
     if (this.pts.length === 0) return void this.add(p);
     const near = (q: Pt | null | undefined) => {

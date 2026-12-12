@@ -9,11 +9,26 @@ import { signal } from "@preact/signals";
  * tap with mouse events of their own; while this is true the map's mouse moves are those. */
 export const touchInput = signal(false);
 
+// A browser can send a click even after a short drag or a long press.
+let handled = false, liftedAt = 0;
+
+export function suppressTap() {
+  handled = true;
+}
+
+export function consumeHandledTap() {
+  const skip = handled && performance.now() - liftedAt < 400;
+  handled = false;
+  return skip;
+}
+
 export function watchInput() {
   addEventListener("pointerdown", (e) => {
+    handled = false;
     const t = e.pointerType === "touch";
     if (touchInput.peek() !== t) touchInput.value = t;
   }, true);
+  addEventListener("pointerup", () => { liftedAt = performance.now(); }, true);
   // A real mouse moving again (a laptop with a touch screen) takes the hover back. Only a move to a
   // new spot counts: Firefox for Android follows a page change with a mouse move at the last mouse
   // spot, the tap's own (T-4076), which took the hover back after every tap and dropped the end

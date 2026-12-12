@@ -76,7 +76,7 @@ import { rebaseFollow, startFollow } from "./map/cameraFollow";
 import { Tools } from "./map/tools";
 import { busDraft } from "./map/busDraw";
 import { ferryDraft } from "./map/ferryDraw";
-import { touchInput, watchInput } from "./map/touch";
+import { consumeHandledTap, touchInput, watchInput } from "./map/touch";
 import { TouchBar } from "./ui/TouchBar";
 import { StopMarkers } from "./map/stopMarkers";
 import { BusStopMarkers } from "./map/busStops";
@@ -671,6 +671,7 @@ effect(() => {
 
 // ---- picking and tools ----
 map.on("click", (e) => {
+  if (consumeHandledTap()) return;
   if (tool.peek() === "trip") tripTool.click(e); // T-195
   else if (pickingBubbles()) pickBubble(e.point.x, e.point.y, e.originalEvent.shiftKey);
   else if (tool.peek() === "blueprint" || tool.peek() === "fares") return; // their pointer handlers pick (map/blueprintBox.ts, map/fareZoneTool.ts)

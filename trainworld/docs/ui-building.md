@@ -233,6 +233,9 @@ there would do, and a second tap on the same spot (within 24 px) or the control 
 The mouse keeps the click flow below unchanged; whichever was pressed last on the page decides (a
 mouse moving again takes it back).
 
+- **While selecting**, drag a white square on a selected track end, junction or blueprint
+  station end to move it. Lift to place it or touch with a second finger to cancel. Drag
+  elsewhere to pan. The track tool keeps finger presses for drawing [T-6331].
 - **Track**: the first tap is the start, set at once as a click sets it. The next tap is the end:
   the ghost, its curve labels and the tag show, nothing is placed. Another tap elsewhere moves the
   end there, and the end can be dragged by its handle (a 44 px ring round the point); a tap on the

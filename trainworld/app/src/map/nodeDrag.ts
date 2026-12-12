@@ -27,6 +27,7 @@ import { live } from "./live";
 import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
 import { previewStrokes } from "./trackStrokes";
 import type { Overlay } from "./overlay";
+import { suppressTap, TOUCH_HANDLE_PX, TOUCH_SLOP_PX } from "./touch";
 import { marksLayer, placeAt } from "./screenPlace";
 import { nodeOff, stationOff } from "./visibility";
 import { curveLabels, CurveLabelPool, rampLabels, slowestFirst } from "./trackTagRows";
@@ -58,7 +59,7 @@ export class NodeDrag {
   private tag: HTMLDivElement;
   private tangent: SVGSVGElement;
   private labels: CurveLabelPool;
-  private press: (Hit & { px: number; py: number }) | null = null;
+  private press: (Hit & { px: number; py: number; pointerId: number }) | null = null;
   /** `x, y`: where the node goes, pack metres (node + `ox, oy` from the pointer); `lx, ly`: the pointer, local */
   private drag: { node: number; x: number; y: number; lx: number; ly: number; ox: number; oy: number } | null = null;
   private preview: PreviewAnswer | null = null;
@@ -80,9 +81,14 @@ export class NodeDrag {
     this.box.insertBefore(this.tangent, this.box.firstChild);
     overlay.afterMapFrame.push(() => this.place());
     // capture: before MapLibre's own handlers on the canvas
-    map.getContainer().addEventListener("mousedown", (e) => this.onDown(e), true);
-    addEventListener("mousemove", (e) => this.onMove(e));
-    addEventListener("mouseup", () => void this.onUp());
+    map.getContainer().addEventListener("pointerdown", (e) => this.onDown(e), true);
+    addEventListener("pointermove", (e) => this.onMove(e));
+    addEventListener("pointerup", (e) => {
+      if (this.press?.pointerId === e.pointerId) void this.onUp(e);
+    });
+    addEventListener("pointercancel", (e) => {
+      if (this.press?.pointerId === e.pointerId) this.cancel();
+    });
     this.place();
   }
 
@@ -91,11 +97,11 @@ export class NodeDrag {
   }
 
   /** The node a press at a screen point (px from the map's top left) would drag, if any. */
-  hit(px: number, py: number): Hit | null {
+  hit(px: number, py: number, radius = NODE_HIT_PX): Hit | null {
     const w = world.peek();
     const t = tool.peek();
     if (!w || (t !== "select" && t !== "track")) return null;
-    let best = NODE_HIT_PX * NODE_HIT_PX, hit: Hit | null = null;
+    let best = radius * radius, hit: Hit | null = null;
     const stByNum = stationsByNum(w);
     const s = selection.peek();
     const selEdge = s?.kind === "track" ? w.edges.find((x) => x.id === s.edge) : undefined;
@@ -118,7 +124,6 @@ export class NodeDrag {
     }
     if (hit || this.map.getZoom() < MARKS_ZOOM) return hit;
     // T-1869: a platform's end
-    best = NODE_HIT_PX * NODE_HIT_PX;
     for (const e of stationEnds(this.overlay)) {
       const d = (e.x - px) ** 2 + (e.y - py) ** 2;
       if (d < best) [best, hit] = [d, { node: e.node, end: { x: e.x, y: e.y } }];
@@ -126,15 +131,18 @@ export class NodeDrag {
     return hit;
   }
 
-  private onDown(e: MouseEvent) {
+  private onDown(e: PointerEvent) {
+    const touch = e.pointerType === "touch";
+    if (touch && !e.isPrimary) return void this.cancel();
+    if (this.press || (touch && tool.peek() !== "select")) return;
     if (e.button !== 0 || e.target !== this.map.getCanvas() || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
     const r = this.map.getContainer().getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
-    const h = this.hit(px, py);
+    const h = this.hit(px, py, touch ? TOUCH_HANDLE_PX : NODE_HIT_PX);
     if (!h) return;
     // ours, over a demand bubble too (T-474): the map must not pan; a press without a drag still reaches MapLibre as a click
     this.map.dragPan.disable();
-    this.press = { ...h, px, py };
+    this.press = { ...h, px, py, pointerId: e.pointerId };
   }
 
   private packAt(px: number, py: number): { x: number; y: number } {
@@ -142,18 +150,18 @@ export class NodeDrag {
     return lngLatToPack(ll.lng, ll.lat);
   }
 
-  private onMove(e: MouseEvent) {
+  private onMove(e: PointerEvent) {
     const p = this.press;
-    if (!p) return;
-    // the button was let go outside the window: no mouseup came, so the press ends here
+    if (p?.pointerId !== e.pointerId) return;
+    // A release outside the window can leave us without a pointerup.
     if (!(e.buttons & 1)) {
-      void this.onUp();
+      void this.onUp(e);
       return;
     }
     const r = this.map.getContainer().getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
     if (!this.drag) {
-      if (Math.hypot(px - p.px, py - p.py) < DRAG_PX) return;
+      if (Math.hypot(px - p.px, py - p.py) < (e.pointerType === "touch" ? TOUCH_SLOP_PX : DRAG_PX)) return;
       let ox = 0, oy = 0;
       if (p.end) {
         const w = world.peek(), n = w?.nodes.get(p.node), at = this.packAt(p.end.x, p.end.y);
@@ -182,12 +190,13 @@ export class NodeDrag {
     this.place();
   }
 
-  private async onUp() {
+  private async onUp(e: PointerEvent) {
     const d = this.drag;
     this.press = null;
     this.drag = null;
     this.map.dragPan.enable();
     if (!d) return;
+    if (e.pointerType === "touch") suppressTap();
     this.client.dropPreview();
     const w = world.peek(), pv = this.preview, touching = w?.edges.filter((x) => x.a === d.node || x.b === d.node) ?? [];
     const strokes = pv?.ok ? previewStrokes(pv, touching.some((x) => x.hsr)) : null;
