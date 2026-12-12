@@ -1,21 +1,23 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 9f3b99f8-4879-41ec-aa7d-c27163b0e70a, name trainworld orchestrator 15, account 1, since 2026-12-12 15:21
-Updated: 2026-12-12 18:55
+Orchestrator: session 6f51d687-e008-410c-a7c1-9469e842f9e7, name trainworld orchestrator 17, account 1, since 2026-12-12 17:59
+Updated: 2026-12-12 17:59
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
-**Core cap 10 (her 12-12 15:45):** "could we lower core cap to 10? ... once ecuador world build finishes you can use their freed cores". Replaces her 15:35 stop-after-Ecuador: work goes on under cap 10, trainworld may use Ecuador's cores once it ends. Loading with repairs (T-6335's slower real network starts) is fine by her: the repair loading bars will explain it.
+**Core cap 14** (her break ended 12-12 evening: "lets end the break. can continue as usual."). Loading with repairs (T-6335's slower real network starts) is fine by her: the repair loading bars will explain it.
 **Her direction (12-12, DECISIONS.md Track):** beta 0.5.0.1 when more automatic crossover cases work (T-6299, T-6332, T-6323), tonight if ready (her yes to publish). Beta exit conditions (docs/orchestrator.md Scope): no line newly stopped on held community saves; >99% of real world network starts' lines running (T-6330); speed within 20% of 0.4.7; every track tool by tap. Her plan doc: notes/plan-0.5.0.1.md, keep it current. She is out, reachable by remote control: decide what's reversible, don't stall on her. (Evening: she is home.)
 
-**0.5.0.1 (her 12-12 ~18:00): "i'd like to wait for 6342, 6349 and then go"; publish also waits for T-6337's findings. Release prep (publish skill) starts once T-6349 lands. Plan doc notes/plan-0.5.0.1.md is current. Before publish: time loads (T-6337 saw Asahikawa day-324 141-146 s native vs 50 s at T-6299's check, Korea 290 vs 230 s, from T-6332 sending more lines to the mend: beta exit says loads within 20% of 0.4.7); a fresh Osaka start shows T-6244's converting bar through its repair (else skip T-6338's conversion is fine). Changelog: hide 0.5.0.1 items, publish 0.5, show, publish 0.5.0.1.**
+**0.5.0.1 (her 12-12 ~18:00): "i'd like to wait for 6342, 6349 and then go"; publish also waits for T-6337's findings. Release prep (publish skill) starts once T-6349 lands. Plan doc notes/plan-0.5.0.1.md is current. Beta exit conditions don't gate 0.5.0.1 (her 12-12, docs/orchestrator.md Scope). Old-save repair loads have their own goal of about 5 min (T-6337: Asahikawa day-324 141-146 s, Korea 290 s, within it). Before publish: a fresh Osaka start shows T-6244's converting bar through its repair (else skip T-6338's conversion is fine). Changelog: hide 0.5.0.1 items, publish 0.5, show, publish 0.5.0.1.**
 
 **Landed 12-12 (orch 15):** T-6299, T-6339, T-6341, T-6320 (left: NYC/Tokyo splits), T-6344, T-6346, T-6281, T-6335, T-6332, T-6342 (5adcd4af5, first build by her call, DECISIONS Track). T-6350 landing (in orch 15's session). T-6301, T-6321 closed. NYC figure diff T-6266..T-6332: identical. Pushed at 0e4310567.
 
 **Running:**
 - t6349 T-6349 (Astra, ttcm's can't-build): done, full suite green; Opus review running (claude-reviews/t6349.md, orch 15's session). PASS: land it, then release prep.
 - t6337 T-6337 (Opus builder, orch 15's session, agent ac85d0a8b0896a305): report due ~19:30. Stopped now: day-324 5/164, day-212 7/44, Korea 6/161, Melbourne 0. Causes: (a) mid-line reversal with no crossover (0.4 free turn): all 12 + Korea 87, 141 -> file as top track task; (b) search budget: Korea 61, 97 (T-6333); (c) Korea 23 broken by T-6332's fill (follow-up); (d) Korea 9 off-track link. Melbourne "double read as single" is a separate diagnosis.
-- t6323 T-6323 (Astra): Korea probe then try_turns acceptance test (plan's second mid-build call; diag notes/T-6323-diag2.md). Not for 0.5.0.1.
-- T-6353 (retry stopped lines once per new update, her "quite important", for 0.5.0.1): plan notes/T-6353-plan.md, Neon check running (notes/T-6353-check.md). Launch on Astra after the check; --files will say if t6323's mend.rs work clashes (then land T-6353 first, t6323 rebases). Rings keep the player's One way setting (decided).
+- t6323 T-6323 (Astra): stopped again 17:58, Korea lines 143 and 153 still newly stop (report r-0fae515e). Opus read-only diagnosis running (orch 17, notes/T-6323-diag3.md); resume after it. Not for 0.5.0.1; lands after T-6353 (both touch mend.rs).
+- T-6353 (retry stopped lines once per new update, her "quite important", for 0.5.0.1): Neon check PASS WITH FIXES (notes/T-6353-check.md); Sonnet helper folding the four fixes into notes/T-6353-plan.md (orch 17). Then commit the plan and launch on Astra. Rings keep the player's One way setting (decided).
+- t6300 T-6300 (Astra, orch 17, started 18:03): line alert at legacy turnbacks plus after-show retry. Player-visible: Opus visual review of its screenshots before landing, and she sees the look first (plan top).
+- T-6283 L1 waits for T-6353: both change saves.rs#load.
 - T-6348 one price (survey notes/T-6342-diag3.md): 3 landings, Opus, after T-6342 (now landed): next track slot.
 
 **Her standing asks tonight:** check blocking agents every 40 min (now in docs/orchestrator.md).

@@ -26,7 +26,9 @@ When (her 12-12 ~18:00): "i'd like to wait for 6342, 6349 and then go". Release 
 
 Release shape (her 12-12 evening): 0.5.0.1 goes out on the beta branch as its own update with its own changelog; the 0.5 and 0.5.0.1 changelogs may go out at the same time. If that isn't simple with the changelog tool, release them as one.
 
-Before publishing: the speed check on the three test saves (loads and edits within 20% of 0.4.7), the real network
+0.5.0.1 is another beta: the beta exit conditions below don't gate it (her 12-12). An old save's one-time repair load has its own goal of about 5 minutes and doesn't count as a load for the 20% rule (her 12-12; T-6337 timed Asahikawa day-324 at 141-146 s and Korea at 290 s).
+
+Before publishing: the real network
 packs converted once with that release's repairs (T-6338, her yes 12-12; or, if the script isn't built, a fresh Osaka
 start checked to show T-6244's converting bar moving through its ~20 s repair: the bar counts only "passing tracks" and
 "mending old lines", so uncounted decode-time repairs would show as the plain game stage), the changelog for Anita's look, and her yes.

@@ -1,5 +1,7 @@
 # T-6353 plan: stopped lines are retried once on each new update
 
+Check fixes folded 2026-12-12 (notes/T-6353-check.md).
+
 Written 12-12 against master 84d8eb71b. Read only; nothing was run. Sim paths are under `trainworld/sim/src/track/`, app
 paths under `trainworld/app/src/`. Background: notes/beta-saves-repair-2026-12-12.md.
 
@@ -43,10 +45,16 @@ paths under `trainworld/app/src/`. Background: notes/beta-saves-repair-2026-12-1
     `saved_placer`. The `beta` list becomes `retry`: `level > OLD_CYCLES && older`, lines `line_broken` with
     `NoWayBack` or `NoLapBack`. Below `OLD_CYCLES` the lenient mend already takes every such line (`ran` includes
     `no_return`), so the guard keeps 0.4 saves exactly as today.
-- **sim wasm/mend.rs** `mend_old_cycles`: parameter `beta` renamed `retry`; `one_way_old_rings` gets `m` without the
-  retry-only lines (the same filter `stopped` already uses). `load_stopped` keeps leaving retry lines out (they were
-  stopped when saved; the load stopped nothing).
-- **sim save.rs, save/encode.rs, save/decode.rs, net.rs, net/store.rs**: see Deletes. `LLT1` bytes are unchanged.
+- **app/src/game/sharedSave.ts** `FIELDS` (`Record<keyof SaveHeader, ...>`): add `release: opt(str)`, or `npm run check`
+  fails once `SaveHeader` has the field.
+- **sim wasm/mend.rs** `mend_old_cycles`: parameter `beta` renamed `retry`. A retry line is one `m` holds only for the
+  retry: `retry.binary_search(&l).is_ok()` and none of `lenient && ran(l) && check_line(l).is_err()`, `open_lap(l)`,
+  `link_broken.contains(&l)`. Retry-only lines are left out of `one_way_old_rings`'s input and of `stopped`'s filter
+  (they were stopped when saved; the load stopped nothing); a line the old rules already admitted (a level 74..79 ring,
+  `OLD_CYCLES` 73 < level < `LOOPS_LEVEL` 80, that `open_lap` takes) keeps its One way try and its `stopped` report, as
+  today, even when it is also in `retry` (whose `NoLapBack` now covers it). One predicate, used at both places.
+- **sim save.rs, save/encode.rs, save/decode.rs, save/frame.rs, net.rs, net/store.rs**: see Deletes. `LLT1` bytes are
+  unchanged.
 - **sim save-levels/T-6353.level**: one line, "T-6353: the header's release, the update that wrote the save" (a new
   header field, docs/orchestrator-ref.md "A save-format change"; no blocks line). Level 91 to 92.
 - **docs/track-and-service.md** "Old saves and turnbacks": the last three sentences become one rule: the first load in a
@@ -66,19 +74,24 @@ paths under `trainworld/app/src/`. Background: notes/beta-saves-repair-2026-12-1
 | `load_stopped` | wasm/saves.rs:279-280; app workers/clockMain.ts:795; bin/demand_mem.rs:371 | `TrackApi::load` |
 | `load_level` / `set_load_level` | wasm.rs:283-284, :486, wasm/saves.rs:124-132; app workers/clockGround.ts:720; tools/convert_legacy_saves.mjs:130, :170; 30-odd tests (unchanged) | app `openSave` |
 | header writer | workers/clockSaveOpen.ts:31-34 `header` (the only `game: "anitabuilder"` writer) | `header` |
-| header fields | workers/saveFile.ts:363-377 (`HEADER_FIELDS`, `headerUnread`), game/sharedSave.ts:114 (copies listed fields, so a community copy keeps `release`) | saveFile.ts |
+| header fields | workers/saveFile.ts:363-377 (`HEADER_FIELDS`, `headerUnread`), game/sharedSave.ts:55-74 `FIELDS` (a `Record<keyof SaveHeader, ...>`: needs `release: opt(str)`), :114 (copies listed fields, so a community copy keeps `release`) | saveFile.ts |
+| `converted` | save/frame.rs:6 (`use super::{decode, encode::converted}`), :25, :169 | encode.rs (goes) |
 | `runningRelease` | game/release.ts:8, workers/clockSaveOpen.ts:182 (slot card), ui/SavesPanel.tsx:131-133 | release.ts |
 | native "as the game loads it" | wasm/mend_tests.rs:576-581 `load_real_bytes` (used by load_timing_tests.rs:29, mend_tests.rs:23, :588) | mend_tests.rs |
 
 - `saveNetKey` (workers/demandCache.ts:88-93) hashes named header fields only: the kept-trips key is unchanged.
-- `load_real_bytes` and `convert_legacy_saves.mjs` call `set_load_older_update(true)`: held saves carry no release, so
-  they load as today. Packs carrying `release` is T-6338's job.
+- `load_real_bytes` and `convert_legacy_saves.mjs:130` (the input load) call `set_load_older_update(true)`: held saves
+  carry no release, so they load as today. The verify reload at `:170` does not: it loads the converted save, which is
+  this build's own. Packs carrying `release` is T-6338's job.
+- `bin/demand_mem.rs:369` also calls `set_load_level`; it compiles unchanged and needs no `set_load_older_update`.
 
 ## Deletes
 - `save::PLACER_VERSION` becomes `LLT1_REVISION: u64 = 1`, documented as retired: written as 1, read past.
 - `Network::saved_placer` (net.rs, net/store.rs) and its decode assignment (the value is read and dropped).
-- `encode_placer`'s `placer` parameter: `LLT1` is always written. `converted` and its comment go; frame conversion uses
-  the plain encode, since the retry key now lives in the header, which conversion never touches.
+- `encode_placer`'s `placer` parameter: `LLT1` is always written. `converted` and its comment go; save/frame.rs (the
+  `use super::{decode, encode::converted}` at :6 and the calls at :25 and :169) uses `encode`, which is `converted`
+  minus the placer value (same `BODY_LEVEL`, same `net.auto_turnbacks`), since the retry key now lives in the header,
+  which conversion never touches.
 - In mend_tests.rs: the `LLT1` slicing in `t6299_beta_save_stopped_line_tried_once` and the byte poke in
   `older_placer_save`, both replaced by `set_load_older_update(true)`.
 - docs/track-and-service.md: the "placer's version" and "A 0.5 beta save without that block" sentences.
@@ -91,6 +104,9 @@ paths under `trainworld/app/src/`. Background: notes/beta-saves-repair-2026-12-1
   - loaded with `set_load_older_update(true)`: `load_mended == [0]`, line 0 runs, trains `[4, 2, 0]` kept,
     `load_stopped` empty;
   - that game's `save()` loaded plainly: `load_mended` empty.
+- **loop_way_tests.rs, level 74..79 ring** (the same file, one more case): a ring save at a level between `OLD_CYCLES`
+  and `LOOPS_LEVEL`, loaded with `set_load_older_update(true)`, still gets the One way try and the `stopped` report it
+  gets today.
 - **`older_placer_save`**: loads `rolled_back_save().save()` with `set_load_older_update(true)`;
   `t6299_retry_lays_the_crossover_once_room_is_made` and `t6299_retry_keeps_history...` pass unchanged.
   `t6299_mend_rollback_keeps_the_turnback`'s `!retry_legacy_due()` holds as is.
@@ -125,25 +141,26 @@ stopped when saved. A game closed before it is saved retries on its next open wi
 - trainworld/app/src/workers/saveFile.ts#SaveHeader#HEADER_FIELDS
 - trainworld/app/src/workers/clockSaveOpen.ts#header#openSave
 - trainworld/app/src/workers/clockGround.ts#openNetwork
+- trainworld/app/src/game/sharedSave.ts#FIELDS
 - trainworld/sim/src/track/wasm.rs#TrackApi#new
 - trainworld/sim/src/track/wasm/saves.rs#set_load_older_update#load
 - trainworld/sim/src/track/wasm/mend.rs#mend_old_cycles
 - trainworld/sim/src/track/save.rs#LLT1_REVISION
 - trainworld/sim/src/track/save/encode.rs#encode_as#converted#encode_placer
 - trainworld/sim/src/track/save/decode.rs#decode
+- trainworld/sim/src/track/save/frame.rs#*
 - trainworld/sim/src/track/net.rs#Network
 - trainworld/sim/src/track/net/store.rs#new
 - trainworld/sim/src/track/save/tests.rs (the `LLT1` expected bytes)
 - trainworld/sim/src/track/wasm/mend_tests.rs#t6353_stopped_line_retried_once_per_update#older_placer_save#load_real_bytes
-- trainworld/sim/src/track/wasm/loop_way_tests.rs#t6332_old_ring_on_one_way_track_loads_one_way
-- trainworld/sim/save-levels/T-6353.level
+- trainworld/sim/src/track/wasm/loop_way_tests.rs#t6332_old_ring_on_one_way_track_loads_one_way- trainworld/sim/save-levels/T-6353.level
 - trainworld/tools/convert_legacy_saves.mjs
 - trainworld/docs/track-and-service.md, trainworld/docs/track-rules.md (D6), trainworld/SPEC.md (section 11),
   trainworld/DECISIONS.md
 
 ## Done command, budget, builder
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
-- `T6179_SAVE=<Melbourne save> venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6179_day324_loads_in_time -- --ignored --nocapture`, before and after
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --save artifacts/trainworld/feedback/discord/bug-reports/1581374730730999848-1-trainsworld-melbourne-sandbox-day-336.save t6179_day324_loads_in_time -- --ignored --nocapture`, before and after (`--save` sets `T6179_SAVE`; no env prefix, so it runs in PowerShell)
 - `npm run check --prefix trainworld/app`
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then `node trainworld/checks/t1826-saves.mjs`
 - `node trainworld/checks/gates.mjs --change fix`
