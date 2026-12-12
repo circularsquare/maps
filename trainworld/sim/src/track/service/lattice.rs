@@ -194,7 +194,7 @@ impl Cal {
 
 /// The most a period's departures lead its start (a run over four hours): half the shortest period,
 /// so the periods stay in order.
-const LEAD_MAX_S: f64 = 2.0 * 3600.0;
+pub(super) const LEAD_MAX_S: f64 = 2.0 * 3600.0;
 
 /// A departure: game (or local) time, slot, headway, and its place in the day (`place_of`), the
 /// key of a run's variant pattern (T-3346 stage 2).
@@ -409,8 +409,7 @@ pub(crate) fn lattice_deps_local(lat: &Lattice, r: usize, a: f64, b: f64, out: &
             for (idx, &sec) in list.iter().enumerate() {
                 let d = base + sec as f64;
                 if d >= a && d < b {
-                    let q = DailySchedule::period_of(sec, lat.lead);
-                    let lev = lat.period_slot[q] as u8;
+                    let lev = DailySchedule::slot_of(sec, lat.lead, &lat.period_slot) as u8;
                     let hw = if n == 1 {
                         DAY_S
                     } else {
@@ -502,8 +501,7 @@ impl Service {
     /// nobody: those riders are the span's (`span::line_span`, the share with a train due).
     pub fn demand_tph(&self, net: &Network, l: usize) -> [f32; 5] {
         if let (Some(daily), Some(ls)) = (net.daily_of(l), self.lines.get(l)) {
-            let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, LEAD_MAX_S);
-            return daily.period_tph(WEEKDAYS, ls.one_way, lead);
+            return daily.period_tph(WEEKDAYS, ls.one_way, ls.daily_lead());
         }
         let ps = net.period_slot();
         let Some(t) = net.line_tph.get(l) else { return [0.0; 5] };
@@ -533,6 +531,21 @@ impl Service {
         if row == WEEKEND && net.runs_own_weekend(l) { self.rest_fleet(net, l) } else { net.fleet(l) }
     }
 
+    /// T-6278: the trains an exact daily line `l` runs on kind of day `row` (`DailySchedule::fleet_needed`), each
+    /// departure's trip as long as its own slot's unvaried one, so busy hours' longer trips count; 0 for a line
+    /// not ok or not daily.
+    pub fn daily_fleet(&self, net: &Network, l: usize, row: usize) -> u32 {
+        let (Some(daily), Some(ls)) = (net.daily_of(l), self.lines.get(l).filter(|ls| ls.ok)) else { return 0 };
+        let (lead, ps) = (ls.daily_lead(), net.period_slot());
+        let len = |r: usize, sec: u32| ls.trip_len_var(net, l as u32, r, DailySchedule::slot_of(sec, lead, &ps), 0);
+        daily.fleet_needed(row, len, ls.one_way, ls.is_loop())
+    }
+    /// T-6278: `daily_fleet` on whichever kind of day needs more (the trains bought and the timetable's figure).
+    pub fn daily_fleet_most(&self, net: &Network, l: usize) -> u32 {
+        let wk = self.daily_fleet(net, l, WEEKDAYS);
+        if net.daily_of(l).is_some_and(|d| d.has_weekend()) { wk.max(self.daily_fleet(net, l, WEEKEND)) } else { wk }
+    }
+
     /// T-4227: line `l`'s weekend fleet: its weekend trains at each place (`Network::weekend_places_by`;
     /// a headway line at a percent the trains its weekend headway takes over the round trip, not cut
     /// to what the track lets run, which cuts the slot's rate instead), its weekend headways, and its
@@ -555,7 +568,7 @@ impl Service {
             return None;
         }
         if let Some(daily) = net.daily_of(l) {
-            let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, LEAD_MAX_S);
+            let lead = ls.daily_lead();
             let off = if ls.one_way { [f64::INFINITY; SLOTS] } else { [0.0; SLOTS] };
             let tph = net.line_tph[l];
             let rest_on = daily.has_weekend();

@@ -613,11 +613,8 @@ pub(super) fn cars_needed_with(w: &TrackWorld, most: &mut lines::Limits) -> [u32
     }
     for (i, l) in w.svc.lines.iter().enumerate() {
         if l.running {
-            let need_trains = if let Some(daily) = w.net.daily_of(i) {
-                let trip_len = [l.trip_len(&w.net, i as u32, 0, MEDIUM), l.trip_len(&w.net, i as u32, 1, MEDIUM)];
-                let wk = daily.fleet_needed(WEEKDAYS, trip_len, l.one_way, l.is_loop());
-                let we = if daily.has_weekend() { daily.fleet_needed(WEEKEND, trip_len, l.one_way, l.is_loop()) } else { wk };
-                wk.max(we)
+            let need_trains = if w.net.daily_of(i).is_some() {
+                w.svc.daily_fleet_most(&w.net, i)
             } else {
                 let rest = weekend[i];
                 l.trains.iter().copied().max().unwrap_or(0).max(rest)

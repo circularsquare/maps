@@ -549,12 +549,7 @@ impl TrackApi {
         };
         let row = if weekend { WEEKEND } else { WEEKDAYS };
         let lists = daily.deps_on(row);
-        let fleet = self.w.svc.lines.get(l).filter(|ls| ls.ok).map_or(0, |ls| {
-            let trip_len = [ls.trip_len(net, id, 0, MEDIUM), ls.trip_len(net, id, 1, MEDIUM)];
-            let wk = daily.fleet_needed(WEEKDAYS, trip_len, ls.one_way, ls.is_loop());
-            let we = if daily.has_weekend() { daily.fleet_needed(WEEKEND, trip_len, ls.one_way, ls.is_loop()) } else { wk };
-            wk.max(we)
-        });
+        let fleet = self.w.svc.daily_fleet_most(net, l);
         let mut out = Vec::with_capacity(5 + lists[0].len() + lists[1].len());
         out.push(1.0);
         out.push(daily.has_weekend() as u8 as f64);

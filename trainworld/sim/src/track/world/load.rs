@@ -669,15 +669,13 @@ impl TrackWorld {
                 continue;
             }
             let ls = &self.svc.lines[l];
-            let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, 2.0 * 3600.0);
-            let tph = daily.slot_tph(WEEKDAYS, ls.one_way, lead, &ps);
+            let tph = daily.slot_tph(WEEKDAYS, ls.one_way, ls.daily_lead(), &ps);
             let rate_moved = self.net.line_tph[l] != tph;
             if rate_moved {
                 self.net.line_tph[l] = tph;
                 moved.push(l as u32);
             }
-            let trip_len = [ls.trip_len(&self.net, l as u32, 0, MEDIUM), ls.trip_len(&self.net, l as u32, 1, MEDIUM)];
-            let fleet = daily.fleet_needed(WEEKDAYS, trip_len, ls.one_way, ls.is_loop());
+            let fleet = self.svc.daily_fleet(&self.net, l, WEEKDAYS);
             let trains = std::array::from_fn(|s| if tph[s] > 0.0 { fleet } else { 0 });
             let trains_moved = self.svc.lines[l].trains != trains;
             self.svc.lines[l].trains = trains;

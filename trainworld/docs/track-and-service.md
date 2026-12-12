@@ -2113,8 +2113,9 @@ Greedy on
   (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap), or
   nudged freely anywhere in the 24-hour day (`move_train`, 1 min / 15 s Shift / 10 min Ctrl). Each departure takes the profile of
   the slot in force at the line's middle (`sec + lead`); slot and demand period rates (`Service::demand_tph`) are exact counts per
-  period hour, and the physical fleet needed (`DailySchedule::fleet_needed`, `cars_needed_with`) is the peak simultaneous active
-  trains across the repeating 24-hour cycle (buying cars when the peak grows). Saved in a trailing `LEX1` block (after `LBO2`),
+  period hour, and the physical fleet needed (`Service::daily_fleet`, `DailySchedule::fleet_needed`) is the peak simultaneous active
+  trains across the repeating 24-hour cycle, each departure's trip (and each deadhead's) as long as its own slot's, so the busy
+  hours' longer trips count (T-6278); the more of the two kinds of day is bought (buying cars when the peak grows). Saved in a trailing `LEX1` block (after `LBO2`),
   omitted when no line uses Exact mode.
 - **The 90 s gap** (T-4552, T-4553; `track/gap_pass.rs`, `MIN_GAP_S`): at every stop where trains of two or more rail or tram
   lines leave one platform for the same next one (`span::gaps::shared_hops`), departures of different lines are at least 90 s

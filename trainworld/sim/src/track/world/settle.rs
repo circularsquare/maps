@@ -775,8 +775,7 @@ impl TrackWorld {
                 }
                 if let Some(daily) = self.net.daily_of(l).cloned() {
                     let ls = &self.svc.lines[l];
-                    let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, 2.0 * 3600.0);
-                    self.net.line_tph[l] = daily.slot_tph(WEEKEND, ls.one_way, lead, &ps);
+                    self.net.line_tph[l] = daily.slot_tph(WEEKEND, ls.one_way, ls.daily_lead(), &ps);
                 }
             }
             // the service (round trips, holds, how full each track is) on the weekends' rates before

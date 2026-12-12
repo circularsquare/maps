@@ -83,6 +83,11 @@ impl DailySchedule {
         4
     }
 
+    /// The slot a departure at local second `sec` runs in: its period's (`period_of`).
+    pub fn slot_of(sec: u32, lead: f64, period_slot: &[usize; 5]) -> usize {
+        period_slot[Self::period_of(sec, lead)]
+    }
+
     /// Trains per hour in each of the 5 demand periods on kind of day `row`.
     pub fn period_tph(&self, row: usize, one_way: bool, lead: f64) -> [f32; 5] {
         let lists = self.deps_on(row);
@@ -117,7 +122,7 @@ impl DailySchedule {
         }
         for r in 0..live_runs {
             for &sec in &lists[r] {
-                let s = period_slot[Self::period_of(sec, lead)];
+                let s = Self::slot_of(sec, lead, period_slot);
                 if s < SLOTS {
                     counts[s] += 1;
                 }
@@ -136,10 +141,10 @@ impl DailySchedule {
     /// Tracks terminal inventory at both ends so trains must reach a terminal before departing from
     /// it; on unbalanced two-way schedules, unmatched trips are charged as deadheading back
     /// immediately after arrival so removing return trips cannot halve the fleet bought.
-    pub fn fleet_needed(&self, row: usize, trip_len: [f64; 2], one_way: bool, is_loop: bool) -> u32 {
+    /// `len(run, sec)`: the trip of a departure (or deadhead) of `run` at local second `sec`.
+    pub fn fleet_needed(&self, row: usize, len: impl Fn(usize, u32) -> f64, one_way: bool, is_loop: bool) -> u32 {
         let lists = self.deps_on(row);
-        let len0 = trip_len[0].max(60.0);
-        let len1 = trip_len[1].max(60.0);
+        let len = |r: usize, t: f64| len(r, t as u32).max(60.0);
         if one_way || is_loop {
             let n0 = lists[0].len();
             let n1 = if one_way { 0 } else { lists[1].len() };
@@ -148,17 +153,10 @@ impl DailySchedule {
             }
             let mut in_transit = 0i32;
             let mut ev: Vec<(f64, i32)> = Vec::with_capacity((n0 + n1) * 2);
-            for &sec in &lists[0] {
-                let t0 = sec as f64;
-                let end = t0 + len0;
-                in_transit += (end / DAY_F).floor() as i32;
-                ev.push((t0, -1));
-                ev.push((end.rem_euclid(DAY_F), 1));
-            }
-            if !one_way {
-                for &sec in &lists[1] {
+            for r in 0..if one_way { 1 } else { 2 } {
+                for &sec in &lists[r] {
                     let t0 = sec as f64;
-                    let end = t0 + len1;
+                    let end = t0 + len(r, t0);
                     in_transit += (end / DAY_F).floor() as i32;
                     ev.push((t0, -1));
                     ev.push((end.rem_euclid(DAY_F), 1));
@@ -174,23 +172,23 @@ impl DailySchedule {
         let mut deps0: Vec<f64> = lists[0].iter().map(|&s| s as f64).collect();
         let mut deps1: Vec<f64> = lists[1].iter().map(|&s| s as f64).collect();
         if n0 > n1 {
-            let arr_b: Vec<f64> = deps0.iter().map(|&t| (t + len0).rem_euclid(DAY_F)).collect();
+            let arr_b: Vec<f64> = deps0.iter().map(|&t| (t + len(0, t)).rem_euclid(DAY_F)).collect();
             deps1.extend(unmatched_arrivals(&arr_b, &deps1));
         } else if n1 > n0 {
-            let arr_a: Vec<f64> = deps1.iter().map(|&t| (t + len1).rem_euclid(DAY_F)).collect();
+            let arr_a: Vec<f64> = deps1.iter().map(|&t| (t + len(1, t)).rem_euclid(DAY_F)).collect();
             deps0.extend(unmatched_arrivals(&arr_a, &deps0));
         }
         let mut in_transit = 0i32;
         let mut ev_a: Vec<(f64, i32)> = Vec::with_capacity(deps0.len() + deps1.len());
         let mut ev_b: Vec<(f64, i32)> = Vec::with_capacity(deps0.len() + deps1.len());
         for &t0 in &deps0 {
-            let end = t0 + len0;
+            let end = t0 + len(0, t0);
             in_transit += (end / DAY_F).floor() as i32;
             ev_a.push((t0, -1));
             ev_b.push((end.rem_euclid(DAY_F), 1));
         }
         for &t0 in &deps1 {
-            let end = t0 + len1;
+            let end = t0 + len(1, t0);
             in_transit += (end / DAY_F).floor() as i32;
             ev_b.push((t0, -1));
             ev_a.push((end.rem_euclid(DAY_F), 1));
@@ -515,7 +513,7 @@ mod tests {
     #[test]
     fn exact_daily_fleet_tracks_terminals_and_unbalanced_deadheads() {
         use super::DailySchedule;
-        let len = [1800.0, 1800.0]; // 30 min each way -> 60 min round trip
+        let len = |_: usize, _: u32| 1800.0; // 30 min each way -> 60 min round trip
         // Balanced: 08:00 & 10:00 out, 18:00 & 18:30 back -> both leave A before either returns -> 2 trains
         let d = DailySchedule { deps: [vec![8 * 3600, 10 * 3600], vec![18 * 3600, 18 * 3600 + 1800]], weekend: None };
         assert_eq!(d.fleet_needed(0, len, false, false), 2);
@@ -531,6 +529,62 @@ mod tests {
         // Two-way circle running one direction only: returns to the same terminal, no deadhead lap back
         assert_eq!(d2.fleet_needed(0, len, false, true), 1);
         assert_eq!(d4.fleet_needed(0, len, false, true), 1);
+    }
+
+    #[test]
+    fn exact_daily_fleet_counts_each_slot_trip() {
+        use super::DailySchedule;
+        // morning trips (before 10:00) take 20 min, later ones 10 min
+        let by_time = |_: usize, sec: u32| if sec < 10 * 3600 { 1200.0 } else { 600.0 };
+        let medium = |_: usize, _: u32| 600.0;
+        // 08:00 out, 08:15 back: a 10-min train makes the return, a 20-min one misses it
+        let d = DailySchedule { deps: [vec![8 * 3600, 12 * 3600], vec![8 * 3600 + 900, 12 * 3600 + 900]], weekend: None };
+        assert_eq!(d.fleet_needed(0, medium, false, false), 1);
+        assert_eq!(d.fleet_needed(0, by_time, false, false), 2, "the morning's longer trips need one train more");
+        // 09:45 and 10:15 out, no return: the 09:45 reaches B at 10:05 and deadheads back on a 10:05 trip (10 min),
+        // in time for the 10:15; at the morning's 20 min it would be back at 10:25
+        let d2 = DailySchedule { deps: [vec![9 * 3600 + 2700, 10 * 3600 + 900], vec![]], weekend: None };
+        assert_eq!(d2.fleet_needed(0, by_time, false, false), 1, "the deadhead takes its own time's trip");
+        assert_eq!(d2.fleet_needed(0, |_: usize, _: u32| 1200.0, false, false), 2);
+    }
+
+    #[test]
+    fn exact_daily_draws_no_more_than_it_bought() {
+        use crate::track::params::{HIGH, MEDIUM, WEEKDAYS};
+        let mut w = world();
+        let a = node(&mut w, 0.0, 0.0, 0);
+        let b = node(&mut w, 10000.0, 0.0, 0);
+        edge(&mut w, a, b, &[], 0).unwrap();
+        station(&mut w, a, 200);
+        station(&mut w, b, 200);
+        let mut api = TrackApi::new(-73.985, 40.758, true);
+        api.set_auto_crossovers(false);
+        api.set_cash(1e9);
+        api.w = w;
+        let simple = api.new_line_id();
+        let exact = api.new_line_id();
+        assert_eq!(api.set_line_with_trains(simple, &[a, b], 6, 1, 0, 30.0, 180.0, 0, 0, "S".into()), 0);
+        assert_eq!(api.set_line_with_trains(exact, &[a, b], 4, 1, 0, 30.0, 180.0, 0, 0, "E".into()), 0);
+        assert_eq!(api.construct_all(), 0);
+        assert_eq!(api.set_line_daily_mode(exact, true), 0);
+        let (net, svc, l) = (&api.w.net, &api.w.svc, exact as usize);
+        let ls = &svc.lines[l];
+        let (high, medium) = (ls.trip_len(net, exact, 0, HIGH), ls.trip_len(net, exact, 0, MEDIUM));
+        assert!(high > medium, "E's busy-hour trip ({high} s) runs longer than its evening one ({medium} s)");
+        let day = crate::track::timing::DAY_REF as f64 * 86400.0;
+        let trips = svc.line_trips(net, l, day - 86400.0, day + 2.0 * 86400.0);
+        let most = trips
+            .iter()
+            .filter(|t| t.draw >= day && t.draw < day + 86400.0)
+            .map(|t| trips.iter().filter(|u| u.draw <= t.draw && t.draw < u.end).count())
+            .max()
+            .unwrap_or(0);
+        let bought = api.line_daily_deps(exact, false)[2] as usize;
+        assert!(most <= bought, "E draws {most} trains at once but bought {bought}");
+        // the fixture has the fault: every trip at the evening's length buys too few
+        let daily = net.daily_of(l).unwrap();
+        let evening = daily.fleet_needed(WEEKDAYS, |r, _| ls.trip_len(net, exact, r, MEDIUM), ls.one_way, ls.is_loop()) as usize;
+        assert!(evening < most, "evening-length fleet {evening}, drawn at once {most}");
     }
 
     #[test]
