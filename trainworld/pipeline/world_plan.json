@@ -11490,7 +11490,7 @@
    "order": 114,
    "id": "lim",
    "name": "Lima",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PER"
@@ -11506,8 +11506,8 @@
    "extracts": [
     "south-america/peru"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PER": [
      "86281439B21009248898999",
@@ -42594,7 +42594,7 @@
    "order": 502,
    "id": "are",
    "name": "Arequipa",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PER"
@@ -42610,8 +42610,8 @@
    "extracts": [
     "south-america/peru"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PER": [
      "86281439B2261503093987",
@@ -326227,7 +326227,7 @@
    "id": "hma",
    "name": "Huamanga",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PER"
@@ -326243,8 +326243,8 @@
    "extracts": [
     "south-america/peru"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PER": [
      "86281439B20433553011992",
