@@ -12,7 +12,12 @@ Updated: 2026-12-12 11:37
 - t6320 T-6320 edit_bench burst mode (her yes during the freeze; plan + check notes/T-6320-*). Then the orchestrator starts a Sonnet bench builder for the held runs (NYC, Tokyo, Belgrade on master and v0472 dists; plan says how), never from this session.
 
 **Planned, waiting for a slot (her rule: one route-moving track task at a time; T-6299 moves routes):**
-- T-6283 loop order (plan + check notes/T-6283-*, check PASS WITH FIXES for the builder; ack + question a-2026-12-12-84). After T-6299.
+- T-6283 loop order (plan + check notes/T-6283-*; her answer: A X B C, around once; brief scratch/orchestrator/t6283-brief.md ready). Her 12-12 lane rule now allows two route movers with no shared function, but launch is refused: t6299's declared --files list runs.rs#legacy_kept, a function not on master, so t6299 holds all of runs.rs. Launch when T-6299 lands: `tasks.py launch t6283 --task T-6283 --tree t6283 --model astra --files "trainworld/sim/src/track/runs.rs#autofill_in,trainworld/sim/src/track/wasm/lines.rs#sort_stops"` then `codex_agent.py start t6283 --brief ... --new-tree`. Lesson: declare only functions that exist on master.
+- T-6299: diagnosis notes/T-6299-diagnosis.md; probe added (r-39463808); Korea probe running under the core hold (artifacts/trainworld/scratch/t6299/probe.ps1 -> korea-probe-full.log, probe-done.txt). Read which broken lines are refused for room; none -> run it on day-212 too; still none -> tell her the fallback may hardly ever trigger before building it. Else resume t6299 with that geometry as its fixture (her 10-minute first-run rule).
+- T-6283 started (Astra, tree t6283; her answer A X B C; step 1 is the 10-minute proof). t6299's --files were re-declared without runs.rs so it could start.
+- T-6321: Code written (r-4cb0ad0b, unread): typecheck and gates pass; its NYC panel game run timed out before the drops; the edit_bench rows (order changed, drop end stop, drop middle stop, end line here, --steps, new build vs master) are the orchestrator's: a Sonnet bench builder under bench_hold. Then Opus code review, land.
+- T-6279: Opus Code-written review running (claude-reviews/t6279.md) on its failing test (11 missing departures); resume the worker with it.
+- T-6315: plan notes/T-6315-plan.md (~100 min Astra, no route moves, no shared functions); Neon check running -> notes/T-6315-check.md; then launch.
 - T-6323 crossover room past a merge (plan + check notes/T-6323-*). After T-6299 (shares stubturn.rs, moves routes).
 - T-6321 panel stop edits rows-first: Opus planner running -> notes/T-6321-plan.md; then Neon check, then Astra (app side, can run beside track work).
 
