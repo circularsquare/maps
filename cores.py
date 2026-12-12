@@ -228,13 +228,20 @@ class Locked:
             try:
                 os.close(os.open(self.path, os.O_CREAT | os.O_EXCL))
                 return
-            except (FileExistsError, PermissionError):    # Windows: EACCES while another caller's lock is being deleted
-                try:
-                    if time.time() - self.path.stat().st_mtime > 30:    # left by a crash
-                        self.path.unlink(missing_ok=True)
-                except (FileNotFoundError, PermissionError):
-                    pass
-                time.sleep(0.1)
+            except FileExistsError:
+                pass
+            except PermissionError:    # Windows: EACCES while another caller's lock is being deleted, or sandbox refusal
+                if os.environ.get(twpaths.SANDBOXED_RUN) and not self.path.exists():
+                    sys.exit(
+                        f"cannot create {self.path} from inside the sandbox: run cores.py or agent_cargo.py "
+                        "as a command of its own (no chaining with ; | &&, no script block, and no bare --)"
+                    )
+            try:
+                if time.time() - self.path.stat().st_mtime > 30:    # left by a crash
+                    self.path.unlink(missing_ok=True)
+            except (FileNotFoundError, PermissionError):
+                pass
+            time.sleep(0.1)
         sys.exit(f"{self.path} has been held for 10 s; delete it if nothing is claiming")
 
     def __exit__(self, *exc):
