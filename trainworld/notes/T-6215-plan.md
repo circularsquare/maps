@@ -25,7 +25,8 @@ line's own route stays put; the automatic X serves it).
   `slot_has_platform`:
   - the partner of `s_in` where it is another slot with a platform at `station`;
   - else the nearest other slot with a platform (today's rule, lower slot on a tie);
-  - else the partner even without a platform (today's fallback in `line_turns`);
+  - else the partner even without a platform (today's fallback in `line_turns`), only where it is another slot
+    (plan check fix: a two-way track is its own partner, so filter `!= s_in` here as in the first bullet);
   - None where there is none of these.
 - **Readers, each asking it instead of their own pick:** `line_turns` and `cycle_has_terminal_scissors` (today two
   copies of nearest-first), and `terminal_alt_ends` (today a third pick, partner-first but only among slots that already

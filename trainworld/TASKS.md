@@ -727,6 +727,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6193 [P2] {L:checks} Load gap check catches Save and quit while opening
   - Context: From T-6180: checks/t3734-load-gap.mjs part 2 (Save and quit while a game opens) fails on master too: its stall on /wasm/track/sim.js no longer holds the load, so a regression in saving during an open would go uncaught. Players see nothing. Fix: hold the load on world.water as part 3 does. About 20-30 min.
   - Goal: Part 2 of the load gap check holds the load and passes on master
+- T-6230 [P3] {L:checks} {after:the tooling freeze (12-14)} Astra reviews through Codex (codex_audit.py)
+  - Context: Her 12-11: try GPT-6.3 Astra as a worker, on her ChatGPT login through the Codex CLI, never API pricing. A read-only review runner like gemini_audit.py comes first: it proves the login, the model and the usage limit cheaply.
+  - Goal: The orchestrator can get an Astra review of a brief or diff, and a run that hits her plan's limit stops and names the reset time.
+  - Other: notes/T-6230.md
+- T-6231 [P3] {L:checks} {after:T-6230} Astra builds through Codex (codex_agent.py)
+  - Context: A builder runner shaped like claude_agent.py, reusing gemini_agent.py's shared parts. Open points for an Opus plan first: Codex's sandbox and the tree's shared folders, the deny list from the shared source, localhost for --game, reports and close checks knowing Astra.
+  - Goal: The orchestrator can start, resume and stop an Astra build in a tree, like a Neon one, with the same limits on what it may write and run.
+  - Other: notes/T-6230.md
+- T-6232 [P3] {L:checks} {after:T-6231} Trial Astra beside Opus and Neon, then ask her
+  - Context: Astra reviews diffs Opus or Neon review anyway, then 2-3 builds outside track, over a few days on her 20 dollar ChatGPT plan.
+  - Goal: A short write-up for her: what Astra found or built, minutes, how far the allowance went; she places it in the model split.
+  - Other: notes/T-6230.md
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
