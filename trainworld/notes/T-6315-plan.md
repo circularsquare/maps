@@ -1,5 +1,10 @@
 # T-6315 plan: a terminus fits at a track's end and lengthens back from it (E14 widened, E31)
 
+**Second mid-build call (12-12 14:55, orchestrator 11, on the Opus review claude-reviews/t6315.md):** the PLAN CHANGE is
+accepted: E32 moves a crossover only while automatic crossovers are on (`turnbacks_enabled()`); with them off the
+lengthen refuses at the junction as before, since the player's setting wins. Add the review's `old_xos` cleanup (as
+`apply_offer_inner`) so crossovers the relaid lines stop using go. Fix the review's other findings.
+
 **Mid-build call (12-12, orchestrator 11, from notes/T-6315-design.md):** the resize test keeps automatic crossovers on.
 A platform edit that reaches a planned (unbuilt) crossover the game laid takes it up and lays the line's crossovers
 again past the new platform end, in the same batch, one undo step (design section 3: `lengthen_op` sketches
