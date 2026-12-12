@@ -3,9 +3,12 @@
 Written 12-11 against master 491a62ee5, read only, nothing run. From notes/line61-tallinn-diagnosis.md (her Tallinn line 61,
 exact, Terminal at 1128 Vana-Tartu mnt). Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`.
 Rules: track-rules.md precedence 1 (a picked platform is a player act), "What the player set stays", D2, E7; new row E30.
+Revised 12-11 after Neon's check (notes/T-6200-check.md, pass with two fixes, both folded in: E30's kind, and run 1's end
+on a line whose stored run 1 is empty). Anita 12-11 on exact lines: "yeah i guess on exact lines a terminal can stop
+doubling. hopefully we can get the more general terminal implementation out in 0.5.1 or something" (T-5456).
 
 ## Simplest model and invariant
-- **Invariant (E30):** a train turning back at a stop whose platform the player set turns on that platform alone, Terminal or
+- **Invariant (E30, exception to R28 beside E7):** a train turning back at a stop whose platform the player set turns on that platform alone, Terminal or
   not. A Terminal spreads a turn over every platform track only where the platform was left to the game. The Terminal still
   lays its scissors (D2 unchanged).
 - **One answer, in capacity.rs (E7's owner):**
@@ -15,7 +18,11 @@ Rules: track-rules.md precedence 1 (a picked platform is a player act), "What th
     (today's rule). It calls `turn_spreads`, so the two can't disagree.
 - **"Set" is read, never stored:** new `runs.rs` `platform_set(runs, r, i, node)`: stop i of run r is at `node` and
   `RunStop::stand().pinned` is some (pinned with a side: an exact line's stops, a clicked platform). `end_platform_set(runs,
-  r, node)` is the same for the run's last stop (the arriving copy, as `end_pin` reads it).
+  r, node)` is the same for the run's last stop (the arriving copy, as `end_pin` reads it). Where stored `runs[r]` is empty
+  (a one-way line, a balloon), it reads `runs[0]`, the run service copies for run 1 (service/build.rs:362 `first.clone()`).
+  This is the check's fix 2 in the one place every reader goes through: a one-way exact balloon at a Terminal gets end
+  places `[1, 1]`, not `[1, 2]`. Neon's alternative (`end_places` returns 1 for `r >= live_runs()`) would fix only
+  `end_places`, not `line_run_rows` or a two-way balloon whose run 1 is a copy.
 - **Readers, each asking the answer instead of `TERMINAL`:** capacity's turn and cross charge, `LineSvc::end_places` (trains
   waiting at an end), `terminal_alt_ends` (alt rows and badges), and the app's `terminalEnds` through a new pair of
   `line_run_rows` flags.
@@ -55,10 +62,11 @@ Rules: track-rules.md precedence 1 (a picked platform is a player act), "What th
   report; anything else, stop and ask.
 - **Docs**
   - docs/track-rules.md, after E29: `| E30 | A train turning back at a stop whose platform the player set turns on that
-    platform alone, Terminal or not; the Terminal still lays its scissors. | exception to E7 | capacity.rs turn_places,
+    platform alone, Terminal or not; the Terminal still lays its scissors. | exception to R28 | capacity.rs turn_places,
     turn_spreads; runs.rs platform_set; wasm/crossovers.rs terminal_alt_ends; wasm/runrows.rs line_run_rows;
     app/map/terminalBays.ts terminalEnds | wasm/crossover_tests.rs t6200_a_set_end_keeps_its_platform_at_a_terminal |`
-    (code names in backticks as the other rows).
+    (code names in backticks as the other rows). The kind is `exception to R28` like E7 and E27: checks/track-rules.mjs
+    allows only an R or D row as a parent (check fix 1). E30 does not collide with tonight's R70-R73.
   - docs/track-and-service.md, the turning paragraph (`capacity::turn_places`): one sentence for E30.
   - wiki/station-upgrades.md (Terminal) and wiki/line-capacity.md (Turning): one sentence each, e.g. "A line whose end
     platform you picked keeps to that one platform, terminal or not." Then `python trainworld/tools/wiki_build.py`.
@@ -89,7 +97,7 @@ the line on one platform. Its trains all turn on that platform, one at a time, a
 platform's (15 an hour at 3 minutes, not 30). The X is still laid. The same holds at a 4-track station without a Terminal: a
 picked end turns on one platform where it counted two. Lines whose platforms the game picked are unchanged. Gap: the full
 terminus hover still says "A terminal lets trains turn here twice as often." at a station where every turning line's end is
-picked, and that is now untrue for them (the question below). No new player text. One changelog item, area schematic,
+picked, and that is now untrue for them (open, see the end; not part of this landing). No new player text. One changelog item, area schematic,
 `--fix`: "A line whose end platform you picked now keeps to that platform at a terminal: its trains, drawn line and turning
 capacity stay there."
 
@@ -113,6 +121,8 @@ capacity stay there."
   - after `set_line_exact(l, true)`: no alt end at E, picture 1, end places 1, Terminus occupancy pooled over 1 place, no
     spreads bit, and the X still laid (`x_at` some);
   - `set_line_exact(l, false)` brings back the first state.
+  - In runs.rs's own tests or the same test: `end_platform_set(runs, 1, n)` with `runs[1]` empty reads run 0's last stop
+    (check fix 2), one assert on a hand-built `Runs`.
 - **Stop rule:** the new test and the T-5228 assertion at crossover_tests.rs:1641 with `true`. The orchestrator runs the NYC
   figure diff at landing (exact lines ending at Terminals or 4-track stations are the ones that move).
 - **Budget:** "Trip figures, sim" (`--full`), plus 1 game run. No benchmarks.
@@ -147,10 +157,10 @@ capacity stay there."
 About 110 production lines plus a 50-line test over 12 files, mostly one-line reads of the new answer. Similar: t6171 (122
 added, 27 min launch to landing), t6183 (38, 51 min), t6150 (237, 141 min with reviews). **50-60 min, Gemini Neon.**
 
-Ask Anita: an exact line has every stop picked, so after this a Terminal no longer adds turning capacity for an exact line's
-end (15 trains an hour stays 15; the X is still laid). Is that what you want, and should the full-terminus hover for such a
-station say "Turn some trains at another station." (already in the game) in place of "A terminal lets trains turn here twice
-as often."?
+Answered (Anita 12-11): on exact lines a Terminal stops doubling; the general multi-platform Terminal is T-5456, hoped for
+0.5.1. Still open, not blocking this landing: the full-terminus hover "A terminal lets trains turn here twice as often." is
+now untrue at a station where every turning line's end is picked; the existing "Turn some trains at another station." could
+be shown there instead.
 
 VERDICT: simplest
 edit time ok
