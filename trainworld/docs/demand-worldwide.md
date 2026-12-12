@@ -1394,7 +1394,7 @@ notes/T-420.md has the tables.
   them). Why that may not carry over: a straight line over water or a barrier between the zones walks more than it should,
   as the outings' does. Check: the walking share of the commutes into a zone from across its line, against its census. One gravity over every zone pack, each
   pack's own curve and border factor inside it, region pairs across packs from the pack holding
-  both, else the country's admin-1 default (US 0.23, Japan 0.5), else the pack-line default 0.5
+  both, else the country's admin-1 default (US 0.23, Japan 1.0: no cut, T-5548), else the pack-line default 0.5
   (`pack_line_default`; Japan's census fit was 0.4, raised by Anita in T-1163), national borders
   0.05 (US-Canada, judgement), Mexico-US 0.08 (fitted on the US border crossing counts, T-2578), 0 where a border is closed to crossings (Ukraine with Russia and Belarus,
   T-2344). A line through one continuous city (more than 5 km of it with GHS-POP 1 km

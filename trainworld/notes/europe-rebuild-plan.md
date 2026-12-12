@@ -1,5 +1,6 @@
 # The Europe rebuild plan
 
+The rule and what is still open for the whole world: notes/no-cut-plan.md (it wins where the two differ).
 Anita's name for this round (12-11): "the europe rebuild plan". Plain summary for her; the working plan with queue
 jobs and code detail is notes/T-5548-europe-plan.md (with its check and notes/T-5548-europe-speed.md). Keep this file
 current when a piece is added, dropped or done.

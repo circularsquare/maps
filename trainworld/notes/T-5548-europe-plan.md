@@ -1,5 +1,8 @@
 # T-5548 / T-5549, Europe's stage: what is done, what is left, the queue jobs
 
+**12-12: the rule and the open questions now live in notes/no-cut-plan.md, which wins where this differs** (section 5's
+"countries with no survey" and Italy questions are superseded there; her 12-12: no region rebuilt with a cut).
+
 Read-only plan (helper plan-eu-5548, 2026-12-11, written while t4823-vn runs). Plan of record: notes/T-5548-plan.md
 (sections 3-6, with its 12-08 "Target changed"); what happened for Japan: notes/T-5548.md F-K. Everything below was
 read from the code, git log, the queue and data/built/res9 today, not from the plan's wording. "(est.)" marks estimates.

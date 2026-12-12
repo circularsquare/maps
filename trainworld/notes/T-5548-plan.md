@@ -1,5 +1,7 @@
 # T-5548 plan: no commuter cut at city lines, distance curves fitted to travel censuses (with T-5549's re-solves)
 
+**12-12: the plan of record is now notes/no-cut-plan.md (one page, for Anita); it wins where this differs.**
+
 Revised 2026-12-08 after the Fable review (artifacts/trainworld/review/t5548-plan-fable-review.md, GOOD WITH CHANGES; all
 nine changes taken). Read-only plan: nothing built, solved or committed. "(est.)" marks estimates.
 
