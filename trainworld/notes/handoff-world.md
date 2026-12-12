@@ -6,17 +6,17 @@ the account swap and is no longer running; nothing of its was in flight.
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 18** (session local_0b757ae4; took over from 16 on 12-11 evening).
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 20** (was standby A; took over from 18 on 12-11 evening).
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
 ## Hold: no new freezes until the v0.5 beta's `--verify` passes (orchestrator 16, 12-11 ~17:50)
 - The beta ships freeze **20261211-152850** (vn-drives). 20261211-174234 (made by mistake by a planner's
   `freeze.py --help`) has the same 29,034 files, sizes and times; kept. Freezes keep the newest 3, so two new freezes
   would rotate 152850 out and deploy.py would refuse the build.
-- Until the main orchestrator (now 18) says otherwise: don't start the rebuild runner, lift no job, run no world run,
+- Until the main orchestrator (now 20) says otherwise: don't start the rebuild runner, lift no job, run no world run,
   join or `step freeze`. At 17:50 nothing in the queue was ready and the runner was not running.
   Plan: notes/beta-release-plan.md. Later on 12-11 the beta was put on hold for a rethink of the load bar; the freeze
-  hold stays until 18 lifts it.
+  hold stays until the main orchestrator lifts it (20 told 12-11 evening).
 
 ## Paused for an account swap (her 12-11 ~14:15: "anything that doesnt need agent supevision they can keep going
 ## i guess. we're just swapping accounts. just make sure we can pick up again neatly ont he other side")
