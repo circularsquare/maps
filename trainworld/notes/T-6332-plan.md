@@ -1,5 +1,9 @@
 # T-6332 plan: old saves' two-way lines get a return run before mending (A), old rings that run one way load One way (C)
 
+**Mid-build call (orchestrator 15, 12-12, from notes/T-6332-diag.md):** in the fill loop, `kept` means the stored return
+passes the strict check (`check_route_with` and `line_gap(..., line_legacy_ends(l))` is none), since old loads run it
+with `cycle_lenient` on. Invariant A: after `reload_with`, every two-way open line that fails the strict check has a run 1.
+
 Written 12-12 against master 0ae35587f, read only. Paths under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Rows: R76 (filled in), E26 (unchanged), R62 (reused). Sources: notes/korea-lines-2026-12-12.md, the
 t6332 probe (tree t6332, test `t6332_korea_cycle_probe`) on the Korea day-1737 save.
