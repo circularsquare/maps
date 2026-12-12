@@ -5,7 +5,7 @@ Updated: 2026-12-12 11:25 (local clock, UTC-5)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 13** (session local_d110b4b9, since 13:46).
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 15** (since ~14:45).
 Older history: git log of this file (12-11 14:26 to 12-12 15:50 is orch 14's day).
 
 **The plan of record for the commuter cut is `notes/no-cut-plan.md`** (one page, hers; T-6298 made every other
@@ -14,10 +14,19 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 
 ## In flight
 
+- **Her break (12-12 ~15:35, "ok lets just wait for ecuador, then stop after that")**: once Ecuador's job ends the
+  runner stops (STOP is in) and stays stopped; t6307b's landing, T-6329's dry solves (builder stopped before any solve,
+  no claims; binaries built and scratch roots ready in artifacts/trainworld/scratch/t6329/, run order in its tree's
+  notes/T-6263.md T0; resume it by SendMessage, agent a33fe252a6b8b2a05) and every other core user wait until she says she's back. Her later word to trainworld orchestrator 15 (15:45): core cap 10, and once Ecuador
+  finishes trainworld may use its freed cores; world data stays stopped.
+
 - **Queue runner** (restarted 14:29, cmd pid 22752 / python 34504, .cmd
   artifacts/trainworld/scratch/orchestrator/rebuildq-run-bd-1212.cmd, log data/work/rebuildq/runner-stdout.log):
-  running Ecuador (t4876-amt-ec, 6 cores). world_cores set to 3 at 14:30 so T-6329 gets 3; set back to 6 when it ends.
-  Then Tunisia, Argentina, Chile, Iran, Malaysia, Israel, Tasmania, Bintulu (old cut, her OK). Edit rebuildq.json only
+  Ecuador (t4876-amt-ec) ended 16:35 "failed" only for guy's park (its other rows shipped); its record leaves the
+  queue file once t4876-ec-join ships. Runner stopped for her break. world_cores set to 3 at 14:30 so T-6329 gets 3; set back to 6 when it ends.
+  Guayaquil (guy) parked on drive_factor_median 2.02 (near miss; notes/T-4876-guy.md): queued t4876-ec-relax,
+  -ec-gate, -ec-join after it. Then Tunisia, Argentina, Chile, Iran, Malaysia, Israel, Tasmania, Bintulu (old cut,
+  her OK). If t4876-amt-ec ends failed only for guy, take its record out once ec-join ships (her 12-10 rule). Edit rebuildq.json only
   as UTF-8 without BOM (PowerShell's Set-Content broke it once, 14:30).
 - **Europe (T-6263), her reaches yes 12-12 ~12:45** (NL, FR, DE 16, GB 12, IT 9). Landed: T-6327 sim (c4354dc84),
   T-6328 reach table (eecf7b47f, borders.json committed with it). **T-6329** test small (Sonnet builder t6329, tree
@@ -28,8 +37,8 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   Europe's re-solve (notes/T-5960-plan.md); the two pinned Rust tests need the trainworld orchestrator's OK.
 - **t6307b** (T-6307 work from home): landing refused 14:13 after the rebase:
   test_presolve_rates_failure_raises_runfault_and_drops_the_stage (work_from_home now fails first on the mocked rates
-  timeout). Astra fixer on tree t6307b since 14:24 (brief artifacts/trainworld/scratch/orchestrator/t6307b-fix-brief.md).
-  Land only while no join runs: write data/work/rebuildq/STOP between jobs, as at 12:10. Changelog item waits for
+  timeout). Fixed 14:27 (report r-236ca5f5: the test's mock now times out the rates call itself; 317 pass). STOP
+  written 14:45: land t6307b when Ecuador's job ends and the runner stops, then restart the runner. Changelog item waits for
   Europe's re-solve.
 
 ## Next
