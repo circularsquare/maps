@@ -205,16 +205,13 @@ impl<'a> Pass<'a> {
             .collect()
     }
 
-    /// The cheapest cycle with candidates under `ub` s, its starts tried in `starts`' order: a pass charging each use,
+    /// The cheapest cycle with candidates under `ub` s: a pass charging each use,
     /// then reuse passes with the candidates found so far prepaid while they grow (section 1.4).
     fn with_cands(&mut self, starts: &[PathEntry], off: &Candidates, ub: f64) -> Option<Found> {
         let (mut prepaid, mut best): (Vec<Candidate>, Option<Found>) = (vec![], None);
         loop {
-            let mut found: Option<Found> = None;
-            for &s in starts {
-                let cap = [&best, &found].iter().filter_map(|f| f.as_ref().map(|f| f.cost)).fold(ub, f64::min);
-                found = self.search(s, Some(off), &prepaid, cap).filter(|f| f.cost < cap).or(found);
-            }
+            let limit = best.as_ref().map_or(ub, |f| f.cost);
+            let found = self.search(starts, Some(off), &prepaid, limit).filter(|f| f.cost < limit);
             let Some(f) = found else { return best };
             let new: Vec<Candidate> = f.laid.iter().filter(|c| !prepaid.contains(c)).copied().collect();
             best = Some(f);

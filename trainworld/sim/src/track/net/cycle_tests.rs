@@ -193,22 +193,52 @@ fn t5415_tie_once_per_candidate() {
     assert!(75.0 + XO_TIE_S < 100.0);
 }
 
-/// The settle cap bounds the whole call: one at least what every start's search settles alone finds the uncapped
-/// cycle, and one cutting the first search short says so.
 #[test]
-fn t5415_settle_cap_per_call() {
+fn t5415_settle_cap_per_pass() {
     let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
     let net = &a.w.net;
     let back = [e, w];
     let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
     let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false).unwrap();
-    for s in net.cycle_starts(w) {
-        pass.search(s, None, &[], f64::INFINITY);
-    }
+    let starts = net.cycle_starts(w);
+    pass.search(&starts, None, &[], f64::INFINITY);
     let full = net.route_cycle(&c).expect("a cycle");
     let enough = net.route_cycle_in(&c, None, pass.settled, f64::INFINITY).map(|p| p.cycle).expect("every start searched");
     assert!(!enough.capped && enough == full, "{enough:?}");
     assert!(net.route_cycle_in(&c, None, 1, f64::INFINITY).map(|p| p.cycle).is_none_or(|cy| cy.capped));
+    let enough = pass.settled;
+    pass.cap = 1;
+    pass.search(&starts, None, &[], f64::INFINITY);
+    assert!(pass.capped);
+    pass.cap = enough;
+    assert_eq!(pass.search(&starts, None, &[], f64::INFINITY).unwrap().cost, full.cost_s);
+    assert!(pass.capped && pass.settled == enough);
+}
+
+#[test]
+fn t6253_one_pass_all_starts() {
+    let (mut a, w, e) = fixture(true, Turnback::None, Turnback::None);
+    // Without a crossover the first track can only run past E's pinned platform and explore the tail.
+    for x in [3250.0, 3500.0, 3750.0] {
+        station(&mut a, x, "Tail");
+    }
+    let net = &a.w.net;
+    let starts = net.cycle_starts(w);
+    let direct = starts.iter().copied().find(|&p| path_key(p) != path_key(starts[0]) && net.path_nodes(p).1 == e).unwrap();
+    let (_, side, place) = stand_at(net, &RunStop::auto(e).stand(), direct).unwrap();
+    let out = [RunStop::auto(w), RunStop::pinned(e, side, place)];
+    let c = CycleRuns { runs: [&[w, e], &[e, w]], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&out, &[]], lap: LapMode::default(), no_partway: false };
+    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false).unwrap();
+    let full = net.route_cycle(&c).expect("the second track closes");
+    pass.search(&starts, None, &[], f64::INFINITY).unwrap();
+    let cap = pass.settled;
+    pass.cap = cap;
+    for s in &starts {
+        assert!(pass.search(std::slice::from_ref(s), None, &[], f64::INFINITY).is_none(), "serial starts exhausted the shared budget");
+        pass.cap -= pass.settled;
+    }
+    let together = net.route_cycle_in(&c, None, cap, f64::INFINITY).unwrap();
+    assert_eq!(together.cycle, full);
 }
 
 /// T-5424 / T-6124: a cycle costs its running, its turns, and each stub turn's `slow_s` (40 km/h past 450 m).

@@ -596,7 +596,7 @@ pub const TURN_MIN_S: f64 = 60.0;
 /// T-5415: what an unbuilt crossover costs the full-cycle search on top of its running time, once however often the
 /// cycle crosses it (s): an existing turnback wins every tie, and every near-tie inside this.
 pub const XO_TIE_S: f64 = 20.0;
-/// T-5415: the most states one full-cycle search settles before it returns the best cycle found so far.
+/// The most states one full-cycle pass settles across all starts before returning its best cycle so far.
 pub const CYCLE_SETTLE_MAX: usize = 200_000;
 /// How far short of a bare track end a reversing train's tail stops, m (T-797 B3).
 pub const BARE_END_CLEAR_M: f64 = 20.0;

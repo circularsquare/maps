@@ -20,10 +20,10 @@
 //! closing step that may turn). Which a lap is, is stored on the line (`LineData::balloon`). Lap 1 goes the other way around: it
 //! runs no piece the way lap 0 runs it, pieces lap 0 runs both ways excepted.
 //!
-//! One layered A* over (entry, layer, run-end state) states, each settled once: the layers are the cycle's stops and
+//! One layered A* over (start, entry, layer, run-end state): the layers are the cycle's stops and
 //! waypoints in order, so the track and side a train takes at each terminus belong to the whole cycle, not to one hop.
-//! It runs once per entry leaving the first stop, existing track only first: in `propose_cycle`, that cost bounds
-//! the passes with candidates (`propose.rs`). A state carries no set of candidates: a pass charges `XO_TIE_S` at each
+//! Each pass shares one queue across starts, so any close bounds them all. Proposal passes include existing track,
+//! which wins ties before start order. A state carries no set of candidates: a pass charges `XO_TIE_S` at each
 //! use of one not prepaid, and a reuse pass with the cycle's candidates prepaid counts each one's tie once (section
 //! 1.4), so the costs compared between cycles are their true costs. The Terminal arrival-side scissors are a Rule 1
 //! obligation laid before this search runs (T-5415b), so they are existing track here.
@@ -383,9 +383,10 @@ enum Layer {
     Via((u32, u8, u32)),
 }
 
-/// A search state: the entry, its layer, and the run-end flags `lend`.
+/// Different starts at the same entry still need different closing moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct State {
+    start: usize,
     p: PathEntry,
     k: u16,
     lend: u8,
@@ -410,6 +411,7 @@ struct Label {
     st: State,
     prev: Option<usize>,
     cand: Option<Candidate>,
+    lays: bool,
     shunt: bool,
 }
 
@@ -471,7 +473,7 @@ struct Pass<'a> {
     shunt_m: f64,
     /// Each piece's corridor length, m (`corridor_run`), asked once.
     room: RefCell<HashMap<u32, f64>>,
-    /// The most states the whole call settles, and how many it has.
+    /// Each pass gets the full budget. A capped pass marks the whole search.
     cap: usize,
     settled: usize,
     capped: bool,
@@ -651,41 +653,42 @@ impl<'a> Pass<'a> {
         }
     }
 
-    /// The cheapest cycle under `ub` s leaving on `s0` and closing back onto it, with the candidates of `with`, those
+    /// The cheapest cycle under `ub` s closing onto its own start, with the candidates of `with`, those
     /// `prepaid` free to cross.
-    fn search(&mut self, s0: PathEntry, with: Option<&Candidates>, prepaid: &[Candidate], ub: f64) -> Option<Found> {
+    fn search(&mut self, starts: &[PathEntry], with: Option<&Candidates>, prepaid: &[Candidate], ub: f64) -> Option<Found> {
+        self.settled = 0;
         let net = self.net;
         let mut labels: Vec<Label> = vec![];
-        let mut best_at: HashMap<State, f64> = HashMap::new();
+        let mut best_at: HashMap<State, usize> = HashMap::new();
         let mut heap = BinaryHeap::new();
-        let push = |labels: &mut Vec<Label>, heap: &mut BinaryHeap<Heap>, best_at: &mut HashMap<State, f64>, l: Label, f: f64| {
-            if f >= ub || best_at.get(&l.st).is_some_and(|&c| c <= l.cost) {
+        let push = |labels: &mut Vec<Label>, heap: &mut BinaryHeap<Heap>, best_at: &mut HashMap<State, usize>, l: Label, f: f64| {
+            if f >= ub || best_at.get(&l.st).is_some_and(|&i| (labels[i].cost, labels[i].lays) <= (l.cost, l.lays)) {
                 return;
             }
-            best_at.insert(l.st, l.cost);
+            best_at.insert(l.st, labels.len());
             heap.push(Heap(f, l.st.p.app_order(), l.st.k, labels.len()));
             labels.push(l);
         };
-        if self.barred(s0) {
-            return None;
+        for (start, &p) in starts.iter().enumerate().filter(|(_, p)| !self.barred(**p)) {
+            let lend = if self.circle || net.track_of(p).is_none() { 0 } else { FRESH };
+            let st = State { start, p, k: self.past_vias(p, 0) as u16, lend };
+            let cost = net.entry_time(p);
+            push(&mut labels, &mut heap, &mut best_at, Label { cost, st, prev: None, cand: None, lays: false, shunt: false }, cost + self.rest(&st));
         }
-        let lend = if self.circle || net.track_of(s0).is_none() { 0 } else { FRESH };
-        let st = State { p: s0, k: self.past_vias(s0, 0) as u16, lend };
-        push(&mut labels, &mut heap, &mut best_at, Label { cost: net.entry_time(s0), st, prev: None, cand: None, shunt: false }, net.entry_time(s0) + self.rest(&st));
-        let mut best: Option<(f64, usize, Option<Candidate>)> = None;
+        let mut best: Option<((f64, bool, usize), usize, Option<Candidate>)> = None;
         while let Some(Heap(f, _, _, i)) = heap.pop() {
             let (cost, st, from_shunt) = (labels[i].cost, labels[i].st, labels[i].shunt);
-            if best_at[&st] < cost {
+            if best_at[&st] != i {
                 continue;
             }
-            if best.as_ref().is_some_and(|b| f >= b.0) || f >= ub {
+            if best.as_ref().is_some_and(|&((price, ..), ..)| f > price) {
                 break;
             }
-            self.settled += 1;
-            if self.settled > self.cap {
+            if self.settled == self.cap {
                 self.capped = true;
                 break;
             }
+            self.settled += 1;
             let ku = st.k as usize;
             let stop_tie = self.stops(st.p, self.layers[ku]);
             let at_stop = stop_tie.is_some();
@@ -769,15 +772,18 @@ impl<'a> Pass<'a> {
                         }
                     }
                 }
-                let c2 = cost + run_s + cand.filter(|c| !prepaid.contains(c) && !self.fixed.contains(c)).map_or(0.0, |_| XO_TIE_S);
+                let cand = cand.filter(|c| !self.fixed.contains(c));
+                let lays = labels[i].lays || cand.is_some();
+                let c2 = cost + run_s + cand.filter(|c| !prepaid.contains(c)).map_or(0.0, |_| XO_TIE_S);
                 if close && k2 > ku {
                     // (closing onto the entry it left on, already run; a circle carries straight on)
                     let c2 = c2 - net.entry_time(q) + if used0 != 0 && rev { self.c.turn_s.change_ends(false) } else { 0.0 };
-                    if q != s0 || (self.circle && !net.moves_from(st.p).any(|(m, _)| m == q)) {
+                    if q != starts[st.start] || (self.circle && !net.moves_from(st.p).any(|(m, _)| m == q)) {
                         continue;
                     }
-                    if c2 < ub && best.as_ref().is_none_or(|b| c2 < b.0) {
-                        best = Some((c2, i, cand));
+                    let rank = (c2, lays, st.start);
+                    if c2 < ub && best.as_ref().is_none_or(|b| rank < b.0) {
+                        best = Some((rank, i, cand));
                     }
                     continue;
                 }
@@ -799,11 +805,11 @@ impl<'a> Pass<'a> {
                     let end_lent = if free_fresh { self.lends[ku] & if ku <= self.first_stop { LENT0 } else { LENT_K0 } } else { 0 };
                     lent_bits | end_lent | used0 | seg | if free_fresh && ku <= self.first_stop { FRESH_USED0 } else { 0 }
                 };
-                let st2 = State { p: q, k: self.past_vias(q, k2) as u16, lend };
-                push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, st: st2, prev: Some(i), cand, shunt }, c2 + self.rest(&st2));
+                let st2 = State { start: st.start, p: q, k: self.past_vias(q, k2) as u16, lend };
+                push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, st: st2, prev: Some(i), cand, lays, shunt }, c2 + self.rest(&st2));
             }
         }
-        let (cost, i, last) = best?;
+        let ((cost, ..), i, last) = best?;
         let (mut path, mut uses): (Vec<State>, Vec<Candidate>) = (vec![], last.into_iter().collect());
         let mut at = Some(i);
         while let Some(j) = at {
@@ -825,7 +831,6 @@ impl<'a> Pass<'a> {
         }
         path.reverse();
         uses.reverse();
-        uses.retain(|c| !self.fixed.contains(c));
         let (laid, more) = propose::recount(&uses, prepaid);
         Some(Found { cost: cost + more, path, laid })
     }
@@ -1031,21 +1036,11 @@ impl Network {
         let mut pass = Pass::new(self, c, cap, e, cands.is_none(), circle)?;
         pass.mirror = mirror.to_vec();
         pass.fixed = fixed.to_vec();
-        // existing track only: its cheapest cycle bounds the passes with candidates, and orders their starts
-        let mut best: Option<Found> = None;
-        let mut plain: Vec<(f64, PathEntry)> = vec![];
-        for s in self.cycle_starts(c.runs[0][0]) {
-            let f = pass.search(s, None, &[], best.as_ref().map_or(ub, |b| b.cost.min(ub)));
-            plain.push((f.as_ref().map_or(f64::INFINITY, |f| f.cost), s));
-            best = f.or(best);
-        }
-        plain.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let starts: Vec<PathEntry> = plain.into_iter().map(|x| x.1).collect();
-        if let Some(off) = cands.as_mut() {
-            let limit = best.as_ref().map_or(ub, |b| b.cost.min(ub));
-            best = pass.propose_on(&starts, off, limit).or(best);
-        }
-        let f = best?;
+        let starts = self.cycle_starts(c.runs[0][0]);
+        let f = match cands.as_mut() {
+            Some(off) => pass.propose_on(&starts, off, ub),
+            None => pass.search(&starts, None, &[], ub),
+        }?;
         let mut runs = [vec![], vec![]];
         for st in &f.path {
             runs[(st.k as usize > pass.k0) as usize].push(st.p);
