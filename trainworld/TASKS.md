@@ -625,9 +625,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-6250 [P1] {L:releases} Panning a big save runs as fast as on live (taking, 2026-12-12, agent t6250fps)
-  - Context: Confirm the fps: her pan on 8800 against live, and the release perf run's fps on the Tokyo pan (master 20.6, live 39.8). Workers can't run fpsdiag.mjs yet.
-  - Goal: The diagnosis's Tokyo pan runs within 10% of live's fps on master, with identical train positions
 - T-6258 [P3] {L:releases} The loading card drops its v0.5 beta label
   - Context: Her 12-12: 'i dont think we need v0.5 beta in the loading card lol ... can just remove it for later.' T-6236 put beta.version on the start menu and the loading card; keep the start menu's. Trivial, after the beta.
   - Goal: The beta's loading card shows no version label; the start menu keeps v0.5 beta
@@ -844,10 +841,19 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
-- T-6263 [P1] {L:borders} Europe's commute curve waits on her yes, then rebuilds
+- T-6263 [P1] {L:borders} Europe's commute curve waits on her yes, then rebuilds (taking, 2026-12-12, agent t5548nc)
   - Context: E2 and E3 done (notes/T-5548.md section L): one curve, pow 1.0, 16 km, no flat end, puts the five surveyed countries within about 20% in most bands. Waits on her yes, her call on Italy (3x the census's commuters between areas at every distance), and whether unsurveyed countries take it. Then E4 adds Europe to flat_near_km and rebuilds.
   - Goal: Europe's trips by distance within about 20% of each national travel survey
   - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md section 3, steps 3-4)
+- T-6292 [P1] {L:borders} Commute fit board, one number per country on scatter plots (taking, 2026-12-12, agent t6292)
+  - Context: Her 12-12: condense the survey and census comparisons into one or a few numbers per country (model and real), on scatter plots against things like income or density, so obviously bad fits don't ship. Countries so far: Japan, Netherlands, England, Germany, France, Italy.
+  - Goal: A page on 8800 she can read at a glance: each country's model and real figures side by side, before any region rebuild ships
+- T-6293 [P1] {L:borders} More countries' commute distances to test one worldwide curve (taking, 2026-12-12, agent t6293r)
+  - Context: Her 12-12: one commute curve worldwide if it holds. Japan fits pow 1.0 at 10 km, Europe pow 1.0 at 16 km. Add survey or census figures by distance for the US (sparse), India (developing, census 2011 workers by distance to work) and one more developing country, then measure the game against them.
+  - Goal: Enough countries measured to say whether one curve fits everywhere, or which simple rule sets its length
+- T-6294 [P1] {L:borders} Italy's commutes between zones near its census without a cut (taking, 2026-12-12, agent t6294)
+  - Context: With no cut Italy sends about 3.15x the 2011 census's commuters between its zones, the same factor at every distance; a curve change can't fix it and she wants no cut (12-12). Find the function that keeps Italians local: where the extra commuters go, whether jobs sit where ISTAT puts them, the near end of the curve.
+  - Goal: Italy's commuters between zones near the census with no cut, and Audimob's bands no worse
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
