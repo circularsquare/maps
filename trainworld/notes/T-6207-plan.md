@@ -1,5 +1,9 @@
 # T-6207 plan: a lit platform's number comes from the sim
 
+**Mid-build call (orchestrator 20, 12-11 21:40), review finding 2 (PLAN CHANGE offered):** no guess carries a number
+across a platform click. A circle newly lit by a click stays blank until the sim answers (a few hundred ms on a big
+save); no fallback is added. "What the player will see" gains that one moment.
+
 Written against master b785511b9 (T-6205 landed as 119cb3b5e), read only; nothing here was run. Paths are under
 `trainworld/sim/src/track/` unless they start with `app/`. Her save: `artifacts/trainworld/scratch/exactstops/fetched/
 trainsworld-helsinki-day-113.save`, line 45, station 863. Rule row: R71 (extended, no new number).
