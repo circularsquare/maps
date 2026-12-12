@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "Medan gagal dimuat",
   "stopMarkers.add": "Klik untuk menambah perhentian",
   "stopMarkers.addExact": "Ctrl+klik untuk menaruh tanpa menempel",
-  "stopMarkers.addReroute": "Klik untuk menambah perhentian dan mengubah rute",
   "stopMarkers.cutOff": "{name} tidak ada di rel yang bisa dicapai lini ini.",
   "stopMarkers.drawFirst": "Gambar rel dari lini ke sana dulu.",
   "stopMarkers.noLoop": "Tidak bisa membuat putaran di sini",

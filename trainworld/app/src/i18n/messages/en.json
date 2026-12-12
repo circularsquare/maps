@@ -2551,7 +2551,6 @@
   "stopMarkers.noLoopMiddle": "Right click the first or last stop to close a loop",
   "stopMarkers.add": "Click to add a stop",
   "stopMarkers.addExact": "Ctrl+click to place without snapping",
-  "stopMarkers.addReroute": "Click to add a stop and change the route",
   "stopMarkers.shiftAddOneWay": "Shift click to add a one way stop",
   "stopMarkers.shiftOneWay": "Shift click to stop one way only",
   "stopMarkers.shiftBothWays": "Shift click to stop both ways",

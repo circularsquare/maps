@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "Não foi possível carregar o relevo",
   "stopMarkers.add": "Clique para adicionar uma parada",
   "stopMarkers.addExact": "Ctrl+clique para colocar sem encaixe",
-  "stopMarkers.addReroute": "Clique para adicionar uma parada e mudar a rota",
   "stopMarkers.cutOff": "{name} não está em uma via que esta linha alcance.",
   "stopMarkers.drawFirst": "Trace antes uma via da linha até lá.",
   "stopMarkers.noLoop": "Sem circuito possível aqui",

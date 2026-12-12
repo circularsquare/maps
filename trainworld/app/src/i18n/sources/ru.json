@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "Terrain could not load",
   "stopMarkers.add": "Click to add a stop",
   "stopMarkers.addExact": "Ctrl+click to place without snapping",
-  "stopMarkers.addReroute": "Click to add a stop and change the route",
   "stopMarkers.cutOff": "{name} is not on track this line can reach.",
   "stopMarkers.drawFirst": "Draw track from the line to it first.",
   "stopMarkers.noLoop": "Can't loop back here",

@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "地形を読み込めませんでした",
   "stopMarkers.add": "クリックで停車駅を追加",
   "stopMarkers.addExact": "Ctrlクリックでスナップせずに配置",
-  "stopMarkers.addReroute": "クリックで停車駅を追加し、経路を変更",
   "stopMarkers.cutOff": "{name}は、この路線が通れる線路上にありません。",
   "stopMarkers.drawFirst": "先に、路線からその駅まで線路を引いてください。",
   "stopMarkers.noLoop": "ここではループして折り返せません",

@@ -2704,7 +2704,6 @@
   "stopChip.way": "{way, select, east {باتجاه الشرق} west {باتجاه الغرب} north {باتجاه الشمال} other {باتجاه الجنوب}}",
   "stopMarkers.add": "انقر لإضافة توقف",
   "stopMarkers.addExact": "Ctrl+نقر للوضع دون التقاط",
-  "stopMarkers.addReroute": "انقر لإضافة توقف وتغيير المسار",
   "stopMarkers.cutOff": "{name} ليست على سكة يمكن لهذا الخط الوصول إليها.",
   "stopMarkers.drawFirst": "ارسم سكة من الخط إليها أولاً.",
   "stopMarkers.noLoop": "لا يمكن العودة في حلقة هنا",

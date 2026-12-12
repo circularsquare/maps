@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "No se pudo cargar el terreno",
   "stopMarkers.add": "Haz clic para añadir una parada",
   "stopMarkers.addExact": "Ctrl+clic para colocar sin ajuste",
-  "stopMarkers.addReroute": "Haz clic para añadir una parada y cambiar la ruta",
   "stopMarkers.cutOff": "{name} no está en una vía a la que esta línea pueda llegar.",
   "stopMarkers.drawFirst": "Primero dibuja una vía desde la línea hasta ahí.",
   "stopMarkers.noLoop": "Aquí no hay circuito posible",

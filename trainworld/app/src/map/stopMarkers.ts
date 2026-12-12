@@ -1116,8 +1116,8 @@ export class StopMarkers {
       case "open":
       case "unturn": return [name, t("stopMarkers.remove"), ...loop];
       case "turn": return [name, t("stopMarkers.remove"), ...shift, ...loop];
-      case "route": return [name, t("stopMarkers.add"), ...shiftAdd];
-      case "reroute": return [name, t("stopMarkers.addReroute"), ...shiftAdd];
+      case "route":
+      case "reroute": return [name, t("stopMarkers.add"), ...shiftAdd];
       case "reverse": {
         const at = hv ? (this.byNum.get(hv[1]) ?? "") : undefined;
         return [name, at === "" ? t("stopMarkers.reverseEnd", { tram: this.tram }) : this.names.get(at ?? "") ? t("stopMarkers.reverseAt", { name: this.names.get(at ?? ""), tram: this.tram }) : t("stopMarkers.reverseSome", { tram: this.tram }), ...shiftAdd];

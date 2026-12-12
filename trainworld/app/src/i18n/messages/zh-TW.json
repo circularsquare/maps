@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "地形載入失敗",
   "stopMarkers.add": "按一下加入停靠站",
   "stopMarkers.addExact": "Ctrl+按一下可不吸附放置",
-  "stopMarkers.addReroute": "按一下加入停靠站並變更路徑",
   "stopMarkers.cutOff": "{name}不在這條路線能到達的軌道上。",
   "stopMarkers.drawFirst": "請先從這條路線畫軌道過去。",
   "stopMarkers.noLoop": "這裡無法繞環折返",

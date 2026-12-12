@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "Gelände konnte nicht geladen werden",
   "stopMarkers.add": "Haltestelle hinzufügen",
   "stopMarkers.addExact": "Strg+Klick: ohne Einrasten setzen",
-  "stopMarkers.addReroute": "Haltestelle hinzufügen, Route ändern",
   "stopMarkers.cutOff": "{name} liegt an keinem Gleis, das diese Linie erreicht.",
   "stopMarkers.drawFirst": "Zeichne zuerst ein Gleis von der Linie dorthin.",
   "stopMarkers.noLoop": "Hier ist keine Schleife möglich",

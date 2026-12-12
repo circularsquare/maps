@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "No s’ha pogut carregar el relleu",
   "stopMarkers.add": "Fes clic per afegir una parada",
   "stopMarkers.addExact": "Ctrl+clic per posar-la sense ajustar",
-  "stopMarkers.addReroute": "Fes clic per afegir una parada i canviar el recorregut",
   "stopMarkers.cutOff": "{name} és en una via on aquesta línia no pot arribar.",
   "stopMarkers.drawFirst": "Primer dibuixa via des de la línia fins allà.",
   "stopMarkers.noLoop": "Aquí no es pot fer un bucle",

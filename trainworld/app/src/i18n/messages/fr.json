@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "Le relief n’a pas pu se charger",
   "stopMarkers.add": "Cliquer pour ajouter un arrêt",
   "stopMarkers.addExact": "Ctrl+clic pour placer sans aimantation",
-  "stopMarkers.addReroute": "Cliquer pour ajouter un arrêt et changer l’itinéraire",
   "stopMarkers.cutOff": "{name} n’est pas sur une voie que cette ligne peut atteindre.",
   "stopMarkers.drawFirst": "Tracez d’abord une voie de la ligne jusqu’à cette station.",
   "stopMarkers.noLoop": "Pas de boucle possible ici",

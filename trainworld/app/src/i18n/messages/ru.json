@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "Ошибка загрузки рельефа",
   "stopMarkers.add": "Нажмите, чтобы добавить остановку",
   "stopMarkers.addExact": "Ctrl+щелчок, чтобы поставить без привязки",
-  "stopMarkers.addReroute": "Нажмите, чтобы добавить остановку и изменить маршрут",
   "stopMarkers.cutOff": "{name}: путь сюда от этой линии не проложен.",
   "stopMarkers.drawFirst": "Сначала проложите путь от линии к этой станции.",
   "stopMarkers.noLoop": "Здесь нельзя развернуться по петле",

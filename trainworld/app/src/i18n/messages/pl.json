@@ -2589,7 +2589,6 @@
   "stopChip.way": "{way, select, east {Na wschód} west {Na zachód} north {Na północ} other {Na południe}}",
   "stopMarkers.add": "Kliknij, aby dodać przystanek",
   "stopMarkers.addExact": "Ctrl+klik stawia bez przyciągania",
-  "stopMarkers.addReroute": "Kliknij, aby dodać przystanek i zmienić trasę",
   "stopMarkers.cutOff": "{name} nie leży na torze dostępnym dla tej linii.",
   "stopMarkers.drawFirst": "Najpierw poprowadź do niej tor z linii.",
   "stopMarkers.noLoop": "Nie można tu zawrócić pętli",

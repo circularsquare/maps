@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "地形加载失败",
   "stopMarkers.add": "点击添加停靠站",
   "stopMarkers.addExact": "Ctrl+点击可不吸附放置",
-  "stopMarkers.addReroute": "点击添加停靠站并改变路线",
   "stopMarkers.cutOff": "这条线路到不了{name}所在的轨道。",
   "stopMarkers.drawFirst": "请先从线路画一段轨道连到它。",
   "stopMarkers.noLoop": "这里无法绕环折返",

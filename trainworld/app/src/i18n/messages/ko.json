@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "지형 불러오기 실패",
   "stopMarkers.add": "클릭해서 정차역 추가",
   "stopMarkers.addExact": "Ctrl+클릭하면 스냅 없이 배치",
-  "stopMarkers.addReroute": "클릭해서 정차역 추가, 경로 변경",
   "stopMarkers.cutOff": "{name}: 이 노선이 닿을 수 있는 선로에 없어요.",
   "stopMarkers.drawFirst": "먼저 노선에서 이 역까지 선로를 그리세요.",
   "stopMarkers.noLoop": "여기서는 루프 회차를 못 해요",

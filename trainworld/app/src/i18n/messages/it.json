@@ -2587,7 +2587,6 @@
   "stopChip.way": "{way, select, east {Direzione est} west {Direzione ovest} north {Direzione nord} other {Direzione sud}}",
   "stopMarkers.add": "Clicca per aggiungere una fermata",
   "stopMarkers.addExact": "Ctrl+clic per posizionare senza aggancio",
-  "stopMarkers.addReroute": "Clicca per aggiungere una fermata e cambiare percorso",
   "stopMarkers.cutOff": "{name} non si trova su binari raggiungibili da questa linea.",
   "stopMarkers.drawFirst": "Traccia prima i binari dalla linea fin lì.",
   "stopMarkers.noLoop": "Impossibile tornare indietro qui",

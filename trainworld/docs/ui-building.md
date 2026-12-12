@@ -1349,7 +1349,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   undo) waits for `loopTiers` (T-4223). The strip at the bottom says "Click a circle to add or remove a
   stop. Right click one to loop back there." ("Tap ... Hold one to loop back there." by touch). On touch it also has
   a Loop button (T-3118; "Loop back" in the bus tool above): pressed, the next tap on a marker is a right click.
-- Hover says "Click to add a stop", "Click to add a stop and change the route", "Click to add a
+- Hover says "Click to add a stop" even when the route changes, "Click to add a
   stop. Trains reverse at <station>" (over a hovered station, the tier and refusal come from running its click
   in dry mode via `click_path`, including tier 4 reversals, tier 9 tram track, tier 11 one-way track and
   tier 3 `LinePath`, falling back to the bulk tier when the click does not add or refuse; "at the end of the track"

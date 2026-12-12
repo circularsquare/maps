@@ -2459,7 +2459,6 @@
   "statusTag.terrainFailed": "Arazi yüklenemedi",
   "stopMarkers.add": "Durak eklemek için tıkla",
   "stopMarkers.addExact": "Oturtmadan koymak için Ctrl+tıkla",
-  "stopMarkers.addReroute": "Durak eklemek ve güzergâhı değiştirmek için tıkla",
   "stopMarkers.cutOff": "{name}, bu hattın ulaşabildiği rayda değil.",
   "stopMarkers.drawFirst": "Önce hattan ona ray çiz.",
   "stopMarkers.noLoop": "Burada döngüyle geri dönülemez",
