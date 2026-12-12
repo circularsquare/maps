@@ -864,7 +864,7 @@ export interface LinesCacheView {
 }
 
 /** T-6077: a stroke that draws nothing, holding its place in a line's list (`planOf`) */
-const NO_STROKE: SlotStroke = { e: -1, w0: 0, w1: 0, rev: false, stretch: -1 };
+const NO_STROKE: SlotStroke = { e: -1, w0: 0, w1: 0, rev: false, stretch: -1, key: -1 };
 
 export interface LinesBuildResult {
   allLines: ClockLine[];
@@ -1082,17 +1082,21 @@ export function buildLines(
   /** shares of a piece `len` m long `m` m from a, its ends exact */
   const shareOf = (m: number, len: number) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };
   /** T-6077: line `l`'s strokes in the order it draws them (`rowStrokes`: its rows that draw themselves, then its stroke
-   * rows; `pieceStrokes`: its plan's entries), each its piece, window, way and stretch, NO_STROKE where it draws none. A
+   * rows; `pieceStrokes`: its plan's entries), each its piece, window, way, stretch and key, NO_STROKE where it draws none. A
    * row's stretch is counted from the first stop its trains serve (-1 where none runs it): spine and terminal rows count
    * their spine's stops (the return spine's from its first, the plan's last), turn rows their run's, alt rows run 0's.
    * Read every build, a few numbers a row (`ribbonSlots` compares them with its kept ones by value). */
   const planOf = (l: LineRow, lr: LineRails | undefined): SlotStroke[] => {
     const lastStretch = Math.max(0, l.stops.length - 2);
+    // (`SlotStroke.key`: stretch s by its first stop's node and how many times that node came earlier in the stops, so a
+    // line through one station twice keeps two; -2 on a line with no stops, apart from a faded stroke's -1)
+    const seenAt = new Map<number, number>(), keys = l.stops.map((n) => { const c = seenAt.get(n) ?? 0; seenAt.set(n, c + 1); return c * 2 ** 32 + n; });
+    const stroke = (e: number, w0: number, w1: number, rev: boolean, stretch: number): SlotStroke => ({ e, w0, w1, rev, stretch, key: stretch < 0 ? -1 : keys[stretch] ?? -2 });
     const strokes: SlotStroke[] = [];
     if (lr) for (const q of [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes]) {
       const len = edgeLen.get(q.piece) ?? 0, w0 = shareOf(q.from, len);
       const s = q.flags & LINE_ALT ? q.stretch : q.run ? lastStretch - q.stretch : q.stretch;
-      strokes.push(q.pts.length < 6 || !edgesSeen.get(q.piece) || !(len > 0) ? NO_STROKE : { e: q.piece, w0, w1: Math.max(w0, shareOf(q.to, len)), rev: q.dir === 1, stretch: q.flags & LINE_FADED ? -1 : Math.max(0, Math.min(lastStretch, s)) });
+      strokes.push(q.pts.length < 6 || !edgesSeen.get(q.piece) || !(len > 0) ? NO_STROKE : stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, q.flags & LINE_FADED ? -1 : Math.max(0, Math.min(lastStretch, s))));
     }
     else {
       let stretch = 0, next = 1;
@@ -1100,7 +1104,7 @@ export function buildLines(
         const e = p >> 1, ec = edgesSeen.get(e), ends = edgeEnds.get(e);
         // a path entry runs a -> b, or b -> a when its low bit is set
         const to = ends ? ((p & 1) === 1 ? ends.a : ends.b) : -1;
-        strokes.push(ec && ec.lpts.length >= 6 ? { e, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: Math.max(0, Math.min(stretch, lastStretch)) } : NO_STROKE);
+        strokes.push(ec && ec.lpts.length >= 6 ? stroke(e, 0, 1, (p & 1) === 1, Math.max(0, Math.min(stretch, lastStretch))) : NO_STROKE);
         if (to === l.stops[next]) (stretch++), next++;
       });
     }

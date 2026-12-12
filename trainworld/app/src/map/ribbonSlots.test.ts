@@ -6,7 +6,7 @@
 // Traffic knot's recipe weights stay in 0..1 and sum to 1, and a ribbon read clear of eases holds only lines drawn on that
 // track or one linked to it, track beside track. Then each shape's own rule.
 // Run with: npm run test:ts --prefix trainworld/app -- src/map/ribbonSlots.test.ts
-import { BAND_SHARE, KNOT, RECIPE, SMOOTH_M, SMOOTH_PER_LINE_M, bandKnots, type BandEdge } from "./bandConstants";
+import { BAND_SHARE, KNOT, RECIPE, SMOOTH_M, SMOOTH_PER_LINE_M, bandKnots, readSlotTable, type BandEdge } from "./bandConstants";
 import { makeAnchor, setAnchor } from "./geo";
 import { lineBands, newBandState, setBandCheck, type BandLine } from "./lineBands";
 import { newSlotState, ribbonSlots, type LineSlots, type RibbonRead, type SlotState, type SlotStroke } from "./ribbonSlots";
@@ -40,7 +40,7 @@ const net = (list: [number, number, number, Pt[]][]): Net => {
 };
 const fwd = (e: number) => e << 1, rev = (e: number) => (e << 1) | 1;
 /** a line's strokes: each entry of its first run, then of its return run, a whole piece each, on a stretch of its own */
-const strokesOf = (l: BandLine): SlotStroke[] => [...l.path, ...(l.back ?? [])].map((p, k) => ({ e: p >> 1, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: k }));
+const strokesOf = (l: BandLine): SlotStroke[] => [...l.path, ...(l.back ?? [])].map((p, k) => ({ e: p >> 1, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: k, key: k }));
 
 interface Run { n: Net; lines: BandLine[]; strokes: Map<number, SlotStroke[]>; order: Map<number, number[]>; read: RibbonRead; st: SlotState; out: Map<number, LineSlots> }
 /** (`pitch`: T-6163's packs judged at this pitch, local units, in place of the zoom-15 one) */
@@ -657,6 +657,47 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
     assert(moving[1] - moving[0] <= 50, `splay in one walk: line ${l.id} moves to its own track over ${(moving[1] - moving[0]).toFixed(1)} m (${moving.map((m) => m.toFixed(1)).join(" to ")})`);
     checked++;
   }
+}
+
+// ---- 21. A stop click on a trunk line (T-6273): trunk pieces 1, 2, 3 (W, A, B, Z), lines 1 and 2 side by side on all
+// three; line 2 comes in on branch piece 4, where line 3 runs beside it. A pass that only renumbers line 1's stretches (a
+// stop added before them) keeps every line's slots, and the Traffic table reads line 1's new numbers; a pass that gives
+// one of line 1's strokes a new stretch (a stop added on piece 3) works out again the lines on piece 3 alone.
+{
+  const n = net([[4, 5, 1, [[-1500, 400], [-1000, 0]]], [1, 1, 2, [[-1000, 0], [0, 0]]], [2, 2, 3, [[0, 0], [600, 0]]], [3, 3, 4, [[600, 0], [1200, 0]]]]);
+  const lines: BandLine[] = [{ id: 1, ok: true, path: [fwd(1), fwd(2), fwd(3)] }, { id: 2, ok: true, path: [fwd(4), fwd(1), fwd(2), fwd(3)] }, { id: 3, ok: true, path: [fwd(4)] }];
+  const r = run(n, lines);
+  checkAll(r, "stop click");
+  const pass = (strokes: Map<number, SlotStroke[]>) => {
+    const res = ribbonSlots(strokes, { ...r.read, changed: new Set() }, n.pts, n.ends, (e) => n.len.get(e)!, r.st, true);
+    const p: Run = { ...r, strokes, out: res.lines };
+    return { p, table: res.table };
+  };
+  const renumbered = new Map([...r.strokes].map(([id, ss]) => [id, id === 1 ? ss.map((s) => ({ ...s, stretch: s.stretch + 1 })) : ss]));
+  const two = pass(renumbered);
+  checkAll(two.p, "stop click, renumbered");
+  for (const id of [1, 2, 3]) {
+    assert(two.p.out.get(id) === r.out.get(id), `stop click: line ${id} keeps its slots when line 1's stretches are only renumbered`);
+    checked++;
+  }
+  // (the table's members, key for key as the ribbons hold them, line 1's one more)
+  const { ribAt } = readSlotTable(two.table);
+  r.st.ribs.forEach((R, rib) => {
+    let o = ribAt[rib] + 1;
+    for (let i = 0; i < R.length; i += 2 + R[i + 1]) {
+      for (let j = 0; j < R[i + 1]; j++) {
+        const want = R[i + 2 + j] + (R[i] === 1 ? 1 : 0), got = two.table[o + 2 + j];
+        assert(got === want, `stop click: ribbon ${rib}'s line ${R[i]} reads stretch ${got} in the Traffic table, not ${want}`);
+        checked++;
+      }
+      o += 2 + R[i + 1];
+    }
+  });
+  const split = new Map([...renumbered].map(([id, ss]) => [id, id === 1 ? ss.map((s) => (s.e === 3 ? { ...s, stretch: s.stretch + 1, key: 100 } : s)) : ss]));
+  const three = pass(split);
+  checkAll(three.p, "stop click, a stop on piece 3");
+  assert(three.p.out.get(3) === r.out.get(3) && three.p.out.get(2) !== r.out.get(2), `stop click: a stop on piece 3 works out line 2 again and keeps line 3`);
+  checked++;
 }
 
 console.error = was;

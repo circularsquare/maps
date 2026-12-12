@@ -21,9 +21,11 @@ const LOOP_MIN_M = 25;
 /** a place's ribbons cached per call by edge and sample */
 const SAMPLE_KEY = 65536;
 
-/** One of a line's drawn strokes: its piece, the window of it it covers (shares from a), whether it runs b to a, and its
- * stretch (`Strokes.stretch`) */
-export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number }
+/** One of a line's drawn strokes: its piece, the window of it it covers (shares from a), whether it runs b to a, its
+ * stretch (`Strokes.stretch`), and `key`, the stretch named by the stop it starts from (-1 where `stretch` is). Slots and
+ * ribbons depend on keys only, so a stop added or dropped, which renumbers every later stretch, moves only the strokes of
+ * the stretch it splits or joins (T-6273); the number is read from the lines' strokes when the Traffic table is built. */
+export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number }
 
 /** The tracks of a ribbon at one place, as the walk that set it there found them (T-6147: the one record its middle is
  * read from): each track, its sample there, and its metres left of the asking track's a to b from it */
@@ -61,9 +63,9 @@ interface Kept { strokes: readonly SlotStroke[]; out: LineSlots }
 /** What `ribbonSlots` keeps between calls, one per network cache, like `BandState` */
 export interface SlotState {
   lines: Map<number, Kept>;
-  /** per edge, per line: its strokes' windows there, (w0, w1, stretch) triples */
+  /** per edge, per line: its strokes' windows there, (w0, w1, key) triples */
   cov: Map<number, Map<number, number[]>>;
-  /** the Traffic ribbons by what they are, and each one's member numbers (`SlotTable`) */
+  /** the Traffic ribbons by what they are, and each one's members as `SlotTable` holds them, keys for stretch numbers */
   ribId: Map<string, number>;
   ribs: number[][];
   /** how many of them the lines read, at the last table */
@@ -81,8 +83,11 @@ interface Place { mem: number[]; flip: boolean; pack: Int32Array; packs: { a: nu
  * `walk` (-1 in none) */
 interface Val { K: number; v: number; m: number; q: number; rib: number; slot: number; s: number; walk: number }
 
-const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[]) =>
-  a === b || (a.length === b.length && a.every((x, k) => x.e === b[k].e && x.w0 === b[k].w0 && x.w1 === b[k].w1 && x.rev === b[k].rev && x.stretch === b[k].stretch));
+/** a stroke as what its slots depend on: piece, window, way and key */
+const shapeOf = (x: SlotStroke) => `${x.e}:${x.w0}:${x.w1}:${x.rev ? 1 : 0}:${x.key}`;
+/** the same strokes in the same order, their stretch numbers too with `nums` */
+const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[], nums: boolean) =>
+  a === b || (a.length === b.length && a.every((x, k) => x.e === b[k].e && x.w0 === b[k].w0 && x.w1 === b[k].w1 && x.rev === b[k].rev && x.key === b[k].key && (!nums || x.stretch === b[k].stretch)));
 
 /**
  * Every line's slots (`lines`: per line id, its drawn strokes in the order they are drawn). `lenOf`: a piece's length,
@@ -93,22 +98,38 @@ export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, r
   const bloated = st.ribs.length > 2 * st.live + 4096;
   if (bloated) (st.ribId = new Map()), (st.ribs = []);
   const whole = read.changed === null || bloated;
+  // `moved`: the lines whose strokes differ in what their slots depend on; `any`: whose strokes differ at all, stretch
+  // numbers too (the table is built again)
   const moved = new Set<number>();
-  for (const [id, s] of lines) { const k = st.lines.get(id); if (!k || !sameStrokes(k.strokes, s)) moved.add(id); }
-  for (const id of st.lines.keys()) if (!lines.has(id)) moved.add(id);
-  // the windows each line's strokes cover, by edge; what moved is what changed of them
-  const dirty = new Set<number>(read.changed ?? []);
-  const cover = (id: number, s: readonly SlotStroke[], add: boolean) => {
-    for (const x of s) {
+  let any = false;
+  for (const [id, s] of lines) {
+    const k = st.lines.get(id);
+    if (k && sameStrokes(k.strokes, s, true)) continue;
+    any = true;
+    if (!k || !sameStrokes(k.strokes, s, false)) moved.add(id);
+  }
+  for (const id of st.lines.keys()) if (!lines.has(id)) moved.add(id), (any = true);
+  // the windows each line's strokes cover, by edge, set again whole for a moved line; what changed is the strokes in its
+  // old list and not its new or the other way (by value, as many times as each is there: their order may shift)
+  const dirty = new Set<number>(read.changed ?? []), count = new Map<string, number>();
+  for (const id of moved) {
+    const was = st.lines.get(id)?.strokes ?? [], now = lines.get(id) ?? [];
+    count.clear();
+    for (const x of was) {
       if (x.e < 0) continue;
-      dirty.add(x.e);
-      if (add) { coverOne(st, id, x); continue; }
       const m = st.cov.get(x.e);
       if (m) { m.delete(id); if (!m.size) st.cov.delete(x.e); }
+      const h = shapeOf(x);
+      count.set(h, (count.get(h) ?? 0) + 1);
     }
-  };
-  for (const id of moved) { const k = st.lines.get(id); if (k) cover(id, k.strokes, false); }
-  for (const id of moved) { const s = lines.get(id); if (s) cover(id, s, true); }
+    for (const x of now) {
+      if (x.e < 0) continue;
+      coverOne(st, id, x);
+      const h = shapeOf(x);
+      count.set(h, (count.get(h) ?? 0) - 1);
+    }
+    for (const x of [...was, ...now]) if (x.e >= 0 && count.get(shapeOf(x))) dirty.add(x.e);
+  }
   // a place's ribbon reads every track linked to it there, track to track, however many tracks away: the lines on those
   // are worked out again too. (Walked place by place on the samples; `read.at` is not asked, since asking it keeps
   // ribbons in the bands' memo.)
@@ -132,10 +153,9 @@ export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, r
   }
   const ctx = context(read, pts, ends, lenOf, st);
   const out = new Map<number, LineSlots>();
-  let any = moved.size > 0;
   for (const [id, s] of lines) {
     const k = st.lines.get(id);
-    if (!whole && k && !redo.has(id)) { out.set(id, k.out); continue; }
+    if (!whole && k && !redo.has(id)) { k.strokes = s; out.set(id, k.out); continue; }
     const o = lineSlots(id, s, ctx);
     if (!k || !sameSlots(k.out, o)) any = true;
     const keep = k && sameSlots(k.out, o) ? k.out : o;
@@ -143,7 +163,7 @@ export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, r
     out.set(id, keep);
   }
   for (const id of moved) if (!lines.has(id)) st.lines.delete(id);
-  if (any || whole) st.table = tableOf(out, st);
+  if (any || whole) st.table = tableOf(out, lines, st);
   if (check) {
     const fresh = newSlotState(), ctx2 = context(read, pts, ends, lenOf, fresh), bad: number[] = [];
     for (const id of lines.keys()) for (const x of lines.get(id)!) coverOne(fresh, id, x);
@@ -160,7 +180,7 @@ function coverOne(st: SlotState, id: number, x: SlotStroke) {
   if (!m) st.cov.set(x.e, (m = new Map()));
   let w = m.get(id);
   if (!w) m.set(id, (w = []));
-  w.push(x.w0, x.w1, x.stretch);
+  w.push(x.w0, x.w1, x.key);
 }
 
 const sameF32 = (a: Float32Array | null, b: Float32Array | null) => a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => Object.is(x, b[i])));
@@ -174,21 +194,34 @@ function lineText(o: LineSlots, ribs: number[][]): string {
   return `${o.prof.map((p) => (p ? Array.from(p).join(",") : "-")).join(";")}|${recs.join(";")}|${Array.from(t.subarray(1 + t[0] * RECIPE)).join(",")}`;
 }
 
-/** The table posted for the Traffic view (`SlotTable`), lines in the order given */
-function tableOf(out: ReadonlyMap<number, LineSlots>, st: SlotState): Float32Array {
+/** The table posted for the Traffic view (`SlotTable`), lines in the order given, each ribbon member's keys written as
+ * the stretch numbers of `lines`' strokes (-1 for a key none of them has: a ribbon no line reads any more) */
+function tableOf(out: ReadonlyMap<number, LineSlots>, lines: ReadonlyMap<number, readonly SlotStroke[]>, st: SlotState): Float32Array {
   let n = 1;
   for (const r of st.ribs) n += 1 + r.length;
   n++;
   for (const o of out.values()) n += 2 + o.traffic.length;
   const t = new Float32Array(n);
+  const nums = new Map<number, Map<number, number>>();
+  const numOf = (id: number, key: number) => {
+    let m = nums.get(id);
+    if (!m) {
+      nums.set(id, (m = new Map()));
+      for (const x of lines.get(id) ?? []) m.set(x.key, x.stretch);
+    }
+    return m.get(key) ?? -1;
+  };
   let at = 0;
   t[at++] = st.ribs.length;
   for (const r of st.ribs) {
     let K = 0;
     for (let i = 0; i < r.length; i += 2 + r[i + 1]) K++;
     t[at++] = K;
-    t.set(r, at);
-    at += r.length;
+    for (let i = 0; i < r.length; i += 2 + r[i + 1]) {
+      t[at++] = r[i];
+      t[at++] = r[i + 1];
+      for (let j = 0; j < r[i + 1]; j++) t[at++] = numOf(r[i], r[i + 2 + j]);
+    }
   }
   t[at++] = out.size;
   const live = new Set<number>();
@@ -234,7 +267,7 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     }
     return r;
   };
-  /** line `id`'s strokes on edge g cover share f of it (f < 0: anywhere on it), their stretches there into `ss` */
+  /** line `id`'s strokes on edge g cover share f of it (f < 0: anywhere on it), their keys there into `ss` */
   const covers = (id: number, g: number, f: number, ss: number[]) => {
     const w = st.cov.get(g)?.get(id);
     let yes = false;
@@ -264,7 +297,7 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     // (the pitch in metres at the walk's lowest numbered track, the same from whichever track asks)
     const pitch = read.pitch / kAtY(pts.get(root)?.[1] ?? 0);
     // (a line on two tracks of the ribbon, out on one and back on the other, is in its shape once per track: it takes one
-    // slot, its first, with its stretches on all of them, and its place is the mean of those tracks)
+    // slot, its first, with its stretches' keys on all of them, and its place is the mean of those tracks)
     for (let q = 0; q < ids.length; q++) {
       if (mem.includes(ids[q])) continue;
       const st: number[] = [];
@@ -300,11 +333,11 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     if (cache) places.set(key, p);
     return p;
   };
-  /** line `id`'s value at share f of edge e (in its sample i), left of e's a to b; alone (`stretch` its stroke's) where
+  /** line `id`'s value at share f of edge e (in its sample i), left of e's a to b; alone (`key` its stroke's) where
    * its pack is it alone or it is in none */
-  const valAt = (id: number, e: number, i: number, f: number, cache: boolean, stretch: number): Val => {
+  const valAt = (id: number, e: number, i: number, f: number, cache: boolean, key: number): Val => {
     const p = placeAt(e, i, f, cache), j = p.mem.indexOf(id);
-    if (j < 0) return { K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[stretch]]), slot: 0, s: 1, walk: -1 };
+    if (j < 0) return { K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1 };
     const pk = p.packs[p.pack[j]], K = pk.b - pk.a;
     if (K < 2) return { K: 1, v: 0, m: 0, q: 0, rib: pk.rib, slot: 0, s: 1, walk: p.walk };
     const s = p.flip ? -1 : 1;
@@ -367,7 +400,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       const u = cuts[j], v = cuts[j + 1];
       if (v - u < 1e-9) continue;
       const i = Math.min(ns - 1, Math.floor(((u + v) / 2) * ns));
-      out.push([u, v, c.valAt(id, s.e, i, (u + v) / 2, Math.abs(u - i / ns) < 1e-9 && Math.abs(v - (i + 1) / ns) < 1e-9, s.stretch)]);
+      out.push([u, v, c.valAt(id, s.e, i, (u + v) / 2, Math.abs(u - i / ns) < 1e-9 && Math.abs(v - (i + 1) / ns) < 1e-9, s.key)]);
     }
     return out;
   });
