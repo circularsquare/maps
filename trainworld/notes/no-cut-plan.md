@@ -81,8 +81,10 @@ What players get once Europe's re-solve ships:
 Not in it: the one-way cross-border flows (into the Netherlands from Germany and Belgium, from France into Belgium);
 the game keeps them too even, and only named rows like Luxembourg's would fix them; not planned.
 
-Machine time: the re-solve on merged packs takes about 12-15 h on 6 cores (est.); Switzerland and Luxembourg ship
-first, the rest of Europe together.
+Machine time: the re-solve on merged packs takes about 20 h on 6 cores (est.). That is up from 12-15 h because all
+31 open-area countries switch together and the airport rebuilds stay one job per country. Switzerland and
+Luxembourg go first, then her look at them, then the rest of Europe together. The settings, the jobs and the
+fit-board hold are in notes/T-6263-plan.md.
 
 ## Order from here
 

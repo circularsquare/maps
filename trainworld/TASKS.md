@@ -920,9 +920,21 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Goal: Every census target the fit board reads is raw and flagged, GB's totals matching its download
   - Other: Plan: notes/T-6292-plan.md
 - T-6326 [P1] {L:borders} {after:T-6292} Re-solves missing the fit board's 40% bar held for her
-  - Context: Split from T-6292's plan (notes/T-6292-plan.md, landing 3): a number newly more than 40% off holds the freeze, the queue job ends 'fit held', fit_board.py yes <cc> releases it (her 12-12). Before Europe's re-solve ships. About 75 min. The plan check's four reader fixes belong here (notes/T-6292-check.md item 5).
+  - Context: Landing 3 of notes/T-6292-plan.md: a number newly more than 40% off holds the freeze ('fit held' in the queue) until fit_board.py yes <cc> (her 12-12). A country's first measure after its switch passes only inside its bars, else held (notes/T-6263-plan.md). Before any Europe re-solve job. About 95 min; the check's reader fixes are here (notes/T-6292-check.md item 5).
   - Goal: A re-solve that lands a fit-board number newly more than 40% off ships only after her yes
   - Other: Plan: notes/T-6292-plan.md
+- T-6327 [P1] {L:borders} One commute reach table read by the joint solve (sim)
+  - Context: Landing L-A of notes/T-6263-plan.md, for the trainworld orchestrator (sim/ is its own): cross::commute_reach and cross::line_factor read borders.json's commute_reach_km; joint_gravity writes the pack's curve and lists it in its report; pack_gravity --keep-zones keeps the pack's flat. No figure changes while the table is absent. About 60 min.
+  - Goal: The joint solve takes each listed country's reach and line factor from one table
+  - Other: Plan: notes/T-6263-plan.md
+- T-6328 [P1] {L:borders} {after:T-6327} Europe's reaches and open borders in the commute reach table
+  - Context: Landing L-B of notes/T-6263-plan.md: commute_reach_km in borders.json (her 12-12 reaches, 26 more open_area countries at 10 km, Japan moved in), admin1_default down to the US, 43 open borders at 0.07, readers in borders.py, add_gravity, seams.py, coarse_zones.py, tier0.choose_curve. Lands with no join running. About 100 min.
+  - Goal: Every listed country solves with no cut at its reach; Japan's figures unchanged
+  - Other: Plan: notes/T-6263-plan.md
+- T-6329 [P1] {L:borders} {after:T-6328} Europe's no-cut solve tried small on Switzerland and Luxembourg
+  - Context: Step T0 of notes/T-6263-plan.md, before the 20-hour re-solve: dry tyo-jp solves with the old and new borders.json give identical by_pack; dry solves of lum-lu and zur-ch settle under 0.005 with the reach curves in the report, 1.0 between Swiss packs, 0.07 at the borders. Sonnet, about 90 min, 3 cores.
+  - Goal: Japan unchanged and Switzerland and Luxembourg settle with the new table
+  - Other: Plan: notes/T-6263-plan.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)

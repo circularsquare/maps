@@ -138,10 +138,9 @@ and three Spanish airports.
 
 ## 6. Queue jobs (for the world-data orchestrator to paste)
 
-**Out of date, do not paste as is (T-6298, 12-12).** Written for whole-unit rebuilds before her 12-11 yes to skip them
-(T-6177: re-solve on merged packs, `--merged-solve`, about 12-15 h). Before anything is pasted it needs rewriting for
-that: which rows still build (the held airport rows), every run with `--merged-solve`, and a hold naming Europe's own
-switch (12-12: each country switches on its own), not a worldwide "values landing".
+**Replaced: never paste from here.** The queue paste for Europe is notes/T-6263-plan.md ("The queue" and its
+appendix), rewritten for `--merged-solve` re-solves (T-6177). It also covers the settings change that replaces E4
+(section 3, step 5) and the fit-board hold. What follows is the record of the 12-11 whole-unit plan only.
 
 Shape (orchestrator's call 12-11, speed survey #2 in notes/archive/t5500-5999/T-5548-europe-speed.md): eu-ch and eu-lu stay whole jobs
 with their own join (the small test; they ship first). eu-prep builds the station caches the three hand chains need
