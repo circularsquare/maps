@@ -1,5 +1,11 @@
 # T-6342 plan: stop edits on long lines back within 20% of 0.4.7
 
+**Her call (12-12 evening, after the redo hit a third repair stage):** "could we maybe land teh first build and also start
+a new general survey to unify the two prices?" So T-6342 lands the first build (reversal allowance in the bound) plus a
+safety: a slot cut within a narrow margin is routed unbounded anyway. The lie, for DECISIONS: in a rare network shape a
+new stop may go in a slot a few seconds slower than the quickest. Unifying the router's and the round trip's prices is
+T-6348, starting with a general survey. notes/T-6342-design2.md is superseded.
+
 **Mid-build call (orchestrator 15, 12-12, from notes/T-6342-diag.md):** the bound was not admissible: the router charges
 a `change_ends(false)` reversal at an open end that `cycle_cost` doesn't. `slot_bound` adds one `change_ends(false)` per
 open run end (2 for an open line, 0 for a loop). Making `cycle_cost` price that reversal is its own task (T-6348).
