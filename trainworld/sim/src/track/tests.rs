@@ -11,6 +11,52 @@ use super::params::*;
 use super::service::level_stretches;
 use super::world::{Op, TrackWorld};
 
+impl TrackWorld {
+    pub(crate) fn check_drawn_fleet(&self, l: usize, day: i64, days: i64, check_drops: bool) -> (usize, usize) {
+        let line = &self.svc.lines[l];
+        let start = day as f64 * 86400.0 - line.shift;
+        let end = start + days as f64 * 86400.0;
+        let trips = self.svc.line_trips(&self.net, l, start, end);
+        let active = |at| trips.iter().filter(move |t| t.draw <= at && at < t.end);
+        let mut times = vec![start, end];
+        for t in &trips {
+            times.extend([t.draw.max(start), t.end.min(end)]);
+        }
+        times.sort_by(f64::total_cmp);
+        let mut most = 0;
+        let mut overlap = [0.0; 2];
+        for span in times.windows(2) {
+            let n = active(span[0]).count();
+            most = most.max(n);
+            if n > 1 {
+                let linked = active(span[0]).any(|t| t.next.is_some_and(|d| d <= span[0] && d < t.end));
+                overlap[linked as usize] += span[1] - span[0];
+            }
+        }
+        let sample = active(start + 86400.0 + 14394.0).count();
+        if days == 2 {
+            eprintln!("line {l} peak {most}, Saturday 03:59:54 {sample}, seconds unlinked {}, past next {}", overlap[0], overlap[1]);
+        }
+        if check_drops {
+            let lat = self.svc.lattice(&self.net, l).unwrap();
+            let windows: Vec<_> = (day - 1..=day + days).flat_map(|d| lat.stretch_starts(d))
+                .map(|(at, lev)| at..at + line.round_trip[lev]).collect();
+            let mut deps = vec![];
+            for r in 0..2 {
+                self.svc.run_deps(&self.net, l, r, start, end, &mut deps);
+            }
+            for t in deps {
+                if t.draw >= start && t.draw < end && !trips.iter().any(|x| (x.run, x.dep) == (t.run, t.dep)) {
+                    let s = t.level as usize % SLOTS;
+                    assert!(windows.iter().any(|w| w.contains(&t.dep)),
+                        "line {l} dropped {t:?}, counts {:?}, rate x trip {}", self.net.trains_of(l), 3600.0 / t.hw * line.round_trip[s] / 3600.0);
+                }
+            }
+        }
+        (most, sample)
+    }
+}
+
 pub fn world() -> TrackWorld {
     TrackWorld::new(Network::new(-73.985, 40.758, true))
 }
@@ -1256,6 +1302,23 @@ fn trains_drawn(w: &TrackWorld, t: f64) -> Vec<(u8, f64)> {
     let mut v: Vec<(u8, f64)> = w.svc.trips(&w.net, t, t + 1e-3).iter().filter(|x| x.draw <= t && x.end >= t).map(|x| (x.run, x.dep)).collect();
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     v
+}
+
+#[test]
+fn one_train_stays_one_across_stretch_changes() {
+    for n in [1, 3] {
+        let (w, id) = fleet_line(n);
+        let l = id as usize;
+        let (peak, _) = w.check_drawn_fleet(l, 3, 1, true);
+        assert!(peak > 0 && peak <= n as usize, "{peak} drawn for {n}");
+        let lat = w.svc.lattice(&w.net, l).unwrap();
+        for (at, _) in lat.stretch_starts(3) {
+            let late = w.svc.line_trips(&w.net, l, at, at + 3600.0);
+            let mut early = w.svc.line_trips(&w.net, l, at - 3600.0, at + 3600.0);
+            early.retain(|t| t.end > at);
+            assert_eq!(late, early);
+        }
+    }
 }
 
 #[test]

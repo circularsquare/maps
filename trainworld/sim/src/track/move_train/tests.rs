@@ -75,6 +75,7 @@ fn a_train_on_a_count_line_moves_two_minutes_either_way() {
     assert_eq!(shape(&w, c), shape0);
     let moved = trips(&w, c, t.draw - 400.0, t.draw + 300.0).into_iter().find(|x| x.run == t.run && x.dep == t.dep).unwrap();
     let prev = trips(&w, c, t.draw - 4000.0, t.draw).into_iter().find(|x| x.next == Some(moved.draw)).unwrap();
+    assert_eq!(prev.end, moved.draw);
     assert!(moved.draw - (prev.draw + w.svc.lines[c].prof_of(prev.run as usize, prev.level as usize, 0).duration) >= 59.0, "its train stood a minute at the first stop");
     // a step past the end says why and by how much
     let e = w.move_op(c as u32, t.run, t.dep, -60.0).unwrap_err();

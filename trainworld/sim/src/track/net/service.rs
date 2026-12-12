@@ -178,10 +178,22 @@ impl Network {
     }
     /// T-3542: the most whole trains any of line `l`'s places runs in slot `s` (the fleet there).
     pub fn trains_most(&self, l: usize, s: usize) -> u32 {
-        match (self.mixed(l, s), self.trains_of(l)) {
-            (Some(w), Some(t)) => (0..5).filter(|&k| w[k] > 0.0).map(|k| t[k]).max().unwrap_or(0),
-            _ => self.trains_at(l, s),
+        self.trains_of(l).map_or(0, |t| self.most_at(l, s, t))
+    }
+
+    fn most_at(&self, l: usize, s: usize, t: [u32; 5]) -> u32 {
+        match self.mixed(l, s) {
+            Some(w) => (0..5).filter(|&k| w[k] > 0.0).map(|k| t[k]).max().unwrap_or(0),
+            None => t[self.place(l, s)],
         }
+    }
+
+    pub(crate) fn count_fleet(&self, l: usize, row: usize) -> Option<[u32; SLOTS]> {
+        if self.auto_of(l).is_some() || self.daily_of(l).is_some() {
+            return None;
+        }
+        let counts = if row == WEEKEND { self.weekend_places_by(l, |_, _| None) } else { self.trains_of(l) }?;
+        Some(std::array::from_fn(|s| self.most_at(l, s, counts)))
     }
     /// T-3542: what a settle keeps a line by in slot `s` (`settle_kept`): its trains there, or where
     /// its hours mix places a hash of their counts, so another count there is another state.

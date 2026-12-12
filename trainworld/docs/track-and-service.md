@@ -2148,8 +2148,9 @@ Greedy on
   left); only trains of lines the edit noted or whose pattern moved, and whose profile or path
   then differs, are worked out again (T-4133). At each terminal trains are handed over (`Service::hand_over`): a train that has finished
   its run and turnaround takes the next departure from there if it comes within that departure's
-  headway (an hour at most), standing at the platform until then; a departure no train waits for
-  is a train entering service there; a train that finds another already waiting, or no departure
+  headway (an hour at most). Its stand ends when that departure leaves, even if moved earlier.
+  An empty terminal starts a train only if the line has room in its set fleet. Otherwise that
+  departure does not run. A train that finds another already waiting, or no departure
   soon enough, leaves service at the end of its turnaround. A train standing at a terminal when a
   change makes its run quicker (its turnaround then ends before the change) waits from the change
   instead, for up to one and a half new headways, and leaves service no earlier than the change
@@ -2157,7 +2158,8 @@ Greedy on
   terminal, a removed one finishes its trip and leaves at a terminal (on a loop, a train finishing
   a run takes that run's next departure from A, standing there as the timing hold, and trains enter
   and leave service at A only), and headways even out as
-  trains turn; the same happens at every change of period. A train that had left service before
+  trains turn. At a change of period the new departures share the fleet already out.
+  A train that had left service before
   a change never comes back. In steady service with a fleet set by count every train is ready at
   exactly its next departure and nothing stands longer; a headway line's stand their share of the
   time over at each end. Each drawn trip names the departure its

@@ -1342,14 +1342,38 @@ fn t6215_her_line63_terminal_x() {
     assert!(a.w.net.edge_ok(1034) && a.w.net.edge_ok(1035), "built X 1034/1035 stays live after toggle");
 }
 
-#[test]
-#[ignore]
-fn t6088_her_day118_one_tram() {
-    use crate::track::params::{SLOTS, WEEKEND};
+fn day118_tram() -> TrackApi {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let path = std::env::var("T6088_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6088c/fetched/trainsworld-helsinki-day-118.save"));
     let mut a = load_real(&path).unwrap_or_else(|| panic!("T6088: no save at {path}"));
     a.set_time_zones(&[-5.0, 120000.0]);
+    a
+}
+
+#[test]
+#[ignore]
+fn t6088_her_day118_one_tram_drawn() {
+    let mut a = day118_tram();
+    let loaded = a.w.check_drawn_fleet(67, 117, 2, false);
+    for share in [105, 100] {
+        assert_eq!(a.set_line_weekend_share(67, share), 0, "{}", a.issues());
+        a.settle_owed();
+    }
+    let w = &a.w;
+    let edited = w.check_drawn_fleet(67, 117, 2, true);
+    for (l, line) in w.svc.lines.iter().enumerate() {
+        if l != 67 && line.running && w.net.trains_of(l).is_some() && w.net.auto_of(l).is_none() && w.net.daily_of(l).is_none() {
+            w.check_drawn_fleet(l, 117, 1, true);
+        }
+    }
+    assert_eq!((loaded, edited), ((1, 1), (1, 1)));
+}
+
+#[test]
+#[ignore]
+fn t6088_her_day118_one_tram() {
+    use crate::track::params::{SLOTS, WEEKEND};
+    let mut a = day118_tram();
     eprintln!("saved rates {:?}, shift {}", a.w.net.line_tph_rest[67], a.line_shift(67));
     for share in [105, 100] {
         assert_eq!(a.set_line_weekend_share(67, share), 0, "{}", a.issues());

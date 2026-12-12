@@ -541,6 +541,8 @@ impl TrackWorld {
         let Some(lat) = svc.lattice(net, l) else { return out.push(1) };
         out.extend([2, ls.ok as u64, (ls.kind == LoopKind::Circle) as u64, ls.is_loop() as u64, ls.one_way as u64, net.autospace(l) as u64]);
         lat_words(&lat, out);
+        svc.cap_words(net, l, |w| out.push(w));
+        svc.pairing_words(net, l, &lat, |w| out.push(w));
         out.extend(moves::words(&moves::player(&svc.moves_of(l))));
         out.extend(ls.end_wait.iter().flatten().map(|x| x.to_bits()));
         for e in svc.eras_of(l) {

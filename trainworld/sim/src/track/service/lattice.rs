@@ -209,6 +209,11 @@ fn place_of(stretch: usize, k: i64, weekend: bool) -> u32 {
 /// A place no variant pattern holds.
 pub const NO_PLACE: u32 = u32::MAX;
 
+// The lead can put a departure on the other side of midnight from its stretch.
+pub(super) fn row_of_place(place: u32) -> usize {
+    if place == NO_PLACE { WEEKEND } else { WEEKDAYS }
+}
+
 /// The longest a train stands at a terminal for its next departure before it leaves service.
 pub const HANDOVER_MAX_S: f64 = 3600.0;
 /// A train ready this little after a departure still takes it (a whole-line fleet's round trip is
