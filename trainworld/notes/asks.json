@@ -8,9 +8,9 @@
     "role": "world"
   },
   {
-    "id": "a-2026-12-12-25",
-    "title": "Player design requests from the 12-12 feedback sort",
-    "text": "The feedback sort (96 in-game reports, 14 days of Discord bug reports) found these design requests. Nothing is filed for them. For each: file it, leave it, or talk it through. 1) Phones: make the new track tools work on phones (tap to flip a track's direction; the beta is hard to use on a phone), and decide what phones do with big saves. You said after the core bugs. 2) Fare multipliers: a line's own multiplier scales the whole fare, the bus mode multiplier only the distance part. Make them work the same? (1 player). 3) Fares by mode or service type: 12 players over time, e.g. limited express as a seated service, subway vs train. 4) Upkeep: high-speed upkeep looks about 30x real; cheaper upkeep for slower track (2 players; T-6101 touches upkeep scaling). 5) Express trains: some want riders to favour express more, one wants riders spread over several services (3 players, opposite ways). 6) New things to build, 1-2 players each: signalling upgrades, signal stations, several vehicles per platform, depots, a bulk waiting-room button, transfers shown at bus stops, bus status on hover, two side panels, monorail. 7) Places: Scranton and Wilkes-Barre, Palau and Micronesia, Sakhalin north of Poronaysk has no trips, Chicago's real network in sandbox. 8) Timetables: set departure times per train, a timetable per station (4 players; T-3346 is the timetables task). 9) One player asks to keep the old version: live 0.4.7.4 stays beside the beta. Should we tell players that, and where? Track requests (changing a track's direction after laying it, copy and paste track, tighter tram curves) I'm treating as in for 0.5 under your 11-29 rule; changing direction is already in the beta's Direction view.",
+    "id": "a-2026-12-12-26",
+    "title": "ack: passing tracks get room for a turnback",
+    "text": "Ack (work doesn't wait): to give the nine Korea lines and beta players' old saves their automatic crossovers back (T-6276), stations with passing tracks will run their four-track section about 21 m further past each platform end (today it stops 20 m past, too short for a turnback crossover, which needs about 41 m). Players will see passing tracks a little longer and slightly dearer, and a few stations spaced very close together may be refused passing tracks. Single-track loops are unchanged.",
     "since": "2026-12-12",
     "by": "trainworld orchestrator 9",
     "role": "main"

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6250 [P1] {L:releases} Panning a big save runs as fast as on live (2026-12-12): Tokyo stand-in wide pan at z10.5, Auto cores, same session: beta96ab 49.7 fps vs live v0472 46.3 fps (107%); guard update 798 ms vs 1149 ms live. Single run: city pan 45.5 vs 57.7 and street pan 41.7 vs 60.0, noted for the release run.
 - T-6210 [P3] {L:loading} Measure what the first network derive spends its time on (2026-12-12): day-324 fill 4.9 of 5.3 s; 36 searches found no cycle (2.9 s), 53 changed the saved path (1.8 s), 12 kept (0.15 s); the speedup is T-6282. Rest: T-6282. Close check (Claude Opus): done.
 - T-6277 [P2] {L:board} Workers run their own scratch script under the core hold (2026-12-12): bench_forms accepts a worker's own scratch script; two Neon permission reviews: land. Close check (Neon): done.
 - T-6274 [P2] {L:track-rework} A cycle search state costs one lookup and no allocation (2026-12-12): closed without code: Built and reviewed, but no gain on Korea (mend 92.5 -> 91.6 s, passing edit slower; routes identical): the per-state bookkeeping it cut was not removable time. Not landed; diff kept at artifacts/trainworld/scratch/orchestrator/t6274-held.patch. Further cuts change which lines mend: her call.

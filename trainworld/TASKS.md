@@ -129,8 +129,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
   - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
 - T-6269 [P2] {L:loading} NYC and Tokyo maps load as fast as on v0.4.7.2
-  - Context: Release bench 12-12, 2 runs each (compare-2026-12-120641.json): first map NYC 6.8/7.3 s on v0.4.7.2 against 16.5/13.9 s on the beta; Tokyo 8.5/7.6 against 21.2/19.0 s. Steady across runs, so real. Master ranged 10.5-19 s (NYC) since 12-04 (notes/T-6192-bench-read.md). Find what the first map waits on now.
-  - Goal: The first map shows on NYC and Tokyo within 20% of v0.4.7.2's time
+  - Context: Release bench 12-12, 2 runs each (compare-2026-12-120641.json): first map NYC 6.8/7.3 s on v0.4.7.2 against 16.5/13.9 s on the beta; Tokyo 8.5/7.6 against 21.2/19.0 s. Steady across runs, so real. Master ranged 10.5-19 s (NYC) since 12-04 (notes/T-6192-bench-read.md). Find what the first map waits on now. bench6269b 12-12: an old save's one-time conversion is most of it (accepted); a re-saved game still waits about 2 s longer in loaded-to-state (NYC 7.0 vs 4.7 s). Probe first (notes/T-6269-plan.md).
+  - Goal: A re-saved NYC and Tokyo game shows its first map within 20% of v0.4.7.2's time
 - T-6282 [P2] {L:loading} A cycle search that can't close gives up sooner
   - Context: T-6210's probe (notes/T-6210.md, day-324): the first load's return fill is 93% of its step, and 96% of the fill goes to searches whose result is thrown away: 36 find no cycle (2.9 s), 53 find one that changes the saved path (1.8 s). Fail fast with the same routes and mended lines. Plan first.
   - Goal: Day-324's first return fill takes half its 4.9 s or less, with every route and mended line unchanged
@@ -568,6 +568,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6287 [P3] {L:fares} The same intercity network always shows the same profit
   - Context: Live, report 1796732708: small changes to train count or stops flip intercity lines between big loss and profit, and undoing the change doesn't bring the old figure back. Needs a player save to reproduce. Reach: some.
   - Goal: Undoing an edit brings an intercity line's profit back to what it was
+- T-6296 [P3] {L:fares} A bus line's fare multiplier works like a train line's
+  - Context: Report 1796952806 and her 12-12: a bus line's own multiplier should work the same as a train line's own multiplier; the bus mode multiplier stays as is (distance part only). Check first whether they already match; close if so. Reach: few.
+  - Goal: A line's own fare multiplier scales the fare the same way for buses and trains
 - T-4248 [P3] {L:track-drawing} {after:0.5} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -582,6 +585,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
+- T-6295 [P3] {L:track-drawing} {after:the core track bugs} The new track tools work on phones
+  - Context: Players 12-12 (reports 1797072524, 1797079261): the beta's track tools are hard to use on a phone, e.g. no tap to flip a track's direction. Also decide what phones do with big saves. Her 12-12: yes, file it, after the core bugs.
+  - Goal: Every 0.5 track tool can be used on a phone by tapping
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
