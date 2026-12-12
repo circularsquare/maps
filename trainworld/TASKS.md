@@ -694,7 +694,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-6278 [P2] {L:timetables} Daily lines size their fleet on the trips trains run
+- T-6278 [P2] {L:timetables} Daily lines size their fleet on the trips trains run (taking, 2026-12-12, agent t6278)
   - Context: T-6088's cousin A (her 12-12: 'parallel cases ... we should do those too'): exact daily lines take their fleet from the Medium slot's trip in three copies (money.rs:617, schedule.rs:553, load.rs:679), so busy-hour trips can draw more trains than she bought. One owner for it. About 35 min.
   - Goal: An exact daily line never draws more trains than it bought
   - Other: notes/T-6088-cousins.md
@@ -794,6 +794,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6272 [P2] {L:board} Astra workers run the Korea load test themselves
   - Context: Three times on 12-12 (t6253p, t6270, t6252) Astra's sandbox refused agent_cargo.py test with --save and -- --ignored: it can't create cores.json.lock at the maps root, so the orchestrator ran the load on the tree by hand. Fix: a reviewed permission (a writable path for the lock). After the tooling freeze (12-14).
   - Goal: An Astra worker runs t6179_day324_loads_in_time with --save on its own tree
+- T-6297 [P2] {L:board} {after:the tooling freeze (12-14)} Beta builds show as v0.5 beta in the feedback inbox
+  - Context: Her 12-12: beta players' reports showed v0.4.7.2. deploy.py record_release labels a build with the newest version in its updates.ts, and the beta's newest was 0.4.7.2, so build mxjzd832 was recorded as v0.4.7.2 (fixed by hand in builds.json 12-12). A beta deploy should record the beta's own label.
+  - Goal: Every beta deploy records its build as the beta version in feedback-inbox/builds.json
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
