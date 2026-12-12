@@ -6,7 +6,7 @@ the account swap and is no longer running; nothing of its was in flight.
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 20** (was standby A; took over from 18 on 12-11 evening).
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 21** (took over from 20 on 12-11 late evening; told of the freeze hold).
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
 ## Hold: no new freezes until the v0.5 beta's `--verify` passes (orchestrator 16, 12-11 ~17:50)
@@ -103,7 +103,14 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
   then the Drive restore check (mza's 5 files from gdrive:trainworld-backup/current/freeze/packs, rclone check), then close T-6160's leftovers.
 
 ## Next
-1. **Queue order (her 12-11):** t4823-vn running (~11:55, ~7.5 h), then Europe's T-5548/T-5549 rebuilds
+0. **Airports just off a zone's coast are dropped (found 12-11 ~22:00, her Naha question; asked her, no answer yet):**
+   `enrich_airports.airports_in` takes only airports whose OurAirports point the boundary covers. Naha (ROAH, ~21M
+   passengers a year) is 18 m outside oka, so Okinawa's 6,794 outings a day are its nine island airports only. Six
+   more under 1 km: Sint Maarten (sxm), Itanagar (lki), Sibu (sib), Barra (hih), Bokhtar (bkd), Gibraltar (cad,
+   another territory). List: scratchpad airport_gap.py (rerun from notes if lost: every scheduled airport no boundary
+   covers, within 10 km of one). Proposed fix: no zone covers it, nearest within ~1 km takes it; then rebuild those
+   zones (oka with Japan's join, ~2 h) after the beta's freeze hold. Waits on her yes.
+1. **Queue order (her 12-11):** Vietnam done (freeze 20261211-152850); next Europe's T-5548/T-5549 rebuilds
    (notes/T-5548-europe-plan.md: E1 survey targets + E-B border factors now, no cores; E2/E3 on 1 core; her yes; E4
    values landing after vn; E5 dry solves; 19 held queue jobs, ~63 h on 6 cores). Neon plan check running to
    notes/T-5548-europe-check.md. Orch 9's call: if E4 isn't in when vn ends, Bangladesh runs in the gap. Then Bangladesh t3033-bd-w2 (held with her
@@ -115,8 +122,8 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    (tooling) with an Opus review. She does rclone's one-time Google sign-in: give her the exact command when ready.
    She asked "we dont need to back up any code things cuz those are on github right?": orch 17 answered yes for
    committed code, but the run-written files kept uncommitted (list below) are not on GitHub, so they are in the backup.
-3. **Publish maybe this evening (her 09:15):** told orch 8 to use freeze 20261211-090028 (publishable). She accepts
-   Bangladesh's Feni Sadar hole (in no zone until t3033-bd-w2 ships). Later freezes carry TH/VN/BD rows.
+3. **v0.5 beta:** ships freeze 20261211-152850 (090028 rotated out); see the hold at the top. She accepts
+   Bangladesh's Feni Sadar hole (in no zone until t3033-bd-w2 ships).
 4. **Peru queued** (2785e199b): t4687-pe-plan, -retire, -build after t3033-bd-w2. Background: the replan retired 22, not 8: 8 from the gate, 10 from T-2714's census switch, 4 from
    changed district outlines; no code fault (notes/T-4687-replan-diag.md). 24 zones + Lima/Arequipa vs her 30.
    Zonediff pe1211 on 8800 /zonediff/ (proposals: artifacts/trainworld/scratch/orchestrator/zonediff-pe-1211.json).
