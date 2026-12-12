@@ -1,13 +1,5 @@
 [
   {
-    "id": "a-2026-12-12-12",
-    "title": "Italy commutes between areas 3x census",
-    "text": "T-6263: with no cut between areas, Italy sends about 3 times the 2011 census's commuters between its own areas, by the same factor at every distance, so no commute curve fixes it (real Italian commuting is much more local than Dutch). Keep Italy's cut between areas, give Italy its own factor, or ship with the overshoot?",
-    "since": "2026-12-12",
-    "by": "world data orch 14",
-    "role": "world"
-  },
-  {
     "id": "a-2026-12-12-26",
     "title": "ack: passing tracks get room for a turnback",
     "text": "Ack (work doesn't wait): to give the nine Korea lines and beta players' old saves their automatic crossovers back (T-6276), stations with passing tracks will run their four-track section about 21 m further past each platform end (today it stops 20 m past, too short for a turnback crossover, which needs about 41 m). Players will see passing tracks a little longer and slightly dearer, and a few stations spaced very close together may be refused passing tracks. Single-track loops are unchanged.",
@@ -38,13 +30,5 @@
     "since": "2026-12-12",
     "by": "trainworld orchestrator 10",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-12-80",
-    "title": "Long-trip refit values",
-    "text": "T-5960: the fit gives a city-pull strength of 0.74 (today about 0.6) and an open-border long-trip factor of 0.55 (today 0.5), anchored on Madrid - Barcelona and Milan - Rome. Madrid - Valencia (302 km, at the edge where the pull starts) can't be lifted by the pull and is reported unmet; the plan's literal rule would let it set the pull at 2.58 and multiply 500 km pairs 13-20x. Effect: domestic trips over 300 km +7-11% in Spain, France, Italy, Germany, +20% Australia; exempt countries unchanged. Take 0.74 and 0.55? Table: artifacts/trainworld/t5960/table.md",
-    "since": "2026-12-12",
-    "by": "world data orch 14",
-    "role": "world"
   }
 ]
