@@ -22924,7 +22924,7 @@
    "order": 250,
    "id": "guy",
    "name": "Guayaquil",
-   "status": "shipped",
+   "status": "parked",
    "region": "world",
    "countries": [
     "ECU"
@@ -22974,27 +22974,39 @@
       "8360857B87551033662534",
       "8360857B78942405683114"
      ]
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-023027",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:08:45",
+    "shipped": "2026-11-07T05:45:29",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 45.6,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 35.4,
-     "merge": 0.9,
-     "nocar": 1.6,
-     "everyday": 0.9
+     "build": 114.4,
+     "stations": 9.9,
+     "places": 5.8,
+     "routes": 55.3,
+     "merge": 1.4,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T02:33:42",
+    "built_sha": {
+     "json_sha256": "b7576be67b7401c6cbe42a6762f13e732ea49d10734363528309aaccb3cf079f",
+     "bin_sha256": "60f96afffa6abaee2a3f824fa8423acc26e218629d55491e87b800f2653dd6cc"
+    },
+    "built_on": "df46c6bfd6c37373",
+    "reason": "gate: drive_factor_median 2.0200555277086965",
     "gate": {
+     "fail": [
+      "drive_factor_median 2.0200555277086965"
+     ],
      "warn": [
-      "top_school_cell_pupils 5065.013671875"
+      "top_school_cell_pupils 5098.884765625"
      ]
     },
-    "gated": "2026-11-07T02:41:17",
-    "shipped": "2026-11-07T05:45:29"
+    "parked": "2026-12-12T15:13:33",
+    "ran_on": "3143834f420ff08e"
    }
   },
   {
@@ -23690,29 +23702,39 @@
       "8360857B83571898768339",
       "8360857B12215357040494"
      ]
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:08:24",
+    "shipped": "2026-12-12T15:57:40",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 45.0,
-     "stations": 1.3,
-     "places": 3.1,
-     "routes": 89.9,
-     "merge": 1.5,
-     "nocar": 2.1,
+     "build": 75.6,
+     "stations": 4.1,
+     "places": 4.8,
+     "routes": 77.7,
+     "merge": 1.6,
      "everyday": 1.4
     },
-    "built": "2026-11-07T02:04:53",
+    "built_sha": {
+     "json_sha256": "bc3e1c998b2993592c01548c9182b5eb5eacb6f792a8b39d31121d55db625a2d",
+     "bin_sha256": "3096a449403e50db8a94f39e61af2f837641c79617083894b46f18f595bb4f8f"
+    },
+    "built_on": "148c0abf6cb164c3",
+    "gated": "2026-12-12T15:13:20",
     "gate": {
      "warn": [
       "drive_factor_median 2.218596968679145",
-      "fleet_range 1"
+      "fleet_range 2"
      ]
     },
-    "parked": "2026-11-07T02:20:17",
-    "gated": "2026-11-07T02:41:18",
-    "shipped": "2026-11-07T05:45:30"
+    "gate_sha": {
+     "json_sha256": "a9cbd3abdb9f77098d6842b5fb7cb99e4289cbb4d0f0066db6bcc4d42ac4d663",
+     "bin_sha256": "30180912962883a8ea961280f53f927ba697f4aeadb79dc2a3566af3050af542"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines"
@@ -326726,28 +326748,39 @@
      "Arajuno",
      "Carlos Julio Arosemena Tola",
      "Santa Clara"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:08:20",
+    "shipped": "2026-12-12T15:57:41",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 50.2,
-     "stations": 1.0,
-     "places": 2.9,
-     "routes": 83.0,
-     "merge": 1.8,
-     "nocar": 2.3,
-     "everyday": 1.5
+     "build": 70.4,
+     "stations": 11.7,
+     "places": 5.6,
+     "routes": 70.1,
+     "merge": 1.4,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T02:04:50",
+    "built_sha": {
+     "json_sha256": "1ebec6258972ebfb6b69f987c68669afc3e8550c668e2fa308d5ead8f4b2ed41",
+     "bin_sha256": "96bc14a02f66b4bb90093be7fa4d502d746b4a527ef513acf451ff35fd2af870"
+    },
+    "built_on": "e6aec0506cdc161d",
+    "gated": "2026-12-12T15:13:20",
     "gate": {
      "warn": [
-      "area_km2 45403.72402980537",
-      "fleet_range 2"
+      "area_km2 45403.70992254152",
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-11-07T02:28:51",
-    "shipped": "2026-11-07T05:46:47"
+    "gate_sha": {
+     "json_sha256": "fc4fc28c0c8daa6d78eed7a74d84897bdeb26ab3814976c4cd53a4076d052a2d",
+     "bin_sha256": "b426d9350072fe5e083708b7402038170d7a632d74a9ebb957ccacbc4bec01cb"
+    }
    }
   },
   {
@@ -326820,25 +326853,38 @@
      "Jaramijo",
      "Puerto Lopez",
      "Olmedo"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:07:53",
+    "shipped": "2026-12-12T15:57:43",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 40.5,
-     "stations": 1.0,
-     "places": 2.3,
-     "routes": 49.8,
-     "merge": 1.9,
-     "nocar": 2.3,
-     "everyday": 1.5
+     "build": 63.7,
+     "stations": 4.2,
+     "places": 3.6,
+     "routes": 55.5,
+     "merge": 2.5,
+     "everyday": 2.3
     },
-    "built": "2026-11-07T02:04:06",
+    "built_sha": {
+     "json_sha256": "cbd9fc510930fec105c7cc62a6594af560802a094c28697d0b103eec707e65be",
+     "bin_sha256": "f780322f54650be8bd69676d1e28715dd97b6c247527d4049d2b04a374a436d5"
+    },
+    "built_on": "0c82f996f543c1be",
+    "gated": "2026-12-12T15:13:20",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-07T02:28:52",
-    "shipped": "2026-11-07T05:46:48"
+    "gate_sha": {
+     "json_sha256": "cf911850bde138a3774a463591ab9526df92d664e9280e917365fbf6b8835492",
+     "bin_sha256": "a49514af2e568a7dea3938af74c53681d1735313748665a67c09b1d87d0cfd7d"
+    }
    }
   },
   {
@@ -326915,25 +326961,38 @@
      "Caluma",
      "Echeandia",
      "Las Naves"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:08:02",
+    "shipped": "2026-12-12T15:57:45",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 53.5,
-     "stations": 0.9,
-     "places": 2.0,
-     "routes": 51.2,
-     "merge": 1.7,
-     "nocar": 2.3,
+     "build": 67.1,
+     "stations": 11.7,
+     "places": 4.4,
+     "routes": 55.2,
+     "merge": 2.0,
      "everyday": 1.5
     },
-    "built": "2026-11-07T02:07:03",
-    "gate": {
-     "warn": []
+    "built_sha": {
+     "json_sha256": "f0517a7c69400007ddfd0bd8a14e006499d819569375b09fc493b5431aae1c3d",
+     "bin_sha256": "82e227a8b663639160954fabcfa8fd994dca7862bccc886d9b9bf25243d17ca6"
     },
-    "gated": "2026-11-07T02:28:52",
-    "shipped": "2026-11-07T05:46:48"
+    "built_on": "2d7e4837c16a398c",
+    "gated": "2026-12-12T15:13:20",
+    "gate": {
+     "warn": [
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "e2beb898d23a14c83d1156f36502de7b78050676e9e65ce2032c9cb6316c0e25",
+     "bin_sha256": "b19b39d51b569199b8687610c02f943d7d51b6142e01319a026eea51f8c2e373"
+    }
    }
   },
   {
@@ -326992,29 +327051,39 @@
      "El Tambo",
      "Suscal",
      "San Fernando"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:07:50",
+    "shipped": "2026-12-12T15:57:46",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 41.1,
-     "stations": 1.0,
-     "places": 2.2,
-     "routes": 33.3,
-     "merge": 1.0,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 62.7,
+     "stations": 2.8,
+     "places": 4.2,
+     "routes": 53.8,
+     "merge": 2.3,
+     "everyday": 2.2
     },
-    "built": "2026-11-07T02:09:45",
+    "built_sha": {
+     "json_sha256": "d86a77d44265a5d7a875b5030ff95f5e9a90d1f8920e4f03710859ce9d013e58",
+     "bin_sha256": "4b4a9ae6c546a99b82edad2822785f5d6acacda8df307012375f5696a6e1c48c"
+    },
+    "built_on": "eeb23978956c93f2",
+    "gated": "2026-12-12T15:13:20",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10171456318620686",
       "drive_factor_median 2.2535347872132085",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:28:57",
-    "shipped": "2026-11-07T05:46:49"
+    "gate_sha": {
+     "json_sha256": "34e3b43bec8d99bd67d3bf3616cd90e676b423ecf34f68c3bcdc2f3d48defcd2",
+     "bin_sha256": "bccbed842d56b941b32a83a8b08ae11f4ee777012e5a2d593b48fd99b9b060d6"
+    }
    }
   },
   {
@@ -327083,28 +327152,39 @@
      "Mira",
      "San Pedro de Huaca",
      "Las Golondrinas"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:09:34",
+    "shipped": "2026-12-12T15:57:48",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 38.6,
-     "stations": 1.3,
-     "places": 2.4,
-     "routes": 31.6,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 50.3,
+     "stations": 2.9,
+     "places": 4.2,
+     "routes": 39.9,
+     "merge": 2.1,
+     "everyday": 1.9
     },
-    "built": "2026-11-07T02:10:35",
+    "built_sha": {
+     "json_sha256": "7a67489bfb3e032da388905f9c1aecce270e201beb855d2d80b8f8476c190efd",
+     "bin_sha256": "2ef155694ad4685f856078c476042a4f46c6b4e2aeca97d64ebde5f71dc278f3"
+    },
+    "built_on": "691c18e928dcf745",
+    "gated": "2026-12-12T15:13:20",
     "gate": {
      "warn": [
       "drive_factor_median 2.0200555277086965",
-      "fleet_range 1"
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-11-07T02:28:57",
-    "shipped": "2026-11-07T05:46:49"
+    "gate_sha": {
+     "json_sha256": "f0b5acf68116bcabd3d5ba4653d209b9403d6b594e1085a83b84d9aed73e1126",
+     "bin_sha256": "f3d2ecbdf7f58cc08518068c13b0ade0bb8c52bb8fed9b00b87a11e35f94ee52"
+    }
    }
   },
   {
@@ -327171,28 +327251,39 @@
      "Marcabeli",
      "Las Lajas",
      "Chilla"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:09:19",
+    "shipped": "2026-12-12T15:57:49",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 34.8,
-     "stations": 1.2,
-     "places": 2.5,
-     "routes": 21.3,
-     "merge": 1.2,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 48.7,
+     "stations": 4.1,
+     "places": 3.1,
+     "routes": 23.5,
+     "merge": 1.7,
+     "everyday": 2.8
     },
-    "built": "2026-11-07T02:05:44",
+    "built_sha": {
+     "json_sha256": "64760e066d356a33b2c9d88efcecbd45bdd0390cca159c2695a3319f2e07cffc",
+     "bin_sha256": "c08000edb040059e5c5270780968aa524f296e2c2ec844902bc7d757a27fb609"
+    },
+    "built_on": "eacebc10bd81f9f5",
+    "gated": "2026-12-12T15:13:20",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12007362510992628",
-      "drive_factor_median 2.117000016612675"
+      "drive_factor_median 2.0841789734955687",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:28:53",
-    "shipped": "2026-11-07T05:46:50"
+    "gate_sha": {
+     "json_sha256": "45bd4678931041185e43df053fa6ef553c873152f1442f982fb7d9759b77fb14",
+     "bin_sha256": "9cca391842620ca738431cd8a06d3c61c3a33f3772f5f34b9fa4e2f9c7db7d25"
+    }
    }
   },
   {
@@ -327245,30 +327336,40 @@
      "Eloy Alfaro",
      "Muisne",
      "Rioverde"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:09:57",
+    "shipped": "2026-12-12T15:57:50",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 40.5,
-     "stations": 1.2,
-     "places": 2.6,
-     "routes": 33.4,
-     "merge": 1.4,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 46.5,
+     "stations": 12.9,
+     "places": 3.7,
+     "routes": 45.6,
+     "merge": 2.2,
+     "everyday": 1.7
     },
-    "built": "2026-11-07T02:06:15",
+    "built_sha": {
+     "json_sha256": "6c5b59ade7f11c61bbc14508baaae3633bf837395e1d19f7dc3624fb5f21a7d9",
+     "bin_sha256": "e2be41d04d7590ab12804e44c5c3e4270156ae4cecd9b72b1e9792fd31e19d6f"
+    },
+    "built_on": "77ec93cb5f5b0be4",
+    "gated": "2026-12-12T15:13:20",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11690482681039523",
       "drive_factor_median 2.289022796332201",
-      "road_snap_median_m 306.2",
+      "road_snap_median_m 306.8",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:28:54",
-    "shipped": "2026-11-07T05:46:51"
+    "gate_sha": {
+     "json_sha256": "9a7955f5e62bc2bc4b2de27aa249498d01492730cfbcec23e5682261928bac33",
+     "bin_sha256": "bad16d644a14cf8d69e58a50f8ddc38483b777856528a4304af68ddcdb78d522"
+    }
    }
   },
   {
@@ -327357,28 +327458,39 @@
      "Olmedo",
      "Paquisha",
      "Quilanga"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:10:05",
+    "shipped": "2026-12-12T15:57:51",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 39.9,
-     "stations": 1.3,
-     "places": 2.9,
-     "routes": 28.6,
-     "merge": 1.7,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 49.4,
+     "stations": 4.6,
+     "places": 6.2,
+     "routes": 38.5,
+     "merge": 2.1,
+     "everyday": 1.7
     },
-    "built": "2026-11-07T02:06:13",
+    "built_sha": {
+     "json_sha256": "a777451ef7fbb75629a77f4bedace8edb968bfbbf3d99b9a490007f0cd8f4fd3",
+     "bin_sha256": "5cff50144714838046539af3ba969010532252deb26058e280fc1607d1492d26"
+    },
+    "built_on": "9c6d76954963ced5",
+    "gated": "2026-12-12T15:13:20",
     "gate": {
      "warn": [
       "drive_factor_median 2.4366520830322917",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:28:54",
-    "shipped": "2026-11-07T05:46:51"
+    "gate_sha": {
+     "json_sha256": "9f55772de1e3067de2842858f3c543f0a66fe841a5316efd03172cade276a2b9",
+     "bin_sha256": "7417bc3d17a3e0fb7519b77e03e5071099b4e1a7b589c9d36e2fd7ce00546ee2"
+    }
    }
   },
   {
@@ -327439,27 +327551,38 @@
      "Lomas de Sargentillo",
      "Palestina",
      "Isidro Ayora"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:10:21",
+    "shipped": "2026-12-12T15:57:53",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 38.3,
-     "stations": 1.5,
-     "places": 2.2,
-     "routes": 42.6,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 48.4,
+     "stations": 13.0,
+     "places": 5.3,
+     "routes": 45.5,
+     "merge": 1.5,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T02:07:16",
+    "built_sha": {
+     "json_sha256": "147e710f34b3d15d9bbe24794527535a25e8cf0da9c4db6be81771b4b401087c",
+     "bin_sha256": "0eaf580607d2867d034bfe4ed89a5b25989a9080e21ddb1bd3a4137d79ff7622"
+    },
+    "built_on": "1430202012bab661",
+    "gated": "2026-12-12T15:17:57",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:28:55",
-    "shipped": "2026-11-07T05:46:52"
+    "gate_sha": {
+     "json_sha256": "c1d0d953a4e067eb13875b40449146907f8a11d2b22c84f1122589577a98c058",
+     "bin_sha256": "0f3c719aaa73c79f10a8cca16ab71cb5484fd5b70c028cc701681c7e16ee81a9"
+    }
    }
   },
   {
@@ -327506,28 +327629,38 @@
      "La Concordia",
      "Puerto Quito",
      "Pedro Vicente Maldonado"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:10:08",
+    "shipped": "2026-12-12T15:57:54",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 29.2,
-     "stations": 1.5,
-     "places": 2.6,
-     "routes": 22.9,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 42.3,
+     "stations": 4.4,
+     "places": 4.2,
+     "routes": 26.1,
+     "merge": 1.5,
+     "everyday": 2.3
     },
-    "built": "2026-11-07T02:07:15",
+    "built_sha": {
+     "json_sha256": "f8413b925bd202262b67f9d54efe51f6c8762867ee5348a1e556aabdc0f57d19",
+     "bin_sha256": "611c9714d53a905776799cd9fd2107c1926ad875b29b25e49710ee8475d2856c"
+    },
+    "built_on": "2c80db766d610ac6",
+    "gated": "2026-12-12T15:17:57",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.15633235618199154",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:28:55",
-    "shipped": "2026-11-07T05:46:52"
+    "gate_sha": {
+     "json_sha256": "b1bc07ef02e810ce4c9fe568f17624be6cb16260be0b4c050bbed7d1741ea3a8",
+     "bin_sha256": "056cc87bfe9ad2b51633407f7aabecf8b7daebaa72e021bfee6bc40ab149ca46"
+    }
    }
   },
   {
@@ -327584,28 +327717,38 @@
      "Crnel. Marcelino Maridueña",
      "El Piedrero",
      "Gnral. Antonio Elizalde"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:10:46",
+    "shipped": "2026-12-12T15:57:55",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 27.2,
-     "stations": 1.4,
-     "places": 2.5,
-     "routes": 31.7,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.3
+     "build": 46.1,
+     "stations": 3.7,
+     "places": 2.3,
+     "routes": 27.2,
+     "merge": 1.4,
+     "everyday": 2.1
     },
-    "built": "2026-11-07T02:07:24",
+    "built_sha": {
+     "json_sha256": "05c94133a9a2a9bda7cf88d1e2e34eb46bd1a979a99a3801884b6b6f451ba113",
+     "bin_sha256": "118de85f1607d46eae38ae460b4b0cdf67891a5f04ed3184d18939d97d533262"
+    },
+    "built_on": "dd07f7a2d84b563e",
+    "gated": "2026-12-12T15:17:57",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.18241262166336228",
-      "top_school_cell_pupils 5968.5205078125"
+      "top_school_cell_pupils 5968.62890625"
      ]
     },
-    "gated": "2026-11-07T02:28:56",
-    "shipped": "2026-11-07T05:46:53"
+    "gate_sha": {
+     "json_sha256": "64acb8db637430bfa13992a9c102f77132fd74ce2e93d69dfee34991ec3bac5b",
+     "bin_sha256": "d99013ccf80be07187c0a87fa8e232fb71772b7879d579dc5feb44d8855b7200"
+    }
    }
   },
   {
@@ -327664,28 +327807,39 @@
      "Pallatanga",
      "Chambo",
      "Penipe"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:10:45",
+    "shipped": "2026-12-12T15:57:56",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 24.4,
-     "stations": 1.1,
-     "places": 2.0,
+     "build": 40.0,
+     "stations": 2.2,
+     "places": 2.7,
      "routes": 19.7,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 2.0
+     "merge": 1.4,
+     "everyday": 1.8
     },
-    "built": "2026-11-07T02:07:57",
+    "built_sha": {
+     "json_sha256": "b732b62fd3c0b711431aa24ba299da2196347beaebb881db92b7cdd495a141af",
+     "bin_sha256": "6cdd714315b8b5b01b9b01337a5da92351e79add149280878453b56d70f54019"
+    },
+    "built_on": "8a3e2fde49495f98",
+    "gated": "2026-12-12T15:17:57",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.13071427896681423",
-      "drive_factor_median 2.117000016612675"
+      "drive_factor_median 2.117000016612675",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:28:58",
-    "shipped": "2026-11-07T05:46:53"
+    "gate_sha": {
+     "json_sha256": "98f0acbb4a218e2821f505c6532ad6ed16f7a6dd39af3dc82061feae99d41ee7",
+     "bin_sha256": "60e6ace2bd8080276cdcac96ee133d3750a344d776ad3398bf50b5d47cbc4dcd"
+    }
    }
   },
   {
@@ -327746,25 +327900,36 @@
      "Cuyabeno",
      "Aguarico",
      "Sucumbios"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:13:13",
+    "shipped": "2026-12-12T15:57:58",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 53.0,
-     "stations": 1.4,
-     "places": 2.9,
-     "routes": 48.3,
-     "merge": 1.6,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 73.4,
+     "stations": 69.3,
+     "places": 5.0,
+     "routes": 42.6,
+     "merge": 1.8,
+     "everyday": 1.7
     },
-    "built": "2026-11-07T02:09:08",
+    "built_sha": {
+     "json_sha256": "064fda0b82f1aa30e314b519273849be07337b2700e1f12c94232ea35ab6ab2a",
+     "bin_sha256": "e250644a2f8570c0964ef165da89ea3c0039e112a2cbf5744ace9251b60e8ffd"
+    },
+    "built_on": "ef8e2528b388e744",
+    "gated": "2026-12-12T15:17:57",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-07T02:28:59",
-    "shipped": "2026-11-07T05:46:54"
+    "gate_sha": {
+     "json_sha256": "8d67d9f71b5afa475b7edaeaec4becb5c7ab7f121304a5005969f0bb4595dbfb",
+     "bin_sha256": "17d00877743117c14ddbb205da2d4ca224c19ed96c66ece818bf31992a917fc4"
+    }
    }
   },
   {
@@ -327851,28 +328016,39 @@
      "Oña",
      "El Pan",
      "Pablo Sexto"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:12:04",
+    "shipped": "2026-12-12T15:57:59",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 47.5,
-     "stations": 2.4,
-     "places": 5.2,
-     "routes": 53.7,
-     "merge": 1.4,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 52.3,
+     "stations": 7.8,
+     "places": 4.9,
+     "routes": 49.5,
+     "merge": 1.5,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T02:09:12",
+    "built_sha": {
+     "json_sha256": "94c685eca0e6394a0b685063253dd06ab557c61347ea76c7af5420b10a812772",
+     "bin_sha256": "fd09c4df2b9237b3f47363b21b2d7cef9c54256fd8809e44c7d988ac984b27a0"
+    },
+    "built_on": "2e16cc234b56fa27",
+    "gated": "2026-12-12T15:17:57",
     "gate": {
      "warn": [
       "drive_factor_median 2.117000016612675",
-      "fleet_range 2"
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-11-07T02:28:59",
-    "shipped": "2026-11-07T05:46:55"
+    "gate_sha": {
+     "json_sha256": "1679541cf5fd2502c40d1fec4c1ba18973fdd4c2d0d8880dca1bc8177e7381bd",
+     "bin_sha256": "9106ebe2fc2282b8ff9c14b3344b3bf02e0acd0577a48ca3306a1cc2de4c7642"
+    }
    }
   },
   {
@@ -327917,25 +328093,38 @@
      "Santa Elena",
      "La Libertad",
      "Salinas"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:11:43",
+    "shipped": "2026-12-12T15:58:00",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.8,
-     "stations": 1.3,
-     "places": 1.9,
-     "routes": 13.9,
-     "merge": 4.2,
-     "nocar": 2.3,
-     "everyday": 1.3
+     "build": 32.7,
+     "stations": 2.5,
+     "places": 3.4,
+     "routes": 13.1,
+     "merge": 1.7,
+     "everyday": 1.9
     },
-    "built": "2026-11-07T02:08:12",
+    "built_sha": {
+     "json_sha256": "cbc0cb14f4e4b9d24cde4145cb7a30c91dd50f49ad8dd5577376226293766aab",
+     "bin_sha256": "0bddbff83fe0f17dcebac40c935af7d72e73c13cb2514649ad9fc719834adad0"
+    },
+    "built_on": "fb9a80120b899a55",
+    "gated": "2026-12-12T15:17:57",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-07T02:29:00",
-    "shipped": "2026-11-07T05:46:55"
+    "gate_sha": {
+     "json_sha256": "d1c29940b51a1c69276a4cf226f363434b7a1b2ad367b27dfa4f57e811790b21",
+     "bin_sha256": "d78a7993632121bffbb53d7a76c0253074aaf04653f3473604369a15456406c8"
+    }
    }
   },
   {
@@ -327986,29 +328175,39 @@
      "Pichincha",
      "Flavio Alfaro",
      "Manga del Cura"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261212-142934",
+    "built": "2026-12-12T15:13:15",
+    "shipped": "2026-12-12T15:58:02",
+    "claim": "20261212-142934",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 69.4,
-     "stations": 1.1,
-     "places": 2.1,
-     "routes": 29.2,
-     "merge": 1.5,
-     "nocar": 1.7,
-     "everyday": 1.0
+     "build": 65.2,
+     "stations": 37.9,
+     "places": 3.7,
+     "routes": 34.1,
+     "merge": 1.7,
+     "everyday": 2.2
     },
-    "built": "2026-11-07T02:09:55",
+    "built_sha": {
+     "json_sha256": "6070da970722904771106f98ebb8dc3f78b9324c753128ec0dded4675433b582",
+     "bin_sha256": "f2504c69c13e3d54ae6aec74a42c045560232c949a63213b33bfe0af8faa04a2"
+    },
+    "built_on": "23cfb36c05a20686",
+    "gated": "2026-12-12T15:17:57",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11837545801958373",
       "drive_factor_median 2.0518667734879767",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:29:01",
-    "shipped": "2026-11-07T05:46:56"
+    "gate_sha": {
+     "json_sha256": "969551949db0bfbbaa95130f06c992a21366df9be53856510745fc048cd3d7fd",
+     "bin_sha256": "2bdb3f6f24833b599d89520843cd5c4a38b3abb65e2eb3e37b6bed98f488b032"
+    }
    }
   },
   {
