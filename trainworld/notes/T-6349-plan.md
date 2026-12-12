@@ -1,5 +1,14 @@
 # T-6349 plan: Construct builds a platform's track whole
 
+**Mid-build call (orchestrator 15, 12-12, her words, supersedes finding 5's Construct all part):** "if you enable a track
+piece under a platform thats diasbled, it should just enable the piece under the platform ... just cuz u enable a track
+piece doesn't mean you enable the platform on top of it. if you enable a platform u should enable the track under it tho."
+So: Disable track disables the station(s) on it and the rest of their platform's track (as finding 5). Enable track
+enables only that track. Enable a station enables the track under its platform. A disabled station is left out of
+Construct and its checks entirely (it isn't being built), so Construct all builds enabled track under a disabled
+platform with no refusal and no skip: `held_off` is dropped. Second rule row: "Disabling track also disables any station
+whose platform sits on it, and the rest of the track under that platform. Enabling a station enables the track under it."
+
 Written 12-12 against master 184c533a7. Paths are under `trainworld/sim/src/track/` unless they start otherwise. Read only;
 nothing was run. No save is coming (her 12-12: "figure it out from the code"), so the cause below is from the code.
 
