@@ -9,16 +9,11 @@ Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: 
 messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 21** (took over from 20 on 12-11 late evening; told of the freeze hold).
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
-## Hold: no new freezes until the v0.5 beta's `--verify` passes (orchestrator 16, 12-11 ~17:50)
-- The beta ships freeze **20261211-152850** (vn-drives). 20261211-174234 (made by mistake by a planner's
-  `freeze.py --help`) has the same 29,034 files, sizes and times; kept. Freezes keep the newest 3, so two new freezes
-  would rotate 152850 out and deploy.py would refuse the build.
-- Until the main orchestrator (now 20) says otherwise: don't start the rebuild runner, lift no job, run no world run,
-  join or `step freeze`. At 17:50 nothing in the queue was ready and the runner was not running.
-  Plan: notes/beta-release-plan.md. Later on 12-11 the beta was put on hold for a rethink of the load bar; the freeze
-  hold stays until the main orchestrator lifts it. 20 (12-11 20:03): the load-bar rethink landed (T-6202); the
-  beta now waits on T-6205, T-6206, T-6215, T-6200, then the release steps, still on 152850; 20 messages when
-  `--verify` passes.
+## The v0.5 beta's freeze is marked kept (T-6255, 12-11 23:40)
+- The beta ships freeze **20261211-152850** (vn-drives), marked kept (`freeze.py keep`, "v0.5 beta"): rotation
+  never removes it, so the freeze hold is over and the queue may freeze again (her 12-11 ~23:20 yes to the mark).
+  Clear it with `freeze.py keep 20261211-152850 --off` once the beta's `--verify` passes (21 or me; 21 told).
+  20261211-174234 is identical to it. Plan: notes/beta-release-plan.md.
 
 ## Paused for an account swap (her 12-11 ~14:15: "anything that doesnt need agent supevision they can keep going
 ## i guess. we're just swapping accounts. just make sure we can pick up again neatly ont he other side")
@@ -109,18 +104,16 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    "would be nice to have builds running" in the dead time; runner cmd
    artifacts/trainworld/scratch/orchestrator/rebuildq-run-oka-1211.cmd), then t6245-jp-join (Japan's 41, as jp-join).
    First try 23:07 was refused at once (Japan's packs are not plan rows: built by build_city.py, like jp-b5; the job
-   needs a `rows` list). Safe under the hold: only the join freezes, once; that rotates out only 152128 (KEEP 3), 152850 stays; 21 told. No second freeze until the beta's --verify passes. Look at it ~5 min and
-   at its end; check oka's header lists ROAH with ~28.7k outings. Changelog item at that rebuild's landing (Naha's trips appear). Background:
+   needs a `rows` list). Only the join freezes (152850 is marked kept now). The build
+   step passed 23:22: Naha 10,559,884 boardings (Wikidata 2024), pack share 0.97, 27,929 outings a day; Okinawa's
+   airports 34,722 a day (was 6,794). At the join's end: check it ended clean and froze. Changelog item at that rebuild's landing (Naha's trips appear). Background:
    `enrich_airports.airports_in` takes only airports whose OurAirports point the boundary covers. Naha (ROAH, ~21M
    passengers a year) is 18 m outside oka, so Okinawa's 6,794 outings a day are its nine island airports only. Six
    more under 1 km: Sint Maarten (sxm), Itanagar (lki), Sibu (sib), Barra (hih), Bokhtar (bkd), Gibraltar (cad,
    another territory). List: scratchpad airport_gap.py (rerun from notes if lost: every scheduled airport no boundary
    covers, within 10 km of one). Proposed fix: no zone covers it, nearest within ~1 km takes it; then rebuild those
    zones (oka with Japan's join, ~2 h) after the beta's freeze hold; the other five wait for their next rebuild.
-0b. **T-6255, "keep this freeze" mark (her 12-11 ~23:20 "yeah lets add 'keep this freeze' mark"):** plan
-   notes/T-6255-plan.md (bab36ecc5). Builder t6255 (Sonnet, tree t6255) started 23:20, brief in this session's
-   scratchpad (t6255-brief.md). After landing: `freeze.py keep 20261211-152850 "v0.5 beta"`, tell 21, then the queue
-   hold eases (any job may freeze; the beta's freeze stays until `keep --off` after its --verify).
+0b. **T-6255 done** (c42f90f8c, cca6c1860): `freeze.py keep <stamp> "<why>"` / `--off`; 152850 marked.
 1. **Queue order (her 12-11):** Vietnam done (freeze 20261211-152850); next Europe's T-5548/T-5549 rebuilds
    (notes/T-5548-europe-plan.md: E1 survey targets + E-B border factors now, no cores; E2/E3 on 1 core; her yes; E4
    values landing after vn; E5 dry solves; 19 held queue jobs, ~63 h on 6 cores). Neon plan check running to

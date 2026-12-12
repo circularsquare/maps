@@ -63,9 +63,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
-- T-6255 [P2] {L:world-tooling} Mark a freeze kept so releases don't hold rebuilds
-  - Context: A release builds on one freeze; newer freezes rotate it out, so the world queue stops from build to verify (v0.5 beta, 12-11). Plan: notes/T-6255-plan.md.
-  - Goal: Rebuilds keep running while a release is prepared, because its freeze is marked kept and never rotated out.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -751,9 +748,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Astra reviews diffs Opus or Neon review anyway, then 2-3 builds outside track, over a few days on her 20 dollar ChatGPT plan.
   - Goal: A short write-up for her: what Astra found or built, minutes, how far the allowance went; she places it in the model split.
   - Other: notes/T-6230.md
-- T-6254 [P2] {L:checks} The retry limit counts a task's runs, not its tree's (taking, 2026-12-11, agent t6254)
-  - Context: Her 12-11: a reasonable fix, now if quick. tasks.py launch refused T-6237 on tree t5900 because the tree's two finished T-6198 runs counted (run_history.py#history: by_tree counts every run on a tree since its last landing; t5900 never lands). Count a tree's run only when it was for one of the same tasks or had no task. About 20 min.
-  - Goal: A new task on a long-lived tree launches without --diagnosis; a rerun of the same task on any tree still needs one
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
