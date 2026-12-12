@@ -39,7 +39,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - jobs-places | Jobs, schools and hospitals | Where people work and study, by country: census job sources, industrial areas, campuses, hospitals.
 - census-totals | Census population | Putting each country's people on its own census totals instead of the satellite estimate.
 - region-redraws | Region redraws | Region shapes and names: split or odd regions, regions in pieces, empty units, coasts and islands.
-- borders | Trips across borders | How many people cross each border, twin towns and one-way flows.
+- borders | Trips across borders | Commuting between zones with no cut (one commute reach per country), how many people cross each border, and one-way flows.
 - new-countries | More countries | Countries not built yet: Myanmar, Laos and Timor-Leste are what is left of Southeast Asia.
 - world-rebuild | Next world rebuild | Fixes that wait for the next rebuild of every pack, gathered so they all ride along.
 - islands | Islands and ferries in trips | Trips between islands and across water: who drives, who flies, which ferries carry cars.

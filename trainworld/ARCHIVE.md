@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-765 [P3] {L:jobs-places} Work at home in archetype D packs (2026-12-12): closed without code: Folded into T-6307 (her 12-12: the work-from-home share everywhere it is published, capped at 20%).
+- T-1193 [P3] {L:borders} Rerun the 42 stale seamless solves (2026-12-12): closed without code: Moot under the no-cut plan (her 12-07, 12-12): no country is re-solved with a cut any more, and each line goes to 1 when its country switches. Drop the t1193-* queue jobs.
+- T-6278 [P2] {L:timetables} Daily lines size their fleet on the trips trains run (2026-12-12): daily fleet has one owner (Service::daily_fleet); exact daily lines size on each departure's slot trip. Close check (Neon): done.
 - T-6250 [P1] {L:releases} Panning a big save runs as fast as on live (2026-12-12): Tokyo stand-in wide pan at z10.5, Auto cores, same session: beta96ab 49.7 fps vs live v0472 46.3 fps (107%); guard update 798 ms vs 1149 ms live. Single run: city pan 45.5 vs 57.7 and street pan 41.7 vs 60.0, noted for the release run.
 - T-6210 [P3] {L:loading} Measure what the first network derive spends its time on (2026-12-12): day-324 fill 4.9 of 5.3 s; 36 searches found no cycle (2.9 s), 53 changed the saved path (1.8 s), 12 kept (0.15 s); the speedup is T-6282. Rest: T-6282. Close check (Claude Opus): done.
 - T-6277 [P2] {L:board} Workers run their own scratch script under the core hold (2026-12-12): bench_forms accepts a worker's own scratch script; two Neon permission reviews: land. Close check (Neon): done.

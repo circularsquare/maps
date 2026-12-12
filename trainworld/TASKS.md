@@ -87,10 +87,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The park check now fails a build only when 2.0 or more of the park draw is off the cells (T-1738), so retry lel and scd. Solola (scd, 0.56M, 6 of 31 parks off every cell) is dark beside Chimaltenango, with Lago de Atitlan's unit (31,196, T-3660). Les Iles-de-la-Madeleine has 12,000 people.
   - Goal: Both zones built with parks on cells (or the check let through for parks at the water's edge), or Madeleine left as dead space; Solola, at 0.56M, not left dark.
   - Other: notes/T-1239.md
-- T-1193 [P3] {L:borders} {after:the rebuild queue} Rerun the 42 stale seamless solves
-  - Context: 42 pairs whose line runs through one city were never solved at their seamless factor: India 18, Indonesia 8, Bangladesh 6, others. Queued after the India, Indonesia, Bangladesh and Philippines joins: a recheck (t1193-stale), a dry run, then two solves, held until their lists are cut to the pairs still stale. Uzbekistan's 2 ride with t4647-uz.
-  - Goal: More commuters across those lines (Jakarta-Karawang, Dhaka-Savar, Johannesburg-Ekurhuleni at 1); stale_seams.py prints no STALE line.
-  - Other: notes/T-1193.md
 - T-3659 [P3] {L:solve-speed} {after:her OK, the sync} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
@@ -698,7 +694,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Every line of an old save runs after loading at its 0.4 trains per hour, on the community saves we hold
   - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
 - T-6300 [P1] {L:track-rework} A line still runs when its automatic crossover fails
-  - Context: Her 12-12 yes (Fable change 3, a must goal): a new line with no room for a crossover runs with the honest delay instead of stopping, and its message names the fix: 'Trains turn back here without a crossover' with a button that builds one (today: 'delay from single track'). Shares the turnback rule with T-6299. Plan first.
+  - Context: Her 12-12 yes (Fable change 3, a must goal): a new line with no room for a crossover runs with no added delay (rule D6) instead of stopping, and its message names the fix: 'Trains turn back here without a crossover' with a button that builds one (today: 'delay from single track'). Shares the turnback rule with T-6299. Plan first.
   - Goal: No line stops running only because the game couldn't fit a crossover, and its message offers to build one
   - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
 - T-6301 [P1] {L:track-rework} Direction arrows and crossover marks show only when needed
@@ -715,10 +711,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-6278 [P2] {L:timetables} Daily lines size their fleet on the trips trains run (taking, 2026-12-12, agent t6278)
-  - Context: T-6088's cousin A (her 12-12: 'parallel cases ... we should do those too'): exact daily lines take their fleet from the Medium slot's trip in three copies (money.rs:617, schedule.rs:553, load.rs:679), so busy-hour trips can draw more trains than she bought. One owner for it. About 35 min.
-  - Goal: An exact daily line never draws more trains than it bought
-  - Other: notes/T-6088-cousins.md
 - T-6279 [P2] {L:timetables} Late timed trains on count lines keep their next departure
   - Context: T-6088's cousin B: on a count line, a timed train whose passing waits run past its turnaround misses its next departure (timing.rs floor checks only the average). Count the cases on NYC and Tallinn first. About 45 min.
   - Goal: A count line runs every departure its timetable shows, with its set number of trains
@@ -857,44 +849,40 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: UNESCO has no tertiary share for places like Prizren, so its universities stand unscaled by OSM area: Prizren (piz) has 933 students for 0.9M people.
   - Goal: Prizren's students at a national statistics figure or a neighbour's share.
   - Other: notes/someday.md
-- T-765 [P3] {L:jobs-places} {after:Europe rebuild} Work at home in archetype D packs
-  - Context: Work at home is 0 in every tier 0 row whose country module sets no share: most countries (archetype D). Eurostat LFS has EU and EFTA shares (Germany 0.10, France 0.12), ONS 0.27 for Wales, Scotland and Northern Ireland. You, 11-30: yes, cut commuters by the published share.
-  - Goal: Commuters in those countries cut by their published work-from-home share; a per-country constant, your call.
-  - Other: notes/someday.md
 - T-932 [P3] {L:borders} {after:Europe rebuild} Held neighbours left off solve margins
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
-- T-5548 [P1] {L:borders} Fit trips at each distance to national travel surveys
-  - Context: fix B and no cut are in the sources; left: the Japan rebuild (jp-test: Tokyo with Izu and the Bonins; then the other 40 packs re-solved and joined), then Europe and China
-  - Goal: Game trips per person in each distance band within about 20% of each surveyed country's travel survey, with no zone-line cut.
-  - Other: notes/T-4053.md; Europe: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
-- T-5549 [P1] {L:borders} {after:T-5548} Re-solve Europe, Japan and China border trips
-  - Context: Split from T-4053 (her 12-06): the combined re-solve with T-5547 counts and T-5548 factors, then the check against published counts.
+- T-5548 [P1] {L:borders} Each country switched to no cut; old cut tools removed
+  - Context: Japan has no cut since 12-10. Europe is T-6263, reaches T-6293, Italy T-6294, the fit board T-6292. Left: every other country, the US with its state lines, switched at its re-solve once looked at; then the continuous-city list, the near-line fade and the seams step deleted. Detail: notes/T-5548-europe-plan.md section 8.
+  - Goal: No commuter cut between any country's own zones, each country's no-cut figures looked at on the fit board before it ships
+  - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md; notes/T-4053.md
+- T-5549 [P1] {L:borders} {after:T-6263} Cross-border commuters checked against published counts
+  - Context: Split from T-4053 (her 12-06). Japan was re-solved 12-10. Europe's check runs after Europe's no-cut re-solve (T-6263): Luxembourg and the Swiss cantons from net_commuting.json, and the open-border pairs T-6174 fitted. China's Hong Kong and Macau rows after China's re-solve. Method: notes/T-5548-europe-plan.md section 4.
   - Goal: Those crossings within 25% of published counts.
-  - Other: notes/T-4053.md; Europe: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
+  - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md; notes/T-4053.md
 - T-6047 [P2] {L:borders} A place's trips abroad take away its own directed trips
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
-- T-6263 [P1] {L:borders} Europe's commute curve waits on her yes, then rebuilds (taking, 2026-12-12, agent t5548nc)
-  - Context: E2 and E3 done (notes/T-5548.md section L): one curve, pow 1.0, 16 km, no flat end, puts the five surveyed countries within about 20% in most bands. Waits on her yes, her call on Italy (3x the census's commuters between areas at every distance), and whether unsurveyed countries take it. Then E4 adds Europe to flat_near_km and rebuilds.
-  - Goal: Europe's trips by distance within about 20% of each national travel survey
-  - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md section 3, steps 3-4)
+- T-6263 [P1] {L:borders} Europe's no-cut figures, her yes, then Europe re-solved (taking, 2026-12-12, agent t5548nc)
+  - Context: E2 and E3 done (notes/T-5548.md L): reach 16 km (pow 1.0, no flat end) puts the five surveyed countries within about 20% in most bands. Running: the no-cut solves her yes rests on. Then the settings change (Europe's countries switched, their reaches, 0.07 open borders) and the re-solve, Switzerland and Luxembourg first.
+  - Goal: Europe ships with no cut, each surveyed country's fit-board numbers within 40% of its survey
+  - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md
 - T-6292 [P1] {L:borders} Commute fit board, built after her look at the mockup
-  - Context: Design done (notes/T-6292-plan.md; mockup http://localhost:8800/twfit/): three numbers per country (trips a person a day, share of trips over 10 km, commuters to another zone per 100 people) against income, dense areas, cars. Left: her yes on the numbers and the gate rule, then the build: fit.json, the measuring script, census targets into pipeline/, the gate before a freeze.
-  - Goal: A page on 8800 she reads at a glance, kept current by one measuring script, and a rebuild that misses held for her
-- T-6293 [P1] {L:borders} More countries' commute distances to test one worldwide curve
-  - Context: Her 12-12: one commute curve worldwide if it holds. Japan fits pow 1.0 at 10 km, Europe pow 1.0 at 16 km. Add survey or census figures by distance for the US (sparse), India (developing, census 2011 workers by distance to work) and one more developing country, then measure the game against them.
-  - Goal: Enough countries measured to say whether one curve fits everywhere, or which simple rule sets its length
-- T-6294 [P1] {L:borders} Italy's commutes, her calls on the two proposed fixes
-  - Context: Diagnosis done (notes/T-6294.md): 3.15x = 1.27x too many commuters (game sends every job holder) x 1.6x too long a reach x 1.55x a real province-line effect in the census. A fixed-workplace commuter count and Italy's census reach (pow 1.0 at 9 km) bring it to about 1.6x. Waits on her calls.
-  - Goal: Italy's commuters between zones near its census with no cut, and Audimob's bands within 40%
+  - Context: Design done (notes/T-6292-plan.md; mockup http://localhost:8800/twfit/): three numbers per country (trips a person a day, share of trips over 10 km, commuters to another zone per 100 people) against income, dense areas, cars. Left: her yes on the numbers and when it holds a job (a-2026-12-12-30, -31), then the build: fit.json, the measuring script, census targets into pipeline/, the gate.
+  - Goal: A page on 8800 she reads at a glance, kept current by one measuring script, and a re-solve that misses her 40% bar held for her
+- T-6293 [P1] {L:borders} More countries' commute reach, and the default for the rest
+  - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
+  - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
+- T-6294 [P1] {L:borders} Italy's 9 km reach measured in Europe's no-cut solve
+  - Context: Diagnosis done (notes/T-6294.md): 3.15x = 1.27x too many commuters x 1.6x too long a reach x 1.55x a real province-line effect. Her 12-12: reach 9 km; no line factor. Work from home (T-6307) is only 2.7% in Italy, so it ends near 1.9x, not 1.6x (asked her).
+  - Goal: Italy at 9 km and no cut: commuters between zones near 1.9x its census, Audimob's bands within 40%
 - T-6298 [P1] {L:borders} No-cut documents made one consistent set, duplicates removed (taking, 2026-12-12, agent t6298)
   - Context: Her 12-12: make the documents on removing the cut uniform and consistent and remove duplicates, methodically; tell her every non-obvious call. Source of truth: notes/no-cut-plan.md and DECISIONS.md's 12-12 entries.
   - Goal: One plain plan she can trust, every other document agreeing with it or archived
   - Other: Plan: notes/T-6298-plan.md
-- T-6307 [P1] {L:borders} Work-from-home share filled in wherever a figure is published (taking, 2026-12-12, agent t6307r)
+- T-6307 [P1] {L:borders} Work-from-home share filled in wherever a figure is published (taking, 2026-12-12, agent t6307)
   - Context: Her 12-12: put the work-from-home share everywhere it is published, capped at 20%. The game already takes it off commuters (France 0.12, Germany 0.10, India, Toronto); most countries are 0 because nobody filled it in. Italy's census gap (T-6294) is partly this.
   - Goal: Every country with a published figure commutes on it, so commuter counts compare like for like with censuses
 Also T-1344's Paris and London items if those metros are rebuilt.
@@ -937,7 +925,7 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
   - Goal: atf and mei rebuilt and shipped, with no split row left in Saudi Arabia.
   - Other: split from T-3033 (her 12-10); plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
 - T-6052 [P2] {L:region-redraws} {after:T-5548} China's split rows rebuilt with its unit rebuilds
-  - Context: Split from T-3033. Jinghai County (852k) moves from Wuqing to Tianjin; Akto and Peyziwat go from ksg and yrk to pey. Held to fold into one rebuild per China unit after T-5548's values commit.
+  - Context: Split from T-3033. Jinghai County (852k) moves from Wuqing to Tianjin; Akto and Peyziwat go from ksg and yrk to pey. Held until China switches to no cut (no region is rebuilt with a cut, her 12-12), then folded into one rebuild per China unit.
   - Goal: wuq, tia, ksg, yrk and pey shipped in China's unit rebuilds, no split left.
   - Other: split from T-3033 (her 12-10); plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
 - T-6053 [P2] {L:region-redraws} Kota Banjar moves to Tasikmalaya's zone
