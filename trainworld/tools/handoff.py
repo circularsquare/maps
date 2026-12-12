@@ -118,8 +118,15 @@ def agent_runs(now_t):
     return sorted(rows, key=lambda kr: kr[1]["t"])
 
 
+AUDITS = (
+    ("claude_audit.py", "Claude review"),
+    ("gemini_audit.py", "Gemini review"),
+    ("codex_audit.py", "Astra review"),
+)
+
+
 def worker_lines(rows, procs, now_t, cap=8):
-    """One line per agent run with its runner pid and launcher twin, then claude_audit / gemini_audit, which keep no
+    """One line per agent run with its runner pid and launcher twin, then audit scripts (AUDITS), which keep no
     state file, from the process list."""
     out = []
     for kind, r in rows[:cap]:
@@ -134,7 +141,7 @@ def worker_lines(rows, procs, now_t, cap=8):
     if procs is None:
         out.append("  audits: unknown (no process list; a sandboxed shell can't read it)")
     else:
-        for script in ("claude_audit.py", "gemini_audit.py"):
+        for script, _ in AUDITS:
             groups = {}
             for p in procs:
                 pid, _, cmd = p.partition(" ")

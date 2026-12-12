@@ -317,15 +317,11 @@ def _landing_items(root, alive_fn, procs, raw_agents, tasks_by_id):
 
 
 def _review_items(procs, raw_agents, tasks_by_id):
-    """Stage 3 (Under review): read live claude_audit.py, gemini_audit.py, close_check.py from the process list."""
+    """Stage 3 (Under review): read live close_check.py and handoff.AUDITS from the process list."""
     if not procs:
         return []
     out = []
-    for script, label in (
-        ("close_check.py", "close check"),
-        ("claude_audit.py", "Claude review"),
-        ("gemini_audit.py", "Gemini review"),
-    ):
+    for script, label in (("close_check.py", "close check"), *handoff.AUDITS):
         groups = {}
         for p in procs:
             pid, _, cmd = p.partition(" ")

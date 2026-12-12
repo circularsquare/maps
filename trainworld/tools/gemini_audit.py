@@ -31,15 +31,32 @@ MAPS = HERE.parent.parent
 LOGS = MAPS / "artifacts" / "trainworld" / "gemini" / "logs"
 AGENT = "trainworld-reader"
 TOOLS = ["view_file", "run_command", "command_status"]
+SIMPLICITY = (
+    "Simplicity first (Anita 12-07): before listing gaps, ask whether this is the simplest model that would work. "
+    "If a gap, repair step, backstop or extra stage exists only because something is derived (from geometry, ids or "
+    "order) and fixed up after edits, where storing it once or a simpler model would make the problem disappear, say "
+    "so and end with 'VERDICT: FAIL - redo simpler: <the simpler model>' instead of proposing a patch. If you are "
+    "unsure whether the complexity is necessary, say 'on the edge' and why."
+)
 BODY = """You are a careful reviewer reading Anita's maps repository for the trainworld orchestrator. You read files
 with your file tool and search with git grep, git ls-files and Get-ChildItem, one command per call (no pipes or
 chaining; any other command is refused and ends your turn). You change nothing. Answer from the code, with file paths
 and line numbers, and say when you are unsure.
-Simplicity first (Anita 12-07): before listing gaps, ask whether this is the simplest model that would work. If a gap, repair step, backstop or extra stage exists only because something is derived (from geometry, ids or order) and fixed up after edits, where storing it once or a simpler model would make the problem disappear, say so and end with 'VERDICT: FAIL - redo simpler: <the simpler model>' instead of proposing a patch. If you are unsure whether the complexity is necessary, say 'on the edge' and why."""
+""" + SIMPLICITY
 BLIND_AGENT = "trainworld-blind"
 BLIND_BODY = """You are a careful reviewer answering strictly from the prompt text provided to you. You have no file or
 shell tools and must not attempt to read files or run commands. Say when something in the provided text is unclear."""
 MARK = "END OF ANSWER"
+
+
+def ask_to_close(prompt):
+    return f"{prompt}\n\nWhen your answer is complete, end it with the line {MARK}."
+
+
+def closed_answer(text):
+    if not text or MARK not in text:
+        return None
+    return agy_session.reply_text({"response": text}, MARK)
 
 
 def minutes(s):
@@ -70,7 +87,7 @@ def main():
         prompt = f"{brief_text}\n\n{prompt}".strip() if prompt else brief_text
     if not prompt:
         ap.error("provide a prompt or --brief <file>")
-    prompt += f"\n\nWhen your answer is complete, end it with the line {MARK}."
+    prompt = ask_to_close(prompt)
 
     if a.no_tools:
         agent = BLIND_AGENT
@@ -94,12 +111,13 @@ def main():
     finally:
         sess.close()
     sys.stderr.write("conversation %s, %d turns, log %s\n" % (sess.conversation, sess.turns, log))
-    if res is None or MARK not in (res.get("response") or ""):
+    answer = closed_answer((res or {}).get("response") or "")
+    if answer is None:
         why = sess.ended or "no closing line after %d nudges" % nudges
         sys.stderr.write("Gemini gave no complete answer (%s). Last words: %s\n"
                          % (why, (agy_session.reply_text(res, MARK) if res else sess.partial)[-800:]))
         sys.exit(1)
-    text = agy_session.reply_text(res, MARK) + "\n"
+    text = answer + "\n"
     if a.json:
         print(json.dumps(res, ensure_ascii=False))
     elif a.out:

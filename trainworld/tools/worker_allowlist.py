@@ -71,7 +71,7 @@ BENCH_DENY = r'(.*[ "])?node .*(edit|perf)_bench\.mjs.*( --(baseline|published|s
 # the benchmarks and the save converter write the shared ledgers, baselines and saves.
 REFUSED_SCRIPTS = ("tasks.py", "handoff.py", "reports.py", "asks.py", "tell.py", "agent_tokens.py",
                    "run_history.py", "gemini_agent.py", "gemini_audit.py", "claude_agent.py", "claude_audit.py",
-                   "claude_play.py", "chain.py", "rebuildq.py", "inbox.py", "watch.py", "scratch_sweep.py", "deploy.py", "r2_purge.py",
+                   "codex_audit.py", "claude_play.py", "chain.py", "rebuildq.py", "inbox.py", "watch.py", "scratch_sweep.py", "deploy.py", "r2_purge.py",
                    "restart_serve.py", "serve.py", "brief.py", "verdict.py", "packzip.py", "keep_assets.py",
                    "snap_wasm.py", "setbuilt.py", "restore.py", "export.py", "builder.py",
                    *BENCHES, "fps_bench.mjs", "convert_legacy_saves.mjs")
