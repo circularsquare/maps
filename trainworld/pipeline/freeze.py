@@ -3,6 +3,8 @@
     python -I pipeline/freeze.py [--label L] [--force] [--root DIR]   freeze the data now
     python -I pipeline/freeze.py list [--root DIR]                    the freezes, newest first, what each carries,
                                                                       publishable or why not
+    python -I pipeline/freeze.py keep <stamp> "<why>" | --off [--root DIR]
+                                                                      mark a freeze kept (rotation skips it) or clear it
     python -I pipeline/freeze.py check [stamp] [--root DIR]           every frozen file still as frozen
     python -I pipeline/freeze.py build [stamp] [--tree DIR] [--out DIR] [--root DIR]
                                                                       the tree's app built on the freeze
@@ -20,7 +22,7 @@ would show a writer that did. Links need the volume data/packs is on (NTFS: no s
 
 The runner freezes at the end of every run whose join ended clean, holding the packs lock
 (`--locked`), then syncs master's game json from the freeze's copies (run_commit.py sync, T-5896), so master matches the newest freeze. By hand, a freeze takes the packs and registry locks, waits for gates under way and
-refuses while a run is live, unless --force. The newest KEEP freezes stay, and the newest publishable one. A registered zone
+refuses while a run is live, unless --force. The newest KEEP freezes stay, and the newest publishable one, and any marked kept. A registered zone
 missing a file stops the freeze (it would not be a good state). So does a registry lacking a zone ever shipped
 (T-5705, `classify`) whose successor chain (zone-successors.json) ends neither at a registered zone or an entry of
 none (resolved) nor at a plan row being rebuilt (pending): such a zone is lost. A pending zone is carried: the freeze
@@ -466,10 +468,30 @@ def carry(part, pending, states, fs, man):
 
 
 def rotated(fs):
-    """The freezes (newest first) to remove: all but the newest KEEP and the newest publishable one, so carrying
-    freezes never leave nothing to publish (T-5705 S3)."""
+    """The freezes (newest first) to remove: all but the newest KEEP, the newest publishable one (so carrying freezes
+    never leave nothing to publish, T-5705 S3) and any marked kept: a release builds on one freeze and deploy refuses
+    it once gone (T-6255)."""
     publishable = next((p for p in fs if not publishable_at(p)), None)
-    return [p for p in fs[KEEP:] if p != publishable]
+    return [p for p in fs[KEEP:] if p != publishable and not read_manifest(p).get("kept")]
+
+
+def read_manifest(path):
+    return json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+
+
+def keep(root, stamp, why):
+    """Mark the freeze `stamp` kept for `why` (rotation skips it), or clear the mark when `why` is None. The mark is
+    stored in the freeze's own manifest so it goes with the freeze; manifest.json is not in its own `files`."""
+    if why is not None and not why.strip():
+        sys.exit("keep needs a why: freeze.py keep <stamp> \"<why>\"")
+    p = pick(root, stamp)
+    man = read_manifest(p)
+    if why is None:
+        man.pop("kept", None)
+    else:
+        man["kept"] = {"why": why.strip(), "since": datetime.datetime.now().isoformat(timespec="seconds")}
+    shared_lock.write_atomic(p / "manifest.json", json.dumps(man, indent=1))
+    return man.get("kept")
 
 
 def carried_line(man):
@@ -601,7 +623,13 @@ def main(argv):
             man, why, bad = json.loads((p / "manifest.json").read_text(encoding="utf-8")), publishable_at(p), check(p)
             print(f"{p.name}  {man['label'] or '-':24} {man['zones']} zones, {len(man['files'])} files, "
                   f"{carried_line(man) + ', ' if man.get('carried') else ''}"
-                  f"{'not publishable: ' + '; '.join(why[:3]) if why else 'publishable'}{'  ' + str(len(bad)) + ' changed' if bad else ''}")
+                  f"{'not publishable: ' + '; '.join(why[:3]) if why else 'publishable'}{'  ' + str(len(bad)) + ' changed' if bad else ''}"
+                  f"{'  kept: ' + man['kept']['why'] if man.get('kept') else ''}")
+    elif cmd == "keep":
+        if len(pos) < 2 or not ("--off" in argv or len(pos) == 3):
+            sys.exit('freeze.py keep <stamp> "<why>"   or   freeze.py keep <stamp> --off')
+        kept = keep(root, pos[1], None if "--off" in argv else pos[2])
+        print(f"{pos[1]}: " + (f"kept ({kept['why']})" if kept else "no longer kept"))
     elif cmd == "shipped":
         base = baseline(root)
         got = classify({c["id"] for c in shared_lock.read_json(root / "app/src/game/registry.json")["cities"]}, root, base)

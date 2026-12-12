@@ -405,7 +405,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Freeze** (T-928, T-5897): a join with no market failure and no other run live ends with
   `pipeline/freeze.py`, which hard-links every file a production build copies from data/packs (the routed drives' table
   included, T-2054) and copies every `freeze.GAME` file into
-  `data/frozen/<stamp>/` (seconds, no space; the newest three kept, and the newest publishable one, so freezes carrying zones never leave
+  `data/frozen/<stamp>/` (seconds, no space; the newest three kept, and the newest publishable one, and any marked kept (`freeze.py keep`, a release's), so freezes carrying zones never leave
   nothing to publish), checks that the frozen game json fits its own packs and `market-drives.bin`
   (`pack_integrity.check`, recording `pack_fit` in `manifest.json` and refusing mismatches unless `--force`), then syncs
   master's game json from that freeze (`run_commit.sync`). A publish during a later
