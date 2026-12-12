@@ -99,7 +99,7 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
 
 ## Next
 0. **T-6245 done** (Okinawa with Naha airport): Japan's join ended clean 00:41, freeze 20261212-003948; oka 34,722
-   airport outings a day (Naha 27,929; was 6,794). Left: one changelog item AFTER the v0.5 beta's publish (23 was
+   airport outings a day (Naha 27,929; was 6,794). Changelog item c556 added 12-12 after the beta went live (23 cleared 152850's keep). Was: one changelog item AFTER the v0.5 beta's publish (23 was
    deploying 12-12 ~00:40 from next.json; the beta ships 152850, without Naha): `changelog.py add "Naha airport's
    passengers now travel to and from it in Okinawa" --area <demand area> --task T-6245`.
 0b. **T-6255 done** (c42f90f8c, cca6c1860): `freeze.py keep <stamp> "<why>"` / `--off`; 152850 marked.
