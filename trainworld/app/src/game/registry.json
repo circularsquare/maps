@@ -117962,136 +117962,6 @@
       "localTrips": 3618633.0
     },
     {
-      "id": "ccl",
-      "name": "Chiclayo",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.842,
-        "lat": -6.7714
-      },
-      "center": [
-        -79.842,
-        -6.7714
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -80.646,
-        -7.656,
-        -79.102,
-        -5.462
-      ],
-      "place": 6819,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 4100794.0
-    },
-    {
-      "id": "tru",
-      "name": "Trujillo",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.0047,
-        "lat": -8.0777
-      },
-      "center": [
-        -79.0047,
-        -8.0777
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.488,
-        -8.406,
-        -78.23,
-        -7.37
-      ],
-      "place": 6820,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 3753737.0
-    },
-    {
-      "id": "hau",
-      "name": "Huanuco",
-      "kind": "zone",
-      "origin": {
-        "lon": -76.2437,
-        "lat": -9.9305
-      },
-      "center": [
-        -76.2437,
-        -9.9305
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -77.337,
-        -11.174,
-        -74.506,
-        -8.295
-      ],
-      "place": 6821,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 2762674.0
-    },
-    {
-      "id": "stp",
-      "name": "Satipo",
-      "kind": "zone",
-      "origin": {
-        "lon": -74.5296,
-        "lat": -11.3227
-      },
-      "center": [
-        -74.63726,
-        -11.25384
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -76.538,
-        -12.406,
-        -73.336,
-        -9.427
-      ],
-      "place": 6822,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 2061138.0
-    },
-    {
-      "id": "csc",
-      "name": "Cusco",
-      "kind": "zone",
-      "origin": {
-        "lon": -71.9664,
-        "lat": -13.5263
-      },
-      "center": [
-        -71.9664,
-        -13.5263
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -72.792,
-        -14.297,
-        -70.326,
-        -12.488
-      ],
-      "place": 6823,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 2372658.0
-    },
-    {
       "id": "ica",
       "name": "Ica",
       "kind": "zone",
@@ -118116,58 +117986,6 @@
       "country": "PE",
       "realm": "peru",
       "localTrips": 2283039.0
-    },
-    {
-      "id": "cja",
-      "name": "Cajamarca",
-      "kind": "zone",
-      "origin": {
-        "lon": -78.5194,
-        "lat": -7.1607
-      },
-      "center": [
-        -78.5194,
-        -7.1607
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.388,
-        -7.782,
-        -77.723,
-        -6.37
-      ],
-      "place": 6825,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 2098437.0
-    },
-    {
-      "id": "jex",
-      "name": "Jaen",
-      "kind": "zone",
-      "origin": {
-        "lon": -78.8107,
-        "lat": -5.7014
-      },
-      "center": [
-        -78.8107,
-        -5.7014
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -79.477,
-        -6.892,
-        -78.259,
-        -4.605
-      ],
-      "place": 6826,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1939046.0
     },
     {
       "id": "raw",
@@ -118872,110 +118690,6 @@
       "localTrips": 1547532.0
     },
     {
-      "id": "piu",
-      "name": "Piura",
-      "kind": "zone",
-      "origin": {
-        "lon": -80.63,
-        "lat": -5.191
-      },
-      "center": [
-        -80.63,
-        -5.191
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -81.347,
-        -6.391,
-        -79.99,
-        -4.067
-      ],
-      "place": 6858,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 3260237.0
-    },
-    {
-      "id": "sbp",
-      "name": "San Roman",
-      "kind": "zone",
-      "origin": {
-        "lon": -70.1368,
-        "lat": -15.4916
-      },
-      "center": [
-        -70.1368,
-        -15.4916
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -72.448,
-        -16.053,
-        -68.632,
-        -11.015
-      ],
-      "place": 6859,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 2795317.0
-    },
-    {
-      "id": "hac",
-      "name": "Huancayo",
-      "kind": "zone",
-      "origin": {
-        "lon": -75.1994,
-        "lat": -12.0646
-      },
-      "center": [
-        -75.1994,
-        -12.0646
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -76.81,
-        -13.343,
-        -74.324,
-        -11.24
-      ],
-      "place": 6860,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 3037740.0
-    },
-    {
-      "id": "sbq",
-      "name": "San Martin",
-      "kind": "zone",
-      "origin": {
-        "lon": -76.3576,
-        "lat": -6.4876
-      },
-      "center": [
-        -76.3576,
-        -6.4876
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -77.784,
-        -8.815,
-        -74.481,
-        -5.847
-      ],
-      "place": 6861,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1579831.0
-    },
-    {
       "id": "hax",
       "name": "Huaura",
       "kind": "zone",
@@ -119000,110 +118714,6 @@
       "country": "PE",
       "realm": "peru",
       "localTrips": 1574418.0
-    },
-    {
-      "id": "sbs",
-      "name": "Sullana",
-      "kind": "zone",
-      "origin": {
-        "lon": -80.6771,
-        "lat": -4.8913
-      },
-      "center": [
-        -80.6771,
-        -4.8913
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -81.063,
-        -5.312,
-        -80.108,
-        -3.379
-      ],
-      "place": 6865,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1503247.0
-    },
-    {
-      "id": "pbd",
-      "name": "Puno",
-      "kind": "zone",
-      "origin": {
-        "lon": -70.0243,
-        "lat": -15.8281
-      },
-      "center": [
-        -70.0243,
-        -15.8281
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -70.582,
-        -17.314,
-        -68.776,
-        -15.46
-      ],
-      "place": 6867,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1407229.0
-    },
-    {
-      "id": "sbt",
-      "name": "Santa",
-      "kind": "zone",
-      "origin": {
-        "lon": -78.5889,
-        "lat": -9.0687
-      },
-      "center": [
-        -78.5889,
-        -9.0687
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -78.677,
-        -9.813,
-        -77.538,
-        -8.031
-      ],
-      "place": 6868,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1389923.0
-    },
-    {
-      "id": "viu",
-      "name": "Viru",
-      "kind": "zone",
-      "origin": {
-        "lon": -78.6805,
-        "lat": -8.5406
-      },
-      "center": [
-        -78.75221,
-        -8.41429
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -78.954,
-        -8.989,
-        -76.882,
-        -6.923
-      ],
-      "place": 6869,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1162551.0
     },
     {
       "id": "mtj",
@@ -119701,32 +119311,6 @@
       "localTrips": 971640.0
     },
     {
-      "id": "moy",
-      "name": "Moyobamba",
-      "kind": "zone",
-      "origin": {
-        "lon": -76.9775,
-        "lat": -6.0336
-      },
-      "center": [
-        -76.9775,
-        -6.0336
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -77.845,
-        -6.432,
-        -75.367,
-        -2.494
-      ],
-      "place": 6905,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1264089.0
-    },
-    {
       "id": "tcn",
       "name": "Tacna",
       "kind": "zone",
@@ -119751,32 +119335,6 @@
       "country": "PE",
       "realm": "peru",
       "localTrips": 1501804.0
-    },
-    {
-      "id": "cyl",
-      "name": "Caylloma",
-      "kind": "zone",
-      "origin": {
-        "lon": -72.1879,
-        "lat": -16.3619
-      },
-      "center": [
-        -72.1879,
-        -16.3619
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -75.092,
-        -16.63,
-        -70.77,
-        -13.708
-      ],
-      "place": 6907,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1183529.0
     },
     {
       "id": "cro",
@@ -119805,58 +119363,6 @@
       "localTrips": 1187667.0
     },
     {
-      "id": "hal",
-      "name": "Huancavelica",
-      "kind": "zone",
-      "origin": {
-        "lon": -74.9832,
-        "lat": -12.7828
-      },
-      "center": [
-        -74.9832,
-        -12.7828
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -75.829,
-        -14.148,
-        -74.251,
-        -12.341
-      ],
-      "place": 6909,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 969861.0
-    },
-    {
-      "id": "utc",
-      "name": "Utcubamba",
-      "kind": "zone",
-      "origin": {
-        "lon": -78.4452,
-        "lat": -5.7581
-      },
-      "center": [
-        -78.4452,
-        -5.7581
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -78.731,
-        -7.005,
-        -77.114,
-        -2.967
-      ],
-      "place": 6910,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 925798.0
-    },
-    {
       "id": "anh",
       "name": "Andahuaylas",
       "kind": "zone",
@@ -119881,32 +119387,6 @@
       "country": "PE",
       "realm": "peru",
       "localTrips": 986806.0
-    },
-    {
-      "id": "mpo",
-      "name": "Morropon",
-      "kind": "zone",
-      "origin": {
-        "lon": -80.1623,
-        "lat": -5.0938
-      },
-      "center": [
-        -80.1623,
-        -5.0938
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -80.384,
-        -5.959,
-        -79.191,
-        -4.267
-      ],
-      "place": 6912,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1017069.0
     },
     {
       "id": "mse",
@@ -121670,32 +121150,6 @@
       "localTrips": 1493547.0
     },
     {
-      "id": "huz",
-      "name": "Huaraz",
-      "kind": "zone",
-      "origin": {
-        "lon": -77.5272,
-        "lat": -9.5401
-      },
-      "center": [
-        -77.5272,
-        -9.5401
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -78.264,
-        -10.806,
-        -76.707,
-        -8.218
-      ],
-      "place": 7022,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 1535827.0
-    },
-    {
       "id": "hma",
       "name": "Huamanga",
       "kind": "zone",
@@ -121720,32 +121174,6 @@
       "country": "PE",
       "realm": "peru",
       "localTrips": 1262115.0
-    },
-    {
-      "id": "lco",
-      "name": "La Convencion",
-      "kind": "zone",
-      "origin": {
-        "lon": -72.6989,
-        "lat": -12.8727
-      },
-      "center": [
-        -72.6989,
-        -12.8727
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -74.6,
-        -13.495,
-        -71.927,
-        -11.165
-      ],
-      "place": 7024,
-      "country": "PE",
-      "realm": "peru",
-      "localTrips": 906595.0
     },
     {
       "id": "nnh",
