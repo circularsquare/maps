@@ -470,8 +470,8 @@ impl TrackWorld {
                 }
             }
         };
-        for (k, &n) in suspects.iter().enumerate() {
-            crate::progress::step_of("passing tracks one at a time", k, suspects.len());
+        for &n in &suspects {
+            crate::progress::step("passing tracks one at a time");
             laid += usize::from(self.lay_one_passing(n, &ran));
         }
         for (l, r) in rates {
@@ -490,7 +490,7 @@ impl TrackWorld {
     pub(crate) fn passing_batch(&mut self, stations: &[u32]) -> (Vec<Op>, Vec<(u32, Vec<u32>)>) {
         let (mut ops, mut took, mut invs) = (vec![], vec![], vec![]);
         for (k, &n) in stations.iter().enumerate() {
-            crate::progress::step_of("passing tracks", k, stations.len());
+            crate::progress::step_of("passing tracks", crate::progress::Unit::Stations, k, stations.len());
             let lines = rail_lines_at(&self.net, n);
             let Ok((o, fresh)) = self.passing_ops(n, true) else { continue };
             match self.apply_and_derive(Op::Batch(o.clone())) {

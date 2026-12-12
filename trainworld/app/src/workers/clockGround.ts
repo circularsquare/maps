@@ -639,9 +639,11 @@ let loadZones = new Set<string>();
 let askedAtLoad = new Set<string>();
 
 /** T-4072: the load's step, for a report on a load that never ends */
-const loadStep = (step: string) => send({ kind: "loadStep", step });
-/** T-6179: the track model's own steps inside its one long `load` call (sim/src/progress.rs) */
-(globalThis as { twLoadStep?: (step: string) => void }).twLoadStep = loadStep;
+const loadStep = (step: string, unit = "", done = 0, of = 0) =>
+  send({ kind: "loadStep", step, ...(of > 0 ? { count: { unit: unit as "stations" | "lines", done, of } } : {}) });
+/** T-6179: the track model's own steps inside its one long `load` call (sim/src/progress.rs); T-6244: a counted one says
+ * its unit and count */
+(globalThis as { twLoadStep?: typeof loadStep }).twLoadStep = loadStep;
 
 /** T-4072, T-5641: a load waits for a ground download at most loadMaskWaitMs (a slow line's download goes on, and is
  * installed when it lands); true when it came in time */

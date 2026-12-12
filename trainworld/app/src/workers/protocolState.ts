@@ -952,4 +952,4 @@ export type FromClock =
   /** T-2710: the worker's script has loaded, its first message */
   | { kind: "booted" }
   /** T-4072: the game load's step in the worker (a wait, by name), for a report on a load that never ends */
-  | { kind: "loadStep"; step: string };
+  | { kind: "loadStep"; step: string; count?: { unit: "stations" | "lines"; done: number; of: number } };

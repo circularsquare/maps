@@ -1783,7 +1783,11 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   [T-1194]: "Loading" (the game itself, until its network reaches demand), "Loading city data" (the
   packs downloading and opening in every worker) and "Calculating trips" (the solve to the zone in
   view's final), naming no cities and counting nothing (the packs open in one batch per worker, so
-  no count could move). The percentage is only the bar's hover ("42% loaded"). The card has no
+  no count could move). **Opening a v0.4 save** shows "Converting save from v0.4" in place of "Loading" while the track
+  model converts it [T-6244]: the bar follows the sim's counted steps (`progress::step_of`, one per unit: "N/M
+  stations", then "N/M lines" under the bar), each count its own bar from empty, and the time left is the pace so
+  far (none before the first unit is done, and it may go up when the lines start). The network's arrival ends it; the
+  normal card then starts from an empty bar. A save with nothing to convert never shows it. The percentage is only the bar's hover ("42% loaded"). The card has no
   Cancel (T-1236: a reload does the same). While loading the game and city data it takes no input
   but the bar's hover (a press elsewhere pans the map beneath). Once the map and network are in and
   only trips are left to calculate (`STAGE_TEXT.demand`), a drag moves the card anywhere inside

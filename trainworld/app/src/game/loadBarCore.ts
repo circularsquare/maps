@@ -5,7 +5,7 @@
 // plus left, never back. Until the work itself measures the time left (a solve's passes, an edit's bounded units) it is a
 // guess and the bar stops at half (T-4264, `barPlace`).
 
-export type Stage = "game" | "data" | "demand";
+export type Stage = "game" | "convert" | "data" | "demand";
 
 /** the time left of a stretch expected to take `whole` ms, `gone` ms into it: never under a fifth of the time gone, so a
  * stretch running over its figure still shows some time */

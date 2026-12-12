@@ -13,7 +13,7 @@ import { t, tList } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { computed, effect, signal } from "@preact/signals";
 import { isMemoryFailure } from "./loadText";
-import { leftText } from "./loadBar";
+import { leftText, type BarPlace } from "./loadBar";
 import { clock } from "./clock";
 import { cityById, type CityId } from "./cities";
 import { webgl2State } from "../map/webgl2";
@@ -30,6 +30,37 @@ export interface LoadProgress {
   startup: boolean;
   /** T-1479: the time still expected, ms, counting down; null while there is no estimate */
   leftMs?: number | null;
+  /** T-6244: the converting card's count under the bar (an old save's conversion, `converting`) */
+  count?: { unit: ConvertUnit; done: number; of: number };
+}
+
+/** T-6244: a counted load step is a stretch of converting an old save (sim/src/progress.rs `step_of`), and only conversion
+ * code posts one. The page keeps the last such post of the load in hand: its stretch is (unit, of), its bar starts empty
+ * with each new stretch. While the game's network has not reached the demand pool the card shows it
+ * (workers/demandProgress.ts `jobProgress`); the network's arrival ends it (`endConverting`) and the normal card starts fresh. */
+export type ConvertUnit = "stations" | "lines";
+export interface Converting extends BarPlace {
+  seq: number;
+  unit: ConvertUnit;
+  done: number;
+  of: number;
+  /** when the stretch began (performance.now()) */
+  since: number;
+  /** when the network arrived, 0 while converting */
+  endedAt: number;
+}
+let converting: Converting | null = null;
+export function noteConverting(c: { unit: ConvertUnit; done: number; of: number }) {
+  const seq = wait.seq, k = converting;
+  if (k && k.seq === seq && !k.endedAt && k.unit === c.unit && k.of === c.of) k.done = Math.max(k.done, c.done);
+  else converting = { ...c, seq, since: performance.now(), best: 0, endedAt: 0 };
+}
+/** the conversion of the load in hand, while its network has not arrived */
+export const convertingNow = () => (converting && converting.seq === wait.seq && !converting.endedAt ? converting : null);
+/** when this load's conversion ended, 0 if it had none */
+export const convertedAt = () => (converting && converting.seq === wait.seq ? converting.endedAt : 0);
+export function endConverting() {
+  if (converting && !converting.endedAt) converting.endedAt = performance.now();
 }
 
 /** What the demand pool is loading now; null when nothing is. */
@@ -130,6 +161,7 @@ export function startGameWait(key: string, choice?: { slot?: string; newGame?: b
   if (choice?.slot) noteLoadSlot(choice.slot);
   if (choice?.game?.start) noteLoad("picked", { city: choice.game.start });
   wait ={ seq: wait.seq, since: performance.now(), key };
+  converting = null;
   cardDismissed.value = false;
   gameReady.value = false;
   viewFigures.value = false;
@@ -170,6 +202,7 @@ export function loadComplete() {
   // T-742: the last game's hold ending after the next game loaded, before the demand client took
   // the next one's hold, ran the clock on the last game's demand (no fares) until the next final
   if (holdArmed) return;
+  endConverting();
   if (clock?.held.peek() && lastCardLoad && !cardEnding.peek()) endCardFull(lastCardLoad);
   lastCardLoad = null;
   cardDismissed.value = false;
@@ -427,6 +460,7 @@ export function loadFailed(why: string, retried = false, updated = false) {
   if (!retried && mark && onLoadFail?.(why, isMemoryFailure(why))) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
   console.error("load failed:", why); // i18n-ignore
   loadFailure.value = why;
+  endConverting();
   loadProgress.value = null;
   cardDismissed.value = false;
   holdArmed = false;

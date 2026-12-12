@@ -606,7 +606,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   watchdog (ui/LoadingScreen.tsx, `markAlive` in game/loading.ts) stops a card quiet for 3 minutes,
   10 with a bar; while a demand worker is inside a period (it says nothing until the period ends), 4 times the
   longest period timed on the page, or 30 minutes before one of this solve's has ended [T-4343]. The track model's
-  `load` posts its steps (sim/src/progress.rs) as `loadStep`, which counts as alive and names the step [T-6179].
+  `load` posts its steps (sim/src/progress.rs) as `loadStep` (a counted one, an old save's conversion, also carries its unit for the converting card, T-6244), which counts as alive and names the step [T-6179].
   `checks/every-pack-opens.mjs --broken` serves a broken city pack and market pack.
   `game/loading.ts`; timings in notes/T-172.md, frame times in notes/T-180.md.
 - **Freeze diagnostics** [T-3385]: `?diagnostics=1` opts this browser into a local recorder, kept on

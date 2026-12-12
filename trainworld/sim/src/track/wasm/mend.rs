@@ -105,7 +105,7 @@ impl TrackApi {
             .copied()
             .enumerate()
             .filter(|&(k, l)| {
-                crate::progress::step_of("mending old lines", k, lines.len());
+                crate::progress::step_of("mending old lines", crate::progress::Unit::Lines, k, lines.len());
                 let mid = if link_broken.contains(&l) { MidRun::UntilClosed } else { MidRun::Never };
                 self.mend_one(l, &mut ok, mid)
             })

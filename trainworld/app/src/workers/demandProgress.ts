@@ -5,8 +5,8 @@
 
 import { activeCity, type CityId } from "../game/cities";
 import { cityDemandViews, demandUpdating } from "../game/demand";
-import { choosing, noteLoad, gameLoadArmed, gameWait, loadProgress, solveLeft, startup, zoneLoads, zoneSteps, type ZoneStep } from "../game/loading";
-import { lastWait, leftOf, loadPace, passesLeft, rememberPace, rememberWait, STAGE_TEXT, type Stage, tickWait, type Wait } from "../game/loadBar";
+import { choosing, convertingNow, noteLoad, gameLoadArmed, gameWait, loadProgress, solveLeft, startup, zoneLoads, zoneSteps, type ZoneStep } from "../game/loading";
+import { barPlace, lastWait, leftOf, loadPace, passesLeft, rememberPace, rememberWait, STAGE_TEXT, type Stage, tickWait, type Wait } from "../game/loadBar";
 import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, lateRateOf, unitsLeft, OPEN_CITY_MS, OPEN_MARKET_MS, SOLVE_MS, SOLVE_FIT_WORKERS, solveModelMs, GUESS_BYTES, marketItem, isMarket, marketZone, stopCount } from "./demandLoadModel";
 import { LOAD_SERIAL, solveRate, waitOn } from "./demandClientCores";
 import type { DemandClient } from "./demandClient";
@@ -252,6 +252,15 @@ export class DemandProgress {
     // (its stops are the last game's, which say nothing of the record's); none, no figure. Then the packs left, and the
     // solve by its passes once the first is in (the cluster solved ahead's when it ends the card, T-402), else by the
     // model (T-347: to the round the card goes at), from its sending once sent
+    // T-6244: an old save's conversion has its own bar, from the sim's counted steps, and no time before its first unit
+    const conv = netIn ? null : convertingNow();
+    if (conv) {
+      const gone = now - conv.since;
+      const leftMs = conv.done > 0 ? leftOf(gone * conv.of / conv.done, gone) : null;
+      const count = { unit: conv.unit, done: conv.done, of: conv.of };
+      loadProgress.value = { cities: job.cities.filter((id) => !isMarket(id)), fraction: barPlace(conv, conv.done / conv.of, true), step: STAGE_TEXT.convert, startup: job.startup, leftMs, count };
+      return;
+    }
     let left: number | null = null, measured = false;
     if (!netIn) {
       const rec = job.wait !== null ? lastWait(gameWait().key) : null;

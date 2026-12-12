@@ -150,7 +150,7 @@ function LoadingCard() {
         <BunnyTrain />
         <p class="big">{step}</p>
         <LoadBar fraction={fraction} step={step} />
-        <p class="load-left small muted num"><span>{Math.floor(fraction * 100)}%</span>{left != null && <span>{leftText(left)}</span>}</p>
+        <p class="load-left small muted num"><span>{load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${Math.floor(fraction * 100)}%`}</span>{left != null && <span>{leftText(left)}</span>}</p>
         {BETA_BUILD && <p class="small muted load-version">{t("beta.version")}</p>}
       </div>
     </div>

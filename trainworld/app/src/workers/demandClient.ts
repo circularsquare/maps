@@ -63,6 +63,8 @@ import {
   viewFiguresIn,
   gameWait,
   loadComplete,
+  convertedAt,
+  endConverting,
   loadFailed,
   loadProgress,
   lastStep,
@@ -423,7 +425,7 @@ export class DemandClient {
   newJob(atStartup: boolean): LoadJob {
     const now = performance.now(), w = gameWait();
     const held = !!this.hold || gameLoadArmed();
-    return { items: [], cities: [], startup: atStartup, best: 0, since: held && w.since > 0 ? Math.min(w.since, now) : now, wait: held ? w.seq : null };
+    return { items: [], cities: [], startup: atStartup, best: 0, since: held && w.since > 0 ? Math.min(Math.max(w.since, convertedAt()), now) : now, wait: held ? w.seq : null };
   }
 
   /**
@@ -586,6 +588,7 @@ export class DemandClient {
     if (this.pauseHolds(snap, key)) return;
     // the first network after a whole-game load is the one the clock waits for (T-149)
     const gameLoad = takeGameLoadHold();
+    if (gameLoad) endConverting();
     if (gameLoad) { this.hold = {}; this.packs.oldGameSwept = false; }
     if (gameLoad) memoryResolve.value = false; // (T-3868: a whole game's load is no solve again)
     if (gameLoad && this.packs.ahead) this.packs.ahead.arrived = true;
@@ -646,7 +649,8 @@ export class DemandClient {
     // the last one's bar is up starts the bar over (T-884: not the pick's own wait, which goes on)
     const job = this.bars.job;
     if (gameLoad && job) {
-      const same = job.wait === gameWait().seq;
+      // (a conversion's own bar ended with the network: the normal card starts fresh, `newJob`)
+      const same = job.wait === gameWait().seq && !convertedAt();
       this.bars.job = { ...this.newJob(startup.peek() === "loading"), ...(same ? { best: job.best, anchor: job.anchor, since: job.since } : {}) };
     }
     this.send(svc, performance.now());
