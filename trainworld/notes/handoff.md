@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session aa8a4638-36bf-4af2-82b6-36ec4ac00432, name trainworld orchestrator 10, account 1, since 2026-12-12 10:05
-Updated: 2026-12-12 11:37
+Orchestrator: session 54c8a57c-8a86-4d4c-a70f-9a89ff557db6, name trainworld orchestrator 11, account 1, since 2026-12-12 11:56
+Updated: 2026-12-12 11:56
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
 **Her direction (12-12, DECISIONS.md Track):** five must goals before any new track feature; the beta stays a beta until its exit conditions hold (docs/orchestrator.md Scope): T-6299 old saves load with every line running, T-6300 the alert for those lines, T-6301 marks only when needed, T-6295 phone track tools, T-6283 loop keeps clicked order + Sort stops; plus speed within 20% of 0.4.7. Her 12-12 settings: about 3 track tasks at once (TARGET 5 / UPNEXT 3 in tasks.py); Astra builds all code, Opus reviews code and screenshots, Neon reviews text (docs/orchestrator.md "Current settings").
@@ -33,7 +33,9 @@ Updated: 2026-12-12 11:37
 
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900). 8800 = 02bfc4648 (behind master; rebuild when something she should test lands).
 
-**Standbys:** B local_6030e730 only. Start a new A on the next turn she begins (`next_orchestrator.py trainworld --standby`).
+**Standbys:** B local_6030e730 only (A became orchestrator 11). Start a new A on the next turn she begins (`next_orchestrator.py trainworld --standby`).
+
+**Her a-26 question (12-12 16:58Z, board):** why longer passing tracks are needed for crossovers; answered in chat by orchestrator 11, ack still open.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

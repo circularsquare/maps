@@ -1,5 +1,13 @@
 # T-6279 plan: every timed train on a line without end waits makes its next departure
 
+**Mid-build call (12-12, orchestrator 11, from the Opus Code-written review artifacts/trainworld/claude-reviews/t6279.md):**
+the PLAN CHANGE is accepted. `counted_locals_make_their_next_departure` keeps its late-trips assertion and replaces
+"0 missing departures" with `drops(w) <= drops(w2)`, `w2` a clone with line `l`'s versions taken off
+(`timing::take`). The fix must not make drops worse; it need not explain drops its versions never caused. Before
+reporting, print where the 11 dropped departures fall (relative to `lat.stretch_starts(d)`, with `round_trip[lev]`,
+`spare`, `line_tph[l][lev]`) and classify them as the review's section 1 says; report the class, don't fix it here (a
+rate needing more than 13 trains is its own task). The save test reads the save's own day, not day 1 (review section 3).
+
 Written 12-12 against master 6b5affd51 (T-6088 plans 4 and 5 landed), read only; nothing was run. Sim paths are under
 `trainworld/sim/src/track/`. Source: notes/T-6088-cousins.md, cousin B. The shared invariant of the four cousin
 landings and their order are in notes/T-6278-plan.md. T-6280's "check first" step is folded into step 1 here.
