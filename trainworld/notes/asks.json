@@ -8,22 +8,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-12-30",
-    "title": "Fit board: three numbers right",
-    "text": "T-6292 mockup at http://localhost:8800/twfit/: are these the right three numbers per country (trips a person a day; share of trips over 10 km; commuters to another zone per 100 people), with trips over 100 km added once trips abroad are counted apart?",
-    "since": "2026-12-12",
-    "by": "world data orch 14",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-12-31",
-    "title": "Fit board: when it holds a rebuild",
-    "text": "T-6292: before a region rebuild ships, should the board hold it only when one of its numbers newly misses the real figure by more than 20% (or moves 0.1 further from it), or should every rebuild wait for her look at the board?",
-    "since": "2026-12-12",
-    "by": "world data orch 14",
-    "role": "world"
-  },
-  {
     "id": "a-2026-12-12-76",
     "title": "ack: old saves' lines turn back without a crossover (T-6299, T-6300)",
     "text": "The built design for her 12-12 yes (a-2026-12-12-27): where no crossover fits at a line's end, the line runs and its trains turn at the last stop as in v0.4; the line panel shows a grey row naming the station with a Build crossover button; an old save shows one notice listing those lines. Plans: notes/T-6299-plan.md, notes/T-6300-plan.md.",
