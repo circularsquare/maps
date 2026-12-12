@@ -128,8 +128,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6260 [P2] {L:loading} NYC's load calculates trips as fast as v0.4.7.2
   - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
   - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
-- T-6269 [P2] {L:loading} NYC and Tokyo maps load as fast as on v0.4.7.2 (taking, 2026-12-12, agent bench6269c)
-  - Context: Release bench 12-12, 2 runs each (compare-2026-12-120641.json): first map NYC 6.8/7.3 s on v0.4.7.2 against 16.5/13.9 s on the beta; Tokyo 8.5/7.6 against 21.2/19.0 s. Steady across runs, so real. Master ranged 10.5-19 s (NYC) since 12-04 (notes/T-6192-bench-read.md). Find what the first map waits on now. bench6269b 12-12: an old save's one-time conversion is most of it (accepted); a re-saved game still waits about 2 s longer in loaded-to-state (NYC 7.0 vs 4.7 s). Probe first (notes/T-6269-plan.md).
+- T-6269 [P2] {L:loading} NYC and Tokyo maps load as fast as on v0.4.7.2
+  - Context: Plan and build the first-build fix of the corridors and slots passes (then rows' sRest and sSamples), per notes/T-6269.md
   - Goal: A re-saved NYC and Tokyo game shows its first map within 20% of v0.4.7.2's time
 - T-6282 [P2] {L:loading} A cycle search that can't close gives up sooner (taking, 2026-12-12, agent t6282)
   - Context: T-6210's probe (notes/T-6210.md, day-324): the first load's return fill is 93% of its step, and 96% of the fill goes to searches whose result is thrown away: 36 find no cycle (2.9 s), 53 find one that changes the saved path (1.8 s). Fail fast with the same routes and mended lines. Plan first.
