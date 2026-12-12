@@ -1,5 +1,17 @@
 # T-6186 plan: two singles between the same tracks are one double
 
+## Mid-build call (orchestrator 20, 12-11)
+Replaces the new track's ramp in "What stays put" and "Changes" (Smooth `taper_lens(1, ..)` alone), which pinches
+beside a Linear-ramped 2+ track P and when the picks are not side by side (notes/T-6186-design2.md):
+- **The new track's ramps are its neighbour's (the kept track beside it) records copied under the new key, plus one
+  `TrackEase::from_m(new_key, r, [0, len], taper_lens(1, r, len), Shape::Smooth)` for the remainder r**, where at each of
+  P's ends r = the new track's `d` (picked laid offset minus its own offset) minus the neighbour's own ramp value there
+  (`track_laid_at` minus `track_own`, read before the edit). None when r is 0 at both ends; side-by-side picks give 0.
+- No fallback to the refusal or flat crossing. `matched_ease` goes. The stop rule on pinching stays.
+- Also accepted from the code review (artifacts/trainworld/claude-reviews/t6186.md): `widen_piece` shared with Add a
+  track, `resolve_plain_ends`, the call after `route_op_ramped`, and `route_added_slot` in draw.rs (finding 6: the
+  ghost's direction arrow is the new track's only, in stroke order). `has_parallel_single` stays removed.
+
 Written against master 491a62ee5, read only, nothing run. Revised after Neon's check (notes/T-6186-check.md): all
 five findings were right against the code and are folded in below, each marked "finding N". Paths are under `trainworld/sim/src/track/` unless they start
 with `docs/`. Her shapes: A, two corner-free singles from a double's end node D to a quad's end node Q (the second refused

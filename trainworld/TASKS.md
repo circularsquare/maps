@@ -664,7 +664,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 8800 Tallinn: a quad station on a quad near a single crossing at grade is refused with 'No room to spread out tracks here.' until far from the crossing, though the ramp would just cross it. Her words: a crossing track should not block it at all, unless it would intersect the station box.
   - Goal: A station can sit as close to a crossing track as its own box allows; the spreading tracks cross it flat
 - T-6207 [P1] {L:track-rework} {after:T-6205} A lit platform's number comes from the sim
-  - Context: Second half of the general fix for numberless stops (her 12-11). After T-6205 the sim has one list of stops, but the app still pairs each number to a lit circle with its own rule, so an unrouted line's Auto stop with no side, or a ring's start, can still show a circle with no number. About 60-80 min.
+  - Context: Second half of the general fix for numberless stops (her 12-11). After T-6205 the sim has one list of stops, but the app still pairs each number to a lit circle with its own rule, so an unrouted line's Auto stop with no side, or a ring's start, can still show a circle with no number. Seen by T-6205 on her Helsinki day-113 save, line 45, station 863 (pin_with_twin blanks the departing copy while without_leave_copies lights the closing one). About 60-80 min.
   - Goal: No lit platform on an exact line is ever drawn without its number
   - Other: notes/T-6205-plan.md
 - T-6211 [P2] {L:track-rework} Two lines drawn 2.77 m apart at an Asahikawa node
