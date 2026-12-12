@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6210 [P3] {L:loading} Measure what the first network derive spends its time on (2026-12-12): day-324 fill 4.9 of 5.3 s; 36 searches found no cycle (2.9 s), 53 changed the saved path (1.8 s), 12 kept (0.15 s); the speedup is T-6282. Rest: T-6282. Close check (Claude Opus): done.
+- T-6277 [P2] {L:board} Workers run their own scratch script under the core hold (2026-12-12): bench_forms accepts a worker's own scratch script; two Neon permission reviews: land. Close check (Neon): done.
+- T-6274 [P2] {L:track-rework} A cycle search state costs one lookup and no allocation (2026-12-12): closed without code: Built and reviewed, but no gain on Korea (mend 92.5 -> 91.6 s, passing edit slower; routes identical): the per-state bookkeeping it cut was not removable time. Not landed; diff kept at artifacts/trainworld/scratch/orchestrator/t6274-held.patch. Further cuts change which lines mend: her call.
 - T-6273 [P2] {L:edit-speed} A stop click rebuilds only the lines it moved (2026-12-12): NYC stop click slots 209 -> 70 ms (removed), 316 -> 170 (added), orderStops 239 -> 132; line path 627 -> 464, 853 -> 628. Close check (Neon): done.
 - T-6261 [P2] {L:edit-speed} An edit shows up about 1 s sooner again (2026-12-12): closed without code: Plan 3 landed 58412bf43 (corridor samples re-recorded only near what changed; station removal about 1.3 -> 1.0 s in dev); the rest is T-6275 (steadyBeside) and T-6273 (n.lines.slots), split by the retry counter.
 - T-6240 [P3] {L:small-fixes} Settings' Auto buttons look the same (2026-12-12): Map tile cache and Cores Auto buttons share one small plain style. Close check (Neon): done.

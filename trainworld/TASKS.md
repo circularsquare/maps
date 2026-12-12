@@ -125,15 +125,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6210 [P3] {L:loading} Measure what the first network derive spends its time on
-  - Context: Left from T-6179: the first derive of her Asahikawa day-324 save takes 12-22 s. Split it to see whether the whole-network derive or the per-line return fill costs most, then speed up that part. About 45-60 min.
-  - Goal: The first derive of a big old save is measurably faster
 - T-6260 [P2] {L:loading} NYC's load calculates trips as fast as v0.4.7.2
   - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
   - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
 - T-6269 [P2] {L:loading} NYC and Tokyo maps load as fast as on v0.4.7.2
   - Context: Release bench 12-12, 2 runs each (compare-2026-12-120641.json): first map NYC 6.8/7.3 s on v0.4.7.2 against 16.5/13.9 s on the beta; Tokyo 8.5/7.6 against 21.2/19.0 s. Steady across runs, so real. Master ranged 10.5-19 s (NYC) since 12-04 (notes/T-6192-bench-read.md). Find what the first map waits on now.
   - Goal: The first map shows on NYC and Tokyo within 20% of v0.4.7.2's time
+- T-6282 [P2] {L:loading} A cycle search that can't close gives up sooner
+  - Context: T-6210's probe (notes/T-6210.md, day-324): the first load's return fill is 93% of its step, and 96% of the fill goes to searches whose result is thrown away: 36 find no cycle (2.9 s), 53 find one that changes the saved path (1.8 s). Fail fast with the same routes and mended lines. Plan first.
+  - Goal: Day-324's first return fill takes half its 4.9 s or less, with every route and mended line unchanged
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -164,8 +164,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6275 [P2] {L:edit-speed} steadyBeside reads only the edges whose points changed (taking, 2026-12-12, agent t6275)
-  - Context: Rest of T-6261 (plan 3 landed 58412bf43: removing a station on NYC about 1.3 -> 1.0 s in dev). steadyBeside is handed the moved lines' whole paths (lineBands.ts#bands, delta.moved.edges), about 120 ms on a station removal. T-6273 takes the other part (n.lines.slots). About 30-45 min, Opus.
+- T-6275 [P2] {L:edit-speed} steadyBeside reads only the edges whose points changed
+  - Context: Measure on master (with T-6273) that removing a station on NYC shows up in under 0.8 s; edit_bench's 'shows' read 0, built 132 ms on the tree
   - Goal: Removing a station on NYC shows up in under 0.8 s, with T-6273
   - Other: Plan: notes/T-6261-plan2.md (its Neon check folded in; its step 1 probe ran in T-6261, so build its steadyBeside change)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -607,7 +607,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-6250 [P1] {L:releases} Panning a big save runs as fast as on live
+- T-6250 [P1] {L:releases} Panning a big save runs as fast as on live (taking, 2026-12-12, agent t6250fps)
   - Context: Confirm the fps: her pan on 8800 against live, and the release perf run's fps on the Tokyo pan (master 20.6, live 39.8). Workers can't run fpsdiag.mjs yet.
   - Goal: The diagnosis's Tokyo pan runs within 10% of live's fps on master, with identical train positions
 - T-6258 [P3] {L:releases} The loading card drops its v0.5 beta label
@@ -656,14 +656,29 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6274 [P2] {L:track-rework} A cycle search state costs one lookup and no allocation (taking, 2026-12-12, agent t6274)
-  - Context: Rest of T-6252 (two landings: search reuse, per-pass successor memo): her Korea save's mend still takes 84 s of a 174 s load, about 1.1 us per settled state, mostly hash lookups and allocations. Edit-time route searches gain the same. About 55 min Astra plus three Korea runs.
-  - Goal: Her Korea save's mend takes at least 20% less time, with the same routes and the same lines mended
-  - Other: Plan: notes/T-6252-check3.md (plan notes/T-6252-plan3.md)
+- T-6276 [P2] {L:track-rework} Nine Korea lines get their automatic crossovers again
+  - Context: Her 12-12: 'yes please look into crossover room, our goal is to get all auto crossovers working somehow'. Since T-6253, lines 21, 66, 91, 99, 112, 129, 131, 138, 159 on the community Korea save stay broken: each crossover offer won't fit where proposed (pieces 1249, 3805; notes/T-6253-diag-nine.md). Diagnosis first.
+  - Goal: Every line master mended before T-6253 mends again on her Korea save, with no new broken line
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
+- T-6278 [P2] {L:timetables} Daily lines size their fleet on the trips trains run
+  - Context: T-6088's cousin A (her 12-12: 'parallel cases ... we should do those too'): exact daily lines take their fleet from the Medium slot's trip in three copies (money.rs:617, schedule.rs:553, load.rs:679), so busy-hour trips can draw more trains than she bought. One owner for it. About 35 min.
+  - Goal: An exact daily line never draws more trains than it bought
+  - Other: notes/T-6088-cousins.md
+- T-6279 [P2] {L:timetables} Late timed trains on count lines keep their next departure
+  - Context: T-6088's cousin B: on a count line, a timed train whose passing waits run past its turnaround misses its next departure (timing.rs floor checks only the average). Count the cases on NYC and Tallinn first. About 45 min.
+  - Goal: A count line runs every departure its timetable shows, with its set number of trains
+  - Other: notes/T-6088-cousins.md
+- T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
+  - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
+  - Goal: A headway line never draws more weekend trains than its weekend fleet
+  - Other: notes/T-6088-cousins.md
+- T-6281 [P2] {L:timetables} Old saves re-settle count lines' stale weekend rates
+  - Context: T-6088's cousin D: old saves keep a saved weekend rate until edited, and running costs and riders count departures hand-over drops: her Tallinn Line 61 is charged about 2.2x its weekend train-km (9.84/h charged, one tram at 4.56/h). Re-settle on load. About 30 min.
+  - Goal: A count line's weekend costs and riders match the trains it runs, on old saves too
+  - Other: notes/T-6088-cousins.md
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
