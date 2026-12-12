@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6205 [P1] {L:track-rework} Exact stops on a reopened one-way loop lose way-back stops (2026-12-11): R71: every reader asks line_runs_once (made); reopened one-way loops and exact rings list all their stops. Close check (Claude Opus): done.
+- T-6186 [P2] {L:track-rework} Two singles between the same tracks neither overlap nor cross (2026-12-11): R70: a single following an existing piece end to end joins it as one more track; its ramps copy the neighbour's plus one taper for any remainder. Close check (Claude Opus): done.
+- T-6206 [P2] {L:track-rework} A crossing track never stops a station's tracks spreading (2026-12-11): R72: a flat crossing is never a neighbour in the way of a station's spread (per-crossing band); duplicate R65 renumbered R73. Close check (Claude Opus): done.
+- T-057 [P4] {L:translations} Kana and kanji in Zen Maru Gothic (2026-12-11): closed without code: Her 12-11 'close 57 as done': with the game in Japanese, map kana and kanji draw in Zen Maru Gothic (T-2586, T-5212); other languages keep the system Japanese font.
 - T-6199 [P1] {L:releases} Beta text gets translations and the changelog pass (2026-12-11): 15 locales clean (3719/3719); beta.saveAndReturnTo04 button and v0.4.x strings from her words; next.json pruned (131 items hidden, 24 folded), not published. Close check (Neon): done.
 - T-6202 [P1] {L:loading} Load bars show a live best estimate of time left (2026-12-11): Live best estimate on all four waits; on her NYC load the card's estimate landed within about 2 s of the real end after pass 1; stored end, power curve and five stored fields removed (+246/-289). Close check (Neon): done.
 - T-6179 [P1] {L:loading} An Asahikawa community save hangs while loading (2026-12-11): closed without code: Hang fixed and landed (370 -> 117 s natively, progress every second); her 12-11: 'ya can ignore the minute goal'. The rest of the wait is T-6209 and T-6210.

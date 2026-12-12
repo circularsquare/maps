@@ -1,0 +1,27 @@
+VERDICT: simplest
+Using Codex's `workspace-write` sandbox as the OS fence, routing only the existing trusted entry points through execpolicy `allow` rules generated from `worker_allowlist.py`, unifying the two hand-kept deny lists and shared worker rules before adding a third runner, and gating Stage 3 on a small Stage 1 spike is the simplest model that holds the invariant.
+
+2. edit time ok
+Pure orchestrator tooling under `trainworld/tools/` ([T-6231-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6231-plan.md#L140-L149)); no game, app, or sim code is touched.
+
+3. derived state: none
+The Codex rules file is rendered fresh at each run start from `worker_allowlist.py` ([T-6231-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6231-plan.md#L86-L88)); `limit.json` is T-6230's self-expiring gate, and token/rate figures are read from Codex's rollout JSONL at run end.
+
+4. visible: as asked
+Tooling only; nothing player-visible.
+
+4b. limits: ok
+No fixed speed/memory stop rules; no penalty, rule, or test limit is removed (Stage 2 preserves existing deny outputs).
+
+5. gaps:
+- **Done commands omit `.py` on `unittest` paths and miss edited-file test suites:** [T-6231-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6231-plan.md#L152-L160) passes slash paths without `.py` (`trainworld/tools/test_worker_allowlist`, `test_codex_agent`, etc.), which raises `ModuleNotFoundError` in Python's `unittest`. Add `.py` to all paths; add `test_claude_play.py` in Stage 2 (reads `claude_agent.worker_deny_rules` at [claude_play.py](file:///C:/Users/anita/projects/maps/trainworld/tools/claude_play.py#L74)) and `test_worker_allowlist.py`, `test_run_history.py`, `test_close_check.py`, `test_orch_status.py`, `test_done_guard.py` in Stage 3 (covering `worker_allowlist.py`, `run_history.py`, `close_check.py`, `tasks.py`, `handoff.py`).
+- **Stage 2 `WORKER_RULES` conflicts with its byte-equal prompt stop rule:** [T-6231-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6231-plan.md#L68-L73) states the first six bullets are word-for-word identical and requires both rendered prompts to equal master. In master, bullet 4 differs ([gemini_agent.py](file:///C:/Users/anita/projects/maps/trainworld/tools/gemini_agent.py#L166) has `` (`git grep ... -- ':!trainworld/app/src/i18n'`) ``; [claude_agent.py](file:///C:/Users/anita/projects/maps/trainworld/tools/claude_agent.py#L231) does not), and bullets 5–6 in [claude_agent.py](file:///C:/Users/anita/projects/maps/trainworld/tools/claude_agent.py#L236-L237) are separated from bullets 1–4 by lines 232–235. Relax the prompt comparison for that wording/order alignment (or split `WORKER_RULES`). Also note `apply` is denied in [agy_session.py](file:///C:/Users/anita/projects/maps/trainworld/tools/agy_session.py#L97) but allowed in [claude_agent.py](file:///C:/Users/anita/projects/maps/trainworld/tools/claude_agent.py#L67-L72).
+- **Stage 2 circular import watch-out:** [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L28) imports `agy_session` at top level (`other_than` at [L330](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L330), [L335](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L335)), so `agy_session.backstop_rules` must lazy-import `worker_allowlist` (or move `other_than`).
+- **Missed readers / minor code-check mismatches:**
+  - [agent_watch.py](file:///C:/Users/anita/projects/maps/trainworld/tools/agent_watch.py#L338) hardcodes `for kind in ("claude", "gemini"):` (omitted from the `Runner kinds` readers table and Stage 3 `--files`; add `trainworld/tools/agent_watch.py#find_run` or explicitly defer).
+  - Deny-list callers omitted from the readers table (keep working via `worker_deny_rules` / `backstop_rules`): [builder.py](file:///C:/Users/anita/projects/maps/trainworld/tools/builder.py#L156), [claude_play.py](file:///C:/Users/anita/projects/maps/trainworld/tools/claude_play.py#L74), [tree_guard.py](file:///C:/Users/anita/projects/maps/trainworld/tools/ops/tree_guard.py#L75), [gemini_agent.py](file:///C:/Users/anita/projects/maps/trainworld/tools/gemini_agent.py#L830).
+  - [close_check.py](file:///C:/Users/anita/projects/maps/trainworld/tools/close_check.py#L106) currently checks `builder == "gemini"`, not `builder != "claude"` (Stage 3 `--files` already includes `reviewers_for`; make the change explicit rather than stating it as current behaviour at [T-6231-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6231-plan.md#L112-L113)).
+- **Job object vs `codex-windows-sandbox-setup.exe`:** Stage 3 reuses [claude_agent.py](file:///C:/Users/anita/projects/maps/trainworld/tools/claude_agent.py#L315-L342) `run_until`, whose `finally` terminates the job object on normal exit too; [T-6230-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6230-plan.md#L81-L82) avoided a job object so it wouldn't cut `codex-windows-sandbox-setup.exe` short ([L155-L158](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6230-plan.md#L155-L158)). Have Stage 1 check whether that helper runs inside Codex's job or is a one-off.
+- **Stage `--files` and sizing:** Stages 1 (20–30 min) and 2 (40–50 min) are clean single landings well under 90 min. Stage 3 (70–90 min, 10 files plus `agent_watch.py`) is at the upper edge of 90 min; `--files` matches the planned edits once `agent_watch.py#find_run` is added or deferred.
+
+CHECK: PASS WITH FIXES

@@ -642,10 +642,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Zoomed out (z10.5-12.3) a bundled high-speed pair is still 0.86-0.89x a lone line's width; widen the bands' slot on high-speed (notes/T-6164-weight-diagnosis.md cause 2)
   - Goal: Two bundled high-speed lines read at least as heavy as one lone high-speed line at every zoom
   - Other: notes/T-6164-weight-diagnosis.md
-- T-6186 [P2] {L:track-rework} Two singles between the same tracks neither overlap nor cross (taking, 2026-12-11, agent t6186)
-  - Context: Her 12-11 playtest: two singles from a double to a quad in one stroke are refused as on top of existing track; double to double they get a flat crossing that stays stored, so lines would wait at it. Likely cause: crossings are found on piece centre lines, not the drawn tracks' offsets (notes/triage-2026-12-11-1630.md). About 100-120 min, plan first.
-  - Goal: Two singles joining the same two pieces build in one stroke, with no refusal and no flat crossing
-  - Other: notes/triage-2026-12-11-1630.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -656,30 +652,23 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her Tallinn line 61: at a Terminal with a picked end platform, the sim still adds the other platform and both scissors legs, and the drawn line and capacity copy that rule (three copies, no owner). Decided from the track rules' 'player act first': the line keeps to her platform; the Terminal still lays its X.
   - Goal: A line ending at a Terminal on a picked platform runs, draws and counts capacity on that platform only
   - Other: notes/line61-tallinn-diagnosis.md
-- T-6205 [P1] {L:track-rework} Exact stops on a reopened one-way loop lose way-back stops (taking, 2026-12-11, agent t6205)
-  - Context: Her 12-11 8800 report (Helsinki day-113 save, line 39): a one-way loop reopened keeps its one-way flag, and line_visits drops run 1, so stops trains really make on the way back get no number and no row. Nine other places read the raw flag. Keep the flag (documented rule); every reader asks line_runs_once.
-  - Goal: Every stop either run makes is one numbered row and one numbered circle
-  - Other: notes/exact-stops-unnumbered-diagnosis.md
-- T-6206 [P2] {L:track-rework} A crossing track never stops a station's tracks spreading (taking, 2026-12-11, agent t6206)
-  - Context: Her 12-11 8800 Tallinn: a quad station on a quad near a single crossing at grade is refused with 'No room to spread out tracks here.' until far from the crossing, though the ramp would just cross it. Her words: a crossing track should not block it at all, unless it would intersect the station box.
-  - Goal: A station can sit as close to a crossing track as its own box allows; the spreading tracks cross it flat
-- T-6207 [P1] {L:track-rework} {after:T-6205} A lit platform's number comes from the sim
+- T-6207 [P1] {L:track-rework} A lit platform's number comes from the sim
   - Context: Second half of the general fix for numberless stops (her 12-11). After T-6205 the sim has one list of stops, but the app still pairs each number to a lit circle with its own rule, so an unrouted line's Auto stop with no side, or a ring's start, can still show a circle with no number. Seen by T-6205 on her Helsinki day-113 save, line 45, station 863 (pin_with_twin blanks the departing copy while without_leave_copies lights the closing one). About 60-80 min.
   - Goal: No lit platform on an exact line is ever drawn without its number
   - Other: notes/T-6205-plan.md
+- T-6211 [P2] {L:track-rework} Two lines drawn 2.77 m apart at an Asahikawa node
+  - Context: Found by T-6179, also on master: her day-324 Asahikawa save opens with a red invariant banner (I5) at node 2183, lines 98 and 124 drawn 2.77 m apart. Same with or without T-6179's batch. Cause not read yet.
+  - Goal: Her Asahikawa save opens with no invariant banner
+- T-6215 [P1] {L:track-rework} A Terminal's X joins the tracks the line runs on (taking, 2026-12-11, agent t6215)
+  - Context: Her 12-11 8800 report: making a station a Terminal lays its X on a quad's outer pair and draws the line onto the top track, while trains run on the middle two. Three copies pick the other platform track (line_turns, cycle_has_terminal_scissors, terminal_alt_ends), nearest first on a tie. One helper: the partner track. About 40-50 min.
+  - Goal: On a quad, a line's Terminal X and its drawn second platform sit on the line's own pair
+  - Other: notes/terminal-x-drawing-diagnosis.md
 - T-6233 [P3] {L:track-rework} A single between two tracks runs straight
   - Context: Her 12-11 (ack a-60, then a-84 'can file task to make it run straight for later. not urgent'): a single drawn between two tracks shouldn't ease, but every single eases back toward the middle over about 80 m (taper_lens(1), one place for all singles). Changes how every single is laid, so its own task; plan first. After the beta.
   - Goal: A single drawn beside or between other tracks runs straight on its own offset, with no ease back to the middle
 - T-6234 [P3] {L:track-rework} A station's spread can be laid for a slower speed
   - Context: Her 12-11: spreads feel long; maybe a target track speed setting in station placement, under advanced. After the beta. Today the S is sized for the track's speed limit there and shrinks to 40 km/h only where room is short, so lowering the track's limit already tightens it. Weigh that against a new control (big design: ack).
   - Goal: A player can get a tighter station spread without changing the whole track's speed limit
-- T-6211 [P2] {L:track-rework} Two lines drawn 2.77 m apart at an Asahikawa node
-  - Context: Found by T-6179, also on master: her day-324 Asahikawa save opens with a red invariant banner (I5) at node 2183, lines 98 and 124 drawn 2.77 m apart. Same with or without T-6179's batch. Cause not read yet.
-  - Goal: Her Asahikawa save opens with no invariant banner
-- T-6215 [P1] {L:track-rework} A Terminal's X joins the tracks the line runs on
-  - Context: Her 12-11 8800 report: making a station a Terminal lays its X on a quad's outer pair and draws the line onto the top track, while trains run on the middle two. Three copies pick the other platform track (line_turns, cycle_has_terminal_scissors, terminal_alt_ends), nearest first on a tie. One helper: the partner track. About 40-50 min.
-  - Goal: On a quad, a line's Terminal X and its drawn second platform sit on the line's own pair
-  - Other: notes/terminal-x-drawing-diagnosis.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -733,7 +722,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6193 [P2] {L:checks} Load gap check catches Save and quit while opening
   - Context: From T-6180: checks/t3734-load-gap.mjs part 2 (Save and quit while a game opens) fails on master too: its stall on /wasm/track/sim.js no longer holds the load, so a regression in saving during an open would go uncaught. Players see nothing. Fix: hold the load on world.water as part 3 does. About 20-30 min.
   - Goal: Part 2 of the load gap check holds the load and passes on master
-- T-6230 [P3] {L:checks} Astra reviews through Codex (codex_audit.py)
+- T-6230 [P3] {L:checks} Astra reviews through Codex (codex_audit.py) (taking, 2026-12-11, agent t6230)
   - Context: Her 12-11: try GPT-6.3 Astra as a worker, on her ChatGPT login through the Codex CLI, never API pricing. A read-only review runner like gemini_audit.py comes first: it proves the login, the model and the usage limit cheaply.
   - Goal: The orchestrator can get an Astra review of a brief or diff, and a run that hits her plan's limit stops and names the reset time.
   - Other: notes/T-6230.md
@@ -1124,10 +1113,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it
   - Context: After T-5647 (12-09) a bus on the same street as a rail line is drawn along it in the schematic, mostly hidden under it. Her 12-09: 'we can file buses drawing beside rail line as p4, i do want it but its not high prio'.
   - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
-- T-057 [P4] {L:translations} Kana and kanji in Zen Maru Gothic
-  - Context: Basemap Japanese text uses a default font.
-  - Goal: Kana and kanji draw in Zen Maru Gothic.
-  - Other: notes/someday.md
 
 ### Track and trains
 - T-623 [P4] {L:station-placement} Station cut in an arc shifts the ramp
