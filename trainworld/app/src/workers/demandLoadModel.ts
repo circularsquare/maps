@@ -34,12 +34,12 @@ export const READY_ROUND = 0;
  */
 export const HOLD_ROUND = EARLY_ROUND;
 /**
- * The model behind every loading bar's expected end (T-243, T-1195, game/loadBar.ts) where the slot's last
+ * The model behind every loading bar's time left (T-243, T-1195, game/loadBar.ts) where the slot's last
  * load is not remembered, measured on Anita's desktop (notes/T-243.md, T-793, T-889): opening a city
  * pack 450 ms plus 220 ms per MB of its .bin, the market packs 20 ms per MB and one composition for them all;
  * a download's length is its own rate so far; every solve from SOLVE_FIT through the round it is waited to
- * (workers/demandProgress.ts `solveMs`, T-1479, T-6191); the whole times this browser's last game load against the
- * model (`loadPace().solve`). Only proven units lower it after (game/loadBarCore.ts `tickWait`).
+ * (workers/demandProgress.ts `solveMs`, T-1479, T-6191); the solve times this browser's last game load against the
+ * model (`loadPace().solve`). It stands until the solve's first pass lands (game/loadBarCore.ts `passesLeft`).
  */
 export const OPEN_MS_PER_MB = { city: 220, market: 20 };
 /** T-2552: a game solve shorter than this says nothing of this browser's pace on a big one, nor of its later rounds
@@ -49,17 +49,10 @@ export const PACE_SOLVE_MS = 10000;
 /** T-3876: a solve's time left by its workers' units (`editLeft`, as the status tag's hover has it), or null while
  * a worker has not said, or can't tell yet; the load model's estimate stands in then */
 export function unitsLeft(s: Solve, n: number, now: number, part: "all" | "view" = "all"): number | null {
-  return unitsBound(s, n, now, part)?.ms ?? null;
-}
-/** T-4264: the same, and whether the units bound it (`editLeftOf`): only then may a bar pass half on it */
-export function unitsBound(s: Solve, n: number, now: number, part: "all" | "view" = "all"): { ms: number; bounded: boolean; proven: boolean } | null {
   const w = s.work;
   if (!w || n < 1) return null;
   for (let k = 0; k < n; k++) if (!w[k]) return null;
-  const r = editLeftOf(w.slice(0, n), now, { ...editPrior, ...(s.barrier ? { tailMs: LOAD_TAIL_MS } : {}), lateRate: loadPace().lateRate || (s.barrier ? LATE_RATE_GUESS : undefined) }, part);
-  if (!r) return null;
-  if (r.bounded) s.unitsBounded = true;
-  return { ...r, proven: !!s.unitsBounded };
+  return editLeftOf(w.slice(0, n), now, { ...editPrior, ...(s.barrier ? { tailMs: LOAD_TAIL_MS } : {}), lateRate: loadPace().lateRate || (s.barrier ? LATE_RATE_GUESS : undefined) }, part)?.ms ?? null;
 }
 /** T-4211: with no load timed here, the later rounds' units' ms a population over the first round's (New York: 1.06-1.17 on 1 worker). The first late
  * round's units alone run at about twice the first round's, so with no total in mind the rounds after it were priced at that: 2.4x the real wait at the first late unit on 3 workers */

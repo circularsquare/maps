@@ -8,7 +8,7 @@ import { linesPending } from "../game/lineFigures";
 import { count } from "../game/format";
 import { clock, DEMAND_CAP } from "../game/clock";
 import { activeCity, cityById, viewedZone, type CityId } from "../game/cities";
-import { barPlace, leftText, STAGE_TEXT, tickWait, type Wait } from "../game/loadBar";
+import { barPlace, leftOf, leftText, STAGE_TEXT, tickWait, type Wait } from "../game/loadBar";
 import { editLeftOf, editPrior } from "../game/editLeft";
 import { loadFailText } from "../game/loadText";
 import { cityNames,demandIdle, demandStopped, loadFailure, loadLines, loadProgress, memoryResolve, oldestDownload, solveLeft, tripsOff, zoneFailures, zoneLoads, zoneSteps } from "../game/loading";
@@ -93,8 +93,7 @@ function shownLeft(part: "all" | "view" = "all"): number | null {
  * included) whatever the tag says meanwhile (calculating, data or bubbles waiting, a click: T-4277), so a pan between
  * them never takes the bar back. `all` runs to the solve's final and holds the bar; `view` to the zone in view's figures.
  * Units done measured the bar before T-3868: their times differ by ten times within a solve. */
-type SolveWait = Wait & { held?: { sentAt: number } };
-let tagSolve: { all: SolveWait; view: SolveWait } | null = null;
+let tagSolve: { all: Wait; view: Wait } | null = null;
 const solveWait = (now: number) => ({ all: { since: now, best: 0 }, view: { since: now, best: 0 } });
 let solveEnd = 0;
 effect(() => {
@@ -103,9 +102,6 @@ effect(() => {
   // (a held edit's solve is sent just after the final before it: the same wait goes on)
   else solveEnd = window.setTimeout(() => { if (!demandUpdating.peek()) tagSolve = null; }, 1000);
 });
-// a solve that starts while no edit waits behind the last is a new figure for the same wait (a held edit's whole wait goes
-// on: `editHeld` clears just after)
-effect(() => { if (!demandWork.value && !editHeld.peek() && tagSolve) tagSolve.all.end = tagSolve.view.end = undefined; });
 // T-3925: a newer edit stopped the solve and started a new one: its wait starts from 0
 effect(() => { if (solveRestarted.value) tagSolve = solveWait(performance.now()); });
 // T-4359: a final that covers every edit made ends the wait the bar measured (an edit held behind a final keeps it going).
@@ -118,9 +114,10 @@ effect(() => {
   if (!was || behind) return;
   tagSolve = demandUpdating.peek() ? solveWait(performance.now()) : null;
 });
-/** The tag's solve wait now (`tickWait`): its figure, the running whole solve's time left (a load's, or one after memory was
- * freed: `solveLeft`), else the workers' units' (`editLeftOf`, T-3599), bounding it where they bound themselves; a newer
- * edit waiting behind the solve (T-1734) is solved as long again, roughly, after it. Null while no solve is waited on. */
+/** The tag's solve wait now (`tickWait`), its time left worked out each call: the running whole solve's (a load's, or one
+ * after memory was freed: `solveLeft`), else the workers' units' (`editLeftOf`, T-3599), measured where they bound
+ * themselves; a newer edit waiting behind the solve (T-1734) is solved as long again, roughly, after it. Null while no
+ * solve is waited on. */
 function tickSolve(part: "all" | "view"): { shown: number; leftMs: number | null } | null {
   if (!tagSolve) return null;
   const w = tagSolve[part], now = performance.now();
@@ -130,13 +127,8 @@ function tickSolve(part: "all" | "view"): { shown: number; leftMs: number | null
   const ms = load ? Math.max(0, load.leftMs - (now - load.at)) : units?.ms ?? null;
   const held = editHeld.value;
   // (units measure only the running solve: never while an edit waits behind it, which they would undo)
-  const bounded = ms !== null && !held && (load ? !!load.bounded : !!units?.bounded);
-  let model = ms !== null ? now + ms : null, replace = false;
-  if (held && w.held !== held) {
-    const end = w.end ?? model;
-    if (end !== null) { model = end + (end - held.sentAt); replace = true; w.held = held; }
-  }
-  return tickWait(w, { now, model, units: bounded ? ms : null, replace });
+  const left = ms === null ? null : held ? ms + ms + (now - held.sentAt) : ms;
+  return tickWait(w, { now, left, measured: ms !== null && !held && (load ? load.measured : !!units?.bounded) });
 }
 /** T-2613: terrain has been downloading for TERRAIN_SLOW_MS (grids and masks for the clock worker, or
  * the hillshade's tiles), so a quick download on a pan never flashes the tag */
@@ -167,9 +159,9 @@ function terrainText(): string | null {
 }
 
 /** T-2693, T-6191: the tag's own wait, where nothing else measures the work (the map, terrain, data, bubbles, a click):
- * from when that kind of wait began, its end as long as the last such wait took (`lastWait`), DEFAULT_WAIT_MS the first
- * time (a guess: its bar stops at half until the wait ends, T-4264). Another kind of wait, or the tag gone over a second,
- * starts a new one. */
+ * from when that kind of wait began, as long as the last such wait took (`lastWait`), DEFAULT_WAIT_MS the first time (a
+ * guess: its bar stops at half until the wait ends, T-4264). Another kind of wait, or the tag gone over a second, starts
+ * a new one. */
 const lastWait = new Map<string, number>();
 const DEFAULT_WAIT_MS = 3000;
 let tagWait: (Wait & { kind: string }) | null = null;
@@ -183,7 +175,7 @@ function waitOn(kind: string | null): Wait | null {
     tagWait = null;
   }
   goneAt = 0;
-  return (tagWait ??= { kind, since: now, best: 0, end: now + (lastWait.get(kind) ?? DEFAULT_WAIT_MS) });
+  return (tagWait ??= { kind, since: now, best: 0 });
 }
 /** a quarter second's tick while a bar moves with the clock */
 const barTick = signal(0);
@@ -289,7 +281,7 @@ export function StatusTag() {
     : behindDays.value >= 1 && busy === t("statusTag.behind", { count: behindDays.value }) && demandUpdating.value ? afterChangeLeft()
     // T-3599: the zone in view's trips recomputed after an edit
     : viewRecomputing.value && busy === recomputing() && demandUpdating.value && demandBehindFrom.value !== null ? afterChangeLeft("view")
-    // T-3876: a load's whole solve, timed by its workers' units as an edit's is; T-3882: before they can, by the load's own estimate
+    // T-3882, T-6202: a load's whole solve, timed by its passes once the first is in, before then by the load's own estimate
     : viewRecomputing.value && busy === recomputing() && demandUpdating.value && shownLeft() !== null ? afterChangeLeft()
     : "");
   const tip = [base, !onTerrain && clock.capped.value ? t("statusTag.capped", { cap: DEMAND_CAP }) : ""].filter(Boolean).join("\n") || undefined;
@@ -310,8 +302,11 @@ export function StatusTag() {
   }
   const wait = waitOn(failed ? null : kind);
   // (the downloads counted bound the terrain's bar; with none counted, the tag's own wait)
-  if (wait && placed === null && timed === null && counted === null) timed = tickWait(wait, { now: performance.now(), model: null, units: null }).shown;
-  const share = failed ? 0 : placed ?? timed ?? (wait && counted !== null ? barPlace(wait, counted, counted) : 0);
+  if (wait && placed === null && timed === null && counted === null) {
+    const now = performance.now();
+    timed = tickWait(wait, { now, left: leftOf(lastWait.get(kind) ?? DEFAULT_WAIT_MS, now - wait.since), measured: false }).shown;
+  }
+  const share = failed ? 0 : placed ?? timed ?? (wait && counted !== null ? barPlace(wait, counted, true) : 0);
   tickBar(timed !== null);
   // T-2756: a slow wait says why, where the page can tell
   tickSlow(!failed);
