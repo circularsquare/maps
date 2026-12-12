@@ -1,5 +1,16 @@
 # T-6276 plan: a station's own tracks leave room to turn back before they narrow
 
+**Mid-build call (orchestrator 10, 12-12 10:55, from notes/T-6276-diagnosis2.md):** (1) The regression fixture places B
+with `add_station` (no faces, like an old save), asserts `!station_faced(b)` and a 240 m passing piece before the line,
+and must fail on the untouched tree; only if it still passes, run diagnosis2's probe inside `t6179_day324_loads_in_time`
+(test code only). (2) Faced stations already run l + 21 m past the platform (passing.rs:244-254) and need no more: the
+one owner `turn_run_out` applies to both, and a station that already meets it keeps its length, so passing tracks at
+faced stations get no longer.
+
+**Mid-build call 2 (orchestrator 10, 12-12 12:00, from artifacts/trainworld/claude-reviews/t6276.md finding 1):**
+`turn_run_out` rounds up to a whole metre (`.ceil()`), so the cuts land on the placement grid and the passing-tracks
+quote matches the charge exactly; the test's 1e-6 tolerance stays.
+
 Written against master 7e2972504 from notes/T-6276-diagnosis.md and the code. Paths are under `trainworld/sim/src/track/`
 unless they start with `trainworld/`. Nothing here was run. Rows enforced: D1 (a crossover the cycle needs gets laid),
 R27 (a train turns back only at a stop), R59 (no turnout in a station's spread), and one new row (below).
