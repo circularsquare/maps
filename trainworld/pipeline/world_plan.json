@@ -344023,7 +344023,7 @@
    "id": "ngh",
    "name": "Nag Hammadi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "EGY"
@@ -344068,7 +344068,7 @@
    "run": {
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:03:14",
-    "shipped": "2026-11-10T02:23:02",
+    "shipped": "2026-12-12T11:56:16",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.5,
@@ -344093,8 +344093,8 @@
     },
     "gated": "2026-12-12T10:33:34",
     "gate_sha": {
-     "json_sha256": "d73d612dd85e0fbc90931313d82466f347cdb037a69f08b842983deab8a6ab11",
-     "bin_sha256": "7eb831aefb2f9ef59fd4d51d3c8195904453c5dd3d5e87b1bbcf30431b5fbfd8"
+     "json_sha256": "db23ba8cf6c14b14fd6040ee5c0719f605327d20b5c2a9bc6f5177052b01d7a4",
+     "bin_sha256": "e6fdd369b3b35fbb44d786e789018b128b221c61d74b7f26923e672533fd0240"
     }
    },
    "gate_relax": {
@@ -344106,7 +344106,7 @@
    "id": "all",
    "name": "Al-Balyana",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "EGY"
@@ -344149,7 +344149,7 @@
    "run": {
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:02:55",
-    "shipped": "2026-11-10T02:23:03",
+    "shipped": "2026-12-12T11:56:17",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.6,
@@ -344172,8 +344172,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d1c2460fb674c46672a4b05ab170193888ce305052b9089a805689095c93dcce",
-     "bin_sha256": "5920db89afcf4fd24cdcf852db88944b41344e543377033750bd1e82b389be86"
+     "json_sha256": "03c4f7b324943191c53068ce8e26d2a04e79e2dff6591f70bda3866f30c2da43",
+     "bin_sha256": "d022b2852b31fc56db6191664b0521925b58e395f0c44c4f4a106378c1ba58e5"
     }
    },
    "gate_relax": {
@@ -347068,7 +347068,7 @@
    "id": "qia",
    "name": "Qina",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "EGY"
@@ -347111,7 +347111,7 @@
    "run": {
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:17:44",
-    "shipped": "2026-11-10T02:23:23",
+    "shipped": "2026-12-12T11:56:18",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 34.4,
@@ -347137,8 +347137,8 @@
     },
     "gated": "2026-12-12T10:33:34",
     "gate_sha": {
-     "json_sha256": "0ba9870ec91b922d114b0a434ed061570776e87d83870b2707d724bb0943f281",
-     "bin_sha256": "8e877e2a74642765ab0652ab6b5077d4a4fd1212379da70a40113367d9eec3c4"
+     "json_sha256": "07562b5f34b8fe9babae3e4b6d6336d5f00be348a4984ad408647cb69017e641",
+     "bin_sha256": "bfc4052d353699b99932a550b618fa5cf4a26a911e1187ea23e1619feba72bfc"
     }
    },
    "gate_relax": {
