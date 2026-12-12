@@ -667,6 +667,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second half of the general fix for numberless stops (her 12-11). After T-6205 the sim has one list of stops, but the app still pairs each number to a lit circle with its own rule, so an unrouted line's Auto stop with no side, or a ring's start, can still show a circle with no number. Seen by T-6205 on her Helsinki day-113 save, line 45, station 863 (pin_with_twin blanks the departing copy while without_leave_copies lights the closing one). About 60-80 min.
   - Goal: No lit platform on an exact line is ever drawn without its number
   - Other: notes/T-6205-plan.md
+- T-6233 [P3] {L:track-rework} A single between two tracks runs straight
+  - Context: Her 12-11 (ack a-60, then a-84 'can file task to make it run straight for later. not urgent'): a single drawn between two tracks shouldn't ease, but every single eases back toward the middle over about 80 m (taper_lens(1), one place for all singles). Changes how every single is laid, so its own task; plan first. After the beta.
+  - Goal: A single drawn beside or between other tracks runs straight on its own offset, with no ease back to the middle
+- T-6234 [P3] {L:track-rework} A station's spread can be laid for a slower speed
+  - Context: Her 12-11: spreads feel long; maybe a target track speed setting in station placement, under advanced. After the beta. Today the S is sized for the track's speed limit there and shrinks to 40 km/h only where room is short, so lowering the track's limit already tightens it. Weigh that against a new control (big design: ack).
+  - Goal: A player can get a tighter station spread without changing the whole track's speed limit
 - T-6211 [P2] {L:track-rework} Two lines drawn 2.77 m apart at an Asahikawa node
   - Context: Found by T-6179, also on master: her day-324 Asahikawa save opens with a red invariant banner (I5) at node 2183, lines 98 and 124 drawn 2.77 m apart. Same with or without T-6179's batch. Cause not read yet.
   - Goal: Her Asahikawa save opens with no invariant banner

@@ -1,5 +1,10 @@
 # T-6205 plan: no stop the trains make goes unnumbered (reopened one-way loop first)
 
+**Mid-build call (orchestrator 20, 12-11 21:05):** on a closed loop, `line_visits` gives run 1's stop at `stops[0]` place 0
+(its first stop), not `stops.len()-1`, which is the closing copy. This is the Code-written review's finding 5
+(artifacts/trainworld/claude-reviews/t6205.md): without it a two-way ring's lap-1 start row shows the closing stop's
+count. It narrows "Run 1's place column keeps its rules" by this one case; accepted as the plan's model.
+
 Written against master ed2930716, read only; nothing here was run. Paths are under `trainworld/sim/src/track/` unless
 they start with `app/`. Start: notes/exact-stops-unnumbered-diagnosis.md. Her save:
 `artifacts/trainworld/scratch/exactstops/fetched/trainsworld-helsinki-day-113.save`, line 39.
