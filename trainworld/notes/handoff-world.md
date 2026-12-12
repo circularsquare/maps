@@ -145,6 +145,9 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    national table only). Neon plan check running in background (out notes/T-6307-check.md, log scratchpad
    t6307-check.log); on VERDICT simplest, launch the Sonnet build (60-90 min). Fit board census targets need a
    counts_home_workers flag (rides T-6292).
+   **~14:15:** her yes: Italy 1.9x fine (marked on the fit board); longtrip_fit.py --check/--fit added to
+   worker_allowlist PIPELINE_READS (committed). t5960f resumed to run check then fit (table to artifacts/trainworld/t5960/).
+   T-6307 check PASS WITH FIXES (folded into the plan); build t6307b (Sonnet) started.
    T-6294 Italy diagnosis landed c90f1dc35 (left open for her calls, ask filed): 3.15x = 1.27 commuter count x 1.6
    reach x 1.55 real province-line effect; jobs not the cause. T-6298 (consistency pass, Opus) started ~11:10 in tree
    t6298 (rebased). Egypt: ngh, qia, all relaxed (setbuilt.py); t4876-eg-gate then t4876-eg-join queued.
