@@ -78,6 +78,18 @@ fn line_snap(w: &TrackWorld, l: u32) -> (Vec<PathEntry>, Option<RoutedBack>, [Ve
     )
 }
 
+fn node_ports_snap(w: &TrackWorld) -> Vec<(u32, Vec<(u32, u8, u8)>, f64)> {
+    let n = &w.net;
+    (0..n.node_count() as u32)
+        .filter(|&k| n.node_ok(k))
+        .map(|k| {
+            let p = &n.node_ports[k as usize];
+            let entries = (0..p.n as usize).map(|i| (p.end[i], p.side[i], p.rank[i])).collect();
+            (k, entries, n.node_heading[k as usize])
+        })
+        .collect()
+}
+
 /// 1. Adding a terminus stop to A lays a turnback crossover splitting B's pieces; B stays frozen and has no impact row.
 #[test]
 fn t5417_unrelated_frozen() {
@@ -319,15 +331,14 @@ fn t5417_delete_edge_no_inline_reroute() {
     let s1 = add_st(&mut a, 2500.0, 0.0, "B");
     let lb = make_line(&mut a, &[s0, s1], "B");
     let e = edge_near(&a, 1500.0, 0.0);
+    let ports_before = node_ports_snap(&a.w);
     let path_before = a.w.net.line_path(lb).to_vec();
     let back_before = a.w.net.line_back[lb as usize].clone();
     let inv = a.w.apply_raw(Op::DeleteEdge { id: e }).unwrap();
     assert_eq!(a.w.net.line_path(lb), &path_before[..], "apply_raw DeleteEdge does not rewrite path");
     assert_eq!(a.w.net.line_back[lb as usize], back_before, "apply_raw DeleteEdge does not drop line_back");
-    // (derived again, as every edit is: `apply_raw` leaves a restored end's side unset until a derive)
     let _ = a.w.apply_raw(inv);
-    let t = a.w.net.take_touch();
-    a.w.net.derive(&t);
+    assert_eq!(node_ports_snap(&a.w), ports_before, "raw inverse restores every port side, rank and heading");
 }
 
 /// 9. `Op::Split` remaps run-1 vias past `len1` even when `back_uses && !fwd_uses`.
@@ -1056,4 +1067,57 @@ fn t5671_open_line_without_partner_return_loaded_with_none_gets_writers_return()
     assert!(c.load(&bytes2), "second load");
     assert_eq!(c.w.net.line_path(l), b.w.net.line_path(l));
     assert_eq!(c.w.net.line_back[l as usize], Some(back));
+}
+
+/// T-6253: a refused split batch restores every port's side and rank (and heading), keeping lines valid.
+#[test]
+fn t6253_refused_split_keeps_port_sides() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(3000.0, 0.0), free(0.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 500.0, 0.0, "A");
+    let s1 = add_st(&mut a, 2500.0, 0.0, "B");
+    let lb = make_line(&mut a, &[s0, s1], "L");
+    let e0 = edge_near(&a, 1500.0, 0.0);
+    assert_eq!(a.add_point(e0, 1500.0, 0.0), 0, "{}", a.issue_text());
+    let t = (0..a.w.net.node_count() as u32)
+        .filter(|&k| a.w.net.node_ok(k))
+        .min_by(|&p, &q| {
+            let dp = (a.w.net.node_x[p as usize] - 1500.0).hypot(a.w.net.node_y[p as usize]);
+            let dq = (a.w.net.node_x[q as usize] - 1500.0).hypot(a.w.net.node_y[q as usize]);
+            dp.total_cmp(&dq)
+        })
+        .unwrap();
+    let e = (0..a.w.net.edge_count() as u32).find(|&ed| a.w.net.edge_ok(ed) && a.w.net.edge_b[ed as usize] == t).expect("piece with b end at T");
+    let idx = a.w.net.node_ports[t as usize].find(e, 1).expect("b end port at T");
+    assert_eq!(a.w.net.node_ports[t as usize].side[idx], 1, "b end at T must start on side 1");
+
+    let before = node_ports_snap(&a.w);
+    let len = a.w.net.edge_len[e as usize];
+    let (n1, e1) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
+    let (n2, e2) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
+    let err = a
+        .w
+        .apply_and_derive(Op::Batch(vec![
+            Op::Split { edge: e, s: len * 0.5, node: n1, new_edge: e1 },
+            Op::Split { edge: e, s: len * 0.75, node: n2, new_edge: e2 },
+        ]))
+        .unwrap_err();
+    assert_eq!(err, vec![Issue::SplitPoint { edge: e }]);
+    assert_eq!(node_ports_snap(&a.w), before, "refused split batch restores every port side, rank and heading");
+    assert!(a.w.net.check_line(lb).is_ok(), "line stays valid: {:?}", a.w.net.check_line(lb));
+    for n in [n1, n2] {
+        a.w.net.release_node(n);
+    }
+    for ed in [e1, e2] {
+        a.w.net.release_edge(ed);
+    }
+
+    // T-6252: sketch + unsketch of the first split alone also leaves every port unchanged.
+    let (n3, e3) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
+    let inv = a.w.sketch(Op::Split { edge: e, s: len * 0.5, node: n3, new_edge: e3 }, false).unwrap();
+    a.w.unsketch(inv);
+    assert_eq!(node_ports_snap(&a.w), before, "sketch + unsketch restores every port");
+    a.w.net.release_node(n3);
+    a.w.net.release_edge(e3);
 }

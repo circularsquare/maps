@@ -112,8 +112,9 @@ impl Ports {
     pub fn find(&self, edge: u32, which: u32) -> Option<usize> {
         self.ends().iter().position(|&e| e == edge << 1 | which)
     }
-    /// T-5592: `code` added with the side and rank it takes until the next derive; the other ends keep theirs, so an op
-    /// later in the same batch (`axis_swap`, `slot_on`, the split's mirror) reads each end's own.
+    /// T-5592: `code` added with the side and rank it takes until the next derive (an end back at its node takes its
+    /// touch-window start from `ports_before`, T-6253); the other ends keep theirs, so an op later in the same batch
+    /// (`axis_swap`, `slot_on`, the split's mirror) reads each end's own.
     fn add(&mut self, code: u32, (side, rank): (u8, u8)) -> bool {
         if self.n as usize >= MAX_PORTS {
             return false;
@@ -1082,7 +1083,8 @@ pub struct Touch {
     /// changed or the line came or went: the bus lines crossing one place their stops again
     pub bus_routes: Vec<Vec<[f64; 2]>>,
     /// T-4249: each node's ends as the last `derive` left them, and how many were constructed, kept at the first
-    /// `set_edge` that changes them: what `derive` compares to tell the ends whose lines see a change
+    /// `set_edge` that changes them: what `derive` compares to tell the ends whose lines see a change, and where
+    /// `set_edge` reads a returning end's side and rank (T-6253).
     pub ports_before: std::collections::HashMap<u32, (Ports, usize)>,
     /// T-5170: pieces whose stored station spreads changed since the last derive (old and new push pieces), so lines
     /// running on them are re-timed.
