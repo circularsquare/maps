@@ -809,6 +809,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6297 [P2] {L:board} {after:the tooling freeze (12-14)} Beta builds show as v0.5 beta in the feedback inbox
   - Context: Her 12-12: beta players' reports showed v0.4.7.2. deploy.py record_release labels a build with the newest version in its updates.ts, and the beta's newest was 0.4.7.2, so build mxjzd832 was recorded as v0.4.7.2 (fixed by hand in builds.json 12-12). A beta deploy should record the beta's own label.
   - Goal: Every beta deploy records its build as the beta version in feedback-inbox/builds.json
+- T-6302 [P2] {L:board} {after:the tooling freeze (12-14)} Agent reports over the length cap are refused
+  - Context: Her 12-12: reports to the orchestrator have a hard cap of 30 lines and anything above 40 is refused (CLAUDE.md says 10-30; reports ran 30-60 on 12-12). A line needs a character measure too (proposed: 30 lines is about 4,000 characters, refuse over 6,000), waiting on her yes. The report paths: SubagentHandback hook, codex/gemini/claude runners, reports.py.
+  - Goal: A report over the cap is refused with a message naming the cap, before it reaches the orchestrator
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
