@@ -21,6 +21,8 @@ does. Publishing still waits for Anita's yes.
 | T-6315 | A station clicked near the end of a track goes against the end, and lengthens back from it | Being built |
 | T-6279 | Late timed trains and their next departure | Closed, nothing changed: the fix made expresses run through locals, and the real saves show no missed departures on weekdays. The weekend gaps on Helsinki go to T-6281 |
 
+Release shape (her 12-12 evening): 0.5.0.1 goes out on the beta branch as its own update with its own changelog; the 0.5 and 0.5.0.1 changelogs may go out at the same time. If that isn't simple with the changelog tool, release them as one.
+
 Before publishing: the speed check on the three test saves (loads and edits within 20% of 0.4.7), the changelog
 for Anita's look, and her yes.
 

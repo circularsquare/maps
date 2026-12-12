@@ -759,6 +759,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6338 [P3] {L:track-rework} {after:T-6335, T-6332 and T-6336} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335); later, once repairing stops changing, convert the 41 packs once so players don't repair every start: 'so that we dont have to do this many times every time we make a change to how repairing works, we can maybe do this later in general'.
   - Goal: New real network games load already repaired, with no repair wait at the start
+- T-6339 [P2] {L:track-rework} Icons for the phone track directions box
+  - Context: Her 12-12 on T-6295's box: 'lets make these icons i think, ilke flip can be a u turning arrow, two way can bea 2 sided arrow, one way can be a one sided arrow, auto can be a A'. The four words stay as each button's accessible name. About 30 min.
+  - Goal: The phone directions box shows four icon buttons: U-turn arrow, one-sided arrow, two-sided arrow, A
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

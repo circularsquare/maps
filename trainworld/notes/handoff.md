@@ -1,22 +1,24 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 13bd4cb0-30e9-44c1-982b-3f269bffc941, name trainworld orchestrator 13, account 1, since 2026-12-12 13:46
-Updated: 2026-12-12 14:42
+Updated: 2026-12-12 15:25
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
-**Her direction (12-12, DECISIONS.md Track):** beta 0.5.0.1 when more automatic crossover cases work (T-6299, T-6332, T-6323), tonight if ready (her yes to publish). Beta exit conditions (docs/orchestrator.md Scope): no line newly stopped on held community saves; >99% of real world network starts' lines running (T-6330); speed within 20% of 0.4.7; every track tool by tap. Her plan doc: notes/plan-0.5.0.1.md, keep it current. She is out, reachable by remote control: decide what's reversible, don't stall on her.
+**Her direction (12-12, DECISIONS.md Track):** beta 0.5.0.1 when more automatic crossover cases work (T-6299, T-6332, T-6323), tonight if ready (her yes to publish). Beta exit conditions (docs/orchestrator.md Scope): no line newly stopped on held community saves; >99% of real world network starts' lines running (T-6330); speed within 20% of 0.4.7; every track tool by tap. Her plan doc: notes/plan-0.5.0.1.md, keep it current. She is out, reachable by remote control: decide what's reversible, don't stall on her. (Evening: she is home.)
 
-**Landed 12-12 by orchestrator 13:** T-6295, T-6331, T-6315 (c573-c575). Her E32 talk is due (ask a-107: move a built automatic crossover when lengthening an end station?).
+**Landed 12-12 by orchestrator 13:** T-6295, T-6331, T-6315 (c573-c575), T-6330 probe notes (left open).
 
-**Running:**
-- t6299 T-6299: code done (full suite + Korea test pass; call 4 at plan top). Before landing: (a) Korea load-time test, mine, under bench_hold, log artifacts/trainworld/scratch/orchestrator/t6299-korea-loadtime.log (queued behind t6320b's hold); (b) step 6: tree shows 93 (day-324) and 22 (day-212) live rail lines stopped after load (notes/T-6299.md in its tree); Sonnet builder t6299base (my session) runs master's same test on a fresh master tree for the before column. Land only if no line is newly stopped; else diagnose. Then NYC figure diff (also covers T-6276/6278/6267/6266/6315), 8800 rebuild, T-6332, T-6323, T-6300, T-6283 L1.
-- t6320b (Sonnet builder, my session): Belgrade stop bursts master vs v0472 with the fixed bench (ids, Keep legacy). Master so far: Belgrade 58-stop line 15-26 s a click, half network wait, a third queued hover questions. Then land T-6320; T-6321 (rows first) worth only ~0.3-6%: judge at landing; likely fix is the survey's E (hold demand's snapshot while Edit stops is open): put to her with numbers.
-- t6330 T-6330 probe (Astra): 41 real world network starts, lines not running on master vs v0.4.7, causes grouped.
-- t6281 T-6281 (Astra): old saves re-settle stale weekend rates on load.
+**Running, in landing order (T-6299 first; T-6335 and T-6281 rebase onto it: shared mend_tests.rs, realsave.rs):**
+- t6299 T-6299 (Astra): finish refused on a compile error after rebase (T-6315's E32 call to lay_line at stations.rs:1574 lacks the new argument 5); resumed to fix it + full suite. Then land: `agent-tree.mjs finish t6299 "Old saves keep a line running with a v0.4-style turnback at an end where no crossover fits." --task T-6299 --rest T-6337 --outcome "..." --change fix`. Community saves checked: no line newly stopped (Korea 30 to 13, Asahikawa 99 to 97, day-212 22 = 22; Korea load-time test passed). Then reword changelog item (its "every line running" is false), NYC figure diff (also T-6276/6278/6267/6266/6315/6281), 8800 rebuild, then T-6332, T-6323, T-6300, T-6283 L1.
+- t6335 T-6335 (Astra): real network starts load at their pack's level: 1,714 of 1,838 lines run (was 9). Code-written review FAIL (artifacts/trainworld/claude-reviews/t6335.md: stamp the level in pipeline/realnet.py's two pack writers); resumed to fix + full checks. Land after T-6299.
+- t6281 T-6281 (Astra): done after review fix (r-f0b7b49b: holds kept). Land after T-6299 (rebase), NYC figure diff expected unchanged.
+- t6320b (Sonnet builder, orchestrator 13's session): v0472 half of the Belgrade bench (master done: 58-stop line 18 s a click at 0.4 s gaps, 42 s at 1.5 s; half network wait, rest queue behind clickPath). Then land T-6320 and put the fix to her with numbers (likely the survey's E: hold demand's snapshot while Edit stops is open); T-6321 (rows first) worth only ~0.3-6%.
 
-**T-6283 live re-order:** plan notes/T-6283-plan2.md (Neon check3 + Fable folded in), 3 Astra landings (~110/120/140 min). L1 (hop table, timed) starts after T-6299 lands (shares lines.rs, edits.rs, saves.rs). Her asks open: a-108 (R77 new, R47 its exception, R75 deleted), a-109 (old saves reorder on first edit; pick yes), ack a-110. Only L3 changes what players see; L3 waits for a-108. Tree t6283 is dead weight: remove via agent-tree.mjs.
+**T-6283 live re-order:** plan notes/T-6283-plan3.md (her answers folded: no re-order hover, near then far pass in the click, dragging and Sort stops removed on normal lines). 3 landings: L1 hop table (~110 min Astra) after T-6299 lands; L2 remove dragging + Sort stops (~90); L3 re-order every edit (~150); L2 and L3 ship together. Open with her: E33 hover wording (a-115; she asked what it means: show her a screenshot of today's stop hover before re-asking). Tree t6283 is dead weight: remove via agent-tree.mjs.
 
-**Ready, next slots:** T-6332 (plan + check committed, ~75 min Astra in tree t6332) and T-6323 after T-6299. T-6263 in Up next. T-6314 (Palmeiras-Barra Funda, diagnosis first): Connor's save artifacts/trainworld/feedback/discord/bug-reports/1581360765879713963-1-trainsworld-sao-paulo-day-925.save.
+**Her other open points:** E32 on built track (a-107; she finds keeping built crossovers fixed weird; options put to her: move and charge / refuse / leave room; pick move and charge). T-6300's mark: no extra height, quieter than a broken-line alert (plan top). 0.5.0.1 ships as its own beta update with its own changelog (notes/plan-0.5.0.1.md). Her question on why T-6299 had several measuring runs is answered: briefs asking before/after set up a master tree from the start.
+
+**Ready, next slots:** T-6332 (plan + check committed, ~75 min Astra in tree t6332) and T-6323 after T-6299. T-6339 phone box icons (~30 min, --trivial, Opus visual review). T-6337 community saves' stopped lines (diagnosis first). T-6336 after T-6335. T-6263 in Up next. T-6314 (Palmeiras-Barra Funda, diagnosis first): Connor's save artifacts/trainworld/feedback/discord/bug-reports/1581360765879713963-1-trainsworld-sao-paulo-day-925.save.
 **Then:** T-6334 rules pass: apply notes/T-6334-proposal.md (no meaning changes) after T-6283/T-6299/T-6315/T-6332 land their rows; check its Unsure list against code; checks/track-rules.mjs. T-6300 (alert + after-show retry) after T-6299; T-6333 (bigger search in that retry) after T-6300. Korea group D (lines 87, 141: saved running, path breaks in a load step, notes/korea-lines-2026-12-12.md): no task yet. T-6324 has a load-time lead (capped existing-track searches).
 
 **Owed by the orchestrator:** one NYC figure diff covering T-6276, T-6278, T-6267, T-6266 (pattern artifacts/trainworld/scratch/fdtrack/run5.sh). T-6310: v0.5 beta changelog entry after her board read (notes/T-6310.md; changelog/next.json uncommitted with that pass). 8800 = 02bfc4648, far behind master: rebuild when something she should test lands (T-6299 + T-6283 are the ones).
@@ -25,7 +27,7 @@ Updated: 2026-12-12 14:42
 
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900).
 
-**Standbys:** only B local_6030e730 (A became orchestrator 13). The replacement start was refused: she was on Remote Control and this session was started by another; asked her to start one in the app.
+**Standbys:** B local_6030e730; A local_85f13744 becomes orchestrator 15 (12-12 15:25). Start a replacement on the next turn she begins.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

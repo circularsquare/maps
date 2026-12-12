@@ -1,5 +1,7 @@
 # T-6300 plan: a line alert at each legacy turnback, and the after-load retry
 
+**Her 12-12 evening (orchestrator 13), on the mark:** "i dont want the gray row to take up additional vertical space. also want it to be pretty lowkey". The alert takes no new row or line of height in the panel, and reads quieter than a broken-line alert: the builder shows her a screenshot of its look before landing.
+
 Revised 12-12, third time, for her 12-12 design change: the mark is a line alert (red, like other line alerts), not a grey row; no Build crossover button; no load notice; the app sends T-6299's `retry_legacy` for each such line once the game shows. Still folded from Neon's check: `i18n/context.json` with `checks/i18n.mjs`, no `--help`. Deleted this round: the `buildTurnback` op and all its wiring (`protocolEdits`, `clockEdits`, `editTraits` `BUILD`, `editCap`, `LINE_PATH_OPS`, `CLEAR_BAD_OPS`, `afterEditSound`), the button, its notices and reused strings, the load notice (`load_legacy`, `legacyTurnNoticePending`, the `ToolNotes` and `clockClient` changes and its string), the grey row and the D6 wording section.
 
 Written 12-12 against master eaddfabb4, read only; nothing was run. The second of two landings for one rule (D6:
