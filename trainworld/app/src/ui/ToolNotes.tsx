@@ -197,6 +197,23 @@ function Notice() {
   );
 }
 
+const legacyCount = () => world.peek()?.save.stations.filter((s) => s.legacy).length ?? 0;
+
+/** T-6239: the load question's Redraw all and Settings' Redraw legacy stations: every legacy station with room, free,
+ * one undo step. Marks the save asked, so a game redrawn from Settings is not asked again on its next load. */
+export function redrawLegacyStations() {
+  const before = legacyCount();
+  markLegacyAsked();
+  void edit({ op: "upgradeAllLegacyStations" }, true).then((a) => {
+    const after = legacyCount();
+    const upgraded = Math.max(0, before - after);
+    const failed = a.skipped ?? after;
+    if (upgraded > 0 && failed === 0) say(t("stationInspector.legacyLoadDone", { count: upgraded }));
+    else if (upgraded > 0 && failed > 0) say(t("stationInspector.legacyLoadPartial", { upgraded, failed }));
+    else say(t("stationInspector.legacyLoadNone"), true);
+  });
+}
+
 export function ToolNotes() {
   const pending = legacyPromptPending.value;
   const stopped = turnbackNoticePending.value;
@@ -236,16 +253,7 @@ export function ToolNotes() {
       no: t("stationInspector.legacyLoadNo"),
       plain: true,
       safe: true,
-      run: () => {
-        void edit({ op: "upgradeAllLegacyStations" }, true).then((a) => {
-          const after = world.peek()?.save.stations.filter((s) => s.legacy).length ?? 0;
-          const upgraded = Math.max(0, count - after);
-          const failed = a.skipped ?? after;
-          if (upgraded > 0 && failed === 0) say(t("stationInspector.legacyLoadDone", { count: upgraded }));
-          else if (upgraded > 0 && failed > 0) say(t("stationInspector.legacyLoadPartial", { upgraded, failed }));
-          else say(t("stationInspector.legacyLoadNone"), true);
-        });
-      },
+      run: redrawLegacyStations,
     };
   }, [pending, stopped, ready, w]);
   return (
