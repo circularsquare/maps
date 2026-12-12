@@ -1,0 +1,21 @@
+VERDICT: simplest
+- Unifying [validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L424-L440) (`check_route_with` / `Network::runs_join`), [invariants.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/invariants.rs#L177-L197) (`line_breaks`), and [turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L442-L454) (`TrackApi::runs_join`) behind one `Network::line_gap` over `runs_gap` removes the duplicate open-join rule without adding stored state.
+
+edit time ok
+- `check_route_with` adds one linear `runs_gap` pass over the line's path (and return), matching work `check_run` ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L368)) already performs; no whole-world scan, nested loop over stops/pairs/lines, or skipped cache.
+
+derived state: none
+- `line_broken` is already derived from `check_line` ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L36-L38)); nothing new is stored or kept in sync.
+
+visible: as asked
+- Loops whose lap cannot close at stop 0 now show broken with the existing `NoWayBack` / `NoLapBack` alerts instead of running with an illegal jump; old saves still mend them free on load. No new strings, controls, or player-facing rules.
+
+limits: ok
+- Stop rules compare against `notes/T-6253.md`'s 83-line broken list and drop-time invariants with no fixed speed or memory threshold; no penalty, rule, or test limit is loosened (`mend_tests.rs:208` actually drops `allow_invariant_breaks()`).
+
+gaps: two logic bugs in the proposed `line_gap` / `open_lap` contract, plus one minor factual note (readers table, done command, fixture, and edit pricing all check out):
+- **`line_gap` vs `TrackApi::runs_join` breaks open lines with `back == None`**: the plan makes `line_gap` return `None` for an open line with no return ([T-6270-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6270-plan.md#L31)) while deleting `TrackApi::runs_join`'s `!is_loop && back.is_empty()` branch ([turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L450-L452)). That makes `TrackApi::runs_join(l)` return `true` when `line_back[l]` is `None`, breaking `t5420_load_repair_leaves_unrelated_unjoined_line` ([oneleg_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/oneleg_tests.rs#L1012-L1015)) and causing `write_cycle_runs` ([turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L367)) with `!force` to skip open lines missing a return. **Fix:** have `line_gap` return `Some(...)` (a gap) for an open line with an empty/missing `back`, and gate the `line_gap` check in `check_route_with` on `!self.cycle_lenient && !(once && !closed)` (the only caller checking an open line's run 0 alone is [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L64)).
+- **`mend_old_cycles`' `open_lap` misses an unclosed lap 1 of a both-ways ring on levels `74..=79` (`OLD_CYCLES < level < LOOPS_LEVEL`)**: `check_route_with` returns `Err(NoLapBack)` for a lap-1 `line_gap` hit on a closed line, whereas the plan's `open_lap` ([mend.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend.rs#L68-L69)) only matches `Err(NoWayBack)`. **Fix:** match `matches!(net.check_line(l), Err(Issue::NoWayBack { .. } | Issue::NoLapBack { .. })) && !self.runs_join(l)` in `open_lap` (a missing lap 1 still has `runs_join == true` if lap 0 closes, while a stored unclosed lap 1 has `!runs_join`).
+- **Minor note:** `line_breaks` ([invariants.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/invariants.rs#L182)) reads `self.back_path(l)` -> `self.back_run(l)` ([perdir.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/perdir.rs#L724)), which already returns `None` when `self.line_runs_once(l)` is true, so no separate `line_runs_once` guard is needed there. Also `old_line` ([mend_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L12-L16)) uses `sketch`, which already accepts broken lines ([mend_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L32-L37)).
+
+CHECK: PASS WITH FIXES

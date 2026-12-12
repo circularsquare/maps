@@ -677,9 +677,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6252 [P2] {L:track-rework} {after:T-6243} Mending a 0.4 save's old lines on load takes seconds
   - Context: Split from T-6243's plan: on her Korea save the beta's mend of old lines takes 180 s and its reload 39 s on load; live v0.4.7.2 has no mend. Cause not looked at yet: a read-only diagnosis first. notes/T-6243-plan.md.
   - Goal: Her Korea save's old-line mend and reload take a small share of today's 219 s
-- T-6253 [P2] {L:track-rework} {after:T-6243} A 0.4 save's passing tracks lay in one edit (taking, 2026-12-12, agent t6253)
-  - Context: Split from T-6243's plan: on her Korea save every station keeps its passing tracks one at a time, yet laying many together breaks lines. Leads: the cycle search cap CYCLE_SETTLE_MAX, or one piece cut by two stations in the same edit; T-6243's probe records which. One edit would take about 110 s. Also T-6252's diagnosis: a failing cycle search runs to the 200,000-state cap with no lower bound (net/cycle.rs#Pass::search); a bound there is the shared fix.
-  - Goal: Her Korea save's old passing tracks lay in one edit with no line broken
+- T-6253 [P2] {L:track-rework} {after:T-6243} One passing edit breaks no more lines than master (taking, 2026-12-12, agent t6253p)
+  - Context: Landed plan 2: refused edits restore each returning end's port side and rank; her Korea load 293 s vs 1373 s. Left: the one big passing edit leaves 83 lines broken there vs master's 79. A probe on the 16 changed lines picks the next fix (notes/T-6253-diag-batch.md).
+  - Goal: Her Korea save's passing tracks lay in one or few edits with no more broken lines than master's 79
+- T-6270 [P2] {L:track-rework} A line's loop is judged closed by one rule
+  - Context: Found by T-6253's probe on her Korea save: line 93 passes the strict line check (check_line) yet fails the end-of-load invariant I1 at its run wrap (node 7189), so the load panics at drop. check_route_with and I1's runs_gap judge the join differently; notes/T-6253-diag-line93.md.
+  - Goal: check_line and I1 agree on every line's join; her Korea save loads with no I1 break
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
