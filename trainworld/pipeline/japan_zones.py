@@ -15,7 +15,7 @@ scaled to the census's workers by place of work, P29 schools, OSM from the Geofa
 extract whose .poly holds the outline (water from every region near the box). Work at home: the
 census's at-home share by municipality of work plus MLIT's 16.8% telework outside the three big
 metros at 2 days in 5 (`wfh` in the JSON is the zone's mean, for reference). The
-curve is Japan's (build_city.DECAY_JP, T-5548); `curve_fit` in the JSON keeps each zone's census fit
+curve uses Japan's commute_reach_km in borders.json. `curve_fit` in the JSON keeps each zone's census fit
 it replaced (T-420, T-463: the lowest misplaced share of municipality flows on a grid of curves).
 A box over 150M pixels at 25 m takes 50 m water pixels.
 """

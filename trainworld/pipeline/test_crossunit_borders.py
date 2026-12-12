@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import border_table  # noqa: E402
 import borders  # noqa: E402
+import build_city  # noqa: E402
 import market_zones  # noqa: E402
 import pair_files  # noqa: E402
 import tier0  # noqa: E402
@@ -251,7 +252,7 @@ class StaleUnitsTests(unittest.TestCase):
 
 
 class UnifiedBordersTests(unittest.TestCase):
-    def test_borders_py_fi_ru_closed_and_existing_pairs_unchanged(self):
+    def test_national_factors(self):
         borders.clear_cache()
         b = borders.load()
         self.assertEqual(borders.national("FI", "RU", b), 0.0)
@@ -266,11 +267,33 @@ class UnifiedBordersTests(unittest.TestCase):
         self.assertEqual(borders.national("MX", "US", b), 0.08)
         self.assertEqual(borders.national("MY", "SG", b), 0.5)
         self.assertEqual(borders.national("CN", "HK", b), 0.05)
-        self.assertEqual(borders.national("FR", "DE", b), 0.05)
+        self.assertEqual(borders.national("FR", "DE", b), 0.07)
+        self.assertEqual(borders.national("GB", "IE", b), 0.07)
+        self.assertEqual(borders.national("CH", "FR", b), 0.07)
+        self.assertEqual(borders.national("IT", "SI", b), 0.05)
         self.assertEqual(borders.national("JP", "KR", b), 0.05)
         self.assertEqual(borders.national("US", "US", b), 1.0)
-        self.assertEqual(b["admin1_default"]["US"], 0.23)
-        self.assertEqual(b["admin1_default"]["JP"], 1.0)
+
+    def test_commute_reach_and_line_factor(self):
+        for cc, km in (("jp", 10), ("FR", 16), ("GB", 12), ("IT", 9), ("CH", 10)):
+            self.assertEqual(borders.commute_reach(cc), km)
+            self.assertEqual(borders.line_factor(cc), 1.0)
+        self.assertIsNone(borders.commute_reach("KR"))
+        self.assertEqual(borders.line_factor("KR"), 0.5)
+        self.assertEqual(borders.line_factor("US"), 0.23)
+
+    def test_build_uses_pack_country_before_choosing_a_local_curve(self):
+        for city, km in (("lon", 12), ("par", 16), ("ber", 16), ("tyo", 10), ("aom", 10)):
+            cfg = build_city.CITIES[city].copy()
+            self.assertEqual(build_city.listed_reach(cfg), km)
+            tier0.choose_curve(cfg, None, None, None, None)
+            self.assertNotIn("decay_km", cfg)
+            self.assertNotIn("decay_pow", cfg)
+        self.assertEqual(build_city.listed_reach({"iso2": "BQ"}), 16)
+        cfg = {"iso2": "KR", "curve": "borrowed"}
+        self.assertIsNone(build_city.listed_reach(cfg))
+        tier0.choose_curve(cfg, None, None, None, None)
+        self.assertEqual((cfg["decay_pow"], cfg["decay_km"]), tier0.borrowed_curve())
 
     def test_longhaul_open_area_and_border_floors(self):
         rule = borders.load_longhaul()

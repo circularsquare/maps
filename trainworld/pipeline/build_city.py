@@ -35,6 +35,7 @@ from shapely import make_valid
 
 from geom import unite
 import airport_jobs
+import borders
 import shared_lock
 from country_rules import PACK_COUNTRY
 import group_quarters
@@ -95,11 +96,6 @@ DECAY_KM_US = 30.0
 # Japan's telework share of the workers not at home, outside the three big metros: MLIT 2024, 16.8%
 # of employed, at 2 days in 5 (research/japan.md)
 TELEWORK_JP = 0.168 * 0.4
-# Every Japanese pack's commute curve (T-5548 B, Anita 2026-12-09), (pow, km), with no flat near end
-# (kernel::flat_near_km takes none for Japan): set against MLIT's travel survey by straight-line
-# distance, where the census-fitted curves (pow 1.2-2.2, km 16-160, held flat inside 2 km) sent 1.78x
-# the survey's commutes at 2-5 km and 0.72x at 10-20 km (notes/T-5548.md H, J)
-DECAY_JP = (1.0, 10.0)
 
 
 def _japan_metro(cid, origin, prefectures, neighbours, water_extracts, extract, boundary_notes, region_name,
@@ -129,7 +125,6 @@ def _japan_metro(cid, origin, prefectures, neighbours, water_extracts, extract, 
         "iso2": "JP",
         "telework": telework,
         "at_home": lambda lat, lon: __import__("japan").at_home_share(lat, lon, units()),
-        "decay_pow": DECAY_JP[0], "decay_km": DECAY_JP[1],
         **extra,
         "region_name": region_name,
         "latin_names": True,
@@ -299,8 +294,6 @@ CITIES = {
         # 13% work only from home, 28% hybrid; about half a hybrid worker's days at home
         "wfh": 0.27,
         "od_share": {"EGLL": 0.7},  # Heathrow's transfer passengers, judgement as Pearson's 0.75
-        # fitted on the 2011 census flows (WU01EW) with this pack's own homes and jobs (T-360)
-        "decay_pow": 1.85, "decay_km": 30.0,
         "region_name": "England",
     },
     "par": {
@@ -320,8 +313,6 @@ CITIES = {
         # sometimes; judged at about 0.6 and 0.2 of their days (T-289)
         "wfh": 0.12,
         "od_share": {"LFPG": 0.75},  # Charles de Gaulle's transfer passengers, judgement as Pearson's
-        # fitted on INSEE's 2022 commune flows with this pack's own homes and jobs (curves/t289_curve.py)
-        "decay_pow": 1.3, "decay_km": 20.0,
         "region_name": "Ile-de-France",
     },
     "sha": {
@@ -449,9 +440,6 @@ CITIES = {
         # Eurostat LFS lfsa_ehomp, Germany 2025, employed 15-64: 13.0% usually work from home, 11.7%
         # sometimes; judged at about 0.6 and 0.2 of their days, as Paris's (T-290)
         "wfh": 0.10,
-        # fitted on the Pendlerrechnung's 2024 published flows between Gemeinden with this pack's own
-        # homes and jobs (curves/t290_curve.py); Paris's d^-1.3 exp(-d/20) scores the same
-        "decay_pow": 1.4, "decay_km": 28.0,
         "region_name": "Berlin-Brandenburg",
     },
     # T-420 stage 1 and T-426: Greater Tokyo, five prefectures whole, with Tokyo's Izu Islands and of Ogasawara
@@ -490,7 +478,7 @@ CITIES = {
     ),
     # T-432: Japan's regional metros, whole prefectures (Sapporo: Ishikari subprefecture), Tokyo's
     # inputs; telework is MLIT's 2024 share outside the three big metros (TELEWORK_JP); their census
-    # curve fits (DECAY_JP replaced them) in notes/archive/t0001-0499/T-432.md
+    # curve fits in notes/archive/t0001-0499/T-432.md
     "fuk": _japan_metro(
         "fuk", (130.4207, 33.5897),  # Hakata Station
         ["40"],  # Fukuoka
@@ -536,7 +524,7 @@ CITIES = {
 
 def _japan_zone(zid, z):
     """T-420 stage 3: a Japanese prefecture zone (or merged Hokkaido subprefectures) from
-    pipeline/japan_zones.json, Japan's inputs and curve (DECAY_JP) as the metro packs'."""
+    pipeline/japan_zones.json, Japan's inputs and curve as the metro packs'."""
     units, nb = z["units"], z["neighbours"]
     return {
         "tier0": True, "kind": "zone", "name": z["name"],
@@ -555,7 +543,6 @@ def _japan_zone(zid, z):
         "iso2": "JP",
         "telework": TELEWORK_JP,
         "at_home": lambda lat, lon: __import__("japan").at_home_share(lat, lon, units),
-        "decay_pow": DECAY_JP[0], "decay_km": DECAY_JP[1],
         "region_name": z["name"],
         "utc_offset": 9,
         "latin_names": True,
@@ -957,8 +944,8 @@ def write_cells(city, cfg, cells, totals, sources, mask=None, mask_info=None, co
         header["commute"] = commute
     if regions is not None:
         header["regions"] = regions
-    if cfg.get("iso2"):  # a tier 0 pack's country, for the joint commute gravity's border factors
-        header["country"] = PACK_COUNTRY.get(cfg["iso2"], cfg["iso2"])
+    if cfg.get("iso2"):
+        header["country"] = pack_country(cfg)
     stem = os.path.join(WORK, f"{city}.cells")
     packio.write(stem, header, buf)
     return stem + ".json"
@@ -969,6 +956,15 @@ def write_cells(city, cfg, cells, totals, sources, mask=None, mask_info=None, co
 GRAVITY_ONCE = False
 
 
+def pack_country(cfg):
+    iso2 = cfg.get("iso2", "")
+    return PACK_COUNTRY.get(iso2, iso2)
+
+
+def listed_reach(cfg):
+    return borders.commute_reach(pack_country(cfg))
+
+
 def add_gravity(cells_json, city, extra=None):
     """Solve the 2 km zone gravity with the sim crate's own code (sim/src/bin/pack_gravity.rs)
     and write the finished pack to data/packs/. One implementation of the gravity: the game
@@ -976,13 +972,17 @@ def add_gravity(cells_json, city, extra=None):
     split by the cells' regions, the decay x the city's border factor across them (its config's
     "border_factor", else BORDER_FACTOR_US; T-162, T-181); `extra` passes other pack_gravity
     arguments (a later --border-factor wins)."""
-    factor = CITIES[city].get("border_factor", BORDER_FACTOR_US)
-    # a pack's own fitted curve (T-277: Toronto's, from the census commuting flows), else the US one
-    if CITIES[city].get("curve") in ("borrowed", "borrowed_zone") and "decay_km" not in CITIES[city]:
-        CITIES[city]["decay_pow"], CITIES[city]["decay_km"] = __import__("tier0").borrowed_curve(
-            zones=CITIES[city]["curve"] == "borrowed_zone")
-    decay_pow = CITIES[city].get("decay_pow", DECAY_POW_US)
-    decay_km = CITIES[city].get("decay_km", DECAY_KM_US)
+    cfg = CITIES[city]
+    factor = cfg.get("border_factor", BORDER_FACTOR_US)
+    reach = listed_reach(cfg)
+    if reach is not None:
+        decay_pow, decay_km = 1.0, reach
+        extra = ["--decay-flat-km", "0", *(extra or [])]
+    else:
+        if isinstance(cfg.get("curve"), str) and "decay_km" not in cfg:
+            __import__("tier0").choose_curve(cfg)
+        decay_pow = cfg.get("decay_pow", DECAY_POW_US)
+        decay_km = cfg.get("decay_km", DECAY_KM_US)
     out_json = os.path.join(PACKS, f"{city}.json")
     if GRAVITY_ONCE:
         extra = list(extra or []) + ["--tol", "1e9"]

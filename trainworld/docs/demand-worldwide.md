@@ -93,7 +93,8 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   the proxy's core against any published central job count.
 - **Where workers live** is population x one rate (no source by residence), so student and
   retiree areas send too many commuters.
-- **The distance curve without flows**: with no flow table and no distance bands, the city
+- **National reach** takes precedence over local fits and borrowed curves. See "Commutes between zones".
+- **Without a national reach**, a city with no flow table or distance bands
   borrows one curve (`"curve": "borrowed"`, `tier0.borrowed_curve`): of the fitted cities'
   curves (`pipeline/fitted_curves.json`), the one that misplaces the fewest commuters beyond each
   city's own, averaged by country; today d^-1.8 exp(-d/80 km). Held out a country at a time it
@@ -172,8 +173,7 @@ Tier 0 with two INSEE upgrades; notes/T-289.md has the tables.
   well short in Paris's core, if less than in London's.
 - **Population**: the legal population by commune (geo.api.gouv.fr serves the latest), GHSL
   inside each commune. Filosofi's 200 m squares would refine it (T-384).
-- **Curve**: fitted on the same flows, d^-1.3 exp(-d/20 km). The fit is flat near it (tier 0's
-  one-parameter rule within half a point).
+- **Curve**: France's national reach (16 km).
 - **Work from home**: one national share, 0.12, from Eurostat's LFS (lfsa_ehomp: 11.1% usually,
   24.4% sometimes, France 2025), judged at 0.6 and 0.2 of their days. Ile-de-France works at home
   more than France as a whole; not modelled.
@@ -301,9 +301,7 @@ Tier 0 with three national upgrades; notes/T-290.md has the tables.
   (in-commuters plus those working where they live), so civil servants and the self-employed are
   in, unlike the BA's insured employees. Spread by tier 0's blend inside each Gemeinde, so inside
   Berlin the jobs have the proxy's shape.
-- **Curve**: fitted on the same atlas's flows, which publish each Gemeinde's ten largest in- and
-  out-flows and its own workers (IOP), scored on those pairs only: d^-1.4 exp(-d/28 km). Berlin's
-  own internal commuters are one cell, so the fit says little inside Berlin.
+- **Curve**: Germany's national reach (16 km).
 - **Work from home**: 0.10, Eurostat LFS (lfsa_ehomp: 13.0% usually, 11.7% sometimes, Germany
   2025), judged at 0.6 and 0.2 of their days.
 - **Schools and universities**: tier 0 (schools are per Land in Germany). Berlin holds more than
@@ -375,7 +373,7 @@ notes/T-420.md has the tables.
   people by place of work (the economic census counts dispatched and multiple jobholders and no
   farms).
 - **Curve**: one for every Japanese pack, d^-1.0 exp(-d/10 km) with no flat near end
-  (`build_city.DECAY_JP`, T-5548 B, Anita 2026-12-09), set against MLIT's travel survey by
+  (`borders.json commute_reach_km`, T-5548 B, Anita 2026-12-09), set against MLIT's travel survey by
   straight-line distance band: the census fits below sent 1.78x the survey's commutes at 2-5 km
   and 0.72x at 10-20 km (notes/T-5548.md H, J). Before it, each pack's own fit on the census's
   municipality flows with its own margins: Tokyo d^-2.2 exp(-d/80 km), which Keihanshin, Chukyo
@@ -389,7 +387,7 @@ notes/T-420.md has the tables.
   (Kinki's 24.4%), Chukyo 0.078 (19.6%), every other pack 0.067 (16.8% outside the three).
 - **Commutes between packs**: Japan's packs are one joint commute gravity (docs/zones.md 4), each
   pair across packs on the home pack's curve, cut at 150 km, with no cut at the lines between packs
-  (`admin1_default` JP 1.0, Anita 2026-12-09, T-5548; was 0.5). With the curve above the solve sends
+  (`commute_reach_km` JP 10 km, T-5548). With the curve above the solve sends
   1.72x the 2020 census's commuters between packs (less telework; notes/T-5548.md J), shipped so.
   Prefecture lines inside a pack take no factor. Why it may not carry over: a
   symmetric crow-flies gravity misses one-way pulls (Shiga into Kyoto and Osaka) and mountain ranges.
@@ -432,21 +430,21 @@ notes/T-420.md has the tables.
 
 - **Distance curve shape.** Work gravity uses a curve d^-a exp(-d/L) carried in each pack: in the
   US d^-0.8 exp(-d/30 km) (T-198, from T-185), one value for the nine US packs, fitted on LODES
-  (notes/T-198.md); elsewhere a curve fitted on the country's flows or distance bands, or borrowed
-  ("Tier 0" above). The flat US near end reflects that people living among many jobs still take
+  (notes/T-198.md). Elsewhere, use the national reach where listed, otherwise a fitted or borrowed curve
+  ("Tier 0" above). London uses the UK's 12 km reach. The US curve reflects that people living among many jobs still take
   jobs about as far down the list of nearest ones as anyone else (two-earner households, matching
   by skill). Why it may not carry over: centre-heavy cities fit steeper curves (Toronto d^-1.2
-  exp(-d/20 km), London d^-1.85 exp(-d/30 km), T-360), and sprawling car cities (Los Angeles,
+  exp(-d/20 km)), and sprawling car cities (Los Angeles,
   Houston) may need both parameters longer; informal-job cities have no workplace register to fit
   to. Check: one commuting-flow table per new country, fit the two parameters, compare with
   T-185's relative measures (local job ratio, nearest-job rank), not absolute density.
-- **The curve flat inside 2 km** (T-1091, Anita 2026-10-23). Every curve but the US one was fitted
+- **The curve flat inside 2 km** (T-1091). The older city and zone curves were fitted
   on units coarser than the 2 km squares (boroughs, municipalities, communes, distance bands with
   everything under 4 km in one), so nothing fitted its near end; extended inward from there, the
   steep ones kept two to three times the census's walking commutes in the home square (London
   18.5% walking against the census's 9.4%, Tokyo 23.9% against 7.5%). So a job in the home square
-  weighs as one in the next square: f(d) = f(max(d, 2 km)), one rule for every pack but the US
-  and (since T-5548) Japanese ones (`kernel::flat_near_km`). The US curve, fitted on LODES block pairs, matches short commutes
+  weighs as one in the next square, f(d) = f(max(d, 2 km)), except on national reach curves
+  and the US curve. The US curve, fitted on LODES block pairs, matches short commutes
   already (3.2% in the home square against LODES's 3.5%) and keeps its near end. Why it may not
   carry over: where the units are small enough to see the near end (Japan's municipalities, the
   Mumbai and Sao Paulo surveys' bands), the flows want more short commutes than the flat end gives
@@ -1399,9 +1397,13 @@ notes/T-420.md has the tables.
   them). Why that may not carry over: a straight line over water or a barrier between the zones walks more than it should,
   as the outings' does. Check: the walking share of the commutes into a zone from across its line, against its census. One gravity over every zone pack, each
   pack's own curve and border factor inside it, region pairs across packs from the pack holding
-  both, else the country's admin-1 default (US 0.23, Japan 1.0: no cut, T-5548), else the pack-line default 0.5
-  (`pack_line_default`; Japan's census fit was 0.4, raised by Anita in T-1163), national borders
-  0.05 (US-Canada, judgement), Mexico-US 0.08 (fitted on the US border crossing counts, T-2578), 0 where a border is closed to crossings (Ukraine with Russia and Belarus,
+  both, else 1 for a country listed in `pipeline/borders.json` under `commute_reach_km`, else
+  `admin1_default` (US 0.23), else `pack_line_default` 0.5. Every listed pack takes
+  d^-1 exp(-d/R) without a flat near end when built or jointly solved. R is 16 km for the Netherlands,
+  France and Germany, 12 km for the UK, 9 km for Italy and 10 km for Japan and the other 26 European
+  countries listed. Overseas packs follow their pack country. Existing packs keep their curve until solved.
+  National borders default to 0.05. Open-area land borders take 0.07 except Italy–Slovenia (0.05).
+  Mexico-US takes 0.08 (T-2578), closed borders 0 (Ukraine with Russia and Belarus,
   T-2344). A line through one continuous city (more than 5 km of it with GHS-POP 1 km
   pixels of 1,500+ people on both sides in one urban centre, bridging 1-pixel non-urban gaps such as rivers,
   excluding US and `domestic_taper_off`) eases up to 1 by a 5-10 km length ramp times the smaller-side people ramp,
@@ -1409,14 +1411,10 @@ notes/T-420.md has the tables.
   An optional near-line domestic commute taper (`borders.json` `domestic_taper_km`, 0 off by default until fitted;
   US and `domestic_taper_off` off) smoothly eases domestic pack-line pairs near the boundary via
   `base + (1 - base) * exp(-(d_g + d_h) / L)` and records `taper_km` in each solved pack's `gravity.joint`.
-  The zone-line cut, the continuous-city list, the fade and the US state-line factor go country by country, each
-  country taking one commute reach instead (notes/no-cut-plan.md).
   Why it may not carry over: GHS-POP's 1 km grid and the 1,500 threshold find dense
   cities cut by county lines but no low-density suburb-to-suburb line.
-  Checked, not fitted, against LODES jobs between packs (notes/T-268.md). Why it may not carry over: where
-  commuting crosses national borders freely (Schengen: Basel, Geneva, Luxembourg) 0.05 is far too
-  strong (the long trips' open area, T-809, does not apply to commutes; T-810; Europe's open land borders take 0.07
-  with Europe's re-solve, her 12-11, T-6174). Check: the country's census commuting flows between its zones.
+  Checked against LODES jobs between packs (notes/T-268.md). Check cross-border flows against
+  published worker counts, especially around Basel, Geneva and Luxembourg.
   **Cross-border job-magnet hubs** (`pipeline/net_commuting.json`, `sim/src/demand/border_slice.rs`,
   `bin/joint_gravity.rs`): where a published cross-border worker count exists (e.g. Luxembourg, Swiss
   cantons, Hong Kong, Macau; Monaco stays inside Nice with no separate pack), a fixed border-commuter
@@ -1433,8 +1431,8 @@ notes/T-420.md has the tables.
   **Which packs share a gravity** (T-539): those whose outlines come within 50 km of each other,
   chained, formed by `intercity.py --group auto` (pairs more than 50 km apart carry well under 1%
   of the commuters crossing a pack line). Why it may not carry over: two cities 50-150 km apart
-  with nothing between them exchange no one, and a pack line between packs in a country with no
-  fitted factor takes the default 0.5 (T-584, T-1163). Check: the country's census commuting flows between the packs,
+  with nothing between them exchange no one, and an unlisted country with no fitted factor takes
+  the default 0.5. Check the country's census commuting flows between the packs
   when one is fitted.
 - **Everyday outings across zone lines** (T-1163, T-1175, docs/zones.md 4a). The everyday draw
   (errands, social, school, university, medical) runs over the neighbouring packs' zones within

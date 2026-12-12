@@ -26,9 +26,8 @@ levels:
    T-159). A pack with no factor has 1. The fits and the alternatives tested (T-171): notes/T-159.md,
    T-162.md, T-171.md, T-181.md, T-198.md.
 
-   **Borders outside the US** (Anita, 2026-10-12, T-181; reasons in notes/T-181.md). National
-   borders get a factor; inside the Schengen area it is to be weaker (closer to 1) than across
-   other national borders (not built: every national border takes `national_default` 0.05,
+   **Borders outside the US**. National borders default to 0.05. Open European land borders
+   take 0.07 except Italy–Slovenia, which keeps the default (see
    [demand-worldwide.md](demand-worldwide.md) "Commutes between zones"). First-level regions
    (states, provinces, prefectures, Länder) inside a pack get none, factor 1, by default; a country
    whose own OD data shows an admin-1 effect can fit one, on its own commuting data when its first
@@ -36,10 +35,9 @@ levels:
    a hand list of named pairs of packs (T-2984: Gaza with each West Bank pack 0, West Jerusalem and
    the Ramallah pack 0.2; it also sets those packs' everyday outings and airport trips in
    `demand/cross.rs`), else from `pipeline/borders.json`:
-   the pack's own where one pack holds both regions, else the country's `admin1_default` (US 0.23,
-   Japan 1.0: no cut, T-5548), else `pack_line_default` 0.5 (T-584, T-1163), and across a national border
-   `national` for the pair or `national_default`. The cut between a country's own zones is coming off country by
-   country (notes/no-cut-plan.md).
+   the pack's own where one pack holds both regions, else 1 within a country listed in
+   `commute_reach_km`, else `admin1_default` (US 0.23), else `pack_line_default` 0.5.
+   National borders take `national` for the pair or `national_default`.
 
    **4 km blocks in thin country** (T-852, `zone_size`). A pack may join an aligned 2x2 block of
    squares (even `gx`, `gy` at its lower-left) into one zone when at least two of its zones of one
@@ -59,20 +57,16 @@ levels:
    pack, flatter at the near end so residents of job-rich places commute out to suburban jobs as
    LODES has them, undershooting as Anita asked (how it was fitted and its effect per pack:
    notes/T-185.md, notes/T-198.md). It does not depend on the network, so edits never rerun it.
-   **The flat near end** (T-1091, Anita 2026-10-23): every other curve (fitted on borough,
-   municipality or commune pairs, or on distance bands, or borrowed from those) is held flat inside
+   **The flat near end**. The US curve and the national curves in `commute_reach_km`
+   keep their near end. Other curves are held flat inside
    2 km, f(d) = f(max(d, 2 km)) (`kernel::Curve`, `FLAT_NEAR_KM`), so a job in the home square (its
-   own pair 1.04 km) weighs as one in the next square; pairs 2 km apart and more are as before. The
-   US curve, fitted on LODES block pairs, keeps its near end, and so does every Japanese pack
-   (T-5548 B, Anita 2026-12-09: Japan's curve is set against MLIT's survey by straight-line
-   distance, near end included) (`kernel::flat_near_km`: none on the US curve or a pack of
-   country JP, 2 km on any other). A pack carries its value in its gravity block (`decay_flat_km`;
+   own pair 1.04 km) weighs as one in the next square. Pairs 2 km apart and more are unchanged.
+   A pack carries its value in its gravity block (`decay_flat_km`,
    absent, none), and every reader of the curve takes it from there: the runtime's table
    (`DemandApi::new` copies it into `Params::decay_flat_km`; `kernel::gravity` with no shipped
-   factors uses the same), the joint solve and `read_pack.check_gravity`. A pack is solved with
-   today's rule when it is built (`pack_gravity`, `coarse_zones.py`) or joined (`joint_gravity`, for
-   the packs it balances) or re-solved on its own zones (`pack_gravity --keep-zones`, for a pack
-   that joins nothing), so packs solved before keep theirs until then. A 4 km block's pairs take
+   factors uses the same) and `read_pack.check_gravity`. A build or joint solve applies the
+   current rule to each pack it balances. Coarsening and `pack_gravity --keep-zones` preserve
+   the header curve by default. A 4 km block's pairs take
    the mean over their squares of the flat curve, so a block's own pair is 3/4 at 2 km and 1/4 on
    the diagonal. The pull cap is measured against the pack's own pulls under the same curve.
    **Trips under 500 m** (T-5980, Anita 2026-12-09; `lengths::MIN_TRIP_KM`) are left out after the

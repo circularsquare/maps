@@ -187,9 +187,10 @@ zone registered by hand needs too.
 
 Every registered zone is in the world market (docs/regional.md 5.1, T-377). Its pack header
 should name its country (`"country"`, ISO 3166 alpha-2; absent means US), which the joint commute
-gravity reads for border factors (`pipeline/borders.json`: add the country's admin-1 default
-only if its census shows a pack line other than the default 0.5 (`pack_line_default`, T-584, T-1163), and its
-national pairs); the market takes the country from the world field. Then, in order:
+gravity reads for border factors. In `pipeline/borders.json`, a country in `commute_reach_km`
+uses its national reach and no cut between packs. Only unlisted countries use `admin1_default`
+or the default 0.5. Set exceptions for national pairs in `national`. The market takes the
+country from the world field. Then, in order:
 
     venv\Scripts\python.exe trainworld\pipeline\zones.py             (non-city zones: registers built ones)
     venv\Scripts\python.exe trainworld\pipeline\market_zones.py <id> (its market pack and the rows it reaches, seconds)
@@ -326,7 +327,7 @@ real pack in notes/T-287.md):
 | Home end | LODES RAC x ACS work from home | commuters by tract of residence (98-10-0480-01) plus at-home workers commuting again | population x commuters a resident |
 | Work from home | ACS 2019-2023 by tract and industry | Labour Force Survey May 2024 (24.7%, Toronto CMA), at both ends | one national share from the config (default 0) |
 | Everyday destinations | LODES retail, service, food, leisure sectors | the same sectors by census tract of work (98-10-0492-01) | each 2 km zone's jobs (errands also 25% residents) blended with its OSM shops and services, or restaurants, bars, venues and hotels, as far as the pack's OSM is complete; or a country's jobs by sector by small area that pass the plausibility check (`everyday` hook: Japan's mesh, England's BRES); set after the gravity (`tier0.everyday_pack`, T-453) |
-| Gravity curve | fitted on LODES OD (T-198) | fitted on census flows between municipalities (98-10-0459-01; `pipeline/curves/t277_fit.py`) | power 1.4 with the length fitted to a published median or mean commute (`tier0.fit_curve`), or with none, `"curve": "borrowed"` (`tier0.borrowed_curve`, T-314); a country's flow table, fitted (London); both parameters fitted to commuters by distance band (`tier0.fit_curve_bands`, Mumbai; a travel survey's home-to-job distances, Sao Paulo) |
+| Gravity curve | fitted on LODES OD (T-198) | fitted on census flows between municipalities (98-10-0459-01; `pipeline/curves/t277_fit.py`) | national reach if listed, otherwise power 1.4 with the length fitted to a published median or mean commute (`tier0.fit_curve`), or with none, `"curve": "borrowed"` (`tier0.borrowed_curve`, T-314); both parameters fitted to commuters by distance band (`tier0.fit_curve_bands`, Mumbai; a travel survey's home-to-job distances, Sao Paulo) |
 | Regions, border | states, 0.23 | provinces, factor 1 | one region, factor 1; or a module's `regions` hook with its factor (`usa`: the states, 0.23) |
 | Drawn boundary | TIGER/Line counties, water included (T-352) | cartographic census subdivisions, clipped at the shore (hugs Lake Ontario) | the config's district polygons (a GeoJSON, or a callable that writes one: London's whole ITL3 units, `england.itl3_boundary`) |
 | Water | TIGER AREAWATER and states | StatCan lakes and rivers; land = cartographic municipalities plus US states | OSM: `osm_water.source([extracts])` as the config's `water_source` (below) |
@@ -457,8 +458,8 @@ timings: `notes/adding-a-city-history.md`; the notes of each task have the sourc
   (Japan is not in `routes.EXTRACTS`). Place names need fugashi and unidic-lite in the venv
   (`japan.kanji_romaji`). A rebuilt pack's caches (`data/work/<id>.*`, the `osm_*_<id>` files under
   `data/raw/`, `<id>_prefectures.geojson`) must go first, or the old extent's are reused. A Hokkaido
-  pack names subprefectures (`japan.SUBPREFECTURES`) or one municipality (`"01-01203"`); each
-  regional metro fits its own curve before the build. Japanese downloads go through curl
+  pack names subprefectures (`japan.SUBPREFECTURES`) or one municipality (`"01-01203"`).
+  All packs use Japan's national reach. Japanese downloads go through curl
   (`japan._get`, T-441): KSJ's server, and Geofabrik's on a bad night, stall a Python request for
   good. The rest of Japan (T-420 stage 3) is 38 non-city zones built as one batch by
   `pipeline/japan_zones.py`: `plan` (zones, neighbours, extracts, origin, wfh into

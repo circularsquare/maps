@@ -10,8 +10,8 @@ A pair of registered packs of one country is seamless when more than `KM_FLOOR` 
 between them runs through city: pairs of edge-neighbouring (or 1-pixel river-gap bridged) GHS-POP
 2025 1 km pixels, one in each pack, both of `URBAN` people or more and in one urban centre (pixels
 of `URBAN`+ joined edge to edge or across 1-pixel non-urban gaps, clusters of `CENTRE_MIN`+); each
-pixel pair is about 1 km of line. The factor eases from the line's ordinary one (the country's
-admin-1 default, else `pack_line_default`) up to 1 by the product of two linear ramps: line length
+pixel pair is about 1 km of line. The factor eases from the country's ordinary line factor
+up to 1 by the product of two linear ramps: line length
 from `KM_FLOOR` to `KM_FULL` km, and the smaller side's people of the shared centre from
 `SIDE_FLOOR` to `SIDE_FULL`. National lines and countries in `domestic_taper_off` (US always off)
 are left out. Read-only on data; about 3 minutes on one core.
@@ -30,6 +30,7 @@ import shapely  # noqa: E402
 from scipy.sparse import coo_matrix  # noqa: E402
 from scipy.sparse.csgraph import connected_components  # noqa: E402
 
+from borders import line_factor  # noqa: E402
 from geom import unite  # noqa: E402
 import shared_lock  # noqa: E402
 import world_plan as wp  # noqa: E402
@@ -139,7 +140,7 @@ def pairs_from_seams(seam_map, meta, borders):
         cc = (A["country"] or "").upper()
         if A["country"] != B["country"] or cc in off or s["km"] <= KM_FLOOR or s["side"] <= SIDE_FLOOR:
             continue
-        base = borders["admin1_default"].get(A["country"], borders["pack_line_default"])
+        base = line_factor(cc, borders)
         t_km = min(1.0, (s["km"] - KM_FLOOR) / (KM_FULL - KM_FLOOR))
         t_side = min(1.0, (s["side"] - SIDE_FLOOR) / (SIDE_FULL - SIDE_FLOOR))
         t = t_km * t_side

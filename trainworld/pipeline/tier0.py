@@ -48,12 +48,9 @@ census or registers then upgrade single inputs by replacing one function. What e
 - Water: the config's `water_source` (lon/lat polygons, as water.build_mask takes); for any country
   `osm_water.source([<Geofabrik extracts>])` (T-041: OSM coastline sea plus the extracts' inland
   water).
-- Gravity curve: the config's "decay_pow"/"decay_km" if given; "curve": "borrowed" for a city with
-  no flows or distance table, borrowed_curve below (T-314), "borrowed_zone" for a non-city zone
-  the same rule over the fitted zones (T-723); else the length fitted so the model's median commute (straight line between 2 km zones) matches the
-  config's published figure ("curve": {"median_km" or "mean_km", "pow"}), fit_curve below; or
-  both parameters fitted to a census table of commuters by distance band ("curve": {"bands",
-  "road_factor"}), fit_curve_bands.
+- Gravity curve: the country's commute_reach_km takes precedence. Otherwise use decay_pow and decay_km,
+  borrow a fitted curve ("borrowed" for cities, "borrowed_zone" for other zones), or fit to the
+  published mean, median or distance bands (fit_curve and fit_curve_bands).
 - Regions: one region, no border factor; or each cell's admin-1 region from the config's `regions`
   hook, with its `border_factor` across them (the US states, T-1016).
 
@@ -70,7 +67,7 @@ telework, the share of the rest teleworking on a day), jobs (callable (city, bou
 (jobs per signal cell, source name), optional: a country's workplace counts by small area, spread
 inside each area by the proxy; jobs_url), population (callable (city, boundary, signals) ->
 (people per signal cell, source name), optional: census counts by small area), od_share ({OurAirports ident: share}, optional), boardings ({OurAirports
-ident: (boardings a year, "year, source")}, optional: a national figure in place of Wikidata's), curve or
+ident: (boardings a year, "year, source")}, optional: a national figure in place of Wikidata's), unless listed, curve or
 decay_pow/decay_km, region_name (optional), epoch (GHSL epoch, default 2020), job_blend (the proxy's
 blend in place of JOB_BLEND, or a callable returning it, optional: a larger population share where
 much work is informal),
@@ -982,14 +979,22 @@ def fit_curve(x_m, y_m, home, work, target, pw=DEFAULT_CURVE_POW):
 FITTED_CURVES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fitted_curves.json")
 
 
+def choose_curve(cfg, x=None, y=None, home=None, work=None):
+    if "decay_km" in cfg or b.listed_reach(cfg) is not None:
+        return
+    curve = cfg["curve"]
+    if curve in ("borrowed", "borrowed_zone"):
+        cfg["decay_pow"], cfg["decay_km"] = borrowed_curve(zones=curve == "borrowed_zone")
+    elif "bands" in curve:
+        cfg["decay_pow"], cfg["decay_km"] = fit_curve_bands(x, y, home, work, curve)
+    else:
+        cfg["decay_pow"], cfg["decay_km"] = fit_curve(x, y, home, work, curve, curve.get("pow", DEFAULT_CURVE_POW))
+
+
 def borrowed_curve(path=FITTED_CURVES, zones=False):
-    """The curve for a city with no flows or distance table (config "curve": "borrowed"): of the
-    fitted cities' curves, the one that misplaces the fewest commuters beyond each city's own,
-    averaged by country (T-314: it won a leave-one-country-out test against nearest by population
-    and vehicles, by income group, a world median and a length scaled to the city's size).
-    `zones` ("curve": "borrowed_zone", T-723): the same rule over the fitted non-city zones only
-    (Japan's prefecture zones, pipeline/japan_zones.json), for countryside zones.
-    Returns (power, length km)."""
+    """Return (power, length km) minimizing extra misplaced commuters over local fits,
+    averaged by country (T-314). Countryside zones borrow only from fitted Japanese
+    prefecture zones (T-723)."""
     with open(path) as f:
         t = json.load(f)
     cities = t["cities"]
@@ -1279,12 +1284,7 @@ def main(city):
     y = b.R_EARTH * np.radians(sig["lat"][keep] - lat0)
     print(f"tier 0: {len(cells):,} cells, pop {P:,.0f}, jobs {J:,.0f} ({jpr:.3f} a resident, World Bank {wb_year}), "
           f"commuters {work_c.sum():,.0f} (work from home {wfh:.1%})", flush=True)
-    if "decay_km" not in cfg and cfg["curve"] in ("borrowed", "borrowed_zone"):
-        cfg["decay_pow"], cfg["decay_km"] = borrowed_curve(zones=cfg["curve"] == "borrowed_zone")
-    elif "decay_km" not in cfg and "bands" in cfg["curve"]:
-        cfg["decay_pow"], cfg["decay_km"] = fit_curve_bands(x, y, home_c[keep], work_c[keep], cfg["curve"])
-    elif "decay_km" not in cfg:
-        cfg["decay_pow"], cfg["decay_km"] = fit_curve(x, y, home_c[keep], work_c[keep], cfg["curve"], cfg["curve"].get("pow", DEFAULT_CURVE_POW))
+    choose_curve(cfg, x, y, home_c[keep], work_c[keep])
     cfg.setdefault("border_factor", 1.0)
     totals = {"pop": int(round(P)), "jobs": int(round(jobs.sum())),
               "commute_home": int(round(home_c.sum())), "commute_work": int(round(work_c.sum()))}
@@ -1863,7 +1863,7 @@ def airports(city, boundary):
     lon, lat, pp = np.asarray(lon), np.asarray(lat), blk[rr, cc]
     shapely.prepare(boundary)
     ins = shapely.contains_xy(boundary, lon, lat)
-    home = b.PACK_COUNTRY.get(cfg["iso2"], cfg["iso2"]).upper()
+    home = b.pack_country(cfg).upper()
     bf = border_factors(lon, lat, ins, home)
     stem, header, buf, cells = canada.pack_cells(city)
     header.setdefault("country", home)  # packs built before headers carried one (lon, par, sao): cross_everyday's border

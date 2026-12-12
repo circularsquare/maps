@@ -11,15 +11,13 @@ station buildings and T-2278's parking by income). The full rules are in demand.
 
 ## Who travels, and where to
 
-- **Commutes.** Homes to jobs, from each country's census where it has commuting flows (New York,
-  Tokyo, London...), or from a curve borrowed from the fitted cities where it has none (Lagos).
+- **Commutes.** Japan and 31 European countries use one distance curve per country as their
+  packs are rebuilt or solved together. Elsewhere the game can fit a curve to commuting flows
+  or borrow one from cities with good data (Lagos).
   Jobs come from official counts where they exist, otherwise from buildings, OSM places and
-  population. Outside the US and Japan a job in your own 2 km square counts the same as one in the next
-  square: those curves were fitted on whole boroughs and towns, and taken at face value they kept
-  two to three times too many people walking to work in their own square (London 18.5% walking
-  against the census's 9.4%). The US curve was fitted block by block and already gets that right; Japan's was set
-  against its travel survey, near end included.
-  Countries built before this take it at their next rebuild or join.
+  population. The US and countries with a national commute reach give nearby jobs their full
+  weight. Elsewhere a job in your own 2 km square counts the same as one in the next square.
+  Extending curves fitted to whole towns down to street level kept too many people walking to work.
   Every job is filled from homes nearby, but no place's jobs pull workers more than 20
   times harder than usual for its area: where the job estimate puts far more jobs in one desert
   town than people live near it, some stay empty rather than drawing people from hundreds of km
@@ -51,9 +49,10 @@ station buildings and T-2278's parking by income). The full rules are in demand.
   410,000, Tokyo 380,000. Small next to the city's
   trips, but long trips to single spots, so a station at the Met gets riders it would not have.
 - **Between cities.** A world market of longer trips by rail, car and air, plus commuters between
-  neighbouring cities. Where two cities meet, commuting across the line is damped to half (0.5;
-  the US keeps its own: none inside a state, 0.23 across one; Japan has none since 12-10). That cut is
-  coming off country by country, each country getting one commute reach instead: notes/no-cut-plan.md. Errands, visits, school and doctor's trips cross the line
+  neighbouring cities. In countries with a national commute reach, crossing a zone line
+  within the country no longer halves commuting. The US keeps its own rules for state lines.
+  Open European land borders use 0.07 for commutes and everyday trips, except Italy–Slovenia
+  which keeps the usual 0.05. Within a country, errands, visits, school and doctor's trips cross the line
   as if it were not there: a place right on the Guangzhou - Foshan line gets about a quarter of its
   visitors from the other side. Airport trips cross too: an airport in a county zone outside its
   city (Wuhan's, Istanbul's) takes its passengers from the city, up to the airport's published
