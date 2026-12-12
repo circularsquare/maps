@@ -362,8 +362,8 @@ impl Network {
 
     /// The lead links at the end nodes of `pieces` (R9, I5: every stored move is drawn). A move between track ends
     /// that do not meet across a node gets one lead from the one track's end along the other's piece:
-    /// - a single's end gets a lead along the straightest wider piece across to each track its moves reach there
-    ///   whose end is drawn apart from it;
+    /// - a single's end gets a lead along each wider piece across to every track its moves reach there whose end is
+    ///   drawn apart from it;
     /// - between two tracks of multi-track pieces of different counts, the lead runs along the piece of the end
     ///   more tracks reach (fan-in; the higher piece end on a tie), so each move is drawn once.
     pub fn leads_at(&self, pieces: &[u32]) -> Vec<Lead> {
@@ -379,9 +379,7 @@ impl Network {
                 let c = p.end[j];
                 let reached = self.reached(n, x, None);
                 let onto: Vec<(usize, TrackId)> = if count(j) == 1 {
-                    let doubles = (0..p.n as usize).filter(|&q| p.side[q] != p.side[j] && count(q) >= 2);
-                    let Some(q) = self.straightest(n, j, doubles) else { continue };
-                    reached.into_iter().filter(|v| v.0 == q).collect()
+                    reached.into_iter().filter(|v| count(v.0) >= 2).collect()
                 } else {
                     let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.port as usize == q && e.track == u).map_or(0, |y| self.reached(n, y, None).len());
                     let mine = (reached.len(), c);

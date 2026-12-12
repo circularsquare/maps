@@ -61,8 +61,8 @@ fn t6179_day324_loads_in_time() {
     eprintln!("T6179 {path}: loaded in {:.1} s", r.secs);
     eprintln!("  {} of {} stations with the passing bit took passing tracks: {:?}", r.took.len(), r.old_passing, r.took);
     eprintln!("  rail lines broken: {:?}", r.broken);
-    eprintln!("  I1, I2 and I5 breaks: {:?}", r.breaks);
     for (s, t) in &r.steps {
         eprintln!("  {t:8.2} s  {s}");
     }
+    assert!(r.breaks.is_empty(), "T6179 {path}: I1, I2 and I5 breaks: {:?}", r.breaks);
 }
