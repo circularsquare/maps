@@ -1,5 +1,11 @@
 # T-6206 plan: a crossing track never stops a station's tracks spreading
 
+**Mid-build call (orchestrator 20, 12-11 20:20):** the exemption in `spread_clear` is a per-sample chainage band
+(`|sf - csf| <= (outer_offset_m(n_p) + |p.d| + max_f) / sin(angle)`, per crossing of a pushed piece), replacing the
+grown candidate box below. It is the fix for the Code-written review's finding 2 (artifacts/trainworld/claude-reviews/t6206.md:
+the box dropped the crossing track for every sample of the push, so a track beside the station that crosses far away
+could slip through); the band is narrower and keeps the same rule. Accepted as the plan's model.
+
 Written 12-11 against master ed2930716. `net/spread.rs` is unchanged since her build 0fd3d81e (`git diff 0fd3d81e..HEAD`
 on it is empty; T-6170 and T-6183 touched only `draw.rs`, `ops.rs` messages and tests). Paths are under
 `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run.

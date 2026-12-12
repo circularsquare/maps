@@ -727,7 +727,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6193 [P2] {L:checks} Load gap check catches Save and quit while opening
   - Context: From T-6180: checks/t3734-load-gap.mjs part 2 (Save and quit while a game opens) fails on master too: its stall on /wasm/track/sim.js no longer holds the load, so a regression in saving during an open would go uncaught. Players see nothing. Fix: hold the load on world.water as part 3 does. About 20-30 min.
   - Goal: Part 2 of the load gap check holds the load and passes on master
-- T-6230 [P3] {L:checks} {after:the tooling freeze (12-14)} Astra reviews through Codex (codex_audit.py)
+- T-6230 [P3] {L:checks} Astra reviews through Codex (codex_audit.py)
   - Context: Her 12-11: try GPT-6.3 Astra as a worker, on her ChatGPT login through the Codex CLI, never API pricing. A read-only review runner like gemini_audit.py comes first: it proves the login, the model and the usage limit cheaply.
   - Goal: The orchestrator can get an Astra review of a brief or diff, and a run that hits her plan's limit stops and names the reset time.
   - Other: notes/T-6230.md
