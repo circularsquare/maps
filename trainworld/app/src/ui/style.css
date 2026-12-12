@@ -735,7 +735,8 @@ body.resizing, body.resizing * { user-select: none; }
 .cores > .slider { margin-top: 0; flex-wrap: wrap; row-gap: 4px; }
 .cores > .slider input { min-width: 60px; }
 .cores-reload { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.cores .btn.text.mini { height: 22px; padding: 0 7px; font-size: 12px; }
+.slider > .btn.text.mini, .cores-reload .btn.text.mini { height: 22px; padding: 0 7px; font-size: 12px; }
+.slider > .btn.text.mini.on { background: var(--bg); }
 .shape-grid .slider { margin-top: 0; }
 .shape-grid .slider > span { min-width: 56px; }
 .shape-grid .slider + .slider .group > .btn { margin-top: -1px; }
