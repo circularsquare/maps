@@ -585,8 +585,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
-- T-6295 [P3] {L:track-drawing} {after:the core track bugs} The new track tools work on phones
-  - Context: Players 12-12 (reports 1797072524, 1797079261): the beta's track tools are hard to use on a phone, e.g. no tap to flip a track's direction. Also decide what phones do with big saves. Her 12-12: yes, file it, after the core bugs.
+- T-6295 [P1] {L:track-drawing} The new track tools work on phones
+  - Context: Players 12-12 (reports 1797072524, 1797079261): the beta's track tools are hard to use on a phone, e.g. no tap to flip a track's direction (direction needs right-click and Shift-click). Also decide what phones do with big saves. Her 12-12: a must goal and a beta exit condition; moved up beside the core bugs.
   - Goal: Every 0.5 track tool can be used on a phone by tapping
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
@@ -682,7 +682,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Every line master mended before T-6253 mends again on her Korea save, with no new broken line
 - T-6283 [P2] {L:track-rework} Lines through loops with one-way stations keep their stop order
   - Context: Beta and live, 12-12: a line through a city loop with one-way or island stations reorders stops, runs the loop again or says no track connects them in this order; one ran 100 km past its end. T-6073 fixed the plain loop. Evidence: feedback-sort-2026-12-12.md bug 1 (8 Discord posts). Reach: some. Diagnosis first.
-  - Goal: A line through a loop stops in the order given and runs the loop once
+  - Goal: On a loop the order clicked is the order kept, with a Sort stops button for the quickest order, and the loop runs once (her 12-12 yes, Fable change 5, a must goal)
   - Other: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md
 - T-6284 [P2] {L:track-rework} A station clicked past a track end snaps onto it
   - Context: Beta, report 1797072876: in 0.4 a station placed just beyond a dangling track end moved onto it; in the beta it stays off. T-5296 (archived 12-03) added the end snap: find why it no longer reaches this click. Reach: some.
@@ -690,6 +690,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6285 [P2] {L:track-rework} Old saves' lines turn back at the last built track
   - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. T-3422 fixed this for trains in 0.4. Also check 1581071450419499009 (buses over an unbuilt busway bridge). Reach: some.
   - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
+- T-6299 [P1] {L:track-rework} Old saves load with every line running
+  - Context: Her 12-12 yes (Fable v0.5 assessment change 1, a must goal): where no crossover fits at a line end when a 0.4 save loads, that end keeps a 0.4-style turnback, stored once on the end, marked, with a Build crossover button. Ideally a crossover gets built (T-6276). Plan (Opus), Fable review, explain the design to her before building.
+  - Goal: Every line of an old save runs after loading at its 0.4 trains per hour, on the community saves we hold
+  - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
+- T-6300 [P1] {L:track-rework} A line still runs when its automatic crossover fails
+  - Context: Her 12-12 yes (Fable change 3, a must goal): a new line with no room for a crossover runs with the honest delay instead of stopping, and its message names the fix: 'Trains turn back here without a crossover' with a button that builds one (today: 'delay from single track'). Shares the turnback rule with T-6299. Plan first.
+  - Goal: No line stops running only because the game couldn't fit a crossover, and its message offers to build one
+  - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
+- T-6301 [P1] {L:track-rework} Direction arrows and crossover marks show only when needed
+  - Context: Her 12-12 yes (Fable change 3, a must goal): direction arrows, track numbers and crossover marks stay hidden unless the track bar's Advanced row is open or something is wrong there, so the default view stays as simple as 0.4. UI; three looks on one sheet if no numbers decide it.
+  - Goal: A player who never opens Advanced sees no direction or crossover marks unless one needs attention
+  - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -792,7 +804,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on
 - T-6272 [P2] {L:board} Astra workers run the Korea load test themselves
-  - Context: Three times on 12-12 (t6253p, t6270, t6252) Astra's sandbox refused agent_cargo.py test with --save and -- --ignored: it can't create cores.json.lock at the maps root, so the orchestrator ran the load on the tree by hand. Fix: a reviewed permission (a writable path for the lock). After the tooling freeze (12-14).
+  - Context: Three times on 12-12 (t6253p, t6270, t6252) Astra's sandbox refused agent_cargo.py test with --save and -- --ignored: it can't create cores.json.lock at the maps root, so the orchestrator ran the load on the tree by hand. t6276 hit it again (.tw-trees/_seed/readers write). Fix: a reviewed permission (writable paths for the lock and the seed readers). Her 12-12: "if theres no good reason we can allow it": freeze lifted for this one.
   - Goal: An Astra worker runs t6179_day324_loads_in_time with --save on its own tree
 - T-6297 [P2] {L:board} {after:the tooling freeze (12-14)} Beta builds show as v0.5 beta in the feedback inbox
   - Context: Her 12-12: beta players' reports showed v0.4.7.2. deploy.py record_release labels a build with the newest version in its updates.ts, and the beta's newest was 0.4.7.2, so build mxjzd832 was recorded as v0.4.7.2 (fixed by hand in builds.json 12-12). A beta deploy should record the beta's own label.
