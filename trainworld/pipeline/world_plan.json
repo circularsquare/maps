@@ -25853,26 +25853,38 @@
     ],
     "fua": [
      2583
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:51:35",
+    "shipped": "2026-12-12T13:59:34",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 369.9,
-     "stations": 1.1,
-     "places": 2.8,
-     "routes": 46.1,
-     "merge": 1.1,
-     "everyday": 1.5
+     "build": 62.9,
+     "stations": 4.5,
+     "places": 4.7,
+     "routes": 60.3,
+     "merge": 1.4,
+     "everyday": 2.0
     },
-    "built": "2026-11-28T01:50:44",
+    "built_sha": {
+     "json_sha256": "d9993ba16f6092af2665c21dfadf8cc2d5f62af565f64e54e989e8d67de8208a",
+     "bin_sha256": "8c5699c3c8f03d3fd23ba474034248a9b83feb0e15a3e57148d247965e0faa30"
+    },
+    "built_on": "e0b6cf67f0be549e",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-28T02:18:02",
-    "shipped": "2026-11-28T09:33:10"
+    "gate_sha": {
+     "json_sha256": "587b4a2b260df285cf4d301d6abb150b5ab2848374b326205b72cd6a96ddbb20",
+     "bin_sha256": "e561b9916d175fb550e482fb27c27b5c43684b32221c236fe7cd607d1de39fba"
+    }
    }
   },
   {
@@ -39430,29 +39442,40 @@
       "9891525B24357337483480",
       "9891525B32188509788858"
      ]
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:51:24",
+    "shipped": "2026-12-12T13:59:34",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 368.4,
-     "stations": 1.1,
-     "places": 2.4,
-     "routes": 38.1,
-     "merge": 1.3,
-     "everyday": 1.3
+     "build": 77.4,
+     "stations": 5.1,
+     "places": 3.6,
+     "routes": 39.2,
+     "merge": 1.7,
+     "everyday": 1.6
     },
-    "built": "2026-11-28T01:50:32",
+    "built_sha": {
+     "json_sha256": "0e7fe42035cd4a8ad52516e8e5c8926d8a294b11d1a051414a7f54cab16a9b62",
+     "bin_sha256": "205966b934e7548d0fdb8bf8539938ee30ce22dc05fdf4d517b1bc211ff1f93c"
+    },
+    "built_on": "d274c03be4c66fd2",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.6506744573303724",
-      "area_km2 48275.016173529795",
+      "pop_vs_fua 1.6499687744190534",
+      "area_km2 46207.314193854356",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-11-28T02:08:44",
-    "gated": "2026-11-28T08:16:50",
-    "shipped": "2026-11-28T09:33:11"
+    "gate_sha": {
+     "json_sha256": "04a9d46c18a0c6ce311fb34a6af538702bba618794654a8329c79dd7aa6aed5e",
+     "bin_sha256": "f4b6a8f9966fab4fe895297b3c0896fa4ff9a171eba813337c516ea7efedf339"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "T-3764: the row's whole units (Astana city and the four Akmola districts round it, T-1191 remnants) hold more people than GHS-FUA's 2015 count (844,173), which only widens the playable area (as DECISIONS 2026-10-19)"
@@ -41949,28 +41972,39 @@
      "units": [
       "9891525B44210110580275"
      ]
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:51:07",
+    "shipped": "2026-12-12T13:59:35",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 366.0,
-     "stations": 1.1,
-     "places": 2.7,
-     "routes": 33.6,
-     "merge": 1.0,
-     "everyday": 1.3
+     "build": 57.8,
+     "stations": 2.4,
+     "places": 5.8,
+     "routes": 40.5,
+     "merge": 1.5,
+     "everyday": 1.7
     },
-    "built": "2026-11-28T01:50:27",
+    "built_sha": {
+     "json_sha256": "fc4ec4e6ba3de580a0908fac3b93c497d9d12936091feb13ed28499bbd795c0f",
+     "bin_sha256": "9b20c1feb08643625d75e70fe9618478e345b8205bfbe67cb2396fbd238278d5"
+    },
+    "built_on": "1a9469b15d17fcbb",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.658213046271275",
-      "top_school_cell_pupils 6095.38134765625"
+      "pop_vs_fua 1.6557317860024134",
+      "top_school_cell_pupils 6097.31640625"
      ]
     },
-    "parked": "2026-11-28T02:08:45",
-    "gated": "2026-11-28T08:16:51",
-    "shipped": "2026-11-28T09:33:13"
+    "gate_sha": {
+     "json_sha256": "85e91ef22ae76ee210016750651513f5fcd89deba57e580e1768344918829d6c",
+     "bin_sha256": "587c8172b0329465c5929d9134df32e0f7994f64e4ed90b528ede398841e05d4"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "T-3764: the row's whole units (Shymkent city and the district round it with its satellite town) hold more people than GHS-FUA's 2015 count (928,397), which only widens the playable area (as DECISIONS 2026-10-19)"
@@ -425872,26 +425906,36 @@
      "Tyul`kubaskiy",
      "Chardarinskiy",
      "Arysskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:52:15",
+    "shipped": "2026-12-12T13:59:36",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 49.3,
-     "stations": 1.4,
-     "places": 4.9,
-     "routes": 51.5,
-     "merge": 2.4,
-     "everyday": 1.2
+     "build": 66.7,
+     "stations": 33.8,
+     "places": 3.4,
+     "routes": 69.9,
+     "merge": 3.7,
+     "everyday": 1.6
     },
-    "built": "2026-11-28T01:52:19",
+    "built_sha": {
+     "json_sha256": "cd8d514952d5ba66b057ff4b941613374fa1a9931fd52cbcbe0ed580c108910d",
+     "bin_sha256": "8799f2a0aaf5e9dc611e18f42f1567ad2760720fbd05454a140ba87a90e29268"
+    },
+    "built_on": "262c410188b4e061",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
-     "warn": [
-      "area_km2 40432.466859022126"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-28T02:18:03",
-    "shipped": "2026-11-28T09:33:45"
+    "gate_sha": {
+     "json_sha256": "71cfea0e557255fb7e1d4a7564cb174e4ff205b6876eb163105c3e1c5c8a996d",
+     "bin_sha256": "7b7b8db30473188e42a352d443b76b56707b9d439a2983d7284dfdd09bbed3de"
+    }
    }
   },
   {
@@ -425936,24 +425980,36 @@
      "Bukhar-Zhyrauskiy",
      "Abayskiy",
      "Osakarovskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:51:12",
+    "shipped": "2026-12-12T13:59:37",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 37.6,
-     "stations": 1.3,
-     "places": 2.6,
-     "routes": 23.7,
-     "merge": 1.2,
-     "everyday": 1.3
+     "build": 56.8,
+     "stations": 2.7,
+     "places": 4.0,
+     "routes": 47.3,
+     "merge": 1.4,
+     "everyday": 2.1
     },
-    "built": "2026-11-28T01:51:42",
+    "built_sha": {
+     "json_sha256": "1d8686af5d4d330ff01573a9c722493d3a770c676ba16ae3e518e43c6e9db9ec",
+     "bin_sha256": "67700c4b51d7eeece669084dbda6553c39651b7b1a0b2d47bccfd882ff3bcd62"
+    },
+    "built_on": "48589c9a7c172ab9",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-28T02:18:03",
-    "shipped": "2026-11-28T09:33:46"
+    "gate_sha": {
+     "json_sha256": "0ef8eb6db53ec08a85d3afe2c125290e3f976d1ac5f8bf8dac0566b17059877b",
+     "bin_sha256": "1cb596ece0d0e16fd44d7e9193c578ce79b7f4397e5891c4e1fad9b0c32df1bf"
+    }
    }
   },
   {
@@ -426002,32 +426058,43 @@
      "Beyneuskiy",
      "Manghystauskiy",
      "Tupkaraganskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:53:15",
+    "shipped": "2026-12-12T13:59:38",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 61.5,
-     "stations": 1.1,
-     "places": 2.4,
-     "routes": 26.9,
-     "merge": 1.6,
-     "everyday": 1.2
+     "build": 84.6,
+     "stations": 4.7,
+     "places": 2.9,
+     "routes": 30.7,
+     "merge": 2.1,
+     "everyday": 1.4
     },
-    "built": "2026-11-28T01:52:21",
+    "built_sha": {
+     "json_sha256": "33208d80cd53e2a94590c1b41eaef097574df305c3d38ce3a5c6b87390e0297b",
+     "bin_sha256": "8df1d0a7c73c343939bdded7722e78fa54fe691023a0d1e911530c935a751a20"
+    },
+    "built_on": "1868bdd3a351cd2e",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8310211468274503",
-      "pop_vs_ghsl 0.841447725836446",
-      "area_km2 164655.1943538605",
-      "road_snap_median_m 987.3",
-      "osm_land_share 0.9079",
+      "water_points_in_water 0.925",
+      "pop_vs_plan 0.8335973876394092",
+      "pop_vs_ghsl 0.8440449163788023",
+      "area_km2 165408.00398141253",
+      "road_snap_median_m 969.7",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-11-28T02:08:47",
-    "gated": "2026-11-28T08:16:52",
-    "shipped": "2026-11-28T09:33:47"
+    "gate_sha": {
+     "json_sha256": "d510790e2879f9aabd78b4683a7a1674d33bfdca8587679080813e6ef1a1bf02",
+     "bin_sha256": "d623f10dd495e87877fcb4cc89dec1a4d34e09bead1e71335b8bf000edd5fa4e"
+    }
    },
    "gate_relax": {
     "water_points_in_water": "T-3764: the dry points lie in unnamed salt pans (sors) of the Mangystau desert in Karakiya and Mangystau districts and a salt lake by Fort-Shevchenko, OSM water without a name, seasonal"
@@ -426087,28 +426154,40 @@
      "Uilskiy",
      "Khobdinskiy",
      "Kargalinskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:53:21",
+    "shipped": "2026-12-12T13:59:39",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 43.2,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 25.7,
-     "merge": 1.7,
-     "everyday": 1.2
+     "build": 65.3,
+     "stations": 20.9,
+     "places": 2.6,
+     "routes": 32.5,
+     "merge": 2.1,
+     "everyday": 2.3
     },
-    "built": "2026-11-28T01:52:59",
+    "built_sha": {
+     "json_sha256": "3de3703b451d3cb9641e125e890905bb0222d8e43966bb2256772f20b3048efa",
+     "bin_sha256": "6e13ee76847bf3f09d053643fc3f2d78d575bdc7170dad56fcfc58067c81da8a"
+    },
+    "built_on": "d93403d435b91b0e",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
      "warn": [
-      "area_km2 100528.50178681583",
-      "road_snap_median_m 445.8",
+      "area_km2 100496.87618324444",
+      "road_snap_median_m 439.3",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:04",
-    "shipped": "2026-11-28T09:33:48"
+    "gate_sha": {
+     "json_sha256": "88725f8ecf5cf42d2872b93a562ef87f1f0999c6ac8e71e9649870229acb456f",
+     "bin_sha256": "23da95534dbc66838bc45a39987594c4f0e4dfab55ad97359610255adaf66f23"
+    }
    }
   },
   {
@@ -426171,28 +426250,40 @@
      "Lebyazhinskiy",
      "Uspenskiy",
      "Mayskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:55:22",
+    "shipped": "2026-12-12T13:59:40",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 56.3,
-     "stations": 1.0,
-     "places": 2.5,
-     "routes": 44.2,
-     "merge": 2.8,
-     "everyday": 1.3
+     "build": 85.1,
+     "stations": 87.9,
+     "places": 3.1,
+     "routes": 55.3,
+     "merge": 2.7,
+     "everyday": 1.5
     },
-    "built": "2026-11-28T01:54:09",
+    "built_sha": {
+     "json_sha256": "af3de76f1df264bf1d853ba390682457c78394ca5705524bb9885432027e8664",
+     "bin_sha256": "7f3c900a284b22c1a1fe9e3715a465fd5c7237cbcd22f896cd8dc9947965f78a"
+    },
+    "built_on": "ac1619ca4e77ec4b",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
      "warn": [
-      "area_km2 124381.58121092459",
-      "road_snap_median_m 410.2",
+      "area_km2 124459.40182072001",
+      "road_snap_median_m 407.8",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:05",
-    "shipped": "2026-11-28T09:33:49"
+    "gate_sha": {
+     "json_sha256": "bb5424391e6678b5107fb7e194357f10be0fda49fa9b08c648505f8c3f97d9b9",
+     "bin_sha256": "70f06a3b65e823bd016bc47de8373805c8b3bc3208188115e49bd187eaedd623"
+    }
    }
   },
   {
@@ -426241,29 +426332,41 @@
      "Zhanakorganskiy",
      "Suzakskiy",
      "Otrarskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:54:17",
+    "shipped": "2026-12-12T13:59:41",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 43.0,
-     "stations": 1.2,
-     "places": 2.2,
-     "routes": 48.4,
-     "merge": 2.5,
-     "everyday": 1.2
+     "build": 73.6,
+     "stations": 13.7,
+     "places": 3.2,
+     "routes": 62.8,
+     "merge": 3.9,
+     "everyday": 2.8
     },
-    "built": "2026-11-28T01:54:02",
+    "built_sha": {
+     "json_sha256": "520a9678b3ffc789601769b8a9e53aeed9245381410c91a308137759b770347c",
+     "bin_sha256": "8aac8d9aab51f86eaa19331c004e7250daf08df125161d4b2dd8787b5435bcb8"
+    },
+    "built_on": "5634146c5710c186",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
      "warn": [
-      "area_km2 114448.41712173285",
+      "area_km2 116222.20782604281",
       "drive_factor_median 2.0518667734879767",
-      "road_snap_median_m 843.8",
+      "road_snap_median_m 910.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:06",
-    "shipped": "2026-11-28T09:33:49"
+    "gate_sha": {
+     "json_sha256": "5c7bbb870fc26c55d8d7dfa0a9d7900ed0c6c5f1382e5c05f140e3df13a56ef1",
+     "bin_sha256": "a04c1670a7541619447f9a450c6eccf1897ff6f9509795403e4cf0eae04b2045"
+    }
    }
   },
   {
@@ -426318,28 +426421,40 @@
      "Kokpektinskiy",
      "Kurchumskiy",
      "Katon-Karagayskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:55:28",
+    "shipped": "2026-12-12T13:59:43",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 56.5,
-     "stations": 1.1,
-     "places": 2.5,
-     "routes": 38.6,
-     "merge": 2.1,
-     "everyday": 1.2
+     "build": 83.9,
+     "stations": 45.3,
+     "places": 5.3,
+     "routes": 48.9,
+     "merge": 2.7,
+     "everyday": 1.9
     },
-    "built": "2026-11-28T01:54:43",
+    "built_sha": {
+     "json_sha256": "0179ed803c77bcdd9bc9b855f9b9fbef3a25313493f9394f0366b1950d8894f2",
+     "bin_sha256": "6e1cdff5f5bda9a2a74d1bdd4d20cbc508173a5e753d6ca2a7298f3a1171a2a8"
+    },
+    "built_on": "e076ab9b735851e7",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
-      "area_km2 105226.16144994374",
-      "road_snap_median_m 305.5",
+      "area_km2 105041.80767669436",
+      "road_snap_median_m 303.3",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-28T02:18:06",
-    "shipped": "2026-11-28T09:33:50"
+    "gate_sha": {
+     "json_sha256": "d7479b21f00f7253155c511f5200845890ac4cda3f14a29dd723abfed9deab70",
+     "bin_sha256": "0d77669f1f23b831d796546472e7edca893549750fdcdb86c57a0a49fce9c4ee"
+    }
    }
   },
   {
@@ -426404,28 +426519,40 @@
      "Denisovskiy",
      "Altynsarinskiy",
      "Kamystinskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:55:44",
+    "shipped": "2026-12-12T13:59:43",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 52.3,
-     "stations": 1.2,
-     "places": 2.5,
-     "routes": 45.2,
-     "merge": 3.1,
-     "everyday": 1.1
+     "build": 74.6,
+     "stations": 5.8,
+     "places": 4.0,
+     "routes": 57.9,
+     "merge": 3.3,
+     "everyday": 1.5
     },
-    "built": "2026-11-28T01:55:50",
+    "built_sha": {
+     "json_sha256": "7e783553617b6eafb0d5c51f4ef13bc01780bd3ef364b4db11f54c0ddf972171",
+     "bin_sha256": "d863470fc636fbfff386336aaffec2c8cab09168be84ea8dc382e9ea184c35fe"
+    },
+    "built_on": "8e63d4f8b386cf96",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
-      "area_km2 104923.06178569788",
-      "road_snap_median_m 425.1",
+      "area_km2 105653.40843216804",
+      "road_snap_median_m 424.4",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:07",
-    "shipped": "2026-11-28T09:33:51"
+    "gate_sha": {
+     "json_sha256": "da20126adbbf4b8375b1fc8f250925a68b2922b8e3665874a51ec2d4033296d9",
+     "bin_sha256": "369097b21616514ec95ee1037c6ac2d9a70fe68f6eabd89c6adc7bde6ee5a592"
+    }
    }
   },
   {
@@ -426476,29 +426603,40 @@
      "Talasskiy",
      "Zhamb.",
      "Zhualy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:54:55",
+    "shipped": "2026-12-12T13:59:42",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 26.4,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 24.5,
-     "merge": 1.4,
-     "everyday": 1.2
+     "build": 41.6,
+     "stations": 8.8,
+     "places": 4.1,
+     "routes": 33.4,
+     "merge": 1.9,
+     "everyday": 1.6
     },
-    "built": "2026-11-28T01:55:08",
+    "built_sha": {
+     "json_sha256": "9a26b8b1de08252311c83e16ab18d9351d923b3ed3311902c7110a7bb4e15f75",
+     "bin_sha256": "34d8faf5653475e562cc280dee7e98ef96e604354dc00df611a5970138d00ef3"
+    },
+    "built_on": "5907eb4b04960eec",
+    "gated": "2026-12-12T12:59:41",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.13315925776126397",
       "top_school_cell_pupils 6000.0",
       "road_snap_median_m 419.9",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-28T02:18:07",
-    "shipped": "2026-11-28T09:33:52"
+    "gate_sha": {
+     "json_sha256": "9a599d536ab7e2f5c0a7e9fa938eca61b96bae9e38b2f5afa38729f05df08a0d",
+     "bin_sha256": "b243b8d19e6bf352c7ec199043a128d897e196f4130dbdb8a6bd51e3879fd8b3"
+    }
    }
   },
   {
@@ -426553,30 +426691,41 @@
      "Koksuskiy",
      "Aksuskiy",
      "Balkhashskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:58:13",
+    "shipped": "2026-12-12T13:59:44",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 77.4,
-     "stations": 1.0,
-     "places": 2.1,
-     "routes": 48.0,
-     "merge": 3.3,
-     "everyday": 0.9
+     "build": 104.2,
+     "stations": 62.2,
+     "places": 3.2,
+     "routes": 59.0,
+     "merge": 3.7,
+     "everyday": 1.5
     },
-    "built": "2026-11-28T01:56:58",
+    "built_sha": {
+     "json_sha256": "4d91a827b21551f6cd85fc773bbb6a7cd6570e416405e6f7f7fa60a9e11a94de",
+     "bin_sha256": "3b4110b3a0b26e2114d464365adf1194c97869f348cbf0d1da314287913f7eda"
+    },
+    "built_on": "2ddfa65dab278615",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
-      "area_km2 144581.54849620213",
-      "top_zone_jobs_share 0.14866824829343864",
+      "area_km2 143621.2365239787",
       "drive_factor_median 2.1503379159523",
-      "road_snap_median_m 714.0",
+      "road_snap_median_m 709.3",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:08",
-    "shipped": "2026-11-28T09:33:53"
+    "gate_sha": {
+     "json_sha256": "e81929c96db1e856caa12927ec8b96eebd1a0cd3703899f3603be7f5008c9832",
+     "bin_sha256": "b41716e3733dfcf09db7d21ecebda35f6b314751d7091e069c04a4f7e889bed8"
+    }
    }
   },
   {
@@ -426639,27 +426788,39 @@
      "Enbekshil`derskiy",
      "Zharkainskiy",
      "Egindykol`skiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:57:24",
+    "shipped": "2026-12-12T13:59:45",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 42.0,
-     "stations": 0.8,
-     "places": 2.0,
-     "routes": 33.9,
-     "merge": 1.7,
-     "everyday": 0.9
+     "build": 77.3,
+     "stations": 5.2,
+     "places": 3.1,
+     "routes": 56.4,
+     "merge": 2.8,
+     "everyday": 1.9
     },
-    "built": "2026-11-28T02:12:35",
+    "built_sha": {
+     "json_sha256": "a5ebb5704e8cdd175139eccb49baceb98809ee2858d8aff7edcfdd1c73f343e2",
+     "bin_sha256": "a795a566101b91414ffa20cdfc719ee6c6784347909c6e66d26fdb119cea6883"
+    },
+    "built_on": "c25de2eb5fc6e702",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
-      "area_km2 99187.93424695614",
+      "area_km2 100861.06912551582",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-28T02:18:16",
-    "shipped": "2026-11-28T09:33:54"
+    "gate_sha": {
+     "json_sha256": "7c95213293c28774bd6ce94f4ceba0b59896d4dde5057b97c7a886b834e45ba1",
+     "bin_sha256": "4869da13a608d2e71ab261508d64f6984b43dbfa63f45f915ec17e0aa4888a22"
+    }
    }
   },
   {
@@ -426718,28 +426879,40 @@
      "Dzhanybekskiy",
      "Urdinskiy",
      "Chingirlauskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T12:57:53",
+    "shipped": "2026-12-12T13:59:46",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 47.3,
-     "stations": 0.8,
-     "places": 1.9,
-     "routes": 27.3,
-     "merge": 1.7,
-     "everyday": 0.9
+     "build": 76.5,
+     "stations": 21.8,
+     "places": 3.6,
+     "routes": 43.3,
+     "merge": 2.3,
+     "everyday": 1.3
     },
-    "built": "2026-11-28T02:11:12",
+    "built_sha": {
+     "json_sha256": "44d75a0ccb9f233c9f52f42731e37d3d830d6f09319ff44004639e5da601632d",
+     "bin_sha256": "fbfba2509ef199c9361eca285c30b60698c24648a949d3826e72ab40d5ee4b34"
+    },
+    "built_on": "fbbbf4797851e37b",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
-      "area_km2 120409.63362873015",
-      "road_snap_median_m 304.1",
+      "area_km2 121619.20174666474",
+      "road_snap_median_m 304.8",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-28T02:18:17",
-    "shipped": "2026-11-28T09:33:55"
+    "gate_sha": {
+     "json_sha256": "0306ff94fc4b72e79eb39c1aba5e98903886ebbaa5c529a2a6ff831b55eae5ba",
+     "bin_sha256": "930b78246f84207719cfda7937008ebc0c819acd26a320ea084caf47ef09d726"
+    }
    }
   },
   {
@@ -426794,29 +426967,40 @@
      "Makatskiy",
      "Kzylkoginskiy",
      "Isatayskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:03:41",
+    "shipped": "2026-12-12T13:59:52",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 52.3,
-     "stations": 1.0,
-     "places": 2.7,
-     "routes": 35.0,
-     "merge": 1.5,
-     "everyday": 1.2
+     "build": 109.6,
+     "stations": 25.2,
+     "places": 6.6,
+     "routes": 50.5,
+     "merge": 2.6,
+     "everyday": 2.1
     },
-    "built": "2026-11-28T01:58:34",
+    "built_sha": {
+     "json_sha256": "58e2749c88ae63201dbe2ff55e6d612f4767ad70ab53cf0a2fcefed19061e8ba",
+     "bin_sha256": "2aa5c4a59f098709caa733d8f7e18b261e6e9d8401646a535a33ce61254ce6dd"
+    },
+    "built_on": "17042d5a65ad284d",
+    "gated": "2026-12-12T13:10:45",
     "gate": {
      "warn": [
-      "area_km2 120298.81461851901",
-      "road_snap_median_m 702.8",
-      "osm_land_share 0.8642",
+      "area_km2 119795.49116152967",
+      "road_snap_median_m 694.2",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:09",
-    "shipped": "2026-11-28T09:33:55"
+    "gate_sha": {
+     "json_sha256": "738c22755d1fbc9047e9dd58b91ea746ac9bb2e1cb003a39d0564c9ec9979ee0",
+     "bin_sha256": "18297ac93544905cc3da7e10f9660cc2642029b5623845a15470b96740b290fe"
+    }
    }
   },
   {
@@ -426863,29 +427047,41 @@
      "Karmakchinskiy",
      "Terenozekskiy",
      "Zhalagashskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:02:48",
+    "shipped": "2026-12-12T13:59:47",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 30.7,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 21.0,
-     "merge": 1.3,
-     "everyday": 1.1
+     "build": 84.0,
+     "stations": 11.5,
+     "places": 3.3,
+     "routes": 42.9,
+     "merge": 2.1,
+     "everyday": 2.4
     },
-    "built": "2026-11-28T01:59:33",
+    "built_sha": {
+     "json_sha256": "ee3bd371b8cbb9c70c849e7bf03fd11abf47df44771fa5bc5062f127e6e89fb1",
+     "bin_sha256": "f6ee9a51183c1b2623544d67571c05ab2db849f3271ad94828ce0c1763fc9480"
+    },
+    "built_on": "60d4ae1d8f7e1cb4",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
-      "area_km2 84779.84000262921",
+      "area_km2 84954.47597101647",
       "top_school_cell_pupils 6000.0",
-      "road_snap_median_m 541.2",
+      "road_snap_median_m 537.2",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:09",
-    "shipped": "2026-11-28T09:33:56"
+    "gate_sha": {
+     "json_sha256": "d1916d1a49c422e1ec6573725a581c35ec114f33f89d215e95b75138ee042420",
+     "bin_sha256": "292ee7c4ba8c59d99a8fe53dd3e78070ef7dee8d5b5d27d00a690b95b9bd9437"
+    }
    }
   },
   {
@@ -426932,30 +427128,41 @@
      "Shemonaikhinskiy",
      "Borodulikhinskiy",
      "Beskaragayskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:02:29",
+    "shipped": "2026-12-12T13:59:48",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 44.1,
-     "stations": 1.1,
-     "places": 2.2,
-     "routes": 24.1,
-     "merge": 1.0,
-     "everyday": 1.0
+     "build": 63.2,
+     "stations": 184.4,
+     "places": 3.0,
+     "routes": 47.2,
+     "merge": 2.7,
+     "everyday": 2.2
     },
-    "built": "2026-11-28T02:00:48",
+    "built_sha": {
+     "json_sha256": "928bf586be3b3c251d3d6102f8540f52f400902697b814b16824dba92856b4f1",
+     "bin_sha256": "5dcf175ba3cf1355cb34f9a08e44e13f4879fdfd0de140f66fcbbe398ce04f46"
+    },
+    "built_on": "d4ce5fba32c5db05",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
-      "area_km2 51726.32447799646",
-      "top_zone_jobs_share 0.12351746408937814",
+      "area_km2 52309.02296812794",
       "drive_factor_median 2.117000016612675",
-      "road_snap_median_m 481.1",
+      "road_snap_median_m 485.3",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:10",
-    "shipped": "2026-11-28T09:33:57"
+    "gate_sha": {
+     "json_sha256": "51eb812a0bc20f7c3426c1d7581d1d969260b3ee8d1267987fefb2782c2c376e",
+     "bin_sha256": "c68d3c98cbfe8f1c7328149d8188842a236951254aad190da18335e250f3e56f"
+    }
    }
   },
   {
@@ -427020,29 +427227,40 @@
      "Akzharskiy",
      "Ualikhanovskiy",
      "Timiryazevskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:01:48",
+    "shipped": "2026-12-12T13:59:49",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 49.0,
-     "stations": 0.8,
-     "places": 2.4,
-     "routes": 53.3,
-     "merge": 3.6,
-     "everyday": 1.0
+     "build": 99.0,
+     "stations": 4.6,
+     "places": 5.8,
+     "routes": 115.3,
+     "merge": 6.0,
+     "everyday": 2.2
     },
-    "built": "2026-11-28T02:02:40",
+    "built_sha": {
+     "json_sha256": "976166168b6541e1106c6c4b05aca5cf8db03ae178b3af70bc66decff51eab46",
+     "bin_sha256": "c077d0ab4ba653530e3bb77171b3ee55c88172a4ebea8e09aa670359968b9932"
+    },
+    "built_on": "6c79dc49bcec7d85",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
-      "area_km2 98841.09333084301",
-      "top_zone_jobs_share 0.11885074783437047",
-      "road_snap_median_m 498.0",
+      "area_km2 99003.0763467991",
+      "road_snap_median_m 493.2",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:11",
-    "shipped": "2026-11-28T09:33:58"
+    "gate_sha": {
+     "json_sha256": "96076541b238a1be4297a13bb44665fa4692158e30468f9c66911443c3cedf0a",
+     "bin_sha256": "f1c0426244d26ad5ca0c351a28d5db66db2f9b43639e1d3b8a754e9438b1ab76"
+    }
    }
   },
   {
@@ -427089,28 +427307,40 @@
      "Shuskiy",
      "Merkenskiy",
      "Lugovskoy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:00:03",
+    "shipped": "2026-12-12T13:59:50",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 26.7,
-     "stations": 0.8,
-     "places": 1.4,
-     "routes": 19.3,
-     "merge": 1.2,
-     "everyday": 0.8
+     "build": 55.7,
+     "stations": 8.0,
+     "places": 4.2,
+     "routes": 35.1,
+     "merge": 2.3,
+     "everyday": 1.7
     },
-    "built": "2026-11-28T02:03:32",
+    "built_sha": {
+     "json_sha256": "ccbfde6b594bfd9c1149155ebb56c8949dfc696cb22aca3474c825e5f03815b7",
+     "bin_sha256": "a064e3395b1e3443f2714b36f74bdfbb1c9c9386eed32247ca83e1ce03414ae8"
+    },
+    "built_on": "a9b63d3e6e039592",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "road_snap_median_m 495.6",
+      "road_snap_median_m 492.4",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:11",
-    "shipped": "2026-11-28T09:33:59"
+    "gate_sha": {
+     "json_sha256": "31f0952de955104567b5851e91ecd21071fca980a39447f10fc2c0b746daa341",
+     "bin_sha256": "6a9f7ebd15334b19192b77c37402ee7eb5aa452491fb6a1cfc6e6ee657a64e49"
+    }
    }
   },
   {
@@ -427151,29 +427381,40 @@
     "zone": "T-723",
     "unit_names": [
      "Enbekshikazakhskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:01:35",
+    "shipped": "2026-12-12T13:59:51",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 15.6,
-     "stations": 0.8,
-     "places": 1.5,
-     "routes": 14.1,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 52.7,
+     "stations": 4.6,
+     "places": 3.8,
+     "routes": 25.4,
+     "merge": 1.2,
+     "everyday": 1.4
     },
-    "built": "2026-11-28T02:04:08",
+    "built_sha": {
+     "json_sha256": "44f3d1ef1caaf8e4a9b45407044baf959d6e1a4dd7963a8d5965475a8300b51f",
+     "bin_sha256": "580ad1396ff9aa48abd246d3f0c712a132d4b6c3e03fc82059b6da539025c313"
+    },
+    "built_on": "ae7031e265ce4a13",
+    "gated": "2026-12-12T13:07:57",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.13065503299182135",
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-28T02:18:12",
-    "shipped": "2026-11-28T09:34:00"
+    "gate_sha": {
+     "json_sha256": "01fc54ff9b528804fcccf691aa3f33c381ac637e923cf1e5e13fcbee3eca6d0f",
+     "bin_sha256": "124aaf72d9ca7b1f4a8e0fd01c8beceaa9611f4921330eb41cc163a614ac219c"
+    }
    }
   },
   {
@@ -427218,29 +427459,40 @@
      "Panfilovskiy",
      "Raiymbekskiy",
      "Uygurskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:03:43",
+    "shipped": "2026-12-12T13:59:53",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 28.3,
-     "stations": 0.8,
-     "places": 1.6,
-     "routes": 22.8,
-     "merge": 0.9,
-     "everyday": 0.9
+     "build": 74.3,
+     "stations": 5.3,
+     "places": 3.3,
+     "routes": 38.8,
+     "merge": 1.9,
+     "everyday": 2.3
     },
-    "built": "2026-11-28T02:05:05",
+    "built_sha": {
+     "json_sha256": "5cc8ac1671e01de9b7eb420a904cae56ced13b307faad759a539a57d32c67004",
+     "bin_sha256": "64957672b47602d3d46e95cec6d427d342dfcaa5c33bd31e64d3d56017231e6a"
+    },
+    "built_on": "59753958ea2ef9ce",
+    "gated": "2026-12-12T13:10:45",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1116832303567299",
-      "drive_factor_median 2.0841789734955687",
-      "road_snap_median_m 983.1",
+      "drive_factor_median 2.117000016612675",
+      "road_snap_median_m 979.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-28T02:18:12",
-    "shipped": "2026-11-28T09:34:00"
+    "gate_sha": {
+     "json_sha256": "69185abc60d88f6f1a342da3557456c4b663c7282146b06b2b4c1ea4be2014fa",
+     "bin_sha256": "699071d7341b48cff30e5cdf82a5a4e98f4f4776d8d6373f2bd80123dca9f067"
+    }
    }
   },
   {
@@ -427281,27 +427533,36 @@
     "zone": "T-723",
     "unit_names": [
      "Talgarskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:03:49",
+    "shipped": "2026-12-12T13:59:54",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.3,
-     "stations": 0.8,
-     "places": 2.0,
-     "routes": 15.7,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 80.0,
+     "stations": 3.3,
+     "places": 3.9,
+     "routes": 28.5,
+     "merge": 1.3,
+     "everyday": 1.7
     },
-    "built": "2026-11-28T02:05:49",
+    "built_sha": {
+     "json_sha256": "50fa70a3884915cf99abf4798470a091c12b48fdb40ac52cdc4fd24d2cffbb42",
+     "bin_sha256": "b2f36e6662e99ba32646d558438d99cc8ff35d81595362e984b973014d60cdc5"
+    },
+    "built_on": "d1c69c9028381705",
+    "gated": "2026-12-12T13:10:45",
     "gate": {
-     "warn": [
-      "pop_vs_plan 0.8011427833119061",
-      "top_zone_jobs_share 0.160479713814551"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-28T02:18:13",
-    "shipped": "2026-11-28T09:34:01"
+    "gate_sha": {
+     "json_sha256": "fb43d18f9600c4436eb0079d0019961d63e8d69cf8b1d1301e188430a69a6acb",
+     "bin_sha256": "4886ea405e68891fd882632325cdb55cf1b3a94a141a6fdbbf43fe46064d1f25"
+    }
    }
   },
   {
@@ -427345,30 +427606,41 @@
     "unit_names": [
      "Kazalinskiy",
      "Aral`skiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:04:14",
+    "shipped": "2026-12-12T13:59:55",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 25.5,
-     "stations": 0.8,
-     "places": 1.4,
-     "routes": 12.5,
-     "merge": 0.7,
-     "everyday": 0.8
+     "build": 63.7,
+     "stations": 9.9,
+     "places": 2.7,
+     "routes": 21.9,
+     "merge": 1.9,
+     "everyday": 1.8
     },
-    "built": "2026-11-28T02:06:32",
+    "built_sha": {
+     "json_sha256": "b66c730141dd5c2a0f6aaf630b70e07627f266ac53cb5dd1db65c3af5f8b0a17",
+     "bin_sha256": "29ceb994001bbb2dad1a881851a7be9d9a56f0cf62fe3582dfaac8031edb7934"
+    },
+    "built_on": "73ffac3925c221b0",
+    "gated": "2026-12-12T13:10:45",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "area_km2 94548.57711137016",
-      "top_zone_jobs_share 0.11656456886007131",
-      "road_snap_median_m 425.9",
-      "fleet_range 3"
+      "area_km2 94570.699105902",
+      "road_snap_median_m 415.0",
+      "fleet_range 4"
      ]
     },
-    "gated": "2026-11-28T02:18:14",
-    "shipped": "2026-11-28T09:34:02"
+    "gate_sha": {
+     "json_sha256": "b68e77a175c1182b04603ba75639c7861876e99337f8a415f05398612bb6db91",
+     "bin_sha256": "640d30b2842d455a8a92b8c81c4c3225dcecb3fe37f6f847339aae1fe4f0f72e"
+    }
    }
   },
   {
@@ -427409,31 +427681,42 @@
     "zone": "T-723",
     "unit_names": [
      "Ulytauskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:04:30",
+    "shipped": "2026-12-12T13:59:56",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 28.0,
-     "stations": 0.8,
-     "places": 1.8,
-     "routes": 17.4,
-     "merge": 1.0,
-     "everyday": 0.9
+     "build": 58.3,
+     "stations": 2.5,
+     "places": 3.0,
+     "routes": 31.1,
+     "merge": 2.0,
+     "everyday": 1.6
     },
-    "built": "2026-11-28T02:07:24",
+    "built_sha": {
+     "json_sha256": "83288281c3dbdb25bb7b006a909aa1ba3fd2a28203deb14a4b74c55cbecc828d",
+     "bin_sha256": "94af59d09ee0fcc556e1897784770ce3ec7cbcb4fea2d877b9bfee7c6b9a8880"
+    },
+    "built_on": "da7fdb55375a442c",
+    "gated": "2026-12-12T13:10:45",
     "gate": {
      "warn": [
-      "area_km2 124898.86218601078",
-      "top_zone_jobs_share 0.163583783738402",
-      "top_school_cell_pupils 5360.2998046875",
-      "drive_factor_median 2.4366520830322917",
-      "road_snap_median_m 2845.4",
+      "area_km2 130603.4738434501",
+      "top_school_cell_pupils 5420.77099609375",
+      "drive_factor_median 2.475023769963025",
+      "road_snap_median_m 2773.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:14",
-    "shipped": "2026-11-28T09:34:03"
+    "gate_sha": {
+     "json_sha256": "a07655359c31e39de0d8bb452a93cb16337d3910a0cb34f1cd96f3bec02cec75",
+     "bin_sha256": "80946a1091afe3dc430206b4c0c3ab2680dee2c4e41d0599e3217b3a06a78d32"
+    }
    }
   },
   {
@@ -427474,29 +427757,40 @@
     "zone": "T-723",
     "unit_names": [
      "Zhambylskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:05:43",
+    "shipped": "2026-12-12T13:59:57",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 19.5,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 14.3,
-     "merge": 0.8,
-     "everyday": 0.9
+     "build": 39.3,
+     "stations": 2.1,
+     "places": 2.6,
+     "routes": 23.5,
+     "merge": 1.3,
+     "everyday": 1.6
     },
-    "built": "2026-11-28T02:08:03",
+    "built_sha": {
+     "json_sha256": "ad77413b8511bb45757bf5fc4c831a0c80e88eebf2745f97968a41f0c7fa4350",
+     "bin_sha256": "f3836404de827a213ea26daf4e39087bf196099eddeaf8b960bf0a73410a21bd"
+    },
+    "built_on": "6575c32625605ef2",
+    "gated": "2026-12-12T13:10:45",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11632024465086771",
-      "drive_factor_median 2.0841789734955687",
-      "road_snap_median_m 713.4",
+      "drive_factor_median 2.0518667734879767",
+      "road_snap_median_m 616.5",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-28T02:18:15",
-    "shipped": "2026-11-28T09:34:04"
+    "gate_sha": {
+     "json_sha256": "edb106ce51d6f07d1c383de9cb2f034c56fc0ac2930bd81dd3789b3fe32a5a64",
+     "bin_sha256": "ac3aadf96d1928ca0d61440bfaeb13cc30893fab987ae8ae5f4dee81c05a5450"
+    }
    }
   },
   {
@@ -427541,29 +427835,40 @@
      "Urdzharskiy",
      "Tarbagatayskiy",
      "Zaysanskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:05:42",
+    "shipped": "2026-12-12T13:59:58",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 25.3,
-     "stations": 0.8,
-     "places": 1.6,
-     "routes": 12.5,
-     "merge": 0.9,
-     "everyday": 0.9
+     "build": 56.2,
+     "stations": 2.7,
+     "places": 2.9,
+     "routes": 20.1,
+     "merge": 1.6,
+     "everyday": 1.5
     },
-    "built": "2026-11-28T02:08:53",
+    "built_sha": {
+     "json_sha256": "1b1a2754fbb59b5901b6a2a724381386e9002657eda9f0a4c591a3e3d768eabe",
+     "bin_sha256": "9e74a4f7820f619ddacb9ad98b51ef3145ff5a1fb7acad26b6899a0bde37616c"
+    },
+    "built_on": "ed916de70ce99562",
+    "gated": "2026-12-12T13:10:45",
     "gate": {
      "warn": [
-      "area_km2 57808.8799624694",
-      "top_zone_jobs_share 0.14712102850943362",
-      "road_snap_median_m 957.1",
+      "area_km2 57565.65486183653",
+      "road_snap_median_m 973.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:16",
-    "shipped": "2026-11-28T09:34:05"
+    "gate_sha": {
+     "json_sha256": "24ff4aa37abb7e0325297901c2cae0e055ed8b3fb75379c8adb29e8c9c7d4be7",
+     "bin_sha256": "0c9d1b164f98b6e05368a83457663501722bcde3e74a8b5944d8c555aba3882a"
+    }
    }
   },
   {
@@ -427604,30 +427909,41 @@
     "zone": "T-723",
     "unit_names": [
      "Aktogayskiy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261128-013110",
+    "run_batch": "20261212-120355",
+    "built": "2026-12-12T13:05:32",
+    "shipped": "2026-12-12T13:59:59",
+    "claim": "20261212-120355",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 36.3,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 9.4,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 68.5,
+     "stations": 10.4,
+     "places": 2.7,
+     "routes": 15.7,
+     "merge": 1.4,
+     "everyday": 1.7
     },
-    "built": "2026-11-28T02:09:50",
+    "built_sha": {
+     "json_sha256": "6c475700cac0ae95327e43dafeef063722b2593de80f7f245a07a62d73118d68",
+     "bin_sha256": "85fb4cd7c1704505477bb5785eef0b8b7bd12a971789cb319ac28c8c82836990"
+    },
+    "built_on": "09c07573cc6d084a",
+    "gated": "2026-12-12T13:10:45",
     "gate": {
      "warn": [
-      "area_km2 56961.07403424732",
-      "top_zone_jobs_share 0.1931776807055162",
+      "area_km2 59324.17532719554",
       "drive_factor_median 2.1503379159523",
-      "road_snap_median_m 2759.4",
+      "road_snap_median_m 2760.4",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-28T02:18:18",
-    "shipped": "2026-11-28T09:34:06"
+    "gate_sha": {
+     "json_sha256": "477a87d2f9b347180e2deeb82c1640032d47472bc5c26cf9295ed184ebd7d6f5",
+     "bin_sha256": "e3c65b31bc9d5cc7ce34af3ba9881850317fd7b2f6b1ae0038f805aaa1e1cd2b"
+    }
    }
   },
   {
