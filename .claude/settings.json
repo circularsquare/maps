@@ -171,6 +171,7 @@
       "PowerShell(git * filter-branch*)",
       "PowerShell(*Start-Process*claude_audit*)",
       "PowerShell(*Start-Process*gemini_audit*)",
+      "PowerShell(*Start-Process*codex_audit*)",
       "PowerShell(*Start-Process*plan-chain*)"
     ],
     "additionalDirectories": [
