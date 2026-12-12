@@ -863,6 +863,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6294 [P1] {L:borders} Italy's commutes between zones near its census without a cut (taking, 2026-12-12, agent t6294)
   - Context: With no cut Italy sends about 3.15x the 2011 census's commuters between its zones, the same factor at every distance; a curve change can't fix it and she wants no cut (12-12). Find the function that keeps Italians local: where the extra commuters go, whether jobs sit where ISTAT puts them, the near end of the curve.
   - Goal: Italy's commuters between zones near the census with no cut, and Audimob's bands no worse
+- T-6298 [P1] {L:borders} No-cut documents made one consistent set, duplicates removed
+  - Context: Her 12-12: make the documents on removing the cut uniform and consistent and remove duplicates, methodically; tell her every non-obvious call. Source of truth: notes/no-cut-plan.md and DECISIONS.md's 12-12 entries.
+  - Goal: One plain plan she can trust, every other document agreeing with it or archived
+  - Other: Plan: notes/T-6298-plan.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
