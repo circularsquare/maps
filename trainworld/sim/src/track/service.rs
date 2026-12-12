@@ -423,11 +423,12 @@ impl LineSvc {
     }
     /// T-5535: the trains that can stand waiting at the end of each run (`capacity::turn_places`); 1 on a circle or
     /// with no track.
-    pub(crate) fn end_places(&self, net: &Network) -> [u8; 2] {
+    pub(crate) fn end_places(&self, net: &Network, l: usize) -> [u8; 2] {
         if self.kind == LoopKind::Circle || self.is_bus() {
             return [1, 1];
         }
-        std::array::from_fn(|r| self.runs[r].nodes.last().map_or(1, |&n| super::capacity::turn_places(net, n).max(1)))
+        let runs = net.line_runs(l as u32);
+        std::array::from_fn(|r| self.runs[r].nodes.last().map_or(1, |&n| super::capacity::turn_places(net, n, super::runs::end_platform_set(runs, r, n)).max(1)))
     }
     /// A loop run both ways: its trains are half each way, so its count is even (T-798).
     pub fn paired(&self) -> bool {
@@ -845,7 +846,7 @@ impl Service {
                 }
             }
         }
-        let places = ls.end_places(net).into_iter().max().unwrap_or(1) as f64;
+        let places = ls.end_places(net, l).into_iter().max().unwrap_or(1) as f64;
         (dur, ((places + MIN_GAP_SHARE) * hw).min(HANDOVER_MAX_S))
     }
 
@@ -1078,7 +1079,7 @@ impl Service {
             self.run_deps_with(net, l, r, a, b, None, plain, self.eras_of(l), buf);
         }
         let eras = self.eras_of(l);
-        Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net));
+        Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net, l));
         // a train that had left service before a change stays gone, whatever the new profile
         // says about how long its trip would have taken
         let gone = |t: &Trip| eras.iter().any(|e| t.draw < e.until && t.end > e.until && !e.drawn.contains(&(t.run, t.dep)));

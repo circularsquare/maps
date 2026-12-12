@@ -687,24 +687,23 @@ pub(super) fn active_node_tracks(net: &Network, node: u32) -> u8 {
     }).max().unwrap_or(1)
 }
 
-/// The places a turning train can stand at node `n` (T-3107, Anita 2026-11-10: a dead end and a
-/// through station turn alike; 05-sim section 2): with a terminal every platform track at the stop
-/// node, without one a single track of each pair. A track end with no station has one.
-pub(super) fn turn_places(net: &Network, n: u32) -> u8 {
+/// E7, E30: whether a turn at `n` spreads across every platform track of a Terminal (only where left to the game).
+pub(super) fn turn_spreads(net: &Network, n: u32, set: bool) -> bool {
+    !set && net.station_upgrades(n) & upgrades::TERMINAL != 0
+}
+/// E7, E30: places a turning train can stand at `n`: every platform track where `turn_spreads`, 1 where `set` or one track, else half.
+pub(super) fn turn_places(net: &Network, n: u32, set: bool) -> u8 {
     let tracks = net.platform_tracks(n);
-    if tracks <= 1 { return 1; }
-    if net.station_upgrades(n) & upgrades::TERMINAL != 0 { tracks } else { tracks.div_ceil(2) }
+    if tracks <= 1 || set { 1 } else if turn_spreads(net, n, set) { tracks } else { tracks.div_ceil(2) }
 }
 
 type PlatUse = (u32, u8, u32, u8, i32, f64, f64);
-type TermUse = (u32, u32, u8, f64, f64, Option<u8>);
-/// What a train of line `l`'s run `r` turning at node `n` holds (SPEC 6.2), approaching from `at` over
-/// `arrive`: the pooled turnaround over `turn_places`, the same at a dead end and at a through station,
-/// and the platform track it arrives at.
-fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, running: bool, term: &mut Vec<TermUse>) {
+type TermUse = (u32, u32, u8, f64, f64, Option<u8>, bool);
+/// What a train of line `l`'s run `r` turning at `n` holds (SPEC 6.2): pooled turnaround over `turn_places`, arrival track, `spreads`.
+fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, running: bool, set: bool, term: &mut Vec<TermUse>) {
     let turn = net.line_turn[l] as f64;
     let track = arrive.and_then(|p| net.stop_point_as(n, net.d_arrive_side(p).unwrap_or(0), net.d_track(p.edge()), running)).map(|sp| sp.key);
-    term.push((n, l as u32, r, at, upgrades::pooled_turn_s(turn, TERMINUS_MARGIN_S, turn_places(net, n) as f64), track));
+    term.push((n, l as u32, r, at, upgrades::pooled_turn_s(turn, TERMINUS_MARGIN_S, turn_places(net, n, set) as f64), track, turn_spreads(net, n, set)));
 }
 
 /// Platforms, termini and junction moves at the nodes `in_n` accepts, from the runs of `cand`
@@ -723,16 +722,14 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 let n = run.nodes[k];
                 // at a cut inside a piece only an anchor's platform stands (T-4032, T-4035)
                 let inner = net.d_inner_to(run.segs[k - 1]);
-                if !in_n(n) || (inner && net.anchor_of(n).is_none()) {
-                    continue;
-                }
+                if !in_n(n) || (inner && net.anchor_of(n).is_none()) { continue; }
                 if net.d_turns_back(run.segs[k - 1], run.segs[k]) {
                     // T-797: reversing partway turns as a line's end does, a run end's turn at the run end, a shunt on `h` (`throat::SHUNT`).
-                    let stand = run.stop_idx.iter().position(|&s| s as usize == k).map(|j| run.stop_s[j])
-                        .or_else(|| run.ends.iter().find(|x| x.0 as usize == k && !x.3 && !run.shunts.contains(&x.0)).map(|x| x.1));
-                    if let Some(stand) = stand {
+                    let stand = run.stop_idx.iter().position(|&s| s as usize == k).map(|j| (run.stop_s[j], super::runs::platform_set(net.line_runs(l as u32), net.line_stops(l as u32), r, j, n)))
+                        .or_else(|| run.ends.iter().find(|x| x.0 as usize == k && !x.3 && !run.shunts.contains(&x.0)).map(|x| (x.1, false)));
+                    if let Some((stand, set)) = stand {
                         let at = stand - (net.platform_len(n) as f64).max(ls.train_len) - HOLD_MARGIN_M;
-                        turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), ls.running, &mut term);
+                        turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), ls.running, set, &mut term);
                     }
                     continue;
                 }
@@ -774,9 +771,8 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                     moves.push((n, pa, pb, l as u32, r as u8, at));
                 }
             } else if in_n(n) {
-                let reach = net.platform_len(n) as f64;
-                let at = run.stop_s.last().unwrap() - reach.max(ls.train_len) - HOLD_MARGIN_M;
-                turn_at(net, n, l, r as u8, at, run.segs.last().copied(), ls.running, &mut term);
+                let at = run.stop_s.last().unwrap() - (net.platform_len(n) as f64).max(ls.train_len) - HOLD_MARGIN_M;
+                turn_at(net, n, l, r as u8, at, run.segs.last().copied(), ls.running, super::runs::end_platform_set(net.line_runs(l as u32), r, n), &mut term);
             }
         }
     }
@@ -796,14 +792,13 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
     while i < term.len() {
         let end = term[i..].partition_point(|x| x.0 == term[i].0) + i;
         let n = term[i].0;
-        let any = net.station_upgrades(n) & upgrades::TERMINAL != 0;
         let here = &plat[plat.partition_point(|x| x.0 < n)..plat.partition_point(|x| x.0 <= n)];
         let (mut cross, mut j) = (false, i);
         while j < end {
             let le = term[j..end].partition_point(|x| x.1 == term[j].1) + j;
             let k = (le - j) as f64;
             for t in &mut term[j..le] {
-                if here.iter().any(|x| x.2 != t.1 && (any || t.5 == Some(x.1))) { t.4 += CROSS_TURN_S; cross = true; }
+                if here.iter().any(|x| x.2 != t.1 && (t.6 || t.5 == Some(x.1))) { t.4 += CROSS_TURN_S; cross = true; }
                 t.4 /= k;
             }
             j = le;

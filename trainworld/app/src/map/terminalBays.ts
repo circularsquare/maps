@@ -7,7 +7,6 @@
 // window draws the same; the renderer moves the train across to it (`TRAIN_VS`), and the train guard
 // holds one whose place is still taken.
 import type { ClockEdge, ClockLine, ClockNode } from "../workers/protocol";
-import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import { META_PER_LINE, PROFILES_PER_LINE, profileLine, profileRun } from "./profiles";
 
 /** Length of a turn-back crossover's diagonal, m (T-658d). */
@@ -284,8 +283,8 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
       // (the crossover past where the split joins the single track, so a train for the other side
       // eases straight across to it)
       if (edge.tracks === 1) return { group, kind: 1, p: (dead ? node.platform : node.platform / 2) + SINGLE_SPLIT_LEAD_M, thru: !dead, cross: false, single: true };
-      const terminal = hasUpgrade(node.upgrades, UPGRADE.terminal);
-      // (both platforms of a dead end only with a terminal, as the sim's `dead_end_places`)
+      const terminal = !!l.runRows?.spreads[run];
+      // (both platforms of a dead end only where the turn spreads, as the sim's `capacity::turn_spreads`)
       if (dead) return { group, kind: terminal ? 1 : 3, p: node.platform, thru: false, cross: false };
       if (terminal) return { group, kind: 1, p: node.platform / 2, thru: true, cross: false };
       return { group, kind: 0, p: node.platform / 2, thru: true, cross: true };

@@ -8,11 +8,14 @@ use crate::track::service::Run;
 
 /// Numbers per row: piece, track, w0, w1, dir, stretch, pair.
 pub const ROW: usize = 7;
-/// `line_run_rows`' flags: run 1 is run 0 backward on each track's partner (its rows are not sent), and trains carry on
-/// forward into the next run at the end of run 0 / run 1 (else they reverse there).
+/// `line_run_rows`' flags: run 1 is run 0 backward on each track's partner (its rows are not sent), trains carry on
+/// forward into the next run at the end of run 0 / run 1 (else they reverse there), and the end of run 0 / run 1
+/// spreads its turn across every platform of its Terminal (`capacity::turn_spreads`).
 pub const MIRROR: f64 = 1.0;
 pub const RUNS_ON_0: f64 = 2.0;
 pub const RUNS_ON_1: f64 = 4.0;
+pub const SPREADS_0: f64 = 8.0;
+pub const SPREADS_1: f64 = 16.0;
 
 /// The rows of `path`, one per track per stretch: the parts of a track a path runs in a row within one stretch are one row
 /// (a stretch is the way from a stop to the next, `stretch` per entry). `[piece, track, w0, w1, dir, stretch, pair]`:
@@ -61,9 +64,9 @@ fn push(out: &mut Vec<f64>, rows: &[[f64; ROW]]) {
 impl TrackApi {
     /// T-4811: where each run of a rail line's trains runs, as `[flags, n0, rows of run 0, n1, rows of run 1]`; `ROW`
     /// numbers a row (`rows`). `flags` is `MIRROR` (run 1's rows are then not sent, nor are they for a line run one way
-    /// round), `RUNS_ON_0` and `RUNS_ON_1`: at the end of that run, trains carry on forward into the other run (it leaves
-    /// the node this one arrives at, not back the way it came); anything else, a through terminus, a dead end, a station
-    /// beside, they reverse. Empty for a line with no track run: a bus, a ferry, one not running.
+    /// round), `RUNS_ON_0` and `RUNS_ON_1` (at the end of that run, trains carry on forward into the other run; else
+    /// they reverse), and `SPREADS_0` and `SPREADS_1` (the end of that run turns on every platform of its Terminal,
+    /// `capacity::turn_spreads`). Empty for a line with no track run: a bus, a ferry, one not running.
     pub fn line_run_rows(&self, id: u32) -> Vec<f64> {
         let net = &self.w.net;
         let rail = net.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
@@ -72,6 +75,11 @@ impl TrackApi {
         let (p0, st0) = (r0.piece_path(net), stretches(r0));
         let own = rows(net, &p0, &windows(net, r0), &st0);
         let mut flags = 0.0;
+        let runs = net.line_runs(id);
+        let spreads = |run: &Run, r: usize| run.nodes.last().is_some_and(|&n| crate::track::capacity::turn_spreads(net, n, crate::track::runs::end_platform_set(runs, r, n)));
+        if spreads(r0, 0) {
+            flags += SPREADS_0;
+        }
         let mut back = vec![];
         if let Some(r1) = self.drawn_run(id, 1) {
             let r1 = &r1.runs[1];
@@ -90,6 +98,9 @@ impl TrackApi {
             }
             if on(r1, r0) {
                 flags += RUNS_ON_1;
+            }
+            if spreads(r1, 1) {
+                flags += SPREADS_1;
             }
         }
         let mut out = vec![flags];

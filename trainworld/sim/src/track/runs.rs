@@ -144,6 +144,22 @@ pub fn end_pin(runs: &Runs, r: usize, i: usize) -> Pin {
     }
 }
 
+/// Whether service stop `j` of run `r` is at `node` with a player-picked platform (`RunStop::stand().pinned`).
+/// Maps `j` into stored `runs[r]` (falling back to `runs[0]` when empty) with the same `serves` scan as `run_nodes_opt_of`.
+pub fn platform_set(runs: &Runs, stops: &[u32], r: usize, j: usize, node: u32) -> bool {
+    let (run, rev) = if r == 1 && !runs[1].is_empty() { (&runs[1], true) } else { (&runs[0], false) };
+    let idx = if rev { stops.len().checked_sub(1 + j) } else { Some(j) };
+    idx.and_then(|i| run_stops_opt_of(run, stops, rev).get(i).copied().flatten())
+        .is_some_and(|s| s.node == node && s.stand().pinned.is_some())
+}
+
+/// Whether the arriving end of run `r` is at `node` with a player-picked platform. Where stored `runs[r]` is empty
+/// (a one-way line or balloon whose run 1 is copied from run 0), reads `runs[0]`.
+pub fn end_platform_set(runs: &Runs, r: usize, node: u32) -> bool {
+    let stops = runs.get(r).filter(|s| !s.is_empty()).unwrap_or(&runs[0]);
+    stops.last().is_some_and(|s| s.node == node && s.stand().pinned.is_some())
+}
+
 /// Turn a closed loop's stored copies into an open line's old runs for `autofill`, splitting run 0 at `p` (where the
 /// loop starts coming back). On a circle, run 0's first copy becomes Auto with no platform (a circle's first stop
 /// stores the side it leaves by, not an arrival of the open line).
@@ -775,22 +791,28 @@ pub(crate) fn ones_from_old_pins(net: &Network, runs: &mut Runs, exact: bool) {
     }
 }
 
-/// For each stop `j` in `stops`, the serving node of the next `RunStop` in `run` (matched in reverse when `rev`, as
-/// `runs[1]` is stored reversed relative to `stops`) with `serves == stops[j]`, or `None` when the run passes it.
-fn run_nodes_opt_of(run: &[RunStop], stops: &[u32], rev: bool) -> Vec<Option<u32>> {
+/// For each stop `j` in `stops`, the matching `RunStop` in `run` (matched in reverse when `rev`, as `runs[1]` is stored
+/// reversed relative to `stops`) with `serves == stops[j]`, or `None` when the run passes it.
+fn run_stops_opt_of<'a>(run: &'a [RunStop], stops: &[u32], rev: bool) -> Vec<Option<&'a RunStop>> {
     let n = run.len();
     let item = |idx: usize| if rev { &run[n - 1 - idx] } else { &run[idx] };
     let mut k = 0usize;
     let mut out = Vec::with_capacity(stops.len());
     for &st in stops {
         if let Some(idx) = (k..n).find(|&idx| item(idx).serves == st) {
-            out.push(Some(item(idx).node));
+            out.push(Some(item(idx)));
             k = idx + 1;
         } else {
             out.push(None);
         }
     }
     out
+}
+
+/// For each stop `j` in `stops`, the serving node of the next `RunStop` in `run` (matched in reverse when `rev`, as
+/// `runs[1]` is stored reversed relative to `stops`) with `serves == stops[j]`, or `None` when the run passes it.
+fn run_nodes_opt_of(run: &[RunStop], stops: &[u32], rev: bool) -> Vec<Option<u32>> {
+    run_stops_opt_of(run, stops, rev).into_iter().map(|s| s.map(|x| x.node)).collect()
 }
 
 fn run_nodes_of(run: &[RunStop], stops: &[u32], rev: bool) -> Vec<u32> {

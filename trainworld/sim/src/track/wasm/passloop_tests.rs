@@ -191,9 +191,9 @@ fn a_terminal_on_a_loop_turns_on_both_tracks() {
     d.upgrades |= upgrades::TERMINAL;
     assert_eq!(a.run(Op::Station { node: st[2], data: Some(d) }), 0, "{}", a.issues());
     line(&mut a, &st);
-    assert_eq!(crate::track::capacity::turn_places(&a.w.net, st[2]), 1);
+    assert_eq!(crate::track::capacity::turn_places(&a.w.net, st[2], false), 1);
     let b = reload(&a);
-    assert_eq!(crate::track::capacity::turn_places(&b.w.net, st[2]), 2);
+    assert_eq!(crate::track::capacity::turn_places(&b.w.net, st[2], false), 2);
 }
 
 /// Double track rebuilt single keeps each two-way station on its loop (as passing tracks keep theirs, T-3339); a

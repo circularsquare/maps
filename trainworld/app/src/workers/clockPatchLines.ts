@@ -90,7 +90,7 @@ export function applyLinePatch(baseLines: ClockLine[], patchLines: PatchLine[] =
     if (!q) { out.push(l); continue; }
     if (q.broken) { out.push({ ...l, broken: true, ok: false, running: false, path: q.path, runRows: undefined }); continue; }
     const back = (q.back ?? []).flatMap((p) => [p >> 1, 0, 0, 1, p & 1, 0, -1]);
-    const runRows = l.runRows ? { ...l.runRows, back } : back.length ? { mirror: false, runsOn: [false, false] as [boolean, boolean], own: [], back } : undefined;
+    const runRows = l.runRows ? { ...l.runRows, back } : back.length ? { mirror: false, runsOn: [false, false] as [boolean, boolean], spreads: [false, false] as [boolean, boolean], own: [], back } : undefined;
     out.push({ ...l, path: q.path, ...(runRows ? { runRows } : {}), ok: q.ok ?? l.ok, running: q.running ?? l.running });
   }
   out.push(...newLines);

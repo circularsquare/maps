@@ -2,7 +2,7 @@
 
 A station has four things you can add, from the row of icons in its panel. You buy them with a blueprint station (they are built with it) or pay at once on a built one. Once built, each one's [upkeep](upkeep.md) is 0.2% of its price a day, so a waiting room is US$10k a day. Taking one away refunds nothing.
 
-**Terminal.** Trains turning here, at the end of a line or reversing partway, use both platforms. Without one they use a single platform, and the next train waits for the one there to leave. It costs 1 km of double track at the station's level, which is US$37.5M on the ground ([levels and tunnels](levels-and-tunnels.md)). See [line capacity](line-capacity.md) for what it does to trains an hour.
+**Terminal.** Trains turning here, at the end of a line or reversing partway, use both platforms. Without one they use a single platform, and the next train waits for the one there to leave. A line whose end platform you picked keeps to that one platform, terminal or not. It costs 1 km of double track at the station's level, which is US$37.5M on the ground ([levels and tunnels](levels-and-tunnels.md)). See [line capacity](line-capacity.md) for what it does to trains an hour.
 
 **Passing tracks.** Adds one more track each way outside the station's tracks, with a platform on each. A slower line that stops here waits for faster ones to pass on the free track, so an express can overtake a local ([slower trains](slower-trains.md)). On built track the new tracks go into the blueprint until you construct them, priced as track and platforms. Works at any station on two or more rail or off-street tram tracks (up to sixteen tracks).
 

@@ -13,12 +13,14 @@ export interface RunRows {
   mirror: boolean;
   /** trains carry on forward into the other run at the end of run 0 / run 1, instead of reversing there */
   runsOn: [boolean, boolean];
+  /** the end of run 0 / run 1 spreads its turn across every platform of its Terminal (`capacity::turn_spreads`) */
+  spreads: [boolean, boolean];
   /** run 0's rows, and run 1's where it is not a mirror (nor the one run of a line run one way round) */
   own: number[];
   back: number[];
 }
 
-/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1]`, flags 1 mirror, 2 and 4 runs on at the end of run 0 and run 1; undefined for none */
+/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1]`, flags 1 mirror, 2/4 runs on and 8/16 spreads at the end of run 0/1; undefined for none */
 export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   if (!v.length) return undefined;
   let at = 1;
@@ -28,7 +30,7 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
     return out;
   };
   const [own, back] = [block(), block()];
-  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], own, back };
+  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], spreads: [(v[0] & 8) !== 0, (v[0] & 16) !== 0], own, back };
 }
 
 const NO_BACK: number[] = [];

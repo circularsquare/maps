@@ -1870,8 +1870,8 @@ pub(super) struct TerminalAlt {
 }
 
 impl TrackApi {
-    /// T-5350: single source of truth for a live rail/tram line's alternate platform (the arrival track's partner, from
-    /// `other_platform_slot`) & opposing crossover leg at any `TERMINAL` terminus that has scissors on its arrival
+    /// T-5350, T-6200: single source of truth for a live rail/tram line's alternate platform (`other_platform_slot`) &
+    /// opposing crossover leg at any terminus where `capacity::turn_spreads` holds and scissors exist on its arrival
     /// side. Used by both `line_polylines` (map drawing) and `station_picture` (platform badges).
     pub(super) fn terminal_alt_ends(&self, id: u32) -> Vec<TerminalAlt> {
         let net = &self.w.net;
@@ -1921,7 +1921,7 @@ impl TrackApi {
         }
         for (run, reverses, station_opt, p_arr, p_dep, stretch) in ends {
             let Some(station) = station_opt.filter(|_| reverses) else { continue };
-            if net.station_upgrades(station) & crate::track::upgrades::TERMINAL == 0 {
+            if !crate::track::capacity::turn_spreads(net, station, crate::track::runs::end_platform_set(net.line_runs(id), run as usize, station)) {
                 continue;
             }
             let e_stub = path_edge(p_arr);

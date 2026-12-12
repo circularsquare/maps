@@ -72,7 +72,7 @@ impl Service {
         if !ls.running {
             return k.0;
         }
-        let ep = ls.end_places(net);
+        let ep = ls.end_places(net, l);
         k.u(ls.ok as u64 | (ls.is_loop() as u64) << 1 | (ep[0] as u64) << 2 | (ep[1] as u64) << 10);
         k.f(ls.shift);
         let Some(cur) = self.lattice(net, l) else { return k.0 ^ 1 };
