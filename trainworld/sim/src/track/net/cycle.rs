@@ -44,6 +44,12 @@ pub fn line_runs_once(d: &LineData) -> bool {
     exact_closed(&d.runs[0]) && (d.one_way || d.balloon())
 }
 
+/// The stops line `d` makes (the one answer to "which stops does this line make"):
+/// run 0, and run 1 unless `line_runs_once(d)`.
+pub fn made(d: &LineData) -> [&[RunStop]; 2] {
+    [&d.runs[0], if line_runs_once(d) { &[] } else { &d.runs[1] }]
+}
+
 /// Each run's stop nodes as `CycleInput::of` and `Network::set_via_runs` read them:
 /// run 0's nodes; run 1 empty when a loop runs once (`line_runs_once`), run 0 reversed on a loop with no run 1,
 /// else run 1's nodes.

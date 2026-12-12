@@ -115,18 +115,18 @@ fn heading(net: &Network, s: u32, side: u8) -> Option<f64> {
     if side == ONLY { only_heading(net, s) } else { Some(net.node_heading[s as usize] + if side == 0 { 0.0 } else { PI }) }
 }
 
-/// Whether `runs[r][i]` is a ring lap's departing first copy (stores where trains leave, not a platform the player set).
-fn leave_copy(runs: &Runs, r: usize, i: usize, balloon: bool) -> bool {
-    i == 0 && !balloon && exact_closed(&runs[r])
+/// Whether `run[i]` is a ring lap's departing first copy (stores where trains leave, not a platform the player set).
+fn leave_copy(run: &[RunStop], i: usize, balloon: bool) -> bool {
+    i == 0 && !balloon && exact_closed(run)
 }
 
 /// `runs` with ring laps' departing first copies removed, for platform-circle display.
-fn without_leave_copies(runs: &Runs, balloon: bool) -> Runs {
+fn without_leave_copies(runs: [&[RunStop]; 2], balloon: bool) -> Runs {
     std::array::from_fn(|r| {
         runs[r]
             .iter()
             .enumerate()
-            .filter(|&(i, _)| !leave_copy(runs, r, i, balloon))
+            .filter(|&(i, _)| !leave_copy(runs[r], i, balloon))
             .map(|(_, &s)| s)
             .collect()
     })
@@ -170,7 +170,7 @@ fn move_target(net: &Network, id: u32, d: &LineData, station: u32, side: u8, pla
             d.runs[r]
                 .iter()
                 .enumerate()
-                .position(|(i, s)| !leave_copy(&d.runs, r, i, balloon) && s.node == station && (s.side == side || s.side == ONLY))
+                .position(|(i, s)| !leave_copy(&d.runs[r], i, balloon) && s.node == station && (s.side == side || s.side == ONLY))
         };
         target = match (find_move(0), find_move(1)) {
             (Some(i0), Some(i1)) => {
@@ -225,7 +225,7 @@ impl TrackApi {
         if d.bus.is_some() || d.ferry.is_some() {
             return vec![];
         }
-        let runs = without_leave_copies(&d.runs, d.balloon());
+        let runs = without_leave_copies(crate::track::net::made(&d), d.balloon());
         let plats = net.line_plats(line);
         let mut out = vec![];
         for s in 0..net.node_count() as u32 {
@@ -244,7 +244,7 @@ impl TrackApi {
             if d.bus.is_some() || d.ferry.is_some() {
                 return vec![];
             }
-            let runs = without_leave_copies(&d.runs, d.balloon());
+            let runs = without_leave_copies(crate::track::net::made(&d), d.balloon());
             let mut buf = vec![];
             station_platforms(net, &d, &runs, net.line_plats(line), station, &mut buf);
             (d, buf)
@@ -422,7 +422,7 @@ pub(super) fn pin_with_twin(runs: &mut Runs, r: usize, idx: usize, side: u8, pla
         (s.side, s.place, s.pin) = (side, place, Pin::Pinned);
     }
     if let Some((rr, i)) = twin {
-        let blank = leave_copy(runs, rr, i, balloon);
+        let blank = leave_copy(&runs[rr], i, balloon);
         let s = &mut runs[rr][i];
         if blank {
             (s.side, s.place) = (ONLY, None);
@@ -874,7 +874,7 @@ impl TrackApi {
             while let Some(idx) = runs_off[r]
                 .iter()
                 .enumerate()
-                .position(|(i, s)| !leave_copy(&runs_off, r, i, balloon) && matches_plat(&self.w.net, s, station, side, place, first_place))
+                .position(|(i, s)| !leave_copy(&runs_off[r], i, balloon) && matches_plat(&self.w.net, s, station, side, place, first_place))
             {
                 let s = runs_off[r][idx];
                 if s.serves != s.node {
@@ -891,7 +891,7 @@ impl TrackApi {
             }
             // Taking one side's platform off, or a stand-in's, leaves a one-way stop the player set (`one`).
             let one_way_left: Vec<u32> = if self.w.net.can_one_stop(station) { vec![station] } else { stood_for };
-            if !d.one_way {
+            if !crate::track::net::line_runs_once(&d) {
                 for st in one_way_left {
                     let kept: Vec<(usize, usize)> = (0..2).filter_map(|r| runs_off[r].iter().position(|s| s.serves == st).map(|i| (r, i))).collect();
                     if let [(r, i)] = kept[..] {
@@ -924,7 +924,7 @@ impl TrackApi {
         }
         // 1-stop exact line: its station's other side is where run 1 comes back to it (still not running).
         let lone = d.runs[0].first().filter(|a| d.runs[0].len() == 1 && d.runs[1].is_empty() && a.node == station && a.side < 2);
-        if d.exact && !d.one_way && side < 2 && lone.is_some_and(|a| a.side != side) {
+        if d.exact && side < 2 && lone.is_some_and(|a| a.side != side) {
             return Ok(([d.runs[0].clone(), vec![RunStop::pinned(station, side, place_opt)]], pre_ops, EditKind::Add));
         }
 
@@ -951,7 +951,7 @@ impl TrackApi {
                         if one_side && end_twin(&c, r, idx, balloon).is_none() {
                             let before = c[1 - r].len();
                             c[1 - r].retain(|s| s.serves != station);
-                            if c[1 - r].len() < before && !d.one_way {
+                            if c[1 - r].len() < before {
                                 c[r][idx].one = true;
                             }
                         }
@@ -980,7 +980,7 @@ impl TrackApi {
 
         let new_stop = RunStop::pinned(station, side, place_opt);
         // 1-stop -> 2-stop two-way line: pair both runs `[A, B]` and `[B, A]` so the cycle can close.
-        if d.runs[0].len() == 1 && d.runs[1].is_empty() && !d.one_way && d.runs[0][0].node != station {
+        if d.runs[0].len() == 1 && d.runs[1].is_empty() && d.runs[0][0].node != station {
             let a = d.runs[0][0];
             let pair_cands = vec![
                 [vec![a, new_stop], vec![new_stop, a]],
@@ -1045,7 +1045,7 @@ impl TrackApi {
             kb[0].insert(0, new_stop);
             kb[0].push(new_stop);
             end_exts.push(kb);
-        } else if !on_line && !was_closed && !d.one_way && !d.runs[0].is_empty() && !d.runs[1].is_empty() {
+        } else if !on_line && !was_closed && !d.runs[0].is_empty() && !d.runs[1].is_empty() {
             if d.runs[0].last().zip(d.runs[1].first()).is_some_and(|(a, b)| a.node == b.node)
                 && no_adj(&d.runs[0], d.runs[0].len())
                 && (d.runs[1].len() < 2 || d.runs[1][1].node != station)

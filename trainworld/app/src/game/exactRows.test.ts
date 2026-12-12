@@ -52,4 +52,18 @@ same(displayedStopCount(simple, { ...st, exact: true } as LineStats), 6, "on exa
 // an exact line with no stops yet
 same(displayedStopCount({ stops: [] }, { loop: null, oneWay: false, exact: true } as unknown as LineStats), 0, "0-stop exact line");
 
+// T-6205: a two-way exact ring (two closed laps on opposite sides) drops each lap's closing copy independently
+const ringTwoWay = visits([
+  [0, 0, 10, 0, 1, AUTO], [0, 1, 20, 0, 1, AUTO], [0, 2, 30, 0, 1, AUTO], [0, 3, 10, 0, 1, AUTO],
+  [1, 3, 10, 1, 2, AUTO], [1, 2, 30, 1, 2, AUTO], [1, 1, 20, 1, 2, AUTO], [1, 0, 10, 1, 2, AUTO],
+]);
+const ringRows = exactRows(ringTwoWay);
+same(ringRows.map((r) => [r.node, r.run, r.side]), [[10, 0, 0], [20, 0, 0], [30, 0, 0], [10, 1, 1], [30, 1, 1], [20, 1, 1]], "two-way ring: 6 rows, both laps without closing copies");
+same([ringRows[2].afterTo, ringRows[5].afterTo], [10, 10], "two-way ring: each closed lap's last kept row still leads to its closing stop");
+// one-way ring (single closed lap) still drops its closing copy and keeps afterTo
+const ringOneWay = visits([[0, 0, 10, 0, 1, AUTO], [0, 1, 20, 0, 1, AUTO], [0, 2, 30, 0, 1, AUTO], [0, 3, 10, 0, 1, AUTO]]);
+const ringOneRows = exactRows(ringOneWay);
+same(ringOneRows.map((r) => [r.node, r.run, r.side]), [[10, 0, 0], [20, 0, 0], [30, 0, 0]], "one-way ring: 3 rows");
+same(ringOneRows[2].afterTo, 10, "one-way ring: last kept row leads to closing stop");
+
 console.log("exactRows.test: ok");

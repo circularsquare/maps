@@ -638,7 +638,7 @@ impl TrackWorld {
                 // directions when a two-way line's stops are reversed
                 let was_daily = self.net.daily_of(id as usize).cloned();
                 let swapped_daily = if reversed {
-                    was_daily.as_ref().filter(|_| !data.as_ref().is_some_and(|d| d.one_way)).map(|d| {
+                    was_daily.as_ref().filter(|_| !data.as_ref().is_some_and(crate::track::net::line_runs_once)).map(|d| {
                         let mut next = (**d).clone();
                         next.deps.swap(0, 1);
                         if let Some(w) = &mut next.weekend {

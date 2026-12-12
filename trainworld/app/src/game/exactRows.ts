@@ -34,7 +34,11 @@ export function exactRows(v: ArrayLike<number>, flip = false): Visit[] {
   const order: (0 | 1)[] = flip && byRun[1].length > 0 ? [1, 0] : [0, 1];
   const out: Visit[] = [];
   for (const run of order) {
-    for (const row of byRun[run]) {
+    const closed = runStops[run].length >= 3 && runStops[run][0] === runStops[run][runStops[run].length - 1];
+    const rows = closed && byRun[run].length > 1 && byRun[run][byRun[run].length - 1].node === byRun[run][0].node
+      ? byRun[run].slice(0, -1)
+      : byRun[run];
+    for (const row of rows) {
       const last = out[out.length - 1];
       if (last && last.run !== row.run && sameStop(last, row)) {
         last.afterRun = row.run;
@@ -45,10 +49,7 @@ export function exactRows(v: ArrayLike<number>, flip = false): Visit[] {
       out.push(row);
     }
   }
-  const loopClosed = out.length > 1 && out[0].run === 0 && out[out.length - 1].run === 0
-    && runStops[0].length >= 3 && runStops[0][0] === runStops[0][runStops[0].length - 1]
-    && out[out.length - 1].node === out[0].node;
-  if (loopClosed || (out.length > 1 && sameStop(out[out.length - 1], out[0]))) out.pop();
+  if (out.length > 1 && sameStop(out[out.length - 1], out[0])) out.pop();
   for (const r of out) {
     const stops = runStops[r.afterRun];
     r.afterFrom = stops?.[r.afterHop] ?? r.node;

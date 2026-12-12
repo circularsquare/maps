@@ -1834,7 +1834,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   any count, the running cost one way's train-km. Riders going the other way ride around the long way or
   take another mode. A train line starts both ways, a new bus or ferry line one way (`set_bus_line`,
   `set_ferry_line`); the flag stays on an open line, which ignores it, so it carries over opening and
-  closing. The direction is the one drawn: no reverse state (redrawing reverses it); arrows on the map
+  closing. Run 1 exists unless `line_runs_once` (`made` in `net/cycle.rs`), so a reopened one-way loop still lists and
+  numbers its way-back stops and an exact ring set both ways lists both laps. The direction is the one drawn: no reverse state (redrawing reverses it); arrows on the map
   show it (T-2991, ui-map.md "Bus lines"). **How many laps a loop runs** (T-6122, `Network::runs_once`, D3, E9, E26, R62):
   a rail loop runs one lap iff it is set one way or is a balloon. A ring set both ways runs two laps or none: when
   one-way track leaves no return lap, `check_route_with` fails with `Issue::NoLapBack` and the line shows as broken

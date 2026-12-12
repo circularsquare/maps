@@ -237,8 +237,7 @@ impl TrackApi {
             return vec![];
         };
         let asym = self.w.net.exact_asymmetric(id);
-        let r0 = &d.runs[0];
-        let r1 = &d.runs[1];
+        let [r0, r1] = crate::track::net::made(&d);
         let mut out = Vec::with_capacity((r0.len() + r1.len()) * 7);
         for (k, rs) in r0.iter().enumerate() {
             let place = if d.stops.get(k) == Some(&rs.serves) {
@@ -248,17 +247,17 @@ impl TrackApi {
             };
             out.extend([0.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(&d.runs, 0, k) as u8 as f64]);
         }
-        if !d.one_way && !crate::track::runs::exact_closed(r0) {
-            for (k, rs) in r1.iter().enumerate() {
-                let place = if !asym && r1.len() == d.stops.len() {
-                    (d.stops.len() - 1 - k) as f64
-                } else if asym {
-                    -1.0
-                } else {
-                    d.stops.iter().rposition(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
-                };
-                out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(&d.runs, 1, k) as u8 as f64]);
-            }
+        for (k, rs) in r1.iter().enumerate() {
+            let place = if crate::track::runs::exact_closed(r0) && d.stops.first() == Some(&rs.serves) {
+                0.0
+            } else if !asym && r1.len() == d.stops.len() {
+                (d.stops.len() - 1 - k) as f64
+            } else if asym {
+                -1.0
+            } else {
+                d.stops.iter().rposition(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
+            };
+            out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(&d.runs, 1, k) as u8 as f64]);
         }
         out
     }
@@ -541,7 +540,7 @@ impl TrackApi {
             (None, Some(i)) => Some((1, i)),
             _ => None,
         };
-        let open_two = !d.one_way && !crate::track::runs::exact_closed(&d.runs[0]);
+        let open_two = !crate::track::runs::exact_closed(&d.runs[0]);
         if let Some((r, i)) = stand_in_at.filter(|&(r, i)| d.runs[r][i].node == station && d.runs[r][i].serves != station) {
             let rs = &mut d.runs[r][i];
             rs.serves = station;
@@ -582,7 +581,7 @@ impl TrackApi {
             }
             (Some(i), None) | (None, Some(i)) => {
                 let kept_r = usize::from(in0.is_none());
-                if kept_r == 0 && (d.one_way || crate::track::runs::exact_closed(&d.runs[0])) { return 0; }
+                if kept_r == 0 && crate::track::runs::exact_closed(&d.runs[0]) { return 0; }
                 let other_r = 1 - kept_r;
                 let pos = d.runs[other_r].len().saturating_sub(i).min(d.runs[other_r].len());
                 let Some(added) = served_both_ways(net, &d, station, d.runs[kept_r][i]) else {
@@ -605,7 +604,7 @@ impl TrackApi {
                 for cand in slot_cands(net, &d, &d.runs, station, false, &cx) {
                     let r0 = cand[0].iter().position(|s| s.serves == station || s.node == station);
                     let r1 = cand[1].iter().position(|s| s.serves == station || s.node == station);
-                    let open_two = !d.one_way && !crate::track::runs::exact_closed(&cand[0]);
+                    let open_two = !crate::track::runs::exact_closed(&cand[0]);
                     match (r0, r1) {
                         (Some(i0), Some(i1)) if open_two && i0 > 0 && i0 + 1 < cand[0].len() => {
                             for keep in [0usize, 1] {
@@ -640,8 +639,7 @@ impl TrackApi {
     }
     /// T-3711: the stations of a line's one-way stops the player set.
     pub fn line_one_stops(&self, id: u32) -> Vec<u32> {
-        let one_way = self.w.net.line_one_way.get(id as usize).copied().unwrap_or(false);
-        crate::track::runs::ones_of(&self.w.net, self.w.net.line_runs(id), one_way).into_iter().map(|x| x.0).collect()
+        crate::track::runs::ones_of(&self.w.net, self.w.net.line_runs(id)).into_iter().map(|x| x.0).collect()
     }
     /// T-4013, T-4333: set per-direction boarding-only / disembarking-only on a rail or bus line's stop `station`
     /// (`kind` is `pack_only(run0, run1)`, each 2-bit half 0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`; 0 clears both),
@@ -965,7 +963,7 @@ impl TrackApi {
             }
             let tier = if let Some(t) = self.tier_head(&line_d, stops, n, loops) {
                 t
-            } else if crate::track::runs::stops_at(&line_d.runs, n) {
+            } else if crate::track::net::made(&line_d).into_iter().flatten().any(|s| s.serves == n) {
                 0.0
             } else if let Some(t) = self.stand_in_tier_with(line, n, &cx) {
                 t

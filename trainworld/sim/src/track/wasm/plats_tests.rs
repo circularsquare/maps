@@ -759,3 +759,132 @@ fn t6144_her_quad_loop_adds_a_stop_per_passed_platform() {
     }
     assert_eq!(a.w.net.line_runs(l), &initial_runs, "undo restores initial runs");
 }
+
+/// T-6205: a one-way loop opened by taking stops off keeps `one_way = true` (documented rule), and when reduced to
+/// 1 stop and clicked at a second station, pairs both runs `[A, B]` / `[B, A]` and lists both runs in `line_visits`.
+#[test]
+fn t6205_reopened_one_way_loop_pairs_second_stop_both_ways() {
+    let (s, b) = super::turn_tests::teardrop();
+    let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
+    a.set_auto_crossovers(true);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[a0, b, m, k, a0], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    // Take stops off until only `a0` remains: open 1-stop line still carrying `one_way = true`.
+    for st in [k, m, b] {
+        assert_eq!(a.toggle_stop(l, st), 0, "remove {st}: {}", a.issues());
+    }
+    let d = a.w.net.line_data(l).expect("line_data");
+    assert!(d.one_way, "premise: one_way flag carries over opening");
+    assert_eq!(d.runs[0].len(), 1, "premise: 1 stop in run 0");
+    assert!(d.runs[1].is_empty(), "premise: run 1 empty");
+
+    // Click a platform at `b`: must pair both runs `[a0, b]` and `[b, a0]` despite leftover `one_way`.
+    let (side, place) = a
+        .line_platforms(l)
+        .chunks_exact(7)
+        .find(|c| c[0] as u32 == b)
+        .map(|c| (c[1] as u32, c[4] as u32))
+        .expect("platform row at B");
+    assert_eq!(a.platform_stop(l, b, side, place), 0, "click B: {}", a.issues());
+    let d2 = a.w.net.line_data(l).expect("line_data after click");
+    let r0: Vec<u32> = d2.runs[0].iter().map(|s| s.node).collect();
+    let r1: Vec<u32> = d2.runs[1].iter().map(|s| s.node).collect();
+    assert!(
+        (r0 == vec![a0, b] && r1 == vec![b, a0]) || (r0 == vec![b, a0] && r1 == vec![a0, b]),
+        "expected paired runs [a0, b]/[b, a0], got r0={r0:?} r1={r1:?}"
+    );
+    let visits: Vec<(u8, u32)> = a.line_visits(l).chunks_exact(7).map(|c| (c[0] as u8, c[2] as u32)).collect();
+    assert_eq!(visits.len(), r0.len() + r1.len(), "line_visits emits every made stop");
+    assert!(visits.iter().any(|&(r, _)| r == 1), "line_visits includes run 1");
+}
+
+/// T-6205: on Anita's Helsinki day-113 save, line 39 is a reopened one-way loop whose `one_way` flag stayed true.
+/// `line_visits` must emit run-1 stops at 805 and 806 and one row per `made` stop, and line 39 must load unbroken
+/// with its stored return intact and `stops` matching `sync_stops` of its runs.
+/// `python trainworld/tools/agent_cargo.py test t6205_her_reopened_one_way_loop_lists_way_back_stops -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6205_her_reopened_one_way_loop_lists_way_back_stops() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6205_SAVE")
+        .unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/exactstops/fetched/trainsworld-helsinki-day-113.save"));
+    let a = crate::track::wasm::mend::mend_tests::load_real(&path).unwrap_or_else(|| panic!("T6205: no save at {path}"));
+    let l = 39u32;
+    let d = a.w.net.line_data(l).expect("T6205: line 39 missing");
+    assert!(d.one_way, "premise: line 39 carries leftover one_way flag");
+    assert!(!crate::track::runs::exact_closed(&d.runs[0]), "premise: line 39 is open");
+    assert!(!a.line_broken(l), "line 39 must not be broken after load");
+    assert!(a.w.net.line_back[l as usize].is_some(), "line 39 must keep its stored return after load");
+    let mut synced = d.clone();
+    synced.sync_stops(&a.w.net);
+    assert_eq!(d.stops, synced.stops, "line 39 loaded stops must match sync_stops(runs)");
+    let [m0, m1] = crate::track::net::made(&d);
+    let visits: Vec<(u8, u32)> = a.line_visits(l).chunks_exact(7).map(|c| (c[0] as u8, c[2] as u32)).collect();
+    assert_eq!(visits.len(), m0.len() + m1.len(), "line_visits must emit one row per made stop");
+    assert!(visits.contains(&(1, 805)), "run 1 must list 805: visits={visits:?}");
+    assert!(visits.contains(&(1, 806)), "run 1 must list 806: visits={visits:?}");
+}
+
+/// T-6205 (I-N, sim side): on real saves (Helsinki day-113 and NYC), for every exact rail line:
+/// 1) every lit row of `line_platforms` is matched (`runs::matches_plat`) by some `line_visits` row (raw visits;
+///    ring closing-vs-departing copy pairing, Path C/D — e.g. Helsinki-113 line 45 station 863 — is follow-up T-6213);
+/// 2) every `made` stop is a `line_visits` row;
+/// 3) no two-way closed loop has an empty stored run 1 (path E).
+/// `python trainworld/tools/agent_cargo.py test t6205_real_saves_invariant_every_lit_platform_has_visit -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6205_real_saves_invariant_every_lit_platform_has_visit() {
+    use crate::track::runs::{exact_closed, matches_plat, Pin, RunStop};
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let helsinki = std::env::var("T6205_SAVE")
+        .unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/exactstops/fetched/trainsworld-helsinki-day-113.save"));
+    let nyc = format!("{root}/T-007-real-nyc.save");
+    for (label, path) in [("Helsinki-113", helsinki), ("NYC", nyc)] {
+        let a = crate::track::wasm::mend::mend_tests::load_real(&path).unwrap_or_else(|| panic!("T6205: no save at {path}"));
+        let mut checked = 0usize;
+        let mut path_e: Vec<u32> = vec![];
+        for l in a.rail_lines() {
+            let Some(d) = a.w.net.line_data(l).filter(|d| d.exact) else { continue };
+            checked += 1;
+            if exact_closed(&d.runs[0]) && !crate::track::net::line_runs_once(&d) && d.runs[1].is_empty() {
+                path_e.push(l);
+            }
+            let [m0, m1] = crate::track::net::made(&d);
+            let visits_raw = a.line_visits(l);
+            let visits: Vec<(u8, RunStop)> = visits_raw
+                .chunks_exact(7)
+                .map(|c| {
+                    let place = if c[5] >= 255.0 { None } else { Some(c[5] as u8) };
+                    let pin = if c[6] > 0.5 { Pin::Pinned } else { Pin::Auto };
+                    (c[0] as u8, RunStop { node: c[2] as u32, side: c[4] as u8, place, pin, one: false, serves: c[2] as u32 })
+                })
+                .collect();
+            let made_count = m0.len() + m1.len();
+            assert_eq!(visits.len(), made_count, "{label} line {l}: line_visits len {} != made len {made_count}", visits.len());
+            for (r, slice) in [(0u8, m0), (1u8, m1)] {
+                let got: Vec<(u32, u8, Option<u8>)> = visits.iter().filter(|(vr, _)| *vr == r).map(|(_, s)| (s.node, s.side, s.place)).collect();
+                let want: Vec<(u32, u8, Option<u8>)> = slice.iter().map(|s| (s.node, s.side, s.place)).collect();
+                assert_eq!(got, want, "{label} line {l} run {r}: visits differ from made");
+            }
+            let mut first_place: std::collections::HashMap<(u32, u8), Option<u8>> = std::collections::HashMap::new();
+            for c in a.line_platforms(l).chunks_exact(7) {
+                let (st, side, on, place) = (c[0] as u32, c[1] as u8, c[3] == 1.0, c[4] as u32);
+                let fp = *first_place.entry((st, side)).or_insert_with(|| (place < 255).then_some(place as u8));
+                if !on {
+                    continue;
+                }
+                assert!(
+                    visits.iter().any(|(_, vs)| matches_plat(&a.w.net, vs, st, side, place, fp)),
+                    "{label} line {l}: lit platform (st={st}, side={side}, place={place}) has no matching visit"
+                );
+            }
+        }
+        eprintln!("T6205 {label}: checked {checked} exact rail lines, path_e={path_e:?}");
+        assert!(path_e.is_empty(), "{label}: two-way closed loop(s) with empty stored run 1 (path E): {path_e:?}");
+    }
+}

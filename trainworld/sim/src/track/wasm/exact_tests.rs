@@ -2783,12 +2783,16 @@ fn t6013_circle_on_ring() {
                 .collect()
         };
         assert_eq!(lit_at(&a, na).len(), 2, "exact={exact}: start station lights 1 circle per lap");
+        let visits_both: Vec<(u8, u32)> = a.line_visits(l).chunks_exact(7).map(|c| (c[0] as u8, c[2] as u32)).collect();
+        assert!(visits_both.iter().any(|&(r, _)| r == 0) && visits_both.iter().any(|&(r, _)| r == 1), "exact={exact}: two-way ring line_visits holds both laps");
         {
             let mut ow = api();
             assert!(ow.load(&a.save()));
             ow.set_cash(1e9);
             assert_eq!(ow.set_line_one_way(l, true), 0, "{}", ow.issues());
             assert_eq!(lit_at(&ow, na).len(), 1, "exact={exact}: one-way ring start station lights 1 circle");
+            let visits_one: Vec<u8> = ow.line_visits(l).chunks_exact(7).map(|c| c[0] as u8).collect();
+            assert!(!visits_one.is_empty() && visits_one.iter().all(|&r| r == 0), "exact={exact}: one-way ring line_visits holds run 0 only");
         }
 
         rows_match_clicks(&mut a, l, if exact { "ring exact" } else { "ring normal" });

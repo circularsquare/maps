@@ -53,7 +53,7 @@ impl TrackApi {
                 updated = true;
             }
         }
-        if !updated && !d.one_way && !crate::track::runs::exact_closed(&d.runs[0]) {
+        if !updated && !crate::track::runs::exact_closed(&d.runs[0]) {
             // where the stop comes in the run's own order: run 1 goes through the stops the other way
             let k = d.stops.iter().position(|&x| x == stop).unwrap_or(0);
             let rank = |st: u32| d.stops.iter().position(|&x| x == st);

@@ -996,7 +996,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             };
             if i < n_lines && daily_saveable(&net, i as u32) {
                 let mut d = crate::track::daily::DailySchedule { deps, weekend };
-                d.normalize(net.line_one_way[i]);
+                d.normalize(false);
                 net.set_daily(i, Some(std::rc::Rc::new(d)));
             }
         }
@@ -1269,7 +1269,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
             if rail && (!runs[0].is_empty() || !runs[1].is_empty()) {
                 if level < super::ONES_LEVEL {
-                    crate::track::runs::ones_from_old_pins(&net, &mut runs, net.line_exact[i], net.line_one_way[i]);
+                    crate::track::runs::ones_from_old_pins(&net, &mut runs, net.line_exact[i]);
                 }
                 net.line_runs[i] = runs;
             }

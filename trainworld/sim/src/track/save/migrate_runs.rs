@@ -125,7 +125,7 @@ impl Network {
         let picks = saved.picks.as_slice();
         if path.is_empty() {
             let mut r0 = self.derive_run_exact_stops(stops, path, rules.for_run(0), pin, picks, None);
-            let once = self.line_one_way[l as usize] || stops_closed(stops) || stops.len() < 2;
+            let once = stops_closed(stops) || stops.len() < 2;
             let mut r1 = if once {
                 vec![]
             } else {

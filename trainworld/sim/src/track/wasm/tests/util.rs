@@ -121,7 +121,7 @@ pub(crate) fn plat_of(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
 
 /// Line `l`'s one-way stops: `(station, side)` for each station a player can make one-way that only one run stops at.
 pub(crate) fn ones_at(net: &Network, l: u32) -> Vec<(u32, u8)> {
-    ones_of(net, net.line_runs(l), net.line_one_way[l as usize])
+    ones_of(net, net.line_runs(l))
 }
 
 /// Strip the trailing `LRS1` block when a test appends an earlier block to an encoded save.
