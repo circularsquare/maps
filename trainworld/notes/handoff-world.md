@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session b561b053-7c01-45fa-89e2-386192de9ecc, name world data orch 14, account 1, since 2026-12-11 14:26
-Updated: 2026-12-11 14:26 (local clock, UTC-5). Took over from world data orch 9 (2e934148), which wound down for
+Updated: 2026-12-12 04:10 (local clock, UTC-5). Took over from world data orch 9 (2e934148), which wound down for
 the account swap and is no longer running; nothing of its was in flight.
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
@@ -9,11 +9,8 @@ Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: 
 messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 23** (after 21; told of the kept freeze 12-11 ~23:50).
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
-## The v0.5 beta's freeze is marked kept (T-6255, 12-11 23:40)
-- The beta ships freeze **20261211-152850** (vn-drives), marked kept (`freeze.py keep`, "v0.5 beta"): rotation
-  never removes it, so the freeze hold is over and the queue may freeze again (her 12-11 ~23:20 yes to the mark).
-  Clear it with `freeze.py keep 20261211-152850 --off` once the beta's `--verify` passes (21 or me; 21 told).
-  20261211-174234 is identical to it. Plan: notes/beta-release-plan.md.
+## The v0.5 beta shipped freeze 20261211-152850 (12-12 ~00:40)
+- Verified live; 23 cleared its keep mark, so normal rotation applies. Newest freeze 20261212-003948 (Okinawa).
 
 ## Paused for an account swap (her 12-11 ~14:15: "anything that doesnt need agent supevision they can keep going
 ## i guess. we're just swapping accounts. just make sure we can pick up again neatly ont he other side")
@@ -115,8 +112,13 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    answered 403 to scripts: her ask, the week of GAU daily files in artifacts/trainworld/scratch/t5960/fetched/README.md.
    L2's calls before its brief (notes/T-5960.md): cross-border rows are all partial-mode (may floors bind
    open_area_border? my lean: yes, the least value meeting floors is the 12-09 floors rule); no all-mode Paris - Lyon;
-   Madrid - Valencia at 302 km. Builder t5548eu (Opus, T-6263, Europe E2/E3) started 01:53, brief in this session's
-   scratchpad (t5548eu-brief.md); its results go to notes/T-5548.md section L, then her yes on the curves.
+   Madrid - Valencia at 302 km. **T-6263 E2/E3 done** (t5548eu, landing ~04:10 behind 23's t6268, notes/T-5548.md
+   section L): one curve, pow 1.0, 16 km, no flat end, fits NL, England, Germany, France, Italy within ~20% in most
+   bands; every European country takes it (her 12-07 a-2026-12-07-5, "follow with the rest of the world"). Open:
+   her yes on the tables, and ask a-2026-12-12-12 (Italy sends ~3x the census's commuters between its areas at no
+   cut, same factor at every distance: keep Italy's cut, own factor, or ship). Then E4: Europe into
+   kernel::flat_near_km (sim/, the main orch's) and the 31 packs on 1.8/80 plus par, lon, ber hand configs.
+   Bangladesh at 04:00: 2h21m in, registering batches, no errors.
 1. **Queue order (her 12-11):** Vietnam done (freeze 20261211-152850); next Europe's T-5548/T-5549 rebuilds
    (notes/T-5548-europe-plan.md: E1 survey targets + E-B border factors now, no cores; E2/E3 on 1 core; her yes; E4
    values landing after vn; E5 dry solves; 19 held queue jobs, ~63 h on 6 cores). Neon plan check running to
