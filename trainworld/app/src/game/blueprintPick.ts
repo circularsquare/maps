@@ -484,12 +484,6 @@ export function directionHint(act: DirAct, oneWay: boolean) {
   return t(oneWay ? "trackPicture.makeTwoWay" : "trackPicture.makeOneWay");
 }
 
-export function directionLabel(act: DirAct, oneWay: boolean) {
-  if (act === "turn") return t("trackPicture.flip");
-  if (act === "auto") return t("trackPicture.automatic");
-  return t(oneWay ? "trackPicture.twoWay" : "trackPicture.oneWay");
-}
-
 /** T-6135: whether `target` has any track that can be returned to automatic direction (set by the player, or a 2+ track
  * not on its running-side default). */
 export function canMakeAuto(target: DirectionTarget): boolean {

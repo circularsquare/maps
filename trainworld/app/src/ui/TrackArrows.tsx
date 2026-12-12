@@ -3,8 +3,9 @@
 
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { directionActs, directionGesture, directionHint, directionLabel, type DirAct } from "../game/blueprintPick";
+import { directionActs, directionGesture, directionHint, type DirAct } from "../game/blueprintPick";
 import { t } from "../i18n";
+import { Icon } from "../map/icons";
 import { touchInput } from "../map/touch";
 
 export const ARROW_W = 36, ARROW_STEP = 8, ARROW_PAD = 4;
@@ -49,7 +50,7 @@ function mouseActions(r: TrackArrowRow) {
 function Arrows({ rows, mouse = false }: Rows & { mouse?: boolean }) {
   const h = ARROW_PAD * 2 + ARROW_STEP * Math.max(0, rows.length - 1);
   return (
-    <svg width={ARROW_W} height={h} viewBox={`0 0 ${ARROW_W} ${h}`}>
+    <svg class="track-arrows" width={ARROW_W} height={h} viewBox={`0 0 ${ARROW_W} ${h}`}>
       {rows.map((r, i) => {
         const y = ARROW_PAD + ARROW_STEP * i, c = colour(r.dir);
         const [len, half] = r.bold ? HEAD.on : HEAD.off;
@@ -86,6 +87,17 @@ function TouchArrows({ rows }: Rows) {
   </>;
 }
 
+function directionButton(act: DirAct, oneWay: boolean) {
+  if (act === "turn") return { label: t("trackPicture.flip"), icon: <Icon.uturn /> };
+  if (act === "auto") return { label: t("trackPicture.automatic"), icon: <Icon.auto /> };
+  const label = oneWay ? t("trackPicture.twoWay") : t("trackPicture.oneWay");
+  const icon = <svg viewBox="0 0 16 16">
+    <path d="M2 8h12M10 4l4 4-4 4" />
+    {oneWay && <path d="M6 4 2 8l4 4" />}
+  </svg>;
+  return { label, icon };
+}
+
 function DirectionsPop({ anchor, rows, close }: Rows & { anchor: HTMLElement; close: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -118,9 +130,10 @@ function DirectionsPop({ anchor, rows, close }: Rows & { anchor: HTMLElement; cl
       <div key={r.key} role="group" aria-label={r.label}>
         {r.pick ? <button class="btn" aria-label={r.label} aria-pressed={r.pressed}
           onClick={() => { r.pick?.(); close(); }}><Arrows rows={[r]} /></button> : <Arrows rows={[r]} />}
-        {directionActs(r.oneWay, r.canAuto).map((a) => (
-          <button key={a} class="btn" onClick={() => { r.act(a); close(); }}>{directionLabel(a, r.oneWay)}</button>
-        ))}
+        {directionActs(r.oneWay, r.canAuto).map((a) => {
+          const { label, icon } = directionButton(a, r.oneWay);
+          return <button key={a} class="btn" aria-label={label} onClick={() => { r.act(a); close(); }}>{icon}</button>;
+        })}
       </div>
     ))}
   </div>, document.body);
