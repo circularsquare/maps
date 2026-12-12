@@ -7,6 +7,14 @@ Track 12-12) and "AXBC goes around once". A clicked stop goes after the stops al
 pick the run and platform, never a place earlier in the order. Only Sort stops reorders. Fix the Sort stops failure
 ([6,7,10,8,9] against [6,7,9,8,10]) in the same run; its expected result stays as the plan gives it.
 
+**Second mid-build call (12-12, orchestrator 11, from notes/T-6283-diagnosis2.md):** (a) Read run 3's
+`t6283_through_islands_to_terminus` trace in the tree's `sim/target/agent-test.log` first (no rerun needed). (b) If the
+old end (L1) changes run or place at the next click: in runs.rs `autofill_in`, a stop that was the line's end and
+becomes interior keeps run 0 at its place; R50/E23 decide only whether run 1 also stops there (her words: "the order
+clicked is the order kept"; the R50 row wording goes to her separately, the build doesn't wait). (c) Restore what the
+build removed beyond this plan: `one_way_stop`'s (None, None) branch (shift-click on a new station makes a one-way stop,
+R49, T-3711), the balloon stem growth (T-3122) and the reversed circle lap (T-3840). Keep `click_slot`.
+
 Written 12-12 against master c709b9e62 by an Opus planner. Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` or `docs/`. Rules: R47, R50, E23, R51, D4. Nothing here was run. Her goal (DECISIONS.md Track 12-12,
 Fable v0.5 change 5): "On a loop the order clicked is the order kept, with a Sort stops button for the quickest order,
