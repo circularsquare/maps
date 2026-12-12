@@ -128,10 +128,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6260 [P2] {L:loading} NYC's load calculates trips as fast as v0.4.7.2
   - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
   - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
-- T-6269 [P2] {L:loading} NYC and Tokyo maps load as fast as on v0.4.7.2
+- T-6269 [P2] {L:loading} NYC and Tokyo maps load as fast as on v0.4.7.2 (taking, 2026-12-12, agent bench6269c)
   - Context: Release bench 12-12, 2 runs each (compare-2026-12-120641.json): first map NYC 6.8/7.3 s on v0.4.7.2 against 16.5/13.9 s on the beta; Tokyo 8.5/7.6 against 21.2/19.0 s. Steady across runs, so real. Master ranged 10.5-19 s (NYC) since 12-04 (notes/T-6192-bench-read.md). Find what the first map waits on now. bench6269b 12-12: an old save's one-time conversion is most of it (accepted); a re-saved game still waits about 2 s longer in loaded-to-state (NYC 7.0 vs 4.7 s). Probe first (notes/T-6269-plan.md).
   - Goal: A re-saved NYC and Tokyo game shows its first map within 20% of v0.4.7.2's time
-- T-6282 [P2] {L:loading} A cycle search that can't close gives up sooner
+- T-6282 [P2] {L:loading} A cycle search that can't close gives up sooner (taking, 2026-12-12, agent t6282)
   - Context: T-6210's probe (notes/T-6210.md, day-324): the first load's return fill is 93% of its step, and 96% of the fill goes to searches whose result is thrown away: 36 find no cycle (2.9 s), 53 find one that changes the saved path (1.8 s). Fail fast with the same routes and mended lines. Plan first.
   - Goal: Day-324's first return fill takes half its 4.9 s or less, with every route and mended line unchanged
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
@@ -677,7 +677,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6276 [P2] {L:track-rework} Nine Korea lines get their automatic crossovers again
+- T-6276 [P2] {L:track-rework} Nine Korea lines get their automatic crossovers again (taking, 2026-12-12, agent t6276)
   - Context: Her 12-12: 'yes please look into crossover room, our goal is to get all auto crossovers working somehow'. Since T-6253, lines 21, 66, 91, 99, 112, 129, 131, 138, 159 on the community Korea save stay broken: each crossover offer won't fit where proposed (pieces 1249, 3805; notes/T-6253-diag-nine.md). Diagnosis first.
   - Goal: Every line master mended before T-6253 mends again on her Korea save, with no new broken line
 - T-6283 [P2] {L:track-rework} Lines through loops with one-way stations keep their stop order
@@ -854,10 +854,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: E2 and E3 done (notes/T-5548.md section L): one curve, pow 1.0, 16 km, no flat end, puts the five surveyed countries within about 20% in most bands. Waits on her yes, her call on Italy (3x the census's commuters between areas at every distance), and whether unsurveyed countries take it. Then E4 adds Europe to flat_near_km and rebuilds.
   - Goal: Europe's trips by distance within about 20% of each national travel survey
   - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md section 3, steps 3-4)
-- T-6292 [P1] {L:borders} Commute fit board, one number per country on scatter plots (taking, 2026-12-12, agent t6292)
-  - Context: Her 12-12: condense the survey and census comparisons into one or a few numbers per country (model and real), on scatter plots against things like income or density, so obviously bad fits don't ship. Countries so far: Japan, Netherlands, England, Germany, France, Italy.
-  - Goal: A page on 8800 she can read at a glance: each country's model and real figures side by side, before any region rebuild ships
-- T-6293 [P1] {L:borders} More countries' commute distances to test one worldwide curve (taking, 2026-12-12, agent t6293r)
+- T-6292 [P1] {L:borders} Commute fit board, built after her look at the mockup
+  - Context: Design done (notes/T-6292-plan.md; mockup http://localhost:8800/twfit/): three numbers per country (trips a person a day, share of trips over 10 km, commuters to another zone per 100 people) against income, dense areas, cars. Left: her yes on the numbers and the gate rule, then the build: fit.json, the measuring script, census targets into pipeline/, the gate before a freeze.
+  - Goal: A page on 8800 she reads at a glance, kept current by one measuring script, and a rebuild that misses held for her
+- T-6293 [P1] {L:borders} More countries' commute distances to test one worldwide curve
   - Context: Her 12-12: one commute curve worldwide if it holds. Japan fits pow 1.0 at 10 km, Europe pow 1.0 at 16 km. Add survey or census figures by distance for the US (sparse), India (developing, census 2011 workers by distance to work) and one more developing country, then measure the game against them.
   - Goal: Enough countries measured to say whether one curve fits everywhere, or which simple rule sets its length
 - T-6294 [P1] {L:borders} Italy's commutes between zones near its census without a cut (taking, 2026-12-12, agent t6294)
