@@ -148,6 +148,9 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    **~14:15:** her yes: Italy 1.9x fine (marked on the fit board); longtrip_fit.py --check/--fit added to
    worker_allowlist PIPELINE_READS (committed). t5960f resumed to run check then fit (table to artifacts/trainworld/t5960/).
    T-6307 check PASS WITH FIXES (folded into the plan); build t6307b (Sonnet) started.
+   **~15:20:** review FAIL (scale_pack leaves gravity unscaled, so the --through re-merge's read_pack check refuses
+   it); t6307b resumed with the four fixes. Her yes on the long-trip fit (0.74 / 0.55): t5960f resumed to make the
+   "anchor only where the pull acts" rule, rerun, then land (values later, with the world pass). Asks a-12, a-80 closed.
    **t6307b built ~15:00 (tree kept):** tests and gates pass; Opus review running in background (out
    artifacts/trainworld/review/t6307b-review.md). Land only after the review passes AND no join is running (it changes
    world_run.solve_staged; t4876-eg-join running now). Must land before Europe's re-solve.
