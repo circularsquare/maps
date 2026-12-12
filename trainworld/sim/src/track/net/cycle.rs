@@ -452,6 +452,19 @@ impl Ord for Heap {
     }
 }
 
+type Part<T> = Option<Box<[T]>>;
+type Exit = (PathEntry, f64);
+
+#[derive(Default)]
+struct Successors {
+    moves: Part<Exit>,
+    turns: Part<Exit>,
+    ways_out: Part<Exit>,
+    stubs: Part<(Exit, f64, bool, bool)>,
+    shunts: Part<(Exit, f64)>,
+    candidates: [Part<(PathEntry, f64, Candidate, Option<f64>)>; 2],
+}
+
 /// One route_cycle call's fixed inputs.
 struct Pass<'a> {
     net: &'a Network,
@@ -483,6 +496,7 @@ struct Pass<'a> {
     shunt_m: f64,
     /// Each piece's corridor length, m (`corridor_run`), asked once.
     room: RefCell<HashMap<u32, f64>>,
+    successors: RefCell<HashMap<PathEntry, Successors>>,
     /// Each pass gets the full budget. A capped pass marks the whole search.
     cap: usize,
     settled: usize,
@@ -493,7 +507,7 @@ impl<'a> Pass<'a> {
     /// `prefs`: an Auto stop leans to the platform it has; off where crossovers may be laid, so none is laid just to
     /// keep it. `c` is an open line's two runs, or one lap of a loop line (`one_way`), searched as a circle lap
     /// (`circle`) or as a balloon lap. Its shunts reverse `shunt_m` in.
-    fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, circle: bool) -> Option<Pass<'a>> {
+    fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, circle: bool, mirror: &[(u32, u32)], fixed: &[Candidate]) -> Option<Pass<'a>> {
         let (mut layers, mut laps) = (vec![], vec![]);
         for r in 0..if c.one_way { 1 } else { 2 } {
             for (i, &s) in c.runs[r].iter().enumerate().skip(1) {
@@ -561,14 +575,15 @@ impl<'a> Pass<'a> {
             first_stop,
             last_stretch,
             circle,
-            mirror: vec![],
-            fixed: vec![],
+            mirror: mirror.to_vec(),
+            fixed: fixed.to_vec(),
             lends,
             stop_nodes,
             aim,
             v_top,
             shunt_m,
             room: RefCell::default(),
+            successors: RefCell::default(),
             cap,
             settled: 0,
             capped: false,
@@ -605,30 +620,38 @@ impl<'a> Pass<'a> {
     /// field) so the path puts its in leg back. When `from_shunt` is true (`st` is a shunt's way back), first-leg
     /// wrong-way exits (`stub_shunt_out`) cost 0.
     #[allow(clippy::type_complexity)]
-    fn next(&self, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<f64>, from_shunt: bool) -> Vec<(PathEntry, f64, Option<Candidate>, bool, bool)> {
+    fn next(&self, parts: &mut Successors, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<f64>, from_shunt: bool) -> Vec<(Exit, f64, Option<Candidate>, bool, bool)> {
         let net = self.net;
-        let mut out: Vec<(PathEntry, f64, Option<Candidate>, bool, bool)> = net.moves_from(st).map(|(q, _)| (q, 0.0, None, false, false)).collect();
+        let exit = |q| (!self.barred(q) && net.entry_d(q).is_some()).then(|| (q, net.entry_time(q)));
+        let moves = parts.moves.get_or_insert_with(|| net.moves_from(st).filter_map(|(q, _)| exit(q)).collect());
+        let mut out: Vec<_> = moves.iter().map(|&q| (q, 0.0, None, false, false)).collect();
         if let Some(tc) = turn_s {
-            out.extend(net.turns_from(st).map(|(q, _)| (q, tc, None, true, false)));
+            let turns = parts.turns.get_or_insert_with(|| net.turns_from(st).filter_map(|(q, _)| exit(q)).collect());
+            out.extend(turns.iter().map(|&q| (q, tc, None, true, false)));
         }
         if from_shunt {
-            out.extend(net.stub_shunt_out(st).map(|q| (q, 0.0, None, false, false)));
+            let ways = parts.ways_out.get_or_insert_with(|| net.stub_shunt_out(st).filter_map(exit).collect());
+            out.extend(ways.iter().map(|&q| (q, 0.0, None, false, false)));
         }
-        out.extend(
-            net.stub_steps(st, turn_s)
-                .filter(|&(q, ..)| !(from_shunt && net.stub_shunt_out_ok(st, q)))
-                .map(|(q, _, c)| (q, c, None, net.turns_back(st, q), false)),
-        );
+        // Include reversals even if the first state here cannot turn. Their price belongs to the state.
+        let stubs = parts.stubs.get_or_insert_with(|| {
+            net.stub_steps(st, Some(0.0)).filter_map(|(q, _, slow)| {
+                Some((exit(q)?, slow, net.turns_back(st, q), net.stub_shunt_out_ok(st, q)))
+            }).collect()
+        });
+        out.extend(stubs.iter().filter(|x| !(from_shunt && x.3)).filter_map(|&(q, slow, rev, _)| {
+            Some((q, if rev { turn_s? } else { slow }, None, rev, false))
+        }));
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
             // (a far-flavour candidate reverses at its bare end R rather than at the platform, so it pays the bare price)
-            out.extend(self.cands(st, true, off).into_iter().map(|(q, s, cand)| {
+            out.extend(self.cands(parts, st, true, off).filter_map(|(q, s, cand, time)| {
                 let rev_s = if cand.far.is_some() { if free { 0.0 } else { self.c.turn_s.change_ends(false) } } else { tc };
-                (q, rev_s + s, Some(cand), true, false)
+                Some(((q, time?), rev_s + s, Some(cand), true, false))
             }));
         }
         if let Some(tc) = shunt {
             let e = self.shunt_m;
-            out.extend(net.shunts_from(st).filter_map(|h0| {
+            let shunts = parts.shunts.get_or_insert_with(|| net.shunts_from(st).filter_map(|h0| {
                 let (legs, rem) = net.shunt_walk(h0, e, &self.stop_nodes, |p| self.barred(p))?;
                 let back0 = net.shunt_back(h0)?;
                 let last = *legs.last()?;
@@ -637,10 +660,10 @@ impl<'a> Pass<'a> {
                 for &h in &legs[..legs.len() - 1] {
                     total += net.entry_time(h) + net.entry_time(net.shunt_back(h)?);
                 }
-                Some((back0, tc + total - net.entry_time(back0), None, true, true))
-            }));
+                Some((exit(back0)?, total))
+            }).collect());
+            out.extend(shunts.iter().map(|&(q, total)| (q, tc + total - q.1, None, true, true)));
         }
-        out.retain(|x| !self.barred(x.0) && net.entry_d(x.0).is_some());
         out
     }
 
@@ -738,23 +761,26 @@ impl<'a> Pass<'a> {
             let close = ku + 1 == self.layers.len();
             // (a shunt is a reversal off the stops, free as a fresh run-end turn or lent turnaround)
             let shunt = (!at_stop && !locked && (lend_ok || off_stop)).then_some(if lend_ok { 0.0 } else { bare });
+            let mut successors = self.successors.borrow_mut();
+            let parts = successors.entry(st.p).or_default();
             #[allow(clippy::type_complexity)]
             let mut steps: Vec<(PathEntry, f64, Option<Candidate>, usize, bool, bool)> = self
-                .next(st.p, turn_s, with_turn.map(|o| (free, o)), shunt, from_shunt)
+                .next(parts, st.p, turn_s, with_turn.map(|o| (free, o)), shunt, from_shunt)
                 .into_iter()
-                .map(|(q, x, c, rev, sh)| (q, stand + x + net.entry_time(q), c, if at_stop { ku + 1 } else { ku }, rev, sh))
+                .map(|((q, time), x, c, rev, sh)| (q, stand + x + time, c, if at_stop { ku + 1 } else { ku }, rev, sh))
                 .collect();
             // (a candidate crossover on `st`'s piece, crossed before it arrives: still in its layer, its entry run already)
             if let Some(off) = with {
                 // (not off a stub turn's wrong-way leg: a crossover there is a turnback laid away from any stop)
                 if !off.turns_only && net.track_of(st.p).is_some() {
-                    steps.extend(self.cands(st.p, false, off).into_iter().map(|(q, s, c)| (q, s, Some(c), ku, false, false)));
+                    steps.extend(self.cands(parts, st.p, false, off).map(|(q, s, c, _)| (q, s, Some(c), ku, false, false)));
                 }
                 // (an entry crossing behind a stop's platform to turn into it reverses there)
                 if !at_stop && !self.circle && may_turn {
-                    steps.extend(self.into_cands(st.p, ku, off).into_iter().map(|(q, s, c)| (q, s + net.entry_time(q), Some(c), ku + 1, true, false)));
+                    steps.extend(self.into_cands(parts, st.p, ku, off).into_iter().map(|(q, s, c)| (q, s + net.entry_time(q), Some(c), ku + 1, true, false)));
                 }
             }
+            drop(successors);
             let lent_bits = st.lend & (LENT0 | LENT_K0);
             let hop0 = self.hop_start[ku];
             for (q, run_s, cand, k2, rev, shunt) in steps {
@@ -1043,9 +1069,7 @@ impl Network {
     /// reverse `e` m in (`shunt_m`).
     #[allow(clippy::too_many_arguments)]
     fn search_one(&self, c: &CycleRuns, circle: bool, mirror: &[(u32, u32)], fixed: &[Candidate], mut cands: Option<Candidates>, cap: usize, e: f64, ub: f64) -> Option<(Proposal, Vec<Candidate>)> {
-        let mut pass = Pass::new(self, c, cap, e, cands.is_none(), circle)?;
-        pass.mirror = mirror.to_vec();
-        pass.fixed = fixed.to_vec();
+        let mut pass = Pass::new(self, c, cap, e, cands.is_none(), circle, mirror, fixed)?;
         let starts = self.cycle_starts(c.runs[0][0]);
         let f = match cands.as_mut() {
             Some(off) => pass.propose_on(&starts, off, ub),

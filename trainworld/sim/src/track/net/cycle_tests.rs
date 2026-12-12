@@ -199,7 +199,7 @@ fn t5415_settle_cap_per_pass() {
     let net = &a.w.net;
     let back = [e, w];
     let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
-    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false).unwrap();
+    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[]).unwrap();
     let starts = net.cycle_starts(w);
     pass.search(&starts, None, &[], f64::INFINITY);
     let full = net.route_cycle(&c).expect("a cycle");
@@ -228,7 +228,7 @@ fn t6253_one_pass_all_starts() {
     let (_, side, place) = stand_at(net, &RunStop::auto(e).stand(), direct).unwrap();
     let out = [RunStop::auto(w), RunStop::pinned(e, side, place)];
     let c = CycleRuns { runs: [&[w, e], &[e, w]], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&out, &[]], lap: LapMode::default(), no_partway: false };
-    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false).unwrap();
+    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[]).unwrap();
     let full = net.route_cycle(&c).expect("the second track closes");
     pass.search(&starts, None, &[], f64::INFINITY).unwrap();
     let cap = pass.settled;

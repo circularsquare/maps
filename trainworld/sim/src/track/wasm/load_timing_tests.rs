@@ -34,6 +34,13 @@ fn load_timed(path: &str) -> Loaded {
     let broken = a.rail_lines().filter(|&l| a.w.net.line_broken[l as usize]).collect();
     let breaks = super::mend::mend_tests::load_breaks(&a);
     eprintln!("  rail lines mended: {:?}", a.load_mended());
+    for l in a.rail_lines() {
+        use std::hash::{Hash, Hasher};
+        let d = a.w.net.line_data(l).unwrap();
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        format!("{:?}", (d.path, d.back, d.runs)).hash(&mut h);
+        eprintln!("digest {l} {:016x}", h.finish());
+    }
     Loaded { secs, old_passing: old.len(), took, broken, breaks, steps }
 }
 

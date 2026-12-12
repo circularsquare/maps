@@ -61,7 +61,18 @@ impl<'a> Pass<'a> {
     /// The candidate crossovers from entry `p` onto each other track of its piece: on running the same way (`turn`
     /// false) at the start of `p`'s part, or turning back where `p` arrives (true; the caller prices the reversal).
     /// Each with the entry it leads to, its running time, and the candidate.
-    pub(super) fn cands(&self, p: PathEntry, turn: bool, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
+    pub(super) fn cands<'b>(&self, parts: &'b mut Successors, p: PathEntry, turn: bool, off: &'b Candidates) -> impl Iterator<Item = (PathEntry, f64, Candidate, Option<f64>)> + 'b {
+        // Clash retries disable different candidates on the same pass.
+        let list = parts.candidates[turn as usize].get_or_insert_with(|| {
+            self.build_cands(p, turn, &Candidates::default()).into_iter().map(|(q, s, c)| {
+                let time = (turn && self.net.entry_d(q).is_some()).then(|| self.net.entry_time(q));
+                (q, s, c, time)
+            }).collect()
+        });
+        list.iter().copied().filter(move |x| !off.disabled.contains(&x.2))
+    }
+
+    fn build_cands(&self, p: PathEntry, turn: bool, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
         let net = self.net;
         let (e, part, dir) = (path_edge(p), path_part(p), path_dir(p));
         let (Some(t1), Some(d)) = (net.entry_track(p), net.entry_d(p)) else { return vec![] };
@@ -186,21 +197,20 @@ impl<'a> Pass<'a> {
     /// A train on `st` reaching layer `ku`'s stop where only another track has its platform: it crosses onto that track
     /// behind the platform (the facing diagonal of the turn there), runs in against its way, stops, and leaves on it its
     /// own way. Each with the entry it leaves on, what the stop, the turn and the S cost, and the candidate.
-    pub(super) fn into_cands(&self, st: PathEntry, ku: usize, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
+    pub(super) fn into_cands(&self, parts: &mut Successors, st: PathEntry, ku: usize, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
         let net = self.net;
         let Layer::Stop { node: n, pinned: aim, .. } = self.layers[ku] else { return vec![] };
         let Some(side) = net.arrive_side(st).filter(|&s| net.path_nodes(st).1 == n && aim.is_none_or(|a| a.0 == s)) else { return vec![] };
         let end = ku == self.k0 || ku == self.layers.len() - 1;
         let stop_s = if end { self.c.turn_s.terminus_s } else { self.c.turn_s.change_ends(true) };
-        self.cands(st, true, &Candidates::default())
-            .into_iter()
-            .filter(|(q, _, c)| {
+        self.cands(parts, st, true, &Candidates::default())
+            .filter(|(q, _, c, _)| {
                 c.far.is_none()
                     && net.track_of(*q).is_some_and(|t| {
                         net.stop_point(n, side, t).is_some() && aim.and_then(|a| a.1).is_none_or(|pl| net.arrive_place(n, side, t).is_none_or(|x| x == pl))
                     })
             })
-            .map(|(q, s, c)| (q, stop_s + s, Candidate { a_key: c.b_key, b_key: c.a_key, ..c }))
+            .map(|(q, s, c, _)| (q, stop_s + s, Candidate { a_key: c.b_key, b_key: c.a_key, ..c }))
             .filter(|(_, _, c)| !off.disabled.contains(c))
             .collect()
     }
