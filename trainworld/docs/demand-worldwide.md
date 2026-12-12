@@ -301,7 +301,7 @@ Tier 0 with three national upgrades; notes/T-290.md has the tables.
   (in-commuters plus those working where they live), so civil servants and the self-employed are
   in, unlike the BA's insured employees. Spread by tier 0's blend inside each Gemeinde, so inside
   Berlin the jobs have the proxy's shape.
-- **Curve**: Germany's national reach (16 km).
+- **Curve**: Germany's national reach (12 km).
 - **Work from home**: 0.10, Eurostat LFS (lfsa_ehomp: 13.0% usually, 11.7% sometimes, Germany
   2025), judged at 0.6 and 0.2 of their days.
 - **Schools and universities**: tier 0 (schools are per Land in Germany). Berlin holds more than
@@ -1399,8 +1399,8 @@ notes/T-420.md has the tables.
   pack's own curve and border factor inside it, region pairs across packs from the pack holding
   both, else 1 for a country listed in `pipeline/borders.json` under `commute_reach_km`, else
   `admin1_default` (US 0.23), else `pack_line_default` 0.5. Every listed pack takes
-  d^-1 exp(-d/R) without a flat near end when built or jointly solved. R is 16 km for the Netherlands,
-  France and Germany, 12 km for the UK, 9 km for Italy and 10 km for Japan and the other 26 European
+  d^-1 exp(-d/R) without a flat near end when built or jointly solved. R is 16 km for the Netherlands
+  and France, 12 km for Germany and the UK, 9 km for Italy and 10 km for Japan and the other 26 European
   countries listed. Overseas packs follow their pack country. Existing packs keep their curve until solved.
   National borders default to 0.05. Open-area land borders take 0.07 except Italy–Slovenia (0.05).
   Mexico-US takes 0.08 (T-2578), closed borders 0 (Ukraine with Russia and Belarus,
