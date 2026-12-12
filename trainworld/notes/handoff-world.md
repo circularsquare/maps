@@ -133,6 +133,12 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    T-6294 Italy diagnosis landed c90f1dc35 (left open for her calls, ask filed): 3.15x = 1.27 commuter count x 1.6
    reach x 1.55 real province-line effect; jobs not the cause. T-6298 (consistency pass, Opus) started ~11:10 in tree
    t6298 (rebased). Egypt: ngh, qia, all relaxed (setbuilt.py); t4876-eg-gate then t4876-eg-join queued.
+   **Her 12-12 ~11:30-12:00:** per-country commute reach, ~10 km default, Italy 9 km, leave Italy's 1.6x; WFH share
+   everywhere it's published, capped 0.20 (T-6307; helper t6307r collecting to scratch/t6307/); T-5960 L2 go, border
+   floors soft (least factor meeting 3 in 4 pairs). All passed to t6298 for DECISIONS/no-cut-plan (it holds them).
+   **t5960f builder run created, NOT started (board at 7)**: when a slot frees, `tasks.py launch t5960f --task T-5960
+   --tree t5960f --model opus --files trainworld/pipeline/longtrip_fit.py#*,trainworld/pipeline/test_longtrip_fit.py#*,trainworld/notes/T-5960.md`
+   then the Agent call from artifacts/trainworld/claude/builders/t5960f-20261212-101828. L2 writes no live values.
    T-6293: South Africa NHTS 2020 PDF from her, whole, at artifacts/trainworld/scratch/t6293/fetched/other/za/.
    nhts.ornl.gov didn't respond for her 12-12 ~10:40: **remind her to retry the US NHTS 2022 CSV download** at a later
    check-in. The ROSA P 2022 summary is in (fetched/us/), averages only, no bands (sources.md); the 2017 trip file is

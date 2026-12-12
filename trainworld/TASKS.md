@@ -337,6 +337,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves plus junction helper and stop spacing.
   - Goal: Real network saves build tram lines as tram track, with a both-ways junction helper and stops about every N m along a new tram line, each if players want it.
   - Other: notes/T-2921.md (stage 3), notes/T-3069.md
+- T-6306 [P3] {L:trams} Check tram curves against the Vienna report
+  - Context: Player report 1796614894 asks for tighter tram curves (Vienna), one of her 0.5 track requests. Trams turn at 18 m since T-2997 (11-11). A read-only check whether 0.5's track rework changed that radius, and what the report's spot needs.
+  - Goal: Trams take the tight street corners a real tram network has, in 0.5 as in 0.4
 - T-3070 [P3] {L:demand-ideas} {after:her OK on the design} Trips between two destinations
   - Context: Your 2026-11-10: "do we have a framework for destination -> destination trips?" Airports already do this; everyday trips are home-based only. A demand change, design first.
   - Goal: A design for destination to destination trips, for you to approve.
@@ -702,6 +705,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12 yes (Fable change 3, a must goal): direction arrows, track numbers and crossover marks stay hidden unless the track bar's Advanced row is open or something is wrong there, so the default view stays as simple as 0.4. UI; three looks on one sheet if no numbers decide it.
   - Goal: A player who never opens Advanced sees no direction or crossover marks unless one needs attention
   - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
+- T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
+  - Context: Her 12-12: 'people keep complaining about how extending track near station eased track is wonky ... i notice / is annoying too. that should definitely be a task. people mention it in several forms.' Related: T-6121 (branch inside a spread refused, after 0.5), T-6234 (spreads feel long). First a read-only diagnosis collecting the player reports' forms and what each hits.
+  - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
+- T-6305 [P3] {L:track-rework} {after:T-6299} A card says what changed when a 0.4 save opens
+  - Context: Fable's v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md), her 12-12: 'yeah this would be nice to have'. Shown once when a 0.4 save first opens in 0.5: how many lines got crossovers or kept a legacy turnback, with pictures. Offer its design with T-6299's.
+  - Goal: A player opening a 0.4 save in 0.5 sees once what the game changed on their lines
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -812,6 +821,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6302 [P2] {L:board} {after:the tooling freeze (12-14)} Agent reports over the length cap are refused
   - Context: Her 12-12: reports to the orchestrator have a hard cap of 30 lines and anything above 40 is refused (CLAUDE.md says 10-30; reports ran 30-60 on 12-12). Her yes: counted in characters, 30 lines is about 4,000, refuse over 6,000. The report paths: SubagentHandback hook, codex/gemini/claude runners, reports.py.
   - Goal: A report over the cap is refused with a message naming the cap, before it reaches the orchestrator
+- T-6303 [P2] {L:board} {after:the tooling freeze (12-14)} Report questions filed on arrival, landed reports marked read
+  - Context: Her 12-12: 'is there workflow change we should do to handle this in a less annoying way?' A takeover found 46 unread reports, nearly all acted on; 24 held Ask Anita lines never filed, so reports.py read refused. Fix: reports.py add files each Ask Anita line as an ask on arrival; agent-tree.mjs finish marks the landed tree's reports read.
+  - Goal: A new orchestrator's status lists only reports nobody has acted on, and their questions are already on her asks list
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -875,13 +887,16 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6293 [P1] {L:borders} More countries' commute distances to test one worldwide curve
   - Context: Her 12-12: one commute curve worldwide if it holds. Japan fits pow 1.0 at 10 km, Europe pow 1.0 at 16 km. Add survey or census figures by distance for the US (sparse), India (developing, census 2011 workers by distance to work) and one more developing country, then measure the game against them.
   - Goal: Enough countries measured to say whether one curve fits everywhere, or which simple rule sets its length
-- T-6294 [P1] {L:borders} Italy's commutes between zones near its census without a cut (taking, 2026-12-12, agent t6294)
-  - Context: With no cut Italy sends about 3.15x the 2011 census's commuters between its zones, the same factor at every distance; a curve change can't fix it and she wants no cut (12-12). Find the function that keeps Italians local: where the extra commuters go, whether jobs sit where ISTAT puts them, the near end of the curve.
-  - Goal: Italy's commuters between zones near the census with no cut, and Audimob's bands no worse
-- T-6298 [P1] {L:borders} No-cut documents made one consistent set, duplicates removed
+- T-6294 [P1] {L:borders} Italy's commutes, her calls on the two proposed fixes
+  - Context: Diagnosis done (notes/T-6294.md): 3.15x = 1.27x too many commuters (game sends every job holder) x 1.6x too long a reach x 1.55x a real province-line effect in the census. A fixed-workplace commuter count and Italy's census reach (pow 1.0 at 9 km) bring it to about 1.6x. Waits on her calls.
+  - Goal: Italy's commuters between zones near its census with no cut, and Audimob's bands within 40%
+- T-6298 [P1] {L:borders} No-cut documents made one consistent set, duplicates removed (taking, 2026-12-12, agent t6298)
   - Context: Her 12-12: make the documents on removing the cut uniform and consistent and remove duplicates, methodically; tell her every non-obvious call. Source of truth: notes/no-cut-plan.md and DECISIONS.md's 12-12 entries.
   - Goal: One plain plan she can trust, every other document agreeing with it or archived
   - Other: Plan: notes/T-6298-plan.md
+- T-6307 [P1] {L:borders} Work-from-home share filled in wherever a figure is published (taking, 2026-12-12, agent t6307r)
+  - Context: Her 12-12: put the work-from-home share everywhere it is published, capped at 20%. The game already takes it off commuters (France 0.12, Germany 0.10, India, Toronto); most countries are 0 because nobody filled it in. Italy's census gap (T-6294) is partly this.
+  - Goal: Every country with a published figure commutes on it, so commuter counts compare like for like with censuses
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
@@ -975,7 +990,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Ships with the Japan rebuild (the market files are rebuilt there); the 12 Japanese market files that lost their resort weight in the 12-07 loss get it back then.
   - Goal: Players see two to three times the long trips into Hakone, Atami, Kusatsu, Kinosaki and Miyajima once the Japan rebuild ships.
   - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
-- T-5960 [P2] {L:world-rebuild} Long-trip pull fitted to the stored all-mode pairs
+- T-5960 [P2] {L:world-rebuild} Long-trip pull fitted to the stored all-mode pairs (taking, 2026-12-12, agent t5960f)
   - Context: L1 landed: 23 pair rows, 17 sources, pairs() reader. Left: L2, the fit. Calls first: every cross-border row is partial-mode, so none may set open_area_border; POCL has no all-mode Paris - Lyon; Madrid - Valencia sits at 302 km. notes/T-5960.md.
   - Goal: More long trips on 300-700 km big-city pairs where all-mode counts show the game low, shown to her as a before and after table.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
