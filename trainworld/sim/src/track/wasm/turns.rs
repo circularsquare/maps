@@ -379,9 +379,22 @@ impl TrackApi {
         true
     }
 
-    /// Whether existing cycle `cy` already has both arrival-side scissors legs at every Terminal terminus on the track
-    /// pair `cy` uses there (so Rule 1 needs nothing new, and a 4-track line reusing an existing pair's scissors does
-    /// not lay orphan scissors on another pair first).
+    /// Turn need at arrival entry `a`, pairing its track with `other_platform_slot` on the station's 2+-track piece.
+    fn turn_need_at(&self, a: PathEntry) -> Option<TurnNeed> {
+        let net = &self.w.net;
+        let station = net.path_nodes(a).1;
+        let e = net.anchor_of(station).map_or(path_edge(a), |x| x.0);
+        if !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 || path_edge(a) != e {
+            return None;
+        }
+        let s_in = net.edge_recs[e as usize].slot_of(path_key(a))? as usize;
+        let s_out = other_platform_slot(net, station, e, s_in)?;
+        Some(TurnNeed::at(net, station, e, path_dir(a), s_in, s_out))
+    }
+
+    /// Whether existing cycle `cy` already has both arrival-side scissors legs at every Terminal terminus on the
+    /// arrival track and its partner (so Rule 1 needs nothing new, and a 4-track line reusing an existing pair's
+    /// scissors does not lay orphan scissors on another pair first).
     fn cycle_has_terminal_scissors(&self, cy: &Cycle) -> bool {
         let net = &self.w.net;
         [cy.runs[0].last().copied(), cy.runs[1].last().copied()].into_iter().flatten().all(|a| {
@@ -389,15 +402,7 @@ impl TrackApi {
             if net.station_upgrades(station) & crate::track::upgrades::TERMINAL == 0 {
                 return true;
             }
-            let e = net.anchor_of(station).map_or(path_edge(a), |x| x.0);
-            if !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 || path_edge(a) != e {
-                return true;
-            }
-            let recs = &net.edge_recs[e as usize];
-            let Some(s_in) = recs.slot_of(path_key(a)).map(|s| s as usize) else { return true };
-            let other = (0..recs.n() as usize).filter(|&s| s != s_in && slot_has_platform(net, station, e, s, false)).min_by_key(|&s| s.abs_diff(s_in));
-            let Some(s_out) = other.or_else(|| recs.recs()[s_in].partner.and_then(|k| recs.slot_of(k)).map(|s| s as usize)) else { return true };
-            let need = TurnNeed::at(net, station, e, path_dir(a), s_in, s_out);
+            let Some(need) = self.turn_need_at(a) else { return true };
             [false, true].into_iter().all(|f| self.throat_crossover(&need, Some(f)).is_some())
         })
     }
@@ -453,8 +458,8 @@ impl TrackApi {
         CycleInput::line(&self.w.net, l).is_some_and(|inp| self.w.net.route_cycle(&inp.runs()).is_some())
     }
 
-    /// The turns at each run end of rail line `l` on a piece of 2+ tracks: the track it arrives on and the nearest
-    /// other track with a platform there. Empty for a circle loop; a balloon loop has its first stop (lap 0's last
+    /// The turns at each run end of rail line `l` on a piece of 2+ tracks: the track it arrives on and the arrival
+    /// track's partner (`other_platform_slot`). Empty for a circle loop; a balloon loop has its first stop (lap 0's last
     /// entry), with no return run needed. While the line's return is not written yet (a line being laid, before
     /// `write_cycle_runs`, or a broken one), the start terminus is run 0's partner track.
     pub(in crate::track::wasm) fn line_turns(&self, l: u32) -> Vec<TurnNeed> {
@@ -476,17 +481,9 @@ impl TrackApi {
         };
         let mut out: Vec<TurnNeed> = vec![];
         for a in arrivals {
-            let station = net.path_nodes(a).1;
-            let e = net.anchor_of(station).map_or(path_edge(a), |x| x.0);
-            if !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 || path_edge(a) != e {
-                continue;
-            }
-            let recs = &net.edge_recs[e as usize];
-            let Some(s_in) = recs.slot_of(path_key(a)).map(|s| s as usize) else { continue };
-            let other = (0..recs.n() as usize).filter(|&s| s != s_in && slot_has_platform(net, station, e, s, false)).min_by_key(|&s| s.abs_diff(s_in));
-            if let Some(s_out) = other.or_else(|| recs.recs()[s_in].partner.and_then(|k| recs.slot_of(k)).map(|s| s as usize)) {
-                if !out.iter().any(|n| n.station == station) {
-                    out.push(TurnNeed::at(net, station, e, path_dir(a), s_in, s_out));
+            if let Some(need) = self.turn_need_at(a) {
+                if !out.iter().any(|n| n.station == need.station) {
+                    out.push(need);
                 }
             }
         }

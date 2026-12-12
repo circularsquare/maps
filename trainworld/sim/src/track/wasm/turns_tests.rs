@@ -539,3 +539,26 @@ fn t6127_dropping_the_last_way_to_turn_back_is_refused() {
         assert_eq!(a.w.net.line_xo_drops(l).len(), drops_now - 1, "one undo undoes the previous accepted drop");
     }
 }
+
+/// T-6215 (D2): on a quad with default ways (A A B B, partners 1-2 and 0-3), `other_platform_slot` pairs each track
+/// with its partner rather than the nearest lower slot; a two-way track is its own partner and falls back to nearest.
+#[test]
+fn t6215_a_terminal_x_takes_the_partner_track() {
+    let crate::track::wasm::test_util::scenes::Straight { mut a, stations } =
+        crate::track::wasm::test_util::scenes::straight(4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    let st_e = stations[1];
+    let e = a.w.net.anchor_of(st_e).expect("E anchored").0;
+    for (s_in, want) in [(1, 2), (2, 1), (0, 3), (3, 0)] {
+        assert_eq!(
+            other_platform_slot(&a.w.net, st_e, e, s_in),
+            Some(want),
+            "default quad: slot {s_in} should pair with partner {want}"
+        );
+    }
+    assert_eq!(a.set_tracks_way(&[e], &[0], &[3]), 0, "{}", a.issues());
+    assert_eq!(
+        other_platform_slot(&a.w.net, st_e, e, 0),
+        Some(1),
+        "two-way slot 0 is its own partner, so nearest platform slot (1) wins"
+    );
+}

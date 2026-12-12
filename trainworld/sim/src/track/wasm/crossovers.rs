@@ -237,6 +237,26 @@ pub(super) fn slot_has_platform(net: &Network, station: u32, edge: u32, slot: us
     true
 }
 
+/// The other track paired with `s_in` at a Terminal end: its partner when that is another slot with a platform at
+/// `station`, else the nearest other platform slot, else its partner (if distinct).
+pub(super) fn other_platform_slot(net: &Network, station: u32, edge: u32, s_in: usize) -> Option<usize> {
+    let recs = net.edge_recs.get(edge as usize)?;
+    let partner = recs
+        .recs()
+        .get(s_in)
+        .and_then(|r| r.partner)
+        .and_then(|k| recs.slot_of(k))
+        .map(|s| s as usize)
+        .filter(|&s| s != s_in);
+    if let Some(p) = partner.filter(|&p| slot_has_platform(net, station, edge, p, false)) {
+        return Some(p);
+    }
+    (0..recs.n() as usize)
+        .filter(|&s| s != s_in && slot_has_platform(net, station, edge, s, false))
+        .min_by_key(|&s| s.abs_diff(s_in))
+        .or(partner)
+}
+
 /// Whether a crossover between `slots` (or any track when `None`) touches a platform of `station` on `edge`
 /// (including any intermediate track crossed between `slots[0]` and `slots[1]`).
 fn slots_hit_station(net: &Network, station: u32, edge: u32, slots: Option<[usize; 2]>) -> bool {
@@ -1840,7 +1860,8 @@ impl TrackApi {
     }
 }
 
-/// T-5350: alternate platform & opposing crossover leg at a 2-platform `TERMINAL` terminus with a two-way (scissors) crossover.
+/// T-5350: alternate platform (the arrival track's partner, from `other_platform_slot`) & opposing crossover leg at a
+/// `TERMINAL` terminus with arrival-side scissors.
 pub(super) struct TerminalAlt {
     pub run: u8,
     pub station: u32,
@@ -1849,9 +1870,9 @@ pub(super) struct TerminalAlt {
 }
 
 impl TrackApi {
-    /// T-5350: single source of truth for a live rail/tram line's alternate platform & opposing crossover leg at any
-    /// 2-platform `TERMINAL` terminus that has two opposing crossovers (scissors) on its arrival side. Used by both
-    /// `line_polylines` (map drawing) and `station_picture` (platform badges).
+    /// T-5350: single source of truth for a live rail/tram line's alternate platform (the arrival track's partner, from
+    /// `other_platform_slot`) & opposing crossover leg at any `TERMINAL` terminus that has scissors on its arrival
+    /// side. Used by both `line_polylines` (map drawing) and `station_picture` (platform badges).
     pub(super) fn terminal_alt_ends(&self, id: u32) -> Vec<TerminalAlt> {
         let net = &self.w.net;
         let rail = net.line_bus.get(id as usize).map_or(true, |b| b.is_none())
@@ -1910,39 +1931,18 @@ impl TrackApi {
             let recs = &net.edge_recs[e_stub as usize];
             let Some(slot_used) = recs.slot_of(path_key(p_arr)).map(|s| s as usize) else { continue };
             let Some((arr_s, arr_fwd)) = arrival_side(net, station, e_stub, path_dir(p_arr)) else { continue };
-            let partner_slot = recs.recs()[slot_used]
-                .partner
-                .and_then(|pk| recs.slot_of(pk))
-                .map(|s| s as usize);
-            let mut best: Option<(usize, crate::track::compile::TrackId, (u32, u32, u32, [usize; 2]), (u32, u32, u32, [usize; 2]))> = None;
-            for s in 0..recs.n() as usize {
-                if s == slot_used {
-                    continue;
-                }
-                let key_alt = recs.recs()[s].key;
-                let Some(t_alt) = net.piece_tracks(e_stub).find(|&t| net.track(t).key == key_alt) else { continue };
-                if !slot_has_platform(net, station, e_stub, s, false) {
-                    continue;
-                }
-                let Some(xo_trail) = crossover_on_side_info_net(net, station, e_stub, arr_s, arr_fwd, [slot_used, s], Some(false)) else {
-                    continue;
-                };
-                let Some(xo_face) = crossover_on_side_info_net(net, station, e_stub, arr_s, arr_fwd, [slot_used, s], Some(true)) else {
-                    continue;
-                };
-                let is_better = match best {
-                    None => true,
-                    Some((prev_s, ..)) => {
-                        let p_new = partner_slot == Some(s);
-                        let p_old = partner_slot == Some(prev_s);
-                        (p_new && !p_old) || (p_new == p_old && s.abs_diff(slot_used) < prev_s.abs_diff(slot_used))
-                    }
-                };
-                if is_better {
-                    best = Some((s, t_alt, xo_trail, xo_face));
-                }
+            let Some(slot_alt) = other_platform_slot(net, station, e_stub, slot_used) else { continue };
+            if !slot_has_platform(net, station, e_stub, slot_alt, false) {
+                continue;
             }
-            let Some((slot_alt, alt_track, xo_trail, xo_face)) = best else { continue };
+            let key_alt = recs.recs()[slot_alt].key;
+            let Some(alt_track) = net.piece_tracks(e_stub).find(|&t| net.track(t).key == key_alt) else { continue };
+            let Some(xo_trail) = crossover_on_side_info_net(net, station, e_stub, arr_s, arr_fwd, [slot_used, slot_alt], Some(false)) else {
+                continue;
+            };
+            let Some(xo_face) = crossover_on_side_info_net(net, station, e_stub, arr_s, arr_fwd, [slot_used, slot_alt], Some(true)) else {
+                continue;
+            };
             let mut rows: Vec<[f64; super::runrows::ROW]> = vec![];
             let push_piece_row = |rows: &mut Vec<[f64; super::runrows::ROW]>, pe: u32, slot: usize, w0: f64, w1: f64, dir: u32| {
                 let Some(key) = net.edge_recs.get(pe as usize).and_then(|r| r.recs().get(slot)).map(|r| r.key) else {

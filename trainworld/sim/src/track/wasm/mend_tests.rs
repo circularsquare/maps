@@ -1266,3 +1266,42 @@ fn t6150_her_day107_tapers() {
         }
     }
 }
+
+/// T-6215: Anita's 12-11 Helsinki day-114 save (line 63 = id 71, Kesk-Sõjamäe = station 1170 on quad piece 1028):
+/// on load, the old X on slots 0-1 (1034, 1035) stays live and is not drawn as line 71's alt platform; toggling
+/// Terminal off then on lays scissors on the arrival track and its partner, drawing the alt platform on the partner.
+/// `T6215_SAVE` names the save (default: `artifacts/trainworld/scratch/t6215/fetched/trainsworld-helsinki-day-114.save`).
+/// `python trainworld/tools/agent_cargo.py test t6215_her_line63_terminal_x -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6215_her_line63_terminal_x() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6215_SAVE").unwrap_or_else(|_| {
+        format!("{root}/../../../artifacts/trainworld/scratch/t6215/fetched/trainsworld-helsinki-day-114.save")
+    });
+    let mut a = load_real(&path).unwrap_or_else(|| panic!("T6215: no save at {path}"));
+    let (l, st, piece) = (71u32, 1170u32, 1028u32);
+    let arr_key = crate::track::net::path_key(*a.w.net.line_path(l).last().expect("line 71 has a path"));
+    let partner_key = {
+        let recs = &a.w.net.edge_recs[piece as usize];
+        let s_in = recs.slot_of(arr_key).expect("arrival key on piece 1028") as usize;
+        recs.recs()[s_in].partner.expect("arrival track has a partner")
+    };
+    assert!(
+        !a.terminal_alt_ends(l).iter().any(|t| t.station == st),
+        "on load, old X on outer pair is not drawn as line 71's alt platform at {st}"
+    );
+    assert!(a.w.net.edge_ok(1034) && a.w.net.edge_ok(1035), "built X 1034/1035 stays live on load");
+
+    a.set_cash(1e9);
+    assert_eq!(a.set_station_upgrade(&[st], crate::track::upgrades::TERMINAL, false), 0, "{}", a.issues());
+    assert_eq!(a.set_station_upgrade(&[st], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+
+    let need = a.line_turns(l).into_iter().find(|n| n.station == st).expect("turn need at 1170");
+    assert!(a.throat_crossover(&need, Some(false)).is_some(), "trailing scissors leg laid on partner pair");
+    assert!(a.throat_crossover(&need, Some(true)).is_some(), "facing scissors leg laid on partner pair");
+    let alt = a.terminal_alt_ends(l).into_iter().find(|t| t.station == st).expect("alt end at 1170");
+    assert_eq!(a.w.net.track(alt.alt_track).key, partner_key, "alt platform is on the arrival track's partner");
+    assert!(!a.line_broken(l), "line 71 stays unbroken");
+    assert!(a.w.net.edge_ok(1034) && a.w.net.edge_ok(1035), "built X 1034/1035 stays live after toggle");
+}
