@@ -642,7 +642,9 @@ impl TrackApi {
                 }
             }
         }
-        best.map(|x| x.1)
+        best.map(|x| x.1).filter(|fj| {
+            planned.iter().all(|&(e, s, _)| e != fj.our_piece || self.bare_end_at(e, s, platform).is_none())
+        })
     }
 
     /// T-5166: pairs of stop nodes `(na, sa, face_a, nb, sb, face_b)` between station A's nodes `na_list` and station B's

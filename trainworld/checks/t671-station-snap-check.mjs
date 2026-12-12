@@ -86,7 +86,7 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   const L = (c, platform) => layoutIssues(c, platform, layoutOf(edges, nodes, more));
   assert.deepEqual(L(on(40, 0.5), 200), [], '150 m either way: room for 100 m');
   // T-6067: each names what it meets and the node it stops at (the page can't name a joint's change)
-  assert.deepEqual(L(on(40, 0.2), 200), ['PlatformRoom:End:41'], '60 m from the dead end');
+  assert.deepEqual(L(on(40, 0.2), 200), [], '60 m from the dead end');
   assert.deepEqual(L(on(43, 0.1), 200), [], 'the plain joint 30 m away is crossed (sim platNext)');
   assert.deepEqual(L(on(43, 0.95), 200), ['PlatformRoom:Junction:44'], '15 m from the junction');
   edges[0].platNext = [-1, -1]; edges[1].platNext = [-1, -1];
@@ -96,6 +96,7 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   assert.deepEqual(L(node(41), 300), [], 'T-860: a 300 m platform from the end crosses the joint');
   edges[0].platNext = [-1, -1]; edges[1].platNext = [-1, -1];
   assert.deepEqual(L(node(41), 300), ['PlatformRoom:Joint:42'], 'but stops where the sim does not cross');
+  assert.deepEqual(L(on(40, 0.2), 400), ['PlatformRoom:Joint:42'], 'the full platform runs back from 41');
   edges[0].platNext = [-1, 43]; edges[1].platNext = [40, -1];
   assert.deepEqual(L(node(44), 200), ['StationJunction'], 'never on a junction');
   assert.deepEqual(L(on(47, 0.5), 200), ['PlatformCrossing'], 'the crossing 50 m away is under the platform');
@@ -105,7 +106,7 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   assert.deepEqual(L(node(46), 200), ['StationPorts'], 'a station already');
   // the guess walks the candidates as firstAccepted does
   const issuesOf = (s) => L(s, 200);
-  assert.deepEqual(likelyFirst([on(40, 0.2)], issuesOf), { spot: null, issues: ['PlatformRoom:End:41'] }, 'R43: 60 m from a dead end: refused, not moved');
+  assert.deepEqual(likelyFirst([on(40, 0.2)], issuesOf), { spot: on(40, 0.2), issues: [] }, 'E14: the end station fits');
   assert.deepEqual(likelyFirst([node(44), on(45, 0.5), on(47, 0.7)], issuesOf), { spot: on(47, 0.7), issues: [] }, 'the junction and the track by a station are passed over');
   assert.deepEqual(likelyFirst([node(44), on(45, 0.5)], issuesOf), { spot: null, issues: ['StationJunction'] }, 'none: the first one\'s reason');
 

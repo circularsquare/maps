@@ -46,6 +46,15 @@ impl Network {
         }
     }
 
+    pub(crate) fn loose_end_reached(&self, piece: u32, mid: f64, keys: &[u8], reach: f64) -> Option<(bool, u32, f64)> {
+        self.platform_walk_from(piece, mid, keys, reach)?.into_iter().enumerate().filter_map(|(side, walk)| {
+            let stop = walk.stop?;
+            let n = self.end_node(stop.piece, stop.end);
+            (matches!(stop.meets, Meets::End) && self.node_ports[n as usize].n == 1 && self.platform_len(n) == 0)
+                .then_some((side == 1, n, stop.covered))
+        }).min_by(|a, b| a.2.total_cmp(&b.2))
+    }
+
     /// The way (`WAY_*`) of a piece platform `k` serves where `along` is `one_for_travel` of the heading there: platform
     /// 0 carries trains along the node's axis, 1 against it.
     pub(crate) fn platform_way(along: u8, k: usize) -> u8 {

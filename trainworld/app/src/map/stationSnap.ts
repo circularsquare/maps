@@ -154,13 +154,15 @@ export function layoutIssues(c: Candidate, platform: number, lay: Layout): strin
   if (onRamp(lay, e0.id, s0 - mine, s0 + mine)) out.add("PlatformNotLevel");
   // (of two short sides, the one short by more, as the sim's `room_issue` names it)
   let room: [number, string] | null = null;
+  let end: Ahead | undefined;
   for (const [start, gap0] of [[e0.a, c.frac * e0.lengthM], [e0.b, (1 - c.frac) * e0.lengthM]] as const) {
     const ahead = joinThrough(e0, start, gap0, mine + 2, lay);
     const short = mine + 1 + ahead.reach - ahead.gap;
+    if (short > 0 && ahead.issue === roomKind("End", ahead.node) && nodes.get(ahead.node)?.ports === 1 && (!end || ahead.gap < end.gap)) end = ahead;
     if (short > 0 && (!room || short > room[0])) room = [short, ahead.issue];
     if (crossedVia(lay, ahead.via, gap0, mine)) out.add("PlatformCrossing");
   }
-  return room ? [room[1], ...out] : [...out];
+  return end ? layoutIssues({ kind: "node", node: end.node }, platform, lay) : room ? [room[1], ...out] : [...out];
 }
 
 /** Whether any of `edge` between `from` and `to` m is on a ramp, by more than the 1 m the pointer's spot and the

@@ -1,4 +1,196 @@
 use super::*;
+use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+
+fn terminus_track(first: f64) -> (TrackApi, Vec<u32>) {
+    let mut a = api_rich();
+    let mut ends = free_at(0.0, 0.0, 0);
+    ends.extend(free_at(first, 0.0, 0));
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let mut drawn = a.route_pieces.clone();
+    if first < 3000.0 {
+        let mut next = vec![1.0, a.route_end() as f64, 0.0, 0.0, 0.0];
+        next.extend(free_at(3000.0, 0.0, 0));
+        assert_eq!(a.add_route(&next, &[], 2, false), 0, "{}", a.issues());
+        drawn.extend_from_slice(&a.route_pieces);
+    }
+    (a, drawn)
+}
+
+#[test]
+fn t6315_click_short_of_a_loose_end_places_an_end_station() {
+    for (first, x) in [(3000.0, 40.0), (30.0, 60.0)] {
+        let (mut a, _) = terminus_track(first);
+        let e = edge_under(&a, x, 0.0);
+        let preview = a.preview_station_pick(e, x, 0.0, 200, scenes::TEMPLATE_SIDE, 2, x, 0.0);
+        assert_eq!(preview[0], 1.0, "{}", a.issue_kinds());
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        let n = a.nodes_info().chunks(10).find(|c| c[7] > 0.0).unwrap()[0] as u32;
+        let (home, mid) = a.w.net.anchor_of(n).unwrap();
+        let (_, end, covered) = a.w.net.loose_end_reached(home, mid, &a.w.net.anchor_keys(n, home), 104.0).unwrap();
+        assert!(a.w.net.node_x[end as usize].abs() < 0.001 && (covered - 103.0).abs() < 0.001);
+        if first == 3000.0 {
+            assert!(((preview[4] + preview[6]) / 2.0 - mid).abs() < 0.001, "{preview:?} vs {mid}");
+        }
+        assert_eq!(a.undo(), 0);
+        assert!(a.nodes_info().chunks(10).all(|c| c[7] == 0.0));
+    }
+}
+
+#[test]
+fn t6315_end_station_spans_a_short_piece_with_a_speed_limit() {
+    let (mut a, drawn) = terminus_track(30.0);
+    assert_eq!(a.set_edges_limit(&drawn[..1], 40), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, drawn[0], 10.0, 0.0, 200, "S".into(), scenes::TEMPLATE_SIDE, 2, 10.0, 0.0), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    assert_eq!(a.w.net.anchor_of(n).unwrap().0, drawn[1]);
+    assert!((a.w.net.node_x[n as usize] - 103.0).abs() < 0.001);
+    assert_eq!(a.edge_limits(), vec![drawn[0], 40]);
+}
+
+#[test]
+fn t6315_bay_ghost_and_placement_choose_the_end_before_a_station_beside_it() {
+    let (mut a, main) = terminus_track(4000.0);
+    let y = -12.0 * a.w.net.k_at(0.0);
+    assert_eq!(a.add_route(&[free(0.0, y), free(2060.0, y)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let bay = a.route_pieces[0];
+    assert_eq!(a.add_station_as(3, main[0], 2000.0, 0.0, 200, "Main".into(), scenes::TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    let m = a.last_stations()[0];
+    assert!(a.beside_level(bay, 2000.0, 200).is_some());
+    let (at_b, end, distance) = a.bare_end_at(bay, 2000.0, 200).unwrap();
+    assert!(at_b && end == a.w.net.edge_b[bay as usize] && (distance - 60.0).abs() < 0.001);
+    let blocked = a.preview_station_pick(bay, 2000.0, y, 200, scenes::TEMPLATE_SIDE, 2, 2000.0, y);
+    assert_eq!(blocked[0], 0.0);
+    assert!(a.issue_kinds().contains("NoRoomToSpread"));
+    assert!(((blocked[4] + blocked[6]) / 2.0 - 1957.0).abs() < 0.001, "{blocked:?}");
+    // The outside face leaves the occupied main tracks where they are.
+    let py = y - 5.0 * a.w.net.k_at(y);
+    let preview = a.preview_station_pick(bay, 2000.0, y, 200, scenes::TEMPLATE_SINGLE, 1, 2000.0, py);
+    assert_eq!(preview[0], 1.0, "{}", a.issue_kinds());
+    assert_eq!(a.add_station_as(3, bay, 2000.0, y, 200, "Bay".into(), scenes::TEMPLATE_SINGLE, 1, 2000.0, py), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    assert_ne!(a.w.net.station_of(n), a.w.net.station_of(m));
+    let x = a.w.net.node_x[n as usize];
+    assert!((x - 1957.0).abs() < 0.001 && ((preview[4] + preview[6]) / 2.0 - x).abs() < 0.001, "{x} {preview:?}");
+}
+
+fn terminus_line(built: bool) -> (TrackApi, u32, u32, u32) {
+    let (mut a, drawn) = terminus_track(150.0);
+    let [home, e] = drawn[..] else { panic!("expected two drawn pieces: {drawn:?}") };
+    let end = a.w.net.edge_a[home as usize];
+    assert_eq!(a.add_station_as(1, end, 0.0, 0.0, 100, "End".into(), scenes::TEMPLATE_SIDE, 2, 0.0, 0.0), 0, "{}", a.issues());
+    let n = a.nodes_info().chunks(10).find(|c| c[7] > 0.0).unwrap()[0] as u32;
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 100, "Other".into(), scenes::TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    let other = a.nodes_info().chunks(10).find(|c| c[7] > 0.0 && c[1] > 1000.0).unwrap()[0] as u32;
+    if built {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[other, n], 4, 2, 1, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    (a, n, other, l)
+}
+
+#[test]
+fn t6315_automatic_crossovers_off_keeps_the_planned_junction() {
+    let (mut a, n, _, l) = terminus_line(false);
+    let before = a.line_crossovers(l);
+    auto_off(&mut a);
+    assert_ne!(a.set_station_props(n, 300, "End".into()), 0);
+    assert_eq!(meets_of(&a.issue_kinds()), "Junction");
+    assert_eq!(before, a.line_crossovers(l));
+}
+
+#[test]
+fn t6315_terminal_scissors_stay_put() {
+    let (mut a, n, _, l) = terminus_line(false);
+    assert_eq!(a.set_station_upgrade(&[n], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let before = a.line_crossovers(l);
+    assert!(before.len() >= 3, "{before:?}");
+    assert_ne!(a.set_station_props(n, 300, "End".into()), 0);
+    assert_eq!(meets_of(&a.issue_kinds()), "Junction");
+    assert_eq!(before, a.line_crossovers(l));
+}
+
+#[test]
+fn t6315_drawn_crossover_stays_put() {
+    let (mut a, drawn) = terminus_track(3000.0);
+    assert_eq!(a.add_station_as(3, drawn[0], 40.0, 0.0, 100, "End".into(), scenes::TEMPLATE_SIDE, 2, 40.0, 0.0), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    let xo = draw_xo(&mut a, 240.0, 2.0, 390.0, -2.0);
+    assert_ne!(a.set_station_props(n, 300, "End".into()), 0);
+    assert_eq!(meets_of(&a.issue_kinds()), "Junction");
+    assert!(a.w.net.edge_ok(xo));
+}
+
+#[test]
+fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
+    let (mut a, n, _, l) = terminus_line(true);
+    let before = a.line_crossovers(l);
+    assert!(before.iter().any(|&xo| a.is_blueprint_turnback(xo) && a.crossover_spot(xo)[0] < 304.0));
+    let cash = a.cash();
+    let price = a.platform_cost(&[n], 300);
+    assert!(price > 0.0);
+    assert_eq!(before, a.line_crossovers(l));
+    assert_eq!(a.set_station_props(n, 300, "End".into()), 0, "{}", a.issues());
+    assert!((cash - a.cash() - price).abs() < 1e-6, "charged {} quoted {price}", cash - a.cash());
+    let used = a.line_crossovers(l);
+    assert!(!used.is_empty() && used.iter().all(|&xo| a.crossover_spot(xo)[0] > 304.0));
+    assert!(live_edges(&a).into_iter().all(|e| !a.is_blueprint_turnback(e) || used.contains(&e)));
+}
+
+#[test]
+fn t6315_end_station_keeps_its_end_when_lengthened_or_shortened() {
+    let (mut a, n, other, l) = terminus_line(false);
+    let spots = |a: &TrackApi| {
+        let mut v: Vec<_> = a.line_crossovers(l).into_iter().map(|xo| a.crossover_spot(xo)).collect();
+        v.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        v
+    };
+    let length = |a: &TrackApi| live_edges(a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == 2)
+        .map(|e| a.w.net.edge_len[e as usize]).sum::<f64>();
+    let before = length(&a);
+    let original = spots(&a);
+    assert!(original.iter().any(|p| p[0] < 304.0), "{original:?}");
+    let mut moved = vec![];
+    for size in [300, 100] {
+        assert_eq!(a.set_station_props(n, size, "End".into()), 0, "{}", a.issues());
+        let (piece, mid) = a.w.net.anchor_of(n).unwrap();
+        assert_eq!(piece, edge_under(&a, 40.0, 0.0));
+        assert!((mid - size as f64 / 2.0 - 3.0).abs() < 0.001);
+        assert!((a.w.net.node_x[n as usize] - mid).abs() < 0.001);
+        assert!((length(&a) - before).abs() < 1.0);
+        assert_eq!(a.line_stops(l), vec![other, n]);
+        assert!(!a.line_broken(l));
+        if size == 300 {
+            moved = spots(&a);
+            assert!(!moved.is_empty() && moved.iter().all(|p| p[0] > 304.0), "{moved:?}");
+            assert_eq!(a.undo(), 0);
+            assert_eq!(a.w.net.platform_len(n), 100);
+            assert_eq!(spots(&a), original);
+            assert_eq!(a.redo(), 0);
+        } else {
+            assert_eq!(spots(&a), moved);
+        }
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.finalize_line_crossovers(l);
+    assert_eq!(spots(&a), moved);
+    assert!(a.line_crossovers(l).iter().all(|&xo| a.w.net.edge_built[xo as usize]));
+    assert_ne!(a.set_station_props(n, 500, "End".into()), 0);
+    let (met, _, room) = room_kind(&a.issue_kinds()).unwrap();
+    assert_eq!(met, "Junction");
+    assert!(room > 0.0 && room < 500.0);
+
+    let (mut a, _) = terminus_track(6000.0);
+    let e = edge_under(&a, 3000.0, 0.0);
+    for x in [40.0, 3000.0] {
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 100, "S".into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let stations: Vec<_> = a.nodes_info().chunks(10).filter(|c| c[7] > 0.0).map(|c| c[0] as u32).collect();
+    let price = a.platform_cost(&stations[..1], 300);
+    assert!(price > 0.0);
+    assert_eq!(price, a.platform_cost(&stations[1..], 300));
+}
 
 /// A station refused for room names what its platform would reach (T-1870): a loose end, a
 /// junction or another station; a station on a junction node is refused as such.
@@ -19,9 +211,8 @@ fn platform_room_refusals_name_what_is_reached() {
         r
     };
     let e = edge_under(&a, 60.0, 0.0);
-    assert_ne!(a.add_station(2, e, 60.0, 0.0, 200, "End".into()), 0);
-    let (meets, at, _) = room(&a);
-    assert_eq!((meets.as_str(), at), ("End", near(&a, 0.0)));
+    assert_eq!(a.add_station(2, e, 60.0, 0.0, 200, "End".into()), 0, "{}", a.issues());
+    assert_eq!(a.w.net.platform_len(near(&a, 0.0) as u32), 200);
     let e = edge_under(&a, 3050.0, 0.0);
     assert_ne!(a.add_station(2, e, 3050.0, 0.0, 200, "Junction".into()), 0);
     let (meets, at, _) = room(&a);

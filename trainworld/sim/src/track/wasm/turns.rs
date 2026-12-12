@@ -84,7 +84,7 @@ impl TrackApi {
     }
 
     /// T-6127 / T-5834: quantised plane midpoint of crossover single `xo`.
-    pub(super) fn crossover_spot(&self, xo: u32) -> [f64; 2] {
+    pub(in crate::track::wasm) fn crossover_spot(&self, xo: u32) -> [f64; 2] {
         let net = &self.w.net;
         let key = net.edge_recs[xo as usize].recs()[0].key;
         let (x0, y0, _) = net.track_pos_at(xo, key, 0.0);
@@ -553,19 +553,27 @@ impl TrackApi {
                 out.push(e);
             }
         }
+        self.line_scissors(l, |x| {
+            if !out.contains(&x) {
+                out.push(x);
+            }
+        });
+        out
+    }
+
+    pub(in crate::track::wasm) fn line_scissors(&self, l: u32, mut scissors: impl FnMut(u32)) {
         for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
             for facing in [false, true] {
-                if let Some(x) = self.throat_crossover(&need, Some(facing)).filter(|x| !out.contains(x)) {
-                    out.push(x);
+                if let Some(x) = self.throat_crossover(&need, Some(facing)) {
+                    scissors(x);
                 }
             }
         }
-        out
     }
 
     /// Sketch removal of one blueprint crossover `xo` (clearing its links, restoring any turnback track ways /
     /// station pin, and rejoining the three split halves into one piece where compatible), appending ops and inverses.
-    fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
+    pub(in crate::track::wasm) fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
         let (n1, n2, mid, rec) = {
             let net = &self.w.net;
             let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
@@ -680,7 +688,7 @@ impl TrackApi {
     }
 
     /// Sketch removal of any unused blueprint crossovers in `old_xos`, appending ops and inverses.
-    pub(super) fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
+    pub(in crate::track::wasm) fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
         for &xo in old_xos {
             if !self.is_blueprint_turnback(xo) || self.is_crossover_used(xo) {
                 continue;

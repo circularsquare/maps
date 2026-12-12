@@ -822,7 +822,7 @@ impl TrackApi {
     /// they go.
     fn slid_inner(&self, node: u32, e: u32, mid: f64, dx: f64, dy: f64, way: &Way, moved: &[(u32, f64)]) -> Result<(Op, f64), Issue> {
         let net = &self.w.net;
-        let (Some(nd), Some(mut sd)) = (net.node_data(node), net.station_data(node)) else { return Err(Issue::NoSuchNode { node }) };
+        let (Some(nd), Some(sd)) = (net.node_data(node), net.station_data(node)) else { return Err(Issue::NoSuchNode { node }) };
         let s = way.project(nd.x + dx, nd.y + dy);
         let half = net.platform_len(node) as f64 / 2.0;
         let reach = |which: u32| {
@@ -849,14 +849,18 @@ impl TrackApi {
             }
         }
         let s = if lo > hi { mid } else { (s.clamp(lo, hi) * 1000.0).round() / 1000.0 };
-        let (x, y, _) = geom::pos_at(way.pieces, s);
-        let level = crate::track::cost::level_of(geom::height_at(way.vert, s));
+        Ok((Self::anchor_moved_op(node, nd, sd, s, way.pieces, way.vert), s))
+    }
+
+    pub(super) fn anchor_moved_op(node: u32, nd: NodeData, mut sd: StationData, s: f64, pieces: &[geom::Piece], vert: &[[f64; 2]]) -> Op {
+        let (x, y, _) = geom::pos_at(pieces, s);
+        let level = crate::track::cost::level_of(geom::height_at(vert, s));
         for a in sd.at.all_mut() {
             if let crate::track::net::PlatformAt::On { along: crate::track::net::Where::Mid(m), .. } = a {
                 *m = s;
             }
         }
-        Ok((Op::Batch(vec![Op::Node { id: node, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) }, Op::Station { node, data: Some(sd) }]), s))
+        Op::Batch(vec![Op::Node { id: node, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) }, Op::Station { node, data: Some(sd) }])
     }
 
     /// T-4037, T-5446: the stations inside pieces (anchors) of `nodes`, moved by (dx, dy) alone or with others alike: each

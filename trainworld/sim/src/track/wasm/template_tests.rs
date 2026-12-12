@@ -397,7 +397,8 @@ fn t5163_preview_station_pick_matches_preview_and_station_pick() {
             }
         }
     }
-    // Refused case (too close to loose end): both refuse with identical issue kinds, and preview_station_pick keeps pick rows for the red ghost.
+    // The end platform overlaps this station, so the refused ghost still needs its pick rows.
+    assert_eq!(a.add_station(3, e4, 250.0, 0.0, 200, "Existing".into()), 0, "{}", a.issues());
     let r = a.preview_station_as(2, e4, 10.0, 0.0, 200, TEMPLATE_SIDE, 2, 10.0, 0.0);
     assert_ne!(r, 0);
     let want_issues = a.issue_kinds();

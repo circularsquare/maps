@@ -9,6 +9,8 @@ fn preview_station_agrees_with_add_station() {
     assert_eq!(a.add_route(&ends, &pis, 2, false), 0, "{}", a.issues());
     let edge = live_edges(&a)[0];
     let len = a.w.net.edge_len[edge as usize];
+    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(edge), len * 0.5 + 150.0);
+    assert_eq!(a.add_station(2, edge, x, y, 200, "Existing".into()), 0, "{}", a.issues());
     let (cash, nodes, edges_n) = (a.cash, a.nodes_info(), live_edges(&a));
     let mut seen = [0, 0];
     for s in [len * 0.5, 20.0, len - 20.0, len * 0.3] {

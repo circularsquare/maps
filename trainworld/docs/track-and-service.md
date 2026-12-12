@@ -87,16 +87,19 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   piece (in the selection bar) and the track inspector act on one piece, and removing a piece leaves its
   neighbours with track ends where it was. The joints are not drawn and cost nothing; trains pass
   them with no speed limit or delay (a track section runs on through a plain node, 6.2). A station
-  stays where it is clicked and nothing joins pieces for it: its platform runs on across any joint
+  inside a piece normally stays where clicked. Its platform runs across any joint
   where all its tracks continue in line onto one piece of the same kind and building state
   (`docs/track-rules.md` R41), and lengthening a station's platform runs on across those joints the
   same way. A joint it cannot run on across (a different track kind, constructed beside blueprint, a
   sideways jog, a junction, or a track that ends there) stops the walk, and a platform that reaches
   one is refused with what changes there, a red dot on it, and how long a platform fits where no nearby spot fits
-  this one (R42, T-6067); a station clicked within 5 m of a bare end
-  of track goes on that end, its platform running back from it (T-3412). Bare-end and legacy node
-  stations still join pieces with `unjoin_near` and check joints without a walk until T-5481 moves
-  them onto pieces. A platform may not reach a
+  this one (R42, T-6067). A click closer to a loose end than half the platform plus 1 m puts the
+  station against that end, even across a joint the platform can cross (E14). On two or more tracks
+  the platform normally stops 3 m short. The end station can join compatible pieces behind it.
+  A platform ending less than 4 m short of a loose end keeps that gap when resized (E31).
+  With automatic crossovers on, the game removes a planned automatic crossover in the way and
+  replans the affected lines' crossovers in the same edit (E32). Constructed crossovers, ones the
+  player drew and Terminal scissors stay in place. A platform may not reach a
   crossing with track on the same level (a flat crossing, 6.2), within 1 m of its ends, nor lie on
   a ramp (a split on a ramp is refused as the platform's ramp).
 - **Reshaping blueprint track** (T-064, T-092, T-071): a selected stretch of blueprint track shows its PIs
