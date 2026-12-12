@@ -1,6 +1,6 @@
 # Plan: beta 0.5.0.1 and what comes after
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-12 12:40 by orchestrator 11.
+Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-12 16:45 by orchestrator 15.
 
 ## The aim for 0.5.0.1
 
@@ -13,18 +13,23 @@ does. Publishing still waits for Anita's yes.
 
 | Task | What it does for players | Where it stands |
 |---|---|---|
-| T-6299 | Old saves' lines that have no room to turn back get a crossover, or keep a 0.4-style turnback as a fallback when a save from an older version loads | Test on the real Korea save running; then the build |
-| T-6332 | Old saves' two-way lines that never stored a return trip get one, so the game can look for their crossover (6 Korea lines). Rings that can only run one way load as One way (3 Korea lines, Anita's 12-12 yes) | Causes confirmed on the Korea save; plan written, being checked; builds after T-6299 lands (about 75 min) |
-| T-6333 | When the crossover search runs out of steps, the game tries again with a longer search after the game has loaded (8 Korea lines) | A longer search at load finds them but nearly doubles Korea's load time, so it moves to after loading; after T-6300, likely after 0.5.0.1 |
-| T-6323 | Room for a crossover just past where tracks merge | Planned and checked; starts once T-6299 lands (same file) |
-| T-6283 | Stops on a loop keep the order clicked; the loop runs once; Sort stops fixed on loops | Bug reproduced; fix being built |
-| T-6315 | A station clicked near the end of a track goes against the end, and lengthens back from it | Being built |
-| T-6279 | Late timed trains and their next departure | Closed, nothing changed: the fix made expresses run through locals, and the real saves show no missed departures on weekdays. The weekend gaps on Helsinki go to T-6281 |
+| T-6299 | Old saves' lines with no room to turn back keep a 0.4-style turnback | Landed 12-12 (Korea stopped lines 30 to 13) |
+| T-6335 | Real world network starts run their lines again (1,714 of 1,838, was 9) | Built and checked in the browser; full tests running, then lands |
+| T-6332 | Old saves' two-way lines get a return trip so a crossover can be found; old one-way-only rings load One way | Built; a review fix and a diagnosis fix in; full tests running |
+| T-6323 | Room for a crossover just past where tracks merge | Started 12-12 16:41 (Astra) |
+| T-6281 | Old saves' count lines get their weekend rates worked out again | Landing |
+| T-6337 | Why the held community saves (Korea, Asahikawa, day-212, Melbourne) still have stopped lines | Not started: diagnosis next, after T-6332 and T-6335 land |
+| T-6300 | A line that can't get a crossover still runs, with a quiet alert and a build button | Not started (plan first); likely after 0.5.0.1 |
+| T-6333 | A longer crossover search after loading (8 Korea lines) | Not started; after T-6300 |
+| T-6315 | A station clicked near a track end goes against the end | Landed 12-12 |
+When (her 12-12 ~18:00): "i'd like to wait for 6342, 6349 and then go". Release prep starts once both land; the publish waits for T-6337's findings too (her: 'might be worth waiting for that'). T-6353 (stopped lines retried once on each new update, her 'quite important') goes in if it lands in time.
 
 Release shape (her 12-12 evening): 0.5.0.1 goes out on the beta branch as its own update with its own changelog; the 0.5 and 0.5.0.1 changelogs may go out at the same time. If that isn't simple with the changelog tool, release them as one.
 
-Before publishing: the speed check on the three test saves (loads and edits within 20% of 0.4.7), the changelog
-for Anita's look, and her yes.
+Before publishing: the speed check on the three test saves (loads and edits within 20% of 0.4.7), the real network
+packs converted once with that release's repairs (T-6338, her yes 12-12; or, if the script isn't built, a fresh Osaka
+start checked to show T-6244's converting bar moving through its ~20 s repair: the bar counts only "passing tracks" and
+"mending old lines", so uncounted decode-time repairs would show as the plain game stage), the changelog for Anita's look, and her yes.
 
 ## Beta exit conditions (when 0.5 stops being a beta)
 
@@ -37,13 +42,13 @@ for Anita's look, and her yes.
 
 1. **Lines keep running.** Whatever the Korea probe and the real world network starts (T-6330) turn up; the alert
    for a line that still can't get a crossover (T-6300); loading skips lines saved broken (T-6324).
-2. **Stop editing speed.** Players wait 10-20 seconds per click. T-6320 is measuring where the time goes on NYC,
-   Tokyo and Belgrade against 0.4.7.2; then the fix the numbers point at (T-6321 panel rows first, or T-6322 a bounded
-   slot search).
-3. **Editing does what you clicked.** T-6283 and T-6315 above; T-6314 (the Palmeiras-Barra Funda line, Connor's São
+2. **Stop editing speed.** Belgrade's long line: 18-42 s a click on master against 0.7-1.6 s on 0.4.7.2 (T-6320).
+   Fix: T-6342 (bounded slot search: 17-25x faster, about 0.7-0.96 s an add natively; redesign after review), T-6346
+   (loop offers wait, landed). Her 12-12: close to live is fine for now and publishable as a decent improvement, so
+   T-6345 (click reuses the hover's pick, then the 20% bench) is P2, not a publish blocker.
+3. **Editing does what you clicked.** T-6283 (plan 3 checked; L1 starts after T-6342 so it can't bring the slowness back), T-6343 (a branch leaves from the track it branches off); T-6314 (the Palmeiras-Barra Funda line, Connor's São
    Paulo save now in hand).
-4. **Phones.** T-6295 (a box with direction buttons for each track; plan checked, ready) and T-6331 (drag a selected
-   point with a finger).
+4. **Phones.** Landed: T-6295 direction box, T-6331 finger drag, T-6339 icons, T-6344 shorter number boxes.
 5. **Direction and crossover marks only when needed** (T-6301).
 6. Then the track model clean-ups, then how lines and bundles are drawn (T-6166, T-6238, T-6176).
 

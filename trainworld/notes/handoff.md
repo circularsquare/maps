@@ -1,33 +1,38 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 13bd4cb0-30e9-44c1-982b-3f269bffc941, name trainworld orchestrator 13, account 1, since 2026-12-12 13:46
-Updated: 2026-12-12 15:25
+Orchestrator: session 9f3b99f8-4879-41ec-aa7d-c27163b0e70a, name trainworld orchestrator 15, account 1, since 2026-12-12 15:21
+Updated: 2026-12-12 18:55
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
+**Core cap 10 (her 12-12 15:45):** "could we lower core cap to 10? ... once ecuador world build finishes you can use their freed cores". Replaces her 15:35 stop-after-Ecuador: work goes on under cap 10, trainworld may use Ecuador's cores once it ends. Loading with repairs (T-6335's slower real network starts) is fine by her: the repair loading bars will explain it.
 **Her direction (12-12, DECISIONS.md Track):** beta 0.5.0.1 when more automatic crossover cases work (T-6299, T-6332, T-6323), tonight if ready (her yes to publish). Beta exit conditions (docs/orchestrator.md Scope): no line newly stopped on held community saves; >99% of real world network starts' lines running (T-6330); speed within 20% of 0.4.7; every track tool by tap. Her plan doc: notes/plan-0.5.0.1.md, keep it current. She is out, reachable by remote control: decide what's reversible, don't stall on her. (Evening: she is home.)
 
-**Landed 12-12 by orchestrator 13:** T-6295, T-6331, T-6315 (c573-c575), T-6330 probe notes (left open).
+**0.5.0.1 (her 12-12 ~18:00): "i'd like to wait for 6342, 6349 and then go"; publish also waits for T-6337's findings. Release prep (publish skill) starts once T-6349 lands. Plan doc notes/plan-0.5.0.1.md is current. Before publish: time loads (T-6337 saw Asahikawa day-324 141-146 s native vs 50 s at T-6299's check, Korea 290 vs 230 s, from T-6332 sending more lines to the mend: beta exit says loads within 20% of 0.4.7); a fresh Osaka start shows T-6244's converting bar through its repair (else skip T-6338's conversion is fine). Changelog: hide 0.5.0.1 items, publish 0.5, show, publish 0.5.0.1.**
 
-**Running, in landing order (T-6299 first; T-6335 and T-6281 rebase onto it: shared mend_tests.rs, realsave.rs):**
-- t6299 T-6299 (Astra): finish refused on a compile error after rebase (T-6315's E32 call to lay_line at stations.rs:1574 lacks the new argument 5); resumed to fix it + full suite. Then land: `agent-tree.mjs finish t6299 "Old saves keep a line running with a v0.4-style turnback at an end where no crossover fits." --task T-6299 --rest T-6337 --outcome "..." --change fix`. Community saves checked: no line newly stopped (Korea 30 to 13, Asahikawa 99 to 97, day-212 22 = 22; Korea load-time test passed). Then reword changelog item (its "every line running" is false), NYC figure diff (also T-6276/6278/6267/6266/6315/6281), 8800 rebuild, then T-6332, T-6323, T-6300, T-6283 L1.
-- t6335 T-6335 (Astra): real network starts load at their pack's level: 1,714 of 1,838 lines run (was 9). Code-written review FAIL (artifacts/trainworld/claude-reviews/t6335.md: stamp the level in pipeline/realnet.py's two pack writers); resumed to fix + full checks. Land after T-6299.
-- t6281 T-6281 (Astra): done after review fix (r-f0b7b49b: holds kept). Land after T-6299 (rebase), NYC figure diff expected unchanged.
-- t6320b (Sonnet builder, orchestrator 13's session): v0472 half of the Belgrade bench (master done: 58-stop line 18 s a click at 0.4 s gaps, 42 s at 1.5 s; half network wait, rest queue behind clickPath). Then land T-6320 and put the fix to her with numbers (likely the survey's E: hold demand's snapshot while Edit stops is open); T-6321 (rows first) worth only ~0.3-6%.
+**Landed 12-12 (orch 15):** T-6299, T-6339, T-6341, T-6320 (left: NYC/Tokyo splits), T-6344, T-6346, T-6281, T-6335, T-6332, T-6342 (5adcd4af5, first build by her call, DECISIONS Track). T-6350 landing (in orch 15's session). T-6301, T-6321 closed. NYC figure diff T-6266..T-6332: identical. Pushed at 0e4310567.
 
-**T-6283 live re-order:** plan notes/T-6283-plan3.md (her answers folded: no re-order hover, near then far pass in the click, dragging and Sort stops removed on normal lines). 3 landings: L1 hop table (~110 min Astra) after T-6299 lands; L2 remove dragging + Sort stops (~90); L3 re-order every edit (~150); L2 and L3 ship together. Open with her: E33 hover wording (a-115; she asked what it means: show her a screenshot of today's stop hover before re-asking). Tree t6283 is dead weight: remove via agent-tree.mjs.
+**Running:**
+- t6349 T-6349 (Astra, ttcm's can't-build): done, full suite green; Opus review running (claude-reviews/t6349.md, orch 15's session). PASS: land it, then release prep.
+- t6337 T-6337 (Opus builder, orch 15's session, agent ac85d0a8b0896a305): report due ~19:30. Stopped now: day-324 5/164, day-212 7/44, Korea 6/161, Melbourne 0. Causes: (a) mid-line reversal with no crossover (0.4 free turn): all 12 + Korea 87, 141 -> file as top track task; (b) search budget: Korea 61, 97 (T-6333); (c) Korea 23 broken by T-6332's fill (follow-up); (d) Korea 9 off-track link. Melbourne "double read as single" is a separate diagnosis.
+- t6323 T-6323 (Astra): Korea probe then try_turns acceptance test (plan's second mid-build call; diag notes/T-6323-diag2.md). Not for 0.5.0.1.
+- T-6353 (retry stopped lines once per new update, her "quite important", for 0.5.0.1): plan notes/T-6353-plan.md, Neon check running (notes/T-6353-check.md). Launch on Astra after the check; --files will say if t6323's mend.rs work clashes (then land T-6353 first, t6323 rebases). Rings keep the player's One way setting (decided).
+- T-6348 one price (survey notes/T-6342-diag3.md): 3 landings, Opus, after T-6342 (now landed): next track slot.
 
-**Her other open points:** E32 on built track (a-107; she finds keeping built crossovers fixed weird; options put to her: move and charge / refuse / leave room; pick move and charge). T-6300's mark: no extra height, quieter than a broken-line alert (plan top). 0.5.0.1 ships as its own beta update with its own changelog (notes/plan-0.5.0.1.md). Her question on why T-6299 had several measuring runs is answered: briefs asking before/after set up a master tree from the start.
+**Her standing asks tonight:** check blocking agents every 40 min (now in docs/orchestrator.md).
 
-**Ready, next slots:** T-6332 (plan + check committed, ~75 min Astra in tree t6332) and T-6323 after T-6299. T-6339 phone box icons (~30 min, --trivial, Opus visual review). T-6337 community saves' stopped lines (diagnosis first). T-6336 after T-6335. T-6263 in Up next. T-6314 (Palmeiras-Barra Funda, diagnosis first): Connor's save artifacts/trainworld/feedback/discord/bug-reports/1581360765879713963-1-trainsworld-sao-paulo-day-925.save.
-**Then:** T-6334 rules pass: apply notes/T-6334-proposal.md (no meaning changes) after T-6283/T-6299/T-6315/T-6332 land their rows; check its Unsure list against code; checks/track-rules.mjs. T-6300 (alert + after-show retry) after T-6299; T-6333 (bigger search in that retry) after T-6300. Korea group D (lines 87, 141: saved running, path breaks in a load step, notes/korea-lines-2026-12-12.md): no task yet. T-6324 has a load-time lead (capped existing-track searches).
+**Filed tonight:** T-6340, T-6343, T-6345 (P2), T-6346 (landed), T-6347, T-6348 (P2), T-6349, T-6350, T-6351 (quote at once), T-6352 (P3), T-6353.
 
-**Owed by the orchestrator:** one NYC figure diff covering T-6276, T-6278, T-6267, T-6266 (pattern artifacts/trainworld/scratch/fdtrack/run5.sh). T-6310: v0.5 beta changelog entry after her board read (notes/T-6310.md; changelog/next.json uncommitted with that pass). 8800 = 02bfc4648, far behind master: rebuild when something she should test lands (T-6299 + T-6283 are the ones).
+**T-6283 live re-order:** plan notes/T-6283-plan3.md; L1 after T-6342 (now landed): pass the edit's cost as starting bound, time Belgrade.
+
+**Ready, next slots:** T-6353, T-6348 L1, the mid-line reversal task from T-6337, T-6283 L1, T-6343 plan, T-6340 plan, T-6300 plan, T-6351, T-6314 diagnosis.**Then:** T-6334 rules pass: apply notes/T-6334-proposal.md (no meaning changes) after T-6283/T-6299/T-6315/T-6332 land their rows; check its Unsure list against code; checks/track-rules.mjs. T-6300 (alert + after-show retry) after T-6299; T-6333 (bigger search in that retry) after T-6300. Korea group D (lines 87, 141: saved running, path breaks in a load step, notes/korea-lines-2026-12-12.md): no task yet. T-6324 has a load-time lead (capped existing-track searches).
+
+**Owed by the orchestrator:** one NYC figure diff covering T-6276, T-6278, T-6267, T-6266 (pattern artifacts/trainworld/scratch/fdtrack/run5.sh). T-6310: v0.5 beta changelog entry after her board read (notes/T-6310.md; changelog/next.json uncommitted with that pass). 8800 = 2e4a73a90 (12-12 16:15).
 
 **After the tooling freeze (12-14):** T-6302, T-6303, T-6312, T-6297, T-6259; agent_cargo's rerun-note check (see "Only a person knows").
 
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900).
 
-**Standbys:** B local_6030e730; A local_85f13744 becomes orchestrator 15 (12-12 15:25). Start a replacement on the next turn she begins.
+**Standbys:** B local_6030e730; new A local_caf7d1a2 (started 12-12 15:25). Orchestrator 15 is local_85f13744.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
@@ -45,6 +50,7 @@ Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/
   with findings 2-7. Not urgent (8800 restarts outside any session since T-6084). World data's t5885 tree is already gone.
 
 ## Only a person knows
+- An Astra worker can't `git add` during a rebase conflict in its tree (sandbox can't write `.git/worktrees/<t>/index.lock`): check the file has no conflict markers, `git -C .tw-trees/<t> add <file>`, `agent-tree.mjs continue <t>`, resume it (12-12, t6335).
 - NYC figure diff scripts (scratch/fd6124/run.sh, fdtrack/run5.sh): add `git -C .tw-trees/<t> checkout -- trainworld/app/src/game/` before each tree remove line, or `agent-tree.mjs remove` refuses the dirty tree and it is left behind (orchestrator 8, 12-11).
 - keep_hunks.py on TASKS.md after tasks.py moved a task block (launch, finish) can commit a duplicate or a dropped task (12-11, T-6164 twice): after staging, count the ids in `git show HEAD:trainworld/TASKS.md`.
 - `git commit -- <paths>` commits the paths' whole working copy, not the staged hunks: after keep_hunks, commit with no paths (12-12).
