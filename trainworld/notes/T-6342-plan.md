@@ -1,5 +1,9 @@
 # T-6342 plan: stop edits on long lines back within 20% of 0.4.7
 
+**Mid-build call (orchestrator 15, 12-12, from notes/T-6342-diag.md):** the bound was not admissible: the router charges
+a `change_ends(false)` reversal at an open end that `cycle_cost` doesn't. `slot_bound` adds one `change_ends(false)` per
+open run end (2 for an open line, 0 for a loop). Making `cycle_cost` price that reversal is its own task (T-6348).
+
 Read-only planner, 12-12, master f1fc40b25. Nothing was run; every figure is from T-6320's Belgrade log
 (artifacts/trainworld/scratch/t6320/bench-master-3saves.log, per-click `work` fields) unless marked guessed. Paths are
 under `trainworld/sim/src/track/` unless they start with `app/`. Takes in T-6322 (its bound is L1 here).
