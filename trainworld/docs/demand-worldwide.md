@@ -1454,4 +1454,3 @@ notes/T-420.md has the tables.
   250 km or more apart are dealt over both places' zones (T-2641, regional.md 5.1): about 1.7-1.9 times
   on the market's pass over North America, 1.1 on all Japan; a far city's stations get their
   long-distance riders in lumps, a few small lines (1,000-3,000 riders a day) move 2-5%.
-  `?perfOff=farChunks` turns it off.

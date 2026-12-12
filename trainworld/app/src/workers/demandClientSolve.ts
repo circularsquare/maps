@@ -154,7 +154,7 @@ export class DemandClientSolve {
    */
   firm(): boolean {
     const s = this.h.cur;
-    if (!s || s.barrier !== false || s.rough || s.published >= ROUNDS || perfOff("firm")) return false;
+    if (!s || s.barrier !== false || s.rough || s.published >= ROUNDS) return false;
     if (this.wholeRuns(s)) return !this.restarts(s);
     if (s.localShownAt === undefined) return true;
     if (s.heldFrom === undefined || s.heldFrom > s.localShownAt) return false;
@@ -170,7 +170,7 @@ export class DemandClientSolve {
    * (`RESTART_SHARE`); while the time left can't be told it waits. T-4617: a new border table always does. */
   private restarts(s: Solve): boolean {
     const w = this.h.waiting;
-    if (!w || w.svc === s.svc || perfOff("restart")) return false;
+    if (!w || w.svc === s.svc) return false;
     // T-4617: under another border table every figure of the solve in hand is out of date: it stops at once, each time
     if ((w.svc.borders ?? "") !== (s.svc.borders ?? "")) return true;
     const now = performance.now(), left = unitsLeft(s, this.h.computeN, now);
@@ -200,7 +200,7 @@ export class DemandClientSolve {
     const id = activeCity.peek();
     // (T-2045: during a game load the focus pool solves the zone in view, to its last round)
     // (T-3373 B: under `?split=1` the zone in view's holder solves it alone; `postSolve`)
-    if (this.h.asides.fpool?.alive || perfOff("rough") || !need?.has(id) || !this.h.packs.viewedSet().has(id) || !this.h.memCtrl.allReady() || !this.h.packs.opened.has(id)) return;
+    if (this.h.asides.fpool?.alive || !need?.has(id) || !this.h.packs.viewedSet().has(id) || !this.h.memCtrl.allReady() || !this.h.packs.opened.has(id)) return;
     if (this.rough?.svc === svc && this.rough.id === id) return;
     // a zone with figures is solved rough only for lines new since them, which take its free-flow
     // round's figures as a whole solve's would (T-324); its other figures stay
@@ -293,9 +293,9 @@ export class DemandClientSolve {
     const noPreview = !barrier && !!had && !perfOff("preview") && layout.every((l) => had.get(l.id) === l.stops.join(","));
     // T-2459: the focus pool solves the zone in view to its last round, so the city view's zone's
     // cluster goes ahead of it
-    const focused = barrier && next.length > 0 && !perfOff("focusAhead") && this.h.asides.focusSolves(svc, activeCity.peek());
+    const focused = barrier && next.length > 0 && this.h.asides.focusSolves(svc, activeCity.peek());
     if (focused) this.h.cur.focused = true;
-    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(perfOff("clusters") ? { whole: true } : {}), ...(perfOff("oneMarket") ? { oneMarket: true } : {}), ...(perfOff("reach") ? { wide: true } : {}), ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("farChunks") ? { nearChunks: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), ...(perfOff("estimate") ? { exact0: true } : {}), ...(perfOff("noise") ? { exactKeep: true } : {}), ...(perfOff("steps") ? { oneSend: true } : {}), ...(perfOff("wholeSteps") ? { roundFirst: true } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
+    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(perfOff("clusters") ? { whole: true } : {}), ...(perfOff("oneMarket") ? { oneMarket: true } : {}), ...(perfOff("reach") ? { wide: true } : {}), ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), ...(perfOff("estimate") ? { exact0: true } : {}), ...(perfOff("noise") ? { exactKeep: true } : {}), ...(perfOff("steps") ? { oneSend: true } : {}), ...(perfOff("wholeSteps") ? { roundFirst: true } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
     if (!barrier && this.snapOn()) msg.snap = this.h.cur.snap = true;
     this.postSolve(msg);
     if (barrier) this.h.pub.askTurn();

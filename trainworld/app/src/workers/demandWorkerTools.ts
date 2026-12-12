@@ -28,7 +28,6 @@ export interface JobCtx {
   /** the network's route nodes (2 x its stops): the whole network's sums are this long */
   nodes: number;
   exactMarket?: boolean;
-  nearChunks?: boolean;
   /** set_network's ms since a result last carried them */
   setupMs: number;
   /** periods solved, for `done` */
@@ -90,7 +89,6 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       if (m.fare.byCity) { const fx = marketFareFactors(m.fare); p.set_fare_factors_by(JSON.stringify(fx.byCountry), JSON.stringify(fx.byZone)); }
       else p.set_fare_factors(JSON.stringify(fareFactors(m.fare.scales)));
       p.set_sampled(!ctx.exactMarket);
-      p.set_far_chunks(!ctx.nearChunks);
       // T-377: the market takes stations as longitude and latitude, each zone in its own frame
       const ll = new Float64Array(m.stXY.length);
       for (let k = 0; k < ll.length; k += 2) [ll[k], ll[k + 1]] = worldToLonLat(m.stXY[k], m.stXY[k + 1]);

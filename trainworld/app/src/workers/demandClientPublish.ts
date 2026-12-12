@@ -111,12 +111,12 @@ export class DemandClientPublish {
 
   lengthsAhead() {
     const sel = selection.peek();
-    if (sel?.kind !== "city" || perfOff("selected")) return;
+    if (sel?.kind !== "city") return;
     const id = sel.city as CityId, f = this.h.asides.fsolve;
     // T-2476: a focus solve of the zone that has shown no round yet: its round 0, so the graph comes with
     // round 0's figures (asked once they showed, of round 1 by then, it came a round later: 9 s on the
     // Tokyo save)
-    if (f && this.h.asides.fpool?.alive && f.cities[0] === id && f.published < 0 && !perfOff("lengths0"))
+    if (f && this.h.asides.fpool?.alive && f.cities[0] === id && f.published < 0)
       void this.h.queries.tripLengths(id, { version: f.version, round: 0, view: demandView.peek()?.version ?? f.version, wait: true, solve: f, shown: -1 });
     else void this.h.queries.tripLengths(id);
   }
@@ -482,7 +482,6 @@ export class DemandClientPublish {
 
   /** T-2453: views ask their questions again (`demandAskTurn`) */
   askTurn() {
-    if (perfOff("selected")) return;
     this.lengthsAhead();
     demandAskTurn.value++;
   }
@@ -499,7 +498,7 @@ export class DemandClientPublish {
    * T-2476: so does the zone in view when no focus pool shows it (a small device, a focus pool that
    * stopped), which otherwise showed its figures with no rail until the cluster's final. */
   private async selectedRound(s: Solve, res: Result[], cities: CityId[], round: number) {
-    const view = !perfOff("viewRound") && this.h.packs.viewedSet().has(activeCity.peek()) ? activeCity.peek() : null;
+    const view = this.h.packs.viewedSet().has(activeCity.peek()) ? activeCity.peek() : null;
     const want = () => [view, this.h.packs.selectedZone()].filter((id): id is CityId => !!id && cities.includes(id) && this.unsettledZone(id));
     const ids = want();
     if (!ids.length) return;

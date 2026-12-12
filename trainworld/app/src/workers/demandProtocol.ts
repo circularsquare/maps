@@ -283,8 +283,6 @@ export type ToDemand =
       wide?: boolean;
       /** T-780, T-874 `?perfOff=chunks`: the market and the commutes solve every zone pair, none sampled */
       exactMarket?: boolean;
-      /** T-2641 `?perfOff=farChunks`: the market deals a far trip's end zones in T-780's chunk at every distance */
-      nearChunks?: boolean;
       /** T-124 `?perfOff=periods`: a cluster solved solves every period, none kept */
       fresh?: boolean;
       /** T-393: the city in view: its cluster is solved first */
@@ -333,8 +331,7 @@ export type ToDemand =
       /** T-4220 stage 4, a focus worker: a side job, the zones `aside` plans fresh for `net` against the figures on screen
        * (the snapshot of generation `gen`, `shown` when the worker does not hold it; `cities` as `aside`'s) solved here
        * in the periods it solves, each period's `result` sent as it ends (`cluster.aside`), then the fresh zones' `sums`
-       * and `asideDone`. Of the other fields it takes `version`, `net`, `ids`, `rounds`, `fresh`, `exactMarket` and
-       * `nearChunks` */
+       * and `asideDone`. Of the other fields it takes `version`, `net`, `ids`, `rounds`, `fresh` and `exactMarket` */
       aside?: { gen: number; cities: CityId[]; shown?: AsideShown } }
   /** T-327: every worker has finished `round - 1` of `version`, so this worker may start `round`.
    * A worker ahead waits at the boundary holding its last round, so every worker holds the round

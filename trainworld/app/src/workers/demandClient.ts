@@ -76,7 +76,6 @@ import {
   zoneLoads,
 } from "../game/loading";
 import { clock } from "../game/clock";
-import { perfOff } from "../perfFlags";
 import { nearbyZones, zonesLoadForView } from "../game/zones";
 import { VIEW_SETTLE_MS } from "./demandLod";
 import { DemandLod } from "./demandLodState";
@@ -463,7 +462,7 @@ export class DemandClient {
    * and packs, so the fresh final equals it; T-347 held the card through that solve for its lag.
    */
   private cacheDone(): Service | null {
-    if (!this.hold || this.failed || !this.cache.cacheShown() || perfOff("cacheCard")) return null;
+    if (!this.hold || this.failed || !this.cache.cacheShown()) return null;
     const c = this.log.find((s) => s.version === CACHE_VERSION)?.svc;
     if (!c || this.latest() !== c) return null;
     const shown = cityDemandViews.peek();

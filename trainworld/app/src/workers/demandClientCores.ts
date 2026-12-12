@@ -8,7 +8,6 @@ import type { WorkPart } from "../game/demand";
 import { periodsOfWorker } from "./demandPack";
 import { addressLimited, deviceGB, memBudget, smallDevice } from "./deviceMemory";
 import { PERIODS } from "../game/periods";
-import { perfOff } from "../perfFlags";
 import type { FromDemand, QueryKind, SplitPlan } from "./demandProtocol";
 import { SPLIT } from "./exactSum";
 import { PERIOD_COST } from "./demandPlan";
@@ -31,14 +30,13 @@ export const cityAt = () => (cityOrder ??= new Map(CITIES.map((c, i) => [c.id, i
  * loads every round. Chosen to make the busiest worker's round shortest, by each period's time a
  * round on all of Japan with its market 4/5 of it (notes/T-1607.md), then the fewest moved, and
  * only where that round is at least 11% shorter (in effect 3 workers: 2 measured no gain).
- * `?perfOff=share` keeps every market with its cities.
  */
 const MARKET_SHARE = 0.8, SHARE_GAIN = 0.11;
 export function marketsOfWorkers(n: number): number[][] {
   const cities = Array.from({ length: n }, (_, i) => periodsOfWorker(i, n));
   const ownerOf = PERIODS.map((_, q) => cities.findIndex((qs) => qs.includes(q)));
   let best = ownerOf.slice(), bestCost = Infinity, bestMoved = 0;
-  if (n > 1 && n < PERIODS.length && !perfOff("share")) {
+  if (n > 1 && n < PERIODS.length) {
     const at = PERIODS.map(() => 0);
     for (let k = 0; k < n ** PERIODS.length; k++) {
       for (let q = 0, r = k; q < PERIODS.length; q++, r = Math.floor(r / n)) at[q] = r % n;
@@ -439,7 +437,7 @@ export const KEEP_SPARE = 2;
  * starts no solve (it would set every population on its network, and the line after it could not be
  * solved locally) */
 export function serviceFromSnapshot(s: NetworkSnapshot): Service {
-  const used = new Set(perfOff("alone") ? s.stations.map((st) => String(st.id)) : s.lines.flatMap((l) => [...l.stops, ...(l.backStops ?? []), ...(l.backRun?.stops ?? [])].map(String)));
+  const used = new Set(s.lines.flatMap((l) => [...l.stops, ...(l.backStops ?? []), ...(l.backRun?.stops ?? [])].map(String)));
   const alone = s.stations.filter((st) => !used.has(String(st.id))).map((st): [number, number] => [st.x, st.y]);
   const passages = (s.passages ?? []).filter(([a, b]) => used.has(String(a)) && used.has(String(b)));
   const apart = (s.apart ?? []).filter(([a, b]) => used.has(String(a)) && used.has(String(b)));

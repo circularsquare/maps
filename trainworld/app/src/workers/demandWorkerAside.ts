@@ -246,7 +246,7 @@ export async function sideJob(job: SolveJob & { aside: NonNullable<SolveJob["asi
     if (!p || cities.get(s.key)?.level() !== level.get(s.key)) return end({ ...answer, refused: "open", why: `${s.kind} ${s.key} not open here at level ${level.get(s.key)}` }); // i18n-ignore
     real.set(s, p);
   }
-  const ctx: JobCtx = { version, rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, nearChunks: job.nearChunks, setupMs: 0, periodsSolved: 0 };
+  const ctx: JobCtx = { version, rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, setupMs: 0, periodsSolved: 0 };
   const { figures, localSolve } = jobTools(ctx);
   const ids: NetIds = { lines: job.ids.lines, stations: job.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times };
   const maps = new Map<SnapIds, Int32Array>(), sums: CityId[] = [];

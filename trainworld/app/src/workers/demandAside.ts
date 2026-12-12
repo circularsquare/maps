@@ -221,7 +221,7 @@ export class DemandAside {
     // (each cluster's periods, by its zones)
     const got = new Map<string, (Result | undefined)[]>();
     this.asideSeq = this.netSeq.get(svc) ?? -1;
-    const done = await this.asideAsk(pool, (p) => p.asideSolve({ kind: "solve", version, net, ids, rounds: ROUNDS, ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("farChunks") ? { nearChunks: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), aside: { gen, cities, shown: now } }), (m) => {
+    const done = await this.asideAsk(pool, (p) => p.asideSolve({ kind: "solve", version, net, ids, rounds: ROUNDS, ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), aside: { gen, cities, shown: now } }), (m) => {
       if (m.kind === "asideDone" && m.version === version) return m;
       if (m.kind === "result" && m.version === version && m.cluster?.aside) {
         results++;
@@ -456,7 +456,7 @@ export class DemandAside {
       opened: (id) => { this.aopening.get(id)?.(); this.aopening.delete(id); },
       // i18n-ignore
       failed: (why) => { console.warn(`demand: the side pool stopped (${why})`); this.h.memCtrl.lastTrouble = `side pool stopped: ${why}`; this.asideBroken = true; this.asideFails++; this.endAside(); },
-    }, this.h.viewMsg(), false, ASIDE_MAX_ZONES));
+    }, this.h.viewMsg(), ASIDE_MAX_ZONES));
   }
 
   /** T-4220: the side pool's workers go; an exchange or an opening waiting on it ends */
@@ -603,7 +603,7 @@ export class DemandAside {
     const tOpen = performance.now(), pool = this.apool;
     if (!pool || !(await this.asideOpen(plan.fresh))) return { plan };
     const openMs = performance.now() - tOpen, results: Result[] = [], sums: Extract<FromDemand, { kind: "sums" }>[] = [];
-    const done = await this.asideAsk(pool, (p) => p.asideSolve({ kind: "solve", version, net, ids, rounds: ROUNDS, ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("farChunks") ? { nearChunks: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), aside: { gen: shown.gen, cities, shown } }), (m) => {
+    const done = await this.asideAsk(pool, (p) => p.asideSolve({ kind: "solve", version, net, ids, rounds: ROUNDS, ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), aside: { gen: shown.gen, cities, shown } }), (m) => {
       if (m.kind === "asideDone") return m;
       if (m.kind === "result" && m.cluster?.aside) results.push(m);
       else if (m.kind === "sums" && m.aside) sums.push(m);
@@ -656,7 +656,7 @@ export class DemandAside {
    * T-2605: the zone in view went fine while a whole solve without the barrier runs, which solves it coarse; the
    * main pool's refine of it waits for that solve's final (`firm`), a minute or more on a big game. So a focus
    * pool solves the zone alone at fine level meanwhile, and its figures and bubbles stand for the zone (its lines
-   * keep the shown ones) until a solve of the main pool covers it fine. `?perfOff=refineAside` off. T-4220: an edit
+   * keep the shown ones) until a solve of the main pool covers it fine. T-4220: an edit
    * held behind that solve is the side job's; this waits while a side job is in hand or about to be decided, and refines
    * an edit of the zone in view only once its side job shows nothing (T-4307: a refused side job leaves the wait as it
    * was before T-4220). A side pool kept for a later edit gives way to it.
@@ -717,7 +717,7 @@ export class DemandAside {
       message: (i, msg) => this.focusMessage(i, msg),
       opened: (id) => { (this.fopened ??= new Map()).set(id, performance.now()); this.focusSoon(); },
       failed: (why) => { console.warn(`demand: the focus pool stopped (${why})`); this.h.memCtrl.lastTrouble = `focus pool stopped: ${why}`; this.endFocus(); }, // i18n-ignore
-    }, this.h.viewMsg(), perfOff("focusAux"));
+    }, this.h.viewMsg());
   }
 
   /** The load's whole solve has landed (or a cached result, a new network, a failure): the zones
@@ -770,11 +770,11 @@ export class DemandAside {
    * and the pool is no longer ahead of them for any zone it shows (its round no later than theirs) or
    * has settled it (its last round shown): about 0.5 GB for the rest of the load. The zones it settled
    * keep its figures until the final (`withFocus`, `focusZones`); their questions go to the main pool's
-   * next round meanwhile (`target`). `?perfOff=focusEnd` keeps the pool to the final.
+   * next round meanwhile (`target`).
    */
   retireFocus() {
     const p = this.fpool, s = this.h.cur, dv = demandView.peek();
-    if (!p?.alive || perfOff("focusEnd") || !s || s.rough || this.frefine) return;
+    if (!p?.alive || !s || s.rough || this.frefine) return;
     // T-2533: with a cached result shown, once the same network's solve is sent (the pool and that solve together held
     // 1.0-1.3 GB more on Anita's North America save) and the focus solve's round 0 has answered what was asked of it;
     // at once if that solve already has a round of the zone in view
@@ -814,7 +814,7 @@ export class DemandAside {
   private focusTarget(svc: Service | null, early: boolean): CityId | null {
     if (this.frefine) return this.frefine;
     const view = viewedZone.peek() && zonesLoadForView.peek() ? activeCity.peek() : null;
-    const sel = early || !svc || perfOff("focusSelected") || this.h.cache.cacheShown() ? null : this.h.packs.selectedZone();
+    const sel = early || !svc || this.h.cache.cacheShown() ? null : this.h.packs.selectedZone();
     if (!sel) return view;
     const need = this.h.packs.solveNeed(svc);
     if (view && need?.has(view) && !this.fshown.has(view)) return view;

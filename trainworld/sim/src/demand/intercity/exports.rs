@@ -77,8 +77,7 @@ impl IntercityApi {
         self.set_chunk(if on { MARKET_CHUNK } else { 0. });
     }
     /// T-2641: with sampled pairs, the chunk grows with the trip's distance and far place pairs are
-    /// dealt over both places' zones (`?perfOff=farChunks` turns it off); the next network sets
-    /// its pairs up again.
+    /// dealt over both places' zones; the next network sets its pairs up again.
     pub fn set_far_chunks(&mut self, on: bool) {
         if on != self.far_chunks {
             self.far_chunks = on;

@@ -2,7 +2,7 @@
 // in a pool of its own (docs/demand-runtime.md "The focus pool", notes/T-2045.md): n solving workers
 // (the main pool's count, at most FOCUS_WORKERS) dealt the periods as a pool of n is. A question for the
 // main pool's aux goes to its first solving worker, answered between its populations (T-2495: an aux
-// worker of its own, `?perfOff=focusAux`, was about 0.1 GB more during a load). It holds only
+// worker of its own was about 0.1 GB more during a load). It holds only
 // the zones it solves, at most MAX_ZONES, and is ended when the load's whole solve lands, or once the
 // main pool's own estimates make it needless (demandClient `retireFocus`).
 
@@ -40,18 +40,13 @@ export class FocusPool {
   /** each worker's WebAssembly memory, bytes, as it last reported it (?debug=1's `memory()`) */
   readonly mem: number[] = [];
 
-  /** the worker a question for an aux worker goes to: the pool's own aux, else its first solving worker */
-  readonly auxAt: number;
-
   /** `maxZones`: zones held at once (T-4220: a side job's up to `ASIDE_MAX_ZONES`) */
-  constructor(readonly n: number, periodsOf: number[][], private hooks: FocusHooks, view: ToDemand, withAux: boolean, private maxZones = FOCUS_MAX_ZONES) {
-    this.auxAt = withAux ? n : 0;
-    for (let i = 0; i < n + (withAux ? 1 : 0); i++) {
+  constructor(readonly n: number, periodsOf: number[][], private hooks: FocusHooks, view: ToDemand, private maxZones = FOCUS_MAX_ZONES) {
+    for (let i = 0; i < n; i++) {
       const w = new Worker(new URL("./demand.worker.ts", import.meta.url), { type: "module" });
       w.onmessage = (e: MessageEvent<FromDemand>) => this.receive(i, e.data);
       w.onerror = (e) => this.fail(`focus worker ${i}: ${e.message}`); // i18n-ignore
-      const aux = i === n;
-      w.postMessage({ kind: "init", packs: [], periods: aux ? [] : periodsOf[i], aux, warmEveryday: false, maxMemory: demandMaxMemory(aux), attractionsFollow: true, ...(aux ? { groups: periodsOf.slice(0, n) } : { markets: periodsOf[i], share: false }), ...SUM_FLAGS } satisfies ToDemand);
+      w.postMessage({ kind: "init", packs: [], periods: periodsOf[i], aux: false, warmEveryday: false, maxMemory: demandMaxMemory(false), attractionsFollow: true, markets: periodsOf[i], share: false, ...SUM_FLAGS } satisfies ToDemand);
       postAttractions(w);
       w.postMessage(view);
       this.workers.push(w);
@@ -84,7 +79,7 @@ export class FocusPool {
 
   /** A solve to every worker, each solving worker told its part of the origins (T-1543). */
   solve(msg: Extract<ToDemand, { kind: "solve" }>) {
-    this.workers.forEach((w, i) => w.postMessage(this.n > 1 && i < this.n ? { ...msg, part: [i, this.n] } : msg));
+    this.workers.forEach((w, i) => w.postMessage(this.n > 1 ? { ...msg, part: [i, this.n] } : msg));
   }
 
   /** T-4220: the snapshot generation its first solving worker holds (`aside`'s `gen`) */
@@ -114,7 +109,7 @@ export class FocusPool {
 
   /** the next round may start (the solve is sent with the barrier) */
   go(version: number, round: number) {
-    for (const w of this.workers.slice(0, this.n)) w.postMessage({ kind: "go", version, round, group: 0 } satisfies ToDemand);
+    for (const w of this.workers) w.postMessage({ kind: "go", version, round, group: 0 } satisfies ToDemand);
   }
 
   postAll(msg: ToDemand) {

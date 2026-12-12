@@ -345,7 +345,7 @@ export class DemandClientPacks {
   /** T-2453: the zone the city view shows (a city selection), when it is not the zone in view */
   selectedZone(): CityId | null {
     const sel = selection.peek();
-    return !perfOff("selected") && sel?.kind === "city" && sel.city !== activeCity.peek() ? (sel.city as CityId) : null;
+    return sel?.kind === "city" && sel.city !== activeCity.peek() ? (sel.city as CityId) : null;
   }
   /** T-1533, T-2453: the zones that go first through every queue, in order: the zone in view, then
    * the zone the city view shows */

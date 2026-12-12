@@ -247,8 +247,7 @@ summaries; `2^-24` of a dollar for fare extras; `2^-32` for `load_of_crush`), ad
 stay under `2^53` steps and rounding once to f32. Figures are therefore identical to the bit across worker counts,
 holding plans and population orders.
 
-**Unsplit fallback and a market set apart** (`?perfOff=split`; T-124, T-1607, `periodsOfWorker`, `marketsOfWorkers`,
-`?perfOff=share` off). Under `?perfOff=split`, every solving worker holds every zone and the market, and periods go to
+**Unsplit fallback and a market set apart** (`?perfOff=split`; T-124, T-1607, `periodsOfWorker`, `marketsOfWorkers`). Under `?perfOff=split`, every solving worker holds every zone and the market, and periods go to
 workers by index (worker i of n: periods q with q mod n = i, or level by level for 2 workers: 0, 1, 2, 3, 4 to 0, 1,
 0, 1, 0). With 3 workers in a barrier solve (never a rough solve), the evening's market may run on the worker holding
 the evening peak alone (`marketsOfWorkers`), exchanging `loads` and `result` parts through the page (`forget_period`).
@@ -459,7 +458,7 @@ keeps it too when it was a whole solve's, so a train change at one level costs t
 (T-3512). For an intercity edit (below, T-2188), a worker whose touched populations took 35% or more of its changed
 periods' passes in the cluster's last whole solve (`passMs`, `LOCAL_SHARE_MAX`) skips the local solve and goes straight
 to the whole one: a one-city game's city is most of its cluster, and the local solve then only put the final later; a
-city edit keeps its local solve, which is its final (`?perfOff=localSkip`, `?perfOff=localKeep` off). The page then sends `whole` at once, and
+city edit keeps its local solve, which is its final. The page then sends `whole` at once, and
 a worker still solving locally stops at its next pass, since its local result can no longer be shown
 (dev `?localShare=a,b` sets each solving worker's share, to make two disagree). A population opened
 again at another level has no timed passes until its next whole solve, so the edit after a re-level
@@ -507,7 +506,7 @@ period from a local solve (a city edit's, a T-1609 refine) is solved whole in th
 clock cap, its figures replacing the shown ones when it lands. An edit during it goes as during an edit's whole solve
 (T-3925 below: under 40% done it stops it, and its own solve is then whole, with no local stage; past that it waits
 for the refresh, which then shows as a whole solve does).
-**Stations on no line** (T-2410, `?perfOff=alone` off) are left out of the network demand solves
+**Stations on no line** (T-2410) are left out of the network demand solves
 (`serviceFromSnapshot`; passages with an end among them too), so building stations ahead of their
 line changes no key and starts no solve; their positions still reach zones, whose packs open ahead
 of the line. The line then comes as one edit against the last solve, solved locally like any other.
@@ -544,19 +543,18 @@ temporarily) while running the T-1735 window on the new composition, translating
 indices between compositions through each 6 km zone's global id (`zone_boxes`) and mapping station
 masks through `stLocal` (`marketSt` for the old part). It never ends at the local stage (`ends` is
 false), so the whole solve on the new composition always follows.
-**An edit's solve runs to its end** (T-1734, notes/T-1734.md, `?perfOff=firm` off): from when the
+**An edit's solve runs to its end** (T-1734, notes/T-1734.md): from when the
 page sends a solve without the barrier until its final is shown, a newer network (an edit, a zone
 opened or at another level) is held on the page, not sent, and goes the moment that final shows,
 solved locally on top of it. The one gap is those 8 s before `whole`: a network that arrives in them
 goes at once. One held since before them (an edit made during the local solve) goes at the local
 result too while the first edit since a whole solve last started was sent at most 60 s before
-(`LOCAL_CHAIN_MS`, T-3616, notes/T-3616.md, `?perfOff=heldLocal` off), and waits for the final after
+(`LOCAL_CHAIN_MS`, T-3616, notes/T-3616.md), and waits for the final after
 that, so edits coming faster than a slow local solve (all of Japan's, about 2 minutes) never keep a
 whole solve from starting. For the first 10 s of the local solve (`HOLD_QUIET_MS`) a network held
 behind it is taken to go at its local result: no zone is refined aside, no edit is solved aside (T-4220) and the time
 left counts no second solve; after that both as for any hold. A worker replaced meanwhile still re-solves at
-once. **A newer edit stops a whole solve under 40% done** (T-3925, notes/T-3925.md, `?perfOff=restart`
-off): once an edit's whole solve has started (`whole` sent, or no worker has a local stage), a network that differs
+once. **A newer edit stops a whole solve under 40% done** (T-3925, notes/T-3925.md): once an edit's whole solve has started (`whole` sent, or no worker has a local stage), a network that differs
 from its own (an edit; not a zone opened or at another level) is sent at once, cutting it short, while under 40% of
 it has run (time since sent against that plus the time left by its units, `unitsLeft`; while that can't be told, it
 waits) and the edits solved one after another without a final (`restartFrom`) began less than that solve's length
@@ -634,7 +632,7 @@ market packs only once its city packs are in, since composing China's 370 holds 
 minute; the aux worker opens one pack at a time, so the bubbles' questions are answered in
 between. While a whole solve waits for packs still downloading or opening, the zone in view, once
 open in every worker and with no figures yet, is solved alone with no market (`solve.only`, a
-**rough solve**, `?perfOff=rough` off): it starts ahead of the opens waiting, which wait for its
+**rough solve**): it starts ahead of the opens waiting, which wait for its
 free-flow round, and its rounds show as estimates (never final: the card, the held clock and the
 cache wait for the whole solve, whose figures replace them): over the whole view while nothing final
 is shown, and over a final result in that zone's own view alone, no line's figures (T-2793: its riders
@@ -644,13 +642,13 @@ an edit the zone in view's cluster sends its free-flow round as soon as it has i
 lines their first figures (T-324) without waiting for its last round, over a rough solve's or an older preview's (T-4614); only when a line is new or has other stops
 than the shown figures' solve gave it (T-2624, `noPreview`, `?perfOff=preview` off: else its parts are work for
 nothing, 8-9 s a worker on the New York save).
-**The city view's zone next** (T-2453, notes/T-2453.md, `?perfOff=selected` off). A zone selected in
+**The city view's zone next** (T-2453, notes/T-2453.md). A zone selected in
 the city view, when it is not the zone in view, comes second in each of those queues: its pack
 downloads and opens right after the zone in view's (`firstZones`; a `first` message when it is
 selected with its pack already queued), and a solve names it in `next`, so the worker orders the
 clusters to solve the zone in view's, then its, then the rest, and with the barrier solves its
 cluster alone first when the zone in view's needs no solving. **Its cluster goes ahead of the zone
-in view's** (T-2459, `focused`, `?perfOff=focusAhead` off) when a solve with the barrier is sent while
+in view's** (T-2459, `focused`) when a solve with the barrier is sent while
 the focus pool (below) has the zone in view in hand, solving or shown: the zone in view's figures come
 from the focus pool to its last round meanwhile, so a selected zone in another cluster (an island, a
 country beside a big one) shows from its own cluster's rounds instead of waiting for all the rest. The
@@ -659,7 +657,7 @@ loading card and the held clock then go when the focus pool's last round of the 
 While a load's other figures are
 shown (the focus pool's, the game before's), each round of a cluster solved ahead that has it
 gives it that round's figures (`selectedRound`), and the zone in view the same when no focus pool
-shows it (a small device, a focus pool that stopped; T-2476, `?perfOff=viewRound` off); the
+shows it (a small device, a focus pool that stopped; T-2476); the
 cluster's lines and other zones still wait for its final. Its trips by length (the city view's graph, `tripLengths`) are asked where the views'
 questions go (`target`): while a solve with the barrier steps through the rounds, of the round after
 the one shown for a zone with no settled figures, whatever version the view is of; of the focus pool
@@ -667,7 +665,7 @@ for a zone shown from it. A worker past a round answers nothing of it, so the pa
 view's zone at each round's start (`lengthsAhead`; a focus solve of that zone, of its round 0 as it is
 sent, T-2476) and hands the graph the round shown's answer when it opens on it, with the next round's
 asked at once (a question that waits for a round is kept by its solve and round, whatever view is shown
-meanwhile; `?perfOff=lengths0` off); a round put in without the shown version or round
+meanwhile); a round put in without the shown version or round
 changing bumps `demandAskTurn`, and the graph and the top bar's hover ask again. On the Tokyo save
 (Tokyo in view, Seoul selected, 2 workers) Seoul's figures and graph come with its cluster's round 0,
 about 30 s after the load, where they came with the load's final at about 70 s. A zone selected while
@@ -678,7 +676,7 @@ device of 4 GB or less, `smallDevice`, where its workers would be a few hundred 
 2 GB, T-2122):
 one solving worker (`FOCUS_WORKERS`, `?focusWorkers=n` for more, never more than the main pool's;
 each worker is about 0.1 GB during a load, and a second showed the zone's first figures no sooner,
-T-2495), holding every period, and no aux worker of its own (`?perfOff=focusAux` gives it one): the
+T-2495), holding every period, and no aux worker of its own: the
 questions an aux worker answers go to its first solving worker, between its populations. It opens the zone in view's
 pack (downloaded for it; T-2533: as soon as the save's stations are known to reach the zone, before the network
 is in) and, once the network is in, solves that zone as a rough solve does (no market, the free-flow round from
@@ -692,7 +690,7 @@ last round counts as final for the status tag (`focusZones`), not for the card o
 the held clock, which wait for the zone in view's own final (its cluster's, or the whole solve's),
 except where the city view's zone's cluster went ahead of it (T-2459, above). A zone newly in view during the load supersedes the
 solve in hand; the pool holds at most three zones (`FOCUS_MAX_ZONES`), the oldest closed first.
-**The city view's zone** (T-4501, `focusTarget`, `?perfOff=focusSelected` off): once the pool has shown the zone in
+**The city view's zone** (T-4501, `focusTarget`): once the pool has shown the zone in
 view a round, a zone selected in the city view that the load's solve covers and has shown no round of takes the pool,
 through every round, so its figures come in about its own time instead of at its cluster's round 0 in the main pool;
 the zone in view keeps that first round until the main pool's rounds replace it. Not while the main pool solves the
@@ -700,14 +698,13 @@ selected zone's cluster ahead (T-2459, above), nor with a cached result shown.
 Questions about a zone shown from it go to its workers (`ask`, `target`, `cellModes`; the cells too
 while the main pool has not opened the zone). It ends (its workers terminated, questions waiting on them
 answered empty) when the whole solve's final lands, the network changes or a worker of it fails; the
-main pool makes no rough solve while it runs. **With a cached result shown** (T-2533, `?perfOff=cacheFocus`
-ends the pool there) it shows nothing (the cache's figures are final) and only answers: its solve stops at round 0 (no further `go`, so
+main pool makes no rough solve while it runs. **With a cached result shown** (T-2533) it shows nothing (the cache's figures are final) and only answers: its solve stops at round 0 (no further `go`, so
 the main pool has the cores), and the zone in view's questions go to that round (`focusAsked`; a question asked
 before the focus solve is sent waits for it). It ends once the main pool's solve of the same network is sent and
 the focus round 0 has answered what was asked of it (1.5 s after its last answer), or at once if that solve has a
 round of the zone (`retireFocus`): the pool beside the main pool's solve held 1.0-1.3 GB more on Anita's North
 America save. A question after that waits for the main pool's round, as before. **It ends sooner**
-(T-2495, `retireFocus`, `?perfOff=focusEnd` off) once the main pool's own estimates are the view and,
+(T-2495, `retireFocus`) once the main pool's own estimates are the view and,
 for every zone it solves or shows, it has shown a round of a zone those estimates cover and is no
 further on than they are, or has shown the zone's last round: on the real save at the main pool's
 round 0, about half the load's time. The zones it settled keep its figures until the final
@@ -716,7 +713,7 @@ view after that waits for the main pool, as without a focus pool. The figures it
 out the regional market's longer trips and the riders other zones put on shared lines, so the whole
 solve's final moves them a little (notes/T-2045.md); that solve itself is untouched and its figures
 are the same to the bit.
-**The zone in view aside** (T-2605, `refineAside`, `?perfOff=refineAside` off). Outside a load, while a whole
+**The zone in view aside** (T-2605, `refineAside`). Outside a load, while a whole
 solve without the barrier runs (`firm`), the zone in view gone fine waits for that solve's final, which covers it
 coarse. On a big game that is a minute or more (an edit held meanwhile is solved aside by T-4220, above; an edit of the
 zone in view whose side job shows nothing is refined here, as before T-4220). So a focus pool of one worker is started for that zone alone, solving it as during a load with

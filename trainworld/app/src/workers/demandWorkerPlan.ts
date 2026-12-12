@@ -45,7 +45,7 @@ export function setupAuxCity(id: CityId, version: number): boolean {
   if (!c) return false;
   const jc: JobCluster = { ...c, part: null, pops: [a], solveOrder: [a], reuse: 0, views: new Map() };
   jc.views.set(a, job.wide || job.whole ? clusterView(c) : reachView(n, c, cityReach(n, id, box)));
-  const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, nearChunks: job.nearChunks, setupMs: 0, periodsSolved: 0, exactLayout: true };
+  const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, setupMs: 0, periodsSolved: 0, exactLayout: true };
   jobTools(ctx).setUpPops(jc, [a]);
   held.delete(a);
   return true;
@@ -62,7 +62,7 @@ export async function prepareJob(rawJob: SolveJob) {
   remapKept(job.ids ? { lines: job.ids.lines, stations: job.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times } : null);
   setWorldFrame(n.frame);
   // (T-4220: what this job's set-up, readers and local solve take of it, `jobTools`)
-  const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, nearChunks: job.nearChunks, setupMs: 0, periodsSolved: 0 };
+  const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, setupMs: 0, periodsSolved: 0 };
   // the cities open now: a pack opened during this job waits for the next one (T-149)
   // in the registry's order, not the order the packs happened to open in: the figures are added
   // up in it, so the same network gives the same figures to the bit however the packs arrived

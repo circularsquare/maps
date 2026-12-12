@@ -9,7 +9,6 @@ import { shownDay } from "../game/ui";
 import { demandUpdating, demandView, type CellModes, type CellRiders, type CityCells, type ComplexTransfers, type TransferPair, type Flows, type IntercitySelection, type IntercityStation, INTERCITY_PLACES, type StationRiders, type ZoneRiders, type CorridorBook, type CorridorRows, NO_CORRIDORS, rowsNow } from "../game/demand";
 import { PERIODS } from "../game/periods";
 import { AIRPORT_KIND, EVERYDAY_KEYS, membersOf, type PurposeFilter } from "../game/purposes";
-import { perfOff } from "../perfFlags";
 import { ALL_PERIODS, MARKET_POP, MARKET_QUERIES, ZONE_QUERIES, type Answer, type SelSquares, type FromDemand, type QueryKind, type ToDemand } from "./demandProtocol";
 import { flowsBody, selectionFlows, signature, stationFlows, sumParts, type FlowsAnswer, type FromSums, type PurposePart, type SumsAsk, type SumsCtx, type ToSums } from "./demandSums";
 import { SUM_FLAGS } from "./exactSum";
@@ -292,7 +291,7 @@ export class DemandQueries {
     const pool = fp?.alive && (toFocus || (version !== undefined && this.h.asides.fversions.has(version))) ? fp : null;
     // (one solving worker asked by name stays one: `flows`, its sums transferred, went to both of two focus
     // workers, the second post threw on the detached buffer and the far end never came, T-2531)
-    if (pool) which = which.includes(this.h.computeN) ? [pool.auxAt] : only?.length === 1 ? [Math.min(only[0], pool.n - 1)] : pool.workers.slice(0, pool.n).map((_, i) => i);
+    if (pool) which = which.includes(this.h.computeN) ? [0] : only?.length === 1 ? [Math.min(only[0], pool.n - 1)] : pool.workers.map((_, i) => i);
     // T-3373 B: about a split solve, to the workers holding what it asks about
     const route = pool ? null : this.splitRoute(q, city, only, t);
     if (route) {
@@ -372,7 +371,7 @@ export class DemandQueries {
     // T-2453 (`anyShown`): or a solve with the barrier, for a zone it covers that shows no settled
     // figures, whatever the view is of (during a game load, the game before's final with the load's
     // estimates and the focus pool's figures put in)
-    const unsettled = anyShown && !perfOff("selected") && !!s?.barrier && !s.rough && s.cities.includes(zone) && this.h.pub.unsettledZone(zone);
+    const unsettled = anyShown && !!s?.barrier && !s.rough && s.cities.includes(zone) && this.h.pub.unsettledZone(zone);
     if (s && published < ROUNDS && (dv.version === s.version || cached || unsettled)) {
       // no worker starts a round before every worker has the one before (`go`), so every worker
       // has the round after the published one, or will
@@ -773,7 +772,7 @@ export class DemandQueries {
     // (T-2453: a zone open bare whose figures shown are of no solve, while a solve with it runs: that solve's; T-4501: keyed
     // by it, as the bare copy can open while the first ask waits on a busy worker)
     const bare = this.h.packs.isBare(city) && !at.solve?.cities.includes(city), b = bare ? "b" : "";
-    const keyAt = (r: number, wait: boolean) => (wait && !perfOff("lengths0") ? `${city}:${day}:${at.version}:${r}:w${b}` : `${city}:${version}:${round}:${day}:${at.version}:${r}:${wait ? "w" : ""}${b}`);
+    const keyAt = (r: number, wait: boolean) => (wait ? `${city}:${day}:${at.version}:${r}:w${b}` : `${city}:${version}:${round}:${day}:${at.version}:${r}:${b}`);
     const key = keyAt(at.round, at.wait);
     const had = this.lengthsP.get(key);
     // T-2453: as `viaRound`: the round shown's answer, when it was asked for in time (`lengthsAhead`),
