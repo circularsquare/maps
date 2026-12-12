@@ -1,5 +1,14 @@
 # T-6315 plan: a terminus fits at a track's end and lengthens back from it (E14 widened, E31)
 
+**Mid-build call (12-12, orchestrator 11, from notes/T-6315-design.md):** the resize test keeps automatic crossovers on.
+A platform edit that reaches a planned (unbuilt) crossover the game laid takes it up and lays the line's crossovers
+again past the new platform end, in the same batch, one undo step (design section 3: `lengthen_op` sketches
+`drop_turnback_ops`, then `lay_line` per affected line; `apply_offer_inner` is the template; `platform_cost` goes the
+same path). The test's expected results are the design's (300 m accepted, tip 3 m from the end, crossovers past the
+new end by position, one undo restores, shortening leaves the crossover, built crossover still refuses with
+`PlatformRoom:Junction`). A built crossover keeps refusing until Anita answers otherwise. New rule row E32 goes to her
+as wording; the build doesn't wait.
+
 Written 12-12 against master f8bcbf631 by an Opus planner, read only; nothing was run. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Rows: E14 and E31 (her approved wording, 12-12), R42,
 R43, R41, R8. Diagnosis: notes/T-6315.md.
