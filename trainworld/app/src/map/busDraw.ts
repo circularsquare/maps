@@ -40,7 +40,7 @@ import { edit, say, world } from "../game/world";
 import { BUS_KEY, keyIsTheirs } from "../game/keys";
 import { modeShown } from "../game/modes";
 import type { ClockClient } from "../workers/clockClient";
-import { metresBetween } from "../game/walks";
+import { metresBetween } from "../game/frame";
 import { LONG_PRESS_MS, SAME_TAP_PX, TOUCH_HANDLE_PX, TOUCH_SLOP_PX, touchInput, type TouchCtl } from "./touch";
 import type { Overlay } from "./overlay";
 import { BusRoads, SNAP_M, type BusRefusal, type Leg } from "./busRoads";

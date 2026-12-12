@@ -6,6 +6,7 @@ import { freeStarted } from "../map/stationFree";
 import { busDraft } from "../map/busDraw";
 import { ferryDraft } from "../map/ferryDraw";
 import { money } from "./format";
+import { metresBetween } from "./frame";
 import { viewedZone, type CityId } from "./cities";
 import { stationZone } from "./listScope";
 import { refreshBlueprintQuote } from "./quotes";
@@ -61,12 +62,11 @@ export function nextFreeColour(at: [number, number] | null, cityLines = Infinity
   const w = world.peek();
   const lines = w?.save.lines ?? [];
   const pos = w ? stationsById(w) : new Map<string, StationInput>();
-  const kx = at ? 111_320 * Math.cos((at[1] * Math.PI) / 180) : 0;
   const near = lines.map((l) => {
     let d = Infinity;
     if (at) for (const s of l.stops) {
       const p = pos.get(s);
-      if (p) d = Math.min(d, Math.hypot((p.lng - at[0]) * kx, (p.lat - at[1]) * 111_320));
+      if (p) d = Math.min(d, metresBetween(p.lng, p.lat, at[0], at[1]));
     }
     return { colour: l.colour, d: at ? d : 0 };
   }).sort((a, b) => a.d - b.d);

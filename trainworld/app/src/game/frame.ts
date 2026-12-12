@@ -33,6 +33,19 @@ export const M_PER_DEG = 111_320;
 export const M_PER_DEG_LAT = 110_540;
 const RAD = Math.PI / 180;
 
+/** Ground metres, flat approximation (equirectangular at the mid latitude). */
+export function metresBetween(lng0: number, lat0: number, lng1: number, lat1: number): number {
+  const dy = (lat1 - lat0) * RAD, dx = (lng1 - lng0) * RAD * Math.cos((lat0 + lat1) * RAD / 2);
+  return EARTH_R * Math.hypot(dx, dy);
+}
+
+/** Great-circle distance, metres. */
+export function greatCircleM(lng1: number, lat1: number, lng2: number, lat2: number): number {
+  const p1 = lat1 * RAD, p2 = lat2 * RAD;
+  const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(((lng2 - lng1) * RAD) / 2) ** 2;
+  return 2 * EARTH_R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
 const cache = new Map<string, Frame>();
 
 export function makeFrame(spec: FrameSpec): Frame {

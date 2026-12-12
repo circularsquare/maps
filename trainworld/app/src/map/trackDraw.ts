@@ -5,7 +5,7 @@ import { type MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { distance, money } from "../game/format";
 import { buildMode } from "../game/buildMode";
-import { metresBetween } from "../game/walks";
+import { metresBetween } from "../game/frame";
 import { describeIssues } from "../game/issues";
 import { autoRamp, buildWaysFor, buswayTrack, designSpeed, flyoverSpeed, highSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
 import { edgesNear } from "./snapIndex";

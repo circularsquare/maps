@@ -63,7 +63,7 @@ export type FromRouter =
    * `all` when the graphs' index is missing, so every region is tried */
   | { kind: "cover"; rings: Float64Array[]; all: boolean };
 
-const M_PER_DEG = EARTH_R * Math.PI / 180;
+const M_PER_DEG_SPHERE = EARTH_R * Math.PI / 180;
 const TURN_MAX = 60 * Math.PI / 180;
 const OTHER_FAMILY = 3;
 /** The search's own work, ms: the time spent fetching a neighbour's graph and yielding is not counted (T-4015). */
@@ -176,7 +176,7 @@ function grow<T extends Float64Array | Float32Array | Int32Array | Uint32Array |
 const cellKey = (lon: number, lat: number) => (Math.floor(lon / CELL) + 36000) * 40000 + Math.floor(lat / CELL) + 20000;
 
 /** Ground metres east and north from (lon0, lat0), flat over the short distances it is used for. */
-const metres = (lon: number, lat: number, lon0: number, lat0: number): [number, number] => [(lon - lon0) * M_PER_DEG * Math.cos(lat0 * Math.PI / 180), (lat - lat0) * M_PER_DEG];
+const metres = (lon: number, lat: number, lon0: number, lat0: number): [number, number] => [(lon - lon0) * M_PER_DEG_SPHERE * Math.cos(lat0 * Math.PI / 180), (lat - lat0) * M_PER_DEG_SPHERE];
 
 function ground(lon1: number, lat1: number, lon2: number, lat2: number) {
   const [x, y] = metres(lon2, lat2, lon1, lat1);
@@ -334,7 +334,7 @@ interface Cand { c: number; /** m along the chain from its a end */ along: numbe
 
 /** Every chain of a kind followed (its `fam` 0 or more) within `r` ground m of the point, at its nearest point. */
 function candidates(lon: number, lat: number, r: number, fam: readonly number[]): Cand[] {
-  const dLat = r / M_PER_DEG, dLon = dLat / Math.cos(lat * Math.PI / 180);
+  const dLat = r / M_PER_DEG_SPHERE, dLon = dLat / Math.cos(lat * Math.PI / 180);
   const seen = new Set<number>();
   for (let x = Math.floor((lon - dLon) / CELL) - 1; x <= Math.floor((lon + dLon) / CELL) + 1; x++)
     for (let y = Math.floor((lat - dLat) / CELL) - 1; y <= Math.floor((lat + dLat) / CELL) + 1; y++)

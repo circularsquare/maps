@@ -2,6 +2,7 @@
 // with its height over the ground, its stops along it, and where other lines' track crosses it.
 
 import type { TrackApi } from "../wasm/track/sim";
+import { EARTH_R } from "../game/frame";
 import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 
 /** grid cell for finding crossings, m */
@@ -18,7 +19,7 @@ const SLICE_MS = 6;
 
 /** how often along the line the water masks are read, m */
 export const WATER_STEP_M = 20;
-const EARTH_R = 6371008.8, RAD = Math.PI / 180;
+const RAD = Math.PI / 180;
 
 /** a zone's water depth as its pack has it: metres under the water's surface on a coarse grid in the pack's frame,
  * row 0 south, 0 where not known (land, or water no source measured), 255 for 255 m or more */

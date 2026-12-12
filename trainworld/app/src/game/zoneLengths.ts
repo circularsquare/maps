@@ -3,6 +3,7 @@
 
 import { signal } from "@preact/signals";
 import { CITIES, type City, type CityId } from "./cities";
+import { greatCircleM } from "./frame";
 import { demandAskTurn, demandView, eachCorridor, rowsOf, zoneTripLengths, type Corridors } from "./demand";
 import type { FarTrips, TripLengths } from "./tripLengths";
 import { shownDay } from "./ui";
@@ -50,10 +51,7 @@ const placeCity = (place: number) => {
 };
 
 /** Straight-line km between two [lon, lat] points. */
-function km([lon1, lat1]: [number, number], [lon2, lat2]: [number, number]): number {
-  const r = Math.PI / 180, a = Math.sin(((lat2 - lat1) * r) / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(((lon2 - lon1) * r) / 2) ** 2;
-  return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(a)));
-}
+const km = ([lon1, lat1]: [number, number], [lon2, lat2]: [number, number]): number => greatCircleM(lon1, lat1, lon2, lat2) / 1000;
 
 /** The trips between `place` and every other place, as the city view's To other places counts
  * them, each at the distance between the two places' centres; null while the place's rows are

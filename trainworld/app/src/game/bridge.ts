@@ -6,6 +6,7 @@
 import { clock, lineSeconds } from "./clock";
 import { complexes } from "./complexView";
 import { demandView } from "./demand";
+import { metresBetween } from "./frame";
 import { kindIn, lineCountry } from "./holidays";
 import { moneyState } from "./money";
 import { PERIOD_CODE, PERIODS, rowHoursText, rowsOf } from "./periods";
@@ -418,7 +419,6 @@ function listStations(opts: ListStationsOpts = {}): { total: number; stations: B
 
   const search = opts.search?.trim().toLowerCase() || "";
   const near = opts.near;
-  const nearCos = near ? Math.cos((near[1] * Math.PI) / 180) : 1;
 
   const out: BridgeStation[] = [];
   for (const { s, isBus } of source) {
@@ -451,7 +451,7 @@ function listStations(opts: ListStationsOpts = {}): { total: number; stations: B
       boardingsPerDay: sd ? Math.round(sd.boardings) : null,
     };
     if (near) {
-      row.distanceM = Math.round(Math.hypot((s.lng - near[0]) * nearCos, s.lat - near[1]) * 111320);
+      row.distanceM = Math.round(metresBetween(s.lng, s.lat, near[0], near[1]));
     }
     out.push(row);
   }

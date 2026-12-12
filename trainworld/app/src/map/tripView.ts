@@ -25,7 +25,7 @@ import { periodAt } from "../game/periods";
 import type { PurposeFilter, PurposeKey } from "../game/purposes";
 import { askMarketTrip, askTrip, averageTrips, workedOut, busiestPeriod, countsTrain, mergeMarketPeriods, marketKinds, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
 import { purposeFilter, selection, shownDay } from "../game/ui";
-import { metresBetween } from "../game/walks";
+import { metresBetween } from "../game/frame";
 import { stationNames, stopsById, world } from "../game/world";
 import { placeAt, zoneAt } from "../game/zones";
 import { heldLegs } from "./cellLegs";

@@ -5,6 +5,7 @@
 // thinned to centre lines and traced as arcs between the places where rivers meet or end. Each arc's crossings with the
 // hops' tracks say which hops cross it, where. Pure: no DOM, no fetch.
 
+import { EARTH_R } from "../game/frame";
 import type { DiagramGraph } from "./graph";
 import { simplifyLine } from "./graph";
 import { hyp } from "./fmath";
@@ -44,7 +45,7 @@ const FAR_M = 1000, FAR_CELLS = 1_500_000, FAR_PAD = 100_000;
 /** land the far grid only guesses (no known cell under it) narrower than this across is sea, metres (T-3362: a mask's
  * coast cell at the known area's edge ran on as a straight strip of land across the open sea) */
 const GUESS_LAND_M = 40_000;
-const EARTH_R = 6371008.8, RAD = Math.PI / 180;
+const RAD = Math.PI / 180;
 /** T-2550 (`dropIslands`): an island with no station under ISLE_SHARE of the land within ISLE_M of its middle is left
  * out; a station on water takes the land found nearest, in steps of ISLE_STEP out to ISLE_FIND, metres */
 const ISLE_SHARE = 0.1, ISLE_M = 50000, ISLE_STEP = 200, ISLE_FIND = 2000;

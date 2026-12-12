@@ -5,7 +5,8 @@
 
 import { effect } from "@preact/signals";
 import { t } from "../../i18n";
-import { busPlaces, groundM, type BusPlace, type BusPlaces } from "../../game/busLinks";
+import { busPlaces, type BusPlace, type BusPlaces } from "../../game/busLinks";
+import { metresBetween } from "../../game/frame";
 import type { LineInput } from "../../game/types";
 import { count, length } from "../../game/format";
 import { selection } from "../../game/ui";
@@ -29,7 +30,7 @@ const WALKS_SHOWN = 8;
 function refind(p: BusPlaces, id: number, at: [number, number]) {
   let best: BusPlace["stops"][number] | null = null, d = REFIND_M;
   for (const pl of p.places) for (const s of pl.stops) {
-    const m = groundM([s.lng, s.lat], at);
+    const m = metresBetween(s.lng, s.lat, at[0], at[1]);
     if (m < d || (m === d && s.id === id)) (d = m), (best = s);
   }
   return best;

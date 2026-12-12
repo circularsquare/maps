@@ -6,6 +6,7 @@
 // colour, the panel's switches.
 
 import { stopsQueued, world } from "../game/world";
+import { rgb } from "../game/palette";
 import { editsSentCount, type Show } from "../game/pending";
 import type { EditOp } from "../workers/protocol";
 import { gameStamp, queryClock } from "../workers/clockClient";
@@ -88,11 +89,8 @@ export function lineGuess(op: EditOp): Show | null {
     }
     // (a bus or ferry line has no strokes)
     case "removeLine": return bus(op.line) ? null : { lines: new Map([[op.line, null]]) };
-    case "lineLook": {
-      if (op.colour === undefined) return null;
-      const n = parseInt(op.colour.slice(1), 16);
-      return { colours: new Map([[op.line, [(n >> 16) & 255, (n >> 8) & 255, n & 255]]]) };
-    }
+    case "lineLook":
+      return op.colour === undefined ? null : { colours: new Map([[op.line, rgb(op.colour)]]) };
     case "lineFast": return fields(op.line, { fast: op.fast });
     case "lineOneWay": return fields(op.line, { oneWay: op.oneWay });
     case "lineExact": return fields(op.line, { exact: op.on });

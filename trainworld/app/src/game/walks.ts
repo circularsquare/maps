@@ -9,7 +9,7 @@
 
 import { signal } from "@preact/signals";
 import { cityById, type CityId } from "./cities";
-import { EARTH_R, makeFrame } from "./frame";
+import { makeFrame, metresBetween } from "./frame";
 import type { StationInput } from "./types";
 import { zoneAt } from "./zones";
 import { dataUrl } from "./dataBase";
@@ -149,12 +149,6 @@ function eff(f: Field, x: number, y: number, straight: number): number | null {
 }
 
 // ---------------------------------------------------------------- what the interface asks
-
-/** Ground metres, flat approximation (equirectangular at the mid latitude). */
-export function metresBetween(lng0: number, lat0: number, lng1: number, lat1: number): number {
-  const R = Math.PI / 180, dy = (lat1 - lat0) * R, dx = (lng1 - lng0) * R * Math.cos((lat0 + lat1) * R / 2);
-  return EARTH_R * Math.hypot(dx, dy);
-}
 
 /** Walking minutes for a walk of `metres` along the routed path. */
 export const walkMinutes = (metres: number) => metres * WALK_DETOUR / (WALK_KMH / 3.6) / 60;

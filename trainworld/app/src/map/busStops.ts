@@ -14,6 +14,7 @@ import { edit, stationNames, world } from "../game/world";
 import type { ClockBus } from "../workers/protocol";
 import { toMerc01 } from "./geo";
 import { BUS_XFER_M } from "../game/busLinks";
+import { metresBetween } from "../game/frame";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
 import { sizeAt } from "./stopMarkers";
@@ -48,8 +49,7 @@ interface Item {
   way?: { x: number; y: number; heading: number };
 }
 
-const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) =>
-  Math.hypot((a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180), (a.lat - b.lat) * 111_320);
+const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => metresBetween(a.lng, a.lat, b.lng, b.lat);
 
 /** A point of a route, in the network's plane and in longitude and latitude. */
 interface RoutePoint { x: number; y: number; lng: number; lat: number }

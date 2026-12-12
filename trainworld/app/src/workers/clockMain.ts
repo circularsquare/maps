@@ -44,10 +44,6 @@ export let game = 0;
 
 // ---------------------------------------------------------------- state for the main thread
 
-export function hex(c: number) {
-  return "#" + c.toString(16).padStart(6, "0");
-}
-
 /** T-4291: a map that notes, for each reader it hands out, the keys set or deleted since that reader last emptied its
  * record (`all`: cleared since) */
 class NotedMap<K, V> extends Map<K, V> {

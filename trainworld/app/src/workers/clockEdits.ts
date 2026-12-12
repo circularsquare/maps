@@ -8,6 +8,7 @@ import { letterOf } from "../game/lineLetter";
 import { cloneName, cloneSymbol } from "../game/cloneNames";
 import { capTransfer, faresOf, FERRY_FARE_KEYS, kindFares, MEDIUM, tidyHsr, tidyTransfer } from "../game/fareCurve";
 import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
+import { hexInt } from "../game/palette";
 import { type Clip, type SaveHeader } from "./saveFile";
 import { MAX_TRACKS, type CrossoverFinalize, type EditOp, type PaidFor, type PiInput, type RouteAsk, type RouteEnd, type RouteTrackPick, type StationAt } from "./protocol";
 
@@ -36,9 +37,6 @@ export function freeEnds(at: Extract<StationAt, { kind: "free" }>): Float64Array
 }
 export function pisArr(p: PiInput[]): Float64Array {
   return new Float64Array(p.flatMap((v) => [v.x, v.y, v.radius ?? 0, v.level]));
-}
-function colourInt(c: string) {
-  return parseInt(c.slice(1), 16);
 }
 
 /** T-1899: the share of a line's route km on high-speed track, 0 with no route. */
@@ -324,7 +322,7 @@ function applyInner(op: EditOp): Applied {
       const id = a.new_line_id();
       const { dwellS, turnaroundS } = NEW_LINE.bus;
       const [h, m, l] = headwaysFor("bus", cs.newLineHeadway)!;
-      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_bus_line(id, Float64Array.from(op.route), h, m, l, dwellS, turnaroundS, colourInt(op.colour), op.name || nextBusName(a))), id, "bus"));
+      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_bus_line(id, Float64Array.from(op.route), h, m, l, dwellS, turnaroundS, hexInt(op.colour), op.name || nextBusName(a))), id, "bus"));
     }
     case "busRoute":
       return { r: a.set_bus_route(op.line, Float64Array.from(op.route)) };
@@ -346,7 +344,7 @@ function applyInner(op: EditOp): Applied {
       // T-3892: a long crossing starts at the long ferry's headways (its route's km, as the tool's quote has them)
       const route = Float64Array.from(op.route), km = a.ferry_quote(0xffffffff, ports, route, 0)[0] / 1000;
       const [h, m, l] = headwaysFor("ferry", cs.newLineHeadway, 3, km)!;
-      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_ferry_line(id, ports, route, h, m, l, dwellS, turnaroundS, colourInt(op.colour), op.name || nextBusName(a, "Ferry "))), id, "ferry", km)); // i18n-ignore: a line's saved name
+      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_ferry_line(id, ports, route, h, m, l, dwellS, turnaroundS, hexInt(op.colour), op.name || nextBusName(a, "Ferry "))), id, "ferry", km)); // i18n-ignore: a line's saved name
     }
     case "ferryRoute": {
       const ports = addPorts(a, op.ports);
@@ -360,7 +358,7 @@ function applyInner(op: EditOp): Applied {
       // T-2926: a line on tram track starts with the tram's dwell and turnaround and 2 cars
       const tram = a.stops_tram(new Uint32Array(op.stops)); // T-3889: any tram stop
       const [tramDwell, tramTurn] = tram ? TrackApi.kind_defaults(3) : [dwellS, turnaroundS];
-      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, tramDwell, tramTurn, tram ? TRAM_NEW_CARS : cs.newLineCars, colourInt(op.colour), op.name || a.next_line_name()));
+      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, tramDwell, tramTurn, tram ? TRAM_NEW_CARS : cs.newLineCars, hexInt(op.colour), op.name || a.next_line_name()));
       if (r !== 0) return { r, line: id };
       // T-1899: a line started on high-speed track (a track's New line) runs high-speed trains
       let charge = a.last_charge(), trainCharge = a.last_train_charge();
@@ -565,7 +563,7 @@ function applyInner(op: EditOp): Applied {
         const info = a.lines_info();
         for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) if (info[i] === op.line) colour = info[i + 1];
       }
-      const name = op.name ?? a.line_name(op.line), col = op.colour === undefined ? colour : colourInt(op.colour);
+      const name = op.name ?? a.line_name(op.line), col = op.colour === undefined ? colour : hexInt(op.colour);
       return { r: op.letter === undefined ? a.set_line_look(op.line, name, col) : a.set_line_badge(op.line, name, col, op.letter.trim()) };
     }
     case "removeLine":
@@ -598,7 +596,7 @@ function applyInner(op: EditOp): Applied {
     case "groupName":
       return { r: a.set_line_group_name(op.group, op.name) };
     case "groupLook":
-      return { r: a.set_line_group_look(op.group, op.symbol.trim(), op.colour === null ? -1 : colourInt(op.colour)) };
+      return { r: a.set_line_group_look(op.group, op.symbol.trim(), op.colour === null ? -1 : hexInt(op.colour)) };
     case "fares":
       cs.fares = capTransfer({ ...(op.nodes ? faresOf({ nodes: op.nodes }, cs.fares) : faresOf({ base: op.base, perKm: op.perKm }, cs.fares)), scales: cs.fares.scales, baseline: FARE_BASELINE, basis: "usd", income: FARE_E, ...kindFares(cs.fares), ...(cs.fares.transfer !== undefined ? { transfer: cs.fares.transfer } : {}), ...(cs.fares.ref ? { ref: cs.fares.ref } : {}), ...(cs.fares.lines ? { lines: cs.fares.lines } : {}), ...zonesOf(cs.fares), ...cityFares(cs.fares) });
       return { r: 0 };

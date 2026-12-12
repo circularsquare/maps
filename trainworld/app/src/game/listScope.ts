@@ -10,7 +10,7 @@ import { stationZone } from "./zonePlace";
 export { stationZone };
 import { busStopsById, stopsById, world } from "./world";
 import type { LineInput, StationInput } from "./types";
-import { metresBetween } from "./walks";
+import { metresBetween } from "./frame";
 
 export type ListScope = "here" | "world";
 

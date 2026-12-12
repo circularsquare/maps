@@ -12,7 +12,7 @@ import { complexOf } from "./complexView";
 import type { FareArea } from "./fareCurve";
 import { areaOfCode, MAX_ZONES, START_KM_PER_ZONE, startPrices, tidyPrices, zoneCode, zoneOfCode } from "./fareZones";
 import { unitMetres } from "./format";
-import { groundM } from "../map/geo";
+import { greatCircleM } from "./frame";
 import { live } from "../map/live";
 import { moneyState } from "./money";
 import type { StationId, StationInput } from "./types";
@@ -217,7 +217,7 @@ export function ringPlan(centre: number, widthM = ringWidthShown() * unitMetres(
   const at = middle(home), zones: RingPlan["zones"] = [];
   let top = 0;
   for (const g of groups) {
-    const [lng, lat] = middle(g), zone = Math.floor(groundM(at[0], at[1], lng, lat) / widthM) + 1;
+    const [lng, lat] = middle(g), zone = Math.floor(greatCircleM(at[0], at[1], lng, lat) / widthM) + 1;
     if (zone > MAX_ZONES) continue;
     zones.push({ group: g, zone });
     top = Math.max(top, zone);

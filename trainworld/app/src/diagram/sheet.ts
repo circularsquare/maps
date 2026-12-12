@@ -14,6 +14,7 @@
 // coarser levels; the finest last, with the holds on cells near folding frozen so the sheet settles. Pure: no DOM, no
 // fetch.
 
+import { EARTH_R, M_PER_DEG } from "../game/frame";
 import type { DiagramGraph } from "./graph";
 import { maskPixel, type GroundSea, type WaterMask } from "./waterReal";
 
@@ -240,9 +241,9 @@ export const sheetPadM = (diagM: number) => Math.max(8000, 0.08 * diagM);
 /** the stations' box [w, s, e, n] (degrees) widened to the sheet's box, and a quarter more for the frame's scale: the
  * box whose zones' water masks the sheet reads, so no ground it reads is a guess where a zone has a mask (T-2591) */
 export function sheetZoneBox([w, s, e, n]: [number, number, number, number]): [number, number, number, number] {
-  const M = 111320, c = Math.cos((Math.min(80, Math.max(Math.abs(s), Math.abs(n))) * Math.PI) / 180);
-  const pad = 1.25 * sheetPadM(Math.hypot((e - w) * M * Math.cos((((s + n) / 2) * Math.PI) / 180), (n - s) * M));
-  return [w - pad / (M * c), s - pad / M, e + pad / (M * c), n + pad / M];
+  const c = Math.cos((Math.min(80, Math.max(Math.abs(s), Math.abs(n))) * Math.PI) / 180);
+  const pad = 1.25 * sheetPadM(Math.hypot((e - w) * M_PER_DEG * Math.cos((((s + n) / 2) * Math.PI) / 180), (n - s) * M_PER_DEG));
+  return [w - pad / (M_PER_DEG * c), s - pad / M_PER_DEG, e + pad / (M_PER_DEG * c), n + pad / M_PER_DEG];
 }
 
 /** the land mass at a real place, its number plus 1; 0 on water or off the raster */
@@ -271,7 +272,7 @@ export function sheetFinest(s: Sheet): { gw: number; gh: number; qx: Float64Arra
   return { gw: W, gh: H, qx: X, qy: Y };
 }
 
-const RAD = Math.PI / 180, EARTH_R = 6371008.8;
+const RAD = Math.PI / 180;
 /** the quadtree's roots are 2^K0 finest cells a side */
 const K0 = 7;
 

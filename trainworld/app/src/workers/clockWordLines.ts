@@ -2,6 +2,7 @@
 // before the network that holds it.
 
 import type { TrackApi } from "../wasm/track/sim";
+import { rgb } from "../game/palette";
 import type { Applied } from "./clockEdits";
 import type { EditOp, EditWord } from "./protocol";
 import { lineEdges, type Posted } from "./clockWord";
@@ -25,7 +26,7 @@ const colourOfLine = (api: TrackApi, line: number): number | undefined => {
 /** A copy drawn on its source's edges in its source's colour, and a new colour on the line, before the network. */
 export function lineWord(api: TrackApi, op: EditOp, answer: Applied, _posted: Posted): Partial<EditWord> | undefined {
   if (answer.r !== 0) return undefined;
-  if (op.op === "lineLook" && op.colour !== undefined) return { colours: [{ line: op.line, rgb: rgbOf(parseInt(op.colour.slice(1), 16)) }] };
+  if (op.op === "lineLook" && op.colour !== undefined) return { colours: [{ line: op.line, rgb: rgb(op.colour) }] };
   if (op.op === "copyLine" && answer.line !== undefined) {
     const id = answer.line, c = colourOfLine(api, id);
     if (api.is_bus(id) || api.is_ferry(id)) return undefined;

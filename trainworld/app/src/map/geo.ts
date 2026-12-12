@@ -17,7 +17,7 @@
 // into each set's local units), and is rebuilt when `anchor().version` changes (the signal
 // `anchorVersion`, map/anchorVersion.ts). Disc sizes use k at the disc (`kAtY`, `kAtLat`).
 
-import { EARTH_R } from "../game/frame";
+import { greatCircleM } from "../game/frame";
 
 export const EARTH_C = 40075016.686;
 /** CSS px a local unit spans at `zoom` (512 px tiles). */
@@ -67,17 +67,10 @@ export const ANCHOR_GRID_DEG = 1;
 /** Where the anchor should go for a view centred at (lng, lat) at `zoom`, or null to stay at `a`. */
 export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor): [number, number] | null {
   if (zoom < ANCHOR_ZOOM || !Number.isFinite(lng) || !Number.isFinite(lat)) return null;
-  if (groundM(lng, lat, a.lng, a.lat) <= ANCHOR_REACH_M) return null;
+  if (greatCircleM(lng, lat, a.lng, a.lat) <= ANCHOR_REACH_M) return null;
   const g = ANCHOR_GRID_DEG;
   const to: [number, number] = [Math.max(-180, Math.min(180, Math.round(lng / g) * g)), Math.max(-80, Math.min(80, Math.round(lat / g) * g))];
   return to[0] === a.lng && to[1] === a.lat ? null : to;
-}
-
-/** Great-circle distance, metres. */
-export function groundM(lng1: number, lat1: number, lng2: number, lat2: number): number {
-  const p1 = lat1 * RAD, p2 = lat2 * RAD;
-  const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(((lng2 - lng1) * RAD) / 2) ** 2;
-  return 2 * EARTH_R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 /** lng/lat -> local units */

@@ -4,6 +4,7 @@
 // theme and are swapped; the lines' colours are the same in both themes and stay.
 
 import { useEffect, useState } from "preact/hooks";
+import { rgb } from "../game/palette";
 import { SHADES } from "../game/shadeTable";
 import type { Shade } from "../game/ui";
 import { canvasReadsTrue } from "../map/canvasRead";
@@ -11,7 +12,6 @@ import { canvasReadsTrue } from "../map/canvasRead";
 type RGB = [number, number, number];
 interface Pal { land: RGB; casing: RGB; track: RGB }
 
-const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB;
 const setOf = (s: Shade): Pal => ({ land: rgb(SHADES[s].land), casing: rgb(SHADES[s].casing), track: rgb(SHADES[s].thumbTrack) });
 
 /** Where `p` sits on the line from `a` to `b`, 0 to 1 (a little over is allowed), or -1 when it is off the line. */

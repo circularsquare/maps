@@ -66,10 +66,3 @@ export function toneFor(country: string | null | undefined, hairs: number, us: n
   if (!p) return { skin: -1, tint: Math.floor(uh * hairs), wavy: 1 };
   return { skin: drawFrom(p.skin, us), tint: drawFrom(p.hair, uh), wavy: p.wavy ?? 1 };
 }
-
-const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
-/** `a` mixed towards `b` by `t`, as #rrggbb. */
-export function mix(a: string, b: string, t: number): string {
-  const x = hex(a), y = hex(b);
-  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
-}

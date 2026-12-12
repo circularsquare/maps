@@ -40,7 +40,7 @@ import { newFerryLine, nextFreeColour } from "../game/lineActions";
 import { moneyState } from "../game/money";
 import { ask, loopTap, renameLinePrompt, selection, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
-import { metresBetween } from "../game/walks";
+import { metresBetween } from "../game/frame";
 import { FERRY_KEY, keyIsTheirs } from "../game/keys";
 import { modeShown } from "../game/modes";
 import { FerryWater, KIND_PORT, KIND_WAYPOINT, type LinePoint, type LineRoute, type PortSnap } from "../ferry/ferryWater";

@@ -4,6 +4,7 @@
 // stub drawn there. Stations outside are no stations to the graph, so nothing passed or beside outside is drawn. The
 // graph is then built from these runs and their track alone, exactly as a network of only them would be. Pure: no DOM.
 
+import { M_PER_DEG } from "../game/frame";
 import { runWindowsOf } from "../map/lineRows";
 import type { RunRows } from "../map/runRows";
 
@@ -184,7 +185,7 @@ export function busRuns<S extends BusStop>(b: { routeLL: number[]; stops: S[] },
   }
   /** the way the route goes from stop i, walking `step` (+2 or -2) up to stop `to` or about PROBE metres */
   const goes = (i: number, step: number, to: number): [number, number] | null => {
-    const r = b.routeLL, x0 = b.stops[i].lng, y0 = b.stops[i].lat, c = Math.cos((y0 * Math.PI) / 180), lim = (PROBE / 111_320) ** 2;
+    const r = b.routeLL, x0 = b.stops[i].lng, y0 = b.stops[i].lat, c = Math.cos((y0 * Math.PI) / 180), lim = (PROBE / M_PER_DEG) ** 2;
     let q = at[i];
     for (let k = at[i] + step; step > 0 ? k <= at[to] : k >= at[to]; k += step) {
       q = k;

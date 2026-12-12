@@ -298,6 +298,22 @@ export function rgb(hex: string): [number, number, number] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 }
 
+/** A `#rrggbb` colour as a 24-bit integer. */
+export function hexInt(hex: string): number {
+  return parseInt(hex.slice(1), 16);
+}
+
+/** A 24-bit colour integer as `#rrggbb`. */
+export function hexOf(c: number): string {
+  return "#" + c.toString(16).padStart(6, "0");
+}
+
+/** `a` mixed linearly towards `b` by `t` in sRGB, as `#rrggbb`. */
+export function mixHex(a: string, b: string, t: number): string {
+  const x = rgb(a), y = rgb(b);
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
+
 /** The over-full red: a platform at capacity, a mark on bad track (map/renderer.ts, gradeMarks.ts). */
 export const BAD_RED = "#d23c3c";
 /** T-2761: the flat crossing mark where a line runs on one of the two tracks only (map/gradeMarks.ts). */

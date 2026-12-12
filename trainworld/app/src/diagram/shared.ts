@@ -2,6 +2,7 @@
 // into what `paint` and `paintNames` draw. Layout units are rescaled so a pitch is exactly 256; CSS px quantities are
 // sixteenths of a px. No water, borders or city names: the format has none.
 
+import { rgb } from "../game/palette";
 import type { Drawing } from "./draw";
 import { compressGzip } from "../workers/gzip";
 import { levelAt, type LevelNames, type NamePlan } from "./names";
@@ -28,7 +29,6 @@ const hex6 = (c: string): string => {
   if (/^#[0-9a-f]{3}$/.test(s)) return "#" + [...s.slice(1)].map((x) => x + x).join("");
   return "#808080";
 };
-const rgbOf = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 
 /** per line its #rrggbb; past MAX_COLOURS distinct, the rarest take the nearest kept colour */
 function colours(raw: string[]): string[] {
@@ -40,10 +40,10 @@ function colours(raw: string[]): string[] {
     if (set.has(c)) return c;
     let best = near.get(c);
     if (!best) {
-      const [r, g, b] = rgbOf(c);
+      const [r, g, b] = rgb(c);
       let bd = Infinity;
       for (const k of kept) {
-        const [kr, kg, kb] = rgbOf(k), dd = (r - kr) ** 2 + (g - kg) ** 2 + (b - kb) ** 2;
+        const [kr, kg, kb] = rgb(k), dd = (r - kr) ** 2 + (g - kg) ** 2 + (b - kb) ** 2;
         if (dd < bd) (bd = dd), (best = k);
       }
       near.set(c, best!);

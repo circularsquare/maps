@@ -12,7 +12,7 @@ import { stationZone } from "./listScope";
 import { lineKind } from "./newHeadway";
 import { display } from "./ui";
 import { linesById, stopsById, world } from "./world";
-import { metresBetween } from "./walks";
+import { metresBetween } from "./frame";
 import { zonesLoaded } from "./zones";
 import { MODE_BY_ID } from "./modes";
 import { t } from "../i18n";

@@ -1,5 +1,6 @@
 // The automatic line colour pick, as functions of plain data (no world, so a Node check can bundle them).
 
+import { metresBetween } from "./frame";
 import { colourDistanceFrom, LINE_PALETTE, rgb } from "./palette";
 
 /** T-1894: the palette's first colours (red, blue, green, orange, purple, yellow) are the plain
@@ -62,13 +63,12 @@ export function besideColours(self: PlacedLine, lines: readonly PlacedLine[], ed
   const mine = new Set(self.stops);
   const pts = self.stops.map(at).filter((p): p is [number, number] => !!p);
   if (pts.length) {
-    const kx = 111_320 * Math.cos((pts[0][1] * Math.PI) / 180);
     for (const l of lines) {
       if (l.id === self.id || near.has(l.id)) continue;
       if (l.stops.some((s) => mine.has(s))) { near.add(l.id); continue; }
       for (const s of l.stops) {
         const p = at(s);
-        if (p && pts.some((q) => Math.hypot((p[0] - q[0]) * kx, (p[1] - q[1]) * 111_320) <= BESIDE_M)) { near.add(l.id); break; }
+        if (p && pts.some((q) => metresBetween(p[0], p[1], q[0], q[1]) <= BESIDE_M)) { near.add(l.id); break; }
       }
     }
   }

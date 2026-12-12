@@ -7,7 +7,7 @@ import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { stationChoice, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
-import { metresBetween } from "../game/walks";
+import { metresBetween } from "../game/frame";
 import { portReachM } from "../ferry/route";
 import type { PortSnap } from "../ferry/ferryWater";
 import { newStationName } from "./stationNames";

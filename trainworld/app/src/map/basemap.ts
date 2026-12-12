@@ -16,6 +16,8 @@
 
 import * as maplibregl from "maplibre-gl";
 import { signal } from "@preact/signals";
+import { M_PER_DEG } from "../game/frame";
+import { mixHex, rgb } from "../game/palette";
 import { SHADES, type ShadeColours } from "../game/shades";
 import { display, SAT_INK_FLIP, shade, type Shade } from "../game/ui";
 import { language, type Lang } from "../i18n";
@@ -32,17 +34,11 @@ const local = (path: string) => new URL(path, document.baseURI).href;
 const FONT = ["Zen Maru Gothic Regular", "Noto Sans Regular"];
 const RTL_PLUGIN = "rtl/mapbox-gl-rtl-text.min.js";
 
-function mix(a: string, b: string, t: number) {
-  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const A = p(a), B = p(b);
-  return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
-}
-
 type Paint = Record<string, Record<string, unknown>>;
 
 /** The basemap's label colour in a theme, a little stronger than the palette's label grey, which the halo used to
  * lift off water and shade; the network diagram's city names share it (T-2492). */
-export const placeNameInk = (s: Shade) => (s === "dark" ? mix(SHADES.dark.label, "#ffffff", 0.3) : mix(SHADES.light.label, "#000000", 0.35));
+export const placeNameInk = (s: Shade) => (s === "dark" ? mixHex(SHADES.dark.label, "#ffffff", 0.3) : mixHex(SHADES.light.label, "#000000", 0.35));
 
 /** The three road weights (T-676), line width in pixels by zoom, the same in both themes. Roads
  * are one colour with no casing, so only these tell a motorway from a lane. */
@@ -152,30 +148,30 @@ const PLACE_PADDING = 28;
  * keeps Positron's own paint there. */
 function paintFor(c: ShadeColours, dark: boolean): Paint {
   const { land, basemapMix: warm } = c;
-  const air = mix(land, warm, dark ? 0.1 : 0.08);
+  const air = mixHex(land, warm, dark ? 0.1 : 0.08);
   const p: Paint = {
     background: { "background-color": land },
     park: { "fill-color": c.park },
     landcover_wood: { "fill-color": c.park },
     water: { "fill-color": c.water },
     waterway: { "line-color": c.water },
-    landuse_residential: { "fill-color": mix(land, warm, 0.03) },
-    building: { "fill-color": mix(land, warm, 0.04), "fill-outline-color": mix(land, warm, 0.08) },
+    landuse_residential: { "fill-color": mixHex(land, warm, 0.03) },
+    building: { "fill-color": mixHex(land, warm, 0.04), "fill-outline-color": mixHex(land, warm, 0.08) },
     road_area_pier: { "fill-color": land },
     road_pier: { "line-color": land },
     "aeroway-taxiway": { "line-color": air },
     "aeroway-runway": { "line-color": air },
     "aeroway-area": { "fill-color": air },
-    landcover_ice_shelf: { "fill-color": mix(land, dark ? warm : "#ffffff", dark ? 0.08 : 0.55) },
+    landcover_ice_shelf: { "fill-color": mixHex(land, dark ? warm : "#ffffff", dark ? 0.08 : 0.55) },
   };
   p.landcover_glacier = p.landcover_ice_shelf;
   // T-1270: the hillshade, and the water drawn again over it so the sea floor's relief stays hidden
   p[HILLSHADE] = dark
-    ? { "hillshade-shadow-color": "#000000", "hillshade-accent-color": "#000000", "hillshade-highlight-color": mix(land, "#ffffff", 0.12), "hillshade-exaggeration": 0.45 }
+    ? { "hillshade-shadow-color": "#000000", "hillshade-accent-color": "#000000", "hillshade-highlight-color": mixHex(land, "#ffffff", 0.12), "hillshade-exaggeration": 0.45 }
     : { "hillshade-shadow-color": "#5e4c33", "hillshade-accent-color": "#5e4c33", "hillshade-highlight-color": "#ffffff", "hillshade-exaggeration": 0.35 };
   p[WATER_OVER_SHADE] = { "fill-color": c.water };
   for (const [id, weight] of Object.entries(ROADS)) p[id] = { "line-color": c.road, "line-opacity": id === "tunnel_motorway_inner" ? 0.5 : 1, "line-width": ROAD_WEIGHT[weight] };
-  for (const id of ["boundary_2", "boundary_3", "boundary_disputed"]) p[id] = { "line-color": mix(land, warm, 0.25) };
+  for (const id of ["boundary_2", "boundary_3", "boundary_disputed"]) p[id] = { "line-color": mixHex(land, warm, 0.25) };
   return p;
 }
 
@@ -191,7 +187,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
  * (T-1266). */
 const atContrast = (v: unknown, how: Fade, land: string, contrast: number) =>
   how === "fade" ? (typeof v === "number" ? v * contrast : v)
-  : how === "mute" && contrast < 1 && typeof v === "string" && HEX.test(v) ? mix(v, land, 1 - contrast) : v;
+  : how === "mute" && contrast < 1 && typeof v === "string" && HEX.test(v) ? mixHex(v, land, 1 - contrast) : v;
 /** Basemap symbol layers (not ours), whose visibility the "map labels" setting controls. */
 let basemapSymbols: string[] = [];
 /** T-2586: each symbol layer's guarded Positron text-field, before the player's language is preferred. */
@@ -306,7 +302,7 @@ let demMap: maplibregl.Map | null = null;
 const viewLoadsGrids = () => {
   if (!demMap) return false;
   const b = demMap.getBounds();
-  return (b.getEast() - b.getWest()) * 111_320 * Math.cos((b.getCenter().lat * Math.PI) / 180) < GRID_VIEW_M;
+  return (b.getEast() - b.getWest()) * M_PER_DEG * Math.cos((b.getCenter().lat * Math.PI) / 180) < GRID_VIEW_M;
 };
 function addDemProtocol() {
   if (demProtocolAdded) return;
@@ -619,7 +615,7 @@ const ONEWAY_LAYER = "bus_roads_oneway";
 /** A chevron pointing right, the direction `symbol-placement: line` treats as forward along the road. */
 function onewayArrow(colour: string): { width: number; height: number; data: Uint8ClampedArray } {
   const s = 32;
-  if (!canvasReadsTrue()) return { width: s, height: s, data: chevronPixels(s, [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16))) };
+  if (!canvasReadsTrue()) return { width: s, height: s, data: chevronPixels(s, rgb(colour)) };
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = s;
   const g = canvas.getContext("2d", { willReadFrequently: true })!;

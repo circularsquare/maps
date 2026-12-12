@@ -7,7 +7,8 @@
 import type { Map as MlMap } from "maplibre-gl";
 import { fitSparse } from "./gl";
 import type { Overlay } from "./overlay";
-import { mix, SKIN, toneFor } from "./faceTones";
+import { SKIN, toneFor } from "./faceTones";
+import { mixHex } from "../game/palette";
 import { countryAt } from "../game/holidays";
 import { plainBoxHalfPx } from "./stationGeometry";
 
@@ -131,7 +132,7 @@ function faceColours(l: Look): { fill: string; edge: string; ink: string } {
   const s = SKIN[l.skin];
   if (!s) return LOOK[l.mood];
   const m = MOOD_TINT[l.mood];
-  return m ? { fill: mix(s.fill, m.to, m.t), edge: mix(s.edge, m.to, m.t * 0.6), ink: s.ink } : s;
+  return m ? { fill: mixHex(s.fill, m.to, m.t), edge: mixHex(s.edge, m.to, m.t * 0.6), ink: s.ink } : s;
 }
 
 const HATS = {

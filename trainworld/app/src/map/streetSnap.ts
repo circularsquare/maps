@@ -15,6 +15,7 @@ import type { PiInput, RouteAsk } from "../workers/protocol";
 import type { FromRouter, ToRouter } from "../workers/realRoute.worker";
 import type { Level } from "../game/types";
 import { getWorldFrame } from "../game/cities";
+import { metresBetween } from "../game/frame";
 import type { Overlay } from "./overlay";
 import { strokesFromPreview } from "./trackStrokes";
 import { toLocal, unitPerPxAt } from "./geo";
@@ -202,11 +203,11 @@ export class StreetSnap {
 
   private endOf(r: StreetRoute) {
     const l = r.line, n = l.length;
-    const [ex, ey] = [l[n - 2], l[n - 1]], k = Math.cos((ey * Math.PI) / 180);
+    const [ex, ey] = [l[n - 2], l[n - 1]];
     let back: [number, number] = [l[0], l[1]];
     for (let i = n - 4; i >= 0; i -= 2) {
       back = [l[i], l[i + 1]];
-      if (Math.hypot((l[i] - ex) * k, l[i + 1] - ey) * 111320 >= COME_M) break;
+      if (metresBetween(l[i], l[i + 1], ex, ey) >= COME_M) break;
     }
     this.ended = { at: r.last, back };
   }

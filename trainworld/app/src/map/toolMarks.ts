@@ -4,7 +4,7 @@ import { render } from "preact";
 import { t as tr } from "../i18n";
 import { Icon } from "./icons";
 import { distance } from "../game/format";
-import { metresBetween } from "../game/walks";
+import { metresBetween } from "../game/frame";
 import { buildLevel, besideOn, buswayTrack, singleTrack, stationKind, tool, tramTrack } from "../game/ui";
 import { clickWorld } from "./clickMap";
 import { endNode } from "./trackDraw";

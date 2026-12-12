@@ -10,6 +10,7 @@ import { signal } from "@preact/signals";
 import { CITIES, CLOSED_BORDERS, REGISTRY, cityById, isCity, widenBox, zoneBox, zoneCountry, ZONE_REACH_M } from "./cities";
 import { borderRatios } from "./borderTable";
 import { dataUrl } from "./dataBase";
+import { EARTH_R } from "./frame";
 import { invariants } from "./invariants";
 import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
 import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
@@ -60,7 +61,6 @@ const DEFAULT_OPEN_AREA = new Set(LONGHAUL.open_area);
 const DEFAULT_OPEN_AREA_BORDER = LONGHAUL.open_area_border;
 const DEFAULT_BORDER_FLOORS = LONGHAUL.border_floors as Record<string, number>;
 
-const EARTH_R = 6371008.8;
 export const ROAD_DETOUR = 1.25;
 export const CAR_KMH = 85;
 /** the drive's fixed minutes, on top of the road at `CAR_KMH` */

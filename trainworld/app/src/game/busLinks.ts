@@ -6,6 +6,7 @@
 // draws between stops that connect but are not on one spot.
 
 import { DEMAND_MERGE_M } from "./complexes";
+import { M_PER_DEG, metresBetween } from "./frame";
 import type { ClockBus } from "../workers/protocol";
 import type { LineInput, StationInput, WorldView } from "./types";
 import { checkPatches, sameBuilt, worldDiff } from "./worldDiff";
@@ -16,11 +17,6 @@ export const BUS_XFER_M = DEMAND_MERGE_M;
 type LL = readonly [number, number];
 type Stop = ClockBus["stops"][number];
 
-/** Ground metres between two longitude, latitude points (flat, for short distances). */
-export function groundM(a: LL, b: LL): number {
-  return Math.hypot((a[0] - b[0]) * 111_320 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 111_320);
-}
-
 /** Where demand puts a stop: a train station's own place, else the stop's. */
 export const stopPlace = (s: Stop): LL => s.at ?? [s.lng, s.lat];
 
@@ -29,7 +25,7 @@ export const stopPlace = (s: Stop): LL => s.at ?? [s.lng, s.lat];
  * from the plain stop to the station: the plain stop's line, then lng, lat, lng, lat, flat. Two plain
  * stops are joined by a connector instead (`busPlaces`, T-3890). */
 export function busStopLinks(lines: readonly { line: number; stops: readonly Stop[] }[]): number[] {
-  const cell = BUS_XFER_M / 111_320;
+  const cell = BUS_XFER_M / M_PER_DEG;
   const grid = new Map<string, { line: number; s: Stop }[]>();
   const key = (p: LL) => `${Math.floor(p[0] * Math.cos((p[1] * Math.PI) / 180) / cell)},${Math.floor(p[1] / cell)}`;
   for (const l of lines) for (const s of l.stops) {
@@ -44,7 +40,7 @@ export function busStopLinks(lines: readonly { line: number; stops: readonly Sto
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       for (const o of grid.get(`${cx + dx},${cy + dy}`) ?? []) {
         if (o.line === l.line || (s.station >= 0) === (o.s.station >= 0)) continue;
-        const q = stopPlace(o.s), d = groundM(p, q);
+        const q = stopPlace(o.s), d = metresBetween(p[0], p[1], q[0], q[1]);
         if (d > BUS_XFER_M || d < 1) continue;
         // the plain stop's line to the other's place, once a pair
         const [from, to] = s.station >= 0 ? [o.s, s] : [s, o.s];
@@ -105,13 +101,12 @@ export interface BusPlaces {
 const placesMemo = new WeakMap<WorldView, BusPlaces>();
 
 // rows of `BUS_WALK_M` of latitude, each cut into columns as wide on the ground at its middle
-const CELL = BUS_WALK_M / 111_320;
+const CELL = BUS_WALK_M / M_PER_DEG;
 const rowOf = (lat: number) => Math.floor(lat / CELL);
 const colOf = (lng: number, row: number) => Math.floor((lng * Math.cos(((row + 0.5) * CELL * Math.PI) / 180)) / CELL);
 /** a cell's key: columns stay within 2^19 of 0 at this size */
 const cellKey = (r: number, c: number) => r * 0x100000 + c;
-/** within a walk, whichever end `groundM` takes its scale from */
-const walkApart = (a: LL, b: LL) => Math.min(groundM(a, b), groundM(b, a)) <= BUS_WALK_M;
+const walkApart = (a: LL, b: LL) => metresBetween(a[0], a[1], b[0], b[1]) <= BUS_WALK_M;
 
 const stationCellsOf = new WeakMap<readonly StationInput[], Map<number, number[]>>();
 /** the stations' indices by cell, per stations list */
@@ -231,7 +226,7 @@ function buildPlaces(w: WorldView, every = false): { out: BusPlaces; reach: Map<
       const c = colOf(n.p[0], r + dr);
       for (let dc = -1; dc <= 1; dc++) for (const j of grid.get(cellKey(r + dr, c + dc)) ?? []) {
         if (j <= i) continue;
-        const d = groundM(n.p, nodes[j].p);
+        const d = metresBetween(n.p[0], n.p[1], nodes[j].p[0], nodes[j].p[1]);
         if (d <= BUS_WALK_M) pairs.push([i, j, d]);
       }
     }
@@ -291,7 +286,7 @@ function buildPlaces(w: WorldView, every = false): { out: BusPlaces; reach: Map<
     for (let a = 0; a < plain.length; a++) for (let b = a + 1; b < plain.length; b++) {
       const x = nodes[plain[a]], y = nodes[plain[b]];
       if (sameLine(x, y)) continue;
-      const d = groundM([x.stop!.lng, x.stop!.lat], [y.stop!.lng, y.stop!.lat]);
+      const d = metresBetween(x.stop!.lng, x.stop!.lat, y.stop!.lng, y.stop!.lat);
       if (d <= BUS_XFER_M) joins.push([d, plain[a], plain[b]]);
     }
     joins.sort((p, q) => p[0] - q[0]);
@@ -326,7 +321,7 @@ export function brtJoins(w: WorldView, groups: Iterable<readonly string[]>): [St
     const m = ids.map((id) => byId.get(id)).filter((s) => s !== undefined);
     if (m.length < 2 || !m.some((s) => s.brt)) continue;
     const joins: [number, number, number][] = [];
-    for (let a = 0; a < m.length; a++) for (let b = a + 1; b < m.length; b++) if (!apart.has(m[a].id < m[b].id ? `${m[a].id}|${m[b].id}` : `${m[b].id}|${m[a].id}`)) joins.push([groundM([m[a].lng, m[a].lat], [m[b].lng, m[b].lat]), a, b]);
+    for (let a = 0; a < m.length; a++) for (let b = a + 1; b < m.length; b++) if (!apart.has(m[a].id < m[b].id ? `${m[a].id}|${m[b].id}` : `${m[b].id}|${m[a].id}`)) joins.push([metresBetween(m[a].lng, m[a].lat, m[b].lng, m[b].lat), a, b]);
     joins.sort((p, q) => p[0] - q[0]);
     const up = m.map((_, i) => i);
     const top = (i: number): number => (up[i] === i ? i : (up[i] = top(up[i])));
@@ -378,7 +373,7 @@ const CROSS_PASS_M = 10;
 
 /** The ground metres from a point to a route (lng, lat pairs flat). */
 function toRoute(p: LL, ll: readonly number[]): number {
-  const kx = 111_320 * Math.cos((p[1] * Math.PI) / 180), ky = 111_320;
+  const kx = M_PER_DEG * Math.cos((p[1] * Math.PI) / 180), ky = M_PER_DEG;
   let best = Infinity;
   for (let i = 0; i + 3 < ll.length; i += 2) {
     const ax = (ll[i] - p[0]) * kx, ay = (ll[i + 1] - p[1]) * ky, dx = (ll[i + 2] - ll[i]) * kx, dy = (ll[i + 3] - ll[i + 1]) * ky, l2 = dx * dx + dy * dy;
@@ -400,7 +395,7 @@ export function routeMeets(stops: readonly { kind: number; lng: number; lat: num
     if (s.kind !== 1) continue;
     let best: { id: string; lng: number; lat: number } | null = null, d = STATION_REACH_M;
     for (const x of stations) {
-      const m = groundM([s.lng, s.lat], [x.lng, x.lat]);
+      const m = metresBetween(s.lng, s.lat, x.lng, x.lat);
       if (m <= d) (d = m), (best = x);
     }
     if (best) st.add(best.id), links.push(s.lng, s.lat, best.lng, best.lat);
@@ -411,7 +406,7 @@ export function routeMeets(stops: readonly { kind: number; lng: number; lat: num
       if (s.kind === 3 && toRoute([s.lng, s.lat], l.routeLL) <= CROSS_PASS_M) meets = true;
       if (s.kind === 1) continue;
       for (const o of l.stops) {
-        const q = stopPlace(o), m = groundM([s.lng, s.lat], q);
+        const q = stopPlace(o), m = metresBetween(s.lng, s.lat, q[0], q[1]);
         if (m > BUS_XFER_M) continue;
         meets = true;
         if (m >= 1) links.push(s.lng, s.lat, q[0], q[1]);

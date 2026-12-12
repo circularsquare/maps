@@ -5,6 +5,7 @@
 
 import { computed, effect, signal } from "@preact/signals";
 import { bigDistance, distance, levelLabel } from "./format";
+import { metresBetween } from "./frame";
 import { describeIssues } from "./issues";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import { setOneWays, setTrackWays } from "./oneWay";
@@ -293,9 +294,7 @@ const DETOUR_M = 2000;
 /** Straight distance between two nodes, m (flat over a few km is close enough for the detour test). */
 function nodeDist(w: NonNullable<ReturnType<typeof world.peek>>, a: number, b: number): number {
   const p = w.nodes.get(a), q = w.nodes.get(b);
-  if (!p || !q) return Infinity;
-  const k = Math.cos(((p.lat + q.lat) / 2) * Math.PI / 180);
-  return Math.hypot(q.lat - p.lat, (q.lng - p.lng) * k) * 111_320;
+  return p && q ? metresBetween(p.lng, p.lat, q.lng, q.lat) : Infinity;
 }
 
 /** A place a way along track has got to: `key` names it, `node` is where it is. */

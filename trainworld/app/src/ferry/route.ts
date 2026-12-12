@@ -5,6 +5,7 @@
 // allows, and each point given the speed its room and bend allow. Pure: tiles come through a loader, so the
 // worker (`workers/ferryWater.worker.ts`) and the Node check share it.
 
+import { EARTH_R } from "../game/frame";
 import { WATER_ZOOM, type WaterTile } from "./waterTiles";
 
 export type LonLat = [number, number];
@@ -101,7 +102,6 @@ export type Refusal = "no-water-path" | "far-from-water" | "on-water" | "too-lon
 
 // ------------------------------------------------------------------ frames and tiles
 
-const R_EARTH = 6371008.8;
 const D2R = Math.PI / 180;
 
 /** A plane round a point, metres east and north. Good for a leg or a line (tens of km). */
@@ -111,16 +111,16 @@ export class Frame {
     this.kx = Math.cos(lat0 * D2R);
   }
   x(lon: number) {
-    return R_EARTH * (lon - this.lon0) * D2R * this.kx;
+    return EARTH_R * (lon - this.lon0) * D2R * this.kx;
   }
   y(lat: number) {
-    return R_EARTH * (lat - this.lat0) * D2R;
+    return EARTH_R * (lat - this.lat0) * D2R;
   }
   lon(x: number) {
-    return this.lon0 + x / (R_EARTH * this.kx) / D2R;
+    return this.lon0 + x / (EARTH_R * this.kx) / D2R;
   }
   lat(y: number) {
-    return this.lat0 + y / R_EARTH / D2R;
+    return this.lat0 + y / EARTH_R / D2R;
   }
 }
 
@@ -857,7 +857,7 @@ function pointOpenInTile(tile: WaterTile, p: LonLat, z: number, clearM: number):
   const u = mercU(p[0]) * nt, v = mercV(p[1]) * nt;
   const px = (u - Math.floor(u)) * ext, py = (v - Math.floor(v)) * ext;
   if (!inWater(tile, px, py)) return false;
-  const unitsPerM = (ext * nt) / (2 * Math.PI * R_EARTH * Math.max(0.05, Math.cos(p[1] * D2R)));
+  const unitsPerM = (ext * nt) / (2 * Math.PI * EARTH_R * Math.max(0.05, Math.cos(p[1] * D2R)));
   const c2 = (clearM * unitsPerM) ** 2;
   for (const poly of tile.polys) {
     for (const r of poly) {
@@ -923,7 +923,7 @@ async function straightLeg(load: TileLoad, a: LonLat, b: LonLat, stats: LegStats
       const px0 = (sx0 + a0 * (sx1 - sx0) - sp.tx) * ext, py0 = (sy0 + a0 * (sy1 - sy0) - sp.ty) * ext;
       const px1 = (sx0 + a1 * (sx1 - sx0) - sp.tx) * ext, py1 = (sy0 + a1 * (sy1 - sy0) - sp.ty) * ext;
       const midLat = unMercLat(v0 + ((a0 + a1) / 2) * (v1 - v0));
-      const unitsPerM = (ext * snt) / (2 * Math.PI * R_EARTH * Math.max(0.05, Math.cos(midLat * D2R)));
+      const unitsPerM = (ext * snt) / (2 * Math.PI * EARTH_R * Math.max(0.05, Math.cos(midLat * D2R)));
       if (!tileSegClear(tile, px0, py0, px1, py1, HALF_M * unitsPerM, requireOpen ? CLEAR_M * unitsPerM : 0)) return false;
     }
     return true;
@@ -948,7 +948,7 @@ async function straightLeg(load: TileLoad, a: LonLat, b: LonLat, stats: LegStats
         const px0 = (sx0 + sp.t0 * (sx1 - sx0) - sp.tx) * ext, py0 = (sy0 + sp.t0 * (sy1 - sy0) - sp.ty) * ext;
         const px1 = (sx0 + sp.t1 * (sx1 - sx0) - sp.tx) * ext, py1 = (sy0 + sp.t1 * (sy1 - sy0) - sp.ty) * ext;
         const midLat = unMercLat(caV + ((sp.t0 + sp.t1) / 2) * (cbV - caV));
-        const unitsPerM = (ext * snt) / (2 * Math.PI * R_EARTH * Math.max(0.05, Math.cos(midLat * D2R)));
+        const unitsPerM = (ext * snt) / (2 * Math.PI * EARTH_R * Math.max(0.05, Math.cos(midLat * D2R)));
         if (!tileSegClear(tile, px0, py0, px1, py1, HALF_M * unitsPerM, 0)) return false;
       }
       return true;

@@ -3,6 +3,7 @@
 import type { TrackApi } from "../wasm/track/sim";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { OuterGroup } from "../game/types";
+import { hexOf } from "../game/palette";
 import type { ComplexInputs } from "../game/complexBuilder";
 import { runRowsOf, type RunRows } from "../map/runRows";
 import type { Taken } from "./regions";
@@ -292,7 +293,7 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
   const t3 = (k: number) => [li[i + k], li[i + k + 1], li[i + k + 2]] as [number, number, number];
   return {
     upkeep,
-    id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hex(li[i + 1]), ok, running, broken, issue, tph: t3(5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
+    id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hexOf(li[i + 1]), ok, running, broken, issue, tph: t3(5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
     lengthM: li[i + 9], roundTrip: t3(10), trains: t3(13), auto: autoOf(auto), delay: t3(16), dwell: li[i + 19], turnaround: li[i + 20],
     stops: heavy.stops, path: heavy.path,
     ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
@@ -328,8 +329,6 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
     ...(busRow ? { bus: busRow } : {}),
   };
 }
-
-export const hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
 
 /** `TrackApi.line_auto`: a headway in seconds per level, or null for a line with counts by hand */
 export function autoOf(v: ArrayLike<number>): [number, number, number] | null {
@@ -613,8 +612,8 @@ export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {
     group: a.line_group(id),
     groupName: a.line_group_name(id),
     groupSymbol: a.line_group_symbol(id),
-    groupColour: ((c) => (c < 0 ? "" : hex(c)))(a.line_group_colour(id)),
-    outer: [...a.line_group_outer(id)].map((group, k) => ({ group, name: a.line_group_outer_name(id, k), symbol: a.line_group_outer_symbol(id, k), colour: ((c) => (c < 0 ? "" : hex(c)))(a.line_group_outer_colour(id, k)) })),
+    groupColour: ((c) => (c < 0 ? "" : hexOf(c)))(a.line_group_colour(id)),
+    outer: [...a.line_group_outer(id)].map((group, k) => ({ group, name: a.line_group_outer_name(id, k), symbol: a.line_group_outer_symbol(id, k), colour: ((c) => (c < 0 ? "" : hexOf(c)))(a.line_group_outer_colour(id, k)) })),
     backStops: [...a.line_back_stops(id)],
     runRows: runRowsOf(a.line_run_rows(id)),
     fromStart: [0, 1, 2].map((lev) => [...a.stop_times(id, 0, lev)]),

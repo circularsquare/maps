@@ -2,13 +2,12 @@
 
 import { t as tr, tNumber } from "../i18n";
 import { type MapMouseEvent } from "maplibre-gl";
-import { EARTH_R } from "../game/frame";
+import { EARTH_R, M_PER_DEG, metresBetween } from "../game/frame";
 import { packToLngLat } from "../game/coords";
 import { describeIssues, roomMarks } from "../game/issues";
 import { count, length, unitMetres, unitShort } from "../game/format";
 import { getWorldFrame } from "../game/cities";
 import { askLegs, heldLegs, type CellLegs } from "./cellLegs";
-import { metresBetween } from "../game/walks";
 import { stationChoice, stationKind, stationOnTram, stationTemplate, tool } from "../game/ui";
 import { modeShown } from "../game/modes";
 import { buswaysOf } from "./buswayLines";
@@ -82,7 +81,6 @@ export const BRT_REACH_M = 50;
  * latitude), at least `BUS_ROUTE_MIN_M` and at most `BUS_ROUTE_MAX_M`; a pointer within `ON_ROAD_M` of another road
  * nearer than the route takes that road */
 const BUS_ROUTE_PX = 80, BUS_ROUTE_MIN_M = 50, BUS_ROUTE_MAX_M = 400, ON_ROAD_M = 8;
-const M_PER_DEG = 111_320;
 
 /** Ground metres a screen pixel spans at `lat` (512 px tiles). */
 export function metresPerPx(tk: Tools, lat: number): number {

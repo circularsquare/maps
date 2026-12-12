@@ -4,6 +4,7 @@ import { TrackApi } from "../wasm/track/sim";
 import { toLocal } from "../map/geo";
 import { CITIES, cityWithin, isCity, NEW_GAME_FRAME, WORLD_ID } from "../game/cities";
 import { frameKindName, frameKindNumber } from "../game/frame";
+import { hexOf } from "../game/palette";
 import { loanFromSave, loanToSave } from "../game/loan";
 import { shapesFrom } from "../game/lineShape";
 import { SHADES } from "../game/shadeTable";
@@ -19,7 +20,7 @@ import { savedLineRecords } from "./clockEdits";
 import { goneLineFares, loadFares, startFares, tidyStationFares } from "./clockFares";
 import { settleOwedNow } from "./clockFollowUp";
 import { openNetwork } from "./clockGround";
-import { drawnEdge, drawnLine, game, hex, mainState, restart } from "./clockMain";
+import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, loadRegions, mergeLedger, regions, rounded, savedLineDays, savedRegions, settle, todayState, unsettleAfter } from "./clockMoney";
 import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { city, copyOf, cs, dayPinned, dayShift, frameSpec, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
@@ -204,7 +205,7 @@ async function drawSummary(): Promise<SlotSummary> {
       if (li[i + 2] !== 1) continue;
       const id = li[i];
       const d = drawnLine(a, id);
-      routes.push({ colour: hex(li[i + 1]), xy: d });
+      routes.push({ colour: hexOf(li[i + 1]), xy: d });
     }
     type Box = [number, number, number, number];
     const boxOf = (pts: Iterable<[number, number]>): Box => {

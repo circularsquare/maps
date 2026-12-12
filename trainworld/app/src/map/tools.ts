@@ -28,7 +28,7 @@ import { lngLatToPack } from "../game/coords";
 import { buildMode } from "../game/buildMode";
 import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
-import { metresBetween } from "../game/walks";
+import { metresBetween } from "../game/frame";
 import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
