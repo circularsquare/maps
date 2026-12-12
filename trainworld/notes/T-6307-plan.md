@@ -161,6 +161,13 @@ Whether the 20% cap also lowers shares already in the game above it (England's m
 Washington 22.5%, Toronto 24.7%). Recommend: cap the national table only (it holds Britain, so England's metros go
 to 20%), and leave the US and Toronto local figures alone, since lowering them would add commuters there.
 
+## Orchestrator's calls (12-12, after the plan)
+
+All three of the planner's corrections are taken: Eurostat rule B (0.6 x usually + 0.2 x sometimes, as france.py,
+germany.py and turkey.py already do); Britain from ONS 2022-23, capped at 0.20; the US keeps its county figures from
+ACS. The 0.20 cap applies to the national table only: local figures already in the game (US metros, Washington,
+Toronto) stay as they are, since capping them would add commuters there, against her "limit the size of the change".
+
 VERDICT: simplest. One table by country, one reader for the build and every re-solve, one step at the start of each
 join that is a no-op once a pack is at its share; it rides the re-solves Europe gets anyway and adds nothing for a
 player to learn.
