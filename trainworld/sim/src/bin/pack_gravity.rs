@@ -16,7 +16,8 @@
 //!
 //! `--keep-zones` (T-1091): a finished pack's own zones (its blocks and merged cells as they are,
 //! so its routes still fit) and, unless given, its own curve and border factor, re-solved alone
-//! with today's flat near end: how a pack that joins nothing takes a rule change of the balance.
+//! with its own flat near end unless overridden.
+//! A listed country's build passes all three curve arguments.
 //!
 //! IN may be a finished pack (T-162: re-solving with regions); its old gravity is replaced.
 //! Zones are split by the cells' `region` array when the pack has one, and the decay between
@@ -89,9 +90,7 @@ fn main() {
     let [inp, out] = <[String; 2]>::try_from(pos).expect("usage: pack_gravity IN.json OUT.json [--zone-m M] [--decay-km K] [--decay-pow A] [--decay-flat-km D] [--tol T]");
     let (header, bin) = pack::load_raw(&inp).unwrap_or_else(|e| panic!("{e}"));
     let city = pack::parse(&header, &bin).unwrap_or_else(|e| panic!("{e}"));
-    // T-5548: its decay_km has a joint solve's far end in it, which this solve would keep as the base
     let hv: serde_json::Value = serde_json::from_str(&header).unwrap();
-    assert!(hv["gravity"]["decay_km_base"].is_null() || given.iter().any(|g| g == "--decay-km"), "{inp}: its decay_km holds a far end (gravity.decay_km_base); give --decay-km");
     let t0 = now_ms();
     let mut z = if keep_zones {
         assert!(coarse.is_none(), "--keep-zones keeps the pack's blocks: no --coarse");
@@ -106,6 +105,7 @@ fn main() {
         if !has("--border-factor") {
             p.border_factor = pg.border_factor;
         }
+        flat.get_or_insert(pg.flat_km);
         p.zone_m = pg.zone_m;
         kernel::zones_from_pack(&city, pg)
     } else {

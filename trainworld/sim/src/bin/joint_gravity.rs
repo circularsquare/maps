@@ -6,7 +6,6 @@
 //!       [--admin1 F]  (F in place of borders.json's admin-1 default, for fitting it)
 //!       [--taper-km L]  (near-line domestic commute taper decay length in km, 0 disables; US off)
 //!       [--no-seamless]  (borders.json's `seamless` pairs take the ordinary factor, for comparing)
-//!       [--far-km L]  (every solved pack's far-end length in place of borders.json's `commute_far_km`, 0 none)
 //!       [--fixed c,d [--init F] [--hold-report F [--new a,b]]]
 //!
 //! `--packs` (T-463) names the packs to solve (a group: Japan's, the Northeast's, ...), and
@@ -34,7 +33,7 @@
 //!   world frame (a conformal conic, true to 0.4% within 5 degrees of latitude of New York), the home
 //!   pack's curve, cut at `--cut-km`, and a border factor per region pair (`pipeline/borders.json`):
 //!   a hand-listed pair of the two regions' packs (`pipeline/border_pairs.json`, T-2984), else the factor of the pack holding both regions, else a `seamless` pair's (a line through one
-//!   continuous city, T-1192), else the country's admin-1 default, and a national factor across a
+//!   continuous city, T-1192), else the country's line factor, and a national factor across a
 //!   national border.
 //!
 //! Writes each pack's gravity (new balancing factors, `zone_home` and `zone_work`: the trips each
@@ -45,9 +44,8 @@
 //! `LONG_SHARE` of every zone's workers (`--long-share`) commute to jobs `LONG_KM` away outside the
 //! balance, listed with the cross-pack commutes, their own pack's included.
 //!
-//! T-1091: every solved pack's curve is held flat inside `kernel::flat_near_km` of it (none on the
-//! US curve nor in Japan, T-5548; `--flat-km D` for trials, 0 none), written to its gravity block; a fixed pack keeps its
-//! own. So rerunning a join applies the rule to the packs it solves.
+//! A listed country's solved packs take its commute reach with power one and no flat near end.
+//! Other solved packs take `kernel::flat_near_km` or the trial `--flat-km`. Fixed packs keep their curves.
 //!
 //! The balance (T-297) runs per group of packs joined by any pair within the cut, each to `--tol`
 //! on every column (rows exact), with Anderson mixing; `--check` re-measures both after the solve,
@@ -57,7 +55,7 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use trainworld_sim::demand::{border_slice, clock::now_ms, cross, far_end, kernel, pack};
+use trainworld_sim::demand::{border_slice, clock::now_ms, cross, kernel, pack};
 use trainworld_sim::track::frame::Frame;
 
 /// T-1000 (docs/zones.md 4): the share of every zone's workers who commute to jobs between
@@ -83,9 +81,6 @@ struct Pk {
     pk: kernel::PairKey,
     border: f32,
     curve: kernel::Curve,
-    /// T-5548: the pack's own curve length, before `far_km` (none: the curve's own)
-    base_km: f32,
-    far_km: Option<f32>,
     zone_m: f32,
     /// global region id per pack region
     regions: Vec<usize>,
@@ -95,7 +90,10 @@ struct Pk {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    solve(std::env::args().skip(1).collect());
+}
+
+fn solve(args: Vec<String>) {
     let get = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
     let has = |k: &str| args.iter().any(|a| a == k);
     let root = get("--root").unwrap_or(concat!(env!("CARGO_MANIFEST_DIR"), "/..").to_string());
@@ -136,16 +134,18 @@ fn main() {
         let city = pack::parse(&header, &bin).unwrap_or_else(|e| panic!("{id}: {e}"));
         let pg = city.gravity.clone().unwrap_or_else(|| panic!("{id} has no gravity"));
         let z = kernel::zones_from_pack(&city, &pg);
-        // T-1091: a solved pack takes today's flat near end for its curve (`--flat-km` for
-        // trials); a fixed one keeps its own, which its factors were solved with
         let hv: Value = serde_json::from_str(&header).unwrap();
         // packs built before headers carried a country (tor, lon, par, sao) take the registry's (T-590)
         let country = hv["country"].as_str().or(c["country"].as_str()).unwrap_or("US").to_uppercase();
-        // T-5548: a solved pack's curve takes its country's far end; a fixed one keeps the length it was solved at
-        let far_km = if fixed { None } else { far_end::far_km_of(&borders, get("--far-km").as_deref(), &country) };
-        let (base_km, km) = if fixed { (pg.decay_km, pg.decay_km) } else { far_end::pack_decay_km(&hv["gravity"], far_km) };
-        let flat_km = if fixed { pg.flat_km } else { get("--flat-km").map_or_else(|| kernel::flat_near_km(base_km, pg.decay_pow, &country), |v| v.parse().unwrap()) };
-        let curve = kernel::Curve { km, flat_km, ..pg.curve() };
+        let curve = if fixed {
+            pg.curve()
+        } else if let Some(km) = cross::commute_reach(&borders, &country) {
+            eprintln!("{id} ({country}): commute reach {km} km, power 1, no flat near end");
+            kernel::Curve { pow: 1.0, km, flat_km: 0.0 }
+        } else {
+            let flat_km = get("--flat-km").map_or_else(|| kernel::flat_near_km(pg.decay_km, pg.decay_pow, &country), |v| v.parse().unwrap());
+            kernel::Curve { flat_km, ..pg.curve() }
+        };
         let (ftab, dtab) = kernel::decay_tables(&z, curve);
         let ids: Vec<String> = hv["regions"]["ids"].as_array().map(|a| a.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect()).unwrap_or_else(|| vec!["".into()]);
         // a tier 0 pack's one region ("00") is its own, not every other tier 0 pack's
@@ -161,7 +161,7 @@ fn main() {
             })
             .collect();
         let n = z.n;
-        packs.push(Pk { id, country, header, bin, pk: kernel::PairKey::of(&z), border: pg.border_factor, curve, base_km, far_km, zone_m: pg.zone_m, city, z, ftab, dtab, regions, off, fixed });
+        packs.push(Pk { id, country, header, bin, pk: kernel::PairKey::of(&z), border: pg.border_factor, curve, zone_m: pg.zone_m, city, z, ftab, dtab, regions, off, fixed });
         off += n;
     }
     let nz = off;
@@ -263,13 +263,7 @@ fn main() {
             } else if let Some(&f) = seamless.get(&(a, b)) {
                 f
             } else if ca == cb {
-                // `--admin1 F` overrides the country's default, for fitting it; a country without one
-                // takes `pack_line_default` (T-584, T-1163: 0.5), not 1
-                get("--admin1")
-                    .map(|v| v.parse().unwrap())
-                    .or(borders["admin1_default"][ca.as_str()].as_f64())
-                    .or(borders["pack_line_default"].as_f64())
-                    .unwrap_or(1.0) as f32
+                get("--admin1").map_or_else(|| cross::line_factor(&borders, ca), |v| v.parse().unwrap()) as f32
             } else {
                 cross::border(&borders, ca, cb) as f32
             };
@@ -905,6 +899,7 @@ fn main() {
     let mut report = json!({
         "packs": packs.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
         "solved": solved,
+        "curves": packs.iter().map(|p| (p.id.clone(), json!([p.curve.pow, p.curve.km, p.curve.flat_km]))).collect::<serde_json::Map<_, _>>(),
         "by_pack": by_pack,
         "commuters": tj, "within": total_within, "cross": total_cross,
         "border_pairs": table, "taper_km": taper_km, "iterations": iters, "max_error": err, "cut_km": cut_km,
@@ -933,6 +928,7 @@ fn main() {
         let mut pg = p.city.gravity.clone().unwrap();
         pg.flat_km = p.curve.flat_km;
         pg.decay_km = p.curve.km;
+        pg.decay_pow = p.curve.pow;
         let r = p.off..p.off + p.z.n;
         pg.row = row[r.clone()].to_vec();
         pg.col = col[r.clone()].to_vec();
@@ -971,15 +967,8 @@ fn main() {
             joint_meta["slice_out"] = json!(s_out);
             joint_meta["slice_in"] = json!(s_in);
         }
-        if let Some(f) = p.far_km {
-            joint_meta["far_km"] = json!(f);
-        }
         pg.joint = Some(joint_meta);
         let (h2, b2) = pack::with_gravity(&p.header, &p.bin, &pg).unwrap_or_else(|e| panic!("{}: {e}", p.id));
-        let h2 = match p.far_km {
-            Some(_) => far_end::record_base_km(&h2, p.base_km),
-            None => h2,
-        };
         let back = pack::parse(&h2, &b2).unwrap();
         assert_eq!(back.gravity.as_ref().unwrap().home.len(), p.z.n);
         let stem = format!("{root}/data/packs/{}", p.id);
@@ -1360,6 +1349,45 @@ fn least_squares(hist: &VecDeque<(Vec<f64>, Vec<f64>)>, f: &[f64]) -> Option<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listed_commute_reach_sets_pair_and_written_curves() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("joint-reach-{}", std::process::id()));
+        for dir in ["pipeline", "app/src/game", "data/packs"] {
+            fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        let write = |file: &str, data: Value| fs::write(root.join(file), data.to_string()).unwrap();
+        write("pipeline/borders.json", json!({"commute_reach_km": {"FR": 16}, "pack_line_default": 0.5}));
+        write("pipeline/border_pairs.json", json!({"pairs": []}));
+        let mut cities = vec![];
+        for (id, x) in [("a", 0.0), ("b", 6000.0)] {
+            let mut city = pack::City {
+                name: id.into(), h3: vec![1], x: vec![x], y: vec![0.0], pop: vec![100.0], jobs: vec![100.0], region: vec![], gravity: None,
+            };
+            let params = kernel::Params { decay_pow: 1.3, decay_km: 20.0, decay_flat_km: 2.0, ..Default::default() };
+            let (z, g, _) = kernel::city_gravity(&city, &params);
+            city.gravity = Some(kernel::to_pack_gravity(&z, &g, &params));
+            let (header, bin) = pack::write(&city);
+            let mut h: Value = serde_json::from_str(&header).unwrap();
+            h["regions"] = json!({"ids": ["00"]});
+            cities.push(json!({"id": id, "country": "FR", "origin": h["origin"]}));
+            write(&format!("data/packs/{id}.json"), h);
+            fs::write(root.join(format!("data/packs/{id}.bin")), bin).unwrap();
+        }
+        write("app/src/game/registry.json", json!({"cities": cities}));
+        let dir = root.to_str().unwrap();
+        solve(["--root", dir, "--packs", "a,b", "--threads", "1", "--report", &format!("{dir}/report.json"), "--out", &format!("{dir}/market.json")].map(String::from).into());
+        let report: Value = serde_json::from_slice(&fs::read(root.join("report.json")).unwrap()).unwrap();
+        assert_eq!(report["border_pairs"], json!([["FR-pack a", "FR-pack b", 1.0]]));
+        for id in ["a", "b"] {
+            assert_eq!(report["curves"][id], json!([1.0, 16.0, 0.0]));
+            let (h, b) = pack::load_raw(&format!("{dir}/data/packs/{id}.json")).unwrap();
+            let pg = pack::parse(&h, &b).unwrap().gravity.unwrap();
+            assert_eq!((pg.decay_pow, pg.decay_km, pg.flat_km), (1.0, 16.0, 0.0));
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
 
     /// Two blocks of 40 zones joined weakly, as packs are: Anderson reaches what plain Furness reaches
     /// after thousands of steps, in a small fraction of them.

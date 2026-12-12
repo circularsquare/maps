@@ -142,7 +142,7 @@ Behind feature `demand` (on in the app build).
 - `api.rs`: `DemandApi`, commute worker API
 - `bench.rs`: stage-by-stage kernel timing/heap
 - `busmerge.rs`: merging consecutive close bus stops
-- `cross.rs`: offline everyday outings across zone lines
+- `cross.rs`: offline everyday outings across zone lines, border factors and commute reaches
 - `days.rs`: weekend and superholiday factors, from the purpose rows
 - `everyday.rs`, `everyday/drives.rs`: `EverydayApi`, home-based outings and car drives
 - `half.rs`: scaled 16-bit half-float tables

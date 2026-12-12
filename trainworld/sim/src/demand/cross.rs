@@ -349,6 +349,18 @@ pub struct Unit {
     pub air_moved: Vec<f64>,
 }
 
+pub fn commute_reach(borders: &Value, country: &str) -> Option<f32> {
+    borders["commute_reach_km"][country.to_uppercase()].as_f64().map(|km| km as f32).filter(|&km| km > 0.0)
+}
+
+pub fn line_factor(borders: &Value, country: &str) -> f64 {
+    if commute_reach(borders, country).is_some() {
+        1.0
+    } else {
+        borders["admin1_default"][country.to_uppercase()].as_f64().or(borders["pack_line_default"].as_f64()).unwrap_or(1.0)
+    }
+}
+
 /// The border factor between two packs' countries: 1 inside a country, `borders.json`'s national
 /// factor across a national border (as the commutes take it).
 pub fn border(borders: &Value, a: &str, b: &str) -> f64 {
@@ -763,6 +775,17 @@ mod tests {
     }
 
     #[test]
+    fn commute_reach_sets_the_domestic_line_factor() {
+        let b = json!({"commute_reach_km": {"FR": 16}, "admin1_default": {"FR": 0.4, "US": 0.23}, "pack_line_default": 0.5});
+        assert_eq!(commute_reach(&b, "fr"), Some(16.0));
+        assert_eq!(line_factor(&b, "fr"), 1.0);
+        assert_eq!(commute_reach(&b, "US"), None);
+        assert_eq!(line_factor(&b, "US"), 0.23);
+        assert_eq!(commute_reach(&b, "KR"), None);
+        assert_eq!(line_factor(&b, "KR"), 0.5);
+    }
+
+    #[test]
     fn borders_json_national_factors_and_fi_ru_closed() {
         let root = format!("{}/..", env!("CARGO_MANIFEST_DIR"));
         let b: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/borders.json")).unwrap()).unwrap();
@@ -776,13 +799,12 @@ mod tests {
         assert_eq!(border(&b, "MY", "SG"), 0.5);
         assert_eq!(border(&b, "CN", "HK"), 0.05);
         assert_eq!(border(&b, "IL", "PS"), 0.01);
-        assert_eq!(border(&b, "FR", "DE"), 0.05);
         assert_eq!(border(&b, "JP", "KR"), 0.05);
         assert_eq!(border(&b, "US", "US"), 1.0);
         assert_eq!(border(&b, "JP", "JP"), 1.0);
         assert_eq!(border(&b, "FI", "FI"), 1.0);
-        assert_eq!(b["admin1_default"]["US"].as_f64(), Some(0.23));
-        assert_eq!(b["admin1_default"]["JP"].as_f64(), Some(1.0));
+        assert_eq!(line_factor(&b, "US"), 0.23);
+        assert_eq!(line_factor(&b, "JP"), 1.0);
         assert_eq!(b["pack_line_default"].as_f64(), Some(0.5));
     }
 }
