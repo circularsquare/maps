@@ -1,39 +1,34 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session c28d281a-7c16-49ed-920b-f7e7c1392f7b, name trainworld orchestrator 9, account 1, since 2026-12-12 09:19
-Updated: 2026-12-12 11:30
+Orchestrator: session aa8a4638-36bf-4af2-82b6-36ec4ac00432, name trainworld orchestrator 10, account 1, since 2026-12-12 10:05
+Updated: 2026-12-12 11:37
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
-**Her direction (12-12, DECISIONS.md Track):** the beta's feedback reads "buggy, unexplained, changed my save". Five must goals come before any new track feature, and the beta stays a beta until its exit conditions hold (docs/orchestrator.md Scope): T-6299 old saves load with every line running (legacy turnback fallback, rule D6), T-6300 a line still runs when its automatic crossover fails, T-6301 direction/crossover marks only when needed, T-6295 phone track tools, T-6283 loop keeps clicked order + Sort stops; plus speed within 20% of 0.4.7 (T-6269, T-6282, T-6260, T-6275). Fable's assessment: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md.
+**Her direction (12-12, DECISIONS.md Track):** five must goals before any new track feature; the beta stays a beta until its exit conditions hold (docs/orchestrator.md Scope): T-6299 old saves load with every line running, T-6300 the alert for those lines, T-6301 marks only when needed, T-6295 phone track tools, T-6283 loop keeps clicked order + Sort stops; plus speed within 20% of 0.4.7. Her 12-12 settings: about 3 track tasks at once (TARGET 5 / UPNEXT 3 in tasks.py); Astra builds all code, Opus reviews code and screenshots, Neon reviews text (docs/orchestrator.md "Current settings").
 
-**Running (orchestrator 9's session holds the tw-builders; it stays until they report):**
-- t6267 Opus tw-builder (T-6267 service row functions only; resumed 10:20 with the mid-build call at the top of its plan). Then Neon adversarial review, land.
-- t6278 Opus tw-builder (T-6278 daily fleet one owner). Sim: Code-written review by Neon when it stops.
-- t6282 Astra (T-6282 pinned cycle search): Code written (r-30cc91d9, 11:45); Opus review running -> artifacts/trainworld/claude-reviews/t6282.md (log scratch/orchestrator/review-t6282.log). Then: Opus Code-written review (`claude_audit.py --tree t6282`), then the orchestrator runs the held master/tree day-324 timing pair (pattern t6210/runs.ps1), resume with the numbers.
-- t6276 Astra (T-6276 turnback room past passing-track platforms; moves routes). It stopped before editing: Astra's sandbox refuses the Korea load (T-6272). Orchestrator 9 is running the baseline on the untouched tree -> artifacts/trainworld/scratch/t6276/korea-baseline.log; then `codex_agent.py resume t6276 --note "baseline: <log>; build the plan, full suite + t6276, stop at Code written"`; orchestrator runs the after-load; Opus review; NYC figure diff at landing.
-- plan-t6299 Opus planner (helper in orchestrator 9's session) -> notes/T-6299-plan.md (+ T-6300). Then Fable review (major design), explain to her step by step before building (her rule), then build (Astra sim, Opus UI).
-- bench6269c: T-6269 probe done; its notes landing with --left (log scratch/orchestrator/finish-bench6269c.log). Result: the re-saved gap is the clock's first build: band corridors pass (T-6079) ~2.2 s NYC and line slots pass (T-6077) ~2.0 s, then rows' sRest/sSamples; demand contention ruled out. Next: an Opus planner on that first-build fix.
+**Building (Astra, trees on the board):**
+- t6299 T-6299 legacy turnbacks (plan notes/T-6299-plan.md; her call at its top: retry only in a newer version; D6 says so). Stopped once at rule (a) (borrowed fixture wasn't a no-room case); resumed with a real cause from notes/T-6313-survey.md (branch ~5 m past a platform, or another platform close behind). Then: Opus Code-written review (`claude_audit.py --tree t6299`), resume with findings, the three held community saves' before/after (plan's stop rule (e)), NYC figure diff at landing. Then T-6300 (Astra, ~60 min, plan notes/T-6300-plan.md; Opus visual review + Neon text review).
+- t6279 T-6279 late timed trains keep their next departure (timing.rs). Sim: Opus Code-written review when it stops.
+- t6320 T-6320 edit_bench burst mode (her yes during the freeze; plan + check notes/T-6320-*). Then the orchestrator starts a Sonnet bench builder for the held runs (NYC, Tokyo, Belgrade on master and v0472 dists; plan says how), never from this session.
 
-**Up next, in order:** T-6272 (her 12-12 lift of the freeze; Astra, --trivial, brief scratch/orchestrator/t6272-brief.md, --files trainworld/tools/codex_agent.py#*; Neon reviews the permission rule), T-6279 (Opus, plan + check committed; step 1 also says whether T-6280 runs), T-6281 (Opus, after or beside T-6278; fold its check's three fixes). Board cap 7 counts world data's agents too.
+**Planned, waiting for a slot (her rule: one route-moving track task at a time; T-6299 moves routes):**
+- T-6283 loop order (plan + check notes/T-6283-*, check PASS WITH FIXES for the builder; ack + question a-2026-12-12-84). After T-6299.
+- T-6323 crossover room past a merge (plan + check notes/T-6323-*). After T-6299 (shares stubturn.rs, moves routes).
+- T-6321 panel stop edits rows-first: Opus planner running -> notes/T-6321-plan.md; then Neon check, then Astra (app side, can run beside track work).
 
-**Next after that:** T-6269 fix plan; T-6260 (after T-6269); T-6283..T-6291 feedback bugs (beta ones first: T-6283, T-6284, T-6285); T-6300/T-6301/T-6295 plans; bundle-drawing looks (T-6166, T-6238, T-6176) only after the must goals.
+**Owed by the orchestrator:** one NYC figure diff run covering T-6276 (moves routes), T-6278, T-6267 and T-6266 (pattern artifacts/trainworld/scratch/fdtrack/run5.sh; docs/orchestrator-ref.md "Landing and commits"). The next code tidy goes to Astra as a comparison with Neon's T-6264..T-6268 (her overnight trial). T-6310: code landed; the v0.5 beta entry after her board read of the changelog (recipe notes/T-6310.md; Neon pass done, preview artifacts/trainworld/gemini/changelog-preview-0.5.md; changelog/next.json uncommitted with that pass).
 
-**Waits on her:** ack a-2026-12-12-26 (passing tracks ~21 m longer for turnback room). Her process calls 12-12: handoff cap done (this file); delegate her-facing write-ups to the agent that made them, and batch filing (more than ~3 tasks) to a Sonnet helper (docs/orchestrator.md "Your own context"); report length: she finds 12 lines too short and asked whether a cap exists (CLAUDE.md says 10-30 lines; reports today ran 30-60): answer pending.
+**Waits on her:** a-2026-12-12-76 ack (T-6299/T-6300 design), a-84 (T-6283 loop click question), a-81 (track rules E14/E31 for end stations, T-6315), a-82 (ask the Palmeiras-Barra Funda player for their save, T-6314), ack a-26 (passing tracks longer for turnback room), her light read of the 0.5 changelog on the board.
 
-**After the tooling freeze (12-14):** `handoff.py status` warns when this block passes 60 lines; T-6297 (deploy.py labels beta builds; mxjzd832 relabelled by hand); tasks.py newest_report ignores tw-builder handbacks' Fate (finish refused on an older report, T-6240/T-6088/T-6209); deploy.py --verify's entry-script parse fails on the beta page; T-6259; fps_bench.mjs as the one fps tool.
+**Next after that:** T-6314 once the save comes (cause likely: notes/T-6314.md); T-6315 once E14/E31 are OK'd (notes/T-6315.md); T-6322 (bound the slot search; decide yourself, tell her); T-6324 (load skips lines saved broken: cheap read first); T-6269 fix plan; T-6260; T-6284..T-6291 feedback bugs; T-6316..T-6318 Discord requests; T-6301/T-6295 plans; bundle-drawing looks (T-6166, T-6238, T-6176) only after the must goals.
 
-**Loose ends from orchestrator 9's session (not filed yet; act or file):**
-- T-6276's planner follow-ups (notes/T-6276-plan.md): (1) the proposer offers only crossovers the placer can lay (same turn_run_out; ~40 min, worth unsure); (2) passing tracks already in saves keep 20 m (re-cutting is a save migration); (3) a branch drawn from a station starts 20 m past the platform, the same fault: a design call, put to her once T-6276 lands; (4) T-6195 should use turn_run_out.
-- Beta crossover reports T-6276 may not cover (notes/T-6276-diagnosis.md section 5): manual crossovers don't take (report 1797079261; guess: a line broken at load isn't searched again on the player's edit), and "delay from single track" on double track (likely a knock-on of the missing crossover). Recheck after T-6276 and T-6299 land; file what remains.
-- Track requests she put in for 0.5 (11-29 rule): copy and paste track, tighter tram curves (Vienna, report 1796614894). Check they have tasks; file if not (behind the must goals).
-- Fable's sixth idea, not in her five: a "what changed" card the first time a 0.4 save opens (pictures, how many lines got crossovers or kept legacy turnbacks). Offer it to her with T-6299's design.
-- Her answer 9 (12-12): "people load into the live version. they shuold know that it's available." Read as: live's start menu already shows "Try the v0.5 beta!", nothing built; she didn't confirm. If she meant telling players 0.4 stays during the beta (Fable's suggestion), the wording is hers to send.
-- T-6291 (Madrid save) needs the file from Discord message 1579565548491243651: ask her to grab it (bot-walled downloads are hers).
-- T-6250 single run: beta's city pan 45.5 vs 57.7 fps and street pan 41.7 vs 60.0 on Tokyo; left for the release timing run.
+**After the tooling freeze (12-14):** T-6302 report cap, T-6303 report asks filed on arrival, T-6312 board rebuild speed, T-6297, T-6259; `handoff.py status` warns when this block passes 60 lines; tasks.py newest_report ignores tw-builder handbacks' Fate; deploy.py --verify on the beta page; fps_bench.mjs as the one fps tool.
+
+**Loose ends:** T-6276 planner follow-ups (notes/T-6276-plan.md: proposer offers only layable crossovers; T-6195 should use turn_run_out). Beta crossover reports to recheck after T-6299 lands (notes/T-6276-diagnosis.md section 5). T-6291 Madrid save is in Downloads. T-6250 Tokyo pan fps for the release run.
 
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900). 8800 = 02bfc4648 (behind master; rebuild when something she should test lands).
 
-**Standbys:** A local_a18b561e (started 10:10), B local_6030e730.
+**Standbys:** B local_6030e730 only. Start a new A on the next turn she begins (`next_orchestrator.py trainworld --standby`).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
