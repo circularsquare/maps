@@ -130,6 +130,12 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    (asked her). Plan of record for the cut: notes/no-cut-plan.md (12-12). T-6292 design landed 80571ec92 (plan
    notes/T-6292-plan.md; mockup http://localhost:8800/twfit/ from artifacts/trainworld/scratch/t6292/board, data.js
    written by scratch measure.py: rerun it when t5548nc's no-cut figures land); asks filed on its numbers and gate.
+   **~13:00:** T-6298 landed (plan notes/no-cut-plan.md; detail T-5548-europe-plan.md; 4 plans archived; DECISIONS,
+   LINES, tasks applied on master; T-1193 and T-765 closed, t1193-* jobs dropped). Continuous-city list kept until
+   the last country with a cut switches (my call). t6307 design round started. Egypt gate done; eg-join next.
+   Leftovers it named: T-5548-europe-plan's queue paste still describes whole-unit rebuilds (rewrite for
+   --merged-solve before any paste); 13 queue holds cite "T-5548's values commit" (now per-country switches);
+   T-5865 (--far-km tests) maybe delete.
    T-6294 Italy diagnosis landed c90f1dc35 (left open for her calls, ask filed): 3.15x = 1.27 commuter count x 1.6
    reach x 1.55 real province-line effect; jobs not the cause. T-6298 (consistency pass, Opus) started ~11:10 in tree
    t6298 (rebased). Egypt: ngh, qia, all relaxed (setbuilt.py); t4876-eg-gate then t4876-eg-join queued.
