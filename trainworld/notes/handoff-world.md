@@ -148,6 +148,9 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    **~14:15:** her yes: Italy 1.9x fine (marked on the fit board); longtrip_fit.py --check/--fit added to
    worker_allowlist PIPELINE_READS (committed). t5960f resumed to run check then fit (table to artifacts/trainworld/t5960/).
    T-6307 check PASS WITH FIXES (folded into the plan); build t6307b (Sonnet) started.
+   **t6307b built ~15:00 (tree kept):** tests and gates pass; Opus review running in background (out
+   artifacts/trainworld/review/t6307b-review.md). Land only after the review passes AND no join is running (it changes
+   world_run.solve_staged; t4876-eg-join running now). Must land before Europe's re-solve.
    **t5960f done ~14:40, tree kept, not landed:** --check 1.000 on 23 rows; plan rule gives gamma 2.58 (Madrid -
    Valencia at 302 km sets it: unusable); without it gamma 0.74, window 300-700, open_area_border 0.55. Tables
    copied to artifacts/trainworld/t5960/table.md (and table-plan-rule.md). Ask a-2026-12-12-80. On her yes: the rule
