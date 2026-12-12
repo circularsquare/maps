@@ -77,9 +77,13 @@ Only these hold a task back: the track lane and agent count ("Current settings")
 
 ## Her standing calls
 
+- **Check in on blocking agents every 40 minutes** (her 12-12: "check in every 40 minutes for any agents that are liek blocking / urgent. you shouldnt rush them but it is important to make sure that they aren't getting stalled on a silly reason"): for each running agent that other work or a release waits on, ask about every 40 minutes for a few lines of where it is (SendMessage a builder or helper; read a Codex or Gemini worker's log tail), without telling it to hurry; clear what holds it if it's stuck on something small.
+
 - **Explain a design exactly before it is built** (her 12-11, after the load bars were redesigned as a countdown she hadn't understood: "when u come up with a design please explain it to me as exactly as possible ... so theres no chance for future confusion"): before a design that changes what a player sees starts building, tell her in plain words what the player will see step by step, what is measured and what is guessed, and how it differs from now; a one-line summary is not enough.
 
 - **Lean towards tidying, no rush** (her 12-12: "in general i'd like to lean towards yes to tidying for improvement of codebase. we're not in a rush. we should generally not act as if we are in a rush"): a clean-up that makes the code simpler goes ahead rather than staying parked; don't trade soundness for speed.
+
+- **Rule wording she approves is plain** (her 12-12, on a proposed R50 line: "i dont understand r50 as worded... clarity is important for these"): a rule put to her says what the player does and what the game does, in everyday words (trip, stop, outward, return), with no internal terms (run 0, slot, cycle); explain the rule it changes in a line first.
 
 - **Tell her each ack you file** (her 12-11: "when you file an ack could you please tell me?"): the message that files it says so on a line of its own, starting "Ack filed:", with what it acks in plain words.
 
