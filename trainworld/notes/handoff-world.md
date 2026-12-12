@@ -110,10 +110,13 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    the sweep kept Russia's downloads) dropped from the queue; sweep-osm deleted Russia central, Volga, northwestern
    (4.55 GB); bd-w2 again; at ~01:50 it waited on cores (13 of 14 held by the main orchestrator's Rust builds and a bench).
    Still kept for queued jobs: Vietnam and Philippines (t1193-dry/-rest, to drop at E4), Thailand (t4366-origins).
-   Look ~5 min and ~2 h in. Builder t5960 (Opus, T-5960 L1: long-trip pair rows + MITMA Spain fetch, her 12-12 yes)
-   running. T-6263 (Europe E2/E3, split from T-5548, her 12-12 go): brief in this session's scratchpad
-   (t5548eu-brief.md); NOT launched: the board was at her max of 7 agents; launch (`tasks.py launch t5548eu --task
-   T-6263 --tree t5548eu --model opus --files trainworld/notes/T-5548.md`, then builder.py new) when a slot frees.
+   Bangladesh started 01:40 on 4 cores (log artifacts/trainworld/rebuildq/t3033-bd-w2-20261212-013939.log); look
+   ~2 h in. T-5960 L1 landed cc11ed96f (23 pair rows as floors, pairs() reader); left open for L2, the fit. MITMA
+   answered 403 to scripts: her ask, the week of GAU daily files in artifacts/trainworld/scratch/t5960/fetched/README.md.
+   L2's calls before its brief (notes/T-5960.md): cross-border rows are all partial-mode (may floors bind
+   open_area_border? my lean: yes, the least value meeting floors is the 12-09 floors rule); no all-mode Paris - Lyon;
+   Madrid - Valencia at 302 km. Builder t5548eu (Opus, T-6263, Europe E2/E3) started 01:53, brief in this session's
+   scratchpad (t5548eu-brief.md); its results go to notes/T-5548.md section L, then her yes on the curves.
 1. **Queue order (her 12-11):** Vietnam done (freeze 20261211-152850); next Europe's T-5548/T-5549 rebuilds
    (notes/T-5548-europe-plan.md: E1 survey targets + E-B border factors now, no cores; E2/E3 on 1 core; her yes; E4
    values landing after vn; E5 dry solves; 19 held queue jobs, ~63 h on 6 cores). Neon plan check running to
