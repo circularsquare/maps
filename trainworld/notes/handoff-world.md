@@ -117,6 +117,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    another territory). List: scratchpad airport_gap.py (rerun from notes if lost: every scheduled airport no boundary
    covers, within 10 km of one). Proposed fix: no zone covers it, nearest within ~1 km takes it; then rebuild those
    zones (oka with Japan's join, ~2 h) after the beta's freeze hold; the other five wait for their next rebuild.
+0b. **T-6255, "keep this freeze" mark (her 12-11 ~23:20 "yeah lets add 'keep this freeze' mark"):** plan
+   notes/T-6255-plan.md (bab36ecc5). Builder t6255 (Sonnet, tree t6255) started 23:20, brief in this session's
+   scratchpad (t6255-brief.md). After landing: `freeze.py keep 20261211-152850 "v0.5 beta"`, tell 21, then the queue
+   hold eases (any job may freeze; the beta's freeze stays until `keep --off` after its --verify).
 1. **Queue order (her 12-11):** Vietnam done (freeze 20261211-152850); next Europe's T-5548/T-5549 rebuilds
    (notes/T-5548-europe-plan.md: E1 survey targets + E-B border factors now, no cores; E2/E3 on 1 core; her yes; E4
    values landing after vn; E5 dry solves; 19 held queue jobs, ~63 h on 6 cores). Neon plan check running to
