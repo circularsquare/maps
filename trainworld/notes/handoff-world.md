@@ -1,12 +1,11 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session b561b053-7c01-45fa-89e2-386192de9ecc, name world data orch 14, account 1, since 2026-12-11 14:26
-Updated: 2026-12-12 15:50 (local clock, UTC-5). Orch 14 is cycling out (context past 500k); its successor takes over
-from this file.
+Orchestrator: session 73468b2d-f611-44a3-8b3d-30c4db7b0914, name world data orch 11, account 1, since 2026-12-12 11:25
+Updated: 2026-12-12 11:25 (local clock, UTC-5)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 23**.
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 10** (session aa8a4638).
 Older history: git log of this file (12-11 14:26 to 12-12 15:50 is orch 14's day).
 
 **The plan of record for the commuter cut is `notes/no-cut-plan.md`** (one page, hers; T-6298 made every other
@@ -20,10 +19,10 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   setbuilt.py and re-gated). Then, already lifted with --rows widened to whole solve units (12-12 07:20, her rule:
   idle cores take whatever is ready): Kazakhstan, Tunisia, Argentina cor-ar, Chile san-cl, Ecuador, Iran, Malaysia
   kta-my, Israel, Tasmania cln, Bintulu. These ship with the old cut (her OK 12-12) and are re-solved later.
-- **t5548nc** (Sonnet, T-6263, agent a8a12692cc308874f, tree t5548nc): no-cut joint solves for England, Germany,
-  France at pow 1.0 / 16 km, plus no-cut band tables for NL and IT from t5548eu's roots; told to drop the Italy
-  0.32 run (no cuts of any kind). Its result is what her yes on Europe's reach rests on. When it lands: rerun the fit
-  board mockup's measure (artifacts/trainworld/scratch/t6292/measure.py writes board/data.js) and show her.
+- **Europe's reaches: her yes 12-12 ~12:45** (NL, FR, DE 16 km, England 12 km, Italy 9; notes/T-5548.md L2; twfit
+  mockup refreshed, artifacts/trainworld/review/twfit-2026-12-12-nocut.png). Opus planner helper t6263-plan writing
+  notes/T-6263-plan.md (settings change, sim/ part split out for the main orchestrator, --merged-solve queue paste,
+  test-small step, the 13 held jobs) and her DECISIONS line; then a Neon plan check, then launch.
 - **t5960f** (Opus, T-5960 L2, agent ad230d726d1374f00, tree t5960f, **done, ready to land**): her yes 12-12 to
   gamma 0.74 and open_area_border 0.55 with Madrid - Valencia reported unmet. The rule is in: an all-mode row anchors
   only where it gets at least 0.25 of the pull (`MIN_FADE`, about 400 km on the 300-700 km window); --check 1.000 on 23
@@ -38,8 +37,8 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 - **t6307b** (Sonnet, T-6307 work from home, agent a02699217d9686a0e, tree t6307b, not landed): built; Opus review
   (artifacts/trainworld/review/t6307b-review.md) FAILED on one blocker (scale_pack left gravity unscaled, so the
   --through re-merge's read_pack check refuses the pack); the builder fixed it plus three smaller items, 24 tests and
-  gates pass, proved by read_pack.check on a scaled copy of real pack loi. Next: a short Opus re-review of the fix
-  (`claude_audit.py --tree t6307b --model opus`, point it at the old review), then land **only while no join runs**
+  gates pass, proved by read_pack.check on a scaled copy of real pack loi. Opus re-review PASSED 12-12 11:50
+  (artifacts/trainworld/review/t6307b-rereview.md; only the bare ons.gov.uk url left, a nit). Land **only while no join runs**
   (it changes world_run.solve_staged), and **before Europe's re-solve**. The GB entry's url is the bare ons.gov.uk
   (unverified article link). Changelog item waits for Europe's re-solve.
 
@@ -52,7 +51,11 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
    Rewrite T-5548-europe-plan.md's queue paste for `--merged-solve` before any paste (it still describes whole-unit
    rebuilds); 13 held queue jobs cite "T-5548's values commit", now per-country switches. Then the re-solve
    (Switzerland and Luxembourg first), then T-5549's check against published cross-border counts.
-2. **Fit board (T-6292):** her 12-12: the three numbers are right (trips a person a day, share over 10 km, commuters to
+2. **Fit board (T-6292):** Neon check 11:55 PASS WITH FIXES (notes/T-6292-check.md: raw census pairs plus
+   counts_home_workers read once, measure once before the freeze, her 40% hold wording, tiling and test gaps). Plan
+   revised (12:55) and split: T-6325 census targets raw (after T-6307, Opus ~70 min), T-6292 the board (after
+   T-6325, Sonnet ~90), T-6326 the hold (after T-6292, Opus ~75, before Europe's re-solve ships). Neon re-check
+   running; on "VERDICT: simplest" launch T-6325 once T-6307 lands (code: Astra per Current settings). Her 12-12: the three numbers are right (trips a person a day, share over 10 km, commuters to
    another zone per 100 people), trips over 100 km added once trips abroad are counted apart; an ordinary rebuild is
    held only when a number newly lands more than 40% off. Build per notes/T-6292-plan.md (40% band), with a
    `counts_home_workers` flag per census target (Italy 2011 and England 2011 count only travellers; T-6307's plan).
@@ -70,7 +73,7 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 6. **Smaller, open:** T-5865 (far_km tests for a solver option nothing uses now: maybe delete); T-2108 close after
    `admin_totals.py jobs NZ`; T-6056 (PH census on new ids); t4562-ankara needs its setup_sim.py copy; T-6033 later;
    Drive backup (T-6160): check the first upload ended, then the restore check.
-7. **Standbys:** check `list_sessions` for `standby: trainworld A/B`.
+7. **Standbys:** two `standby: world data` sessions started 12-12 12:50 (local_bbe3a390, local_400d2207).
 
 ## Done today (12-12), for reference
 Bangladesh (141 rows, freeze 20261212-044218), Peru (26 rows, freeze 20261212-071314, changelog c564), Okinawa with

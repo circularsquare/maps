@@ -1,0 +1,25 @@
+VERDICT: simplest
+All prior check findings are settled cleanly across the three landings: raw census pairs + `counts_home_workers` with WFH applied in `census_targets.away_share` (verified `build_city.CITIES` loads all Japan zone configs with `telework`/`at_home` at [build_city.py:556-579](file:///C:/Users/anita/projects/maps/trainworld/pipeline/build_city.py#L556-L579), and `england.py:135-144` confirms WU01EW drops home-worker codes); one `measure_stale()` at the start of `freeze.freeze()` covering all four `world_run.py` paths ([world_run.py:839](file:///C:/Users/anita/projects/maps/trainworld/pipeline/world_run.py#L839), [:892](file:///C:/Users/anita/projects/maps/trainworld/pipeline/world_run.py#L892), [:1758](file:///C:/Users/anita/projects/maps/trainworld/pipeline/world_run.py#L1758), [:1804](file:///C:/Users/anita/projects/maps/trainworld/pipeline/world_run.py#L1804)), `rebuildq.finish_data` ([rebuildq.py:778](file:///C:/Users/anita/projects/maps/trainworld/tools/rebuildq.py#L778)), and `light_pass.py:218`; hold derived from `live` vs `accepted` in `fit.json` (never stored) with `bar: 0.4` stored once; `survey_targets.tiling(rows)` verified to tile all six countries in [survey_targets.json:456-517](file:///C:/Users/anita/projects/maps/trainworld/pipeline/survey_targets.json#L456-L517) once `jp-pt-10-up` is added, and [test_survey_targets.py:75](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_survey_targets.py#L75), [:124-130](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_survey_targets.py#L124-L130) match the planned count updates (24→28, 16→20, 20→24).
+
+2. edit time ok
+Offline pipeline and tooling only; no `app/` or `sim/` edit/preview path is touched.
+
+3. derived state: `tools/fitboard/fit.json` (measured from packs and targets; staleness checked via pack `[size, mtime]` and census pack-set match; hold itself is derived on read from `live` vs `accepted`, not stored).
+
+4. visible: as asked
+Internal page at `http://localhost:8800/twfit/` with Anita's three numbers (12-12) and 40% newly-off hold rule; nothing in the game UI.
+
+4b. limits: ok
+No fixed speed or memory stop rules; no penalties, rules, or test limits removed. The 40% bar is Anita's explicit 12-12 threshold.
+
+5. gaps: four small reader/caller fixes needed for landing 3:
+- **`run_commit.PIPELINE_OUTPUTS` reader (`nightly_backup.py`)**: [nightly_backup.py:68-76](file:///C:/Users/anita/projects/maps/trainworld/tools/ops/nightly_backup.py#L68-L76) does `p.removeprefix("pipeline/")` on every entry in `run_commit.PIPELINE_OUTPUTS` and passes it to `Source("pipeline", "pipeline", "pipeline", includes=...)`. Adding `"tools/fitboard/fit.json"` to `PIPELINE_OUTPUTS` breaks that prefix assumption; filter `if p.startswith("pipeline/")` in `nightly_backup.py:68` (note: [simbin.py:451-455](file:///C:/Users/anita/projects/maps/trainworld/pipeline/simbin.py#L451-L455) already handles `"tools/fitboard/fit.json"` cleanly since `"tools"` is in `CODE`).
+- **`rebuildq.py` `after`, `prune_backup`, `ended_from_logs`, and `rc == 4` country list**:
+  - [rebuildq.py:330-332](file:///C:/Users/anita/projects/maps/trainworld/tools/rebuildq.py#L330-L332) checks `(st["jobs"].get(a) or {}).get("status") != "done"` directly on raw `state.json`, bypassing `job_status`. Once `fit_board.py yes <cc>` clears a `"fit held"` job `a` in `fit.json`, downstream `after` jobs stay blocked unless line 331 resolves `a`'s status through the same `fit.json` check.
+  - [rebuildq.py:706](file:///C:/Users/anita/projects/maps/trainworld/tools/rebuildq.py#L706) runs `prune_backup` whenever `rc == 0`; for a non-`world_run` job where `finish_data` returns `fit_held`, gate `prune_backup` on `not fit_held` (and `not freeze_err`) so the backup is actually kept.
+  - [rebuildq.py:213](file:///C:/Users/anita/projects/maps/trainworld/tools/rebuildq.py#L213) `ended_from_logs()` only recovers `("failed", "faulted", "not frozen")` — add `"fit held"`.
+  - On `rc == 4`, `exec_job` should record `fit_held` country codes (from `fit_board.held()`) on the job's state record so `job_status` knows which countries that job held.
+- **`tools/stalled.py` status reader**: [stalled.py:73-96](file:///C:/Users/anita/projects/maps/trainworld/tools/stalled.py#L73-L96) falls through to `else:` (`"queued behind ..."`) for any status not in `running`/`failed`/`waits`/`blocked`; add a `"fit held"` branch (e.g. `f"fit held: {why}"`).
+- **`freeze.freeze()` return type & temp-root tests**: [test_freeze_carry.py:96-98](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_freeze_carry.py#L96-L98) expects `freeze.freeze()` to return `Path`; keep returning `Path`, put `"fit_held"` in the printed `RESULT` JSON line for `world_run.py:1857`, and have `rebuildq.finish_data` read `freeze.read_manifest(path).get("fit_held")`. Also make `fit_board.measure_stale(root)` a no-op when `root / "tools/fitboard/fit.json"` does not exist, so existing synthetic-root tests (`test_freeze_carry.py`, `test_freeze_keep.py`) do not fail.
+
+CHECK: PASS WITH FIXES

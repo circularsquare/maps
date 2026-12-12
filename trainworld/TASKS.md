@@ -164,10 +164,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6311 [P1] {L:edit-speed} Stop edits show up faster
   - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' Beta exit condition: edits within 20% of 0.4.7. Survey: notes/T-6311-survey.md. Its parts: T-6320 (measure the players' 10-20 s wait first), T-6321 (panel stop edits send rows before the network), T-6322 (bounded slot search, needs her OK).
   - Goal: Adding, removing or moving a stop shows up within 20% of 0.4.7 on the three test saves
-- T-6320 [P1] {L:edit-speed} Find what makes stop edits take 10-20 s for players
+- T-6320 [P1] {L:edit-speed} Find what makes stop edits take 10-20 s for players (taking, 2026-12-12, agent t6320)
   - Context: Players report 10-20 s per stop on big saves (1796822222, 1796881829), but edit_bench stop rows read 0.5-1.4 s on NYC, so the wait is outside them. Her 12-12 leads: big networks where many stops are reachable, lines with hundreds of stops. Her yes to the edit_bench burst mode during the freeze. Add a burst pass (quick stop clicks while trips calculate) and a --steps split, on NYC, Tokyo, Belgrade and v0472. notes/T-6311-survey.md
   - Goal: The players' stop wait is split into its steps on NYC, Tokyo and Belgrade, master and v0472
-- T-6321 [P1] {L:edit-speed} Panel stop edits send their rows before the network
+- T-6321 [P1] {L:edit-speed} Panel stop edits send their rows before the network (taking, 2026-12-12, agent t6321)
   - Context: Dropping a stop, ending a line or reordering stops in a panel waits for the whole network (520-1440 ms on NYC, 2-4x 0.4.7), while a stop click sends its rows first. Send theirs the same way and keep the crossover finalize (world.ts:201 skips it for rows-first edits). notes/T-6311-survey.md fix A
   - Goal: Panel stop edits update their panel within about 0.3 s on NYC, crossovers still finalized
 - T-6322 [P2] {L:edit-speed} Bound the stop click's slot search on existing track
@@ -899,13 +899,13 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
-- T-6263 [P1] {L:borders} Europe's no-cut figures, her yes, then Europe re-solved (taking, 2026-12-12, agent t5548nc)
-  - Context: E2 and E3 done (notes/T-5548.md L): reach 16 km (pow 1.0, no flat end) puts the five surveyed countries within about 20% in most bands. Running: the no-cut solves her yes rests on. Then the settings change (Europe's countries switched, their reaches, 0.07 open borders) and the re-solve, Switzerland and Luxembourg first.
+- T-6263 [P1] {L:borders} Europe's no-cut figures, her yes, then Europe re-solved
+  - Context: No-cut solves measured (notes/T-5548.md L2): trip bands mostly within 20% of the surveys at 16 km; commuters between packs over census in England (1.74, 1.39 at 12 km), Germany (2.31, lower-bound target) and France (1.40), before work from home. Left: her yes on each country's reach, then the settings change and the re-solve, Switzerland and Luxembourg first.
   - Goal: Europe ships with no cut, each surveyed country's fit-board numbers within 40% of its survey
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md
-- T-6292 [P1] {L:borders} Commute fit board, built after her look at the mockup
-  - Context: Design done (notes/T-6292-plan.md; mockup http://localhost:8800/twfit/). Her 12-12: the three numbers are right, over 100 km added once trips abroad are counted apart; an ordinary rebuild is held only when a number newly lands more than 40% off. Left: the build, with a counts_home_workers flag per census target (T-6307).
-  - Goal: A page on 8800 she reads at a glance, kept current by one measuring script, and a re-solve that misses her 40% bar held for her
+- T-6292 [P1] {L:borders} {after:T-6325} Commute fit board, built after her look at the mockup
+  - Context: Design done; plan revised and split 12-12 (notes/T-6292-plan.md landing 2): census targets stored raw are T-6325, the hold on a missed bar is T-6326. Her 12-12: the three numbers are right, over 100 km added once trips abroad are counted apart. This task: measure script, fit.json and the page on 8800 at her 40% bar. Sonnet, about 90 min.
+  - Goal: A page on 8800 she reads at a glance, kept current by one measuring script
 - T-6293 [P1] {L:borders} More countries' commute reach, and the default for the rest
   - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
   - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
@@ -915,6 +915,14 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6307 [P1] {L:borders} Work-from-home table built and applied at each re-solve (taking, 2026-12-12, agent t6307b)
   - Context: Plan done (notes/T-6307-plan.md, VERDICT simplest): pipeline/work_from_home.json, one reader, a pack step before each re-solve's snapshot. Calls taken: Eurostat rule B (0.6 usually + 0.2 sometimes, as France and Germany), Britain ONS 2022-23, US county figures kept, the 0.20 cap on the national table only. Left: plan check, then the build.
   - Goal: Every country with a published figure commutes on it at its next re-solve, before Europe's
+- T-6325 [P1] {L:borders} {after:T-6307} Census commute targets stored raw, with who they count
+  - Context: Split from T-6292's plan (notes/T-6292-plan.md, landing 1). Each census target stored once as raw pairs in pipeline/census_targets/ with a counts_home_workers flag (Italy and England 2011 count only travellers); work from home applied in the reader, never baked in. Opus, about 70 min.
+  - Goal: Every census target the fit board reads is raw and flagged, GB's totals matching its download
+  - Other: Plan: notes/T-6292-plan.md
+- T-6326 [P1] {L:borders} {after:T-6292} Re-solves missing the fit board's 40% bar held for her
+  - Context: Split from T-6292's plan (notes/T-6292-plan.md, landing 3): a number newly more than 40% off holds the freeze, the queue job ends 'fit held', fit_board.py yes <cc> releases it (her 12-12). Before Europe's re-solve ships. About 75 min. The plan check's four reader fixes belong here (notes/T-6292-check.md item 5).
+  - Goal: A re-solve that lands a fit-board number newly more than 40% off ships only after her yes
+  - Other: Plan: notes/T-6292-plan.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
