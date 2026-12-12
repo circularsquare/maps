@@ -32,9 +32,17 @@
     "role": "world"
   },
   {
-    "id": "a-2026-12-12-34",
-    "title": "Italy: two fixes and the line effect",
-    "text": "T-6294: Italy at no cut sends 3.15x the 2011 census's commuters between zones = 1.27x (game sends every job holder; census counts people going daily to a fixed workplace) x 1.6x (reach too long) x 1.55x (a real province-line effect in the census, also in Japan's, not the Netherlands'). Proposed, no cut: count only fixed-workplace commuters worldwide (needs measuring on every country first; an ack), and Italy's own reach pow 1.0 at 9 km from its census. Leaves about 1.6x. OK to leave the line effect as it is?",
+    "id": "a-2026-12-12-76",
+    "title": "ack: old saves' lines turn back without a crossover (T-6299, T-6300)",
+    "text": "The built design for her 12-12 yes (a-2026-12-12-27): where no crossover fits at a line's end, the line runs and its trains turn at the last stop as in v0.4; the line panel shows a grey row naming the station with a Build crossover button; an old save shows one notice listing those lines. Plans: notes/T-6299-plan.md, notes/T-6300-plan.md.",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 10",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-80",
+    "title": "Long-trip refit values",
+    "text": "T-5960: the fit gives a city-pull strength of 0.74 (today about 0.6) and an open-border long-trip factor of 0.55 (today 0.5), anchored on Madrid - Barcelona and Milan - Rome. Madrid - Valencia (302 km, at the edge where the pull starts) can't be lifted by the pull and is reported unmet; the plan's literal rule would let it set the pull at 2.58 and multiply 500 km pairs 13-20x. Effect: domestic trips over 300 km +7-11% in Spain, France, Italy, Germany, +20% Australia; exempt countries unchanged. Take 0.74 and 0.55? Table: artifacts/trainworld/t5960/table.md",
     "since": "2026-12-12",
     "by": "world data orch 14",
     "role": "world"
