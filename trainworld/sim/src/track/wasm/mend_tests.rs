@@ -181,6 +181,23 @@ fn t6299_retry_keeps_history_and_never_charges_for_auto_trains() {
     assert!(a.line_legacy_ends(0).is_empty());
 }
 
+#[test]
+fn t6332_old_line_without_return_is_mended() {
+    let (_, mut a) = old_save();
+    a.w.net.line_runs[0][1].clear();
+    a.w.net.line_back[0] = None;
+    let mut b = api();
+    b.set_load_level(OLD_CYCLES);
+    assert!(b.load(&a.save()));
+    assert_eq!(b.load_mended(), vec![0]);
+    assert!(b.load_stopped().is_empty());
+    assert!(!b.line_broken(0) && b.w.net.check_line(0).is_ok());
+    assert_eq!(b.w.net.line_trains[0], Some([4, 2, 0]));
+    let net = &b.w.net;
+    let new: Vec<_> = (0..net.edge_count()).filter(|&e| net.edge_ok(e as u32) && net.edge_tracks[e] == 1).collect();
+    assert!(!new.is_empty() && new.iter().all(|&e| net.edge_built[e]));
+}
+
 /// Test 1: at `OLD_CYCLES`, the line with no full cycle is mended free with built crossovers and keeps its trains; the
 /// valid line is left exactly as it was.
 #[test]
@@ -561,6 +578,21 @@ fn load_real_bytes(path: &str, level: u32, bytes: &[u8]) -> TrackApi {
     a.set_load_level(level);
     assert!(a.load(bytes), "{path} loads");
     a
+}
+
+#[test]
+#[ignore]
+fn t6332_korea_old_lines() {
+    let path = std::env::var("T6179_SAVE").expect("pass Korea day 1737 with --save");
+    let start = std::time::Instant::now();
+    let a = load_real(&path).expect("read Korea save");
+    eprintln!("load {:?}, mended {:?}, stopped {:?}, links {:?}", start.elapsed(), a.load_mended(), a.load_stopped(), a.load_stopped_links());
+    for l in [9, 23, 76, 78, 79, 117] {
+        assert!(crate::track::net::CycleInput::line(&a.w.net, l).is_some(), "line {l}");
+    }
+    for l in [125, 151, 152] {
+        assert!(a.line_one_way(l) && !a.line_broken(l), "ring {l}");
+    }
 }
 
 /// Every I1, I2 and I5 break of a loaded network, as text.

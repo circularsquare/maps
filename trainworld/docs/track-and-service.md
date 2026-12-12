@@ -391,7 +391,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`Network::keep_backs`), any two-way rail line saved without a return — or with a stale one that fails the route check
   while the worked-out return passes — stores its return (`Network::partner_back`
   where every step is a valid move or turn, else the cycle router), so loading
-  moves no route. A stored return is judged as stored
+  moves no route. An open two-way line keeps its return stops even when no return path works,
+  so the old-save mend can search for a turnback. After that search, an old ring still missing
+  its return lap switches to One way if a single lap works on existing track (R76).
+  A stored return is judged as stored
   by `check_line`; an edit that breaks it routes the line again in `rederive_ops`, while new track elsewhere never moves
   it, as for forward paths. A line with no way back is broken (`check_line`) and is looked for again after every
   edit (`Network::back_watch`, which also names the lines keeping a return over the touched pieces, since

@@ -52,28 +52,34 @@ impl TrackWorld {
             if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) { continue; }
             let (stops, path, rules, runs) = (self.net.line_stops(l), self.net.line_path(l), self.net.line_rules(l), self.net.line_runs(l));
             if path.is_empty() || self.net.runs_once(l, stops, path) { continue; }
-            if self.net.line_back[l as usize].is_some()
-                && self.net.check_route_with(l, stops, path, false, self.net.line_back[l as usize].as_ref(), rules, runs).is_ok()
-            { continue; }
-            // Only fill when run 0 itself passes (otherwise leave broken / for way repairs).
-            if self.net.check_route_with(l, stops, path, true, None, rules, runs).is_err() { continue; }
-            let (saved_stops, saved_path) = (stops.to_vec(), path.to_vec());
+            // Old saves skip the gap check until the mend, which already needs both runs' stops.
+            let kept = self.net.line_back[l as usize].as_ref().is_some_and(|back| {
+                self.net.check_route_with(l, stops, path, false, Some(back), rules, runs).is_ok()
+                    && self.net.line_gap(runs, path, &back.path, self.net.line_legacy_ends(l)).is_none()
+            });
+            if kept { continue; }
+            let forward = self.net.check_route_with(l, stops, path, true, None, rules, runs).is_ok();
             let Some(mut d) = self.net.line_data(l) else { continue };
             if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
-                let hint = d.path.clone();
-                d.runs = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&hint)), &cx);
+                let hint = forward.then_some(crate::track::runs::PathHint::Run0(path));
+                d.runs = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
             } else if d.runs[1].is_empty() {
-                let hint = d.path.clone();
-                crate::track::runs::seed_empty_lap1(&self.net, &mut d, &hint, &cx);
+                crate::track::runs::seed_empty_lap1(&self.net, &mut d, path, &cx);
             }
-            if super::net::CycleInput::on_track(&self.net, l, &mut d) && d.back.is_some()
-                && d.path == saved_path && d.stops == saved_stops
+            // The mend needs both runs' stops even if the writer changes the saved path or finds no cycle.
+            let mut routed = d.clone();
+            if forward && super::net::CycleInput::on_track(&self.net, l, &mut routed) && routed.back.is_some()
+                && routed.path == path && routed.stops == stops
                 && {
-                    let rr = d.run_rules(&self.net);
-                    self.net.check_route_with(l, &d.stops, &d.path, false, d.back.as_ref(), d.rules(&rr, l), &d.runs).is_ok()
+                    let rr = routed.run_rules(&self.net);
+                    self.net.check_route_with(l, stops, path, false, routed.back.as_ref(), routed.rules(&rr, l), &routed.runs).is_ok()
                 }
-                && self.net.set_line(l, Some(d)).is_ok()
-            { fill_ops = true; }
+            {
+                d = routed;
+            } else if super::net::stops_closed(stops) || d.runs == *runs {
+                continue;
+            }
+            fill_ops |= self.net.set_line(l, Some(d)).is_ok();
         }
         if fill_ops { self.net.touch_all(); let t = self.net.take_touch(); self.net.derive(&t); }
         if merge {

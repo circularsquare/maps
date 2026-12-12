@@ -24,7 +24,7 @@ fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[
 
 /// When closing a loop on existing track that only goes around one way, set `one_way = true` so the player isn't
 /// blocked without a direction toggle. Both ways is tried first.
-fn close_way(net: &Network, id: u32, d: &mut LineData) {
+pub(super) fn close_way(net: &Network, id: u32, d: &mut LineData) {
     if d.one_way || d.balloon() || d.bus.is_some() || d.ferry.is_some() || !crate::track::runs::exact_closed(&d.runs[0]) {
         return;
     }
@@ -34,6 +34,7 @@ fn close_way(net: &Network, id: u32, d: &mut LineData) {
     let mut one = d.clone();
     one.one_way = true;
     one.runs[1].clear();
+    one.back = None;
     if !net.set_via_runs(&mut one) {
         return;
     }

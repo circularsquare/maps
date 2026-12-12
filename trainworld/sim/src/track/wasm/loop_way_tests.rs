@@ -26,6 +26,31 @@ fn back_nodes(a: &TrackApi, l: u32) -> Vec<u32> {
 }
 
 #[test]
+fn t6332_old_ring_on_one_way_track_loads_one_way() {
+    use crate::track::save::{LEVEL, OLD_CYCLES};
+    let (mut a, n, e) = triangle();
+    let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
+    assert_eq!(a.set_train_counts(l, 4, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    let bytes = a.save();
+    let load = |level| {
+        let mut b = api();
+        b.set_load_level(level);
+        assert!(b.load(&bytes));
+        b
+    };
+    let current = load(LEVEL);
+    assert!(!current.line_one_way(l) && current.line_broken(l));
+    assert_eq!(current.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+    let old = load(OLD_CYCLES);
+    assert_eq!(old.load_mended(), vec![l]);
+    assert!(old.load_stopped().is_empty());
+    assert!(old.line_one_way(l) && !old.line_broken(l) && old.w.svc.lines[l as usize].running);
+    assert!(old.w.net.line_back[l as usize].is_none());
+    assert!(old.w.net.line_runs(l)[1].is_empty());
+}
+
+#[test]
 fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     let (mut a, n, e) = triangle();
     let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);

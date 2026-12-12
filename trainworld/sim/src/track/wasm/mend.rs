@@ -75,6 +75,10 @@ impl TrackApi {
         }
         let fleet = SavedFleet::of(net);
         self.mend.mended = self.mend_cycles(&m, link_broken);
+        // Try One way only after the mend has had its chance to save both laps.
+        let rings = self.one_way_old_rings(&m);
+        self.mend.mended.extend(rings);
+        self.mend.mended.sort_unstable();
         fleet.restore(&mut self.w.net);
         self.reload_as_saved(&m);
         let net = &self.w.net;
@@ -85,6 +89,28 @@ impl TrackApi {
             .filter(|&l| !link_broken.contains(&l) && beta.binary_search(&l).is_err() && net.line_broken[l as usize])
             .filter_map(|l| Some((l, net.check_line(l).err()?)))
             .collect();
+    }
+
+    fn one_way_old_rings(&mut self, lines: &[u32]) -> Vec<u32> {
+        let mut changed = Vec::new();
+        for &id in lines {
+            let net = &self.w.net;
+            if !crate::track::net::stops_closed(net.line_stops(id)) || !matches!(net.check_line(id), Err(Issue::NoLapBack { .. })) {
+                continue;
+            }
+            let Some(mut d) = net.line_data(id) else { continue };
+            super::lines::close_way(net, id, &mut d);
+            if d.one_way {
+                if let Ok(undo) = self.w.sketch(Op::Line { id, data: Some(d) }, false) {
+                    if self.w.net.check_line(id).is_ok() {
+                        changed.push(id);
+                    } else {
+                        self.w.unsketch(undo);
+                    }
+                }
+            }
+        }
+        changed
     }
 
     fn reload_as_saved(&mut self, lines: &[u32]) {
