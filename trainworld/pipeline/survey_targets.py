@@ -4,7 +4,8 @@ the game's trip (one-way legs per resident, all ages, the average day of the yea
     python pipeline/survey_targets.py compare <trip_bands.json> --country JP --scope domestic
 
 `rows()` refuses a row that doesn't count what its caller counts, naming the row and the field, so no
-caller converts a survey figure where it uses it. `compare` reads `trip_bands --json` output; it exits 1
+caller converts a survey figure where it uses it. `pairs()` (T-5960) does the same for counts between two places,
+and refuses a row of fewer modes as an anchor. `compare` reads `trip_bands --json` output; it exits 1
 when the game is under a floor."""
 import argparse
 import json
@@ -54,6 +55,43 @@ def rows(country, scope, *, edges, modes="all", day="average", region=None, by_d
             raise Mismatch(f'modes: {label(r)} counts {r["modes"]}, the caller {modes}; only a floor of fewer modes may differ')
         if "dest" in r and not by_dest:
             raise Mismatch(f'dest: {label(r)} counts trips to {r["dest"]} only, the caller all destinations')
+    return out
+
+
+PAIR_SCOPES = ("domestic", "international")
+
+
+def pair_label(r):
+    ends = " - ".join("+".join(e) for e in r["places"])
+    return f'{r["id"]} ({", ".join(r["source"])}, {ends})'
+
+
+def pairs(scope, *, anchor=False, ids=None, modes="all", day="average", data=None):
+    """T-5960: the pair rows in the caller's scope (trips a day between two places, both ways), every one a floor.
+
+    A row whose modes differ from the caller's may only be a floor of a caller counting all of its modes, as in
+    `rows()`. `anchor`: the caller sets a knob on these rows (the least value meeting them), so each must count
+    every mode; a row of fewer modes is refused, naming it: it stays a floor the fit reports. `ids` picks rows by id."""
+    if day != "average":
+        raise Mismatch(f"day: every pair row is the average day of the year, the caller counts {day}")
+    if scope not in PAIR_SCOPES:
+        raise ValueError(f"scope {scope!r} is not one of {PAIR_SCOPES}")
+    data = data or load()
+    every = data.get("pairs", [])
+    if ids is not None:
+        unknown = sorted(set(ids) - {r["id"] for r in every})
+        if unknown:
+            raise ValueError(f"no pair rows {unknown}")
+        every = [r for r in every if r["id"] in ids]
+    out = [r for r in every if r["scope"] == scope]
+    if ids is not None and len(out) != len(every):
+        held = "; ".join(f'{pair_label(r)} is {r["scope"]}' for r in every if r["scope"] != scope)
+        raise Mismatch(f"scope: the caller counts {scope} trips ({held})")
+    for r in out:
+        if anchor and (r["modes"] != "all" or modes != "all"):
+            raise Mismatch(f'anchor: {pair_label(r)} counts {r["modes"]}; only a row of all modes anchors a fit, a row of fewer is a floor')
+        if r["modes"] != modes and not (r["bound"] == "floor" and within_modes(r["modes"], modes)):
+            raise Mismatch(f'modes: {pair_label(r)} counts {r["modes"]}, the caller {modes}; only a floor of fewer modes may differ')
     return out
 
 

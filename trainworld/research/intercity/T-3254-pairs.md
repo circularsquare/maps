@@ -1,5 +1,8 @@
 # City-pair trip figures for capping the demand model (pull2 research, 2026-11-11)
 
+Evidence only since T-5960: the figures a fit or check uses are the `pairs` rows of `pipeline/survey_targets.json`,
+each a floor on the average day with its modes and source card. The "cap" column below follows the old at-or-under rule.
+
 All figures converted to **both directions, a day = annual / 365** unless marked. "Line" means a count on a
 railway line or route (includes intermediate stations and through passengers), not the city pair.
 "FR24" = the project's own `maps/flights/routes_fr24.json` (two days in May 2026, flights x seats x modelled

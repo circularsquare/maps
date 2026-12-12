@@ -70,7 +70,7 @@ travel surveys, commuting counts, ridership and visitor figures from 2020-2022 a
 | Brunei | gad, one zone of the whole country (21 geoBoundaries ADM2 mukim, 7 empty ones dead space), shipped with Malaysia (T-1738) | D | notes/T-1738.md 11; OSM extract `asia/malaysia-singapore-brunei` of 2026-11-02 |
 | India | mum; the whole country from the world plan (T-2111): 73 metro rows (ned New Delhi 36.7M, kol Kolkata 26.5M, ben chn haj hyd ...; GHS-UCDB counts north Bihar's and eastern Uttar Pradesh's village plains and Kerala's coast as urban centres: haj maj mrh meh bib gya, koz koc koa pon thi) and 709 zones of geoBoundaries ADM3 sub-districts (rule `IND`: floor 1M, cap 2.5M, `contiguous`); 149 units dead space (1.53M: Ladakh, Arunachal, the Thar); all 782 shipped (relaxed: the UCDB rows' FUA ratio, ned's and kol's top job cell, one-town zones' jobs, 13 hill and Sundarbans drive factors, kdk, cpu; bwl and bmn origins moved) | C, curve from bands (mum); C for the plan rows with the census hook off (`india.plan_hooks`, T-2078), D in effect | notes/T-292.md, notes/T-2111.md; OSM extracts `asia/india/*-zone` of 2026-11-03 |
 | Nigeria | lag owe aba abo | D | notes/T-459.md; owe aba abo (plan rows, shipped) share Lagos's country module and its informal jobs blend; OSM extract of 2026-10-17 (notes/T-726.md) |
-| Spain | mad bar val sev mal; the whole country as 35 zones (T-723; replanned by T-1140's merge rule, T-2302, 2026-11-05: Toledo with Ciudad Real, A Coruña with Lugo, Vigo with Ourense, Vitoria-Gasteiz with Burgos and La Rioja; Ceuta kept, T-1999); the 9 provinces under 20 a km² planned as 6 gap zones 2026-11-12 (T-3287) | D | global sources only; zones on the zone curve (T-723); OSM extracts 2026-10-17 (mad bar), 2026-10-19 (val sev mal), 2026-10-20 (the zones). Not used yet: the transport ministry's mobile-phone trip tables and INE's 1 km census grid (notes/T-719.md; T-771) |
+| Spain | mad bar val sev mal; the whole country as 35 zones (T-723; replanned by T-1140's merge rule, T-2302, 2026-11-05: Toledo with Ciudad Real, A Coruña with Lugo, Vigo with Ourense, Vitoria-Gasteiz with Burgos and La Rioja; Ceuta kept, T-1999); the 9 provinces under 20 a km² planned as 6 gap zones 2026-11-12 (T-3287) | D | global sources only; zones on the zone curve (T-723); OSM extracts 2026-10-17 (mad bar), 2026-10-19 (val sev mal), 2026-10-20 (the zones). Not used yet: the transport ministry's mobile-phone trip tables (open-data host 403 to scripts 2026-12-12, T-5960) and INE's 1 km census grid (notes/T-719.md; T-771) |
 | Italy | mil rom nap tur bea (shipped); the whole country as 51 zones (T-779: provinces; replanned by T-1140's merge rule, T-2302, 2026-11-05; no dead space) | D | global sources only; zones on the zone curve (T-723); OSM extracts 2026-10-17 (metros), 2026-10-20 (the zones). National sources not looked for |
 | Austria | vie (shipped); the rest of the country as 8 zones (T-788, 4 replanned by T-1140's rule, T-2302, 2026-11-05; Lungau dead space) | D | global sources only; OSM extract 2026-10-17 |
 | Belgium | bru ant lie (shipped); the rest of the country as 8 zones (T-788: arrondissements; replanned by T-1140's rule, T-2302, 2026-11-05) | D | global sources only; OSM extract 2026-10-17 |
@@ -352,6 +352,19 @@ km, from the H27 edition rather than COVID-era 2021, and FY2015 inter-regional f
 table volume, France's EMP 2019 in SDES's five classes, Italy's Audimob 2019 in four), EMP 2019 over 500 km, trips abroad from JNTO, ONS, NTTO and India) sit once, converted to the
 game's trip with a card each, in `pipeline/survey_targets.json` (T-5976); the game's trips to unzoned cells are split
 by destination country for them from the world field's countries (`pipeline/country_parts.py`, T-5998).
+
+City pairs (T-5960) sit there too, as `pairs` rows on the average day, each a floor with its modes and a card: U CNMC
+INF/DTSP/269/25 (Madrid - Barcelona and Madrid - Valencia, all modes with the car modelled, and rail + air + bus),
+RFF/Setec POCL 2011 (Paris - Lyon, rail only), Cascetta & Coppola (Rome - Naples, car + rail), FS 2019 (Milan - Rome),
+NEC FUTURE (New York - Boston, - Washington), DB, Munich Airport, PKP Intercity H1 2019, RZD and Rosaviatsia, the
+Turkish minister's YHT line count, Hangban Guanjia (Beijing - Shanghai air), and T-809's Eurostar, Thalys and EuroCity
+counts; FR24 air (`maps/flights/routes_fr24.json`) for Madrid - Lisbon, Copenhagen - Stockholm and the air halves of
+London - Paris and Istanbul - Ankara. G the transport ministry's phone OD open data (movilidad-opendata.mitma.es): 403
+to every script request, 2026-12-12; the smallest product (a week of GAU daily trips) is named in notes/T-5960.md.
+skip: the POCL study's all-mode table (there is none: it is a capacity study, rail only), Zurich - Milan's 4,000 and
+Hechi - Nanning (no count, a guess and a timetable), T-3254's scaled Polish and guessed Chinese rail figures, and
+Tokyo - Osaka (Japan is not an anchor, her 12-11; JR Central's 153k rail + air a day is region to region). - an
+all-mode Paris - Lyon count, a Munich - Vienna or Zurich - Milan count (not searched: no web search in T-5960's run).
 
 ## Destinations
 

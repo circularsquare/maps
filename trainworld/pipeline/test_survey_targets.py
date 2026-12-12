@@ -1,6 +1,7 @@
 """T-5976: survey_targets refuses a row that counts something else than its caller, every row cites a
 card, compare prints each row with its elsewhere lines (T-5998: by scope, over-counted and no country apart),
-and longhaul_fit reads its abroad figures from it."""
+and longhaul_fit reads its abroad figures from it; T-5960's pair rows are floors that never anchor a fit unless they
+count all modes."""
 import sys
 import unittest
 from pathlib import Path
@@ -73,6 +74,47 @@ class File(unittest.TestCase):
             self.assertTrue(set(r["band"]) <= set(GAME_EDGES), r["id"])
             if r["band"][0] >= 100 or r["modes"] != "all" or r["purposes"] != "all":
                 self.assertEqual(r["bound"], "floor", r["id"])
+
+
+class Pairs(unittest.TestCase):
+    """T-5960: a pair row of fewer modes is a floor and never an anchor; every pair row cites full cards and names
+    game places in the countries it says."""
+
+    def test_a_partial_mode_row_is_refused_as_an_anchor_and_read_as_a_floor(self):
+        rid = "es-cnmc-madrid-barcelona-collective"
+        with self.assertRaisesRegex(ST.Mismatch, rf"anchor: {rid} .*\['rail', 'air', 'bus'\]"):
+            ST.pairs("domestic", anchor=True, ids=[rid])
+        (r,) = ST.pairs("domestic", ids=[rid])
+        self.assertEqual(r["bound"], "floor")
+        self.assertEqual([r["id"] for r in ST.pairs("domestic", anchor=True, ids=["es-cnmc-madrid-barcelona"])], ["es-cnmc-madrid-barcelona"])
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(ST.Mismatch, "day: .* weekday"):
+            ST.pairs("domestic", day="weekday")
+        with self.assertRaisesRegex(ST.Mismatch, "scope: .*eu-london-paris .* is international"):
+            ST.pairs("domestic", ids=["eu-london-paris"])
+        with self.assertRaisesRegex(ST.Mismatch, "modes: es-cnmc-madrid-barcelona .* counts all, the caller"):
+            ST.pairs("domestic", modes=["rail"], ids=["es-cnmc-madrid-barcelona"])
+        with self.assertRaisesRegex(ValueError, "no pair rows"):
+            ST.pairs("domestic", ids=["no-such-row"])
+
+    def test_every_pair_row_cites_full_cards_and_names_its_places(self):
+        import json
+        data = ST.load()
+        places = json.loads((Path(__file__).parents[1] / "app/src/game/market-rows.json").read_text(encoding="utf-8"))
+        ids = [r["id"] for r in data["pairs"]] + [r["id"] for r in data["targets"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for r in data["pairs"]:
+            for s in r["source"]:
+                self.assertIn(s, data["sources"], r["id"])
+                self.assertEqual([f for f in FIELDS if f not in data["sources"][s]], [], s)
+            self.assertEqual(r["bound"], "floor", r["id"])
+            self.assertEqual(r["scope"], "domestic" if r["countries"][0] == r["countries"][1] else "international", r["id"])
+            for end, country in zip(r["places"], r["countries"]):
+                for z in end:
+                    self.assertEqual(places[z]["country"], country, (r["id"], z))
+            self.assertGreater(r["value"], 0, r["id"])
+            self.assertTrue(r["steps"], r["id"])
 
 
 class Compare(unittest.TestCase):
