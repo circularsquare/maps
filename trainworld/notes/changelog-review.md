@@ -142,3 +142,21 @@ Reworded: none (edited items keep her wording; c031 shows "added R hotkey to ren
 
 Sorted by area (track, demand, scheduling, fares, performance, other), features before fixes, biggest first, hidden last. 30 shown items.
 Highlights (7): c002, c018, c009, c034 (edit speed on big networks), c035 (bus stop names), c024 (stops on busways), c012 (saves with many bus lines load faster). Stale flags cleared elsewhere.
+
+## 2026-12-11, 0.5 beta batch pass (agent t6199)
+
+Reviewed: c318-c531 (c001-c316 were already reviewed in the earlier 0.5 pass; Anita's edited items and existing highlights/groups were kept untouched).
+
+Hidden (131 items):
+- Superseded / duplicate items: c523, c527, c326 (Direction view churn folded into c529); c518 (folded into c510); c394 (folded into c391); c503, c435 (folded into c439); c431, c432 (folded into c433); c427 (dup of c428); c400, c401 (dups of c408); c442 (dup of c430); c387 (covered by c248/c295).
+- Unreleased WIP 0.5 track-rework / direction / exact-stops / line-bundling fixes and internal polish: c531, c530, c528, c525, c524, c522, c521, c519, c517, c516, c515, c514, c513, c512, c511, c509, c508, c507, c506, c505, c502, c501, c500, c499, c498, c497, c496, c495, c494, c493, c492, c491, c490, c489, c488, c487, c483, c481, c480, c479, c478, c475, c474, c473, c471, c470, c469, c464, c462, c460, c459, c458, c457, c455, c454, c453, c452, c450, c449, c447, c446, c441, c438, c436, c418, c413, c411, c410, c407, c379, c378, c376, c375, c372, c371, c370, c369, c368, c365, c364, c363, c362, c360, c359, c357, c356, c355, c354, c353, c352, c351, c349, c347, c346, c343, c342, c339, c337, c336, c334, c331, c328, c327, c325, c324, c323, c322, c321, c320, c319, c318.
+- Minor UI/tooltip/formatting tweaks: c423, c421, c399, c396, c386, c361.
+
+Grouped under existing collapsed bug-fix groups:
+- c312 (track bug fixes): +8 (c374, c380, c381, c384, c385, c390, c434, c486)
+- c313 (demand bug fixes): +4 (c383, c402, c426, c429)
+- c314 (scheduling bug fixes): +3 (c389, c448, c526)
+- c315 (map & schematic bug fixes): +5 (c382, c388, c405, c465, c468)
+- c316 (other bug fixes): +4 (c358, c415, c422, c485)
+
+Reworded all kept items from c318-c531 to concise lowercase prose (~10-15 words), sorted, and marked all items reviewed. Highlights unchanged (8).

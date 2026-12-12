@@ -13,7 +13,8 @@ import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
 import { TILE_CACHE_MAX, TILE_CACHE_MIN, TILE_CACHE_STEP, tileCacheSize } from "../map/tileCache";
-import { canReloadIntoGame, clockRunning, makeSandbox, reloadIntoGame, saveGuide, saveSlotsState } from "../workers/clockClient";
+import { canReloadIntoGame, clockRunning, makeSandbox, reloadIntoGame, saveGuide, saveSlotsState, saveThen } from "../workers/clockClient";
+import { BETA_BUILD, otherChannelHref } from "../game/trackBuild";
 import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPicked, forgetPoolCap, forgetPoolCapAtLeave } from "../workers/demandClient";
 import { mobileDevice } from "../workers/deviceMemory";
 import { Check, Icon, LevelToggles, ModeToggles, Segmented, ShapePicker, Stepper } from "./widgets";
@@ -259,6 +260,9 @@ export function SettingsTab() {
       <AccountSection />
       {/* found by their own text, not under the section above (T-3681) */}
       <div data-search-group data-search-alone>
+        {BETA_BUILD && <div class="pane-foot">
+          <button class="btn text" data-tip={t("beta.separateSavesTip")} onClick={() => saveThen(() => location.assign(otherChannelHref()))}>{t("beta.saveAndReturnTo04")}</button>
+        </div>}
         {/* T-3630: the form itself is mounted on its own (startFeedbackUi), so the start menu and the failure screen open it too */}
         <FeedbackButton />
         <div class="donate">
