@@ -61,6 +61,54 @@ window. Write what each showed to notes/T-6231-spike.md.
    does it run on every call or only after an update or a new folder? Time two calls in a row. If it runs every time
    and the job would kill it, stage 3 keeps it out of the job (or ends the job only on a timeout or stop).
 
+**Settled 12-11** (stage 1 helper; three `codex exec -m gpt-6.3-astra` calls, effort low, all `--ignore-user-config`,
+on a throwaway tree `.tw-trees/astra-s1`, removed after; logs, scripts and prompts in
+`artifacts/trainworld/scratch/astra-s1/` (call1, call2, call3, run.py, prompt1.txt, prompt2.txt, extra1.json, extra2.json)):
+1. **Rules file: the tree's `.codex/rules/*.rules`, trusted by a `-c`.** No `-c` key names a rules file; rules load
+   per config layer from `<layer folder>/rules/` (user = `$CODEX_HOME/rules`, which she doesn't have; project = each
+   `.codex` between the project root and `-C`), and `--ignore-rules` drops both. A project layer loads only for a
+   trusted project, and `--ignore-user-config` drops her `projects` table, so trust comes from the command line:
+   `-c projects={'<tree>'={trust_level="trusted"}}` (call 1: a `forbidden` rule in `<tree>/.codex/rules/astra.rules`
+   refused `git clean -n` with the rule's justification). Nothing is written to her config (`--trust` would, so never
+   use it). `.codex` (like `.git`) is write-protected inside a writable root by default: a sandboxed `Add-Content`
+   and an apply_patch on `.codex/rules/astra.rules` were both refused. Offline: `codex execpolicy check -r <file>
+   <tokens>` checks a rules file with no model call (does not unwrap PowerShell).
+2. **`allow` runs outside the sandbox: model A.** Call 1: `venv/Scripts/python.exe <scratch>/w.py <outside>` (matching
+   an allow prefix) wrote a file outside every writable root; the same with `-I` inserted (no rule match, so sandboxed)
+   got Errno 13. Sandboxed commands run as `codexsandboxoffline`. The allow bypass needs every PowerShell segment
+   to match an allow rule (upstream source on GitHub main, not tried on 0.177.3), so `a; b` with one unmatched part stays sandboxed.
+3. **Rules match the command inside `powershell.exe -Command "..."`.** Both the forbidden (`git clean -n`) and the
+   allow (python) rule matched the inner command, with the absolute program path as its first token. A refused
+   command shows as an `exec_command failed ... rejected: <justification>` error to the model and on stderr, with
+   no `command_execution` item in `--json`.
+4. **Junctions are not written through, by commands or apply_patch.** Call 1, `-s workspace-write -C <tree>`:
+   `Add-Content` into `trainworld/data/packs`, `trainworld/app/node_modules`, `venv` and `artifacts/trainworld` all
+   "Access ... denied"; apply_patch adds into `trainworld/data/packs` and `artifacts/trainworld` "Failed to write
+   file". Writes in the tree and in the `--add-dir` run folder worked. icacls before and after on the four targets: no
+   change. The setup helper granted Modify only on the tree and the `--add-dir` folder (explicit ACEs for two
+   capability SIDs, left in place after the run).
+5. **Bookkeeping files: a permissions profile denies writes, no fallback needed.** Call 3 (call 2 was a refusal by
+   the model of a prompt worded as a "sandbox probe"; reworded, it ran) replaced `-s workspace-write` with
+   `-c default_permissions="astra"` and `-c permissions.astra={extends=":workspace",
+   filesystem={":workspace_roots"={"trainworld/TASKS.md"="read", "trainworld/LINES.md"="read"}}}` (`sandbox_mode`
+   and `default_permissions` can't both be set). `Add-Content` on both: "Access ... denied"; apply_patch append to
+   LINES.md: "patch rejected: writing outside of the project". Other tree files, `--add-dir`, the project rules and the
+   allow bypass all still worked. Codex puts a DENY (W,D,Rc,DC) ACE for its capability SIDs on each listed file and
+   leaves it there (Anita's own access unchanged). Folder entries (`.agents`, `.claude`) are untested but take the
+   same form.
+6. **Localhost works from inside the sandbox.** Call 1: sandboxed `curl.exe http://127.0.0.1:6199/` got 200 from a
+   server the runner started, with no network setting turned on. (Matters only for model B.)
+7. **The setup helper runs inside the caller's job, briefly, on every call that runs commands.** run.py put Codex in
+   a kill-on-close job as `run_until` does. Call 1 (10 tool calls, 102 s): four `codex-windows-sandbox-setup.exe`
+   starts, all in the job, each gone within seconds; call 3 (3 tool calls, 45 s): one in the job, two outside it;
+   call 2 (no tool calls, 8 s): none. Each time the job was empty under 1.5 s after Codex exited, and the calling
+   shell returned with it, so ending the job at Codex's exit cuts nothing short. The 5-minute run seen on 12-11 was
+   most likely the one-time read-access refresh over her user folder (not seen again in three calls). Stage 3 keeps `run_until` as is.
+Usage: 5-hour window at 3% after the three calls (resets 01:03 12-12), week at 0%; largest single-call context
+15.2k tokens (call 1). Separately, `codex sandbox windows --help` (run once to read the subcommand's options)
+started a sandboxed command named "windows" with her config loaded read-only; it failed at once and changed
+nothing. `codex sandbox` and `codex debug prompt-input` take no `--ignore-user-config`, so neither was used again.
+
 Reads are not limited: Anita said (12-11) Astra may read her whole user folder for the trial, so no stage looks for a
 read deny list.
 

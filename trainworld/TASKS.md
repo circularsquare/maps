@@ -659,10 +659,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6211 [P2] {L:track-rework} Two lines drawn 2.77 m apart at an Asahikawa node
   - Context: Found by T-6179, also on master: her day-324 Asahikawa save opens with a red invariant banner (I5) at node 2183, lines 98 and 124 drawn 2.77 m apart. Same with or without T-6179's batch. Cause not read yet.
   - Goal: Her Asahikawa save opens with no invariant banner
-- T-6215 [P1] {L:track-rework} A Terminal's X joins the tracks the line runs on (taking, 2026-12-11, agent t6215)
-  - Context: Her 12-11 8800 report: making a station a Terminal lays its X on a quad's outer pair and draws the line onto the top track, while trains run on the middle two. Three copies pick the other platform track (line_turns, cycle_has_terminal_scissors, terminal_alt_ends), nearest first on a tie. One helper: the partner track. About 40-50 min.
-  - Goal: On a quad, a line's Terminal X and its drawn second platform sit on the line's own pair
-  - Other: notes/terminal-x-drawing-diagnosis.md
 - T-6233 [P3] {L:track-rework} A single between two tracks runs straight
   - Context: Her 12-11 (ack a-60, then a-84 'can file task to make it run straight for later. not urgent'): a single drawn between two tracks shouldn't ease, but every single eases back toward the middle over about 80 m (taper_lens(1), one place for all singles). Changes how every single is laid, so its own task; plan first. After the beta.
   - Goal: A single drawn beside or between other tracks runs straight on its own offset, with no ease back to the middle
@@ -722,11 +718,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6193 [P2] {L:checks} Load gap check catches Save and quit while opening
   - Context: From T-6180: checks/t3734-load-gap.mjs part 2 (Save and quit while a game opens) fails on master too: its stall on /wasm/track/sim.js no longer holds the load, so a regression in saving during an open would go uncaught. Players see nothing. Fix: hold the load on world.water as part 3 does. About 20-30 min.
   - Goal: Part 2 of the load gap check holds the load and passes on master
-- T-6230 [P3] {L:checks} Astra reviews through Codex (codex_audit.py) (taking, 2026-12-11, agent t6230)
-  - Context: Her 12-11: try GPT-6.3 Astra as a worker, on her ChatGPT login through the Codex CLI, never API pricing. A read-only review runner like gemini_audit.py comes first: it proves the login, the model and the usage limit cheaply.
-  - Goal: The orchestrator can get an Astra review of a brief or diff, and a run that hits her plan's limit stops and names the reset time.
-  - Other: notes/T-6230.md
-- T-6231 [P3] {L:checks} {after:T-6230} Astra builds through Codex (codex_agent.py)
+- T-6231 [P3] {L:checks} Astra builds through Codex (codex_agent.py)
   - Context: A builder runner shaped like claude_agent.py, reusing gemini_agent.py's shared parts. Open points for an Opus plan first: Codex's sandbox and the tree's shared folders, the deny list from the shared source, localhost for --game, reports and close checks knowing Astra.
   - Goal: The orchestrator can start, resume and stop an Astra build in a tree, like a Neon one, with the same limits on what it may write and run.
   - Other: notes/T-6230.md
