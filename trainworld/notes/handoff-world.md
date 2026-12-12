@@ -24,10 +24,13 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   France at pow 1.0 / 16 km, plus no-cut band tables for NL and IT from t5548eu's roots; told to drop the Italy
   0.32 run (no cuts of any kind). Its result is what her yes on Europe's reach rests on. When it lands: rerun the fit
   board mockup's measure (artifacts/trainworld/scratch/t6292/measure.py writes board/data.js) and show her.
-- **t5960f** (Opus, T-5960 L2, agent ad230d726d1374f00, tree t5960f, not landed): her yes 12-12 to gamma 0.74 and
-  open_area_border 0.55 with Madrid - Valencia reported unmet. Resumed to make "an all-mode row anchors only where
-  the pull acts on it" the rule in longtrip_fit.py and the docs, and rerun --check and --fit (must give 0.74 / 0.55
-  again). Then land (code and rule text only). **The values (market_pull.json, longhaul.json, the pinned Python and two
+- **t5960f** (Opus, T-5960 L2, agent ad230d726d1374f00, tree t5960f, **done, ready to land**): her yes 12-12 to
+  gamma 0.74 and open_area_border 0.55 with Madrid - Valencia reported unmet. The rule is in: an all-mode row anchors
+  only where it gets at least 0.25 of the pull (`MIN_FADE`, about 400 km on the 300-700 km window); --check 1.000 on 23
+  rows, --fit 0.74 / 0.55 again; 22 tests, ruff, gates ok; also touches market_zones.py (`Field.with_rule`). Table and
+  fit.json copied to artifacts/trainworld/t5960/. **Land after t4876-eg-join ends** (market_zones.py is read by a
+  join's market step): `agent-tree.mjs finish t5960f "..." --left T-5960 "<values landing with the world pass>"
+  --change feature`. Land code and rule text only. **The values (market_pull.json, longhaul.json, the pinned Python and two
   Rust tests, docs/wiki values) land later, timed with one world market pass** (notes/T-5960-plan.md "Edit time and
   derived state", "Cost of the worldwide market-only pass"); the Rust tests need orchestrator 23's OK. Tables:
   artifacts/trainworld/t5960/table.md. longtrip_fit.py --check/--fit are in worker_allowlist PIPELINE_READS (her yes);
