@@ -141,6 +141,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    `"longtrip_fit.py": ("--check", "--fit")`. On her yes: allow it, resume t5960f (SendMessage) to run --check then
    --fit --out artifacts/trainworld/t5960, then land. My call: GAMMA_CAP 3 read as a gamma ceiling is fine. Note: the
    touristy tilt lifts Madrid - Barcelona ~12%, Milan - Rome ~22% over L1's ratios.
+   **T-6307 plan landed ~14:00** (notes/T-6307-plan.md, my calls appended: rule B, UK ONS capped, US kept, cap on
+   national table only). Neon plan check running in background (out notes/T-6307-check.md, log scratchpad
+   t6307-check.log); on VERDICT simplest, launch the Sonnet build (60-90 min). Fit board census targets need a
+   counts_home_workers flag (rides T-6292).
    T-6294 Italy diagnosis landed c90f1dc35 (left open for her calls, ask filed): 3.15x = 1.27 commuter count x 1.6
    reach x 1.55 real province-line effect; jobs not the cause. T-6298 (consistency pass, Opus) started ~11:10 in tree
    t6298 (rebased). Egypt: ngh, qia, all relaxed (setbuilt.py); t4876-eg-gate then t4876-eg-join queued.
