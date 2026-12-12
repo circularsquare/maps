@@ -49,10 +49,9 @@ Both are pinned against the shipped file. The data lives once.
    The checks for the 26 are the ones no-cut-plan.md item 4 already settled:
    - commuting between zones within 40% of the census, where a census target is on the board;
    - each fit-board number inside the range of surveyed countries of similar income and density.
-   The open part of item 4 is which countries count as comparable and how far the range reaches. Until she settles it,
-   T-6326 holds an unsurveyed country's first no-cut measure for her yes. That is the one question for her, asked at
-   the look after eu-chlu, with Switzerland's and Luxembourg's numbers in front of her. Once she answers, eu-rest's 24
-   other unsurveyed countries are judged by that rule automatically.
+   Settled 12-12 (no-cut-plan.md "The rule"): the range is the surveyed countries', and a number outside it is judged
+   on whether it is reasonable for how people there really travel, one line why, shown to her at the look. T-6326
+   still holds each unsurveyed country's first no-cut measure for her yes.
 3. **Open land borders 0.07.** The 43 pairs go into `national`: the 44 open-area land pairs from
    `border_table.py --touching` minus IT|SI, which stays at the 0.05 default with no entry. The pairs: AT|CH AT|CZ
    AT|DE AT|HU AT|IT AT|LI AT|SI AT|SK BE|DE BE|FR BE|LU BE|NL BG|GR BG|RO CH|DE CH|FR CH|IT CH|LI CZ|DE CZ|PL CZ|SK

@@ -22,8 +22,11 @@ queue jobs) is notes/T-5548-europe-plan.md, the reasons in DECISIONS.md Demand.
 - What a reach leaves is left in: Italy keeps about 1.6x its census's commuters between zones, a real province-line
   effect in the census, with no line factor (her 12-12, "we can leave the 1.6 times in").
 - **A country ships with no cut only after its no-cut solve has been looked at** (her 12-12): against its travel
-  survey, each number within 40%, where it has one; otherwise checked for reasonableness against comparable countries
-  (how, still open: item 4 below). The fit board (T-6292) is where it is looked at.
+  survey, each number within 40%, where it has one. With no survey: its census commuting between zones within 40%
+  where the census publishes one, and each fit-board number set against the surveyed countries' range; a number
+  outside that range is judged on whether it is reasonable for how people there really travel (her 12-12: "does this
+  feel intuitively reasonable given the real world situation of the country ... maybe even relying on stereotypes"),
+  with one line why, and shown to her at the look. The fit board (T-6292) is where it is looked at.
 - Country borders keep a factor: 0.05 by default, 0.07 on Europe's open land borders (her 12-11; it lands with
   Europe's re-solve), 0.08 Mexico-US, 0 where a border is closed.
 
@@ -50,10 +53,9 @@ roughly, the fit board says so beside the number.
 2. **Each country's reach** (T-6293): more countries (India found; the US waits on her download) on the fit board,
    to compare reaches and see whether the 10 km default follows something simple (income, density).
 3. **The fit board's numbers and when it holds a re-solve** (her asks a-2026-12-12-30, -31).
-4. **Checks for a country with no travel survey** (her yes 12-12): required, its census commuting between zones where
-   the census publishes one, and each fit-board number inside the range of surveyed countries of similar income and
-   density; a warning, a zone sending an implausible share of its workers to one other zone, or an average commute far
-   outside any surveyed country's. Which sources, and how far the ranges reach, is still to settle.
+4. **Checks for a country with no travel survey**: settled 12-12 (the rule above). Warnings beside them: a zone
+   sending an implausible share of its workers to one other zone, or an average commute far outside any surveyed
+   country's.
 
 ## How countries switch
 
