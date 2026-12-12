@@ -126,7 +126,7 @@ impl Network {
                 })
                 .collect()
         } else {
-            nt.moves.iter().filter_map(|&(a, b)| if a as usize == x { Some(b) } else if b as usize == x { Some(a) } else { None }).map(|y| (nt.ends[y as usize].port as usize, nt.ends[y as usize].track)).collect()
+            self.end_moves(n, x).map(|y| (nt.ends[y].port as usize, nt.ends[y].track)).collect()
         };
         v.retain(|&(q, _)| p.side[q] != p.side[j]);
         v.sort_unstable_by_key(|&(q, u)| (q, u.0));

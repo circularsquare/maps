@@ -1148,9 +1148,33 @@ impl Network {
         ix != 0 && iy != 0 && pairs.binary_search(&(ix.min(iy), ix.max(iy))).is_ok()
     }
 
-    /// R58 (T-3164 / T-6081 / T-6141): whether compiled end `k` at two-sided non-station node `n` is unusable — eligible
-    /// (one-way single or paired across `n` in `conns_at(n)`) and no move through `n` (node move or stub turn) starts or
-    /// ends on it. Returns `UNUSABLE_IN` when it carries trains in, `UNUSABLE_OUT` when it carries them out (both on an
+    /// Path entry arriving at (`leave_dir = false`) or leaving (`leave_dir = true`) node `n` on compiled end `y`.
+    pub(crate) fn end_entry(&self, n: u32, y: &TrackEnd, leave_dir: bool) -> PathEntry {
+        let ce = self.node_ports[n as usize].end[y.port as usize];
+        let (ye, yw) = (ce >> 1, ce & 1);
+        with_part(entry(ye, self.track(y.track).key, if leave_dir { yw } else { 1 - yw }), self.enter_part(ye, yw))
+    }
+
+    /// Compiled end indices at node `n` that end `k` exchanges trains with — by node move, stub turn, or shunt
+    /// wrong-way leg (either way; turns on the same end stay out). Shared by `leads_at` (`ends::reached`) and R58
+    /// (`end_unusable`).
+    pub(crate) fn end_moves(&self, n: u32, k: usize) -> impl Iterator<Item = usize> + '_ {
+        let nt = self.node_compiled(n);
+        let (x_in, x_out) = (self.end_entry(n, &nt.ends[k], false), self.end_entry(n, &nt.ends[k], true));
+        let wrong_ok = move |a: PathEntry, b: PathEntry| {
+            self.stub_move_ok(a, b) || self.stub_shunt_in_ok(a, b) || self.stub_shunt_out_ok(a, b)
+        };
+        (0..nt.ends.len()).filter(move |&y| {
+            y != k
+                && (nt.moves.iter().any(|&(a, b)| (a as usize == k && b as usize == y) || (a as usize == y && b as usize == k))
+                    || wrong_ok(x_in, self.end_entry(n, &nt.ends[y], true))
+                    || wrong_ok(self.end_entry(n, &nt.ends[y], false), x_out))
+        })
+    }
+
+    /// R58 (T-3164 / T-6081 / T-6141 / T-6251): whether compiled end `k` at two-sided non-station node `n` is unusable —
+    /// eligible (one-way single or paired across `n` in `conns_at(n)`) and no train move through `n` (`end_moves`) starts
+    /// or ends on it. Returns `UNUSABLE_IN` when it carries trains in, `UNUSABLE_OUT` when it carries them out (both on an
     /// unused two-way end), or 0.
     pub(crate) fn end_unusable(&self, n: u32, k: usize) -> u8 {
         let p = &self.node_ports[n as usize];
@@ -1160,25 +1184,14 @@ impl Network {
         if !self.one_way_single(e) && !nt.ends.iter().any(|y| self.ends_paired(n, x, y)) {
             return 0;
         }
-        let end_entry = |y: &TrackEnd, leave_dir: bool| {
-            let ce = p.end[y.port as usize];
-            let (ye, yw) = (ce >> 1, ce & 1);
-            with_part(entry(ye, self.track(y.track).key, if leave_dir { yw } else { 1 - yw }), self.enter_part(ye, yw))
-        };
-        let used = nt.moves.iter().any(|m| m.0 as usize == k || m.1 as usize == k) || {
-            let inn = end_entry(x, false);
-            let leave = end_entry(x, true);
-            self.stub_from(inn).next().is_some()
-                || nt.ends.iter().any(|y| self.stub_move_ok(end_entry(y, false), leave))
-        };
-        if used {
+        if self.end_moves(n, k).next().is_some() {
             return 0;
         }
         (if x.arrive { UNUSABLE_IN } else { 0 }) | (if x.leave { UNUSABLE_OUT } else { 0 })
     }
 
-    /// R58 (T-3164 / T-6081 / T-6141): track end that node `n` should connect (a one-way single, or an end paired across
-    /// `n` in `conns_at(n)`) that no move through `n` (node move or stub turn) starts or ends on. Bit `UNUSABLE_IN` if
+    /// R58 (T-3164 / T-6081 / T-6141 / T-6251): track end that node `n` should connect (a one-way single, or an end paired
+    /// across `n` in `conns_at(n)`) that no train move through `n` (`end_moves`) starts or ends on. Bit `UNUSABLE_IN` if
     /// its track carries trains in, `UNUSABLE_OUT` if it carries them out (both on an unused two-way end). A loose end
     /// (`one_sided`), an unpaired end (e.g. a narrowing's stubs), and a station (a line may end there) say nothing.
     pub fn node_unusable(&self, n: u32) -> u8 {

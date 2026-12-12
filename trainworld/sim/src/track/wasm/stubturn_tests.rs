@@ -551,23 +551,34 @@ fn t6141_one_way_crossover_used_by_stub_turn_shows_no_badge() {
     assert!(badged.is_empty(), "one-way crossovers used by stub turns show unusable badges: {badged:?}");
 }
 
-/// T-6141: a crossover set one way against the direction trains can use it (neither normal move nor stub turn) keeps its
-/// unusable badge.
+/// T-6251 (was T-6141): a crossover set one way so trains can still shunt past its switch over a wrong-way first leg
+/// (`shunt_out` at `trail_b`, `shunt_in` at `facing_a`) shows no unusable badge (R58).
 #[test]
-fn t6141_one_way_crossover_no_train_can_use_keeps_badge() {
-    use crate::track::compile::{UNUSABLE_IN, UNUSABLE_OUT};
+fn t6141_one_way_crossover_used_by_shunt_shows_no_badge() {
+    use crate::track::net::entry;
 
     let mut a = double(4000.0, false);
     station(&mut a, 800.0, "W");
     station(&mut a, 3000.0, "E");
     let trail = draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
     let facing = draw_xo(&mut a, 2600.0, -2.0, 2750.0, 2.0);
-    // Flip both crossovers to b -> a (way 2): neither normal moves nor stub turns can use their dead ends.
+    // Flip both crossovers to b -> a (way 2): stub turns drop out, but shunt wrong-way legs still use both ends.
     assert_eq!(a.set_tracks_way(&[trail, facing], &[0, 0], &[2, 2]), 0, "{}", a.issues());
     assert_eq!(a.w.net.slot_ways(trail), vec![2]);
     assert_eq!(a.w.net.slot_ways(facing), vec![2]);
     let trail_b = a.w.net.edge_b[trail as usize];
     let facing_a = a.w.net.edge_a[facing as usize];
-    assert_eq!(a.w.net.node_unusable(trail_b), UNUSABLE_OUT, "dead leaving end of reversed trailing crossover keeps badge");
-    assert_eq!(a.w.net.node_unusable(facing_a), UNUSABLE_IN, "dead entering end of reversed facing crossover keeps badge");
+    let net = &a.w.net;
+    let trail_out = with_part(entry(trail, net.edge_recs[trail as usize].recs()[0].key, 1), net.enter_part(trail, 1));
+    assert!(
+        net.node_compiled(trail_b).ends.iter().any(|y| net.stub_shunt_out_ok(net.end_entry(trail_b, y, false), trail_out)),
+        "reversed trailing crossover end is in shunt_out",
+    );
+    let facing_in = with_part(entry(facing, net.edge_recs[facing as usize].recs()[0].key, 1), net.enter_part(facing, 0));
+    assert!(
+        net.node_compiled(facing_a).ends.iter().any(|y| net.stub_shunt_in_ok(facing_in, net.end_entry(facing_a, y, true))),
+        "reversed facing crossover end is in shunt_in",
+    );
+    assert_eq!(net.node_unusable(trail_b), 0, "trailing crossover end used by shunt_out shows no badge");
+    assert_eq!(net.node_unusable(facing_a), 0, "facing crossover end used by shunt_in shows no badge");
 }
