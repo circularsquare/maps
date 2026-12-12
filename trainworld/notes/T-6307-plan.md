@@ -168,6 +168,17 @@ germany.py and turkey.py already do); Britain from ONS 2022-23, capped at 0.20; 
 ACS. The 0.20 cap applies to the national table only: local figures already in the game (US metros, Washington,
 Toronto) stay as they are, since capping them would add commuters there, against her "limit the size of the change".
 
+## Plan check fixes, taken (notes/T-6307-check.md, PASS WITH FIXES)
+
+1. curves/t360_curve.py, t289_curve.py and t290_curve.py read `wfh` from configs: they read `work_from_home.share(cfg)`.
+2. The pack step passes `merge_cells --through` only the res-9 members whose share actually differs, so a later join
+   undoes and re-merges nothing.
+3. test_solve_stage.py's exact step lists: with the filter in 2, unchanged packs emit no step; update the tests where
+   a changed pack now does.
+4. `share(cfg)` resolves a callable `wfh` (usa.py's county lambda) the way tier0 does.
+5. Done command: unittest on test_work_from_home, test_turkey, test_solve_stage, test_census_metros, then
+   `node trainworld/checks/gates.mjs --change feature`; docs/world-run.md's work-from-home lines updated too.
+
 VERDICT: simplest. One table by country, one reader for the build and every re-solve, one step at the start of each
 join that is a no-op once a pack is at its share; it rides the re-solves Europe gets anyway and adds nothing for a
 player to learn.

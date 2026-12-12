@@ -1,0 +1,23 @@
+VERDICT: simplest
+One country table (`pipeline/work_from_home.json`) and one reader (`pipeline/work_from_home.py:share(cfg)`) replace the four module `WFH` constants ([england.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/england.py#L274), [france.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/france.py#L120), [germany.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/germany.py#L149), [turkey.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/turkey.py#L14)) and three literals in [build_city.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/build_city.py#L300) ([L321](file:///C:/Users/anita/projects/maps/trainworld/pipeline/build_city.py#L321), [L451](file:///C:/Users/anita/projects/maps/trainworld/pipeline/build_city.py#L451)). Scaling packs before the snapshot in [world_run.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/world_run.py#L1911-L1926) rides Europe's no-cut re-solve without touching `pack_gate` or adding a separate header-only gravity rewrite.
+
+2. edit time ok
+Pipeline-only change; no `sim/` or `app/` runtime code is touched.
+
+3. derived state: none
+`work_from_home.json` is the single source of truth for national shares; `commute_home`, `commute_work`, `totals`, and `commute.region_share` are existing pack fields rewritten atomically via `packio.write` ([packio.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/packio.py#L22-L28)), which breaks hard links cleanly in [solve_stage.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/solve_stage.py#L4-L10).
+
+4. visible: as asked
+No UI, panel, or game text; applies published national shares capped at 0.20 (her 12-12) while keeping local US/Toronto figures unchanged so they do not add commuters.
+
+4b. limits: ok
+No fixed speed or memory stop rule; no penalty, rule, or test limit removed (`own_pack_unchanged` in [pack_gate.py](file:///C:/Users/anita/projects/maps/trainworld/checks/pack_gate.py#L807) and [read_pack.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/read_pack.py#L443-L452) stay intact).
+
+5. gaps: five small fixes needed before/during the build:
+- **Unlisted readers of deleted `"wfh"` keys in `build_city.py`:** [t360_curve.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/curves/t360_curve.py#L91) hard-indexes `b.CITIES["lon"]["wfh"]` (will raise `KeyError`); [t289_curve.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/curves/t289_curve.py#L59) and [t290_curve.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/curves/t290_curve.py#L72) call `cfg.get("wfh", 0.0)` (will silently drop to `0.0`). All three should read `work_from_home.share(cfg)`.
+- **Unnecessary undo + re-merge on every future join when `k == 1`:** [merge_cells.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/merge_cells.py#L598-L600) (`--through`) unconditionally runs `--undo`, the command, then re-merge. If `solve_staged` passes all res-9 members (`back`) to `merge_cells --through` without pre-filtering to members whose `region_share` actually differs from `share(cfg)`, every future join will undo and re-merge already-updated res-9 packs before `snapshot`.
+- **Existing `test_solve_stage.py` assertions:** [test_solve_stage.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_solve_stage.py#L166) ([L185](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_solve_stage.py#L185), [L198](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_solve_stage.py#L198), [L204](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_solve_stage.py#L204)) assert exact `self.ran` and `merges` step lists; either pre-filter so unchanged packs emit no step, or update those tests alongside the new test.
+- **Callable `cfg["wfh"]`:** [usa.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/usa.py#L317) stores `"wfh": lambda: wfh_share(counties)` (resolved in [tier0.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/tier0.py#L1240-L1241)); `work_from_home.share(cfg)` must resolve and cache callables the same way.
+- **Missing done command and doc entry:** the plan names tests to add/edit but gives no explicit done command (run `unittest` on `test_work_from_home.py`, `test_turkey.py`, `test_solve_stage.py`, `test_census_metros.py`, plus `node trainworld/checks/gates.mjs --change feature`), and omits [world-run.md](file:///C:/Users/anita/projects/maps/trainworld/docs/world-run.md#L643) ([L656-L658](file:///C:/Users/anita/projects/maps/trainworld/docs/world-run.md#L656-L658)), which still states `work from home 0` and the old `england`/`france`/`germany` module shares.
+
+CHECK: PASS WITH FIXES
