@@ -72,6 +72,18 @@ class FiledUnderTheId(unittest.TestCase):
         a = argparse.Namespace(task="T-100", tree="t100", model="m")
         self.assertIn('--trivial "<why>"', brief.launch_line(str(self.root), a))
 
+    def test_vite_line_only_for_claude_builders(self):
+        for model, expect in (("opus", True), ("sonnet", True), ("gpt-6.3-astra", False), ("gemini-4-neon-medium", False)):
+            a = argparse.Namespace(task="T-100", kind="tooling", model=model, tree="t100", port=6100, ids="none",
+                                   decisions=None, her_words=None, invariant=False, todo=None, change=None)
+            out = brief.build(a, str(self.root))
+            if expect:
+                self.assertIn("Vite port 6100: node trainworld/checks/dev-nowatch.mjs 6100.", out, model)
+                self.assertIn("Stop your Vite", out, model)
+            else:
+                self.assertNotIn("dev-nowatch.mjs", out, model)
+                self.assertNotIn("Stop your Vite", out, model)
+
     def test_plan_approved_only_with_a_passing_check(self):
         self.write("notes/T-100-plan.md", "plan")
         self.assertNotIn("--trivial", brief.launch_line(str(self.root), argparse.Namespace(task="T-100", tree="t100", model="m")))

@@ -279,6 +279,40 @@ class ReusedPid(unittest.TestCase):
         claims = json.loads(twpaths.ledgers()["cores"].read_text())["claims"]
         self.assertEqual(claims[0]["born"], self.cores_mod.born(pid))
 
+    def test_locked_fast_exits_on_sandbox_permission_error_only(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {twpaths.SANDBOXED_RUN: "1"}), \
+                mock.patch.object(os, "open", side_effect=PermissionError("Access is denied")):
+            t0 = time.monotonic()
+            with self.assertRaises(SystemExit) as cm:
+                with self.cores_mod.Locked():
+                    pass
+            self.assertLess(time.monotonic() - t0, 2.0)
+            msg = str(cm.exception)
+            self.assertIn("as a command of its own", msg)
+            self.assertIn("--", msg)
+
+        # Normal lock contention (FileExistsError or PermissionError while lock file exists) retries instead of fast-exiting.
+        lock_path = self.cores_mod.ledger_path().with_name(self.cores_mod.ledger_path().name + ".lock")
+        lock_path.write_text("", encoding="utf-8")
+        real_open = os.open
+        calls = {"n": 0}
+
+        def flaky_open(path, flags, *a, **kw):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise FileExistsError()
+            if calls["n"] == 2:
+                raise PermissionError("pending delete")
+            lock_path.unlink(missing_ok=True)
+            return real_open(path, flags, *a, **kw)
+
+        with mock.patch.dict(os.environ, {twpaths.SANDBOXED_RUN: "1"}), \
+                mock.patch.object(os, "open", side_effect=flaky_open), \
+                mock.patch.object(time, "sleep"):
+            with self.cores_mod.Locked():
+                self.assertEqual(calls["n"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()

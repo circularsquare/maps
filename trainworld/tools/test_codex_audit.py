@@ -83,6 +83,24 @@ class CodexAuditTests(unittest.TestCase):
         self.assertIn(SEEN_THREAD_ID, resumed)
         self.assertEqual(resumed[-1], "-")
 
+    def test_codex_cmd_profile_uses_absolute_keys_on_fresh_and_resume(self):
+        tree = Path("C:/maps/.tw-trees/demo")
+        wdir = Path("C:/maps/artifacts/trainworld/scratch/demo")
+        for resume in (None, SEEN_THREAD_ID):
+            cmd = codex_audit.codex_cmd(
+                "node", "C:/npm/codex.js", Path("out.md"), tree,
+                resume=resume, sandbox="workspace-write", ignore_rules=False,
+                write_dirs=(wdir,), read_only_paths=("trainworld/TASKS.md",),
+            )
+            self.assertNotIn("--add-dir", cmd)
+            self.assertNotIn("-s", cmd)
+            self.assertNotIn('sandbox_mode="workspace-write"', cmd)
+            self.assertIn('default_permissions="astra"', cmd)
+            perm = next(arg for arg in cmd if arg.startswith("permissions.astra="))
+            self.assertNotIn(":workspace_roots", perm)
+            self.assertIn(f'{json.dumps(str(tree / "trainworld/TASKS.md"))}="read"', perm)
+            self.assertIn(f'{json.dumps(str(wdir))}="write"', perm)
+
     def test_finished_run_strips_mark_and_prints_window(self):
         reset_ts = int(time.time()) + 3600
         _write_rollout(self.sessions, SEEN_THREAD_ID, {

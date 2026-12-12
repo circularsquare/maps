@@ -10,7 +10,7 @@ These rules guard against a worker's accidents, not malice (Anita 12-07). A work
     guard's (twpaths.guard: only the tree, the scratch folder and the temp folder), so python runs only as the venv's
     python.exe and never with -S, on the scripts and -m modules py_runs names. Native programs have no guard, so they keep
     to the tree here: node runs a relative path or the own scratch folder (no ".."), TS unit tests run through the pinned
-    app npm script (npm run test:ts --prefix trainworld/app -- src/<path>.test.ts), ruff only checks non-junction
+    app npm script (npm run test:ts --prefix trainworld/app src/<path>.test.ts), ruff only checks non-junction
     trainworld/ paths with no -c/--config, -o/--output-file or --cache-dir (ruff's writes follow trainworld/ruff.toml),
     git apply only where the patch says and never into them; and the shell's own writes are refused: a > into a file,
     sort -o, rg --pre.
@@ -195,7 +195,7 @@ def py_compile_form(sep):
 def ts_test_form(sep):
     """One description of running a TS unit test under trainworld/app/src/ for both Gemini and Claude (no options, no
     other script, no path outside src/). Runs inside trainworld/app via npm --prefix against the pinned vite-node."""
-    return r"npm run test:ts --prefix trainworld%sapp -- src(%s%s)+\.test\.ts" % (sep, sep, _SEG_CI)
+    return r"npm run test:ts --prefix trainworld%sapp( --)? src(%s%s)+\.test\.ts" % (sep, sep, _SEG_CI)
 
 
 def node_test_form(sep):
@@ -217,6 +217,15 @@ def scratch_dir(tree):
     """The worker's folder for screenshots and other files it writes, outside its tree and outside the temp folder (which
     both runners deny): artifacts/trainworld/scratch/<tree>. The brief names it; prepare_run makes it."""
     return twpaths.scratch(tree).as_posix()
+
+
+def sandbox_roots(tree, run_dir):
+    """Folders outside the tree a sandboxed Astra worker command may write (Codex permissions.astra)."""
+    return (
+        Path(scratch_dir(tree)),                                               # screenshots, notes, scratch scripts
+        Path(run_dir),                                                         # play.mjs call count, warned.flag
+        twpaths.maps() / "trainworld" / "app" / "node_modules" / ".vite-temp", # Vite bundled-config temp file (test:ts)
+    )
 
 
 def py_spellings():
@@ -445,7 +454,7 @@ def codex_rules(tree=None):
         lines.append(_codex_rule(["npm", "run", "check", "--prefix", app_dir], "allow"))
         lines.append(_codex_rule(["npm", "--prefix", app_dir, "run", "check"], "allow"))
         lines.append(_codex_rule(["npx", "--prefix", app_dir, "tsc", "--noEmit"], "allow"))
-        lines.append(_codex_rule(["npm", "run", "test:ts", "--prefix", app_dir, "--"], "allow"))
+        lines.append(_codex_rule(["npm", "run", "test:ts", "--prefix", app_dir], "allow"))
     lines.append(_codex_rule(["npx", "tsc", "--noEmit"], "allow"))
 
     for name in checks_scripts():
@@ -515,7 +524,7 @@ def _claude_py():
 def claude_allow(tree=None):
     """The programs a Claude worker may start, any arguments, and the scratch folder's Edit/Write. What runs inside
     them is claude_refusal's to decide (the tree_guard.py --worker hook, on every Bash call)."""
-    out = [f"Bash({py}:*)" for py in _claude_py()] + ["Bash(node:*)", "Bash(npm run test:ts --prefix trainworld/app --:*)"]
+    out = [f"Bash({py}:*)" for py in _claude_py()] + ["Bash(node:*)", "Bash(npm run test:ts --prefix trainworld/app:*)"]
     out += [f"Bash(git {v}:*)" for v in GIT_READS_EXTRA] + ["Bash(git -C:*)", "Bash(git apply:*)", "Bash(git add:*)"]   # _git_refusal
     if tree:
         d = scratch_dir(tree)
@@ -542,7 +551,7 @@ def prompt_lines(tree=None):
         f"{py} trainworld/pipeline/<script>.py, read-only forms only: " + reads,
         "  (not tools/ops, tools/aws or the orchestrator's " + ", ".join(REFUSED_SCRIPTS[:3]) + " and the like)",
         "node --check trainworld/<file>.mjs; node [--test] trainworld/<tools|board|checks>/<name>.test.mjs ...; "
-        "npm run test:ts --prefix trainworld/app -- src/<path>.test.ts; git "
+        "npm run test:ts --prefix trainworld/app src/<path>.test.ts; git "
         + " | ".join(GIT_READS_EXTRA) + " ...",
     ]
     if tree:
@@ -619,7 +628,7 @@ def _py_compile_refusal(part):
 def _ts_test_refusal(part):
     if re.fullmatch(ts_test_form("/"), part):
         return None
-    return "TS unit tests run as npm run test:ts --prefix trainworld/app -- src/<path>.test.ts (no options, no paths outside src/)"
+    return "TS unit tests run as npm run test:ts --prefix trainworld/app src/<path>.test.ts (no options, no paths outside src/)"
 
 
 def _node_refusal(part, tree):
@@ -780,7 +789,7 @@ def _part_refusal(raw, full, part, tree, rules):
     if part.startswith("npm ") and not re.match(r"npm (--prefix trainworld/app )?run check( |$)", part):
         return _ts_test_refusal(part)
     if part.startswith("npx ") and not re.match(r"npx (--prefix trainworld/app )?tsc --noemit( |$)", part):
-        return "npx runs only tsc --noEmit (use npm run test:ts --prefix trainworld/app -- src/<path>.test.ts for TS tests)"
+        return "npx runs only tsc --noEmit (use npm run test:ts --prefix trainworld/app src/<path>.test.ts for TS tests)"
     if re.match(r"ruff( |$)", part):
         return _ruff_refusal(part)
     return "an option that writes a file or runs a program" if _INSPECT_WRITES.match(part) else None

@@ -113,7 +113,7 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
             "Bash(npm --prefix trainworld/app run check:*)",
             "Bash(npx --prefix trainworld/app tsc --noEmit:*)",
             "Bash(npx tsc --noEmit:*)",
-            "Bash(npm run test:ts --prefix trainworld/app --:*)",
+            "Bash(npm run test:ts --prefix trainworld/app:*)",
             "Bash(ruff check:*)",
             "Bash(cat:*)",
         ):

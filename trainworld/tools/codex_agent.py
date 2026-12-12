@@ -10,7 +10,7 @@
 
 Invokes the npm Codex CLI (`@openai/codex`) via `codex_audit.codex_cmd` inside maps/.tw-trees/<tree> with
 `--ignore-user-config`, `windows.sandbox="elevated"`, a permissions profile extending `:workspace` with bookkeeping
-files read-only, `--add-dir` for the worker's scratch and run folders, and project execpolicy rules generated fresh
+files read-only and `worker_allowlist.sandbox_roots` writable (absolute keys on both fresh and resume), and project execpolicy rules generated fresh
 from `worker_allowlist.codex_rules` into `<tree>/.codex/rules/astra.rules` (cleaned up on exit). Trusted entry points
 run outside the sandbox under their own guards; everything else runs inside Codex's workspace-write sandbox.
 Saves state and logs under `artifacts/trainworld/codex/agents/`, posts the final reply via `reports.py add` (kind
@@ -58,10 +58,12 @@ PROMPT = (
     + gemini_agent.WORKER_STYLE + "\n\n"
     + """This run:
 - Commands run in PowerShell inside a sandbox: writes are confined to your tree and your scratch folder, and network is off.
-- These trusted entry points run with their own guards:
+- Run each trusted entry point below as a command of its own (nothing before or after it with ;, |, && or a script block,
+  no Start-Process, and no bare --): chained or with a bare --, it runs inside the sandbox and cannot reach the cores
+  ledger (agent_cargo forms using -- run sandboxed):
     npm run check --prefix trainworld/app        (the typecheck)
 {py_commands}
-    node trainworld/checks/<check>.mjs ...       (a Vite of your own on a port in 6100-6199, never 8800)
+    node trainworld/checks/<check>.mjs ...       (the runner hosts the game when one is open; never 8800)
 - Bookkeeping files (TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md, notes/asks.json,
   CLAUDE.md, GEMINI.md) and shared folders (trainworld/data, trainworld/app/node_modules, artifacts/trainworld, venv)
   are read-only: say in your report what should change there. Detail goes in trainworld/notes/{note} in your tree
@@ -144,10 +146,10 @@ def build_codex_cmd(node, codex_js, out_last, tree, run_dir, model=codex_audit.D
             node, codex_js, out_last, tree, model=model, effort=effort, resume=resume,
             sandbox="read-only", ignore_rules=True,
         )
-    add_dirs = (worker_allowlist.scratch_dir(tree), str(run_dir))
     return codex_audit.codex_cmd(
         node, codex_js, out_last, tree, model=model, effort=effort, resume=resume,
-        sandbox="workspace-write", ignore_rules=False, add_dirs=add_dirs,
+        sandbox="workspace-write", ignore_rules=False,
+        write_dirs=worker_allowlist.sandbox_roots(tree, run_dir),
         trust_dir=tree, read_only_paths=twpaths.BOOKKEEPING,
     )
 
@@ -296,6 +298,8 @@ def run(a):
         brief, game_text = gemini_agent.prepare_run(a, tree, run_dir, state, state_path, say)
         before, started = run_history.tree_snapshot(tree), True
         write_rules(tree, a.tree)
+        for root in worker_allowlist.sandbox_roots(tree, run_dir):
+            root.mkdir(parents=True, exist_ok=True)
         if a.resume:
             prompt = gemini_agent.resume_prompt(a, game_text)
         else:
@@ -307,6 +311,7 @@ def run(a):
         run_env["TW_WORKER_WARN_AT"] = str(warn_at)
         run_env["TW_WORKER_DEADLINE"] = str(until)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
+        run_env[twpaths.SANDBOXED_RUN] = "1"
         resume_now = bool(a.resume)
         holds = []
         timed_out = False

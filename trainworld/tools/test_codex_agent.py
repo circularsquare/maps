@@ -134,6 +134,11 @@ class CodexAgentTests(unittest.TestCase):
             'prefix_rule(pattern=["npm", "run", "check", "--prefix", "trainworld/app"], decision="allow")',
             rules,
         )
+        self.assertIn(
+            'prefix_rule(pattern=["npm", "run", "test:ts", "--prefix", "trainworld/app"], decision="allow")',
+            rules,
+        )
+        self.assertNotIn('"--"', rules)
         # Never allow bare python or bare node outside the sandbox.
         self.assertNotIn('pattern=["python"], decision="allow"', rules)
         self.assertNotIn('pattern=["node"], decision="allow"', rules)
@@ -142,18 +147,22 @@ class CodexAgentTests(unittest.TestCase):
     def test_build_codex_cmd_fresh_resume_and_wrapup(self):
         tree = self.maps / ".tw-trees" / "demo"
         run_dir = codex_agent.runs_dir() / "demo-run"
+        roots = worker_allowlist.sandbox_roots(tree, run_dir)
+        tasks_key = f'{json.dumps(str(tree / "trainworld/TASKS.md"))}="read"'
         fresh = codex_agent.build_codex_cmd("node", "codex.js", run_dir / "last.md", tree, run_dir, effort="medium")
         self.assertEqual(fresh[:3], ["node", "codex.js", "exec"])
         self.assertIn("--ignore-user-config", fresh)
         self.assertNotIn("--ignore-rules", fresh)
         self.assertNotIn("-s", fresh)
+        self.assertNotIn("--add-dir", fresh)
         self.assertEqual(fresh[fresh.index("-C") + 1], str(tree))
-        self.assertIn("--add-dir", fresh)
-        self.assertIn(str(run_dir), fresh)
-        self.assertIn(worker_allowlist.scratch_dir(tree), fresh)
         self.assertIn('default_permissions="astra"', fresh)
         self.assertTrue(any('trust_level="trusted"' in arg for arg in fresh))
-        self.assertTrue(any('"trainworld/TASKS.md"="read"' in arg for arg in fresh))
+        fresh_perm = next(arg for arg in fresh if arg.startswith("permissions.astra="))
+        self.assertNotIn(":workspace_roots", fresh_perm)
+        self.assertIn(tasks_key, fresh_perm)
+        for root in roots:
+            self.assertIn(f'{json.dumps(str(root))}="write"', fresh_perm)
 
         resumed = codex_agent.build_codex_cmd(
             "node", "codex.js", run_dir / "last.md", tree, run_dir, effort="medium", resume=SEEN_THREAD_ID,
@@ -163,6 +172,11 @@ class CodexAgentTests(unittest.TestCase):
         self.assertNotIn("--add-dir", resumed)
         self.assertNotIn("--ignore-rules", resumed)
         self.assertIn('default_permissions="astra"', resumed)
+        resumed_perm = next(arg for arg in resumed if arg.startswith("permissions.astra="))
+        self.assertNotIn(":workspace_roots", resumed_perm)
+        self.assertIn(tasks_key, resumed_perm)
+        for root in roots:
+            self.assertIn(f'{json.dumps(str(root))}="write"', resumed_perm)
         self.assertIn(SEEN_THREAD_ID, resumed)
 
         wrapup = codex_agent.build_codex_cmd(
@@ -198,10 +212,12 @@ class CodexAgentTests(unittest.TestCase):
         ])
 
         rules_seen = []
+        env_seen = {}
 
         def fake_run_until(cmd, prompt, _tree, _env, rdir, _until, tick=None, out_name="codex.jsonl", err_name="codex-stderr.txt"):
             rules_path = Path(_tree) / codex_agent.RULES_REL
             rules_seen.append(rules_path.read_text(encoding="utf-8") if rules_path.is_file() else "")
+            env_seen.update(_env)
             (rdir / out_name).write_text(SEEN_EVENTS, encoding="utf-8")
             (rdir / err_name).write_text("", encoding="utf-8")
             Path(cmd[cmd.index("-o") + 1]).write_text("All done.\nFate: done\nEND OF REPORT\n", encoding="utf-8")
@@ -218,6 +234,8 @@ class CodexAgentTests(unittest.TestCase):
 
         self.assertEqual(rc, 0)
         self.assertTrue(rules_seen and 'pattern=["git", "clean"]' in rules_seen[0])
+        self.assertEqual(env_seen.get(twpaths.SANDBOXED_RUN), "1")
+        self.assertTrue((self.maps / "trainworld" / "app" / "node_modules" / ".vite-temp").is_dir())
         self.assertFalse((tree / codex_agent.RULES_REL).exists())
 
         recs = reports.Box(str(self.tw)).all()

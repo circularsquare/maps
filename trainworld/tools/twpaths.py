@@ -29,6 +29,7 @@ from pathlib import Path
 OVERRIDE = "TW_TEST_ROOT"
 _TESTING = False   # testroot.make() was called in this process: never the real tree again, even if the env var goes
 WORKER_TREE = "TW_WORKER_TREE"   # the runners set it beside TW_WORKER_RUN: the worker's tree, the only one it may write
+SANDBOXED_RUN = "TW_SANDBOXED_RUN"   # set by codex_agent.py so cores.py#Locked can name the fix on sandbox EACCES
 WORKER_QUESTION = "TW_WORKER_QUESTION"   # the question file a Gemini run names (question.py)
 WORKER_FLAGS = ("TW_WORKER_WARNED", WORKER_QUESTION)   # files the runner names for the worker's tools to write
 # Latched at import like _TESTING (T-5743): a worker's Python that clears the variables stays a worker run.

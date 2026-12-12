@@ -677,9 +677,10 @@ class Grants1207(Rooted):
         """One shared rule for npm run test:ts (src/ .test.ts only), checks/*.test.mjs, cores.py list, and git reads of tools/ops/."""
         both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
         py = wl.VENV_PY
-        for cmd in ("npm run test:ts --prefix trainworld/app -- src/map/corridors.test.ts",
+        for cmd in ("npm run test:ts --prefix trainworld/app src/map/corridors.test.ts",
+                    "npm run test:ts --prefix trainworld/app -- src/map/corridors.test.ts",
                     "npm run test:ts --prefix trainworld/app -- src/map/strokeWidth.test.ts",
-                    "npm run test:ts --prefix trainworld/app -- src/ui/inspector/stopEdits.test.ts",
+                    "npm run test:ts --prefix trainworld/app src/ui/inspector/stopEdits.test.ts",
                     "node trainworld/checks/play-invariants.test.mjs",
                     "node --test trainworld/checks/landings.test.mjs trainworld/checks/remove.test.mjs",
                     f"{py} cores.py list",
@@ -692,6 +693,7 @@ class Grants1207(Rooted):
                     "npx --prefix trainworld/app prettier src/map/corridors.test.ts",
                     "npm run build --prefix trainworld/app",
                     "npm run test:ts --prefix trainworld/app -- -e 1",
+                    "npm run test:ts --prefix trainworld/app -e 1",
                     "npm run test:ts --prefix trainworld/app -- --root trainworld/app src/map/corridors.test.ts",
                     "npm run test:ts --prefix trainworld/app -- ../../trainworld/app/src/map/corridors.test.ts",
                     "npm run test:ts --prefix trainworld/app -- src/map/../../tools/x.test.ts",
@@ -711,6 +713,31 @@ class Grants1207(Rooted):
             self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": False, "claude": False}, cmd)
         self.assertFalse(any(wl.verdict(f"{py} cores.py claim 4 mine").values()))   # no tree, no name of its own
         self.assertIsNone(wl.claude_refusal("cat cores.py", [], "mine"))
+
+    def test_sandbox_roots_covers_writable_worker_folders(self):
+        maps = twpaths.maps()
+        tree = maps / ".tw-trees" / "mine"
+        tree.mkdir(parents=True, exist_ok=True)
+        run_dir = maps / "artifacts" / "trainworld" / "codex" / "agents" / "mine-1"
+        roots = {twpaths._prefix(r) for r in wl.sandbox_roots(tree, run_dir)}
+        excluded = {
+            twpaths._prefix(twpaths._tempdir()),
+            twpaths._prefix(maps / ".tw-trees" / "_seed" / "readers"),
+            twpaths._prefix(tree),
+        }
+        with mock.patch.object(twpaths, "worker_run", return_value="run1"), \
+                mock.patch.object(twpaths, "worker_tree", return_value=str(tree)), \
+                mock.patch.object(twpaths, "in_test", return_value=False):
+            over = os.environ.pop(twpaths.OVERRIDE, None)
+            try:
+                with mock.patch.object(twpaths, "maps", return_value=maps):
+                    writable_dirs = {r for r in twpaths.writable() if r.endswith(os.sep)}
+            finally:
+                if over is not None:
+                    os.environ[twpaths.OVERRIDE] = over
+        self.assertTrue(writable_dirs - excluded <= roots, f"missing from sandbox_roots: {writable_dirs - excluded - roots}")
+        self.assertIn(twpaths._prefix(maps / "trainworld" / "app" / "node_modules" / ".vite-temp"), roots)
+        self.assertIn(twpaths._prefix(run_dir), roots)
 
 
 class NoSite(Rooted):

@@ -63,7 +63,7 @@ def find_codex():
 
 
 def codex_cmd(node, codex_js, out_last, cwd, model=DEFAULT_MODEL, effort="medium", resume=None,
-              sandbox="read-only", ignore_rules=True, add_dirs=(), trust_dir=None, read_only_paths=()):
+              sandbox="read-only", ignore_rules=True, write_dirs=(), trust_dir=None, read_only_paths=()):
     """Build the `node codex.js exec ...` command; all Codex flags live here only."""
     shared = [
         "--json",
@@ -82,19 +82,21 @@ def codex_cmd(node, codex_js, out_last, cwd, model=DEFAULT_MODEL, effort="medium
     shared += ["-c", 'windows.sandbox="elevated"']
     if trust_dir is not None:
         shared += ["-c", f"projects={{'{str(trust_dir)}'={{trust_level=\"trusted\"}}}}"]
-    if read_only_paths:
+    use_profile = bool(read_only_paths or write_dirs)
+    if use_profile:
         # sandbox_mode and default_permissions cannot both be set (Codex 0.177.3); the profile extends :workspace.
-        entries = ", ".join(f'{json.dumps(str(p))}="read"' for p in read_only_paths)
+        # Absolute keys avoid Codex creating stub folders in extra write roots (T-6242).
+        fs = [f'{json.dumps(str(Path(cwd) / p))}="read"' for p in read_only_paths]
+        fs += [f'{json.dumps(str(d))}="write"' for d in write_dirs]
+        entries = ", ".join(fs)
         shared += [
             "-c", 'default_permissions="astra"',
-            "-c", f'permissions.astra={{extends=":workspace", filesystem={{":workspace_roots"={{{entries}}}}}}}',
+            "-c", f'permissions.astra={{extends=":workspace", filesystem={{{entries}}}}}',
         ]
     if resume:
-        extra = [] if read_only_paths else ["-c", f'sandbox_mode="{sandbox}"']
+        extra = [] if use_profile else ["-c", f'sandbox_mode="{sandbox}"']
         return [node, codex_js, "exec", "resume", *shared, *extra, resume, "-"]
-    extra = [] if read_only_paths else ["-s", sandbox]
-    for d in add_dirs:
-        extra += ["--add-dir", str(d)]
+    extra = [] if use_profile else ["-s", sandbox]
     return [node, codex_js, "exec", *shared, *extra, "-C", str(cwd), "-"]
 
 

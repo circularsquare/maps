@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from contextlib import redirect_stdout
@@ -317,6 +318,27 @@ class SayAndListTests(unittest.TestCase):
                 mock.patch.object(sys, "stderr", io.StringIO()):
             with self.assertRaises(SystemExit):
                 gemini_agent.parse_agent_cli("", "opus")
+
+    def test_parse_agent_cli_defaults_game_by_brief_kind(self):
+        with tempfile.TemporaryDirectory() as td:
+            ui = Path(td) / "ui.md"
+            ui.write_text("Task T-1.\nKind: UI, text, CSS.\n", encoding="utf-8")
+            logic = Path(td) / "logic.md"
+            logic.write_text("Task T-2.\nKind: App logic.\n", encoding="utf-8")
+            tooling = Path(td) / "tooling.md"
+            tooling.write_text("Task T-3.\nKind: Tooling.\n", encoding="utf-8")
+            for p, want in ((ui, "nyc"), (logic, "nyc"), (tooling, None)):
+                with mock.patch.object(sys, "argv", ["codex_agent.py", "run", "w1", "--brief", str(p)]):
+                    a = gemini_agent.parse_agent_cli("", "gpt-6.3-astra")
+                self.assertEqual(a.game, want, p.name)
+            with mock.patch.object(sys, "argv", ["codex_agent.py", "run", "w1", "--brief", str(ui), "--game", "ldn"]):
+                self.assertEqual(gemini_agent.parse_agent_cli("", "gpt-6.3-astra").game, "ldn")
+            with mock.patch.object(sys, "argv", ["codex_agent.py", "run", "w1", "--brief", str(ui), "--resume"]):
+                self.assertIsNone(gemini_agent.parse_agent_cli("", "gpt-6.3-astra").game)
+            missing = Path(td) / "missing.md"
+            with mock.patch.object(sys, "argv", ["codex_agent.py", "run", "w1", "--brief", str(missing)]), \
+                    mock.patch.object(Path, "is_file", return_value=True):
+                self.assertIsNone(gemini_agent.parse_agent_cli("", "gpt-6.3-astra").game)
 
 
 class QuestionTests(unittest.TestCase):

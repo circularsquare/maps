@@ -88,6 +88,7 @@ from pathlib import Path
 HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import agent_cargo  # noqa: E402
+import agent_tokens  # noqa: E402
 import agy_session  # noqa: E402
 import git_rm_guard  # noqa: E402
 import inbox  # noqa: E402
@@ -113,6 +114,7 @@ def runs_dir():
 
 
 ASK_ROUNDS = 3                     # her 11-25: ask the first three runs about their permissions
+GAME_DEFAULT_KINDS = ("UI, text, CSS", "App logic", "Edit speed")
 MARK = "END OF REPORT"
 ANS_MARK = "END OF ANSWER"
 AGENT = "trainworld-coder"
@@ -1258,6 +1260,13 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
             import cores as _cores
             if a.pool not in _cores.POOLS:
                 ap.error("unknown --pool %r (known: %s)" % (a.pool, ", ".join(sorted(_cores.POOLS))))
+        if not a.game and not a.resume:
+            try:
+                brief_text = Path(a.brief).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                brief_text = ""
+            if agent_tokens.kind_of(brief_text) in GAME_DEFAULT_KINDS:
+                a.game = "nyc"
     return a
 
 
