@@ -1258,7 +1258,7 @@ def main(city):
         moved = job_blend["nres"] + job_blend["osm"] - s_nres.sum() - s_osm.sum()
         if moved >= 0.0005:
             jobs_name += f"; {moved:.1%} of the jobs moved to population from places and cells over the caps"
-        jobs, staff_line = airport_staff(cfg, boundary, sig, jobs)
+        jobs, staff_line = airport_staff(city, cfg, boundary, sig, jobs)
         jobs_name += staff_line
     print(osm_signal_line(city, sig, jobs, job_blend), flush=True)
     pop = sig["pop"]
@@ -1844,7 +1844,7 @@ def airports(city, boundary):
     import canada
     import enrich_airports as air
     cfg = b.CITIES[city]
-    aps = air.airports_in(boundary)
+    aps = air.airports_in(boundary, city)
     found = air.terminals(city, boundary, aps) if aps else {}
     air.fill_wikidata_boardings([ap["iata"] for ap in aps])  # one query for the zone's airports
     counts = airport_counts(cfg, aps)
@@ -1955,13 +1955,13 @@ def border_factors(lon, lat, ins, home):
     return out
 
 
-def airport_staff(cfg, boundary, sig, jobs):
+def airport_staff(city, cfg, boundary, sig, jobs):
     """T-4657: tier 0 jobs (the proxy) with each airport's staff (enrich_airports.staff_of) on its land: the signal
     points within STAFF_RADIUS_M of its point topped up to the figure by their own jobs (evenly where they have
     none), the rest of the pack's jobs scaled down by as many, so the total stays. Never takes jobs away from an
     airport the proxy already gives more. Returns (jobs, a line for the jobs source or "")."""
     import enrich_airports as air
-    aps = air.airports_in(boundary)
+    aps = air.airports_in(boundary, city)
     if not aps:
         return jobs, ""
     counts = airport_counts(cfg, aps)

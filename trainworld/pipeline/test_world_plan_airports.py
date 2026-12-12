@@ -4,6 +4,7 @@ import unittest
 
 from shapely.geometry import box
 
+import enrich_airports as ea
 import world_plan as wp
 
 # Munich's shape: the airport 28 km north-east of Munich's centre, in the next zone, whose centre is 59 km off
@@ -39,6 +40,30 @@ class AirportMisfits(unittest.TestCase):
         z = zones()
         z["rse"].update(origin=(11.80, 48.37), people=0.2e6)
         self.assertEqual([m["city"] for m in wp.airport_misfits([MUC], z)], ["mun"])
+
+
+class AirportOwner(unittest.TestCase):
+    """An airport just off a zone's coast belongs to the nearest zone of its country within 1 km, else to none."""
+    # Naha's shape: the point 18 m off the coast of the only zone near it (0.0002 degrees is about 20 m)
+    ZONES = {"oka": ("JP", box(127.0, 26.0, 127.6, 26.5)), "kag": ("JP", box(128.0, 26.0, 128.5, 26.5))}
+
+    def test_covered_airport_belongs_to_its_zone_only(self):
+        self.assertEqual(ea.owners_of(127.3, 26.2, "JP", self.ZONES), {"oka"})
+
+    def test_airport_just_off_the_coast_belongs_to_the_nearest_zone(self):
+        self.assertEqual(ea.owners_of(127.6002, 26.2, "JP", self.ZONES), {"oka"})
+
+    def test_airport_of_another_country_stays_out(self):
+        self.assertEqual(ea.owners_of(127.6002, 26.2, "GI", self.ZONES), set())
+
+    def test_airport_beyond_the_near_limit_stays_out(self):
+        self.assertEqual(ea.owners_of(127.62, 26.2, "JP", self.ZONES), set())
+
+    def test_orphan_check_lists_only_big_airports_with_a_zone_near(self):
+        zones = {"oka": {"country": "JP", "ll": box(127.0, 26.0, 127.6, 26.5)}}
+        ports = [("A", "a", 127.65, 26.2, 5e6, "JP"), ("B", "b", 127.6002, 26.2, 5e6, "JP"),
+                 ("C", "c", 127.65, 26.2, 0.5e6, "JP"), ("D", "d", 129.0, 26.2, 5e6, "JP")]
+        self.assertEqual([(m["airport"], m["zone"]) for m in wp.airport_orphans(ports, zones)], [("A", "oka")])
 
 
 if __name__ == "__main__":

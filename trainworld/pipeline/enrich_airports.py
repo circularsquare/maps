@@ -33,6 +33,7 @@ import numpy as np
 import pandas as pd
 import requests
 import shapely
+import shapely.ops
 from shapely.geometry import Point
 
 import build_city as b
@@ -429,26 +430,86 @@ def cell_of(index, lat, lon, limit):
     return (index[h3.str_to_int(nearest)], dist(nearest)) if dist(nearest) <= limit else (None, None)
 
 
-def airports_in(boundary):
-    """OurAirports' airports with scheduled service in the boundary, and any a national count in
-    PUBLISHED names (CAAC lists ten that OurAirports does not mark scheduled)."""
+NEAR_M = 1000.0  # coastlines are cut from land data: an airport on reclaimed land can sit a few hundred metres outside
+NEAR_DEG = 0.02  # NEAR_M with room for longitude's shrink, to skip the exact distance for far airports
+REGISTRY = os.path.join(b.ROOT, "app", "src", "game", "registry.json")
+
+
+def owners_of(lon, lat, country, zones):
+    """The zone ids an airport belongs to. `zones` {id: (country, boundary)}. The zones whose boundary covers
+    the point; else, when none does, the nearest zone of the airport's own country (OurAirports iso_country)
+    within NEAR_M. So every airport has one owner unless zones overlap, and a few metres of coast drop none;
+    Gibraltar beside a Spanish zone belongs to no zone."""
+    p = Point(lon, lat)
+    covering = {i for i, (_, g) in zones.items() if g.covers(p)}
+    if covering:
+        return covering
+    gaps = {}
+    for i, (c, g) in zones.items():
+        if c == country:
+            q = shapely.ops.nearest_points(g, p)[0]
+            gaps[i] = float(metres(lat, lon, q.y, q.x))
+    best = min(gaps.items(), key=lambda kv: (kv[1], kv[0]), default=None)
+    return {best[0]} if best and best[1] <= NEAR_M else set()
+
+
+def zone_country(city):
+    """A zone's country as the registry has it (or, before it is registered, as its config says)."""
+    with open(REGISTRY, encoding="utf-8") as f:
+        for c in json.load(f)["cities"]:
+            if c["id"] == city:
+                return c["country"]
+    cfg = b.CITIES[city]
+    iso = "CA" if cfg.get("country") == "ca" else cfg.get("iso2", "US").upper()
+    return b.PACK_COUNTRY.get(iso, iso).upper()
+
+
+def neighbour_zones(city, lon, lat):
+    """{id: (country, boundary)} of the other registered zones whose box is within NEAR_M of the point, from
+    their data/packs boundary files; a zone with no file here is skipped (and said)."""
+    with open(REGISTRY, encoding="utf-8") as f:
+        cities = json.load(f)["cities"]
+    out = {}
+    for c in cities:
+        w, s, e, n = c["box"]
+        if c["id"] == city or not (w - NEAR_DEG <= lon <= e + NEAR_DEG and s - NEAR_DEG <= lat <= n + NEAR_DEG):
+            continue
+        path = os.path.join(b.PACKS, f"{c['id']}.boundary.geojson")
+        if not os.path.exists(path):
+            print(f"  airports: no boundary file for {c['id']}, so it is not asked about an airport near its coast", flush=True)
+            continue
+        with open(path, encoding="utf-8") as f:
+            out[c["id"]] = (c["country"], shapely.geometry.shape(json.load(f)["features"][0]["geometry"]))
+    return out
+
+
+def airports_in(boundary, city):
+    """OurAirports' airports with scheduled service that belong to zone `city` (its `boundary`: owners_of's rule),
+    and any a national count in PUBLISHED names (CAAC lists ten that OurAirports does not mark scheduled)."""
     a = pd.read_csv(b.fetch(OURAIRPORTS, SUB + "ourairports-airports.csv"), low_memory=False, keep_default_na=False)
     listed = published_idents()
     a = a[((a.scheduled_service == "yes") & a.type.isin(["large_airport", "medium_airport", "small_airport"])) | a.ident.isin(listed)]
     rows = []
     shapely.prepare(boundary)  # T-425
+    country = zone_country(city)
     for r in a.itertuples():
         lat, lon = float(r.latitude_deg), float(r.longitude_deg)
-        if boundary.covers(Point(lon, lat)):
-            rows.append(dict(ident=r.ident, name=r.name, iata=r.iata_code, local=r.local_code, type=r.type,
-                             country=r.iso_country, lat=lat, lon=lon, municipality=r.municipality))
+        p = Point(lon, lat)
+        if not boundary.covers(p):
+            if r.iso_country != country or boundary.distance(p) > NEAR_DEG:
+                continue
+            zones = neighbour_zones(city, lon, lat) | {city: (country, boundary)}
+            if city not in owners_of(lon, lat, r.iso_country, zones):
+                continue
+        rows.append(dict(ident=r.ident, name=r.name, iata=r.iata_code, local=r.local_code, type=r.type,
+                         country=r.iso_country, lat=lat, lon=lon, municipality=r.municipality))
     return rows
 
 
 def main(city="nyc"):
     cfg = b.CITIES[city]
     boundary = b.build_boundary(city, cfg)
-    airports = airports_in(boundary)
+    airports = airports_in(boundary, city)
     canadian = cfg.get("country") == "ca"
     if canadian:  # T-277: StatCan's enplaned passengers by airport; no connecting share published
         import canada

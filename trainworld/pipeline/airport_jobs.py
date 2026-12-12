@@ -26,7 +26,7 @@ def move_to_terminals(df, polygons, city, boundary):
     """df: the block table (geoid, lat, lon, pop, ...); polygons: {geoid: lon/lat polygon}.
     Returns (df with the airports' jobs on their terminals, one dict per airport served)."""
     import enrich_airports as ea
-    aps = ea.airports_in(boundary)
+    aps = ea.airports_in(boundary, city)
     if not aps or not polygons:
         return df, []
     faa = ea.enplanements()

@@ -241,7 +241,7 @@ estimates; staff remain in Work. Universities in other countries need country/so
 
 **Airport ground trips (T-142, every city).** Air passengers travelling between an airport and
 their home or hotel. `pipeline/enrich_airports.py <city>` takes each airport with scheduled
-service in the pack's counties from OurAirports (global), its CY2024 boardings from the FAA
+service in the pack's counties (or, if in no zone's outline, the nearest zone of its country within 1 km, T-6245) from OurAirports (global), its CY2024 boardings from the FAA
 (national; Wikidata's patronage figure, halved, where the FAA lacks it), and sets its daily
 outings to boardings x O&D share x pack share / 366. The O&D share is the part of boardings that
 start the passenger's air journey there rather than connect (BTS DB1B Market, 2024 Q2,

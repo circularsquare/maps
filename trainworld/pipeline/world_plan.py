@@ -39,6 +39,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 import numpy as np  # noqa: E402
 import pyogrio  # noqa: E402
 import shapely  # noqa: E402
+import shapely.ops  # noqa: E402
 from shapely import STRtree, contains_xy  # noqa: E402
 from shapely.geometry import mapping, shape  # noqa: E402
 
@@ -793,6 +794,27 @@ def airport_misfits(ports, zones):
     return out
 
 
+AIR_ORPHAN_KM = 10.0
+
+
+def airport_orphans(ports, zones):
+    """Airports over AIR_PAX passengers that no zone takes (enrich_airports.owners_of's rule) with a zone within
+    AIR_ORPHAN_KM: the ones a few hundred metres of coast or a border left out. `ports` [(code, name, lon, lat,
+    passengers, country)], `zones` {id: {"country", "ll": outline}}. Returns [{airport, name, passengers, zone, km}]
+    with the nearest zone, biggest airport first."""
+    import enrich_airports as ea
+    out = []
+    for code, name, lon, lat, pax, country in sorted(ports, key=lambda p: -p[4]):
+        if pax < AIR_PAX or ea.owners_of(lon, lat, country, {i: (z["country"], z["ll"]) for i, z in zones.items()}):
+            continue
+        p = shapely.Point(lon, lat)
+        gaps = {i: km_between(lon, lat, *shapely.ops.nearest_points(z["ll"], p)[0].coords[0]) for i, z in zones.items()}
+        zone = min(gaps, key=gaps.get)
+        if gaps[zone] <= AIR_ORPHAN_KM:
+            out.append({"airport": code, "name": name, "passengers": round(pax), "zone": zone, "km": round(gaps[zone], 1)})
+    return out
+
+
 def airport_check():
     """Every registered pack's outline against OurAirports' scheduled large and medium airports with FR24 passengers
     (market_zones' sources), listed as airport_misfits; written to artifacts/trainworld/airport-zones.json."""
@@ -813,12 +835,17 @@ def airport_check():
             # FR24 keeps some old codes (Berlin's BER is SXF): its airports within 5 km stand in
             n = pax[r["iata_code"]] or sum(pax[k] for k, (x, y) in fr.items() if abs(y - lat) < 0.1
                                            and km_between(lon, lat, x, y) <= 5.0)
-            ports.append((r["iata_code"], r["name"], lon, lat, n))
+            ports.append((r["iata_code"], r["name"], lon, lat, n, r["iso_country"]))
     pk = packs()
+    country = {c["id"]: c["country"] for c in json.loads(REGISTRY.read_text(encoding="utf-8"))["cities"]}
     rows = {r["id"]: r for r in json.loads(OUT.read_text(encoding="utf-8"))["metros"]}
     zones = {i: {"name": q["name"], "people": rows[i]["people"], "origin": tuple(rows[i]["origin"]), "ll": q["ll"]}
              for i, q in pk.items() if i in rows and rows[i].get("people") and rows[i].get("origin")}
-    found = airport_misfits(ports, zones)
+    found = airport_misfits([p[:5] for p in ports], zones)
+    orphans = airport_orphans(ports, {i: {"country": country[i], "ll": q["ll"]} for i, q in pk.items() if i in country})
+    for m in orphans:
+        log(f"  {m['airport']} {m['name']} ({m['passengers'] / 1e6:.1f}M): in no zone, {m['km']} km from {m['zone']}")
+    log(f"{len(orphans)} airports over {AIR_PAX / 1e6:.0f}M passengers in no zone, with a zone within {AIR_ORPHAN_KM:g} km")
     for m in found:
         log(f"  {m['airport']} {m['name']} ({m['passengers'] / 1e6:.1f}M): in {m['zone']} {m['zone_name']} "
             f"({m['zone_people'] / 1e6:.2f}M), serves {m['city']} {m['city_name']} ({m['city_people'] / 1e6:.2f}M, "
@@ -826,7 +853,7 @@ def airport_check():
     log(f"{len(found)} airports over {AIR_PAX / 1e6:.0f}M passengers in another zone than their city's, "
         f"of {sum(p[4] >= AIR_PAX for p in ports)}; {len(zones)} zones")
     artifacts().mkdir(parents=True, exist_ok=True)
-    (artifacts() / "airport-zones.json").write_text(json.dumps(found, indent=1, ensure_ascii=False), encoding="utf-8")
+    (artifacts() / "airport-zones.json").write_text(json.dumps({"misfits": found, "orphans": orphans}, indent=1, ensure_ascii=False), encoding="utf-8")
     return found
 
 

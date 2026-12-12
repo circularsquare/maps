@@ -956,7 +956,9 @@ notes/T-420.md has the tables.
   part-of-traffic figures), the newest year outside 2020-22 from 2016 on, else the newest. The newer
   of the two wins; one year in both takes the lower (her rule, 2026-11-12: at or a bit under
   published figures, never over). Passengers / 2 are boardings. An airport in the national table is
-  taken even where OurAirports has no scheduled service. Its terminals snap to a cell within 3 km;
+  taken even where OurAirports has no scheduled service. An airport belongs to the zone whose outline covers
+  it, else (T-6245) to the nearest zone of its own country within 1 km, so a few hundred metres of coast drop
+  none and Gibraltar stays out of Spain's zone. Its terminals snap to a cell within 3 km;
   one that places nothing is warned of in the build log. The O&D share (passengers not connecting)
   is the city's config, else `enrich_airports.HUB_OD_SHARE` (1 minus the published transfer share,
   rounded down: Istanbul and Frankfurt 0.5, Munich 0.55, Amsterdam 0.6, Doha 0.25, Dubai 0.5,
