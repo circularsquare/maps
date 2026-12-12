@@ -568,6 +568,8 @@ mod scan_tests;
 #[cfg(test)]
 mod load_timing_tests;
 #[cfg(test)]
+mod real_start_tests;
+#[cfg(test)]
 pub(crate) mod balloon_tests;
 mod bus;
 mod keeps;

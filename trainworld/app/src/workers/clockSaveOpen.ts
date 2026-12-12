@@ -334,9 +334,9 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
     send({ kind: "loadStep", step: "kept trips' key" }); // i18n-ignore
     await sendNetKey(net, h, false);
   }
-  // T-3647: a player's game saved before 0.4 keeps the way its single track ran then
   if (import.meta.env.DEV && panicState.panicOnLoad) { panicState.panicOnLoad = false; panicNow(); }
-  await openNetwork(net, fresh ? undefined : decoded.header.level ?? 0);
+  // The network bytes determine which repairs apply, even when a new game resets the clock and finances.
+  await openNetwork(net, decoded.header.level ?? 0);
   // T-3297: a real network started on the other side than its save keeps to
   const a = cs.api!;
   if (fresh?.rightHand !== undefined && fresh.rightHand !== a.right_hand()) a.flip_right_hand();

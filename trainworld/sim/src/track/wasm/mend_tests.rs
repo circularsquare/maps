@@ -546,10 +546,14 @@ pub(crate) fn save_net(path: &str) -> Option<(u32, Vec<u8>)> {
 
 /// A game save at `path` loaded at its header level as the game loads it, None where there is no such file.
 pub(crate) fn load_real(path: &str) -> Option<TrackApi> {
+    load_real_at(path, None)
+}
+
+pub(crate) fn load_real_at(path: &str, override_level: Option<u32>) -> Option<TrackApi> {
     let (level, raw) = save_net(path)?;
     let c = TrackApi::convert_save_frame(&raw, 2);
     let bytes = if c.is_empty() { raw } else { c };
-    Some(load_real_bytes(path, level, &bytes))
+    Some(load_real_bytes(path, override_level.unwrap_or(level), &bytes))
 }
 
 fn load_real_bytes(path: &str, level: u32, bytes: &[u8]) -> TrackApi {

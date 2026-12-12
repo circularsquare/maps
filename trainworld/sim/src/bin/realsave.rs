@@ -541,7 +541,7 @@ fn main() {
         let ids: std::collections::BTreeSet<u32> = w.net.edge_bundle.iter().filter(|b| b.is_some()).map(|b| b.id).collect();
         eprintln!("bundles: {} from {} groups laid side by side", ids.len(), beside.len());
     }
-    // T-3965: its station nodes joined into anchors, as `resave` does to a shipped start (a new game never merges)
+    // Join station nodes into anchors so newly built starts match re-saved starts.
     let (merged, _) = w.merge_old_stations();
     if merged > 0 {
         w.reload();
@@ -736,6 +736,7 @@ fn main() {
     eprintln!("{} lines running ({} not); one-way run times, sum over lines: GTFS {:.0} min, track model {:.0} min ({:+.0}%)", lines_out.len(), not_running, gtfs_s / 60.0, track_s / 60.0, 100.0 * (track_s / gtfs_s - 1.0));
     let out = json!({
         "what": "the real network through the track model (T-007): stations are nodes, run times from its profiles",
+        "level": save::LEVEL,
         "stations": st_out,
         "lines": lines_out,
         "fleet": fleet,
@@ -753,8 +754,8 @@ fn main() {
 /// to the same bytes after a reload.
 ///
 /// T-3965: loaded as a save from before stations were anchors (`save::OLD_NODE_STATIONS`), so its station nodes are
-/// joined into anchors as an old player's save is (`TrackWorld::merge_old_stations`), the rates kept. A new game loads
-/// a start at this build's level and never merges, so a start that skipped this would keep its stations as nodes.
+/// joined into anchors as an old player's save is (`TrackWorld::merge_old_stations`), the rates kept. A new game
+/// loads the start at its header's level just like a file, so unstamped starts still get level 0 repairs.
 fn resave(from: &str, to: &str) {
     use trainworld_sim::track::wasm::TrackApi;
     let old = std::fs::read(from).expect("track bytes");
@@ -770,6 +771,7 @@ fn resave(from: &str, to: &str) {
     assert!(b.save() == bytes, "{from}: the resaved bytes write back to other bytes");
     std::fs::write(to, &bytes).unwrap();
     assert!(b.world().net.rates_from_save, "{from}: the resaved bytes carry no settled rates");
+    println!("{}", save::LEVEL);
     // each station joined into an anchor takes one piece away
     eprintln!("{from}: {} {} bytes -> {} {} bytes, {} stations made anchors ({before} -> {after} pieces), {to}", String::from_utf8_lossy(&old[..4]), old.len(), String::from_utf8_lossy(&bytes[..4]), bytes.len(), before - after);
 }

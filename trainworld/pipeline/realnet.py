@@ -1357,12 +1357,19 @@ def cmd_colours():
     print(f"{city}: {sum(1 for c in cols if c)} of {len(cols)} lines have a real colour ({len(set(c for c in cols if c))} different) -> {p}")
 
 
+def _game_bytes(header, track, level):
+    import struct
+    # The encoder may be a different build from the tree wrapping its output.
+    header["level"] = level
+    hj = json.dumps(header).encode()
+    return b"TWG1" + struct.pack("<I", len(hj)) + hj + track
+
+
 def cmd_gamesave():
     """Wrap the track save (`realsave` bin) as a game file the app's "Load a file" reads (T-029's
     format: gzip of "TWG1", u32 header length, JSON header, the track save): day 1 07:00, $6B, the fleet the
     lines need, the starting fares."""
     import gzip
-    import struct
     city = sys.argv[2] if len(sys.argv) > 2 else "nyc"
     track = open(out_or_work(f"{city}_real.twt2"), "rb").read()
     tj = json.load(open(out_or_work(f"{city}_real_track.json"), encoding="utf-8"))
@@ -1387,8 +1394,7 @@ def cmd_gamesave():
         header["fleet"], header["fleetFast"] = need["rail"], need["fast"]
         if need["tram"]:
             header["fleetTram"] = need["tram"]
-    hj = json.dumps(header).encode()
-    raw = b"TWG1" + struct.pack("<I", len(hj)) + hj + track
+    raw = _game_bytes(header, track, tj["level"])
     # T-1303: New York's too goes beside the others; T-007-real-nyc.save is the smoke test's own copy
     p = os.path.join(OUT, f"{city}_real.save")
     with open(p, "wb") as f:
@@ -1458,7 +1464,7 @@ def cmd_ship():
 
 def cmd_resave():
     """T-3958: each shipped city's game file with its network loaded as the game loads it and saved again in this
-    build's format (the `realsave` bin's `--resave`), header kept byte for byte -> $REALNET_OUT/<city>_real.save, for
+    build's format (the `realsave` bin's `--resave`), updating only the header level -> $REALNET_OUT/<city>_real.save, for
     `ship`. Keeps the start's settled rates, so it loads settled; for a format change, where a rebuild from the
     sources would also take in whatever changed in them since."""
     import gzip
@@ -1477,11 +1483,11 @@ def cmd_resave():
         with tempfile.TemporaryDirectory() as tmp:
             a, b = os.path.join(tmp, "old.twt"), os.path.join(tmp, "new.twt")
             open(a, "wb").write(raw[8 + n:])
-            subprocess.run([str(exe), "--resave", a, b], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            level = subprocess.check_output([str(exe), "--resave", a, b], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             track = open(b, "rb").read()
         p = os.path.join(OUT, f"{city}_real.save")
         with open(p + ".new", "wb") as f:
-            f.write(gzip.compress(raw[:8 + n] + track, mtime=0))
+            f.write(gzip.compress(_game_bytes(json.loads(raw[8:8 + n]), track, int(level)), mtime=0))
         shared_lock.replace_atomic(p + ".new", p)
         print(f"{city}: {raw[8 + n:8 + n + 4].decode()} -> {track[:4].decode()}, {os.path.getsize(p):,} bytes -> {p}")
 
