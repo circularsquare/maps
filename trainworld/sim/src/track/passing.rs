@@ -1,7 +1,7 @@
 //! T-3972 (notes/T-4758.md "Passing tracks as real track"; T-3444 design 01-model's table, 05-sim 4): passing tracks
 //! are real track. The station panel's button (and the line panel's, T-2232) lays, at a station on two tracks or more,
 //! one more track each way outside the outermost track running that way, laid that way, with a platform: the station's
-//! piece, and each its platforms run on onto across a joint, is cut past its platforms (`RUN_OUT_M`, or its spread's S and `SPREAD_CLEAR_M` where its platforms take room)
+//! piece, and each its platforms run on onto across a joint, is cut past its platforms (room for the turnback and any platform spread)
 //! and the part between takes the tracks, which meet the tracks beyond at both cuts by `Auto`'s rule (every track across
 //! whose way fits). A double becomes A A B B, the new platforms beside the old ones (an island each side where the old
 //! face out); 4 tracks become 6 (T-4796). Nothing is marked: overtakes read the tracks (`Network::passes_beside`). On
@@ -9,16 +9,26 @@
 //! saves' passing tracks (the `PASSING` bit) are laid so on load, free, and the bit goes (`TrackWorld::lay_old_passing`).
 
 use super::compile::{WAY_AB, WAY_BA};
-use super::loops::{snap_window, LoopPlan, RUN_OUT_M};
+use super::loops::{run_out, snap_window, LoopPlan};
 use super::net::{EdgeData, Issue, Network, PlatformAt, StationData, Where, FACE_LEFT, FACE_RIGHT};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
 use super::tracks::{Join, TrackRec, Tracks, MAX_TRACKS};
 use super::upgrades;
 use super::world::{Op, TrackWorld};
 
+fn spread_reach(spread: &[super::net::Push]) -> f64 {
+    spread.iter().map(|p| p.l[0].max(p.l[1])).fold(0.0, f64::max)
+}
+
+fn passing_run(net: &Network, e: u32) -> f64 {
+    let tracks = &net.edge_recs[e as usize];
+    let here = tracks.n() + passing_sides(tracks, net.right_hand).len() as u8;
+    run_out(net, e, net.edge_kind[e as usize], here, tracks.n())
+}
+
 /// Where station `n`'s passing tracks go: the pieces cut and the stretch of each they take (from end a, m).
-/// `run`: how far past an anchor's platforms (at least `RUN_OUT_M`).
-fn passing_windows(net: &Network, n: u32, run: f64) -> Result<Vec<(u32, (f64, f64))>, Issue> {
+/// `l` is the reach of the spread past an anchor's platforms.
+fn passing_windows(net: &Network, n: u32, l: f64) -> Result<Vec<(u32, (f64, f64))>, Issue> {
     let here = Issue::PassingHere { node: n };
     let d = net.station_data(n).ok_or(Issue::NoSuchNode { node: n })?;
     if d.one != 0 {
@@ -50,10 +60,14 @@ fn passing_windows(net: &Network, n: u32, run: f64) -> Result<Vec<(u32, (f64, f6
         hit_anchor || hit_end
     };
     match net.anchor_of(n) {
-        Some(_) => {
+        Some((e, _)) => {
+            if !fits(net, e) {
+                return Err(here);
+            }
             // along the platform across each joint passing tracks run on over, as on one piece (T-5410); where one
             // can't, they end there as they would at the piece's end
-            let out = net.platform_len(n) as f64 / 2.0 + RUN_OUT_M.max(run);
+            let spread = if l > 0.0 { l + SPREAD_CLEAR_M + 1.0 } else { 0.0 };
+            let out = net.platform_len(n) as f64 / 2.0 + passing_run(net, e).max(spread);
             let wins: Vec<(u32, (f64, f64))> = net.anchor_stretch(n, out, &|j| passing_joint(net, j)).into_iter().map(|(e, w)| (e, snap_window(net.edge_len[e as usize], w))).collect();
             if wins.iter().any(|&(e, (a, b))| !fits(net, e) || crowded(e, a, b)) {
                 return Err(here);
@@ -61,12 +75,11 @@ fn passing_windows(net: &Network, n: u32, run: f64) -> Result<Vec<(u32, (f64, f6
             Ok(wins)
         }
         None => {
-            // a station on a joint, each piece cut its platform's reach and `RUN_OUT_M` from it
             if !passing_joint(net, n) {
                 return Err(here);
             }
             let wants = |m: u32| m == n;
-            let wins: Vec<(u32, (f64, f64))> = net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).map(|e| (e, super::loops::station_windows(net, e, &wants)[0])).collect();
+            let wins: Vec<(u32, (f64, f64))> = net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).map(|e| (e, super::loops::station_windows(net, e, passing_run(net, e), &wants)[0])).collect();
             if wins.iter().any(|&(e, (a, b))| crowded(e, a, b)) || net.axis_platform_slots(n).iter().any(|s| s.is_none()) {
                 return Err(here);
             }
@@ -105,7 +118,8 @@ fn passing_joint(net: &Network, j: u32) -> bool {
 /// For each way run on a piece whose tracks run `ways` (per slot, from its left looking a to b), whether its passing
 /// track goes on the left: the edge nearer the way's outermost track, a tie to the way's running side; with both ways, a
 /// to b picks and b to a takes the other side.
-fn sides(ways: &[u8], right_hand: bool) -> Vec<(u8, bool)> {
+fn passing_sides(tracks: &Tracks, right_hand: bool) -> Vec<(u8, bool)> {
+    let ways = tracks.run_ways(right_hand);
     let n = ways.len();
     let pick = |w: u8| {
         let on: Vec<usize> = (0..n).filter(|&s| ways[s] & w != 0).collect();
@@ -122,17 +136,16 @@ fn sides(ways: &[u8], right_hand: bool) -> Vec<(u8, bool)> {
     }
 }
 
-/// Piece `e`'s tracks with its passing tracks (`sides`, by the ways its tracks run), each track's way as laid kept, the
+/// Piece `e`'s tracks with its passing tracks (`passing_sides`, by the ways its tracks run), each track's way as laid kept, the
 /// new ones laid their way, partners of each other, meeting the ends across by `Auto`'s rule, `planned` on constructed
 /// track. Also the new tracks' keys and whether one went on the left (the old slots then one on).
 fn passing_tracks(net: &Network, _e: u32, d: &EdgeData, planned: bool) -> (Tracks, Vec<(u8, usize)>, bool) {
     let rh = net.right_hand;
-    let run = d.tracks.run_ways(rh);
     let mut all = d.tracks.ways(rh);
     let mut recs: Vec<TrackRec> = d.tracks.recs().to_vec();
     let mut keys: Vec<u8> = vec![];
     let mut left = false;
-    for (w, on_left) in sides(&run, rh) {
+    for (w, on_left) in passing_sides(&d.tracks, rh) {
         let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none() && !keys.contains(k)).unwrap_or(0);
         keys.push(key);
         let rec = TrackRec { key, way: w, partner: None, join: [Join::Auto; 2], end: [0; 2], planned, held: false, set: false, opened: 0, off: None };
@@ -162,13 +175,13 @@ impl Network {
     /// refused. Priced directly from each cut window's share delta (`track_cost_span`) without sketching or mutating
     /// the world, so station/line panels stay fast on every edit.
     pub fn passing_quote(&self, n: u32) -> f64 {
-        let run = if self.anchor_of(n).is_some() && self.station_faced(n) {
+        let l = if self.anchor_of(n).is_some() && self.station_faced(n) {
             let Ok(spread) = self.station_spread(n) else { return f64::NAN };
-            spread.iter().map(|p| p.l[0].max(p.l[1]) + SPREAD_CLEAR_M + 1.0).fold(0.0, f64::max)
+            spread_reach(&spread)
         } else {
             0.0
         };
-        let Ok(wins) = passing_windows(self, n, run) else { return f64::NAN };
+        let Ok(wins) = passing_windows(self, n, l) else { return f64::NAN };
         let mut total = 0.0;
         for (e, (a, b)) in wins {
             let Some(d) = self.edge_data(e) else { return f64::NAN };
@@ -187,8 +200,8 @@ impl TrackWorld {
     /// their tracks; `free` lays the new tracks as built as their piece (an old save's). Also the node and edge ids
     /// the cuts take, which the caller gives back where the edit is not made.
     pub(crate) fn passing_ops(&mut self, n: u32, free: bool) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
-        let run = self.spread_room(n, free)?;
-        let wins = passing_windows(&self.net, n, run)?;
+        let l = self.spread_room(n, free)?;
+        let wins = passing_windows(&self.net, n, l)?;
         let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
         for (e, w) in wins {
             let (s, q, f) = self.loop_splits(&LoopPlan::new(e, vec![w]));
@@ -237,8 +250,7 @@ impl TrackWorld {
         }
     }
 
-    /// T-3972: how far past station `n`'s platforms its passing tracks must run for the S of its spread with them and
-    /// `SPREAD_CLEAR_M` past that (g4 b: the turnouts go outside the S), m: worked out with the tracks laid on its whole
+    /// The spread can change with passing tracks, so measure it with those tracks laid on the whole
     /// pieces, those its platforms run on onto too (`compute_station_spread_full`); 0 where its platforms take no room
     /// or it stands on a node. Refused where the spread has no room on them.
     fn spread_room(&mut self, n: u32, free: bool) -> Result<f64, Issue> {
@@ -251,7 +263,7 @@ impl TrackWorld {
         let (inv, _, _) = self.apply_and_derive(Op::Batch(ops)).map_err(|v| v.into_iter().next().unwrap_or(Issue::PassingHere { node: n }))?;
         let spread = self.net.compute_station_spread_full(n, false).1;
         let _ = self.apply_and_derive(inv);
-        Ok(spread?.iter().map(|p| p.l[0].max(p.l[1]) + SPREAD_CLEAR_M + 1.0).fold(0.0, f64::max))
+        Ok(spread_reach(&spread?))
     }
 
     /// `passing_ops` after the cuts: `parts` (the stretches cut out around station `n`) with their passing tracks and the

@@ -105,7 +105,7 @@ fn blueprint_single_track_becomes_double_and_undoes() {
 /// Where doubled track meets single, the single end stays as it was (a plain double-to-single joint), and
 /// T-5439: a plain one-way single piece goes double, its way dropped. T-4518: the part from the west end to S0 made
 /// double takes S0 with it, as a split station where double met single was a double-track station, the double
-/// running on `PASSING_RUN_OUT` past its platform.
+/// running on `loops::run_out` past its platform.
 #[test]
 fn the_stretch_ends_in_a_plain_join_and_a_plain_one_way_piece_goes_double() {
     let (mut a, st, line) = run_one(1);
@@ -309,7 +309,7 @@ fn built_double_track_rebuilds_as_single_for_free() {
 
 /// Part of a stretch made single: a station between a single and a double piece stays a double-track
 /// station (its platform on the double side), and the line still runs. T-4518: the part from the west end to
-/// S0, cut `PASSING_RUN_OUT` short of its platform.
+/// S0, cut `loops::run_out` short of its platform.
 #[test]
 fn part_of_a_stretch_goes_single_and_its_station_keeps_the_double_side() {
     let (mut a, st, line) = run(2);

@@ -735,7 +735,7 @@ fn rebuilds_between_rail_and_tram() {
 }
 
 /// T-4518 (her 11-27: a click still picks between two stations): on blueprint double track with three stations on one
-/// piece, the part between the first two made single in one edit, cut `PASSING_RUN_OUT` short of both platforms so both
+/// piece, the part between the first two made single in one edit, cut `loops::run_out` short of both platforms so both
 /// stations keep their double track; the two parts either side of the middle station raised together, all three
 /// stations with them and the track beyond ramping from cuts 2 m past the outer platforms. One undo each puts the piece
 /// back whole.

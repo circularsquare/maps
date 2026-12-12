@@ -48,10 +48,6 @@ pub(super) struct Cut {
     ops: Vec<Op>,
 }
 
-/// T-3339: a station with passing tracks keeps its double track this far past its platform's end, m, as a passing loop
-/// does (`loops::RUN_OUT_M`); single track runs on from there.
-pub(super) const PASSING_RUN_OUT: f64 = crate::track::loops::RUN_OUT_M;
-
 /// T-3241: a ramp beyond a station starts this far past the platform's end, m.
 const PAST_PLATFORM: f64 = 2.0;
 /// T-3241: the most pieces a station's ramp runs on through, joint after joint.
@@ -575,7 +571,7 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
 /// T-3971: a station with a platform each way, which on single track stands on a passing loop.
 fn passing_keep(net: &Network, e: u32) -> Vec<(f64, f64)> {
     let keeps = |m: u32| !net.one_track(m) && net.node_platforms(m).count() >= 2;
-    crate::track::loops::station_windows(net, e, &keeps)
+    crate::track::loops::station_windows(net, e, crate::track::loops::RUN_OUT_M, &keeps)
 }
 
 /// The family (rail or tram) `e` has once the plan's pieces `cand` have changed.
@@ -1391,10 +1387,10 @@ impl TrackApi {
     /// (`parts[k]` for `edges[k]`, `Network::part_nodes`; `WHOLE` or none the whole piece) cut out of its piece. A
     /// station at an end of a part changes with it when picked (`stations`) or when the change takes the track to
     /// another level or makes it double, as a split station at the pick's end did (T-3241, T-3296): the cut falls past
-    /// its platform, `PAST_PLATFORM` for a level change (the ramp beyond starts there), else `PASSING_RUN_OUT`, and
+    /// its platform, `PAST_PLATFORM` for a level change (the ramp beyond starts there), else `loops::run_out`, and
     /// past any station that would leave on it too. Otherwise (made single, another track type) it keeps its track and
-    /// the cut falls `PASSING_RUN_OUT` short of its platform. Parts next to each other are one stretch.
-    pub(super) fn windows(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: Option<Lv>, tracks: Option<u8>) -> Windows {
+    /// the cut falls `loops::run_out` short of its platform. Parts next to each other are one stretch.
+    pub(super) fn windows(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: Option<Lv>, kind: Option<TrackKind>, tracks: Option<u8>) -> Windows {
         let mut out = Windows::default();
         self.cuts = (vec![], vec![]);
         let part = |k: usize| parts.get(k).copied().unwrap_or(WHOLE);
@@ -1414,9 +1410,13 @@ impl TrackApi {
             if !net.edge_ok(e) {
                 continue;
             }
-            let widening = tracks.is_some_and(|t| t > net.edge_tracks[e as usize]);
+            let old_kind = net.edge_kind[e as usize];
+            let today = net.edge_tracks[e as usize];
+            let new = tracks.unwrap_or(today);
+            let widening = new > today;
             let all_with = level.is_some() || widening;
-            let margin = if level.is_some() && !widening { PAST_PLATFORM } else { PASSING_RUN_OUT };
+            let margin = if level.is_some() && !widening { PAST_PLATFORM } else { crate::track::loops::run_out(net, e, kind.unwrap_or(old_kind), new, today) };
+            let kept = crate::track::loops::run_out(net, e, old_kind, today, new);
             let len = net.edge_len[e as usize];
             let anchors = net.anchors_by_record(e);
             let n = anchors.len() as u32;
@@ -1453,13 +1453,13 @@ impl TrackApi {
                     let (m, mid) = anchors[k0 as usize - 1];
                     w0 = with(m);
                     let (lo, hi) = span(m, mid);
-                    s0 = if w0 { lo - margin } else { hi + PASSING_RUN_OUT };
+                    s0 = if w0 { lo - margin } else { hi + kept };
                 }
                 if k1 < n {
                     let (m, mid) = anchors[k1 as usize];
                     w1 = with(m);
                     let (lo, hi) = span(m, mid);
-                    s1 = if w1 { hi + margin } else { lo - PASSING_RUN_OUT };
+                    s1 = if w1 { hi + margin } else { lo - kept };
                 }
                 // a cut past a station never falls on the next one's platform: that one goes with it too
                 for p in plats.iter().rev() {
@@ -1537,7 +1537,7 @@ impl TrackApi {
     /// `plan_edges` for a pick with parts of pieces between stations (`windows`): the plan's ops after the cuts, in
     /// one edit, its ids those after them.
     pub(super) fn plan_pick(&mut self, edges: &[u32], parts: &[u32], level: Option<Lv>, kind: Option<TrackKind>, tracks: Option<u8>, built_ok: bool, stations: &[u32]) -> Plan {
-        let win = self.windows(edges, parts, stations, level, tracks);
+        let win = self.windows(edges, parts, stations, level, kind, tracks);
         let r = self.on_windows(&win, |api| api.plan_edges(&win.picked, level, kind, tracks, built_ok, stations, &win.joints));
         self.windows_plan(win, r)
     }
@@ -1567,7 +1567,7 @@ impl TrackApi {
     }
 
     /// T-3339: the double pieces of `doubles` (going single) that end at a station with passing tracks. The
-    /// station keeps double track along its platform and `PASSING_RUN_OUT` past it on that piece, and the rest of
+    /// station keeps double track along its platform and `loops::run_out` past it on that piece, and the rest of
     /// the piece goes single: split there (`Cut`). A piece too short for that, one that will not split there (a
     /// ramp), or one whose level or type changes in the same rebuild stays double whole (`stay`; refused as `NoSingle`
     /// "Passing" when nothing else changes). Returns the cuts, the pieces that stay (sorted), and the ids handed out.
@@ -1681,7 +1681,7 @@ impl TrackApi {
     /// T-4518: with `parts` of pieces picked between stations (`windows`), the ids those after the cuts.
     fn rebuild_plan(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
         let (edges, parts, stations, level, kind, tracks) = self.rebuild_pick(edges, parts, stations, level, kind, tracks);
-        let win = self.windows(&edges, &parts, &stations, level, tracks);
+        let win = self.windows(&edges, &parts, &stations, level, kind, tracks);
         let r = self.on_windows(&win, |api| api.rebuild_changes(&win.picked, &stations, level, kind, tracks, &win.joints));
         let (plan, rest) = match r {
             Ok((p, changed, priced, charged)) => (Ok(p), (changed, priced, charged)),

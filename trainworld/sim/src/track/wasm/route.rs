@@ -871,7 +871,7 @@ impl TrackApi {
             .iter()
             .map(|s| net.edge_kind[s.edge as usize].spec().min_radius)
             .fold(self.route_kind_of(1).spec().min_radius, f64::max);
-        let least = super::crossovers::min_radius_s_len(d, r_min);
+        let least = crate::track::throat::min_radius_s_len(d, r_min);
         if total_len < least - 1e-6 {
             return Some(Err(Issue::NoRoomForCrossover { edge: plan.segs[0].edge }));
         }

@@ -111,6 +111,27 @@ fn mid_x(a: &TrackApi, s: u32) -> f64 {
     (n.node_x[n.edge_a[s as usize] as usize] + n.node_x[n.edge_b[s as usize] as usize]) * 0.5
 }
 
+/// An unfaced 200 m platform as in Korea, with the double continuing beyond the line's last stop.
+#[test]
+fn t6276_a_line_turns_back_at_a_passing_station() {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (4500.0, "C")]);
+    let main = edge_at(&a, 3000.0);
+    assert_eq!(a.add_station(3, main, 3000.0, 0.0, 200, "B".into()), 0, "{}", a.issues());
+    let b = node_near(&a, 3000.0);
+    assert_eq!(a.add_passing_tracks(&[b]), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let e = net.anchor_of(b).unwrap().0 as usize;
+    assert_eq!(net.edge_tracks[e], 4);
+    assert!(!net.station_faced(b));
+    let run = crate::track::loops::run_out(net, e as u32, net.edge_kind[e], 4, 2);
+    assert!((net.edge_len[e] - (200.0 + 2.0 * run)).abs() < crate::track::throat::SNAP_SLACK_M, "{}", net.edge_len[e]);
+    let cut = net.node_x[net.edge_a[e] as usize].min(net.node_x[net.edge_b[e] as usize]);
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, stations[0], b);
+    assert!(!a.line_broken(0) && a.runs_join(0), "the line turns back at B");
+    assert!(!singles_in(&a, cut, 2900.0).is_empty(), "turnback between the cut at {cut} and B's platform");
+}
+
 /// The crossovers whose middle lies within `lo..hi`.
 fn singles_in(a: &TrackApi, lo: f64, hi: f64) -> Vec<u32> {
     singles(a).into_iter().filter(|&s| (lo..hi).contains(&mid_x(a, s))).collect()

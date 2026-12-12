@@ -8,7 +8,7 @@
 use super::*;
 use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
-use crate::track::throat::THROAT_MAX_M;
+use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use turns::CycleInput;
 pub(super) use turns::{propose_cands, Laid, MidRun};
 
@@ -162,14 +162,6 @@ pub(super) struct TurnbackRecord {
     /// By-axis stations pinned to slots when their piece gained own ways: `(station, old_at, stub_edge)`.
     pub pinned_stations: Vec<(u32, crate::track::net::PlatformsAt, u32)>,
 }
-
-/// Minimum S-curve crossover length (m) for lateral track spacing `d` and track kind's minimum curve radius `r_min`.
-pub(super) fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
-    if d <= 2.0 * r_min { (4.0 * d * r_min - d * d).max(0.0).sqrt() } else { d }
-}
-
-/// Aggressive turnback platform clearance (m), just above `check_station` / `check_anchor`'s 1.0 m validator floor.
-const AGGRESSIVE_PLAT_CLEAR: f64 = 1.5;
 
 /// How far (m) a split point's projected chainage may stray from where it was asked for and still count as not snapped.
 /// Projecting a point back onto a curved piece's fitted arcs is only good to about 0.2 mm; `split_plan`'s snaps move it
@@ -1340,7 +1332,7 @@ impl TrackApi {
                 return Some([lo, hi]);
             }
             // If `split_plan`'s 2 m boundary snap trimmed the length just under `least`, widen the far end if room allows.
-            let (lo2, hi2) = if near_hi { ((lo - 2.5).max(a), hi) } else { (lo, (hi + 2.5).min(b)) };
+            let (lo2, hi2) = if near_hi { ((lo - SNAP_SLACK_M).max(a), hi) } else { (lo, (hi + SNAP_SLACK_M).min(b)) };
             if valid_in(lo2, hi2, a, b) {
                 return Some([lo2, hi2]);
             }
@@ -1358,9 +1350,9 @@ impl TrackApi {
                 }
             }
             if aggressive {
-                for p in net.platforms_on(e, 1.5) {
+                for p in net.platforms_on(e, AGGRESSIVE_PLAT_CLEAR) {
                     if !p.hits_slots(net, e, Some(slots)) {
-                        let c = net.platform_reach(p.node) + 1.5;
+                        let c = net.platform_reach(p.node) + AGGRESSIVE_PLAT_CLEAR;
                         for cand in [p.mid - c, p.mid + c] {
                             if cand >= a && cand <= b {
                                 anchors.push(cand);

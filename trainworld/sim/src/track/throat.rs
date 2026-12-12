@@ -3,7 +3,26 @@
 
 use super::derived::DEntry;
 use super::loops;
-use super::net::Network;
+use super::net::{Network, SPLIT_ROOM};
+use super::params::TrackKind;
+
+/// Minimum S-curve crossover length (m) for lateral track spacing `d` and track kind's minimum curve radius `r_min`.
+pub(crate) fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
+    if d <= 2.0 * r_min { (4.0 * d * r_min - d * d).max(0.0).sqrt() } else { d }
+}
+
+/// Aggressive turnback platform clearance (m), just above `check_station` / `check_anchor`'s 1.0 m validator floor.
+pub(crate) const AGGRESSIVE_PLAT_CLEAR: f64 = 1.5;
+
+/// Widen the search beyond the 2 m snap of a planned split.
+pub(crate) const SNAP_SLACK_M: f64 = 2.5;
+
+/// A turn between the outermost tracks must fit before the station's tracks merge.
+pub(crate) fn turn_run_out(net: &Network, e: u32, kind: TrackKind, tracks: u8) -> f64 {
+    let d = net.edge_recs[e as usize].pitch_m() * f64::from(tracks - 1);
+    // Whole metres keep the quoted span on the split grid without trimming turnback room.
+    (AGGRESSIVE_PLAT_CLEAR + min_radius_s_len(d, kind.spec().min_radius) + SPLIT_ROOM + SNAP_SLACK_M).ceil()
+}
 
 /// The longest stretch of 2+ track between a crossover and a stub end that is terminal throat, m (T-5049). Also where
 /// running wrong-way slows to `WRONG_WAY_V` (`stubturn`).

@@ -971,7 +971,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     saved bit. At any station on two or more tracks (rail or off-street tram, up to 16 tracks; refused on single track,
     a passing loop, a port, a BRT stop, a busway, street tram, a station joined across pieces, a junction or end, or
     where another station's platforms sit inside the cut, `PassingHere`), the button cuts the station's piece past its
-    platforms (`RUN_OUT_M`, 20 m, or its spread's S plus `SPREAD_CLEAR_M` + 1 m where its platforms have faces) and
+    platforms with room for a turnback between the outermost tracks (`loops::run_out`, rounded up to whole metres, about 42 m on a double
+    becoming four tracks). An anchor keeps its spread plus `SPREAD_CLEAR_M` + 1 m where that reaches farther. The button
     lays one more track each way outside the outermost track running that way, with a platform on each (facing the old
     one where that faces out, else away; none where the station has no faces), meeting the tracks beyond by `Auto`'s
     rule. On constructed track the new tracks wait in the blueprint for Construct, priced as track and platforms
@@ -2381,7 +2382,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   Anita 2026-11-12): each picked pair goes single on its own, so quad picked whole becomes two singles side by side
   and one pair picked leaves single beside double; a station on a pair becomes a single-track station. A station with
   passing tracks (T-3339) or a platform each way (T-3971) stays a double-track passing place: each picked piece at it keeps double track along the
-  platform's reach and `PASSING_RUN_OUT` (20 m) past it (a station on a piece, T-4518: along its platform and 20 m
+  platform's reach and `RUN_OUT_M` (20 m) past it (a station on a piece, T-4518: along its platform and 20 m
   either side), split there in the same edit (`passing_cuts`, `Op::Split`, free), and goes single beyond; a piece too short to split that way (under 10 m of single left), one that will not
   split there (a ramp), or one whose level or type changes in the same rebuild stays double whole; one left with
   nothing else to change is refused with its reason (T-5439, `Issue::NoSingle` "Passing").
@@ -2392,9 +2393,10 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   above, blueprint or built, cuts the parts named out of their pieces in the same edit (`Op::Split`, free, one undo).
   A station at an end of a part goes with it when it is picked too, or when the change takes the track to another level
   or makes it double, as a split station at the pick's end did: the cut falls 2 m past its platform for a level change
-  (the ramp beyond starts there, as above), else `PASSING_RUN_OUT` past it, and past any station whose platform it
-  would fall on. Otherwise (made single, another type) the station keeps its track and the cut falls `PASSING_RUN_OUT`
-  short of its platform. Parts side by side are one stretch, the stations between them changing with it; a part with
+  (the ramp beyond starts there, as above), otherwise past it and any station whose platform the cut would
+  fall on. A station left out keeps its track and the cut falls short of its platform. On either side of the pick,
+  `loops::run_out` leaves 20 m beyond the platform or its spread, extended to fit a turnback between the station's
+  outer tracks when the count changes and at least two tracks continue on both sides. Parts side by side are one stretch, the stations between them changing with it; a part with
   under 10 m left between kept platforms is refused. A station on a picked piece changes with it, charged as a station
   at a picked piece's end is, and a ramp beyond keeps off the platforms of stations on that track. One way needs no
   part: a way set on single track spreads to the nearest branch points past stations, as before (`track_trace`).
