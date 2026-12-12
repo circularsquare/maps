@@ -3368,7 +3368,7 @@
       "backup": false,
       "est_min": 120,
       "need_gb": 1,
-      "hold": "world data orch 14 12-11: lift once T-6245's fix has landed on master and the v0.5 beta's --verify has passed (the main orchestrator messages; the beta ships freeze 20261211-152850 and a new freeze could rotate it out)"
+      "hold": "world data orch 14 12-11: T-6245's fix landed (d73f3e033); lift once the v0.5 beta's --verify has passed (the main orchestrator messages; the beta ships freeze 20261211-152850 and a new freeze could rotate it out)"
     },
     {
       "id": "t4656-kw-plan",
