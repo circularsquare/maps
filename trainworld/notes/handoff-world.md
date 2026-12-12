@@ -132,7 +132,8 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    written by scratch measure.py: rerun it when t5548nc's no-cut figures land); asks filed on its numbers and gate.
    T-6293: South Africa NHTS 2020 PDF from her, whole, at artifacts/trainworld/scratch/t6293/fetched/other/za/.
    nhts.ornl.gov didn't respond for her 12-12 ~10:40: **remind her to retry the US NHTS 2022 CSV download** at a later
-   check-in (or the ROSA P summary, https://rosap.ntl.bts.gov/view/dot/73764).
+   check-in. The ROSA P 2022 summary is in (fetched/us/), averages only, no bands (sources.md); the 2017 trip file is
+   the one to ask for (pre-pandemic).
    **Her 12-12 ~10:20:** US state lines lose their cut; a country ships no-cut only after its no-cut solve is looked
    at (survey within 40%, else sanity checks still to define); airport rebuilds finish with the old cut and are
    re-solved later; documents made consistent first. Recorded: DECISIONS.md Demand 12-12, notes/no-cut-plan.md
