@@ -152,10 +152,19 @@ class SharedRules(Rooted):
         g, c = rules()
         for r in wl.agy_allow(gemini_agent.agy_session.SEP, gemini_agent.agy_session.ARG):
             self.assertIn(r, g["allow"])
-        for r in wl.agy_deny():
+        for r in wl.agy_deny_rules(agent_tree=False, ops_deny=False) + wl.agy_deny():
             self.assertIn(r, g["deny"])
         for r in wl.claude_allow():
             self.assertIn(r, c["allow"])
+        for r in wl.claude_deny_rules():
+            self.assertIn(r, c["deny"])
+        self.assertIn("apply", wl.GIT_DENY_CLAUDE_EXEMPT)
+        self.assertNotIn("Bash(git apply:*)", c["deny"])
+        self.assertTrue(any("|apply|" in r for r in g["deny"]))
+        for shared in (gemini_agent.WORKER_RULES, gemini_agent.WORKER_STYLE,
+                       gemini_agent.WORKER_CORES, gemini_agent.WORKER_REPORT):
+            self.assertIn(shared, gemini_agent.PROMPT)
+            self.assertIn(shared, claude_agent.PROMPT)
 
     def test_same_verdicts_for_both(self):
         venv_changelog = wl._bash_path(f"{twpaths.maps().as_posix()}/{wl.VENV_PY}") + " trainworld/tools/changelog.py add x --task T-1 --by w"

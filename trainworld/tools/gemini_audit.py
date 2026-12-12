@@ -26,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import agy_session  # noqa: E402
+import worker_allowlist  # noqa: E402
 
 MAPS = HERE.parent.parent
 LOGS = MAPS / "artifacts" / "trainworld" / "gemini" / "logs"
@@ -94,13 +95,13 @@ def main():
         agy_session.ensure_agent(BLIND_AGENT, "Tool-less blind reviewer for trainworld/tools/gemini_audit.py", [], BLIND_BODY)
         settings = {"agentMode": "", "toolPermission": "request-review",
                     "permissions": {"allow": [],
-                                    "deny": agy_session.backstop_rules() + ["read_file(*)", r"command(regex:.*)"]}}
+                                    "deny": worker_allowlist.agy_deny_rules() + ["read_file(*)", r"command(regex:.*)"]}}
     else:
         agent = AGENT
         agy_session.ensure_agent(AGENT, "Read-only reviewer for trainworld/tools/gemini_audit.py", TOOLS, BODY)
         settings = {"agentMode": "", "toolPermission": "request-review",
                     "permissions": {"allow": agy_session.read_rules() + ["read_file(%s)" % MAPS.as_posix()],
-                                    "deny": agy_session.backstop_rules()}}
+                                    "deny": worker_allowlist.agy_deny_rules()}}
     LOGS.mkdir(parents=True, exist_ok=True)
     log = LOGS / ("audit-%s-%d.log" % (time.strftime("%Y%m%d-%H%M%S"), os.getpid()))
     sess = agy_session.Session(a.cwd or Path.cwd(), log, model=a.model, agent=agent, effort=a.effort,

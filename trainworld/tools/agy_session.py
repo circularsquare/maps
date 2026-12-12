@@ -46,21 +46,13 @@ def read_rules():
 # call. Long options are refused with every unique abbreviation git accepts (--ext, --open, --outp...), and with quotes
 # anywhere inside, since PowerShell joins --out"put" into --output. A quote-heavy false positive (a pickaxe -SOLD, a
 # search text holding " --output") is refused too: the agent rewords the call.
-GIT_DENY_LONG = [
-    ("--output", 3),                   # diff, log, show write the diff to any file
-    ("--open-files-in-pager", 4),      # grep -O: runs a program on the files
-    ("--ext-diff", 4),                 # runs the configured external diff driver
-    ("--textconv", 4),                 # runs the configured textconv driver (diff, show, blame, grep)
-    ("--no-index", 6),                 # diff and grep read files anywhere
-    ("--exec-path", 4), ("--config-env", 4), ("--git-dir", 4), ("--work-tree", 4), ("--namespace", 4),
-    ("--paginate", 4), ("--super-prefix", 4), ("--attr-source", 4),
-]
 Q = "[\"']*"
 
 
-def git_option_denies():
+def git_option_denies(long_options):
+    """agy deny regexes for git options (fed `(flag, min_abbrev_len)` pairs from worker_allowlist.GIT_DENY_LONG)."""
     rules = []
-    for name, minlen in GIT_DENY_LONG:
+    for name, minlen in long_options:
         body = name[2:]
         # every prefix from minlen letters up, each as "-" "-" then letters with optional quotes between
         alts = []
@@ -84,23 +76,6 @@ def other_than(word):
     for c in reversed(word):
         rest = "([^%s].*|%s%s)?" % (re.escape(c), re.escape(c), rest)
     return rest
-
-
-def backstop_rules(agent_tree=True, ops_deny=True):
-    """Deny rules for what no Gemini run may do. A deny beats any allow, also the global grants in
-    ~/.gemini/config/config.json (two aws commands among them), and fails only that call rather than the whole turn.
-    A code worker passes agent_tree=False and ops_deny=False: worker_allowlist.py decides agent-tree commands and
-    enforces runner-scoped tools/ops denies so ruff check, py_compile and git reads can inspect tools/ops/."""
-    at = "agent-tree|" if agent_tree else ""
-    return [
-        r"command(regex:git( .*)? (commit|push|pull|fetch|merge|rebase|reset|stash|checkout|switch|restore|clean"
-        r"|worktree|cherry-pick|revert|am|apply|gc|prune|update-ref|config|remote|submodule|filter-branch)( .*)?)",
-        r"command(regex:.*\b(aws|taskkill|tskill|Stop-Process|wmic)\b.*)",
-        # 8800 also split by quotes (88''00), which PowerShell joins
-        r"command(regex:.*(%s|%schecks%ssmoke\.mjs|smoke8800|tools%s(%s)%s).*)"
-        % (Q.join("8800"), at, SEP, SEP, "ops|aws" if ops_deny else "aws", SEP),
-        "mcp(*)",
-    ] + git_option_denies()
 
 
 def find_agy():

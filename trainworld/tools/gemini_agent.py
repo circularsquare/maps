@@ -58,7 +58,7 @@ What the agent can do (agy 1.5 on Windows 10, which has no terminal sandbox):
 - Commands: only those matching an allow rule in settings.json of its run (git status/diff/log/show/blame/ls-files/
   grep, Get-ChildItem, the typecheck, node trainworld/checks/<x>.mjs, and the Python commands in worker_allowlist.py,
   shared with claude_agent.py), one per call, no chaining or redirection. Anything else is refused by agy, and deny
-  rules (agy_session.backstop_rules: git commit, push, stash, reset, checkout and the like, aws, taskkill, tools/ops
+  rules (worker_allowlist.agy_deny_rules: git commit, push, stash, reset, checkout and the like, aws, taskkill, tools/ops
   but bench_hold.ps1, tools/aws, smoke, 8800) also beat the global grants in ~/.gemini/config/config.json. agent-tree.mjs is not denied
   there (a worker rebases its own tree), and a global grant allows it whole, so agent-tree.mjs itself refuses every
   form but rebase|continue <own tree> in a worker run (workerRefusal, TW_WORKER_RUN). Refused in the git
@@ -149,7 +149,7 @@ def settings(tree=None):
                 r"command(regex:node trainworld%schecks%splay\.mjs( %s*)?)" % (SEP, SEP, ARG),
                 "read_file(%s)" % twpaths.maps().as_posix(),
             ],
-            "deny": agy_session.backstop_rules(agent_tree=False, ops_deny=False)
+            "deny": worker_allowlist.agy_deny_rules(agent_tree=False, ops_deny=False)
                     + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
                     + worker_allowlist.agy_deny()
                     + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
@@ -157,17 +157,29 @@ def settings(tree=None):
     }
 
 
-PROMPT = """You are Gemini agent "{name}", one of the trainworld orchestrator's code agents, running unattended.
-
-Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`, `docs/`, or `wiki/` only on demand for what your task touches):
+WORKER_RULES = """Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`, `docs/`, or `wiki/` only on demand for what your task touches):
 - Verify before claiming: only report file paths, symbols, behaviour, and test/command results you directly observed after your final edit.
 - Your working directory is your own git worktree, {tree} (branch tw/{tree_name}). Edit files only inside it and leave changes uncommitted (the orchestrator lands them). Before editing, check `git status` and leave other agents' files alone.
-- Never commit, push, stash, reset, checkout, `git clean`, or run `aws` / anything reaching an AWS account.
-- Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping (`git grep ... -- ':!trainworld/app/src/i18n'`).
-- One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
-- If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand.
+- Never commit, push, stash, reset, checkout, `git clean`, or run `aws` / anything reaching an AWS account."""
 
-This run:
+WORKER_STYLE = """- One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
+- If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand."""
+
+WORKER_CORES = (
+    "- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. For the "
+    "pipeline or a script that starts its own browser, claim by hand under your tree's name: "
+    "`venv/Scripts/python.exe cores.py claim <1-8> {tree_name}`, then `release {tree_name}`. Don't run tasks.py or handoff.py."
+)
+
+WORKER_REPORT = """- When you're done, reply with your report: {report_lines} (what you changed and where, check results, every in-game
+  string you added or changed as old -> new, anything for Anita). End the reply with the line {mark}."""
+
+PROMPT = (
+    'You are Gemini agent "{name}", one of the trainworld orchestrator\'s code agents, running unattended.\n\n'
+    + WORKER_RULES + "\n"
+    + "- Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping (`git grep ... -- ':!trainworld/app/src/i18n'`).\n"
+    + WORKER_STYLE + "\n\n"
+    + """This run:
 - These commands run, one per call (no chaining with ; && |, no redirection), from the working directory:
     git status | diff | log | show | blame | ls-files | grep, with arguments (git grep is your search)
     Get-ChildItem (or ls, dir) to list folders; read files with your file tool
@@ -182,17 +194,14 @@ This run:
   and why>'` (single quotes, no ' inside). It waits up to 15 minutes and prints the orchestrator's answer; then carry
   on in this session.
 {game}
-- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. For the pipeline or a script that starts its own browser, claim by hand under your tree's name: `venv/Scripts/python.exe cores.py claim <1-8> {tree_name}`, then `release {tree_name}`. Don't run tasks.py or handoff.py.
-- The file tools can't write to TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md,
+"""
+    + WORKER_CORES + "\n"
+    + """- The file tools can't write to TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md,
   notes/asks.json or the CLAUDE.md and GEMINI.md files: say in your report what should change there. Detail goes
   in trainworld/notes/{note} in your tree (create if needed).
-- When you're done, reply with your report: {report_lines} (what you changed and where, check results, every in-game
-  string you added or changed as old -> new, anything for Anita). End the reply with the line {mark}.
-
-The brief:
-
-{brief}
 """
+    + WORKER_REPORT + "\n\nThe brief:\n\n{brief}\n"
+)
 
 QUESTION = """One more question before you finish, from Anita, for the first few Gemini agent runs: are there permissions
 you should have had that you didn't, or permissions you had that you shouldn't? Answer from what happened in this run,
@@ -827,7 +836,7 @@ def scribe_settings(note_path):
     p = Path(note_path).as_posix()
     return {"agentMode": "", "toolPermission": "request-review",
             "permissions": {"allow": ["write_file(%s)" % p, "read_file(%s)" % p],
-                            "deny": agy_session.backstop_rules() + [r"command(regex:.*)"]}}
+                            "deny": worker_allowlist.agy_deny_rules() + [r"command(regex:.*)"]}}
 
 
 def run(a):

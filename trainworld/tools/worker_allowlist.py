@@ -17,8 +17,8 @@ These rules guard against a worker's accidents, not malice (Anita 12-07). A work
   - the orchestrator's jobs, by name: its scripts (REFUSED_SCRIPTS), the benchmarks but in the forms bench_forms names,
     tools/ops (but bench_hold.ps1 in those forms) and tools/aws, cores.py but list, or claim or release under the own tree's name, agent_cargo.py's shared-seed and other-tree forms, and pipeline scripts but their
     tests and PIPELINE_READS (the rest start world builds, whose native programs write packs outside the write guard).
-    AWS, raw cargo, 8800, smoke, commits and pushes are the runners' own deny rules (claude_agent.worker_deny_rules,
-    agy_session.backstop_rules); agent-tree.mjs refuses all but rebase|continue <own tree> itself (workerRefusal), and
+    AWS, raw cargo, 8800, smoke, commits and pushes are rendered from one deny-data source here (agy_deny_rules,
+    claude_deny_rules); agent-tree.mjs refuses all but rebase|continue <own tree> itself (workerRefusal), and
     Gemini's allow rules name those two forms only.
 """
 import re
@@ -76,6 +76,43 @@ REFUSED_SCRIPTS = ("tasks.py", "handoff.py", "reports.py", "asks.py", "tell.py",
                    "snap_wasm.py", "setbuilt.py", "restore.py", "export.py", "builder.py",
                    *BENCHES, "fps_bench.mjs", "convert_legacy_saves.mjs")
 REFUSED_DIRS = ("ops", "aws")
+# Shared deny data rendered per runner (agy_deny_rules, claude_deny_rules).
+# Git subcommands denied by backstop rules; `apply` is allowed for Claude (applies patches from artifacts/, checked by _git_refusal).
+GIT_DENY_VERBS = (
+    "commit", "push", "pull", "fetch", "merge", "rebase", "reset", "stash",
+    "checkout", "switch", "restore", "clean", "worktree", "cherry-pick", "revert",
+    "am", "apply", "gc", "prune", "update-ref", "config", "remote", "submodule",
+    "filter-branch",
+)
+GIT_DENY_CLAUDE_EXEMPT = frozenset({"apply"})
+# Options of allowed git reads that run a program, write a file, read outside the tree or change config for the call:
+# (flag, min_abbrev_len, pre_subcommand). agy refuses every unique abbreviation (agy_session.git_option_denies);
+# Claude refuses pre-subcommand flags after `git ` and subcommand flags anywhere after `git * `.
+GIT_DENY_LONG = (
+    ("--output", 3, False),                   # diff, log, show write the diff to any file
+    ("--open-files-in-pager", 4, False),      # grep -O: runs a program on the files
+    ("--ext-diff", 4, False),                 # runs the configured external diff driver
+    ("--textconv", 4, False),                 # runs the configured textconv driver (diff, show, blame, grep)
+    ("--no-index", 6, False),                 # diff and grep read files anywhere
+    ("--exec-path", 4, True),
+    ("--config-env", 4, True),
+    ("--git-dir", 4, True),
+    ("--work-tree", 4, True),
+    ("--namespace", 4, True),
+    ("--paginate", 4, True),
+    ("--super-prefix", 4, True),
+    ("--attr-source", 4, True),
+)
+GIT_DENY_SHORT_PRE = ("-c", "-p")             # before subcommand (agy denies all `git -*`)
+GIT_DENY_SHORT_ANY = ("-O",)                  # grep pager / diff orderfile
+DENY_PROGRAMS = ("aws", "taskkill", "tskill", "Stop-Process", "wmic")
+DENY_WORDS = ("8800", "smoke.mjs", "smoke8800")
+# Claude-only backstops (agy denies unlisted commands by default and denies cargo in gemini_agent.settings).
+CLAUDE_DENY_SUBSTRINGS = ("aws ", "boto3", "botocore")
+CLAUDE_DENY_COMMANDS = (
+    "cargo", "curl", "wget", "ssh", "scp", "wsl",
+    "python -c", "python3 -c", "py -c", "rm -rf", "Remove-Item",
+)
 # Read-only git verbs beyond the shared reads (claude_agent._GIT_READ_SUBCOMMANDS, agy_session.read_rules).
 GIT_READS_EXTRA = ("check-ignore", "rev-parse", "rev-list", "merge-base")
 GIT_C_VERBS = ("status", "diff", "log", "show", "grep", "ls-files", "blame")   # git -C <folder> reads only
@@ -319,8 +356,47 @@ def _agy_run_deny(target, suffix=".*"):
     ]
 
 
+def agy_deny_rules(agent_tree=True, ops_deny=True):
+    """Deny rules for what no Gemini run may do. A deny beats any allow, also the global grants in
+    ~/.gemini/config/config.json (two aws commands among them), and fails only that call rather than the whole turn.
+    A code worker passes agent_tree=False and ops_deny=False: worker_allowlist.py decides agent-tree commands and
+    enforces runner-scoped tools/ops denies so ruff check, py_compile and git reads can inspect tools/ops/."""
+    sep, q = agy_session.SEP, agy_session.Q
+    at = "agent-tree|" if agent_tree else ""
+    dirs = "|".join(REFUSED_DIRS if ops_deny else ("aws",))
+    words = [q.join(DENY_WORDS[0]), f"{at}checks{sep}{_lit(DENY_WORDS[1])}", DENY_WORDS[2], f"tools{sep}({dirs}){sep}"]
+    return [
+        r"command(regex:git( .*)? (%s)( .*)?)" % "|".join(GIT_DENY_VERBS),
+        r"command(regex:.*\b(%s)\b.*)" % "|".join(DENY_PROGRAMS),
+        # 8800 also split by quotes (88''00), which PowerShell joins
+        r"command(regex:.*(%s).*)" % "|".join(words),
+        "mcp(*)",
+    ] + agy_session.git_option_denies([(flag, n) for flag, n, _ in GIT_DENY_LONG])
+
+
+def claude_deny_rules():
+    """Claude Bash/MCP deny backstops rendered from the shared deny data (claude_agent.worker_deny_rules adds Edit/Write)."""
+    deny = []
+    for sub in GIT_DENY_VERBS:
+        if sub not in GIT_DENY_CLAUDE_EXEMPT:
+            deny.append(f"Bash(git {sub}:*)")
+            deny.append(f"Bash(git * {sub}:*)")
+    for flag in GIT_DENY_SHORT_PRE:
+        deny.append(f"Bash(git {flag}:*)")
+    for flag, _, pre in GIT_DENY_LONG:
+        deny.append(f"Bash(git {flag}:*)" if pre else f"Bash(git * {flag}*)")
+    for flag in GIT_DENY_SHORT_ANY:
+        deny.append(f"Bash(git * {flag}*)")
+    deny += [f"Bash({p}:*)" for p in DENY_PROGRAMS]
+    deny += [f"Bash(*{s}*)" for s in CLAUDE_DENY_SUBSTRINGS]
+    deny += [f"Bash(*{w}*)" for w in DENY_WORDS]
+    deny += [f"Bash({c}:*)" for c in CLAUDE_DENY_COMMANDS]
+    deny.append("mcp__*")
+    return deny
+
+
 def agy_deny():
-    """tools/aws is in agy_session.backstop_rules; tools/ops (other than BENCH_HOLD) and REFUSED_SCRIPTS are denied
+    """tools/aws is in agy_deny_rules; tools/ops (other than BENCH_HOLD) and REFUSED_SCRIPTS are denied
     here when run by an interpreter, so ruff check, py_compile and git reads can inspect them. A bench is not denied
     by name, as that would beat bench_forms through powershell; node is denied on one directly, but for edit_bench --show."""
     # agent_cargo's forms with quotes anywhere in the word ("cargo", ca""rgo), as a shell drops them

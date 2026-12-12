@@ -11,7 +11,7 @@
 Invokes `claude -p` inside maps/.tw-trees/<tree> with isolated worker settings (`--setting-sources ""`,
 `--settings <run_dir>/worker-settings.json`, `--mcp-config <run_dir>/mcp-empty.json --strict-mcp-config`,
 `--disallowedTools`) so workers NEVER inherit `.claude/settings.json` or user-level grants. Mirrors `gemini_agent.py` /
-`agy_session.backstop_rules()`: the settings allow whole programs (read-only git, typecheck, read-only inspect tools, the
+`worker_allowlist.agy_deny_rules()` / `claude_deny_rules()`: the settings allow whole programs (read-only git, typecheck, read-only inspect tools, the
 venv's python, node, writes to the worker's scratch folder) and deny git mutations, aws/boto, raw cargo, port 8800, smoke,
 MCP, protected docs and the tree's links to shared folders; the `ops/tree_guard.py --worker` PreToolUse hook refuses
 writes into shared folders and the orchestrator's jobs inside those programs (`worker_allowlist.claude_refusal`), next to
@@ -64,13 +64,6 @@ MARK = "END OF REPORT"
 
 _GIT_READ_SUBCOMMANDS = ("status", "diff", "log", "show", "blame", "ls-files", "grep")
 
-_GIT_DENY_SUBCOMMANDS = (
-    "commit", "push", "pull", "fetch", "merge", "rebase", "reset", "stash",
-    "checkout", "switch", "restore", "clean", "worktree", "cherry-pick", "revert",
-    "am", "gc", "prune", "update-ref", "config", "remote", "submodule",
-    "filter-branch",
-)
-
 _PROTECTED_DIRS = {".git", ".agents", ".claude", *worker_allowlist.JUNCTIONS}
 INSPECT_TOOLS = ("cat", "ls", "head", "tail", "grep", "rg", "wc", "sort", "cut", "diff")
 
@@ -107,54 +100,8 @@ def _tree_name(tree):
 
 
 def worker_deny_rules(tree=None):
-    """Explicit deny backstops for unattended Claude dev workers (mirrors agy_session.backstop_rules + gemini_agent.PROTECTED)."""
-    deny = []
-    for sub in _GIT_DENY_SUBCOMMANDS:
-        deny.append(f"Bash(git {sub}:*)")
-        deny.append(f"Bash(git * {sub}:*)")
-    # Dangerous git flags before subcommand or in read commands (mirrors agy_session.git_option_denies).
-    deny += [
-        "Bash(git -c:*)",
-        "Bash(git -p:*)",
-        "Bash(git --git-dir:*)",
-        "Bash(git --work-tree:*)",
-        "Bash(git --exec-path:*)",
-        "Bash(git --config-env:*)",
-        "Bash(git --namespace:*)",
-        "Bash(git --super-prefix:*)",
-        "Bash(git --attr-source:*)",
-        "Bash(git --paginate:*)",
-        "Bash(git * --output*)",
-        "Bash(git * --open-files-in-pager*)",
-        "Bash(git * --ext-diff*)",
-        "Bash(git * --textconv*)",
-        "Bash(git * --no-index*)",
-        "Bash(git * -O*)",
-        # AWS, raw cargo, process killers, port 8800, smoke, arbitrary exec (scripts: worker_allowlist.claude_refusal).
-        "Bash(aws:*)",
-        "Bash(*aws *)",
-        "Bash(*boto3*)",
-        "Bash(*botocore*)",
-        "Bash(cargo:*)",
-        "Bash(taskkill:*)",
-        "Bash(tskill:*)",
-        "Bash(Stop-Process:*)",
-        "Bash(wmic:*)",
-        "Bash(*8800*)",
-        "Bash(*smoke.mjs*)",
-        "Bash(*smoke8800*)",
-        "Bash(curl:*)",
-        "Bash(wget:*)",
-        "Bash(ssh:*)",
-        "Bash(scp:*)",
-        "Bash(wsl:*)",
-        "Bash(python -c:*)",
-        "Bash(python3 -c:*)",
-        "Bash(py -c:*)",
-        "Bash(rm -rf:*)",
-        "Bash(Remove-Item:*)",
-        "mcp__*",
-    ]
+    """Explicit deny backstops for unattended Claude dev workers (shared deny data + gemini_agent.PROTECTED)."""
+    deny = worker_allowlist.claude_deny_rules()
     for p in gemini_agent.PROTECTED:
         deny.append(f"Edit({p})")
         deny.append(f"Write({p})")
@@ -222,31 +169,23 @@ SYSTEM_PROMPT = (
     "and finish with the concise report requested in the prompt."
 )
 
-PROMPT = """You are Claude agent "{name}", one of the trainworld orchestrator's code agents, running unattended.
-
-Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`, `docs/`, or `wiki/` only on demand for what your task touches):
-- Verify before claiming: only report file paths, symbols, behaviour, and test/command results you directly observed after your final edit.
-- Your working directory is your own git worktree, {tree} (branch tw/{tree_name}). Edit files only inside it and leave changes uncommitted (the orchestrator lands them). Before editing, check `git status` and leave other agents' files alone.
-- Never commit, push, stash, reset, checkout, `git clean`, or run `aws` / anything reaching an AWS account.
-- Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping.
+PROMPT = (
+    'You are Claude agent "{name}", one of the trainworld orchestrator\'s code agents, running unattended.\n\n'
+    + gemini_agent.WORKER_RULES + "\n"
+    + """- Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping.
 - In Bash, name paths inside your tree from the tree root: no `../` and no `/c/...`. The exceptions take main-tree paths: your scratch-folder scripts, `git -C <another tree> diff|log|show ...` and `git apply [-3] <patch under artifacts/trainworld/>`. Read a file outside your tree (artifacts, the main TASKS.md, data/, other trees) with the Read or Grep tool by its main-tree path.
 - Run commands from the tree root without `cd`, and never `cd` before git. No shell variables, `$?`, PIPESTATUS, loops or `sleep`: wait on a log with `node trainworld/checks/wait.mjs <file> <pattern> <seconds>`, and read exit codes from the tool result.
 - Run Python as `venv/Scripts/python.exe` (only the venv's python runs; it refuses deletes and writes outside your tree and scratch folder) and checks as `node trainworld/checks/<check>.mjs`. Figure-diff outputs are named `figures-<name>`.
 - Files you write go in your scratch folder (your brief names it), never the temp folder or `artifacts/<task>`.
-- One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
-- If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand.
-{game}
-- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. For the pipeline or a script that starts its own browser, claim by hand under your tree's name: `venv/Scripts/python.exe cores.py claim <1-8> {tree_name}`, then `release {tree_name}`. Don't run tasks.py or handoff.py.
-- TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md, notes/asks.json, and CLAUDE.md/GEMINI.md
+"""
+    + gemini_agent.WORKER_STYLE + "\n{game}\n"
+    + gemini_agent.WORKER_CORES + "\n"
+    + """- TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md, notes/asks.json, and CLAUDE.md/GEMINI.md
   are edited in the main tree only (tree_guard.py blocks them in your tree): say in your report what should change
   there. Detail goes in trainworld/notes/{note} in your tree (create if needed).
-- When you're done, reply with your report: {report_lines} (what you changed and where, check results, every in-game
-  string you added or changed as old -> new, anything for Anita). End the reply with the line {mark}.
-
-The brief:
-
-{brief}
 """
+    + gemini_agent.WORKER_REPORT + "\n\nThe brief:\n\n{brief}\n"
+)
 
 
 def worker_prompt(name, tree, tree_name, task, brief, game_text):

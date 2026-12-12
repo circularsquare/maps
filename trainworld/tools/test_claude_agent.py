@@ -78,7 +78,7 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
             self.assertFalse(any(r.startswith((f"Bash({py} ", f"Bash({py}:")) for r in allow), py)
         self.assertFalse(any("commit" in r or "push" in r or "restart_serve" in r or "r2_purge" in r for r in allow))
 
-        # Backstop denies mirror agy_session.backstop_rules + gemini_agent.PROTECTED.
+        # Backstop denies come from worker_allowlist.claude_deny_rules + gemini_agent.PROTECTED.
         for rule in (
             "Bash(git commit:*)",
             "Bash(git * commit:*)",
