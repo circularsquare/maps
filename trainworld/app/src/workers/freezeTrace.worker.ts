@@ -13,9 +13,9 @@ const EDIT_EVENTS = /^(edit-click|clock-post|clock-answer|clock-error|handle-|ap
 const category = (event: string) => (event.startsWith("dm-") ? "demand" : EDIT_EVENTS.test(event) ? "edit" : "other");
 const PREVIOUS_EVENTS = 800;
 const open = new Map<string, number>();
-const count = (key: string, ms: number) => {
+const count = (key: string, ms: number, n = 1) => {
   const c = ((session.counts ??= {})[key] ??= { n: 0, maxMs: 0 });
-  c.n++; c.maxMs = Math.max(c.maxMs, Math.round(ms));
+  c.n += n; c.maxMs = Math.max(c.maxMs, Math.round(ms));
 };
 let db: IDBDatabase | undefined;
 let previous: Session[] = [];
@@ -40,6 +40,11 @@ function record(source: string, event: string, detail: unknown = null, wasmMB?: 
 }
 function receive(source: string, msg: { event: string; detail?: any; wasmMB?: number }) {
   if (stopped) return;
+  if (source === "page" && msg.event === "count") {
+    count(msg.detail.key, 0, msg.detail.n);
+    dirty = true;
+    return;
+  }
   if (source === "page" && (msg.event === "phase-start" || msg.event === "phase-end")) {
     const { id, name, ms } = msg.detail;
     if (msg.event === "phase-start") session.activePhases[id] = { at: Date.now(), name };

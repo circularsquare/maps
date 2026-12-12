@@ -1,6 +1,7 @@
 // The renderer's per-frame draw, one function a pass, moved out of renderer.ts (T-2374).
 
 import { rgbf } from "../game/palette";
+import { trace, tracing } from "../game/freezeTrace";
 import { ANNEX_ROOM, ST_ROOM, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotRing, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { SHADES, shadeColours } from "../game/shades";
 import { world } from "../game/world";
@@ -1110,6 +1111,24 @@ export function guardTrains(rnd: NetworkRenderer, time: number, cam: Camera, a: 
   rnd.guardMs = performance.now() - t0;
 }
 
+let countPending = false;
+type SteadyCounts = NetworkRenderer["guard"]["steadyCounts"];
+let posted: SteadyCounts | undefined;
+function postSteadyCounts(counts: SteadyCounts) {
+  if (!tracing() || countPending) return;
+  if (posted && counts.hide === posted.hide && counts.back === posted.back && counts.jump === posted.jump) return;
+  countPending = true;
+  // Flush the last batch even if the player pauses before the next draw.
+  setTimeout(() => {
+    for (const kind of Object.keys(counts) as (keyof SteadyCounts)[]) {
+      const n = counts[kind] - (posted?.[kind] ?? 0);
+      if (!posted || n) trace("count", { key: "trains:steady:" + kind, n });
+    }
+    posted = { ...counts };
+    countPending = false;
+  }, 1000);
+}
+
 export function guardTrainsOn(rnd: NetworkRenderer, time: number, cam: Camera, a: Anchor, globeProject: Project, w: number, h: number, close: boolean) {
   let changed = rnd.lagDirty;
   rnd.lagDirty = false;
@@ -1117,7 +1136,10 @@ export function guardTrainsOn(rnd: NetworkRenderer, time: number, cam: Camera, a
     // the flat map's projection without an array a call (`projector` makes one each)
     const m = cam.globe ? null : mul4(cam.merc, localToMercMatrix(a)), out = rnd.guardOut;
     const project = m ? (x: number, y: number) => { clipToCss(m, x, y, w, h, out); return out; } : globeProject;
-    changed = rnd.guard.update({ time, epoch: rnd.tripEpoch, trips: rnd.trips, ends: rnd.tripEnds, nexts: rnd.tripNexts, bays: rnd.tripBays, project, w, h, close }) || changed;
+    const frame = { time, epoch: rnd.tripEpoch, trips: rnd.trips, ends: rnd.tripEnds, nexts: rnd.tripNexts, bays: rnd.tripBays, project, w, h, close };
+    changed = rnd.guard.update(frame) || changed;
+    changed = rnd.guard.steady(frame, performance.now()) || changed;
+    postSteadyCounts(rnd.guard.steadyCounts);
   } else if (rnd.guard.lag.some((v) => v !== 0)) {
     rnd.guard.lag.fill(0);
     changed = true;

@@ -4,7 +4,7 @@
 
 import { backBaseOf, profileS, trainFrameInto } from "./networkEval";
 import { carsOf, type NetworkBuffers } from "./networkTypes";
-import { profileLine } from "./profiles";
+import { profileLine, tripDrawn } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
 import { EARTH_C, kAtY, type Anchor } from "./geo";
 import { clipToCss, mercToCss, type Camera, type LocalCamera } from "./gl";
@@ -68,8 +68,6 @@ function buildBlocks(n: NetworkBuffers): LineBlocks {
 
 /** Ground metres of padding around line/block AABBs: covers 16-car half-length + siding + track offset. */
 const TRAIN_PAD_M = 250;
-/** Time-cull slack (s) so float64 CPU vs float32 GPU boundary rounding never drops a visible train. */
-const TIME_EPS_S = 1e-3;
 /** Above this many visible trips, fall back to the full `trainVao` to avoid gather cost. */
 const TRAIN_GATHER_MAX = 2048;
 /** On the globe, line boxes wider than this (local units, ~2000 km) pass Level 1 to Level 2 block tests. */
@@ -313,7 +311,7 @@ export class TrainIndex {
         const metaCount = meta[mo + 1];
         const tau = uTime - dep - lagI;
         const endT = ends ? ends[i] : -1e9;
-        if (metaCount < 0.5 || tau < -TIME_EPS_S || (tau > meta[mo + 2] + TIME_EPS_S && uTime > endT + TIME_EPS_S)) continue;
+        if (metaCount < 0.5 || !tripDrawn(tau, meta[mo + 2], uTime, endT)) continue;
 
         trainFrameInto(n, prof, profileS(n, prof, Math.max(0, tau)), frame);
         const geo = frame.geo;

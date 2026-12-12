@@ -10,7 +10,7 @@ import { anchor, localToMercMatrix, mul4 } from "./geo";
 import { clipToCss, type Camera } from "./gl";
 import { arriveS, backSlotOf, lineAt, phaseAt, trainFrameInto } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
-import { profileLine } from "./profiles";
+import { profileLine, tripDrawn } from "./profiles";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { STATION_BOX_ZOOM } from "./stationGeometry";
 import { hidden } from "./visibility";
@@ -284,7 +284,7 @@ function lineBoxes(n: NetworkBuffers): Float32Array {
 interface Motion { s: number; v: number; a: number; }
 function profileMotion(n: NetworkBuffers, profile: number, tau: number, out: Motion): boolean {
   const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1], tripS = n.meta[profile * 4 + 2];
-  if (!count || tau < 0 || tau > tripS) return false;
+  if (!count || !tripDrawn(tau, tripS)) return false;
   const lo = phaseAt(n, first, count, tau);
   const pt = n.phases[lo * 4], ps = n.phases[lo * 4 + 1], v = n.phases[lo * 4 + 2], a = n.phases[lo * 4 + 3];
   let dt = Math.max(0, tau - pt);

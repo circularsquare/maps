@@ -6,7 +6,7 @@ import { bandShiftAt } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
 import { TAIL_N, tailAt, tailBase } from "./lineTails";
 import { DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { META_PER_LINE, PHASE_EPS_S, profileLine, profileRun } from "./profiles";
+import { META_PER_LINE, PHASE_EPS_S, profileLine, profileRun, tripDrawn } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
 import { acrossAt, endClear } from "./terminalBays";
@@ -309,7 +309,7 @@ export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: numbe
   const tau = t - dep;
   const tripS = n.meta[profile * 4 + 2];
   // `end`: drawn until then, standing at the terminal for its next departure (T-206)
-  if (tau < 0 || (tau > tripS && t > end) || !n.meta[profile * 4 + 1]) return null;
+  if (!tripDrawn(tau, tripS, t, end) || !n.meta[profile * 4 + 1]) return null;
   const line = profileLine(profile), run = profileRun(profile);
   const s = profileS(n, profile, tau);
   const len = n.meta[profile * 4 + 3];

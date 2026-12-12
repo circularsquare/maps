@@ -26,7 +26,8 @@ const m = session.metadata ?? {};
 console.log(`session ${session.id.slice(0, 8)}  version ${m.version ?? '?'} ${m.channel ?? 'channel ?'}  build ${m.build}  cores ${m.cores}  memory ${m.memoryGB} GB  recorded ${sec(session.updated - session.started)} (${events.length} events)`);
 console.log(`save in file: ${report.save ? Math.round(report.save.bytes / 1024) + ' KB (--extract-save)' : 'none'}   exported ${new Date(report.exported).toISOString()}`);
 const counts = Object.entries(session.counts ?? {});
-if (counts.length) console.log('counted, not logged: ' + counts.map(([k, v]) => `${k} x${v.n} (slowest ${v.maxMs} ms)`).join(', '));
+if (counts.length) console.log('counted, not logged: ' + counts.map(([k, v]) =>
+  `${k} x${v.n}` + (v.maxMs ? ` (slowest ${v.maxMs} ms)` : '')).join(', '));
 
 // passes
 const passes = events.filter((e) => e.event === 'dm-pass').map((e) => {

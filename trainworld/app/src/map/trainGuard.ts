@@ -40,8 +40,16 @@ import { BAY_STRIDE, TURNBACK_M, bayP } from "./terminalBays";
 const leftFrom = (v: number) => (v < 4 ? -1 : v - (v % 4) + 1 - (v % 4));
 import { perfOff } from "../perfFlags";
 import type { EditTouched } from "../workers/protocol";
-import { META_PER_LINE, profileLine, profileRun } from "./profiles";
+import { META_PER_LINE, profileLine, profileRun, TRAIN_TIME_EPS_S, tripDrawn } from "./profiles";
 import { sameNumbers } from "../same";
+import { trace } from "../game/freezeTrace";
+
+export { TRAIN_TIME_EPS_S };
+const MIN_TAU_S = 2 * TRAIN_TIME_EPS_S;
+const STEADY_MOVE_M = 1;
+const sessionCounts = { hide: 0, back: 0, jump: 0 };
+const tripKey = (trips: Float32Array, i: number, epoch: number) =>
+  trips[i * 2] * 2 ** 32 + Math.round((trips[i * 2 + 1] + epoch) * 100);
 
 /** Room left between a held train's front and the back of the train ahead, m. */
 export const GUARD_GAP_M = 30;
@@ -111,6 +119,12 @@ export interface GuardFrame {
 export class TrainGuard {
   /** per trip of the buffer: game seconds it is drawn behind its timetable */
   lag = new Float32Array(0);
+  private lastTau = new Float64Array(0);
+  private shownAt = new Float64Array(0);
+  private carried = new Uint8Array(0);
+  private lastFrame = NaN;
+  private step = 0;
+  readonly steadyCounts = sessionCounts;
   /** per trip: its lag was taken from the train ahead (held behind it), so a stand of its own timetable's can take it back */
   private gapped = new Uint8Array(0);
   /** per trip: its offset along its run as last drawn, NaN when not guarded last frame */
@@ -632,16 +646,22 @@ export class TrainGuard {
   private remap(f: GuardFrame) {
     const n = f.trips.length / 2;
     const lag = new Float32Array(n), prevS = new Float64Array(n).fill(NaN);
+    const lastTau = new Float64Array(n).fill(NaN), shownAt = new Float64Array(n).fill(NaN);
     const waitRes = new Int32Array(n).fill(-1), waitFrom = new Float64Array(n), gapped = new Uint8Array(n);
     const singleWaitRes = new Int32Array(n).fill(-1), singleWaitFrom = new Float64Array(n);
     const old = this.trips;
     if (old && this.lag.length) {
-      const was = new Map<string, number>();
-      for (let i = 0; i < this.lag.length; i++) if (this.lag[i] > 0 || !Number.isNaN(this.prevS[i]) || this.singleWaitRes[i] >= 0) was.set(`${old[i * 2]}|${Math.round((old[i * 2 + 1] + this.epoch) * 100)}`, i);
+      const was = new Map<number, number>();
+      for (let i = 0; i < this.lag.length; i++) {
+        if (this.lag[i] > 0 || !Number.isNaN(this.prevS[i]) || this.singleWaitRes[i] >= 0 || !Number.isNaN(this.lastTau[i]))
+          was.set(tripKey(old, i, this.epoch), i);
+      }
       if (was.size) for (let i = 0; i < n; i++) {
-        const j = was.get(`${f.trips[i * 2]}|${Math.round((f.trips[i * 2 + 1] + f.epoch) * 100)}`);
+        const j = was.get(tripKey(f.trips, i, f.epoch));
         if (j !== undefined) {
           lag[i] = this.lag[j];
+          lastTau[i] = this.lastTau[j];
+          shownAt[i] = this.shownAt[j];
           prevS[i] = this.prevS[j];
           waitRes[i] = this.waitRes[j];
           gapped[i] = this.gapped[j];
@@ -652,6 +672,9 @@ export class TrainGuard {
       }
     }
     this.lag = lag;
+    this.lastTau = lastTau;
+    this.shownAt = shownAt;
+    this.carried = new Uint8Array(n);
     this.prevS = prevS;
     this.waitRes = waitRes;
     this.waitFrom = waitFrom;
@@ -684,14 +707,19 @@ export class TrainGuard {
     this.lastTime = f.time;
     const lag = this.lag, prevS = this.prevS;
     let changed = false;
+    this.carried.fill(0);
+    this.step = dt;
     if (!(dt >= 0 && dt <= JUMP_S)) {
+      this.step = 0;
+      this.lastTau.fill(NaN);
+      this.shownAt.fill(NaN);
       // a jump of the clock: everyone back on their timetable
       for (let i = 0; i < lag.length; i++) if (lag[i]) { lag[i] = 0; changed = true; }
       prevS.fill(NaN);
       this.waitRes.fill(-1);
       this.singleWaitRes.fill(-1);
     }
-    const decay = dt >= 0 && dt <= JUMP_S ? LAG_DECAY * dt : 0;
+    const decay = LAG_DECAY * this.step;
     const uTime = f.time - f.epoch;
     const T = n.pathTable, E = n.pathEntry, PT = n.pathTrack, PF = n.pathFrom, PL = n.pathLen, meta = n.meta;
     // the candidates: trip, offset along its run now, half its length
@@ -731,7 +759,7 @@ export class TrainGuard {
       const dep = f.trips[i * 2 + 1];
       const tau = uTime - dep - li;
       const end = f.ends ? f.ends[i] : -Infinity;
-      if (meta[p * 4 + 1] < 0.5 || tau < 0 || (tau > meta[p * 4 + 2] && uTime > end)) {
+      if (meta[p * 4 + 1] < 0.5 || !tripDrawn(tau, meta[p * 4 + 2], uTime, end)) {
         if (l0 !== li) { lag[i] = li; changed = true; }
         prevS[i] = NaN;
         this.singleWaitRes[i] = -1;
@@ -764,9 +792,9 @@ export class TrainGuard {
     this.heldCount = 0;
     this.conflictHeld = 0;
     this.conflictWaitMax = 0;
-    if (!cand.length) return changed;
     this.singleWait.clear();
     this.drop.clear();
+    if (!cand.length) return this.clampHolds(f, uTime) || changed;
     const sNew = sc.sNew;
     if (cand.length >= 2) {
       if (this.singles && this.singleOn.size && this.holdOnSingles(f, cand, cs, half, tauOf)) changed = true;
@@ -903,6 +931,7 @@ export class TrainGuard {
           const j = this.nextOf(f, at), want = end - f.nexts[at];
           if (j === undefined || !(lag[j] < Math.min(LAG_MAX, want))) break;
           lag[j] = this.capLag(j, want);
+          this.carried[j] = 1;
           if (this.gapped[i]) this.gapped[j] = 1;
           changed = true;
           if (lag[j] >= LAG_MAX) break;
@@ -911,7 +940,79 @@ export class TrainGuard {
         }
       }
     }
+    changed = this.clampHolds(f, uTime) || changed;
     for (const i of this.drop) { this.dropTrain(f, i, uTime); changed = true; }
+    return changed;
+  }
+
+  /** A hold right on a visibility boundary can round to either side in the shader. */
+  private clampHolds(f: GuardFrame, time: number) {
+    const { lag, lastTau, carried } = this, meta = this.net!.meta;
+    let changed = false;
+    for (let i = 0; i < lag.length; i++) {
+      if (!(lag[i] > 0 && lag[i] < LAG_DROPPED)) continue;
+      const elapsed = time - f.trips[i * 2 + 1], tau = elapsed - lag[i];
+      const duration = meta[f.trips[i * 2] * 4 + 2];
+      let target: number;
+      if (Math.abs(tau) < MIN_TAU_S) {
+        // A carried trip's train is still on its earlier run.
+        target = carried[i] ? -MIN_TAU_S : MIN_TAU_S;
+      } else if (time > (f.ends?.[i] ?? -Infinity) && Math.abs(tau - duration) < MIN_TAU_S) {
+        // Let a free train finish even when a frame advances less than the margin.
+        if (tau > lastTau[i] && tau >= lastTau[i] + this.step) continue;
+        const finished = !Number.isNaN(lastTau[i]) && Number.isNaN(this.shownAt[i]);
+        target = duration + (finished ? MIN_TAU_S : -MIN_TAU_S);
+      } else continue;
+      const l = Math.fround(Math.max(0, elapsed - target));
+      if (lag[i] !== l) { lag[i] = l; changed = true; }
+    }
+    return changed;
+  }
+
+  /** Before culling, so gathered trips and a full VAO share the same history. */
+  steady(f: GuardFrame, wallNow: number): boolean {
+    const { net, lag, lastTau, shownAt, steadyCounts, step } = this;
+    if (!net || this.trips !== f.trips || this.epoch !== f.epoch) return false;
+    const time = f.time - f.epoch;
+    let changed = false;
+    for (let i = 0; i < lag.length; i++) {
+      const profile = f.trips[i * 2], m = profile * 4, dep = f.trips[i * 2 + 1];
+      const elapsed = time - dep, tau = elapsed - lag[i], prev = lastTau[i];
+      const consecutive = shownAt[i] === this.lastFrame && !Number.isNaN(prev);
+      const hidden = !tripDrawn(tau, net.meta[m + 2], time, f.ends?.[i] ?? -Infinity);
+      if (lag[i] >= LAG_DROPPED || !(net.meta[m + 1] >= 0.5) ||
+          (hidden && (tau >= 0 || !consecutive || this.carried[i]))) {
+        if (!Number.isNaN(shownAt[i])) shownAt[i] = NaN;
+        continue;
+      }
+      // Accumulate small retreats against the furthest drawn time, even across a stand.
+      let drawn = consecutive ? Math.max(prev, tau) : tau;
+      if (consecutive) {
+        let kind: keyof typeof steadyCounts | undefined;
+        const limit = prev + (1 + LAG_DECAY) * step;
+        // A disappearing train needs holding even at a stand, where its distance hasn't changed.
+        if (hidden || (prev - tau > TRAIN_TIME_EPS_S &&
+            profileS(net, profile, prev) - profileS(net, profile, tau) >= STEADY_MOVE_M)) {
+          kind = hidden ? "hide" : "back";
+        } else if (lag[i] < Math.fround(elapsed - limit) &&
+            Math.abs(profileS(net, profile, tau) - profileS(net, profile, prev)) >= STEADY_MOVE_M) {
+          kind = "jump";
+        }
+        if (kind) {
+          steadyCounts[kind]++;
+          if (steadyCounts.hide + steadyCounts.back + steadyCounts.jump <= 20)
+            trace("train-steady", { line: profileLine(profile), profile, dep: dep + f.epoch, kind, tau, lag: lag[i] });
+          lag[i] = Math.max(0, elapsed - (kind === "jump" ? limit : prev));
+          // The next platform and crossing decisions need the position after float32 rounding.
+          drawn = elapsed - lag[i];
+          this.prevS[i] = profileS(net, profile, drawn);
+          changed = true;
+        }
+      }
+      lastTau[i] = drawn;
+      shownAt[i] = wallNow;
+    }
+    this.lastFrame = wallNow;
     return changed;
   }
 

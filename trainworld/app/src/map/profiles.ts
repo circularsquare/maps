@@ -23,6 +23,12 @@ export const META_PER_LINE = PROFILES_PER_LINE * 4;
  * far side every frame instead of flipping between the two; a moving train changes phase this much early, which nobody
  * can see. Here, in a module importing nothing, because networkEval.ts and rendererShaders.ts import each other. */
 export const PHASE_EPS_S = 1 / 32;
+/** Allow for the same float32 rounding at both ends of a trip. */
+export const TRAIN_TIME_EPS_S = 0.01;
+/** As in trainDist, a train may stand past its run until its next departure. */
+export function tripDrawn(tau: number, duration = Infinity, time = Infinity, end = -Infinity) {
+  return tau >= -TRAIN_TIME_EPS_S && (tau <= duration + TRAIN_TIME_EPS_S || time <= end + TRAIN_TIME_EPS_S);
+}
 /** The slot each row (high, medium, low) is kept in on a line of three rows: the sim's `ROW_SLOT`. */
 export const ROW_SLOT = [0, 3, 4] as const;
 

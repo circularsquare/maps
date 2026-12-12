@@ -1044,8 +1044,10 @@ if (DEBUG) {
     const mapPerS = ((overlay.mapFrames - lastMapFrames) * 1000) / (now - lastAt);
     lastMapFrames = overlay.mapFrames;
     lastAt = now;
+    const { hide, back, jump } = renderer.guard.steadyCounts;
     perfText.value = [
       `${renderer.tripCount.toLocaleString()} trips this hour`, // i18n-ignore
+      `Steady ${hide} hidden, ${back} back, ${jump} jumps`, // i18n-ignore
       `Draw   ${overlay.drawMs.avg().toFixed(3)} ms avg, ${overlay.drawMs.max().toFixed(2)} max`, // i18n-ignore
       `Map    ${mapN ? (mapMs / mapN).toFixed(2) + " ms, " + mapPerS.toFixed(0) + " frames/s" : "idle"}`, // i18n-ignore
       `GPU    ${renderer.gpuMs === null ? "no timer" : renderer.gpuMs.toFixed(2) + " ms"}`, // i18n-ignore

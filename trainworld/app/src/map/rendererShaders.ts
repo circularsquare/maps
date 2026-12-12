@@ -16,7 +16,7 @@ import { LEVEL_MAX } from "../game/types";
 import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
-import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
+import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
 import { LINE_K, TRACK_K } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 
@@ -1258,7 +1258,8 @@ bool trainDist(out vec4 L, out float d, out int line) {
   int prof = int(a_trip.x + 0.5);
   vec4 M = texelFetch(u_meta, tc(prof, ${TEX_W}), 0);
   float tau = u_time - a_trip.y - a_lag;
-  if (M.y < 0.5 || tau < 0.0 || (tau > M.z && u_time > a_end)) return false;
+  const float eps = float(${TRAIN_TIME_EPS_S});
+  if (M.y < 0.5 || tau < -eps || (tau > M.z + eps && u_time > a_end + eps)) return false;
   int lo = int(M.x), hi = int(M.x + M.y) - 1;
   for (int k = 0; k < 18; k++) {
     if (lo >= hi) break;

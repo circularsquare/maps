@@ -780,6 +780,9 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   its local) is dropped instead of drawn through the train it waits for, at single track too, and so
   are its train's later trips already due; it comes back on time at its first departure not yet due
   [T-3264, `LAG_DROPPED`]. A clock jump of over 15 minutes starts every train on its timetable.
+  Between clock jumps, a train still on the same trip stays visible [T-6350]. A hold at departure
+  keeps it drawn at the platform. If a hold would hide it or move it back at least 1 m and more
+  than 0.01 game seconds, it stays at its last drawn position.
   Clicks, hover tags, the train panel and following a selected train use the drawn
   place. `?perfOff=follow` or `renderer.follow` turns it off.
 - **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: none where the sim says its trains carry on round into the other run (a loop terminal, `runRows.runsOn`, T-4811); where a line ends on double
