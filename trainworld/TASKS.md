@@ -125,10 +125,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6209 [P2] {L:loading} Reload after mending old lines redoes the whole network (taking, 2026-12-12, agent t6209)
-  - Context: Left from T-6179 (her Asahikawa day-324 save): after mending old lines, the load re-derives everything and refills every line's return, 26-37 s natively, 36 s in the browser. Split the step first, then likely limit the reload to the mended lines. About 45-60 min.
-  - Goal: An old save's load skips re-deriving lines the mend didn't touch
-  - Other: Plan: notes/T-6209-check2.md (plan notes/T-6209-plan2.md; plan 1 failed its check)
 - T-6210 [P3] {L:loading} Measure what the first network derive spends its time on
   - Context: Left from T-6179: the first derive of her Asahikawa day-324 save takes 12-22 s. Split it to see whether the whole-network derive or the per-line return fill costs most, then speed up that part. About 45-60 min.
   - Goal: The first derive of a big old save is measurably faster
@@ -168,9 +164,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6261 [P2] {L:edit-speed} An edit shows up about 1 s sooner again (taking, 2026-12-12, agent t6261)
-  - Context: Release bench 12-12 (notes/T-6192-bench-read.md): removing a station takes 1.2-2.0 s to show up on master since 12-04 (fd5468c4a), against 0.3-0.8 s up to 11-29 (df210148c): NYC 0.4 -> 1.5 s, Tokyo 0.6 -> 1.8, Belgrade 2.1 -> 3.4. Find the commit by bisecting edit_bench between the two (about 8 builds), then fix the cause.
-  - Goal: Removing a station on NYC shows up in under 0.8 s again
+- T-6275 [P2] {L:edit-speed} steadyBeside reads only the edges whose points changed (taking, 2026-12-12, agent t6275)
+  - Context: Rest of T-6261 (plan 3 landed 58412bf43: removing a station on NYC about 1.3 -> 1.0 s in dev). steadyBeside is handed the moved lines' whole paths (lineBands.ts#bands, delta.moved.edges), about 120 ms on a station removal. T-6273 takes the other part (n.lines.slots). About 30-45 min, Opus.
+  - Goal: Removing a station on NYC shows up in under 0.8 s, with T-6273
+  - Other: Plan: notes/T-6261-plan2.md (its Neon check folded in; its step 1 probe ran in T-6261, so build its steadyBeside change)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -204,9 +201,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6240 [P3] {L:small-fixes} Settings' Auto buttons look the same
-  - Context: Her 12-11 screenshot: Map tile cache's Auto button is larger and pink-filled, Cores' Auto is small and plain; 'lets make these lines look the same (i liek the smaller look)'. CSS only, about 15 min. After the beta.
-  - Goal: Every Auto button in Settings has the smaller Cores look
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -653,9 +647,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
-- T-6233 [P3] {L:track-rework} A single between two tracks runs straight (taking, 2026-12-12, agent t6233)
-  - Context: Her 12-11 (ack a-60, then a-84 'can file task to make it run straight for later. not urgent'): a single drawn between two tracks shouldn't ease, but every single eases back toward the middle over about 80 m (taper_lens(1), one place for all singles). Changes how every single is laid, so its own task; plan first. After the beta.
-  - Goal: A single drawn beside or between other tracks runs straight on its own offset, with no ease back to the middle
 - T-6234 [P3] {L:track-rework} A station's spread can be laid for a slower speed
   - Context: Her 12-11: spreads feel long; maybe a target track speed setting in station placement, under advanced. After the beta. Today the S is sized for the track's speed limit there and shrinks to 40 km/h only where room is short, so lowering the track's limit already tightens it. Weigh that against a new control (big design: ack).
   - Goal: A player can get a tighter station spread without changing the whole track's speed limit
@@ -665,9 +656,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6252 [P2] {L:track-rework} Each cycle search step costs less on a mend (taking, 2026-12-12, agent t6252b)
-  - Context: Landed: search reuse; her Korea load 520 -> 362 s, mend 367 -> 231 s, all 159 lines' routes and the mended and broken lists unchanged. Left: each search state is still costly (moves, candidates and aimed_platform recomputed per state); notes/T-6252-plan.md.
-  - Goal: Her Korea save's mend takes a small share of today's 231 s, with the same mended and broken lines
+- T-6274 [P2] {L:track-rework} A cycle search state costs one lookup and no allocation (taking, 2026-12-12, agent t6274)
+  - Context: Rest of T-6252 (two landings: search reuse, per-pass successor memo): her Korea save's mend still takes 84 s of a 174 s load, about 1.1 us per settled state, mostly hash lookups and allocations. Edit-time route searches gain the same. About 55 min Astra plus three Korea runs.
+  - Goal: Her Korea save's mend takes at least 20% less time, with the same routes and the same lines mended
+  - Other: Plan: notes/T-6252-check3.md (plan notes/T-6252-plan3.md)
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6273 [P2] {L:edit-speed} A stop click rebuilds only the lines it moved (2026-12-12): NYC stop click slots 209 -> 70 ms (removed), 316 -> 170 (added), orderStops 239 -> 132; line path 627 -> 464, 853 -> 628. Close check (Neon): done.
+- T-6261 [P2] {L:edit-speed} An edit shows up about 1 s sooner again (2026-12-12): closed without code: Plan 3 landed 58412bf43 (corridor samples re-recorded only near what changed; station removal about 1.3 -> 1.0 s in dev); the rest is T-6275 (steadyBeside) and T-6273 (n.lines.slots), split by the retry counter.
+- T-6240 [P3] {L:small-fixes} Settings' Auto buttons look the same (2026-12-12): Map tile cache and Cores Auto buttons share one small plain style. Close check (Neon): done.
+- T-6209 [P2] {L:loading} Reload after mending old lines redoes the whole network (2026-12-12): Korea's post-mend rebuild 17.8 s gone; mended and broken lists unchanged on Korea, NYC, Tallinn and day-324. Close check (Claude Opus): done.
+- T-6252 [P2] {L:track-rework} Each cycle search step costs less on a mend (2026-12-12): closed without code: Two landings: Korea mend 367 -> 84 s, load 520 -> 174 s, routes and mended lines unchanged; the rest is T-6274 (retry counter: a task landed twice files its rest as a new task)
+- T-6233 [P3] {L:track-rework} A single between two tracks runs straight (2026-12-12): one profile between two off-centre ends; equal offsets run straight; stored singles keep their shape until an end changes. Close check (Claude Opus): done.
 - T-6050 [P2] {L:region-redraws} Feni Sadar joins Cumilla's zone (2026-12-12): Cumilla rebuilt with Feni Sadar's 7 units and all of Bangladesh rebuilt with it (rebuildq t3033-bd-w2, freeze 20261212-044218); Feni Sadar is off the zone list.
 - T-6239 [P2] {L:small-fixes} Settings has a Redraw legacy stations button under Game (2026-12-12): Settings > Game button runs the load question's one redraw; UI only (no audit); Neon text pass kept the button label and offered a rewrite of the no-room alert, put to her. Close check (Neon): done.
 - T-6244 [P1] {L:releases} Loading a 0.4 save shows its own converting bar (2026-12-12): converting record owned by loading.ts (ended on load, failure and trips-off); step_of takes a Unit so the bar counts stations then lines; Neon review FAIL fixed (two real findings); typecheck, cargo test, gates pass; one Korea game run showed the card. Close check (Neon): done.
