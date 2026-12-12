@@ -73,7 +73,6 @@ svg.ach-ring { width: 54px; height: 54px; display: block; stroke-width: 6; }
 .ach-toast .ach-mark svg { width: 16px; height: 16px; }
 .ach-words { display: flex; flex-direction: column; min-width: 0; }
 @keyframes ach-rise { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .ach-toast { animation: none !important; } }
 /* a phone held upright: one toast, its second line cut to one */
 @media (max-width: 600px) and (min-height: 560px) {
   .ach-toasts { margin-right: 10px; }

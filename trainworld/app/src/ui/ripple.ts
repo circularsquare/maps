@@ -21,15 +21,13 @@ type Target = GuideId | "end";
  * T-1822's speed, T-2263 halved it again), RINGS of them in an idle reminder, without end while a
  * step waits for its click */
 const RINGS = 3, RING_GAP_MS = 1000, RING_MS = 2800, GROW_PX = 16, LINE_PX = 2;
-/** reduced motion: one still outline, STILL_PX out, held STILL_MS (or until the click) */
-const STILL_PX = 8, STILL_MS = 1500;
 /** once its control was clicked, a step in hand pulses again after this long without input, at most
  * IDLE_MAX times per step */
 const IDLE_MS = 20000, IDLE_MAX = 3;
 /** a step that becomes the step in hand waits this long, so the card's tick lands first */
 const SETTLE_MS = 350;
-
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+/** how long a pulse that doesn't loop lasts: its last ring's start plus one ring */
+const PULSE_MS = (RINGS - 1) * RING_GAP_MS + RING_MS;
 
 /** `loop`: rings keep coming until the step's own control is clicked */
 interface Pulse { step: Target; at: number; colour: string; el: Element | null; sel: string; loop: boolean }
@@ -139,9 +137,8 @@ function fitTo(cv: HTMLCanvasElement, r: DOMRect | null, dpr: number): [number, 
 function frame(now: number) {
   const cv = ensureCanvas();
   const p = pulse;
-  const total = reduced.matches ? STILL_MS : (RINGS - 1) * RING_GAP_MS + RING_MS;
   const dpr = cappedPixelRatio() ?? (devicePixelRatio || 1);
-  if (!p || (!p.loop && now - p.at > total)) {
+  if (!p || (!p.loop && now - p.at > PULSE_MS)) {
     pulse = null; looping = false;
     fitTo(cv, null, dpr);
     return;
@@ -156,19 +153,14 @@ function frame(now: number) {
     g.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
     g.strokeStyle = p.colour;
     g.lineWidth = LINE_PX;
-    const ring = (grow: number, alpha: number) => {
-      g.globalAlpha = alpha;
+    const since = now - p.at;
+    const last = p.loop ? Math.floor(since / RING_GAP_MS) : RINGS - 1;
+    for (let k = Math.max(0, Math.floor((since - RING_MS) / RING_GAP_MS)); k <= last; k++) {
+      const t = (since - k * RING_GAP_MS) / RING_MS;
+      if (t < 0 || t >= 1) continue;
+      const grow = GROW_PX * (1 - (1 - t) * (1 - t));
+      g.globalAlpha = 1 - t;
       g.strokeRect(r.left - grow, r.top - grow, r.width + 2 * grow, r.height + 2 * grow);
-    };
-    if (reduced.matches) ring(STILL_PX, 1);
-    else {
-      const since = now - p.at;
-      const last = p.loop ? Math.floor(since / RING_GAP_MS) : RINGS - 1;
-      for (let k = Math.max(0, Math.floor((since - RING_MS) / RING_GAP_MS)); k <= last; k++) {
-        const t = (since - k * RING_GAP_MS) / RING_MS;
-        if (t < 0 || t >= 1) continue;
-        ring(GROW_PX * (1 - (1 - t) * (1 - t)), 1 - t);
-      }
     }
   }
   requestAnimationFrame(frame);

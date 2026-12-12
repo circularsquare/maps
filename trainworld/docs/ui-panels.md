@@ -42,7 +42,8 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   row's buttons do not fit beside their text, they go under it.
 - **Motion where it helps** (Anita 2026-10-29, dropping the old "no motion but trains" rule): state
   changes stay quick and no control waits on an animation. Camera moves the game makes (search, Go to)
-  jump with no flight [T-182]; the map's own gestures keep MapLibre's easing.
+  jump with no flight [T-182]; the map's own gestures keep MapLibre's easing. Every motion runs whatever
+  the player's reduced-motion setting: nothing reads `prefers-reduced-motion` (Anita 2026-12-11, T-6241).
 - **Panels show what can change** (Anita) [T-253]: labels, numbers and states. No explanatory
   notes or how-it-works sentences; a fact worth keeping goes in the hover of the label it explains.
   Icons with hovers over word labels where the icon is clear.
@@ -479,7 +480,7 @@ fades, one every second, on and on until the player presses that control. One fi
 everything with no pointer events, drawn by its own `requestAnimationFrame` loop (no CSS transition)
 and placed from `getBoundingClientRect()` every frame, so a scrolling dock keeps it on target. Nothing
 is drawn while the card is out of sight, the pointer is held or the stop editor is open on the stops
-step. With reduced motion asked for: one still outline 8 px out, held until the press.
+step.
 
 - **Targets** carry `data-guide="<step id>"`: zoom the find button, track the Track tool and
   stations the Station tool (Build tab), construct Construct blueprints, line New line (Lines tab),
@@ -1123,7 +1124,7 @@ keeps what it had and earns no more.
   its rule in the hover, an earned one's hover says what earned it and when.
 - **The toast**: at the map's bottom left, 10 px in, above the tool notes (`#tools`), at most 280 px
   wide: the step's medal (the highest tier's, or gold for a first; the folded one the accent's medal icon), the name in bold, one muted line of what was reached ("1M riders/day on
-  Line 1a"). A 150 ms rise (none with reduced motion), 5 s held (the pointer over it holds it), a 1.2 s
+  Line 1a"). A 150 ms rise, 5 s held (the pointer over it holds it), a 1.2 s
   fade [T-2221], in real seconds. Up to three stacked, newest at the bottom, the next shown at least 1 s after the
   last; more than three waiting fold into one, "4 more achievements". A click opens the view. They wait
   while the start menu, the saved games, a confirmation, the leaderboards or the account panel is up, or
@@ -1713,8 +1714,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   the t's bar are bare lines, no stations or train) [T-1593], the boxes 1 px smaller on every side
   than the platform so a parked train covers them, and 1 px shorter again at each end [T-1700, T-1711], the dots drawn as round circles at their placed centres, drawn by the game's own
   network renderer at zoom 15 in a canvas of its own straight over the map, scaled to the screen; the
-  menu's dialog is named "trainsworld". The trains are the only motion; with reduced motion asked for,
-  one still frame. `?logo=0` leaves the logo out: the card is then headed "Welcome to trainsworld!"
+  menu's dialog is named "trainsworld". The trains are the only motion. `?logo=0` leaves the logo out: the card is then headed "Welcome to trainsworld!"
   and only city, town and village names are hidden.
 - **Foot** [T-3630, after Anita's pick of the footer line, 2026-11-18]: one line at the bottom left, on the menu and
   the new game sheet alike, 12 px muted: "build 786", About this game, Submit feedback (opens the feedback form, as
@@ -1794,11 +1794,11 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   Loading is the one place with motion [T-647, T-677, T-2693, Anita; `ui/Spinner.tsx`]: on top of the card a
   drawn bunny rides a toy train in the theme's accent (104 px wide; wheels turn, the track's ties run
   by, the train chugs, the ears bob; each moving part a box of its own moved by a CSS transform, so its motion never
-  repaints the page, T-3160, and the browser keeps it moving while the page is busy; paused under reduced motion; the
+  repaints the page, T-3160, and the browser keeps it moving while the page is busy; the
   card alone has it, T-2693 follow-up; a game the address names paints its card before the rest of the page is set up,
   `main.ts`, T-5327); a pill drawn as the map draws a train (a rim in a darker shade of the theme's accent
   around a fill of it) runs around a 13 px ring leading the status tag's text and the diagram tag (a CSS
-  turn of 1.1 s, nothing per frame; paused under reduced motion); a small ring turning (`.spin`, 1.2 s a turn, 8 px, grey) in place
+  turn of 1.1 s, nothing per frame); a small ring turning (`.spin`, 1.2 s a turn, 8 px, grey) in place
   of each line's crowding dot per demand level in the line panel until the line has figures
   (while no final result is shown or a solve is updating it; not after a failure or over dead
   space); a line whose shown result has no riders for it as its stops are now (just given trains,

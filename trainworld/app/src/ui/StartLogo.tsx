@@ -36,7 +36,6 @@ export function StartLogo() {
     r.setTrips(0, 1, net.trips, undefined, net.ends);
     let scale = 1, raf = 0;
     const t0 = performance.now();
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fit = () => {
       const avail = Math.max(120, Math.min(window.innerWidth - 32, 1400));
       scale = SIZE * Math.min(MAX_SCALE, avail / net.w);
@@ -48,7 +47,7 @@ export function StartLogo() {
       canvas.height = Math.round(h * dpr);
     };
     const draw = () => {
-      raf = still ? 0 : requestAnimationFrame(draw);
+      raf = requestAnimationFrame(draw);
       if (gl.isContextLost()) return;
       const a = performance.now();
       const dpr = (window.devicePixelRatio || 1) * scale;
@@ -56,7 +55,7 @@ export function StartLogo() {
       // Mercator 0..1 to clip space at LOGO_ZOOM, device px at `dpr`, centred on the drawing
       const S = 512 * 2 ** LOGO_ZOOM * dpr, kx = (2 * S) / W, ky = (2 * S) / H;
       const merc = [kx, 0, 0, 0, 0, -ky, 0, 0, 0, 0, 1, 0, -net.mx * kx, net.my * ky, 0, 1];
-      // a still frame starts part way through the timetable, so every line has a train out
+      // the first frame starts part way through the timetable, so every line has a train out
       const time = (300 + ((a - t0) / 1000) * TIME_SCALE) % net.period;
       gl.viewport(0, 0, W, H);
       gl.clearColor(0, 0, 0, 0);
@@ -68,13 +67,12 @@ export function StartLogo() {
     fit();
     logoStats.setupMs = performance.now() - s0;
     logoStats.firstAt = performance.now();
-    const onResize = () => { fit(); if (still) draw(); };
-    window.addEventListener("resize", onResize);
+    window.addEventListener("resize", fit);
     draw();
     logoStats.stop = () => cancelAnimationFrame(raf);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", fit);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
   }, []);

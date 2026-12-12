@@ -107,7 +107,6 @@ body {
 .bt-ties { animation: bt-run .35s linear infinite !important; }
 .bt-train { animation: bt-chug .35s steps(2, jump-none) infinite alternate !important; }
 .bt-ears { animation: bt-bob .7s ease-in-out infinite alternate !important; }
-@media (prefers-reduced-motion: reduce) { .bunny-train * { animation-play-state: paused !important; } }
 * { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 .muted { color: var(--muted); }
 /* T-2930: "Blueprint" on a blueprint's panel in the blueprint track's blue */
