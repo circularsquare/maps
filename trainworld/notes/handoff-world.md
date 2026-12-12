@@ -127,7 +127,9 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    on these. t6293r done ~10:00 (artifacts/trainworld/scratch/t6293/sources.md): India census B-28 good (commute km
    bands); US only coarse passive-data bands (NHTS distance tables need a browser: asked her for the 2022 public-use
    trip file into scratch/t6293/fetched/us); Mexico commute time only; South Africa NHTS 2020 PDF refused scripts
-   (asked her). Plan of record for the cut: notes/no-cut-plan.md (12-12). The 12-07 ask a-2026-12-07-5 was about re-solving the world with no cut, not the curve: don't cite it for that.
+   (asked her). Plan of record for the cut: notes/no-cut-plan.md (12-12). T-6292 design landed 80571ec92 (plan
+   notes/T-6292-plan.md; mockup http://localhost:8800/twfit/ from artifacts/trainworld/scratch/t6292/board, data.js
+   written by scratch measure.py: rerun it when t5548nc's no-cut figures land); asks filed on its numbers and gate. The 12-07 ask a-2026-12-07-5 was about re-solving the world with no cut, not the curve: don't cite it for that.
    **Bangladesh done 04:43** (all 141 rows shipped, joint group com-bd passed, freeze 20261212-044218, run commit
    a4c5daa95; backup batch 20261212-013947 can go once restore.py lists it clean). Peru: t4687-pe-plan done 04:44,
    t4687-pe-retire started 04:44:50, t4687-pe-build follows on its own. **Peru done 07:14** (26 rows, joint group

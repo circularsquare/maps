@@ -14,5 +14,45 @@
     "since": "2026-12-12",
     "by": "trainworld orchestrator 9",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-27",
+    "title": "Old saves keep a 0.4-style turnback where no crossover fits",
+    "text": "From the Fable v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md): when an old 0.4 save loads, wherever the game can't fit a real crossover at a line's end, that end keeps a 0.4-style turnback (the train turns at its last stop with no crossover and no new delay). It is stored once on the line's end and stays until the player changes that end. The player sees the save open with every line running as before, a small mark on those ends, and a Build crossover button there. It would also remove most of the conversion wait (no crossover search at load). It departs a little from following physical reality, as 'no signals' does, so it's your call. Fable and I would do it. Yes or no?",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 9",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-28",
+    "title": "Write down the beta's exit conditions",
+    "text": "From the Fable v0.5 assessment: keep 0.5 in beta until written conditions are met, tell players 0.4 stays until then, and start no new track features meanwhile (nothing cut, only ordered). Proposed conditions: no line newly not running on the community saves we hold; edits and loads within 20% of 0.4.7 on the three test saves; every track tool usable by tap. Adopt these, change them, or no?",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 9",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-29",
+    "title": "Move phone track tools up beside the core bugs",
+    "text": "From the Fable v0.5 assessment: T-6295 (the new track tools work on phones by tapping, e.g. long-press a track for Reverse direction, One way, Add crossover) is filed for after the core bugs. Fable suggests moving it up beside them, since one beta report says the beta can't be used on a phone at all. Move it up?",
+    "since": "2026-12-12",
+    "by": "trainworld orchestrator 9",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-12-30",
+    "title": "Fit board: three numbers right",
+    "text": "T-6292 mockup at http://localhost:8800/twfit/: are these the right three numbers per country (trips a person a day; share of trips over 10 km; commuters to another zone per 100 people), with trips over 100 km added once trips abroad are counted apart?",
+    "since": "2026-12-12",
+    "by": "world data orch 14",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-12-31",
+    "title": "Fit board: when it holds a rebuild",
+    "text": "T-6292: before a region rebuild ships, should the board hold it only when one of its numbers newly misses the real figure by more than 20% (or moves 0.1 further from it), or should every rebuild wait for her look at the board?",
+    "since": "2026-12-12",
+    "by": "world data orch 14",
+    "role": "world"
   }
 ]
