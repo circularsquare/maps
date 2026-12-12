@@ -580,6 +580,7 @@ export type ToClock =
         | { what: "loopTiers"; line: number }
         | { what: "linePlatforms"; line: number }
         | { what: "linePlatformUsers"; line: number }
+        | { what: "linePlatformVisits"; line: number }
         | { what: "platformReach"; line: number; station: number }
         | { what: "stopGap"; line: number; station: number }
         | { what: "passedStations"; line: number }

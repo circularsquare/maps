@@ -16,6 +16,8 @@ export interface CirclePlat {
   place: number;
   across: number;
   pin?: number;
+  /** T-6207: 1-based stop number(s) from the sim's `line_platform_visits`, e.g. "1" or "3, 9". */
+  num?: string;
 }
 
 export interface CircleItem {
@@ -257,54 +259,20 @@ export function trackNumber(p: CirclePlat, allPlats: readonly CirclePlat[], tota
   return idx >= 0 ? idx + 1 : 1;
 }
 
-/** Map exact-mode visits to per-station and per-platform formatted number strings ("1", "3, 9"),
- * matching each visit directly by its stored `(side, platPlace)` with no heading-matching or repeat duplication. */
-export function buildVisitLabels(
-  visits: Visit[],
-  fallbackStops: string[],
-  platsByStation: ReadonlyMap<string, CirclePlat[]>,
-  isPlatOn: (id: string, p: CirclePlat) => boolean,
-): { station: Map<string, string>; plat: Map<string, string> } {
-  const byStation = new Map<string, { num: number; side: number; platPlace: number }[]>();
+/** Map exact-mode visits to per-station formatted number strings ("1", "3, 9") for zoomed-out merged station circles. */
+export function buildVisitLabels(visits: Visit[], fallbackStops: string[]): Map<string, string> {
+  const byStation = new Map<string, number[]>();
   if (visits.length) {
     visits.forEach((v, k) => {
       const id = String(v.node);
-      (byStation.get(id) ?? byStation.set(id, []).get(id)!).push({ num: k + 1, side: v.side, platPlace: v.platPlace });
+      (byStation.get(id) ?? byStation.set(id, []).get(id)!).push(k + 1);
     });
   } else if (fallbackStops.length) {
     fallbackStops.forEach((id, k) => {
-      (byStation.get(id) ?? byStation.set(id, []).get(id)!).push({ num: k + 1, side: -1, platPlace: 255 });
+      (byStation.get(id) ?? byStation.set(id, []).get(id)!).push(k + 1);
     });
   }
-
   const station = new Map<string, string>();
-  const plat = new Map<string, string>();
-
-  for (const [id, list] of byStation) {
-    station.set(id, list.map((x) => x.num).join(", "));
-    const plats = platsByStation.get(id);
-    if (!plats?.length) continue;
-    const onPlats = plats.filter((p) => isPlatOn(id, p));
-    if (!onPlats.length) continue;
-
-    if (onPlats.length === 1) {
-      const p = onPlats[0];
-      plat.set(`${id}/${p.side}/${p.place}`, list.map((x) => x.num).join(", "));
-      continue;
-    }
-
-    const perPlat = new Map<string, number[]>();
-    for (const item of list) {
-      const chosen =
-        onPlats.find((p) => p.side === item.side && (p.place === item.platPlace || p.place === 255 || item.platPlace === 255))
-        ?? onPlats.find((p) => p.side === item.side)
-        ?? onPlats.find((p) => p.side === 2);
-      if (!chosen) continue;
-      const key = `${id}/${chosen.side}/${chosen.place}`;
-      (perPlat.get(key) ?? perPlat.set(key, []).get(key)!).push(item.num);
-    }
-    for (const [key, nums] of perPlat) plat.set(key, nums.join(", "));
-  }
-
-  return { station, plat };
+  for (const [id, nums] of byStation) station.set(id, nums.join(", "));
+  return station;
 }

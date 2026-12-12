@@ -28,7 +28,7 @@ import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing 
 import { noRoomForCrossovers } from "../game/issues";
 import { say, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
-import { exactRows } from "../game/exactRows";
+import { exactRows, platNumbers } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
@@ -154,13 +154,15 @@ type Plat = CirclePlat;
 
 /** T-4773: `place` the platform's key (255: it names no track), `across` where it lies across the station in tracks,
  * growing to the right of the way side 0 runs; a side with several platforms has a button each, one on at most */
-function platsFrom(d: Float64Array, w: WorldView): Map<string, Plat[]> {
+function platsFrom(d: Float64Array, w: WorldView, nums?: ReadonlyMap<string, string>): Map<string, Plat[]> {
   const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
   const out = new Map<string, Plat[]>();
   for (let i = 0; i + 6 < d.length; i += 7) {
     const id = byNum.get(d[i]);
     if (id === undefined) continue;
-    (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on: d[i + 3] === 1, place: d[i + 4], across: d[i + 5], pin: d[i + 6] });
+    const on = d[i + 3] === 1;
+    const num = on ? nums?.get(`${d[i]}/${d[i + 1]}/${d[i + 4]}`) : undefined;
+    (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on, place: d[i + 4], across: d[i + 5], pin: d[i + 6], num });
   }
   return out;
 }
@@ -422,18 +424,23 @@ export class StopMarkers {
     });
   }
 
-  /** T-4749, T-5140: the line's platforms (and occupied-platform hints in exact mode) from the worker; its answer ends the guesses settled before it was asked */
+  /** T-4749, T-5140, T-6207: the line's platforms (and occupied-platform hints + platform visit numbers in exact mode)
+   * from the worker; its answer ends the guesses settled before it was asked */
   private askPlats() {
-    const line = this.line?.num, w = world.peek();
-    if (line === undefined || !w) return;
+    const line = this.line?.num, lineId = this.line?.id, stops = this.line?.stops, w = world.peek();
+    if (line === undefined || lineId === undefined || !stops || !w) return;
     const asked = ++this.platAsked;
-    const wantUsers = this.exact;
+    const exact = this.exact;
     void Promise.all([
       queryClock({ what: "linePlatforms", line }),
-      wantUsers ? queryClock({ what: "linePlatformUsers", line }) : Promise.resolve(null),
-    ]).then(([d, u]) => {
+      exact ? queryClock({ what: "linePlatformUsers", line }) : Promise.resolve(null),
+      exact ? queryClock({ what: "linePlatformVisits", line }) : Promise.resolve(null),
+    ]).then(([d, u, pv]) => {
       if (!d || asked !== this.platAsked || world.peek() !== w || this.line?.num !== line) return;
-      this.plats = platsFrom(d, w);
+      const st = w.lineStats[lineId];
+      const flip = exact && lineDrawnReversed(stops, w, !!st?.loop);
+      const nums = exact && pv && st?.visits?.length ? platNumbers(exactRows(st.visits, flip), pv) : undefined;
+      this.plats = platsFrom(d, w, nums);
       this.platUsers = u ? platUsersFrom(u, w) : new Map();
       for (const [k, g] of this.platGuess) if (k.startsWith(`${line}:`) && g.n === 0 && g.asked <= asked) this.platGuess.delete(k);
       this.place();
@@ -721,16 +728,9 @@ export class StopMarkers {
     const lit = new Set(hot().stations);
     const platD = this.exact ? Math.max(12, size) : Math.max(9, size * NEAR_SCALE);
 
-    // T-3981, T-5244: visit numbers in running order for an exact line, keyed directly by stored (side, place)
+    // T-3981, T-6207: station-level visit numbers for zoomed-out merged circles (per-platform numbers ride on `Plat.num`)
     const exactFlip = this.exact && lineDrawnReversed(this.line.stops, w, !!w?.lineStats[this.line.id]?.loop);
-    const labels = this.exact
-      ? buildVisitLabels(
-          exactRows(this.visits, exactFlip),
-          this.line.stops,
-          this.plats,
-          (id, p) => this.platOn(id, p),
-        )
-      : null;
+    const stationLabels = this.exact ? buildVisitLabels(exactRows(this.visits, exactFlip), this.line.stops) : null;
 
     // First pass: collect platform circles for stations where they fit, and draw plain/merged station markers for the rest
     const circleItems: CircleItem[] = [];
@@ -788,7 +788,7 @@ export class StopMarkers {
       }
       // a stop that closes, opens or turns a loop is drawn as the stop it is
       const stop = tier === "on" || tier === "close" || tier === "open" || tier === "turn" || tier === "unturn";
-      const label = stop && this.exact ? labels?.station.get(id) : undefined;
+      const label = stop && this.exact ? stationLabels?.get(id) : undefined;
       const cls = "stop-mark " + (stop ? "on" : NO_CLICK_TIERS.has(tier) ? "cut" : tier)
         + (this.exact ? " tinted" : "") + (label ? " numbered" : "") + (lit.has(id) ? " hot" : "");
       if (m.cls !== cls) {
@@ -834,7 +834,7 @@ export class StopMarkers {
         this.box.appendChild(el);
       }
       const isOn = this.platOn(id, p);
-      const label = isOn && this.exact ? labels?.plat.get(item.key) : undefined;
+      const label = isOn && this.exact ? p.num : undefined;
       const sameUsers = this.exact ? (this.platUsers.get(item.key) ?? []) : [];
       const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
       const discouraged = this.exact && !isOn && oppUsers.length > 0 && sameUsers.length === 0;

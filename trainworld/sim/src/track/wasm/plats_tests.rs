@@ -831,8 +831,7 @@ fn t6205_her_reopened_one_way_loop_lists_way_back_stops() {
 }
 
 /// T-6205 (I-N, sim side): on real saves (Helsinki day-113 and NYC), for every exact rail line:
-/// 1) every lit row of `line_platforms` is matched (`runs::matches_plat`) by some `line_visits` row (raw visits;
-///    ring closing-vs-departing copy pairing, Path C/D — e.g. Helsinki-113 line 45 station 863 — is follow-up T-6213);
+/// 1) every lit row of `line_platforms` is matched (`runs::matches_plat`) by some `line_visits` row;
 /// 2) every `made` stop is a `line_visits` row;
 /// 3) no two-way closed loop has an empty stored run 1 (path E).
 /// `python trainworld/tools/agent_cargo.py test t6205_real_saves_invariant_every_lit_platform_has_visit -- --ignored --nocapture`
@@ -887,4 +886,67 @@ fn t6205_real_saves_invariant_every_lit_platform_has_visit() {
         eprintln!("T6205 {label}: checked {checked} exact rail lines, path_e={path_e:?}");
         assert!(path_e.is_empty(), "{label}: two-way closed loop(s) with empty stored run 1 (path E): {path_e:?}");
     }
+}
+
+/// T-6207 (I-L, sim side): on her Helsinki day-113 save, line 45's ring start circle (863, side 0, place 1) is paired
+/// with run 0's closing copy `(0, last)` by `line_platform_visits`, and across every exact line each lit platform row
+/// has at least one pair while every pair names a lit row and a non-leave-copy `made` stop.
+/// `python trainworld/tools/agent_cargo.py test t6207_her_ring_start_circle_has_its_number -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6207_her_ring_start_circle_has_its_number() {
+    use crate::track::runs::exact_closed;
+    use crate::track::wasm::platforms::PLAT_VISIT_STRIDE;
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let helsinki = std::env::var("T6205_SAVE")
+        .unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/exactstops/fetched/trainsworld-helsinki-day-113.save"));
+    let a = crate::track::wasm::mend::mend_tests::load_real(&helsinki).unwrap_or_else(|| panic!("T6207: no save at {helsinki}"));
+
+    // Premise asserts on line 45 (path D: departing copy is on side 1 place 0, skipped by `lights`, while closing copy lights 863/0/1).
+    let d45 = a.w.net.line_data(45).expect("line 45 exists");
+    assert!(d45.exact, "line 45 is exact");
+    let made45 = crate::track::net::made(&d45);
+    assert!(exact_closed(made45[0]), "line 45 run 0 is closed");
+    let last = made45[0].len() - 1;
+    assert_eq!((made45[0][0].node, made45[0][0].side, made45[0][0].place), (863, 1, Some(0)), "line 45 departing copy");
+    assert_eq!((made45[0][last].node, made45[0][last].side, made45[0][last].place), (863, 0, Some(1)), "line 45 closing copy");
+
+    let pairs45_raw = a.line_platform_visits(45);
+    let pairs45: Vec<(u32, u8, u32, usize, usize)> = pairs45_raw
+        .chunks_exact(PLAT_VISIT_STRIDE)
+        .map(|c| (c[0] as u32, c[1] as u8, c[2] as u32, c[3] as usize, c[4] as usize))
+        .collect();
+    assert!(pairs45.contains(&(863, 0, 1, 0, last)), "line 45 pairs must include (863, 0, 1, 0, {last}): got {pairs45:?}");
+
+    let visits45 = a.line_visits(45);
+    eprintln!("T6207 line 45 visits (len {}): {:?}", visits45.len(), visits45);
+    eprintln!("T6207 line 45 pairs (len {}): {:?}", pairs45_raw.len(), pairs45_raw);
+
+    let mut checked = 0usize;
+    for l in a.rail_lines() {
+        let Some(d) = a.w.net.line_data(l).filter(|d| d.exact) else { continue };
+        checked += 1;
+        let made = crate::track::net::made(&d);
+        let balloon = d.balloon();
+        let lit: std::collections::HashSet<(u32, u8, u32)> = a
+            .line_platforms(l)
+            .chunks_exact(7)
+            .filter(|c| c[3] == 1.0)
+            .map(|c| (c[0] as u32, c[1] as u8, c[4] as u32))
+            .collect();
+        let pairs_raw = a.line_platform_visits(l);
+        assert_eq!(pairs_raw.len() % PLAT_VISIT_STRIDE, 0, "line {l}: stride mismatch");
+        let mut paired: std::collections::HashSet<(u32, u8, u32)> = Default::default();
+        for c in pairs_raw.chunks_exact(PLAT_VISIT_STRIDE) {
+            let key = (c[0] as u32, c[1] as u8, c[2] as u32);
+            let (r, i) = (c[3] as usize, c[4] as usize);
+            assert!(lit.contains(&key), "line {l}: pair {key:?} not in lit line_platforms");
+            assert!(r < 2 && i < made[r].len(), "line {l}: pair ({r}, {i}) out of made bounds");
+            let is_leave = i == 0 && !balloon && exact_closed(made[r]);
+            assert!(!is_leave, "line {l}: pair ({r}, {i}) is a leave copy");
+            paired.insert(key);
+        }
+        assert_eq!(paired, lit, "line {l}: lit platforms without pairs or vice versa");
+    }
+    eprintln!("T6207 Helsinki-113: checked {checked} exact rail lines");
 }

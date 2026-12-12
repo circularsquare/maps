@@ -86,7 +86,7 @@ export function workerText(s: string | undefined): string | undefined {
 const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount"]);
 const PANEL_HOLD_MS = 250;
 /** T-2766: the line tool's reads of the track model's lines, which pass while a stop click is out */
-const STOP_READS = new Set(["stopTiers", "markerTiers", "loopTiers", "linePlatforms", "linePlatformUsers", "platformReach", "stopGap", "clickPath", "passedStations", "orderGap"]);
+const STOP_READS = new Set(["stopTiers", "markerTiers", "loopTiers", "linePlatforms", "linePlatformUsers", "linePlatformVisits", "platformReach", "stopGap", "clickPath", "passedStations", "orderGap"]);
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
 /** One asker of a read waiting on the page. `live` false once its panel no longer wants the answer (closed, or
  * asking anew): it is then never answered, and a read no live asker wants is dropped unsent, so a reopened panel's
