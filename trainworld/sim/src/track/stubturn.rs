@@ -7,7 +7,7 @@
 //! there) or track end (R a bare or tail end); anything else between (another crossover node, a junction, single
 //! track) and there is none. So single track set one way is never reversed down (Precedence Rule 1). A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
-//! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R65). The router prices the cruise-speed seconds that cap
+//! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
 //! adds (`StubW::slow_s`), matching the router's own cruise-speed model, and `service::build::build_run` caps the run's
 //! limits over the same stored stretch (`StubTurns::slow`).
 //!
@@ -37,7 +37,7 @@ pub struct StubTurns {
     /// Each wrong-way entry W runs on (or a shunt reverses on) and its track, sorted.
     legs: Vec<(PathEntry, TrackId)>,
     /// Each wrong-way stub leg's piece-chainage window `[a, b]` farther than `THROAT_MAX_M` from R, where the train is
-    /// capped to `WRONG_WAY_V` (R65), sorted by entry. Shunt legs get none.
+    /// capped to `WRONG_WAY_V` (R73), sorted by entry. Shunt legs get none.
     slow: Vec<(PathEntry, [f64; 2])>,
     /// Each stub turn's move between W and its crossover (out of W, or into it for the far flavour) and its W, sorted.
     /// Keyed there, not at R: walks from two crossovers can share R's turn and differ in length.
@@ -53,7 +53,7 @@ pub struct StubW {
     pub r: u32,
 }
 
-/// Extra seconds to run `m` metres at `min(v, WRONG_WAY_V)` instead of `v` (R65).
+/// Extra seconds to run `m` metres at `min(v, WRONG_WAY_V)` instead of `v` (R73).
 pub(crate) fn wrong_way_extra_s(m: f64, v: f64) -> f64 {
     let cap = super::params::WRONG_WAY_V;
     if m <= 0.0 || v <= cap { 0.0 } else { m / cap - m / v }
@@ -345,7 +345,7 @@ impl Network {
         w.binary_search_by_key(&(p, q), |x| x.0).ok().map(|i| w[i].1)
     }
 
-    /// The piece-chainage window `[a, b]` where wrong-way entry `p` is capped to `WRONG_WAY_V` (R65).
+    /// The piece-chainage window `[a, b]` where wrong-way entry `p` is capped to `WRONG_WAY_V` (R73).
     pub fn wrong_slow(&self, p: PathEntry) -> Option<[f64; 2]> {
         self.stubs.slow.binary_search_by_key(&p, |x| x.0).ok().map(|i| self.stubs.slow[i].1)
     }

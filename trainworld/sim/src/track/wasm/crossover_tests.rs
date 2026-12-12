@@ -1313,7 +1313,7 @@ fn t5208_aggressive_turnback_fits_tight_and_near_crossing() {
 
     // 2. Flat crossing right outside the arrival side of a buffer-stop terminus (only 45 m to crossing, 55 m total):
     // normal auto-crossover banned ±20 m around the crossing, leaving 25 m < 42.2 m; aggressive fits overlapping it.
-    // (A at 300 and B at 2000 are far enough apart that B lays its own turnback rather than sharing A's under R65.)
+    // (A at 300 and B at 2000 are far enough apart that B lays its own turnback rather than sharing A's under R73.)
     let mut b = api();
     b.set_cash(1e9);
     assert_eq!(b.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());

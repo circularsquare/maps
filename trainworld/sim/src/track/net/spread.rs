@@ -1290,23 +1290,29 @@ impl Network {
 
     /// T-5088: whether every moved track of `pushes` keeps clearance from every other track in the network (at the same
     /// level, with `others` applied as existing spreads), never moving closer into or crossing a neighbour along the
-    /// platforms or either S. When `allowed` is `Some`, unpushed tracks on pieces outside `allowed` are skipped (so
-    /// S-only refreshes do not fail against parallel track drawn after the spread was stored).
+    /// platforms or either S. Crossing tracks on one level are not neighbours (R72): the moved tracks cross them flat,
+    /// and only a crossing at the platforms refuses (`PlatformCrossing`). When `allowed` is `Some`, unpushed tracks on
+    /// pieces outside `allowed` are skipped (so S-only refreshes do not fail against parallel track drawn after the
+    /// spread was stored).
     fn spread_clear(&self, pushes: &[Push], others: &[Push], allowed: Option<&[u32]>) -> bool {
-        if pushes.is_empty() {
-            return true;
+        if pushes.is_empty() { return true; }
+        // R72: flat crossings of pushed pieces as `(other_piece, s_on_other, 1 / sin(angle))` for per-sample bands.
+        let mut flat_cross: Vec<(u32, f64, f64)> = vec![];
+        for c in self.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_)) && c.e1 != c.e2) {
+            let (p1, p2) = (pushes.iter().any(|p| p.piece == c.e1), pushes.iter().any(|p| p.piece == c.e2));
+            if !(p1 || p2) { continue; }
+            let sin_a = (geom::pos_at(self.edge_pieces(c.e1), c.s1).2 - geom::pos_at(self.edge_pieces(c.e2), c.s2).2).sin().abs();
+            let inv_sin = if sin_a > 1e-6 { 1.0 / sin_a } else { f64::INFINITY };
+            if p1 { flat_cross.push((c.e2, c.s2, inv_sin)); }
+            if p2 { flat_cross.push((c.e1, c.s1, inv_sin)); }
         }
         for p in pushes {
             let ep = p.piece;
             let len = self.edge_len[ep as usize];
             let (s_lo, s_hi) = ((p.s[0] - p.l[0]).max(0.0), (p.s[1] + p.l[1]).min(len));
-            if s_hi <= s_lo {
-                continue;
-            }
+            if s_hi <= s_lo { continue; }
             let recs_p = self.edge_recs[ep as usize].recs();
-            if !recs_p.iter().any(|r| r.key == p.key) {
-                continue;
-            }
+            if !recs_p.iter().any(|r| r.key == p.key) { continue; }
             let n_p = recs_p.len();
             let steps = ((s_hi - s_lo) / CLEAR_STEP_M).ceil().max(1.0) as usize;
             let ep_pcs = self.edge_pieces(ep);
@@ -1316,10 +1322,7 @@ impl Network {
             for i in 0..=steps {
                 let s = s_lo + (s_hi - s_lo) * i as f64 / steps as f64;
                 let (x, y, th) = geom::pos_at(ep_pcs, s);
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x);
-                y1 = y1.max(y);
+                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
                 let k = self.k_at(y);
                 k_max = k_max.max(k);
                 samples.push((s, x, y, th, k));
@@ -1338,16 +1341,12 @@ impl Network {
                     (f, outer_offset_m(nf) + push_f + TRACK_PITCH_M, own_f, oth_f)
                 })
                 .collect();
-            if near.is_empty() {
-                continue;
-            }
+            if near.is_empty() { continue; }
             let oth_ep: Vec<&Push> = others.iter().filter(|q| q.piece == ep && q.key == p.key).collect();
             let (ea, eb) = (self.edge_a[ep as usize], self.edge_b[ep as usize]);
             for &(s, px, py, th0, k) in &samples {
                 let dp = push_at(p, s, len);
-                if dp.abs() < 1e-3 {
-                    continue;
-                }
+                if dp.abs() < 1e-3 { continue; }
                 let base_p = self.track_laid_at(ep, p.key, s);
                 let dp_other: f64 = oth_ep.iter().map(|q| push_at(q, s, len)).sum();
                 let (nx, ny) = (-th0.sin(), th0.cos());
@@ -1362,9 +1361,7 @@ impl Network {
                         let p0 = base_p + dp_other;
                         let p1 = p0 + dp;
                         for rf in recs_p {
-                            if rf.key == p.key {
-                                continue;
-                            }
+                            if rf.key == p.key { continue; }
                             let base_f = self.track_laid_at(ep, rf.key, s);
                             let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len)).sum();
                             let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len)).sum();
@@ -1374,26 +1371,19 @@ impl Network {
                             let dist_min = if a0 * a1 <= 0.0 { 0.0 } else { dist0.min(a1.abs()) };
                             let same_way = dq_own.abs() > 1e-6 && dp * dq_own > 0.0;
                             let clear = if same_way { CLEAR_SAME_M } else { CLEAR_OTHER_M };
-                            if dist_min < clear && dist_min < dist0 - 0.05 {
-                                return false;
-                            }
+                            if dist_min < clear && dist_min < dist0 - 0.05 { return false; }
                         }
                         continue;
                     }
                     let (sf, dist_mid) = self.project(f, mx, my);
-                    if dist_mid > (dp.abs() * 0.5 + *max_f + 2.0) * k {
-                        continue;
-                    }
+                    if dist_mid > (dp.abs() * 0.5 + *max_f + 2.0) * k { continue; }
+                    if flat_cross.iter().any(|&(cf, csf, inv_sin)| cf == f && (sf - csf).abs() <= (outer_offset_m(n_p) + p.d.abs() + *max_f) * inv_sin) { continue; }
                     let lf = self.edge_len[f as usize];
                     let (fa, fb) = (self.edge_a[f as usize], self.edge_b[f as usize]);
-                    if fa == ea || fa == eb || fb == ea || fb == eb {
-                        continue;
-                    }
+                    if fa == ea || fa == eb || fb == ea || fb == eb { continue; }
                     let z0 = *z0_cache.get_or_insert_with(|| geom::height_at(self.edge_vert(ep), s));
                     let zf = geom::height_at(self.edge_vert(f), sf);
-                    if (zf - z0).abs() >= LEVEL_H - 1e-6 {
-                        continue;
-                    }
+                    if (zf - z0).abs() >= LEVEL_H - 1e-6 { continue; }
                     let (fx, fy, fth) = geom::pos_at(self.edge_pieces(f), sf);
                     let (fnx, fny) = (-fth.sin(), fth.cos());
                     let recs_f = self.edge_recs[f as usize].recs();

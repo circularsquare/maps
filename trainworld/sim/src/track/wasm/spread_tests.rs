@@ -3845,3 +3845,94 @@ fn t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station() {
         }
     }
 }
+
+/// T-6206 (R72): a track crossing a station's moved tracks on one level never stops the spread; the moved tracks cross
+/// it flat, while a crossing under the platforms still refuses with `PlatformCrossing` and parallel neighbours still
+/// refuse with `NoRoomToSpread`.
+#[test]
+fn t6206_a_crossing_track_never_stops_a_spread() {
+    use crate::track::net::CrossKind;
+    let flat_of = |a: &TrackApi, e: u32| -> Vec<(u32, u32, CrossKind)> {
+        a.w.net
+            .crossings
+            .iter()
+            .filter(|c| (c.e1 == e || c.e2 == e) && matches!(c.kind, CrossKind::Flat(_)))
+            .map(|c| (c.e1, c.e2, c.kind))
+            .collect()
+    };
+    let add_crossing_single = |a: &mut TrackApi, xc: f64, deg: f64| {
+        let k = a.w.net.k_at(0.0);
+        let dx = 600.0 * k;
+        let dy = dx * deg.to_radians().tan();
+        assert_eq!(
+            a.add_route(&[0.0, 0.0, xc - dx, -dy, 0.0, 0.0, 0.0, xc + dx, dy, 0.0], &[], 1, false),
+            0,
+            "crossing single at {xc} ({deg} deg): {}",
+            a.issues()
+        );
+    };
+
+    // 1. Quad along y = 0 with a single crossing at 20 deg at x = 2300; Island 4 at x = 2000 (platforms 1900..2100, S over crossing)
+    let mut a = api();
+    let e = route(&mut a, 4);
+    add_crossing_single(&mut a, 2300.0, 20.0);
+    let before = flat_of(&a, e);
+    assert_eq!(before.len(), 1, "one flat crossing before: {before:?}");
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "case 1: {}", a.issues());
+    let m = moves(&a);
+    assert!(m.len() == 2 && m[0].0 == 0 && near(m[0].1, 6.0) && m[1].0 == 3 && near(m[1].1, -6.0), "case 1 moves: {m:?}");
+    assert!(near(m[0].2, s160(6.0)) && near(m[1].2, s160(6.0)), "case 1 S len: {m:?}");
+    assert_eq!(flat_of(&a, e), before, "case 1 flat crossings unchanged");
+
+    // 3. Crossing under the platforms at x = 2300: still refused with PlatformCrossing
+    assert_eq!(a.undo(), 0);
+    assert_ne!(place(&mut a, e, 2300.0, TEMPLATE_ISLAND, 4, 0.0), 0);
+    assert!(a.issue_kinds().contains("PlatformCrossing"), "case 3: {}", a.issue_kinds());
+
+    // 4. Shallow crossing: moved outer track comes within CLEAR_OTHER_M of the crossing single more than 56 m from the
+    // centre-line crossing (outside the unbanded candidate box); the crossing band keeps it exempt.
+    // 4a. 10 deg crossing across a plain joint at x = 2120 (crossing at x = 2185 is >56 m past the first piece's end)
+    {
+        let mut b = api();
+        assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2120.0, 0.0, 0.0], &[], 4, false), 0, "{}", b.issues());
+        let e1 = (0..b.w.net.edge_count() as u32).find(|&ep| b.w.net.edge_ok(ep)).unwrap();
+        let j = b.w.net.edge_b[e1 as usize];
+        assert_eq!(b.add_route(&[1.0, j as f64, 2120.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", b.issues());
+        add_crossing_single(&mut b, 2185.0, 10.0);
+        assert_eq!(place(&mut b, e1, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "case 4a (10 deg): {}", b.issues());
+    }
+    // 4b. 5 deg crossing on a single-piece quad at x = 2370 (>56 m past the S's end at ~2303)
+    {
+        let mut b = api();
+        let eb = route(&mut b, 4);
+        add_crossing_single(&mut b, 2370.0, 5.0);
+        assert_eq!(place(&mut b, eb, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "case 4b (5 deg): {}", b.issues());
+    }
+
+    // 5. Parallel double centred at y = -17 m (nearer track 9 m from quad's outer track, past LANE_GAP_M, 3 m after 6 m move): still NoRoomToSpread
+    let k = a.w.net.k_at(0.0);
+    let y = -17.0 * k;
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_ne!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0);
+    assert!(a.issue_kinds().contains("NoRoomToSpread"), "case 5: {}", a.issue_kinds());
+
+    // 5b. A piece that crosses the quad inside an S and curves to run 9 m beside the platforms (y = -17 m) is only
+    // exempt near the crossing, not along the platforms: still refused with NoRoomToSpread.
+    {
+        let mut b = api();
+        let eb = route(&mut b, 4);
+        let kb = b.w.net.k_at(0.0);
+        let yb = -17.0 * kb;
+        // Single piece with a curved bend: runs at y = -17 m past the platforms (1500..2204), then bends up with
+        // R = 200 m to cross the quad at x ≈ 2285 inside the S and continues to (2900, +300).
+        assert_eq!(
+            b.add_route(&[0.0, 0.0, 1500.0, yb, 0.0, 0.0, 0.0, 2900.0, 300.0 * kb, 0.0], &[2250.0, yb, 200.0, 0.0], 2, false),
+            0,
+            "case 5b bent neighbour: {}",
+            b.issues()
+        );
+        assert_eq!(flat_of(&b, eb).len(), 1, "case 5b: bent neighbour crosses the quad once");
+        assert_ne!(place(&mut b, eb, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "case 5b should refuse");
+        assert!(b.issue_kinds().contains("NoRoomToSpread"), "case 5b: {}", b.issue_kinds());
+    }
+}

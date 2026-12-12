@@ -23,7 +23,7 @@ as broken. Nothing the game does moves, drops or adds a set stop. Everything not
 seconds plus these prices, each written only here:
 
 - A new crossover must save more than 20 s (`D1`).
-- Running against a track's way costs only the time it really takes (`R65`).
+- Running against a track's way costs only the time it really takes (`R73`).
 - Changing ends costs one price, partway or at an end.
 - An Auto stop leans 1.5 s toward the platform fewest other lines use, so lines spread over platforms about equally
   quick; the 1.5 s is Anita's for now (2026-12-09).
@@ -72,6 +72,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R8 | A station's spread is worked out again only when its platforms or track count change, a track carries on one to one from a push, or an older save loads. | rule | `net/stations.rs` `set_station_spread`, `ends.rs` `opened_spreads`, `world/ops.rs` `apply_spread_updates`, `world/load.rs` `ends_push_free` | `wasm/spread_tests.rs` `t6115_tracks_carry_on_one_to_one_from_a_station_curve`, `t6070_old_station_ends_lose_the_push_on_load` |
 | R66 | Fewer tracks drawn off a station's end (a double off a quad) are tracks carrying on one to one, the rest ending: never a split, never refused. | rule | `ends.rs` `opened_spreads`, `wasm/route.rs` `single_track_pick`, `wasm/draw.rs` `branch_end` (`joins_only_loose_tracks`) | `wasm/spread_tests.rs` `t6115_tracks_carry_on_one_to_one_from_a_station_curve`, `t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station` |
 | R59 | A turnout inside a station's spread is refused, except a crossover, a limit to lift after 0.5 (target: T-6121). | rule | `net/stations.rs` `set_station_spread`, `ends.rs` `opened_spreads`, `world/ops.rs` `apply_spread_updates` | `wasm/spread_tests.rs` `t5880_branch_on_station_s_moves_past_it`, `t6115_tracks_carry_on_one_to_one_from_a_station_curve` |
+| R72 | A track crossing a station's moved tracks on one level never stops the spread; they cross it flat, and only a crossing at the platforms is refused. | rule | `net/spread.rs` `spread_clear`; `net/stations.rs` `check_anchor` | `wasm/spread_tests.rs` `t6206_a_crossing_track_never_stops_a_spread` |
 | E16 | A single track joined onto one track of a wider piece is drawn on that track at the joint. | exception to R4 | `drawn.rs` `Rail`, `linked_end_offs` | `wasm/polylines_tests.rs` |
 
 ### Switches, crossings and levels
@@ -150,7 +151,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R29 | A train never turns back at a waypoint. | rule | `net/cycle.rs` `search` | `wasm/vias_tests.rs` |
 | R31 | No track's direction changes to let a train turn. | rule | `wasm/turns.rs` `lay_turn` | `wasm/wrongway_tests.rs` |
 | D1 | The game lays new crossovers only where the line has no round trip on existing track, or where one saves more than 20 s. | divergence | `net/propose.rs` `propose_cycle`, `cands`; `wasm/turns.rs` `lay_input`, `lay_turn`; `wasm/platforms.rs` `choose_runs`, `choose_runs_in` | `net/cycle_tests.rs`; `wasm/turns_tests.rs`; `wasm/tests/route_tests.rs` `t6073_ring_clicked_in_order_keeps_its_order`; walk.mjs |
-| R65 | A train running against its track's way goes at most 40 km/h once it is more than 450 m from where it turns back. | rule | `stubturn.rs` `stub_at`, `wrong_cost`; `service/build.rs` `build_run`; `params.rs` `WRONG_WAY_V` | `wasm/wrongway_tests.rs` |
+| R73 | A train running against its track's way goes at most 40 km/h once it is more than 450 m from where it turns back. | rule | `stubturn.rs` `stub_at`, `wrong_cost`; `service/build.rs` `build_run`; `params.rs` `WRONG_WAY_V` | `wasm/wrongway_tests.rs` |
 | D2 | A Terminal station always gets arrival-side scissors, whatever the cycle needs. | divergence | `wasm/turns.rs` `ensure_terminal_scissors` | `wasm/crossover_tests.rs`, `wasm/turns_tests.rs` |
 | R63 | A crossover the player removes from a line's proposals is never laid again for that line through the same spot. | rule | `wasm/turns.rs` `drop_auto_crossover`, `lay_input`, `on_dropped` | `wasm/turns_tests.rs` `t5834_a_dropped_crossover_is_not_laid_again`, `t6127_a_drop_names_its_crossover_by_spot` |
 | R64 | Removing a proposed crossover is refused when the line ran before and would no longer run after. | rule | `wasm/turns.rs` `drop_auto_crossover` | `wasm/turns_tests.rs` `t6127_dropping_the_last_way_to_turn_back_is_refused` |

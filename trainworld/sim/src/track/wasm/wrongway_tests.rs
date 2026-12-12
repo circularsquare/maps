@@ -1,4 +1,4 @@
-//! T-6124 (R65): a train running against its track's way goes at most `WRONG_WAY_V` (40 km/h) once it is more than
+//! T-6124 (R73): a train running against its track's way goes at most `WRONG_WAY_V` (40 km/h) once it is more than
 //! `THROAT_MAX_M` (450 m) from where it turns back; the router prices the exact seconds that cap adds (`StubW::slow_s`),
 //! replacing both `wrong_s` and the 400 m reuse cap (D6).
 
@@ -28,7 +28,7 @@ fn behind_e(d: f64) -> (TrackApi, u32, u32, u32) {
     (a, w, es, xo)
 }
 
-/// R65: free inside `THROAT_MAX_M` (450 m), then capped at 40 km/h (0.0675 s/m extra on 160 km/h track); with
+/// R73: free inside `THROAT_MAX_M` (450 m), then capped at 40 km/h (0.0675 s/m extra on 160 km/h track); with
 /// candidates the drawn crossover is used up to ~750 m and a candidate at E is laid at 800 m and up.
 #[test]
 fn t6124_wrong_way_cost_scales_past_throat() {
@@ -150,7 +150,7 @@ fn t6124_shared_crossover_only_while_quicker() {
     }
 }
 
-/// R65: a built line turning via a crossover 1,200 m behind its terminus runs above 40 km/h inside the first 450 m
+/// R73: a built line turning via a crossover 1,200 m behind its terminus runs above 40 km/h inside the first 450 m
 /// from E and tops out at `WRONG_WAY_V` (40 km/h) past 450 m.
 #[test]
 fn t6124_train_runs_wrong_way_at_40_past_450() {
@@ -169,7 +169,7 @@ fn t6124_train_runs_wrong_way_at_40_past_450() {
     assert!(far_v >= WRONG_WAY_V - 1.0, "past 450 m should reach 40 km/h: {far_v} m/s");
 }
 
-/// R65: a shunt crossing a plain joint shares the first pieces of a >450 m stub turn, but reverses within `shunt_m`
+/// R73: a shunt crossing a plain joint shares the first pieces of a >450 m stub turn, but reverses within `shunt_m`
 /// (<= 440 m), so none of its shunt legs (`k - m .. k + m`) are capped to `WRONG_WAY_V` (40 km/h).
 #[test]
 fn t6124_shunt_through_plain_joint_not_capped() {
