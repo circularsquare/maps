@@ -1,5 +1,7 @@
 # T-6267 plan: service edits use the row functions only
 
+**Mid-build call (orchestrator 9, 12-12 10:20):** the step-2 test found `set_line_row_weekend` writing the weekday trains into `Extra` places 3 and 4 of a 3-row line (dead state there, but a different op than the three-level setter). Decided: `set_line_row_weekend` writes only the places of the line's own rows and keeps `d.x`'s others, the same rule `set_line_row_trains` and `row_headways` already follow, so a 3-row edit's Extra is unchanged and the step-5 helper drops it. The test stays as written. sim/src/track/wasm/schedule.rs#set_line_row_weekend was already in the plan's files.
+
 Written 12-12 against master 08d3b0034, after her yes the same day ("lets do this. tidying good ... we're not in a rush"; she accepts that a 3-row line then shows each row's worst slot, as 4- and 5-row lines do). Replaces the earlier STOP version of this file; notes/T-6267-check.md reviewed that version and its fixes are folded in. Paths are under `trainworld/`. Nothing here was run but `agent_tokens.py stats` and a read of the NYC save's section markers.
 
 ## Simplest model and invariant
