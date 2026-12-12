@@ -6083,37 +6083,6 @@
       "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
-      "id": "t4876-mos-ru",
-      "task": "T-4876",
-      "what": "Novosibirsk, Moscow, Partizansk, Tyumensky District, Murmansk, Saratov built again on today's code so OVB, DME, VVO, TJM, MMK, GSV get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "nov,mos,prz,tye,mrs,sar",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 275,
-      "need_gb": 4.9,
-      "note": "jobs short of the staff figure near the airport: 18,071 (before, packs today: OVB 929/7744; DME 4825/11088; VVO 836/2608; TJM 597/2208; MMK 252/1128; GSV 117/851); notes/T-4876.md",
-      "hold": "folded into t5657-ru (maps-a4 12-08 02:55: one Russia rebuild of the whole mos-ru unit, artifacts/trainworld/t5657/job.json); never run this alone | was: T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 173 (group, members); 167 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
-    },
-    {
       "id": "t4876-asy-eg",
       "task": "T-4876",
       "what": "Hurghada 1, Sharm el-Sheikh built again on today's code so HRG, RMF, SSH get their staff figure in jobs, then the solve unit's join and a freeze",

@@ -106,6 +106,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
 0c. **Overnight 12-12 (her ~01:35 before bed: start Bangladesh or Peru to use the cores; no strict order, rule now
    in docs/orchestrator-world.md):** runner started ~01:37 (cmd artifacts/trainworld/scratch/orchestrator/
    rebuildq-run-bd-1212.cmd): t3033-bd-w2 (Bangladesh, 141 rows, ~10 h), then Peru's t4687-pe-* chain follows.
+   First try 01:35 refused at once by the 15 GB OSM cap: t4876-mos-ru (covered by t5657-ru, marked only in a hold, so
+   the sweep kept Russia's downloads) dropped from the queue; sweep-osm deleted Russia central, Volga, northwestern
+   (4.55 GB); bd-w2 again; at ~01:50 it waited on cores (13 of 14 held by the main orchestrator's Rust builds and a bench).
+   Still kept for queued jobs: Vietnam and Philippines (t1193-dry/-rest, to drop at E4), Thailand (t4366-origins).
    Look ~5 min and ~2 h in. Builder t5960 (Opus, T-5960 L1: long-trip pair rows + MITMA Spain fetch, her 12-12 yes)
    running. T-6263 (Europe E2/E3, split from T-5548, her 12-12 go): brief in this session's scratchpad
    (t5548eu-brief.md); NOT launched: the board was at her max of 7 agents; launch (`tasks.py launch t5548eu --task
