@@ -527,7 +527,8 @@ fn t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line() {
             }
             let (px, py, _) = geom::pos_at(w.net.edge_pieces(at.0), at.1);
             let moved = (px - x).hypot(py - y);
-            assert!(moved < 0.001, "{label} at sample {j}: moved {moved:.4} m");
+            // Equal chainage includes length rounding from both cuts on the millimetre grid.
+            assert!(moved < 0.002, "{label} at sample {j}: moved {moved:.4} m");
         }
     };
 

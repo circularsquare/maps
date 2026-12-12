@@ -70,7 +70,7 @@ impl TrackApi {
             if pb.0 - from < 1.0 {
                 return None;
             }
-            let sub = cut(&f, from, pb.0, level);
+            let sub = cut(&f, from, pb.0, level, scaled);
             let oa = if start_on { (a.0, a.1) } else { line_at(from) };
             let ob = line_at(pb.0);
             let (mut ex, _, _) = express_verts(&sub, 1, sub.len() - 2, scaled, scale, Some(oa), Some(ob))?;
@@ -342,7 +342,7 @@ fn jog_corners(j: &Push) -> Vec<(f64, f64, f64)> {
 /// Alignment `f` from chainage `s0` to `s1` as corners at `level`: a point at each end, and for
 /// each curve (or part of one) between, a corner where the tangents at that part's ends cross,
 /// with the curve's radius set. Fitted, it is the same track, cut inside a curve if need be.
-fn cut(f: &geom::Fit, s0: f64, s1: f64, level: Lv) -> Vec<Pi> {
+fn cut(f: &geom::Fit, s0: f64, s1: f64, level: Lv, scaled: bool) -> Vec<Pi> {
     let pt = |s: f64| {
         let (x, y, _) = geom::pos_at(&f.pieces, s);
         Pi::new(quant(x), quant(y), 0.0, level)
@@ -356,7 +356,7 @@ fn cut(f: &geom::Fit, s0: f64, s1: f64, level: Lv) -> Vec<Pi> {
         let (da, db) = (p.plane_d(a - p.s0), p.plane_d(b - p.s0));
         let (x, y, th) = p.at_plane(da);
         let t = p.radius() * ((db - da) * p.k.abs() / 2.0).tan();
-        out.push(Pi::new(quant(x + t * th.cos()), quant(y + t * th.sin()), quant(p.ground_radius()), level));
+        out.push(Pi::new(quant(x + t * th.cos()), quant(y + t * th.sin()), quant(p.radius() / p.scale_mid(a - p.s0, b - p.s0, scaled)), level));
     }
     out.push(pt(s1));
     out

@@ -119,10 +119,6 @@ impl Beyond {
     }
 }
 
-fn floor_mm(v: f64) -> f64 {
-    ((v / QUANT) + 1e-6).floor() * QUANT
-}
-
 /// How far from the start two height profiles of one alignment differ: the chainage past which they agree.
 fn changed_to(old: &[[f64; 2]], new: &[[f64; 2]], len: f64) -> f64 {
     let mut at: Vec<f64> = old.iter().chain(new.iter()).map(|p| p[0]).chain([0.0, len]).collect();

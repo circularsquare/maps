@@ -818,6 +818,11 @@ pub fn quant(v: f64) -> f64 {
     (v / QUANT).round() * QUANT
 }
 
+/// A radius recovered from curvature can fall just below its original grid line.
+pub(super) fn floor_mm(v: f64) -> f64 {
+    ((v / QUANT) + 1e-6).floor() * QUANT
+}
+
 #[cfg(test)]
 mod kind_tests {
     use super::*;

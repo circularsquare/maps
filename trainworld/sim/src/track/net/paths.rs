@@ -508,9 +508,8 @@ impl Network {
 
     /// Where to split an edge at chainage `s` without changing its geometry (notes/T-008.md 4.1):
     /// the new node, the first part (keeps the edge's id) and the second part. A split inside an
-    /// arc gets a new PI on each side with the arc's radius; every kept corner stores its fitted
-    /// radius, where the grid leaves it a hair short of room the fit narrows it (T-1895), and
-    /// nothing else changes a radius.
+    /// arc stores each half's radius at its own midpoint scale. Kept corners retain their fitted
+    /// radii except where the millimetre grid leaves too little room (T-1895).
     pub fn split_plan(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData), Issue> {
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
@@ -548,20 +547,15 @@ impl Network {
         let inside_arc = piece.k != 0.0 && s > piece.s0 + 1e-9 && s < piece.s0 + piece.len - 1e-9;
         if inside_arc {
             let m = f.piece_at_vertex[j] as usize;
-            // `r` is the ground radius the new PIs are given; the tangents are plane geometry.
             let scaled = self.frame.scaled();
-            let r = quant(piece.ground_radius());
-            let rt = if scaled { piece.radius() } else { r };
-            let (d1, d2) = if scaled {
-                let d1 = piece.plane_d(s - piece.s0);
-                (d1, piece.plen - d1)
-            } else {
-                (s - piece.s0, piece.s0 + piece.len - s)
-            };
+            let rt = piece.radius();
+            let ds = s - piece.s0;
+            let d1 = piece.plane_d(ds);
+            let d2 = piece.plen - d1;
             let t1 = rt * (d1 * piece.k.abs() / 2.0).tan();
             let t2 = rt * (d2 * piece.k.abs() / 2.0).tan();
-            let mut pi1 = Pi::new(quant(x - t1 * th.cos()), quant(y - t1 * th.sin()), r, v[m].level);
-            let mut pi2 = Pi::new(quant(x + t2 * th.cos()), quant(y + t2 * th.sin()), r, v[m].level);
+            let mut pi1 = Pi::new(quant(x - t1 * th.cos()), quant(y - t1 * th.sin()), 0.0, v[m].level);
+            let mut pi2 = Pi::new(quant(x + t2 * th.cos()), quant(y + t2 * th.sin()), 0.0, v[m].level);
             // On the millimetre grid a new PI a few metres from the node turns by a slightly
             // different angle than the arc did, and at the arc's radius its curve would overrun
             // the leg to the node ("does not fit", T-258). Each takes the radius that ends its
@@ -573,15 +567,15 @@ impl Network {
                 if half < 1e-12 { f64::INFINITY } else { leg / half.tan() }
             };
             let to_node = |p: &Pi| (node.x - p.x).hypot(node.y - p.y);
-            // In ground metres (plane radius over k at the PI; k is 1 unscaled).
-            let r1 = fits((v[m - 1].x, v[m - 1].y), &pi1, (node.x, node.y), to_node(&pi1)) / self.k_at(pi1.y);
-            let r2 = fits((node.x, node.y), &pi2, (v[m + 1].x, v[m + 1].y), to_node(&pi2)) / self.k_at(pi2.y);
-            if r1.min(r2) < 0.99 * r {
+            let r1 = fits((v[m - 1].x, v[m - 1].y), &pi1, (node.x, node.y), to_node(&pi1));
+            let r2 = fits((node.x, node.y), &pi2, (v[m + 1].x, v[m + 1].y), to_node(&pi2));
+            if r1.min(r2) < 0.99 * rt {
                 let end = if s - piece.s0 < piece.s0 + piece.len - s { piece.s0 } else { piece.s0 + piece.len };
                 return self.split_plan(e, end);
             }
-            pi1.radius = r.min((r1 * 0.99999 / QUANT).floor() * QUANT);
-            pi2.radius = r.min((r2 * 0.99999 / QUANT).floor() * QUANT);
+            let radius = |fit: f64, a, b| floor_mm(rt.min(fit) / piece.scale_mid(a, b, scaled));
+            pi1.radius = radius(r1, 0.0, ds);
+            pi2.radius = radius(r2, ds, piece.len);
             p1 = v[..m].to_vec();
             p1.push(pi1);
             p1.push(marker);

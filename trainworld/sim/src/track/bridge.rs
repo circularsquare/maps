@@ -9,7 +9,6 @@
 //! arc. The preview and the edit both go through `bridge`, so they cannot disagree.
 
 use super::cost::{water_spans, WaterMask};
-use super::frame::merc_k;
 use super::geom::{self, Fit, Lv, Piece, Pi};
 use super::params::*;
 
@@ -489,10 +488,6 @@ fn ramp_in_place(g: &Fit, c: f64, down: bool) -> bool {
     (h(c - ramp() / 2.0 - 0.02) - lo).abs() < 0.05 && (h(c + ramp() / 2.0 + 0.02) - hi).abs() < 0.05 && (h(c) - LEVEL_H / 2.0).abs() < 0.05
 }
 
-fn floor_mm(v: f64) -> f64 {
-    ((v / QUANT) + 1e-6).floor() * QUANT
-}
-
 /// The alignment with the ramps `ramps` (in order along it) and no others, fitted.
 /// `after(k)`: the level after the first k ramps; `along` as for `settle`.
 fn build(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], after: &dyn Fn(usize) -> Lv, along: bool) -> Option<(Vec<Pi>, Fit)> {
@@ -599,8 +594,7 @@ fn slice(piece: &Piece, scaled: bool, reqs: &[Req]) -> Option<Vec<V>> {
         let (x0, y0, th0) = piece.at(c0 - a);
         let (_, _, th1) = piece.at(c1 - a);
         let t = rp * (geom::wrap(th1 - th0).abs() / 2.0).tan();
-        let ymid = piece.at((c0 + c1) / 2.0 - a).1;
-        let k = if scaled { merc_k(ymid) } else { 1.0 };
+        let k = piece.scale_mid(c0 - a, c1 - a, scaled);
         let pi = Pi::new(quant(x0 + t * th0.cos()), quant(y0 + t * th0.sin()), floor_mm(rp / k), Lv::GROUND);
         V { pi, mid: (c0 + c1) / 2.0, level }
     }).collect())

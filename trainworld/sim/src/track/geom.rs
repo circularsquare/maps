@@ -131,13 +131,17 @@ impl Piece {
             1.0 / self.k.abs()
         }
     }
-    /// Radius on the ground (speed, display, saving).
+    /// Mean ground radius for speed and display.
     pub fn ground_radius(&self) -> f64 {
         if self.g == 1.0 {
             self.radius()
         } else {
             self.radius() / self.g
         }
+    }
+    /// A stored radius must use the scale at the cut arc's middle, where fit_capped reads it.
+    pub fn scale_mid(&self, ds0: f64, ds1: f64, scaled: bool) -> f64 {
+        if scaled { merc_k(self.at((ds0 + ds1) / 2.0).1) } else { 1.0 }
     }
     /// How far an arc turns the track, rad (0 on a straight).
     pub fn turn(&self) -> f64 {
@@ -303,6 +307,12 @@ pub fn fit_capped(v: &[Pi], scaled: bool, cap: f64) -> Fit {
     let mut delta = vec![0.0; n];
     // Plane radius at each vertex (f.radius holds the ground one).
     let mut rp = vec![0.0; n];
+    // The arc midpoint lies inside the corner along the bisector, even when a leg limits the radius.
+    let mid_dy = |i: usize, d: f64| {
+        let (bx, by) = (leg_th[i].cos() - leg_th[i - 1].cos(), leg_th[i].sin() - leg_th[i - 1].sin());
+        let ey = by / bx.hypot(by);
+        (1.0 / (d.abs() / 2.0).cos() - 1.0) * ey
+    };
     // the scale each vertex's radius was taken at
     let mut ks = vec![1.0; n];
     if !zero {
@@ -324,11 +334,9 @@ pub fn fit_capped(v: &[Pi], scaled: bool, cap: f64) -> Fit {
                 // The scale where the arc is, not at the PI: its middle lies `r (sec(d/2) - 1)`
                 // inside the corner, a kilometre or more on a wide turn (0.02% of k per km at
                 // London). Two rounds settle it.
-                let (bx, by) = (leg_th[i].cos() - leg_th[i - 1].cos(), leg_th[i].sin() - leg_th[i - 1].sin());
-                let ey = by / bx.hypot(by);
+                let dy = mid_dy(i, d);
                 for _ in 0..2 {
-                    let e = pick(k) * (1.0 / (d.abs() / 2.0).cos() - 1.0);
-                    k = merc_k(v[i].y + e * ey);
+                    k = merc_k(v[i].y + pick(k) * dy);
                 }
             }
             let r = pick(k);
@@ -358,7 +366,10 @@ pub fn fit_capped(v: &[Pi], scaled: bool, cap: f64) -> Fit {
         for j in 1..n - 1 {
             if f.tangent[j] < t0[j] {
                 rp[j] = f.tangent[j] / (delta[j].abs() / 2.0).tan();
-                f.radius[j] = if scaled { rp[j] / ks[j] } else { rp[j] };
+                if scaled {
+                    ks[j] = merc_k(v[j].y + rp[j] * mid_dy(j, delta[j]));
+                }
+                f.radius[j] = rp[j] / ks[j];
                 f.clamped.push(j);
             }
             if delta[j] != 0.0 && rp[j] < (MIN_RADIUS - 1e-6) * ks[j] {
