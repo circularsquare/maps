@@ -1010,9 +1010,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 - **The selection bar** [T-353; `BlueprintBar` in `ui/Blueprint.tsx`] sits at the top centre of the
   map while anything is picked: with the tool, and while plain selecting after a click on track, blueprint or
   built [T-2283, T-3746], or a Shift+click (above); the click opens the track inspector, which only informs, and
-  the bar is the one place its controls are (on the demand buttons' row on a map column over 1350 px, so it
-  clears the status tag beside them [T-349]; one row lower below that, lower again below 680 px; it
-  appears and goes in one step). It is the pick's inspector: "N selected" (its hover says blueprint or
+  the bar is the one place its controls are. On a map column over 1350 px it sits on the demand buttons' row,
+  clear of the status tag [T-349]. It sits beside the station buttons at 821–1350 px and beside search at
+  820 px or less [T-6344]. It appears and goes in one step. It is the pick's inspector: "N selected" (its hover says blueprint or
   constructed and lists track and stations), the picked track's total length (its hover: "Length of the selected
   track", then the picked track's upkeep a day, once built for blueprint [T-3746]), and the
   actions.

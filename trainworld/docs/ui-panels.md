@@ -198,8 +198,8 @@ wide so a longer date moves nothing [T-1868].
   text is its hover. On a map column under 520 px the tag (and the busy tag after it) goes under the
   day and night picture at the top right, right-aligned and as wide as its text (`MapSky`), taking no
   row of its own [T-1704, T-2202]; the demand row stops short of the day and night picture
-  at the top right [T-1868], and the selection bar is under the rows
-  (the find button's row included). **"Trips here being recomputed…"** shows whenever the trips of the zone in view are rough,
+  at the top right [T-1868]. Top-centre bars and notices can share the find button's row [T-6344].
+  **"Trips here being recomputed…"** shows whenever the trips of the zone in view are rough,
   early, from before an edit or from the last session's cache, or while its detailed solve is on the
   way [T-1851, T-1223, T-328, T-421]; when the solve doing it is a whole one over several zones (a
   game's load, an intercity edit's whole solve after its local one) it says **"Trips in 171 cities being

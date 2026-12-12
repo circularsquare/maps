@@ -301,8 +301,7 @@
 .trouble-rev svg { width: 13px; height: 13px; stroke-width: 2; }
 .trouble-chips { display: inline-flex; gap: 2px; }
 /* T-349, T-1704, T-1868, T-2202: this narrow, the status tags go under the day and night picture at the
-   top right (TopBar.tsx MapSky), right-aligned and as wide as their text, so no row is kept for them, and
-   the Select bar sits under the rows (the find button's row included) */
+   top right (TopBar.tsx MapSky), right-aligned and as wide as their text, so no row is kept for them */
 .sky-status { display: none; }
 @container map-column (max-width: 520px) {
   .map-top-row .status-tag { display: none; }
@@ -324,9 +323,8 @@
 @media (max-width: 600px) and (min-height: 560px) {
   /* T-5512: dissolve desktop stack so bars dock at bottom while notices stay stacked at top centre */
   .map-top-center { display: contents; }
-  .map-top-notices { position: absolute; left: 0; right: 0; top: calc(148px * var(--ui, 1)); z-index: 8;
-    display: flex; flex-direction: column; align-items: center; gap: calc(6px * var(--ui, 1)); pointer-events: none; }
-  @container map-column (max-width: 520px) { .map-top-notices { top: calc(178px * var(--ui, 1)); } }
+  .map-top-notices { position: absolute; left: 0; right: 0; top: inherit; padding-inline: inherit; z-index: 8;
+    display: flex; flex-direction: column; align-items: center; gap: inherit; }
   /* T-2284: 10 px in from the map's edges, clear of the mode aura */
   .blueprint-bar, .tool-bar { position: absolute; top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; z-index: 7; width: auto; max-width: none;
     flex-wrap: nowrap; justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 4px 6px; }
@@ -345,9 +343,11 @@
   .tool-bar .build-toggles { order: 3; }
   .tool-bar .tb-speed-btn { order: 4; }
   .station-bar { gap: 8px; padding-left: 10px; }
-  .tool-bar-pop { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 8; white-space: nowrap; }
+  .tool-bar-pop { --button-height: calc(36px / var(--ui, 1)); display: block; position: absolute; left: 50%;
+    bottom: calc(var(--button-height) + 26px); transform: translateX(-50%); z-index: 8; white-space: nowrap; }
   .tool-chip { position: absolute; left: 50%; top: calc(10px * var(--ui, 1)); transform: translateX(-50%); }
-  .tool-bar-pop .btn { height: calc(36px / var(--ui, 1)); }
+  .tool-bar-pop .btn { height: var(--button-height); }
+  .tb-pop-speeds .stepper :is(.btn, .v) { height: calc(.7 * var(--button-height)); min-height: 0; }
   .tool-bar-pop.tb-pop-speeds { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--rule); }
   .tool-bar-pop .btn.lv { min-width: calc(40px / var(--ui, 1)); }
   /* the tool notes (the mode's descriptor first) right above a bar */

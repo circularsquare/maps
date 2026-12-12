@@ -142,10 +142,12 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
   display: flex; flex-direction: column; align-items: center; gap: calc(6px * var(--ui, 1)); pointer-events: none; }
 .map-top-center > *, .map-top-notices > * { pointer-events: auto; }
 .map-top-notices { display: contents; pointer-events: none; }
-@container map-column (max-width: 1350px) { .map-top-center { top: calc(46px * var(--ui, 1)); } }
-@container map-column (max-width: 1000px) { .map-top-center { top: calc(80px * var(--ui, 1)); } }
-@container map-column (max-width: 680px) { .map-top-center { top: calc(148px * var(--ui, 1)); } }
-@container map-column (max-width: 520px) { .map-top-center { top: calc(178px * var(--ui, 1)); } }
+/* The track display row reaches farther across the map than the station row. */
+@container map-column (max-width: 1350px) { .map-top-center { top: calc(80px * var(--ui, 1)); } }
+/* Share the fourth row with search, leaving the icon clear on either side in LTR and RTL. */
+@container map-column (max-width: 820px) {
+  .map-top-center { top: calc(114px * var(--ui, 1)); padding-inline: calc(44px * var(--ui, 1)); }
+}
 /* T-2657: demand stopped for good, stacked under any top-centre bar; the error is the small line under it */
 .demand-stopped-note { position: relative; z-index: 8; zoom: var(--ui, 1); width: max-content; max-width: calc(100% - 20px);
   padding: 8px 10px; background: var(--bg); border: 1px solid var(--bad); color: var(--text); font-size: 13px; }
@@ -450,7 +452,7 @@ button.save-add:hover { color: var(--text); }
 .blueprint-bar, .tool-bar { position: relative; z-index: 7; display: flex; align-items: center; gap: 6px 8px;
   padding: 6px 8px 6px 12px; background: var(--bg); border: 1px solid var(--rule); white-space: nowrap;
   /* T-841: 260 px kept clear each side (the tool panel, the debug panel); a narrower map wraps the bar's groups onto more rows */
-  flex-wrap: wrap; justify-content: center; width: max-content; max-width: max(300px, calc(100% - 600px)); }
+  flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(100%, max(300px, 100% - 600px)); }
 .blueprint-bar .count { min-width: 58px; }
 /* T-3956: the track picture, one stroke per track, a click on one picks it */
 .blueprint-bar .track-picture { display: inline-flex; align-items: center; }
