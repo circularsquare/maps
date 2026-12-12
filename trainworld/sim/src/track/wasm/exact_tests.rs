@@ -583,6 +583,9 @@ fn t4897_asymmetric_exact_line_packs_as_two_one_way_lines_for_demand() {
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &[a, n1, n2, b], 10, 8, 6, 30.0, 180.0, 6, 0xff0000, "Asym".into()), 0, "{}", t.issues());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    if t.blueprint_cost() > 0.0 {
+        assert_eq!(t.construct_all(), 0, "{}", t.issues());
+    }
 
     // While symmetric: packs as ONE line, identical to simple
     let sym = pack_track_for_demand(&t.w.net, &t.w.svc);
@@ -591,6 +594,9 @@ fn t4897_asymmetric_exact_line_packs_as_two_one_way_lines_for_demand() {
 
     // Switch to asymmetric: out [A, N1, N2, B] (4 stops), back [B, S1, A] (3 stops)
     assert_eq!(set_exact_back_stops(&mut t, l, &[b, s1, a]), 0, "{}", t.issues());
+    if t.blueprint_cost() > 0.0 {
+        assert_eq!(t.construct_all(), 0, "{}", t.issues());
+    }
     assert!(t.line_exact_asymmetric(l));
 
     let packed = pack_track_for_demand(&t.w.net, &t.w.svc);
