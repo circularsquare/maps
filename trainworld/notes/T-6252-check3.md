@@ -1,0 +1,24 @@
+VERDICT: simplest
+- Exactness forbids cutting settled states without changing mended lines; the remaining exact work is per-state bookkeeping in [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L691-L872) (`best_at` hashes, per-state `out`/`steps` Vecs, `stop_nodes` scans, buffer regrowth).
+- **Weighing `sim/src/fxhash.rs`:** worth it. [Cargo.toml](file:///C:/Users/anita/projects/maps/trainworld/sim/Cargo.toml#L20-L27) has no hash crate, two hand-written copies of the Fx step already exist ([touched.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/touched.rs#L16) and [kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L403)), and none of the three `Pass` maps (`room`, `successors`, `best_at`) is ever iterated ([propose.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/propose.rs#L90), [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L698-L716), [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L764-L765)). A ~25-line shared module avoids a third copy, speeds up edit-time `route_cycle` calls as well as the mend/reload, and is gated by Step 1's probe (P2) before being written.
+
+2. edit time ok
+- Removes 2 `best_at` lookups (`get`+`insert` -> `entry`, pop's `best_at[&st]` -> `labels[i].dead`), 2 per-state Vec allocations (`next`'s `out` and `search`'s `steps`), and up to 2 `stop_nodes` linear scans per settled state ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L627), [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L714), [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L734), [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L767), [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L833)).
+- `Pass` is dropped at the end of `search_one` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1072-L1083)), so kept buffers add no retained memory and peak no higher than one search today.
+
+3. derived state: none
+- The new `Successors` fields (`n` and `is_stop`) live only inside `Pass` under its immutable `&'a Network` borrow ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L469-L504)), and `Label.dead` is per-search only (cleared with `labels` before each search).
+
+4. visible: as asked
+- Same routes, crossovers, mended/broken lines, and 159 Korea digests; faster old-save conversion and edit-time route searches.
+
+4b. limits: ok
+- Probe stop rules (P1, P2) compare two measured shares within the same run; (a) and (c) compare digests and mend time against master in the same session. No fixed speed/memory threshold, and no penalty, rule, or test limit is removed.
+
+5. gaps: three minor items to fix before/during build
+- **Missed FxHash copy:** [kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L403) has an identical hand-written Fx step `(h.rotate_left(5) ^ x).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95)`. Fold it into `fxhash.rs` (adding `kept.rs#units_key` to `--files`) or name it in the report per `CLAUDE.md` "One copy per rule".
+- **Readers table:** `Pass::search` omits its test callers at [cycle_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle_tests.rs#L204), [cycle_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle_tests.rs#L211), [cycle_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle_tests.rs#L214), [cycle_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle_tests.rs#L233), [cycle_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle_tests.rs#L237) (signature unchanged, so none break). All other readers in the plan's table match the code.
+- **Buffer restore on early `?`:** `Pass::search` has early `?` returns at [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L848) (`best?`, hit at the end of every `with_cands` loop and failed clash retries) and [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L856-L859). Restore the taken buffers unconditionally (e.g. via a `Scratch` struct restored in a thin outer `search` wrapper around `search_in`) so failed searches do not drop capacity.
+- **Done command, fixture, edit pricing:** all verified ([agent_cargo.py](file:///C:/Users/anita/projects/maps/trainworld/tools/agent_cargo.py#L13), [load_timing_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/load_timing_tests.rs#L21-L77)); no post-edit step or pricing path is added.
+
+CHECK: PASS WITH FIXES
