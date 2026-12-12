@@ -76,7 +76,7 @@ fn t5424_drawn_xo_honoured_on_tram() {
     let slow = slow_at(&a.w.net, es).expect("a stub turn at E");
     assert!((slow - 14.7).abs() < 0.5, "tram 800 m slow_s {slow}");
     let back = [es, w];
-    let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: true, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
+    let c = CycleRuns { legacy: &[], runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: true, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
     let cy = a.w.net.propose_cycle(&c, &mut Default::default()).expect("a cycle");
     assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy.cycle, &cy.laid), "{cy:?}");
 }

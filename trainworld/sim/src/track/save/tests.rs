@@ -18,7 +18,7 @@ fn sample() -> Vec<u8> {
     net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     let l = net.alloc_line();
     let path = vec![net.entry_for(e, 0)];
-    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None })).unwrap();
+    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None })).unwrap();
     encode(&net)
 }
 
@@ -216,7 +216,7 @@ fn stored_picks_read_back_and_a_later_code_is_unread() {
     let mut net = varied(FrameKind::Merc, true);
     let l = net.alloc_line();
     let path = vec![net.entry_for(0, 0), net.entry_for(1, 0)];
-    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None };
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None };
     net.set_line(l, Some(d)).unwrap();
     let none = encode(&net);
     net.load_table.lines.resize(l as usize + 1, Default::default());
@@ -895,6 +895,15 @@ fn ltw2_malformed_entries_are_counted_unread_and_truncated_refused() {
     assert!(decode_read(&valid[..valid.len() - 1]).is_err(), "truncated LTW2 refused");
 }
 
+// Even a save upgraded before the first load records the placer revision.
+fn with_empty_llt1(bytes: Vec<u8>) -> Vec<u8> {
+    let mut w = W(bytes);
+    w.0.extend_from_slice(b"LLT1");
+    w.u(PLACER_VERSION);
+    w.u(0);
+    w.0
+}
+
 /// T-5170: stored station spreads (`LSS1`) round-trip bit-exactly, distinguish known-empty spreads (count 0) from
 /// older saves without `LSS1` (which auto-compute once on load in `TrackWorld::new`), and reject malformed pushes.
 #[test]
@@ -927,7 +936,7 @@ fn t5170_stored_spreads_lss1_round_trip_legacy_load_and_rejects_bad() {
     let (old_net, unread) = decode_read_at(&legacy, LEVEL - 1).unwrap();
     assert_eq!(unread, 0);
     assert!(!old_net.spreads_known);
-    assert_eq!(encode(&old_net), legacy, "legacy decode without TrackWorld does not invent LSS1");
+    assert_eq!(encode(&old_net), with_empty_llt1(legacy.clone()), "legacy decode without TrackWorld does not invent LSS1");
     let w_old = TrackWorld::new(old_net);
     assert!(w_old.net.spreads_known);
     let om = (0..w_old.net.node_count() as u32).find(|&n| w_old.net.node_ok(n) && w_old.net.anchor_of(n).is_some()).unwrap();
@@ -1102,6 +1111,7 @@ fn t4910_legacy_lpf1_decodes_and_upgrades_to_lpf2() {
 
     // (the blocks after LPF2, cut off above: the turnback crossovers' stored ends, T-5474, and the runs)
     let upgraded = new_bytes.windows(4).rposition(|w| w == b"LTE2").map_or_else(|| strip_lrs1(&new_bytes), |p| new_bytes[..p].to_vec());
+    let upgraded = with_empty_llt1(upgraded);
     for lv in [67, LEVEL] {
         let (back, unread) = decode_read_at(&old_bytes, lv).unwrap();
         assert_eq!(unread, 0, "legacy LPF1 unread at level {lv}");
@@ -2161,7 +2171,7 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
     let mut a = s2.a;
     let id = a.w.net.alloc_line();
     let stops = vec![s2.first, s2.mid, s2.k, s2.mid, s2.first];
-    let runs = CycleRuns {
+    let runs = CycleRuns { legacy: &[],
         runs: [&stops, &[]],
         vias: [&[], &[]],
         one_way: true,
@@ -2176,7 +2186,7 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
     let lap = cy.runs[0].clone();
     assert!(!a.w.net.turns_back(*lap.last().unwrap(), lap[0]), "tail-turning lap closes carrying straight on");
     let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(&lap)));
-    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([4, 2, 1]), auto: None, name: "B".into(), colour: 0, stops, path: lap, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], xo_drops: vec![], back: None };
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([4, 2, 1]), auto: None, name: "B".into(), colour: 0, stops, path: lap, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None };
     a.w.net.set_line(id, Some(d)).unwrap();
     a.w.reload();
     assert_eq!(a.w.net.line_loop(id), LoopKind::Balloon);

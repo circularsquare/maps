@@ -163,6 +163,9 @@ impl TrackApi {
                 self.mend = Default::default();
                 // T-3961: a save from before stations were anchors has its station nodes joined into anchors
                 self.w = TrackWorld::loaded(net, level <= save::OLD_NODE_STATIONS);
+                if self.w.net.saved_placer.is_some_and(|v| v < save::PLACER_VERSION) {
+                    self.mend.retries = self.rail_lines().filter(|&l| !self.w.net.line_legacy_ends(l).is_empty()).collect();
+                }
                 self.impact.clear();
                 self.touched.everything();
                 self.kept.everything();
@@ -196,8 +199,13 @@ impl TrackApi {
                     link_broken.dedup();
                 }
                 // (before `reroute_against_ways`, so mid-run reversals at headshunts and switchbacks keep their crossovers)
-                if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() {
-                    self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken);
+                let mut beta = vec![];
+                if level > save::OLD_CYCLES && self.w.net.saved_placer.is_none() {
+                    beta.extend(self.rail_lines().filter(|&l| self.w.net.line_broken[l as usize]
+                        && matches!(self.w.net.check_line(l), Err(Issue::NoWayBack { .. }))));
+                }
+                if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() || !beta.is_empty() {
+                    self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken, &beta);
                 }
                 crate::progress::step("line repairs");
                 let was = self.lines_before_repairs();
@@ -213,7 +221,7 @@ impl TrackApi {
                     // saved (rule 2; a two-way line saved without a return gets the load fill).
                     let mut joined = false;
                     for &l in &changed {
-                        joined |= self.write_cycle_runs(l, false, None);
+                        joined |= self.write_cycle_runs(l, false, None, None);
                     }
                     if joined {
                         self.w.resettle();

@@ -3,7 +3,7 @@
 use super::super::frame::FrameKind;
 use super::super::net::{PlatformAt, PlatformPlace, Where};
 use super::super::params::quant;
-use super::{decode, encode};
+use super::{decode, encode::converted};
 
 /// Re-express a save's network in another frame (T-125). Converts in place so every non-geometric
 /// block (schedules, phases, splits, paces, offsets, moves, ranks, rows/hours, daily schedules,
@@ -22,7 +22,7 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         super::super::legacy::find_bundles(&mut net);
     }
     if net.frame_kind == to {
-        return Ok(encode(&net));
+        return Ok(converted(&net));
     }
     // The target frame at the save's home origin (a Mercator frame keeps it but does not use it).
     let (from, into) = (net.frame(), super::super::frame::Frame::new(to, net.origin_lon, net.origin_lat));
@@ -166,5 +166,5 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         }
     }
 
-    Ok(encode(&net))
+    Ok(converted(&net))
 }

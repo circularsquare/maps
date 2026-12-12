@@ -107,7 +107,7 @@ fn valid_lines_break_nothing() {
         let (t, l, _) = scene_line(tracks, exact);
         assert!(t.w.net.invariant_line(l));
         let back = t.w.net.back_path(l).expect("a way back");
-        assert!(t.w.net.runs_gap(false, [t.w.net.line_path(l), &back]).is_none(), "{tracks} tracks, exact {exact}");
+        assert!(t.w.net.runs_gap(false, [t.w.net.line_path(l), &back], &[]).is_none(), "{tracks} tracks, exact {exact}");
         assert_eq!(t.w.net.line_breaks(l), vec![], "{tracks} tracks, exact {exact}");
         assert!(t.invariant_lines().contains(&l));
         assert_eq!(t.check_invariants_lines(&[l]), "", "{tracks} tracks, exact {exact}");
@@ -259,7 +259,7 @@ fn i1_quiet_on_crossover_turnbacks() {
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", t.issue_text());
     assert_ne!(t.w.net.leave_side(t.w.net.back_path(l).unwrap()[0]), t.w.net.arrive_side(*t.w.net.line_path(l).last().unwrap()), "turns on the crossover past S2, not in place");
     let back = t.w.net.back_path(l).expect("a way back");
-    assert!(t.w.net.runs_gap(false, [t.w.net.line_path(l), &back]).is_none());
+    assert!(t.w.net.runs_gap(false, [t.w.net.line_path(l), &back], &[]).is_none());
     assert_eq!(t.w.net.cycle_gap(&[t.w.net.line_path(l), &back]), None);
     assert_eq!(t.w.net.line_breaks(l), vec![]);
 }
@@ -282,7 +282,7 @@ fn i1_rejects_parallel_track_jump_and_teleport() {
     assert_eq!(net.path_nodes(a).1, net.path_nodes(b).0);
     assert!(net.steps_on(a, b), "same-track continuation across anchor cut is valid");
     assert_eq!(net.cycle_gap(&[path, &back]), None);
-    assert!(net.runs_gap(false, [path, &back]).is_none());
+    assert!(net.runs_gap(false, [path, &back], &[]).is_none());
 
     // Find another track key on the same piece running the same direction
     let e = path_edge(a);

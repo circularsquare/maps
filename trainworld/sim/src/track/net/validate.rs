@@ -424,7 +424,7 @@ impl Network {
         // The one-track issue says more. Load also checks an open line's outward run alone.
         if !self.cycle_lenient && (closed || !once) {
             let return_path = back.as_ref().map_or(&[][..], |b| b.1.as_slice());
-            if let Some((run, _)) = self.line_gap(runs, path, return_path) {
+            if let Some((run, _)) = self.line_gap(runs, path, return_path, self.line_legacy_ends(l)) {
                 return Err(if closed && run == 1 { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
             }
         }

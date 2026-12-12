@@ -28,7 +28,7 @@ pub(in crate::track::wasm) struct Laid {
 }
 
 impl Laid {
-    pub(super) fn mark(&self) -> [usize; 8] {
+    pub(in crate::track::wasm) fn mark(&self) -> [usize; 8] {
         [self.ops.len(), self.sketched.len(), self.nodes.len(), self.edges.len(), self.placed.len(), self.singles.len(), self.previews.len(), self.specs.len()]
     }
 }
@@ -152,7 +152,7 @@ impl TrackApi {
     }
 
     /// Unsketch and release everything `laid` gained since `mark`.
-    fn unlay_to(&mut self, laid: &mut Laid, mark: [usize; 8]) {
+    pub(in crate::track::wasm) fn unlay_to(&mut self, laid: &mut Laid, mark: [usize; 8]) {
         for inv in laid.sketched.drain(mark[1]..).rev().collect::<Vec<_>>() {
             self.w.unsketch(inv);
         }
@@ -390,9 +390,11 @@ impl TrackApi {
     /// Write line `l`'s cheapest existing cycle onto the sketched world (and into `out` when recording a plan),
     /// skipping lines with no path or whose runs already join unless `force` (a line sent with no path takes the cycle
     /// found once its crossovers are laid). Returns whether `l` was rewritten.
-    pub(in crate::track::wasm) fn write_cycle_runs(&mut self, l: u32, force: bool, mut out: Option<(&mut Laid, &mut Known)>) -> bool {
+    pub(in crate::track::wasm) fn write_cycle_runs(&mut self, l: u32, force: bool, ends: Option<&[u32]>, mut out: Option<(&mut Laid, &mut Known)>) -> bool {
         let Some(mut d) = self.w.net.line_data(l) else { return false };
-        if !force && (d.path.is_empty() || self.runs_join(l)) {
+        if let Some(ends) = ends {
+            d.legacy_ends = ends.to_vec();
+        } else if !force && (d.path.is_empty() || self.runs_join(l)) {
             return false;
         }
         let first = out.as_mut().and_then(|(laid, known)| {
@@ -439,7 +441,7 @@ impl TrackApi {
     }
 
     fn terminal_scissors(&mut self, l: u32, built: bool, out: &mut Laid, known: &mut Known) {
-        let existing = CycleInput::line(&self.w.net, l).and_then(|inp| self.existing_cycle(&inp, out, known));
+        let existing = CycleInput::line(&self.w.net, l).and_then(|inp| self.existing_cycle(&inp.with_legacy(&[]), out, known));
         if !existing.as_ref().is_some_and(|cy| self.cycle_has_terminal_scissors(cy)) {
             self.ensure_terminal_scissors(l, built, out);
         }
@@ -449,24 +451,71 @@ impl TrackApi {
     /// no path), then line `l`'s cycle crossovers (mid-run ones as `mid` allows, the rest left to `check_detour_offer`),
     /// then write its runs as one cycle (forced when sent with no path or after laying crossovers, else where they do
     /// not already join). Err as `lay_input`, only where `refuse`.
-    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
+    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, trials: Option<&[Vec<u32>]>, out: &mut Laid) -> Result<(), (u32, u32)> {
+        if let Some(sets) = trials {
+            self.try_turns(l, sets, Some((built, mid)), out);
+            return Ok(());
+        }
+        let result = self.lay_once(l, built, mid, None, out);
+        if refuse { result } else { Ok(()) }
+    }
+
+    pub(in crate::track::wasm) fn legacy_trials(&self, l: u32) -> Option<Vec<Vec<u32>>> {
+        let net = &self.w.net;
+        let [a, b] = crate::track::runs::open_ends(net.line_runs(l))?;
+        let stored = net.line_legacy_ends(l);
+        Some(if stored.is_empty() {
+            vec![vec![], vec![b], vec![a], vec![b, a]]
+        } else {
+            stored.iter().map(|s| stored.iter().copied().filter(|x| x != s).collect()).collect()
+        })
+    }
+
+    pub(in crate::track::wasm) fn slow_end(&self, l: u32) -> Option<u32> {
+        let net = &self.w.net;
+        let ends = crate::track::runs::open_ends(net.line_runs(l))?;
+        let back = net.line_back[l as usize].as_ref()?;
+        ends.into_iter().rev().find(|&s| net.slow_turn_at([net.line_path(l), &back.path], s))
+    }
+
+    // The rollback uses the same order on existing track, without laying anything.
+    pub(in crate::track::wasm) fn try_turns(&mut self, l: u32, sets: &[Vec<u32>], lay: Option<(bool, MidRun)>, out: &mut Laid) -> bool {
+        let mark = out.mark();
+        for set in sets {
+            let ends = Some(set.as_slice());
+            if let Some((built, mid)) = lay {
+                let _ = self.lay_once(l, built, mid, ends, out);
+            } else {
+                self.write_cycle_runs(l, true, ends, Some((out, &mut None)));
+            }
+            // A line that runs without legacy permission keeps its real turns even if R73 slows it.
+            if self.w.net.line_legacy_ends(l) == set && self.runs_join(l) && (set.is_empty() || self.slow_end(l).is_none()) {
+                return true;
+            }
+            self.unlay_to(out, mark);
+        }
+        false
+    }
+
+    fn lay_once(&mut self, l: u32, built: bool, mid: MidRun, ends: Option<&[u32]>, out: &mut Laid) -> Result<(), (u32, u32)> {
         let mut known = None;
         let had_path = !self.w.net.line_path(l).is_empty();
         if had_path {
             self.terminal_scissors(l, built, out, &mut known);
         }
         let Some(inp) = CycleInput::line(&self.w.net, l) else { return Ok(()) };
+        let inp = if let Some(ends) = ends { inp.with_legacy(ends) } else { inp };
         let before = out.singles.len();
         let res = self.lay_input(&inp, built, mid, out, &mut known);
-        self.write_cycle_runs(l, !had_path || out.singles.len() > before, Some((out, &mut known)));
+        self.write_cycle_runs(l, !had_path || out.singles.len() > before, ends, Some((out, &mut known)));
         if !had_path && !self.w.net.line_path(l).is_empty() {
             let before_sc = out.singles.len();
             self.terminal_scissors(l, built, out, &mut known);
             if out.singles.len() > before_sc {
-                self.write_cycle_runs(l, true, Some((out, &mut known)));
+                self.write_cycle_runs(l, true, ends, Some((out, &mut known)));
             }
         }
-        if refuse { res } else { Ok(()) }
+        res
     }
 
     /// Whether the stored runs close under I1.
@@ -476,7 +525,7 @@ impl TrackApi {
         if path.is_empty() {
             return false;
         }
-        net.line_gap(net.line_runs(l), path, &net.back_path(l).unwrap_or_default()).is_none()
+        net.line_gap(net.line_runs(l), path, &net.back_path(l).unwrap_or_default(), net.line_legacy_ends(l)).is_none()
     }
 
     /// Whether live line `l` closes a cycle on existing track now.

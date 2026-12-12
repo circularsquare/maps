@@ -14,7 +14,7 @@
 use std::cell::{Cell, RefCell};
 use std::hash::{Hash, Hasher};
 
-use super::net::{path_edge, Issue, Network, PathEntry};
+use super::net::{path_dir, path_edge, Issue, Network, PathEntry};
 use super::runs::{exact_closed, run_ins, RunStop, Runs, EXACT_ONLY};
 use super::world::Op;
 
@@ -126,28 +126,42 @@ impl Network {
     /// I1's rule, and `wasm/turns.rs`'s for a line's runs joining: the first step of `runs` joined end to end and
     /// closing onto the first entry that no train takes (`steps_on_at`), as its index into the joined entries.
     pub fn cycle_gap(&self, runs: &[&[PathEntry]]) -> Option<usize> {
+        self.gap_with_ends(runs, &[])
+    }
+
+    pub(crate) fn legacy_turn(&self, a: PathEntry, b: PathEntry, ends: &[u32]) -> bool {
+        let n = self.path_nodes(a).1;
+        path_edge(a) == path_edge(b) && path_dir(a) != path_dir(b) && self.path_nodes(b).0 == n
+            && (ends.contains(&n) || ends.iter().any(|&s| self.complex_of(s).contains(&n)))
+    }
+
+    fn gap_with_ends(&self, runs: &[&[PathEntry]], ends: &[u32]) -> Option<usize> {
         let all: Vec<PathEntry> = runs.iter().flat_map(|r| r.iter().copied()).collect();
         let n = all.len();
-        (0..n).find(|&i| if i + 1 < n { !self.steps_on_at(&all, i + 1) } else { !self.steps_on(all[i], all[0]) })
+        (0..n).find(|&i| {
+            let wrap = i + 1 == n;
+            let joined = if wrap { self.steps_on(all[i], all[0]) } else { self.steps_on_at(&all, i + 1) };
+            !joined && (ends.is_empty() || !(wrap || i + 1 == runs[0].len()) || !self.legacy_turn(all[i], all[(i + 1) % n], ends))
+        })
     }
 
     /// Requires a nonempty outward path. A missing return strands an open line even if that path closes on itself.
-    pub fn line_gap(&self, runs: &Runs, path: &[PathEntry], back: &[PathEntry]) -> Option<(usize, usize)> {
+    pub fn line_gap(&self, runs: &Runs, path: &[PathEntry], back: &[PathEntry], ends: &[u32]) -> Option<(usize, usize)> {
         let closed = exact_closed(&runs[0]);
         if !closed && back.is_empty() {
             return Some((0, path.len() - 1));
         }
-        self.runs_gap(closed, [path, back])
+        self.runs_gap(closed, [path, back], ends)
     }
 
     /// Shared by line_gap and cycle settling. Each lap closes onto itself for a loop (is_loop), else run 0 then
     /// run 1 make one cycle. Returns `(run, step)` of the first step no train takes (`steps_on`), or None.
-    pub fn runs_gap(&self, is_loop: bool, paths: [&[PathEntry]; 2]) -> Option<(usize, usize)> {
+    pub fn runs_gap(&self, is_loop: bool, paths: [&[PathEntry]; 2], ends: &[u32]) -> Option<(usize, usize)> {
         if is_loop {
             (0..2).find_map(|r| self.cycle_gap(&[paths[r]]).map(|k| (r, k)))
         } else {
             let n0 = paths[0].len();
-            self.cycle_gap(&paths).map(|i| if i < n0 { (0, i) } else { (1, i - n0) })
+            self.gap_with_ends(&paths, ends).map(|i| if i < n0 { (0, i) } else { (1, i - n0) })
         }
     }
 
@@ -197,7 +211,7 @@ impl Network {
             return out;
         }
         let runs = self.line_runs(l);
-        let gap = self.line_gap(runs, paths[0], paths[1]);
+        let gap = self.line_gap(runs, paths[0], paths[1], self.line_legacy_ends(l));
         if let Some((r, k)) = gap {
             let a = paths[r][k];
             let wrap = k + 1 == paths[r].len();

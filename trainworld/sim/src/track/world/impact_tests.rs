@@ -158,7 +158,7 @@ fn line4_fixture() -> (TrackApi, u32, u32, u32) {
     // Store the real closed cycle through the far loop (out on X, around the loop at x=5500, back on Y)
     let mut d = a.w.net.line_data(l4).unwrap();
     let cr_runs = [vec![sw, se], vec![se, sw]];
-    let cr = crate::track::net::CycleRuns {
+    let cr = crate::track::net::CycleRuns { legacy: &[],
         runs: [&cr_runs[0], &cr_runs[1]],
         vias: [&[], &[]],
         one_way: false,
@@ -1019,7 +1019,7 @@ fn removing_a_stop_station_keeps_the_writers_return_uncut() {
     assert_eq!(a.remove_station(mid), 0, "{}", a.issue_text());
     assert_eq!(a.w.net.line_stops(l), &[west, east]);
     let back = a.w.net.line_back[l as usize].as_ref().expect("line_back stored");
-    assert!(a.w.net.runs_gap(false, [a.w.net.line_path(l), &back.path]).is_none(), "runs join");
+    assert!(a.w.net.runs_gap(false, [a.w.net.line_path(l), &back.path], &[]).is_none(), "runs join");
 }
 
 /// T-5671: an open two-way rail line saved with no stored return whose partner lookup fails gets the writer's
@@ -1061,7 +1061,7 @@ fn t5671_open_line_without_partner_return_loaded_with_none_gets_writers_return()
     assert_eq!(b.w.net.line_path(l), saved_path.as_slice(), "first load keeps saved run 0");
     assert_eq!(b.w.net.line_stops(l), saved_stops.as_slice(), "first load keeps saved stops");
     let back = b.w.net.line_back[l as usize].clone().expect("writer stored return");
-    assert!(b.w.net.runs_gap(false, [b.w.net.line_path(l), &back.path]).is_none(), "runs join");
+    assert!(b.w.net.runs_gap(false, [b.w.net.line_path(l), &back.path], &[]).is_none(), "runs join");
     let bytes2 = b.save();
     let mut c = api();
     assert!(c.load(&bytes2), "second load");

@@ -11,6 +11,22 @@ pub fn stops_closed(s: &[u32]) -> bool {
     s.len() >= 3 && s[0] == s[s.len() - 1]
 }
 
+pub fn open_ends(runs: &Runs) -> Option<[u32; 2]> {
+    let out = &runs[0];
+    (out.len() >= 2 && !exact_closed(out)).then(|| [out[0].serves, out[out.len() - 1].serves])
+}
+
+pub fn legacy_kept(runs: &Runs, mut ends: Vec<u32>) -> Vec<u32> {
+    if let Some(open) = open_ends(runs) {
+        ends.retain(|s| open.contains(s));
+        ends.dedup();
+        ends.truncate(2);
+        ends
+    } else {
+        vec![]
+    }
+}
+
 /// Arrival side for a single-platform / non-sided station (`line_platforms`, `platform_stop`, `RunStop::side`).
 pub const EXACT_ONLY: u8 = 2;
 

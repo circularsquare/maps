@@ -366,6 +366,7 @@ impl TrackApi {
             d.outer.clear();
             // T-5834: dropped crossover spots are the source game's
             d.xo_drops.clear();
+            d.legacy_ends = d.legacy_ends.iter().filter_map(|s| ids.node.get(s).copied()).collect();
             // its kept return run (a balloon loop's, an exact line's own way back), where the copy holds all of it
             d.back = src.line_back.get(l as usize).and_then(|b| b.as_ref()).and_then(|b| {
                 let stops: Option<Vec<u32>> = b.stops.iter().map(|n| want.stations.contains(n).then(|| ids.node[n])).collect();

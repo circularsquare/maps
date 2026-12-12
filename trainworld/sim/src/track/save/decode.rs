@@ -136,7 +136,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         } else {
             None
         };
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], legacy_ends: vec![], xo_drops: vec![], back })).map_err(|e| format!("{e:?}"))?;
         // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load.
         net.line_runs[id as usize] = [vec![], vec![]];
     }
@@ -808,12 +808,16 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
+    let whole_rail = |net: &Network, i: usize, parents: &[Option<(u32, u8)>]| {
+        i < n_lines && net.line_ok(i as u32) && !net.is_bus(i as u32) && !net.is_ferry(i as u32)
+            && parents.get(i).copied().flatten().is_none()
+    };
     if r.0.get(r.1..r.1 + 4) == Some(b"LXS1") {
         r.1 += 4;
         for _ in 0..r.u()? {
             let i = r.ux()?;
             // a rail line that is there and no share; any other index is data this build cannot place
-            if i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && ltw_parent.get(i).copied().flatten().is_none() {
+            if whole_rail(&net, i, &ltw_parent) {
                 net.line_exact[i] = true;
             } else {
                 unknown += 1;
@@ -827,7 +831,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             for _ in 0..r.u()? {
                 let (e, slot, dm, k) = (r.ux()?, r.ux()?, r.u()?, r.ux()?);
                 // a rail line that is there and no share, a live piece's track and two stops side by side
-                let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && ltw_parent.get(i).copied().flatten().is_none();
+                let rail = whole_rail(&net, i, &ltw_parent);
                 let hop = rail.then(|| k.checked_add(2).and_then(|end| net.line_stops(i as u32).get(k..end)).map(|w| (w[0], w[1]))).flatten();
                 let e = u32::try_from(e).ok().filter(|&e| net.edge_ok(e));
                 let key = e.and_then(|e| net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
@@ -1005,7 +1009,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         r.1 += 4;
         for _ in 0..r.u()? {
             let i = r.ux()?;
-            let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && ltw_parent.get(i).copied().flatten().is_none();
+            let rail = whole_rail(&net, i, &ltw_parent);
             let back_stops: Vec<u32> = if rail {
                 net.line_back[i]
                     .as_ref()
@@ -1146,11 +1150,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         r.1 += 4;
         for _ in 0..r.u()? {
             let i = r.ux()?;
-            let rail = i < n_lines
-                && net.line_ok(i as u32)
-                && net.line_bus[i].is_none()
-                && net.line_ferry[i].is_none()
-                && ltw_parent.get(i).copied().flatten().is_none();
+            let rail = whole_rail(&net, i, &ltw_parent);
             let mut runs: crate::track::net::Runs = [vec![], vec![]];
             for run in &mut runs {
                 for _ in 0..r.u()? {
@@ -1229,11 +1229,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         r.1 += 4;
         for _ in 0..r.u()? {
             let i = r.ux()?;
-            let rail = i < n_lines
-                && net.line_ok(i as u32)
-                && net.line_bus[i].is_none()
-                && net.line_ferry[i].is_none()
-                && ltw_parent.get(i).copied().flatten().is_none();
+            let rail = whole_rail(&net, i, &ltw_parent);
             let mut runs: crate::track::net::Runs = [vec![], vec![]];
             for run in &mut runs {
                 for _ in 0..r.u()? {
@@ -1304,11 +1300,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         r.1 += 4;
         for _ in 0..r.u()? {
             let i = r.ux()?;
-            let rail = i < n_lines
-                && net.line_ok(i as u32)
-                && net.line_bus[i].is_none()
-                && net.line_ferry[i].is_none()
-                && ltw_parent.get(i).copied().flatten().is_none();
+            let rail = whole_rail(&net, i, &ltw_parent);
             let count = r.ux()?;
             let mut pts = Vec::with_capacity(count.min(64));
             let (mut px, mut py) = (0.0, 0.0);
@@ -1329,6 +1321,27 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         if net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l) {
             let kind = net.line_kind[i];
             crate::track::runs::share_ends(&mut net.line_runs[i], kind);
+        }
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LLT1") {
+        r.1 += 4;
+        net.saved_placer = Some(r.u()?);
+        for _ in 0..r.u()? {
+            let i = r.ux()?;
+            let mut ends = Vec::new();
+            for _ in 0..r.u()? {
+                let s = r.u()?;
+                if s < net.node_count() as u64 && net.node_ok(s as u32) {
+                    ends.push(s as u32);
+                } else {
+                    unknown += 1;
+                }
+            }
+            if whole_rail(&net, i, &ltw_parent) {
+                net.line_legacy_ends[i] = crate::track::runs::legacy_kept(&net.line_runs[i], ends);
+            } else {
+                unknown += 1;
+            }
         }
     }
     if !ltw_counts.is_empty() || !ltw_parent.is_empty() {

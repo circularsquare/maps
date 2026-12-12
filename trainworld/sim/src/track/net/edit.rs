@@ -421,6 +421,7 @@ impl Network {
                 self.line_hand[i] = d.hand && d.bus.is_none() && d.ferry.is_none();
                 self.line_exact[i] = is_exact;
                 self.line_runs[i] = if is_rail { d.runs } else { [vec![], vec![]] };
+                self.line_legacy_ends[i] = crate::track::runs::legacy_kept(&self.line_runs[i], d.legacy_ends);
                 self.line_vias[i] = if !is_rail { vec![] } else { d.vias };
                 self.line_xo_drops[i] = if !is_rail { vec![] } else { d.xo_drops };
                 self.line_only[i] = if d.ferry.is_some() {
@@ -471,6 +472,7 @@ impl Network {
                 self.line_runs[i] = [vec![], vec![]];
                 self.line_vias[i].clear();
                 self.line_xo_drops[i].clear();
+                self.line_legacy_ends[i].clear();
                 self.line_ones[i].clear();
                 self.line_plats[i].clear();
                 self.line_only[i].clear();

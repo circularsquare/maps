@@ -93,6 +93,15 @@ pub(crate) fn encode_at(net: &Network, level: u32) -> Vec<u8> {
 }
 
 fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> {
+    encode_placer(net, old, level, auto_xos, Some(super::PLACER_VERSION))
+}
+
+// Reprojection before load must not mark a repair or retry as already attempted.
+pub(super) fn converted(net: &Network) -> Vec<u8> {
+    encode_placer(net, false, BODY_LEVEL, &net.auto_turnbacks, net.saved_placer)
+}
+
+fn encode_placer(net: &Network, old: bool, level: u32, auto_xos: &[u32], placer: Option<u64>) -> Vec<u8> {
     let nodes: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n)).collect();
     let edges: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).collect();
     let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
@@ -1305,6 +1314,22 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
                 w.mm(x - px);
                 w.mm(y - py);
                 (px, py) = (x, y);
+            }
+        }
+    }
+    if let Some(version) = placer {
+        w.0.extend_from_slice(b"LLT1");
+        w.u(version);
+        let legacy = lines.iter().enumerate().filter_map(|(i, &l)| {
+            let ends = net.line_legacy_ends(l);
+            (!ends.is_empty()).then_some((i, ends))
+        });
+        w.u(legacy.clone().count() as u64);
+        for (i, ends) in legacy {
+            w.u(i as u64);
+            w.u(ends.len() as u64);
+            for &s in ends {
+                w.u(node_id.get(s as usize).copied().unwrap_or(u32::MAX) as u64);
             }
         }
     }

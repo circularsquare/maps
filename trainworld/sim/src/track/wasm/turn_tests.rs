@@ -147,7 +147,7 @@ fn a_loop_past_the_end_stop_turns_at_the_end_stop() {
     d.loop_kind = LoopKind::Balloon;
     d.back = None;
     let around = net
-        .route_cycle(&CycleRuns {
+        .route_cycle(&CycleRuns { legacy: &[],
             runs: [&turn_stops, &[]],
             vias: [&[], &[]],
             one_way: true,

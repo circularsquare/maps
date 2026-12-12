@@ -4,6 +4,56 @@ use super::*;
 use crate::track::save::{LEVEL, LOOPS_LEVEL, OLD_CYCLES};
 use crate::track::wasm::test_util::{api_rich as api, auto_off, free, node_near, ones_at, plat_of};
 
+#[test]
+#[ignore]
+fn t6299_old_save_end_without_room_runs() {
+    let path = std::env::var("T6179_SAVE").expect("pass the Korea day-1737 save with --save");
+    std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(move || {
+            TrackApi::disable_reuse_check_for_timing();
+            let (level, raw) = save_net(&path).unwrap();
+            let converted = TrackApi::convert_save_frame(&raw, 2);
+            let bytes = if converted.is_empty() { raw } else { converted };
+            let saved = crate::track::save::decode_at(super::super::saves::split_eras(&bytes).0, level).unwrap();
+            let l = 24;
+            let trains = saved.line_trains[l as usize];
+            let tph = saved.line_tph[l as usize];
+            drop(saved);
+            let mut a = load_real_bytes(&path, level, &bytes);
+            assert!(a.load_mended().contains(&l) && !a.line_broken(l));
+            let mut ends = a.line_legacy_ends(l);
+            let mut open = crate::track::runs::open_ends(a.w.net.line_runs(l)).unwrap();
+            ends.sort_unstable();
+            open.sort_unstable();
+            assert_eq!(ends, open, "line {l} legacy ends, slow end {:?}", a.slow_end(l));
+            assert_eq!(a.w.net.line_trains[l as usize], trains);
+            assert_eq!(a.w.net.line_tph[l as usize], tph);
+            assert_eq!(a.slow_end(l), None);
+            assert!(a.w.net.line_breaks(l).is_empty());
+            // A placement pass reports only its last refusal. Isolate each end on the loaded track.
+            let ok: Vec<_> = a.w.net.line_broken.iter().map(|&broken| !broken).collect();
+            for s in open {
+                let mut d = a.w.net.line_data(l).unwrap();
+                d.legacy_ends.retain(|&x| x != s);
+                let inv = a.w.sketch(Op::Line { id: l, data: Some(d) }, false).unwrap();
+                let mut laid = Laid::default();
+                let result = a.lay_line(l, true, MidRun::Never, true, None, &mut laid);
+                let keep = a.keeps_mend(l, &laid, &ok);
+                let no_room = result == Err((s, s));
+                let cause = if no_room { "no crossover fit" } else if !keep { "keeps_mend refused" } else { "crossover accepted" };
+                eprintln!("line {l} end {s}: {cause}, lay_line={result:?}, sketches={}, keeps_mend={keep}", laid.sketched.len());
+                a.unsketch_laid(&mut laid);
+                a.release(&laid.nodes, &laid.edges);
+                a.w.unsketch(inv);
+                assert!(no_room || !keep, "line {l} end {s} can turn without legacy permission");
+            }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
 fn edges(a: &TrackApi) -> usize {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count()
 }
@@ -36,6 +86,99 @@ fn old_save() -> (Vec<u8>, TrackApi) {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.line_broken(0) && !a.line_broken(1), "line 0 has no turn, line 1 runs");
     (a.save(), a)
+}
+
+fn rolled_back_save() -> TrackApi {
+    let (_, mut a) = old_save();
+    let trials = a.legacy_trials(0).unwrap();
+    // After a rejected split the route-only pass has no crossover at either end.
+    assert!(a.try_turns(0, &trials, None, &mut Laid::default()));
+    a.w.reload();
+    a
+}
+
+#[test]
+fn t6299_mend_rollback_keeps_the_turnback() {
+    let a = rolled_back_save();
+    let stops = a.line_stops(0);
+    assert_eq!(a.line_legacy_ends(0), [stops[1], stops[0]]);
+    assert!(!a.line_broken(0) && a.w.net.check_line(0).is_ok());
+    assert!(a.w.net.line_breaks(0).is_empty());
+    assert_eq!(a.slow_end(0), None);
+    assert_eq!(a.w.net.line_trains[0], Some([4, 2, 0]));
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    assert!(!b.retry_legacy_due());
+    assert_eq!(b.line_legacy_ends(0), a.line_legacy_ends(0));
+    assert_eq!(b.w.net.line_path(0), a.w.net.line_path(0));
+    assert!(!b.line_broken(0) && !b.line_broken(1));
+    assert!(b.load_mended().is_empty());
+    assert_ne!(b.retry_legacy(0), 0);
+    assert_eq!(b.line_legacy_ends(0), a.line_legacy_ends(0));
+}
+
+#[test]
+fn t6299_beta_save_stopped_line_tried_once() {
+    let (bytes, _) = old_save();
+    let block = bytes.windows(4).rposition(|w| w == b"LLT1").unwrap();
+    let mut a = api();
+    assert!(a.load(&bytes[..block]));
+    assert_eq!(a.load_mended(), [0]);
+    assert!(!a.line_broken(0));
+    assert_eq!(a.w.net.line_trains[0], Some([4, 2, 0]));
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    assert!(b.load_mended().is_empty());
+    assert!(!b.line_broken(0));
+}
+
+#[test]
+fn t6299_retry_lays_the_crossover_once_room_is_made() {
+    let mut a = older_placer_save();
+    let cash = a.cash();
+    let before = edges(&a);
+    assert_eq!(a.retry_legacy(0), 0, "{}", a.issues());
+    assert!(a.line_legacy_ends(0).is_empty());
+    assert!(!a.retry_legacy_due());
+    assert!(edges(&a) > before && !a.line_broken(0));
+    assert_eq!(a.cash(), cash);
+    assert!(!a.w.can_undo());
+}
+
+fn older_placer_save() -> TrackApi {
+    let mut bytes = rolled_back_save().save();
+    let block = bytes.windows(4).rposition(|w| w == b"LLT1").unwrap();
+    bytes[block + 4] = 0;
+    let mut a = api();
+    assert!(a.load(&bytes));
+    assert!(a.retry_legacy_due());
+    a
+}
+
+#[test]
+fn t6299_retry_keeps_history_and_never_charges_for_auto_trains() {
+    let mut a = older_placer_save();
+    assert_eq!(a.set_auto_headway(0, 180, 450, 900), 0, "{}", a.issues());
+    assert_eq!(a.set_line_look(1, "First".into(), 1), 0);
+    assert_eq!(a.set_line_look(1, "Second".into(), 2), 0);
+    assert_eq!(a.undo(), 0);
+    assert!(a.can_undo() && a.can_redo());
+    let available = a.cash();
+    a.set_unlimited(false);
+    a.set_cash(0.0);
+    a.set_fleet(0);
+    let cash = a.cash();
+    assert_eq!(a.retry_legacy(0), 0, "{}", a.issues());
+    assert_eq!(a.cash(), cash);
+    assert_eq!(a.fleet(), 0);
+    assert!(a.can_undo() && a.can_redo());
+    // A player's redo still pays for any fleet shortfall.
+    a.set_cash(available);
+    assert_eq!(a.redo(), 0);
+    assert_eq!(a.line_name(1), "Second");
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.line_name(1), "First");
+    assert!(a.line_legacy_ends(0).is_empty());
 }
 
 /// Test 1: at `OLD_CYCLES`, the line with no full cycle is mended free with built crossovers and keeps its trains; the
@@ -196,8 +339,8 @@ fn t6270_a_balloon_that_cannot_turn_at_its_first_stop_is_broken() {
     let a = open_balloon();
     let net = &a.w.net;
     let path = net.line_path(0);
-    assert_eq!(net.runs_gap(true, [path, &[]]), Some((0, path.len() - 1)));
-    assert_eq!(net.line_gap(net.line_runs(0), path, &[]), Some((0, path.len() - 1)));
+    assert_eq!(net.runs_gap(true, [path, &[]], &[]), Some((0, path.len() - 1)));
+    assert_eq!(net.line_gap(net.line_runs(0), path, &[], &[]), Some((0, path.len() - 1)));
 }
 
 #[test]
@@ -210,13 +353,13 @@ fn t6270_mend_rewrites_a_ring_whose_second_lap_cannot_close() {
     // The return visits C via B and reverses on single track at C. At S it needs to cross tracks.
     let path = [(sb, 0), (bc, 0), (bc, 1), (sb, 1)].map(|(e, d)| net.entry_for(e, d));
     net.line_back[l as usize].as_mut().unwrap().path = path.to_vec();
-    assert_eq!(net.line_gap(net.line_runs(l), net.line_path(l), &path), Some((1, 3)));
+    assert_eq!(net.line_gap(net.line_runs(l), net.line_path(l), &path, &[]), Some((1, 3)));
     assert_eq!(net.check_line(l), Err(Issue::NoLapBack { line: l }));
     net.touch_all();
     let touched = net.take_touch();
     net.derive(&touched);
     assert!(a.line_broken(l));
-    a.mend_old_cycles(true, &[]);
+    a.mend_old_cycles(true, &[], &[]);
     assert_eq!(a.load_mended(), vec![l]);
     assert!(a.w.net.check_line(l).is_ok() && a.runs_join(l));
 }
@@ -406,10 +549,14 @@ pub(crate) fn load_real(path: &str) -> Option<TrackApi> {
     let (level, raw) = save_net(path)?;
     let c = TrackApi::convert_save_frame(&raw, 2);
     let bytes = if c.is_empty() { raw } else { c };
+    Some(load_real_bytes(path, level, &bytes))
+}
+
+fn load_real_bytes(path: &str, level: u32, bytes: &[u8]) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_load_level(level);
-    assert!(a.load(&bytes), "{path} loads");
-    Some(a)
+    assert!(a.load(bytes), "{path} loads");
+    a
 }
 
 /// Every I1, I2 and I5 break of a loaded network, as text.

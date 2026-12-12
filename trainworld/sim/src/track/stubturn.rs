@@ -339,6 +339,23 @@ impl Network {
         })
     }
 
+    pub(crate) fn slow_turn_at(&self, paths: [&[PathEntry]; 2], s: u32) -> bool {
+        for r in 0..2 {
+            let (arr, dep) = (paths[r], paths[1 - r]);
+            let (Some(&a), Some(&b)) = (arr.last(), dep.first()) else { continue };
+            let n = self.path_nodes(a).1;
+            if !self.turns_back(a, b) || (n != s && !self.complex_of(s).contains(&n)) {
+                continue;
+            }
+            // R73 can start several pieces away from the platform on either leg of the stub.
+            let stub = |p: &&[PathEntry]| self.stub_from(p[0]).any(|q| q == p[1]);
+            return self.wrong_slow(a).is_some() || self.wrong_slow(b).is_some()
+                || arr.windows(2).rev().take_while(stub).any(|p| self.wrong_slow(p[0]).is_some())
+                || dep.windows(2).take_while(stub).any(|p| self.wrong_slow(p[1]).is_some());
+        }
+        false
+    }
+
     /// The W of the stub turn whose move between W and its crossover runs from `p` into `q`.
     pub fn stub_w(&self, p: PathEntry, q: PathEntry) -> Option<StubW> {
         let w = &self.stubs.wrong;

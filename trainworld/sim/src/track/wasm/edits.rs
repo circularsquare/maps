@@ -247,19 +247,31 @@ impl TrackApi {
 
     /// `run_unrecorded`; `with_edit`: taken back with the player's edit before it (`apply_off_history`).
     pub(super) fn run_off_history(&mut self, op: Op, with_edit: bool) -> u32 {
+        self.commit_off_history(op, with_edit, false)
+    }
+
+    pub(super) fn run_free_off_history(&mut self, op: Op) -> u32 {
+        self.commit_off_history(op, false, true)
+    }
+
+    fn commit_off_history(&mut self, op: Op, with_edit: bool, free: bool) -> u32 {
         if self.dry.is_some() { return self.dry_commit(op); }
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
-        let r = self.w.apply_off_history(op, cash, &|w| trains_to_buy(w, fleet), with_edit);
+        let r = if free {
+            self.w.apply_off_history_priced(op, cash, &|_| 0.0, false, Some(&|_| 0.0))
+        } else {
+            self.w.apply_off_history(op, cash, &|w| trains_to_buy(w, fleet), with_edit)
+        };
         // T-3655: one that buys nothing leaves the fleet too: a save running more trains than its fleet
         // would be given the shortfall's cars by the first cap lowering on load, before the rest bring
         // what runs under the fleet
-        let free = matches!(r, Ok((_, t)) if t <= 0.0);
+        let no_purchase = matches!(r, Ok((_, t)) if t <= 0.0);
         let out = self.settle(r, Some(&before));
-        if free { self.fleet = fleet; }
+        if no_purchase { self.fleet = fleet; }
         out
     }
 

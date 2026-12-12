@@ -168,7 +168,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
+        let runs = CycleRuns { legacy: &[], runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
         let cy = net.route_cycle(&runs).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -198,7 +198,7 @@ fn t5415_settle_cap_per_pass() {
     let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
     let net = &a.w.net;
     let back = [e, w];
-    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
+    let c = CycleRuns { legacy: &[], runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
     let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[]).unwrap();
     let starts = net.cycle_starts(w);
     pass.search(&starts, None, &[], f64::INFINITY);
@@ -227,7 +227,7 @@ fn t6253_one_pass_all_starts() {
     let direct = starts.iter().copied().find(|&p| path_key(p) != path_key(starts[0]) && net.path_nodes(p).1 == e).unwrap();
     let (_, side, place) = stand_at(net, &RunStop::auto(e).stand(), direct).unwrap();
     let out = [RunStop::auto(w), RunStop::pinned(e, side, place)];
-    let c = CycleRuns { runs: [&[w, e], &[e, w]], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&out, &[]], lap: LapMode::default(), no_partway: false };
+    let c = CycleRuns { legacy: &[], runs: [&[w, e], &[e, w]], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&out, &[]], lap: LapMode::default(), no_partway: false };
     let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[]).unwrap();
     let full = net.route_cycle(&c).expect("the second track closes");
     pass.search(&starts, None, &[], f64::INFINITY).unwrap();
@@ -277,7 +277,7 @@ fn t5415_costs_in_effective_seconds() {
 /// The teardrop's loop stops (First, Mid, K, Mid, First) as one lap, or one lap each way, in `mode`.
 fn teardrop_cycle(s: &crate::track::wasm::test_util::scenes::TeardropTail, two_way: bool, mode: LapMode) -> Option<Cycle> {
     let lap = [s.first, s.mid, s.k, s.mid, s.first];
-    let runs = CycleRuns {
+    let runs = CycleRuns { legacy: &[],
         runs: [&lap, if two_way { &lap } else { &[] }],
         vias: [&[], &[]],
         one_way: !two_way,
@@ -383,7 +383,7 @@ fn t6021_a_rerouted_balloon_reverses_at_mid_when_quicker() {
     let mut s = crate::track::wasm::test_util::scenes::teardrop_tail_len(12_000.0);
     let stops = vec![s.first, s.mid, s.first];
     let around = {
-        let cr = CycleRuns {
+        let cr = CycleRuns { legacy: &[],
             runs: [&stops, &[]],
             vias: [&[], &[]],
             one_way: true,
@@ -409,7 +409,7 @@ fn t6021_a_rerouted_balloon_reverses_at_mid_when_quicker() {
         stops: stops.clone(), path: around_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
         cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
-        only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], xo_drops: vec![], back: None,
+        only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None,
     };
     let rerouted = CycleInput::route(net, id, &d).expect("rerouted balloon lap");
     let rev_lap = &rerouted[0];
@@ -431,7 +431,7 @@ fn t6021_exact_loops_keep_no_partway() {
     let net = &s.a.w.net;
     let stops = vec![s.first, s.mid, s.first];
     let around = net
-        .route_cycle(&CycleRuns {
+        .route_cycle(&CycleRuns { legacy: &[],
             runs: [&stops, &[]],
             vias: [&[], &[]],
             one_way: true,
@@ -456,7 +456,7 @@ fn t6021_exact_loops_keep_no_partway() {
         stops: stops.clone(), path: around_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
         cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
-        only: vec![], fare_dist: false, exact: true, runs: runs_data, vias: vec![], xo_drops: vec![], back: None,
+        only: vec![], fare_dist: false, exact: true, runs: runs_data, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None,
     };
     let exact_routed = CycleInput::route(net, id, &d_exact).expect("exact balloon routes");
     assert_eq!(
@@ -484,7 +484,7 @@ fn t6021_exact_loops_keep_no_partway() {
     let net = &w.net;
     let cstops = vec![na, nb, nc, na];
     let ring = net
-        .route_cycle(&CycleRuns {
+        .route_cycle(&CycleRuns { legacy: &[],
             runs: [&cstops, &[]],
             vias: [&[], &[]],
             one_way: true,
@@ -509,7 +509,7 @@ fn t6021_exact_loops_keep_no_partway() {
         stops: cstops.clone(), path: ring_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
         cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Circle, limit: 0, weekend: Default::default(),
-        only: vec![], fare_dist: false, exact: true, runs: cruns, vias: vec![], xo_drops: vec![], back: None,
+        only: vec![], fare_dist: false, exact: true, runs: cruns, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None,
     };
     let exact_circle = CycleInput::route(net, cid, &dc).expect("exact circle routes");
     assert_eq!(
@@ -547,7 +547,7 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
         vec![RunStop::auto(e), RunStop::auto(mid), RunStop::auto(w)],
     ];
     let route = |ex: &[Vec<RunStop>; 2]| {
-        let cr = CycleRuns {
+        let cr = CycleRuns { legacy: &[],
             runs: [&out_stops, &back_stops],
             vias: [&[], &[]],
             one_way: false,
@@ -599,7 +599,7 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
         vec![],
     ];
     let cy_lap = {
-        let cr_lap = CycleRuns {
+        let cr_lap = CycleRuns { legacy: &[],
             runs: [&lap_stops, &[]],
             vias: [&[], &[]],
             one_way: true,

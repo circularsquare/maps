@@ -16,6 +16,7 @@ pub(crate) struct MendOut {
     pub stopped: Vec<(u32, Issue)>,
     /// T-6111: lines broken by dropping old cross-track links that could not be mended with crossovers, which stop.
     pub stopped_links: Vec<u32>,
+    pub retries: std::collections::BTreeSet<u32>,
 }
 
 /// Every line's trains, rates and departures as loaded, put back after the mend so each line runs what it was saved
@@ -60,7 +61,7 @@ impl TrackApi {
     /// old save had no stored return and no partner lookup) but closes no cycle now (Option A), plus (`mend_loops`)
     /// any loop whose lap does not close (I1), plus (`link_broken`, T-6111) lines broken by dropping old cross-track
     /// links. The window is closed whatever happens.
-    pub(super) fn mend_old_cycles(&mut self, mend_loops: bool, link_broken: &[u32]) {
+    pub(super) fn mend_old_cycles(&mut self, mend_loops: bool, link_broken: &[u32], beta: &[u32]) {
         let net = &mut self.w.net;
         let lenient = std::mem::replace(&mut net.cycle_lenient, false);
         let net = &self.w.net;
@@ -68,7 +69,7 @@ impl TrackApi {
         let ran = |l: u32| !net.line_broken[l as usize] || no_return(l);
         let open_lap = |l: u32| mend_loops && crate::track::net::stops_closed(net.line_stops(l))
             && no_return(l) && !self.runs_join(l);
-        let m: Vec<u32> = self.rail_lines().filter(|&l| (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l) || link_broken.contains(&l)).collect();
+        let m: Vec<u32> = self.rail_lines().filter(|&l| (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l) || link_broken.contains(&l) || beta.binary_search(&l).is_ok()).collect();
         if m.is_empty() {
             return;
         }
@@ -81,7 +82,7 @@ impl TrackApi {
         self.mend.stopped = m
             .iter()
             .copied()
-            .filter(|&l| !link_broken.contains(&l) && net.line_broken[l as usize])
+            .filter(|&l| !link_broken.contains(&l) && beta.binary_search(&l).is_err() && net.line_broken[l as usize])
             .filter_map(|l| Some((l, net.check_line(l).err()?)))
             .collect();
     }
@@ -114,23 +115,26 @@ impl TrackApi {
             .collect()
     }
 
-    /// Lay line `l`'s cycle crossovers and write its runs as that cycle, kept where `l` then passes the strict check
-    /// and every line of `ok` on a piece it split still passes, else rolled back. Whether it was kept.
-    fn mend_one(&mut self, l: u32, ok: &mut [bool], mid: MidRun) -> bool {
-        let mut laid = Laid::default();
-        let _ = self.lay_line(l, true, mid, false, &mut laid);
+    fn keeps_mend(&self, l: u32, laid: &Laid, ok: &[bool]) -> bool {
         let net = &self.w.net;
         let on_new = |x: u32| {
             let back = net.line_back[x as usize].as_ref().map_or(&[][..], |b| &b.path[..]);
             net.line_path(x).iter().chain(back).any(|&p| laid.edges.contains(&path_edge(p)))
         };
-        let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
-        let sketched = !laid.sketched.is_empty();
-        let mut keep = sketched
-            && net.opened_spreads(&laid_ends).1.is_empty()
+        !laid.sketched.is_empty()
+            && net.opened_spreads(&crate::track::ends::LaidEnds::of(&laid.edges)).1.is_empty()
             && net.check_line(l).is_ok()
-            && (0..ok.len() as u32).filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok());
+            && (laid.edges.is_empty() || self.rail_lines().filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok()))
+    }
+
+    fn mend_one(&mut self, l: u32, ok: &mut [bool], mid: MidRun) -> bool {
+        let trials = self.legacy_trials(l);
+        let mut laid = Laid::default();
+        let _ = self.lay_line(l, true, mid, false, trials.as_deref(), &mut laid);
+        let sketched = !laid.sketched.is_empty();
+        let mut keep = self.keeps_mend(l, &laid, ok);
         if keep {
+            let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
             laid.sketched.clear();
             // R4: the sketches are kept as laid, so the ends an edit stores on what it lays (`end_ops`) are stored here
             let ends = self.w.end_ops(&laid_ends, crate::track::ends::EndFrame::Laid);
@@ -149,7 +153,11 @@ impl TrackApi {
             // A crossover can break a neighbour even when this cycle needs no new track.
             if sketched {
                 let data = self.w.net.line_data(l);
-                if self.write_cycle_runs(l, false, None) {
+                let rewritten = match trials {
+                    Some(sets) => self.try_turns(l, &sets, None, &mut Laid::default()),
+                    None => self.write_cycle_runs(l, false, None, None),
+                };
+                if rewritten {
                     keep = self.w.net.check_line(l).is_ok();
                     if !keep {
                         self.w.unsketch(Op::Line { id: l, data });
@@ -199,13 +207,41 @@ pub(crate) fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
     let mut ops = vec![line.clone()];
     if let Ok(inv) = api.w.sketch(line, false) {
         let mut laid = Laid::default();
-        let _ = api.lay_line(id, true, MidRun::Never, false, &mut laid);
+        let _ = api.lay_line(id, true, MidRun::Never, false, None, &mut laid);
         api.unsketch_laid(&mut laid);
         api.w.unsketch(inv);
         ops.extend(laid.ops);
     }
     *w = api.into_world();
     if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) }
+}
+
+#[wasm_bindgen]
+impl TrackApi {
+    pub fn retry_legacy(&mut self, l: u32) -> u32 {
+        if !self.mend.retries.remove(&l) || self.w.net.line_legacy_ends(l).is_empty() {
+            return 1;
+        }
+        // A sketch already updates line_broken, including neighbours it would stop.
+        let ok: Vec<_> = self.w.net.line_broken.iter().map(|&broken| !broken).collect();
+        let mut laid = Laid::default();
+        // One commit reports all changed track even when both ends now fit.
+        for s in self.line_legacy_ends(l) {
+            let mark = laid.mark();
+            let mut remaining = self.line_legacy_ends(l);
+            remaining.retain(|&x| x != s);
+            if self.try_turns(l, &[remaining], Some((true, MidRun::Never)), &mut laid)
+                && !self.keeps_mend(l, &laid, &ok) {
+                self.unlay_to(&mut laid, mark);
+            }
+        }
+        self.unsketch_laid(&mut laid);
+        let result = if laid.ops.is_empty() { 1 } else { self.run_free_off_history(Op::Batch(laid.ops)) };
+        if result != 0 {
+            self.release(&laid.nodes, &laid.edges);
+        }
+        result
+    }
 }
 
 #[cfg(test)]

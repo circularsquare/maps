@@ -1571,7 +1571,7 @@ impl TrackApi {
             laid.ops.push(op);
             let old_xos: Vec<_> = lines.iter().flat_map(|&l| self.line_crossovers(l)).collect();
             for l in lines {
-                let _ = self.lay_line(l, false, MidRun::UntilClosed, false, &mut laid);
+                let _ = self.lay_line(l, false, MidRun::UntilClosed, false, None, &mut laid);
             }
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
             Ok(Op::Batch(std::mem::take(&mut laid.ops)))
