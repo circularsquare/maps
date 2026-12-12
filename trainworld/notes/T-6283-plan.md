@@ -1,5 +1,12 @@
 # T-6283 plan: stops on a loop keep the order clicked, the loop runs once
 
+**Mid-build call (12-12, orchestrator 11, from her words):** the worker reproduced S2 on the two-track island fixture
+(clicked First, Mid, L1, L3, End; got First, Mid, L3, L1, End) and asked whether D4 keeps click order when a second
+island stop would be slotted before the first. Yes: her goal is "the order clicked is the order kept" (DECISIONS.md
+Track 12-12) and "AXBC goes around once". A clicked stop goes after the stops already clicked; D4's slot choice may
+pick the run and platform, never a place earlier in the order. Only Sort stops reorders. Fix the Sort stops failure
+([6,7,10,8,9] against [6,7,9,8,10]) in the same run; its expected result stays as the plan gives it.
+
 Written 12-12 against master c709b9e62 by an Opus planner. Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` or `docs/`. Rules: R47, R50, E23, R51, D4. Nothing here was run. Her goal (DECISIONS.md Track 12-12,
 Fable v0.5 change 5): "On a loop the order clicked is the order kept, with a Sort stops button for the quickest order,
