@@ -16,7 +16,9 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
 - Until the main orchestrator (now 20) says otherwise: don't start the rebuild runner, lift no job, run no world run,
   join or `step freeze`. At 17:50 nothing in the queue was ready and the runner was not running.
   Plan: notes/beta-release-plan.md. Later on 12-11 the beta was put on hold for a rethink of the load bar; the freeze
-  hold stays until the main orchestrator lifts it (20 told 12-11 evening).
+  hold stays until the main orchestrator lifts it. 20 (12-11 20:03): the load-bar rethink landed (T-6202); the
+  beta now waits on T-6205, T-6206, T-6215, T-6200, then the release steps, still on 152850; 20 messages when
+  `--verify` passes.
 
 ## Paused for an account swap (her 12-11 ~14:15: "anything that doesnt need agent supevision they can keep going
 ## i guess. we're just swapping accounts. just make sure we can pick up again neatly ont he other side")
