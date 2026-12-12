@@ -167,7 +167,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6320 [P1] {L:edit-speed} Find what makes stop edits take 10-20 s for players (taking, 2026-12-12, agent t6320)
   - Context: Players report 10-20 s per stop on big saves (1796822222, 1796881829), but edit_bench stop rows read 0.5-1.4 s on NYC, so the wait is outside them. Her 12-12 leads: big networks where many stops are reachable, lines with hundreds of stops. Her yes to the edit_bench burst mode during the freeze. Add a burst pass (quick stop clicks while trips calculate) and a --steps split, on NYC, Tokyo, Belgrade and v0472. notes/T-6311-survey.md
   - Goal: The players' stop wait is split into its steps on NYC, Tokyo and Belgrade, master and v0472
-- T-6321 [P1] {L:edit-speed} Panel stop edits send their rows before the network (taking, 2026-12-12, agent t6321)
+- T-6321 [P1] {L:edit-speed} Panel stop edits send their rows before the network
   - Context: Dropping a stop, ending a line or reordering stops in a panel waits for the whole network (520-1440 ms on NYC, 2-4x 0.4.7), while a stop click sends its rows first. Send theirs the same way and keep the crossover finalize (world.ts:201 skips it for rows-first edits). notes/T-6311-survey.md fix A
   - Goal: Panel stop edits update their panel within about 0.3 s on NYC, crossovers still finalized
 - T-6322 [P2] {L:edit-speed} Bound the stop click's slot search on existing track
@@ -599,6 +599,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6295 [P1] {L:track-drawing} The new track tools work on phones
   - Context: Players 12-12 (reports 1797072524, 1797079261): the beta's track tools are hard to use on a phone, e.g. no tap to flip a track's direction (direction needs right-click and Shift-click). Also decide what phones do with big saves. Her 12-12: a must goal and a beta exit condition; moved up beside the core bugs.
   - Goal: Every 0.5 track tool can be used on a phone by tapping
+- T-6331 [P1] {L:track-drawing} Drag a selected point with a finger
+  - Context: Split from T-6295 (notes/T-6295-plan.md, landing L2): NodeDrag listens only for a mouse, so on a phone a selected junction, track end or station end can't be dragged. Move it to pointer events while plain selecting; the track tool keeps finger presses for drawing (T-5696). About 40 lines, 35-45 min Astra; different files from T-6295, can run beside it.
+  - Goal: On a phone, a selected point drags with a finger while selecting
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -725,7 +728,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6314 [P1] {L:track-rework} Tracks hidden at stations with many parallel tracks
   - Context: Discord, 12-12, station Palmeiras-Barra Funda (about 10 parallel tracks): 'There's also a visual glitch here where after a certain point tracks won't be moved out for station platforms, they are there but they don't show up on the map itself.' Beta. Screenshot in Discord. Diagnosis first.
   - Goal: Every track of a wide station moves out for its platforms and is drawn
-- T-6315 [P1] {L:track-rework} Platform past the track end warning blocks end stations
+- T-6315 [P1] {L:track-rework} Platform past the track end warning blocks end stations (taking, 2026-12-12, agent t6315)
   - Context: Amberley, 0.5 beta: the 'platform would run past the end of the track' warning 'does not allow me to easily put a terminus station perfectly at the end of a track', and to lengthen the platform 'i would need to add more track and then extend the platform, whereas before ... it would just expand without issue'.
   - Goal: A terminus fits at a track's end and its platform lengthens without extra track
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
@@ -741,20 +744,25 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6323 [P1] {L:track-rework} Turnback search walks on through turnouts where both tracks continue
   - Context: T-6313 survey's top fix (notes/T-6313-survey.md, about 90 min): every no-room refusal stops at a turnout close behind the platform (crossovers.rs spot_on_side_ex, conns.rs track_partner_inner). Try past the turnout only after both fits fail before it, so no spot found today moves. Covers beta saves' 20 m passing tracks without a save migration, and Korea lines 66 and 129. Plan first.
   - Goal: A turnback crossover fits past a turnout behind the platform where a real railway would put one
+- T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5
+  - Context: Her 12-12: real world networks working on v0.5 is something to aim for. The 41 real world network starts (realnet.py, realsave) were built for 0.4. First step: load each on master and on v0.4.7, count lines not running and why (room, no way back, path); fix causes not already in T-6299 or T-6300.
+  - Goal: More than 99% of the real world network starts' lines run on v0.5 (her 12-12, a beta exit condition)
+- T-6332 [P1] {L:track-rework} Old saves' two-way lines get a return run before mending (taking, 2026-12-12, agent t6332)
+  - Context: Korea group A (notes/korea-lines-2026-12-12.md: lines 9 23 76 78 79 117): an open two-way line with no stored run 1 never searches for a crossover; the load's writer pass fills run 1 only in a copy. One helper fills it, called in mend_one before lay_line. Group C folded in: her 12-12, an old save's both-ways ring that can't run both ways is set One way at load (E26). Probe first. About 75-100 min Astra.
+  - Goal: Every two-way open line the load mends has a return run to search, and an old ring that runs only one way loads One way
+- T-6333 [P1] {L:track-rework} {after:T-6332} A crossover search that runs out isn't read as none
+  - Context: Korea group B (notes/korea-lines-2026-12-12.md: 60 61 97 105 143 153 158 160 6 14): the cycle search hits CYCLE_SETTLE_MAX and lay_input returns Ok, so the line stays stopped silently. If T-6332's probe shows a bigger cap closes them: at load, retry a capped line once with a larger cap. About 60-75 min; mind load time (T-6324).
+  - Goal: Lines whose search ran out of budget at load get their crossover where a cycle exists
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-6279 [P2] {L:timetables} Late timed trains on count lines keep their next departure (taking, 2026-12-12, agent t6279)
-  - Context: T-6088's cousin B: on a count line, a timed train whose passing waits run past its turnaround misses its next departure (timing.rs floor checks only the average). Count the cases on NYC and Tallinn first. About 45 min.
-  - Goal: A count line runs every departure its timetable shows, with its set number of trains
-  - Other: notes/T-6088-cousins.md
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet
   - Other: notes/T-6088-cousins.md
 - T-6281 [P2] {L:timetables} Old saves re-settle count lines' stale weekend rates
-  - Context: T-6088's cousin D: old saves keep a saved weekend rate until edited, and running costs and riders count departures hand-over drops: her Tallinn Line 61 is charged about 2.2x its weekend train-km (9.84/h charged, one tram at 4.56/h). Re-settle on load. About 30 min.
+  - Context: T-6088's cousin D: old saves keep a saved weekend rate until edited, and running costs and riders count departures hand-over drops: her Tallinn Line 61 is charged about 2.2x its weekend train-km (9.84/h charged, one tram at 4.56/h). Helsinki day 118 drops 587 departures on lines 7, 66, 67, none on day 117 (T-6279's check). Re-settle on load. About 30 min.
   - Goal: A count line's weekend costs and riders match the trains it runs, on old saves too
   - Other: notes/T-6088-cousins.md
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
@@ -923,7 +931,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Landing 3 of notes/T-6292-plan.md: a number newly more than 40% off holds the freeze ('fit held' in the queue) until fit_board.py yes <cc> (her 12-12). A country's first measure after its switch passes only inside its bars, else held (notes/T-6263-plan.md). Before any Europe re-solve job. About 95 min; the check's reader fixes are here (notes/T-6292-check.md item 5).
   - Goal: A re-solve that lands a fit-board number newly more than 40% off ships only after her yes
   - Other: Plan: notes/T-6292-plan.md
-- T-6327 [P1] {L:borders} One commute reach table read by the joint solve (sim)
+- T-6327 [P1] {L:borders} One commute reach table read by the joint solve (sim) (taking, 2026-12-12, agent t6327)
   - Context: Landing L-A of notes/T-6263-plan.md, for the trainworld orchestrator (sim/ is its own): cross::commute_reach and cross::line_factor read borders.json's commute_reach_km; joint_gravity writes the pack's curve and lists it in its report; pack_gravity --keep-zones keeps the pack's flat. No figure changes while the table is absent. About 60 min.
   - Goal: The joint solve takes each listed country's reach and line factor from one table
   - Other: Plan: notes/T-6263-plan.md
