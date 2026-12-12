@@ -46,21 +46,21 @@ class TestPlanTests(unittest.TestCase):
         self.assertFalse(agent_cargo.parse_test_args([]))
         self.assertTrue(agent_cargo.parse_test_args(["--demand"]))
         self.assertTrue(agent_cargo.parse_test_args(["--all-features"]))
-        self.assertEqual(agent_cargo.parse_test_opts([]), (False, False, [], []))
-        self.assertEqual(agent_cargo.parse_test_opts(["-q"]), (False, False, [], []))
-        self.assertEqual(agent_cargo.parse_test_opts(["--quiet"]), (False, False, [], []))
-        self.assertEqual(agent_cargo.parse_test_opts(["--verbose"]), (False, True, [], []))
-        self.assertEqual(agent_cargo.parse_test_opts(["-v", "--demand"]), (True, True, [], []))
+        self.assertEqual(agent_cargo.parse_test_opts([]), (False, False, [], [], {}))
+        self.assertEqual(agent_cargo.parse_test_opts(["-q"]), (False, False, [], [], {}))
+        self.assertEqual(agent_cargo.parse_test_opts(["--quiet"]), (False, False, [], [], {}))
+        self.assertEqual(agent_cargo.parse_test_opts(["--verbose"]), (False, True, [], [], {}))
+        self.assertEqual(agent_cargo.parse_test_opts(["-v", "--demand"]), (True, True, [], [], {}))
 
     def test_parse_test_filters(self):
         p = agent_cargo.parse_test_opts
-        self.assertEqual(p(["t5418_"]), (False, False, [], ["t5418_"]))
-        self.assertEqual(p(["--lib", "stubturn"]), (False, False, ["--lib"], ["stubturn"]))
-        self.assertEqual(p(["cycle", "--", "--nocapture"]), (False, False, [], ["cycle", "--nocapture"]))
-        self.assertEqual(p(["--filter", "track::edit"]), (False, False, [], ["track::edit"]))
+        self.assertEqual(p(["t5418_"]), (False, False, [], ["t5418_"], {}))
+        self.assertEqual(p(["--lib", "stubturn"]), (False, False, ["--lib"], ["stubturn"], {}))
+        self.assertEqual(p(["cycle", "--", "--nocapture"]), (False, False, [], ["cycle", "--nocapture"], {}))
+        self.assertEqual(p(["--filter", "track::edit"]), (False, False, [], ["track::edit"], {}))
         self.assertEqual(p(["--filter=a", "--skip", "slow", "--", "--exact", "b"]),
-                         (False, False, [], ["a", "--skip", "slow", "--exact", "b"]))
-        self.assertEqual(p(["--demand", "-v", "x"]), (True, True, [], ["x"]))
+                         (False, False, [], ["a", "--skip", "slow", "--exact", "b"], {}))
+        self.assertEqual(p(["--demand", "-v", "x"]), (True, True, [], ["x"], {}))
 
     def test_parse_test_rejects_unsafe(self):
         for bad in (
@@ -118,6 +118,28 @@ class TestPlanTests(unittest.TestCase):
         self.assertEqual(ex.exception.code, 0)
         self.assertEqual(m_check.call_count, checks)
         return m_write, [c.args[0] for c in m_run.call_args_list if c.args and c.args[0][:2] == ["cargo", "test"]]
+
+    def test_save_only_reaches_cargo_from_tree_own_scratch_or_shared_fetched(self):
+        tree = testroot.make(self)
+        scratch = agent_cargo.twpaths.scratch(tree)
+        other = scratch.parent / "other"
+        name = "t6179_day324_loads_in_time"
+        with mock.patch.object(agent_cargo, "TREE", str(tree)), \
+             mock.patch.object(agent_cargo.twpaths, "scratch", return_value=scratch), \
+             mock.patch.dict(os.environ, T6179_SAVE="original"), \
+             mock.patch.object(agent_cargo, "run_cargo_captured") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, stdout="test result: ok. 1 passed\n")
+            for save in (tree / "day.save", scratch / "day.save", other / "fetched" / "day 324.save"):
+                self._run_main(["test", name, "--ignored", "--save", str(save)])
+                cmd, env, _ = run.call_args.args
+                self.assertEqual(cmd[-2:], [name, "--ignored"])
+                self.assertEqual(env["T6179_SAVE"], str(save.resolve()))
+                self.assertEqual(os.environ["T6179_SAVE"], "original")
+            for folder in (other, other / "fetched" / "..", other / "private" / "fetched", tree.parent / "other" / "fetched"):
+                with self.subTest(folder=folder), self.assertRaisesRegex(ValueError, "tree.*scratch.*fetched"):
+                    agent_cargo.parse_test_opts(["--save", str(folder / "day.save")])
+            with self.assertRaisesRegex(ValueError, "--save"):
+                agent_cargo.parse_test_opts(["--save"])
 
     def test_main_full_run_stamps_tested(self):
         full = [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]]

@@ -10,7 +10,7 @@ cores claimed in the ledger for the run and released after (not for `check`, bel
                                                    T-5781: without --full, only the tests of the modules whose files the tree
                                                    changed (changed_test_filters); the landing runs --full on the rebased tree.
                                                    --full stamps tw-sim-tested and is skipped when the stamp holds this sim/
-    python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--skip <name>] [-- --nocapture|--exact|...]
+    python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--save <path>] [--skip <name>] [-- --nocapture|--exact|...]
                                                    a filtered run (names: letters, digits, _ and :: only)
                                                    every test run is a line in target/agent-cargo-runs.jsonl; the 6th run of
                                                    one filter in a row without a pass does not start (--force: the
@@ -58,6 +58,7 @@ from datetime import datetime, timezone
 import json
 import os
 import posixpath
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -841,12 +842,13 @@ def _test_name(a):
 
 
 def parse_test_opts(argv):
-    """Parse `agent_cargo.py test` options; returns (force_demand, verbose, cargo_args, harness_args) or raises ValueError.
+    """Parse `agent_cargo.py test` options; returns (force_demand, verbose, cargo_args, harness_args, test_env) or raises ValueError.
     A run with test names or --lib runs those; without, test_plan picks the tests (--full is main's, like --force)."""
     force_demand = False
     verbose = False
     cargo_args = []
     harness = []
+    test_env = {}
     after_sep = False
     it = iter(argv)
     for a in it:
@@ -862,6 +864,17 @@ def parse_test_opts(argv):
             harness += [_test_name(val)] if flag == "--filter" else ["--skip", _test_name(val)]
         elif after_sep:
             harness.append(_test_name(a))
+        elif a == "--save":
+            value = next(it, "")
+            if not value or value.startswith("-"):
+                raise ValueError("--save requires a path")
+            tree, scratch = Path(TREE).resolve(), twpaths.scratch(TREE).resolve()
+            save = Path(value).resolve()
+            shared = any(folder.parent.parent == scratch.parent and folder.name == "fetched" for folder in save.parents)
+            if tree not in save.parents and scratch not in save.parents and not shared:
+                raise ValueError(f"--save must be inside the tree ({tree}), its scratch folder ({scratch}), "
+                                 f"or a shared fetched folder ({scratch.parent / '<name>' / 'fetched'})")
+            test_env["T6179_SAVE"] = str(save)
         elif a in ("--demand", "--all-features"):
             force_demand = True
         elif a in ("--verbose", "-v"):
@@ -874,11 +887,11 @@ def parse_test_opts(argv):
         elif a.startswith("-"):
             raise ValueError(
                 f"unknown test option: {a} (use --demand, --all-features, --verbose/-v, -q/--quiet, --lib, a test name filter, "
-                f"--filter/--skip <name>, or after --: {', '.join(_HARNESS_FLAGS)})"
+                f"--save <path>, --filter/--skip <name>, or after --: {', '.join(_HARNESS_FLAGS)})"
             )
         else:
             harness.append(_test_name(a))
-    return force_demand, verbose, cargo_args, harness
+    return force_demand, verbose, cargo_args, harness, test_env
 
 
 def test_plan(full, cargo_args, harness, changed):
@@ -1443,7 +1456,8 @@ def main(argv=None):
             print("--force is the orchestrator's; a worker reports the blocker instead", file=sys.stderr)
             sys.exit(2)
         try:
-            force_demand, verbose, cargo_args, harness = parse_test_opts([a for a in rest if a not in ("--force", "--full")])
+            opts = [a for a in rest if a not in ("--force", "--full")]
+            force_demand, verbose, cargo_args, harness, test_env = parse_test_opts(opts)
             key, harness, full = test_plan("--full" in rest, cargo_args, harness, sim_changed_files())
         except ValueError as e:
             print(str(e), file=sys.stderr)
@@ -1495,6 +1509,7 @@ def main(argv=None):
     rc = 0
     try:
         if cmd == "test":
+            env.update(test_env)
             suites, skip_note = test_suites(force_demand, sim_changed_files())
             if skip_note:
                 print(skip_note)
