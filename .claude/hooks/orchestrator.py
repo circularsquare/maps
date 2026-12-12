@@ -3,7 +3,9 @@
     session-start  prints this session's id and where each project's handoff stands
     stop           never blocks (a board agent gone quiet is the board watch's quiet: line); once at 200k, a look at
                    what filled the context; then once per 100k tokens past 500k that it is time for a fresh session.
-                   Neither note is printed at Stop (a Stop note makes the
+                   For a trainworld, isochrone or transituniversalis orchestrator, a note to push once its repo is
+                   50 commits ahead of its upstream, and again every 50 after.
+                   No note is printed at Stop (a Stop note makes the
                    session reply again, and that reply buries its last message to Anita): it is held in the state dir and
                    given at the next PostToolUse or UserPromptSubmit (T-4563)
     prompt         (UserPromptSubmit) gives a held note, if any
@@ -24,6 +26,7 @@ The skills that use this are .claude/skills/takeover and .claude/skills/handoff.
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -173,7 +176,54 @@ def early(data, tokens):
         "bookkeeping once a round, short messages).")
 
 
+PUSH_AT = 50   # Anita 2026-12-09: an orchestrator pushes once its repo has 50 unpushed commits
+PUSHING_PROJECTS = ("trainworld", "isochrone", "transituniversalis")   # the orchestrators her CLAUDE.md lets push
+
+
+def push_note(data):
+    """At Stop, for an orchestrator of a project that may push: once its repo is PUSH_AT commits ahead of its
+    upstream, hold a note to push; again only after another PUSH_AT. A push (count below PUSH_AT) resets it."""
+    sid = data.get("session_id", "")
+    if not sid or data.get("agent_id"):
+        return
+    paths = [path for project, path, orch, _, _ in handoffs() if sid in orch and project in PUSHING_PROJECTS]
+    world = MAPS / "trainworld" / "notes" / "handoff-world.md"
+    try:
+        m = re.search(r"^Orchestrator:(.*)$", world.read_text(encoding="utf-8", errors="replace"), re.M)
+        if m and sid in m.group(1):
+            paths.append(world)
+    except OSError:
+        pass
+    if not paths:
+        return
+    repo = paths[0].parent
+    try:
+        out = subprocess.run(["git", "-C", str(repo), "rev-list", "--count", "@{u}..HEAD"],
+                             capture_output=True, text=True, timeout=15)
+        ahead = int(out.stdout.strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return
+    state = STATE_DIR / f"{sid}-push.txt"
+    if ahead < PUSH_AT:
+        state.unlink(missing_ok=True)
+        return
+    try:
+        noted = int(state.read_text())
+    except (OSError, ValueError):
+        noted = 0
+    if noted and ahead < noted + PUSH_AT:
+        return
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    state.write_text(str(ahead))
+    hold(data, f"{ahead} commits are unpushed (Anita 12-09: push at {PUSH_AT}). Once nothing is mid-landing, "
+               "run git push for this repository; no need to ask her.")
+
+
 def stop(data):
+    try:
+        push_note(data)
+    except Exception:
+        pass
     tokens = context_tokens(data.get("transcript_path", ""))
     if tokens < EARLY_AT:
         return
