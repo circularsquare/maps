@@ -139,6 +139,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    **t5960f builder run created, NOT started (board at 7)**: when a slot frees, `tasks.py launch t5960f --task T-5960
    --tree t5960f --model opus --files trainworld/pipeline/longtrip_fit.py#*,trainworld/pipeline/test_longtrip_fit.py#*,trainworld/notes/T-5960.md`
    then the Agent call from artifacts/trainworld/claude/builders/t5960f-20261212-101828. L2 writes no live values.
+   t5960f STARTED ~12:20 (slot freed by t6307r). WFH figures in (scratch/t6307/wfh.csv, 42 rows; Italy only 2.7%).
+   **t6307 design round run created, NOT started (board at 7)**: `tasks.py launch t6307 --task T-6307 --tree t6307
+   --model opus --design --files trainworld/notes/T-6307-plan.md`, then the Agent call from
+   artifacts/trainworld/claude/builders/t6307-20261212-102202.
    T-6293: South Africa NHTS 2020 PDF from her, whole, at artifacts/trainworld/scratch/t6293/fetched/other/za/.
    nhts.ornl.gov didn't respond for her 12-12 ~10:40: **remind her to retry the US NHTS 2022 CSV download** at a later
    check-in. The ROSA P 2022 summary is in (fetched/us/), averages only, no bands (sources.md); the 2017 trip file is
