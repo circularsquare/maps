@@ -553,6 +553,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-051): Simulate flows, not agents: trains are functions of time, no signals for now, tangles discouraged by capacity; 10k trains is a simulation target, not a rendering one (Anita). Rust to WebAssembly at opt-level 3, since CPU outranks download size. notes/T-051.md
 - 2026-12-01 (T-4211): A load's solve prior scales across worker counts with `EDIT_SERIAL` (`solveRate`), crowding-round unit sizes decay by `ROUND_DECAY` normalized to `later`, `gapLeft` uses the lower-median gap once two are timed, and `editLeftOf` blends measured late-unit pace with `lateRate`. notes/T-4211.md
 - 2026-12-03 (Anita, T-5382): High post-0.5 priority: aggressively shed memory for regions distant from focus so memory barely scales with built network outside the active city; some loss of accuracy is acceptable so players can open big saves.
+- T-6209 (2026-12-12) To avoid searching every return twice, old saves mend lines in ID order without revisiting earlier failures. A later crossover can therefore leave an earlier line stopped even when it could now complete its cycle. None of the four real saves checked showed this gap.
 
 ## World data and zones
 

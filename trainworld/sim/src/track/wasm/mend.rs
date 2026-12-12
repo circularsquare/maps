@@ -75,7 +75,7 @@ impl TrackApi {
         let fleet = SavedFleet::of(net);
         self.mend.mended = self.mend_cycles(&m, link_broken);
         fleet.restore(&mut self.w.net);
-        self.reload_as_saved();
+        self.reload_as_saved(&m);
         let net = &self.w.net;
         self.mend.stopped_links = link_broken.iter().copied().filter(|&l| net.line_broken[l as usize]).collect();
         self.mend.stopped = m
@@ -86,11 +86,12 @@ impl TrackApi {
             .collect();
     }
 
-    /// Derive everything again keeping the rates and departures as they stand, as `TrackWorld::reslot` does.
-    fn reload_as_saved(&mut self) {
+    fn reload_as_saved(&mut self, lines: &[u32]) {
+        // Closing the lenient window can stop even a line whose mend made no edit.
+        self.w.net.touch_lines(lines);
         let settled = self.w.net.rates_settled;
         (self.w.net.rates_from_save, self.w.net.pace_from_save, self.w.net.phases_placed) = (settled, settled, true);
-        self.w.reload();
+        self.w.resettle();
     }
 
     /// Mend `lines` in id order (a crossover laid for one is existing track for the next): each line's cycle crossovers
@@ -124,7 +125,8 @@ impl TrackApi {
             net.line_path(x).iter().chain(back).any(|&p| laid.edges.contains(&path_edge(p)))
         };
         let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
-        let keep = !laid.sketched.is_empty()
+        let sketched = !laid.sketched.is_empty();
+        let mut keep = sketched
             && net.opened_spreads(&laid_ends).1.is_empty()
             && net.check_line(l).is_ok()
             && (0..ok.len() as u32).filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok());
@@ -140,12 +142,22 @@ impl TrackApi {
                     self.w.net.auto_turnbacks.push(x);
                 }
             }
-            ok[l as usize] = true;
         } else {
             let (nodes, edges): (Vec<u32>, Vec<u32>) = (std::mem::take(&mut laid.nodes), std::mem::take(&mut laid.edges));
             self.unsketch_laid(&mut laid);
             self.release(&nodes, &edges);
+            // A crossover can break a neighbour even when this cycle needs no new track.
+            if sketched {
+                let data = self.w.net.line_data(l);
+                if self.write_cycle_runs(l, false, None) {
+                    keep = self.w.net.check_line(l).is_ok();
+                    if !keep {
+                        self.w.unsketch(Op::Line { id: l, data });
+                    }
+                }
+            }
         }
+        ok[l as usize] = keep;
         keep
     }
 

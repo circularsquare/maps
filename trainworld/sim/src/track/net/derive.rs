@@ -6,7 +6,24 @@ use crate::track::compile::NodeTracks;
 /// Distance out from a node at which `derive_node` samples each port's lateral offset to rank ends on a side, m.
 pub(crate) const RANK_D: f64 = 200.0;
 
+impl Touch {
+    pub(crate) fn is_empty(&self) -> bool {
+        let Touch {
+            nodes, edges, stations, lines, schedules, weekend, backs, paths_changed, busways,
+            keeps, station_places, bus_routes, ports_before, spread_edges, handed,
+        } = self;
+        nodes.is_empty() && edges.is_empty() && stations.is_empty() && lines.is_empty()
+            && schedules.is_empty() && weekend.is_empty() && backs.is_empty() && !paths_changed
+            && !busways && keeps.is_empty() && station_places.is_empty() && bus_routes.is_empty()
+            && ports_before.is_empty() && spread_edges.is_empty() && handed.is_empty()
+    }
+}
+
 impl Network {
+    pub(crate) fn touch_lines(&mut self, lines: &[u32]) {
+        self.touch.lines.extend_from_slice(lines);
+    }
+
     /// What a fitted shape's price reads along it: the spans over water, the terrain's, and (`on_roads`, track that
     /// crosses roads at ground level) the roads it crosses (T-4542: also for Double up's price, `pair_price`).
     pub(super) fn ground_along(&self, f: &geom::Fit, on_roads: bool) -> (Vec<[f64; 2]>, Vec<[f64; 3]>, Vec<[f64; 2]>) {

@@ -419,6 +419,49 @@ pub(crate) fn load_breaks(a: &TrackApi) -> Vec<String> {
     out
 }
 
+fn city_saves() -> [(&'static str, String); 2] {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let tallinn = std::env::var("T5531_TALLINN").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/tallinn-repro-day77.save"));
+    [("NYC", format!("{root}/T-007-real-nyc.save")), ("Tallinn", tallinn)]
+}
+
+fn assert_settled(name: &str, a: &mut TrackApi) {
+    let snapshot = |a: &TrackApi, l| (a.w.net.line_data(l), a.line_broken(l), a.line_run_rows(l));
+    let before: Vec<_> = (0..a.w.net.line_count() as u32).map(|l| snapshot(a, l)).collect();
+    let broken: Vec<_> = a.rail_lines().filter(|&l| a.line_broken(l)).collect();
+    eprintln!("T6209 {name} mended {:?} broken {broken:?}", a.load_mended());
+    assert!(a.w.net.touch.is_empty(), "{name}: {:?}", a.w.net.touch);
+    a.w.reload();
+    assert_eq!(a.w.net.line_count(), before.len(), "{name}");
+    for (l, saved) in before.into_iter().enumerate() {
+        assert_eq!(snapshot(a, l as u32), saved, "{name} line {l}");
+    }
+}
+
+#[test]
+fn t6209_mixed_lines_end_settled() {
+    let (bytes, _) = old_save();
+    let mut a = api();
+    a.set_load_level(OLD_CYCLES);
+    assert!(a.load(&bytes));
+    assert_eq!(a.mend.mended, vec![0]);
+    assert_settled("mixed", &mut a);
+}
+
+#[test]
+#[ignore]
+fn t6209_load_ends_settled() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let day324 = std::env::var("T6179_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6179/fetched/trainsworld-game-day-324.save"));
+    for (name, path) in city_saves().into_iter().chain([("day-324", day324)]) {
+        let Some(mut a) = load_real(&path) else {
+            eprintln!("T6209 {name}: no save at {path}");
+            continue;
+        };
+        assert_settled(name, &mut a);
+    }
+}
+
 /// T-5531 / T-5533: the real NYC and Tallinn saves load with no I1, I2 or I5 break, and again after a round trip, byte
 /// for byte (the lines the mend could not give a cycle, which stop, are listed).
 /// `T5531_TALLINN` names the Tallinn save (default: the main tree's `artifacts/trainworld/tallinn-repro-day77.save`).
@@ -426,10 +469,8 @@ pub(crate) fn load_breaks(a: &TrackApi) -> Vec<String> {
 #[test]
 #[ignore]
 fn t5531_real_saves_hold_invariants() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    let tallinn = std::env::var("T5531_TALLINN").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/tallinn-repro-day77.save"));
     let mut bad = vec![];
-    for (name, path) in [("NYC", format!("{root}/T-007-real-nyc.save")), ("Tallinn", tallinn)] {
+    for (name, path) in city_saves() {
         let Some(a) = load_real(&path) else {
             eprintln!("T5531 {name}: no save at {path}");
             continue;

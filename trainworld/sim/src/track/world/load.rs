@@ -28,11 +28,6 @@ impl TrackWorld {
         // (posted only inside a load, its later reloads included: `progress` is off at any other time)
         use crate::progress::step;
         step("deriving the network");
-        // (everything is worked out below)
-        self.owed = None;
-        self.owed_done = None;
-        self.svc.note_all();
-        self.svc_rest = None;
         self.net.touch_all();
         let t = self.net.take_touch();
         self.net.derive(&t);
@@ -91,12 +86,27 @@ impl TrackWorld {
             // T-3972: and one saved with passing tracks gets them as real track
             self.lay_old_passing();
         }
-        step("settling lines");
-        if self.settle_lines() {
-            self.net.touch_all();
-            let t = self.net.take_touch();
+        self.resettle();
+    }
+
+    fn derive_pending(&mut self) {
+        let t = self.net.take_touch();
+        if !t.is_empty() {
             self.net.derive(&t);
         }
+    }
+
+    /// Load repairs already searched for returns on the lines they changed.
+    pub(crate) fn resettle(&mut self) {
+        use crate::progress::step;
+        step("settling lines");
+        self.owed = None;
+        self.owed_done = None;
+        self.svc.note_all();
+        self.svc_rest = None;
+        self.derive_pending();
+        self.settle_lines();
+        self.derive_pending();
         // T-5170: older saves without `LSS1` compute and store every faced station's spread once on load
         if !self.net.spreads_known {
             self.net.init_legacy_spreads();

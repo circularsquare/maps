@@ -205,7 +205,7 @@ impl TrackApi {
                 reroute_against_ways(&mut self.w.net, &mut changed);
                 stop_every_pass(&mut self.w.net, &mut changed);
                 if !changed.is_empty() {
-                    self.w.reload();
+                    self.w.resettle();
                     changed.sort_unstable();
                     changed.dedup();
                     // T-5420: only a line a repair moved has its runs joined again, each on its own so one
@@ -216,10 +216,10 @@ impl TrackApi {
                         joined |= self.write_cycle_runs(l, false, None);
                     }
                     if joined {
-                        self.w.reload();
+                        self.w.resettle();
                     }
                     if self.undo_worse(&was, &changed) {
-                        self.w.reload();
+                        self.w.resettle();
                     }
                 }
                 crate::progress::step("trains and stops");
@@ -239,7 +239,7 @@ impl TrackApi {
                 // lines saved at a frequency, not trains, are given trains (T-1146), and derived
                 // again with them
                 if self.w.allocate_unallocated() && water {
-                    self.w.reload();
+                    self.w.resettle();
                 }
                 // T-4080: the kept bus stops no bus stop took are forgotten; none holds a stop, so nothing moves
                 if self.w.net.keep_ids().next().is_some() {
@@ -247,7 +247,7 @@ impl TrackApi {
                     let left = self.w.net.drop_keeps_except(&taken);
                     // a bare one held a stop: its line's stops are placed again without it
                     if !left.is_empty() {
-                        self.w.reload();
+                        self.w.resettle();
                     }
                 }
                 // a save made while trains changed over loads with them where they were (T-1071)
