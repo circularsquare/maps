@@ -14,7 +14,7 @@ orchestrator also reads `docs/orchestrator.md`. Where rules came from: `notes/ru
 
 ## Talking to Anita
 
-- **Reports go to the orchestrator**, 10-30 lines, a hard cap (her 12-12; over 40 is refused, target: T-6302), a question for Anita on its own line starting `Ask Anita:` (each stays in its context for the session): what changed and
+- **Reports go to the orchestrator**, 10-30 lines, a hard cap of about 4,000 characters (her 12-12; over 40 lines or 6,000 characters is refused, target: T-6302), a question for Anita on its own line starting `Ask Anita:` (each stays in its context for the session): what changed and
   where, check results, strings, anything for Anita marked as hers. Detail goes in notes/. She doesn't read code:
   quote the value or list, or name the place on 8800.
 - **Asks and summaries to Anita assume zero prior context** (her 12-06): write in plain English so each item stands on its own — no section numbers (`§3`), code attributes (`#[ignore]`), or raw folder globs (`pipeline/test_*.py`) without explaining in plain words what they are and why they matter.

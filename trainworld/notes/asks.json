@@ -30,13 +30,5 @@
     "since": "2026-12-12",
     "by": "world data orch 14",
     "role": "world"
-  },
-  {
-    "id": "a-2026-12-12-33",
-    "title": "What counts as a line in the report cap",
-    "text": "Reports to the orchestrator: hard cap 30 lines, anything above 40 refused (your 12-12 call, T-6302). A 'line' is one line of text, but one line can be very long, so the cap needs a character measure too. Proposed: count characters instead, with 30 lines meaning about 4,000 characters (the length of a typical 30-line report today) and refusal over 6,000 characters (about 40 lines). Yes, or other numbers?",
-    "since": "2026-12-12",
-    "by": "trainworld orchestrator 9",
-    "role": "main"
   }
 ]
