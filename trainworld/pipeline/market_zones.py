@@ -219,13 +219,15 @@ def cell_excess(r5):
 
 class Field:
     """The world field with the ground attraction and the tail's destination weight per cell, the
-    tail's summed from r5 cells upward (notes/T-376.md "For stage 3")."""
-    def __init__(self):
-        self.wf = wf = W.load()
+    tail's summed from r5 cells upward (notes/T-376.md "For stage 3"). `wf` and `ex` (each r5 cell's pull
+    excess) default to the built field and `cell_excess`; a test passes its own."""
+    rule, pull = RULE, PULL  # the constants the weights are made with (`with_rule`)
+
+    def __init__(self, wf=None, ex=None):
+        self.wf = wf = W.load() if wf is None else wf
         self.y_us = RULE["y_us"]
         r5, r4, r3 = wf.r5, wf.r4, wf.r3
         inc = np.minimum(r5.gdp / self.y_us, 1)
-        up = lambda x5: [x5, np.add.reduceat(x5, r4.start), np.add.reduceat(np.add.reduceat(x5, r4.start), r3.start)]
         self.index = {int(c): i for i, c in enumerate(r5.h)}
         # T-3280: the resort towns' attraction in the r5 cell of each town's point, so every origin's ground
         # normaliser counts what the packs' zones add (`site_tourism`); the tail's weight takes none
@@ -234,22 +236,46 @@ class Field:
             i = self.index.get(h3.str_to_int(h3.latlng_to_cell(t["lat"], t["lon"], 5)))
             if i is not None:
                 tw5[i] += town_people(t)
-        self.a = up((r5.pop + tw5) * inc ** RULE["eps"])
-        self.tb = up(r5.pop * inc ** RULE["eps"] * (np.maximum(r5.pop, 1) / RULE["u_ref_people"]) ** RULE["TH"])
+        self.a = self.up((r5.pop + tw5) * inc ** RULE["eps"])
+        self.tb = self.up(r5.pop * inc ** RULE["eps"] * (np.maximum(r5.pop, 1) / RULE["u_ref_people"]) ** RULE["TH"])
         self.inc = [np.minimum(lv.gdp / self.y_us, 1) for lv in (r5, r4, r3)]
-        self.floor = borders.long_floor_matrix(RULE, [c["iso2"] for c in wf.countries])
+        # T-3240: a cell takes the excess of the place whose outline holds its centre
+        self.ex = cell_excess(r5) if ex is None else ex
+        self._set_rule()
+
+    def up(self, x5):
+        """An r5 array and its sums over the r4 and r3 cells."""
+        r4, r3 = self.wf.r4, self.wf.r3
+        x4 = np.add.reduceat(x5, r4.start)
+        return [x5, x4, np.add.reduceat(x4, r3.start)]
+
+    def with_rule(self, rule, pull):
+        """T-5960: the same field under other long-trip constants (longhaul.json's `rule`, market_pull.json's
+        `pull`) that keep the attraction's own (eps, TH, u_ref_people, y_us): the border floors and the pull."""
+        import copy
+        for k in ("eps", "TH", "u_ref_people", "y_us"):
+            if rule[k] != self.rule[k]:
+                raise ValueError(f"with_rule: {k} changes the attraction, so it needs a Field of its own")
+        f = copy.copy(self)
+        f.rule, f.pull = rule, pull
+        f._set_rule()
+        return f
+
+    def _set_rule(self):
+        """The parts of the weights the border floors and the pull set."""
+        wf, r5, rule, pull = self.wf, self.wf.r5, self.rule, self.pull
+        self.floor = borders.long_floor_matrix(rule, [c["iso2"] for c in wf.countries])
         # T-3240: the pull's part of each cell's two weights, at full strength (attraction x (pull - 1)), for a
-        # trip within its country (its country's gamma) and one across a border; a cell takes the excess of
-        # the place whose outline holds its centre
-        ex = cell_excess(r5)
+        # trip within its country (its country's gamma) and one across a border
+        ex, up = self.ex, self.up
         iso = np.array([c["iso2"] for c in wf.countries])
-        g_home = np.array([PULL["gamma"] * PULL["country_gamma"].get(c, 1.0) for c in iso])[r5.country]
-        self.off = np.array([c in PULL["off"] for c in iso])
+        g_home = np.array([pull["gamma"] * pull["country_gamma"].get(c, 1.0) for c in iso])[r5.country]
+        self.off = np.array([c in pull["off"] for c in iso])
         a5, tb5 = self.a[0], self.tb[0]
-        self.pa = [up(a5 * np.expm1(g_home * ex)), up(a5 * np.expm1(PULL["gamma_x"] * ex))]
-        self.ptb = [up(tb5 * np.expm1(g_home * ex)), up(tb5 * np.expm1(PULL["gamma_x"] * ex))]
+        self.pa = [up(a5 * np.expm1(g_home * ex)), up(a5 * np.expm1(pull["gamma_x"] * ex))]
+        self.ptb = [up(tb5 * np.expm1(g_home * ex)), up(tb5 * np.expm1(pull["gamma_x"] * ex))]
         # T-3254: the unfaded local pull, for trips within a `near_gamma` country (intercity.rs `pull_near`)
-        g_near = np.array([PULL.get("near_gamma", {}).get(c, 0.0) for c in iso])[r5.country]
+        g_near = np.array([pull.get("near_gamma", {}).get(c, 0.0) for c in iso])[r5.country]
         self.pn = [up(a5 * np.expm1(g_near * ex)), up(tb5 * np.expm1(g_near * ex))]
 
     def normalisers(self, lon, lat, country, inc_o, by_country=False):
@@ -270,21 +296,22 @@ class Field:
         d = np.concatenate([p[2] for p in parts])
         c = np.concatenate([lv[l].country[ix] for l, ix, _ in parts])
         a, tb, inc = cat(self.a), cat(self.tb), cat(self.inc)
-        general = RULE["border"] * inc_o ** RULE["border_eps"]
+        rule = self.rule
+        general = rule["border"] * inc_o ** rule["border_eps"]
         b = np.where(c == country, 1.0, np.maximum(self.floor[country, c], general))
         if not self.off[country]:
             # T-3240: the destinations' pull, faded in over its window (intercity.rs `Rule::pull_on`)
-            p0, p1 = PULL["phase_km"]
+            p0, p1 = self.pull["phase_km"]
             ph = np.clip((d - p0) / (p1 - p0), 0, 1)
             home = c == country
             a = a + ph * np.where(home, cat(self.pa[0]), cat(self.pa[1])) + np.where(home, cat(self.pn[0]), 0.0)
             tb = tb + ph * np.where(home, cat(self.ptb[0]), cat(self.ptb[1])) + np.where(home, cat(self.pn[1]), 0.0)
-        on0, on1 = RULE["onset_km"]
+        on0, on1 = rule["onset_km"]
         on = np.clip((d - on0) / (on1 - on0), 0, 1)
-        t0, t1 = RULE["tail_onset_km"]
+        t0, t1 = rule["tail_onset_km"]
         ont = np.clip((d - t0) / (t1 - t0), 0, 1)
-        g_terms = b * a * on * np.maximum(d, RULE["d0_km"]) ** -RULE["A"]
-        t_terms = b * tb * np.minimum(inc / inc_o, 1) ** RULE["eps_t"] * ont * np.maximum(d, RULE["D1_km"]) ** -RULE["G"]
+        g_terms = b * a * on * np.maximum(d, rule["d0_km"]) ** -rule["A"]
+        t_terms = b * tb * np.minimum(inc / inc_o, 1) ** rule["eps_t"] * ont * np.maximum(d, rule["D1_km"]) ** -rule["G"]
         ng, nt = float(g_terms.sum()), float(t_terms.sum())
         if not by_country:
             return ng, nt

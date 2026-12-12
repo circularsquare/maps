@@ -595,6 +595,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `country_parts.py`: each pack's zone normalisers split by world field country, the cells with no country in a bin of their own that trip_bands counts as unknown (`data/work/country_parts`), for `trip_bands --country-parts`
 - `market_zones.py`, `market_rows.py`, `pair_files.py`, `market_drives.py`: market packs, `market-rows.json`, routed drives (`market-drives.bin`)
 - `market_pull.py`, `market_resorts.py`, `market_tourism.py`: market attraction/resort/tourism tables (with `.json`/`.csv`)
+- `longtrip_fit.py`: the long-trip pull's gamma and window and the open area's border floor fitted on survey_targets' pair rows as floors (`--check` the stop rule, `--fit --out` the before/after table, `--write` the values); a scenario is master's rows times each place's normaliser ratio (`market_zones.Field.with_rule`)
 - `start_difficulty.py`, `freeze.py`, `run_commit.py`: start tiers, pack freezes, committing tracked game JSONs
 
 ### Real networks, calibration and adapters

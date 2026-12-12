@@ -79,9 +79,18 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   seaside-resorts categories) give their place at least `1.5 x min(1, their people's share / 0.1)`.
   `gamma` is 0.6 within a country (China's 0.6 of that, 0.36), 0.25 across a border (FR24 airport
   pairs); residents of the US, Japan, the UK and Korea see no pull (their pairs fit without), nor do
-  Russia's and Turkey's (their 300 km+ trips are over the published figures without it). Fitted so every
-  checked pair and national 300 km+ rate is at or under its published figure, the lower where sources
-  disagree (Anita, 2026-11-12; notes/T-3240.md section 7). The normalisers carry it over the world field (each r5 cell its place's excess, by
+  Russia's and Turkey's (their 300 km+ trips are over the published figures without it). Today's values are
+  T-3240's fit, every checked pair and national 300 km+ rate at or under its published figure (Anita,
+  2026-11-12; notes/T-3240.md section 7), until the refit's world pass. The refit (T-5960,
+  `pipeline/longtrip_fit.py`; Anita 2026-12-09 and 12-12) reads every published count as a floor for long trips,
+  never a ceiling (the pair rows of `pipeline/survey_targets.json`): `gamma` is the least value at which every
+  anchor is met, on the 300-700 km window, whose start moves (never under 250 km) only when that would need a gamma
+  over 3. An anchor is an all-mode pair row within a country with the pull that the pull reaches: at least a quarter
+  of its fade (400 km on today's window). An all-mode row nearer than that, and a row of fewer modes, is a floor the
+  fit reports, never an anchor (Madrid - Valencia at 302 km gets 0.5% of the pull and would take gamma to 2.6,
+  Madrid - Barcelona to 13 times its count; Anita 2026-12-12). `open_area_border` is then the least value at which at least 3 in 4 of the open area's cross-border
+  pair rows (partial-mode counts included) are met, a soft minimum so one outlier does not set it for all of
+  Europe, and never under today's; `gamma` is fitted once more under it, with no third pass. The normalisers carry it over the world field (each r5 cell its place's excess, by
   outline), so each origin's departures are kept and only where they go changes. `pipeline/market_pull.py`
   rebuilds the excess table, `pipeline/market_resorts.py` the resort list.
 - **Resort towns** (T-3280, Anita 2026-11-12, a local factor for Japan): 79 Japanese resort municipalities

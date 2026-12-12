@@ -1294,10 +1294,13 @@ notes/T-420.md has the tables.
   people predict, at most 3), faded in over 300-700 km (the tail's window), 0.25 for trips from abroad,
   China's at 0.6 of 0.6, within Poland also exp(0.2 x the same) at every distance (its big-city pairs
   under 300 km, T-3254), none for residents of the US, Japan, the UK, Korea, Russia and Turkey: a local
-  factor (Anita, 2026-11-11), fitted at or under published figures, the lower where sources disagree
+  factor (Anita, 2026-11-11), today fitted at or under published figures, the lower where sources disagree
   (Anita, 2026-11-12: Madrid - Barcelona, Berlin - Munich, Paris - Lyon, Milan - Rome, Beijing - Shanghai
   and the national 300 km+ rates of France, Spain, Italy, Germany; T-3254), FR24's airport pairs for the
-  border's. Fitted on NHTS 2017, US, UK, Japanese and Indian residents' trips abroad and flights pairs
+  border's. The refit (T-5960, its world pass pending) reads published counts as floors for long trips: gamma
+  on the all-mode fast-rail pairs the pull reaches (400 km and more today; Madrid - Valencia at 302 km is a
+  reported floor), the open area's floor as a soft minimum over its cross-border pairs
+  (regional.md 5.1). Fitted on NHTS 2017, US, UK, Japanese and Indian residents' trips abroad and flights pairs
   (notes/T-376.md); the area's 0.5 checked on London - Paris, Paris - Brussels and Amsterdam -
   Brussels (notes/T-809.md). Why it may not carry over: one factor for the whole area, island or
   land pair alike, so the land pairs come out low; every other border, open or not (Mercosur, ASEAN, the US-Canada line), keeps the one
