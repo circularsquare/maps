@@ -39,6 +39,22 @@ impl Loads {
         let s = |v: &[f32]| v.iter().map(|x| x * k).collect::<Vec<f32>>();
         Loads { seg: s(&self.seg), board: s(&self.board), alight: s(&self.alight), rn_board: s(&self.rn_board), rn_alight: s(&self.rn_alight), entry: s(&self.entry), exit: s(&self.exit), pax_min: self.pax_min * k as f64, dropped: self.dropped * k as f64, rn_fare_x: s(&self.rn_fare_x), rn_base_x: s(&self.rn_base_x) }
     }
+    /// Round-average the three per-route-node line load vectors (`seg`, `rn_board`, `rn_alight`).
+    pub fn msa_lines(&mut self, new: &Loads, round: usize) {
+        msa(&mut self.seg, &new.seg, round);
+        msa(&mut self.rn_board, &new.rn_board, round);
+        msa(&mut self.rn_alight, &new.rn_alight, round);
+    }
+    /// Round-average every load vector (`pax_min` and `dropped` are left to callers).
+    pub fn msa(&mut self, new: &Loads, round: usize) {
+        self.msa_lines(new, round);
+        msa(&mut self.board, &new.board, round);
+        msa(&mut self.alight, &new.alight, round);
+        msa(&mut self.entry, &new.entry, round);
+        msa(&mut self.exit, &new.exit, round);
+        msa(&mut self.rn_fare_x, &new.rn_fare_x, round);
+        msa(&mut self.rn_base_x, &new.rn_base_x, round);
+    }
 }
 
 #[cfg(test)]

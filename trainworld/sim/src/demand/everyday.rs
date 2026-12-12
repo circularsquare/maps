@@ -2338,13 +2338,7 @@ impl EverydayApi {
                 msa(old, new, st.round);
             }
             msa(&mut st.xfer, &xfer, st.round);
-            msa(&mut st.loads.seg, &loads.seg, st.round);
-            msa(&mut st.loads.rn_board, &loads.rn_board, st.round);
-            msa(&mut st.loads.rn_alight, &loads.rn_alight, st.round);
-            msa(&mut st.loads.entry, &loads.entry, st.round);
-            msa(&mut st.loads.exit, &loads.exit, st.round);
-            msa(&mut st.loads.rn_fare_x, &loads.rn_fare_x, st.round);
-            msa(&mut st.loads.rn_base_x, &loads.rn_base_x, st.round);
+            st.loads.msa(&loads, st.round);
             // the same averaging, so the purposes still add up to the total
             for (old, new) in st.parts.iter_mut().zip(&parts) {
                 msa(&mut old.seg, &new.seg, st.round);

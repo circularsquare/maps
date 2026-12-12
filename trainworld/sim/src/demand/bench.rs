@@ -165,9 +165,7 @@ pub fn recompute(city: &City, net: &Network, z: &Zones, gr: &Gravity, p: &Params
         let er = station_exp(&sk, p);
         let mo = mode_choice(z, gr, &sz, &er, &sk.walk, &sk.walk_max, g.n_st, p, &NoRail::new(z, p));
         let l = assign(&g, &sk, &mo.od);
-        msa(&mut avg_loads.seg, &l.seg, round);
-        msa(&mut avg_loads.board, &l.board, round);
-        msa(&mut avg_loads.alight, &l.alight, round);
+        avg_loads.msa(&l, round);
         rail += (mo.rail - rail) / (round as f64 + 1.0);
         rep.stage(&format!("crowding round {round} (search..assign, MSA)"), now_ms() - t0);
     }

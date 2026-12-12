@@ -434,24 +434,18 @@ impl IntercityApi {
         let wf = 1. / df;
         for (a, b) in st.r_avg.iter_mut().zip(r_loads) {
             if let (Some(a), Some(b)) = (a.as_mut(), b) {
-                msa_w(&mut a.seg, &b.seg, wf);
-                msa_w(&mut a.rn_board, &b.rn_board, wf);
-                msa_w(&mut a.rn_alight, &b.rn_alight, wf);
+                a.msa_lines(&b, st.round);
             }
         }
         msa_w(&mut st.xfer, &xfer, wf);
         msa_w(&mut st.pair_rail, &pair_rail, wf);
         msa_w(&mut st.c_frac, &c_frac, wf);
-        msa_w(&mut st.c_avg.seg, &c_loads.seg, wf);
-        msa_w(&mut st.c_avg.rn_board, &c_loads.rn_board, wf);
-        msa_w(&mut st.c_avg.rn_alight, &c_loads.rn_alight, wf);
+        st.c_avg.msa_lines(&c_loads, st.round);
         st.c_rail += (c_rail - st.c_rail) / d;
         msa_w(&mut st.e_frac, &e_frac, wf);
         for (a, b) in st.e_avg.iter_mut().zip(e_loads) {
             if let (Some(a), Some(b)) = (a.as_mut(), b) {
-                msa_w(&mut a.seg, &b.seg, wf);
-                msa_w(&mut a.rn_board, &b.rn_board, wf);
-                msa_w(&mut a.rn_alight, &b.rn_alight, wf);
+                a.msa_lines(&b, st.round);
             }
         }
         st.e_rail += (e_rail - st.e_rail) / d;
@@ -460,15 +454,7 @@ impl IntercityApi {
         for (a, b) in st.st.iter_mut().zip(st_new) {
             *a += (b - *a) / df;
         }
-        msa_w(&mut st.avg.seg, &l.seg, wf);
-        msa_w(&mut st.avg.board, &l.board, wf);
-        msa_w(&mut st.avg.alight, &l.alight, wf);
-        msa_w(&mut st.avg.rn_board, &l.rn_board, wf);
-        msa_w(&mut st.avg.rn_alight, &l.rn_alight, wf);
-        msa_w(&mut st.avg.entry, &l.entry, wf);
-        msa_w(&mut st.avg.exit, &l.exit, wf);
-        msa_w(&mut st.avg.rn_fare_x, &l.rn_fare_x, wf);
-        msa_w(&mut st.avg.rn_base_x, &l.rn_base_x, wf);
+        st.avg.msa(&l, st.round);
         st.avg.dropped += (l.dropped - st.avg.dropped) * w;
         st.rail += (rail - st.rail) * w;
         st.rail_d.toward(rail_d, w);

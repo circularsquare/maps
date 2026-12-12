@@ -155,15 +155,7 @@ impl DemandApi {
             st.round += 1;
             let r = st.round;
             msa(&mut st.xfer, &xfer, r);
-            msa(&mut st.avg.seg, &l.seg, r);
-            msa(&mut st.avg.board, &l.board, r);
-            msa(&mut st.avg.alight, &l.alight, r);
-            msa(&mut st.avg.rn_board, &l.rn_board, r);
-            msa(&mut st.avg.rn_alight, &l.rn_alight, r);
-            msa(&mut st.avg.entry, &l.entry, r);
-            msa(&mut st.avg.exit, &l.exit, r);
-            msa(&mut st.avg.rn_fare_x, &l.rn_fare_x, r);
-            msa(&mut st.avg.rn_base_x, &l.rn_base_x, r);
+            st.avg.msa(&l, r);
             st.sub.msa(&sub, r);
             let w = 1.0 / (r as f64 + 1.0);
             st.avg.dropped += (l.dropped - st.avg.dropped) * w;
