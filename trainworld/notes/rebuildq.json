@@ -6160,7 +6160,64 @@
       "backup": false,
       "est_min": 125,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 16,027 (before, packs today: HRG 1255/9140; RMF 254/2254; SSH 1096/7237); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
+      "note": "jobs short of the staff figure near the airport: 16,027 (before, packs today: HRG 1255/9140; RMF 254/2254; SSH 1096/7237); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready | failed 09:54 on three parked rows; finished by t4876-eg-gate and t4876-eg-join, never rerun whole"
+    },
+    {
+      "id": "t4876-eg-gate",
+      "task": "T-4876",
+      "what": "Nag Hammadi, Qina and Al-Balyana gated again on their packs (no rebuild) after their relaxes, so Egypt's join can ship them",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ngh,qia,all",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "est_min": 15,
+      "note": "world data orch 14 12-12 10:50: t4876-asy-eg failed with ngh, qia (pop_vs_plan ~2, CAPMAS census by the rest of Qena governorate) and all (university_rate 0.00091 after the joint solve) parked; relaxed with setbuilt.py, as t4686-ang-gate"
+    },
+    {
+      "id": "t4876-eg-join",
+      "task": "T-4876",
+      "what": "Egypt's joint solve again with Nag Hammadi, Qina and Al-Balyana gated, then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "EG",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "after": [
+        "t4876-eg-gate"
+      ],
+      "est_min": 90,
+      "note": "as t4686-ang-join"
     },
     {
       "id": "t4876-trd-no",

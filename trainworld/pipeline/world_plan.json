@@ -8172,7 +8172,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:11:53",
     "shipped": "2026-12-12T09:39:19",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 80.1,
@@ -12942,7 +12941,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:01:24",
     "shipped": "2026-12-12T09:38:59",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 46.7,
@@ -13629,7 +13627,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T07:58:59",
     "shipped": "2026-12-12T09:38:49",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 48.2,
@@ -14837,7 +14834,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T07:58:20",
     "shipped": "2026-12-12T09:38:50",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 42.9,
@@ -23064,7 +23060,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T07:58:37",
     "shipped": "2026-12-12T09:38:51",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 48.0,
@@ -26050,7 +26045,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T07:58:20",
     "shipped": "2026-12-12T09:38:52",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 41.1,
@@ -35112,7 +35106,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T07:59:34",
     "shipped": "2026-12-12T09:38:53",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.2,
@@ -42890,7 +42883,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T07:59:30",
     "shipped": "2026-12-12T09:38:54",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.4,
@@ -343234,7 +343226,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:00:22",
     "shipped": "2026-12-12T09:38:55",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.7,
@@ -343316,7 +343307,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:00:33",
     "shipped": "2026-12-12T09:38:56",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.4,
@@ -343393,7 +343383,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:00:37",
     "shipped": "2026-12-12T09:38:57",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 31.7,
@@ -343470,7 +343459,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:00:42",
     "shipped": "2026-12-12T09:38:58",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 31.3,
@@ -343551,7 +343539,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:02:19",
     "shipped": "2026-12-12T09:39:00",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 82.0,
@@ -343628,7 +343615,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:02:17",
     "shipped": "2026-12-12T09:39:01",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 30.9,
@@ -343705,7 +343691,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:01:33",
     "shipped": "2026-12-12T09:39:02",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.1,
@@ -343779,7 +343764,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:01:38",
     "shipped": "2026-12-12T09:39:03",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.8,
@@ -343854,7 +343838,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:05:27",
     "shipped": "2026-12-12T09:39:07",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.9,
@@ -343929,7 +343912,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:05:30",
     "shipped": "2026-12-12T09:39:08",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.4,
@@ -344006,7 +343988,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:02:44",
     "shipped": "2026-12-12T09:39:05",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.9,
@@ -344088,7 +344069,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:03:14",
     "shipped": "2026-11-10T02:23:02",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.5,
@@ -344116,6 +344096,9 @@
     },
     "parked": "2026-12-12T08:07:17",
     "ran_on": "3b55c63f9373c661"
+   },
+   "gate_relax": {
+    "pop_vs_plan": "T-4876: people scaled to CAPMAS 2023 (2017 census base); Qena governorate has no district figures, so its rest-of-governorate total (1.94x GHSL) is spread over GHSL's people, as T-2956's Luxor rows"
    }
   },
   {
@@ -344167,7 +344150,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:02:55",
     "shipped": "2026-11-10T02:23:03",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.6,
@@ -344186,6 +344168,9 @@
     "reason": "joint group ale (ale lux asy suh alz bah duu elr mrz tta elm kbu als bnw fay kay all miq mkz mrm mrb ahu ity abs faq mif bbw ats tmy cai azh mks abg abm qut aai abl mrq scc isy adi dut sds amn mzl bil auh mib kmh abk rfa ggx ari afa kfr ghy ahn tlx myr msr asd kfs brt hud rmd eli idk shl asw adk skm): after the joint solve: university_rate 0.00091",
     "parked": "2026-12-12T09:02:47",
     "ran_on": "d910e4e81450b501"
+   },
+   "gate_relax": {
+    "university_rate": "T-4876: one small campus by area for 1.15M people; the CAPMAS census lifted its people, so the rate fell just under 0.001 (0.00091); its students go to Sohag's and Qena's campuses"
    }
   },
   {
@@ -344233,7 +344218,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:03:53",
     "shipped": "2026-12-12T09:39:06",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.3,
@@ -344308,7 +344292,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:03:55",
     "shipped": "2026-12-12T09:39:06",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 30.5,
@@ -344385,7 +344368,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:04:48",
     "shipped": "2026-12-12T09:39:09",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 31.3,
@@ -344460,7 +344442,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:04:51",
     "shipped": "2026-12-12T09:39:11",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.4,
@@ -344535,7 +344516,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:04:47",
     "shipped": "2026-12-12T09:39:12",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.1,
@@ -344636,7 +344616,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:11:37",
     "shipped": "2026-12-12T09:39:20",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 34.9,
@@ -344708,7 +344687,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:11:39",
     "shipped": "2026-12-12T09:39:22",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 31.8,
@@ -344783,7 +344761,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:05:45",
     "shipped": "2026-12-12T09:39:13",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.0,
@@ -344870,7 +344847,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:10:10",
     "shipped": "2026-12-12T09:39:14",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 44.0,
@@ -344946,7 +344922,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:06:35",
     "shipped": "2026-12-12T09:39:15",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.9,
@@ -345020,7 +344995,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:06:48",
     "shipped": "2026-12-12T09:39:16",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.1,
@@ -345095,7 +345069,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:07:36",
     "shipped": "2026-12-12T09:39:17",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.6,
@@ -345172,7 +345145,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:07:45",
     "shipped": "2026-12-12T09:39:23",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.6,
@@ -345250,7 +345222,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:09:06",
     "shipped": "2026-12-12T09:39:24",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 35.2,
@@ -345327,7 +345298,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:08:59",
     "shipped": "2026-12-12T09:39:24",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 32.7,
@@ -345408,7 +345378,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:10:33",
     "shipped": "2026-12-12T09:39:25",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 38.2,
@@ -345487,7 +345456,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:11:03",
     "shipped": "2026-12-12T09:39:26",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.6,
@@ -345563,7 +345531,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:11:16",
     "shipped": "2026-12-12T09:39:27",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.2,
@@ -345668,7 +345635,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:16:38",
     "shipped": "2026-12-12T09:39:30",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 48.9,
@@ -345742,7 +345708,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:15:46",
     "shipped": "2026-12-12T09:39:31",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 35.9,
@@ -345815,7 +345780,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:12:16",
     "shipped": "2026-12-12T09:39:28",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 33.9,
@@ -345908,7 +345872,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:13:02",
     "shipped": "2026-12-12T09:39:33",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 33.3,
@@ -345983,7 +345946,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:12:55",
     "shipped": "2026-12-12T09:39:34",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 31.8,
@@ -346058,7 +346020,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:12:46",
     "shipped": "2026-12-12T09:39:36",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.8,
@@ -346135,7 +346096,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:13:17",
     "shipped": "2026-12-12T09:39:37",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 31.3,
@@ -346211,7 +346171,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:14:08",
     "shipped": "2026-12-12T09:39:39",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 33.2,
@@ -346284,7 +346243,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:14:05",
     "shipped": "2026-12-12T09:39:40",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.4,
@@ -346362,7 +346320,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:14:02",
     "shipped": "2026-12-12T09:39:41",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.9,
@@ -346435,7 +346392,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:14:18",
     "shipped": "2026-12-12T09:39:43",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.3,
@@ -346508,7 +346464,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:15:04",
     "shipped": "2026-12-12T09:39:45",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.2,
@@ -346608,7 +346563,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:15:30",
     "shipped": "2026-12-12T09:39:46",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 43.9,
@@ -346687,7 +346641,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:30:31",
     "shipped": "2026-12-12T09:40:14",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 491.2,
@@ -346765,7 +346718,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:19:13",
     "shipped": "2026-12-12T09:39:48",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.9,
@@ -346845,7 +346797,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:19:15",
     "shipped": "2026-12-12T09:39:49",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.8,
@@ -346922,7 +346873,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:16:17",
     "shipped": "2026-12-12T09:39:50",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.2,
@@ -346995,7 +346945,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:16:41",
     "shipped": "2026-12-12T09:39:52",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.9,
@@ -347076,7 +347025,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:21:29",
     "shipped": "2026-12-12T09:39:54",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 200.3,
@@ -347157,7 +347105,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:17:44",
     "shipped": "2026-11-10T02:23:23",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 34.4,
@@ -347188,7 +347135,8 @@
     "ran_on": "e91d5ef2f93de2bc"
    },
    "gate_relax": {
-    "top_zone_jobs_share": "T-2897: a one-town zone (or Luxor's and Sohag's metros, one centre each): the town's centre holds a fifth to a third of its jobs, as Indonesia's (T-1738)"
+    "top_zone_jobs_share": "T-2897: a one-town zone (or Luxor's and Sohag's metros, one centre each): the town's centre holds a fifth to a third of its jobs, as Indonesia's (T-1738)",
+    "pop_vs_plan": "T-4876: people scaled to CAPMAS 2023 (2017 census base); Qena governorate has no district figures, so its rest-of-governorate total (1.94x GHSL) is spread over GHSL's people, as T-2956's Luxor rows"
    }
   },
   {
@@ -347238,7 +347186,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:17:52",
     "shipped": "2026-12-12T09:39:56",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 33.5,
@@ -347311,7 +347258,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:18:42",
     "shipped": "2026-12-12T09:39:57",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.0,
@@ -347388,7 +347334,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:23:35",
     "shipped": "2026-12-12T09:40:18",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.4,
@@ -347463,7 +347408,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:18:52",
     "shipped": "2026-12-12T09:39:59",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.6,
@@ -347544,7 +347488,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:23:17",
     "shipped": "2026-12-12T09:40:00",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 50.1,
@@ -347619,7 +347562,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:22:36",
     "shipped": "2026-12-12T09:40:02",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.3,
@@ -347692,7 +347634,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:20:09",
     "shipped": "2026-12-12T09:40:04",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.2,
@@ -347774,7 +347715,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:20:42",
     "shipped": "2026-12-12T09:40:06",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.1,
@@ -347865,7 +347805,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:22:21",
     "shipped": "2026-12-12T09:40:08",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 63.6,
@@ -347948,7 +347887,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:21:41",
     "shipped": "2026-12-12T09:40:09",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.3,
@@ -348020,7 +347958,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:22:16",
     "shipped": "2026-12-12T09:40:11",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.7,
@@ -348096,7 +348033,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:22:29",
     "shipped": "2026-12-12T09:40:12",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.5,
@@ -348190,7 +348126,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:24:42",
     "shipped": "2026-12-12T09:40:13",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 55.8,
@@ -348266,7 +348201,6 @@
     "run_batch": "20261212-072227",
     "built": "2026-12-12T08:37:49",
     "shipped": "2026-12-12T09:40:16",
-    "claim": "20261212-072227",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 161.3,
