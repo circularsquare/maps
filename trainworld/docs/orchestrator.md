@@ -44,7 +44,9 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
 7. **Read only the verdict lines** of a review, report or diff and pass the path to the agent that acts on it; after a
    Gemini review, a diff's file list is enough.
 8. **Chain commands only on success** (her 12-09, after a refused launch was followed by a start): in PowerShell `A; if ($LASTEXITCODE -eq 0) { B }`, never a bare `;` between steps; independent commands go in separate calls.
-9. **Don't read files inside a tree**: it loads the tree's two CLAUDE.md files (about 10k tokens). Use a screenshot's
+9. **The handoff is one block** (her 12-12, after orchestrator 9 spent a fifth of its context on stale blocks): `notes/handoff.md` "Next" is a single current-state block of at most 60 lines, rewritten in place; older state is deleted, never kept below it (git has it). The other sections (questions tab, world data, only a person knows) stay.
+10. **Write-ups for her come from the agent that made them, batch filing goes to a helper** (her 12-12): an agent whose result is for her (an assessment, a sort, a survey) also writes the message to her, which you check and pass on; more than about three tasks to file go to a Sonnet helper that files them from a notes file and returns the ids.
+11. **Don't read files inside a tree**: it loads the tree's two CLAUDE.md files (about 10k tokens). Use a screenshot's
     copy in `artifacts/trainworld/review/`, and `git -C <tree> diff` or `show` for code.
 
 ## Before you act
