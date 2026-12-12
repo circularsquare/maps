@@ -3936,3 +3936,91 @@ fn t6206_a_crossing_track_never_stops_a_spread() {
         assert!(b.issue_kinds().contains("NoRoomToSpread"), "case 5b: {}", b.issue_kinds());
     }
 }
+
+#[test]
+fn t6197_fewer_tracks_carry_on_off_a_station_end_either_way() {
+    let fixture = |node_station: bool| {
+        let mut a = api();
+        let q = route(&mut a, 4);
+        let n = a.w.net.edge_b[q as usize];
+        let result = if node_station {
+            a.add_station(1, n, 4000.0, 0.0, 200, "End".into())
+        } else {
+            a.add_station_as(1, n, 4000.0, 0.0, 200, "End".into(), TEMPLATE_ISLAND, 4, 4000.0, 0.0)
+        };
+        assert_eq!(result, 0, "{}", a.issues());
+        assert_eq!(a.w.net.platform_len(n) > 0, node_station);
+        if !node_station {
+            assert_eq!(a.w.net.anchor_of(a.last_stations()[0]).unwrap().0, q);
+        }
+        (a, q, n)
+    };
+
+    for node_station in [false, true] {
+        for offsets in [&[60.0, -60.0][..], &[0.0][..], &[90.0, 30.0, -30.0, -90.0][..]] {
+            let (mut a, mut q, n) = fixture(node_station);
+            let mut j = n;
+            let width = if offsets.len() == 4 { 1 } else { 2 };
+            let mut first = 0;
+            for (i, offset) in offsets.iter().enumerate() {
+                let net = &a.w.net;
+                let x = net.node_x[j as usize];
+                let len = net.edge_len[q as usize];
+                let recs = net.edge_recs[q as usize].recs();
+                let y0 = net.track_pos_at(q, recs[0].key, len).1;
+                let y = if y0 >= 0.0 { *offset } else { -*offset };
+                let slot = i * width;
+                if i == 0 && width == 2 {
+                    let y1 = net.track_pos_at(q, recs[1].key, len).1;
+                    a.set_route_join(&[x, (y0 + y1) * 0.5, f64::NAN, f64::NAN]);
+                } else {
+                    let key = recs[slot].key as f64;
+                    let key2 = if width == 2 { recs[slot + 1].key as f64 } else { -1.0 };
+                    a.set_route_pick(&[q as f64, key, len, key2, -1.0, -1.0, f64::NAN, -1.0]);
+                }
+                let ends = [1.0, j as f64, x, 0.0, 0.0, 0.0, 0.0, x + 600.0, y, 0.0];
+                assert_eq!(a.add_route(&ends, &[], width as u8, false), 0, "node={node_station} slot={slot}: {}", a.issues());
+                assert!(a.issues().is_empty(), "{}", a.issues());
+                let e = a.route_pieces[0];
+                let net = &a.w.net;
+                if i == 0 {
+                    first = e;
+                    if node_station {
+                        assert!(net.node_x[n as usize] < x);
+                        j = net.edge_a[e as usize];
+                        assert_ne!(j, n);
+                        q = net.node_ports[n as usize].ends().iter().map(|c| c >> 1).find(|&p| net.edge_b[p as usize] == j).unwrap();
+                    }
+                }
+                assert_eq!(net.edge_a[e as usize], j);
+                let mut partners: Vec<_> = (0..width).map(|s| net.track_partner(e, 0, s).unwrap()).collect();
+                partners.sort_unstable();
+                assert_eq!(partners, (slot..slot + width).map(|s| (q, 1, s)).collect::<Vec<_>>());
+            }
+            if offsets.len() == 1 {
+                let x = a.w.net.node_x[j as usize];
+                a.set_route_pick(&[first as f64, 0.0, 0.0, 1.0, -1.0, -1.0, f64::NAN, -1.0]);
+                let branch = [1.0, j as f64, x, 0.0, 0.0, 0.0, 0.0, x + 500.0, 160.0, 0.0];
+                if a.add_route(&branch, &[], 2, false) == 0 {
+                    let start = a.w.net.edge_a[a.route_pieces[0] as usize];
+                    assert_ne!(start, j, "branch at node={node_station}");
+                    for &c in a.w.net.node_ports[start as usize].ends() {
+                        let piece = c >> 1;
+                        let s = if c & 1 == 0 { 0.0 } else { a.w.net.edge_len[piece as usize] };
+                        for r in a.w.net.edge_recs[piece as usize].recs() {
+                            assert!(a.w.net.spread_push_at(piece, r.key, s, &[]).abs() < 1e-6);
+                        }
+                    }
+                } else {
+                    assert!(a.issues().contains("BranchNoRoom"), "{}", a.issues());
+                }
+            }
+        }
+    }
+
+    let (a, q, n) = fixture(true);
+    let click = End::Edge { e: q, x: 3997.0, y: 0.0 };
+    let pick = TrackPick { piece: q, key: 2, key2: Some(3), chainage: 3997.0 };
+    let result = draw::branch_end(&a.w.net, click, (4600.0, -60.0), Some(pick), 2);
+    assert!(matches!(result, Ok((End::Node(j), None)) if j == n));
+}

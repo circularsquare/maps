@@ -670,7 +670,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   before it (a station's own piece of track ends 10 m past the platform) is carried on from. A
   station at the end of its track is extended from its node when the route heads out past that
   end (fewer tracks drawn off its end are some of its tracks carrying on one to one, the rest ending there, T-6115;
-  a piece joining only loose tracks at a plain joint inside a station's curve also carries on from that joint, T-6183;
+  a piece joining only loose tracks carries on at a terminal station's node or a plain joint inside its curve alike, T-6197;
   only a track joined to two of a pushed end's curving tracks is refused as `StationCurve`: "Track can't branch where a
   station is curving tracks apart."); drawn back toward its approach from either its node or its platform it branches past
   the track's own platform and spread far end into a Y (T-4860, T-5173, T-6170).

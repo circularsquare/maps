@@ -576,7 +576,8 @@ impl Network {
     /// (or non-adjacent when `allow_outer_parting` is on). With `allow_outer_parting` off (the default), multi-track
     /// picks (`k >= 2`) always pick a contiguous run of `k` adjacent tracks (preferring all-free runs) and never
     /// trigger A A B B outer-pair parting.
-    pub fn bundle_pick(&self, n: u32, th: f64, k: usize, aim: Option<f64>, lean: f64, picked: Option<(u32, u8, Option<u8>)>, allow_outer_parting: bool) -> Option<BundlePick> {
+    /// Only the branch decision needs the whole piece when it fits without selecting a window.
+    pub fn bundle_pick(&self, n: u32, th: f64, k: usize, aim: Option<f64>, lean: f64, picked: Option<(u32, u8, Option<u8>)>, allow_outer_parting: bool, include_whole: bool) -> Option<BundlePick> {
         if !self.node_ok(n) || k == 0 {
             return None;
         }
@@ -651,15 +652,8 @@ impl Network {
         let [j] = across[..] else { return None };
         let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
         let count = self.edge_recs[e as usize].n() as usize;
-        if count <= k {
+        if count <= k && !include_whole {
             return None;
-        }
-        let ends = self.node_ends(n);
-        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
-        let connect = self.connector(n, &p, &at, true);
-        let mut free = vec![true; count];
-        for (x, end) in ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == j) {
-            free[end.slot] = !(0..ends.len()).any(|y| connect(x, y));
         }
         // each track's place left of the node looking along `th`: the piece runs a to b along `th` at its end b
         let recs = self.edge_recs[e as usize].recs();
@@ -679,6 +673,16 @@ impl Network {
                 side_by_side,
             }
         };
+        if count <= k {
+            return Some(make_pick((0..count).collect()));
+        }
+        let ends = self.node_ends(n);
+        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+        let connect = self.connector(n, &p, &at, true);
+        let mut free = vec![true; count];
+        for (x, end) in ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == j) {
+            free[end.slot] = !(0..ends.len()).any(|y| connect(x, y));
+        }
         if k == 2 {
             if let Some((pe, k1, Some(k2))) = picked {
                 if pe == e {
