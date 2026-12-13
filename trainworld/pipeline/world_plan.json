@@ -388995,7 +388995,7 @@
    "id": "dmv",
    "name": "Damavand",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRN"
@@ -389080,15 +389080,17 @@
      "bin_sha256": "6924209b0d39e34db1e82999b5396c63eea8baf156db9206ac9332704f8c586d"
     },
     "built_on": "77f64fa479ecf128",
-    "reason": "gate: water_points_in_water 0.9230769230769231 13 points; dry: [[52.75746, 35.75283, 64]]",
     "gate": {
-     "fail": [
-      "water_points_in_water 0.9230769230769231 13 points; dry: [[52.75746, 35.75283, 64]]"
-     ],
-     "warn": []
+     "warn": [
+      "water_points_in_water 0.9230769230769231"
+     ]
     },
-    "parked": "2026-12-13T06:47:36",
-    "ran_on": "cf757332a6abe056"
+    "claim": "20261213-081432",
+    "gated": "2026-12-13T08:37:02",
+    "gate_sha": {
+     "json_sha256": "a20213a504c7404a070bd6962e14123e7d9e7c0343e95c6123182735c3df7075",
+     "bin_sha256": "6924209b0d39e34db1e82999b5396c63eea8baf156db9206ac9332704f8c586d"
+    }
    },
    "gate_relax": {
     "water_points_in_water": "T-4876: 12 of 13 water points in water (0.92); the dry one is a 1.5 ha untagged pond in the hills east of Tehran (52.7575, 35.7528), smaller than the pack's water cells"
