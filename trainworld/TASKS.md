@@ -663,10 +663,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6348 [P2] {L:track-simplify} One price for a line's round trip (taking, 2026-12-13, agent t6348)
+- T-6348 [P2] {L:track-simplify} One price for a line's round trip
   - Context: From T-6342's diagnosis (notes/T-6342-diag.md): the router charges a change_ends(false) reversal at an open line's end, while cycle_cost (cycle.rs:1212) counts that reversal as the end's own turn and charges nothing. Two prices for one move. Making cycle_cost match moves D4 prices and line figures, so the NYC figure diff decides.
   - Goal: One reversal price that the router, cycle_cost and the sim all call, so a line's round trip has one price (survey done: notes/T-6342-diag3.md, ten differences; 3 landings, about 2.5 h; after T-6342 lands)
-- T-6393 [P2] {L:track-simplify} {after:T-6348} One function prices every reversal (taking, 2026-12-13, agent t6348)
+- T-6393 [P2] {L:track-simplify} {after:T-6348} One function prices every reversal
   - Context: T-6348 L1 (notes/T-6348-plan.md) makes the router and the stored round trip agree by test; the reversal rule still lives in three places (end_turns_on, cycle_cost/lap_price, the router's steps). Move it into one function they all call, and fix any term L1 stopped on (lends, lap kind). About 60 min.
   - Goal: A turn back has one price in the code, so the route planner and the trains can't drift apart again
 - T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
@@ -686,10 +686,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track
-- T-6166 [P2] {L:track-rework} Lines join a bundle right beside it at every zoom
-  - Context: Her 12-11: an ease into a bundle starts and stops at fixed world points, but the bundle's width changes with zoom, so zoomed in the joining line sits too far and zoomed out it overlaps (LIRR N). Ease knots are stored in metres; needs a new band format or shader path. Also: 6 swap-backs within 200 m on her day-506 save, from fitGroups judging fit at zoom 15 (T-6148's review). Design round first; about 2-3 h.
-  - Goal: A line easing into or out of a bundle lands right beside it at every zoom
-  - Other: notes/T-6163-plan.md (top)
 - T-6176 [P2] {L:track-rework} Bundled high-speed lines look as heavy as a lone line
   - Context: Zoomed out (z10.5-12.3) a bundled high-speed pair is still 0.86-0.89x a lone line's width; widen the bands' slot on high-speed (notes/T-6164-weight-diagnosis.md cause 2)
   - Goal: Two bundled high-speed lines read at least as heavy as one lone high-speed line at every zoom
@@ -703,9 +699,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6235 [P3] {L:track-rework} An exact line's full Terminal suggests something that helps
   - Context: From T-6200's review (finding 3): after T-6200 a Terminal at an exact line's end only lays the X and adds no turning, but the line panel's upgrade table and the Issues list still say 'build a terminal' there. One answer read by both panels, with tram wording. After the beta. About 30-45 min.
   - Goal: At a full exact-line terminus, the line panel and the Issues list give the same advice, and it is one that helps
-- T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
-  - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
-  - Goal: A bundle keeps its width at every zoom where its tracks part
+- T-6238 [P2] {L:track-rework} {after:T-6404} Bundled lines keep their width and joins at every zoom
+  - Context: Her 12-11 boblovespi save (docs/test-scenes.md): bundles narrow at mid zoom where tracks part, because packing is judged at the zoom-15 width. Folds in T-6166 (joins land too far or overlap by zoom). Plan L4 (notes/T-6238-plan.md): the width in view reaches strokes, picking, trains and chevrons. About 90-120 min.
+  - Goal: A bundle keeps its width where its tracks part, and joining lines land right beside it, at every zoom
 - T-6285 [P2] {L:track-rework} {waits:Anita} Old saves' lines turn back at the last built track
   - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. 12-13: the plan's shape (notes/T-6285-plan.md) doesn't reproduce on master; waits on the player's save (ask a-2026-12-13-30). Test kept: artifacts/trainworld/shelved/t6285-test.patch. Buses on a planned busway: ask a-2026-12-13-21.
   - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
@@ -740,9 +736,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6338 [P3] {L:track-rework} {after:T-6336} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
-- T-6340 [P2] {L:track-rework} Built automatic crossovers move out of a lengthened platform's way (taking, 2026-12-13, agent t6340)
-  - Context: Her 12-12 on E32: 'yeah lets move it and charge for the new crossover ... if theres no room to fit in the new crossover in its full length we can also squish it a bit'. Today E32 moves only planned automatic crossovers; a built one refuses the lengthen. Saves must know which built crossovers the game laid. Plan first.
-  - Goal: Lengthening an end platform moves a built automatic crossover beyond it, charged as new, shortened when full length won't fit
 - T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
   - Context: Her 12-12 on T-6349: 'we should be able to divorce the station from the track, and have a station blueprint sit above any pattern of track under it.' Today R41 lets a platform cross a joint only where pieces are built or planned alike, so T-6349 bundles the station's switch with its track. Design first.
   - Goal: A station blueprint can sit over any mix of built and planned track, and its switch no longer moves the track with it
@@ -763,6 +756,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-6333's Korea run (notes/T-6333.md): on the final network, line 105's proposed crossovers on pieces 3182 and 36 cut its round trip from 21,708 to 18,293 s (16%), but the load never offers them. Check how the load places and prices D1's candidates for a line leaving legacy ends. Plan first. About 60-90 min.
   - Goal: A line that leaves legacy turnbacks at load gets the same crossover choice a fresh edit would give it
   - Other: notes/T-6333.md
+- T-6402 [P2] {L:track-rework} One reader for the lines' band record
+  - Context: T-6238 plan L1 (notes/T-6238-plan.md): every reader that indexes the band record by stride goes through one set of functions in bandConstants; nothing changes on screen. About 40-60 min.
+  - Goal: The band record's layout is read and written in one place
+  - Other: notes/T-6238-plan.md
+- T-6403 [P2] {L:track-rework} {after:T-6402} Store each line's band place as a function of zoom
+  - Context: T-6238 plan L2: lines pack per place by merge events over the band width, and the knots carry the result. Still read at the zoom-15 width, so nothing changes on screen. About 70-90 min.
+  - Goal: Every knot gives a line's place at any zoom, matching today's at zoom 15
+  - Other: notes/T-6238-plan.md
+- T-6404 [P2] {L:track-rework} {after:T-6403} Line strokes carry the zoom function to the shader
+  - Context: T-6238 plan L3: the stroke record grows from 6 to 16 numbers, with one evaluator in TS and GLSL. Strokes and the Traffic view still draw at the zoom-15 width, so nothing changes on screen. About 70-90 min.
+  - Goal: The stroke shader draws from the stored function, identical to today
+  - Other: notes/T-6238-plan.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
