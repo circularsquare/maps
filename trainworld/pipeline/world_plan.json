@@ -342582,7 +342582,7 @@
    "id": "xan",
    "name": "بن قردان",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUN"
@@ -342651,7 +342651,7 @@
    "run": {
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:29:12",
-    "shipped": "2026-11-10T02:22:52",
+    "shipped": "2026-12-13T00:51:34",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 65.3,
@@ -342676,8 +342676,8 @@
     },
     "gated": "2026-12-13T00:19:40",
     "gate_sha": {
-     "json_sha256": "99bf163df6c28917984178fda2ff8b40fc4ed5d684cddee72b17652393d9acf8",
-     "bin_sha256": "f8d5cf00387fdf020e886fd7e7bef317ea384dc53acd9bf9b3f7d9451b2961e3"
+     "json_sha256": "d6040578a21765c20aea5453dc1ff5bdc9906fc6b4275c0f4c4d00a78eb4c31a",
+     "bin_sha256": "d457c8d98a4c04832c3ad2944963b7eb5fe616af06016ed7ab99321685fe030a"
     }
    },
    "gate_relax": {
