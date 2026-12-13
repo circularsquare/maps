@@ -388995,7 +388995,7 @@
    "id": "dmv",
    "name": "Damavand",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IRN"
@@ -389065,7 +389065,7 @@
    "run": {
     "run_batch": "20261213-054719",
     "built": "2026-12-13T06:42:08",
-    "shipped": "2026-11-20T05:13:27",
+    "shipped": "2026-12-13T09:54:04",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.4,
@@ -389087,8 +389087,8 @@
     },
     "gated": "2026-12-13T08:37:02",
     "gate_sha": {
-     "json_sha256": "a20213a504c7404a070bd6962e14123e7d9e7c0343e95c6123182735c3df7075",
-     "bin_sha256": "6924209b0d39e34db1e82999b5396c63eea8baf156db9206ac9332704f8c586d"
+     "json_sha256": "c7e40f7e4f454d11572983124c537a292b94a69d8ba0868c35470277ef9eed9b",
+     "bin_sha256": "3705184fd7a14a32a0f1228fdfca0ae69493b8a0ce624a4d8d21b7e3271a3a69"
     }
    },
    "gate_relax": {
