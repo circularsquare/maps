@@ -3021,7 +3021,6 @@
     "run_batch": "20261213-143151",
     "built": "2026-12-13T15:18:14",
     "shipped": "2026-10-17T21:13:59",
-    "claim": "20261213-143151",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 157.7,
@@ -273858,7 +273857,6 @@
     "run_batch": "20261213-143151",
     "built": "2026-12-13T15:17:21",
     "shipped": "2026-11-05T16:31:46",
-    "claim": "20261213-143151",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 137.8,
@@ -274253,7 +274251,6 @@
     "run_batch": "20261213-143151",
     "built": "2026-12-13T15:22:15",
     "shipped": "2026-11-05T16:31:50",
-    "claim": "20261213-143151",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 457.6,
@@ -274279,6 +274276,9 @@
     },
     "parked": "2026-12-13T15:24:49",
     "ran_on": "3948ad8eed162dc4"
+   },
+   "gate_relax": {
+    "water_points_in_water": "T-4876: 21 of 24 water points in water (0.875); the three dry ones are untagged 1-2 ha ponds on Karpathos (27.210, 35.819), Naxos (25.350, 37.076) and Milos (24.531, 36.722), smaller than the pack's water cells"
    }
   },
   {
