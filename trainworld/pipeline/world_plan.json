@@ -342674,7 +342674,6 @@
       "fleet_range 2"
      ]
     },
-    "claim": "20261213-001545",
     "gated": "2026-12-13T00:19:40",
     "gate_sha": {
      "json_sha256": "99bf163df6c28917984178fda2ff8b40fc4ed5d684cddee72b17652393d9acf8",
