@@ -58,6 +58,73 @@ fn y_line() -> (TrackApi, u32, [u32; 8]) {
 }
 
 #[test]
+fn t6320_group_is_one_step() {
+    let (mut a, id, [s0, _, t, _, m, b1, b2, b3]) = y_line();
+    let before = a.w.net.line_data(id).unwrap();
+    assert_eq!(a.toggle_stops(id, &[s0, m, b1]), 0);
+    let after = a.w.net.line_data(id).unwrap();
+    let mut stops = after.stops.clone();
+    stops.sort_unstable();
+    assert_eq!(stops, [t, m, b2, b3]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.w.net.line_data(id).unwrap(), before);
+    assert_eq!(a.redo(), 0);
+    assert_eq!(a.w.net.line_data(id).unwrap(), after);
+}
+
+#[test]
+fn t6320_twice_clicked_drops_out() {
+    let (mut a, id, [_, s1, _, _, _, _, b2, _]) = y_line();
+    let before = a.w.net.line_data(id);
+    assert_eq!(a.toggle_stops(id, &[s1, s1]), super::lines::STOP_NOOP);
+    assert_eq!(a.w.net.line_data(id), before);
+    assert_eq!(a.undo(), 0);
+    assert!(!a.w.net.line_stops(id).contains(&b2));
+}
+
+#[test]
+fn t6320_split_changes_nothing() {
+    let (mut a, id, [_, s1, _, _, m, ..]) = y_line();
+    let far = node(&mut a.w, 0.0, 9000.0, 0);
+    let end = node(&mut a.w, 3000.0, 9000.0, 0);
+    single(&mut a.w, far, end, &[], 0).unwrap();
+    station(&mut a.w, far, 200);
+    a.click_path(id, m);
+    let pick = a.w.stop_pick.clone();
+    assert!(pick.is_some() && a.crossover_offer.is_none());
+    let before = a.w.net.line_data(id);
+    assert_eq!(a.toggle_stops(id, &[s1, far]), super::lines::STOP_SPLIT);
+    assert_eq!(a.w.net.line_data(id), before);
+    assert_eq!(a.w.stop_pick, pick);
+    assert!(a.crossover_offer.is_none() && a.issues.is_empty() && a.money_short.is_none());
+    assert_eq!(a.undo(), 0);
+    assert!(!a.w.net.is_station(far));
+
+    let (mut a, _, east, west, term) = super::stand_in_tests::rig();
+    let id = super::stand_in_tests::line(&mut a, &term);
+    assert_eq!(a.toggle_stops(id, &[east, west]), super::lines::STOP_SPLIT);
+    assert_eq!(a.w.net.line_stops(id), term);
+}
+
+#[test]
+fn t6320_hover_pick_not_read_off_line() {
+    use crate::track::net::{with_bound, Bound};
+    with_bound(Bound::Check, || {
+        let (mut a, id, [_, s1, _, _, _, b1, ..]) = y_line();
+        a.click_path(id, s1);
+        assert!(a.w.stop_pick.is_some());
+        let clicks = [b1, s1];
+        assert_eq!(a.toggle_stops(id, &clicks), 0);
+        let warm = a.w.net.line_runs(id).clone();
+        assert_eq!(a.undo(), 0);
+        assert!(a.w.stop_pick.is_none());
+        assert_eq!(a.toggle_stops(id, &clicks), 0);
+        assert_eq!(a.w.net.line_runs(id), &warm);
+        assert!(!a.w.net.line_stops(id).contains(&b1));
+    });
+}
+
+#[test]
 fn t6345_click_reuses_hover_pick() {
     use crate::track::net::{with_bound, Bound};
     use crate::track::scans::{take, Scan};
