@@ -73,7 +73,7 @@
       "after": [
         "eu-chlu",
         "t4876-mil-it",
-        "t4876-ath-gr",
+        "t4876-gr-gate",
         "t4876-sto-se",
         "t4876-trd-no",
         "t4876-pra-cz",
@@ -6051,6 +6051,57 @@
       "after": [
         "eu-chlu"
       ]
+    },
+    {
+      "id": "t4876-gr-relax",
+      "task": "T-4876",
+      "what": "Kalymnos (klm) gets a water_points_in_water relax, under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "klm",
+        "water_points_in_water",
+        "T-4876: 21 of 24 water points in water (0.875); the three dry ones are untagged 1-2 ha ponds on Karpathos (27.210, 35.819), Naxos (25.350, 37.076) and Milos (24.531, 36.722), smaller than the pack's water cells"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "as t4876-ec-relax; setbuilt leaves the status and pack alone"
+    },
+    {
+      "id": "t4876-gr-gate",
+      "task": "T-4876",
+      "what": "Kalymnos gated again on its pack (no rebuild) after its relax, so GR's join can ship it",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "klm",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4876-gr-relax"
+      ],
+      "est_min": 30,
+      "note": "as t4876-ec-gate"
     },
     {
       "id": "t4876-sto-se",
