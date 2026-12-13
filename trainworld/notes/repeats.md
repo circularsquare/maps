@@ -111,6 +111,7 @@ meanwhile.
 - Open: `T-5349` [P1]. Stage 1 (`8692684b2`) fixed `networkLines.ts` per-track spans on bundle pieces, but STILL leaves gaps on (a) crossover single pieces (Tammsaare tee diagonal single stays grey) and (b) mid-station gaps (`Lillekula`). Next brief must trace from the sim's actual `run` edge list (including crossover singles & station spans) all the way through emitted map polylines and assert geometric endpoint continuity along the entire drawn run! Closes when Anita confirms on 8800.
 - 12-08 15:03 (8800, 909d07446): brown line gaps at its westmost stop and ~4 places (board pads 20261208-150332-99df.png, 20261208-150439-615a.png) after T-5349 closed on "seems good so far": T-5833.
 - 12-12 ~18:30 (8800, 2e4a73a90, Niigata save trainsworld-niigata-day-1.save): "the way the line is drawn at the point where the two platform station has its tracks merge into the two-way single track is discontinuous. ive seen this in a bunch of cases, but this is one of them." Triage: notes/playtest-2026-12-12-evening.md (the sim's rows join, the gap is in networkLines.ts). Open: T-6364.
+- 12-12 (8800, Niigata day 1, T-6364). The routed rows joined. A shared stroke kept its halves 4 m apart where the rails met. The sim now supplies their spacing at each point and `checks/drawn-joins.mjs` checks the emitted stroke ends in both directions.
 
 ## Additional track or crossover placement moves already-placed track
 

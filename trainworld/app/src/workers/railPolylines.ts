@@ -5,7 +5,7 @@ import { sameBytes } from "../same";
 import type { DrawnLineRow, LineRails } from "./protocol";
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
-export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3;
+export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3, LINE_PT_STRIDE = 4;
 /** `line_polylines` row flags (the sim's `LINE_*`): faded (no train runs it yet), blueprint, a turn leg off the spines, a
  * terminal platform past a spine's end, an alt end, on the middle of a double's two rails, and (T-6004, track-rules E19)
  * a stroke row, drawing the routed rows that name it */
@@ -15,14 +15,14 @@ export const RAIL_TRACK = 0, RAIL_LEAD = 1;
 
 /** Throws where the sim's strides are not the ones read here (a WASM built against another layout). */
 export function checkStrides(s: ArrayLike<number>) {
-  const want = [RAIL_STRIDE, LINE_STRIDE, STAND_STRIDE, PT_STRIDE];
+  const want = [RAIL_STRIDE, LINE_STRIDE, STAND_STRIDE, PT_STRIDE, LINE_PT_STRIDE];
   if (s.length !== want.length || want.some((v, k) => s[k] !== v)) throw new Error(`T-5473: the sim's polyline strides ${Array.from(s)} are not the app's ${want}; rebuild the WASM`); // i18n-ignore: console text
 }
 
 /** A packed buffer's rows (`[n, rows, points]`): row `k`'s numbers start at `row(k)`, point `i` at `pt(i)`. */
-export function packed(buf: Float64Array, stride: number) {
+export function packed(buf: Float64Array, stride: number, pointStride = PT_STRIDE) {
   const n = buf.length ? buf[0] : 0, p0 = 1 + n * stride;
-  return { n, row: (k: number) => 1 + k * stride, pt: (i: number) => p0 + i * PT_STRIDE };
+  return { n, row: (k: number) => 1 + k * stride, pt: (i: number) => p0 + i * pointStride };
 }
 
 /** A piece's rails in the sim's plane (x, y, height each, a to b): its tracks in id order (`ClockEdge.offsets`' order)
@@ -76,7 +76,7 @@ export interface LineEntryRow {
 }
 
 export function lineEntryRows(buf: Float64Array): LineEntryRow[] {
-  const out: LineEntryRow[] = [], p = packed(buf, LINE_STRIDE);
+  const out: LineEntryRow[] = [], p = packed(buf, LINE_STRIDE, LINE_PT_STRIDE);
   for (let k = 0; k < p.n; k++) {
     const r = p.row(k), first = buf[r + 15], count = buf[r + 16];
     out.push({
@@ -103,7 +103,7 @@ export function lineEntryRows(buf: Float64Array): LineEntryRow[] {
 
 /** `line_polylines` split into one packed `[n, rows, points]` buffer per line, each row's `first` rebased to its own points. */
 export function linesById(buf: Float64Array): Map<number, Float64Array> {
-  const out = new Map<number, Float64Array>(), p = packed(buf, LINE_STRIDE);
+  const out = new Map<number, Float64Array>(), p = packed(buf, LINE_STRIDE, LINE_PT_STRIDE);
   const FIRST = LINE_STRIDE - 2, COUNT = LINE_STRIDE - 1;
   for (let k0 = 0; k0 < p.n; ) {
     const line = buf[p.row(k0)];
@@ -113,7 +113,7 @@ export function linesById(buf: Float64Array): Map<number, Float64Array> {
     const baseFirst = buf[p.row(k0) + FIRST];
     const endPt = buf[p.row(k1 - 1) + FIRST] + buf[p.row(k1 - 1) + COUNT];
     const ptCount = endPt - baseFirst;
-    const sub = new Float64Array(1 + n * LINE_STRIDE + ptCount * PT_STRIDE);
+    const sub = new Float64Array(1 + n * LINE_STRIDE + ptCount * LINE_PT_STRIDE);
     sub[0] = n;
     sub.set(buf.subarray(p.row(k0), p.row(k1)), 1);
     if (baseFirst !== 0) for (let i = 0; i < n; i++) sub[1 + i * LINE_STRIDE + FIRST] -= baseFirst;
@@ -137,12 +137,19 @@ export function linesDiffer(kept: ReadonlyMap<number, Float64Array>, fresh: Read
 export function lineRailsOf(buf: Float64Array, local: (p: Float64Array) => Float32Array): LineRails {
   const rows: DrawnLineRow[] = [], strokes: DrawnLineRow[] = [];
   for (const { pts, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy } of lineEntryRows(buf)) {
-    let ab = pts;
-    if (dir === 1 && pts.length > PT_STRIDE) {
-      ab = new Float64Array(pts.length);
-      for (let i = 0, j = pts.length - PT_STRIDE; j >= 0; i += PT_STRIDE, j -= PT_STRIDE) ab.set(pts.subarray(j, j + PT_STRIDE), i);
+    const n = pts.length / LINE_PT_STRIDE, ab = new Float64Array(n * PT_STRIDE);
+    let lane: number | Uint8Array = 0;
+    for (let i = 0; i < n; i++) {
+      const j = (dir === 1 ? n - 1 - i : i) * LINE_PT_STRIDE;
+      ab[i * PT_STRIDE] = pts[j];
+      ab[i * PT_STRIDE + 1] = pts[j + 1];
+      ab[i * PT_STRIDE + 2] = pts[j + 2];
+      const v = Math.round(255 * pts[j + 3]);
+      if (!i) lane = v;
+      else if (typeof lane === "number" && lane !== v) lane = new Uint8Array(n).fill(lane, 0, i);
+      if (typeof lane !== "number") lane[i] = v;
     }
-    (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, pts: local(ab) });
+    (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, pts: local(ab) });
   }
   return { key: buf, rows, strokes };
 }
@@ -162,13 +169,14 @@ export function standRows(buf: Float64Array): StandRow[] {
  * its line, m (as sim/src/track/wasm/polylines_tests.rs checks them). */
 export const I5_JOIN_M = 0.5, I5_STAND_M = 2.0;
 
-/** How far plane point (x, y) lies from polyline `pts` (x, y, height triples), m. */
+/** How far plane point (x, y) lies from polyline `pts` (x, y, height, lane), m. */
 function distTo(x: number, y: number, pts: Float64Array): number {
   let best = Infinity;
-  for (let i = 0; i + 2 < pts.length; i += 3) {
+  for (let i = 0; i < pts.length; i += LINE_PT_STRIDE) {
     const ax = pts[i], ay = pts[i + 1];
-    if (i + 5 >= pts.length) { best = Math.min(best, Math.hypot(x - ax, y - ay)); break; }
-    const dx = pts[i + 3] - ax, dy = pts[i + 4] - ay, ll = dx * dx + dy * dy;
+    const next = i + LINE_PT_STRIDE;
+    if (next >= pts.length) { best = Math.min(best, Math.hypot(x - ax, y - ay)); break; }
+    const dx = pts[next] - ax, dy = pts[next + 1] - ay, ll = dx * dx + dy * dy;
     const t = ll > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / ll)) : 0;
     best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy));
   }
@@ -178,6 +186,11 @@ function distTo(x: number, y: number, pts: Float64Array): number {
 /** One I5 break, as `TrackApi.check_invariants_*` reports them (`InvariantBreak` but for its line's name). */
 export interface I5Break { inv: "I5"; line: number; node: number | null; detail: string }
 
+type ChainRow = Pick<DrawnLineRow, "run" | "branch" | "entry">;
+export function consecutiveRows(p: ChainRow, q: ChainRow) {
+  return p.run === q.run && p.branch === q.branch && q.entry === p.entry + 1;
+}
+
 /** I5 over `line_polylines` (`lines`) and `stop_stand_points` (`stands`), on the routed rows (T-6004: stroke rows left
  * out): consecutive entries of one chain (same line, run and branch) that end and start more than `I5_JOIN_M` apart,
  * branches with neither end node on a spine of their line, and stand points more than `I5_STAND_M` off every polyline of
@@ -186,8 +199,8 @@ export function i5Breaks(lines: Float64Array, stands: Float64Array): I5Break[] {
   const rows = lineEntryRows(lines).filter((q) => !(q.flags & LINE_STROKE)), out: I5Break[] = [], byLine = new Map<number, LineEntryRow[]>();
   // a row's first and last point
   const ends = (q: LineEntryRow): [number, number, number, number] | null => {
-    if (q.pts.length < 3) return null;
-    const n = q.pts.length - 3;
+    if (q.pts.length < LINE_PT_STRIDE) return null;
+    const n = q.pts.length - LINE_PT_STRIDE;
     return [q.pts[0], q.pts[1], q.pts[n], q.pts[n + 1]];
   };
   const spineNodes = new Map<number, Set<number>>();
@@ -207,7 +220,7 @@ export function i5Breaks(lines: Float64Array, stands: Float64Array): I5Break[] {
       else branches.push({ line: q.line, run: q.run, branch: q.branch, firstA: q.nodeA, lastB: q.nodeB });
     }
     const p = rows[k - 1];
-    if (!p || p.line !== q.line || p.run !== q.run || p.branch !== q.branch || q.entry !== p.entry + 1) continue;
+    if (!p || p.line !== q.line || !consecutiveRows(p, q)) continue;
     const pe = ends(p), qe = ends(q);
     if (!pe || !qe) continue;
     const gap = Math.hypot(pe[2] - qe[0], pe[3] - qe[1]);

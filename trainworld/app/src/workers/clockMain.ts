@@ -807,13 +807,15 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
 
 /** the last build's pieces of the renderer's buffers (T-496) */
 const netCache = newNetCache();
+
+export function drawnLines() {
+  return { rails: lineRailsDrawn, entries: netCache.lines };
+}
 /** the lines with trains at the last full build */
 let runningLines = "";
 /** every this many anchor moves the pieces are laid exactly again, so float32 rounding never adds up */
 export const SHIFTS_EXACT = 8;
-/** local units: a move farther than this is laid exactly (float32's step is 0.25 there, so a moved
- * point near the new anchor is off by at most 12.5 cm; about 3,000 km of ground in China) */
-export const SHIFT_REACH = 2 ** 22;
+export { SHIFT_REACH } from "../map/network";
 
 /** T-2766: a state of the rows alone (`ClockState.rows`): the world and its money, without the network or trips,
  * which a full state brings after it. False, nothing sent, before the first network or while the drawn pieces are to

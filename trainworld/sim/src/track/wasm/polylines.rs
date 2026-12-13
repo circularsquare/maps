@@ -16,6 +16,7 @@ pub(super) const LINE_STRIDE: usize = 17;
 pub(super) const STAND_STRIDE: usize = 16;
 pub(super) const PLAT_STRIDE: usize = 4;
 pub(super) const PT_STRIDE: usize = 3;
+pub(super) const LINE_PT_STRIDE: usize = 4;
 /// `LINE_STRIDE` row flag bits (column 8): bits 0-1 are lead-moved ends (1 a, 2 b); bit 2 faded; bit 3 blueprint;
 /// bit 4 turn branch; bit 5 terminal platform branch; bit 6 alt terminus branch; bit 8 (T-6004, track-rules E19) a
 /// stroke row, drawing the routed rows that name it (`stroke_groups`), with bit 7 where it lies on the middle of a
@@ -60,12 +61,19 @@ impl Rail<'_> {
 
     /// The rail from chainage `a` to `b` (`b < a` runs backward) onto `out`, `PT_STRIDE` numbers a point; how many.
     pub(super) fn sample(&self, a: f64, b: f64, out: &mut Vec<f64>) -> usize {
+        self.sample_into::<PT_STRIDE>(a, b, out)
+    }
+
+    fn sample_into<const STRIDE: usize>(&self, a: f64, b: f64, out: &mut Vec<f64>) -> usize {
         let mut ss = self.chainages(a.min(b), a.max(b));
         if b < a {
             ss.reverse();
         }
         for &s in &ss {
             out.extend(self.point(s));
+            if STRIDE == LINE_PT_STRIDE {
+                out.push(0.0);
+            }
         }
         ss.len()
     }
@@ -100,7 +108,10 @@ fn sample_mid(a: &Rail, b: &Rail, from: f64, to: f64, out: &mut Vec<f64>) -> usi
     }
     for &s in &ss {
         let (p, q) = (a.point(s), b.point(s));
-        out.extend([0, 1, 2].map(|k| (p[k] + q[k]) / 2.0));
+        let mid = [0, 1, 2].map(|k| (p[k] + q[k]) / 2.0);
+        let gap = (p[0] - q[0]).hypot(p[1] - q[1]) / a.net.k_at(mid[1]);
+        out.extend(mid);
+        out.push((gap / TRACK_PITCH_M).clamp(0.0, 1.0));
     }
     ss.len()
 }
@@ -597,19 +608,19 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
             }
         }
         for (q, &by) in routed.iter().zip(&drawn_by) {
-            let first = pts.len() / PT_STRIDE;
+            let first = pts.len() / LINE_PT_STRIDE;
             let (from, to) = q.ends();
-            let count = q.rail.sample(from, to, &mut pts);
+            let count = q.rail.sample_into::<LINE_PT_STRIDE>(from, to, &mut pts);
             q.put(l, q.flags, by, first, count, &mut rows);
         }
         for g in &groups {
             let q = &routed[stroke_lead(&routed, g)];
             let other = g.iter().map(|&i| &routed[i]).find(|m| m.rail.key != q.rail.key);
-            let first = pts.len() / PT_STRIDE;
+            let first = pts.len() / LINE_PT_STRIDE;
             let (from, to) = q.ends();
             let count = match other {
                 Some(m) => sample_mid(&q.rail, &m.rail, from, to, &mut pts),
-                None => q.rail.sample(from, to, &mut pts),
+                None => q.rail.sample_into::<LINE_PT_STRIDE>(from, to, &mut pts),
             };
             // (the lead is faded only where every row is)
             q.put(l, q.flags | LINE_STROKE | if other.is_some() { LINE_PAIR } else { 0 }, -1, first, count, &mut rows);
@@ -804,9 +815,9 @@ pub(super) fn platform_ends_in(net: &Network, piece: u32, s: f64, platform: u16,
 #[wasm_bindgen]
 impl TrackApi {
     /// T-5473: numbers per row of `rail_polylines`, `line_polylines` and `stop_stand_points`, and per point:
-    /// `[RAIL_STRIDE, LINE_STRIDE, STAND_STRIDE, PT_STRIDE]` (`notes/T-5473-s5a.md`).
+    /// `[RAIL_STRIDE, LINE_STRIDE, STAND_STRIDE, PT_STRIDE, LINE_PT_STRIDE]` (`notes/T-5473-s5a.md`).
     pub fn polyline_strides() -> Vec<u32> {
-        [RAIL_STRIDE, LINE_STRIDE, STAND_STRIDE, PT_STRIDE].map(|v| v as u32).to_vec()
+        [RAIL_STRIDE, LINE_STRIDE, STAND_STRIDE, PT_STRIDE, LINE_PT_STRIDE].map(|v| v as u32).to_vec()
     }
     /// T-5473: every live track's rail and every single-lead link as drawn: `[rows, rows x RAIL_STRIDE, points]`, each
     /// row `[piece, track id (a lead: its single's piece), key (-1), slot (-1), way, kind (0 track, 1 lead), piece's
@@ -825,8 +836,8 @@ impl TrackApi {
     /// blueprint, 16 turn, 32 terminal, 64 alt, 128 on the middle of its double's two rails, 256 a stroke row),
     /// app_entry (-1 on branches), stretch, node_a, node_b, branch (-1 on spines, per-line id from 0 on branches),
     /// drawn_by (T-6004: a row drawn by a stroke row, that stroke's index among its line's stroke rows; else -1), first
-    /// point, point count]`, the points in travel order. A line's stroke rows follow its routed rows, in their lead
-    /// row's columns.
+    /// point, point count]`, each point in travel order `[x, y, height, lane]`. Lane is the two rails' gap as a share of
+    /// track pitch capped at one, zero for a single rail. Stroke rows follow routed rows in their lead row's columns.
     pub fn line_polylines(&self) -> Vec<f64> {
         line_polylines_in(self, &(0..self.w.net.line_count() as u32).collect::<Vec<_>>())
     }

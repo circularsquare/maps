@@ -105,7 +105,8 @@ fn drawn_crossover() -> (TrackApi, u32) {
 fn unpack(v: &[f64], stride: usize) -> (Vec<&[f64]>, Vec<[f64; 2]>) {
     let n = v[0] as usize;
     let rows = v[1..1 + n * stride].chunks(stride).collect();
-    let pts = v[1 + n * stride..].chunks(PT_STRIDE).map(|p| [p[0], p[1]]).collect();
+    let point_stride = if stride == LINE_STRIDE { LINE_PT_STRIDE } else { PT_STRIDE };
+    let pts = v[1 + n * stride..].chunks(point_stride).map(|p| [p[0], p[1]]).collect();
     (rows, pts)
 }
 
@@ -345,7 +346,7 @@ fn of_exports_match_the_whole() {
         let w = rows.iter().find(|q| q[5] == RAIL_TRACK && q[1] == r[1]).unwrap();
         assert_eq!(row_pts(r, &one_pts), row_pts(w, &pts), "a piece's rails alone as in the whole");
     }
-    assert_eq!(TrackApi::polyline_strides(), vec![RAIL_STRIDE as u32, LINE_STRIDE as u32, STAND_STRIDE as u32, PT_STRIDE as u32]);
+    assert_eq!(TrackApi::polyline_strides(), vec![RAIL_STRIDE as u32, LINE_STRIDE as u32, STAND_STRIDE as u32, PT_STRIDE as u32, LINE_PT_STRIDE as u32]);
 }
 
 /// A stretch's chainages keep both its exact ends, however close a grid point falls to one, and never fewer than two.
@@ -956,6 +957,47 @@ fn both_track_strokes(a: &TrackApi, l: u32, e: u32) -> (usize, usize) {
     let both = (0..strokes.len()).filter(|&s| strokes[s][3] == e as f64 && members[s].iter().any(|m| m[4] != members[s][0][4])).count();
     let pair = strokes.iter().filter(|s| s[3] == e as f64 && s[8] as u32 & LINE_PAIR != 0).count();
     (both, pair)
+}
+
+#[test]
+fn t6364_loop_pair_closes_onto_single() {
+    let s = crate::track::wasm::test_util::scenes::single_loop();
+    let buf = s.a.line_polylines_of(&[s.line]);
+    let (all, pts) = unpack(&buf, LINE_STRIDE);
+    let raw = &buf[1 + all.len() * LINE_STRIDE..];
+    let rows = routed(&all);
+    let mut ends = [0, 0];
+    for (i, stroke) in all.iter().filter(|r| r[8] as u32 & LINE_STROKE != 0).enumerate() {
+        if stroke[3] != s.loop_piece as f64 || stroke[8] as u32 & LINE_PAIR == 0 {
+            continue;
+        }
+        let mid = row_pts(stroke, &pts);
+        let members: Vec<_> = rows.iter().filter(|r| r[14] == i as f64).collect();
+        assert_eq!(members.len(), 2);
+        for side in 0..2 {
+            let station = stroke[11 + side] == s.loop_station as f64;
+            ends[station as usize] += 1;
+            let j = if side == 0 { 0 } else { mid.len() - 1 };
+            let lane = raw[(stroke[15] as usize + j) * LINE_PT_STRIDE + 3];
+            let want = if station { 1.0 } else { 0.0 };
+            assert!((lane - want).abs() <= JOIN_M / TRACK_PITCH_M, "lane {lane}, expected {want} at {stroke:?}");
+            let [x, y] = mid[j];
+            let [u, v] = mid[if side == 0 { 1 } else { j - 1 }];
+            let k = s.a.w.net.k_at(y);
+            let half = lane * TRACK_PITCH_M * k / 2.0 / (u - x).hypot(v - y);
+            let rails = [0, 1].map(|m| {
+                let r = members[m];
+                let rail = row_pts(r, &pts);
+                rail[if (r[5] == stroke[5]) == (side == 0) { 0 } else { rail.len() - 1 }]
+            });
+            let fits = |sign: f64, [a, b]: [f64; 2]| {
+                (x + sign * half * (v - y) - a).hypot(y - sign * half * (u - x) - b) <= JOIN_M * k
+            };
+            assert!([-1.0, 1.0].iter().any(|&sign| fits(sign, rails[0]) && fits(-sign, rails[1])), "{stroke:?} misses {rails:?}");
+        }
+    }
+    assert!(ends.iter().all(|&n| n > 0), "both merge and station ends: {ends:?}");
+    check_i5(&s.a, "single_loop");
 }
 
 /// T-5878, T-6004 (E19): on `double_line()`, each plain two-way entry of the line between its stations is one stroke row

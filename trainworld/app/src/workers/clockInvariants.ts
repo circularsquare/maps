@@ -4,7 +4,8 @@
 
 import type { InvariantBreak } from "./protocolState";
 import { cs, send } from "./clockState";
-import { game, keptLineRails } from "./clockMain";
+import { drawnJoinBreaks } from "../map/drawnJoins";
+import { drawnLines, game, keptLineRails } from "./clockMain";
 import { followUp } from "./clockFollowUp";
 import { isPanic, MODEL_RESTORED, panicState, quiet, recover } from "./clockPanic";
 import { i5Breaks, linesById, linesDiffer } from "./railPolylines";
@@ -38,6 +39,8 @@ function checkDrawn(model: NonNullable<typeof cs.api>) {
   const breaks = i5Breaks(fresh, model.stop_stand_points());
   const kept = keptLineRails(model);
   if (kept) {
+    const { rails, entries } = drawnLines();
+    for (const b of drawnJoinBreaks(rails, entries)) breaks.push(b);
     for (const line of linesDiffer(kept, linesById(fresh))) {
       breaks.push({ inv: "I5", line, node: null, detail: "kept drawn rows differ from the sim's" }); // i18n-ignore: dev only
     }

@@ -135,6 +135,10 @@ export interface NetCache {
 
 export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), slots: newSlotState(), side: null, lineRows: new Map(), bandIn: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
 
+/** Below this distance in local units on each axis, Float32 steps are at most 0.25.
+ * Farther anchor moves need an exact rebuild and distant stroke ends lose sub-metre precision. */
+export const SHIFT_REACH = 2 ** 22;
+
 /**
  * T-1170: the cache's pieces moved to a new draw anchor, so the next build reuses them rather than
  * laying every stroke again. `given` is each edge's points at the new anchor (the clock worker's,

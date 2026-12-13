@@ -5,7 +5,7 @@ import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
-import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR } from "../workers/railPolylines";
+import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED } from "../workers/railPolylines";
 import { BAND_STRIDE, KNOT, bandKnots, sampleOnStroke, strokeRange, strokeWalk, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
@@ -560,6 +560,8 @@ export interface LineEntry {
   path: number[];
   /** T-5854: the rows its strokes were drawn from (`LineRails.key`), undefined for a line drawn on its pieces */
   rails: Float64Array | undefined;
+  /** [first, end) in strokes per routed row, including rows sharing a stroke. */
+  rowSegs: Int32Array;
   /** T-4037: per entry of `path`, the window of its piece its rows run (`ClockLine.windows`' format), empty for none */
   windows: readonly number[];
   /** T-5854: per entry of the return run's own path (`back`), its window, empty for none */
@@ -1122,9 +1124,8 @@ export function buildLines(
   const rowStrokes = (l: LineRow, lr: LineRails, o: number, plan: readonly SlotStroke[], sl: LineSlots | null) => {
     const back = backPathOf(l.runRows), sp = spineEntries(lr);
     const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
-    const rowStroke = new Int32Array(lr.rows.length).fill(-1);
+    const rowSegs = new Int32Array(2 * lr.rows.length).fill(-1);
     let d = 0, chain = NaN, next = 0;
-    /** row `q`, the line's stroke `k`: its stroke, -1 none */
     const draw = (q: DrawnLineRow, k: number): number => {
       const e = q.piece, ec = edgesSeen.get(e), s = plan[k];
       if (s === NO_STROKE || !ec) return -1;
@@ -1134,13 +1135,22 @@ export function buildLines(
       const prof = sl?.prof[k] ?? null, base = sl?.base[k] ?? -1;
       // (T-3212: single track split at a station has its lanes on its piece's own points, which are its rail)
       if (ec.rails.length === 1 && typeof ec.lane !== "number") d = addAlong(lines, l.id, e, ec, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch);
-      else d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.flags & LINE_PAIR ? 255 : 0, src: null }, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch, true);
+      else d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.lane, src: null }, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch, true);
       return at;
     };
-    lr.rows.forEach((q, i) => { if (q.drawnBy < 0) rowStroke[i] = draw(q, next++); });
-    // (a stroke row starts its own distance along)
-    const strokeAt = lr.strokes.map((q) => ((chain = NaN), draw(q, next++)));
-    lr.rows.forEach((q, i) => { if (q.drawnBy >= 0) rowStroke[i] = strokeAt[q.drawnBy] ?? -1; });
+    lr.rows.forEach((q, i) => {
+      if (q.drawnBy < 0) {
+        rowSegs[2 * i] = draw(q, next++);
+        rowSegs[2 * i + 1] = lines.count;
+      }
+    });
+    const shared = lr.strokes.map((q) => {
+      chain = NaN;
+      return [draw(q, next++), lines.count];
+    });
+    lr.rows.forEach((q, i) => {
+      if (shared[q.drawnBy]) rowSegs.set(shared[q.drawnBy], 2 * i);
+    });
     /** a spine entry's rows: its window of its piece, its first row's track, the stroke of each row and where each after the
      * first begins, as shares of the window along it */
     const entryOf = (v: number[] | undefined) => {
@@ -1148,7 +1158,7 @@ export function buildLines(
       const q0 = lr.rows[v[0]], len = edgeLen.get(q0.piece) ?? 0;
       let lo = Infinity, hi = -Infinity;
       for (const i of v) (lo = Math.min(lo, lr.rows[i].from)), (hi = Math.max(hi, lr.rows[i].to));
-      const span = hi - lo, stroke = v.map((i) => rowStroke[i]), at: number[] = [];
+      const span = hi - lo, stroke = v.map((i) => rowSegs[2 * i]), at: number[] = [];
       for (let j = 1; j < v.length; j++) { const q = lr.rows[v[j]]; at.push(span > 0 ? (q.dir === 0 ? q.from - lo : hi - q.to) / span : 0); }
       const cut = stroke.some((x) => x !== stroke[0]);
       return { lo: shareOf(lo, len), hi: shareOf(hi, len), key: q0.key, stroke, at: cut ? at : null };
@@ -1165,7 +1175,7 @@ export function buildLines(
     });
     // (a return run that does not lie along its spine takes the first stroke on each of its pieces)
     const onPiece = new Map<number, number>();
-    lr.rows.forEach((q, i) => { if (rowStroke[i] >= 0 && (!onPiece.has(q.piece) || q.run)) onPiece.set(q.piece, rowStroke[i]); });
+    lr.rows.forEach((q, i) => { if (rowSegs[2 * i] >= 0 && (!onPiece.has(q.piece) || q.run)) onPiece.set(q.piece, rowSegs[2 * i]); });
     const backStroke = back.map(() => -1), backKeys = back.map(() => -1), backCut: (EntryCuts | null)[] = back.map(() => null), bw: number[] = [];
     back.forEach((p, j) => {
       const en = o >= 0 ? entryOf(sp.back[o + j]) : null;
@@ -1176,7 +1186,7 @@ export function buildLines(
       if (en.at) backCut[j] = { at: en.at, stroke: en.stroke, flip: false };
     });
     const part = (w: number[]) => (w.some((x, i) => x !== (i & 1)) ? w : NO_WINDOWS);
-    return { strokes: lines.keepLine(), firstStroke, keys, cuts, cutStroke, windows: part(wins), backStroke, backKeys, backCut, backWins: part(bw) };
+    return { strokes: lines.keepLine(), rowSegs, firstStroke, keys, cuts, cutStroke, windows: part(wins), backStroke, backKeys, backCut, backWins: part(bw) };
   };
   /** a line with no drawn rows (a bus, a ferry, a rail line whose plan the sim cannot draw) on whole pieces, its stretches
    * counted at its entries' ends */
@@ -1190,7 +1200,7 @@ export function buildLines(
       d = addAlong(lines, l.id, e, ec, s.rev, sl?.prof[k] ?? null, sl?.base[k] ?? -1, 0, 1, strokeFlags(l, e, !l.running, !builtEdge.get(e)), d, s.stretch);
     });
     const none = l.path.map(() => null);
-    return { strokes: lines.keepLine(), firstStroke, keys: l.path.map(() => -1), cuts: none, cutStroke: none, windows: NO_WINDOWS, backStroke: [], backKeys: [], backCut: [], backWins: NO_WINDOWS };
+    return { strokes: lines.keepLine(), rowSegs: new Int32Array(), firstStroke, keys: l.path.map(() => -1), cuts: none, cutStroke: none, windows: NO_WINDOWS, backStroke: [], backKeys: [], backCut: [], backWins: NO_WINDOWS };
   };
   for (const l of lineDrawOrder(allLines)) {
     if (!l.ok) continue;

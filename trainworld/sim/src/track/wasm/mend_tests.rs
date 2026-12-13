@@ -814,7 +814,7 @@ fn t6098_bastioni_last_stop_round_trips() {
         let n = lv[0] as usize;
         let stride = super::polylines::LINE_STRIDE;
         let rows: Vec<&[f64]> = lv[1..1 + n * stride].chunks(stride).filter(|r| r[8] as u32 & super::polylines::LINE_STROKE == 0).collect();
-        let pts: Vec<[f64; 2]> = lv[1 + n * stride..].chunks(super::polylines::PT_STRIDE).map(|p| [p[0], p[1]]).collect();
+        let pts: Vec<[f64; 2]> = lv[1 + n * stride..].chunks(super::polylines::LINE_PT_STRIDE).map(|p| [p[0], p[1]]).collect();
         let rpts = |r: &[f64]| &pts[r[15] as usize..r[15] as usize + r[16] as usize];
         let net = &a.w.net;
         for k in 1..rows.len() {
