@@ -1,5 +1,7 @@
 # T-6390 plan: trains turn back past the platform on through track (T-6313 L2)
 
+**Mid-build call 2 (orchestrator 13, 12-13 14:35, PLAN CHANGE from artifacts/trainworld/claude-reviews/t6390-review.md, settled yes; her "refusals should be basically 0"):** where the walk past `shunt_m` reaches track that can't take a shunt (unbuilt, busway, tram), `far_turn_run` keeps walking to a track end and returns that distance, so a tail turn master offered on planned track stays offered instead of becoming "No room for crossovers". It still returns None at a turnout, a cut, a platform or a single-track piece, and checks `barred` and reversibility as `shunt_walk` does.
+
 **Mid-build call (orchestrator 13, 12-13 14:20, from notes/T-6390-diag.md):** the test's expected first failure on master is a running line that turns at a track end past the fork (a free fresh reversal at a run end), so zero crossovers lie between B and the fork; that tail turn kilometres past B is the bug this task fixes. "No room for crossovers" happens only where the search reaches nothing past B to turn on. "What the player will see", Before: a long tail turn where a track end can be reached, the refusal only where none can. The worker continues with the test as it stands and adds the crossover centres to the count assertion's message (as t6323's `centres()` does).
 
 Written 12-13 against master 2c2a5979c; line numbers and the check's fixes (notes/T-6390-check.md) updated against
