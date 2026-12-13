@@ -128,7 +128,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
   - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
 - T-6269 [P2] {L:loading} NYC and Tokyo maps load as fast as on v0.4.7.2
-  - Context: Plan and build the first-build fix of the corridors and slots passes (then rows' sRest and sSamples), per notes/T-6269.md
+  - Context: L2 (ribbonSlots' eases read only the points near them, after T-6403) and the final re-saved first map against v0.4.7.2 on NYC and Tokyo
   - Goal: A re-saved NYC and Tokyo game shows its first map within 20% of v0.4.7.2's time
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
@@ -221,7 +221,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6291 [P3] {L:small-fixes} A Madrid sandbox save loads
   - Context: Live, Discord 1579565548491243651 (12-07): a day-73 world sandbox save of Madrid (60 KB, attached on Discord, not downloaded) fails to load. Needs the file; check it on the beta first. Reach: few.
   - Goal: The player's Madrid save loads on the beta
-- T-6401 [P2] {L:small-fixes} Asking for more cars on a line adds only one
+- T-6401 [P2] {L:small-fixes} Asking for more cars on a line adds only one (taking, 2026-12-13, agent t6401)
   - Context: Found by T-6340's game run 12-13: asking for 15 cars lengthened the platform right but took trains from 5 to only 6 cars; the hover quoted US$75M for the extra cars while the purchase charged US$7.5M. LineInspector.tsx passes a one-car step to stepLineCars. Check it on master first. About 30 min.
   - Goal: Asking for a number of cars gives each train that many, and the price shown matches the charge
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
@@ -757,11 +757,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that leaves legacy turnbacks at load gets the same crossover choice a fresh edit would give it
   - Other: notes/T-6333.md
 - T-6403 [P2] {L:track-rework} Store each line's band place as a function of zoom (taking, 2026-12-13, agent t6403)
-  - Context: T-6238 plan L2: lines pack per place by merge events over the band width, and the knots carry the result. Still read at the zoom-15 width, so nothing changes on screen. About 70-90 min.
+  - Context: T-6238 plan L2 (rewritten 12-13, notes/T-6403-design2.md): knots keep every bend and take their function from the samples inside a walk; read at the zoom-15 width, nothing changes on screen. About 25-40 min left.
   - Goal: Every knot gives a line's place at any zoom, matching today's at zoom 15
   - Other: Plan: notes/T-6238-plan.md
 - T-6404 [P2] {L:track-rework} {after:T-6403} Line strokes carry the zoom function to the shader
-  - Context: T-6238 plan L3: the stroke record grows from 6 to 16 numbers, with one evaluator in TS and GLSL. Strokes and the Traffic view still draw at the zoom-15 width, so nothing changes on screen. About 70-90 min.
+  - Context: T-6238 plan L3: the stroke record grows from 6 to 16 numbers with a bend reference, plus a bend table on one texture unit; one evaluator in TS and GLSL. Draws at the zoom-15 width, nothing changes on screen. About 60-90 min.
   - Goal: The stroke shader draws from the stored function, identical to today
   - Other: Plan: notes/T-6238-plan.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
@@ -1030,8 +1030,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Ships with the Japan rebuild (the market files are rebuilt there); the 12 Japanese market files that lost their resort weight in the 12-07 loss get it back then.
   - Goal: Players see two to three times the long trips into Hakone, Atami, Kusatsu, Kinosaki and Miyajima once the Japan rebuild ships.
   - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
-- T-5960 [P2] {L:world-rebuild} Long-trip pull fitted to the stored all-mode pairs (taking, 2026-12-12, agent t5960f)
-  - Context: L1 landed: 23 pair rows, 17 sources, pairs() reader. Left: L2, the fit. Calls first: every cross-border row is partial-mode, so none may set open_area_border; POCL has no all-mode Paris - Lyon; Madrid - Valencia sits at 302 km. notes/T-5960.md.
+- T-5960 [P2] {L:world-rebuild} Long-trip pull fitted to the stored all-mode pairs
+  - Context: Code and rule landed 12-12. Left: the values (market_pull.json, longhaul.json, the pinned Python and two Rust tests, docs and wiki values) land with one world market pass after Europe's re-solve (notes/T-5960-plan.md); the Rust tests need the trainworld orchestrator's OK.
   - Goal: More long trips on 300-700 km big-city pairs where all-mode counts show the game low, shown to her as a before and after table.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
 Also T-1114's pipeline G (the nocar layer), in Code health.

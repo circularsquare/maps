@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c605",
+      "text": "Games with many over-full lines load faster.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6398",
+      "by": "trainworld orchestrator 9",
+      "at": "2026-12-13T14:33:57Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
       "id": "c604",
       "text": "Adding or removing a stop shows up faster on big networks.",
       "edited": null,
