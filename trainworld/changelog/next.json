@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c599",
+      "text": "A track drawn off one track of a double or quad onto single track now leaves from that track, with no drift toward the middle first.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6396",
+      "by": "agent",
+      "at": "2026-12-13T12:08:53Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c598",
       "text": "More lines on old saves find room to turn back when a game loads, and big games load faster.",
       "edited": null,

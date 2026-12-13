@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6396 [P2] {L:track-rework} A branch with ends on different lines leaves its track (2026-12-13): off-centre end sets the branch's line; double and quad tests, full suite 1,889 pass; visual PASS. Close check (Claude Opus): done.
 - T-6333 [P1] {L:track-rework} A crossover search that runs out retries after loading (2026-12-13): Korea load 223 -> 162 s, all 8 target lines run, same-network costs equal on all 142 lines. Close check (Claude Opus): done.
 - T-6395 [P2] {L:track-rework} Each station end stores where its tracks curve apart (2026-12-13): full Rust suite 1,884 passed incl. t6115 and both new tests; NYC branch landed 20 m past the curve; visual PASS, Neon text PASS; R59/E29 sentences kept at master's wording pending her OK (a-2026-12-13-31) Close check (Neon): done.
 - T-6392 [P2] {L:track-rework} The line check refuses a stop neither run serves (2026-12-13): full Rust suite 1,884 passed; 0 affected lines in 981 across 21 held saves; Korea day-1737 t6332_korea_old_lines passes on the tree. Close check (Claude Opus): done.

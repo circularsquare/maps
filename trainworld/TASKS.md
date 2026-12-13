@@ -759,12 +759,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, form 3): where a double parts into two singles, each single bends back in toward the double, then out, because the station's curve is carried onto it. Plan first (Opus planner). New track-rules row waits on her ask a-2026-12-13-19. About 75 min.
   - Goal: Singles parting off a station's tracks run outward from where they leave, with no dip toward the others
   - Other: notes/T-6304-diag.md
-- T-6397 [P2] {L:track-rework} {after:T-6396} A squeezed branch lead-in stays on the branched track
+- T-6397 [P2] {L:track-rework} A squeezed branch lead-in stays on the branched track
   - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the shift squeezes a lead-in, it is dropped to the centre line, eased out 80 m. About 75 min. Plan first.
-  - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
-  - Other: notes/branch-easing-2026-12-12.md
-- T-6396 [P2] {L:track-rework} A branch with ends on different lines leaves its track (taking, 2026-12-13, agent t6396)
-  - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the branch's two ends sit on different lines of the piece, the route goes on the centre line. About 75 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
 - T-6398 [P1] {L:track-rework} {waits:Anita} A loading game lowers over-full lines together
