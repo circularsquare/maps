@@ -1,11 +1,5 @@
-//! T-3976, T-5170: platforms take room. A platform edge between two tracks (its face, `PlatformAt::On`) stands on a
-//! strip `PLATFORM_STRIP_M` wide, so the tracks side by side at its station, whatever piece they are on, are pushed apart
-//! from the station's middle until each gap holding a strip is `TRACK_PITCH_M` plus the strip, an S at each end of the
-//! platforms laid for the track's speed, shorter and slower where its room is short (T-4940), running on per track
-//! through mutual 1-to-1 links (`Network::track_on`, T-5169). The spread is computed and stored (`Station::spread`,
-//! saved in `LSS1`) only when placing or editing platforms; unrelated track edits never re-validate or shift existing
-//! spreads, and splits and joins carry stored pushes along. The map draws them (T-4828); trains run the moved tracks at
-//! the piece's length, held to each S's speed (`Network::track_limits`).
+//! Each platform strip adds its width to the track pitch. Its S curves follow one-to-one links and slow
+//! where room is short. Storing pushes in `Station::spread` (LSS1) keeps unrelated edits from moving rails.
 
 use super::corridor::{Through, LANE_GAP_M};
 use super::*;
@@ -57,6 +51,13 @@ pub struct Push {
     pub l: [f64; 2],
     /// T-4940: the speed each S is laid for, m/s: the track's over the platforms, lower where the S was shortened to fit.
     pub v: [f64; 2],
+}
+
+impl Push {
+    // A later platform edit fits the S short of the turnout by this same clearance.
+    pub(crate) fn throat(&self) -> (f64, f64) {
+        (self.s[0] - self.l[0] - SPREAD_CLEAR_M, self.s[1] + self.l[1] + SPREAD_CLEAR_M)
+    }
 }
 
 /// T-5088, T-5089: how far `p` pushes its track aside (ground m, left looking a to b) at chainage `s` on a piece
@@ -578,10 +579,8 @@ impl Network {
                 continue;
             }
             let Some(slot) = self.edge_recs[q.piece as usize].slot_of(q.key) else { continue };
-            let (qlo, qhi) = (q.s[0] - q.l[0], q.s[1] + q.l[1]);
-            if plats.iter().any(|&(pe, pk, lo, hi)| {
-                pe == q.piece && pk == q.key && hi >= qlo - SPREAD_CLEAR_M - 1.0 && lo <= qhi + SPREAD_CLEAR_M + 1.0
-            }) {
+            let (qlo, qhi) = q.throat();
+            if plats.iter().any(|&(pe, pk, lo, hi)| pe == q.piece && pk == q.key && hi >= qlo - 1.0 && lo <= qhi + 1.0) {
                 return true;
             }
             if (q.l[0] == 0.0 && pushes.iter().any(|bp| bp.piece == q.piece && bp.key == q.key && (bp.s[1] - q.s[0]).abs() < 1.0))
@@ -591,7 +590,7 @@ impl Network {
             }
             let len = self.edge_len[q.piece as usize];
             for side in 0..2 {
-                let tip = if side == 0 { qlo } else { qhi };
+                let tip = if side == 0 { q.s[0] - q.l[0] } else { q.s[1] + q.l[1] };
                 let reach = if q.l[side] == 0.0 { 60.0 } else { SPREAD_CLEAR_M + 1.0 };
                 let near_end = if side == 0 { tip >= -1e-6 && tip < reach } else { tip <= len + 1e-6 && len - tip < reach };
                 if !near_end {

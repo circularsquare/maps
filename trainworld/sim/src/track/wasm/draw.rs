@@ -995,7 +995,7 @@ pub(super) fn pick_window(net: &Network, pk: TrackPick, e: u32, k: usize) -> Opt
 
 /// T-5172 / T-5173 / T-5232 / T-6170 (E29): `branch_end` — a station node takes no junction, and a turnout cannot sit
 /// on a platform or on a station's spread curve (R59), so a click anywhere inside a station's reach on the branching
-/// track(s) (platform + `PLAT_TURNOUT_CLEAR`, or a stored push's S-curve + `PLAT_TURNOUT_CLEAR`, including a plain joint
+/// track(s) (platform + `PLAT_TURNOUT_CLEAR`, or a stored push's throat, including a plain joint
 /// inside it) moves to the nearest point past that reach on the side `toward` lies (or a plain joint within `JOINT_SNAP`
 /// of that), or carries on from a track end short of it. When branching fewer tracks than a bundle piece has, anchors
 /// with no platform or push on the branching slot(s) are ignored, while node stations on other slots keep only the 1 m
@@ -1072,8 +1072,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
                 continue;
             }
             if bkeys.as_ref().is_none_or(|ks| ks.contains(&p.key)) {
-                let lo = p.s[0] - p.l[0] - PLAT_TURNOUT_CLEAR;
-                let hi = p.s[1] + p.l[1] + PLAT_TURNOUT_CLEAR;
+                let (lo, hi) = p.throat();
                 out.push((owner, owner, lo, hi, ((p.s[0] + p.s[1]) * 0.5 - s_ref).abs()));
             }
         }

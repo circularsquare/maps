@@ -675,19 +675,20 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   the demand level in force, paid at once on a constructed junction, else added to the blueprint,
   where it can be removed again.
 - **Branching from a station** (T-1155, T-5173, T-6170, `branch_end` in `wasm/draw.rs`): a station's node takes
-  no junction (`StationPorts`) and no junction may sit in a platform or on a station's spread curve (R59), so a route
-  starting or ending on a through station's node, on track within that track's platform, or inside a station's spread
-  curve (including a plain joint there) leaves the track at the nearest point at least 5 m (`PLAT_TURNOUT_CLEAR`) past
-  both the platform end and the spread curve on the branching track(s) (1 m past the piece anchor on a non-platformed,
-  unpushed track): a new flat junction there, on the side the
+  no junction (`StationPorts`). A branch from a through station's node or inside its reach (including a plain
+  joint there) moves to the nearest point clear of the branching tracks' platforms and curves (R59, E29).
+  A pushed track needs 20 m (`SPREAD_CLEAR_M`) past its curve so a later platform edit can fit the same curve.
+  A platform alone needs 5 m (`PLAT_TURNOUT_CLEAR`), and an unpushed track without a platform keeps 1 m
+  past the piece anchor. The new flat junction goes on the side the
   route's next point lies (for its end, the side its previous point lies), the branch leaving it
   away from the station. A plain joint within 8 m of that point takes the junction; a track end
   before it (a station's own piece of track ends 10 m past the platform) is carried on from. A
   station at the end of its track is extended from its node when the route heads out past that
   end (fewer tracks drawn off its end are some of its tracks carrying on one to one, the rest ending there, T-6115;
   a piece joining only loose tracks carries on at a terminal station's node or a plain joint inside its curve alike, T-6197;
-  only a track joined to two of a pushed end's curving tracks is refused as `StationCurve`: "Track can't branch where a
-  station is curving tracks apart."); drawn back toward its approach from either its node or its platform it branches past
+  a turnout on the curve itself is refused as `StationCurve`: "Track can't branch where a
+  station is curving tracks apart."). Existing junctions within 20 m past the curve remain editable.
+  Drawn back toward its approach from either its node or its platform it branches past
   the track's own platform and spread far end into a Y (T-4860, T-5173, T-6170).
   Refused where a junction, another station's platform or spread curve, or a crossover is in the way
   (`BranchNoRoom`: "Track cannot branch off just past this platform, because a junction or another
@@ -895,7 +896,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   from the track it ran beside. Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
   up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
   own, and inner tracks pushed the same way as an outer neighbour shorten their S to match so they never cross it (T-5088).
-  Refused (`NoRoomToSpread`) where a moved track would come within 4 m of or cross a neighbouring track at the same level
+  If a one-to-one extension leaves too little room to bring the tracks back together, preview and edit refuse
+  with `StationThroatRoom` ("Too close to a station for its tracks to come back together.").
+  Platform edits are refused (`NoRoomToSpread`) where a moved track would come within 4 m of or cross a neighbouring track at the same level
   (a track crossing the moved track flat is not one: the moved track crosses it, R72; a crossing at the platforms refuses
   with `PlatformCrossing`) along the platforms or either S (including another track family, a piece split inside the platform span, or a track moved
   by another nearby station's spread), or an S has less room than that. Platforms from before faces, and those `add_station` places, have none and take no room until a side is moved or added. Only unfaced stations marked on loading an older save offer the legacy redraw (`LLG1` keeps that offer across saves until redraw). Each station's spread is worked out and stored once when platforms are placed or edited (`Station::spread`, saved in `LSS1` alongside `LFC1`; older saves without `LSS1` compute stored spreads once on load; T-5170). Only station/platform edits may refuse with `NoRoomToSpread`; drawing track beside a side platform, branching, placing crossovers, or deleting track never re-validates or shifts existing stations' spreads, and piece splits (`Op::Split`) and joins (`unjoin_near`) carry stored pushes along. A crossover or other single track linked onto a moved track of a wider piece is drawn on that track, its linked ends following it (`drawn.rs` `linked_end_offs`, E16; T-5796 landed as 7ab2ba658). It adds each moved track's share of its piece's price per

@@ -309,6 +309,10 @@ impl TrackWorld {
             let mut allowed: Vec<u32> = self.net.live_stored_spread(sn).iter().map(|p| p.piece).collect();
             allowed.extend(extra);
             let (cluster, res, seamed) = self.net.compute_station_spread_in(sn, &allowed, &[]);
+            let res = res.map_err(|issue| match issue {
+                Issue::NoRoomToSpread { node } if validate => Issue::StationThroatRoom { node },
+                other => other,
+            });
             record_result(&self.net, sn, cluster, res, seamed, validate, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
         }
         process_full(&self.net, &soft, false, &[], &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
@@ -496,8 +500,7 @@ impl TrackWorld {
                 continue;
             }
             let hits = st.spread.iter().any(|q| {
-                let qlo = q.s[0] - q.l[0] - super::params::SPREAD_CLEAR_M;
-                let qhi = q.s[1] + q.l[1] + super::params::SPREAD_CLEAR_M;
+                let (qlo, qhi) = q.throat();
                 plats.iter().any(|&(pe, pk, lo, hi)| q.piece == pe && q.key == pk && hi > qlo + 1e-6 && lo < qhi - 1e-6)
             });
             if hits {
