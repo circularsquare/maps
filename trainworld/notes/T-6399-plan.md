@@ -1,3 +1,5 @@
+**Check findings taken (orchestrator 4, from notes/T-6399-check.md, Neon, PASS WITH FIXES):** (1) the scan keeps an explicit cap on router pricings (`PRICED` at most 4, and 0 when the scan line's order doesn't change), beside `warm_off + PRICED`. (2) `PRICED` resets at each `quickest_runs` entry, not only increments. (3) When step 2 widens the radius past the stored round trip, `solve.distance` and `solve.near` are refreshed from `table.times` (else a far station reads INF and `Solve::cost`'s limited branch makes NaN); `line_cycle_cost` is guarded with the same finite filter.
+
 # T-6399 plan: the router prices only orders the table says can win
 
 Option 1 of notes/T-6399-diag.md, settled by the orchestrator 12-13. The reference is master just before L3
