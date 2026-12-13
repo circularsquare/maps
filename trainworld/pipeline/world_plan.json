@@ -22995,17 +22995,19 @@
      "bin_sha256": "60f96afffa6abaee2a3f824fa8423acc26e218629d55491e87b800f2653dd6cc"
     },
     "built_on": "df46c6bfd6c37373",
-    "reason": "gate: drive_factor_median 2.0200555277086965",
+    "reason": "gate: browser None failed: 6393/?debug=1&new=1&mode=sandbox&opened=all&paused=1&demandWorkers=1&v=1797125067958: a new game took over 240 s\n    at openPage (file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:289:25)\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at process.processImmediate (node:internal/timers:452:9)\n    at process.callbackTrampoline (node:internal/async_hooks:130:17)",
     "gate": {
      "fail": [
-      "drive_factor_median 2.0200555277086965"
+      "browser None failed: 6393/?debug=1&new=1&mode=sandbox&opened=all&paused=1&demandWorkers=1&v=1797125067958: a new game took over 240 s\n    at openPage (file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:289:25)\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at process.processImmediate (node:internal/timers:452:9)\n    at process.callbackTrampoline (node:internal/async_hooks:130:17)"
      ],
      "warn": [
-      "top_school_cell_pupils 5098.884765625"
+      "top_school_cell_pupils 5098.884765625",
+      "drive_factor_median 2.0200555277086965"
      ]
     },
-    "parked": "2026-12-12T15:13:33",
-    "ran_on": "3143834f420ff08e"
+    "parked": "2026-12-12T20:32:47",
+    "ran_on": "d44c5d4f27892a92",
+    "claim": "20261212-195617"
    },
    "gate_relax": {
     "drive_factor_median": "T-4876: Guayaquil 2.02, just over the metro's 2.0 (1.99 on its last build, before the outline took 14 more zones): the Guayas estuary and the Estero Salado's creeks cut the city, so near drives go round by the bridges; roads snap normally (median 217 m)"
