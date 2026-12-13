@@ -41550,6 +41550,10 @@
       {
         "name": "Takab",
         "regionName": "Takab region"
+      },
+      {
+        "name": "Damavand",
+        "regionName": "Damavand region"
       }
     ],
     "rule": {
@@ -166564,7 +166568,7 @@
       ],
       "place": 10299,
       "country": "IR",
-      "localTrips": 9405806.0,
+      "localTrips": 9405663.0,
       "realm": "iran"
     },
     {
@@ -166589,7 +166593,7 @@
       ],
       "place": 10300,
       "country": "IR",
-      "localTrips": 4288109.0,
+      "localTrips": 4288160.0,
       "realm": "iran"
     },
     {
@@ -166614,7 +166618,7 @@
       ],
       "place": 10301,
       "country": "IR",
-      "localTrips": 5565704.0,
+      "localTrips": 5565757.0,
       "realm": "iran"
     },
     {
@@ -166639,7 +166643,7 @@
       ],
       "place": 10302,
       "country": "IR",
-      "localTrips": 5592143.0,
+      "localTrips": 5592137.0,
       "realm": "iran"
     },
     {
@@ -166665,7 +166669,7 @@
       ],
       "place": 10303,
       "country": "IR",
-      "localTrips": 3469712.0,
+      "localTrips": 3469747.0,
       "realm": "iran"
     },
     {
@@ -166691,7 +166695,7 @@
       ],
       "place": 10304,
       "country": "IR",
-      "localTrips": 2906537.0,
+      "localTrips": 2906485.0,
       "realm": "iran"
     },
     {
@@ -166717,7 +166721,7 @@
       ],
       "place": 10305,
       "country": "IR",
-      "localTrips": 2991316.0,
+      "localTrips": 2991279.0,
       "realm": "iran"
     },
     {
@@ -166743,7 +166747,7 @@
       ],
       "place": 10306,
       "country": "IR",
-      "localTrips": 2632682.0,
+      "localTrips": 2632689.0,
       "realm": "iran"
     },
     {
@@ -166769,7 +166773,7 @@
       ],
       "place": 10307,
       "country": "IR",
-      "localTrips": 2518325.0,
+      "localTrips": 2518296.0,
       "realm": "iran"
     },
     {
@@ -166795,7 +166799,7 @@
       ],
       "place": 10308,
       "country": "IR",
-      "localTrips": 2393934.0,
+      "localTrips": 2390585.0,
       "realm": "iran"
     },
     {
@@ -166820,7 +166824,7 @@
       ],
       "place": 10309,
       "country": "IR",
-      "localTrips": 39873097.0,
+      "localTrips": 39859219.0,
       "realm": "iran"
     },
     {
@@ -166846,7 +166850,7 @@
       ],
       "place": 10310,
       "country": "IR",
-      "localTrips": 2561372.0,
+      "localTrips": 2561295.0,
       "realm": "iran"
     },
     {
@@ -166872,7 +166876,7 @@
       ],
       "place": 10311,
       "country": "IR",
-      "localTrips": 2129261.0,
+      "localTrips": 2129234.0,
       "realm": "iran"
     },
     {
@@ -166898,7 +166902,7 @@
       ],
       "place": 10312,
       "country": "IR",
-      "localTrips": 1990769.0,
+      "localTrips": 1990763.0,
       "realm": "iran"
     },
     {
@@ -166924,7 +166928,7 @@
       ],
       "place": 10313,
       "country": "IR",
-      "localTrips": 1707981.0,
+      "localTrips": 1707991.0,
       "realm": "iran"
     },
     {
@@ -166950,7 +166954,7 @@
       ],
       "place": 10314,
       "country": "IR",
-      "localTrips": 1921539.0,
+      "localTrips": 1921538.0,
       "realm": "iran"
     },
     {
@@ -166976,7 +166980,7 @@
       ],
       "place": 10315,
       "country": "IR",
-      "localTrips": 1467539.0,
+      "localTrips": 1467543.0,
       "realm": "iran"
     },
     {
@@ -167002,7 +167006,7 @@
       ],
       "place": 10316,
       "country": "IR",
-      "localTrips": 1597850.0,
+      "localTrips": 1597819.0,
       "realm": "iran"
     },
     {
@@ -167028,7 +167032,7 @@
       ],
       "place": 10317,
       "country": "IR",
-      "localTrips": 1188745.0,
+      "localTrips": 1188698.0,
       "realm": "iran"
     },
     {
@@ -167054,7 +167058,7 @@
       ],
       "place": 10318,
       "country": "IR",
-      "localTrips": 1224225.0,
+      "localTrips": 1224207.0,
       "realm": "iran"
     },
     {
@@ -167080,7 +167084,7 @@
       ],
       "place": 10319,
       "country": "IR",
-      "localTrips": 1564356.0,
+      "localTrips": 1564428.0,
       "realm": "iran"
     },
     {
@@ -167106,7 +167110,7 @@
       ],
       "place": 10320,
       "country": "IR",
-      "localTrips": 1425231.0,
+      "localTrips": 1425291.0,
       "realm": "iran"
     },
     {
@@ -167132,7 +167136,7 @@
       ],
       "place": 10321,
       "country": "IR",
-      "localTrips": 1063022.0,
+      "localTrips": 1063044.0,
       "realm": "iran"
     },
     {
@@ -167158,7 +167162,7 @@
       ],
       "place": 10322,
       "country": "IR",
-      "localTrips": 1087064.0,
+      "localTrips": 1087032.0,
       "realm": "iran"
     },
     {
@@ -167184,7 +167188,7 @@
       ],
       "place": 10323,
       "country": "IR",
-      "localTrips": 815748.0,
+      "localTrips": 815750.0,
       "realm": "iran"
     },
     {
@@ -167210,7 +167214,7 @@
       ],
       "place": 10324,
       "country": "IR",
-      "localTrips": 1008544.0,
+      "localTrips": 1008527.0,
       "realm": "iran"
     },
     {
@@ -167236,7 +167240,7 @@
       ],
       "place": 10325,
       "country": "IR",
-      "localTrips": 1005731.0,
+      "localTrips": 1005745.0,
       "realm": "iran"
     },
     {
@@ -167262,7 +167266,7 @@
       ],
       "place": 10326,
       "country": "IR",
-      "localTrips": 938615.0,
+      "localTrips": 938624.0,
       "realm": "iran"
     },
     {
@@ -167288,7 +167292,7 @@
       ],
       "place": 10327,
       "country": "IR",
-      "localTrips": 959417.0,
+      "localTrips": 959401.0,
       "realm": "iran"
     },
     {
@@ -167314,7 +167318,7 @@
       ],
       "place": 10328,
       "country": "IR",
-      "localTrips": 756573.0,
+      "localTrips": 756605.0,
       "realm": "iran"
     },
     {
@@ -167340,7 +167344,7 @@
       ],
       "place": 10329,
       "country": "IR",
-      "localTrips": 751826.0,
+      "localTrips": 751794.0,
       "realm": "iran"
     },
     {
@@ -167366,7 +167370,7 @@
       ],
       "place": 10330,
       "country": "IR",
-      "localTrips": 755172.0,
+      "localTrips": 755167.0,
       "realm": "iran"
     },
     {
@@ -167392,7 +167396,7 @@
       ],
       "place": 10331,
       "country": "IR",
-      "localTrips": 878337.0,
+      "localTrips": 877368.0,
       "realm": "iran"
     },
     {
@@ -167418,7 +167422,7 @@
       ],
       "place": 10333,
       "country": "IR",
-      "localTrips": 540895.0,
+      "localTrips": 540900.0,
       "realm": "iran"
     },
     {
@@ -167444,7 +167448,7 @@
       ],
       "place": 10334,
       "country": "IR",
-      "localTrips": 296238.0,
+      "localTrips": 296221.0,
       "realm": "iran"
     },
     {
@@ -167470,7 +167474,7 @@
       ],
       "place": 10335,
       "country": "IR",
-      "localTrips": 259998.0,
+      "localTrips": 259997.0,
       "realm": "iran"
     },
     {
@@ -167496,7 +167500,7 @@
       ],
       "place": 10336,
       "country": "IR",
-      "localTrips": 221934.0,
+      "localTrips": 221935.0,
       "realm": "iran"
     },
     {
@@ -167522,7 +167526,7 @@
       ],
       "place": 10337,
       "country": "IR",
-      "localTrips": 5286987.0,
+      "localTrips": 5287067.0,
       "realm": "iran"
     },
     {
@@ -167548,7 +167552,7 @@
       ],
       "place": 10338,
       "country": "IR",
-      "localTrips": 4060715.0,
+      "localTrips": 4060724.0,
       "realm": "iran"
     },
     {
@@ -167574,7 +167578,7 @@
       ],
       "place": 10339,
       "country": "IR",
-      "localTrips": 3366178.0,
+      "localTrips": 3366096.0,
       "realm": "iran"
     },
     {
@@ -167600,7 +167604,7 @@
       ],
       "place": 10340,
       "country": "IR",
-      "localTrips": 3026471.0,
+      "localTrips": 3026507.0,
       "realm": "iran"
     },
     {
@@ -167626,7 +167630,7 @@
       ],
       "place": 10341,
       "country": "IR",
-      "localTrips": 2987057.0,
+      "localTrips": 2987023.0,
       "realm": "iran"
     },
     {
@@ -167652,7 +167656,7 @@
       ],
       "place": 10342,
       "country": "IR",
-      "localTrips": 3164459.0,
+      "localTrips": 3164442.0,
       "realm": "iran"
     },
     {
@@ -167678,7 +167682,7 @@
       ],
       "place": 10343,
       "country": "IR",
-      "localTrips": 2955778.0,
+      "localTrips": 2955734.0,
       "realm": "iran"
     },
     {
@@ -167704,7 +167708,7 @@
       ],
       "place": 10344,
       "country": "IR",
-      "localTrips": 2792528.0,
+      "localTrips": 2792525.0,
       "realm": "iran"
     },
     {
@@ -167730,7 +167734,7 @@
       ],
       "place": 10345,
       "country": "IR",
-      "localTrips": 2703581.0,
+      "localTrips": 2703195.0,
       "realm": "iran"
     },
     {
@@ -167756,7 +167760,7 @@
       ],
       "place": 10346,
       "country": "IR",
-      "localTrips": 2526664.0,
+      "localTrips": 2526661.0,
       "realm": "iran"
     },
     {
@@ -167782,7 +167786,7 @@
       ],
       "place": 10347,
       "country": "IR",
-      "localTrips": 2546594.0,
+      "localTrips": 2546668.0,
       "realm": "iran"
     },
     {
@@ -167808,7 +167812,7 @@
       ],
       "place": 10348,
       "country": "IR",
-      "localTrips": 2566740.0,
+      "localTrips": 2566680.0,
       "realm": "iran"
     },
     {
@@ -167834,7 +167838,7 @@
       ],
       "place": 10349,
       "country": "IR",
-      "localTrips": 2422291.0,
+      "localTrips": 2422262.0,
       "realm": "iran"
     },
     {
@@ -167860,7 +167864,7 @@
       ],
       "place": 10350,
       "country": "IR",
-      "localTrips": 2147542.0,
+      "localTrips": 2147569.0,
       "realm": "iran"
     },
     {
@@ -167886,7 +167890,7 @@
       ],
       "place": 10351,
       "country": "IR",
-      "localTrips": 1999116.0,
+      "localTrips": 1999140.0,
       "realm": "iran"
     },
     {
@@ -167912,7 +167916,7 @@
       ],
       "place": 10352,
       "country": "IR",
-      "localTrips": 2084900.0,
+      "localTrips": 2084877.0,
       "realm": "iran"
     },
     {
@@ -167938,7 +167942,7 @@
       ],
       "place": 10353,
       "country": "IR",
-      "localTrips": 2337495.0,
+      "localTrips": 2337567.0,
       "realm": "iran"
     },
     {
@@ -167964,7 +167968,7 @@
       ],
       "place": 10354,
       "country": "IR",
-      "localTrips": 1926572.0,
+      "localTrips": 1926605.0,
       "realm": "iran"
     },
     {
@@ -167990,7 +167994,7 @@
       ],
       "place": 10355,
       "country": "IR",
-      "localTrips": 1992832.0,
+      "localTrips": 1992815.0,
       "realm": "iran"
     },
     {
@@ -168016,7 +168020,7 @@
       ],
       "place": 10356,
       "country": "IR",
-      "localTrips": 2155128.0,
+      "localTrips": 2155119.0,
       "realm": "iran"
     },
     {
@@ -168042,7 +168046,7 @@
       ],
       "place": 10357,
       "country": "IR",
-      "localTrips": 1891544.0,
+      "localTrips": 1891440.0,
       "realm": "iran"
     },
     {
@@ -168068,7 +168072,7 @@
       ],
       "place": 10358,
       "country": "IR",
-      "localTrips": 2011438.0,
+      "localTrips": 2011400.0,
       "realm": "iran"
     },
     {
@@ -168094,7 +168098,7 @@
       ],
       "place": 10359,
       "country": "IR",
-      "localTrips": 1544628.0,
+      "localTrips": 1544638.0,
       "realm": "iran"
     },
     {
@@ -168120,7 +168124,7 @@
       ],
       "place": 10360,
       "country": "IR",
-      "localTrips": 1495514.0,
+      "localTrips": 1495578.0,
       "realm": "iran"
     },
     {
@@ -168146,7 +168150,7 @@
       ],
       "place": 10361,
       "country": "IR",
-      "localTrips": 1701912.0,
+      "localTrips": 1701962.0,
       "realm": "iran"
     },
     {
@@ -168172,7 +168176,7 @@
       ],
       "place": 10362,
       "country": "IR",
-      "localTrips": 1382398.0,
+      "localTrips": 1382402.0,
       "realm": "iran"
     },
     {
@@ -168198,7 +168202,7 @@
       ],
       "place": 10363,
       "country": "IR",
-      "localTrips": 1579146.0,
+      "localTrips": 1577896.0,
       "realm": "iran"
     },
     {
@@ -168224,7 +168228,7 @@
       ],
       "place": 10364,
       "country": "IR",
-      "localTrips": 1513308.0,
+      "localTrips": 1513247.0,
       "realm": "iran"
     },
     {
@@ -168250,7 +168254,7 @@
       ],
       "place": 10365,
       "country": "IR",
-      "localTrips": 1355637.0,
+      "localTrips": 1355534.0,
       "realm": "iran"
     },
     {
@@ -168276,7 +168280,7 @@
       ],
       "place": 10366,
       "country": "IR",
-      "localTrips": 1347175.0,
+      "localTrips": 1347187.0,
       "realm": "iran"
     },
     {
@@ -168302,7 +168306,7 @@
       ],
       "place": 10367,
       "country": "IR",
-      "localTrips": 1373188.0,
+      "localTrips": 1373164.0,
       "realm": "iran"
     },
     {
@@ -168328,7 +168332,7 @@
       ],
       "place": 10368,
       "country": "IR",
-      "localTrips": 1324459.0,
+      "localTrips": 1324493.0,
       "realm": "iran"
     },
     {
@@ -168354,7 +168358,7 @@
       ],
       "place": 10369,
       "country": "IR",
-      "localTrips": 1396648.0,
+      "localTrips": 1396534.0,
       "realm": "iran"
     },
     {
@@ -168380,7 +168384,7 @@
       ],
       "place": 10370,
       "country": "IR",
-      "localTrips": 1197670.0,
+      "localTrips": 1197626.0,
       "realm": "iran"
     },
     {
@@ -168406,7 +168410,7 @@
       ],
       "place": 10371,
       "country": "IR",
-      "localTrips": 1304451.0,
+      "localTrips": 1304450.0,
       "realm": "iran"
     },
     {
@@ -168432,7 +168436,7 @@
       ],
       "place": 10372,
       "country": "IR",
-      "localTrips": 1190146.0,
+      "localTrips": 1190151.0,
       "realm": "iran"
     },
     {
@@ -168458,7 +168462,7 @@
       ],
       "place": 10373,
       "country": "IR",
-      "localTrips": 1099614.0,
+      "localTrips": 1099623.0,
       "realm": "iran"
     },
     {
@@ -168484,7 +168488,7 @@
       ],
       "place": 10374,
       "country": "IR",
-      "localTrips": 1072277.0,
+      "localTrips": 1072269.0,
       "realm": "iran"
     },
     {
@@ -168510,7 +168514,7 @@
       ],
       "place": 10375,
       "country": "IR",
-      "localTrips": 1091022.0,
+      "localTrips": 1091039.0,
       "realm": "iran"
     },
     {
@@ -168536,7 +168540,7 @@
       ],
       "place": 10376,
       "country": "IR",
-      "localTrips": 1001979.0,
+      "localTrips": 1001988.0,
       "realm": "iran"
     },
     {
@@ -168562,7 +168566,7 @@
       ],
       "place": 10377,
       "country": "IR",
-      "localTrips": 937994.0,
+      "localTrips": 938018.0,
       "realm": "iran"
     },
     {
@@ -168588,7 +168592,7 @@
       ],
       "place": 10378,
       "country": "IR",
-      "localTrips": 729910.0,
+      "localTrips": 729925.0,
       "realm": "iran"
     },
     {
@@ -168640,7 +168644,7 @@
       ],
       "place": 10380,
       "country": "IR",
-      "localTrips": 755523.0,
+      "localTrips": 755534.0,
       "realm": "iran"
     },
     {
@@ -168666,7 +168670,7 @@
       ],
       "place": 10381,
       "country": "IR",
-      "localTrips": 679139.0,
+      "localTrips": 679153.0,
       "realm": "iran"
     },
     {
@@ -168692,7 +168696,33 @@
       ],
       "place": 10382,
       "country": "IR",
-      "localTrips": 383284.0,
+      "localTrips": 383245.0,
+      "realm": "iran"
+    },
+    {
+      "id": "dmv",
+      "name": "Damavand",
+      "kind": "zone",
+      "origin": {
+        "lon": 51.9043,
+        "lat": 35.7365
+      },
+      "center": [
+        51.9043,
+        35.7365
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        51.661,
+        35.319,
+        53.18,
+        35.957
+      ],
+      "place": 10383,
+      "country": "IR",
+      "localTrips": 755719.0,
       "realm": "iran"
     }
   ]
