@@ -197,6 +197,7 @@ impl HopTable {
 #[cfg(test)]
 thread_local! {
     static ORDER: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    pub(super) static PRICED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     pub(super) static WIDE: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
 }
 
@@ -419,6 +420,8 @@ impl Solve<'_> {
 
 pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option<Runs> {
     #[cfg(test)]
+    PRICED.set(0);
+    #[cfg(test)]
     if !ORDER.get() { return None; }
     let net = &api.w.net;
     if d.exact || d.balloon() || exact_closed(&d.runs[0]) { return None; }
@@ -443,12 +446,23 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     let auto = api.turnbacks_enabled();
     let mut base = d.clone();
     if net.line_ok(id) { base.runs = net.line_runs(id).clone(); }
-    let price = |net: &Network, runs: &Runs| {
-        super::platforms::choose_runs_cost(net, id, &base, std::slice::from_ref(runs), auto).map(|v| v.1)
+    let price = |net: &Network, runs: &Runs, initial| {
+        #[cfg(test)]
+        PRICED.set(PRICED.get() + 1);
+        super::platforms::choose_runs_in(net, id, &base, std::slice::from_ref(runs), auto, initial)
+            .map(|v| v.1).filter(|s| s.is_finite())
     };
-    let mut best = price(net, &d.runs).filter(|s| s.is_finite())?;
+    let current_best = |net: &Network, best: &mut Option<f64>| {
+        if best.is_none() { *best = price(net, &d.runs, None); }
+        *best
+    };
+    // The stored path gives a search radius without routing the edit.
+    let mut best = None;
+    let limit = net.line_data(id).filter(|line| !line.path.is_empty() && !net.line_broken[id as usize])
+        .and_then(|line| super::route_search::line_cycle_cost(net, id, &line)).filter(|s| s.is_finite())
+        .or_else(|| current_best(net, &mut best))?;
     let turns = TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 };
-    HopTable::prepare_with(&mut api.w, id, stops, best, turns);
+    HopTable::prepare_with(&mut api.w, id, stops, limit, turns);
     let net = &api.w.net;
     let table = api.w.order_table.as_deref_mut().unwrap();
     let stations: Vec<_> = stops.iter().map(|&id| {
@@ -462,23 +476,38 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         st
     }).collect();
     let n = stations.len();
-    let mut distance = vec![vec![INF; n]; n];
     let index: HashMap<_,_> = stops.iter().enumerate().map(|(i,&s)| (s,i)).collect();
-    for (&((x,_),(y,_),_), &t) in table.times.iter().filter(|(k,_)| !k.2) {
-        if let (Some(&a), Some(&b)) = (index.get(&x), index.get(&y)) {
-            distance[a][b] = distance[a][b].min(t);
+    let neighbours = |table: &HopTable| {
+        let mut distance = vec![vec![INF; n]; n];
+        for (&((x,_),(y,_),_), &t) in table.times.iter().filter(|(k,_)| !k.2) {
+            if let (Some(&a), Some(&b)) = (index.get(&x), index.get(&y)) {
+                distance[a][b] = distance[a][b].min(t);
+            }
         }
-    }
-    let near = (0..n).map(|i| {
-        let mut row: Vec<_> = (0..n).filter(|&j| j != i).collect();
-        row.sort_by_key(|&j| (distance[i][j].min(distance[j][i]).to_bits(), stops[j]));
-        row.truncate(NEAREST);
-        row
-    }).collect();
+        let near = (0..n).map(|i| {
+            let mut row: Vec<_> = (0..n).filter(|&j| j != i).collect();
+            row.sort_by_key(|&j| (distance[i][j].min(distance[j][i]).to_bits(), stops[j]));
+            row.truncate(NEAREST);
+            row
+        }).collect();
+        (near, distance)
+    };
+    let (near, distance) = neighbours(table);
     let outward = if !d.runs[1].is_empty() && stations.iter().any(|s| s.only.is_some() || s.pin != [None; 2]) {
         d.runs[0].iter().map(|s| index[&s.serves]).collect()
     } else { vec![] };
-    let mut solve = Solve { net, table, stations, outward, positions: vec![0; n], near, distance, steps: vec![None; n*n], limit: best, auto };
+    let mut solve = Solve { net, table, stations, outward, positions: vec![0; n], near, distance, steps: vec![None; n*n], limit, auto };
+    let clicked: Vec<_> = (0..n).collect();
+    let mut own = solve.cost(&clicked);
+    if !own.is_finite() && best.is_none() {
+        // An extension can reach beyond the old round trip. Populate the longer hops
+        // before rebuilding the distances that choose a run for one-way stations.
+        solve.limit = current_best(net, &mut best)?;
+        solve.steps.fill(None);
+        solve.cost(&clicked);
+        (solve.near, solve.distance) = neighbours(solve.table);
+        own = solve.cost(&clicked);
+    }
     let local = solve.solve_near(&changed);
     #[cfg(test)]
     let start = std::time::Instant::now();
@@ -498,9 +527,11 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         if !d.runs.iter().flatten().filter(|s| s.one || s.is_pinned()).all(|s| runs.iter().flatten().any(|t|
             s.serves == t.serves && (!s.one || t.one) && (!s.is_pinned() || t.is_pinned() && s.same_plat(t))
         )) { continue; }
-        if let Some(cost) = price(net, &runs) {
-            if cost + EPS < best {
-                best = cost;
+        if solve.cost(&indices) + EPS >= own { continue; }
+        let bound = current_best(net, &mut best)?;
+        if let Some(cost) = price(net, &runs, Some(bound)) {
+            if cost + EPS < bound {
+                best = Some(cost);
                 winner = Some(runs);
             }
         }
