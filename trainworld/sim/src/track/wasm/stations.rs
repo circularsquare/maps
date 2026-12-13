@@ -1573,7 +1573,8 @@ impl TrackApi {
             for (line, (built, joined)) in lines {
                 let relay = self.lay_line(line, built, MidRun::UntilClosed, joined, None, &mut laid);
                 if joined && (relay.is_err() || !self.runs_join(line)) {
-                    return Err(Issue::TurnbackNeeded { line });
+                    let (from, to) = relay.err().unwrap_or((node, node));
+                    return Err(Issue::NoRoomForCrossovers { line, from, to });
                 }
             }
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);

@@ -97,8 +97,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station against that end, even across a joint the platform can cross (E14). On two or more tracks
   the platform normally stops 3 m short. The end station can join compatible pieces behind it.
   A platform ending less than 4 m short of a loose end keeps that gap when resized (E31).
-  With automatic crossovers on, the game moves an automatic crossover past the longer platform,
-  shortening it if needed (E32). Replacing a built crossover costs the full price of the new one.
+  With automatic crossovers on, a line can reuse a crossover it can reach or move one clear of
+  the longer platform, shortening it if needed (E32). Replacing a built crossover costs full price.
+  If a running line has nowhere left to turn back, the game refuses to lengthen the platform
+  and names the station that lacks room. If a lane change lacks room, the message names the
+  stops on either side.
   Crossovers the player drew and Terminal scissors stay in place. A platform may not reach a
   crossing with track on the same level (a flat crossing, 6.2), within 1 m of its ends, nor lie on
   a ramp (a split on a ramp is refused as the platform's ramp).

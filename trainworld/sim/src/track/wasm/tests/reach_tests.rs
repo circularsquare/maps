@@ -259,7 +259,7 @@ fn t6340_planned_station_pays_for_built_replacement() {
 }
 
 #[test]
-fn t6340_short_room_squishes_then_refuses() {
+fn t6340_short_room_squishes_then_names_the_station() {
     let (mut a, n, _, l) = terminus_line(true);
     a.finalize_line_crossovers(l);
     let least = geom::s_len(TRACK_PITCH_M, S_LEAST_V);
@@ -278,12 +278,49 @@ fn t6340_short_room_squishes_then_refuses() {
     let cash = a.cash();
     let spots = crossover_spots(&a, l);
     assert_ne!(a.set_station_props(n, 380, "End".into()), 0);
-    assert_eq!(a.issue_kinds(), "TurnbackNeeded");
+    assert_eq!(a.issue_kinds(), format!("NoRoomForCrossovers:{l}:{n}:{n}"));
     assert_eq!(a.cash(), cash);
     assert_eq!(a.w.net.platform_len(n), 340);
     assert_eq!(a.line_crossovers(l), before);
     assert_eq!(crossover_spots(&a, l), spots);
     assert!(a.runs_join(l));
+}
+
+#[test]
+fn t6410_lengthen_uses_a_crossover_it_already_reaches() {
+    let (mut a, n, _, l) = terminus_line(true);
+    a.finalize_line_crossovers(l);
+    let drawn = draw_xo(&mut a, 360.0, 2.0, 510.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let before = a.line_crossovers(l);
+    assert!(before.iter().any(|&xo| a.is_auto_turnback(xo) && a.crossover_spot(xo)[0] < 344.0));
+    let cash = a.cash();
+    let quote = a.platform_cost(&[n], 340);
+    assert_eq!(a.set_station_props(n, 340, "End".into()), 0, "{}", a.issues());
+    assert!((quote - (cash - a.cash())).abs() < 1e-6, "quoted {quote}, charged {}", cash - a.cash());
+    assert!(a.line_crossovers(l).contains(&drawn));
+    assert!(live_edges(&a).into_iter().all(|e| !a.is_auto_turnback(e) || before.contains(&e)));
+    assert!(a.runs_join(l));
+}
+
+#[test]
+fn t6410_lengthen_turns_past_the_platform() {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (2820.0, "C"), (3000.0, "B")]);
+    let fork = [2.0, edge_under(&a, 3500.0, 0.0) as f64, 3500.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&[fork, free(5500.0, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.set_auto_crossovers(true);
+    let (start, b) = (stations[0], stations[2]);
+    assert_eq!(a.set_line_with_trains(0, &[start, b], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(a.runs_join(0) && crossover_spots(&a, 0).iter().any(|p| (2880.0..2940.0).contains(&p[0])));
+    assert_eq!(a.set_station_props(b, 200, "B".into()), 0, "{}", a.issues());
+    assert!(a.runs_join(0));
+    let net = &a.w.net;
+    let back = net.back_path(0).unwrap();
+    let reversals = net.shunts(net.shunt_m(net.line_stops(0)), &[b, start], &back);
+    let far = a.line_crossovers(0).into_iter().find(|&xo| a.crossover_spot(xo)[0] > 3100.0).unwrap();
+    assert!(reversals.iter().any(|&k| back[..k].iter().any(|&p| path_edge(p) == far)), "{back:?}");
+    assert!(net.line_legacy_ends(0).is_empty());
 }
 
 fn crossover_spots(a: &TrackApi, l: u32) -> Vec<[f64; 2]> {
