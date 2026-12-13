@@ -6,6 +6,9 @@ first turn set whose runs join, and `keeps_mend` then refuses it with no next tr
 `mend_one` for 143 and 153: set taken, crossovers laid, which `keeps_mend` part refuses); if `check_line` refuses a cycle
 the router found, fix the forked stub moves first. Then `try_turns` takes an acceptance test: `mend_one` and
 `retry_legacy` pass `keeps_mend`, ordinary edits keep `runs_join`. Rule row ids: R80 (E35 for an exception).
+**Third mid-build call (orchestrator 0, 12-13):** the forked stub walk stops 450 m from the crossover (`THROAT_MAX_M`,
+stubturn.rs), the same bound the turnback search uses, so a fork can't walk on into the next station's track and price a
+short turn as a long one. Opus review passed it (artifacts/trainworld/claude-reviews/t6323-review.md).
 
 # T-6323 plan: the turnback search walks on past a merge behind the platform
 
