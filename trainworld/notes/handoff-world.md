@@ -51,7 +51,11 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   done 22:31; Opus review FAIL (artifacts/trainworld/review/t6326-review.md: every unrelated rebuild would be held on
   any held board country; first record on no cut auto-accepted). Resumed ~23:20 with six fixes
   (artifacts/trainworld/scratch/orchestrator/t6326-fix-note.md); item 3 settled by me as her 12-12 first-measure rule.
-  Re-review (same brief) before landing. It changes
+  Re-review (same brief) before landing. Fix round reported done 23:39 (r-1fd90699); Opus re-review running 00:45
+  (out artifacts/trainworld/review/t6326-rereview.md): FAIL again (a zero reference turns off every hold; a skipped
+  freeze puts the hold on the wrong job). Design round started ~01:00 (Opus, board helper t6326-design): rewrites
+  landing 3 of T-6292-plan.md around "a job's hold = its own countries x the board"; then Neon check, then Astra
+  reworks tree t6326, then a third review. STOP lifted, queue keeps running (pause again only to land). It changes
   world_run.py, freeze.py and rebuildq.py: land it only with no join running (STOP between jobs, as T-6307), then
   restart the runner. After it: paste eu-chlu (T-6263-plan.md appendix) once the airport jobs are through.
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
