@@ -1,3 +1,5 @@
+**Check findings taken (orchestrator 4, from notes/T-6396-check.md, Neon, PASS WITH FIXES):** in `end_target_offs` drop the `mid.abs() > 1e-4` guard, so a narrower centre-line piece (a plain single met by a double off a quad's outer pair) returns its centre-line targets (unconstrained) instead of `None`; bare nodes and out-of-order multi-piece picks still return `None` and so count as a centre line. R6's rule line waits for her OK (ask a-2026-12-13-29): the worker leaves the R6 row untouched.
+
 # T-6396 plan: a branch with ends on different lines leaves its track
 
 Written 12-13 against master 610ed9d99, read only; nothing here was run. Paths are under `trainworld/sim/src/track/`

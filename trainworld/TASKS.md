@@ -706,8 +706,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6285 [P2] {L:track-rework} Old saves' lines turn back at the last built track (taking, 2026-12-13, agent t6285)
-  - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. T-3422 fixed this for trains in 0.4. Also check 1581071450419499009 (buses over an unbuilt busway bridge). Reach: some.
+- T-6285 [P2] {L:track-rework} {waits:Anita} Old saves' lines turn back at the last built track
+  - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. 12-13: the plan's shape (notes/T-6285-plan.md) doesn't reproduce on master; waits on the player's save (ask a-2026-12-13-30). Test kept: artifacts/trainworld/shelved/t6285-test.patch. Buses on a planned busway: ask a-2026-12-13-21.
   - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
   - Context: Her 12-12: players keep reporting that extending track near a station's curving-apart tracks is wonky. Diagnosis done (notes/T-6304-diag.md). Split into T-6394, T-6395, T-6396, T-6397; also T-6314, T-6362, T-6234, T-6121 cover its other forms.
