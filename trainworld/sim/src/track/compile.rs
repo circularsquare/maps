@@ -24,6 +24,13 @@ use super::params::{END_GAP_M, TRACK_PITCH_M};
 /// part and meet: a station on a joint (2) and a piece or two more.
 const PASS_REACH: usize = 4;
 
+#[derive(PartialEq)]
+enum SideMeet {
+    Joins,
+    Ends,
+    Parts,
+}
+
 /// Directions a track carries: a to b, b to a.
 pub const WAY_AB: u8 = 1;
 pub const WAY_BA: u8 = 2;
@@ -889,39 +896,63 @@ impl Network {
     /// that parts behind and meets ahead within `PASS_REACH` nodes; `include_planned` counts tracks still in the
     /// blueprint on a constructed piece.
     pub fn passes_beside_track(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool) -> bool {
-        if !self.edge_ok(e) {
-            return false;
-        }
-        let want = if dir == 0 { WAY_AB } else { WAY_BA };
-        let laid = |t: TrackId| {
-            let tr = self.track(t);
-            tr.piece != u32::MAX && (include_planned || !(self.edge_built[tr.piece as usize] && self.edge_recs[tr.piece as usize].recs().iter().any(|r| r.key == tr.key && r.planned)))
-        };
-        if !laid(t0) {
-            return false;
-        }
-        let meet = |ahead: bool, t1: TrackId| {
-            let (mut a, mut b) = ((t0, e, dir), (t1, e, dir));
-            for _ in 0..PASS_REACH {
-                let na: Vec<_> = self.track_moves(a.1, a.0, a.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
-                let nb: Vec<_> = self.track_moves(b.1, b.0, b.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
-                if na.iter().any(|x| nb.iter().any(|y| y.0 == x.0)) {
-                    return true;
-                }
-                // T-4858: carry both parallel tracks onto the next shared piece even if a branch or crossover also meets the node
-                let next = na.iter().find_map(|x| nb.iter().find(|y| x.1 == y.1 && x.2 == y.2 && x.0 != y.0).map(|y| (*x, *y)));
-                match next {
-                    Some((x, y)) => (a, b) = (x, y),
-                    None => return false,
-                }
-            }
-            false
-        };
-        self.piece_tracks(e).any(|t1| t1 != t0 && self.track(t1).way & want != 0 && laid(t1) && meet(false, t1) && meet(true, t1))
+        self.any_parallel_track(e, t0, dir, include_planned, |t1| {
+            self.side_meet(e, t0, t1, dir, false, include_planned) == SideMeet::Joins
+                && self.side_meet(e, t0, t1, dir, true, include_planned) == SideMeet::Joins
+        })
     }
 
-    /// T-3972: whether station `n` already has passing tracks (every way run at the station has a track that
-    /// `passes_beside_track`): 0 = none, 1 = planned in the blueprint, 2 = built.
+    fn passing_pair_track(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool) -> bool {
+        use SideMeet::*;
+        self.any_parallel_track(e, t0, dir, include_planned, |t1| {
+            let meet = |ahead| self.side_meet(e, t0, t1, dir, ahead, include_planned);
+            match meet(false) {
+                Joins => matches!(meet(true), Joins | Ends),
+                Ends => meet(true) == Joins,
+                Parts => false,
+            }
+        })
+    }
+
+    fn any_parallel_track(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool, accepts: impl Fn(TrackId) -> bool) -> bool {
+        let want = if dir == 0 { WAY_AB } else { WAY_BA };
+        self.edge_ok(e) && self.passing_track_laid(t0, include_planned) && self.piece_tracks(e).any(|t1| {
+            t1 != t0 && self.track(t1).way & want != 0 && self.passing_track_laid(t1, include_planned) && accepts(t1)
+        })
+    }
+
+    fn passing_track_laid(&self, t: TrackId, include_planned: bool) -> bool {
+        let tr = self.track(t);
+        tr.piece != u32::MAX && (include_planned || !(self.edge_built[tr.piece as usize] && self.edge_recs[tr.piece as usize].recs().iter().any(|r| r.key == tr.key && r.planned)))
+    }
+
+    fn side_meet(&self, e: u32, t0: TrackId, t1: TrackId, dir: u32, ahead: bool, include_planned: bool) -> SideMeet {
+        let laid = |t| self.passing_track_laid(t, include_planned);
+        let (mut a, mut b) = ((t0, e, dir), (t1, e, dir));
+        for _ in 0..PASS_REACH {
+            let na: Vec<_> = self.track_moves(a.1, a.0, a.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
+            let nb: Vec<_> = self.track_moves(b.1, b.0, b.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
+            if na.iter().any(|x| nb.iter().any(|y| y.0 == x.0)) {
+                return SideMeet::Joins;
+            }
+            // T-4858: carry both parallel tracks onto the next shared piece even if a branch or crossover also meets the node
+            let next = na.iter().find_map(|x| nb.iter().find(|y| x.1 == y.1 && x.2 == y.2 && x.0 != y.0).map(|y| (*x, *y)));
+            match next {
+                Some((x, y)) => (a, b) = (x, y),
+                None if na.is_empty() && nb.is_empty() => return SideMeet::Ends,
+                None => return SideMeet::Parts,
+            }
+        }
+        SideMeet::Parts
+    }
+
+    pub(super) fn has_extra_tracks(&self, n: u32) -> bool {
+        self.node_tracks(n) > 2
+    }
+
+    /// Each way needs a pair joining on both sides. Above two tracks the pair can instead
+    /// end together on one side, since a plain double can itself run both ways into a buffer.
+    /// 0 = none, 1 = planned in the blueprint, 2 = built.
     pub fn station_passing_state(&self, n: u32) -> u8 {
         if !self.is_station(n) || self.platform_len(n) == 0 {
             return 0;
@@ -939,6 +970,7 @@ impl Network {
         if pieces.is_empty() || !pieces.iter().all(|&e| self.edge_ok(e)) {
             return 0;
         }
+        let pair = if self.has_extra_tracks(n) { Self::passing_pair_track } else { Self::passes_beside_track };
         let has = |include_planned: bool| {
             pieces.iter().all(|&e| {
                 let ways = self.edge_recs[e as usize].run_ways(self.right_hand);
@@ -948,7 +980,7 @@ impl Network {
                     return false;
                 }
                 let ok_way = |w: u8, dir: u32| {
-                    self.piece_tracks(e).any(|t| self.track(t).way & w != 0 && self.passes_beside_track(e, t, dir, include_planned))
+                    self.piece_tracks(e).any(|t| self.track(t).way & w != 0 && pair(self, e, t, dir, include_planned))
                 };
                 (!ab || ok_way(WAY_AB, 0)) && (!ba || ok_way(WAY_BA, 1))
             })
@@ -964,8 +996,8 @@ impl Network {
             self.piece_tracks(e).any(|t| {
                 let tr = self.track(t);
                 recs.iter().any(|r| r.key == tr.key && r.planned)
-                    && ((tr.way & WAY_AB != 0 && self.passes_beside_track(e, t, 0, true))
-                        || (tr.way & WAY_BA != 0 && self.passes_beside_track(e, t, 1, true)))
+                    && ((tr.way & WAY_AB != 0 && pair(self, e, t, 0, true))
+                        || (tr.way & WAY_BA != 0 && pair(self, e, t, 1, true)))
             })
         });
         if has_planned_pass {

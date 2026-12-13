@@ -17,6 +17,48 @@ fn terminus_track(first: f64) -> (TrackApi, Vec<u32>) {
 }
 
 #[test]
+fn t6418_two_way_double_at_a_single_track_terminus_still_offers_passing_tracks() {
+    let (mut a, _) = terminus_track(3000.0);
+    let mut feeder = vec![1.0, a.route_end() as f64, 0.0, 0.0, 0.0];
+    feeder.extend(free_at(6000.0, 0.0, 0));
+    assert_eq!(a.add_route(&feeder, &[], 1, false), 0, "{}", a.issues());
+    let e = edge_under(&a, 40.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 40.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, 40.0, 0.0), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.slot_ways(e), vec![3, 3]);
+    assert_eq!(a.w.net.node_tracks(n), 2);
+    assert_eq!(a.station_passing_state(n), 0);
+    assert!(a.passing_cost(&[n]).is_finite());
+}
+
+#[test]
+fn t6418_end_station_passing_tracks_count_once() {
+    for built in [false, true] {
+        let (mut a, _) = terminus_track(3000.0);
+        let e = edge_under(&a, 40.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 40.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, 40.0, 0.0), 0, "{}", a.issues());
+        let n = a.last_stations()[0];
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        assert_eq!(a.station_passing_state(n), 0);
+        assert!(a.passing_cost(&[n]).is_finite());
+        assert_eq!(a.add_passing_tracks(&[n]), 0, "{}", a.issues());
+        assert_eq!(a.station_passing_state(n), 1, "state after the first click");
+        assert!(a.passing_cost(&[n]).is_nan());
+        assert_ne!(a.add_passing_tracks(&[n]), 0);
+        let home = a.w.net.anchor_of(n).unwrap().0;
+        assert_eq!(a.w.net.piece_tracks(home).count(), 4);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(a.station_passing_state(n), 2);
+        assert!(a.passing_cost(&[n]).is_nan());
+        assert_ne!(a.add_passing_tracks(&[n]), 0);
+    }
+}
+
+#[test]
 fn t6315_click_short_of_a_loose_end_places_an_end_station() {
     for (first, x, pointer_x) in [(3000.0, 40.0, 40.0), (30.0, 60.0, 60.0), (3000.0, 0.0, -20.0)] {
         let (mut a, _) = terminus_track(first);
