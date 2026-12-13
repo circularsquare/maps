@@ -770,6 +770,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Discord 12-13 (weik): opening a 0.4 save in the beta turns one-way stations on a loop into two-way ones until the stops are removed and added again. Not settled from code alone. Lead: the load drops old one-way stop marks on every stop of a loop line. Check Noyaxae's held 0.4 Melbourne save first.
   - Goal: A 0.4 save's one-way stations and one-way stops serve the same direction after it opens in 0.5.
   - Other: notes/triage-2026-12-13-players.md
+- T-6423 [P3] {L:track-rework} A 0.4 ring with no return keeps its one-way mark
+  - Context: Follow-up of T-6419 (review: claude-reviews/t6419-review.md). On an old ring line whose return lap was refused, a one-way stop mark is lost when autofill later makes the return lap, so that stop is served both ways. None of our saves has such a mark; few players would meet it.
+  - Goal: A 0.4 ring line's one-way stop stays one way even when its return lap is made after the save opens
+- T-6424 [P2] {L:track-rework} Passing tracks follow one shape rule with no 2-track exception
+  - Context: Her 12-13 after T-6418: drop the 2-track exception for simplicity. A station has passing tracks when it has more platform tracks than the line feeding it, at any size; Add passing tracks is offered only where it doesn't. Code: compile.rs station_passing_state, passing.rs passing_windows guard (:42). About 30 min.
+  - Goal: One rule decides whether a station has passing tracks and whether the button is offered, with no special case for 2-track stations
+  - Other: notes/T-6418-plan.md; claude-reviews/t6418-review.md
 - T-6418 [P2] {L:track-rework} Passing tracks added at an end station show as added
   - Context: Discord 12-13 (KAWASAKI, translated, with pictures): at an end station the panel never shows passing tracks as added, so each click adds and charges two more tracks, up to 16. Her 12-13: stays offered at an end station, "it should show the statin as having passing tracks so it stops adding more."
   - Goal: After passing tracks are added at any station, its panel shows them and doesn't offer them again.

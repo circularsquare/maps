@@ -1,3 +1,5 @@
+**Mid-build call 2 (orchestrator 10, 12-13 14:10, notes/T-6121-diag2.md, plan gap):** tracks that leave one turnout are not each other's neighbours within the S: `spread_group` returns each fork's sibling pieces within reach, and `spread_clear` skips a pair of sibling pieces from one fork as it skips pieces sharing a node (spread.rs:1350). This removes the false StationThroatRoom for a double branch whose diamond lies past the next joint; no fixture or expectation changes.
+
 **Mid-build call (orchestrator 10, 12-13 11:30, review artifacts/trainworld/claude-reviews/t6121-review.md finding 1, PLAN CHANGE settled: yes):** where a branch end connects to several tracks of one piece, the branch walk follows every one of them, not only the rank partner (each track is its own unit, DECISIONS Track 12-13); this closes T-6111's 2.67 m gaps. The walk moves to `net/spread/way.rs`.
 
 # T-6121 plan: a branch can start on a station's curve
