@@ -1,5 +1,7 @@
 # T-6421 plan: junction marks only where tracks really cross or branch at a node
 
+**Calls before launch (orchestrator 13, 12-13, the Neon check's fixes, notes/T-6421-check.md):** (1) Edit time: `compile_node` reads unpushed end offsets and sample points (`track_laid_at` plus the unpushed E16 link, `linked_rail_source` + `track_laid_at`), never `track_end_offs`/`new_rail`, which call `spread_all()` on trials and rollbacks; station pushes are excluded anyway. (2) Readers the table missed, which follow `TrackEnd::pos` unchanged: kept.rs `n.move_at` (incremental conflict pairs, `flag_nodes`) and conns.rs `te.pos * pos_sign`; list them in the report. (3) The drawn-order test compares the two tracks' points at `d` against the left normal of the local leaving heading at `d` (from `pos_at`'s heading, oriented away from the node), not the node's heading, so curves of more than 90 degrees within `d` don't split parallel tracks; "run together" is false where `edge_pieces(e)` is empty. Done command uses `agent_cargo.py test --full` (runs `edit_scans_real_nyc`).
+
 Written 12-13 against master 4746a0c52 (T-6416 landed as fa3305c86), read only; nothing was built or run. Paths are
 under `trainworld/sim/src/track/` unless they start with `trainworld/`. Sources: notes/T-6416-plan.md "Follow-up
 task" (the starting point; two changes to it below), notes/T-6416.md, notes/T-6416-check.md (the `MEET_M` note), her
