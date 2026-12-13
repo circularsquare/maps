@@ -68,6 +68,13 @@ pub(crate) fn use_dirs(occ: &[(u32, u32, u8, u32)], keys: &[u32], dir: impl Fn(&
     out
 }
 
+pub(super) fn to_first_stop(net: &Network, e: u32, end: u32) -> (f64, bool) {
+    let len = net.edge_len[e as usize];
+    let cuts = net.cuts_of(e);
+    let anchor = if end == 0 { cuts.first().map(|x| x.1) } else { cuts.last().map(|x| len - x.1) };
+    (anchor.unwrap_or(len), anchor.is_some())
+}
+
 /// T-5049: a turnback crossover single, or a short 2+ track turnback stub or scissors throat next to a crossover: terminal
 /// throat trackage (whose turnaround capacity `ResKind::Terminus` models), not a single-track mainline section. Never
 /// a long two-way double-track mainline.
@@ -86,43 +93,54 @@ fn throat(net: &Network, k: u32) -> bool {
     if net.edge_tracks[e as usize] < 2 || seg_len > THROAT_MAX_M {
         return false;
     }
-    let has_xo = |n: u32, cur_e: u32| net.node_ok(n) && net.node_ports[n as usize].ends().iter().any(|&c| c >> 1 != cur_e && loops::crossover(net, c >> 1));
-    let is_stub_end = |n: u32, cur_e: u32| net.node_ok(n) && (net.is_station(n) || net.node_ports[n as usize].n == 1 || has_xo(n, cur_e));
-    // Walk through plain 2-port joints (e.g. a `buffer_tail` turnback stub, or a stub cut by leftover split nodes)
-    // within the throat's length in all, however many pieces that takes.
-    let reach_end = |start_n: u32| -> (bool, bool, f64) {
-        let (mut n, mut cur_e, mut dist) = (start_n, e, 0.0);
-        loop {
-            let xo = has_xo(n, cur_e);
-            let stub = is_stub_end(n, cur_e);
-            if xo || stub {
-                return (xo, stub, dist);
+    // At a fork the nearest stub and nearest crossover can be on different legs.
+    let reach_end = |start_n: u32| {
+        let (mut xo, mut stub) = (f64::INFINITY, f64::INFINITY);
+        let mut pending = Vec::new();
+        let mut seen = Vec::new();
+        let mut next = Some((start_n, e, 0.0));
+        while let Some((n, cur_e, dist)) = next.take().or_else(|| pending.pop()) {
+            if !net.node_ok(n) {
+                continue;
             }
-            if !net.node_ok(n) || net.node_ports[n as usize].n != 2 {
-                break;
+            let ports = &net.node_ports[n as usize];
+            if ports.ends().iter().any(|&c| c >> 1 != cur_e && loops::crossover(net, c >> 1)) {
+                xo = xo.min(dist);
+                stub = stub.min(dist);
+                continue;
             }
-            let Some(c) = net.node_ports[n as usize].ends().iter().copied().find(|&c| (c >> 1) != cur_e) else { break };
-            let ne = c >> 1;
-            if ne == e || !net.edge_ok(ne) || net.edge_tracks[ne as usize] < 2 {
-                break;
+            if net.is_station(n) || ports.n == 1 {
+                stub = stub.min(dist);
+                continue;
             }
-            // (to the piece's first anchor from where the walk enters it, the stub's end)
-            let cuts = net.cuts_of(ne);
-            let anchor = if c & 1 == 0 { cuts.first().map(|x| x.1) } else { cuts.last().map(|x| net.edge_len[ne as usize] - x.1) };
-            dist += anchor.unwrap_or(net.edge_len[ne as usize]);
-            if dist + seg_len > THROAT_MAX_M {
-                break;
+            let end = u32::from(net.end_node(cur_e, 1) == n);
+            let Some(mine) = ports.find(cur_e, end) else { continue };
+            for (j, &c) in ports.ends().iter().enumerate() {
+                let ne = c >> 1;
+                if ports.side[j] == ports.side[mine] || ne == e || !net.edge_ok(ne) || net.edge_tracks[ne as usize] < 2 {
+                    continue;
+                }
+                let (len, anchor) = to_first_stop(net, ne, c & 1);
+                let d = dist + len;
+                if d + seg_len > THROAT_MAX_M {
+                    continue;
+                }
+                if anchor {
+                    stub = stub.min(d);
+                    continue;
+                }
+                // A shorter approach to the same port can still leave room for the turn.
+                if seen.iter().any(|&(port, best)| port == c && best <= d) {
+                    continue;
+                }
+                seen.push((c, d));
+                pending.push((net.end_node(ne, 1 - (c & 1)), ne, d));
             }
-            if anchor.is_some() {
-                return (false, true, dist);
-            }
-            cur_e = ne;
-            n = net.end_node(ne, 1 - (c & 1));
         }
-        (false, false, dist)
+        (xo, stub)
     };
     let (n0, n1) = net.d_end_nodes(k);
-    let (xo0, stub0, d0) = reach_end(n0);
-    let (xo1, stub1, d1) = reach_end(n1);
-    seg_len + d0 + d1 <= THROAT_MAX_M && ((xo0 && stub1) || (xo1 && stub0))
+    let (xo0, stub0) = reach_end(n0);
+    let (xo1, stub1) = reach_end(n1);
+    seg_len + (xo0 + stub1).min(xo1 + stub0) <= THROAT_MAX_M
 }

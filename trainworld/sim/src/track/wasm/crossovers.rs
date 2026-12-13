@@ -8,6 +8,7 @@
 use super::*;
 use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
+use crate::track::pair_walk::placement::{pair_on, Walk};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use turns::CycleInput;
 pub(super) use turns::{propose_cands, Laid, MidRun};
@@ -411,30 +412,6 @@ fn is_crossover_host(net: &Network, e: u32) -> bool {
         let s = c >> 1;
         s != e && net.edge_tracks[s as usize] == 1 && net.end_node(s, 1 - (c & 1)) == n2 && net.is_crossover_single(s)
     })
-}
-
-/// Step a pair of tracks `slots` of piece `e` across end `w` via `Network::track_on_past_crossover`, succeeding when
-/// both tracks continue onto the same piece and end.
-fn pair_on(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
-    let (oe0, ow0, s0) = net.track_on_past_crossover(e, w as usize, slots[0])?;
-    let (oe1, ow1, s1) = net.track_on_past_crossover(e, w as usize, slots[1])?;
-    (oe0 == oe1 && ow0 == ow1).then_some((oe0, ow0 as u32, [s0, s1]))
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Walk { Throat, PastMerge }
-
-fn pair_past_merge(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
-    if let Some(pair) = pair_on(net, e, w, slots) {
-        return Some(pair);
-    }
-    let (o, end) = net.plain_joint_other(net.end_node(e, w), e)?;
-    if net.edge_tracks[o as usize] >= net.edge_tracks[e as usize] {
-        return None;
-    }
-    let [a, b] = slots.map(|s| net.tracks_into(e, w as usize, s));
-    let (&[(ea, wa, sa)], &[(eb, wb, sb)]) = (a.as_slice(), b.as_slice()) else { return None };
-    (ea == eb && wa == wb && sa != sb).then_some((o, end, [sa, sb]))
 }
 
 /// T-5181 / T-5462: whether existing crossover host `mid_e` can host another crossover single between `slots` on the
@@ -1423,12 +1400,11 @@ impl TrackApi {
         mut slots: [usize; 2],
         want_cap: Option<f64>,
         aggressive: bool,
-        walk: Walk,
+        walk: Walk<'_>,
     ) -> Option<TurnbackSpot> {
         let net = &self.w.net;
         let mut dist = 0.0;
         let reach = THROAT_MAX_M;
-        let step = match walk { Walk::Throat => pair_on, Walk::PastMerge => pair_past_merge };
         let mut seen = vec![edge];
         let mut parallel_cand: Option<TurnbackSpot> = None;
         for _ in 0..WALK_LEGS {
@@ -1455,7 +1431,7 @@ impl TrackApi {
             if dist > reach + 1e-6 {
                 return parallel_cand;
             }
-            let Some((oe, ow, nslots)) = step(net, edge, fwd as u32, slots) else { return parallel_cand };
+            let Some((oe, ow, nslots)) = walk.step(net, edge, fwd as u32, slots) else { return parallel_cand };
             if seen.contains(&oe) {
                 return parallel_cand;
             }

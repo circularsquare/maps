@@ -3,8 +3,8 @@
 //! changes and no train jumps sideways between tracks (`DECISIONS.md`: no hidden two-way flips, no teleports).
 //!
 //! **The rule.** W follows a track on pieces of 2+ tracks from a crossover single's end X to the first station
-//! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor widens at a
-//! two-piece joint within `THROAT_MAX_M` of X, each connected track can lead back to a platform.
+//! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
+//! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
 //! A single joining the track ends the walk.
 //! Single track set one way is never reversed down (Precedence Rule 1). A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
@@ -234,12 +234,17 @@ impl Network {
 
     fn stub_walk(&self, e: u32, end: u32, key: u8) -> Vec<Vec<PathEntry>> {
         let mut walks = vec![];
-        let mut pending = vec![(e, end, key, Vec::new())];
-        while let Some((e, end, key, mut out)) = pending.pop() {
+        let mut pending = vec![(e, end, key, Vec::new(), 0.0, false)];
+        while let Some((e, end, key, mut out, distance, forked)) = pending.pop() {
             if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 || out.iter().any(|&p| path_edge(p) == e) {
                 continue;
             }
             let p = with_part(entry(e, key, end), self.enter_part(e, end));
+            // Forks share one price at X. Only a complete turn inside the throat has zero slow seconds.
+            let distance = distance + super::throat::to_first_stop(self, e, end).0;
+            if forked && distance > super::throat::THROAT_MAX_M {
+                continue;
+            }
             out.push(p);
             let n = self.path_nodes(p).1;
             // (an anchor's cut is always a station's)
@@ -255,54 +260,49 @@ impl Network {
             }
             let Some(slot) = self.edge_recs[e as usize].slot_of(key) else { continue };
             let slot = slot as usize;
-            let next = self.track_step(e, 1 - end as usize, slot, Through::PastTurnout).or_else(|| {
-                let p = &self.node_ports[n as usize];
-                let mine = p.find(e, 1 - end)?;
-                let dir_of = |q: u32, w: usize| {
-                    let s = if w == 0 { 0.0 } else { self.edge_len[q as usize] };
-                    let (_, _, h) = super::geom::pos_at(self.edge_pieces(q), s);
-                    let h = if w == 0 { h } else { h + std::f64::consts::PI };
-                    (h.cos(), h.sin())
-                };
-                let (mx, my) = dir_of(e, 1 - end as usize);
-                let m = self.edge_recs[e as usize].n();
-                let (o, which) = (0..p.n as usize)
-                    .filter(|&j| j != mine && p.side[j] != p.side[mine])
-                    .map(|j| {
-                        let (q, qw) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
-                        let (qx, qy) = dir_of(q, qw);
-                        (q, qw, qx * mx + qy * my)
-                    })
-                    .filter(|&(q, _, dot)| self.edge_ok(q) && self.edge_recs[q as usize].n() == m && dot < -0.95)
-                    .min_by(|a, b| a.2.total_cmp(&b.2))
-                    .map(|(q, w, _)| (q, w))?;
-                let s = self.joint_slot(e, 1 - end as usize, o, which, slot)?;
-                Some((o, which, s))
+            let ports = &self.node_ports[n as usize];
+            let w = 1 - end;
+            let Some(mine) = ports.find(e, w) else { continue };
+            let mut across = ports.ends().iter().enumerate().filter_map(|(j, &c)| {
+                let o = c >> 1;
+                (ports.side[j] != ports.side[mine] && self.edge_ok(o) && self.edge_tracks[o as usize] == self.edge_tracks[e as usize])
+                    .then_some((o, (c & 1) as usize))
             });
-            let Some((o, which, s)) = next else {
-                // At a two-piece fan both pieces are multi-track, so no single can join here.
-                let Some((o, which)) = self.plain_joint_other(n, e) else { continue };
-                if self.edge_tracks[o as usize] > self.edge_tracks[e as usize] {
-                    // A platform cut ends the walk, so every piece up to this fan was traversed in full.
-                    let distance: f64 = out.iter().map(|&p| self.edge_len[path_edge(p) as usize]).sum();
-                    if distance > super::throat::THROAT_MAX_M {
-                        continue;
+            // A straight continuation can bypass the platform on a diverging leg.
+            let first = across.next();
+            let next = if across.next().is_some() {
+                None
+            } else {
+                self.track_step(e, w as usize, slot, Through::PastTurnout).or_else(|| {
+                    let (o, which) = first?;
+                    let dir_of = |q: u32, end: usize| {
+                        let s = if end == 0 { 0.0 } else { self.edge_len[q as usize] };
+                        let (_, _, h) = super::geom::pos_at(self.edge_pieces(q), s);
+                        let h = if end == 0 { h } else { h + std::f64::consts::PI };
+                        (h.cos(), h.sin())
+                    };
+                    let (mx, my) = dir_of(e, w as usize);
+                    let (qx, qy) = dir_of(o, which);
+                    if qx * mx + qy * my < -0.95 {
+                        self.joint_slot(e, w as usize, o, which, slot).map(|s| (o, which, s))
+                    } else {
+                        None
                     }
-                    for (_, _, s) in self.tracks_into(e, 1 - end as usize, slot) {
-                        pending.push((o, which, self.edge_recs[o as usize].recs()[s].key, out.clone()));
-                    }
-                }
-                continue;
+                })
             };
-            // (another single joining this track ends W, as the rule says: past a crossover W's legs would chain into
-            // its stub, a wrong-way run turning at both ends that crosses neither; past a junction it runs against
-            // trains joining from the branch)
-            let ours = [(e << 1 | (1 - end), slot), (o << 1 | which as u32, s)];
-            let ends = self.node_ports[n as usize].ends();
-            if ends.iter().any(|&c| self.edge_tracks[(c >> 1) as usize] == 1 && self.linked_ends(c, 0).iter().any(|x| ours.contains(x))) {
-                continue;
+            let mut push = |target, path, forked| {
+                if super::pair_walk::turn_step_clear(self, e, w, slot, target) {
+                    let (o, which, s) = target;
+                    pending.push((o, which as u32, self.edge_recs[o as usize].recs()[s].key, path, distance, forked));
+                }
+            };
+            if let Some(target) = next {
+                push(target, out, forked);
+            } else if distance <= super::throat::THROAT_MAX_M {
+                for target in self.tracks_into(e, w as usize, slot) {
+                    push(target, out.clone(), true);
+                }
             }
-            pending.push((o, which as u32, self.edge_recs[o as usize].recs()[s].key, out));
         }
         walks
     }

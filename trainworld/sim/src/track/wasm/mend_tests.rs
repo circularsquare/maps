@@ -18,19 +18,32 @@ fn t6299_old_save_end_without_room_runs() {
             let saved = crate::track::save::decode_at(super::super::saves::split_eras(&bytes).0, level).unwrap();
             let l = 24;
             let trains = saved.line_trains[l as usize];
-            let tph = saved.line_tph[l as usize];
+            // Both real turns now run out past the junctions, changing round-trip time and capacity at fixed train counts.
+            let tph = [10.589409, 5.570639, 10.565547, 5.600255, 2.8055484];
             drop(saved);
             let mut a = load_real_bytes(&path, level, &bytes);
             assert!(a.load_mended().contains(&l) && !a.line_broken(l));
+            assert!(a.line_legacy_ends(l).is_empty(), "line 24 legacy ends {:?}", a.line_legacy_ends(l));
+            let net = &a.w.net;
+            let back = net.back_path(l).unwrap();
+            let cycle: Vec<_> = net.line_path(l).iter().chain(back.iter()).copied().collect();
+            for s in [1998, 2435] {
+                let mut moves = cycle.iter().copied().zip(cycle.iter().copied().cycle().skip(1));
+                let (p, q) = moves.find(|&(p, q)| net.stub_w(p, q).is_some_and(|w| w.r == s && w.slow_s == 0.0))
+                    .unwrap_or_else(|| panic!("line {l} has no short stub turn at {s}"));
+                eprintln!("line {l} end {s}: crossover move {p:?} -> {q:?}");
+            }
+            assert_eq!(a.w.net.line_trains[l as usize], trains);
+            assert_eq!(a.w.net.line_tph[l as usize], tph);
+            assert_eq!(a.slow_end(l), None);
+            assert!(a.w.net.line_breaks(l).is_empty());
+            // Both ends of line 24 have junctions. Exercise D6 on a remaining legacy line.
+            let l = a.load_mended().into_iter().find(|&id| a.line_legacy_ends(id).len() == 2).expect("two legacy ends");
             let mut ends = a.line_legacy_ends(l);
             let mut open = crate::track::runs::open_ends(a.w.net.line_runs(l)).unwrap();
             ends.sort_unstable();
             open.sort_unstable();
             assert_eq!(ends, open, "line {l} legacy ends, slow end {:?}", a.slow_end(l));
-            assert_eq!(a.w.net.line_trains[l as usize], trains);
-            assert_eq!(a.w.net.line_tph[l as usize], tph);
-            assert_eq!(a.slow_end(l), None);
-            assert!(a.w.net.line_breaks(l).is_empty());
             // A placement pass reports only its last refusal. Isolate each end on the loaded track.
             let ok: Vec<_> = a.w.net.line_broken.iter().map(|&broken| !broken).collect();
             for s in open {

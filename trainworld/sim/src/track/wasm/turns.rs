@@ -227,7 +227,7 @@ impl TrackApi {
             // it is the facing leg a train crosses before running in to a platform on the leaving track only)
             let k = keys(p, q);
             let facing = c.far.is_none() && [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
-            return if self.lay_turn(&need, start, facing, built, cap, Walk::PastMerge, out) { Ok(()) } else { Err((station, station)) };
+            return if self.lay_turn(&need, start, facing, built, cap, &[Walk::Throat, Walk::PastMerge, Walk::PastJunction(&all)], out) { Ok(()) } else { Err((station, station)) };
         }
         let stops: Vec<u32> = all.iter().map(|&x| net.path_nodes(x).1).filter(|&n| net.platform_len(n) > 0).collect();
         let near = |i: usize, back: bool| {
@@ -270,7 +270,7 @@ impl TrackApi {
     /// where the other leg is there already, on its two nodes as an X scissors when it takes one.
     pub(super) fn lay_turn(
         &mut self, need: &TurnNeed, start: Option<(u32, f64, bool, [usize; 2])>, facing: bool,
-        built: bool, cap: Option<f64>, widest: Walk, out: &mut Laid,
+        built: bool, cap: Option<f64>, walks: &[Walk<'_>], out: &mut Laid,
     ) -> bool {
         let Some((e, s, fwd, slots)) = start else { return false };
         let net = &self.w.net;
@@ -287,8 +287,7 @@ impl TrackApi {
             }
         }
         // Even a tight fit beside the platform takes precedence over a normal fit beyond a merge.
-        let mut walks = [Walk::Throat, Walk::PastMerge].into_iter().filter(|&w| w == Walk::Throat || w == widest);
-        let Some(spot) = walks.find_map(|walk| {
+        let Some(spot) = walks.iter().find_map(|&walk| {
             [false, true].into_iter().find_map(|agg| self.spot_on_side_ex(need.station, e, s, fwd, slots, cap, agg, walk))
         }) else { return false };
         if spot.parallel_host {
@@ -575,7 +574,7 @@ impl TrackApi {
                 if self.throat_crossover(&need, Some(facing)).is_none() {
                     let mark = out.mark();
                     let start = self.arrival_start(&need);
-                    if self.lay_turn(&need, start, facing, built, None, Walk::Throat, out)
+                    if self.lay_turn(&need, start, facing, built, None, &[Walk::Throat], out)
                         && self.on_dropped(l, &out.singles[mark[5]..])
                     {
                         self.unlay_to(out, mark);

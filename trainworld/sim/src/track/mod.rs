@@ -78,6 +78,7 @@ pub mod names;
 pub mod net;
 pub mod nudge;
 pub mod overtake;
+mod pair_walk;
 pub mod passing;
 pub mod params;
 pub mod perdir;

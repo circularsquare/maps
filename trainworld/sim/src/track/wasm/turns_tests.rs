@@ -133,8 +133,77 @@ fn t6276_a_line_turns_back_at_a_passing_station() {
 }
 
 #[test]
+fn t6313_stub_reaches_the_diverging_platform() {
+    use crate::track::tests::{edge, node};
+    use crate::track::wasm::test_util::at_node;
+
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    let [west, fork, east] = [-2000.0, 0.0, 2000.0].map(|x| node(&mut a.w, x, 0.0, 0));
+    edge(&mut a.w, west, fork, &[], 0).unwrap();
+    edge(&mut a.w, fork, east, &[], 0).unwrap();
+    assert_eq!(a.add_route(&[at_node(&a, fork), free(300.0, 100.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let b = a.route_end();
+    assert_eq!(a.add_station(1, b, 0.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    let x = draw_xo(&mut a, -220.0, 2.0, -70.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert_eq!(net.node_ports[fork as usize].n, 3);
+    assert!(net.stub_moves().iter().any(|&(p, q)| {
+        (path_edge(p) == x || path_edge(q) == x) && net.stub_w(p, q).is_some_and(|w| w.r == b && w.slow_s == 0.0)
+    }), "the crossover serves B even though the other double continues straight");
+}
+
+/// Without a nearby crossover B runs 2.2 km wrong-way to A's crossover, adding 118 seconds.
+#[test]
+fn t6313_a_line_turns_back_past_a_junction() {
+    use crate::track::tests::{edge, node};
+    use crate::track::throat::THROAT_MAX_M;
+    use crate::track::wasm::test_util::at_node;
+
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    let [west, far, joint, fork, east] = [-3000.0, -296.574, 0.0, 356.232, 4000.0].map(|x| node(&mut a.w, x, 0.0, 0));
+    for (u, v) in [(west, far), (far, joint), (joint, fork), (fork, east)] {
+        edge(&mut a.w, u, v, &[], 0).unwrap();
+    }
+    // The second fork keeps a far turn from reaching the bare western end.
+    for (n, x) in [(fork, 2500.0), (far, -2500.0)] {
+        assert_eq!(a.add_route(&[at_node(&a, n), free(x, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    }
+    for (x, name) in [(236.232, "B"), (2600.0, "A")] {
+        assert_eq!(a.add_station(3, edge_at(&a, x), x, 0.0, 200, name.into()), 0, "{}", a.issues());
+    }
+    let (b, start) = (node_near(&a, 236.232), node_near(&a, 2600.0));
+    let net = &a.w.net;
+    let (e, mid) = net.anchor_of(b).unwrap();
+    assert!((mid - 236.232).abs() < 0.01 && (net.edge_len[e as usize] - 356.232).abs() < 0.01);
+    assert_eq!(net.node_ports[fork as usize].n, 3);
+    assert!((0..2).all(|s| net.track_on_past_crossover(e, 1, s).is_none()));
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, start, b);
+    assert!(!a.line_broken(0) && a.runs_join(0));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let xs = singles_in(&a, 356.232, mid + THROAT_MAX_M);
+    assert_eq!(xs.len(), 1);
+    let net = &a.w.net;
+    let back = net.back_path(0).unwrap();
+    let cycle: Vec<_> = net.line_path(0).iter().chain(back.iter()).copied().collect();
+    let moves = || cycle.iter().copied().zip(cycle.iter().copied().cycle().skip(1));
+    assert!(moves().any(|(p, q)| net.path_nodes(p).1 == b && net.turns_back(p, q)));
+    assert!(moves().any(|(p, q)| path_edge(q) == xs[0] && net.stub_w(p, q).is_some_and(|w| w.r == b && w.slow_s == 0.0)));
+    let (p, q) = moves().find(|&(p, q)| net.path_nodes(p).1 == fork && net.stub_moves().contains(&(p, q))).unwrap();
+    let distance: f64 = [p, q].map(|entry| {
+        let (lo, hi, _) = net.d_window(net.entry_d(entry).unwrap());
+        hi - lo
+    }).iter().sum();
+    assert!(distance <= THROAT_MAX_M);
+    assert_throat_resources(&a, [path_edge(p), path_edge(q)]);
+    assert_eq!(a.check_invariants_lines(&[0]), "");
+}
+
+#[test]
 fn t6323_a_line_turns_back_past_short_passing_tracks() {
-    use crate::track::capacity::ResKind;
     use crate::track::throat::{SNAP_SLACK_M, THROAT_MAX_M};
 
     let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (4500.0, "C")]);
@@ -177,13 +246,19 @@ fn t6323_a_line_turns_back_past_short_passing_tracks() {
     let pieces = [path_edge(p), path_edge(q)];
     assert!(pieces.contains(&net.anchor_of(b).unwrap().0));
     assert!(pieces.iter().any(|&e| net.edge_tracks[e as usize] == 2));
+    assert_throat_resources(&a, pieces);
+    assert_eq!(a.check_invariants_lines(&[0]), "");
+}
+
+fn assert_throat_resources(a: &TrackApi, pieces: [u32; 2]) {
+    use crate::track::capacity::ResKind;
+    let net = &a.w.net;
     let cap = &a.w.svc.cap;
     for piece in pieces {
         let mut hits = (0..cap.res.len()).filter(|&r| cap.track_edges(net, r).contains(&piece)).peekable();
         assert!(hits.peek().is_some(), "no resource for piece {piece}");
         assert!(hits.all(|r| cap.res[r].kind != ResKind::SingleTrack));
     }
-    assert_eq!(a.check_invariants_lines(&[0]), "");
 }
 
 /// The crossovers whose middle lies within `lo..hi`.
