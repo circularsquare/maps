@@ -1234,21 +1234,6 @@ and back past a reversal is served on the pass leading on to the rest of the lin
 (`slot_orders` tries open-line append first, then earlier slots in run 0 ascending, then prepend, with balloon stem
 growth and reversed circle laps after, so a tie on a turned line's stem lands on the way-out half).
 
-**Stop order by hand** (T-2895, T-2920, T-6024; `LineInspector.tsx`, `TrackApi::order_stops`, `TrackApi::order_gap`): while a line's stops are
-edited, a press on a stop's row dragged more than 4 px (or held 350 ms on touch) moves the stop to the gap the drop line marks,
-in the plain list and in related lines alike (the pointer is a grab hand; Escape puts it
-back). A loop's first and closing rows stay, and nothing drops outside them. Each gap the pointer reaches is a dry run of the drop (`order_gap`, one in flight at a time):
-gaps that would be refused show no drop line, and gaps that add a reversal show the small reversal icon on the drop line. The drop is tried first as one edit
-(`orderStops`) and one undo: the route is found again for that order, trains reversing wherever it
-needs, with no question asked, and the line then keeps its order (`LineData::hand`): a map click still fits a new stop in where it costs least without moving the
-others. Only a no-route refusal (`LinePath`) names the two stops, the list as it was, with "No track joins {a} and {b}." or
-"Trains can't get from {a} to {b} without turning back at a junction." for the first two stops in a row
-with no route even ignoring track ways (`order_fault`); one-way, tram, and crossover-room refusals show their own issue instead. While a line set this way, or any open line whose trains reverse partway, has its stops edited, the Stops heading has
-a **Sort stops** button (hover "Put the stops in the order with the quickest round trip"; `sortStops`,
-`sort_stops`): on an open normal rail line, the stops, each station once, go in again one at a time
-via the click pricer (`slot_cands` and `choose_runs_cost`, stations on one-way track last), that order is
-taken when its round trip is quicker (or the stops had a repeat), and the line follows the game's order again; one undo.
-
 **Exact stops** (T-4896, T-3981, T-5122, T-5143, T-5416; `ExactStops.tsx`, `exactRows.ts`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md, notes/T-5122.md, notes/T-5143.md, notes/T-5416.md): while a rail line's stops are
 edited, or while it is on exact stops, the Stops heading has a **Use exact stops** toggle (hover "Specify each stop and
 platform in order; stops you click stay on their platform"), one edit (`lineExact`) and one undo each way, which changes no run, path or
@@ -1259,8 +1244,8 @@ rows. An Auto stop's number in the list is italic with a dashed underline and it
 auto-added opposite-direction stops when extending past a terminus, no auto-picked opposite-leg stations, no auto-added
 loop passes), and its list is a plain numbered list in running order (`line_visits`): the way out, then the way back,
 each simple terminus counting as one stop (the far turnaround and return to the start terminus merged), a stop a run
-goes by left out; a stop's boardings (both ways') on its first row when not editing; no related lines, flat junction marks, times, or Sort
-stops. While editing exact stops (T-5143), **Boardings today** and per-row boarding counts are hidden to make room for two per-row buttons: **Add a waypoint after {name}** (next click on track places a waypoint) and **Add a stop after {name}** (next click on a station or platform circle inserts that stop after the row via `orderStops`); Escape or clicking the active button again cancels. While editing an exact line's stops (open or loop), the map shows a circle per
+goes by left out; a stop's boardings (both ways') on its first row when not editing; no related lines, flat junction marks, or times.
+While editing exact stops (T-5143), **Boardings today** and per-row boarding counts are hidden to make room for two per-row buttons: **Add a waypoint after {name}** (next click on track places a waypoint) and **Add a stop after {name}** (next click on a station or platform circle inserts that stop after the row via `addExactStopAfter`); Escape or clicking the active button again cancels. While editing an exact line's stops (open or loop), the map shows a circle per
 stop point automatically (clicking one on a loop adds the stop inside the lap arriving that way, or grows a balloon's stem past its end) — on `by_track` multi-track stations, unassigned tracks stay flexible with `2n` direction circles (both directions per served track, paired outward `< >` along the track; clicking an unassigned opposite-direction circle flips that track along its traced stretch when unoccupied and another track carries the opposite way, or upgrades it to two-way otherwise, in one undoable edit; a Spanish station's two platform edges on one track share one pair). Platforms used by another rail line show small gray line symbols and a direction arrow (`line_platform_users`), while the opposite-direction circle is grayed out (allowed but discouraged, hover "Used in the opposite direction"). Circles are anchored
 on their tracks, pushed apart along the platform within its length (and across stacked or crossing stations), tinted by
 track level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first; chosen circles show the visit number(s) of the stops that light them (`line_platform_visits`) in the line's colour (`inkOn`) with a visible outside one-way direction chevron in the line's colour (a stop with no side set yet numbers the first platform each way), and merge into a numbered station circle when

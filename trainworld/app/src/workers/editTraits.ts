@@ -127,8 +127,6 @@ export const TRAITS: Record<OpName, Traits> = {
   dropStop: { ...TRAINS, replayable: true },
   endLineAt: TRAINS,
   stopPassed: TRAINS,
-  orderStops: TRAINS,
-  sortStops: TRAINS,
   lineExact: { ...LINE_ROWS, demand: "neutral" },
   dropExactStop: TRAINS,
   addExactStopAfter: TRAINS,

@@ -1,7 +1,7 @@
 //! T-5813: each edit on the real NYC save runs each whole-world scan a fixed number of times, however many stops,
 //! pairs or lines it has: the regression T-5669 brought (a scan inside a loop over stops) fails here in seconds,
-//! naming the scan, where edit_bench takes half an hour. The four click/waypoint/sort phases (`waypoint`, `stop hover`,
-//! `stop click`, `sort`) scale with the line's stops by Anita's 2026-12-11 answer (D4, R53: every slot/hop priced).
+//! naming the scan, where edit_bench takes half an hour. The three click/waypoint phases (`waypoint`, `stop hover`,
+//! `stop click`) scale with the line's stops by Anita's 2026-12-11 answer (D4, R53: every slot/hop priced).
 
 use super::mend::mend_tests::load_real;
 use super::TrackApi;
@@ -63,14 +63,13 @@ fn belgrade_stop_probe() {
 
 /// Each phase's most runs of each scan, in `ALL`'s order, each max(2n, n + 10) of the count n a passing run gave
 /// (2026-12-08: order 1 5 10 2 12, undo 0 3 1 2 0, drop end stop 1 5 6 2 7, service build 1 0 0 0 0;
-/// 2026-12-10: drag 0 0 10 0 10, markers 0 0 0 0 0;
+/// 2026-12-10: markers 0 0 0 0 0;
 /// 2026-12-11, T-6123 every slot/hop priced: waypoint 0 6 0 4 52, stop hover 0 0 6 0 56, stop click 0 6 6 4 58,
-/// sort 0 3 0 2 1319; 2026-12-13: stop click after hover 0 6 6 4 7). A change
+/// 2026-12-13: stop click after hover 0 6 6 4 7). A change
 /// that makes a figure fail on purpose resets it by the same rule, and its landing report gives the scan, the old and
 /// new count, and why the extra scans are real work and not a loop; a count that drops needs no change.
-const BUDGET: [(&str, [u32; ALL.len()]); 12] = [
+const BUDGET: [(&str, [u32; ALL.len()]); 10] = [
     ("table", [10; ALL.len()]),
-    ("drag", [10, 10, 20, 10, 20]),
     ("order", [11, 15, 20, 12, 24]),
     ("undo", [10, 13, 11, 12, 10]),
     ("waypoint", [10, 16, 10, 14, 104]),
@@ -80,10 +79,9 @@ const BUDGET: [(&str, [u32; ALL.len()]); 12] = [
     ("stop click", [11, 16, 16, 14, 116]),
     ("markers", [10, 10, 10, 10, 10]),
     ("service build", [11, 10, 10, 10, 10]),
-    ("sort", [11, 13, 10, 12, 2638]),
 ];
 
-/// Wall-time backstop per phase (10 s; passing run 0.00-0.22 s, sort 2.99 s, since tests run side by side).
+/// Wall-time backstop per phase (10 s; passing run 0.00-0.22 s, since tests run side by side).
 const MOST_SECS: f64 = 10.0;
 
 fn check(phase: &str, t: std::time::Instant) -> [u32; ALL.len()] {
@@ -123,15 +121,9 @@ fn edit_scans_real_nyc() {
     take();
     let i = old.len() >> 1;
     let t = std::time::Instant::now();
-    let hint = a.order_gap(l, i as u32, (i + 2) as u32);
-    assert!(hint == 1.0 || hint == 2.0, "drag hint for swap: {hint}");
-    assert_eq!(a.line_stops(l), old);
-    check("drag", t);
-
-    let t = std::time::Instant::now();
     let mut order = old.clone();
     order.swap(i, i + 1);
-    assert_eq!(a.order_stops(l, &order), 0, "{}", a.issue_text());
+    assert_eq!(a.set_stops(l, &order), 0, "{}", a.issue_text());
     assert_eq!(a.line_stops(l), order);
     assert!(check("order", t)[Scan::AnyOneWay as usize] > 0, "the edit's scans counted on this thread");
 
@@ -214,13 +206,6 @@ fn edit_scans_real_nyc() {
     a.w.svc.update_all(&a.w.net);
     check("service build", t);
 
-    let t = std::time::Instant::now();
-    assert_eq!(a.sort_stops(l), 0, "{}", a.issue_text());
-    check("sort", t);
-
-    while a.line_stops(l) != cur {
-        assert_eq!(a.undo(), 0);
-    }
     take();
     let t = std::time::Instant::now();
     assert_eq!(a.one_way_stop(l, s), 0, "{}", a.issue_text());

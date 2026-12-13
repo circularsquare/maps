@@ -559,7 +559,6 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       ...(l.vias?.length ? { vias: viasOf(l.vias) } : {}),
       ...(l.stopOnly?.length ? { stopOnly: byStation(l.stopOnly) } : {}),
       ...(l.stopPicks?.length ? { stopPicks: stopPicksOf(l.stopPicks) } : {}),
-      hand: l.hand,
       ...(l.exact ? { exact: true as const } : {}),
       ...(l.visits ? { visits: l.visits } : {}),
       loop: l.loopKind === 1 ? "circle" : l.loopKind === 2 ? "balloon" : null, // i18n-ignore

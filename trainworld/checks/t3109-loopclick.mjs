@@ -29,7 +29,7 @@ const ready = () => page.waitForFunction(() => window.tw?.world?.value && window
 const info = (name) => page.evaluate((name) => {
   const w = window.tw.world.value, l = w.save.lines.find((x) => x.name === name), st = w.lineStats[l.id];
   const nm = new Map(w.save.stations.map((s) => [s.id, s.name]));
-  return { num: l.num, id: l.id, stops: l.stops.map((s) => nm.get(s)), ids: l.stops.map(Number), loop: st.loop, oneWay: st.oneWay, hand: st.hand };
+  return { num: l.num, id: l.id, stops: l.stops.map((s) => nm.get(s)), ids: l.stops.map(Number), loop: st.loop, oneWay: st.oneWay };
 }, name);
 const rows = () => page.evaluate(() => [...document.querySelectorAll('ul.stops > li[data-stop] .stop-name')].map((e) => e.textContent.trim()));
 const editStops = (num) => page.evaluate(async (num) => {

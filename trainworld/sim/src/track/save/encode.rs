@@ -388,12 +388,6 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             w.u(m as u64);
         }
     }
-    let hand: Vec<usize> = lines.iter().enumerate().filter(|(_, &l)| net.line_hand[l as usize]).map(|(i, _)| i).collect();
-    if !hand.is_empty() {
-        w.0.extend_from_slice(b"LHO1");
-        w.u(hand.len() as u64);
-        for i in hand { w.u(i as u64); }
-    }
     let by_hand: Vec<(usize, &[[f64; 2]])> = lines.iter().enumerate().filter_map(|(i, &l)| net.line_bus[l as usize].as_ref().and_then(|r| r.hand.as_deref()).map(|h| (i, h))).collect();
     if !by_hand.is_empty() {
         w.0.extend_from_slice(b"LBH1");

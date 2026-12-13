@@ -137,7 +137,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         } else {
             None
         };
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], legacy_ends: vec![], xo_drops: vec![], back })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], legacy_ends: vec![], xo_drops: vec![], back })).map_err(|e| format!("{e:?}"))?;
         // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load.
         net.line_runs[id as usize] = [vec![], vec![]];
     }
@@ -336,8 +336,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     if r.0.get(r.1..r.1 + 4) == Some(b"LHO1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.ux()?;
-            if i < n_lines && net.line_bus[i].is_none() && net.line_ferry[i].is_none() { net.line_hand[i] = true; }
+            r.ux()?;
         }
     }
     let mut manual = vec![];
@@ -1993,7 +1992,6 @@ pub(super) fn fold_manual(net: &mut Network, l: u32) {
     }
     d.stops.truncate(n / 2 + 1);
     d.path.truncate(m / 2);
-    d.hand = false;
     d.one_way = false;
     d.back = None;
     let _ = net.set_line(l, Some(d));

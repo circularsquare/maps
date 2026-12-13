@@ -216,7 +216,7 @@ fn t4036_rerouted_to_anchor_as_split() {
 }
 
 /// T-4037: lines turning back at the station between their ends (A out to it and back past A to B0; C out to it and
-/// back past C to D), made as the Lines tab makes them (the stops put in that order by the player, `order_stops`): the stops, path, runs, every capacity resource and where the
+/// back past C to D). The stops, path, runs, every capacity resource and where the
 /// trains turn agree with the split station's; the turn is at the anchor, a stop.
 #[test]
 fn t4037_turn_at_middle_anchor_as_split() {
@@ -234,7 +234,7 @@ fn t4037_turn_at_middle_anchor_as_split() {
             for (init, stops) in [(vec![b0, a, m], vec![a, m, b0]), (vec![m, c, d], vec![c, m, d])] {
                 let id = api.world_mut().net.alloc_line();
                 assert_eq!(api.set_line_with_trains(id, &init, 4, 2, 1, 30.0, 180.0, 0, 0, format!("T{id}")), 0, "{what}: {}", api.issue_text());
-                assert_eq!(api.order_stops(id, &stops), 0, "{what}: {}", api.issue_text());
+                assert_eq!(api.set_stops(id, &stops), 0, "{what}: {}", api.issue_text());
                 let net = &api.world_mut().net;
                 assert_eq!(net.line_stops(id), &stops[..], "{what}");
                 assert!(!net.line_broken[id as usize] && net.check_line(id).is_ok(), "{what}");

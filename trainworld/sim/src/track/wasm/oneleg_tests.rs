@@ -408,9 +408,9 @@ fn t3565_click_order_never_matters() {
 }
 
 /// Stops given with a one-way station first: `set_stops` keeps the order given (T-5684) and the line
-/// runs; `sort_stops` puts it between the ends, served once, nothing turning back.
+/// runs.
 #[test]
-fn t3565_leg_end_given_first_then_sorted() {
+fn t3565_leg_end_given_first() {
     for right_hand in [true, false] {
         let (mut a, [p, q, n, s]) = pair(right_hand, 250.0);
         let l = new_line(&mut a, &[p, q]);
@@ -419,17 +419,13 @@ fn t3565_leg_end_given_first_then_sorted() {
         assert_eq!(a.set_stops(l, &[w, p, e, q]), 0, "{}", a.issues());
         assert_eq!(a.w.net.line_stops(l), &[w, p, e, q], "right hand {right_hand}: kept as given");
         assert!(!a.w.net.line_broken[l as usize], "right hand {right_hand}: runs");
-        assert_eq!(a.sort_stops(l), 0, "{}", a.issues());
-        let stops = a.w.net.line_stops(l).to_vec();
-        assert!(stops.first() == Some(&p) && stops.last() == Some(&q) || stops.first() == Some(&q) && stops.last() == Some(&p), "right hand {right_hand}: ends P and Q, {stops:?}");
-        assert_served_once(&a, l, &[n, s], &format!("right hand {right_hand}"));
     }
 }
 
-/// Stops ordered by hand (T-2895) keep the player's order, one-way stations against the track
+/// Explicit stop lists keep the given order, one-way stations against the track
 /// included, and still each served once with nothing turning back.
 #[test]
-fn t3565_hand_order_kept() {
+fn t3565_given_order_kept() {
     for right_hand in [true, false] {
         let (mut a, [ar, lo, e12, un], ns, _) = pair_wide(right_hand, 250.0, &[-500.0, 500.0], &[]);
         let l = new_line(&mut a, &[ar, lo, e12, un]);
@@ -437,14 +433,10 @@ fn t3565_hand_order_kept() {
         let along = a.w.net.leg_heading(ns[0]).unwrap().cos() > 0.0;
         let mid = if along { [ns[1], ns[0]] } else { ns.clone().try_into().unwrap() };
         let given = [ar, lo, mid[0], mid[1], e12, un];
-        assert_eq!(a.order_stops(l, &given), 0, "{}", a.issues());
-        assert!(a.line_hand(l));
+        assert_eq!(a.set_stops(l, &given), 0, "{}", a.issues());
         assert_eq!(a.w.net.line_stops(l), &given[..], "right hand {right_hand}: the player's order");
         assert!(!a.w.net.line_broken[l as usize], "right hand {right_hand}: runs");
         assert_all_served(&a, l, &format!("right hand {right_hand}, by hand"));
-        assert_eq!(a.sort_stops(l), 0, "{}", a.issues());
-        assert_ne!(a.w.net.line_stops(l), &given[..], "right hand {right_hand}: the game's own order again");
-        assert_served_once(&a, l, &ns, &format!("right hand {right_hand}, sorted"));
     }
 }
 
@@ -576,7 +568,7 @@ fn assert_off_centre(a: &TrackApi, l: u32, centre: &[u32], what: &str) {
 /// track west of the double). Given or clicked in either order, on both running sides, the line runs
 /// T to Q: each run through its own leg's platform, never the middle, turning back at T and Q only.
 /// Master made it [T, n, Q, s], its way back up and down the middle. A save holding that order loads
-/// as saved (T-5684); Sort stops puts it right.
+/// as saved (T-5684).
 #[test]
 fn t3651_side_platforms_beside_passing_tracks() {
     for right_hand in [true, false] {
@@ -625,10 +617,6 @@ fn t3651_side_platforms_beside_passing_tracks() {
             assert!(b.load(&a.save()), "{what}: loads");
             assert_eq!(b.w.net.line_stops(l), &bad[..], "{what}: loads with its saved stops");
             assert_eq!(b.w.net.line_path(l), saved_path.as_slice(), "{what}: loads with its saved path");
-            assert_eq!(b.sort_stops(l), 0, "{what}, sort_stops: {}", b.issues());
-            assert!(ends_tq(&b, l), "{what}, sorted: ends T and Q, {:?}", b.w.net.line_stops(l));
-            assert_served_once(&b, l, &[n, s], &format!("{what}, sorted"));
-            assert_off_centre(&b, l, &centre, &format!("{what}, sorted"));
         }
     }
 }

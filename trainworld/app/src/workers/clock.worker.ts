@@ -32,7 +32,7 @@ import { setBetaChannel } from "../game/trackBuild";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, demandState, editSteps, groundK, nameOnly, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour } from "./clockDemand";
-import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
+import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
@@ -671,7 +671,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
   bookTrains(a.take_trains_bought());
   const moved = a.take_service_moved();
-  const { r, noop, dirty, fault, line, node, skipped, charge: charged, trainCharge, why, picked, pasted, crossovers, autoSpaceWhy } = applied;
+  const { r, noop, dirty, line, node, skipped, charge: charged, trainCharge, why, picked, pasted, crossovers, autoSpaceWhy } = applied;
   if (noop) {
     refusedLast = -1;
     a.set_edit_lead(0);
@@ -696,7 +696,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   const charge = r === 0 ? charged ?? a.last_charge() : 0;
   const op = msg.op, seq = msg.seq;
   // Capture refusal issues synchronously before `later()` yields so a preview in between cannot clobber them.
-  const editIssues = r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(); // i18n-ignore
+  const editIssues = r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(); // i18n-ignore
   for (const v of editViolations(msg.op.op, msg.seq, r, editIssues, skipped)) invariants.event(v);
   // T-5054 / T-5055: capture pending crossover offer synchronously (manual unreachable offer when r !== 0, or detour offer when r === 0)
   let crossoverOffer: { line: number; count: number; price: number; verts: number[]; savedS?: number } | undefined;

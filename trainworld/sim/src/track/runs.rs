@@ -404,7 +404,7 @@ fn share_new_end(runs: &mut Runs, ends_gone: [bool; 2]) {
 }
 
 /// Which stop list a path hint in `autofill` / `autofill_in` was routed for:
-/// `Run0` goes through run 0's stand-ins; `Stops` is a path through `order` (Sort stops and shift-click until T-5686).
+/// `Run0` goes through run 0's stand-ins; `Stops` is a path through `order`.
 #[derive(Clone, Copy)]
 pub enum PathHint<'a> {
     Run0(&'a [PathEntry]),

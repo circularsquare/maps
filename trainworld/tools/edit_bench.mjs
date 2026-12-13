@@ -799,7 +799,7 @@ async function play(g, runs, only, acc, note, records) {
     await g.act.key('Escape');
   }
 
-  // T-4147: stop order and the group panel's stop edits, line groups, bus and ferry panels, on the save's own lines (each
+  // T-4147: the group panel's stop edits, line groups, bus and ferry panels, on the save's own lines (each
   // put back by an undo or the opposite edit)
   const live = (fn, arg) => page.evaluate(fn, arg);
   if (want('order') && C.line.n >= 8) {
@@ -808,11 +808,6 @@ async function play(g, runs, only, acc, note, records) {
     await g.act.camera([C.mid.lng, C.mid.lat], 14);
     const undo = async () => { await g.act.key('Control+Z'); await settle(); };
     for (let k = 0; k < runs; k++) {
-      const i = C.swaps[k];
-      const swapped = () => live(([num, i]) => { const l = window.tw.world.value.save.lines.find((x) => x.num === num); const s = l.stops.map(Number); const t = s[i]; s[i] = s[i + 1]; s[i + 1] = t; return s; }, [C.line.num, i]);
-      const order = await swapped();
-      await sample(() => doEdit({ op: 'orderStops', line: C.line.num, stops: order }), ['orderStops'], { shows: 'stops: order changed, shows', built: 'stops: order changed, network' }, 'orderStops ' + (k + 1));
-      await undo();
       await sample(() => doEdit({ op: 'dropStop', line: C.line.num, index: 0 }), ['dropStop'], { shows: 'group panel: drop an end stop, shows', built: 'group panel: drop an end stop, network' }, 'dropStop end ' + (k + 1));
       await undo();
       await sample(() => doEdit({ op: 'dropStop', line: C.line.num, index: (nOf >> 1) + k }), ['dropStop'], { shows: 'group panel: drop a middle stop, shows', built: 'group panel: drop a middle stop, network' }, 'dropStop middle ' + (k + 1));

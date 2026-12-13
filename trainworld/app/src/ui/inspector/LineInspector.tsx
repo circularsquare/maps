@@ -33,8 +33,7 @@ const BROKEN_TEXT: Record<BrokenReason, MessageKey> = {
   noTurn: "lineInspector.brokenNoTurn",
   noLap: "lineInspector.brokenNoLap",
 };
-import { gameStamp, queryClock } from "../../workers/clockClient";
-import { pointerRead } from "../../workers/oneRead";
+import { gameStamp } from "../../workers/clockClient";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
 import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
@@ -394,11 +393,11 @@ export function StopToday({ line, i }: { line: string; i: number | number[] }) {
 }
 
 /** The plain stops strip; a loop's bar goes on past its ends and curves round (T-1391). */
-function PlainStops({ looks, colour, loop, ends, order, onDblClick, children }: { looks: boolean; colour: string; loop: boolean; ends?: [boolean, boolean]; order: string; onDblClick: (e: MouseEvent) => void; children: ComponentChildren }) {
+function PlainStops({ looks, colour, loop, ends, onDblClick, children }: { looks: boolean; colour: string; loop: boolean; ends?: [boolean, boolean]; onDblClick: (e: MouseEvent) => void; children: ComponentChildren }) {
   const ul = useRef<HTMLUListElement>(null);
   useTightTimes(ul);
   return (
-    <ul ref={ul} class={"stops" + (looks ? " traffic" : "") + (loop ? " loop" : "") + (ends ? " turned" : "") + order} style={{ "--c": colour }} onDblClick={onDblClick}>
+    <ul ref={ul} class={"stops" + (looks ? " traffic" : "") + (loop ? " loop" : "") + (ends ? " turned" : "")} style={{ "--c": colour }} onDblClick={onDblClick}>
       {(loop || ends?.[0]) && <li class="loop-end top" aria-hidden="true" />}
       {children}
       {(loop || ends?.[1]) && <li class="loop-end bottom" aria-hidden="true" />}
@@ -582,10 +581,6 @@ function RailLineInspector({ id }: { id: string }) {
   // the gaps picked hold for the world version they were picked in)
   const editingStops = tool.value === "line" && !!l && lineDraft.value.line === l.num;
   const [pendingAt, setPendingAt] = useState<{ v: number; gaps: number[] } | null>(null);
-  // T-2895, T-2920, T-6024: a stop row being dragged to a new place: the stop, the gap it would drop into
-  // (before stop `gap`), and per-gap status from `order_gap` (0 refused, 1 ok, 2 adds a reversal)
-  const [drag, setDrag] = useState<{ from: number; gap: number; gaps: (number | undefined)[] } | null>(null);
-  const draggedRow = useRef(false);
   useEffect(() => setPendingAt(null), [l?.num, editingStops]);
   // T-3962: the stop whose track chip's list is open
   const [chipAt, setChipAt] = useState<number | null>(null);
@@ -626,16 +621,15 @@ function RailLineInspector({ id }: { id: string }) {
   // T-3732: a panel stop edit joins the queue the map's stop clicks use (T-3731): each is sent once the one before is
   // answered, and built then from the stops that one left (`build` gets them), so a quick second edit counts from
   // the new list. `build` answers null when the stop it meant is gone.
-  const sendStops = (build: (cur: string[]) => EditOp | null, quiet = false, refused?: (issues: string[]) => void) => {
+  const sendStops = (build: (cur: string[]) => EditOp | null) => {
     const game = gameStamp.peek();
     return queueStopEdit(async () => {
       const w2 = world.peek();
       const now = w2 && game === gameStamp.peek() ? linesById(w2).get(id) : undefined;
       const op = now && build(now.stops.map(String));
       if (!op) return;
-      const a = await edit(op, quiet, false, false, game);
+      const a = await edit(op, false, false, false, game);
       if (a.ok) keepDraft();
-      else if (game === gameStamp.peek()) refused?.(a.issues);
     }).catch(() => {});
   };
   const setStops = (build: (cur: string[]) => number[] | null) =>
@@ -698,117 +692,6 @@ function RailLineInspector({ id }: { id: string }) {
   // T-1894: north (or for an east-west line, west) end on top; a loop as built
   const exactFlip = drawnReversed(byId.get(l.stops[0]), byId.get(l.stops[nStops - 1]), !!st.loop);
   const flip = !turned && exactFlip;
-  // T-2895, T-2920: while stops are edited a row drags to a new place in the list (mouse drag > 4 px,
-  // or touch press-and-hold 350 ms; in related lines the line's own rows); a loop keeps its first and
-  // closing stop where they are. The line then keeps the order.
-  const loopEnds = st.loop ? 1 : 0;
-  const canDrag = editingStops && !turned && nStops >= 3 + 2 * loopEnds;
-  const orderWhy = (issues: string[]) => {
-    const f = issues.find((k) => k.startsWith("StopOrder:"))?.split(":").map(Number); // i18n-ignore
-    if (!f) return describeIssues(issues);
-    const names = { a: name.get(String(f[2])) ?? "", b: name.get(String(f[3])) ?? "" };
-    return tr(f[1] === 0 ? "lineInspector.orderNoTrack" : "lineInspector.orderJunction", { ...names, vehicle: vehicleOf(st) });
-  };
-  // the stop goes in before the one that is now at `gap` (the end when `gap` is past the last)
-  const moveStop = (from: number, gap: number) => {
-    const moved = refAt(l.stops, from), before = gap < nStops ? refAt(l.stops, gap) : null;
-    return sendStops((cur) => {
-      const f = indexOfRef(cur, moved), b = before ? indexOfRef(cur, before) : cur.length;
-      if (f < 0 || b < 0) return null;
-      const stops = cur.map(Number).filter((_, k) => k !== f);
-      stops.splice(b > f ? b - 1 : b, 0, Number(cur[f]));
-      return { op: "orderStops", line: l.num, stops };
-    }, true, (issues) => say(orderWhy(issues), true));
-  };
-  const rowDown = (e: PointerEvent, from: number) => {
-    if (!canDrag || e.button !== 0 || (e.target as Element | null)?.closest?.(".stop-hit, button")) return;
-    if (loopEnds && (from === 0 || from === nStops - 1)) return;
-    const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType === "touch", pid = e.pointerId;
-    let on = false, done = false, gap = from;
-    const gaps: (number | undefined)[] = [];
-    // At most one `orderGap` in flight so a fast drag never queues dry runs ahead of the drop.
-    const ask = (g: number) => {
-      pointerRead.ask(() => {
-        if (done || g === from || g === from + 1 || gaps[g] !== undefined) return;
-        return queryClock({ what: "orderGap", line: l.num, from, gap: g }).then((d) => {
-          if (done) return;
-          if (d && d.length > 0) {
-            gaps[g] = d[0];
-            setDrag({ from, gap, gaps: gaps.slice() });
-          }
-        });
-      }, "orderGap");
-    };
-    const start = () => {
-      if (on || done) return;
-      on = true;
-      setDrag({ from, gap, gaps: gaps.slice() });
-    };
-    const hold = touch ? window.setTimeout(start, 350) : 0;
-    const cancelHold = () => { if (hold) clearTimeout(hold); };
-    const noScroll = (t: TouchEvent) => { if (on) t.preventDefault(); };
-    const noMenu = (c: Event) => { if (on) c.preventDefault(); };
-    const move = (m: PointerEvent) => {
-      if (m.pointerId !== pid) return;
-      if (!on) {
-        if (touch) {
-          // finger moved before hold fired: let the panel scroll natively
-          if (Math.hypot(m.clientX - x0, m.clientY - y0) > 10) end(m);
-          return;
-        }
-        if (Math.hypot(m.clientX - x0, m.clientY - y0) < 4) return;
-        start();
-      }
-      const row = document.elementFromPoint(m.clientX, m.clientY)?.closest("[data-stop]") as HTMLElement | null;
-      if (row) {
-        const b = row.getBoundingClientRect(), k = Number(row.dataset.stop);
-        // a row's top half is the gap before it in the list as drawn, and a flipped list draws the last stop first
-        const top = m.clientY - b.top < b.height / 2;
-        gap = Math.min(nStops - loopEnds, Math.max(loopEnds, top !== flip ? k : k + 1));
-      }
-      setDrag({ from, gap, gaps: gaps.slice() });
-      ask(gap);
-    };
-    const end = (u: PointerEvent | KeyboardEvent) => {
-      if ("pointerId" in u && u.pointerId !== pid) return;
-      done = true;
-      pointerRead.drop("orderGap");
-      cancelHold();
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerup", end);
-      removeEventListener("pointercancel", end);
-      removeEventListener("keydown", key);
-      if (touch) {
-        removeEventListener("touchmove", noScroll);
-        removeEventListener("contextmenu", noMenu);
-      }
-      setDrag(null);
-      if (!on) return;
-      draggedRow.current = true;
-      setTimeout(() => { draggedRow.current = false; }, 0);
-      if (u.type === "pointerup" && gap !== from && gap !== from + 1) void moveStop(from, gap);
-    };
-    const key = (k: KeyboardEvent) => { if (k.key === "Escape") end(k); };
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", end);
-    addEventListener("pointercancel", end);
-    addEventListener("keydown", key);
-    if (touch) {
-      addEventListener("touchmove", noScroll, { passive: false });
-      addEventListener("contextmenu", noMenu);
-    }
-  };
-  const moving = drag && drag.gap !== drag.from && drag.gap !== drag.from + 1 ? drag : null;
-  const gapState = moving ? (moving.gaps[moving.gap] ?? 1) : 0;
-  // the drop line on row `i`: over it for the gap above it as drawn, under the last row drawn for the gap past it;
-  // refused gaps (gapState === 0) show no drop line (T-2920)
-  const dropEdge = (i: number): "before" | "after" | "" => {
-    if (!moving || gapState === 0) return "";
-    if (moving.gap === (flip ? i + 1 : i)) return "before";
-    return (flip ? i === 0 && moving.gap === 0 : i === nStops - 1 && moving.gap === nStops) ? "after" : "";
-  };
-  const orderClass = canDrag ? (drag ? " order dragging" : " order") : ""; // i18n-ignore: class names
-  const sortStops = () => void stopEdit({ op: "sortStops", line: l.num });
   // T-1894: while stops are edited a click on a stop's dot takes it out keeping the path, Shift-click
   // ends the line there, as in the group view; a stop the line needs has no click
   const takeOut = (row: TurnRow) => {
@@ -884,11 +767,9 @@ function RailLineInspector({ id }: { id: string }) {
       : [tr("schedulePanel.to", { station: name.get(l.stops[nStops - 1] ?? "") ?? "" }), tr("schedulePanel.to", { station: name.get(l.stops[0] ?? "") ?? "" })];
     const picks = st.stopPicks?.[i];
     const chipName = (m: string) => name.get(m) ?? "";
-    const edge = dropEdge(i);
     return (
-      <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + stopMarkClass(only, canSplit) + (drag?.from === i ? " dragged" : "") + (!row && loopEnds && (i === 0 || i === nStops - 1) ? " pinned" : "") + oneWayClass(oneWay) + (edge ? " drop-" + edge : "")} data-r={drawn ? true : undefined}
-        data-stop={i} data-station={s} onPointerDown={(e) => rowDown(e, i)} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
-        {edge && gapState === 2 && <span class={"drop-rev " + edge} aria-hidden="true"><Icon.uturn /></span>}
+      <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + stopMarkClass(only, canSplit) + oneWayClass(oneWay)} data-r={drawn ? true : undefined}
+        data-stop={i} data-station={s} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
         {row?.arc && <i class={"arc " + row.arc} aria-hidden="true" />}
         {row?.arc === "end" && <i class="dir" aria-hidden="true" />}
         {looks && !drawn && above >= 0 && looks[above] && <StretchHalf s={looks[above]} down={false} />}
@@ -898,7 +779,7 @@ function RailLineInspector({ id }: { id: string }) {
         {/* the split control's halves carry the one-way hover where it shows; otherwise the hit area does */}
         {(dot || !(canSplit || only)) && <DotHit oneWay={oneWayTip(st, oneWay)} tip={dot?.tip} onClick={dot?.click} />}
         <span class="grow">
-          <span class="stop-name" onClick={() => { if (!draggedRow.current) selection.value = { kind: "station", station: s }; }}>
+          <span class="stop-name" onClick={() => { selection.value = { kind: "station", station: s }; }}>
             {name.get(s)}
           </span>
           {picks && <StopChip p={picks} stop={s} colour={shown} name={chipName} byId={(m) => byId.get(m)} open={chipAt === i} onOpen={(o) => setChipAt(o ? i : null)} />}
@@ -1006,9 +887,6 @@ function RailLineInspector({ id }: { id: string }) {
           </button>
         )}
         {(editingStops || st.exact) && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
-        {editingStops && !st.exact && (st.hand || (!st.loop && (st.reversals?.length ?? 0) > 0)) && (
-          <button class="btn text mini sort-stops" data-tip={tr("lineInspector.sortStopsTip")} onClick={sortStops}>{tr("lineInspector.sortStops")}</button>
-        )}
         {!renaming && !(editingStops && exact) && <span class="right muted small">{tr("cityDetails.boardingsToday")}</span>}
       </div>
       {renaming ? (
@@ -1019,14 +897,14 @@ function RailLineInspector({ id }: { id: string }) {
           onDropVia={(index) => void stopEdit({ op: "dropVia", line: l.num, index })}
           onDropStop={(run, index) => void stopEdit({ op: "dropExactStop", line: l.num, run, index })} />
       ) : related ? (
-        <div class={orderClass + (turned ? " turned-rel" : "")} onDblClick={onListDblClick}>
+        <div class={turned ? "turned-rel" : ""} onDblClick={onListDblClick}>
           <RelatedStops l={l} stopS={st.stopS[0]} colour={shown} loop={loopOnce && !turned} flip={flip} rows={turned?.rows}
             lRow={turned ? (k, drawn, marks) => stopRow(turned.rows[k].i, drawn, marks, turned.rows[k]) : stopRow}
             after={(editingStops || !!st.vias?.length) ? (turned ? (k) => afterStop(turned.rows[k].i, turned.rows[k].arc === "start" || turned.rows[k].arc === "mid") : afterStop) : undefined}
             adder={editingStops ? adder : undefined} onAdd={(node) => void stopEdit({ op: "stopPassed", line: l.num, station: node })}
             transfers={(i, drawn) => (turned ? transferLines(l, turned.rows[i].i, drawn, true) : transferLines(l, i, drawn))} />
         </div>
-      ) : <PlainStops looks={!!looks} colour={shown} loop={loopOnce && !turned} ends={turned ? [turned.tipTop, turned.tipBottom] : undefined} order={orderClass} onDblClick={onListDblClick}>
+      ) : <PlainStops looks={!!looks} colour={shown} loop={loopOnce && !turned} ends={turned ? [turned.tipTop, turned.tipBottom] : undefined} onDblClick={onListDblClick}>
         {turned
           ? turned.rows.map((row) => <>{stopRow(row.i, undefined, undefined, row)}{afterStop(row.i, row.arc === "start" || row.arc === "mid")}</>)
           : flip

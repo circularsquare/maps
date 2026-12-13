@@ -39,7 +39,7 @@ fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stops: &[u32], back_stops: &[u3
     t.run(Op::Line { id, data: Some(d) })
 }
 
-/// `stop_order_tests::detour`: A - JA, a direct stretch to JB (10 km) and a long way round through X1 and X2, JB - B.
+/// `stop_edit_tests::detour_fixture`: A - JA, a direct stretch to JB (10 km) and a long way round through X1 and X2, JB - B.
 fn detour() -> (TrackApi, [u32; 4]) {
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0);
@@ -164,7 +164,6 @@ fn an_exact_line_keeps_its_order() {
     assert_eq!(a.w.net.line_stops(simple), &[x1, sa, sb][..], "a simple line keeps it too");
     assert_eq!(a.w.net.line_stops(exact), &[x1, sa, sb]);
     assert_eq!(a.line_reversals(exact), [1.0], "trains reverse at A");
-    assert!(!a.line_hand(exact), "no hand order: Sort stops stays the player's");
     assert_eq!(a.set_line_exact(exact, false), 0);
     assert_eq!(a.set_stops(exact, &[sa, x1, sb]), 0, "{}", a.issues());
     assert!(a.line_reversals(exact).is_empty());
@@ -204,9 +203,7 @@ fn a_line_edited_while_exact_and_switched_back_survives_a_save() {
     });
     let order = order.expect("some order of the three is kept as given and is not the straight one");
     assert_ne!(p.w.net.line_stops(l), &straight[..]);
-    assert!(!p.line_hand(l), "exact alone is not a hand order");
     assert_eq!(p.set_line_exact(l, false), 0);
-    assert!(!p.line_hand(l));
     let (stops, path) = (p.w.net.line_stops(l).to_vec(), p.w.net.line_path(l).to_vec());
     assert_eq!(stops, order);
     let bytes = p.save();
@@ -219,7 +216,6 @@ fn a_line_edited_while_exact_and_switched_back_survives_a_save() {
     let m = a.new_line_id();
     assert_eq!(a.set_line_with_trains(m, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "M".into()), 0, "{}", a.issues());
     assert_eq!((a.set_line_exact(m, true), a.set_line_exact(m, false)), (0, 0));
-    assert!(!a.line_hand(m));
 }
 
 /// An LXS1 entry that is no rail line is read as unknown and leaves the line simple.
@@ -2583,23 +2579,6 @@ fn t6019_exact_platform_click_allows_partway_reversal() {
     let back_after = s.a.w.net.back_path(l).unwrap_or_default();
     let rev_after = s.a.w.net.runs_partway_reversals(after, [s.a.w.net.line_path(l), &back_after], false);
     assert!(rev_after > rev_before, "partway reversals increased ({rev_before} -> {rev_after})");
-}
-
-/// T-6029 (Guard E): on an exact line, a stop made one-way stays in one run across `order_stops`.
-#[test]
-fn t6029_exact_one_way_survives_order_stops() {
-    let mut s = crate::track::wasm::test_util::scenes::double_line();
-    let stops = s.a.w.net.line_stops(s.line).to_vec();
-    assert_eq!(s.a.set_line_exact(s.line, true), 0, "{}", s.a.issues());
-    assert_eq!(s.a.one_way_stop(s.line, s.mid), 0, "{}", s.a.issues());
-    let before: Vec<_> = s.a.w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
-    assert_eq!(before.len(), 1, "mid served in one run after one_way_stop");
-    assert!(before[0].one, "mid carries one flag");
-
-    assert_eq!(s.a.order_stops(s.line, &stops), 0, "{}", s.a.issues());
-    let after: Vec<_> = s.a.w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
-    assert_eq!(after.len(), 1, "mid stays in one run after order_stops: {after:?}");
-    assert!(after[0].one, "mid keeps one flag after order_stops");
 }
 
 /// T-6013: for every row of `line_platforms(l)`, `platform_reach` says Ok (1) iff a click on a loaded copy succeeds

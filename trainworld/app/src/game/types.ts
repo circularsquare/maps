@@ -351,8 +351,6 @@ export interface LineStats {
   stopRuns?: Record<string, number>;
   /** T-3962: the stops the track chip shows, by stop index (`TrackApi::line_stop_picks`); absent for none */
   stopPicks?: Record<number, StopPicks>;
-  /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */
-  hand: boolean;
   /** T-4896: on exact stops (`ClockLine.exact`); absent when not */
   exact?: true;
   /** T-5416: its stops per run, Pinned or Auto (`ClockLine.visits`, read with `exactRows`); absent for none */

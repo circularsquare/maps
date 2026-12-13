@@ -510,7 +510,7 @@ fn uneven_double_ring() -> (TrackApi, [u32; 4]) {
 }
 
 /// T-6073: clicking four stations around an uneven double-track ring keeps the clicked order (A B C D) instead of
-/// reordering to A C B because of earlier ends' crossovers; `sort_stops` keeps that order or its reverse.
+/// reordering to A C B because of earlier ends' crossovers.
 #[test]
 fn t6073_ring_clicked_in_order_keeps_its_order() {
     let (mut a, [sa, sb, sc, sd]) = uneven_double_ring();
@@ -526,9 +526,6 @@ fn t6073_ring_clicked_in_order_keeps_its_order() {
     assert!(!passes_d, "run 0 after C must not pass D");
     assert_eq!(a.add_stop(id, sd), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(id), &[sa, sb, sc, sd], "after clicking D");
-    assert_eq!(a.sort_stops(id), 0, "{}", a.issues());
-    let sorted = a.w.net.line_stops(id).to_vec();
-    assert!(sorted == vec![sa, sb, sc, sd] || sorted == vec![sd, sc, sb, sa], "sort_stops kept {sorted:?}");
 }
 
 /// T-6073: when auto-build crossovers is off, an end-moving click does not price turnbacks the commit will not lay,
@@ -625,7 +622,7 @@ fn t6102_plain_ring_with_midpiece_stations_closes_at_either_end() {
     assert_eq!(r.a.construct_all(), 0, "{}", r.a.issues());
     let lid = r.a.new_line_id();
     assert_eq!(r.a.set_line_with_trains(lid, &[r.st_a, r.st_b, r.st_c, st_e], 6, 4, 2, 30.0, 180.0, 0, 0, "S".into()), 0, "{}", r.a.issues());
-    assert_eq!(r.a.order_stops(lid, &[r.st_a, r.st_b, r.st_c, st_e]), 0, "{}", r.a.issues());
+    assert_eq!(r.a.set_stops(lid, &[r.st_a, r.st_b, r.st_c, st_e]), 0, "{}", r.a.issues());
     let spur_now = scenes::piece_near(&r.a, 2400.0, 800.0);
     let open_spur: Vec<_> = r.a.w.net.line_path(lid).iter().copied().filter(|&p| path_edge(p) == spur_now).collect();
     assert_eq!(open_spur.len(), 1, "premise: open run traverses spur stretch once");

@@ -291,7 +291,7 @@ Web first, so it can be shared as a link.
   tag says "Saving stops" meanwhile) and only a game loaded since drops one, on the page or, for one sent before the
   page heard of the load, in the worker (T-3734); an undo or redo, a save, leaving the game
   and a reload wait for them (closing the tab does not: Anita, 2026-11-18) [T-3731]. The line panel's own
-  stop edits (a row's remove, a dot click, a drag, Add, Shift-click end) join the same queue, each naming its
+  stop edits (a row's remove, a dot click, Add, Shift-click end) join the same queue, each naming its
   stops by station and visit and resolving them against the list the one before left [T-3732]. A state carries only the edges,
   nodes and lines that differ from the last one posted, with the ids in order when they changed
   (`delta`, T-1029); the client rebuilds the full lists from its last ones before anything reads it.
@@ -489,7 +489,7 @@ Web first, so it can be shared as a link.
   a time, and after each answer the next waits twice the worker's own time for it (at most 3 s), so repeats take at
   most a third of the worker. A panel's first ask since it opened or changed target (`fresh`, `useFirstAsk`, T-5631)
   goes at once, whichever panel was open before; its later asks are repeats, answered yet or not. Reads asked as the
-  pointer moves (`clickPath`, `platformReach`, `orderGap`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
+  pointer moves (`clickPath`, `platformReach`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
   the worker, the newest waiting on the page, so an edit waits behind at most one of them. The target for
   anything new that the worker answers again and again, or runs on its own clock, is under
   about 0.2 s on the biggest saves (the 2,647-station save in notes/T-3801.md), or split so edits can come between
@@ -772,8 +772,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   its name, corner count and corners as mm deltas from the previous) [T-2217] and last `LBD1` the
   build day of each constructed station, edge and line in dense order, as deltas (0 is never
   written: 1 is before recording began, otherwise the game day + 2), written only when some day is
-  known [T-2871], then `LBP1` the bus lines' own stop spacings [T-2885] and `LHO1` the lines whose
-  stop order the player set by hand (count, then line indices) [T-2895] and `LBH1` the stops placed by hand on bus lines (count, then per line its index, stop count and stops) [T-2891], and with `LRT1` when any line is paced, `LPC1` the count lines' pacing at merges (count, then per line its index and three f32 bits), which a load keeps instead of pacing again [T-3233], and `LTW1` / `LTW2` legacy twin-line and share blocks (folded into plain lines on load, T-5476), and last `LGN1` the line groups that sit in another group (each such group's number, the number of the group around it and that one's name, bullet text and colour) [T-3423, level 30]; a save without one loads with none. While a line's trains change over after a service
+  known [T-2871], then `LBP1` the bus lines' own stop spacings [T-2885] and in older saves `LHO1` the lines whose
+  stop order the player set (count, then line indices, now ignored) [T-2895, T-6283] and `LBH1` the stops placed by hand on bus lines (count, then per line its index, stop count and stops) [T-2891], and with `LRT1` when any line is paced, `LPC1` the count lines' pacing at merges (count, then per line its index and three f32 bits), which a load keeps instead of pacing again [T-3233], and `LTW1` / `LTW2` legacy twin-line and share blocks (folded into plain lines on load, T-5476), and last `LGN1` the line groups that sit in another group (each such group's number, the number of the group around it and that one's name, bullet text and colour) [T-3423, level 30]; a save without one loads with none. While a line's trains change over after a service
   edit, the network bytes end with the service's eras and shifts, their length and the tag `ERA1`
   (`Service::encode_eras`, T-1071), so the trains load where they were; the network decoder stops
   before them. Formats older than TWT4 (TWT2, TWT3) no longer open: the load says the save is from

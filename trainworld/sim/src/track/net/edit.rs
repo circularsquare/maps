@@ -418,7 +418,6 @@ impl Network {
                 self.line_turn[i] = d.turnaround_s;
                 self.line_cars[i] = d.cars;
                 self.line_fast[i] = d.fast;
-                self.line_hand[i] = d.hand && d.bus.is_none() && d.ferry.is_none();
                 self.line_exact[i] = is_exact;
                 self.line_runs[i] = if is_rail { d.runs } else { [vec![], vec![]] };
                 self.line_legacy_ends[i] = crate::track::runs::legacy_kept(&self.line_runs[i], d.legacy_ends);
@@ -467,7 +466,6 @@ impl Network {
                 let i = id as usize;
                 self.line_alive[i] = false;
                 self.line_day[i] = 0;
-                self.line_hand[i] = false;
                 self.line_exact[i] = false;
                 self.line_runs[i] = [vec![], vec![]];
                 self.line_vias[i].clear();

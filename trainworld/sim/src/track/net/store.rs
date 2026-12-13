@@ -106,7 +106,6 @@ impl Network {
             road_spans: Pool::default(),
             line_alive: vec![],
             line_day: vec![],
-            line_hand: vec![],
             line_exact: vec![],
             line_runs: vec![],
             line_vias: vec![],
@@ -508,7 +507,6 @@ impl Network {
         self.line_group_outer.push(vec![]);
         self.line_broken.push(false);
         self.line_day.push(0);
-        self.line_hand.push(false);
         self.line_exact.push(false);
         self.line_runs.push([vec![], vec![]]);
         self.line_vias.push(vec![]);
@@ -626,7 +624,6 @@ impl Network {
                 group_look: self.line_group_look[i].clone(),
                 outer: self.line_group_outer[i].clone(),
                 day: self.line_day[i],
-                hand: self.line_hand[i],
                 exact: self.line_exact[i],
                 runs: self.line_runs[i].clone(),
                 vias: self.line_vias[i].clone(),

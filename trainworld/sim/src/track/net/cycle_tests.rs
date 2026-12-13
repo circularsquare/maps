@@ -408,7 +408,7 @@ fn t6021_a_rerouted_balloon_reverses_at_mid_when_quicker() {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0,
         stops: stops.clone(), path: around_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
         cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
-        outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
+        outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None,
     };
     let rerouted = CycleInput::route(net, id, &d).expect("rerouted balloon lap");
@@ -455,7 +455,7 @@ fn t6021_exact_loops_keep_no_partway() {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "EB".into(), colour: 0,
         stops: stops.clone(), path: around_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
         cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
-        outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
+        outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: true, runs: runs_data, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None,
     };
     let exact_routed = CycleInput::route(net, id, &d_exact).expect("exact balloon routes");
@@ -508,7 +508,7 @@ fn t6021_exact_loops_keep_no_partway() {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "EC".into(), colour: 0,
         stops: cstops.clone(), path: ring_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
         cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
-        outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Circle, limit: 0, weekend: Default::default(),
+        outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Circle, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: true, runs: cruns, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None,
     };
     let exact_circle = CycleInput::route(net, cid, &dc).expect("exact circle routes");

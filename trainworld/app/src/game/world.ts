@@ -54,7 +54,7 @@ export function setCrossoverOfferHandler(f: (offer: CrossoverOffer, accept: () =
 /** Ops that run `run_line_turnbacks` and may leave auto-placed blueprint crossovers (T-5049). */
 const TURNBACK_OPS = new Set<EditOp["op"]>([
   "setStops", "insertStop", "toggleStop", "oneWayStop", "platformStop", "dropExactStop", "addExactStopAfter",
-  "dropStop", "endLineAt", "orderStops", "sortStops", "lineExact",
+  "dropStop", "endLineAt", "lineExact",
   "lineVia", "dropVia", "dropCrossover", "turnEnd", "openLoop", "stopPassed", "stopPick",
 ]);
 /** Stop/route edits whose success supersedes any prior error notice in `ToolNotes` (T-5181). */

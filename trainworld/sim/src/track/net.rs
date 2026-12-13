@@ -585,8 +585,6 @@ pub struct LineData {
     /// T-2871: the day this line was added, or for a bus or ferry line its route constructed, as
     /// `EdgeData::day` (0 for a planned route).
     pub day: u32,
-    /// T-2895: the player set the stop order by dragging; the line view keeps Sort stops showing for it.
-    pub hand: bool,
     /// T-4013, T-4333: the stops where riders may only board (`BOARD_ONLY`) or only disembark
     /// (`ALIGHT_ONLY`), packed per direction (`pack_only(run0, run1)`); trains and buses still stop
     /// and dwell there. Keyed by station node (rail and bus station stops; non-station bus stops
@@ -1213,7 +1211,6 @@ pub struct Network {
 
     pub line_alive: Vec<bool>,
     pub line_day: Vec<u32>,
-    pub line_hand: Vec<bool>,
     /// T-3980: per line, whether it is on exact stops (`LineData::exact`).
     pub line_exact: Vec<bool>,
     /// T-5416: per rail line, its stored per-run stop lists (`LineData::runs`).

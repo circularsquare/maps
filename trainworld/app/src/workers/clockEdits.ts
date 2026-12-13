@@ -54,7 +54,7 @@ function hsrShare(a: TrackApi, line: number): number {
   return all > 0 ? fast / all : 0;
 }
 
-export type Applied = { r: number; noop?: boolean; dirty?: boolean; fault?: number[]; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string };
+export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string };
 
 /** T-4608: after an edit of picked parts, the pieces they came to (`TrackApi::last_cut_pick`), the pick after it */
 const cutPick = (a: TrackApi, r: number, parts: number[] | undefined) => (r === 0 && parts?.length ? Array.from(a.last_cut_pick()) : undefined);
@@ -461,15 +461,6 @@ function applyInner(op: EditOp): Applied {
       return { r: a.drop_stop(op.line, op.index) === 0 ? 0 : DROP_REFUSED };
     case "endLineAt":
       return { r: a.end_line_at(op.line, op.index) === 0 ? 0 : DROP_REFUSED };
-    case "orderStops": {
-      const stops = new Uint32Array(op.stops);
-      const r = a.order_stops(op.line, stops);
-      if (r === 0) return { r: 0 };
-      const fault = [...a.order_fault(stops)];
-      return fault.length === 3 ? { r: ORDER_REFUSED, fault } : { r };
-    }
-    case "sortStops":
-      return { r: a.sort_stops(op.line) };
     case "lineExact":
       return { r: a.set_line_exact(op.line, op.on) };
     case "dropExactStop":
@@ -741,8 +732,6 @@ function stepPastedNames(a: TrackApi, pasted: number[]) {
 export const INSERT_REFUSED = -1;
 /** the same for a dropStop or endLineAt the line cannot take (T-1791) */
 export const DROP_REFUSED = -2;
-/** the same for an orderStops with no route between two stops in a row (T-2895) */
-export const ORDER_REFUSED = -3;
 /** the same for a moveTrain at a limit (T-4597), its `why` the refusal */
 export const MOVE_REFUSED = -4;
 /** the same for a lineVia no route passes, or a dropVia of a waypoint that is not there (T-4929) */

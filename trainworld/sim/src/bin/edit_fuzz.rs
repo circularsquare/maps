@@ -258,8 +258,7 @@ fn gen(a: &TrackApi, vw: &View, r: &mut Rng) -> Option<Op> {
         95 => Op::new("blueprintOff", vec![f(ed?.0), r.below(2) as f64]),
         96 => Op::new("stationProps", vec![f(st?.0), [100.0, 200.0, 400.0][r.below(3)]]),
         97 => Op::new("flying", vec![f(nd?.0), r.below(2) as f64]),
-        98 => Op::new("sortStops", vec![f(ln?)]),
-        99..=101 => Op::new("lineLook", vec![f(ln?), (r.next() & 0xffffff) as f64, r.below(2) as f64]),
+        98..=101 => Op::new("lineLook", vec![f(ln?), (r.next() & 0xffffff) as f64, r.below(2) as f64]),
         _ => Op::new("constructLine", vec![f(ln?)]),
     })
 }
@@ -394,9 +393,6 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             let s: Vec<u32> = v[1..].iter().map(|&x| x as u32).collect();
             a.set_stops(u(0), &s);
         }
-        "sortStops" => {
-            a.sort_stops(u(0));
-        }
         "lineLook" => {
             let name = a.line_name(u(0));
             if v[2] > 0.0 {
@@ -515,7 +511,7 @@ fn line_reads(a: &mut TrackApi, l: u32, now: f64) {
     // would stall the run; the line tool's single-station read (click_path) is an op of its own
     let _ = (a.line_loop(l), a.line_one_way(l), a.line_one_way_by_track(l), a.line_limit(l), a.line_fare_dist(l));
     let _ = (a.line_reversals(l), a.line_stop_ways(l), a.line_stop_runs(l), a.line_end_turns(l), a.line_phases(l), a.line_held(l), a.line_row_held(l), a.line_marks(l));
-    let _ = (a.line_hand(l), a.line_group(l), a.line_one_stops(l), a.line_stop_only(l), a.line_weekend(l), a.line_tph_rest(l), a.line_period_count(l), a.line_periods_own(l));
+    let _ = (a.line_group(l), a.line_one_stops(l), a.line_stop_only(l), a.line_weekend(l), a.line_tph_rest(l), a.line_period_count(l), a.line_periods_own(l));
     let _ = (a.line_row_trains(l), a.line_row_headways(l), a.line_tph_by_period(l), a.line_demand_tph(l), a.line_hours(l), a.line_hours_own(l), a.line_rows(l), a.line_row_weekend(l));
     let _ = (a.line_auto(l), a.line_stop_picks(l), a.line_stops(l), a.line_path(l), a.line_path_windows(l));
     let _ = (a.line_back_path(l), a.line_path_tracks(l), a.line_back_tracks(l), a.line_back_stops(l), a.line_fwd_stops(l), a.line_build_cost(l));

@@ -1610,8 +1610,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   that run passes it; the other run goes by on its own track, neither turning back nor looping to reach it. The cycle router
   places stations on one-way track in the run that can serve them (`runs.rs` `autofill_in`, `net/cycle.rs` `route_cycle`). The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
   `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there). A station on
-  one-way track keeps the place its click or the player's order gave it, served once at each wherever it is (T-5684).
-  Sort stops replays clicks one station at a time (`slot_cands` + `choose_runs_cost`), putting stations on one-way track last and deferring any stop that cannot yet close a cycle, and keeps the order only when its round trip is quicker (or the stops had a repeat). Clicked alone, a station on one-way track is a two-way
+  one-way track keeps the place its click gave it (T-5684).
+  Clicked alone, a station on one-way track is a two-way
   stop by its pick on the other leg (above); listed with that station, each is a stop of its own served one way
   (T-3605, Anita 2026-11-17), so the stop list and its half dot say where trains stop, and taking one of two side by
   side out leaves the other served one way (its pick is not made again). Shift-clicked, the stop at a station on one-way track
@@ -1871,12 +1871,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   partway (T-1273, `edited_stops` in `sim/src/track/wasm/lines.rs`).
   There is no manual mode (T-3109 dropped T-3023's): a stop list never holds every visit by hand. A save that has a
   trailing `LMN1` block (lines once in manual mode) loads each listed line whose stops and path read the same both ways
-  (`[A, B, C, B, A]`) as its open line (`[A, B, C]`, both ways, not hand ordered; `save::fold_manual`); any other
+  (`[A, B, C, B, A]`) as its open line (`[A, B, C]`, both ways; `save::fold_manual`); any other
   listed line loads as the normal line with those stops. Nothing writes the block now.
-  Empty and one-stop lines are valid inactive drafts with an empty path. A stop edit keeps the order it is given
-  (T-5684); the hand bit (T-2895, `LineData::hand`: set by `order_stops`, cleared by `sort_stops`, carried by
-  undo and a copy, never set on a bus or ferry line; saved as a trailing `LHO1` block listing those
-  lines, without which none is) keeps Sort stops showing. Copying preserves stops, exact path, dwell, turnaround, cars,
+  Empty and one-stop lines are valid inactive drafts with an empty path. Older saves can list manually ordered
+  lines in `LHO1`. The reader skips those indices and loads the saved stops in order (T-6283).
+  Copying preserves stops, exact path, dwell, turnaround, cars,
   colour and custom badge as independent inputs, and starts with no trains (counts at 0, or a
   headway line's headways at none) until the player sets them, so a copy never doubles a
   service (T-1161); edits and removal are undoable.

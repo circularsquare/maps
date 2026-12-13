@@ -83,13 +83,13 @@ impl TrackApi {
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
         let order = edited_stops(&self.w.net, stops, None).unwrap_or_else(|| distinct_stops(stops));
         let runs = crate::track::runs::autofill(&self.w.net, &[vec![], vec![]], &order, false, None);
-        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None };
+        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None };
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
         d.x = Extra::of_high(&d);
         if closed(&d.stops) {
             close_way(&self.w.net, id, &mut d);
         }
-        self.commit_stop_edit(id, d, false, Some(stops))
+        self.commit_stop_edit(id, d, stops)
     }
     /// Change a line's stops, keeping everything else; the path is found again.
     pub fn set_stops(&mut self, id: u32, stops: &[u32]) -> u32 {
@@ -97,109 +97,12 @@ impl TrackApi {
         if self.port_clash(&d, stops) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        self.commit_stop_edit(id, d, false, Some(stops))
-    }
-    /// T-2895: the line's stops in the order the player gave, and the line keeps the Sort stops
-    /// button showing (`hand`). Refused like `set_stops`, for a bus or ferry line,
-    /// or when two identical stops sit side by side (which would silently drop one).
-    pub fn order_stops(&mut self, id: u32, stops: &[u32]) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.bus.is_some() || d.ferry.is_some() || stops.windows(2).any(|w| w[0] == w[1]) {
-            return self.refuse(Issue::LinePath { line: id });
-        }
-        d.hand = true;
-        let order = edited_stops(&self.w.net, stops, Some(id)).unwrap_or_else(|| stops.to_vec());
-        d.runs = crate::track::runs::autofill_in(&self.w.net, &d.runs, &order, d.one_way, None, &crate::track::complexes::ComplexesOnce::new());
-        self.commit_stop_edit(id, d, true, Some(stops))
-    }
-    /// Put an open normal rail line's stops in the order with the quickest round trip: replay clicks one station at a
-    /// time (`slot_cands` + `choose_runs_cost`), stations on one-way track last, keeping the result
-    /// only when its cycle is quicker than the line's now (or the stops had a repeat). Loops and exact lines keep their
-    /// stops.
-    pub fn sort_stops(&mut self, id: u32) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        d.hand = false;
-        if !closed(&d.stops) && !d.exact && d.bus.is_none() && d.ferry.is_none() {
-            let net = &self.w.net;
-            let mut once: Vec<u32> = vec![];
-            for &s in &d.stops {
-                if !once.contains(&s) {
-                    once.push(s);
-                }
-            }
-            if once.len() >= 2 {
-                // T-3889: seed with a tram stop when the line has one so every partial line routes as tram iff the whole line does.
-                let seed = once
-                    .iter()
-                    .copied()
-                    .find(|&s| net.tram_stop(s) && !net.way_limited(s))
-                    .or_else(|| once.iter().copied().find(|&s| net.tram_stop(s)))
-                    .or_else(|| once.iter().copied().find(|&s| !net.way_limited(s)))
-                    .unwrap_or(once[0]);
-                let mut pending: Vec<u32> = once
-                    .iter()
-                    .copied()
-                    .filter(|&s| s != seed && !net.way_limited(s))
-                    .chain(once.iter().copied().filter(|&s| s != seed && net.way_limited(s)))
-                    .collect();
-                let cx = crate::track::complexes::ComplexesOnce::new();
-                let mut partial = d.clone();
-                partial.path.clear();
-                partial.back = None;
-                partial.stops = vec![seed];
-                partial.runs = crate::track::runs::autofill_in(net, &d.runs, &[seed], d.one_way, None, &cx);
-                let mut cost = f64::INFINITY;
-                // A stop that cannot yet close a cycle on existing track (e.g. an interior stop without a crossover, or
-                // two ends with same-handed crossovers before a reversal stop joins) is deferred and retried once later
-                // stops give it a closing cycle.
-                while !pending.is_empty() {
-                    let before = pending.len();
-                    let mut deferred = Vec::new();
-                    for s in pending {
-                        let cands = slot_cands(net, &partial, &d.runs, s, false, &cx);
-                        if let Some((idx, c, routed)) = super::platforms::choose_runs_cost(net, id, &partial, &cands, self.turnbacks_enabled()) {
-                            match routed {
-                                Some(r) => partial = r,
-                                None => {
-                                    let mut next = partial.clone();
-                                    next.runs = cands[idx].clone();
-                                    next.path.clear();
-                                    next.back = None;
-                                    next.sync_stops(net);
-                                    partial = super::platforms::route_existing(net, id, &next, false).unwrap_or(next);
-                                }
-                            }
-                            cost = c;
-                        } else {
-                            deferred.push(s);
-                        }
-                    }
-                    pending = deferred;
-                    if pending.len() == before {
-                        break;
-                    }
-                }
-                let ok = pending.is_empty();
-                let repeats = once.len() < d.stops.len();
-                let cur_cost = super::route_search::line_cycle_cost(net, id, &d);
-                if ok && (repeats || cur_cost.is_none_or(|cur| cost < cur - 0.001)) {
-                    d.runs = partial.runs;
-                }
-            }
-        }
-        if d.bus.is_some() || d.ferry.is_some() {
-            return self.run(Op::Line { id, data: Some(d) });
-        }
-        self.commit_stop_edit(id, d, false, None)
+        self.commit_stop_edit(id, d, stops)
     }
     /// T-3889: whether a line with these stops runs trams (a tram stop among them), so a new line
     /// starts with the tram's defaults.
     pub fn stops_tram(&self, stops: &[u32]) -> bool {
         self.w.net.stops_tram(stops)
-    }
-    /// T-2895: whether the line keeps a stop order the player set.
-    pub fn line_hand(&self, id: u32) -> bool {
-        self.w.net.line_ok(id) && self.w.net.line_hand[id as usize]
     }
     /// T-3980: whether the line is on exact stops (`LineData::exact`).
     pub fn line_exact(&self, id: u32) -> bool {
@@ -261,67 +164,6 @@ impl TrackApi {
             out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(&d.runs, 1, k) as u8 as f64]);
         }
         out
-    }
-    /// Words a `LinePath` refusal that `order_stops` just made: `[kind, from, to]` for the first
-    /// neighbouring pair with no route even ignoring track ways (kind 0 when no track joins them at
-    /// all, 1 when the only way turns back at a junction). Empty unless the refusal is a single
-    /// `Issue::LinePath`, or a stop is no station, or every pair reaches ignoring track ways.
-    pub fn order_fault(&self, stops: &[u32]) -> Vec<f64> {
-        if !matches!(self.issues.as_slice(), [Issue::LinePath { .. }]) {
-            return vec![];
-        }
-        let net = &self.w.net;
-        let stops = distinct_stops(stops);
-        if stops.iter().any(|&s| !net.node_ok(s) || net.platform_len(s) == 0) {
-            return vec![];
-        }
-        match self.first_blocked(&stops, net.stops_tram(&stops)) {
-            Some((k, false)) => vec![if net.joined(stops[k], stops[k + 1]) { 1.0 } else { 0.0 }, stops[k] as f64, stops[k + 1] as f64],
-            _ => vec![],
-        }
-    }
-    /// R36: while stop `from` of rail line `line` is dragged, what dropping before stop `gap`
-    /// (`0..=stops.len()`) would do, from a dry run of `order_stops`: 0 refused (or same place /
-    /// outside a loop's ends), 1 ok with no new reversal (or a crossover offer), 2 ok and adds a
-    /// reversal.
-    pub fn order_gap(&mut self, line: u32, from: u32, gap: u32) -> f64 {
-        let Some(d) = self.w.net.line_data(line) else { return 0.0 };
-        if d.bus.is_some() || d.ferry.is_some() {
-            return 0.0;
-        }
-        let stops = &d.stops;
-        let n = stops.len();
-        let (from, gap) = (from as usize, gap as usize);
-        let loop_ends = usize::from(closed(stops));
-        if from >= n || (loop_ends > 0 && (from == 0 || from == n - 1)) {
-            return 0.0;
-        }
-        if gap < loop_ends || gap > n - loop_ends || gap == from || gap == from + 1 {
-            return 0.0;
-        }
-        let mut trial: Vec<u32> = stops.iter().enumerate().filter(|&(k, _)| k != from).map(|(_, &s)| s).collect();
-        let to = if gap > from { gap - 1 } else { gap };
-        trial.insert(to, stops[from]);
-        if trial.windows(2).any(|w| w[0] == w[1]) {
-            return 0.0;
-        }
-        let old_turns = turn_nodes(&self.w.net, stops, &d.path);
-        let out = self.dry(false, |a| {
-            if a.order_stops(line, &trial) != 0 {
-                return None;
-            }
-            let ld = a.w.net.line_data(line)?;
-            let turns = turn_nodes(&a.w.net, &ld.stops, &ld.path);
-            let adds_rev = turns.len() > old_turns.len() || turns.iter().any(|t| !old_turns.contains(t));
-            Some(if adds_rev { 2.0 } else { 1.0 })
-        });
-        if let Some(v) = out.value {
-            v
-        } else if out.offer {
-            1.0
-        } else {
-            0.0
-        }
     }
     /// Take stop `i` (index into `stops`) out of both runs and route the line again (`commit_runs`),
     /// never refusing for a reversal (R35).
@@ -1219,11 +1061,11 @@ impl TrackApi {
         }
     }
 
-    fn commit_stop_edit(&mut self, id: u32, d: LineData, allow_dup: bool, stops: Option<&[u32]>) -> u32 {
-        match self.commit_line(id, d, vec![], crossovers::EditKind::Add, allow_dup) {
+    fn commit_stop_edit(&mut self, id: u32, d: LineData, stops: &[u32]) -> u32 {
+        match self.commit_line(id, d, vec![], crossovers::EditKind::Add, false) {
             Ok(code) => code,
             Err(super::platforms::PlatReach::NoRoom(from, to)) => self.refuse(Issue::NoRoomForCrossovers { line: id, from, to }),
-            Err(_) => if let Some(s) = stops { self.no_route(id, s) } else { self.refuse(Issue::LinePath { line: id }) },
+            Err(_) => self.no_route(id, stops),
         }
     }
 
@@ -1239,11 +1081,11 @@ impl TrackApi {
         }
         if stops.len() >= 2 {
             match self.first_blocked(stops, tram) {
-                Some((_, true)) => return self.refuse(Issue::OneWayReach { line: id }),
-                Some((_, false)) => return self.refuse(Issue::LinePath { line: id }),
+                Some(true) => return self.refuse(Issue::OneWayReach { line: id }),
+                Some(false) => return self.refuse(Issue::LinePath { line: id }),
                 None => {
                     let rev: Vec<u32> = stops.iter().copied().rev().collect();
-                    if matches!(self.first_blocked(&rev, tram), Some((_, true))) {
+                    if matches!(self.first_blocked(&rev, tram), Some(true)) {
                         return self.refuse(Issue::NoWayBack { line: id });
                     }
                 }
@@ -1252,16 +1094,15 @@ impl TrackApi {
         self.refuse(Issue::LinePath { line: id })
     }
 
-    /// First neighbouring pair `k` in `order` with no `hop_reaches` respecting track ways, and
-    /// whether it does reach when track ways are ignored (true: a track's way is what blocks it).
+    /// Whether ignoring track ways lets the first blocked hop through. None if every hop is reachable.
     /// Matches `net/cycle.rs`: a bare-end turnback crossover is only laid on a fresh open run-end
     /// departure (`k == 0`), never partway (`k > 0`) or on a closed loop.
-    fn first_blocked(&self, order: &[u32], tram: bool) -> Option<(usize, bool)> {
+    fn first_blocked(&self, order: &[u32], tram: bool) -> Option<bool> {
         let open = !closed(order);
         for (k, w) in order.windows(2).enumerate() {
             let end_xo = open && k == 0 && self.turnbacks_enabled();
             if !self.hop_reaches(w[0], w[1], tram, true, end_xo) {
-                return Some((k, self.hop_reaches(w[0], w[1], tram, false, end_xo)));
+                return Some(self.hop_reaches(w[0], w[1], tram, false, end_xo));
             }
         }
         None

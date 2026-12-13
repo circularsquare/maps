@@ -317,7 +317,7 @@ fn t5415_terminal_facing_leg_used() {
     assert!(a.line_crossovers(0).contains(&facing), "the facing leg is the line's");
     assert_eq!(a.construct_line(0), 0, "{}", a.issues());
     assert!(a.w.net.edge_built[facing as usize], "construct_line builds it");
-    assert_eq!(a.order_stops(0, &[es, w]), 0, "{}", a.issues());
+    assert_eq!(a.set_stops(0, &[es, w]), 0, "{}", a.issues());
     assert!(a.w.net.edge_ok(facing) && a.line_crossovers(0).contains(&facing), "kept by the next edit");
     assert!(a.removal_lines(&[facing], &[]).is_empty(), "off-cycle facing leg does not break or reroute line 0");
     assert_eq!(a.delete_edge(facing), 0, "deleting off-cycle facing leg succeeds: {}", a.issues());

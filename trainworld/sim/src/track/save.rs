@@ -63,8 +63,7 @@ use encode::body;
 /// At or above `LEGACY_LEVEL`, absence means none. Older saves infer the offer once after station conversion.
 /// A trailing `LFC1` block (T-3976), after `LRW1`, gives the platforms' faces (`PlatformAt::On`): count, then per stop node its index,
 /// its count and per platform with a face its track's slot on the anchor's piece and the faces; without it none has any.
-/// A trailing `LHO1` block (T-2895) lists the lines whose stop order the player set by hand (count,
-/// then indices); without it none is.
+/// Older saves may list manually ordered lines in `LHO1` (count, then indices). The saved stops already carry their order.
 /// A trailing `LMN1` block (T-3023, written until T-3109 dropped manual mode) lists lines that were in manual
 /// mode (count, then indices); a plain out-and-back among them folds into its open line (`fold_manual`).
 /// A trailing `LBH1` block (T-2891) gives the bus lines whose stops the player places those stops
