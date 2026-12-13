@@ -334,6 +334,8 @@ pub struct EditResult {
     /// Cost of what is constructed before and after (`Network::built_cost`).
     pub built_before: f64,
     pub built_after: f64,
+    /// Includes held-side and move-plan adjustments before rounding or a price override.
+    pub(crate) rise: f64,
     /// What the edit costs: the increase in constructed cost. Blueprint edits cost nothing and
     /// removing constructed track refunds nothing (SPEC 6.4, Anita 2026-10-09).
     pub charge: f64,

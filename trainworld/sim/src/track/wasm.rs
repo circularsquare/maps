@@ -94,7 +94,7 @@ pub struct TrackApi {
     /// T-5049 / T-5120: auto-build crossovers during Edit stops (temporary blueprints until `finalize_line_crossovers`),
     /// ON by default in tests too so they route as the game does; tests of bare routing call `set_auto_crossovers(false)`.
     pub(super) auto_crossovers: bool,
-    /// T-4798: auto-laid blueprint turnback crossovers keyed by `(edge_id, single_end_id_0)` (end ids are never
+    /// T-4798: auto-laid turnback crossovers keyed by `(edge_id, single_end_id_0)` (end ids are never
     /// reused), holding any buffer-stop track ways and station pin changed when laid so cleanup restores them and
     /// never deletes a player-drawn two-way crossover.
     placed_turnbacks: HashMap<(u32, u32), crossovers::TurnbackRecord>,

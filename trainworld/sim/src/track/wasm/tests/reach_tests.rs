@@ -138,13 +138,114 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
 }
 
 #[test]
+fn t6340_built_automatic_crossover_moves_charged_as_new() {
+    fn reload(a: &TrackApi) -> TrackApi {
+        let mut b = api_rich();
+        assert!(b.load(&a.save()));
+        // The game restores owned cars separately from the network, from the save header.
+        b.set_fleet(a.fleet());
+        b
+    }
+    let (mut twin, n, _, l) = terminus_line(true);
+    let cash = twin.cash();
+    assert_eq!(twin.set_station_props(n, 340, "End".into()), 0, "{}", twin.issues());
+    assert_eq!(twin.last_trains, 0.0);
+    let platform = cash - twin.cash();
+    assert!(platform > 0.0);
+    let planned: Vec<_> = twin.line_crossovers(l).into_iter().filter(|&xo| twin.is_blueprint_turnback(xo)).collect();
+    let finalized = twin.finalize_line_crossovers(l);
+    let mut total = 0.0;
+    let mut built = 0.0;
+    let mut count = 0;
+    // Finalizing buys cars and builds both ends. Only the crossover near End moves.
+    for xo in planned.into_iter().filter(|&xo| twin.w.net.edge_built[xo as usize]) {
+        let value = twin.w.net.crossover_built_value(xo);
+        total += value;
+        count += 1;
+        if twin.crossover_spot(xo)[0] < 1000.0 {
+            built += value;
+        }
+    }
+    assert_eq!(finalized[0], count as f64);
+    assert!((finalized[1] - twin.last_trains - total).abs() < 1e-6, "finalized {finalized:?}, trains {}, crossovers {total}", twin.last_trains);
+    assert!(built > 0.0);
+
+    let (mut a, _, _, l) = terminus_line(true);
+    a.finalize_line_crossovers(l);
+    let mut a = reload(&a);
+    a.set_cash(cash);
+    assert_eq!(a.fleet(), 20);
+    let n = a.line_stops(l)[1];
+    let automatic = |a: &TrackApi, xo| a.is_auto_turnback(xo) && a.w.net.edge_built[xo as usize];
+    assert!(a.line_crossovers(l).iter().any(|&xo| automatic(&a, xo) && a.crossover_spot(xo)[0] < 344.0));
+    let quote = a.platform_cost(&[n], 340);
+    assert_eq!(a.set_station_props(n, 340, "End".into()), 0, "{}", a.issues());
+    assert_eq!(a.last_trains, 0.0);
+    assert!((quote - (cash - a.cash())).abs() < 1e-6, "quoted {quote}, charged {}", cash - a.cash());
+    assert!((quote - platform - built).abs() < 1e-6, "quoted {quote}, platform {platform}, new crossovers {built}");
+    let expected = crossover_spots(&twin, l);
+    assert!(!expected.is_empty() && expected.iter().all(|p| p[0] > 344.0));
+    for game in [&a, &reload(&a)] {
+        assert_eq!(crossover_spots(game, l), expected);
+        assert!(game.line_crossovers(l).iter().all(|&xo| automatic(game, xo)));
+        assert!(game.runs_join(l) && !game.line_broken(l));
+    }
+}
+
+#[test]
+fn t6340_planned_station_pays_for_built_replacement() {
+    let (mut a, n, other, l) = terminus_line(false);
+    assert_eq!(a.construct(&live_edges(&a), &[other]), 0, "{}", a.issues());
+    assert!(!a.w.net.station_built(n));
+    assert!(a.line_crossovers(l).iter().any(|&xo| a.w.net.edge_built[xo as usize] && a.crossover_spot(xo)[0] < 344.0));
+    let cash = a.cash();
+    let quote = a.platform_cost(&[n], 340);
+    assert!(quote > 0.0);
+    assert_eq!(a.set_station_props(n, 340, "End".into()), 0, "{}", a.issues());
+    assert!((cash - a.cash() - quote).abs() < 1e-6, "charged {} quoted {quote}", cash - a.cash());
+    assert!(!a.can_undo());
+    assert!(!a.w.net.station_built(n));
+    assert!(a.line_crossovers(l).iter().any(|&xo| a.is_auto_turnback(xo) && a.w.net.edge_built[xo as usize] && a.crossover_spot(xo)[0] > 344.0));
+}
+
+#[test]
+fn t6340_short_room_squishes_then_refuses() {
+    let (mut a, n, _, l) = terminus_line(true);
+    a.finalize_line_crossovers(l);
+    let least = geom::s_len(TRACK_PITCH_M, S_LEAST_V);
+    let full = geom::s_len(TRACK_PITCH_M, AUTO_XO_V);
+    let room = least + (full - least) / 3.0;
+    let x = 343.0 + 2.0 * draw::PLAT_TURNOUT_CLEAR + room + 50.0;
+    let e = edge_under(&a, x, 0.0);
+    assert_eq!(a.add_station_as(3, e, x, 0.0, 100, "Near".into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.set_station_props(n, 340, "End".into()), 0, "{}", a.issues());
+    let before = a.line_crossovers(l);
+    let xo = *before.iter().min_by(|&&p, &&q| a.crossover_spot(p)[0].total_cmp(&a.crossover_spot(q)[0])).unwrap();
+    let net = &a.w.net;
+    let span = (net.node_x[net.edge_a[xo as usize] as usize] - net.node_x[net.edge_b[xo as usize] as usize]).abs();
+    assert!(a.is_auto_turnback(xo) && net.edge_built[xo as usize]);
+    assert!((least..full).contains(&span), "{least} <= {span} < {full}");
+    let cash = a.cash();
+    let spots = crossover_spots(&a, l);
+    assert_ne!(a.set_station_props(n, 380, "End".into()), 0);
+    assert_eq!(a.issue_kinds(), "TurnbackNeeded");
+    assert_eq!(a.cash(), cash);
+    assert_eq!(a.w.net.platform_len(n), 340);
+    assert_eq!(a.line_crossovers(l), before);
+    assert_eq!(crossover_spots(&a, l), spots);
+    assert!(a.runs_join(l));
+}
+
+fn crossover_spots(a: &TrackApi, l: u32) -> Vec<[f64; 2]> {
+    let mut v: Vec<_> = a.line_crossovers(l).into_iter().map(|xo| a.crossover_spot(xo)).collect();
+    v.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    v
+}
+
+#[test]
 fn t6315_end_station_keeps_its_end_when_lengthened_or_shortened() {
     let (mut a, n, other, l) = terminus_line(false);
-    let spots = |a: &TrackApi| {
-        let mut v: Vec<_> = a.line_crossovers(l).into_iter().map(|xo| a.crossover_spot(xo)).collect();
-        v.sort_by(|a, b| a[0].total_cmp(&b[0]));
-        v
-    };
+    let spots = |a: &TrackApi| crossover_spots(a, l);
     let length = |a: &TrackApi| live_edges(a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == 2)
         .map(|e| a.w.net.edge_len[e as usize]).sum::<f64>();
     let before = length(&a);
@@ -175,10 +276,6 @@ fn t6315_end_station_keeps_its_end_when_lengthened_or_shortened() {
     a.finalize_line_crossovers(l);
     assert_eq!(spots(&a), moved);
     assert!(a.line_crossovers(l).iter().all(|&xo| a.w.net.edge_built[xo as usize]));
-    assert_ne!(a.set_station_props(n, 500, "End".into()), 0);
-    let (met, _, room) = room_kind(&a.issue_kinds()).unwrap();
-    assert_eq!(met, "Junction");
-    assert!(room > 0.0 && room < 500.0);
 
     let (mut a, _) = terminus_track(6000.0);
     let e = edge_under(&a, 3000.0, 0.0);

@@ -55,7 +55,7 @@ fn a_count_change_with_a_lead_takes_effect_then_and_saves_with_its_eras() {
     // and a save with no change going on ends as before
     b.set_now(now + 6.0 * 3600.0);
     assert!(b.w.svc.eras.iter().all(|e| e.is_empty()));
-    assert_eq!(b.save(), save::encode(&b.w.net));
+    assert_eq!(b.save(), save::encode_with_auto(&b.w.net, &b.auto_xos()));
 }
 
 /// T-1073: an undo or redo of a train count says it is a service edit, and one of a track edit does not.
@@ -408,7 +408,7 @@ fn weekend_counts_equal_to_the_weekdays_settle_nothing_more() {
     assert_eq!(saturday_trips(&a), sat);
     assert_eq!(a.set_line_weekend_share(id, 100), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_weekend[id as usize], Default::default());
-    assert_eq!(a.save(), save::encode(&a.w.net));
+    assert_eq!(a.save(), save::encode_with_auto(&a.w.net, &a.auto_xos()));
     assert!(!a.save().windows(4).any(|x| x == b"LWE1"), "the default writes no block");
 }
 

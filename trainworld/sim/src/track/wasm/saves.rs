@@ -240,7 +240,7 @@ impl TrackApi {
                 self.run_factor.clear();
                 self.placed_turnbacks.clear();
                 for xo in std::mem::take(&mut self.w.net.auto_turnbacks) {
-                    if self.w.net.edge_ok(xo) && !self.w.net.edge_built[xo as usize] && self.w.net.edge_tracks[xo as usize] == 1 {
+                    if self.w.net.edge_ok(xo) && self.w.net.edge_tracks[xo as usize] == 1 {
                         let end0 = self.w.net.edge_recs[xo as usize].recs()[0].end[0];
                         if end0 != 0 {
                             let rec = self.reconstruct_turnback_record(xo);
@@ -386,14 +386,16 @@ impl TrackApi {
         let n = &self.w.net;
         prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i)) && prefix(n.line_count(), |i| n.line_ok(i))
     }
-    pub fn save(&self) -> Vec<u8> {
-        let auto_xos: Vec<u32> = self
-            .placed_turnbacks
+    pub(super) fn auto_xos(&self) -> Vec<u32> {
+        self.placed_turnbacks
             .keys()
             .map(|&(xo, _)| xo)
-            .filter(|&xo| self.is_blueprint_turnback(xo))
-            .collect();
-        let mut out = save::encode_with_auto(&self.w.net, &auto_xos);
+            .filter(|&xo| self.is_auto_turnback(xo))
+            .collect()
+    }
+
+    pub fn save(&self) -> Vec<u8> {
+        let mut out = save::encode_with_auto(&self.w.net, &self.auto_xos());
         let eras = self.w.svc.encode_eras(&self.w.net);
         if !eras.is_empty() {
             let n = eras.len() as u32;

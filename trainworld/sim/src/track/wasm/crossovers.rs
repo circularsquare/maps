@@ -11,7 +11,7 @@ use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY
 use crate::track::pair_walk::placement::{pair_on, Walk};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use turns::CycleInput;
-pub(super) use turns::{propose_cands, Laid, MidRun};
+pub(super) use turns::{propose_cands, CrossoverUsers, Laid, MidRun};
 
 #[path = "detour.rs"]
 mod detour;
@@ -154,7 +154,7 @@ fn wire_crossover_end(
     add_pair(xo_oid, single_end_id);
 }
 
-/// Metadata recorded for an auto-laid blueprint turnback crossover so cleanup only removes game-laid crossovers
+/// Metadata recorded for an auto-laid turnback crossover so cleanup only removes game-laid crossovers
 /// and restores any buffer-stop track ways / station pin before rejoining the split halves.
 #[derive(Clone, Debug, Default)]
 pub(super) struct TurnbackRecord {
@@ -1452,27 +1452,16 @@ impl TrackApi {
 
     /// Whether edge `xo` is still an auto-placed blueprint crossover candidate for cleanup or finalization.
     pub(super) fn is_blueprint_turnback(&self, xo: u32) -> bool {
+        self.is_auto_turnback(xo) && !self.w.net.edge_built[xo as usize]
+    }
+
+    pub(super) fn is_auto_turnback(&self, xo: u32) -> bool {
         let net = &self.w.net;
-        if !net.edge_ok(xo) || net.edge_built[xo as usize] || net.edge_tracks[xo as usize] != 1 {
+        if !net.edge_ok(xo) || net.edge_tracks[xo as usize] != 1 {
             return false;
         }
         let end0 = net.edge_recs[xo as usize].recs()[0].end[0];
         end0 != 0 && self.placed_turnbacks.contains_key(&(xo, end0))
-    }
-
-    /// T-5049: whether auto-turnback / auto-crossover placement is enabled on stop edits.
-    pub(super) fn turnbacks_enabled(&self) -> bool {
-        if self.auto_crossovers {
-            return true;
-        }
-        #[cfg(test)]
-        {
-            self.auto_turnbacks
-        }
-        #[cfg(not(test))]
-        {
-            false
-        }
     }
 
     /// The live rail and tram lines.
@@ -1486,7 +1475,7 @@ impl TrackApi {
         self.rail_lines().any(|l| self.line_crossovers(l).contains(&xo))
     }
 
-    /// Reconstruct `TurnbackRecord` for an auto-placed blueprint crossover reloaded from a save so cleanup can restore
+    /// Reconstruct `TurnbackRecord` for an auto-placed crossover reloaded from a save so cleanup can restore
     /// its two-way stub / frozen 3+ track ways and unpin any buffer-stop station before rejoining the split halves.
     pub(super) fn reconstruct_turnback_record(&self, xo: u32) -> TurnbackRecord {
         let net = &self.w.net;

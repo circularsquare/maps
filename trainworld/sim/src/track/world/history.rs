@@ -1,5 +1,16 @@
 use super::*;
 
+fn construction_charge(rise: f64) -> f64 {
+    // Below a millionth of a dollar is rounding from re-summing the same shapes.
+    if rise > 1e-9 { rise } else { 0.0 }
+}
+
+impl EditResult {
+    pub(crate) fn replacement_charge(&self, moved: f64) -> f64 {
+        construction_charge(self.rise + moved)
+    }
+}
+
 impl TrackWorld {
     pub fn can_undo(&self) -> bool {
         // T-4260: not counting the steps an undo drops (`drop_done_steps`), which would leave the button on for nothing
@@ -60,7 +71,7 @@ impl TrackWorld {
 
     /// `apply_paid` with the track's charge set by `price` on the edited network, not the rise in
     /// built value (T-3059: a rebuild pays the full new price).
-    pub fn apply_priced(&mut self, op: Op, cash: f64, final_: bool, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<&dyn Fn(&TrackWorld) -> f64>) -> Result<(EditResult, f64), ChargeError> {
+    pub fn apply_priced(&mut self, op: Op, cash: f64, final_: bool, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>) -> Result<(EditResult, f64), ChargeError> {
         self.settle_owed_here();
         let phases = self.phases();
         let (r, inv) = self.commit_priced(op, price).map_err(ChargeError::Issues)?;
@@ -95,7 +106,7 @@ impl TrackWorld {
     }
 
     /// `apply_off_history` with the track's charge set by `price` on the edited network (`apply_priced`'s).
-    pub fn apply_off_history_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool, price: Option<&dyn Fn(&TrackWorld) -> f64>) -> Result<(EditResult, f64), ChargeError> {
+    pub fn apply_off_history_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>) -> Result<(EditResult, f64), ChargeError> {
         self.settle_owed_here();
         let phases = self.phases();
         let again = op.clone();
@@ -121,10 +132,10 @@ impl TrackWorld {
     }
 
     /// `commit`, its charge set by `price` where given, read on the edited network.
-    fn commit_priced(&mut self, op: Op, price: Option<&dyn Fn(&TrackWorld) -> f64>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
+    fn commit_priced(&mut self, op: Op, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
         let (mut r, inv) = self.commit(op)?;
         if let Some(p) = price {
-            r.charge = p(self);
+            r.charge = p(self, &r);
         }
         Ok((r, inv))
     }
@@ -288,9 +299,9 @@ impl TrackWorld {
             self.net.total_and_built_cost()
         };
         let rise = built_after - built_before + refund + mp_add;
-        let charge = if rise > 1e-9 { rise } else { 0.0 };
+        let charge = construction_charge(rise);
         let dirty = Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() };
-        Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, charge }, value))
+        Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge }, value))
     }
 
     fn trial_cost_scope(&self, t: &super::net::Touch, der: &super::net::Derived) -> (Vec<u32>, Vec<u32>) {
@@ -568,7 +579,7 @@ impl TrackWorld {
             None => self.owed = Some(Owed { t, der, first: self.undo.len() - 1, trains, later: 0, run, part: None }),
         }
         // (no cost sums: it charges nothing, and an answer's costs are read by no one, as `settle_owed`'s)
-        Ok(Local::Answered(EditResult { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, charge: 0.0 }))
+        Ok(Local::Answered(EditResult { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0 }))
     }
 
     /// T-4272: whether edits answered from what they touch still owe their services.
@@ -1028,7 +1039,6 @@ impl TrackWorld {
         #[cfg(test)]
         self.test_lines_clean(&dirty);
         let (cost_after, built_after) = self.net.total_and_built_cost();
-        // below a millionth of a dollar is rounding from re-summing the same shapes (T-624)
         // T-4829: a spread a held change takes away (an island taken back to side platforms) refunds nothing against the rest of the batch
         let refund: f64 = held
             .iter()
@@ -1037,8 +1047,8 @@ impl TrackWorld {
             .sum();
         let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
         let rise = built_after - built_before + refund + mp_add;
-        let charge = if rise > 1e-9 { rise } else { 0.0 };
-        Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, charge }, inv))
+        let charge = construction_charge(rise);
+        Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge }, inv))
     }
 
     /// What the services read before an edit (`Ahead`); `op` the edit, None for owed services (`settle_owed`).

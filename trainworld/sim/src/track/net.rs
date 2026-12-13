@@ -1183,7 +1183,7 @@ pub struct Network {
     /// T-3974: the pieces a save from before drawn crossovers marked as a crossover's diagonal (T-338), kept only
     /// until `TrackWorld::reload_with` has found bundles without them. They loaded as plain pieces limited to 50 km/h.
     pub loaded_crossovers: Vec<u32>,
-    /// T-5049: blueprint auto-placed turnback crossovers read from TWT7 bundle flag bit 9, consumed by `TrackApi::load`
+    /// T-5049: auto-placed turnback crossovers read from TWT7 bundle flag bit 9, consumed by `TrackApi::load`
     /// to restore `placed_turnbacks` across save/reload.
     pub auto_turnbacks: Vec<u32>,
     /// Set only while `TrackApi::load` derives a save from before full cycles were checked (`save::OLD_CYCLES`),

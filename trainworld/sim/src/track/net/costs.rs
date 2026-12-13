@@ -332,6 +332,18 @@ impl Network {
         (t, b)
     }
 
+    pub(crate) fn crossover_built_value(&self, xo: u32) -> f64 {
+        let i = xo as usize;
+        let mut value = self.edge_cost[i] - self.planned_cost(xo);
+        for n in [self.edge_a[i], self.edge_b[i]] {
+            // A shared junction loses its built value only with the last crossover that needs it.
+            if self.priced_ends(n, |e| e != i && self.edge_built[e]) < 3 {
+                value += self.node_cost_parts(n as usize).1[2];
+            }
+        }
+        value
+    }
+
     /// T-4299: node `n`'s parts of `total_and_built_cost`: its station, its upgrades and its junction, to the total and to
     /// the built cost, US$M (0 where none). They read the edges at it.
     pub fn node_cost_parts(&self, n: usize) -> ([f64; 3], [f64; 3]) {

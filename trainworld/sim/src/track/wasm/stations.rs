@@ -1,16 +1,10 @@
 //! Station placement, templates, previews, naming, binding, lengthening and removal exports.
 
 use super::*;
-use super::crossovers::{Laid, MidRun};
+use super::crossovers::{CrossoverUsers, Laid, MidRun};
 use crate::track::net::{PlatformAt, PlatformsAt};
 use std::cell::OnceCell;
-use std::collections::{BTreeSet, HashMap, HashSet};
-
-#[derive(Default)]
-struct CrossoverUsers {
-    lines: HashMap<u32, Vec<u32>>,
-    scissors: HashSet<u32>,
-}
+use std::collections::BTreeMap;
 
 const END_PAD: f64 = 3.0;
 
@@ -1298,12 +1292,12 @@ impl TrackApi {
         // T-2683: a new name here is the player's (typed, or picked with the cycle button); the same
         // name sent back with a new platform keeps the flag as it was
         let named = old.named || name != old.name;
-        let (op, laid) = match self.lengthen_op(node, StationData { platform, name, named, ..old.clone() }, &OnceCell::new()) {
+        let (op, laid, moved) = match self.lengthen_op(node, StationData { platform, name, named, ..old.clone() }, &OnceCell::new()) {
             Ok(edit) => edit,
             Err(i) => return self.refuse(i),
         };
-        let r = if old.built && old.platform != platform {
-            self.run_charged(op)
+        let r = if moved > 0.0 || old.built && old.platform != platform {
+            self.run_charged_with(op, moved)
         } else {
             self.run(op)
         };
@@ -1506,7 +1500,7 @@ impl TrackApi {
                 let joint = net.end_node(stop.piece, stop.end);
                 for &port in net.node_ports[joint as usize].ends() {
                     let xo = port >> 1;
-                    if self.is_blueprint_turnback(xo) && !found.contains(&xo) {
+                    if self.is_auto_turnback(xo) && !found.contains(&xo) {
                         found.push(xo);
                     }
                 }
@@ -1527,49 +1521,33 @@ impl TrackApi {
         found
     }
 
-    fn lengthen_op(&mut self, node: u32, mut d: StationData, users: &OnceCell<CrossoverUsers>) -> Result<(Op, Laid), Issue> {
+    fn lengthen_op(&mut self, node: u32, mut d: StationData, users: &OnceCell<CrossoverUsers>) -> Result<(Op, Laid, f64), Issue> {
         let mut laid = Laid::default();
-        let mut lines = BTreeSet::new();
-        if d.platform > self.w.net.platform_len(node) && self.turnbacks_enabled() && !self.placed_turnbacks.is_empty() {
+        let mut lines = BTreeMap::new();
+        let mut moved = 0.0;
+        if d.platform > self.w.net.platform_len(node) && self.can_move_turnbacks() {
             loop {
                 let reached = self.reached_turnbacks(node, d.platform);
                 if reached.is_empty() {
                     break;
                 }
-                // lines_on_edge omits the return run. Read both runs once, before any drop alters them.
-                let users = users.get_or_init(|| {
-                    let net = &self.w.net;
-                    let mut users = CrossoverUsers::default();
-                    for &(xo, _) in self.placed_turnbacks.keys() {
-                        if self.is_blueprint_turnback(xo) {
-                            users.lines.insert(xo, net.lines_on_edge(xo).to_vec());
-                        }
-                    }
-                    for l in self.rail_lines() {
-                        let back = net.line_back[l as usize].as_ref();
-                        if let Some(b) = back {
-                            for &p in &b.path {
-                                if let Some(ids) = users.lines.get_mut(&path_edge(p)) {
-                                    ids.push(l);
-                                }
-                            }
-                        }
-                        let stops = net.line_stops(l);
-                        let ends = [stops.first(), stops.last(), back.and_then(|b| b.stops.last())];
-                        if ends.into_iter().flatten().any(|&n| net.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0) {
-                            self.line_scissors(l, |xo| { users.scissors.insert(xo); });
-                        }
-                    }
-                    users
-                });
+                let users = users.get_or_init(|| self.crossover_users());
                 let before = laid.ops.len();
                 for xo in reached {
                     if users.scissors.contains(&xo) {
                         continue;
                     }
+                    let built = self.w.net.edge_built[xo as usize];
+                    let value = if built { self.w.net.crossover_built_value(xo) } else { 0.0 };
+                    let affected: Vec<_> = users.lines.get(&xo).into_iter().flatten().map(|&l| {
+                        let (prior, joined) = lines.get(&l).copied().unwrap_or_else(|| (false, self.runs_join(l)));
+                        (l, (prior || built, joined))
+                    }).collect();
+                    let mark = laid.ops.len();
                     self.drop_turnback_ops(xo, &mut laid.sketched, &mut laid.ops);
-                    if let Some(ids) = users.lines.get(&xo) {
-                        lines.extend(ids.iter().copied());
+                    if laid.ops.len() > mark {
+                        moved += value;
+                        lines.extend(affected);
                     }
                 }
                 if laid.ops.len() == before {
@@ -1591,9 +1569,12 @@ impl TrackApi {
             let inv = self.w.sketch(op.clone(), false).map_err(|v| v.into_iter().next().unwrap_or(Issue::NoSuchNode { node }))?;
             laid.sketched.push(inv);
             laid.ops.push(op);
-            let old_xos: Vec<_> = lines.iter().flat_map(|&l| self.line_crossovers(l)).collect();
-            for l in lines {
-                let _ = self.lay_line(l, false, MidRun::UntilClosed, false, None, &mut laid);
+            let old_xos: Vec<_> = lines.keys().flat_map(|&l| self.line_crossovers(l)).collect();
+            for (line, (built, joined)) in lines {
+                let relay = self.lay_line(line, built, MidRun::UntilClosed, joined, None, &mut laid);
+                if joined && (relay.is_err() || !self.runs_join(line)) {
+                    return Err(Issue::TurnbackNeeded { line });
+                }
             }
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
             Ok(Op::Batch(std::mem::take(&mut laid.ops)))
@@ -1602,7 +1583,7 @@ impl TrackApi {
         if edit.is_err() {
             self.release(&laid.nodes, &laid.edges);
         }
-        edit.map(|op| (op, laid))
+        edit.map(|op| (op, laid, moved))
     }
 
     /// `station` (an `Op::Station` on `node`) preceded by any ops a longer platform needs:
@@ -1905,18 +1886,20 @@ impl TrackApi {
     }
 
     /// T-751: what lengthening these stations' platforms to `platform` m would charge now, US$M,
-    /// the sum of each constructed one's own `set_station_props` charge (a blueprint station's is
-    /// free). Nothing changes.
+    /// including any built crossovers displaced even by a blueprint station.
     pub fn platform_cost(&mut self, nodes: &[u32], platform: u16) -> f64 {
         let mut sum = 0.0;
         let users = OnceCell::new();
         for &node in nodes {
             let Some(old) = self.w.net.station_data(node) else { continue };
-            if !old.built || old.platform >= platform {
+            if old.platform >= platform {
                 continue;
             }
-            let Ok((op, laid)) = self.lengthen_op(node, StationData { platform, ..old.clone() }, &users) else { continue };
-            sum += self.w.trial(op).map_or(0.0, |r| r.charge);
+            if !old.built && !(self.can_move_turnbacks() && self.reached_turnbacks(node, platform).iter().any(|&xo| self.w.net.edge_built[xo as usize])) {
+                continue;
+            }
+            let Ok((op, laid, moved)) = self.lengthen_op(node, StationData { platform, ..old }, &users) else { continue };
+            sum += self.w.trial(op).map_or(0.0, |r| r.replacement_charge(moved));
             self.release(&laid.nodes, &laid.edges);
         }
         sum

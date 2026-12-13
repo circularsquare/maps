@@ -97,9 +97,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station against that end, even across a joint the platform can cross (E14). On two or more tracks
   the platform normally stops 3 m short. The end station can join compatible pieces behind it.
   A platform ending less than 4 m short of a loose end keeps that gap when resized (E31).
-  With automatic crossovers on, the game removes a planned automatic crossover in the way and
-  replans the affected lines' crossovers in the same edit (E32). Constructed crossovers, ones the
-  player drew and Terminal scissors stay in place. A platform may not reach a
+  With automatic crossovers on, the game moves an automatic crossover past the longer platform,
+  shortening it if needed (E32). Replacing a built crossover costs the full price of the new one.
+  Crossovers the player drew and Terminal scissors stay in place. A platform may not reach a
   crossing with track on the same level (a flat crossing, 6.2), within 1 m of its ends, nor lie on
   a ramp (a split on a ramp is refused as the platform's ramp).
 - **Reshaping blueprint track** (T-064, T-092, T-071): a selected stretch of blueprint track shows its PIs

@@ -13,6 +13,12 @@ use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
 use crate::track::net::{Candidate, Candidates, Cycle, Proposal, Through};
 
+#[derive(Default)]
+pub(in crate::track::wasm) struct CrossoverUsers {
+    pub lines: HashMap<u32, Vec<u32>>,
+    pub scissors: HashSet<u32>,
+}
+
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
 /// record, single, preview and spec.
 #[derive(Default)]
@@ -120,6 +126,52 @@ impl TrackApi {
     fn on_dropped(&self, l: u32, singles: &[u32]) -> bool {
         let drops = self.w.net.line_xo_drops(l);
         !drops.is_empty() && singles.iter().any(|&e| drops.iter().any(|&p| self.passes_through(e, p)))
+    }
+
+    /// T-5049: whether auto-turnback / auto-crossover placement is enabled on stop edits.
+    pub(in crate::track::wasm) fn turnbacks_enabled(&self) -> bool {
+        if self.auto_crossovers {
+            return true;
+        }
+        #[cfg(test)]
+        {
+            self.auto_turnbacks
+        }
+        #[cfg(not(test))]
+        {
+            false
+        }
+    }
+
+    pub(in crate::track::wasm) fn can_move_turnbacks(&self) -> bool {
+        self.turnbacks_enabled() && !self.placed_turnbacks.is_empty()
+    }
+
+    // lines_on_edge omits the return run. Read both runs once, before any drop alters them.
+    pub(in crate::track::wasm) fn crossover_users(&self) -> CrossoverUsers {
+        let net = &self.w.net;
+        let mut users = CrossoverUsers::default();
+        for &(xo, _) in self.placed_turnbacks.keys() {
+            if self.is_auto_turnback(xo) {
+                users.lines.insert(xo, net.lines_on_edge(xo).to_vec());
+            }
+        }
+        for l in self.rail_lines() {
+            let back = net.line_back[l as usize].as_ref();
+            if let Some(b) = back {
+                for &p in &b.path {
+                    if let Some(ids) = users.lines.get_mut(&path_edge(p)) {
+                        ids.push(l);
+                    }
+                }
+            }
+            let stops = net.line_stops(l);
+            let ends = [stops.first(), stops.last(), back.and_then(|b| b.stops.last())];
+            if ends.into_iter().flatten().any(|&n| net.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0) {
+                self.line_scissors(l, |xo| { users.scissors.insert(xo); });
+            }
+        }
+        users
     }
 
     /// T-6127: whether line `l` is live, unbroken, valid, and has a running service.

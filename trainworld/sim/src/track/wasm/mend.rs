@@ -191,7 +191,7 @@ impl TrackApi {
                 let _ = self.w.sketch(Op::Batch(ends), false);
             }
             for &x in &laid.singles {
-                if self.w.net.edge_ok(x) && !self.w.net.edge_built[x as usize] {
+                if self.w.net.edge_ok(x) {
                     self.w.net.auto_turnbacks.push(x);
                 }
             }

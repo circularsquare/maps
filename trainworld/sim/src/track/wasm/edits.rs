@@ -174,7 +174,7 @@ impl TrackApi {
         // which leaves none, it is what the services touched)
         match &mut self.last {
             Some(last) => crate::track::world::merge_dirty(&mut last.dirty, d),
-            None => self.last = Some(EditResult { dirty: d, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, charge: 0.0 }),
+            None => self.last = Some(EditResult { dirty: d, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0 }),
         }
         true
     }
@@ -260,7 +260,7 @@ impl TrackApi {
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
         let r = if free {
-            self.w.apply_off_history_priced(op, cash, &|_| 0.0, false, Some(&|_| 0.0))
+            self.w.apply_off_history_priced(op, cash, &|_| 0.0, false, Some(&|_, _| 0.0))
         } else {
             self.w.apply_off_history(op, cash, &|w| trains_to_buy(w, fleet), with_edit)
         };
@@ -292,22 +292,26 @@ impl TrackApi {
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
         let r = if self.join && !final_ {
-            self.w.apply_off_history_priced(op, cash, &|w| trains_to_buy(w, fleet), true, Some(&|_| charge))
+            self.w.apply_off_history_priced(op, cash, &|w| trains_to_buy(w, fleet), true, Some(&|_, _| charge))
         } else {
-            self.w.apply_priced(op, cash, final_, &|w| trains_to_buy(w, fleet), Some(&|_| charge))
+            self.w.apply_priced(op, cash, final_, &|w| trains_to_buy(w, fleet), Some(&|_, _| charge))
         };
         self.settle(r, Some(&before))
     }
 
     /// A final, charged edit (see the module comment), trains included.
     pub(super) fn run_charged(&mut self, op: Op) -> u32 {
+        self.run_charged_with(op, 0.0)
+    }
+
+    pub(super) fn run_charged_with(&mut self, op: Op, moved: f64) -> u32 {
         if self.dry.is_some() { return self.dry_commit(op); }
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
-        let r = self.w.apply_paid(op, cash, true, &|w| trains_to_buy(w, fleet));
+        let r = self.w.apply_priced(op, cash, true, &|w| trains_to_buy(w, fleet), Some(&|_, r| r.replacement_charge(moved)));
         self.settle(r, Some(&before))
     }
 
