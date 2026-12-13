@@ -4,6 +4,8 @@ Her 12-12: one number (or a few) per country, model and real, on scatter plots a
 bad fits don't ship, and clear enough that she can follow it. Her answers of 12-12 (a-2026-12-12-30, -31): "yes, these
 three numbers are good, with over 100km added when we can"; "only held if one of the numbers lands more than 40% off"
 (the option she picked was "newly misses"). Revised 12-12 after the plan check (notes/T-6292-check.md, PASS WITH FIXES).
+2026-12-13: landing 3 (the hold) redesigned after two failed reviews of its build: a job's hold now comes from the
+countries it changed under the packs lock, measured by the job itself, and exit 4 goes.
 
 Mockup: `artifacts/trainworld/scratch/t6292/board/index.html` (served now as `twfit`), data from
 `artifacts/trainworld/scratch/t6292/measure.py`; screenshot `artifacts/trainworld/scratch/t6292/twfit-now-gdp.png`.
@@ -148,13 +150,123 @@ trip_bands scopes 62, T-5736 world_run exit codes 27, T-5705 freeze stages 18-25
      `served.json` via `serve.py add twfit`, docs/world-run.md (what the board is, the yes command), docs/code-map.md.
    - Done: unittest on test_fit_board, test_survey_targets, test_census_targets; one screenshot of 8800/twfit/; gates
      `--change tooling`.
-3. **The hold** (new task, after landing 2; Opus: run and queue states, ~75 min).
-   - `pipeline/freeze.py#freeze#publishable` (measure_stale first, manifest `fit_held`), `pipeline/world_run.py#Run.freeze#Run.end`,
-     `pipeline/run_commit.py` (fit.json tracked), `tools/rebuildq.py#exec#job_status#finish_data` (`fit held`, its
-     docstring), tests in `pipeline/test_freeze_carry.py` (a manifest with `fit_held` is not publishable),
-     `pipeline/test_run_done.py` (exit 4 only when nothing worse), `tools/test_rebuildq.py` (exit 4 gives `fit held`; it
-     counts done once fit.json holds nothing), docs/world-run.md (exit codes, the hold).
-   - Done: those three test files and test_fit_board, then `node trainworld/checks/gates.mjs --change tooling`.
+3. **The hold** (T-6326, after landing 2; Opus: run and queue states). Redesigned 12-13 after two Opus reviews of the
+   first build failed (artifacts/trainworld/review/t6326-review.md, t6326-rereview.md); the rework is in tree t6326,
+   about 70 min. Where this differs from "When it is measured, and the hold" above, this landing wins.
+
+   **The simplest model**: a job's hold is worked out from its own countries and the board, never from which freeze
+   happened to notice a change. Its own countries are the board countries whose packs changed while it held the packs
+   lock. At the end of that stretch it measures exactly those, whether or not its freeze then happens, and it is held
+   for those of them the board holds. Freezes only refresh the board and judge publishing; they attribute nothing.
+
+   **Invariant**: job J is held for country X exactly when X's registered packs changed (size or modified time of a
+   pack's .json, .bin or .market.json, or a pack added or gone) inside J's packs-lock window and X is held on the board
+   after J measured it; J stays held until X is not held. No freeze, skipped, refused or forced, changes either set.
+   Adds: one window helper and one `settle` command. Removes: exit 4 and all that carries it (chain.py, light_pass,
+   Run.end, stalled.py), the "refreshed in this freeze" attribution (`fit_held_here`), the queue reading freeze
+   manifests for holds, `yes` calling into the queue, and `reference_error`.
+
+   **The window** is where the job holds the packs lock with no gate under way, so nothing else writes packs:
+   - world_run: the four `with self.held("packs", ...): self.wait_gates()` blocks (run_rows' join, join_only,
+     market_only, reseam_only) become `with self.packs_window(what):`, which takes the lock, waits for gates, then
+     writes `<logs>/fit-before.json` (`fit_board.write_stamps`).
+   - light_pass: its whole `held("packs")` block, before-stamps at its start.
+   - rebuildq, a job under the queue's packs lock (`owned`): from just after the lock is taken to the end of
+     finish_data, before-stamps beside its log (`<log stem>.fit-before.json`).
+
+   **When its countries are measured: at the window's end, by the job itself** (not "the next freeze", not "the queue
+   at job end"). It is the one moment the job's packs are exactly what it left and nothing else can write them, so the
+   measure is its own even while another run is live. The next freeze can be hours away behind a long run, or never
+   come (a --no-join run never freezes; a queue whose only other jobs are the held job's `after`s would wait for
+   ever), and the queue alone never sees hand runs. So there is no pending state.
+   - `fit_board.settle(root, before)`: own = live board countries whose `country_stamps` (stamps of
+     `census.registered(cc)`) differ from `before`; `measure_stale(root, only=own)`; returns own and
+     `sorted(own & held(root))`. CLI `fit_board.py settle --before FILE` (registry lock around the save) prints
+     `RESULT {"fit_measured": [...], "fit_held_job": [...]}`.
+   - world_run: `Run.freeze` runs settle as a step (`self.step("fit_board", ["settle", "--before", ...], self.logs /
+     "fit.log", threads=1)`, so trip_bands builds from the run's frozen sim) before its freeze decision. Settle is
+     skipped only when the market step failed (the reason that skips the freeze); another live run does not skip it.
+     Its held countries join `report["fit_held"]` and print once on stdout as `run_report.fit_line(...)`. A failed
+     settle step is a problem (exit 1).
+   - light_pass: after its last step, still inside the lock, a `fit` step runs settle; light_pass prints its fit line.
+   - rebuildq.finish_data (owned jobs): settle as a subprocess with the job's env, stdout to the job log, then the
+     freeze as now.
+   - Settle runs before the freeze, so the freeze's measure_stale finds those countries fresh and measures only packs
+     changed outside any window (a --no-join run's gated packs, hand edits): that keeps the publishable verdict true.
+
+   **Exit codes**: no exit 4. A held run shipped what it was asked, so it exits 0 (T-5736); the report line
+   `fit held: IT (after approval run python trainworld/pipeline/fit_board.py yes <cc>)` and the RESULT line carry the
+   hold. chain.py again stops at the first nonzero step; light_pass never exits 4 and docs/world-run.md stops saying so.
+
+   **The queue**: a job that wrote packs and exited 0 is `fit held` when its log has fit lines (the union of
+   `fit_held_job` over every RESULT line: a run, each chain step, a light pass, or the queue's own settle), else done.
+   Order: faulted, failed, not frozen, fit held, done. The state keeps `fit_held` (those countries); `recorded_status`
+   works out `fit_held` ∩ `fit_board.held()` at read time, done once empty; `sweep_dead` latches the release (status
+   done, backup pruned as on a clean end). Nothing reads exit codes or freeze manifests for holds.
+
+   **Publishable**: unchanged from the build. A freeze's manifest `fit_held` is every held board country, and any one
+   makes it unpublishable. `fit_held_here` goes. **Forced while a run is live** (`forced_live`): `_freeze` skips
+   measure_stale and records `fit_held` from the board as it stands, never refreshing or accepting (such a freeze is
+   unpublishable anyway).
+
+   **Zero reference**: a real figure of 0 or none makes that one number unavailable (`off()` False). An error still
+   holds, and so does "no survey" on a first switch. **First records** (orchestrator 12-13): a first record already on
+   no cut is judged on its bars (`accepted_chosen` False), replacing "never held" above.
+
+   **Her yes**: `fit_board.py yes <cc>` accepts under the registry lock and freezes only when no run is live and the
+   packs lock is free, else says the next freeze takes it up; it never waits and never touches the queue (the next
+   sweep releases jobs). **fit.json `held`**: kept, a copy for the page only, rewritten from reasons() by every save
+   and read by no code, so the rule has one copy.
+
+   **Known edge**: a market step that rewrites a held country's .market.json (heal_market) makes that country the
+   job's, so the job waits on the same yes.
+
+   **Tree t6326, by `path#function`** (stays = keep as built):
+   - `pipeline/fit_board.py`: stays off, accept, update (less its reference_error branch), yes, geography, numbers,
+     measure, traits, trip_bands, describe (less its zero branch), main's measure under the registry lock. Changes
+     reasons (no reference_error return), save (only sets `held`), measure_stale(root, only=None) (no `refreshed`, no
+     `fit_held_here`, no reference dirtying; returns every held country's reasons in words, as `held_words(rows)`),
+     main's yes (no rebuildq, no waiting). New write_stamps, country_stamps, settle, held_words, CLI `settle`. Goes
+     reference_error.
+   - `pipeline/freeze.py`: stays publishable and the import. Changes _freeze (forced_live skips measure_stale and
+     records `held_words(records(root))`; manifest `fit_held` only; RESULT back to `carried` alone).
+   - `pipeline/world_run.py`: new Run.packs_window. Changes Run.freeze (settle step, `fit_held` union, fit line; no
+     `fit_held_here`). Run.end back to master except the undo line printed when held. Module docstring drops "4 a fit
+     hold alone". Restores the docstrings of shared, run_commit, simbin_mod, Run.end and Run.freeze the build deleted.
+     Stays: step's use of run_report.step_result.
+   - `pipeline/run_report.py`: stays results, step_result, fit_message, text's fit line. Changes fit_result to
+     fit_line (key `fit_held_job`), fit_countries reads that key. Goes exit_if_held, end_body's code 4 branch.
+   - `pipeline/light_pass.py`: go (before-stamps, `fit` step, fit line); freeze back to master; `self.fit_held` goes.
+   - `pipeline/run_commit.py`, `tools/ops/nightly_backup.py`, `tools/fitboard/fit.json`, `tools/fitboard/index.html`:
+     stay.
+   - `tools/chain.py`: main and its docstring back to master; command stays (rebuildq.job_rows uses it).
+   - `tools/rebuildq.py`: stays FINISHED/ENDED, end_record, ended_from_logs, recorded_status, job_status,
+     release_fits, sweep_dead, has_backup, prune_backup, folded jobs, job_rows, the env copy. Changes exec_job (no rc 4
+     path; owned jobs write before-stamps after the lock; `fit_held` read from the log when rc is 0 and the job writes
+     packs), finish_data (owned: settle first; returns the freeze error only), the module docstring.
+   - `tools/stalled.py`: tries' fit-held rc override goes; job_reason stays.
+   - `docs/world-run.md`: the hold paragraphs and the exit-code line say this.
+   - `app/src/game/market-rows.json`, `registry.json`: the main tree's live copies, which every tree gets; not this
+     task's. Leave them alone (no revert: agent-tree.mjs treats them as copies and never lands them).
+
+   **Tests** (temporary roots; no game, no real measure):
+   - `pipeline/test_fit_board.py`: settle holds only its window's countries: CH and LU held (no survey); a Tunisia
+     window that changed no board pack gives []; run A's window changing IT's packs measures IT (measure patched,
+     newly off) and gives [IT]; run B's window, its before-stamps taken after A's change, gives [] while IT stays held.
+     A zero census figure: never off; a row error still holds; an unsurveyed first switch still holds "no survey";
+     save keeps the error. The yes test: no freeze while a run is live or the packs lock is held, no rebuildq import.
+     The first-switch, first-record, unsurveyed, candidate, unchanged-packs and failed-refresh tests stay.
+   - `pipeline/test_freeze_carry.py`: a held freeze keeps its verdict (no `fit_held_here`); a forced_live freeze
+     calls no measure_stale and records the board's holds.
+   - `pipeline/test_run_done.py`: Run.freeze with another batch lock live: settle runs, the freeze step does not,
+     `fit_held` is [IT], end exits 0 and prints the fit line once; settle giving [] leaves no `fit_held` (Tunisia); a
+     failed market step runs neither. light_pass prints its fit step's countries. The exit 4 tests go.
+   - `tools/test_rebuildq.py`: a Tunisia job (exit 0, no fit lines) is done while the board holds CH and LU, its
+     `after` ready; a chain job whose log has fit lines for IT and CH is `fit held` [CH, IT], survives log recovery and
+     is done once the board clears; finish_data runs settle before the freeze for an owned job and none for an
+     own-lock one; the shared-backup test stays; a yes is released by the next sweep without yes calling the queue.
+     The exit 4 and chain tests go.
+   - Done: those four test files, then `node trainworld/checks/gates.mjs --change tooling`.
 
 Total about 235 min; landing 3 must be in before Europe's re-solve ships for that ship to be judged by it.
 
