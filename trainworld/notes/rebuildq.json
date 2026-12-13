@@ -6821,36 +6821,6 @@
       "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 44 (group, members); 43 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
-      "id": "t4876-tun-tn",
-      "task": "T-4876",
-      "what": "بن قردان, سوسة جوهرة built again on today's code so DJE, NBE get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "tun,elh,xaj,xak,xam,jeb,xan,xao,xap,xaq,xar,xas,xav,xaw,xax,kke",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 100,
-      "need_gb": 0.7,
-      "note": "jobs short of the staff figure near the airport: 2,021 (before, packs today: DJE 495/1575; NBE 222/1163); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
-    },
-    {
       "id": "t4876-tn-relax",
       "task": "T-4876",
       "what": "Ben Gardane (xan) gets a water_points_in_water relax, under the plan lock",
