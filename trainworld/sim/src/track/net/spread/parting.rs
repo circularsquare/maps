@@ -26,7 +26,7 @@ impl Network {
             let reach = hold + length;
             let mut w = part;
             let mut previous = f64::NEG_INFINITY;
-            for g in self.pushed_legs(way, reach).skip(i - 1) {
+            for g in self.pushed_legs(way, reach, 1).skip(i - 1) {
                 let p = self.on_leg(trial, g, side, push.s[side]);
                 while w <= g.at + g.len {
                     let s = g.chain(w);

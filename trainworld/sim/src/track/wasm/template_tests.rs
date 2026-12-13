@@ -538,18 +538,18 @@ fn t5254_outer_single_platform_on_wider_bundles_avoids_spread() {
         }
     }
 
-    // 2. Short 4-track piece bounded by junctions (no room for an S-curve: 240 m long, 200 m platform): outer single
+    // 2. Short 4-track piece beside another station (20 m between platforms): outer single
     //    platforms succeed even when hovering slightly inside the outer tracks, and both outer tracks can join one
     //    station without spreading, while an inner track still needs room to spread and refuses with NoRoomToSpread.
     let mut s = api();
     assert_eq!(s.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 240.0, 0.0, 0.0], &[], 4, false), 0, "{}", s.issues());
     let es = (0..s.w.net.edge_count() as u32).find(|&e| s.w.net.edge_ok(e)).unwrap();
-    let (na, nb) = (s.w.net.edge_a[es as usize], s.w.net.edge_b[es as usize]);
-    // Extend straight and branch at both ends so na and nb are junctions (hard spread obstacles, not loose ends).
+    let na = s.w.net.edge_a[es as usize];
     assert_eq!(s.add_route(&[1.0, na as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -400.0, 0.0, 0.0], &[], 4, false), 0, "{}", s.issues());
-    assert_eq!(s.add_route(&[1.0, na as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -400.0, 250.0, 0.0], &[], 2, false), 0, "{}", s.issues());
-    assert_eq!(s.add_route(&[1.0, nb as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 640.0, 0.0, 0.0], &[], 4, false), 0, "{}", s.issues());
-    assert_eq!(s.add_route(&[1.0, nb as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 640.0, 250.0, 0.0], &[], 2, false), 0, "{}", s.issues());
+    let west = s.route_pieces[0];
+    for y in [-6.0, 6.0] {
+        assert_eq!(s.add_station_as(3, west, -100.0, 0.0, 200, "West".into(), TEMPLATE_SINGLE, 1, -100.0, y), 0, "{}", s.issues());
+    }
     let (x, y, px_in, py_in) = beside(&s, es, 1.5);
     assert_ne!(s.add_station_as(3, es, x, y, 200, "In".into(), TEMPLATE_SINGLE, 1, px_in, py_in), 0);
     assert!(s.issues().contains("NoRoomToSpread"), "inner track on short 4t needs spread: {}", s.issues());
@@ -557,7 +557,7 @@ fn t5254_outer_single_platform_on_wider_bundles_avoids_spread() {
     assert_eq!(s.add_station_as(3, es, x, y, 200, "Out".into(), TEMPLATE_SINGLE, 1, px_l, py_l), 0, "outer left on short 4t: {}", s.issues());
     let (_, _, px_r, py_r) = beside(&s, es, -5.0);
     assert_eq!(s.add_station_as(3, es, x, y, 200, "Out".into(), TEMPLATE_SINGLE, 1, px_r, py_r), 0, "outer right joins on short 4t: {}", s.issues());
-    let m = anchors(&s)[0];
+    let m = s.last_stations()[0];
     assert_eq!(slots(&s, m, es), vec![0, 3], "outer local station on both outer tracks");
     assert!(s.w.net.station_spread(m).unwrap().is_empty(), "no spread for outer local station");
 

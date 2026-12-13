@@ -892,8 +892,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   moves both tracks 3 m and side platforms on a quad's middle two move the outer two 6 m. A moved track is moved along the
   platforms, with an S at each end laid for its track's speed there (two equal curves, `geom::s_len`: about 147 m for
   3 m at 160 km/h). An S runs on through a plain joint where its track carries on slot to slot (T-4940, notes/T-4940.md:
-  a drawn route is a piece per segment, so a curve is several pieces), and keeps 20 m from what it cannot pass: a junction,
-  a station or a loose end at a node, another station's platform on that track, a ramp, a node where the station's tracks
+  a drawn route is a piece per segment, so a curve is several pieces). At a branch the S continues onto the first
+  stretch of each connected track. A short branch stays pushed out to its loose end. The S keeps 20 m from
+  a station or a loose end on the main track, another station's platform on any connected track, a ramp, a node where the station's tracks
   part onto different pieces, or where a piece beside parts from the track it ran beside. If the 40 km/h S cannot fit
   before a parting and would pull a leaving track inward, the track stays pushed to the parting and starts its S there,
   lengthening it until the rail moves only outward where room allows. Drawing another track leaves an existing

@@ -1,4 +1,4 @@
-//! Each platform strip adds its width to the track pitch. Its S curves follow one-to-one links and slow
+//! Each platform strip adds its width to the track pitch. Its S curves follow connected tracks and slow
 //! where room is short. Storing pushes in `Station::spread` (LSS1) keeps unrelated edits from moving rails.
 
 use super::corridor::{Through, LANE_GAP_M};
@@ -6,6 +6,8 @@ use super::*;
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
 mod parting;
+mod way;
+use way::{Leg, Way, WayOut};
 
 /// The most the headings of two pieces side by side may differ by (sin).
 const LANE_SIN: f64 = 0.1;
@@ -56,7 +58,6 @@ pub struct Push {
 }
 
 impl Push {
-    // A later platform edit fits the S short of the turnout by this same clearance.
     pub(crate) fn throat(&self) -> (f64, f64) {
         (self.s[0] - self.l[0] - SPREAD_CLEAR_M, self.s[1] + self.l[1] + SPREAD_CLEAR_M)
     }
@@ -105,38 +106,6 @@ impl Stop {
         match self {
             Stop::Hard(d) | Stop::Loose(d) | Stop::Station { dist: d, .. } => d,
         }
-    }
-}
-
-/// T-4940: one piece along a moved track's way out from its platforms, through plain joints where the track carries on
-/// (`Network::way_out`).
-#[derive(Clone, Copy, Debug)]
-struct Leg {
-    parted: bool,
-    piece: u32,
-    slot: usize,
-    /// Chainage where the way enters the piece (the platforms' end on the first).
-    from: f64,
-    /// The way runs toward the piece's b end.
-    fwd: bool,
-    /// Metres of the way before this piece.
-    at: f64,
-    /// Metres of the way on this piece.
-    len: f64,
-}
-
-impl Leg {
-    /// The piece's chainage `w` m along the way (the platforms' end is 0).
-    fn chain(&self, w: f64) -> f64 {
-        if self.fwd { self.from + (w - self.at) } else { self.from - (w - self.at) }
-    }
-    /// How far along the way chainage `y` of the piece is.
-    fn along(&self, y: f64) -> f64 {
-        self.at + if self.fwd { y - self.from } else { self.from - y }
-    }
-    /// The chainage of the piece the way covers, low to high.
-    fn span(&self) -> (f64, f64) {
-        if self.fwd { (self.from, self.from + self.len) } else { (self.from - self.len, self.from) }
     }
 }
 
@@ -599,8 +568,8 @@ impl Network {
                 if !near_end {
                     continue;
                 }
-                let (way, _) = self.way_out(q.piece, slot as usize, tip.clamp(0.0, len), side == 1, reach, None, false);
-                for g in way.iter().skip(1) {
+                let way = self.way_out(q.piece, slot as usize, tip.clamp(0.0, len), side == 1, reach, None, false);
+                for g in way.main.legs.iter().skip(1) {
                     let gk = self.edge_recs[g.piece as usize].recs()[g.slot].key;
                     let (glo, ghi) = g.span();
                     if plats.iter().any(|&(pe, pk, lo, hi)| pe == g.piece && pk == gk && hi >= glo - 1e-6 && lo <= ghi + 1e-6) {
@@ -1093,7 +1062,7 @@ impl Network {
             vs: [f64; 2],
             open: [bool; 2],
             hold: [f64; 2],
-            ways: [Vec<Leg>; 2],
+            ways: [WayOut; 2],
         }
         let mut max_full = 0.0f64;
         let mut specs: Vec<Option<(f64, f64, f64)>> = vec![None; lanes.len()];
@@ -1145,7 +1114,7 @@ impl Network {
                     let n_e = self.edge_recs[e as usize].recs().len();
                     for slot in 0..n_e {
                         for fwd in [false, true] {
-                            v.extend(self.way_out(e, slot, mid, fwd, reach, allowed, clamp_room).0.iter().skip(1).map(|g| g.piece));
+                            v.extend(self.way_out(e, slot, mid, fwd, reach, allowed, clamp_room).main.legs.iter().skip(1).map(|g| g.piece));
                         }
                     }
                     v.sort_unstable();
@@ -1162,7 +1131,7 @@ impl Network {
             let least = geom::s_len(d.abs(), S_LEAST_V.min(vt));
             let (mut ls, mut vs) = ([full; 2], [vt; 2]);
             let (mut open, mut hold) = ([false; 2], [0.0; 2]);
-            let mut ways: [Vec<Leg>; 2] = [vec![], vec![]];
+            let mut ways: [WayOut; 2] = Default::default();
             let fit_room = |room: f64| -> Option<(f64, f64)> {
                 if room >= least - 1e-9 {
                     Some(if room < full { (room, geom::s_speed(room, d.abs()).min(vt)) } else { (full, vt) })
@@ -1177,21 +1146,31 @@ impl Network {
             for side in 0..2 {
                 let fwd = side == 1;
                 let walk = |reach| {
-                    let (way, ended) = self.way_out(p, l.slot, span[side], fwd, reach, allowed, clamp_room);
-                    let stop = self.room_out(&way, ended, &nodes, beside, k, built_only, planned, (dp, fwd));
+                    let way = self.way_out(p, l.slot, span[side], fwd, reach, allowed, clamp_room);
+                    let room = |w: &Way| self.room_out(&w.legs, w.ended, &nodes, beside, k, built_only, planned, (dp, fwd));
+                    let mut stop = room(&way.main);
+                    // Only the main track can stay open or seam to a neighbour. A short branch carries
+                    // the push to its loose end without shortening the other tracks' curve.
+                    for branch in &way.branches {
+                        match room(branch) {
+                            Stop::Hard(d) | Stop::Station { dist: d, .. } if d < stop.dist() => stop = Stop::Hard(d),
+                            _ => {}
+                        }
+                    }
                     (way, stop)
                 };
                 let (mut way, mut stop) = walk(station_reach);
                 // R3: a new continuation cannot re-lay a sibling already pushed across the joint.
                 // A full platform edit works out both sides afresh.
-                let part = way.iter().position(|g| g.parted).filter(|&j| {
-                    let g = &way[j];
+                let main = &way.main.legs;
+                let part = main.iter().position(|g| g.parted).filter(|&j| {
+                    let g = &main[j];
                     let key = self.edge_recs[g.piece as usize].recs()[g.slot].key;
                     g.at < stop.dist() && !(allowed.is_some() && self.stored_spread(n).iter().any(|q| q.piece == g.piece && q.key == key))
                 });
                 if let Some(j) = part {
-                    if way[j].at - SPREAD_CLEAR_M >= least {
-                        stop = Stop::Hard(way[j].at);
+                    if main[j].at - SPREAD_CLEAR_M >= least {
+                        stop = Stop::Hard(main[j].at);
                     }
                 }
                 match stop {
@@ -1208,7 +1187,7 @@ impl Network {
                     }
                     Stop::Station { dist, node: m, piece: mp, key: mk, span: m_span } => {
                         let d_m = self.station_track_shift(m, mp, mk, planned);
-                        let g_m = way.iter().find(|g| g.piece == mp).unwrap();
+                        let g_m = main.iter().find(|g| g.piece == mp).unwrap();
                         let dp_m = if g_m.fwd == fwd { dp } else { -dp };
                         let full_m = geom::s_len(d.abs(), self.spread_speed(mp, m_span[0], m_span[1]));
                         if (d_m - dp_m).abs() < 1e-3 && full + full_m > dist {
@@ -1221,14 +1200,14 @@ impl Network {
                         }
                     }
                 }
-                if let Some(j) = part.filter(|&j| !open[side] && way[j].at < stop.dist()) {
-                    let at = way[j].at;
+                if let Some(j) = part.filter(|&j| !open[side] && main[j].at < stop.dist()) {
+                    let at = main[j].at;
                     let max = 4.0 * full;
                     let (long, limit) = walk(at + max + SPREAD_CLEAR_M);
                     way = long;
                     let room = max.min(limit.dist() - SPREAD_CLEAR_M - at);
                     let push = Push { piece: p, key: l.key, s: span, d: dp, l: ls, v: vs };
-                    if let Some(length) = self.outward_length(&way, j, side, push, full, room) {
+                    if let Some(length) = self.outward_length(&way.main.legs, j, side, push, full, room) {
                         (hold[side], ls[side], vs[side]) = (at, length, vt);
                     }
                 }
@@ -1266,7 +1245,9 @@ impl Network {
             let push = Push { piece: l.piece, key: l.key, s, d, l: m.ls, v: m.vs };
             out.push(push);
             for (side, way) in m.ways.iter().enumerate() {
-                for g in self.pushed_legs(way, m.hold[side] + m.ls[side]) {
+                let reach = m.hold[side] + m.ls[side];
+                let branches = way.branches.iter().flat_map(|b| self.pushed_legs(&b.legs, reach, 0));
+                for g in self.pushed_legs(&way.main.legs, reach, 1).chain(branches) {
                     out.push(self.on_leg(push, g, side, m.span[side]));
                 }
             }
@@ -1399,48 +1380,6 @@ impl Network {
             }
         }
         true
-    }
-
-    /// The legs past the first of a way out that a push moving its track `reach` m beyond the platforms' end runs on
-    /// into: each whose piece the moved stretch enters, so one the platforms themselves run onto (entered before the
-    /// way starts, across an inline node) even with no S beyond (T-5418).
-    fn pushed_legs<'a>(&'a self, way: &'a [Leg], reach: f64) -> impl Iterator<Item = &'a Leg> {
-        way.iter().skip(1).filter(move |g| g.along(if g.fwd { 0.0 } else { self.edge_len[g.piece as usize] }) < reach)
-    }
-
-    /// The pieces `pushed_legs` gives on the way out from `s` along track `slot` of `e`, to test it.
-    #[cfg(test)]
-    pub(crate) fn pushed_pieces(&self, e: u32, slot: usize, s: f64, fwd: bool, reach: f64) -> Vec<u32> {
-        let (way, _) = self.way_out(e, slot, s, fwd, reach + 100.0, None, false);
-        self.pushed_legs(&way, reach).map(|g| g.piece).collect()
-    }
-
-    /// T-4940 / T-5169: the way out along track `slot` of piece `e` from chainage `s`, toward its b end (`fwd`) or its
-    /// a end, piece after piece through the nodes the track carries on through (`track_step`: past crossovers; past
-    /// turnouts too on legacy load or where told to (T-5170), or onto a piece of `allowed`), for `reach` m; and whether
-    /// it stops sooner.
-    fn way_out(&self, e: u32, slot: usize, s: f64, fwd: bool, reach: f64, allowed: Option<&[u32]>, allow_turnout: bool) -> (Vec<Leg>, bool) {
-        let mut legs: Vec<Leg> = vec![];
-        let mut parted = false;
-        let (mut p, mut slot, mut from, mut fwd, mut at) = (e, slot, s, fwd, 0.0);
-        let through = if !self.spreads_known || allow_turnout { Through::PastTurnout } else { Through::PastCrossover };
-        loop {
-            let len = if fwd { self.edge_len[p as usize] - from } else { from }.max(0.0);
-            legs.push(Leg { piece: p, slot, from, fwd, at, len, parted });
-            if at + len >= reach {
-                return (legs, false);
-            }
-            let past_turnout = || self.track_step(p, fwd as usize, slot, Through::PastTurnout).filter(|&(o, _, _)| allowed.is_some_and(|a| a.contains(&o)));
-            let next = self.track_step(p, fwd as usize, slot, through).or_else(past_turnout).filter(|&(o, _, _)| !legs.iter().any(|g| g.piece == o));
-            let Some((o, which, s)) = next else { return (legs, true) };
-            parted = self.parts_at(p, fwd as usize);
-            // (a way starting past its piece's end, as from a platform running on across an inline node, starts that far
-            // into the next)
-            let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
-            at += len;
-            (p, slot, fwd) = (o, s, which == 0);
-            from = if fwd { over } else { self.edge_len[o as usize] - over };
-        }
     }
 
     /// T-4940, T-5089: what first limits a moved track's way out from its platforms along `way`: where the way stops
