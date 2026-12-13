@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6333 [P1] {L:track-rework} A crossover search that runs out retries after loading (2026-12-13): Korea load 223 -> 162 s, all 8 target lines run, same-network costs equal on all 142 lines. Close check (Claude Opus): done.
+- T-6395 [P2] {L:track-rework} Each station end stores where its tracks curve apart (2026-12-13): full Rust suite 1,884 passed incl. t6115 and both new tests; NYC branch landed 20 m past the curve; visual PASS, Neon text PASS; R59/E29 sentences kept at master's wording pending her OK (a-2026-12-13-31) Close check (Neon): done.
+- T-6392 [P2] {L:track-rework} The line check refuses a stop neither run serves (2026-12-13): full Rust suite 1,884 passed; 0 affected lines in 981 across 21 held saves; Korea day-1737 t6332_korea_old_lines passes on the tree. Close check (Claude Opus): done.
+- T-6283 [P1] {L:track-rework} A normal line puts its stops in the quickest order (2026-12-13): L3 landed, the plan's last: full Rust suite 1,885 passed, NYC re-order and undo checked in the browser, visual PASS; NYC edit_bench: remove click 498 ms (+40%), add 403 ms (+4%), first visible change about 4x later (speed follow-up filed) Close check (Claude Opus): done.
+- T-6314 [P2] {L:track-rework} Tracks hidden at stations with many parallel tracks (2026-12-13): every track of a 10-track bundled station moves out and is drawn (visual PASS); full Rust suite 1,882 passed. Close check (Claude Opus): done.
 - T-6343 [P2] {L:track-rework} A branch leaves from the track it branches off (2026-12-13): closed without code: Split into T-6396 (ends on different lines) and T-6397 (squeezed lead-in) notes/branch-easing-2026-12-12.md.
 - T-6361 [P1] {L:track-rework} Old saves keep a stored outward run that already passes (2026-12-13): Korea line 23 runs with its 35 saved outward stops and every stop served; stopped lines otherwise unchanged from master (79, 143, 153 stop on master too); Opus review PASS. Close check (Claude Opus): done.
 - T-6351 [P2] {L:edit-speed} Blueprint cost shows at once on very long lines (2026-12-13): Quotes answer at once flagged as estimates; final quotes equal Construct's charge; retry review fix in; Opus visual PASS. Close check (Neon): done.

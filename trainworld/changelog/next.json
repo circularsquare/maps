@@ -3,6 +3,43 @@
   "line": "",
   "items": [
     {
+      "id": "c598",
+      "text": "More lines on old saves find room to turn back when a game loads, and big games load faster.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6333",
+      "by": "trainworld orchestrator 6",
+      "at": "2026-12-13T11:25:21Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "T-6333; Korea load 223 -> 162 s"
+    },
+    {
+      "id": "c597",
+      "text": "A branch near a station now leaves 20 m past the curve so editing the platforms later won't shorten it.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6395",
+      "by": "t6395",
+      "at": "2026-12-13T11:19:39Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c596",
+      "text": "On a normal line, each stop you add or remove puts all the stops in the quickest order the game finds, so the order you click stations in no longer matters. To set the order yourself, use exact mode.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6283",
+      "by": "agent",
+      "at": "2026-12-13T10:26:47Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c595",
       "text": "Stations with many parallel tracks now move every track out for its platforms, so none are left hidden on the map.",
       "edited": null,

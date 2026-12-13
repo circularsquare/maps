@@ -731,9 +731,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5
   - Context: Real network starts reach more than 99% of lines running once T-6335, T-6332 and T-6336 land; re-run the probe then
   - Goal: More than 99% of the real world network starts' lines run on v0.5 (her 12-12, a beta exit condition)
-- T-6333 [P1] {L:track-rework} A crossover search that runs out retries after loading (taking, 2026-12-13, agent t6333)
-  - Context: Korea probe (notes/T-6332-plan.md last section): a 2,000,000 cap mends 8 of group B (60 105 61 97 143 153 158 160) but nearly doubles load (178 to 342 s), so not at load. Put the bigger budget in T-6300's retry after the game shows. Lines 6 and 14 find no cycle: room cases (T-6323). Korea 61 and 97 are the two community-save lines left (T-6337). Re-run the probe after T-6299 lands first.
-  - Goal: Lines whose crossover search ran out of budget get their crossover after the game shows, with no added load time
 - T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
   - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
   - Goal: Every track rule reads plainly, once, and still matches the code and its check
@@ -752,7 +749,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6390 [P3] {L:track-rework} {after:T-6333} Trains turn back past the platform on through track
+- T-6390 [P3] {L:track-rework} Trains turn back past the platform on through track
   - Context: T-6313 plan L2 (notes/T-6313-plan.md, survey causes 3 and 4): where no crossover fits before the station, the train runs past the platform and reverses beyond a crossover, as R27 allows. Plan first: one-way double track, and whether the reversing train holds the running line. About 120 min. P1 if T-6313's Korea load finds over one such station.
   - Goal: A line whose station has no room before it turns back beyond the platform on a real crossover
 - T-6391 [P3] {L:track-rework} {after:T-6390} A ramp beside a station leaves turnback room
