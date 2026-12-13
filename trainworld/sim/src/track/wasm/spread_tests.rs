@@ -3400,6 +3400,39 @@ fn t5461_station_beside_a_built_station_on_merging_double_constructs() {
 }
 
 #[test]
+fn t6417_a_laid_ghost_from_a_spread_end_is_the_preview_or_is_not_shown() {
+    use crate::track::ends::MEET_M;
+    for spread in [false, true] {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        let len = a.w.net.edge_len[e as usize];
+        let nb = a.w.net.edge_b[e as usize];
+        if spread {
+            assert_eq!(a.add_station_as(1, nb, 0.0, 0.0, 200, "East".into(), TEMPLATE_ISLAND, 2, len, 0.0), 0, "{}", a.issues());
+        }
+        let (x, y) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+        let tx = x + 600.0;
+        a.set_route_pick(&[e as f64, 0.0, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        a.set_route_tangent(true);
+        a.set_design_speed(160.0);
+        let pv = a.preview_route(&[1.0, nb as f64, x, y, 0.0, 0.0, 0.0, tx, y, 0.0], &[], 1, false);
+        assert_eq!(pv[0], 1.0, "{}", a.issues());
+        let v = &pv[5..];
+        let dir = (v[5] - v[1]).atan2(v[4] - v[0]);
+        let g = stroke::ghost_tangent(v[0], v[1], dir, tx, y, 0.0, false, 160.0, 0, false, 1, TRACK_PITCH_M);
+        let first = |block: &[f64]| {
+            let i = 5 + 4 * block[3] as usize;
+            (block[i], block[i + 1])
+        };
+        let (px, py) = first(&pv);
+        let (gx, gy) = first(&g[5 + g[4] as usize..]);
+        let gap = (px - gx).hypot(py - gy);
+        assert_eq!(gap > MEET_M, spread, "spread={spread}, gap={gap} m");
+        assert_eq!(a.preview_off_line(), spread);
+    }
+}
+
+#[test]
 fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
     let rail_gap_m = |net: &Network, e1: u32, k1: u8, s1: f64, e2: u32, k2: u8, s2: f64| -> f64 {
         let (x1, y1, _) = net.track_pos_at(e1, k1, s1);

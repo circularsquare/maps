@@ -818,7 +818,7 @@ pub(super) fn design_kmh(kmh: f64) -> f64 {
 /// end): from (x, y) at `level`, leaving on plane heading `dir` (rad), to (tx, ty) at the same level, laid as that
 /// route is (`tangent_arc`, `design_radii`, the fit) for the design speed `kmh`, track kind (`kind` as
 /// `set_route_kind`, `hsr` as `set_route_hsr`), track count `tracks` and spacing `pitch`, and drawn as its preview is.
-/// Nothing of the network is read, so a start's ease or a station's push shows once the worker's answer replaces it.
+/// This reads no network, so the page keeps the worker's drawing when `preview_off_line` is true.
 /// Returns [end heading (plane rad), the curve's circle (x, y, ground radius; NaN for a straight), speeds count n, n
 /// speeds (km/h per drawn step, -1 between tracks), then `preview_route`'s layout with ok 1 and no cost (NaN)]; empty
 /// where the route is refused (behind the heading).

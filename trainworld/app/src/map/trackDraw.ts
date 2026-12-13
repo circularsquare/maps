@@ -367,7 +367,8 @@ export function requestPreview(tk: Tools): boolean {
     if (tk.start !== from || tk.snapped || !tk.wantKey) return;
     // T-4210, T-5443: the ghost is laid on the page while the newest answer is the route laid for its own request (during a
     // sweep every answer lands after the next request is sent, so never held against the newest request's)
-    if (held && a.verts.length >= 8) tk.localOff = sameRoute(held, a.verts, (x, y) => tk.screen(x, y), LOCAL_PX) ? null : from;
+    if (a.offLine) tk.localOff = from;
+    else if (held && a.verts.length >= 8) tk.localOff = sameRoute(held, a.verts, (x, y) => tk.screen(x, y), LOCAL_PX) ? null : from;
     tk.showPreview(a, key, tk.wantKey === key);
   });
   if (!tk.lastPreview) drawStandIn(tk, h);

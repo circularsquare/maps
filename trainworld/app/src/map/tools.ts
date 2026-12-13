@@ -109,7 +109,7 @@ export class Tools {
    * click). The ghost is drawn from there meanwhile, never from the start being left, which the worker may take a
    * second to answer behind a network it is building. */
   clicked: { onward: Leave & { lng: number; lat: number } | null } | null = null;
-  /** T-4210: a start whose newest answer held against the ghost laid on the page was another route (water, a ramp) */
+  /** A start whose newest answer differs from the page's route or whose rails the network moves off line. */
   localOff: Placed | null = null;
   /** T-4210: the last click's stand-in is the segment as laid (its answer or the page's), not the ghost shown */
   stampExact = false;

@@ -141,6 +141,7 @@ impl TrackApi {
         self.preview_lanes.clear();
         self.preview_speeds.clear();
         self.preview_member = false;
+        self.preview_off_line = false;
         self.preview_marks.clear();
         self.preview_ramps.clear();
         self.preview_corners.clear();
@@ -192,7 +193,10 @@ impl TrackApi {
                 }
                 (crosses, ways, slot_ways)
             },
-            |net| if all_pieces.is_empty() { (vec![], vec![], vec![], false) } else { preview_route_pieces(net, &all_pieces) },
+            |net| {
+                let drawn = if all_pieces.is_empty() { Drawn::default() } else { preview_route_pieces(net, &all_pieces) };
+                (drawn, drawn_off_line(net, &pieces))
+            },
         );
         let crosses = r.as_ref().map_or_else(|_| vec![true; js.len()], |v| v.1 .0.clone());
         self.route_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .1.clone());
@@ -212,7 +216,10 @@ impl TrackApi {
             }
         };
         let mut out = self.preview_out(r, &verts, &shape, tracks.min(2), kind);
-        self.put_drawn(&mut out, 5 + 4 * verts.len(), route_drawn);
+        if let Some((drawn, off_line)) = route_drawn {
+            self.preview_off_line = off_line;
+            self.put_drawn(&mut out, 5 + 4 * verts.len(), Some(drawn));
+        }
         for (j, _) in self.route_junctions.iter().zip(&crosses).filter(|c| *c.1) {
             self.preview_marks.extend([j.1[0], j.1[1], 1.0, 0.0]);
         }
@@ -608,6 +615,16 @@ pub(super) fn laid_tracks(n: u8, pitch: f64, ways: &[u8]) -> Tracks {
 pub(super) const BRANCH_CLEAR: f64 = 20.0;
 /// T-5173: turnout clearance past a track's own platform end (branches and crossovers), m.
 pub(super) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
+
+fn drawn_off_line(net: &Network, pieces: &[u32]) -> bool {
+    use crate::track::ends::MEET_M;
+    pieces.iter().any(|&e| {
+        net.edge_ok(e) && !net.edge_kind[e as usize].is_busway() && net.piece_tracks(e).any(|t| {
+            let rail = net.track_rail(t);
+            [0.0, net.edge_len[e as usize]].into_iter().any(|s| (rail.off_at(s) - rail.own).abs() > MEET_M)
+        })
+    })
+}
 
 /// Ghost polylines, per-segment speeds, per-segment lanes and `F_MEMBER` flag drawn by `preview_route_pieces`.
 pub(super) type Drawn = (Vec<f64>, Vec<f32>, Vec<u8>, bool);

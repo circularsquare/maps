@@ -254,6 +254,10 @@ impl TrackApi {
     pub fn preview_member(&self) -> bool {
         self.preview_member
     }
+    /// The network moved a rail end off its line, so the page's tangent ghost cannot match this route.
+    pub fn preview_off_line(&self) -> bool {
+        self.preview_off_line
+    }
     /// T-5171: shared rail-drawing geometry constants from `params.rs`: `[TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]`.
     pub fn draw_params() -> Vec<f64> {
         vec![TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]

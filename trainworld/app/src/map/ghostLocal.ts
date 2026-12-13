@@ -3,7 +3,8 @@
 // segment the worker will build for the pointer's spot, from every kind of start and for every kind and width of
 // track, never an older answer bent to the pointer. The worker still answers each ghost with its checks and price;
 // where its route is not the one laid here (an end on track or beside it, a real or street route, a route the network
-// changes) the newest answer is shown as it came until the next (map/trackDraw.ts `localAs`).
+// changes, including a start moved by a station's push or an end ramp) the newest answer is shown as it came
+// until the next (map/trackDraw.ts `localAs`).
 
 import type { PreviewAnswer } from "../workers/clockClient";
 import { lngLatToPack, packToLngLat } from "../game/coords";
