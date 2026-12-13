@@ -1210,11 +1210,7 @@ impl TrackApi {
         } else {
             None
         };
-        // T-4727, T-5091, T-5400, T-6114: resolve the uniform lateral shift before laying the route. When only one end
-        // is anchored or both ends share the same midpoint, shift the whole route onto that line; when anchored ends
-        // disagree, keep the centreline between the nodes and let the end step (`end_eases`) ease each end onto the
-        // rail it joins without moving any existing rail. T-5447: tram/busway street leads would leave the street on a
-        // shift: eases alone.
+        // Follow the off-centre track unless a shift would take the leads off the street.
         let mut shift = if !quad && !self.beside_on { self.route_end_targets(&ra, &rb, &pis, lift, tracks) } else { 0.0 };
         shift = if tram_leads.is_some() { 0.0 } else { shift };
         self.route_shift = shift;
@@ -1729,10 +1725,7 @@ impl TrackApi {
         })
     }
 
-    /// T-4727, T-5091, T-5400, T-6114: uniform lateral shift for a `tracks`-track route from `ra` to `rb`. An
-    /// open-ground end (`free[i]`) is unconstrained; an anchored end's midpoint comes from `end_target_offs`. When only
-    /// one end is anchored or both midpoints agree, the whole route shifts onto their line; when anchored midpoints
-    /// disagree, `shift` stays 0 and the end step (`end_eases`) eases each end onto the rail it joins.
+    /// Centre-line track can ease onto its rail, so only off-centre tracks and anchors without targets constrain the shift.
     fn route_end_targets(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8) -> f64 {
         let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
         out.extend_from_slice(pis);
@@ -1745,9 +1738,16 @@ impl TrackApi {
             v.iter_mut().for_each(|o| *o = -*o);
             v
         });
-        let mid = |offs: &Option<Vec<f64>>, is_free: bool| (!is_free).then(|| offs.as_ref().map_or(0.0, |v| (v[0] + v[v.len() - 1]) * 0.5));
+        const TOLERANCE_M: f64 = 0.005;
+        let mid = |offs: &Option<Vec<f64>>, is_free: bool| match offs {
+            Some(v) => {
+                let m = (v[0] + v[v.len() - 1]) * 0.5;
+                (m.abs() > TOLERANCE_M).then_some(m)
+            }
+            None => (!is_free).then_some(0.0),
+        };
         match (mid(&offs_a, free[0]), mid(&offs_b, free[1])) {
-            (Some(a), Some(b)) if (a - b).abs() > 0.005 => 0.0,
+            (Some(a), Some(b)) if (a - b).abs() > TOLERANCE_M => 0.0,
             (Some(s), _) | (None, Some(s)) => s,
             (None, None) => 0.0,
         }
@@ -1829,15 +1829,13 @@ impl TrackApi {
                 return Some(offs);
             }
         }
-        // Narrower shifted piece across (e.g. drawing 2 tracks from a shifted 1-track loose end): center on its midpoint.
+        // A narrower piece still supplies a midpoint, even when it lies on the centre line.
         if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] < tracks).max_by(|a, b| a.3.total_cmp(&b.3)) {
             let offs: Vec<f64> = net.edge_recs[e as usize].recs().iter().map(|r| net.rail(e, r.key).unpushed_at(s)).collect();
             if let (Some(&lo), Some(&hi)) = (offs.iter().min_by(|a, b| a.total_cmp(b)), offs.iter().max_by(|a, b| a.total_cmp(b))) {
                 let mid = ((lo + hi) * 0.5) * (th - h).cos().signum();
-                if mid.abs() > 1e-4 {
-                    let half = (k as f64 - 1.0) * 0.5;
-                    return Some((0..k).map(|slot| (half - slot as f64) * self.route_pitch + mid).collect());
-                }
+                let half = (k as f64 - 1.0) * 0.5;
+                return Some((0..k).map(|slot| (half - slot as f64) * self.route_pitch + mid).collect());
             }
         }
         None

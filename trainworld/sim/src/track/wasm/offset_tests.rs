@@ -100,12 +100,25 @@ fn t4727_a_single_off_one_track_of_a_double_runs_straight_on_its_line() {
     }
 }
 
-/// Ends on different lines: a single on from the north track of a double's end to open ground (its base offset 2 m), then
-/// on from its end to the end of single track on its centre line. The second's ends' tracks differ, so it keeps its centre
-/// line (no base offset), while T-5400/T-5401 keep the existing rail immutable at 2 m and anchor the new piece at 2 m
-/// via stored `TrackEase` (easing smoothly to 0 m).
 #[test]
-fn t4727_ends_on_different_lines_keep_the_centre_line() {
+fn t6396_a_branch_with_ends_on_different_lines_leaves_its_track() {
+    let check = |a: &TrackApi, from: u32, offset: f64| {
+        let net = &a.w.net;
+        let e = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_a[e as usize] == from).unwrap();
+        let rec = &net.edge_recs[e as usize].recs()[0];
+        assert_eq!(rec.off, Some((offset * 100.0) as i16));
+        let until = net.edge_len[e as usize] - 80.0;
+        for i in 0..=(until / 5.0).ceil() as usize {
+            let s = (i as f64 * 5.0).min(until);
+            let drawn = net.track_off_at(e, rec.key, s);
+            assert!((drawn - offset).abs() < 0.001, "at {s} m expected {offset} m, got {drawn} m");
+        }
+        // The ease position rounds to 0.1 mm while the drawn rail ends at the unrounded length.
+        let drawn = stored_ends(net)[track_of(a, e).0 as usize];
+        for (actual, expected) in drawn.into_iter().zip([offset as f32, 0.0]) {
+            assert!((actual - expected).abs() < 1e-6, "expected [{offset}, 0], got {drawn:?}");
+        }
+    };
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(free(2000.0, 100.0), free(3000.0, 100.0)), &[], 1, false), 0, "{}", a.issues());
@@ -117,12 +130,22 @@ fn t4727_ends_on_different_lines_keep_the_centre_line() {
     assert_eq!(a.w.net.edge_recs[s1 as usize].recs()[0].off, Some(200));
     a.set_route_join(&[f64::NAN; 4]);
     assert_eq!(a.add_route(&ends(at_node(&a, f), at_node(&a, p)), &[], 1, false), 0, "{}", a.issues());
-    let net = &a.w.net;
-    let s2 = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_a[e as usize] == f).unwrap();
-    assert_eq!(net.edge_recs[s2 as usize].recs()[0].off, None, "on its centre line");
-    let drawn = stored_ends(net);
+    check(&a, f, 2.0);
+    let drawn = stored_ends(&a.w.net);
     assert_eq!(drawn[track_of(&a, s1).0 as usize], [2.0, 2.0], "existing rail stays immutable at 2 m");
-    assert_eq!(drawn[track_of(&a, s2).0 as usize], [2.0, 0.0], "new piece anchors on clicked loose end and eases to 0 m");
+
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(2100.0, 0.0), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let (q, p) = (node_near(&a, 1500.0, 0.0), node_near(&a, 2100.0, 0.0));
+    let quad = on_edge(&a, 750.0, 0.0)[1] as u32;
+    let quad_ends = |net: &Network| net.piece_tracks(quad).map(|t| net.track_end_offs(t)).collect::<Vec<_>>();
+    let before = quad_ends(&a.w.net);
+    assert_eq!(before.len(), 4);
+    a.set_route_join(&[1500.0, 6.0 * a.w.net.k_at(0.0), 2100.0, 0.0]);
+    assert_eq!(a.add_route(&ends(at_node(&a, q), at_node(&a, p)), &[], 1, false), 0, "{}", a.issues());
+    check(&a, q, 6.0);
+    assert_eq!(quad_ends(&a.w.net), before, "all four existing rails stay put");
 }
 
 /// A branch at an angle off the north track: its circle is the one tangent to that track at the junction.

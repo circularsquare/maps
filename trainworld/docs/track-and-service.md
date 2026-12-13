@@ -287,9 +287,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   that track and a branch drawn straight along it is straight. The piece's centre line is that line moved back by the
   track's offset (curves at least the kind's smallest radius plus the offset), and the piece keeps the offset as its
   base offset (`TrackRec::off`, cm left looking a to b; single track only, cleared when the piece gets another track).
-  An end on open ground is where the track ends, so its node is the offset off the click. Ends on different lines (a
-  branch off a double that ends on single track, or at a node with no track) keep the centre line, each end drawn
-  meeting its own track. Each end's join and pick read the route as laid on its track. A single-track
+  An end on open ground is where the track ends, so its node is the offset off the click. A branch follows its
+  off-centre track and eases onto plain track at the other end. Two different off-centre lines or an end at a node
+  with no track keep the base on the centre line. Each end's join and pick read the route as laid on its track. A single-track
   route that makes a junction of a plain joint between double and single track also gives that single
   end the track beside it. Splits keep each outer end's join on its half, joined pieces keep their
   outer ends', and a piece that stops being single loses its joins.
