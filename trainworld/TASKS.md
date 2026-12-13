@@ -663,6 +663,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6348 [P2] {L:track-simplify} One price for a line's round trip
   - Context: From T-6342's diagnosis (notes/T-6342-diag.md): the router charges a change_ends(false) reversal at an open line's end, while cycle_cost (cycle.rs:1212) counts that reversal as the end's own turn and charges nothing. Two prices for one move. Making cycle_cost match moves D4 prices and line figures, so the NYC figure diff decides.
   - Goal: One reversal price that the router, cycle_cost and the sim all call, so a line's round trip has one price (survey done: notes/T-6342-diag3.md, ten differences; 3 landings, about 2.5 h; after T-6342 lands)
+- T-6393 [P2] {L:track-simplify} {after:T-6348} One function prices every reversal
+  - Context: T-6348 L1 (notes/T-6348-plan.md) makes the router and the stored round trip agree by test; the reversal rule still lives in three places (end_turns_on, cycle_cost/lap_price, the router's steps). Move it into one function they all call, and fix any term L1 stopped on (lends, lap kind). About 60 min.
+  - Goal: A turn back has one price in the code, so the route planner and the trains can't drift apart again
 - T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
@@ -713,8 +716,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6305 [P3] {L:track-rework} A card says what changed when a 0.4 save opens
   - Context: Fable's v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md), her 12-12: 'yeah this would be nice to have'. Shown once when a 0.4 save first opens in 0.5: how many lines got crossovers or kept a legacy turnback, with pictures. Offer its design with T-6299's.
   - Goal: A player opening a 0.4 save in 0.5 sees once what the game changed on their lines
-- T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room (taking, 2026-12-13, agent t6313)
-  - Context: Her 12-12: 'i dont really want to allow newly introducing cases that have legacy fake crossovers ... looked into what cases actually could cause there to be no room ... try sharper turns / shorter crossovers.' Stop edits keep refusing. Survey running (notes/T-6313-survey.md). Includes Korea lines 66 and 129, still no room after T-6276 (r-fc572a91).
+- T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room
+  - Context: R80's rule sentence reworded to cover junctions and the line's own leg, once Anita OKs the wording (a-2026-12-13-15).
   - Goal: A turnback finds room past a junction or where the track count grows, on the line's own leg (plan L1, notes/T-6313-plan.md; L2 is T-6390, L3 is T-6391)
 - T-6314 [P2] {L:track-rework} Tracks hidden at stations with many parallel tracks (taking, 2026-12-13, agent t6314)
   - Context: Discord, 12-12, station Palmeiras-Barra Funda (about 10 parallel tracks): 'There's also a visual glitch here where after a certain point tracks won't be moved out for station platforms, they are there but they don't show up on the map itself.' Beta. Screenshot in Discord. Diagnosis first.
@@ -751,10 +754,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12: players are confused that a track branched off one track of a double or quad eases toward the middle line first. The laid track does it: when the two ends sit on different lines, or the shift squeezes a lead-in, the route goes on the centre line, eased out 80 m (route_end_targets). About 150 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
-- T-6361 [P1] {L:track-rework} Old saves keep a stored outward run that already passes (taking, 2026-12-13, agent t6361)
-  - Context: T-6337 (notes/T-6337.md cause C): on Korea day-1737, T-6332's load fill re-filled both runs of line 23 when only the return was empty. The saved outward run went from 35 to 37 stops and now fails StopsOffPath, which the mend skips, so the line stops. Fix: the load fill never rewrites a stored run that passes its check. About 30 min.
-  - Goal: Korea line 23 runs after loading, with its saved outward stops
-  - Other: notes/T-6337.md
 - T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
   - Context: Her 12-12 on T-6349: 'we should be able to divorce the station from the track, and have a station blueprint sit above any pattern of track under it.' Today R41 lets a platform cross a joint only where pieces are built or planned alike, so T-6349 bundles the station's switch with its track. Design first.
   - Goal: A station blueprint can sit over any mix of built and planned track, and its switch no longer moves the track with it
