@@ -148,6 +148,53 @@ fn t6396_a_branch_with_ends_on_different_lines_leaves_its_track() {
     assert_eq!(quad_ends(&a.w.net), before, "all four existing rails stay put");
 }
 
+#[test]
+fn t6397_a_squeezed_lead_in_keeps_its_track() {
+    for pinned in [false, true] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let q = node_near(&a, 1500.0, 0.0);
+        let quad = on_edge(&a, 750.0, 0.0)[1] as u32;
+        let mut existing = vec![quad];
+        let (end, clicks, join): (_, &[f64], _) = if pinned {
+            assert_eq!(a.add_route(&ends(free(2100.0, 0.0), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+            existing.push(on_edge(&a, 3000.0, 0.0)[1] as u32);
+            (at_node(&a, node_near(&a, 2100.0, 0.0)), &[1800.0, 0.0, 0.0, 0.0], [2100.0, 0.0])
+        } else {
+            (free(2500.0, -14.0), &[], [f64::NAN; 2])
+        };
+        let old_ends = |net: &Network| existing.iter().flat_map(|&e| net.piece_tracks(e)).map(|t| net.track_end_offs(t)).collect::<Vec<_>>();
+        let before = old_ends(&a.w.net);
+        assert_eq!(before.len(), 4 + usize::from(pinned));
+        a.set_design_speed(20.0);
+        a.set_route_join(&[1500.0, 6.0 * a.w.net.k_at(0.0), join[0], join[1]]);
+        assert_eq!(a.add_route(&ends(at_node(&a, q), end), clicks, 1, false), 0, "{}", a.issues());
+        let net = &a.w.net;
+        let last = *a.route_pieces.last().unwrap();
+        for &e in &a.route_pieces {
+            let rec = &net.edge_recs[e as usize].recs()[0];
+            assert_eq!(rec.off, Some(600), "piece {e}, pinned {pinned}");
+            let until = net.edge_len[e as usize] - if pinned && e == last { 80.0 } else { 0.0 };
+            for i in 0..=(until / 5.0).ceil() as usize {
+                let s = (i as f64 * 5.0).min(until);
+                let drawn = net.track_off_at(e, rec.key, s);
+                assert!((drawn - 6.0).abs() < 0.001, "piece {e} at {s} m got {drawn} m");
+            }
+        }
+        if pinned {
+            let drawn = stored_ends(net)[track_of(&a, last).0 as usize];
+            for (actual, expected) in drawn.into_iter().zip([6.0, 0.0]) {
+                assert!((actual - expected).abs() < 1e-6, "{drawn:?}");
+            }
+        } else {
+            let key = net.edge_recs[last as usize].recs()[0].key;
+            let (x, y, _) = net.track_pos_at(last, key, net.edge_len[last as usize]);
+            assert!((x - 2500.0).hypot(y + 14.0) / net.k_at(-14.0) <= 0.015, "{x}, {y}");
+        }
+        assert_eq!(old_ends(net), before);
+    }
+}
+
 /// A branch at an angle off the north track: its circle is the one tangent to that track at the junction.
 #[test]
 fn t4727_the_circle_is_tangent_to_the_track() {

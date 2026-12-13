@@ -1211,22 +1211,21 @@ impl TrackApi {
             None
         };
         // Follow the off-centre track unless a shift would take the leads off the street.
-        let mut shift = if !quad && !self.beside_on { self.route_end_targets(&ra, &rb, &pis, lift, tracks) } else { 0.0 };
-        shift = if tram_leads.is_some() { 0.0 } else { shift };
+        let shift = if !quad && !self.beside_on && tram_leads.is_none() { self.route_end_targets(&ra, &rb, &pis, lift, tracks) } else { 0.0 };
         self.route_shift = shift;
         let outer_m = outer_offset_at(if quad { 2 } else { tracks } as usize, self.route_pitch);
         let r_min = r_min.max(self.route_kind_of(tracks).spec().min_radius + if outer_m > TRACK_PITCH_M / 2.0 + 1e-6 { outer_m } else { 0.0 });
         let cap = self.route_cap.max(r_min);
-        let lay_verts = |ra: &Resolved, rb: &Resolved, shift: f64, route_arc: &mut Vec<f64>| -> Result<(Vec<Pi>, usize, Resolved, Resolved, Option<Pi>, Option<Pi>), Issue> {
+        let lay_verts = |ra: &Resolved, rb: &Resolved, pis: &[Pi], shift: f64, widen: f64, route_arc: &mut Vec<f64>| -> Result<(Vec<Pi>, usize, Resolved, Resolved, Option<Pi>, Option<Pi>), Issue> {
             route_arc.clear();
-            let cap = if shift != 0.0 { cap.max(r_min + shift.abs()) } else { cap };
+            let cap = cap.max(r_min + widen.abs());
             let sa = on_track(ra, shift, pis.first().map_or((rb.x, rb.y), |p| (p.x, p.y)), scaled);
             let sb = on_track(rb, -shift, pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y)), scaled);
             let mut verts: Vec<Pi> = vec![Pi::new(sa.x, sa.y, 0.0, sa.level)];
             let next_a = pis.first().map_or((sb.x, sb.y), |p| (p.x, p.y));
             let beside_on = self.beside_on;
             let plain = |r: &Resolved, toward| lead_in(r, toward, scaled, cap).filter(|_| !beside_on);
-            let (lead_a, lead_b) = tram_leads.unwrap_or_else(|| end_leads(|t| plain(&sa, t), |t| plain(&sb, t), (sa.x, sa.y), (sb.x, sb.y), &pis));
+            let (lead_a, lead_b) = tram_leads.unwrap_or_else(|| end_leads(|t| plain(&sa, t), |t| plain(&sb, t), (sa.x, sa.y), (sb.x, sb.y), pis));
             let tangent = through && rb.dirs.is_empty() && (!quad || beside_a.is_some()) && !self.beside_on;
             let mut has_lead_a = false;
             if let (true, Some(dir)) = (tangent, nearer_dir(&sa, next_a)) {
@@ -1243,7 +1242,7 @@ impl TrackApi {
                 has_lead_a = true;
             }
             let first_click = verts.len();
-            verts.extend_from_slice(&pis);
+            verts.extend_from_slice(pis);
             let has_lead_b = lead_b.is_some();
             if let Some(p) = lead_b {
                 verts.push(p);
@@ -1256,7 +1255,7 @@ impl TrackApi {
             design_radii(&mut verts, &made, cap, scaled);
             Ok((verts, first_click, sa, sb, lead_a, lead_b))
         };
-        let (mut verts, mut first_click, sa, sb, lead_a, lead_b) = match lay_verts(&ra, &rb, shift, &mut self.route_arc) {
+        let (mut verts, mut first_click, sa, sb, lead_a, lead_b) = match lay_verts(&ra, &rb, &pis, shift, shift, &mut self.route_arc) {
             Ok(v) => v,
             Err(e) => {
                 self.release(&new_nodes, &new_edges);
@@ -1266,8 +1265,8 @@ impl TrackApi {
         // (the route as laid on its track, which each end's join and pick below read, as `route_end_targets` did)
         let mut laid = None;
         if shift != 0.0 {
-            let moved_raw = moved_left(&verts, -shift, scaled);
-            let moved_ok = moved_raw.as_ref().and_then(|moved| {
+            let mut moved_raw = moved_left(&verts, -shift, scaled);
+            let moved_ok = moved_raw.as_mut().and_then(|moved| {
                 let last = moved.len() - 1;
                 // Reject if forcing a fixed end back onto its node would jump sideways or collapse its lead-in leg.
                 let bad_a = !lift[0]
@@ -1278,10 +1277,6 @@ impl TrackApi {
                     && ((moved[last].x - rb.x).hypot(moved[last].y - rb.y) > 0.05
                         || (lead_b.is_some()
                             && sb.dirs.first().is_some_and(|&d| (moved[last - 1].x - rb.x) * d.cos() + (moved[last - 1].y - rb.y) * d.sin() < 0.5)));
-                (!bad_a && !bad_b).then(|| moved.clone())
-            });
-            if let Some(mut moved) = moved_ok {
-                let last = moved.len() - 1;
                 for (r, i, free) in [(&mut ra, 0, lift[0]), (&mut rb, last, lift[1])] {
                     if free {
                         // (an end on open ground moves with the centre line, so the track ends where it was clicked)
@@ -1297,36 +1292,18 @@ impl TrackApi {
                         (moved[i].x, moved[i].y) = (r.x, r.y);
                     }
                 }
+                (!bad_a && !bad_b).then(|| std::mem::take(moved))
+            });
+            if let Some(moved) = moved_ok {
                 laid = Some(std::mem::replace(&mut verts, moved));
-            } else if !lift[0] && !lift[1] && pis.is_empty() {
-                // Re-lay directly between the pinned end nodes so forcing moved[i] = r cannot kink a lead-in.
-                let pa = Resolved { dirs: sa.dirs.clone(), ..ra.clone() };
-                let pb = Resolved { dirs: sb.dirs.clone(), ..rb.clone() };
-                let cap_s = cap.max(r_min + shift.abs());
-                let beside_on = self.beside_on;
-                let plain = |r: &Resolved, toward| lead_in(r, toward, scaled, cap_s).filter(|_| !beside_on);
-                let (la, lb) = end_leads(|t| plain(&pa, t), |t| plain(&pb, t), (pa.x, pa.y), (pb.x, pb.y), &[]);
-                let mut direct = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
-                if let Some(p) = la {
-                    direct.push(p);
-                }
-                first_click = direct.len();
-                if let Some(p) = lb {
-                    direct.push(p);
-                }
-                direct.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
-                tighten_leads(&mut direct, la.is_some(), lb.is_some(), cap_s, scaled);
-                let made: Vec<usize> = (1..direct.len() - 1).collect();
-                design_radii(&mut direct, &made, cap_s, scaled);
-                laid = Some(std::mem::replace(&mut verts, direct));
-            } else if moved_raw.is_some() {
-                // T-5400, T-6114: shifting the polyline by `-shift` collapsed an anchored lead-in; fall back to
-                // `shift = 0` on the unshifted centreline and let the end step (`end_eases`) place the ends.
-                shift = 0.0;
-                self.route_shift = 0.0;
-                match lay_verts(&ra, &rb, 0.0, &mut self.route_arc) {
+            } else if moved_raw.is_some() || (!lift[0] && !lift[1] && pis.is_empty()) {
+                // Keep the chosen track offset even when the centre line needs fresh leads from the pinned nodes.
+                let clicks = moved_raw.as_ref().map_or(&[][..], |v| &v[first_click..first_click + pis.len()]);
+                let pa = Resolved { dirs: sa.dirs, ..ra.clone() };
+                let pb = Resolved { dirs: sb.dirs, ..rb.clone() };
+                match lay_verts(&pa, &pb, clicks, 0.0, shift, &mut vec![]) {
                     Ok((v, fc, ..)) => {
-                        verts = v;
+                        laid = Some(std::mem::replace(&mut verts, v));
                         first_click = fc;
                     }
                     Err(e) => {
