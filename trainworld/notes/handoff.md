@@ -26,7 +26,7 @@ Landed 12-13 by orch 6: T-6333 151bb4b89 (c598), T-6396 039036f9e (c599), T-6286
 **Owed:** NYC figure diff for T-6283 L3, T-6276, T-6278, T-6267, T-6266 (pattern artifacts/trainworld/scratch/fdtrack/run6394.sh). T-6345 browser benches on the three saves (Sonnet builder, after the T-6399 landing; closes T-6320 too).
 **After the tooling freeze (12-14):** T-6260's paired split vs `?split=0` NYC run needs PERF_QUERY, which no allowed bench form can set; add a `--query <flags>` argument to perf_bench run and its bench form, then rerun artifacts/trainworld/scratch/orchestrator/bench6260-brief.md. T-6302, T-6303, T-6312, T-6297, T-6259; agent_cargo's rerun-note check.
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900).
-**Standbys:** none left after orch 6's successor: start two on the first turn she begins (`next_orchestrator.py trainworld --standby`).
+**Successor:** orch 6 passed 500k at 09:10 with no standby left; the app refused a start from an automatic turn, so a "trainworld orchestrator 8" card (task_84f99394) waits for her click. **Standbys:** none left: start two on the first turn she begins (`next_orchestrator.py trainworld --standby`).
 **Lesson (orch 6):** file a helper's Ask Anita lines with `reports.py show <id> --file-asks`, not `asks.py add` by hand, or the landing refuses on unfiled lines and duplicates pile up.**Unread reports:** ~30 old reports from 12-12 (18 Ask Anita lines, mostly settled by later plans and landings) still unread; sort and file or mark read when quiet.
 
 
