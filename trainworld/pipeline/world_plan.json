@@ -24695,7 +24695,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:27:29",
     "shipped": "2026-12-13T00:06:54",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 442.4,
@@ -342140,7 +342139,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:27:14",
     "shipped": "2026-12-13T00:06:55",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 438.2,
@@ -342250,7 +342248,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:27:34",
     "shipped": "2026-12-13T00:06:56",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 438.6,
@@ -342350,7 +342347,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:27:11",
     "shipped": "2026-12-13T00:06:57",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 436.0,
@@ -342450,7 +342446,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:27:14",
     "shipped": "2026-12-13T00:06:58",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 439.9,
@@ -342558,7 +342553,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:27:17",
     "shipped": "2026-12-13T00:06:58",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 435.1,
@@ -342658,7 +342652,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:29:12",
     "shipped": "2026-11-10T02:22:52",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 65.3,
@@ -342686,6 +342679,9 @@
     },
     "parked": "2026-12-12T23:33:36",
     "ran_on": "8ab5791b38550bdf"
+   },
+   "gate_relax": {
+    "water_points_in_water": "T-4876: 12 of 13 water points in water (0.92); the dry one is a 1 ha water=basin pond beside the El Borma oilfield's industrial land in the Sahara (9.1685, 31.6474), a man-made basin often dry, like seasonal wetland"
    }
   },
   {
@@ -342757,7 +342753,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:28:14",
     "shipped": "2026-12-13T00:07:00",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 30.8,
@@ -342869,7 +342864,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:28:40",
     "shipped": "2026-12-13T00:07:01",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 38.5,
@@ -342962,7 +342956,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:28:34",
     "shipped": "2026-12-13T00:07:02",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 30.4,
@@ -343054,7 +343047,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:28:42",
     "shipped": "2026-12-13T00:07:02",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.1,
@@ -343148,7 +343140,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:28:43",
     "shipped": "2026-12-13T00:07:03",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.5,
@@ -343260,7 +343251,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:29:39",
     "shipped": "2026-12-13T00:07:04",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 31.4,
@@ -343350,7 +343340,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:29:41",
     "shipped": "2026-12-13T00:07:05",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.6,
@@ -343438,7 +343427,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:29:36",
     "shipped": "2026-12-13T00:07:06",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.8,
@@ -343511,7 +343499,6 @@
     "run_batch": "20261212-230323",
     "built": "2026-12-12T23:29:28",
     "shipped": "2026-12-13T00:07:07",
-    "claim": "20261212-230323",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 30.1,
