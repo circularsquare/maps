@@ -41154,6 +41154,66 @@
       {
         "name": "Cruz del Eje",
         "regionName": "Cruz del Eje region"
+      },
+      {
+        "name": "Santiago",
+        "regionName": "Santiago region"
+      },
+      {
+        "name": "Concepción",
+        "regionName": "Concepción region"
+      },
+      {
+        "name": "Coquimbo",
+        "regionName": "Coquimbo region"
+      },
+      {
+        "name": "Talca",
+        "regionName": "Talca region"
+      },
+      {
+        "name": "Temuco",
+        "regionName": "Temuco region"
+      },
+      {
+        "name": "Valparaíso",
+        "regionName": "Valparaíso region"
+      },
+      {
+        "name": "Rancagua",
+        "regionName": "Rancagua region"
+      },
+      {
+        "name": "Quillota",
+        "regionName": "Quillota region"
+      },
+      {
+        "name": "Iquique",
+        "regionName": "Iquique region"
+      },
+      {
+        "name": "Antofagasta",
+        "regionName": "Antofagasta region"
+      },
+      {
+        "name": "Puerto Montt",
+        "regionName": "Puerto Montt region"
+      },
+      {
+        "name": "Chillán",
+        "regionName": "Chillán region"
+      },
+      {
+        "name": "Los Angeles",
+        "regionName": "Los Angeles region"
+      },
+      {
+        "name": "Melipilla",
+        "regionName": "Melipilla region"
+      },
+      {
+        "name": "Coyhaique",
+        "regionName": "Coyhaique region"
       }
     ],
     "rule": {
@@ -119738,265 +119798,6 @@
       "localTrips": 1813069.0
     },
     {
-      "id": "san",
-      "name": "Santiago",
-      "origin": {
-        "lon": -70.5871,
-        "lat": -33.6196
-      },
-      "center": [
-        -70.65107,
-        -33.4377
-      ],
-      "zoom": 11.2,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -71.323,
-        -34.203,
-        -70.154,
-        -32.904
-      ],
-      "place": 6965,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 21689807.0
-    },
-    {
-      "id": "peo",
-      "name": "Puerto Montt",
-      "kind": "zone",
-      "origin": {
-        "lon": -72.9546,
-        "lat": -41.4742
-      },
-      "center": [
-        -72.9546,
-        -41.4742
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -74.859,
-        -44.085,
-        -71.556,
-        -39.268
-      ],
-      "place": 6966,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 3635324.0
-    },
-    {
-      "id": "cne",
-      "name": "Concepción",
-      "kind": "zone",
-      "origin": {
-        "lon": -73.0468,
-        "lat": -36.8249
-      },
-      "center": [
-        -73.0468,
-        -36.8249
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -73.984,
-        -38.511,
-        -72.515,
-        -36.424
-      ],
-      "place": 6967,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 3500104.0
-    },
-    {
-      "id": "coq",
-      "name": "Coquimbo",
-      "kind": "zone",
-      "origin": {
-        "lon": -71.3412,
-        "lat": -29.9543
-      },
-      "center": [
-        -71.3412,
-        -29.9543
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -71.737,
-        -32.301,
-        -68.242,
-        -25.876
-      ],
-      "place": 6968,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 3075202.0
-    },
-    {
-      "id": "tlc",
-      "name": "Talca",
-      "kind": "zone",
-      "origin": {
-        "lon": -71.6587,
-        "lat": -35.4216
-      },
-      "center": [
-        -71.6587,
-        -35.4216
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -72.809,
-        -36.562,
-        -70.29,
-        -34.666
-      ],
-      "place": 6969,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 3035036.0
-    },
-    {
-      "id": "tmc",
-      "name": "Temuco",
-      "kind": "zone",
-      "origin": {
-        "lon": -72.6057,
-        "lat": -38.7348
-      },
-      "center": [
-        -72.6057,
-        -38.7348
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -73.543,
-        -39.656,
-        -70.803,
-        -37.563
-      ],
-      "place": 6970,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 2854195.0
-    },
-    {
-      "id": "vlp",
-      "name": "Valparaíso",
-      "kind": "zone",
-      "origin": {
-        "lon": -71.6238,
-        "lat": -33.0481
-      },
-      "center": [
-        -71.6238,
-        -33.0481
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -80.137,
-        -33.265,
-        -70.963,
-        -26.268
-      ],
-      "place": 6971,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 2969039.0
-    },
-    {
-      "id": "iqu",
-      "name": "Iquique",
-      "kind": "zone",
-      "origin": {
-        "lon": -70.1367,
-        "lat": -20.2147
-      },
-      "center": [
-        -70.1367,
-        -20.2147
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -70.398,
-        -21.646,
-        -68.385,
-        -17.48
-      ],
-      "place": 6972,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 1456988.0
-    },
-    {
-      "id": "anf",
-      "name": "Antofagasta",
-      "kind": "zone",
-      "origin": {
-        "lon": -70.394,
-        "lat": -23.6523
-      },
-      "center": [
-        -70.394,
-        -23.6523
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -70.649,
-        -25.417,
-        -66.97,
-        -20.916
-      ],
-      "place": 6973,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 1608953.0
-    },
-    {
-      "id": "mlp",
-      "name": "Melipilla",
-      "kind": "zone",
-      "origin": {
-        "lon": -71.1995,
-        "lat": -33.6803
-      },
-      "center": [
-        -71.1995,
-        -33.6803
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -71.865,
-        -34.094,
-        -70.913,
-        -33.136
-      ],
-      "place": 6974,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 1001919.0
-    },
-    {
       "id": "ibg",
       "name": "Ibagué",
       "kind": "zone",
@@ -120021,136 +119822,6 @@
       "country": "CO",
       "realm": "colombia",
       "localTrips": 3111837.0
-    },
-    {
-      "id": "rag",
-      "name": "Rancagua",
-      "kind": "zone",
-      "origin": {
-        "lon": -70.7462,
-        "lat": -34.1665
-      },
-      "center": [
-        -70.7462,
-        -34.1665
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -72.078,
-        -35.025,
-        -69.747,
-        -33.033
-      ],
-      "place": 6982,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 2574306.0
-    },
-    {
-      "id": "qul",
-      "name": "Quillota",
-      "kind": "zone",
-      "origin": {
-        "lon": -71.2475,
-        "lat": -32.8751
-      },
-      "center": [
-        -71.2475,
-        -32.8751
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -71.57,
-        -33.205,
-        -69.967,
-        -32.002
-      ],
-      "place": 6983,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 1766159.0
-    },
-    {
-      "id": "cbe",
-      "name": "Chillán",
-      "kind": "zone",
-      "origin": {
-        "lon": -72.1045,
-        "lat": -36.605
-      },
-      "center": [
-        -72.1045,
-        -36.605
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -72.908,
-        -37.217,
-        -70.984,
-        -35.987
-      ],
-      "place": 6984,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 1280596.0
-    },
-    {
-      "id": "lol",
-      "name": "Los Angeles",
-      "kind": "zone",
-      "origin": {
-        "lon": -72.3533,
-        "lat": -37.4683
-      },
-      "center": [
-        -72.3533,
-        -37.4683
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -73.094,
-        -38.333,
-        -70.96,
-        -36.877
-      ],
-      "place": 6985,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 1135408.0
-    },
-    {
-      "id": "coh",
-      "name": "Coyhaique",
-      "kind": "zone",
-      "origin": {
-        "lon": -72.0618,
-        "lat": -45.5749
-      },
-      "center": [
-        -72.0618,
-        -45.5749
-      ],
-      "zoom": 10.5,
-      "utcOffset": -3,
-      "market": -1,
-      "box": [
-        -75.676,
-        -47.113,
-        -71.065,
-        -43.907
-      ],
-      "place": 6987,
-      "country": "CL",
-      "realm": "chile",
-      "localTrips": 269661.0
     },
     {
       "id": "moe",
@@ -168324,6 +167995,395 @@
       "country": "AR",
       "localTrips": 288856.0,
       "realm": "ar-uy"
+    },
+    {
+      "id": "san",
+      "name": "Santiago",
+      "origin": {
+        "lon": -70.5871,
+        "lat": -33.6196
+      },
+      "center": [
+        -70.5871,
+        -33.6196
+      ],
+      "zoom": 11.2,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -71.323,
+        -34.203,
+        -70.154,
+        -32.904
+      ],
+      "place": 10284,
+      "country": "CL",
+      "localTrips": 21679268.0,
+      "realm": "chile"
+    },
+    {
+      "id": "cne",
+      "name": "Concepción",
+      "kind": "zone",
+      "origin": {
+        "lon": -73.0468,
+        "lat": -36.8249
+      },
+      "center": [
+        -73.0468,
+        -36.8249
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -73.984,
+        -38.511,
+        -72.515,
+        -36.424
+      ],
+      "place": 10285,
+      "country": "CL",
+      "localTrips": 3516006.0,
+      "realm": "chile"
+    },
+    {
+      "id": "coq",
+      "name": "Coquimbo",
+      "kind": "zone",
+      "origin": {
+        "lon": -71.3412,
+        "lat": -29.9543
+      },
+      "center": [
+        -71.3412,
+        -29.9543
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -71.737,
+        -32.301,
+        -68.242,
+        -25.876
+      ],
+      "place": 10286,
+      "country": "CL",
+      "localTrips": 3078460.0,
+      "realm": "chile"
+    },
+    {
+      "id": "tlc",
+      "name": "Talca",
+      "kind": "zone",
+      "origin": {
+        "lon": -71.6587,
+        "lat": -35.4216
+      },
+      "center": [
+        -71.6587,
+        -35.4216
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -72.809,
+        -36.562,
+        -70.29,
+        -34.666
+      ],
+      "place": 10287,
+      "country": "CL",
+      "localTrips": 3029054.0,
+      "realm": "chile"
+    },
+    {
+      "id": "tmc",
+      "name": "Temuco",
+      "kind": "zone",
+      "origin": {
+        "lon": -72.6057,
+        "lat": -38.7348
+      },
+      "center": [
+        -72.6057,
+        -38.7348
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -73.543,
+        -39.656,
+        -70.803,
+        -37.563
+      ],
+      "place": 10288,
+      "country": "CL",
+      "localTrips": 2851143.0,
+      "realm": "chile"
+    },
+    {
+      "id": "vlp",
+      "name": "Valparaíso",
+      "kind": "zone",
+      "origin": {
+        "lon": -71.6238,
+        "lat": -33.0481
+      },
+      "center": [
+        -71.6238,
+        -33.0481
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -80.137,
+        -33.265,
+        -70.963,
+        -26.268
+      ],
+      "place": 10289,
+      "country": "CL",
+      "localTrips": 2980852.0,
+      "realm": "chile"
+    },
+    {
+      "id": "rag",
+      "name": "Rancagua",
+      "kind": "zone",
+      "origin": {
+        "lon": -70.7462,
+        "lat": -34.1665
+      },
+      "center": [
+        -70.7462,
+        -34.1665
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -72.078,
+        -35.025,
+        -69.747,
+        -33.033
+      ],
+      "place": 10290,
+      "country": "CL",
+      "localTrips": 2582916.0,
+      "realm": "chile"
+    },
+    {
+      "id": "qul",
+      "name": "Quillota",
+      "kind": "zone",
+      "origin": {
+        "lon": -71.2475,
+        "lat": -32.8751
+      },
+      "center": [
+        -71.2475,
+        -32.8751
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -71.57,
+        -33.205,
+        -69.967,
+        -32.002
+      ],
+      "place": 10291,
+      "country": "CL",
+      "localTrips": 1775463.0,
+      "realm": "chile"
+    },
+    {
+      "id": "iqu",
+      "name": "Iquique",
+      "kind": "zone",
+      "origin": {
+        "lon": -70.1367,
+        "lat": -20.2147
+      },
+      "center": [
+        -70.1367,
+        -20.2147
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -70.398,
+        -21.646,
+        -68.385,
+        -17.48
+      ],
+      "place": 10292,
+      "country": "CL",
+      "localTrips": 1457263.0,
+      "realm": "chile"
+    },
+    {
+      "id": "anf",
+      "name": "Antofagasta",
+      "kind": "zone",
+      "origin": {
+        "lon": -70.394,
+        "lat": -23.6523
+      },
+      "center": [
+        -70.394,
+        -23.6523
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -70.649,
+        -25.417,
+        -66.97,
+        -20.916
+      ],
+      "place": 10293,
+      "country": "CL",
+      "localTrips": 1615464.0,
+      "realm": "chile"
+    },
+    {
+      "id": "peo",
+      "name": "Puerto Montt",
+      "kind": "zone",
+      "origin": {
+        "lon": -72.9546,
+        "lat": -41.4742
+      },
+      "center": [
+        -72.9546,
+        -41.4742
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -74.859,
+        -44.085,
+        -71.556,
+        -39.268
+      ],
+      "place": 10294,
+      "country": "CL",
+      "localTrips": 3678530.0,
+      "realm": "chile"
+    },
+    {
+      "id": "cbe",
+      "name": "Chillán",
+      "kind": "zone",
+      "origin": {
+        "lon": -72.1045,
+        "lat": -36.605
+      },
+      "center": [
+        -72.1045,
+        -36.605
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -72.908,
+        -37.217,
+        -70.984,
+        -35.987
+      ],
+      "place": 10295,
+      "country": "CL",
+      "localTrips": 1280767.0,
+      "realm": "chile"
+    },
+    {
+      "id": "lol",
+      "name": "Los Angeles",
+      "kind": "zone",
+      "origin": {
+        "lon": -72.3533,
+        "lat": -37.4683
+      },
+      "center": [
+        -72.3533,
+        -37.4683
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -73.094,
+        -38.333,
+        -70.96,
+        -36.877
+      ],
+      "place": 10296,
+      "country": "CL",
+      "localTrips": 1140513.0,
+      "realm": "chile"
+    },
+    {
+      "id": "mlp",
+      "name": "Melipilla",
+      "kind": "zone",
+      "origin": {
+        "lon": -71.1995,
+        "lat": -33.6803
+      },
+      "center": [
+        -71.1995,
+        -33.6803
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -71.865,
+        -34.094,
+        -70.913,
+        -33.136
+      ],
+      "place": 10297,
+      "country": "CL",
+      "localTrips": 1010705.0,
+      "realm": "chile"
+    },
+    {
+      "id": "coh",
+      "name": "Coyhaique",
+      "kind": "zone",
+      "origin": {
+        "lon": -72.0618,
+        "lat": -45.5749
+      },
+      "center": [
+        -72.0618,
+        -45.5749
+      ],
+      "zoom": 10.5,
+      "utcOffset": -3,
+      "market": -1,
+      "box": [
+        -75.676,
+        -47.113,
+        -71.065,
+        -43.907
+      ],
+      "place": 10298,
+      "country": "CL",
+      "localTrips": 270245.0,
+      "realm": "chile"
     }
   ]
 }
