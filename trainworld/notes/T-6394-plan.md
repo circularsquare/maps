@@ -7,6 +7,8 @@ tracks can share one leaving double. (4) Readers table re-read on master after T
 **Orchestrator 6:** the worker builds part 1 and part 2's default (a), adds no track-rules row, and writes the proposed
 R82 wording in notes/T-6394.md.
 
+**Mid-build call (orchestrator 6, 12-13 07:40, from notes/T-6394-diag.md):** laid rails stay put (R3; precedence: existing rails over looks). Parts 1 and 2 skip a side whose leaving leg (that piece and slot key) already holds a push in `stored_spread(owner)`, so drawing a second single never re-lays the first. t6183, t6115 and t6197 stay unchanged. Test 2 checks the outward rule only for a single drawn after the node already parts, plus a fresh re-spread (a platform edit) with both singles present. A single drawn before the parting keeps master's shape until the station re-spreads.
+
 # T-6394 plan: tracks leaving a station's tracks never bend back toward them
 
 From notes/T-6304-diag.md form 3 (Nanjing, Discord 1581225260601315479, 1581228630481313872). Written 12-13 against
