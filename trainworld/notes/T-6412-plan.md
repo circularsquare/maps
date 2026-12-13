@@ -1,5 +1,7 @@
 # T-6412 plan: an edit lowers train counts that no longer fit, inside the edit
 
+**Mid-build call (orchestrator 10, 12-13 12:35, from notes/T-6412-diag.md):** a quote equals its charge. The per-line Construct quote (links.rs `line_build_cost` plus money.rs `line_train_cost`, via wasm.rs `construct_cost`) prices the stored count while the commit lowers it in `cap_counts`; price it the way Construct all does (`trial_with(..)` with services, cars needed minus fleet), through one helper shared with money.rs `blueprint_cost_items`. Add a debug_assert after `settle_unpaced`'s `AUTO_ROUNDS` loop that no hand-set count is left over its cap. The other 15 failures are outdated tests by this plan's rule: update them as the diagnosis says. One edit_bench NYC run at landing for the quote's extra trial.
+
 Written 12-13 against master f79cf2cb5 (T-6398 landed c4df0ec98); the six fixes of the Neon check (notes/T-6412-check.md
 section 5) folded in after reading master's code. Read only, nothing run. Paths under `trainworld/sim/src/track/` unless
 they start with `app/` (under `trainworld/app/src/`). Her yes on a-2026-12-13-35: "i think the count should change in
