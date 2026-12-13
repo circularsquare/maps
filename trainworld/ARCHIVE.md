@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6425 [P1] {L:borders} Countries with no survey judged against the surveyed range (2026-12-13): fit_ranges.json stores Europe's fixed range and members; off() takes an interval; single-pack countries skip between-zone commuting; countries with no survey and no range still wait for a yes. Close check (Neon): done.
 - T-6422 [P2] {L:track-rework} A double drawn off a bundle kinks near its end (2026-12-13): Shared smoothstep end ramps for every track count; passing loops open to full pitch; singles' approved ease unchanged. Close check (Claude Opus): done.
 - T-6424 [P2] {L:track-rework} Passing tracks follow one shape rule with no 2-track exception (2026-12-13): One rule decides passing state and the offer; the 2-track exception, direction-pair detection and SideMeet removed. Close check (Claude Opus): done.
 - T-6393 [P2] {L:track-simplify} One function prices every reversal (2026-12-13): One round-trip price and one function pricing every reversal (design4 L2) Close check (Neon): done.
