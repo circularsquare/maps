@@ -1,0 +1,26 @@
+VERDICT: simplest
+- Keeping one `(key, Runs)` pick on `TrackWorld` ([world.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world.rs#L17)) and clearing it in `TrackApi::done` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L21-L42)) and `TrackWorld::reload_with` ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L13-L27)) stores `best_runs`'s answer once per model state instead of deriving it twice across `click_path` and `toggle_stop`.
+- A `tried: bool` on `DryRun` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1203-L1257)) is simpler and safer than checking `d.undo.is_empty()` because `dry` restores `line_broken` only on exit (:1225, :1233).
+- Placing the field on `TrackWorld` (rather than `TrackApi`) also covers direct `a.w = w` swaps in tests ([stop_edit_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_edit_tests.rs#L79)) and `flip_right_hand` -> `reload_with` ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L752-L777)), and matches T-6283 L1.
+
+2. edit time ok
+- No whole-world scan inside a loop, no skipped cheap gate, and no whole-save work per edit or preview (`done` and `reload_with` clear one `Option`; hover clones one `Runs`).
+- A click after a hover skips `slot_cands` + `choose_runs` ([lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L1164-L1178)); a click without a hover is unchanged. The `Bound::Check` re-price runs under `#[cfg(test)]` only.
+
+3. derived state: one unsaved kept pick `(key, Runs)` on `TrackWorld` ([world.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world.rs)), plus a dry-run-scoped `tried: bool` on `DryRun` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1203))
+- Invalidated on every committed/refused edit in `TrackApi::done` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L21)) and on every load/reload in `TrackWorld::loaded`/`reload_with` ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L13-L27)); `turnbacks_enabled()` is in the key because `set_auto_crossovers` ([crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L2381)) does not call `done`.
+- Verified all `self.w.apply*`, `commit_local`, `step_paid`, `rebuild`, and `finalize_line_crossovers` paths route through `settle` -> `done`; `set_right_hand` ([world_data.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/world_data.rs#L61-L68)) only runs on an empty network; `undo_worse` ([mend.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend.rs#L221-L232)) runs only during load ([saves.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L234)). `Bound::Check` re-checks every reuse in tests.
+
+4. visible: as asked
+- Clicking a station after hovering shows up sooner with the exact same slot pick, routes, and markers; no new UI or player text.
+
+4b. limits: ok
+- Both stop rules compare within the same run (`"stop click after hover"` vs `"stop click"` `RouteCycle` scans in `edit_scans_real_nyc`, plus existing tests and `Bound::Check` reuse asserts). The final bench numbers are the task's own goal from [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L179-L181) against v0.4.7.2 and same-session master.
+- No penalty, rule, or existing test budget is removed; `"stop click"` keeps its existing phase and budget in [scan_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/scan_tests.rs#L66-L77).
+
+5. gaps: none
+- Readers table verified against `git grep`: every caller of `best_runs` ([lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L1164)), `click_path` ([lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L452)), `done` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L21)), `dry` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1216)), and `turnbacks_enabled` ([crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1491)) matches the plan's file:line list.
+- Test breakages covered: `edit_scans_real_nyc`'s warm-up `click_path` ([scan_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/scan_tests.rs#L171-L182)) is turned into the measured `"stop hover"` phase so the `> 12` `RouteCycle` assert still holds; `t5475_previews_leave_the_game_as_it_was` ([runs_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs_tests.rs#L170-L185)) snapshots only saved/visible state and won't trip on the unsaved kept pick; `t6345_click_reuses_hover_pick` reuses `y_fixture` from `t6342_bounded_pick_matches` ([stop_edit_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_edit_tests.rs#L72-L84)) under `with_bound(Bound::On)`.
+- Done commands (`agent_cargo.py test --full`, `edit_scans_real_nyc`, `belgrade_stop_probe`, `gates.mjs --change fix`) and pricing/charging (no post-edit step added) are clean.
+
+CHECK: PASS
