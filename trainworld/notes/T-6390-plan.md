@@ -1,6 +1,7 @@
 # T-6390 plan: trains turn back past the platform on through track (T-6313 L2)
 
-Written 12-13 against master 2c2a5979c, read only, nothing run. Sources: notes/T-6313-plan.md (L2), T-6313-survey.md
+Written 12-13 against master 2c2a5979c; line numbers and the check's fixes (notes/T-6390-check.md) updated against
+151bb4b89 (T-6333 landed). Read only, nothing run. Sources: notes/T-6313-plan.md (L2), T-6313-survey.md
 (causes 3, 4), T-6313.md (step 0 table, final verification), T-6253.md (line 99), T-6332/T-6333 in TASKS.md, and the code.
 Paths under `trainworld/sim/src/track/`. Rows enforced: R27, R31, R61, R73, D1; one new row (below).
 
@@ -52,7 +53,7 @@ print on 5574 after T-6333 lands, 10 min, to settle the one possible).
 3. Trains stop at the platform, run on over the crossover onto the other track, go about a train length plus 40 m
    past it, stop, reverse, and come back through the station on the other track without stopping again.
 4. Where a crossover fits before the station it still goes there; old lines keep their routes; a bare-end tail turn
-   past the platform may now reverse sooner (`shunt_m` past the crossover) when the tail is longer than that.
+   keeps running to the track end (the router doesn't shunt on a piece ending at one), priced as today.
 Changelog (track, `--fix`): "A line ending where no turnback fits before the station turns back past it." Ack: where
 automatic crossovers can go (past the platform on through track). No new strings.
 
@@ -64,13 +65,22 @@ automatic crossovers can go (past the platform on through track). No new strings
 - **net/propose.rs `far_cand`:** keeps its walk to the first fit; then asks `far_turn_run` instead of walking on for a
   track end. Price: `2 x (metres to the crossover's far end + run) / v` + the S, `slow_metres` over the run's
   wrong-way stretch (zero unless over 450 m). The loop past the fit and its `stretches` list go.
-- **net/propose.rs `Proposal`:** gains `shunt_m`, set where the two constructors in `cycle.rs` (`route_cycle_in`,
+- **net/propose.rs `Proposal`:** gains `shunt_m`, set where the two constructors in `cycle.rs` (`route_cycle_search`,
   `search_one`) already compute it, so the placer checks the room the price assumed.
-- **wasm/turns.rs `lay_candidate`:** the far branch builds its `TurnNeed` on the arrival entry's piece (today `c.piece`,
-  wrong once the crossover lies on the next piece) and passes `cy.shunt_m` to `lay_turn`; `lay_turn` passes it on.
-  Other callers pass none.
-- **wasm/crossovers.rs `spot_on_side_ex`:** with a `shunt_m`, a found spot counts only if `far_turn_run` from its far
-  end is Some; else that walk gives None (first fit is nearest; farther spots have less room).
+- **wasm/turns.rs `lay_candidate`:** the far branch builds its `TurnNeed` and the `edge_recs` slot read (turns.rs:216-220)
+  on the arrival entry's piece `path_edge(p)` (today `c.piece`, wrong once the crossover lies on the next piece) and
+  passes `cy.shunt_m` to `lay_turn`; `lay_turn` passes it on. Other callers pass none. For `c.far.is_some()` the walk
+  list at :230 is `&[Walk::Throat]` only, so `PastMerge` doesn't step past a merge `far_cand` (`Through::Plain`) won't cross.
+- **wasm/crossovers.rs `spot_on_piece_ex` / `spot_on_side_ex`:** with a `shunt_m`, `spot_on_piece_ex` trims `window`'s far
+  bound to leave `shunt_m` of room unless a track end lies within it (else the full `AUTO_XO_V` crossover is tried first
+  and rejected where a shorter `tight` one would fit, which `far_cand` approved); a found spot also counts only if
+  `far_turn_run` from its far end is Some, else that walk gives None (first fit is nearest; farther have less room).
+  `x_host` (turns.rs:277-288) and `parallel_cand` (crossovers.rs:1421) get the same `far_turn_run` check when
+  `shunt_m.is_some()`, or they can lay a scissors mate with no shunt room past it.
+- **`far_turn_run` edge cases:** a piece ending at a track end (`turn_end`) returns the full distance to that end, not
+  `shunt_m` (`shunt_back`, shunt.rs:27, is None there and the router runs the piece to the end, so `shunt_m` would
+  underprice it). Bare-end turns within `shunt_m` are not gated on `edge_built` (so they work on blueprint track); only
+  the shunt case (`shunt_ok`, `shunt_plain_next` need `edge_built`) is.
 - **Docs:** track-rules.md new row and R27's Code cell gains `shunt.rs` `far_turn_run`, `net/propose.rs` `far_cand`;
   docs/track-and-service.md "Crossovers": one sentence; DECISIONS.md (track): the diagonal choice.
 
@@ -79,12 +89,12 @@ Readers (`git grep` on master 2c2a5979c):
 | Thing | Readers (file:line) | Owner |
 |---|---|---|
 | `far_cand` (propose.rs:128) | propose.rs:118 `build_cands` | net/propose.rs |
-| `Candidate::far` (propose.rs:16) | turns.rs:204, :224, :225, :229 `lay_candidate`; cycle.rs:703 `next` (far reverses free); propose.rs:208 `into_cands` | net/propose.rs |
-| `Proposal` constructors | cycle.rs:1103 `route_cycle_in`, :1182 `search_one` (`shunt_m` at :1082, :1192) | net/propose.rs |
-| `lay_candidate` (turns.rs:198) | turns.rs:365 `lay_input` (call unchanged) | wasm/turns.rs |
-| `lay_turn` (turns.rs:271) | turns.rs:230 `lay_candidate`, :577 `ensure_terminal_scissors` | wasm/turns.rs |
-| `spot_on_side_ex` (crossovers.rs:1394) | turns.rs:291 `lay_turn` | wasm/crossovers.rs |
-| `shunt_m` (shunt.rs:19) | cycle.rs:1082, :1192; validate.rs:402; service/build.rs:83; shunt.rs:187 | shunt.rs |
+| `Candidate::far` (propose.rs:16) | turns.rs:204, :224, :225, :229 `lay_candidate`; cycle.rs:775 `next` (far reverses free); propose.rs:208 `into_cands`; cycle_tests.rs:123 | net/propose.rs |
+| `Proposal` constructors | cycle.rs:1142 `route_cycle_search` (`shunt_m` at :1155; `route_cycle_in` :1138 is a wrapper), :1242 `search_one` (`e` param) | net/propose.rs |
+| `lay_candidate` (turns.rs:199) | turns.rs:328 `lay_input` (call unchanged) | wasm/turns.rs |
+| `lay_turn` (turns.rs:271) | turns.rs:230 `lay_candidate`, `ensure_terminal_scissors` | wasm/turns.rs |
+| `spot_on_side_ex` (crossovers.rs:1394), `spot_on_piece_ex` (:1242) | turns.rs:291 `lay_turn`; `x_host` (turns.rs:277-288) and `parallel_cand` (crossovers.rs:1421) also place a mate | wasm/crossovers.rs |
+| `shunt_m` (shunt.rs:19) | cycle.rs:1155, :1265; validate.rs:402; service/build.rs:83; shunt.rs:187 | shunt.rs |
 | shunt on laid track (read, unchanged) | compile.rs:1066 `shunts_from`, :1079 `shunt_ok`; stubturn.rs:327 `stub_shunt_in`; cycle.rs:708 `next`; throat.rs:42 `section_directed` | shunt.rs, stubturn.rs |
 
 ## Deletes
@@ -99,7 +109,8 @@ Derived state: none new (`Proposal::shunt_m` lives one proposal).
 `wasm/turns_tests.rs#t6390_a_line_turns_back_past_the_platform`, from `scenes::straight(2, 6000.0, [(1500, "A"),
 (2860, "C"), (3000, "B")])` (C's platform ends 20 m behind B's, under the 22.6 m a turnback needs: survey cause 4), then a
 double branch drawn off the main at 3500 with the route tool (so no bare end lies past B: `far_cand` stops at the
-turnout). Line A, B with automatic crossovers on. It must show: the line runs and `runs_join`; one crossover single
+turnout). `scenes::straight` doesn't call `construct_all()`, so the test calls it before `add_line` (shunts need built track).
+Line A, B with automatic crossovers on. It must show: the line runs and `runs_join`; one crossover single
 between B's platform end and 3500 minus `shunt_m`; the cycle reverses in a shunt past it (`net.shunts` on the return
 non-empty), not at B; no legacy end. On master `add_line` leaves the line broken (no crossover fit at B): that is the
 expected first failure. Stop rule: if it passes on master, the shape is wrong; stop, no test-only hooks.
@@ -112,18 +123,18 @@ turn's far-end distance may move, each named); any line running on master broken
 Production files:
 - trainworld/sim/src/track/shunt.rs#far_turn_run
 - trainworld/sim/src/track/net/propose.rs#far_cand#Proposal
-- trainworld/sim/src/track/net/cycle.rs#route_cycle_in#search_one
-- trainworld/sim/src/track/wasm/turns.rs#lay_candidate#lay_turn
-- trainworld/sim/src/track/wasm/crossovers.rs#spot_on_side_ex
+- trainworld/sim/src/track/net/cycle.rs#route_cycle_search#search_one
+- trainworld/sim/src/track/wasm/turns.rs#lay_candidate#lay_turn#x_host
+- trainworld/sim/src/track/wasm/crossovers.rs#spot_on_side_ex#spot_on_piece_ex#parallel_cand
 - trainworld/sim/src/track/wasm/turns_tests.rs#t6390_a_line_turns_back_past_the_platform
 - trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md, trainworld/DECISIONS.md
 
 Overlap: t6336b holds net/propose.rs (whole file) and cycle.rs `search`: **starts after t6336b lands** (`far_cand`,
-`Proposal`; `route_cycle_in` and `search_one` are not `search`, but sit beside it). t6283c (order_table.rs, platforms.rs
+`Proposal`; `route_cycle_search` and `search_one` are not `search`, but sit beside it). t6283c (order_table.rs, platforms.rs
 `commit_line_in`) and t6314 (corridor.rs, spread.rs): no shared function. turns.rs `lay_input`, `MidRun`,
 `propose_cands`, `runs_join`: read, not edited.
 
-Estimate: about 110 min, one landing (proposer and placer can't land apart: T-6323 showed a placer half alone lays
+Estimate: about 125 min (was 110: the extra placer checks), one landing (proposer and placer can't land apart: T-6323 showed a placer half alone lays
 what no cycle uses). Builder: Gemini Neon (track work), Opus review at code written.
 
 ## Track rules wording (waiting on Anita, adds an ack)
