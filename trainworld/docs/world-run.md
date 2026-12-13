@@ -402,7 +402,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `pack_fit` is false unless `--force`.
   A run, join, market step or reseam freezes first, then syncs; at report end (`write_report`), and at the end of a
   clean rebuild-queue job (`tools/rebuildq.py`, after its freeze; a refused freeze marks the job `not frozen`), `run_commit.commit` commits only dirty pipeline files (`PIPELINE_OUTPUTS`:
-  `pipeline/world_plan.json`, `pipeline/borders.json`, `pipeline/zones_shipped.json`) from working copies and runs
+  `pipeline/world_plan.json`, `pipeline/borders.json`, `pipeline/zones_shipped.json`, `tools/fitboard/fit.json`) from working copies and runs
   `sync` (which does nothing if no new passing freeze exists). A run that stops, faults, parks out, skips its freeze, or
   runs `--no-join` or `--build-only` commits only pipeline files, never game json; the working tree keeps its live game
   json as scratch for the next run. A merge window or skipped freeze records a report note. Landings (`agent-tree.mjs`)
@@ -466,14 +466,34 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 over 10 km and daily commuters between zones per 100 residents. The survey and census cover the same
 packs as the game figures. England uses the English part of the England and Wales census.
 A number misses when the game is more than 40% above or below the reference. Only the low side
-counts for a lower bound. A first measurement sets the baseline. A new miss keeps the previous
+counts for a lower bound. A first measurement before the switch sets the baseline. A new miss keeps the previous
 accepted figures until a clean measure or Anita's yes. A failed refresh needs a successful retry.
 
 From trainworld, run `python pipeline/fit_board.py measure JP` for live packs. Add
 `--root <solve folder> --label "no cut"` for a comparison at the reach in `pipeline/borders.json`.
 A candidate never changes the accepted figures. After Anita approves a live miss, run
 `python pipeline/fit_board.py yes JP` with the country's two-letter code. These commands update
-`tools/fitboard/fit.json`. The board alone does not block a freeze or publish.
+`tools/fitboard/fit.json`. Approval makes a new freeze when no run is live and the packs lock
+is free. Otherwise the next freeze includes it.
+
+The first measurement on no cut must pass every bar, even if the country just joined the
+board or already missed that bar. Without a survey it needs approval. A zero or missing
+reference makes that number unavailable. Other numbers still count. The board shows ratios
+to two decimals and checks the full value.
+
+Under the packs lock, each join, light pass or queue writer records the registered packs
+in each live country's measured area. Before releasing the lock it measures countries where
+a pack appeared or disappeared or a header, binary or market file changed size or modification
+time. This happens before deciding whether to freeze, even with another run live. A Scottish
+pack is outside England's measure. A rewrite of an English market file counts for England.
+
+A job waits in `fit held` for any of those countries still held, even if the hold predates
+the job. Unrelated jobs can finish. Once its countries clear, dependent jobs can start and
+the next queue sweep records completion and applies normal backup pruning.
+
+A freeze refreshes other stale measures and records every hold in `fit_held`. A forced freeze
+during a live run uses the board as it stands. A held freeze allows commits and local previews
+but can never be published.
 
 ### The light pass (T-3244)
 
@@ -541,7 +561,8 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   runner exits with code 2 and the report's `fault` says what happened.
 - **Done means shipped** (T-5736): `run`, `join`, `join --market-only` and `join --reseam` exit 0 only when they did what
   they were asked, so a queue job (`tools/rebuildq.py`) or a script that runs them is never told done when it isn't.
-  Otherwise, after `status`, they print `not done: ...` and exit 1, or 3 when a `--rebuild` row ended unshipped (with
+  A shipped run with a fit hold exits 0 and reports the held countries. A chain stops at the first nonzero exit.
+  Failures take precedence. After `status`, they print `not done: ...` and exit 1, or 3 when a `--rebuild` row ended unshipped (with
   its undo): a row asked for (every `--rows` row, a skipped or claimed one too; else the rows the run selected and,
   with `--countries`, those another live run claims; for `join`, every gated row, claimed or not) ended short of shipped
   (`gated` with `--no-join`, `built` with `--build-only`), or the report has a problem: a step the run was asked to run

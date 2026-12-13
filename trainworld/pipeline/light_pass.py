@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 
 import built_dirs
+import run_report
 
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
@@ -214,12 +215,25 @@ class Run:
         self.step("load", [*self.tw("t2213_packs_load"), self.logs / "packs_load_after.json",
                            "--against", BASELINE, "--jobs", str(self.jobs)], check=False)
 
+    def fit(self, before):
+        log = self.logs / "fit.log"
+        start = log.stat().st_size if log.exists() else 0
+        self.step("fit", self.tw("fit_board", "settle", "--before", str(before)))
+        with log.open("rb") as f:
+            f.seek(start)
+            result = run_report.step_result(f.read().decode("utf-8", errors="replace"))
+        if held := result["fit_held_job"]:
+            print(run_report.fit_line(held), flush=True)
+        before.unlink()
+
     def freeze(self):
         self.step("freeze", self.tw("freeze", "--locked"))  # this run holds the packs lock
 
     def go(self, start):
         os.environ.setdefault("TW_CORE_POOL", "world")
         sys.path.insert(0, str(HERE))
+        import fit_board
+        import freeze
         import shared_lock
         # waits until all jobs are free (a claim is never granted past the cap); exits if none come. A parent that
         # claimed for it (tools/rebuildq.py) says so with TW_CORES, or this would wait for the parent's cores.
@@ -235,9 +249,18 @@ class Run:
         self.exe = self.everyday_exe() if "gate" in todo else None
         try:
             with shared_lock.held("packs", f"light_pass {self.batch}"):
+                freeze.wait_gates(TW)
+                before = self.logs / "fit-before.json"
                 for s in todo:
+                    # A resumed batch still owns the packs written before the interruption.
+                    if not before.exists():
+                        fit_board.write_stamps(TW, before)
+                    if s == "freeze":
+                        self.fit(before)
                     getattr(self, s)()
                     (self.logs / "done.json").write_text(json.dumps({"last": s, "times": self.times}, indent=1))
+                if todo[-1] != "freeze":
+                    self.fit(before)
         finally:
             if own_claim:
                 subprocess.run([PY, MAPS / "cores.py", "release", "light-pass"], cwd=str(MAPS))

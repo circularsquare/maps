@@ -35,7 +35,7 @@ lost zones or missing files; `build` has no override.
 A freeze is publishable (manifest `publishable`, `publishable_at()` the rule, T-5705 A1) only when, judged against the
 world as it was when it was made, it lacks no zone once shipped (its manifest records `carried`, `dropped` by --force and
 `unchecked`; a freeze made before that record gets it from classify as of the last commit before it), lacks no file the
-build copies and holds the intercity drive table (market-drives.bin): `build` and tools/deploy.py refuse any other,
+build copies, has no fit hold and holds the intercity drive table (market-drives.bin): `build` and tools/deploy.py refuse any other,
 naming the zones. `list` shows which are.
 
 `build`: in the tree (default maps/.tw-snap, the snapshot of a commit) the freeze's four game files
@@ -57,6 +57,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import fit_board  # noqa: E402
 import shared_lock  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -302,9 +303,11 @@ def zones_in_words(rows):
 def publishable(man, cities):
     """T-5705 A1: why a freeze may not be published, in plain words ([] when it may), from what its manifest recorded at
     freeze time: it lacks a zone once shipped (`carried`: kept only so commits, freezes and 8800 keep moving; `dropped`
-    by --force; `unchecked`: the baseline could not be read), lacks a file the build copies, or has no intercity drive
+    by --force; `unchecked`: the baseline could not be read), has a fit hold, lacks a build file, or has no intercity drive
     table. `cities` is the freeze's registry, naming a zone that lacks files."""
     why = zones_in_words({**(man.get("carried") or {}), **(man.get("dropped") or {})})
+    for cc, reasons in man.get("fit_held", {}).items():
+        why.append(f"{cc} held by the fit board (http://localhost:8800/twfit/): {', '.join(reasons)}")
     if man.get("unchecked"):
         why.append(shipped_message(None, "its registry", None))
     names, lacks, other = {c["id"]: c for c in cities}, {}, []
@@ -365,6 +368,17 @@ def live_runs(root):
     return [p.stem for p in locks.glob("batch-*.lock") if shared_lock.is_held(p.stem, root)] if locks.is_dir() else []
 
 
+def wait_gates(root):
+    """Under packs, wait for gates that were already registering or parking packs."""
+    locks = Path(root) / "data/work/world_run/locks"
+    said = False
+    while busy := [p.stem for p in locks.glob("gate-*.lock") if shared_lock.is_held(p.stem, root)]:
+        if not said:
+            print(f"    waiting for gates under way: {' '.join(busy)}", flush=True)
+            said = True
+        time.sleep(5)
+
+
 def freeze(root=ROOT, label="", force=False, locked=False):
     root = Path(root)
     if not locked:
@@ -372,9 +386,7 @@ def freeze(root=ROOT, label="", force=False, locked=False):
         if runs and not force:
             sys.exit(f"not frozen: {', '.join(runs)} live (a run's rows may be registered and not yet joined); --force to freeze anyway")
         with shared_lock.held("packs", "freeze.py", root=root):
-            locks = root / "data/work/world_run/locks"
-            while any(shared_lock.is_held(p.stem, root) for p in locks.glob("gate-*.lock")):
-                time.sleep(5)  # a gate under way registers packs it may yet park
+            wait_gates(root)
             with shared_lock.held("registry", "freeze.py", root=root):
                 return _freeze(root, label, force, forced_live=bool(runs))
     with shared_lock.held("registry", "freeze.py", root=root):
@@ -383,6 +395,7 @@ def freeze(root=ROOT, label="", force=False, locked=False):
 
 def _freeze(root, label, force, forced_live=False):
     t0 = time.time()
+    fit_held = fit_board.held_words(fit_board.records(root)) if forced_live else fit_board.measure_stale(root)
     files, missing = build_files(root)
     have = {c["id"] for c in shared_lock.read_json(root / "app/src/game/registry.json")["cities"]}
     base = baseline(root)
@@ -401,7 +414,7 @@ def _freeze(root, label, force, forced_live=False):
     (tmp / "packs").mkdir(parents=True)
     (tmp / "game").mkdir()
     packs = root / "data/packs"
-    man = {"stamp": stamp, "label": label, "made": made, "missing": missing, "forced_live": forced_live,
+    man = {"stamp": stamp, "label": label, "made": made, "missing": missing, "forced_live": forced_live, "fit_held": fit_held,
            **lacking_record(got and ([], lost), root, base), "files": {}}
     man["carried"] = carry(tmp, pending, zone_states((pending, []), root, base), freezes(root), man)
     for rel in files:

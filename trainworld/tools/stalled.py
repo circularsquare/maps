@@ -79,6 +79,10 @@ def job_reason(job, status, why, rows, by_id, runner):
         last = failed[-1]
         return (f"failed {len(failed)} of {len(runs)} tries since {short(runs[0][0])}; last ({short(last[0])}): "
                 f"{rebuildq.log_reason(last[2])}"), True
+    elif status == "fit held":
+        return why, False
+    elif status == "not frozen":
+        return f"not frozen: {why}", True
     elif status == "waits":
         text = f"held: {why}"
     elif status == "blocked" and why.startswith("after "):

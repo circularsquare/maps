@@ -128,7 +128,7 @@ STEP_ALARM_S = 3600  # a step still running after 1 h dumps its stack once and a
 MODULE_OUTLINES = {"england", "france", "germany", "usa"}  # plan_hooks giving a boundary_file (T-555)
 # A step still running after this long is stopped and its row parks (four times as long for a row
 # over BIG_PEOPLE): the longest seen, a 20M pack's build, takes under an hour on 3 cores.
-STEP_LIMIT_S = {"build_city": 5400, "routes": 3600, "pack_gate": 5400, "intercity": 7200, None: 1800}
+STEP_LIMIT_S = {"build_city": 5400, "routes": 3600, "pack_gate": 5400, "intercity": 7200, "fit_board": 7200, None: 1800}
 MARKET_BASE_S, MARKET_S_PER_ZONE = 1800, 2  # the join's market step: 1800 s plus 2 s per registered zone (T-2627)
 DRIVES_S = 3600  # the join's routed drives (T-2054): minutes for a country; routing every place, after a recipe change, is longer
 BIG_PEOPLE = 15e6
@@ -188,20 +188,17 @@ class Slots:
 
 def shared():
     """pipeline/shared_lock, imported at first use (HERE is on the path from the top of this file)."""
-    import shared_lock
-    return shared_lock
+    return importlib.import_module("shared_lock")
 
 
 def run_commit():
     """pipeline/run_commit, imported at first use."""
-    import run_commit as mod
-    return mod
+    return importlib.import_module("run_commit")
 
 
 def simbin_mod():
     """pipeline/simbin, imported at first use."""
-    import simbin
-    return simbin
+    return importlib.import_module("simbin")
 
 
 def step_compile_error(log, tail=None):
@@ -391,7 +388,6 @@ class Run(Rebuild):
         with self.held("registry", f"unregister {' '.join(ids)}"[:200]):
             reg = self.registry()
             before = len(reg["cities"])
-            gone = [c["center"] for c in reg["cities"] if c["id"] in ids and c.get("center")]
             reg["cities"] = [c for c in reg["cities"] if c["id"] not in ids]
             gone = len(reg["cities"]) != before
             if gone:
@@ -439,7 +435,7 @@ class Run(Rebuild):
         left = [f"{i} {now.get(i)}" for i in asked if now.get(i) not in steps[steps.index(want):]]
         why = [f"not {want}: {', '.join(left)}"] * bool(left) + [f"{n} problems (above)"] * bool(n)
         if undo:
-            print(f"--rebuild: to undo the whole batch (nothing else may have written since): {undo}" if left else
+            print(f"--rebuild: to undo the whole batch (nothing else may have written since): {undo}" if left or self.report.get("fit_held") else
                   f"--rebuild: every row shipped; the backup goes once checked clean ({undo.split(' --go')[0]} lists it)", flush=True)
         if why:
             print(f"not done: {'; '.join(why)}", flush=True)
@@ -480,7 +476,8 @@ class Run(Rebuild):
         rows = {r["id"]: r for r in self.rows()}
         moved = gate_record.changed(rows, self.packs, ids)
         if moved:  # out of the registry too: no join, seams or freeze may take a pack no verdict judged
-            self.unregister(moved)
+            with self.held("packs", "unregister stale packs"):
+                self.unregister(moved)
         for i in moved:
             self.set_row(i, "built", gated=None, gate_sha=None)
             print(f"  {i}: its pack changed since its gate ({rows[i]['run'].get('gated')}); back to built, to be gated again", flush=True)
@@ -582,13 +579,7 @@ class Run(Rebuild):
                     said = True
         secs = round(time.time() - t0, 1)
         text = log.read_text(encoding="utf-8", errors="replace")
-        res = None
-        for ln in text.splitlines():
-            if ln.startswith("RESULT "):
-                try:  # two steps sharing one log (preview.log) can interleave a line; the last whole one counts
-                    res = json.loads(ln[7:])
-                except ValueError:
-                    pass
+        res = run_report.step_result(text)
         if code is None:
             res = why or f"stopped after {limit / 60:.0f} minutes (STEP_LIMIT_S); last lines: " + " | ".join(text.rstrip().splitlines()[-3:])
         elif res is None:
@@ -832,8 +823,7 @@ class Run(Rebuild):
             elif not self.o.get("no_join") and not self.stop_asked() and (
                     gated or any(self.report["rows"].get(i, {}).get("result") == "parked" for i in self.report["rows"])):
                 t = time.time()
-                with self.held("packs", "joint solve"):
-                    self.wait_gates()
+                with self.packs_window("joint solve"):
                     gated = self.register_gated(gated, self.logs / "join")
                     if gated or any(v.get("result") == "parked" for v in self.report["rows"].values()):
                         self.join(gated, self.logs / "join")
@@ -885,8 +875,7 @@ class Run(Rebuild):
             try:
                 self.freeze_sim()
                 self.everyday = self.build_everyday()  # the re-gate's rates test (T-3682); built before the packs lock is held
-                with self.held("packs", "joint solve"):
-                    self.wait_gates()
+                with self.packs_window("joint solve"):
                     ids = self.register_gated(ids, self.logs / "join")
                     if ids:
                         self.join(ids, self.logs / "join")
@@ -1078,7 +1067,8 @@ class Run(Rebuild):
         stale = [i for i in ids if i in {c["id"] for c in self.registry()["cities"]}]
         if stale:
             print(f"  unregistering {stale}: not shipped", flush=True)
-            self.unregister(stale)
+            with self.held("packs", "unregister stale packs"):
+                self.unregister(stale)
         # downloads and reads, once a region, while the region before builds (T-1980)
         already = [r["id"] for r in reg if not self.needs_build(r)]
         todo = [r for r in reg if r["id"] not in already]
@@ -1389,18 +1379,14 @@ class Run(Rebuild):
             with self.held("packs", "a gate waiting for a joint solve to end"):
                 pass
 
-    def wait_gates(self):
-        """A joint solve, holding packs (so no gate starts), waits for gates under way (T-786)."""
-        sl, said = shared(), False
-        while True:
-            busy = [p.stem for p in (self.work / "world_run/locks").glob("gate-*.lock")
-                    if p.stem != f"gate-{self.batch}" and sl.is_held(p.stem, self.root)]
-            if not busy:
-                return
-            if not said:
-                print(f"    the joint solve waits for gates under way: {' '.join(busy)}", flush=True)
-                said = True
-            time.sleep(5)
+    @contextlib.contextmanager
+    def packs_window(self, what):
+        import fit_board
+        import freeze
+        with self.held("packs", what):
+            freeze.wait_gates(self.root)
+            fit_board.write_stamps(self.root, self.logs / "fit-before.json")
+            yield
 
     def gate_held(self, ids, L):
         gd = L.parent / "gate"
@@ -1741,8 +1727,7 @@ class Run(Rebuild):
             t0 = time.time()
             try:
                 self.freeze_sim()
-                with self.held("packs", "market step"):
-                    self.wait_gates()
+                with self.packs_window("market step"):
                     order = [c["id"] for c in self.registry()["cities"]]
                     gone = [i for i in want if i not in order]
                     if gone:
@@ -1792,8 +1777,7 @@ class Run(Rebuild):
             try:
                 self.freeze_sim()
                 self.everyday = self.build_everyday()  # the re-gate's rates test (T-3682); built before the packs lock is held
-                with self.held("packs", "seamless solves"):
-                    self.wait_gates()
+                with self.packs_window("seamless solves"):
                     moved = self.seams(L)
                     if moved is None:
                         raise RunFault("seams.py failed, so there is no list to solve against; see the log")
@@ -1848,12 +1832,19 @@ class Run(Rebuild):
     def freeze(self):
         """T-928, T-5896: freeze the state this join left (pipeline/freeze.py), unless its market step failed or another
         run is live, then sync master's game json from the freeze's copies."""
-        others = [p.stem for p in (self.work / "world_run/locks").glob("batch-*.lock")
-                  if p.stem != f"batch-{self.batch}" and shared().is_held(p.stem, self.root)]
-        why = ("the market step failed" if any(p.startswith("market step failed") for p in self.report.get("problems", [])) else
-               f"{' '.join(others)} live" if others else None)
-        if why:
-            print(f"  not frozen for publishing: {why}", flush=True)
+        import freeze
+        if any(p.startswith("market step failed") for p in self.report.get("problems", [])):
+            print("  not frozen for publishing: the market step failed", flush=True)
+            return
+        args = ["settle", "--before", str(self.logs / "fit-before.json")]
+        ok, _, res = self.step("fit_board", args, self.logs / "fit.log", threads=1)
+        if not ok or not isinstance(res, dict) or "fit_held_job" not in res:
+            return self.problem(f"fit settle failed: {str(res)[-300:]}")
+        if held := res["fit_held_job"]:
+            self.report["fit_held"] = sorted(set(self.report.get("fit_held", [])) | set(held))
+            print(run_report.fit_line(held), flush=True)
+        if others := [b for b in freeze.live_runs(self.root) if b != f"batch-{self.batch}"]:
+            print(f"  not frozen for publishing: {' '.join(others)} live", flush=True)
             return
         ok, _, res = self.step("freeze", ["--label", self.batch, "--locked"], self.logs / "freeze.log", threads=1)
         if not ok:

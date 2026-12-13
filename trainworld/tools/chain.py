@@ -8,8 +8,18 @@ t3661-centres). Run from the maps root; exits with the failing step's code, or 0
 import datetime
 import subprocess
 import sys
+from pathlib import Path
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+
+
+def command(cmd):
+    """The queue's executable script and its arguments, ignoring Python interpreter options."""
+    if cmd and Path(cmd[0]).name.lower() in ("{py}", "python", "python3", "python.exe", "python3.exe"):
+        cmd = cmd[1:]
+        while cmd and cmd[0] in ("-I", "-u", "-B"):
+            cmd = cmd[1:]
+    return (Path(cmd[0]).name.lower(), cmd[1:]) if cmd else ("", [])
 
 
 def steps(argv):

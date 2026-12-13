@@ -65,7 +65,7 @@ class Source:
     lock: str = ""         # optional shared_lock name (e.g. "packs")
 
 
-_PIPELINE_FILES = tuple(p.removeprefix("pipeline/") for p in run_commit.PIPELINE_OUTPUTS)
+_PIPELINE_FILES = tuple(p.removeprefix("pipeline/") for p in run_commit.PIPELINE_OUTPUTS if p.startswith("pipeline/"))
 
 # One list of every backed-up folder (every top-level data/ folder except packs and frozen, plus freeze and pipeline json).
 SOURCES = (

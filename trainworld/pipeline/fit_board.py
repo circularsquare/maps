@@ -3,6 +3,7 @@
 python pipeline/fit_board.py measure JP
 python pipeline/fit_board.py measure IT --root STAGE --label "No cut"
 python pipeline/fit_board.py yes IT
+python pipeline/fit_board.py settle --before FILE
 """
 import argparse
 import csv
@@ -12,11 +13,9 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-import numpy as np
-
 import borders
 import census_targets as census
-from shared_lock import write_atomic
+from shared_lock import held as lock, is_held, write_atomic
 import simbin
 import survey_targets as survey
 
@@ -31,11 +30,15 @@ def records(root=ROOT):
 
 
 def save(root, rows):
+    for row in rows:
+        row["held"] = bool(reasons(row))
     write_atomic(root / BOARD, json.dumps(dict(bar=BAR, records=rows), ensure_ascii=False,
                                           indent=2, allow_nan=False) + "\n")
 
 
 def off(number):
+    if not number or not number["real"]:
+        return False
     ratio = number["model"] / number["real"]
     return ratio < 1 - BAR or (not number["lower_bound"] and ratio > 1 + BAR)
 
@@ -45,20 +48,31 @@ def reasons(row):
         return []
     if row.get("error"):
         return [row["error"]]
-    return [key for key, value in row["live"].items()
-            if off(value) and not off(row["accepted"][key])]
+    switched = row.get("chosen") and not row.get("accepted_chosen", row["chosen"])
+    baseline = {} if switched else row["accepted"]
+    misses = [key for key, value in row["live"].items() if off(value) and not off(baseline.get(key))]
+    if switched and row["live"].get("trips", {}).get("real") is None:
+        misses.append("no survey")
+    return misses
 
 
 def held(root=ROOT):
     return {r["country"]: why for r in records(root) if (why := reasons(r))}
 
 
+def accept(row):
+    row["accepted"] = row["live"]
+    row["accepted_chosen"] = row.get("chosen", False)
+
+
 def update(rows, row):
     old = next((r for r in rows if (r["country"], r["state"]) == (row["country"], row["state"])), None)
     if row["state"] == "live":
-        row["accepted"] = old["accepted"] if old else row["live"]
+        baseline = old or {}
+        row["accepted"] = baseline.get("accepted", {} if row.get("chosen") else row["live"])
+        row["accepted_chosen"] = baseline.get("accepted_chosen", baseline.get("chosen", False))
         if not reasons(row):
-            row["accepted"] = row["live"]
+            accept(row)
     if old:
         rows[rows.index(old)] = row
     else:
@@ -71,21 +85,31 @@ def yes(cc, root=ROOT):
         if row["country"] == cc and row["state"] == "live":
             if row.get("error"):
                 raise ValueError(row["error"])
-            row["accepted"] = row["live"]
+            accept(row)
             save(root, rows)
             return
     raise ValueError(f"no live measure for {cc}")
 
 
-def geography(cc):
-    target = census.load(cc)
+def geography(cc, root=ROOT, *, window=False):
     data = survey.load()
-    first, = [r for r in data["targets"] if r["country"] == cc and not r.get("region")
+    starts = [r for r in data["targets"] if r["country"] == cc and not r.get("region")
               and r["scope"] != "international" and r["band"][0] == 0]
-    scope = first["scope"]
-    card = data["sources"][first["source"]]
+    scope, card = None, {}
+    if starts:
+        first, = starts
+        scope, card = first["scope"], data["sources"][first["source"]]
+    # A changed registry must still be stampable so the measurement can report a stale census.
+    ids = census.registered(cc, root)
+    target = None
+    if starts or (census.HERE / f"{cc.lower()}.json").exists():
+        target = census.target_data(cc) if window else census.load(cc, root)
     bank = next(r for r in census.read(census.RAW / "t562/worldbank_NY.GDP.PCAP.PP.KD.json")[1]
                 if r["country"]["id"] == cc)
+    if target is None:
+        if not ids and not window:
+            raise ValueError(f"{cc}: no registered packs")
+        return ids, target, scope, card, bank
     area = card.get("area", target["area"])
     # Hand-built metros can have census flows but no plan units. Overseas territories
     # share a registry country with the mainland but have their own ISO3 codes.
@@ -99,20 +123,24 @@ def geography(cc):
             return pid in mapped and "area" not in card
         return all(u.startswith(tuple(area)) for u in units)
 
-    ids = sorted(filter(inside, target["packs"]))
-    if not ids:
+    ids = sorted(filter(inside, ids))
+    if not ids and not window:
         raise ValueError(f"{cc}: no packs in survey area")
     return ids, target, scope, card, bank
 
 
-def stamps(folder, ids):
+def stamps(folder, ids, *, window=False):
     def stamp(pid):
-        files = [(folder / (pid + ext)).stat() for ext in (".json", ".bin", ".market.json")]
+        paths = [folder / (pid + ext) for ext in (".json", ".bin", ".market.json")]
+        if window:
+            return [[(s := p.stat()).st_size, s.st_mtime_ns] if p.exists() else None for p in paths]
+        files = [p.stat() for p in paths]
         return [sum(s.st_size for s in files), max(s.st_mtime_ns for s in files)]
     return {pid: stamp(pid) for pid in ids}
 
 
 def traits(cc, bank, headers, folder):
+    import numpy as np
     dense = total = 0
     for pid, h in headers.items():
         arrays = {a["name"]: a for a in h["arrays"]}
@@ -149,7 +177,7 @@ def commuters(folder, ids, report):
 
 
 def trip_bands(root, folder, ids, binary):
-    exe = binary or simbin.exe(root, "trip_bands")
+    exe = binary or simbin.exe(root, "trip_bands", jobs=os.environ.get("TW_CORES", "1"))
     result = subprocess.run([exe, "--packs-dir", folder, "--day", "average", "--json", *ids],
                             env=dict(os.environ, TW_GAME_JSON=str(root / "app/src/game")),
                             capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -162,27 +190,44 @@ def numbers(cc, doc, scope, card, target, population, model, ids):
     if sorted(p["id"] for p in doc["packs"]) != ids:
         raise ValueError(f"{cc}: trip bands cover a different area")
     edges = survey.edges_of(doc["bands"])
-    tiles = survey.tiling(survey.rows(cc, scope, edges=edges, day=doc["day"]))
-    split = [r["band"][0] for r in tiles].index(10)
-    game = survey.counts(doc, cc)[scope]["per_resident"]["total"]
-    real = [r["value"] for r in tiles]
-    source = dict(source=card["name"], year=card["year"], lower_bound=False)
-    return dict(trips=dict(real=sum(real), model=sum(game), **source),
-                far=dict(real=sum(real[split:]) / sum(real), model=sum(game[edges.index(10):]) / sum(game), **source),
-                between=dict(real=100 * census.between(cc, ids) / population, model=100 * model / population,
-                             source=target["source"], year=target["year"], lower_bound=target.get("lower_bound", False)))
+    game = survey.counts(doc, cc)[scope or "both"]["per_resident"]["total"]
+    trips = far = None
+    if scope:
+        tiles = survey.tiling(survey.rows(cc, scope, edges=edges, day=doc["day"]))
+        split = [r["band"][0] for r in tiles].index(10)
+        real = [r["value"] for r in tiles]
+        trips = sum(real)
+        far = sum(real[split:]) / trips if trips else None
+    source = dict(source=card.get("name"), year=card.get("year"), lower_bound=False)
+    census_data = target or {}
+    return dict(trips=dict(real=trips, model=sum(game), **source),
+                far=dict(real=far, model=sum(game[edges.index(10):]) / sum(game), **source),
+                between=dict(real=100 * census.between(cc, ids, target=target) / population if target else None,
+                             model=100 * model / population, source=census_data.get("source"),
+                             year=census_data.get("year"), lower_bound=census_data.get("lower_bound", False)))
+
+
+def pack_headers(folder, ids):
+    return {pid: census.read(folder / f"{pid}.json") for pid in ids}
+
+
+def uses_reach(headers, reach):
+    curves = [h["gravity"] for h in headers.values()]
+    # Never-joined islands have no cut to remove and keep their old curves.
+    joined = [g for g in curves if g.get("joint")]
+    return reach is not None and all(g.get("decay_km") == reach and g.get("decay_pow") == 1
+                                     and not g.get("decay_flat_km") for g in joined or curves)
 
 
 def measure(cc, root=ROOT, *, candidate=None, label="", binary=None, bands=None):
-    ids, target, scope, card, bank = geography(cc)
+    ids, target, scope, card, bank = geography(cc, root)
     # Archived solves can retain only their report and trip bands. Their population
     # and gravity grid are unchanged from the live inputs.
     folder = (root if bands else candidate or root) / "data/packs"
     packs = stamps(folder, ids)
-    headers = {pid: census.read(folder / f"{pid}.json") for pid in ids}
+    headers = pack_headers(folder, ids)
     reach = borders.commute_reach(cc)
-    curves = [h["gravity"] for h in headers.values()]
-    chosen = reach is not None and all(g.get("decay_km") == reach and g.get("decay_pow") == 1 for g in curves)
+    chosen = uses_reach(headers, reach)
     if candidate and not bands and not chosen:
         raise ValueError(f"{cc}: candidate does not use the chosen reach of {reach} km")
     report = candidate / "report.json" if candidate else None
@@ -199,27 +244,83 @@ def measure(cc, root=ROOT, *, candidate=None, label="", binary=None, bands=None)
                 live=live, traits=axes)
 
 
-def measure_stale(root=ROOT):
-    rows = records(root)
-    for row in rows:
+def country_stamps(root):
+    result = {}
+    for row in records(root):
         if row["state"] != "live":
             continue
         cc = row["country"]
         try:
-            if (not row.get("error") and row.get("reach") == borders.commute_reach(cc)
-                    and row["packs"] == stamps(root / "data/packs", geography(cc)[0])):
-                continue
-            update(rows, measure(cc, root))
+            ids = geography(cc, root, window=True)[0]
+            result[cc] = stamps(root / "data/packs", ids, window=True)
+        except (Exception, SystemExit):
+            # A persistent input error belongs to the freeze, not every job between freezes.
+            result[cc] = None
+    return result
+
+
+def write_stamps(root, path):
+    write_atomic(path, json.dumps(country_stamps(root)))
+
+
+def settle(root, before):
+    start = census.read(before)
+    own = {cc for cc, packs in country_stamps(root).items() if start.get(cc) != packs}
+    holds = measure_stale(root, only=own)
+    return {"fit_measured": sorted(own), "fit_held_job": sorted(own & holds.keys())}
+
+
+def held_words(rows):
+    return {r["country"]: [describe(r, key) for key in why] for r in rows if (why := reasons(r))}
+
+
+def measure_stale(root=ROOT, only=None):
+    rows = records(root)
+    folder = root / "data/packs"
+    measured, errors = [], {}
+    for row in rows:
+        cc = row["country"]
+        if row["state"] != "live" or (only is not None and cc not in only):
+            continue
+        try:
+            # The window compares individual files, finer than the board's compact pack stamps.
+            if only is None and not row.get("error"):
+                ids = geography(cc, root)[0]
+                if row["packs"] == stamps(folder, ids):
+                    reach = borders.commute_reach(cc)
+                    if row.get("reach") != reach:
+                        chosen = uses_reach(pack_headers(folder, ids), reach)
+                        measured.append(dict(row, reach=reach, chosen=chosen))
+                    continue
+            measured.append(measure(cc, root))
         except (Exception, SystemExit) as exc:
-            row["error"] = f"{cc}: {exc}"
-        save(root, rows)
-    return held(root)
+            errors[cc] = f"{cc}: {exc}"
+    if measured or errors:
+        # Keep approvals made while trip_bands was running.
+        with lock("registry", "fit board refresh", root=root):
+            rows = records(root)
+            for row in measured:
+                update(rows, row)
+            for row in rows:
+                if row["state"] == "live" and row["country"] in errors:
+                    row["error"] = errors[row["country"]]
+            save(root, rows)
+    return held_words(rows)
+
+
+def describe(row, key):
+    if key not in row["live"]:
+        return key
+    value = row["live"][key]
+    names = {"trips": "trips per person", "far": "share over 10 km", "between": "commuters to another zone"}
+    return f"{names.get(key, key)} {value['model'] / value['real']:.2f}x"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="command")
     commands.add_parser("yes").add_argument("cc", type=str.upper)
+    commands.add_parser("settle").add_argument("--before", type=Path, required=True)
     m = commands.add_parser("measure")
     m.add_argument("cc", nargs="+", type=str.upper)
     m.add_argument("--root", type=Path, help="candidate solve root")
@@ -227,17 +328,28 @@ def main():
     m.add_argument("--binary", type=Path, help="already built trip_bands")
     m.add_argument("--bands", type=Path, help="archived candidate trip_bands JSON")
     args = parser.parse_args()
+    if args.command == "settle":
+        print("RESULT " + json.dumps(settle(ROOT, args.before)), flush=True)
+        return
     if args.command == "yes":
-        yes(args.cc)
+        import freeze
+        with lock("registry", "fit board approval", root=ROOT):
+            yes(args.cc, ROOT)
+        if freeze.live_runs(ROOT) or is_held("packs", ROOT):
+            print("Approved. The next freeze will include this approval.")
+        else:
+            freeze.freeze(ROOT, f"fit board yes {args.cc}")
         return
     if args.bands and (not args.root or not (args.root / "report.json").exists()):
         parser.error("--bands requires a candidate --root with report.json")
-    rows = records()
     for cc in args.cc:
-        row = measure(cc, candidate=args.root, label=args.label, binary=args.binary, bands=args.bands)
-        update(rows, row)
-        save(ROOT, rows)
-        print(cc, row["state"], {k: round(v["model"] / v["real"], 3) for k, v in row["live"].items()}, flush=True)
+        with lock("registry", "fit board measure", root=ROOT):
+            rows = records()
+            row = measure(cc, candidate=args.root, label=args.label, binary=args.binary, bands=args.bands)
+            update(rows, row)
+            save(ROOT, rows)
+        print(cc, row["state"], {k: round(v["model"] / v["real"], 3) if v["real"] else None
+                                 for k, v in row["live"].items()}, flush=True)
 
 
 if __name__ == "__main__":

@@ -71,9 +71,61 @@ class RunEnd(unittest.TestCase):
     def test_a_row_asked_for_that_is_not_a_plan_row_is_not_done(self):
         self.assertEqual(self.end(["zzz"])[0], 1)
 
+    def test_light_pass_forwards_only_its_fit_step(self):
+        import light_pass
+        run = light_pass.Run.__new__(light_pass.Run)
+        run.logs = self.run.root
+        before = run.logs / "fit-before.json"
+        before.write_text("{}")
+        log = run.logs / "fit.log"
+        log.write_text(world_run.run_report.fit_line(["CH"]) + "\n", encoding="utf-8")
+
+        def step(name, cmd):
+            self.assertEqual(name, "fit")
+            self.assertIn("settle", cmd)
+            with log.open("a", encoding="utf-8") as f:
+                print('RESULT {"fit_measured": ["IT"], "fit_held_job": ["IT"]}', file=f)
+
+        with mock.patch.object(run, "step", side_effect=step), contextlib.redirect_stdout(io.StringIO()) as out:
+            run.fit(before)
+        self.assertFalse(before.exists())
+        self.assertEqual(out.getvalue().strip(), world_run.run_report.fit_line(["IT"]))
+
+    def test_tunisia_ships_while_switzerland_and_luxembourg_wait(self):
+        with mock.patch.object(self.run, "commit_outputs"), \
+                mock.patch.object(self.run, "step", return_value=(True, 1, {"fit_held_job": []})), \
+                mock.patch.object(self.run, "rows", return_value=[row("tun", "shipped", 1)]):
+            self.run.freeze()
+            self.assertEqual(self.end(["tun"], undo="restore.py T1 b --go")[0], 0)
+            self.assertNotIn("fit_held", self.run.report)
+
+    def test_settle_reports_a_hold_even_if_another_run_delays_freeze(self):
+        import freeze
+        with mock.patch.object(freeze, "live_runs", return_value=["batch-other"]), \
+                mock.patch.object(self.run, "step", return_value=(True, 1, {"fit_held_job": ["IT"]})) as step, \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.run.freeze()
+        step.assert_called_once()
+        self.assertEqual(step.call_args.args[0], "fit_board")
+        self.assertEqual(self.run.report["fit_held"], ["IT"])
+        self.assertEqual(self.end(["tas"]), (0, ""))
+        self.assertEqual(out.getvalue().count(world_run.run_report.fit_line(["IT"])), 1)
+        self.assertIn("fit held: IT", world_run.run_report.end_body(self.run.report, self.run.logs))
+        self.assertIn("undo", self.end(["tas"], undo="undo")[1])
+
+    def test_failed_market_skips_both_and_failed_settle_skips_freeze(self):
+        with mock.patch.object(self.run, "step", return_value=(False, 1, "broken")) as step:
+            self.run.freeze()
+            step.assert_called_once()
+            self.assertEqual(self.end(["tas"])[0], 1)
+            self.run.problem("market step failed")
+            self.run.freeze()
+            step.assert_called_once()
+
     def test_a_freeze_carrying_zones_is_a_note(self):
         mock.patch.object(self.run, "commit_outputs").start()
-        mock.patch.object(self.run, "step", return_value=(True, 1, {"carried": "carried 2 (oldest 0 days)"})).start()
+        mock.patch.object(self.run, "step", side_effect=[(True, 1, {"fit_held_job": []}),
+                                                              (True, 1, {"carried": "carried 2 (oldest 0 days)"})]).start()
         self.addCleanup(mock.patch.stopall)
         with contextlib.redirect_stdout(io.StringIO()):
             self.run.freeze()

@@ -56,6 +56,25 @@ class PruneBackup(unittest.TestCase):
         self.assertIn("not ended", what)
         self.assertTrue(old.exists())
 
+    def test_approval_prunes_shared_backup_only_after_last_hold_clears(self):
+        from unittest import mock
+        old = make_backup("T-1", 1)
+        make_backup("T-2", 2)
+        make_backup("T-3", 3)
+        jobs = [dict(self.job(jid, "T-1"), writes=["packs"]) for jid in ("a", "b")]
+        records = {"a": {"status": "fit held", "fit_held": ["CH"]},
+                   "b": {"status": "fit held", "fit_held": ["LU"]}}
+        rebuildq.change_state(lambda st: st.update(jobs=records))
+        with mock.patch.object(rebuildq, "load_queue", return_value=jobs), \
+                mock.patch.object(rebuildq.fit_board, "held", return_value={"LU": ["no survey"]}) as held:
+            rebuildq.sweep_dead()
+            self.assertTrue(old.exists())
+            self.assertEqual(rebuildq.load_state()["jobs"]["a"]["status"], "done")
+            held.return_value = {}
+            rebuildq.sweep_dead()
+            self.assertFalse(old.exists())
+            self.assertEqual(rebuildq.load_state()["jobs"]["b"]["status"], "done")
+
     def test_no_backup_no_action(self):
         j = self.job("c", "T-9")
         self.assertIsNone(rebuildq.prune_backup(j, [j], {"jobs": {}}))
@@ -430,7 +449,7 @@ class DirectMessages(unittest.TestCase):
     def write_state(self, st):
         rebuildq.STATE.write_text(json.dumps(st), encoding="utf-8")
 
-    def _run_exec(self, job, printed, rc, freeze_err=None, queue=None):
+    def _run_exec(self, job, printed, rc, freeze_err=None, queue=None, fit_held=None, settle_rc=0):
         import subprocess
         from unittest import mock
         real = subprocess.run
@@ -440,14 +459,102 @@ class DirectMessages(unittest.TestCase):
                 return real(args, **kw)
             if str(rebuildq.CORES) in map(str, args):
                 return subprocess.CompletedProcess(args, 0, stdout="1\n", stderr="")
+            if "settle" in args:
+                kw["stdout"].write(rebuildq.run_report.fit_line(fit_held or []) + "\n")
+                return subprocess.CompletedProcess(args, settle_rc)
             kw["stdout"].write(printed + "\n")
             return subprocess.CompletedProcess(args, rc)
 
         with mock.patch.object(rebuildq.subprocess, "run", fake_run), \
                 mock.patch.object(rebuildq, "load_queue", return_value=queue or [job, *self.jobs[1:]]), \
-                mock.patch.object(rebuildq, "finish_data", return_value=freeze_err), \
+                mock.patch.object(rebuildq.run_commit, "commit", return_value=("ok", None)), \
+                mock.patch.object(rebuildq.freeze, "freeze", side_effect=SystemExit(freeze_err) if freeze_err else None), \
                 mock.patch.dict(os.environ, {"TW_SIM_DIR": str(self.root / "sim")}):
             return rebuildq.exec_job(job["id"])
+
+    def test_fit_held_releases_after_and_survives_log_recovery(self):
+        from unittest import mock
+        job, later = self.jobs
+        job.update(cmd=["{py}", "-I", "trainworld/tools/chain.py"], writes=["packs"], locks="own", backup=False)
+        later["after"] = [job["id"]]
+        results = "\n".join(rebuildq.run_report.fit_line([cc]) for cc in ("IT", "CH"))
+        with mock.patch.object(rebuildq.fit_board, "held", return_value={"CH": ["no survey"], "DE": ["far"]}) as held:
+            self._run_exec(job, results, 0)
+            self.assertFalse(rebuildq.STOP.exists())
+            st = rebuildq.load_state()
+            self.assertEqual(st["jobs"]["j1"]["fit_held"], ["CH", "IT"])
+            self.assertEqual(rebuildq.ended_from_logs()["j1"]["status"], "fit held")
+            held.return_value = {"CH": ["no survey"]}
+            self.assertEqual(rebuildq.job_status(job, st)[0], "fit held")
+            self.assertEqual(rebuildq.job_status(later, st)[0], "blocked")
+            held.return_value = {"DE": ["trips"]}
+            self.assertEqual(rebuildq.job_status(job, st), ("done", ""))
+            self.assertEqual(rebuildq.job_status(later, st)[0], "ready")
+
+    def test_tunisia_is_done_without_inheriting_holds_or_blocking_after(self):
+        from unittest import mock
+        job, later = self.jobs
+        job.update(cmd=["{py}", "-I", "trainworld/pipeline/world_run.py", "run", "--countries", "TN"],
+                   writes=["packs"], locks="own", backup=False)
+        later["after"] = [job["id"]]
+        with mock.patch.object(rebuildq.fit_board, "held", return_value={"CH": [], "LU": []}) as held:
+            self._run_exec(job, "shipped: tun", 0)
+            st = rebuildq.load_state()
+            self.assertEqual(rebuildq.job_status(job, st)[0], "done")
+            self.assertEqual(rebuildq.job_status(later, st)[0], "ready")
+            held.assert_not_called()
+
+    def test_settle_failure_fails_the_job(self):
+        job = dict(self.jobs[0], writes=["packs"], backup=False)
+        self._run_exec(job, "ok", 0, settle_rc=1)
+        self.assertEqual(rebuildq.load_state()["jobs"]["j1"]["status"], "failed")
+
+    def test_sweep_after_yes_releases_job_and_prunes_old_backup(self):
+        from unittest import mock
+        board = rebuildq.fit_board
+        old = make_backup("T-1", 1)
+        make_backup("T-2", 2)
+        make_backup("T-3", 3)
+        self.jobs[0]["writes"] = ["packs"]
+        rebuildq.QUEUE.write_text(json.dumps({"jobs": self.jobs}), encoding="utf-8")
+        self.write_state({"jobs": {"j1": {"status": "fit held", "fit_held": ["CH"]}}})
+        rows = []
+        board.update(rows, dict(country="CH", state="live", chosen=True, live={"trips": dict(real=None, model=2)}))
+        board.save(self.root, rows)
+        with mock.patch.object(board, "ROOT", self.root), mock.patch.object(sys, "argv", ["fit_board.py", "yes", "CH"]), \
+                mock.patch.object(sys, "path", sys.path.copy()), mock.patch.object(rebuildq.freeze, "live_runs", return_value=["batch"]):
+            board.main()
+        self.assertTrue(old.exists())
+        self.assertEqual(rebuildq.load_state()["jobs"]["j1"]["status"], "fit held")
+        rebuildq.sweep_dead()
+        self.assertEqual(rebuildq.load_state()["jobs"]["j1"]["status"], "done")
+        self.assertFalse(old.exists())
+
+    def test_queue_settle_holds_keep_backup(self):
+        from unittest import mock
+        job = dict(self.jobs[0], writes=["packs"])
+        with mock.patch.object(rebuildq, "backup", return_value=("dir", "contents")), \
+                mock.patch.object(rebuildq, "prune_backup") as prune:
+            self._run_exec(job, "ok", 0, fit_held=["IT"])
+            self.assertEqual(rebuildq.load_state()["jobs"]["j1"]["status"], "fit held")
+            self._run_exec(job, "ok", 0, freeze_err="refused")
+            prune.assert_not_called()
+
+    def test_finish_data_settles_before_freeze_only_for_queue_owned_jobs(self):
+        import io
+        from unittest import mock
+        job = self.jobs[0]
+        calls = []
+        before = self.root / "before.json"
+        env = {"TW_SIM_DIR": "frozen"}
+        with mock.patch.object(rebuildq.run_commit, "commit", return_value=("ok", None)), \
+                mock.patch.object(rebuildq.freeze, "freeze", side_effect=lambda *a, **k: calls.append("freeze")), \
+                mock.patch.object(rebuildq, "run_logged", side_effect=lambda *a: calls.append("settle")) as run:
+            self.assertIsNone(rebuildq.finish_data(job, io.StringIO(), env, before))
+            self.assertIsNone(rebuildq.finish_data(job, io.StringIO(), env, None))
+            self.assertEqual(calls, ["settle", "freeze"])
+            self.assertEqual(run.call_args.args[0][-3:], ["settle", "--before", str(before)])
+            self.assertIs(run.call_args.args[2], env)
 
     def test_exec_end_sends_once(self):
         # failed

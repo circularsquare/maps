@@ -229,6 +229,25 @@ class Publishable(Scratch):
         self.assertEqual(freeze.publishable_at(path), [])
         self.assertTrue(json.loads((path / "manifest.json").read_text(encoding="utf-8"))["publishable"])
 
+    def test_held_freeze_keeps_its_own_verdict(self):
+        held = {"IT": ["between"]}
+        with mock.patch.object(freeze.fit_board, "measure_stale", return_value=held):
+            path = self.frozen()
+        self.assertEqual(freeze.read_manifest(path)["fit_held"], held)
+        self.assertFalse(freeze.read_manifest(path)["publishable"])
+        self.assertIn("IT held by the fit board", self.refused_build(path))
+        self.assertEqual(freeze.publishable_at(self.frozen()), [])
+
+    def test_forced_live_freeze_keeps_board_unchanged(self):
+        rows = [dict(state="live", country="IT", error="broken pack", live={})]
+        freeze.fit_board.save(self.r.p, rows)
+        with mock.patch.object(freeze, "live_runs", return_value=["batch-other"]), \
+                mock.patch.object(freeze.fit_board, "measure_stale") as measure:
+            path = freeze.freeze(self.r.p, force=True)
+        measure.assert_not_called()
+        self.assertEqual(freeze.read_manifest(path)["fit_held"], {"IT": ["broken pack"]})
+        self.assertFalse(freeze.read_manifest(path)["publishable"])
+
     def test_carried_zones_named_in_words(self):
         carried = {"tas": {"name": "Tashkent", "country": "UZ", "status": "built"},
                    "srv": {"name": "Samarkand", "country": "UZ", "status": "built"},

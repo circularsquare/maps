@@ -81,13 +81,12 @@ document.querySelectorAll('.limit').forEach(e => e.textContent = (100 * bar).toF
 const W = 360, H = 250, M = { l: 40, r: 64, t: 10, b: 34 };
 const ns = 'http://www.w3.org/2000/svg';
 const el = (tag, at, parent) => { const e = document.createElementNS(ns, tag); for (const k in at) e.setAttribute(k, at[k]); parent && parent.appendChild(e); return e; };
-const off = ({model, real, lower_bound}) => model != null &&
+const off = ({model, real, lower_bound} = {}) => model != null && real > 0 &&
   (model / real < 1 - bar || (!lower_bound && model / real > 1 + bar));
 const countries = records.filter(r => r.state === 'live').map(row => {
   const candidate = records.find(r => r.country === row.country && r.state === 'candidate' && r.reach === row.reach);
   const next = row.chosen ? row : candidate;
-  const held = NUMBERS.some(({key}) => off(row.live[key]) && !off(row.accepted[key]));
-  return {...row, next, held};
+  return {...row, next};
 });
 function figure(c, key) {
   const record = state === 'now' ? c : c.next;
@@ -106,7 +105,7 @@ function plot(num) {
   div.innerHTML = `<h2>${num.title}</h2><p>${num.unit || '&nbsp;'}</p>`;
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' }, div);
   const ax = AXES[xaxis];
-  const pts = countries.filter(c => c.traits[xaxis] != null && figure(c, num.key).real != null);
+  const pts = countries.filter(c => c.traits[xaxis] != null && figure(c, num.key).real > 0);
   const missing = countries.filter(c => !pts.includes(c)).map(c => c.name);
   if (missing.length) {
     const p = document.createElement('p');
@@ -164,9 +163,7 @@ function plot(num) {
 
 function cell(v, fmt) {
   const model = v.model == null ? 'No figure yet' : fmt(v.model);
-  const q = v.model / v.real;
-  const nearEdge = Math.abs(Math.abs(q - 1) - bar) < 0.005;
-  const ratio = v.model == null || !v.real ? 'Unavailable' : '×' + q.toFixed(nearEdge ? 4 : 2);
+  const ratio = v.model == null || !v.real ? 'Unavailable' : '×' + (v.model / v.real).toFixed(2);
   return `<td>${model}</td><td class="${off(v) ? 'bad' : 'r'}">${ratio}</td>`;
 }
 function escapeText(value) {
@@ -178,14 +175,15 @@ function escapeText(value) {
 function table() {
   const head = '<tr><th>Country</th>' + NUMBERS.map(n => `<th>${n.title}<br><span class="r">real</span></th><th><span class="r">game</span></th><th><span class="r">game / real</span></th>`).join('') + '<th>No cut, at the chosen reach</th></tr>';
   const rows = countries.map(c => {
-    const status = c.error ? '<br><span class="bad">held, measure again</span>'
-      : c.held ? '<br><span class="bad">held, waiting for a yes</span>' : '';
-    const error = c.error ? '<br>' + escapeText(c.error) : '';
+    const status = c.held ? '<br><span class="bad">' +
+      (c.error ? 'held, measure again' : 'held, waiting for a yes') + '</span>' : '';
+    const issue = (state === 'next' && c.next?.error) || c.error;
+    const error = issue ? '<br><span class="bad">' + escapeText(issue) + '</span>' : '';
     const label = c.chosen ? 'in the game now' : c.next?.label || 'no figure yet';
     const values = NUMBERS.map(n => {
       const v = figure(c, n.key);
       const real = v.real == null ? 'No figure yet' : n.fmt(v.real) + (v.lower_bound ? ' or more' : '');
-      const year = n.key === 'between' ? ` <span class="r">(${v.year})</span>` : '';
+      const year = n.key === 'between' && v.year ? ` <span class="r">(${v.year})</span>` : '';
       return `<td>${real}${year}</td>` + cell(v, n.fmt);
     }).join('');
     return `<tr><td>${escapeText(c.name)}${status}</td>${values}<td class="note">${c.reach} km, ${escapeText(label)}${error}</td></tr>`;

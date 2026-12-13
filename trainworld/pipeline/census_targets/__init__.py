@@ -13,8 +13,8 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def registered(cc):
-    cities = read(ROOT / "app/src/game/registry.json")["cities"]
+def registered(cc, root=ROOT):
+    cities = read(root / "app/src/game/registry.json")["cities"]
     return sorted(c["id"] for c in cities if c.get("country") == cc.upper())
 
 
@@ -33,9 +33,13 @@ def pack_units(pid, iso):
     return _units().get(pid, {}).get(iso, [])
 
 
-def load(cc):
-    target = read(HERE / f"{cc.lower()}.json")
-    if set(target["packs"]) != set(registered(cc)):
+def target_data(cc):
+    return read(HERE / f"{cc.lower()}.json")
+
+
+def load(cc, root=ROOT):
+    target = target_data(cc)
+    if set(target["packs"]) != set(registered(cc, root)):
         raise ValueError(f"{cc} registered packs changed, run census_targets/write.py {cc.lower()} again")
     return target
 
@@ -53,9 +57,10 @@ def away_share(pid):
     return 1 - (work_from_home.share(cfg) if share is None else share)
 
 
-def between(cc, packs):
+def between(cc, packs, *, target=None):
     """Count commuters with both ends in the caller's subset of the country's packs."""
-    target = load(cc)
+    if target is None:
+        target = load(cc)
     ids = set(packs)
     if unknown := ids - set(target["packs"]):
         raise ValueError(f"packs outside {cc}: {sorted(unknown)}")

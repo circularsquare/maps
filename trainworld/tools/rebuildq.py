@@ -63,7 +63,9 @@ the command, so a child that claims honours it), takes the packs lock and makes 
 output in artifacts/trainworld/rebuildq/<id>-<stamp>.log, and records the end in data/work/rebuildq/state.json. A job
 that ends clean after writing data commits the tracked game json it left and, when it ran under the packs lock this runner holds, freezes (T-4760,
 run_commit.py and freeze.py; a live world run does both at its own end); a job
-that fails stays failed (its log named) until "again"; nothing is retried. A run fault is not the job's failure
+that reports held countries at the end of its packs lock keeps its backup until its countries
+clear on the fit board. Then it counts as done and normal pruning applies. A failed job stays failed until "again".
+A run fault is not the job's failure
 (T-5708; its log says RUN FAULT or that sim/ did not compile, or the runner itself raised): the job stays ready and the
 runner writes STOP with the reason, so one fault does not fail every job behind it; "run" again clears STOP.
 A failed or faulted record keeps simbin.ran_on, a stamp of the code and of the job's entry and plan rows (T-5719): "again",
@@ -99,13 +101,16 @@ FLOOR_GB = 5
 FAULT = re.compile(r"RUN FAULT|did not compile|could not compile")
 EXIT_RE = re.compile(r" exit (-?\d+)\s*$")
 KINDS = ("rebuild", "check", "country")
-FINISHED = ("done", "failed", "not frozen")
+ENDED = ("done", "failed", "not frozen")
+FINISHED = (*ENDED, "fit held")
 FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "after",
           "not_before", "hold", "est_min", "need_gb", "note", "asked", "folded_into", "again_after", "rows"}
 NO_WINDOW = 0x08000000
 
 sys.path.insert(0, str(HERE.parent / "pipeline"))
+import fit_board  # noqa: E402
 import freeze  # noqa: E402
+import run_report  # noqa: E402
 import run_commit  # noqa: E402
 import shared_lock  # noqa: E402
 import simbin  # noqa: E402
@@ -196,8 +201,15 @@ END = " rebuildq end: "
 LOG_NAME = re.compile(r"^(.+)-(\d{8}-\d{6})\.log$")
 
 
+def end_record(line):
+    try:
+        return json.loads(line.split(END, 1)[1]) if END in line else {}
+    except ValueError:
+        return {}
+
+
 def ended_from_logs():
-    """{id: record} of each job whose newest log ends failed or faulted (its END line), for a state.json lost or broken."""
+    """{id: record} of each job whose newest log ends without a clean result (its END line), for a state.json lost or broken."""
     newest = {}
     for p in sorted(paths().LOGS.glob("*.log")) if paths().LOGS.is_dir() else []:
         m = LOG_NAME.match(p.name)
@@ -206,11 +218,8 @@ def ended_from_logs():
     out = {}
     for jid, p in newest.items():
         line = next((ln for ln in reversed(p.read_text(encoding="utf-8", errors="replace").splitlines()) if END in ln), "")
-        try:
-            rec = json.loads(line.split(END, 1)[1]) if line else {}
-        except ValueError:
-            rec = {}
-        if rec.get("status") in ("failed", "faulted", "not frozen"):
+        rec = end_record(line)
+        if rec.get("status") in (*FINISHED, "faulted") and rec["status"] != "done":
             out[jid] = rec
     return out
 
@@ -312,15 +321,22 @@ def taken_tasks():
     return {t for ids in tasks.Root(str(tw)).taken_by(text).values() for t in ids}
 
 
+def recorded_status(st, jid):
+    rec = st["jobs"].get(jid) or {}
+    status = rec.get("status")
+    if status == "fit held":
+        remaining = sorted(set(rec["fit_held"]) & fit_board.held(paths().TW).keys())
+        return (status, run_report.fit_message(remaining)) if remaining else ("done", "")
+    return status, rec.get("why", "")
+
+
 def job_status(job, st, taken=frozenset()):
-    """(status, reason): running, done, failed, waits (held or folded), blocked (rule of its own), ready. A job a run fault
-    stopped (status faulted) is ready again."""
-    rec = st["jobs"].get(job["id"]) or {}
-    s = rec.get("status")
+    """A job a run fault stopped (status faulted) is ready again."""
+    s, why = recorded_status(st, job["id"])
     if s == "running":
-        return ("running", "") if pid_alive(rec.get("pid")) else ("failed", "its process died")
+        return ("running", "") if pid_alive(st["jobs"][job["id"]].get("pid")) else ("failed", "its process died")
     if s in FINISHED:
-        return s, rec.get("why", "")
+        return s, why
     if job.get("folded_into"):
         return "waits", f"folded into {job['folded_into']}"
     if job.get("hold"):
@@ -328,7 +344,7 @@ def job_status(job, st, taken=frozenset()):
     if job.get("task") in taken:
         return "blocked", f"{job['task']} is taking in TASKS.md: its code is not in yet"
     for a in job.get("after", []):
-        if (st["jobs"].get(a) or {}).get("status") != "done":
+        if recorded_status(st, a)[0] != "done":
             return "blocked", f"after {a}"
     if job.get("not_before") and now() < datetime.datetime.fromisoformat(job["not_before"]):
         return "blocked", f"not before {job['not_before']}"
@@ -434,9 +450,27 @@ def mark_dead(st):
     return dead
 
 
+def release_fits(st):
+    released = {jid for jid, rec in st["jobs"].items()
+                if rec.get("status") == "fit held" and recorded_status(st, jid)[0] == "done"}
+    if not released:
+        return
+    jobs = load_queue()
+    for jid in released:
+        rec = st["jobs"][jid]
+        rec.update(status="done", why="")
+        del rec["fit_held"]
+    for job in jobs:
+        if job["id"] in released and has_backup(job) and not job.get("folded_into"):
+            prune_backup(job, jobs, st)
+
+
 def sweep_dead():
-    """Mark any dead running job processes once under the state lock and send one message for each."""
-    dead = change_state(mark_dead)
+    """Reconcile ended jobs under the state lock before the next start or handoff."""
+    def sweep(st):
+        release_fits(st)
+        return mark_dead(st)
+    dead = change_state(sweep)
     for jid, rec in dead:
         inbox.send(_job_msg(jid, {"task": _task_of(jid)}, rec))
     return dead
@@ -614,6 +648,10 @@ def backup(job):
 KEEP_BACKUPS = 2
 
 
+def has_backup(job):
+    return writes_packs(job) and job.get("backup", True)
+
+
 def backup_dir(job):
     return paths().WORK / f"pre-{(job.get('task') or job['id']).replace('-', '')}"
 
@@ -627,7 +665,7 @@ def prune_backup(job, jobs, st, keep=KEEP_BACKUPS):
     task = job.get("task") or job["id"]
     for j in jobs:
         if j["id"] != job["id"] and j.get("folded_into") != job["id"] and (j.get("task") or j["id"]) == task and \
-                (st["jobs"].get(j["id"]) or {}).get("status") not in FINISHED:
+                (st["jobs"].get(j["id"]) or {}).get("status") not in ENDED:
             return f"{dest.name} kept: {j['id']} of the same task has not ended"
     newest = sorted((d for d in paths().WORK.glob("pre-*") if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True)[:keep]
     if dest in newest:
@@ -670,11 +708,13 @@ def exec_job(jid, spawn=None):
         change_state(unstart)
         return f"{jid}: no cores ({r.stderr.strip()})"
     granted = int(r.stdout.strip().splitlines()[-1])
-    rc, why, on, freeze_err = None, "", None, None
+    rc, why, on, freeze_err, fit_held = None, "", None, None, []
+    before = log.with_suffix(".fit-before.json")
+    owned = writes_packs(job) and job.get("locks", "packs") == "packs"
     try:
         with open(log, "w", encoding="utf-8", errors="replace") as out, contextlib.ExitStack() as hold:
             out.write(f"{stamp()} rebuildq {jid} ({job.get('task', '')}): {job['what']}; {granted} cores\n")
-            if writes_packs(job) and job.get("locks", "packs") == "packs":
+            if owned:
                 if shared_lock.is_held("packs", root=q.TW):
                     change_state(unstart)
                     return f"{jid}: the packs lock was taken meanwhile"
@@ -683,7 +723,9 @@ def exec_job(jid, spawn=None):
                 if owner:       # a run started between the check and the lock
                     change_state(unstart)
                     return f"{jid}: {owner}"
-            if writes_packs(job) and job.get("backup", True):
+                freeze.wait_gates(q.TW)
+                fit_board.write_stamps(q.TW, before)
+            if has_backup(job):
                 dest, what = backup(job)
                 out.write(f"{stamp()} backup {dest}: {what}\n")
             cmd = [str(a).replace("{py}", str(q.PY)).replace("{cores}", str(granted)).replace("{maps}", str(q.MAPS))
@@ -698,15 +740,19 @@ def exec_job(jid, spawn=None):
             out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
             out.flush()
             on = simbin.ran_on(q.TW, *job_entries(job))   # at the start: a fix landing mid-run was not tried
-            rc = subprocess.run(cmd, cwd=str(q.MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
+            rc = run_logged(cmd, out, env)
             out.write(f"{stamp()} exit {rc}\n")
             if rc == 0 and job.get("writes") and job.get("kind") != "check":
-                freeze_err = finish_data(job, out, owned=writes_packs(job) and job.get("locks", "packs") == "packs")
-            if rc == 0 and writes_packs(job) and job.get("backup", True):
+                freeze_err = finish_data(job, out, env, before if owned else None)
+                if writes_packs(job):
+                    out.flush()
+                    fit_held = run_report.fit_countries(log)
+            if rc == 0 and not (freeze_err or fit_held) and has_backup(job):
                 what = prune_backup(job, load_queue(), load_state())
                 if what:
                     out.write(f"{stamp()} backup: {what}\n")
+    except subprocess.CalledProcessError as e:
+        rc = e.returncode
     except Exception as e:  # noqa: BLE001 (the record must say why whatever went wrong)
         why = f"{type(e).__name__}: {e}"
     finally:
@@ -714,16 +760,26 @@ def exec_job(jid, spawn=None):
                        creationflags=NO_WINDOW if os.name == "nt" else 0)
 
     why = why or (run_fault(log) if rc else "")
-    status = "faulted" if why else "failed" if rc else "not frozen" if freeze_err else "done"
     if why:
+        status = "faulted"
         q.STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
+    elif rc:
+        status, why = "failed", f"exit {rc}"
+    elif freeze_err:
+        status, why = "not frozen", freeze_err
+    elif fit_held:
+        status, why = "fit held", run_report.fit_message(sorted(fit_held))
+    else:
+        status = "done"
 
-    fields = dict(status=status, rc=rc, ended=stamp(), why=why or freeze_err or (f"exit {rc}" if rc else ""))
-    if status != "done" and on:
+    fields = dict(status=status, rc=rc, ended=stamp(), why=why)
+    if status == "fit held":
+        fields["fit_held"] = sorted(fit_held)
+    elif status != "done" and on:
         fields["ran_on"] = on
 
     folded = []
-    if status == "done":
+    if status in ("done", "fit held"):
         try:
             folded = [j["id"] for j in load_queue() if j.get("folded_into") == jid]
         except (OSError, ValueError):
@@ -735,7 +791,9 @@ def exec_job(jid, spawn=None):
         st["jobs"][jid].update(fields)
         for fid in folded:
             if (st["jobs"].get(fid) or {}).get("status") not in FINISHED:
-                st["jobs"][fid] = {"status": "done", "why": f"folded into {jid}", "ended": fields["ended"]}
+                st["jobs"][fid] = {"status": status, "why": f"folded into {jid}", "ended": fields["ended"]}
+                if status == "fit held":
+                    st["jobs"][fid]["fit_held"] = fields["fit_held"]
         with open(log, "a", encoding="utf-8") as out:
             out.write(f"{stamp()}{END}{json.dumps(st['jobs'][jid], ensure_ascii=False)}\n")
         return dict(st["jobs"][jid])
@@ -764,24 +822,32 @@ def run_fault(log):
     return next((ln.strip()[:300] for ln in text.splitlines() if FAULT.search(ln)), None)
 
 
-def finish_data(job, out, owned):
-    """T-4760, T-5896: a job that wrote data and ended clean freezes first (when it held the packs lock and no run is
-    live; a job that takes the packs lock itself, like light_pass or a join, freezes on its own), then commits dirty
-    pipeline files and syncs master's game json from the newest passing freeze (run_commit.commit). Returns the freeze
-    error string when the freeze was refused or failed, else None."""
+def run_logged(cmd, out, env):
+    out.flush()
+    return subprocess.run(cmd, cwd=str(paths().MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                          env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
+
+
+def finish_data(job, out, env, before):
+    """Only the lock owner settles and freezes. Sync pipeline outputs even if the freeze was refused."""
     def say(s):
         out.write(f"{stamp()} {s.strip()}\n")
     tw = paths().TW
+    if before is not None:
+        cmd = [str(paths().PY), "-I", str(tw / "pipeline/world_run.py"), "step", "fit_board", "settle", "--before", str(before)]
+        if rc := run_logged(cmd, out, env):
+            say(f"fit settle failed, exit {rc}")
+            raise subprocess.CalledProcessError(rc, cmd)
     freeze_err = None
-    if owned and not freeze.live_runs(tw):
-        try:
+    try:
+        if before is not None and not freeze.live_runs(tw):
             freeze.freeze(tw, f"rebuildq {job['id']}", locked=True)
-        except SystemExit as x:
-            freeze_err = str(x)[:300]
-            say(f"not frozen: {x}")
-        except Exception as e:  # noqa: BLE001
-            freeze_err = f"{type(e).__name__}: {e}"[:300]
-            say(f"freeze failed: {freeze_err}")
+    except SystemExit as x:
+        freeze_err = str(x)[:300]
+        say(f"not frozen: {x}")
+    except Exception as e:  # noqa: BLE001
+        freeze_err = f"{type(e).__name__}: {e}"[:300]
+        say(f"freeze failed: {freeze_err}")
     what, problem = run_commit.commit(tw, f"rebuildq {job['id']} ({job.get('task', '')})", say=say)
     say(f"run commit: {what}")
     if problem:
@@ -897,17 +963,16 @@ def job_rows(job, plan_rows=None):
     if not isinstance(job.get("cmd"), list):
         return set(), set(), set(), False, []
     cmd = [str(a) for a in job["cmd"]]
-    ci = next((i for i, a in enumerate(cmd) if Path(a).name.lower() == "chain.py"), None)
-    steps = chain.steps(cmd[ci + 1:]) if ci is not None else ([cmd] if cmd else [])
+    script, args = chain.command(cmd)
+    steps = chain.steps(args) if script == "chain.py" else [cmd]
     rows, tags, fold_rows, unreadable, errs = set(), set(), set(), False, []
     jid = job.get("id", "?")
     for step in steps:
-        wi = next((i for i, a in enumerate(step) if Path(a).name.lower() == "world_run.py"), None)
-        if wi is not None:
-            sub = step[wi + 1] if wi + 1 < len(step) else ""
-            if sub == "run":
+        script, args = chain.command(step)
+        if script == "world_run.py":
+            if args[:1] == ["run"]:
                 try:
-                    opts = world_run.parse(step[wi + 2:])
+                    opts = world_run.parse(args[1:])
                 except (SystemExit, IndexError) as e:
                     msg = (str(e).splitlines() or [type(e).__name__])[0]
                     errs.append(f"{jid}: bad world_run args: {msg}")

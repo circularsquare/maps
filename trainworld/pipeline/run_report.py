@@ -15,6 +15,34 @@ def clip(text, limit=MSG_REASON_MAX):
     return " ".join(str(text or "").split())[:limit]
 
 
+def results(lines):
+    for line in lines:
+        if line.startswith("RESULT "):
+            try:
+                yield json.loads(line[7:])
+            except ValueError:
+                pass  # steps sharing preview.log can interleave a line
+
+
+def step_result(text):
+    return next(results(reversed(text.splitlines())), None)
+
+
+def fit_line(countries):
+    return "RESULT " + json.dumps({"fit_held_job": sorted(countries)})
+
+
+def fit_countries(log):
+    # A chain forwards one result per held join in the same job log.
+    with log.open(encoding="utf-8", errors="replace") as lines:
+        return {cc for result in results(lines) if isinstance(result, dict)
+                for cc in result.get("fit_held_job", [])}
+
+
+def fit_message(countries):
+    return "fit held: " + ", ".join(countries) + " (after approval run python trainworld/pipeline/fit_board.py yes <cc>)"
+
+
 def end_body(report, logs, code=0, err=None):
     """One-line summary for a run's or join's end message (done, not done, refused, run fault, or crash)."""
     if isinstance(code, BaseException):
@@ -32,6 +60,8 @@ def end_body(report, logs, code=0, err=None):
         body = f"refused: {clip(code)}"
     elif "fault" in report or code == 2:
         body = f"run fault ({counts}): {clip(report.get('fault') or 'exit 2')}"
+    elif code in (0, None) and report.get("fit_held"):
+        body = fit_message(report["fit_held"])
     elif code in (0, None):
         body = f"done ({counts})"
     else:
@@ -130,6 +160,8 @@ def text(report, rows, jobs):
     if report.get("seamless_stale", {}).get("packs"):
         lines.append(f"seamless factor: packs solved at an old one (join --reseam --ids): {','.join(report['seamless_stale']['packs'])}")
     lines += [f"skipped, unchanged since failure (--retry-unchanged \"<why>\" builds it): {i}; {w[:200]}" for i, w in report.get("skipped", {}).items()]
+    if report.get("fit_held"):
+        lines.append(fit_message(report["fit_held"]))
     lines += ["note: " + p for p in report.get("notes", [])]
     lines += ["problem: " + p for p in report.get("problems", [])]
     return "\n".join(lines)
