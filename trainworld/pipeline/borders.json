@@ -347,6 +347,7 @@
     {"a": "cyu", "b": "ssy", "factor": 0.531, "km": 7, "side": 73000},
     {"a": "bnj", "b": "kom", "factor": 0.527, "km": 6, "side": 90000},
     {"a": "bid", "b": "cpa", "factor": 0.525, "km": 7, "side": 69000},
+    {"a": "faj", "b": "isf", "factor": 0.523, "km": 8, "side": 61000},
     {"a": "qet", "b": "ttn", "factor": 0.522, "km": 7, "side": 66000},
     {"a": "gog", "b": "suj", "factor": 0.522, "km": 6, "side": 83000},
     {"a": "chz", "b": "zha", "factor": 0.521, "km": 14, "side": 56000},
