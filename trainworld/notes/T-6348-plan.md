@@ -1,5 +1,7 @@
 # T-6348 plan: one price for a line's round trip
 
+**Mid-build call (orchestrator 6, 12-13 08:00, from notes/T-6348-diag.md):** L1 and T-6393 land as one change in tree t6348. L1's router now reads a stop's serving platforms while `end_turns_on`/`end_bounds` read listed nodes only (the 19 below-stored failures), and the one-way loop is a lend (term 8): both are what T-6393's one `TurnState` owns, and the assertion can't be narrowed. Order in the same tree: (1) a test-only per-reversal ledger, run on three named tests (t3961 line 0, the one-way loop, the corridor pick), written to notes/T-6348.md, to pin which reversal carries the 180 s; (2) settle the corridor slot pick from a slot table (L1's own expectation); (3) build notes/T-6393-plan.md on top of L1's diff, keeping the allowance until the full suite is green. Both task ids land together (`--task T-6348,T-6393`).
+
 Read-only planning round, 12-13, on master 5951c7966. Builds on notes/T-6342-diag3.md (the ten terms) and
 notes/T-6342-design2.md (the router change, passed its Neon check, then deferred when T-6342 landed its first build).
 Rule rows: R21 (one router, stored once), R28 (each turn back costs the turnaround), D4 and E34 (the slot bound),
