@@ -67,6 +67,7 @@ map/ribbonSlots.ts), with v0.4.7.2 (1270443ae) for what is new.
      test, so ties at a shared joint pick the same piece as now. The box test still runs first, so the hold's two radii
      share one entry.
    Only change what step 0's profile shows costs time. Every change keeps the output identical.
+   **Mid-build call (orchestrator 9, 12-13 10:00, r-de27279c):** after the review fix NYC is 10.2% faster (1,826 -> 1,640 ms) and Tokyo 2.6% slower (817 -> 838 ms), digests identical. Master's own two Tokyo runs were 751 and 884 ms, so +21 ms is inside that spread and not a slowdown; L1 passes its stop rule. Finish with the one game run and land.
 3. **Stop rule:** in the same session, the step 0 runs again after the edit (2 each). The `beside` + `steady` sum must be
    under master's `b.corridors` from step 0 on both saves, and the digests must equal master's. A differing digest means
    a slip: stop at the first one and report it. If `steady` is still the biggest lap of the first build after the change,
