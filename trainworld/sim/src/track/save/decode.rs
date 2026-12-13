@@ -82,6 +82,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     net.axes_old = level < super::AXIS_LEVEL;
     net.faces_old = level < super::FACE_LEVEL;
     net.balloons_old = level < super::BALLOON_LEVEL;
+    net.legacy_old = level < super::LEGACY_LEVEL;
     net.conns_old = level < super::FAN_TRACK_LEVEL;
     let n_lines = r.ux()?;
     let (mut dead_node, mut dead_edge) = (None, None);
@@ -1005,8 +1006,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LRW2") {
-        r.1 += 4;
+    if r.take_tag(b"LRW2") {
         for _ in 0..r.u()? {
             let i = r.ux()?;
             let rail = whole_rail(&net, i, &ltw_parent);
@@ -1030,8 +1030,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LTW2") {
-        r.1 += 4;
+    if r.take_tag(b"LTW2") {
         if ltw_parent.len() < n_lines {
             ltw_parent.resize(n_lines, None);
         }
@@ -1087,8 +1086,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LSS1") {
-        r.1 += 4;
+    if r.take_tag(b"LSS1") {
         net.spreads_known = true;
         for _ in 0..r.ux()? {
             let node = u32::try_from(r.u()?).ok();
@@ -1113,8 +1111,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LPF2") {
-        r.1 += 4;
+    if r.take_tag(b"LPF2") {
         for _ in 0..r.u()? {
             let i = r.ux()?;
             let live_rail = i < n_lines
@@ -1146,8 +1143,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LXS2") {
-        r.1 += 4;
+    if r.take_tag(b"LXS2") {
         for _ in 0..r.u()? {
             let i = r.ux()?;
             let rail = whole_rail(&net, i, &ltw_parent);
@@ -1225,8 +1221,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LRS1") {
-        r.1 += 4;
+    if r.take_tag(b"LRS1") {
         for _ in 0..r.u()? {
             let i = r.ux()?;
             let rail = whole_rail(&net, i, &ltw_parent);
@@ -1271,8 +1266,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LBZ1") {
-        r.1 += 4;
+    if r.take_tag(b"LBZ1") {
         for _ in 0..r.u()? {
             let (i, s) = (r.ux()?, crate::track::bus::BusSize::from_code(r.u()?));
             if let (Some(route), Some(s)) = (net.line_bus.get_mut(i).and_then(|b| b.as_mut()), s) {
@@ -1296,8 +1290,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             if kind == crate::track::net::LoopKind::Balloon { net.balloons_old = false; }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LXD1") {
-        r.1 += 4;
+    if r.take_tag(b"LXD1") {
         for _ in 0..r.u()? {
             let i = r.ux()?;
             let rail = whole_rail(&net, i, &ltw_parent);
@@ -1323,8 +1316,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             crate::track::runs::share_ends(&mut net.line_runs[i], kind);
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LLT1") {
-        r.1 += 4;
+    if r.take_tag(b"LLT1") {
         r.u()?;
         for _ in 0..r.u()? {
             let i = r.ux()?;
@@ -1339,6 +1331,15 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
             if whole_rail(&net, i, &ltw_parent) {
                 net.line_legacy_ends[i] = crate::track::runs::legacy_kept(&net.line_runs[i], ends);
+            } else {
+                unknown += 1;
+            }
+        }
+    }
+    if r.take_tag(b"LLG1") {
+        for _ in 0..r.u()? {
+            if let Some(station) = net.station_mut(r.u32()?) {
+                station.legacy = true;
             } else {
                 unknown += 1;
             }

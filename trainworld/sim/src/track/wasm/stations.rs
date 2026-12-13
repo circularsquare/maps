@@ -290,6 +290,7 @@ impl TrackApi {
             let mut cluster_roots: Vec<u32> = cluster.iter().map(|&m| self.w.net.spread_node(m)).collect();
             cluster_roots.sort_unstable();
             cluster_roots.dedup();
+            let count = cluster_roots.iter().filter(|&&r| self.w.net.is_legacy_station(r)).count() as u32;
             for &r in &cluster_roots {
                 visited.insert(r);
             }
@@ -304,10 +305,10 @@ impl TrackApi {
                 Ok(inv) => {
                     invs.push(inv);
                     good_ops.extend(ops);
-                    upgraded += cluster_roots.len() as u32;
+                    upgraded += count;
                 }
                 Err(_) => {
-                    failed += cluster_roots.len() as u32;
+                    failed += count;
                 }
             }
         }
@@ -610,7 +611,7 @@ impl TrackApi {
         };
         let own = self.new_own(&name);
         let st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: Default::default(), id: None };
-        // T-4776, T-5295: faced pick on the new piece's tracks so free stations are not flagged legacy (loose ends spread cleanly via Stop::Loose)
+        // T-4776, T-5295: faced pick on the new piece's tracks so loose ends spread cleanly via Stop::Loose
         let pick = if self.station_one.is_some() {
             Pick { template: TEMPLATE_SINGLE, count: 1, pt: self.station_one, room: true }
         } else {
@@ -820,7 +821,7 @@ impl TrackApi {
                 }
             }
         }
-        // T-5226: auto-upgrade any adjacent overlapping legacy stations so the new station spreads cleanly with them.
+        // T-5226: auto-upgrade any adjacent overlapping unfaced stations so the new station spreads cleanly with them.
         if failed.is_none() && pick.room && anchor && !placed_spans.is_empty() {
             for lm in self.w.net.legacy_cluster_around_spans(&placed_spans) {
                 if ops.iter().any(|o| matches!(o, Op::Station { node, .. } if *node == lm)) {
@@ -1252,7 +1253,7 @@ impl TrackApi {
     fn join_op(&self, m: u32, want: &[PlatformAt], room: bool) -> Result<Op, Issue> {
         let net = &self.w.net;
         let (Some(old), Some((_, mid))) = (net.station_data(m), net.anchor_of(m)) else { return Err(Issue::NoSuchNode { node: m }) };
-        let old = if room && net.is_legacy_station(m) { net.legacy_upgrade_data(m).unwrap_or(old) } else { old };
+        let old = if room && net.is_unfaced_station(m) { net.legacy_upgrade_data(m).unwrap_or(old) } else { old };
         let have: Vec<u8> = old.at.all().filter_map(across::key_of).collect();
         let mut new: Vec<PlatformAt> = want
             .iter()

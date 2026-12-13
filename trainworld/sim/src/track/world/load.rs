@@ -91,6 +91,9 @@ impl TrackWorld {
             self.lay_old_loops();
             // T-3972: and one saved with passing tracks gets them as real track
             self.lay_old_passing();
+            if std::mem::take(&mut self.net.legacy_old) {
+                self.net.mark_legacy_stations();
+            }
         }
         self.resettle();
     }

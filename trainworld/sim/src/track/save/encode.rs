@@ -1322,6 +1322,15 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             w.u(node_id.get(s as usize).copied().unwrap_or(u32::MAX) as u64);
         }
     }
+    let redraws: Vec<_> = net.stations.iter().flatten().map(|s| s.nodes[0])
+        .filter(|&n| net.is_legacy_station(n)).collect();
+    if !redraws.is_empty() {
+        w.0.extend_from_slice(b"LLG1");
+        w.u(redraws.len() as u64);
+        for n in redraws {
+            w.u(node_id[n as usize] as u64);
+        }
+    }
     w.0
 }
 

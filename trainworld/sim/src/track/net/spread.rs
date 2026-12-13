@@ -1850,8 +1850,22 @@ impl Network {
             && self.node_platforms(node).filter(|(_, q)| matches!(q.at(), Some(PlatformAt::On { piece: pe, key: pk, .. }) if pe == piece && pk == key)).count() > 1
     }
 
-    /// T-5226: whether station `n` is a legacy unfaced anchor station whose platforms can be upgraded to take up space.
+    pub(crate) fn mark_legacy_stations(&mut self) {
+        for i in 0..self.stations.len() {
+            if let Some(s) = &self.stations[i] {
+                let n = s.nodes[0];
+                if self.is_unfaced_station(n) {
+                    self.station_mut(n).unwrap().legacy = true;
+                }
+            }
+        }
+    }
+
     pub fn is_legacy_station(&self, n: u32) -> bool {
+        self.station(n).is_some_and(|s| s.legacy) && self.is_unfaced_station(n)
+    }
+
+    pub(crate) fn is_unfaced_station(&self, n: u32) -> bool {
         if !self.node_ok(n) || self.platform_len(n) == 0 || self.trackless(n) || self.station_faced(n) {
             return false;
         }
@@ -1904,8 +1918,8 @@ impl Network {
         changed.then_some(d)
     }
 
-    /// T-5226: sorted, deduplicated stop nodes of all legacy stations overlapping `spans` (`(piece, mid, platform_len)`)
-    /// on parallel lanes (`lanes_around`), expanded transitively across overlapping side-by-side legacy stations so a
+    /// T-5226: sorted, deduplicated stop nodes of all unfaced stations overlapping `spans` (`(piece, mid, platform_len)`)
+    /// on parallel lanes (`lanes_around`), expanded transitively across overlapping side-by-side unfaced stations so a
     /// coordinated quad or multi-pair cluster upgrades together.
     pub(crate) fn legacy_cluster_around_spans(&self, spans: &[(u32, f64, f64)]) -> Vec<u32> {
         let mut queue: Vec<(u32, f64, f64)> = spans.to_vec();
@@ -1927,7 +1941,7 @@ impl Network {
             for p in lane_pieces {
                 for po in self.platforms_on(p, 0.0) {
                     let sm = self.spread_node(po.node);
-                    if seen_roots.contains(&sm) || !self.is_legacy_station(sm) {
+                    if seen_roots.contains(&sm) || !self.is_unfaced_station(sm) {
                         continue;
                     }
                     let (m_nodes, m_plats) = self.station_plats(sm, false);
@@ -1956,9 +1970,9 @@ impl Network {
         out_nodes
     }
 
-    /// T-5226: `legacy_cluster_around_spans` seeded from legacy station `n` itself.
+    /// T-5226: `legacy_cluster_around_spans` seeded from unfaced station `n` itself.
     pub(crate) fn legacy_cluster_of(&self, n: u32) -> Vec<u32> {
-        if !self.is_legacy_station(n) {
+        if !self.is_unfaced_station(n) {
             return vec![];
         }
         let sn = self.spread_node(n);

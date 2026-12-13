@@ -942,12 +942,12 @@ impl Network {
                     nodes.extend(self.leave_station(node));
                 }
                 self.claim_station(s);
-                let (mut members, spread) = self.stations[s as usize].take().map_or((vec![], vec![]), |r| (r.nodes, r.spread));
+                let (mut members, spread, legacy) = self.stations[s as usize].take().map(|r| (r.nodes, r.spread, r.legacy)).unwrap_or_default();
                 if let Err(k) = members.binary_search(&node) {
                     members.insert(k, node);
                 }
                 nodes.extend(members.iter().copied());
-                self.stations[s as usize] = Some(Station { nodes: members, name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth, day, fare: d.fare, own: d.own, road: d.road, spread });
+                self.stations[s as usize] = Some(Station { nodes: members, name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth, day, fare: d.fare, own: d.own, road: d.road, spread, legacy });
                 self.node_station[i] = s;
                 *self.spread_index.borrow_mut() = None;
                 // (a middle to the mm, as the save holds it)

@@ -489,6 +489,8 @@ pub struct Station {
     /// T-5170: stored spread pushes laid for this station (`LSS1`). Computed and updated only on platform edits
     /// (and carried along by splits and joins).
     pub spread: Vec<spread::Push>,
+    /// Only an older save can grant a redraw. Keep the mark through edits so undo can restore the offer.
+    pub legacy: bool,
 }
 
 /// T-3959 (01-model "Platform"), T-5041: a platform edge of a station, on one track (`PlatformPlace::Track`), or by its
@@ -1449,6 +1451,7 @@ pub struct Network {
     /// T-5729: whether an older save below `save::BALLOON_LEVEL` still needs `line_balloon` filled once from
     /// `lap_kind` on its first derive. Never saved.
     pub balloons_old: bool,
+    pub legacy_old: bool,
     /// T-6111 / T-6146 / T-6150: whether a save or clip below `save::FAN_TRACK_LEVEL` still needs `drop_cross_pairs` run once
     /// after its first derive. Never saved.
     pub conns_old: bool,

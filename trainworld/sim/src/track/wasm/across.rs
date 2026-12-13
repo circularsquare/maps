@@ -56,7 +56,7 @@ impl TrackApi {
             }
         };
         for &m in &nodes {
-            if net.is_legacy_station(m) {
+            if net.is_unfaced_station(m) {
                 if let Some(d) = net.legacy_upgrade_data(m) {
                     for &p in d.at.all() {
                         push_plat(p);
@@ -78,7 +78,7 @@ impl TrackApi {
                 spans.push((piece, m, plen));
             }
         }
-        // T-5226: preview the spread with any adjacent overlapping legacy stations auto-upgraded, matching `station_ops_with`.
+        // Preview with overlapping unfaced stations upgraded so the spread matches `station_ops_with`.
         for lm in net.legacy_cluster_around_spans(&spans) {
             if nodes.contains(&lm) {
                 continue;

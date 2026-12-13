@@ -456,6 +456,31 @@ fn unknown_flag_bits_are_reported() {
     assert_eq!(decode_read(&raw(0, 2 | 3 << 8)).unwrap().1, 0, "a known kind");
 }
 
+#[test]
+fn t6363_legacy_marks_load_once_and_round_trip() {
+    use crate::track::wasm::test_util::{api_rich, scenes::{single_loop, station_named}};
+    let fresh = encode(&single_loop().a.w.net);
+    assert!(!fresh.windows(4).any(|w| w == b"LLG1"));
+    let mut a = api_rich();
+    assert!(a.load(&fresh));
+    assert_eq!(a.legacy_station_count(), 0);
+
+    a.set_load_level(LEGACY_LEVEL - 1);
+    assert!(a.load(&fresh));
+    assert!(a.station_legacy(station_named(&a, "Loop")));
+    assert!(!a.w.net.legacy_old);
+    let marked = encode(&a.w.net);
+    assert!(marked.windows(4).any(|w| w == b"LLG1"));
+    assert!(a.load(&marked));
+    let n = station_named(&a, "Loop");
+    assert!(a.station_legacy(n));
+    assert_eq!(a.upgrade_legacy_station(n), 0);
+    let redrawn = encode(&a.w.net);
+    assert!(!redrawn.windows(4).any(|w| w == b"LLG1"));
+    assert!(a.load(&redrawn));
+    assert!(!a.station_legacy(station_named(&a, "Loop")));
+}
+
 /// Adding a block means listing it in BLOCKS and raising LEVEL; this pin fails until both are done.
 #[test]
 fn every_written_block_is_listed_and_counted_in_the_level() {

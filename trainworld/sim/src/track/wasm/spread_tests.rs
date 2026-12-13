@@ -831,6 +831,47 @@ fn strip_faces(a: &mut TrackApi, m: u32) {
     }
     assert_eq!(a.run(crate::track::world::Op::Station { node: m, data: Some(d) }), 0, "{}", a.issues());
     assert!(!a.w.net.station_faced(m));
+    a.w.net.mark_legacy_stations();
+}
+
+#[test]
+fn t6363_new_stations_never_legacy() {
+    use super::test_util::scenes::{piece_near, single_loop, station_named};
+    let scene = single_loop();
+    let mut a = scene.a;
+    assert!(a.w.net.is_unfaced_station(scene.loop_station));
+    assert!(!a.station_legacy(scene.loop_station));
+    assert_eq!(a.legacy_station_count(), 0);
+
+    let west = piece_near(&a, 1500.0, 0.0);
+    assert_eq!(a.add_station(3, west, 1500.0, 0.0, 60, "No room without pointer".into()), 0, "{}", a.issues());
+    let east = piece_near(&a, 4500.0, 0.0);
+    a.set_station_one(&[4500.0, -10.0]);
+    assert_eq!(a.add_station(3, east, 4500.0, 0.0, 60, "No room with pointer".into()), 0, "{}", a.issues());
+    for name in ["No room without pointer", "No room with pointer"] {
+        let n = station_named(&a, name);
+        assert!(a.w.net.is_unfaced_station(n));
+        assert!(!a.station_legacy(n));
+    }
+    assert_eq!(a.legacy_station_count(), 0);
+}
+
+#[test]
+fn t6363_bulk_redraw_counts_only_legacy_neighbours() {
+    let mut a = api();
+    let y = -12.0 * a.w.net.k_at(0.0);
+    let p1 = route(&mut a, 2);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let p2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != p1).unwrap();
+    assert_eq!(place(&mut a, p1, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let old = station_on(&a, p1);
+    strip_faces(&mut a, old);
+    assert_eq!(a.add_station(3, p2, 2000.0, y, 200, "Pair2".into()), 0, "{}", a.issues());
+    let new = station_on(&a, p2);
+    assert!(a.station_legacy(old) && !a.station_legacy(new) && a.w.net.is_unfaced_station(new));
+    assert_eq!(a.upgrade_all_legacy_stations(), vec![1, 0]);
+    assert!(a.w.net.station_faced(old) && a.w.net.station_faced(new));
 }
 
 #[test]
