@@ -8,7 +8,7 @@
 
 import type { Strokes } from "./networkTypes";
 import { kAtY } from "./geo";
-import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, RIBBON_PULL_GLSL } from "./bandConstants";
+import { bandAt, RIBBON_PULL_GLSL } from "./bandConstants";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { SPEED_STOPS } from "../game/palette";
 import { LEVEL_MAX } from "../game/types";
@@ -66,7 +66,6 @@ export function chevronGroup(data: ArrayLike<number>, lo: number): 0 | 1 | 2 | 3
 export function trainChevrons(s: Omit<Strokes, "colour">, line: number, edgeUses: ReadonlyMap<number, number>, stops: readonly (readonly [number, number])[], width: number, skipFlags: number, out: number[]) {
   if (!s.count) return;
   const k = kAtY(s.seg[1]), step = CHEVRON_STEP_M * k;
-  const B = s.band, S = 1 / 32767;
   const firstDist = s.dist[0];
   for (let i = 0; i < s.count; i++) {
     if (edgeUses.get(s.edge[i]) !== 1 || (s.flags[i] & skipFlags) !== 0) continue;
@@ -80,10 +79,9 @@ export function trainChevrons(s: Omit<Strokes, "colour">, line: number, edgeUses
       const x = x0 + t * dx, y = y0 + t * dy;
       let near = Infinity;
       for (const p of stops) near = Math.min(near, Math.hypot(p[0] - x, p[1] - y));
-      const o = i * BAND_STRIDE, lerp = (a: number, b: number) => a + t * (b - a);
-      const shift = B ? lerp(B[o], B[o + 1]) * S * BAND_RANGE : 0, wShare = B ? lerp(B[o + 2], B[o + 3]) * S : 0, mid = B ? lerp(B[o + 4], B[o + 5]) * S * BAND_M_RANGE : 0;
+      const band = s.band && bandAt(s.band, i, t);
       const ux = dx / len, uy = dy / len;
-      out.push(x, y, ux, uy, shift, mid, wShare, line, m, near / k, width, chevronLook(1, false), 0);
+      out.push(x, y, ux, uy, band?.slot ?? 0, band?.metres ?? 0, band?.widthLoss ?? 0, line, m, near / k, width, chevronLook(1, false), 0);
     }
   }
 }

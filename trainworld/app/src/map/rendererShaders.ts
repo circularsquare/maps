@@ -7,7 +7,7 @@ import { BUSES } from "../game/buses";
 import { BUS_CAR, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL } from "./bandConstants";
+import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
@@ -194,6 +194,7 @@ in vec2 a_lane;             // T-658: how far apart its two tracks are at its st
 in vec2 a_full;             // T-819, T-1160: in the traffic view, the line segment's mark: below 0 track at capacity, above 0 its busiest hour's load over the rated load (T-2236), 0 none; and local units along its run to its start (T-2184)
 in vec4 a_band;             // T-1799: its band's shift left at its start and end (share of ${BAND_RANGE} line widths), 1 - its width share at both
 in vec2 a_band_m;           // T-2132: metres left from its track to its ribbon's middle at its start and end (share of ${BAND_M_RANGE})
+${TRACK_TANGENT_GLSL}
 out vec3 v_color;
 out vec3 v_color_l;         // with v_split 1, the colour of the stroke's left half (across > 0), v_color its right's
 flat out float v_split;
@@ -504,7 +505,7 @@ void main() {
     } else v_color = profitRgb(profitAt(ei, 0.0));
   }
   else if (dirLook != 0) {
-    vec2 td = along < 0.5 ? vec2(a_band.x, a_band.z) : vec2(a_band.y, a_band.w);
+    vec2 td = trackTangent(along);
     vec2 hd = dot(td, td) > 1e-4 ? td : a_seg.zw - a_seg.xy;
     v_color = directionRgb(dirLook, hd, u_casing_rgb);
     if (dirLeft != 0) {

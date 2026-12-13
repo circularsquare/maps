@@ -57,13 +57,14 @@ try {
   await page.waitForTimeout(1500);
 
   // T-3158: the strokes of lines on single track
-  const widths = await page.evaluate(() => {
+  const widths = await page.evaluate(async () => {
+    const { bandAt } = await import('/src/map/bandConstants.ts');
     const n = window.tw.renderer.net, single = new Set(window.tw.world.value.edges.filter((e) => e.tracks === 1).map((e) => e.id));
     const s = n.lines, seen = new Map();
     for (let i = 0; i < s.count; i++) {
       if (!single.has(s.edge[i])) continue;
       // the width values: its band's `1 - width share` at both ends, and the lane
-      const key = [s.band ? s.band[i * 6 + 2] : 0, s.band ? s.band[i * 6 + 3] : 0, s.lane[i * 2], s.lane[i * 2 + 1]].join('/');
+      const key = [s.band ? bandAt(s.band, i, 0).widthLoss : 0, s.band ? bandAt(s.band, i, 1).widthLoss : 0, s.lane[i * 2], s.lane[i * 2 + 1]].join('/');
       const e = seen.get(s.edge[i]) ?? new Set();
       e.add(key);
       seen.set(s.edge[i], e);

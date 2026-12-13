@@ -1,6 +1,6 @@
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, I5_JOIN_M, LINE_PAIR, type I5Break } from "../workers/railPolylines";
-import { BAND_M_RANGE, BAND_STRIDE } from "./bandConstants";
+import { BAND_UNIT, bandAt } from "./bandConstants";
 import { kAtY } from "./geo";
 import { SHIFT_REACH } from "./network";
 import type { LineEntry } from "./networkLines";
@@ -13,7 +13,8 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   const rx = row.pts[at], ry = row.pts[at + 1];
   const dist = (j: number) => Math.hypot(rx - s.seg[j], ry - s.seg[j + 1]);
   const side = dist(last * 4 + 2) < dist(first * 4) ? 1 : 0;
-  const seg = side ? last : first, j = seg * 4, b = seg * BAND_STRIDE + side;
+  const seg = side ? last : first, j = seg * 4;
+  const band = s.band && bandAt(s.band, seg, side);
   const x = s.seg[j + 2 * side], y = s.seg[j + 2 * side + 1];
   // The shared stroke can run against this row. Orient its normal and signed shifts together.
   const sign = end === !!side ? 1 : -1;
@@ -22,7 +23,7 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   const half = (s.lane?.[2 * seg + side] ?? 255) / 255 * HALF_GAP_M * kAtY(y);
   const offset = (rx - x) * nx + (ry - y) * ny < 0 ? -half : half;
   return { x, y, nx, ny, px: x + nx * offset, py: y + ny * offset,
-    slot: sign * (s.band?.[b] ?? 0), shift: sign * (s.band?.[b + 4] ?? 0) * BAND_M_RANGE / 32767 };
+    slot: sign * Math.round((band?.slot ?? 0) / BAND_UNIT), shift: sign * (band?.metres ?? 0) };
 }
 
 export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: ReadonlyMap<number, LineEntry>): I5Break[] {

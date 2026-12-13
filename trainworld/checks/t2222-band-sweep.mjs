@@ -28,18 +28,18 @@ const line = (ok, name, info) => { if (!ok) failed++; console.log(`${ok ? 'PASS'
 // in the page: the checks on what is drawn now (Line or Traffic view as set)
 const sweep = async ({ zooms, at }) => {
   const tw = window.tw, r = tw.renderer, src = r.net.lines;
-  const { BAND_RANGE, BAND_M_RANGE, BAND_STRIDE } = await import('/src/map/bandConstants.ts');
-  const S = BAND_RANGE / 32767, M = BAND_M_RANGE / 32767, bd = src.band, n = src.count, wm = r.trafficWidths ? r.linesWmul : null;
+  const { BAND_M_RANGE, BAND_M_UNIT, bandAt } = await import('/src/map/bandConstants.ts');
+  const bd = src.band, n = src.count, wm = r.trafficWidths ? r.linesWmul : null;
   const ll = (x, y) => { const p = tw.toLngLat(x, y); return [+(p.lng ?? p[0]).toFixed(5), +(p.lat ?? p[1]).toFixed(5)]; };
   const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
   const joined = (i) => src.colour[i] === src.colour[i - 1] && Math.abs(src.seg[i * 4] - src.seg[i * 4 - 2]) + Math.abs(src.seg[i * 4 + 1] - src.seg[i * 4 - 1]) <= 1e-3;
   const jumps = [];
   let clamped = 0;
   for (let i = 0; i < n; i++) {
-    const o = i * BAND_STRIDE;
-    if (Math.abs(bd[o + 4]) >= 32766 || Math.abs(bd[o + 5]) >= 32766) clamped++;
+    const start = bandAt(bd, i, 0), end = bandAt(bd, i, 1);
+    if (Math.max(Math.abs(start.metres), Math.abs(end.metres)) >= BAND_M_RANGE - BAND_M_UNIT) clamped++;
     if (i === 0 || !joined(i)) continue;
-    const a = o - BAND_STRIDE, ds = Math.abs(bd[o] - bd[a + 1]) * S, dm = Math.abs(bd[o + 4] - bd[a + 5]) * M;
+    const prev = bandAt(bd, i - 1, 1), ds = Math.abs(start.slot - prev.slot), dm = Math.abs(start.metres - prev.metres);
     const dt = wm ? Math.abs(wm[i * 3 + 1] - wm[(i - 1) * 3 + 2]) : 0;
     if (ds > 0.05 || dm > 1 || dt > 0.2) jumps.push([src.colour[i], +ds.toFixed(3), +dm.toFixed(1), +dt.toFixed(2), ll(src.seg[i * 4], src.seg[i * 4 + 1])]);
   }
@@ -58,9 +58,9 @@ const sweep = async ({ zooms, at }) => {
         const x0 = src.seg[i * 4], y0 = src.seg[i * 4 + 1], dx = src.seg[last * 4 + 2] - x0, dy = src.seg[last * 4 + 3] - y0, L2 = dx * dx + dy * dy;
         for (let v = i + 1; v <= last; v++) {
           const t = L2 > 0 ? Math.max(0, Math.min(1, ((src.seg[v * 4] - x0) * dx + (src.seg[v * 4 + 1] - y0) * dy) / L2)) : 0;
-          const o = k * BAND_STRIDE, ov = v * BAND_STRIDE;
-          const dm = ((lb[o + 4] + (lb[o + 5] - lb[o + 4]) * t) - bd[ov + 4]) * M;
-          const ds = wm && used.wm ? used.wm[k * 3 + 1] + (used.wm[k * 3 + 2] - used.wm[k * 3 + 1]) * t - wm[v * 3 + 1] : ((lb[o] + (lb[o + 1] - lb[o]) * t) - bd[ov]) * S;
+          const merged = bandAt(lb, k, t), original = bandAt(bd, v, 0);
+          const dm = merged.metres - original.metres;
+          const ds = wm && used.wm ? used.wm[k * 3 + 1] + (used.wm[k * 3 + 2] - used.wm[k * 3 + 1]) * t - wm[v * 3 + 1] : merged.slot - original.slot;
           const e = Math.abs(ds * r.bandPx + dm * r.bandMPx);
           if (e > rec.max) rec.max = +e.toFixed(2);
           if (e > 1) { rec.over++; if (rec.worst.length < 10) rec.worst.push([+e.toFixed(2), src.colour[v], ll(src.seg[v * 4], src.seg[v * 4 + 1])]); }

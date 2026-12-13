@@ -33,7 +33,7 @@ for (const [name, file] of SAVES) {
     tw.renderer.lineBands = true;
     tw.overlay.invalidate();
     const { lineBands } = await import('/src/map/lineBands.ts');
-    const { BAND_RANGE, BAND_M_RANGE, BAND_STRIDE: S } = await import('/src/map/bandConstants.ts');
+    const { bandAt } = await import('/src/map/bandConstants.ts');
     const t0 = performance.now();
     const b = lineBands(lines, edges, n.edgePts);
     const ms = performance.now() - t0;
@@ -101,7 +101,10 @@ for (const [name, file] of SAVES) {
       await new Promise((r) => setTimeout(r, 800));
       const bandPx = tw.renderer.bandPx, mPx = tw.renderer.bandMPx;
       // a segment's band's shift at its start (0) or end (1), px: the slot plus the metres to the ribbon's middle (T-2132)
-      const shiftPx = (i, e) => L.band[i * S + e] * BAND_RANGE / 32767 * bandPx + L.band[i * S + 4 + e] * BAND_M_RANGE / 32767 * mPx;
+      const shiftPx = (i, e) => {
+        const { slot, metres } = bandAt(L.band, i, e);
+        return slot * bandPx + metres * mPx;
+      };
       for (const id of ids) {
         let i = -1, bd = Infinity;
         for (let k = 0; k < L.count; k++) {

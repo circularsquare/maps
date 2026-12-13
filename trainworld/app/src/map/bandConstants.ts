@@ -44,6 +44,65 @@ export const BAND_M_RANGE = 64;
 /** numbers per segment of `Strokes.band`: the shift at its start and end, `1 - width share` at both,
  * the metres at both (T-2132) */
 export const BAND_STRIDE = 6;
+export const BAND_UNIT = BAND_RANGE / 32767, BAND_M_UNIT = BAND_M_RANGE / 32767;
+export const newBand = (count: number) => new Int16Array(count * BAND_STRIDE);
+export const bandCount = (b: Int16Array) => b.length / BAND_STRIDE;
+
+export function copyBands(out: Int16Array, at: number, src: Int16Array, first: number, count: number) {
+  out.set(src.subarray(first * BAND_STRIDE, (first + count) * BAND_STRIDE), at * BAND_STRIDE);
+}
+
+/** t = 0 or 1 reads an end. Interpolate before scaling so train samples round as the stroke does. */
+export function bandAt(b: Int16Array, segment: number, t: number) {
+  const o = segment * BAND_STRIDE;
+  return {
+    slot: (b[o] + (b[o + 1] - b[o]) * t) * BAND_UNIT,
+    widthLoss: (b[o + 2] + (b[o + 3] - b[o + 2]) * t) / 32767,
+    metres: (b[o + 4] + (b[o + 5] - b[o + 4]) * t) * BAND_M_UNIT,
+  };
+}
+
+export function writeBandEnd(b: Int16Array, segment: number, side: 0 | 1, slot: number, widthLoss: number, metres: number) {
+  const o = segment * BAND_STRIDE + side;
+  b[o] = Math.round(slot * (32767 / BAND_RANGE));
+  b[o + 2] = Math.round(widthLoss * 32767);
+  b[o + 4] = Math.round(Math.max(-1, Math.min(1, metres / BAND_M_RANGE)) * 32767);
+}
+
+// Direction view reuses the line's slot and width fields on track strokes.
+export function writeTrackTangent(b: Int16Array, segment: number, side: 0 | 1, x: number, y: number) {
+  const o = segment * BAND_STRIDE + side;
+  b[o] = Math.round(x * 32767);
+  b[o + 2] = Math.round(y * 32767);
+}
+
+export const TRACK_TANGENT_GLSL = `
+vec2 trackTangent(float along) {
+  return along < 0.5 ? a_band.xz : a_band.yw;
+}`;
+
+export function joinBand(out: Int16Array, segment: number, b: Int16Array, first: number, last: number) {
+  const o = segment * BAND_STRIDE, a = first * BAND_STRIDE, z = last * BAND_STRIDE;
+  for (let k = 0; k < BAND_STRIDE; k += 2) {
+    out[o + k] = b[a + k];
+    out[o + k + 1] = b[z + k + 1];
+  }
+}
+
+export function sameBands(a: Int16Array, first: number, b: Int16Array, other: number, count: number) {
+  const i = first * BAND_STRIDE, j = other * BAND_STRIDE;
+  for (let k = 0; k < count * BAND_STRIDE; k++) if (a[i + k] !== b[j + k]) return false;
+  return true;
+}
+
+/** Even identical segments must stay separate if the band changes along them. */
+export function bandDiffers(b: Int16Array, a: number, next: number) {
+  if (!sameBands(b, a, b, next, 1)) return true;
+  const o = a * BAND_STRIDE;
+  for (let k = 0; k < BAND_STRIDE; k += 2) if (b[o + k] !== b[o + k + 1]) return true;
+  return false;
+}
+
 /** numbers per knot of a band profile: where along the path entry (0-1, its travel direction), the
  * shift there (line widths, left of travel), `1 - width share`, which recipe (-1 inside an ease or mix), and
  * the metres from the line's track to its ribbon's middle (left of travel), which the shaders draw at
@@ -186,8 +245,8 @@ export function sampleOnStroke(L: StrokeRead, w: StrokeWalk, f: number, xy: Arra
   // (travel: the run's samples either side; left of (dx, dy) is (dy, -dx), local y pointing south)
   const sign = (xy[n * 2] - xy[p * 2]) * dx + (xy[n * 2 + 1] - xy[p * 2 + 1]) * dy < 0 ? -1 : 1;
   const off = len > 0 ? ((ax - x) * dy - (ay - y) * dx) / len / w.perM : 0;
-  const B = L.band!, b = s * BAND_STRIDE;
-  const v = shift ? shift[s * 2] + (shift[s * 2 + 1] - shift[s * 2]) * u : (B[b] + (B[b + 1] - B[b]) * u) * (BAND_RANGE / 32767);
+  const band = bandAt(L.band!, s, u);
+  const v = shift ? shift[s * 2] + (shift[s * 2 + 1] - shift[s * 2]) * u : band.slot;
   out[o] = sign * v;
-  out[o + 1] = sign * ((B[b + 4] + (B[b + 5] - B[b + 4]) * u) * (BAND_M_RANGE / 32767) + off);
+  out[o + 1] = sign * (band.metres + off);
 }

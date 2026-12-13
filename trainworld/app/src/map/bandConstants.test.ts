@@ -1,5 +1,5 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
-import { bandGapPx, BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_STRIDE, bandShiftAt, bandWidth, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk } from "./bandConstants";
+import { bandGapPx, BAND_SHARE, bandShiftAt, bandWidth, copyBands, newBand, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd } from "./bandConstants";
 import { kAtY } from "./geo";
 import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
 import { LINE_K, lineRampPx, TRACK_K } from "./strokeWidth";
@@ -127,8 +127,7 @@ for (const W of [2, 4.3, 8.58, 14]) {
 // T-6076: a train sample's band is its stroke's: a stroke drawn 3 m left of the centre line a to b (two segments, then
 // a stroke of another line), 0.4 line widths shifted with 5 m to its ribbon's middle; samples on the centre line take
 // both, the metres from the centre line, as they are going a to b and turned round going b to a
-const k0 = kAtY(0), sy = -3 * k0, band = new Int16Array(3 * BAND_STRIDE);
-for (let s = 0; s < 3; s++) band.set([0.4, 0.4].map((v) => Math.round((v * 32767) / BAND_RANGE)).concat([0, 0], [5, 5].map((m) => Math.round((m * 32767) / BAND_M_RANGE))), s * BAND_STRIDE);
+const k0 = kAtY(0), sy = -3 * k0, band = bandOf(3, 0.4, 5);
 const L = { seg: Float32Array.of(0, sy, 100, sy, 100, sy, 200, sy, 200, sy, 300, sy), edge: Uint32Array.of(7, 7, 7), colour: Uint32Array.of(1, 1, 2), band, count: 3 };
 for (const back of [false, true]) {
   const xs = [10, 60, 110, 160, 199], xy = Float32Array.from((back ? [...xs].reverse() : xs).flatMap((x) => [x, 0])), out = new Float32Array(xs.length * 2), w = strokeWalk();
@@ -138,11 +137,14 @@ for (const back of [false, true]) {
   assert(w.lo === 0 && w.hi === 2, "the stroke ends where the next line's begins");
 }
 /** a band of `n` segments, `v` line widths shifted with `m` m to the ribbon's middle */
-const bandOf = (n: number, v: number, m: number) => {
-  const b = new Int16Array(n * BAND_STRIDE);
-  for (let s = 0; s < n; s++) b.set([v, v].map((x) => Math.round((x * 32767) / BAND_RANGE)).concat([0, 0], [m, m].map((x) => Math.round((x * 32767) / BAND_M_RANGE))), s * BAND_STRIDE);
+function bandOf(n: number, v: number, m: number) {
+  const b = newBand(n);
+  for (let s = 0; s < n; s++) {
+    writeBandEnd(b, s, 0, v, 0, m);
+    writeBandEnd(b, s, 1, v, 0, m);
+  }
   return b;
-};
+}
 // a tram loop: a stroke 3 m outside a 100 m circle round 270 degrees, a to b, and a return run coming onto it at b, which
 // the stroke's first segment points away from
 {
@@ -159,7 +161,7 @@ const bandOf = (n: number, v: number, m: number) => {
 // and a return sample reads its own
 {
   const seg = Float32Array.of(0, 0, 100, 0, 100, 0, 200, 0, 200, 0, 100, 0, 100, 0, 0, 0), band = bandOf(4, 0.4, 0);
-  band.set(bandOf(2, 1.2, 0), 2 * BAND_STRIDE);
+  copyBands(band, 2, bandOf(2, 1.2, 0), 0, 2);
   const L2 = { seg, edge: new Uint32Array(4).fill(5), stretch: new Float32Array(4), band, count: 4 };
   const [lo, hi] = strokeRange(L2, 2);
   assert(lo === 2 && hi === 4, `the return row is a stroke of its own: [${lo}, ${hi})`);

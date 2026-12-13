@@ -6,7 +6,7 @@ import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
 import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED } from "../workers/railPolylines";
-import { BAND_STRIDE, KNOT, bandKnots, sampleOnStroke, strokeRange, strokeWalk, type BandProfile } from "./bandConstants";
+import { KNOT, bandKnots, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
 import { ribbonSlots, type LineSlots, type SlotState, type SlotStroke } from "./ribbonSlots";
@@ -600,8 +600,7 @@ function sameStroke(a: LineStrokes, fa: number, b: LineStrokes, fb: number): boo
   if (fa < 0 || fb < 0 || fa >= a.count || fb >= b.count) return fa < 0 && fb < 0;
   const [a0, a1] = strokeRange(a, fa), [b0, b1] = strokeRange(b, fb);
   if (a1 - a0 !== b1 - b0 || fa - a0 !== fb - b0) return false;
-  const B = BAND_STRIDE;
-  return sameBytes(a.seg.subarray(a0 * 4, a1 * 4), b.seg.subarray(b0 * 4, b1 * 4)) && sameBytes(a.band!.subarray(a0 * B, a1 * B), b.band!.subarray(b0 * B, b1 * B));
+  return sameBytes(a.seg.subarray(a0 * 4, a1 * 4), b.seg.subarray(b0 * 4, b1 * 4)) && sameBands(a.band!, a0, b.band!, b0, a1 - a0);
 }
 
 /** A line's `lineTrainSpeeds` and what they were worked out from. */

@@ -1,7 +1,7 @@
 // Traffic-view rider-width bands (T-1799 stage 2, main-thread). Split from `lineBands.ts` so the
 // main thread can compute traffic bands without importing the worker-only corridor/band builder.
 
-import { BAND_RANGE, BAND_STRIDE, RECIPE, TRAFFIC_PICK_DIV, readSlotTable, sampleOnStroke, sectionKnots, strokeWalk, type SlotTable } from "./bandConstants";
+import { RECIPE, TRAFFIC_PICK_DIV, bandAt, bandCount, copyBands, newBand, readSlotTable, sampleOnStroke, sectionKnots, strokeWalk, writeBandEnd, type SlotTable } from "./bandConstants";
 import type { Anchor } from "./geo";
 
 export { TRAFFIC_PICK_DIV };
@@ -94,7 +94,7 @@ const sameNums = (a: Float32Array, b: Float32Array) => a.length === b.length && 
 export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Float32Array, sampleStroke: Int32Array | undefined, spans: Int32Array, table?: Float32Array, anchor?: Anchor, patch?: TrafficBandsPatch): TrafficBands | null {
   const n = L.count, LB = L.band, knot = L.knot, stretch = L.stretch;
   const none = () => { if (patch?.out) patch.out.cache = null; return null; };
-  if (!table || table.length < 2 || !LB || LB.length < n * BAND_STRIDE || !knot || knot.length < n * 2) return none();
+  if (!table || table.length < 2 || !LB || bandCount(LB) < n || !knot || knot.length < n * 2) return none();
   const P = parse(table);
   if (!P.lines.size) return none();
   const was = patch?.was ?? null, sameTable = was?.table === table;
@@ -140,8 +140,7 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
     return v;
   };
 
-  const out = new Float32Array(n * 2), pick = new Int16Array(n * BAND_STRIDE);
-  const PK = 32767 / (BAND_RANGE * TRAFFIC_PICK_DIV);
+  const out = new Float32Array(n * 2), pick = newBand(n);
   let any = false;
   /** line `col`'s shift at place `kc` among its knots (`Strokes.knot`): between knot ⌊kc⌋ and the next, as the Line view */
   const valueAt = (col: number, kc: number) => {
@@ -157,12 +156,8 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
       const col = L.colour[i], s0 = valueAt(col, knot[i * 2]), s1 = valueAt(col, knot[i * 2 + 1]);
       out[i * 2] = s0;
       out[i * 2 + 1] = s1;
-      const o = i * BAND_STRIDE;
-      pick[o] = Math.round(s0 * PK);
-      pick[o + 1] = Math.round(s1 * PK);
-      pick[o + 2] = pick[o + 3] = 0;
-      pick[o + 4] = LB[o + 4];
-      pick[o + 5] = LB[o + 5];
+      writeBandEnd(pick, i, 0, s0 / TRAFFIC_PICK_DIV, 0, bandAt(LB, i, 0).metres);
+      writeBandEnd(pick, i, 1, s1 / TRAFFIC_PICK_DIV, 0, bandAt(LB, i, 1).metres);
       if (s0 || s1) any = true;
     }
   };
@@ -203,7 +198,7 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
       const st = R[k], cnt = R[k + 1], old = R[k + 2];
       if (old >= 0) {
         out.set(was.seg.subarray(old * 2, (old + cnt) * 2), st * 2);
-        pick.set(was.pick.subarray(old * BAND_STRIDE, (old + cnt) * BAND_STRIDE), st * BAND_STRIDE);
+        copyBands(pick, st, was.pick, old, cnt);
       } else {
         compute(st, st + cnt);
         for (let i = st; i < st + cnt; i++) outChangedLines.add(L.colour[i]);

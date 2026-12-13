@@ -5,7 +5,7 @@
 
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
-import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE } from "./bandConstants";
+import { BAND_STRIDE, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
 import { kAtY } from "./geo";
 import { levelCode } from "./levelCode";
 import { M_CROSSING, M_JUNCTION, rampMarks } from "./markData";
@@ -89,7 +89,7 @@ export class StrokeBuilder {
     let d = dist0;
     this.grow(this.count + Math.max(0, n - 1));
     // (the segments added before the first band have none, 0)
-    if (band && !this.banded) (this.banded = true), (this.band = new Int16Array(this.cap * BAND_STRIDE));
+    if (band && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
     if (stretch !== undefined && this.withStretch) this.stretch.fill(stretch, this.count, this.count + Math.max(0, n - 1));
     const first = this.count, ms = this.minSeg;
     // i: the point the next segment starts from; s: where the last one added started
@@ -125,47 +125,30 @@ export class StrokeBuilder {
       this.lane[c * 2 + 1] = typeof lane === "number" ? lane : lane[j];
       if (this.withStretch) (this.knot[c * 2] = knot ? knot[i] : -1), (this.knot[c * 2 + 1] = knot ? knot[j] : -1);
       if (band) {
-        const S = 32767 / BAND_RANGE, o = c * BAND_STRIDE;
-        if (!this.track) {
-          this.band[o] = Math.round(band[i * 3] * S);
-          this.band[o + 1] = Math.round(band[j * 3] * S);
-          this.band[o + 2] = Math.round(band[i * 3 + 1] * 32767);
-          this.band[o + 3] = Math.round(band[j * 3 + 1] * 32767);
-        }
-        this.band[o + 4] = Math.round(Math.max(-1, Math.min(1, band[i * 3 + 2] / BAND_M_RANGE)) * 32767);
-        this.band[o + 5] = Math.round(Math.max(-1, Math.min(1, band[j * 3 + 2] / BAND_M_RANGE)) * 32767);
+        writeBandEnd(this.band, c, 0, band[i * 3], band[i * 3 + 1], band[i * 3 + 2]);
+        writeBandEnd(this.band, c, 1, band[j * 3], band[j * 3 + 1], band[j * 3 + 2]);
       }
       d += Math.hypot(x1 - x0, y1 - y0);
       s = i;
       i = j;
     }
     if (this.track && this.count > first) {
-      // T-6137: pack smooth per-vertex unit tangents (ux0, ux1, uy0, uy1) into band[0..3] so Direction view
-      // blends smoothly along curves across joints, matching Level mode's per-vertex interpolation.
+      // Direction view needs a common tangent on both sides of a joint to blend smoothly.
       let prevUx = 0, prevUy = 0;
       for (let c = first; c < this.count; c++) {
         const dx = this.seg[c * 4 + 2] - this.seg[c * 4], dy = this.seg[c * 4 + 3] - this.seg[c * 4 + 1];
         const len = Math.hypot(dx, dy);
         const ux = len > 0 ? dx / len : prevUx, uy = len > 0 ? dy / len : prevUy;
-        const o = c * BAND_STRIDE;
         if (c === first) {
-          this.band[o] = Math.round(ux * 32767);
-          this.band[o + 2] = Math.round(uy * 32767);
+          writeTrackTangent(this.band, c, 0, ux, uy);
         } else {
           let tx = prevUx + ux, ty = prevUy + uy;
           const tl = Math.hypot(tx, ty);
           if (tl > 1e-6) { tx /= tl; ty /= tl; } else { tx = ux; ty = uy; }
-          const ix = Math.round(tx * 32767), iy = Math.round(ty * 32767);
-          const po = (c - 1) * BAND_STRIDE;
-          this.band[po + 1] = ix;
-          this.band[po + 3] = iy;
-          this.band[o] = ix;
-          this.band[o + 2] = iy;
+          writeTrackTangent(this.band, c - 1, 1, tx, ty);
+          writeTrackTangent(this.band, c, 0, tx, ty);
         }
-        if (c === this.count - 1) {
-          this.band[o + 1] = Math.round(ux * 32767);
-          this.band[o + 3] = Math.round(uy * 32767);
-        }
+        if (c === this.count - 1) writeTrackTangent(this.band, c, 1, ux, uy);
         prevUx = ux;
         prevUy = uy;
       }

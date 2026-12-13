@@ -6,7 +6,7 @@
 // three or more of a line's stroke ends meet (an anchor), each starts from its slot in the widest ribbon there. Every
 // reader takes a line's place from its stroke's knots (`LineSlots.prof`), the Traffic view from their ribbons too.
 
-import { BAND_M_RANGE, BAND_RAMP_M, BAND_SHARE, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, SPAN_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile } from "./bandConstants";
+import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, SPAN_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile } from "./bandConstants";
 import type { EdgeSamples } from "./corridors";
 import { kAtY } from "./geo";
 
@@ -656,7 +656,7 @@ interface SweepOut { km: number[]; kv: number[]; kw: number[]; kq: number[]; ko:
 const S3 = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** half a step of the metres as `Strokes.band` stores them: knots closer than this to the line between their neighbours
  * draw the same */
-const M_STEP = BAND_M_RANGE / 32767 / 2;
+const M_STEP = BAND_M_UNIT / 2;
 /** a piece's metres at m along its chain (`Piece.ms`): linear between its points, held past its ends */
 function metresAt(w: readonly number[], m: number): number {
   const n = w.length / 2;

@@ -17,7 +17,7 @@ import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { LOT_STRIDE } from "./facilityPlace";
-import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, ribbonPull } from "./bandConstants";
+import { BAND_M_RANGE, bandAt, bandCount, ribbonPull } from "./bandConstants";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
@@ -129,8 +129,6 @@ function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reac
   return m;
 }
 
-/** a band's shift, line widths, and its metres to its ribbon's middle, from `Strokes.band`'s Int16 */
-const BAND_UNIT = BAND_RANGE / 32767, BAND_M_UNIT = BAND_M_RANGE / 32767;
 /** the largest band shift of a band array, line widths, and the largest metres, worked out once per array */
 const widestShift = new WeakMap<Int16Array, [number, number]>();
 
@@ -152,7 +150,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   // off the globe nothing is under the pointer
   if (!at && ov.globe) return [-1, best];
   const lx = at ? at[0] : 0, ly = at ? at[1] : 0, perPx = at ? at[2] : 0;
-  const S = BAND_STRIDE, bands = band && slot > 0 && band.length >= count * S ? band : null;
+  const bands = band && slot > 0 && bandCount(band) >= count ? band : null;
   // T-5460: the network's track with double track drawn apart: near by its nearer drawn track
   const T = ov.renderer.net?.track, own = !bands && T?.seg === seg, rails = own ? ov.renderer.laneOffPx : 0, lane = rails ? T!.lane : undefined;
   // CSS px a band's metre to its ribbon's middle is drawn (T-2132)
@@ -163,8 +161,12 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     let had = widestShift.get(bands);
     if (!had) {
       let a = 0, b = 0;
-      for (let i = 0; i < bands.length; i += S) (a = Math.max(a, Math.abs(bands[i]), Math.abs(bands[i + 1]))), (b = Math.max(b, Math.abs(bands[i + 4]), Math.abs(bands[i + 5])));
-      widestShift.set(bands, (had = [a * BAND_UNIT, b * BAND_M_UNIT]));
+      for (let i = 0; i < bandCount(bands); i++) {
+        const start = bandAt(bands, i, 0), end = bandAt(bands, i, 1);
+        a = Math.max(a, Math.abs(start.slot), Math.abs(end.slot));
+        b = Math.max(b, Math.abs(start.metres), Math.abs(end.metres));
+      }
+      widestShift.set(bands, (had = [a, b]));
     }
     maxShift = had[0] * slot + had[1] * mPx;
   }
@@ -196,8 +198,9 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // a line drawn wider than the slop is hit anywhere on it (T-227)
     const half = wide && widePx ? Math.max(slop, 0.5 * wide[i] * widePx) : slop;
     const reach = half + 1;
-    const o0 = bands ? bands[i * S] * BAND_UNIT * slot + ribbonPull(bands[i * S + 4] * BAND_M_UNIT * mPx, linePx) : 0;
-    const o1 = bands ? bands[i * S + 1] * BAND_UNIT * slot + ribbonPull(bands[i * S + 5] * BAND_M_UNIT * mPx, linePx) : 0;
+    const start = bands && bandAt(bands, i, 0), finish = bands && bandAt(bands, i, 1);
+    const o0 = start ? start.slot * slot + ribbonPull(start.metres * mPx, linePx) : 0;
+    const o1 = finish ? finish.slot * slot + ribbonPull(finish.metres * mPx, linePx) : 0;
     const om = Math.max(Math.abs(o0), Math.abs(o1));
     if (at) {
       const rl = (reach + om) * perPx;
@@ -229,7 +232,8 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // the stroke drawn under the pointer, topmost first; else the nearest (the third value: under it). Bare track's
     // drawn width is not known here, so it goes by its centre line: raised track clicked on is not lost to a tunnel
     // drawn after it a few px off (T-5823)
-    const bw = 0.5 * widePx * (wide ? wide[i] : 1) * (bands ? 1 - Math.min(1, slot / Math.max(widePx, 1e-9)) * (bands[i * S + 2] + bands[i * S + 3]) / 65534 : 1);
+    const loss = start && finish ? (start.widthLoss + finish.widthLoss) / 2 : 0;
+    const bw = 0.5 * widePx * (wide ? wide[i] : 1) * (1 - Math.min(1, slot / Math.max(widePx, 1e-9)) * loss);
     if (near2 <= bw * bw) return [i, near2, true];
     if (near2 < bestD) (bestI = i), (bestD = near2);
   }
