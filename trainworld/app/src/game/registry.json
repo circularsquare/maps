@@ -40994,6 +40994,10 @@
       {
         "name": "Kerkennah",
         "regionName": "Kerkennah region"
+      },
+      {
+        "name": "بن قردان",
+        "regionName": "بن قردان region"
       }
     ],
     "rule": {
@@ -167772,7 +167776,7 @@
       ],
       "place": 10228,
       "country": "TN",
-      "localTrips": 7460042.0,
+      "localTrips": 7460393.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -167798,7 +167802,7 @@
       ],
       "place": 10229,
       "country": "TN",
-      "localTrips": 2475903.0,
+      "localTrips": 2475140.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -167824,7 +167828,7 @@
       ],
       "place": 10230,
       "country": "TN",
-      "localTrips": 2185642.0,
+      "localTrips": 2185688.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -167850,7 +167854,7 @@
       ],
       "place": 10231,
       "country": "TN",
-      "localTrips": 1799001.0,
+      "localTrips": 1798865.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -167876,7 +167880,7 @@
       ],
       "place": 10232,
       "country": "TN",
-      "localTrips": 1523626.0,
+      "localTrips": 1523629.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -167902,7 +167906,7 @@
       ],
       "place": 10233,
       "country": "TN",
-      "localTrips": 1592435.0,
+      "localTrips": 1592384.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -167928,7 +167932,7 @@
       ],
       "place": 10234,
       "country": "TN",
-      "localTrips": 1390546.0,
+      "localTrips": 1390424.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -167954,7 +167958,7 @@
       ],
       "place": 10235,
       "country": "TN",
-      "localTrips": 1385862.0,
+      "localTrips": 1385645.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -167980,7 +167984,7 @@
       ],
       "place": 10236,
       "country": "TN",
-      "localTrips": 1301614.0,
+      "localTrips": 1301460.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -168006,7 +168010,7 @@
       ],
       "place": 10237,
       "country": "TN",
-      "localTrips": 1011344.0,
+      "localTrips": 1011189.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -168032,7 +168036,7 @@
       ],
       "place": 10239,
       "country": "TN",
-      "localTrips": 997140.0,
+      "localTrips": 996864.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -168058,7 +168062,7 @@
       ],
       "place": 10240,
       "country": "TN",
-      "localTrips": 931106.0,
+      "localTrips": 931056.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -168084,7 +168088,7 @@
       ],
       "place": 10241,
       "country": "TN",
-      "localTrips": 936096.0,
+      "localTrips": 935984.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -168110,7 +168114,7 @@
       ],
       "place": 10242,
       "country": "TN",
-      "localTrips": 936691.0,
+      "localTrips": 932010.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -168136,7 +168140,33 @@
       ],
       "place": 10243,
       "country": "TN",
-      "localTrips": 29178.0,
+      "localTrips": 29136.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xan",
+      "name": "بن قردان",
+      "kind": "zone",
+      "origin": {
+        "lon": 11.2216,
+        "lat": 33.1346
+      },
+      "center": [
+        11.2216,
+        33.1346
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        8.335,
+        30.21,
+        11.622,
+        33.935
+      ],
+      "place": 10244,
+      "country": "TN",
+      "localTrips": 1597771.0,
       "realm": "algeria-tunisia"
     }
   ]
