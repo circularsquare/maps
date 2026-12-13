@@ -759,15 +759,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6402 [P2] {L:track-rework} One reader for the lines' band record
   - Context: T-6238 plan L1 (notes/T-6238-plan.md): every reader that indexes the band record by stride goes through one set of functions in bandConstants; nothing changes on screen. About 40-60 min.
   - Goal: The band record's layout is read and written in one place
-  - Other: notes/T-6238-plan.md
+  - Other: Plan: notes/T-6238-plan.md
 - T-6403 [P2] {L:track-rework} {after:T-6402} Store each line's band place as a function of zoom
   - Context: T-6238 plan L2: lines pack per place by merge events over the band width, and the knots carry the result. Still read at the zoom-15 width, so nothing changes on screen. About 70-90 min.
   - Goal: Every knot gives a line's place at any zoom, matching today's at zoom 15
-  - Other: notes/T-6238-plan.md
+  - Other: Plan: notes/T-6238-plan.md
 - T-6404 [P2] {L:track-rework} {after:T-6403} Line strokes carry the zoom function to the shader
   - Context: T-6238 plan L3: the stroke record grows from 6 to 16 numbers, with one evaluator in TS and GLSL. Strokes and the Traffic view still draw at the zoom-15 width, so nothing changes on screen. About 70-90 min.
   - Goal: The stroke shader draws from the stored function, identical to today
-  - Other: notes/T-6238-plan.md
+  - Other: Plan: notes/T-6238-plan.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
