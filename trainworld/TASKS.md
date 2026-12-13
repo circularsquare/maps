@@ -756,7 +756,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-6333's Korea run (notes/T-6333.md): on the final network, line 105's proposed crossovers on pieces 3182 and 36 cut its round trip from 21,708 to 18,293 s (16%), but the load never offers them. Check how the load places and prices D1's candidates for a line leaving legacy ends. Plan first. About 60-90 min.
   - Goal: A line that leaves legacy turnbacks at load gets the same crossover choice a fresh edit would give it
   - Other: notes/T-6333.md
-- T-6403 [P2] {L:track-rework} Store each line's band place as a function of zoom
+- T-6403 [P2] {L:track-rework} Store each line's band place as a function of zoom (taking, 2026-12-13, agent t6403)
   - Context: T-6238 plan L2: lines pack per place by merge events over the band width, and the knots carry the result. Still read at the zoom-15 width, so nothing changes on screen. About 70-90 min.
   - Goal: Every knot gives a line's place at any zoom, matching today's at zoom 15
   - Other: Plan: notes/T-6238-plan.md
