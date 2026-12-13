@@ -56,7 +56,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
   - Context: 12-10 15:36: 8800 died mid-run; the gate's Vite proxies /noritetsu to 8800, and the 502s counted as page errors, so Al-Shatra parked wrongly and Iraq's run stopped (Macau failed the same way). T-6084 makes 8800 less likely to die; nothing stops a restart mid-gate. The old one-build-per-run remainder is moot (about 6 s a chunk).
   - Goal: A gate's browser verdict never depends on 8800 being up, and every failed-load error names its URL.
-- T-5933 [P1] {L:world-tooling} Res-9 and joint files move out of data/work
+- T-5933 [P2] {L:world-tooling} Res-9 and joint files move out of data/work
   - Context: Closure: delete the unmoved-data/work guard in built_dirs.py and notes/T-5933/move.py once t5933-move has run; Russia's rows' solve_region set by a queue job under the plan lock.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
@@ -883,7 +883,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
-  - Context: Eurostat avia_paoa gives passengers by airport per year, a published source beside Wikidata.
+  - Context: Eurostat avia_paoa gives passengers by airport per year, a published source beside Wikidata. Her 12-13: fold in players' reports that airports and tourist spots feel too low (1797028617, 1796768698, 1796828130).
   - Other: notes/T-2896.md
 - T-5571 [P3] {L:airports} Airports belong to the zone of the city they serve
   - Context: Check landed; 8 zone moves specced and dry-run in notes/T-5571/ (Shijiazhuang dropped); queue their rebuild jobs.
@@ -921,7 +921,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Japan has no cut since 12-10. Europe is T-6263, reaches T-6293, Italy T-6294, the fit board T-6292. Left: every other country, the US with its state lines, switched at its re-solve once looked at; then the continuous-city list, the near-line fade and the seams step deleted. Detail: notes/T-5548-europe-plan.md section 8.
   - Goal: No commuter cut between any country's own zones, each country's no-cut figures looked at on the fit board before it ships
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md; notes/T-4053.md
-- T-5549 [P1] {L:borders} {after:T-6263} Cross-border commuters checked against published counts
+- T-5549 [P2] {L:borders} {after:T-6263} Cross-border commuters checked against published counts
   - Context: Split from T-4053 (her 12-06). Japan was re-solved 12-10. Europe's check runs after Europe's no-cut re-solve (T-6263): Luxembourg and the Swiss cantons from net_commuting.json, and the open-border pairs T-6174 fitted. China's Hong Kong and Macau rows after China's re-solve. Method: notes/T-5548-europe-plan.md section 4.
   - Goal: Those crossings within 25% of published counts.
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md; notes/T-4053.md
@@ -933,7 +933,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: No-cut solves measured (notes/T-5548.md L2): trip bands mostly within 20% of the surveys at 16 km; commuters between packs over census in England (1.74, 1.39 at 12 km), Germany (2.31, lower-bound target) and France (1.40), before work from home. Left: her yes on each country's reach, then the settings change and the re-solve, Switzerland and Luxembourg first.
   - Goal: Europe ships with no cut, each surveyed country's fit-board numbers within 40% of its survey
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md
-- T-6293 [P1] {L:borders} More countries' commute reach, and the default for the rest
+- T-6293 [P2] {L:borders} More countries' commute reach, and the default for the rest
   - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
   - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
 - T-6326 [P1] {L:borders} Re-solves missing the fit board's 40% bar held for her (taking, 2026-12-12, agent t6326)
@@ -1029,7 +1029,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
-- T-5865 [P1] {L:world-rebuild} far_km edge cases and tests from the L1 review
+- T-5865 [P2] {L:world-rebuild} far_km edge cases and tests from the L1 review
   - Context: Neon review of T-5548 L1 (artifacts/trainworld/gemini/t5548-l1-review-2026-12-08.md, landed 3aaade236): far_km_of can't tell an explicit null from a missing key and accepts inf; Python reads decay_km_base null as None; joint_gravity and pack_gravity paths and the Python readers have no test that fails if broken.
   - Goal: far_km settings behave as documented and a broken path fails a test.
 - T-5959 [P1] {L:world-rebuild} Resort weights reach the game with the Japan rebuild
