@@ -1,0 +1,27 @@
+VERDICT: simplest
+Keeping `lowerOverCap` in [capLoad.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/capLoad.ts#L30-L45) (single copy of `trainCap` in `types.ts`) and changing `set_train_counts_unrecorded` in [schedule.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/schedule.rs#L50-L61) to take `ids: &[u32], counts: &[u32]` and submit one `Op::Batch` per round through `run_off_history(.., true)` is the simplest model. Moving the loop to Rust duplicates `trainCap`, skipping the settle breaks weekend shares/path-dependent rates, and running inside `resettle` ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L130-L182)) lacks settled rates/round trips and skips paced saves.
+
+2. edit time ok
+Ordinary edits still go through `set_train_counts` -> shared op builder -> `self.run(op)` ([schedule.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/schedule.rs#L45-L61)) with no change to commit, settle, scope, or previews. Only load-time lowering changes, reducing commits from one per over-cap line to one per round.
+
+3. derived state: none
+Counts remain stored directly on `Network` and persisted via the existing `saves.dirty ||= saves.loadLowered` path ([clockMain.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L771-L772)).
+
+4. visible: as asked
+Matches [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L784-L787): faster loads when many lines are over cap, and a few lines may end one train apart from sequential lowering (recorded in `DECISIONS.md` and listed by the probe). No new UI or player text.
+
+4b. limits: ok
+The stop rule compares tree vs. master in the same `perf_bench.mjs compare` run ([T-6336-batch-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6336-batch-plan.md#L122-L125)); no fixed speed/memory numbers and no penalties, rules, or test limits removed.
+
+5. gaps: two small Rust/TS boundary details to include at build time
+- **Readers match search:** `set_train_counts_unrecorded` ([schedule.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/schedule.rs#L50), [capLoad.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/capLoad.ts#L26-L42), [capLoad.test.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/capLoad.test.ts#L55), [clockEdits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockEdits.ts#L506), [t1071_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/t1071_tests.rs#L474-L489)); `lowerOverCap` ([clockMain.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L29-L771), [capLoad.test.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/capLoad.test.ts#L4-L66), `checks/load-invariants.mjs:31`); `setTrainCount`'s `unrecorded` ([protocolEdits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/protocolEdits.ts#L271), [clockEdits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockEdits.ts#L506), zero senders).
+- **Empty batch & nested `Op::Batch`:** in [schedule.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/schedule.rs#L50-L75), return `0` early when `ids.is_empty()` so an empty slice does not run a no-op commit, and flatten `high_rows` into the batch `Vec<Op>` (avoiding nested `Op::Batch(vec![Op::Batch(...)])`, since `make_again` in [history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L237-L238) only descends one `Op::Batch` level).
+- **TS `Uint32Array` signature:** `wasm-bindgen` binds `&[u32]` to `Uint32Array` (as in [clockEdits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockEdits.ts#L520-L523)), so `capLoad.ts` and `capLoad.test.ts` must pass `Uint32Array` arguments to match `Pick<TrackApi, ...>`.
+- **Pricing, done command, fixtures:** `commit_off_history` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L255-L274)) and `apply_off_history` ([history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L93-L121)) charge only net `trains_to_buy` rises and preserve `fleet` when `no_purchase`; both `artifacts/trainworld/scratch/t6336/packs/osa.save` and `artifacts/trainworld/perfbench/saves/t3939-standin-13zones.save` exist, and [perf_bench.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/perf_bench.mjs#L16-L18) supports `--saves osa,tokyo`.
+
+**Open trees check** (inspected via `Get-ChildItem` and `read_file`, since `agent-tree`/`git diff` are outside the read-only reviewer command set):
+- `t6283c`, `t6314`, `t6333`, `t6391`, `t6392`: `schedule.rs` (43,797 B), `capLoad.ts` (3,034 B), `clockEdits.ts` (47,656 B), and `protocolEdits.ts` (49,555 B) match master's exact sizes.
+- `t6326`, `t6336b`: `schedule.rs` and `capLoad.ts` match master; `clockEdits.ts` (48,146 B) and `protocolEdits.ts` (50,149 B / 50,192 B) differ in size from master (branched before master's 03:42 commit; spot-checked `t6336b`'s `setTrainCount` in [protocolEdits.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t6336b/trainworld/app/src/workers/protocolEdits.ts#L274) and [clockEdits.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t6336b/trainworld/app/src/workers/clockEdits.ts#L515), both unchanged).
+- `t5900`: old 12/8 tree (predates `schedule.rs` and `protocolEdits.ts`; `capLoad.ts` 2,956 B, `clockEdits.ts` 33,455 B).
+
+CHECK: PASS WITH FIXES

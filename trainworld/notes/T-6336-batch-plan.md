@@ -1,3 +1,5 @@
+**T-6398's plan.** **Check findings taken (orchestrator 4, from notes/T-6398-check.md, Neon, PASS WITH FIXES):** (1) `set_train_counts_unrecorded` returns early on an empty id slice, and its ops go into one flat `Op::Batch` (no batch nested in a batch: `make_again` descends only one level). (2) The TS side passes `Uint32Array`s, as wasm-bindgen binds `&[u32]`. No open tree changes schedule.rs or capLoad.ts.
+
 # Load cap lowering in rounds: every over-cap line in one edit, repeated until none is over (plan)
 
 Written 12-13 against master c5b762c91 for ask a-2026-12-13-17, option B. Read only; nothing run. Paths are under `trainworld/`.
