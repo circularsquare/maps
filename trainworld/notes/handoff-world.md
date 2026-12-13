@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 73468b2d-f611-44a3-8b3d-30c4db7b0914, name world data orch 11, account 1, since 2026-12-12 11:25
-Updated: 2026-12-12 19:58 (local clock, UTC-5)
+Updated: 2026-12-13 (after T-6326's third review)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
@@ -58,8 +58,11 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   reworks tree t6326, then a third review. STOP lifted, queue keeps running (pause again only to land).
   Design done ~01:15 (landing 3 rewritten, fedca0339; Neon VERDICT simplest, 8 fixes in
   artifacts/trainworld/scratch/orchestrator/t6326-rework-note.md); my calls: heal_market on a held country and a job
-  touching an already-held country both count as the job's. Astra resumed ~01:25 on tree t6326. Next: third Opus
-  review (same brief artifacts/trainworld/review/t6326-review-brief.md, out t6326-review3.md), then land with STOP. It changes
+  touching an already-held country both count as the job's. Rework done (r-532f2444); third Opus review FAIL
+  (artifacts/trainworld/review/t6326-review3.md: a reach-only change re-measures ~26 countries inside the 30-min freeze
+  step; a broken board input fails unrelated runs; light pass resume loses the job's changes), all code fixes, no plan
+  change; exit 0 for a hold accepted. Astra resumed with artifacts/trainworld/scratch/orchestrator/t6326-fix3-note.md.
+  Next: a short fourth review of the three fixes (same brief, out t6326-review4.md), then land with STOP. It changes
   world_run.py, freeze.py and rebuildq.py: land it only with no join running (STOP between jobs, as T-6307), then
   restart the runner. After it: paste eu-chlu (T-6263-plan.md appendix) once the airport jobs are through.
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
