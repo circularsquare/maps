@@ -18,19 +18,28 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   T-6325 -> T-6292 -> T-6326 on Astra, each landed in turn; then paste eu-chlu (after the airport jobs), which ends
   'fit held' for her look at Switzerland and Luxembourg in the morning. Light helper for T-6293 (India, South Africa)
   if cores are free. Check the BA licence (Germany's census) before any publish.
-- **Her question 12-12 ~20:00: sanity checks before data reaches the beta.** Gaps put to her, waiting for her pick:
-  (1) per-zone before/after list against the last publish at each freeze, (2) player saves in a rebuilt region run
-  before and after a freeze, (3) long trips and airports against known figures, (4) the hold covers only fit-board
-  countries. I proposed filing 1 now and 2 before Europe ships.
+- **Sanity checks before data reaches the beta (her 12-12 ~23:50: "gap 1: yes", "gap 2: ... would also be good to
+  have for europe", "idk which save to use"; "twfit seems okay"):** filed T-6385 (each freeze lists zones that moved
+  over 20% against the last publish) and T-6386 (real world network starts of the rebuilt European cities plus her
+  Tallinn save, run on the last published freeze and the new one). Saves were my pick. Opus planner t6385-plan
+  writing both plans now; Neon plan check each; build after the tooling freeze ends 12-14, T-6386 before Europe ships.
 - **Queue held 20:55 to ~21:50 for orchestrator 19's 0.5.0.1 benchmarks**, then restarted (cmd pid 37524 / python
-  37884). t4876-ec-gate's third try runs first (the second was stopped by the hold; its "park location coverage"
+  37884). Ecuador shipped 23:02 with Guayaquil (freeze 20261212-230124); t4876-amt-ec and t4876-asy-eg failed records
+  taken out (1de3d3be2). Airport rebuilds next. Tunisia (t4876-tun-tn, 23:03): xan (Ben Gardane) parked on
+  water_points_in_water 0.92, the dry point a 1 ha water=basin at the El Borma oilfield: queued t4876-tn-relax,
+  -tn-gate, -tn-join after it (scratchpad add_relax_jobs.py does the three for any parked row); take tun-tn's failed
+  record out once tn-join ships. t4876-ec-gate's third try ran first (the second was stopped by the hold; its "park location coverage"
   message was an old parked row's, lel). Freeze 20261212-140543 is kept as "v0.5.0.1" (19's publish, now held on an
   Osaka load stall): leave its keep mark alone.
 - **T-6325 census targets raw** landed 20:57 (6537101be), closed; downloads copied to data/raw/census.
 - **T-6292 the fit board** landed 22:12 (b69c5d42d), closed; twfit on 8800 now serves trainworld/tools/fitboard (the
   mockup is retired, old scratch targets deleted). France's candidate commuters x1.40 and Italy's x2.01 show as off.
 - **T-6326 the hold** (Astra t6326, tree t6326, started 22:14, brief
-  artifacts/trainworld/scratch/orchestrator/t6326-brief.md): landing 3; also rounds ratios to 2 decimals. It changes
+  artifacts/trainworld/scratch/orchestrator/t6326-brief.md): landing 3; also rounds ratios to 2 decimals. Reported
+  done 22:31; Opus review FAIL (artifacts/trainworld/review/t6326-review.md: every unrelated rebuild would be held on
+  any held board country; first record on no cut auto-accepted). Resumed ~23:20 with six fixes
+  (artifacts/trainworld/scratch/orchestrator/t6326-fix-note.md); item 3 settled by me as her 12-12 first-measure rule.
+  Re-review (same brief) before landing. It changes
   world_run.py, freeze.py and rebuildq.py: land it only with no join running (STOP between jobs, as T-6307), then
   restart the runner. After it: paste eu-chlu (T-6263-plan.md appendix) once the airport jobs are through.
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed

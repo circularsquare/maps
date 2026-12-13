@@ -63,6 +63,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
+- T-6385 [P1] {L:world-tooling} Each freeze lists zones that moved against the last publish
+  - Context: Her 12-12 yes (gap 1): the gate only checks figures sit in wide ranges, so a zone can move 30% unseen. At each freeze, each zone's people, jobs and trips a day against the last published freeze; moves over 20% flagged, in the freeze line and publish prep. After the tooling freeze ends 12-14.
+  - Goal: Before a publish she can skim which zones' people, jobs or trips moved more than 20%
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -930,38 +933,16 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: No-cut solves measured (notes/T-5548.md L2): trip bands mostly within 20% of the surveys at 16 km; commuters between packs over census in England (1.74, 1.39 at 12 km), Germany (2.31, lower-bound target) and France (1.40), before work from home. Left: her yes on each country's reach, then the settings change and the re-solve, Switzerland and Luxembourg first.
   - Goal: Europe ships with no cut, each surveyed country's fit-board numbers within 40% of its survey
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md
-- T-6292 [P1] {L:borders} {after:T-6325} Commute fit board, built after her look at the mockup
-  - Context: Design done; plan revised and split 12-12 (notes/T-6292-plan.md landing 2): census targets stored raw are T-6325, the hold on a missed bar is T-6326. Her 12-12: the three numbers are right, over 100 km added once trips abroad are counted apart. This task: measure script, fit.json and the page on 8800 at her 40% bar. Sonnet, about 90 min.
-  - Goal: A page on 8800 she reads at a glance, kept current by one measuring script
 - T-6293 [P1] {L:borders} More countries' commute reach, and the default for the rest
   - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
   - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
-- T-6294 [P1] {L:borders} Italy's 9 km reach measured in Europe's no-cut solve
-  - Context: Diagnosis done (notes/T-6294.md): 3.15x = 1.27x too many commuters x 1.6x too long a reach x 1.55x a real province-line effect. Her 12-12: reach 9 km; no line factor. Work from home (T-6307) is only 2.7% in Italy, so it ends near 1.9x, not 1.6x (asked her).
-  - Goal: Italy at 9 km and no cut: commuters between zones near 1.9x its census, Audimob's bands within 40%
-- T-6307 [P1] {L:borders} Work-from-home table built and applied at each re-solve (taking, 2026-12-12, agent t6307b)
-  - Context: Plan done (notes/T-6307-plan.md, VERDICT simplest): pipeline/work_from_home.json, one reader, a pack step before each re-solve's snapshot. Calls taken: Eurostat rule B (0.6 usually + 0.2 sometimes, as France and Germany), Britain ONS 2022-23, US county figures kept, the 0.20 cap on the national table only. Left: plan check, then the build.
-  - Goal: Every country with a published figure commutes on it at its next re-solve, before Europe's
-- T-6325 [P1] {L:borders} {after:T-6307} Census commute targets stored raw, with who they count
-  - Context: Split from T-6292's plan (notes/T-6292-plan.md, landing 1). Each census target stored once as raw pairs in pipeline/census_targets/ with a counts_home_workers flag (Italy and England 2011 count only travellers); work from home applied in the reader, never baked in. Opus, about 70 min.
-  - Goal: Every census target the fit board reads is raw and flagged, GB's totals matching its download
-  - Other: Plan: notes/T-6292-plan.md
-- T-6326 [P1] {L:borders} {after:T-6292} Re-solves missing the fit board's 40% bar held for her
+- T-6326 [P1] {L:borders} Re-solves missing the fit board's 40% bar held for her (taking, 2026-12-12, agent t6326)
   - Context: Landing 3 of notes/T-6292-plan.md: a number newly more than 40% off holds the freeze ('fit held' in the queue) until fit_board.py yes <cc> (her 12-12). A country's first measure after its switch passes only inside its bars, else held (notes/T-6263-plan.md). Before any Europe re-solve job. About 95 min; the check's reader fixes are here (notes/T-6292-check.md item 5).
   - Goal: A re-solve that lands a fit-board number newly more than 40% off ships only after her yes
   - Other: Plan: notes/T-6292-plan.md
-- T-6327 [P1] {L:borders} One commute reach table read by the joint solve (sim) (taking, 2026-12-12, agent t6327)
-  - Context: Landing L-A of notes/T-6263-plan.md, for the trainworld orchestrator (sim/ is its own): cross::commute_reach and cross::line_factor read borders.json's commute_reach_km; joint_gravity writes the pack's curve and lists it in its report; pack_gravity --keep-zones keeps the pack's flat. No figure changes while the table is absent. About 60 min.
-  - Goal: The joint solve takes each listed country's reach and line factor from one table
-  - Other: Plan: notes/T-6263-plan.md
-- T-6328 [P1] {L:borders} {after:T-6327} Europe's reaches and open borders in the commute reach table
-  - Context: Landing L-B of notes/T-6263-plan.md: commute_reach_km in borders.json (her 12-12 reaches, 26 more open_area countries at 10 km, Japan moved in), admin1_default down to the US, 43 open borders at 0.07, readers in borders.py, add_gravity, seams.py, coarse_zones.py, tier0.choose_curve. Lands with no join running. About 100 min.
-  - Goal: Every listed country solves with no cut at its reach; Japan's figures unchanged
-  - Other: Plan: notes/T-6263-plan.md
-- T-6329 [P1] {L:borders} {after:T-6328} Europe's no-cut solve tried small on Switzerland and Luxembourg
-  - Context: Step T0 of notes/T-6263-plan.md, before the 20-hour re-solve: dry tyo-jp solves with the old and new borders.json give identical by_pack; dry solves of lum-lu and zur-ch settle under 0.005 with the reach curves in the report, 1.0 between Swiss packs, 0.07 at the borders. Sonnet, about 90 min, 3 cores.
-  - Goal: Japan unchanged and Switzerland and Luxembourg settle with the new table
-  - Other: Plan: notes/T-6263-plan.md
+- T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
+  - Context: Her 12-12 yes (gap 2), for Europe's re-solve. Run the real world network starts of each rebuilt European city, plus her Tallinn save, on the last published freeze and on the new one; list total riders and the lines that move most. Saves picked by the orchestrator. After the tooling freeze ends 12-14.
+  - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
