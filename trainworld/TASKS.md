@@ -69,6 +69,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6435 [P2] {L:world-tooling} An orchestrator's inbox is recorded again when its session resumes
   - Context: The desktop app resumes a session per message with a new messaging pipe; inbox.py records the pipe only at handoff.py status, so queue lines fall back to the main orchestrator, which relays them (four times 12-13). Fix: the SessionStart hook calls inbox.record on resume (.claude, through the settings changer). After the 12-14 tooling freeze.
   - Goal: Queue and board lines reach the world-data orchestrator directly after every resume, with no relays
+- T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
+  - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
+  - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
