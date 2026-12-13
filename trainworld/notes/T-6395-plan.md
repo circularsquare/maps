@@ -1,3 +1,5 @@
+**Check findings taken (orchestrator 4, from notes/T-6395-check.md, Neon, PASS WITH FIXES):** (1) `opened_spreads`: compute `partner` before splitting carry from refusal, guard the carry on `push.d.abs() > 1e-6` (as draw.rs does), and refuse only when there is no partner and the spot is strictly inside `push.throat()`, so a plain one-to-one extension from a bare dead end 0-20 m past the S is never refused. (2) `t6115`'s slide prediction keeps `+ PLAT_TURNOUT_CLEAR` on the `platform_reach` seed and not on `p.throat()`, which already holds `SPREAD_CLEAR_M`. (3) Not covered here, on record: a plain joint 0-20 m past an S leaves the next piece without a Push, so a click on it within the clear is not seen by the throat readers.
+
 # T-6395 plan: branching, extending and refusals agree on a station's throat
 
 From notes/T-6304-diag.md cause A (forms 1, 5, 6). Written 12-13 against master a0ba0ee20, read only, nothing run. Paths

@@ -759,8 +759,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6390 [P3] {L:track-rework} {after:T-6333} Trains turn back past the platform on through track
   - Context: T-6313 plan L2 (notes/T-6313-plan.md, survey causes 3 and 4): where no crossover fits before the station, the train runs past the platform and reverses beyond a crossover, as R27 allows. Plan first: one-way double track, and whether the reversing train holds the running line. About 120 min. P1 if T-6313's Korea load finds over one such station.
   - Goal: A line whose station has no room before it turns back beyond the platform on a real crossover
-- T-6391 [P2] {L:track-rework} A ramp beside a station leaves turnback room (taking, 2026-12-13, agent t6391)
-  - Context: T-6313 plan L3 (notes/T-6313-plan.md, survey cause 5): a ramp cut beside a station with 2+ tracks reads turn_run_out instead of the fixed 2 m PAST_PLATFORM gap (rebuild.rs:52), so a turnback crossover still fits. New edits only. Adds 'or a ramp' to R74, standard practice. About 40 min.
+- T-6391 [P3] {L:track-rework} {after:T-6390} A ramp beside a station leaves turnback room
+  - Context: Shelved 12-13 (notes/T-6391-diag.md): today a line turns past a platform only at a track end beyond it, where master already turns, so reserved room past a station gives no turn and costs 27-35 m more ramp track. Useful only once trains can turn back past a platform on through track (T-6390). Code kept: artifacts/trainworld/shelved/t6391.patch.
   - Goal: A station next to a level change still fits a real turnback crossover on new edits
 - T-6392 [P2] {L:track-rework} The line check refuses a stop neither run serves (taking, 2026-12-13, agent t6392)
   - Context: T-6361's second diagnosis (notes/T-6361-diag2.md): validate.rs:400 fills a stop missing from a run with the stop itself and ones_of (runs.rs:765) lists only stops in exactly one run, so a line with a stop in neither run passes check_line (Korea 23's 4418). First count how many lines on the held saves it would stop.
