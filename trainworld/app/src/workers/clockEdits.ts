@@ -436,20 +436,21 @@ function applyInner(op: EditOp): Applied {
       const set = () => a.set_stops(op.line, new Uint32Array(op.stops));
       return op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
     }
-    case "insertStop": {
-      // one call: the stop put in, and an end it leaves on a loop of track turned round it (T-3122)
-      const set = () => a.add_stop(op.line, op.station);
-      const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
-      return out.r === 2 || (out.r !== 0 && a.issue_kinds() === "LinePath") ? { ...out, r: INSERT_REFUSED } : out;
-    }
-    case "toggleStop": {
-      const set = () => a.toggle_stop(op.line, op.station);
-      const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
-      return out.r === 2 || (out.r !== 0 && a.issue_kinds() === "LinePath") ? { ...out, r: INSERT_REFUSED } : out;
-    }
+    case "insertStop":
+    case "toggleStop":
+    case "toggleStops":
     case "oneWayStop": {
-      const set = () => a.one_way_stop(op.line, op.station);
+      const set = () => {
+        switch (op.op) {
+          case "insertStop": return a.add_stop(op.line, op.station);
+          case "toggleStop": return a.toggle_stop(op.line, op.station);
+          case "toggleStops": return a.toggle_stops(op.line, new Uint32Array(op.stations));
+          case "oneWayStop": return a.one_way_stop(op.line, op.station);
+        }
+      };
       const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
+      if (op.op === "toggleStops" && out.r === FOLD_SPLIT) return out;
+      if (op.op === "toggleStops" && out.r === STOP_NOOP) return { r: 0, noop: true };
       return out.r === 2 || (out.r !== 0 && a.issue_kinds() === "LinePath") ? { ...out, r: INSERT_REFUSED } : out;
     }
     case "platformStop": {
@@ -730,6 +731,9 @@ function stepPastedNames(a: TrackApi, pasted: number[]) {
 
 /** `apply`'s answer for an insertStop with nowhere to go (the track model's own codes are >= 0) */
 export const INSERT_REFUSED = -1;
+// Reserved by lines.rs so neither result can be mistaken for a placement refusal.
+export const FOLD_SPLIT = 0xffffffff;
+const STOP_NOOP = 0xfffffffe;
 /** the same for a dropStop or endLineAt the line cannot take (T-1791) */
 export const DROP_REFUSED = -2;
 /** the same for a moveTrain at a limit (T-4597), its `why` the refusal */

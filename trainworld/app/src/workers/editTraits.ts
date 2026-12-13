@@ -43,6 +43,7 @@ const FARE_NARROW: Traits = { ownState: true, snapshot: true, journal: "unjourna
 const BUILDING: Traits = { ownState: true, snapshot: true, journal: "kept", history: "drawn", demand: "wide" };
 const SERVICE: Traits = { service: true };
 const TRAINS: Traits = { buys: "trains" };
+const STOP: Traits = { ...TRAINS, replayable: true };
 const BUILD: Traits = { buys: "construction" };
 const NAME: Traits = { nameOnly: true };
 const LINE_ROWS: Traits = { rowsFirst: true };
@@ -114,17 +115,18 @@ export const TRAITS: Record<OpName, Traits> = {
   addLine: { nameOnly: "when", ...LINE_ROWS },
   copyLine: { ...LINE_ROWS, buys: "trains" },
   setStops: TRAINS,
-  insertStop: { ...TRAINS, replayable: true },
+  insertStop: STOP,
   oneWayStop: TRAINS,
   lineVia: TRAINS,
   dropVia: TRAINS,
   moveVia: TRAINS,
   platformStop: TRAINS,
-  toggleStop: { ...TRAINS, replayable: true },
+  toggleStop: STOP,
+  toggleStops: STOP,
   stopOnly: {},
   stationOnly: {},
   stopPick: {},
-  dropStop: { ...TRAINS, replayable: true },
+  dropStop: STOP,
   endLineAt: TRAINS,
   stopPassed: TRAINS,
   lineExact: { ...LINE_ROWS, demand: "neutral" },

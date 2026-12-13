@@ -16,7 +16,7 @@ import { shiftAt } from "../game/localTime";
 import { between, lagged, table, type KindOf, type PerHour } from "../game/moneyTiming";
 import { type PackedOutlines } from "../map/coarseOutlines";
 import { NEW_LINE_CARS, START_CLOCK, type GameMode, type DayLedger, type HourLedger, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved, type SaveLineage } from "./saveFile";
-import type { FromClock } from "./protocol";
+import type { FromClock, ToClock } from "./protocol";
 import { LINE_COL } from "./infoRows";
 
 /** Run 0 of each line is resampled this often (m) for the renderer's line texture. */
@@ -305,10 +305,39 @@ export function freezeCheckpoint(event: string, detail: unknown = null) {
   try { cs.freezePort.postMessage({ event, detail, wasmMB: cs.freezeMemory ? Math.round(cs.freezeMemory.buffer.byteLength / 1048576) : undefined }); }
   catch { /* diagnostics must not affect the game */ }
 }
+export type StopClick = Extract<ToClock, { kind: "edit" }> & { op: { op: "toggleStop" } };
+type Fold = { clicks: StopClick[]; split: boolean };
+
+export function queueStop(click: StopClick) {
+  const waiting = cs.waitingStop, first = waiting?.[0];
+  if (waiting && first && first.game === click.game && first.op.line === click.op.line && first.op.autoFast === click.op.autoFast) {
+    waiting.push(click);
+    return waiting;
+  }
+  // Promise callbacks run before the next message event. Let clicks posted during synchronous work reach the queue.
+  cs.messages = cs.messages.then(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  return cs.waitingStop = [click];
+}
+
 export function send(msg: FromClock, transfer: Transferable[] = []) {
   if (msg.kind === "edited") freezeCheckpoint("edited", { seq: msg.seq, ok: msg.ok, ms: msg.ms });
   if (msg.kind === "error") freezeCheckpoint("error", msg.message);
   postMessage(msg, { transfer });
+  if (msg.kind !== "applied" && msg.kind !== "edited") return;
+  const fold = cs.stopFolds.get(msg.seq);
+  if (!fold) return;
+  if (msg.kind === "edited") cs.stopFolds.delete(msg.seq);
+  const [first, ...joined] = fold.clicks;
+  for (const { seq, sent } of joined) {
+    if (msg.kind === "applied") {
+      send({ ...msg, seq, word: { ...msg.word, charge: 0 } });
+    } else {
+      const ms: Record<string, number> = { ...msg.ms, folded: first.seq };
+      if (sent !== undefined && first.sent !== undefined && msg.ms?.queued !== undefined)
+        ms.queued = Math.max(0, msg.ms.queued - (sent - first.sent));
+      send({ ...msg, seq, ms, charge: 0, crossoverOffer: undefined });
+    }
+  }
 }
 
 /** world metres -> lng/lat in the loaded game's frame (game/frame.ts) */
@@ -388,5 +417,7 @@ export const cs = {
   freezeTimer: undefined as ReturnType<typeof setInterval> | undefined,
   messages: Promise.resolve(),
   editsQueued: 0,
+  waitingStop: undefined as StopClick[] | undefined,
+  stopFolds: new Map<number, Fold>(),
   trackVersion: 0,
 };

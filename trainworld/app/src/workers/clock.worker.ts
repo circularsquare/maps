@@ -32,7 +32,7 @@ import { setBetaChannel } from "../game/trackBuild";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, demandState, editSteps, groundK, nameOnly, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour } from "./clockDemand";
-import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
+import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, FOLD_SPLIT, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
@@ -45,7 +45,7 @@ import { mapPatch, patchesBuilt, patchMiss, touchedSinceRead } from "./clockPatc
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole, sender } from "./clockPost";
-import { AUTOSAVE_MS, cs, lapped, lappedAsync, waitedFor, wallNow, frameSpec, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, send, setMode, syncHolidays, withModded } from "./clockState";
+import { AUTOSAVE_MS, cs, lapped, lappedAsync, waitedFor, wallNow, frameSpec, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
@@ -207,12 +207,31 @@ onmessage = (e: MessageEvent<ToClock>) => {
   enqueue(msg);
 };
 function enqueue(msg: ToClock, keptGame?: number) {
-  if (msg.kind === "edit") cs.editsQueued++;
+  let clicks: StopClick[] | undefined;
+  if (msg.kind === "edit") {
+    if (msg.rows && msg.op.op === "toggleStop") {
+      clicks = queueStop(msg as StopClick);
+      if (clicks.length > 1) return;
+    } else cs.waitingStop = undefined;
+    cs.editsQueued++;
+  }
   cs.messages = cs.messages.then(() => {
     if (msg.kind === "edit") cs.editsQueued--;
+    if (clicks && clicks === cs.waitingStop) cs.waitingStop = undefined;
+    if (clicks && clicks.length > 1) return processStops(clicks);
     if (keptGame !== undefined && keptGame !== game) return failAnswer(msg, []);
     return lappedAsync(msgLap(msg), () => processMessage(msg));
   }).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) }));
+}
+async function processStops(clicks: StopClick[]) {
+  const first = clicks[0], { line, autoFast } = first.op;
+  const fold = { clicks, split: false };
+  cs.stopFolds.set(first.seq, fold);
+  const msg: ToClock = { ...first, op: { op: "toggleStops", line, autoFast, stations: clicks.map(c => c.op.station) } };
+  await lappedAsync(msgLap(msg), () => processMessage(msg));
+  if (!fold.split) return;
+  cs.stopFolds.delete(first.seq);
+  for (const click of clicks) await lappedAsync(msgLap(click), () => processMessage(click));
 }
 /** T-4281: a message's name as a task an edit waited behind */
 const msgLap = (m: ToClock) => m.kind === "query" ? "question " + m.q.what : m.kind === "edit" ? "edit " + m.op.op : m.kind;
@@ -667,6 +686,10 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   const before = wordBefore(a, msg.op, posted);
   a.take_service_moved(); // T-4249: what the previews asked meanwhile moved and put back does not count
   const applied = apply(msg.op);
+  if (msg.op.op === "toggleStops" && applied.r === FOLD_SPLIT) {
+    cs.stopFolds.get(msg.seq)!.split = true;
+    return;
+  }
   const applyN = noteApplied(), appliedAt = gameNow();
   // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
   bookTrains(a.take_trains_bought());
