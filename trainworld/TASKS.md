@@ -66,6 +66,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6385 [P1] {L:world-tooling} Each freeze lists zones that moved against the last publish
   - Context: Her 12-12 yes (gap 1): the gate only checks figures sit in wide ranges, so a zone can move 30% unseen. At each freeze, each zone's people, jobs and trips a day against the last published freeze; moves over 20% flagged, in the freeze line and publish prep. After the tooling freeze ends 12-14.
   - Goal: Before a publish she can skim which zones' people, jobs or trips moved more than 20%
+- T-6435 [P2] {L:world-tooling} An orchestrator's inbox is recorded again when its session resumes
+  - Context: The desktop app resumes a session per message with a new messaging pipe; inbox.py records the pipe only at handoff.py status, so queue lines fall back to the main orchestrator, which relays them (four times 12-13). Fix: the SessionStart hook calls inbox.record on resume (.claude, through the settings changer). After the 12-14 tooling freeze.
+  - Goal: Queue and board lines reach the world-data orchestrator directly after every resume, with no relays
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
