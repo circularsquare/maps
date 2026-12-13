@@ -1,3 +1,5 @@
+**Mid-build call 2 (orchestrator 0, 12-13, a-2026-12-13-14, from the plan's invariant that the wrong-way stub walk passes exactly the nodes the search passes):** placement and the stub walk ask one shared step function (`turn_step_clear`, pair_walk.rs) whether a junction may be passed, so placement also refuses a step where a single joins the track, as the stub walk does. This applies to T-6323's merge walk too (the same step), which is intended: one rule for every step. T-5169 passes unchanged.
+
 **Mid-build call (orchestrator 0, 12-13, from artifacts/trainworld/claude-reviews/t6313-review.md):** the stub walk forks onto every leg at a junction with two or more same-count legs across (the same check per fork target), instead of picking the straightest by heading, so it always walks the leg the placer laid the crossover on. This is the plan's own step rule applied at every junction. The Korea test's pinned line_tph values move with the new turns (expected; update them with a one-line comment).
 
 # T-6313 plan: fewer places where a turnback crossover has no room
