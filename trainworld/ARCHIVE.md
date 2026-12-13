@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6364 [P1] {L:track-drawing} Line colour unbroken where loop tracks merge into single (2026-12-12): Niigata 48 colour gaps to 0, NYC 0 to 0; Opus visual pass, anchor change reverted per review. Close check (Neon): done.
+- T-6363 [P2] {L:track-rework} Stations placed now never offer the legacy redraw (2026-12-12): Only stations from old saves offer the legacy redraw; full Rust suite, WASM save check and Opus review pass. Close check (Claude Opus): done.
 - T-6349 [P1] {L:track-rework} Blueprint track past a platform no longer blocks Construct (2026-12-12): done: plan 2 (her one-switch call); Construct all leaves switched-off platforms out, explicit Construct builds them whole; R41 strict again; full suite passes. Close check (Neon): done.
 - T-6300 [P1] {L:track-rework} A line still runs when its automatic crossover fails (2026-12-12): done: one alert per stored legacy end, hover in her v0.4 turning wording; the loaded message carries the sim's retry list (Opus review's simpler model) Close check (Neon): done.
 - T-6353 [P1] {L:track-rework} Stopped lines are retried once on each new update (2026-12-12): done: release stamp in the save header replaces the placer version; one load_older flag owns both retries; Melbourne unchanged, full suite and save checks pass. Close check (Claude Opus): done.

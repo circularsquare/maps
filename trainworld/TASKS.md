@@ -605,10 +605,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
-- T-6364 [P1] {L:track-drawing} Line colour unbroken where loop tracks merge into single (taking, 2026-12-12, agent t6364)
-  - Context: Repeat (notes/repeats.md 'Drawn line routes have gaps'; T-5349, T-5833). Her 12-12 on 8800: a line's colour breaks where a two-platform station's tracks merge into two-way single track, 'in a bunch of cases'. The sim's rows join; the gap is in networkLines.ts drawing, which has no continuity check (notes/playtest-2026-12-12-evening.md).
-  - Goal: A line's colour is one unbroken stroke through every turnout, with an app check that fails on a gap
-  - Other: notes/playtest-2026-12-12-evening.md
 - T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied
   - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
   - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
@@ -752,7 +748,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
   - Goal: Every track rule reads plainly, once, and still matches the code and its check
 - T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs
-  - Context: Chengdu 14 and Fukuoka 6 still fail at their original reversals (notes/T-6336.md)
+  - Context: Reverted 12-12 for 0.5.0.1 (3c153c41c): its partway mend stalled a fresh Osaka real network start at 160/171 lines in the browser, though native loads take 28 s (notes/T-6336-osaka-stall.md). Re-land with a browser load of every pack it mends; Chengdu 14 and Fukuoka 6 were still failing (notes/T-6336.md)
   - Goal: Those 25 lines run on their original stops without stopping another line
 - T-6338 [P3] {L:track-rework} {after:T-6336} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
@@ -771,10 +767,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
   - Context: Her 12-12 on T-6349: 'we should be able to divorce the station from the track, and have a station blueprint sit above any pattern of track under it.' Today R41 lets a platform cross a joint only where pieces are built or planned alike, so T-6349 bundles the station's switch with its track. Design first.
   - Goal: A station blueprint can sit over any mix of built and planned track, and its switch no longer moves the track with it
-- T-6363 [P2] {L:track-rework} Stations placed now never offer the legacy redraw (taking, 2026-12-12, agent t6363)
-  - Context: Her 12-12 on 8800: a new side-platform station on two-way single track shows Redraw legacy station layout. 'if im adding a station now it should already be updated.' Legacy is worked out from face bits; placement on single track and the no-room path lay face 0 (notes/playtest-2026-12-12-evening.md). Same fault as T-5295, fixed for one path only.
-  - Goal: Only stations from old saves offer the legacy redraw
-  - Other: notes/playtest-2026-12-12-evening.md
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
