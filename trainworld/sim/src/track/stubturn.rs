@@ -2,10 +2,11 @@
 //! wrong-way stretch W of one track, between the reversal point R and the crossover node X next to it. No track's way
 //! changes and no train jumps sideways between tracks (`DECISIONS.md`: no hidden two-way flips, no teleports).
 //!
-//! **The rule.** A stub turn exists only on a corridor of 2+ tracks: W runs on pieces of 2+ tracks through inline nodes
-//! only (`Through::Plain`), from a crossover single's end X to the first station (R where the track has a platform
-//! there) or track end (R a bare or tail end); anything else between (another crossover node, a junction, single
-//! track) and there is none. So single track set one way is never reversed down (Precedence Rule 1). A wrong-way leg
+//! **The rule.** W follows a track on pieces of 2+ tracks from a crossover single's end X to the first station
+//! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor widens at a
+//! two-piece joint within `THROAT_MAX_M` of X, each connected track can lead back to a platform.
+//! A single joining the track ends the walk.
+//! Single track set one way is never reversed down (Precedence Rule 1). A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
 //! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
 //! adds (`StubW::slow_s`), matching the router's own cruise-speed model, and `service::build::build_run` caps the run's
@@ -107,7 +108,9 @@ impl Network {
         st.legs.dedup_by_key(|x| x.0);
         st.slow.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         st.slow.dedup_by_key(|x| x.0);
-        st.wrong.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        // Forks share the move at X. Price it for the longer stretch under the wrong-way cap.
+        st.wrong.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.slow_s.total_cmp(&a.1.slow_s)));
+        st.wrong.dedup_by_key(|x| x.0);
         st.arrivals.sort_unstable();
         st.arrivals.dedup();
         self.stubs = st;
@@ -164,7 +167,13 @@ impl Network {
             st.shunt_in.push((inn, p0));
             push_plain_legs(p0, false);
         }
-        let Some(walk) = self.stub_walk(e, end, rec_key) else { return };
+        for walk in self.stub_walk(e, end, rec_key) {
+            self.stub_for_walk(&walk, inn, out, st);
+        }
+    }
+
+    fn stub_for_walk(&self, walk: &[PathEntry], inn: PathEntry, out: PathEntry, st: &mut StubTurns) {
+        let runs = |p: PathEntry| self.track_of(p).is_some();
         let Some(tracks) = walk.iter().map(|&p| self.key_track(p)).collect::<Option<Vec<_>>>() else { return };
         let last = *walk.last().expect("a walk holds its first leg");
         let last_t = *tracks.last().expect("a walk holds its first leg");
@@ -223,26 +232,30 @@ impl Network {
         }
     }
 
-    /// W from X, where piece `e`'s end `end` meets it, outward along the track keyed `key`: its entries running away
-    /// from X, the last arriving at R. None where the corridor breaks first (section 2.2 of the note).
-    fn stub_walk(&self, mut e: u32, mut end: u32, mut key: u8) -> Option<Vec<PathEntry>> {
-        let mut out: Vec<PathEntry> = vec![];
-        loop {
+    fn stub_walk(&self, e: u32, end: u32, key: u8) -> Vec<Vec<PathEntry>> {
+        let mut walks = vec![];
+        let mut pending = vec![(e, end, key, Vec::new())];
+        while let Some((e, end, key, mut out)) = pending.pop() {
             if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 || out.iter().any(|&p| path_edge(p) == e) {
-                return None;
+                continue;
             }
             let p = with_part(entry(e, key, end), self.enter_part(e, end));
             out.push(p);
             let n = self.path_nodes(p).1;
             // (an anchor's cut is always a station's)
             if self.platform_len(n) > 0 {
-                return self.stop_point(n, self.arrive_side(p)?, self.key_track(p)?).is_some().then_some(out);
+                if self.arrive_side(p).zip(self.key_track(p)).is_some_and(|(side, t)| self.stop_point(n, side, t).is_some()) {
+                    walks.push(out);
+                }
+                continue;
             }
             if self.turn_end(n) {
-                return Some(out);
+                walks.push(out);
+                continue;
             }
-            let slot = self.edge_recs[e as usize].slot_of(key)? as usize;
-            let (o, which, s) = self.track_step(e, 1 - end as usize, slot, Through::PastTurnout).or_else(|| {
+            let Some(slot) = self.edge_recs[e as usize].slot_of(key) else { continue };
+            let slot = slot as usize;
+            let next = self.track_step(e, 1 - end as usize, slot, Through::PastTurnout).or_else(|| {
                 let p = &self.node_ports[n as usize];
                 let mine = p.find(e, 1 - end)?;
                 let dir_of = |q: u32, w: usize| {
@@ -265,17 +278,33 @@ impl Network {
                     .map(|(q, w, _)| (q, w))?;
                 let s = self.joint_slot(e, 1 - end as usize, o, which, slot)?;
                 Some((o, which, s))
-            })?;
+            });
+            let Some((o, which, s)) = next else {
+                // At a two-piece fan both pieces are multi-track, so no single can join here.
+                let Some((o, which)) = self.plain_joint_other(n, e) else { continue };
+                if self.edge_tracks[o as usize] > self.edge_tracks[e as usize] {
+                    // A platform cut ends the walk, so every piece up to this fan was traversed in full.
+                    let distance: f64 = out.iter().map(|&p| self.edge_len[path_edge(p) as usize]).sum();
+                    if distance > super::throat::THROAT_MAX_M {
+                        continue;
+                    }
+                    for (_, _, s) in self.tracks_into(e, 1 - end as usize, slot) {
+                        pending.push((o, which, self.edge_recs[o as usize].recs()[s].key, out.clone()));
+                    }
+                }
+                continue;
+            };
             // (another single joining this track ends W, as the rule says: past a crossover W's legs would chain into
             // its stub, a wrong-way run turning at both ends that crosses neither; past a junction it runs against
             // trains joining from the branch)
             let ours = [(e << 1 | (1 - end), slot), (o << 1 | which as u32, s)];
             let ends = self.node_ports[n as usize].ends();
             if ends.iter().any(|&c| self.edge_tracks[(c >> 1) as usize] == 1 && self.linked_ends(c, 0).iter().any(|x| ours.contains(x))) {
-                return None;
+                continue;
             }
-            (e, end, key) = (o, which as u32, self.edge_recs[o as usize].recs()[s].key);
+            pending.push((o, which as u32, self.edge_recs[o as usize].recs()[s].key, out));
         }
+        walks
     }
 
     /// The track path entry `p` runs on: its own (`track_of`), or where it is a stub turn's wrong-way leg, that leg's.

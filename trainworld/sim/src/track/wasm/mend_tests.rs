@@ -92,7 +92,7 @@ fn rolled_back_save() -> TrackApi {
     let (_, mut a) = old_save();
     let trials = a.legacy_trials(0).unwrap();
     // After a rejected split the route-only pass has no crossover at either end.
-    assert!(a.try_turns(0, &trials, None, &mut Laid::default()));
+    assert!(a.try_turns(0, &trials, None, &mut Laid::default(), |api, plan| api.keeps_mend(0, plan, &[])));
     a.w.reload();
     a
 }

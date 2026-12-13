@@ -421,6 +421,22 @@ fn pair_on(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32
     (oe0 == oe1 && ow0 == ow1).then_some((oe0, ow0 as u32, [s0, s1]))
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Walk { Throat, PastMerge }
+
+fn pair_past_merge(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
+    if let Some(pair) = pair_on(net, e, w, slots) {
+        return Some(pair);
+    }
+    let (o, end) = net.plain_joint_other(net.end_node(e, w), e)?;
+    if net.edge_tracks[o as usize] >= net.edge_tracks[e as usize] {
+        return None;
+    }
+    let [a, b] = slots.map(|s| net.tracks_into(e, w as usize, s));
+    let (&[(ea, wa, sa)], &[(eb, wb, sb)]) = (a.as_slice(), b.as_slice()) else { return None };
+    (ea == eb && wa == wb && sa != sb).then_some((o, end, [sa, sb]))
+}
+
 /// T-5181 / T-5462: whether existing crossover host `mid_e` can host another crossover single between `slots` on the
 /// same `(n1, n2)` nodes: a parallel one (4+ tracks) overlapping or sharing no track with the singles there, or, where
 /// `from_hi` gives its diagonal (`n1` on `slots[1]` where true, else on `slots[0]`), the opposing leg of an X scissors
@@ -1407,10 +1423,12 @@ impl TrackApi {
         mut slots: [usize; 2],
         want_cap: Option<f64>,
         aggressive: bool,
+        walk: Walk,
     ) -> Option<TurnbackSpot> {
         let net = &self.w.net;
         let mut dist = 0.0;
         let reach = THROAT_MAX_M;
+        let step = match walk { Walk::Throat => pair_on, Walk::PastMerge => pair_past_merge };
         let mut seen = vec![edge];
         let mut parallel_cand: Option<TurnbackSpot> = None;
         for _ in 0..WALK_LEGS {
@@ -1418,35 +1436,17 @@ impl TrackApi {
             let obs = anchor_obstacle_ex(net, edge, start_s, fwd, station, Some(slots), aggressive);
             let host = is_crossover_host(net, edge);
             if !host {
-                let window = if fwd {
-                    (start_s, obs.unwrap_or(len))
-                } else {
-                    (obs.unwrap_or(0.0), start_s)
-                };
+                let window = if fwd { (start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), start_s) };
                 let remain = (reach - dist).max(0.0);
                 let near_limit = Some(if fwd { start_s + remain } else { start_s - remain });
                 if let Some(span) = self.spot_on_piece_ex(edge, window, slots, !fwd, near_limit, want_cap, aggressive) {
-                    return Some(TurnbackSpot {
-                        edge,
-                        span,
-                        slots,
-                        toward_hi: !fwd,
-                        parallel_host: false,
-                        aggressive,
-                    });
+                    return Some(TurnbackSpot { edge, span, slots, toward_hi: !fwd, parallel_host: false, aggressive });
                 }
             } else if parallel_cand.is_none()
                 && dist <= reach + 1e-6
                 && parallel_host_slot_free(net, edge, slots, aggressive, None).is_some()
             {
-                parallel_cand = Some(TurnbackSpot {
-                    edge,
-                    span: [0.0, len],
-                    slots,
-                    toward_hi: !fwd,
-                    parallel_host: true,
-                    aggressive,
-                });
+                parallel_cand = Some(TurnbackSpot { edge, span: [0.0, len], slots, toward_hi: !fwd, parallel_host: true, aggressive });
             }
             if obs.is_some() {
                 return parallel_cand;
@@ -1455,10 +1455,7 @@ impl TrackApi {
             if dist > reach + 1e-6 {
                 return parallel_cand;
             }
-            let w = fwd as u32;
-            let Some((oe, ow, nslots)) = pair_on(net, edge, w, slots) else {
-                return parallel_cand;
-            };
+            let Some((oe, ow, nslots)) = step(net, edge, fwd as u32, slots) else { return parallel_cand };
             if seen.contains(&oe) {
                 return parallel_cand;
             }

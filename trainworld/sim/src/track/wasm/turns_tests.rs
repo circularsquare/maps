@@ -132,6 +132,60 @@ fn t6276_a_line_turns_back_at_a_passing_station() {
     assert!(!singles_in(&a, cut, 2900.0).is_empty(), "turnback between the cut at {cut} and B's platform");
 }
 
+#[test]
+fn t6323_a_line_turns_back_past_short_passing_tracks() {
+    use crate::track::capacity::ResKind;
+    use crate::track::throat::{SNAP_SLACK_M, THROAT_MAX_M};
+
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (4500.0, "C")]);
+    let main = edge_at(&a, 3000.0);
+    assert_eq!(a.add_station(3, main, 3000.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    let b = node_near(&a, 3000.0);
+    assert_eq!(a.add_passing_tracks(&[b]), 0, "{}", a.issues());
+    assert_eq!(a.set_station_props(b, 160, "B".into()), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let (piece, mid) = net.anchor_of(b).unwrap();
+    let e = piece as usize;
+    assert_eq!(net.edge_tracks[e], 4);
+    assert!(!net.station_faced(b));
+    for distance in [mid, net.edge_len[e] - mid] {
+        assert!((distance - net.platform_len(b) as f64 / 2.0 - 20.0).abs() < SNAP_SLACK_M);
+    }
+    let [west, east] = [net.edge_a[e], net.edge_b[e]].map(|n| net.node_x[n as usize]);
+    let cut = west.min(east);
+    assert!(singles(&a).is_empty());
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, stations[0], b);
+    assert!(!a.line_broken(0) && a.runs_join(0), "the line turns back at B");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let back = net.back_path(0).unwrap();
+    let cycle: Vec<_> = net.line_path(0).iter().chain(back.iter()).copied().collect();
+    let moves = || cycle.iter().copied().zip(cycle.iter().copied().cycle().skip(1));
+    let centres = || singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>();
+    assert!(moves().any(|(p, q)| net.path_nodes(p).1 == b && net.turns_back(p, q)),
+        "no turn at B on {cycle:?}, cut {cut}, crossover centres {:?}", centres());
+    let xs = singles_in(&a, cut - THROAT_MAX_M, cut);
+    assert_eq!(xs.len(), 1, "cut {cut}, crossover centres {:?}", centres());
+    assert!(singles_in(&a, cut, west.max(east)).is_empty());
+    let x = xs[0];
+    assert!(net.crossover_host_chain(x).unwrap().iter().all(|&h| net.edge_tracks[h as usize] == 2));
+    assert!(moves().any(|(p, q)| (path_edge(p) == x || path_edge(q) == x) && net.stub_w(p, q).is_some_and(|w| w.r == b)));
+    let (p, q) = moves().find(|&(p, q)| {
+        net.node_x[net.path_nodes(p).1 as usize] == cut && net.stub_moves().contains(&(p, q))
+    }).expect("the stub crosses the merge");
+    let pieces = [path_edge(p), path_edge(q)];
+    assert!(pieces.contains(&net.anchor_of(b).unwrap().0));
+    assert!(pieces.iter().any(|&e| net.edge_tracks[e as usize] == 2));
+    let cap = &a.w.svc.cap;
+    for piece in pieces {
+        let mut hits = (0..cap.res.len()).filter(|&r| cap.track_edges(net, r).contains(&piece)).peekable();
+        assert!(hits.peek().is_some(), "no resource for piece {piece}");
+        assert!(hits.all(|r| cap.res[r].kind != ResKind::SingleTrack));
+    }
+    assert_eq!(a.check_invariants_lines(&[0]), "");
+}
+
 /// The crossovers whose middle lies within `lo..hi`.
 fn singles_in(a: &TrackApi, lo: f64, hi: f64) -> Vec<u32> {
     singles(a).into_iter().filter(|&s| (lo..hi).contains(&mid_x(a, s))).collect()

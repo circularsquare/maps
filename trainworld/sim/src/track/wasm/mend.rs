@@ -170,9 +170,18 @@ impl TrackApi {
     fn mend_one(&mut self, l: u32, ok: &mut [bool], mid: MidRun) -> bool {
         let trials = self.legacy_trials(l);
         let mut laid = Laid::default();
-        let _ = self.lay_line(l, true, mid, false, trials.as_deref(), &mut laid);
-        let sketched = !laid.sketched.is_empty();
-        let mut keep = self.keeps_mend(l, &laid, ok);
+        let mark = laid.mark();
+        let mut sketched = false;
+        let mut accept = |api: &Self, plan: &Laid| {
+            sketched |= !plan.sketched.is_empty();
+            api.keeps_mend(l, plan, ok)
+        };
+        let mut keep = if let Some(sets) = &trials {
+            self.try_turns(l, sets, Some((true, mid)), &mut laid, accept)
+        } else {
+            let _ = self.lay_line(l, true, mid, false, None, &mut laid);
+            accept(self, &laid)
+        };
         if keep {
             let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
             laid.sketched.clear();
@@ -187,20 +196,18 @@ impl TrackApi {
                 }
             }
         } else {
-            let (nodes, edges): (Vec<u32>, Vec<u32>) = (std::mem::take(&mut laid.nodes), std::mem::take(&mut laid.edges));
-            self.unsketch_laid(&mut laid);
-            self.release(&nodes, &edges);
+            self.unlay_to(&mut laid, mark);
             // A crossover can break a neighbour even when this cycle needs no new track.
             if sketched {
-                let data = self.w.net.line_data(l);
-                let rewritten = match trials {
-                    Some(sets) => self.try_turns(l, &sets, None, &mut Laid::default()),
-                    None => self.write_cycle_runs(l, false, None, None),
-                };
-                if rewritten {
-                    keep = self.w.net.check_line(l).is_ok();
-                    if !keep {
-                        self.w.unsketch(Op::Line { id: l, data });
+                if let Some(sets) = trials {
+                    keep = self.try_turns(l, &sets, None, &mut laid, |api, plan| api.keeps_mend(l, plan, ok));
+                } else {
+                    let data = self.w.net.line_data(l);
+                    if self.write_cycle_runs(l, false, None, None) {
+                        keep = self.w.net.check_line(l).is_ok();
+                        if !keep {
+                            self.w.unsketch(Op::Line { id: l, data });
+                        }
                     }
                 }
             }
@@ -267,13 +274,9 @@ impl TrackApi {
         let mut laid = Laid::default();
         // One commit reports all changed track even when both ends now fit.
         for s in self.line_legacy_ends(l) {
-            let mark = laid.mark();
             let mut remaining = self.line_legacy_ends(l);
             remaining.retain(|&x| x != s);
-            if self.try_turns(l, &[remaining], Some((true, MidRun::Never)), &mut laid)
-                && !self.keeps_mend(l, &laid, &ok) {
-                self.unlay_to(&mut laid, mark);
-            }
+            self.try_turns(l, &[remaining], Some((true, MidRun::Never)), &mut laid, |api, plan| api.keeps_mend(l, plan, &ok));
         }
         self.unsketch_laid(&mut laid);
         let result = if laid.ops.is_empty() { 1 } else { self.run_free_off_history(Op::Batch(laid.ops)) };

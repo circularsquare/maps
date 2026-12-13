@@ -973,58 +973,54 @@ impl Network {
     /// T-5169: whether track `slot` of piece `e` (its end `end`, 0 a, 1 b) connects to any track across the node there
     /// (`connector`). False at a dead end, a loose end, or a track with no saved partner across a converted node.
     pub fn has_track_partner(&self, e: u32, end: usize, slot: usize) -> bool {
+        self.with_track_links(e, end, slot, false, |ends, mine, linked| (0..ends.len()).any(|y| linked(mine, y)))
+    }
+
+    fn with_track_links<T: Default>(
+        &self, e: u32, end: usize, slot: usize, skip_xo: bool,
+        read: impl FnOnce(&[NodeEnd], usize, &dyn Fn(usize, usize) -> bool) -> T,
+    ) -> T {
         if !self.edge_ok(e) || slot >= self.edge_recs[e as usize].recs().len() {
-            return false;
+            return T::default();
         }
         let n = self.end_node(e, end as u32);
         if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
-            return false;
+            return T::default();
         }
-        let p = &self.node_ports[n as usize];
         let ends = self.node_ends(n);
         let Some(mine) = ends.iter().position(|x| x.edge == e && x.w == end && x.slot == slot) else {
-            return false;
+            return T::default();
         };
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
-        let connect = self.connector(n, p, &at, true);
-        (0..ends.len()).any(|y| connect(mine, y))
+        let connect = self.connector(n, &self.node_ports[n as usize], &at, true);
+        read(&ends, mine, &|a, b| {
+            !(skip_xo && ends[b].edge != e && self.is_crossover_single(ends[b].edge)) && connect(a, b)
+        })
+    }
+
+    pub fn tracks_into(&self, e: u32, end: usize, slot: usize) -> Vec<(u32, usize, usize)> {
+        if !self.edge_ok(e) || self.platform_len(self.end_node(e, end as u32)) > 0 {
+            return vec![];
+        }
+        self.with_track_links(e, end, slot, true, |ends, mine, linked| {
+            ends.iter().enumerate().filter(|(y, _)| linked(mine, *y)).map(|(_, x)| (x.edge, x.w, x.slot)).collect()
+        })
     }
 
     fn track_partner_inner(&self, e: u32, end: usize, slot: usize, skip_xo: bool) -> Option<(u32, usize, usize)> {
-        if !self.edge_ok(e) || slot >= self.edge_recs[e as usize].recs().len() {
-            return None;
-        }
-        let n = self.end_node(e, end as u32);
-        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
-            return None;
-        }
-        let p = &self.node_ports[n as usize];
-        let ends = self.node_ends(n);
-        let mine = ends.iter().position(|x| x.edge == e && x.w == end && x.slot == slot)?;
-        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
-        let connect = self.connector(n, p, &at, true);
-        let skip = |idx: usize| skip_xo && ends[idx].edge != e && self.is_crossover_single(ends[idx].edge);
-        let mut partner: Option<usize> = None;
-        for y in 0..ends.len() {
-            if !skip(y) && connect(mine, y) {
-                if partner.is_some() {
-                    return None;
-                }
-                partner = Some(y);
-            }
-        }
-        let other = partner?;
-        // Mutual 1-to-1: a trailing merge onto `other` is also a turnout on this track.
-        for z in 0..ends.len() {
-            if z != mine && !skip(z) && connect(other, z) {
+        self.with_track_links(e, end, slot, skip_xo, |ends, mine, linked| {
+            let mut partners = (0..ends.len()).filter(|&y| linked(mine, y));
+            let other = partners.next()?;
+            // A trailing merge onto the partner is also a turnout on this track.
+            if partners.next().is_some() || (0..ends.len()).any(|z| z != mine && linked(other, z)) {
                 return None;
             }
-        }
-        let x = ends[other];
-        if x.edge == e || self.end_node(x.edge, 1 - x.w as u32) == n {
-            return None;
-        }
-        Some((x.edge, x.w, x.slot))
+            let x = ends[other];
+            if x.edge == e || self.end_node(x.edge, 1 - x.w as u32) == self.end_node(e, end as u32) {
+                return None;
+            }
+            Some((x.edge, x.w, x.slot))
+        })
     }
 
     /// T-5169: where track `slot` of piece `e` (its end `end`, 0 a, 1 b) carries on across the node there onto a single

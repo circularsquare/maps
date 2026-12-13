@@ -227,7 +227,7 @@ impl TrackApi {
             // it is the facing leg a train crosses before running in to a platform on the leaving track only)
             let k = keys(p, q);
             let facing = c.far.is_none() && [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
-            return if self.lay_turn(&need, start, facing, built, cap, out) { Ok(()) } else { Err((station, station)) };
+            return if self.lay_turn(&need, start, facing, built, cap, Walk::PastMerge, out) { Ok(()) } else { Err((station, station)) };
         }
         let stops: Vec<u32> = all.iter().map(|&x| net.path_nodes(x).1).filter(|&n| net.platform_len(n) > 0).collect();
         let near = |i: usize, back: bool| {
@@ -268,7 +268,10 @@ impl TrackApi {
     /// Lay a turnback for `need` walking out from `start` (`arrival_start`, or `far_start` past the platform; the facing
     /// leg of a scissors where `facing`), nearest the platform within the terminal throat; false where none fits. T-5462:
     /// where the other leg is there already, on its two nodes as an X scissors when it takes one.
-    pub(super) fn lay_turn(&mut self, need: &TurnNeed, start: Option<(u32, f64, bool, [usize; 2])>, facing: bool, built: bool, cap: Option<f64>, out: &mut Laid) -> bool {
+    pub(super) fn lay_turn(
+        &mut self, need: &TurnNeed, start: Option<(u32, f64, bool, [usize; 2])>, facing: bool,
+        built: bool, cap: Option<f64>, widest: Walk, out: &mut Laid,
+    ) -> bool {
         let Some((e, s, fwd, slots)) = start else { return false };
         let net = &self.w.net;
         let mate = crossover_on_side_info_net(net, need.station, e, s, fwd, slots, Some(!facing));
@@ -283,7 +286,11 @@ impl TrackApi {
                 return true;
             }
         }
-        let Some(spot) = [false, true].into_iter().find_map(|agg| self.spot_on_side_ex(need.station, e, s, fwd, slots, cap, agg)) else { return false };
+        // Even a tight fit beside the platform takes precedence over a normal fit beyond a merge.
+        let mut walks = [Walk::Throat, Walk::PastMerge].into_iter().filter(|&w| w == Walk::Throat || w == widest);
+        let Some(spot) = walks.find_map(|walk| {
+            [false, true].into_iter().find_map(|agg| self.spot_on_side_ex(need.station, e, s, fwd, slots, cap, agg, walk))
+        }) else { return false };
         if spot.parallel_host {
             return self.lay_alongside(spot.edge, spot.slots, facing != spot.toward_hi, built, spot.aggressive, out);
         }
@@ -447,19 +454,6 @@ impl TrackApi {
         }
     }
 
-    /// Lay Rule 1's Terminal scissors (before the cost search when `l` already has a path; once routed when sent with
-    /// no path), then line `l`'s cycle crossovers (mid-run ones as `mid` allows, the rest left to `check_detour_offer`),
-    /// then write its runs as one cycle (forced when sent with no path or after laying crossovers, else where they do
-    /// not already join). Err as `lay_input`, only where `refuse`.
-    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, trials: Option<&[Vec<u32>]>, out: &mut Laid) -> Result<(), (u32, u32)> {
-        if let Some(sets) = trials {
-            self.try_turns(l, sets, Some((built, mid)), out);
-            return Ok(());
-        }
-        let result = self.lay_once(l, built, mid, None, out);
-        if refuse { result } else { Ok(()) }
-    }
-
     pub(in crate::track::wasm) fn legacy_trials(&self, l: u32) -> Option<Vec<Vec<u32>>> {
         let net = &self.w.net;
         let [a, b] = crate::track::runs::open_ends(net.line_runs(l))?;
@@ -479,17 +473,20 @@ impl TrackApi {
     }
 
     // The rollback uses the same order on existing track, without laying anything.
-    pub(in crate::track::wasm) fn try_turns(&mut self, l: u32, sets: &[Vec<u32>], lay: Option<(bool, MidRun)>, out: &mut Laid) -> bool {
+    pub(in crate::track::wasm) fn try_turns(
+        &mut self, l: u32, sets: &[Vec<u32>], lay: Option<(bool, MidRun)>, out: &mut Laid,
+        mut accept: impl FnMut(&Self, &Laid) -> bool,
+    ) -> bool {
         let mark = out.mark();
         for set in sets {
             let ends = Some(set.as_slice());
             if let Some((built, mid)) = lay {
-                let _ = self.lay_once(l, built, mid, ends, out);
+                let _ = self.lay_line(l, built, mid, false, ends, out);
             } else {
                 self.write_cycle_runs(l, true, ends, Some((out, &mut None)));
             }
             // A line that runs without legacy permission keeps its real turns even if R73 slows it.
-            if self.w.net.line_legacy_ends(l) == set && self.runs_join(l) && (set.is_empty() || self.slow_end(l).is_none()) {
+            if self.w.net.line_legacy_ends(l) == set && self.runs_join(l) && (set.is_empty() || self.slow_end(l).is_none()) && accept(self, out) {
                 return true;
             }
             self.unlay_to(out, mark);
@@ -497,7 +494,11 @@ impl TrackApi {
         false
     }
 
-    fn lay_once(&mut self, l: u32, built: bool, mid: MidRun, ends: Option<&[u32]>, out: &mut Laid) -> Result<(), (u32, u32)> {
+    /// Lay Rule 1's Terminal scissors (before the cost search when `l` already has a path; once routed when sent with
+    /// no path), then line `l`'s cycle crossovers (mid-run ones as `mid` allows, the rest left to `check_detour_offer`),
+    /// then write its runs as one cycle (forced when sent with no path or after laying crossovers, else where they do
+    /// not already join). Err as `lay_input`, only where `refuse`.
+    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, ends: Option<&[u32]>, out: &mut Laid) -> Result<(), (u32, u32)> {
         let mut known = None;
         let had_path = !self.w.net.line_path(l).is_empty();
         if had_path {
@@ -515,7 +516,7 @@ impl TrackApi {
                 self.write_cycle_runs(l, true, ends, Some((out, &mut known)));
             }
         }
-        res
+        if refuse { res } else { Ok(()) }
     }
 
     /// Whether the stored runs close under I1.
@@ -574,7 +575,7 @@ impl TrackApi {
                 if self.throat_crossover(&need, Some(facing)).is_none() {
                     let mark = out.mark();
                     let start = self.arrival_start(&need);
-                    if self.lay_turn(&need, start, facing, built, None, out)
+                    if self.lay_turn(&need, start, facing, built, None, Walk::Throat, out)
                         && self.on_dropped(l, &out.singles[mark[5]..])
                     {
                         self.unlay_to(out, mark);
