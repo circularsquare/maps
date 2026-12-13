@@ -20,7 +20,7 @@ import { display, lineDraft, purposeFilter, relatedLines, selection, setDisplay,
 import { purposeName } from "../../game/purposes";
 import { dailyRiders } from "../../map/trackHover";
 import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/rendererShaders";
-import { liveMoney, moneyState } from "../../game/money";
+import { carsCost, liveMoney, moneyState } from "../../game/money";
 import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
 import { toggleEditStops } from "../../game/lineActions";
 import { repeatedEdge } from "../../game/repeatTrack";
@@ -36,7 +36,7 @@ const BROKEN_TEXT: Record<BrokenReason, MessageKey> = {
 import { gameStamp } from "../../workers/clockClient";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
-import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
+import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
 import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
 import { sortByLine } from "../../game/placeLineOrder";
 import { live } from "../../map/live";
@@ -431,8 +431,8 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   };
   // T-1894: a typed length past the platforms' cap goes to the cap and offers to expand them for it
   const typed = (v: number) => {
-    const to = Math.max(1, Math.round(v));
-    if (to !== cars) void stepLineCars(l.id, Math.min(st.cars, cap), cap, to - cars);
+    const to = Math.round(v);
+    void setLineCars(l.id, Math.min(st.cars, cap), cap, to);
     setWant(to > cap && cap < maxM / CAR_M ? { line: l.id, cars: Math.min(to, Math.floor(maxM / CAR_M)) } : null);
   };
   const offer = want && want.line === l.id && want.cars > cap ? want.cars : 0;
@@ -458,9 +458,7 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
   const btn = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
   const m = moneyState.value;
-  const k = m && trainKind(m, st.fast, st.tram);
-  const trains = fleetOf(st);
-  const carsPrice = k && st.status === "running" ? Math.max(0, (to - cars) * trains - k.spare) * k.carPrice : 0;
+  const carsPrice = carsCost(l.id, (to - st.cars) * fleetOf(st));
   if (!short.length) return null;
   const n = short.length;
   const price = cost === null ? null : cost;
@@ -482,7 +480,7 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
         if (!a.ok) return;
       }
       // the cash was checked above, and the platform edits may have bought the cars already
-      stepLineCars(l.id, cars, to, 1, false);
+      setLineCars(l.id, cars, to, to, false);
       onDone();
     } finally {
       busy.current = false;

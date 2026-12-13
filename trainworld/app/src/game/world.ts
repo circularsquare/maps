@@ -377,12 +377,17 @@ const sendCars = folded(pendingCars, async (id, v) => {
   return a.ok;
 });
 
-/** Step a line's train length by `by` cars from what it shows now, within 1 to `cap`; `shown` is the
- * length the world gives it. False when it could not move, at 1 car or at `cap`; a promise of false
- * when the cash is short for the cars (nothing sent, the notice says so), as for a train count (T-1844). */
-export function stepLineCars(id: LineId, shown: number, cap: number, by: number, checkCash = true): boolean | Promise<boolean> {
+/** Relative clicks count from the pending length so rapid clicks add up. */
+export function stepLineCars(id: LineId, shown: number, cap: number, by: number): boolean | Promise<boolean> {
   const now = pendingCars.peek().get(id)?.to ?? shown;
-  const to = Math.max(1, Math.min(cap, now + by));
+  return setLineCars(id, shown, cap, now + by);
+}
+
+/** Typed lengths and platform expansions have an absolute target. The stepper distinguishes
+ * a limit (false) from a cash refusal that already gave notice (a promise of false). */
+export function setLineCars(id: LineId, shown: number, cap: number, target: number, checkCash = true): boolean | Promise<boolean> {
+  const now = pendingCars.peek().get(id)?.to ?? shown;
+  const to = Math.max(1, Math.min(cap, target));
   if (to === now) return false;
   const st = world.peek()?.lineStats[id];
   const short = checkCash && st && to > st.cars ? carBuyCheck?.(id, (to - st.cars) * fleetOf(st)) : null;

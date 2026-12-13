@@ -48,14 +48,17 @@ export function trainShortfall(id: LineId, trains: readonly number[]): { need: n
   const more = Math.max(...trains) - fleetOf(st);
   return more > 0 ? carShortfall(id, more * (st.bus ? 1 : st.cars)) : null;
 }
-/** The same rule for `more` cars (buses on a bus line) a running line would need beyond the ones in
- * use, whether from more trains or longer ones (T-1844). */
-export function carShortfall(id: LineId, more: number): { need: number; have: number } | null {
+/** Extra vehicles cost US$M only once the running lines need more than the network owns. */
+export function carsCost(id: LineId, more: number): number {
   const m = moneyState.peek(), st = world.peek()?.lineStats[id];
-  if (!m || !st || st.status !== "running" || m.mode === "sandbox" || !(more > 0)) return null;
+  if (!m || !st || st.status !== "running" || !(more > 0)) return 0;
   const [owned, needed, price] = st.bus?.ferry ? boatFleet(m, st) : st.bus ? busFleet(m, st)
     : st.tram ? [m.fleetTram, m.tramsNeeded, m.tramPrice] : st.fast ? [m.fleetFast, m.carsNeededFast, m.hsCarPrice] : [m.fleet, m.carsNeeded, m.carPrice];
-  const need = Math.max(0, needed + more - owned) * price, have = liveMoney.peek().cash;
+  return Math.max(0, needed + more - owned) * price;
+}
+export function carShortfall(id: LineId, more: number): { need: number; have: number } | null {
+  if (moneyState.peek()?.mode === "sandbox") return null;
+  const need = carsCost(id, more), have = liveMoney.peek().cash;
   return need > 1e-9 && need > have + 1e-6 ? { need, have } : null;
 }
 setTrainBuyCheck(trainShortfall);
