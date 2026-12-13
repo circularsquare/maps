@@ -3544,10 +3544,16 @@ fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
 /// and saves at `LEVEL` unchanged, and keep refused turnouts as saved.
 #[test]
 fn t6070_old_station_ends_lose_the_push_on_load() {
-    use crate::track::lateral::{taper_lens, Shape, TrackEase};
+    use crate::track::lateral::{old_ramp, TrackEase};
     use crate::track::net::EndsState;
     use crate::track::save::{decode_at, encode, ENDS_LEVEL, LEVEL, PUSHFREE_LEVEL};
     use crate::track::world::TrackWorld;
+
+    fn old_record(n: usize, key: u8, delta: f64, len: f64) -> TrackEase {
+        let d = [delta, 0.0];
+        let (shape, rlen) = old_ramp(n, d, len);
+        TrackEase::from_m(key, d, [0.0, len], rlen, shape)
+    }
 
     let rail_gap_m = |net: &Network, e1: u32, k1: u8, s1: f64, e2: u32, k2: u8, s2: f64| -> f64 {
         let (x1, y1, _) = net.track_pos_at(e1, k1, s1);
@@ -3597,8 +3603,7 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
             assert_eq!((pe, pw), (e, 1), "{tag}");
             let diff = a.w.net.track_off_at(e, e_keys[pslot], len) - a.w.net.track_laid_at(ext, ek, 0.0);
             if diff.abs() > 1e-6 {
-                let rlen = taper_lens(n_ext, [diff, 0.0], ext_len);
-                eases.push(TrackEase::from_m(ek, [diff, 0.0], [0.0, ext_len], rlen, Shape::of(n_ext)));
+                eases.push(old_record(n_ext, ek, diff, ext_len));
             }
         }
         assert!(!eases.is_empty(), "{tag}: old state must have push eases on ext");
@@ -3692,9 +3697,8 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     let rs_key = ref_a.w.net.edge_recs[rs as usize].recs()[0].key;
     let re_k0 = ref_a.w.net.edge_recs[re as usize].recs()[0].key;
     let d_ref = ref_a.w.net.track_off_at(re, re_k0, rlen);
-    let rlen_ref = taper_lens(1, [d_ref, 0.0], rs_len);
     let mut ed_rs = ref_a.w.net.edge_data(rs).unwrap();
-    ed_rs.tracks.set_eases(vec![TrackEase::from_m(rs_key, [d_ref, 0.0], [0.0, rs_len], rlen_ref, Shape::of(1))]);
+    ed_rs.tracks.set_eases(vec![old_record(1, rs_key, d_ref, rs_len)]);
     ref_a.w.net.set_edge(rs, Some(ed_rs)).unwrap();
     ref_a.w.reload();
     let ref_eases = all_eases(&ref_a.w.net);
@@ -3769,15 +3773,15 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     let d1 = both_a.w.net.track_off_at(be, be_k1, blen) - both_a.w.net.track_laid_at(bext, bext_k1, 0.0);
     let mut ed_bext = both_a.w.net.edge_data(bext).unwrap();
     ed_bext.tracks.set_eases(vec![
-        TrackEase::from_m(bext_k0, [d0, 0.0], [0.0, bext_len], taper_lens(2, [d0, 0.0], bext_len), Shape::of(2)),
-        TrackEase::from_m(bext_k1, [d1, 0.0], [0.0, bext_len], taper_lens(2, [d1, 0.0], bext_len), Shape::of(2)),
+        old_record(2, bext_k0, d0, bext_len),
+        old_record(2, bext_k1, d1, bext_len),
     ]);
     both_a.w.net.set_edge(bext, Some(ed_bext)).unwrap();
     let bbr_len = both_a.w.net.edge_len[bbr as usize];
     let bbr_key = both_a.w.net.edge_recs[bbr as usize].recs()[0].key;
     let d_br = both_a.w.net.track_off_at(be, be_k0, blen) - both_a.w.net.track_laid_at(bbr, bbr_key, 0.0);
     let mut ed_bbr = both_a.w.net.edge_data(bbr).unwrap();
-    ed_bbr.tracks.set_eases(vec![TrackEase::from_m(bbr_key, [d_br, 0.0], [0.0, bbr_len], taper_lens(1, [d_br, 0.0], bbr_len), Shape::of(1))]);
+    ed_bbr.tracks.set_eases(vec![old_record(1, bbr_key, d_br, bbr_len)]);
     both_a.w.net.set_edge(bbr, Some(ed_bbr)).unwrap();
     both_a.w.reload();
     let pre_laid = crate::track::ends::LaidEnds { ends: both_a.w.net.ramped_ends(), ..Default::default() };

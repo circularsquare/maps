@@ -79,9 +79,11 @@ pub const AUTO_XO_V: f64 = 55.0 / 3.6;
 /// T-6124 (R73): top speed of a train running against its track's way more than `throat::THROAT_MAX_M` from where it
 /// turns back, m/s (40 km/h, on-sight / restricted speed, matching `EDGE_LIMIT_MIN`).
 pub const WRONG_WAY_V: f64 = 40.0 / 3.6;
-/// T-3955 / T-5168: distance over which a single track eases from a node's drawn end offset to its own base offset, m (`network.ts::EASE_M`).
+/// Base length of a new end ease, m.
 pub const EASE_M: f64 = 80.0;
-/// T-3955 / T-5168: distance over which a multi-track piece tapers from a node's drawn end offset to its own base offset, m (`network.ts::TAPER_M`).
+/// Match the steepest slope of a single leaving the outer track of a quad.
+pub const EASE_JUMP_M: f64 = 6.0;
+/// Linear reach of leads and old bundle ramps, m.
 pub const TAPER_M: f64 = 40.0;
 /// T-3955 / T-5168: polyline sampling step where track offsets vary (easing, tapering, or station spread S-curves), m (`network.ts::OFFSET_STEP_M`).
 pub const OFFSET_STEP_M: f64 = 5.0;

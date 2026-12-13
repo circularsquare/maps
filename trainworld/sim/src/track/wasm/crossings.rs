@@ -3,7 +3,7 @@
 use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
 use crate::track::ends::MEET_M;
-use crate::track::lateral::{taper_lens, Shape, TrackEase};
+use crate::track::lateral::{ramp_lens, Shape, TrackEase};
 use crate::track::net::{face_plan, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
@@ -493,7 +493,7 @@ impl TrackApi {
         for r in d.tracks.eases().iter().filter(|r| r.key == adj_key) {
             eases.push(TrackEase { key: new_key, ..*r });
         }
-        let rlen = taper_lens(1, rem, p_len);
+        let rlen = ramp_lens(rem.map(f64::abs), p_len, || true);
         if rem.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&x| x > 1e-6) {
             eases.push(TrackEase::from_m(new_key, rem, [0.0, p_len], rlen, Shape::Smooth));
         }

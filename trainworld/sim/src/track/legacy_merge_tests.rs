@@ -285,7 +285,7 @@ fn t3961_count() {
 /// (`lateral::MAX_RECS`) the station stays a node, as `unjoin_near` leaves such a joint.
 #[test]
 fn t5427_eased_pieces_merge_with_their_profiles() {
-    use super::super::super::lateral::{ease_sum, Shape, TrackEase, MAX_RECS};
+    use super::super::super::lateral::{ease_sum, old_ramp, TrackEase, MAX_RECS};
     use super::super::super::tracks::Tracks;
     for (rev_a, rev_b) in COMBOS {
         for per in [MAX_RECS / 2, MAX_RECS / 2 + 1] {
@@ -300,7 +300,7 @@ fn t5427_eased_pieces_merge_with_their_profiles() {
                 let eases: Vec<TrackEase> = tracks.recs().iter().flat_map(|r| {
                     (0..per).map(move |i| {
                         let x = 100.0 + 300.0 * i as f64;
-                        TrackEase::from_m(r.key, [sign * 0.01 * (i + 1) as f64, 0.02 * (r.key as f64 + 1.0)], [x, x + 2500.0], [50.0, 80.0], Shape::of(2))
+                        TrackEase::from_m(r.key, [sign * 0.01 * (i + 1) as f64, 0.02 * (r.key as f64 + 1.0)], [x, x + 2500.0], [50.0, 80.0], old_ramp(2, [0.0; 2], 0.0).0)
                     })
                 }).collect();
                 tracks.set_eases(eases.clone());

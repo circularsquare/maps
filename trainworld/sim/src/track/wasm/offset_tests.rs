@@ -627,7 +627,7 @@ fn t5147_t5171_unified_preview_matches_built_track() {
 #[test]
 fn t6233_single_between_tracks_runs_straight() {
     use crate::track::ends::{EndFrame, LaidEnds};
-    use crate::track::lateral::{taper_lens, Shape, TrackEase};
+    use crate::track::lateral::{ramp_lens, Shape, TrackEase};
 
     for target in [6.0, 2.0] {
         let mut a = api();
@@ -659,7 +659,7 @@ fn t6233_single_between_tracks_runs_straight() {
         if target == 6.0 {
             let mut data = a.w.net.edge_data(e).unwrap();
             let delta = [2.0, 0.0];
-            data.tracks.set_eases(vec![TrackEase::from_m(key, delta, [0.0, len], taper_lens(1, delta, len), Shape::of(1))]);
+            data.tracks.set_eases(vec![TrackEase::from_m(key, delta, [0.0, len], ramp_lens(delta, len, || true), Shape::Smooth)]);
             a.w.net.set_edge(e, Some(data)).unwrap();
             a.w.reload();
             let laid = LaidEnds { ends: vec![e << 1 | 1], ..Default::default() };
@@ -681,13 +681,13 @@ fn t6233_single_between_tracks_runs_straight() {
 /// (a stored end record as `ends.rs` lays it, `push_at`) matching `network.ts`.
 #[test]
 fn t5171_draw_params_and_golden_vectors() {
-    use crate::track::lateral::{ease_value, taper_lens, Shape};
+    use crate::track::lateral::{ease_value, ramp_lens, Shape};
     use crate::track::net::{push_at, Push};
     assert_eq!(TrackApi::draw_params(), vec![TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]);
     // a track of a piece of `n` with base `own` laid to meet `ea` and `eb`, at `s` on a piece `len` m long
     let eased = |n: usize, own: f64, ea: f64, eb: f64, s: f64, len: f64| {
         let d = [ea - own, eb - own];
-        own + ease_value(Shape::of(n), d, [0.0, len], taper_lens(n, d, len), s)
+        own + ease_value(Shape::Smooth, d, [0.0, len], ramp_lens(d.map(f64::abs), len, || n == 1), s)
     };
     // 1. Single track easing from +2 m at a to own 0 over EASE_M = 80 m (len = 400 m)
     assert!((eased(1, 0.0, 2.0, 0.0, 0.0, 400.0) - 2.0).abs() < 1e-12);
@@ -695,16 +695,17 @@ fn t5171_draw_params_and_golden_vectors() {
     assert!((eased(1, 0.0, 2.0, 0.0, 40.0, 400.0) - 1.0).abs() < 1e-12);
     assert!((eased(1, 0.0, 2.0, 0.0, 80.0, 400.0) - 0.0).abs() < 1e-12);
     // 2. Full-S crossover (own = +1.0, end_a = +4.0, end_b = -2.0 -> monotonic S over len = 100 m)
-    assert_eq!(taper_lens(1, [3.0, -3.0], 100.0), [100.0, 100.0]);
+    assert_eq!(ramp_lens([3.0; 2], 100.0, || true), [100.0, 100.0]);
     assert!((eased(1, 0.0, 2.0, 6.0, 200.0, 400.0) - 4.0).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 0.0, 100.0) - 4.0).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 25.0, 100.0) - 3.0625).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 50.0, 100.0) - 1.0).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 100.0, 100.0) - (-2.0)).abs() < 1e-12);
-    // 3. Multi-track linear taper over TAPER_M = 40 m (len = 200 m)
+    // 3. Multi-track smoothstep over EASE_M = 80 m (len = 200 m)
     assert!((eased(2, 2.0, 0.0, 2.0, 0.0, 200.0) - 0.0).abs() < 1e-12);
-    assert!((eased(2, 2.0, 0.0, 2.0, 10.0, 200.0) - 0.5).abs() < 1e-12);
-    assert!((eased(2, 2.0, 0.0, 2.0, 40.0, 200.0) - 2.0).abs() < 1e-12);
+    assert!((eased(2, 2.0, 0.0, 2.0, 10.0, 200.0) - 0.0859375).abs() < 1e-12);
+    assert!((eased(2, 2.0, 0.0, 2.0, 40.0, 200.0) - 1.0).abs() < 1e-12);
+    assert!((eased(2, 2.0, 0.0, 2.0, 80.0, 200.0) - 2.0).abs() < 1e-12);
     // 4. Station spread S-curve (`push_at`: platform [400..600], d = +3.0, l = [100, 100])
     let p = Push { piece: 0, key: 0, s: [400.0, 600.0], d: 3.0, l: [100.0, 100.0], v: [44.44, 44.44] };
     assert!((push_at(&p, 300.0, 1000.0) - 0.0).abs() < 1e-12);
@@ -1311,7 +1312,7 @@ fn t5401_immutable_existing_rails_invariant() {
         assert_eq!(pv_conn[0], 1.0, "connect preview ok: {}", a.issues());
         assert_rails_unchanged("4-track connect preview", &a.w.net, &snap_stations, 0.001);
         assert_eq!(a.add_route(&ends(at_node(&a, n_a), at_node(&a, n_b)), &[], 4, false), 0, "{}", a.issues());
-        assert_rails_unchanged("4-track connect add", &a.w.net, &snap_stations, max_mm);
+        assert_rails_kept("4-track connect add", &a.w.net, &snap_stations, max_mm);
         let e_mid = a.route_pieces[0];
 
         // 1a. Hover & place crossover mid-taper (s = 22 m -> 70 m, slot 0 -> slot 1)
@@ -1324,7 +1325,7 @@ fn t5401_immutable_existing_rails_invariant() {
 
         a.set_route_pick(&[e_mid as f64, 0.0, 22.0, -1.0, e_mid as f64, 1.0, 70.0, -1.0]);
         assert_eq!(a.add_route(&xo_ends, &[], 1, false), 0, "crossover mid-taper add: {}", a.issues());
-        assert_rails_unchanged("4-track crossover mid-taper add", &a.w.net, &snap_before_xo, max_mm);
+        assert_rails_kept("4-track crossover mid-taper add", &a.w.net, &snap_before_xo, max_mm);
 
         // 1b. Place a second crossover starting right at Station B's joint node n_b (k == 3!) into the remaining piece
         let snap_before_node_xo = snapshot_rails(&a.w.net, 2.0);
@@ -1341,16 +1342,16 @@ fn t5401_immutable_existing_rails_invariant() {
 
         a.set_route_pick(&[right_piece as f64, 2.0, s_start, -1.0, right_piece as f64, 3.0, rlen, -1.0]);
         assert_eq!(a.add_route(&xo_node_ends, &[], 1, false), 0, "crossover at station joint add: {}", a.issues());
-        assert_rails_unchanged("4-track crossover at station joint add", &a.w.net, &snap_before_node_xo, max_mm);
+        assert_rails_kept("4-track crossover at station joint add", &a.w.net, &snap_before_node_xo, max_mm);
 
         // 1c. Undo restores exact pre-crossover rails
         assert_eq!(a.undo(), 0, "undo node crossover: {}", a.issues());
-        assert_rails_unchanged("4-track undo node crossover", &a.w.net, &snap_before_node_xo, max_mm);
+        assert_rails_kept("4-track undo node crossover", &a.w.net, &snap_before_node_xo, max_mm);
         assert_eq!(a.undo(), 0, "undo mid-taper crossover: {}", a.issues());
-        assert_rails_unchanged("4-track undo mid-taper crossover", &a.w.net, &snap_before_xo, max_mm);
+        assert_rails_kept("4-track undo mid-taper crossover", &a.w.net, &snap_before_xo, max_mm);
     }
 
-    // 2. Tapered 2-track (12 m -> 4 m) split in taper, split in flat middle (shrinking L/2 < TAPER_M),
+    // 2. Tapered 2-track (12 m -> 4 m) split within its ease,
     //    crossover at joint (k == 3), and single-track branch inside taper.
     {
         let mut a = api();
@@ -1360,10 +1361,10 @@ fn t5401_immutable_existing_rails_invariant() {
         a.set_track_spacing(4.0);
         let snap1 = snapshot_rails(&a.w.net, 2.0);
         assert_eq!(a.add_route(&ends(at_node(&a, n_j), free(420.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-        assert_rails_unchanged("12m->4m extension", &a.w.net, &snap1, max_mm);
+        assert_rails_kept("12m->4m extension", &a.w.net, &snap1, max_mm);
         let e_taper = a.route_pieces[0];
 
-        // Crossover splitting inside the 40 m taper (s = 22 m -> 75 m)
+        // Both crossover ends fall inside the 80 m ease.
         let snap2 = snapshot_rails(&a.w.net, 2.0);
         a.set_route_pick(&[e_taper as f64, 0.0, 22.0, -1.0, e_taper as f64, 1.0, 75.0, -1.0]);
         let xo = ends([2.0, e_taper as f64, 22.0, 0.0, 0.0], [2.0, e_taper as f64, 75.0, 0.0, 0.0]);
@@ -1371,18 +1372,18 @@ fn t5401_immutable_existing_rails_invariant() {
         assert_rails_unchanged("2-track tapered xo preview", &a.w.net, &snap2, 0.001);
         a.set_route_pick(&[e_taper as f64, 0.0, 22.0, -1.0, e_taper as f64, 1.0, 75.0, -1.0]);
         assert_eq!(a.add_route(&xo, &[], 1, false), 0, "2-track tapered xo add: {}", a.issues());
-        assert_rails_unchanged("2-track tapered xo add", &a.w.net, &snap2, max_mm);
+        assert_rails_kept("2-track tapered xo add", &a.w.net, &snap2, max_mm);
 
         // Undo and instead branch a single track out of the middle of the taper (s = 25 m)
         assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_rails_unchanged("2-track tapered undo", &a.w.net, &snap2, max_mm);
+        assert_rails_kept("2-track tapered undo", &a.w.net, &snap2, max_mm);
         a.set_route_pick(&[e_taper as f64, 0.0, 25.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
         let br = ends([2.0, e_taper as f64, 25.0, 0.0, 0.0], free(520.0, 120.0));
         assert_eq!(a.preview_route(&br, &[], 1, false)[0], 1.0, "2-track branch mid-taper preview: {}", a.issues());
         assert_rails_unchanged("2-track branch mid-taper preview", &a.w.net, &snap2, 0.001);
         a.set_route_pick(&[e_taper as f64, 0.0, 25.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
         assert_eq!(a.add_route(&br, &[], 1, false), 0, "2-track branch mid-taper add: {}", a.issues());
-        assert_rails_unchanged("2-track branch mid-taper add", &a.w.net, &snap2, max_mm);
+        assert_rails_kept("2-track branch mid-taper add", &a.w.net, &snap2, max_mm);
     }
 
     // 3. Reused edge IDs & construction order: extending 4 m off 12 m after deleting an earlier edge
@@ -1401,11 +1402,11 @@ fn t5401_immutable_existing_rails_invariant() {
         assert_eq!(a.add_route(&ends(at_node(&a, j), free(600.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let narrow = a.route_pieces[0];
         assert!(narrow < wide, "reused edge id {narrow} < {wide}");
-        assert_rails_unchanged("reused edge id extension", &a.w.net, &snap, max_mm);
+        assert_rails_kept("reused edge id extension", &a.w.net, &snap, max_mm);
         // Construct ONLY `narrow` while `wide` stays blueprint
         let snap_after = snapshot_rails(&a.w.net, 2.0);
         assert_eq!(a.construct(&[narrow], &[]), 0, "{}", a.issues());
-        assert_rails_unchanged("construct newer tapered edge first", &a.w.net, &snap_after, max_mm);
+        assert_rails_kept("construct newer tapered edge first", &a.w.net, &snap_after, max_mm);
     }
 
     // 4. Single-track ease split: single track easing off double track over EASE_M = 40 m, split mid-ease at s = 25 m.
@@ -1423,7 +1424,7 @@ fn t5401_immutable_existing_rails_invariant() {
         assert_eq!(a.preview_route(&br, &[], 1, false)[0], 1.0, "single ease split preview: {}", a.issues());
         assert_rails_unchanged("single ease split preview", &a.w.net, &snap, 0.001);
         assert_eq!(a.add_route(&br, &[], 1, false), 0, "single ease split add: {}", a.issues());
-        assert_rails_unchanged("single ease split add", &a.w.net, &snap, max_mm);
+        assert_rails_kept("single ease split add", &a.w.net, &snap, max_mm);
     }
 }
 
@@ -1855,7 +1856,7 @@ fn t5403_track_ease_save_reload_invariant() {
 }
 
 /// T-5399: Standing invariant — connecting two spread/wide double ends (equal or unequal spreads, straight or curved,
-/// short `< 2 * TAPER_M` or long `>= 2 * TAPER_M`, anchor or dead-end stations) aligns cleanly with both existing rail
+/// short or long, anchor or dead-end stations) aligns cleanly with both existing rail
 /// pairs in preview and placed track without pinching short pieces or moving existing rails.
 #[test]
 fn t5399_spread_double_to_spread_double_invariant() {
@@ -1938,7 +1939,7 @@ fn t5399_spread_double_to_spread_double_invariant() {
             let sn = a.w.net.alloc_node();
             let se = a.w.net.alloc_edge();
             assert!(a.w.apply(crate::track::world::Op::Split { edge: conn, s: conn_len * 0.5, node: sn, new_edge: se }).is_ok());
-            assert_rails_unchanged(&format!("{label} (split)"), &a.w.net, &snap_split, if dy_m == 0.0 { 1.0 } else { 2.0 });
+            assert_rails_kept(&format!("{label} (split)"), &a.w.net, &snap_split, 1.0);
         } else {
             // Long piece tapers smoothly to selected spacing in the flat middle.
             assert!(
@@ -1977,15 +1978,8 @@ fn t5399_spread_double_to_spread_double_invariant() {
         let conn_len = a.w.net.edge_len[conn as usize];
         let mid_offs = a.w.net.slot_offs_at(conn, conn_len * 0.5);
         let mid_w = mid_offs[0] - mid_offs[1];
-        if conn_len < 2.0 * TAPER_M {
-            let want_mid = (w_a + w_b) * 0.5;
-            assert!(
-                (mid_w - want_mid).abs() < 0.02,
-                "{label}: short unequal piece did not interpolate linearly: mid_w {mid_w:.3} vs {want_mid:.3}"
-            );
-        } else {
-            assert!((mid_w - 4.0).abs() < 0.02, "{label}: long unequal piece mid_w {mid_w:.3} expected 4.0");
-        }
+        let want_mid = (w_a + w_b) * 0.5;
+        assert!((mid_w - want_mid).abs() < 0.02, "{label}: midpoint width {mid_w:.3} vs {want_mid:.3}");
     }
 
     // 3. Dead-end node station (`end_station_shift`) connected to a spread island station:
@@ -2048,7 +2042,7 @@ fn t5399_spread_double_to_spread_double_invariant() {
     }
 }
 
-/// T-5418b: a network for the split properties: 0 a 12 m double tapering to 4 m (stored linear records), 1 a single
+/// T-5418b: a network for the split properties: 0 a 12 m double tapering to 4 m, 1 a single
 /// easing off the end of a double (its join's end stored when set), 2 a shallow ~400 m single branching off a double,
 /// 3 a 4-track piece under a spread station, 4 a single easing off the end of a double into a 150 m curve.
 /// Returns the piece the case is about.
@@ -2611,18 +2605,18 @@ fn t5418_branch_split_invariant() {
 }
 
 /// T-5418b (§2.5): deleting one track of a tapered double keeps the other where it was drawn: its records keep their
-/// linear shape on the single.
+/// original shape on the single.
 #[test]
 fn t5418_keep_one_keeps_the_kept_rail() {
-    use crate::track::lateral::Shape;
     for gone in [0u8, 1] {
         let (mut a, e) = t5418_scene(0);
         let kept = a.w.net.edge_recs[e as usize].recs()[1 - gone as usize].key;
         assert!(a.w.net.edge_recs[e as usize].has_ease(kept), "the 4 m double tapers to the 12 m one");
+        let shapes: Vec<_> = a.w.net.edge_recs[e as usize].eases().iter().filter(|r| r.key == kept).map(|r| r.shape).collect();
         let before: Vec<_> = snapshot_rails(&a.w.net, 2.0).into_iter().filter(|r| r.0 == e && r.1 == kept).collect();
         assert_eq!(a.delete_tracks(&[e], &[gone]), 0, "{}", a.issues());
         assert_eq!(a.w.net.edge_tracks[e as usize], 1);
-        assert!(a.w.net.edge_recs[e as usize].eases().iter().all(|r| r.shape == Shape::Linear));
+        assert_eq!(a.w.net.edge_recs[e as usize].eases().iter().map(|r| r.shape).collect::<Vec<_>>(), shapes);
         assert_rails_kept(&format!("keep_one slot {}", 1 - gone), &a.w.net, &before, 1.0);
     }
 }

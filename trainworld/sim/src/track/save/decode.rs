@@ -1188,7 +1188,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 return Err(bad());
             }
             let live = piece.filter(|&e| net.edge_ok(e));
-            let shape = crate::track::lateral::Shape::of(live.map_or(1, |e| net.edge_recs[e as usize].n() as usize));
+            let n = live.map_or(1, |e| net.edge_recs[e as usize].n() as usize);
+            let (shape, _) = crate::track::lateral::old_ramp(n, [0.0; 2], 0.0);
             let mut eases: Vec<crate::track::tracks::TrackEase> = Vec::with_capacity(count.min(16));
             for _ in 0..count {
                 let slot = usize::try_from(r.u()?).ok();

@@ -16,8 +16,8 @@ use std::collections::{HashMap, HashSet};
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::drawn::Lead;
 use super::geom;
-use super::lateral::{fits, taper_lens, Shape, TrackEase};
-use super::net::{Join, Network};
+use super::lateral::{fits, old_ramp, ramp_lens, Shape, TrackEase};
+use super::net::{EndsState, Join, Network};
 use super::params::TRACK_PITCH_M;
 
 /// Placement precision, m: rails this close meet.
@@ -194,7 +194,7 @@ impl Network {
 
     /// Of the pieces `laid` names, those whose stored records change, each with its whole new list: every laid end
     /// eased onto the track it meets (`end_target`, in `frame`), each track's two ends in one record laid by
-    /// `taper_lens`. An end eased again, and a joint where kept track took in laid track, has the ramps that sat there
+    /// `ramp_lens`. An end eased again, and a joint where kept track took in laid track, has the ramps that sat there
     /// replaced, not stacked.
     pub fn end_eases(&self, laid: &LaidEnds, frame: EndFrame) -> Vec<(u32, Vec<TrackEase>)> {
         let live = |e: u32| self.edge_ok(e);
@@ -226,13 +226,16 @@ impl Network {
         let mut out: Vec<(u32, Vec<TrackEase>)> = vec![];
         for e in pieces {
             let (len, n) = (self.edge_len[e as usize], self.edge_tracks[e as usize] as usize);
-            let mut recs = self.edge_recs[e as usize].eases().to_vec();
+            let tracks = &self.edge_recs[e as usize];
+            let mut recs = tracks.eases().to_vec();
             for &(_, at, side) in laid.joints.iter().filter(|j| j.0 == e) {
                 recs.iter_mut().filter(|r| (r.win_m()[side] - at).abs() <= MEET_M).for_each(|r| r.d[side] = 0);
             }
             let mut keys: Vec<(u8, [f64; 2])> = owed.iter().filter(|o| o.0 .0 == e).map(|o| (o.0 .1, *o.1)).collect();
             keys.sort_unstable_by_key(|k| k.0);
-            for (key, mut d) in keys {
+            let mut jump = [0.0_f64; 2];
+            for (key, d) in &mut keys {
+                let key = *key;
                 let owes = d.map(|v| v.abs() > 1e-4);
                 // A single needs both offsets in one blend even when the ends were laid separately.
                 if n == 1 {
@@ -251,9 +254,23 @@ impl Network {
                         *r = kept;
                     }
                 }
-                let rlen = taper_lens(n, d, len);
+                jump = [0, 1].map(|w| jump[w].max(d[w].abs()));
+            }
+            // Returning to the piece's pitch would pinch a bundle between two wider ends.
+            let wider_ends = || {
+                let mut delta = [[0.0; 2]; super::tracks::MAX_TRACKS];
+                for &(key, d) in &keys {
+                    delta[key as usize] = d;
+                }
+                let pitch = tracks.pitch_m();
+                let at = |slot: usize, w: usize| tracks.slot_off_m(slot) + delta[tracks.recs()[slot].key as usize][w];
+                (1..n).all(|s| (0..2).all(|w| at(s - 1, w) - at(s, w) > pitch))
+            };
+            let shared = ramp_lens(jump, len, || n == 1 || wider_ends());
+            for (key, d) in keys {
+                let (shape, rlen) = if self.ends_state == EndsState::PushFree { (Shape::Smooth, shared) } else { old_ramp(n, d, len) };
                 if d.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&r| r > 1e-6) {
-                    recs.push(TrackEase::from_m(key, d, [0.0, len], rlen, Shape::of(n)));
+                    recs.push(TrackEase::from_m(key, d, [0.0, len], rlen, shape));
                 }
             }
             recs.retain(|r| r.d != [0, 0]);

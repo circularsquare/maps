@@ -9,7 +9,7 @@ use std::sync::Arc;
 use super::compile::TrackId;
 use super::cross;
 use super::geom::{self, Pi};
-use super::lateral::{ease_sum, ease_value, taper_lens, Shape};
+use super::lateral::{ease_sum, ease_value, old_ramp};
 use super::net::{push_at, Network, Spreads};
 use super::params::OFFSET_STEP_M;
 
@@ -39,7 +39,8 @@ pub(crate) fn end_ramp(n: usize, len: f64, ends: [Option<f64>; 2], base: impl Fn
     if d[0] == 0.0 && d[1] == 0.0 {
         return 0.0;
     }
-    ease_value(Shape::of(n), d, [0.0, len], taper_lens(n, d, len), s)
+    let (shape, rlen) = old_ramp(n, d, len);
+    ease_value(shape, d, [0.0, len], rlen, s)
 }
 
 /// Own offset + stored profile (`TrackEase`) for track `key` on piece `e` at chainage `s` (clamped).

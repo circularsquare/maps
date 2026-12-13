@@ -1186,7 +1186,7 @@ fn t5857_station_offsets_are_the_drawn_rails() {
     let mut a = ej.a;
     let piece = ej.narrow_piece;
     let len = a.w.net.edge_len[piece as usize];
-    // TAPER_M = 40 m and platform_clear(PLATFORM_MIN=60) = 31 m, so sample just past 31 m where the taper is still > 0.5 m off +-2 m.
+    // Sample inside the ease just beyond the minimum platform's 31 m clearance.
     let plat = PLATFORM_MIN;
     let s_mid = (311..400)
         .map(|i| i as f64 * 0.1)

@@ -66,6 +66,43 @@ fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && [net.edge_a[e as usize], net.edge_b[e as usize]] == [m, n] && net.edge_tracks[e as usize] >= 2).unwrap()
 }
 
+#[test]
+fn t6422_a_double_off_a_bundle_eases_like_a_single() {
+    use crate::track::lateral::{ease_value, Shape};
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 8, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(2100.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let (l, r) = (node_near(&a, 1500.0, 0.0), node_near(&a, 2100.0, 0.0));
+    let far = piece(&a, r, node_near(&a, 4000.0, 0.0));
+    a.set_route_join(&[1500.0, -12.0 * kk(a.w.net.frame().scaled(), 0.0), 2100.0, 0.0]);
+    assert_eq!(a.add_route(&ends(at_node(&a, l), at_node(&a, r)), &[], 2, false), 0, "{}", a.issues());
+
+    let p = piece(&a, l, r);
+    let net = &a.w.net;
+    let len = net.edge_len[p as usize];
+    let tracks = &net.edge_recs[p as usize];
+    assert_eq!(tracks.eases().len(), 2);
+    for rec in tracks.eases() {
+        assert_eq!(rec.shape, Shape::Smooth);
+        assert_eq!(rec.len_m()[1], 160.0_f64.min(len));
+    }
+    let slope_change = |offset: &dyn Fn(f64) -> f64| {
+        (1..len as usize).map(|i| {
+            let s = i as f64;
+            (offset(s + 1.0) - 2.0 * offset(s) + offset(s - 1.0)).abs()
+        }).fold(0.0, f64::max)
+    };
+    let single = slope_change(&|s| ease_value(Shape::Smooth, [0.0, 6.0], [0.0, len], [0.0, 80.0], s));
+    assert_eq!(tracks.recs().len(), 2);
+    for (slot, rail) in tracks.recs().iter().enumerate() {
+        let change = slope_change(&|s| net.track_laid_at(p, rail.key, s));
+        assert!(change <= single, "slot {slot}: slope change {change} exceeds {single}");
+        let (x, y, _) = net.track_pos_at(p, rail.key, len);
+        let (u, v, _) = net.track_pos_at(far, net.edge_recs[far as usize].recs()[slot].key, 0.0);
+        assert!((x - u).hypot(y - v) / net.k_at(y) < 0.001, "slot {slot} misses the far rail");
+    }
+}
+
 pub(super) struct Scene {
     pub(super) a: TrackApi,
     pub(super) nodes: [u32; 5],
@@ -659,7 +696,7 @@ fn t6186_ramped_singles_and_third_track_never_pinch() {
     let q1 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == n1).unwrap();
     let q2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == n2).unwrap();
 
-    // Double from q1 slots 0,1 (midpoint +4) to q2 slots 1,2 (midpoint 0): carries Linear TAPER_M ramps.
+    // Double from q1 slots 0,1 (midpoint +4) to q2 slots 1,2 (midpoint 0): carries Smooth ramps.
     let (d0x, d0y) = (1500.0, 4.0 * kk(a.w.net.frame().scaled(), 0.0));
     let (d1x, d1y) = (2100.0, 0.0);
     a.set_route_join(&[d0x, d0y, d1x, d1y]);
@@ -669,7 +706,7 @@ fn t6186_ramped_singles_and_third_track_never_pinch() {
     let p = (0..a.w.net.edge_count() as u32)
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == n1 && a.w.net.edge_b[e as usize] == n2)
         .unwrap();
-    assert!(!a.w.net.edge_recs[p as usize].eases().is_empty(), "double must carry stored Linear ramps");
+    assert!(!a.w.net.edge_recs[p as usize].eases().is_empty(), "double must carry stored Smooth ramps");
     let p_len = a.w.net.edge_len[p as usize];
     let before: Vec<_> = a.w.net.edge_recs[p as usize]
         .recs()

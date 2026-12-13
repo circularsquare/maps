@@ -1800,7 +1800,8 @@ fn t5418_lte1_lte2_roundtrip_frame_and_validity() {
     };
     let (old, u) = decode_read_at(&lte1(&[(0, [25_000, -17_500], [-150_000, 1_200_000], [400_000, 400_000]), (0, [10_000, 0], [0, 0], [400_000, 0])]), LEVEL - 1).unwrap();
     assert_eq!(u, 0);
-    assert_eq!(old.edge_recs[0].eases(), [TrackEase { key: 0, win: [OPEN_LO, OPEN_HI], shape: Shape::of(old.edge_recs[0].n() as usize), ..te_a }], "LTE1: first record per track, open, piece's shape");
+    let (shape, _) = crate::track::lateral::old_ramp(old.edge_recs[0].n() as usize, te_a.d_m(), 300.0);
+    assert_eq!(old.edge_recs[0].eases(), [TrackEase { key: 0, win: [OPEN_LO, OPEN_HI], shape, ..te_a }], "LTE1: first record per track, open, piece's shape");
 
     // 4. convert_frame round-trip (Merc -> Lcc -> Equirect -> Merc) preserves d bit-exact and rescales pos/len.
     let b_lcc = convert_frame(&bytes, FrameKind::Lcc).unwrap();

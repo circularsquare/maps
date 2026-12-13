@@ -10,7 +10,7 @@
 //! - Seams where `concat` joined parts share one `i32`, `w1` of one part's record and `w0` of the next.
 
 use super::net::{Network, Push};
-use super::params::{EASE_M, TAPER_M};
+use super::params::{EASE_JUMP_M, EASE_M, TAPER_M};
 use super::world::Op;
 
 /// Units per metre for stored geometry (0.1 mm resolution, ±214 km range in `i32`).
@@ -35,17 +35,13 @@ pub fn q(v: f64) -> i32 {
 /// How a record's ramps run from their end value to 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
-    /// Smoothstep (single track's ease).
+    /// Smoothstep for new track.
     Smooth,
-    /// Straight (a bundle's taper).
+    /// Straight for old bundle ramps and leads.
     Linear,
 }
 
 impl Shape {
-    /// The shape a new record takes on a piece of `n` tracks.
-    pub fn of(n: usize) -> Shape {
-        if n == 1 { Shape::Smooth } else { Shape::Linear }
-    }
     pub fn code(self) -> u8 {
         self as u8
     }
@@ -81,24 +77,33 @@ pub fn ease_value(shape: Shape, d: [f64; 2], pos: [f64; 2], rlen: [f64; 2], s: f
     o
 }
 
-/// End ramp lengths `[len_a, len_b]` for end deltas `d` on a piece `len` m long of `n_tracks`: single track uses
-/// `EASE_M` (or the whole piece when both ends ease) and 2+ tracks use `TAPER_M`. When both ends ease
-/// on a 2+ track piece shorter than their sum, both run the whole piece.
-#[inline]
-pub fn taper_lens(n_tracks: usize, d: [f64; 2], len: f64) -> [f64; 2] {
-    let has = d.map(|x| x.abs() > 1e-6);
-    if (!has[0] && !has[1]) || len <= 0.0 {
-        return [0.0, 0.0];
+fn ramp_ends(d: [f64; 2]) -> [bool; 2] {
+    d.map(|x| x.abs() > 1e-6)
+}
+
+/// Separate ramps let a passing loop open to its own spacing even when both ends close onto the same rail.
+pub fn ramp_lens(jump: [f64; 2], len: f64, blend: impl FnOnce() -> bool) -> [f64; 2] {
+    let owes = ramp_ends(jump);
+    let want = [0, 1].map(|k| if owes[k] { EASE_M.max(EASE_M * jump[k] / EASE_JUMP_M) } else { 0.0 });
+    let total = want[0] + want[1];
+    if owes != [true, true] {
+        want.map(|r| r.min(len))
+    } else if blend() {
+        [len; 2]
+    } else if total > len {
+        want.map(|r| r * (len / total))
+    } else {
+        want
     }
-    let base = if n_tracks == 1 { EASE_M } else { TAPER_M };
-    let want = [0, 1].map(|k| if has[k] { base } else { 0.0 });
-    if has[0] && has[1] {
-        let full = n_tracks == 1 || (n_tracks >= 2 && len < want[0] + want[1]);
-        if full {
-            return [len, len];
-        }
-    }
-    [want[0].min(len), want[1].min(len)]
+}
+
+/// Save conversion and drawn leads must agree with the original count-dependent ramps.
+pub fn old_ramp(n: usize, d: [f64; 2], len: f64) -> (Shape, [f64; 2]) {
+    let (shape, base) = if n == 1 { (Shape::Smooth, EASE_M) } else { (Shape::Linear, TAPER_M) };
+    let has = ramp_ends(d);
+    let full = has == [true, true] && (n == 1 || (n >= 2 && len < 2.0 * base));
+    let reach = if full { len } else { base.min(len) };
+    (shape, has.map(|owed| if owed && len > 0.0 { reach } else { 0.0 }))
 }
 
 /// T-5401, T-5418b: one stored ramp pair of track `key`, in 0.1 mm of piece chainage from its a end.
