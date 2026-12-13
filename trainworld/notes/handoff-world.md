@@ -55,7 +55,11 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   (out artifacts/trainworld/review/t6326-rereview.md): FAIL again (a zero reference turns off every hold; a skipped
   freeze puts the hold on the wrong job). Design round started ~01:00 (Opus, board helper t6326-design): rewrites
   landing 3 of T-6292-plan.md around "a job's hold = its own countries x the board"; then Neon check, then Astra
-  reworks tree t6326, then a third review. STOP lifted, queue keeps running (pause again only to land). It changes
+  reworks tree t6326, then a third review. STOP lifted, queue keeps running (pause again only to land).
+  Design done ~01:15 (landing 3 rewritten, fedca0339; Neon VERDICT simplest, 8 fixes in
+  artifacts/trainworld/scratch/orchestrator/t6326-rework-note.md); my calls: heal_market on a held country and a job
+  touching an already-held country both count as the job's. Astra resumed ~01:25 on tree t6326. Next: third Opus
+  review (same brief artifacts/trainworld/review/t6326-review-brief.md, out t6326-review3.md), then land with STOP. It changes
   world_run.py, freeze.py and rebuildq.py: land it only with no join running (STOP between jobs, as T-6307), then
   restart the runner. After it: paste eu-chlu (T-6263-plan.md appendix) once the airport jobs are through.
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
