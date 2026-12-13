@@ -1,3 +1,5 @@
+**Mid-build call (orchestrator 4, 12-13, from artifacts/trainworld/claude-reviews/t6392-review.md):** the old-save migration also repairs: `derive_legacy_runs` calls `serve_unserved` for non-exact lines before its own check (migrate_runs.rs), so a migrated line never loses run 1. The optional PLAN CHANGE (repaired stop in both runs) is not taken: the stop goes in run 1 only, as planned.
+
 # T-6392 plan: the line check refuses a stop neither run serves
 
 Written 12-13 against master 2c2a5979c (T-6361 landed: rule (b) in world/load.rs). Sources: notes/T-6361-diag2.md and
