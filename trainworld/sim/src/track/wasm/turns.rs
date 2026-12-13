@@ -57,15 +57,20 @@ pub(in crate::track::wasm) enum MidRun {
     Lay,
     /// Only until a cycle closes without them (the rest are a detour offer's).
     UntilClosed,
+    /// Load repairs may change lanes only on the saved route, until a cycle closes.
+    OwnTrack,
     /// Turnbacks only.
     Never,
 }
 
-/// Proposer candidate filter shared by `lay_input` and `platforms::choose_runs_in`: once an existing-track cycle
-/// closes under `MidRun::UntilClosed`, only turnback crossovers are considered (mid-run lane changes become a detour
-/// offer instead).
+/// Once a cycle closes, further lane changes belong to the detour offer.
 pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) -> Candidates {
-    Candidates { turns_only: closed_on_track && mid == MidRun::UntilClosed, ..Candidates::default() }
+    match mid {
+        MidRun::Never => Candidates::turnbacks(),
+        MidRun::UntilClosed | MidRun::OwnTrack if closed_on_track => Candidates::turnbacks(),
+        MidRun::OwnTrack => Candidates::own_track(),
+        _ => Candidates::default(),
+    }
 }
 
 // Each round refreshes this slot before trying one candidate. An unlay restores the earlier
@@ -393,7 +398,7 @@ impl TrackApi {
     /// earlier splits; on a refusal disable that candidate and search again. Mid-run lane-change candidates as `mid`
     /// allows. Err with the stops either side of a candidate no room was found for when no cycle closes without it.
     pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, out: &mut Laid, known: &mut Known) -> Result<(), (u32, u32)> {
-        let mut cands = Candidates { turns_only: mid == MidRun::Never, ..Candidates::default() };
+        let mut cands = propose_cands(mid, false);
         let mut refused = None;
         let mut best_closed = f64::INFINITY;
         let mut mark_closed = out.mark();
@@ -406,10 +411,10 @@ impl TrackApi {
                     best_closed = ex.cost_s;
                     mark_closed = out.mark();
                 }
-                if propose_cands(mid, true).turns_only {
-                    cands.turns_only = true;
-                }
+                cands.mid = propose_cands(mid, true).mid;
             }
+            // Each sketch can split a piece and rewrite the saved entries on both runs.
+            cands.mid.refresh(|| self.stored_paths(inp.line_id()).into_iter().flatten().copied().map(path_edge).collect());
             let Some(p) = self.w.net.propose_cycle(&runs, &mut cands) else {
                 if best_closed.is_finite() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
@@ -585,14 +590,21 @@ impl TrackApi {
         if refuse { res } else { Ok(()) }
     }
 
-    /// Whether the stored runs close under I1.
+    pub(in crate::track::wasm) fn stored_paths(&self, l: u32) -> [&[PathEntry]; 2] {
+        let net = &self.w.net;
+        [net.line_path(l), net.line_back[l as usize].as_ref().map_or(&[], |b| &b.path)]
+    }
+
+    pub(in crate::track::wasm) fn stored_paths_run(&self, l: u32) -> bool {
+        self.stored_paths(l).into_iter().all(|path| self.w.net.path_runs(path))
+    }
+
+    /// A closed join cannot make an invalid step inside either run traversable.
     pub(in crate::track::wasm) fn runs_join(&self, l: u32) -> bool {
         let net = &self.w.net;
         let path = net.line_path(l);
-        if path.is_empty() {
-            return false;
-        }
-        net.line_gap(net.line_runs(l), path, &net.back_path(l).unwrap_or_default(), net.line_legacy_ends(l)).is_none()
+        !path.is_empty() && self.stored_paths_run(l)
+            && net.line_gap(net.line_runs(l), path, &net.back_path(l).unwrap_or_default(), net.line_legacy_ends(l)).is_none()
     }
 
     /// Whether live line `l` closes a cycle on existing track now.

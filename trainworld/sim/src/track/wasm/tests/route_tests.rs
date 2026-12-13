@@ -660,9 +660,14 @@ fn t6073_beats_choice_prefers_append_on_tied_proposals() {
 #[test]
 fn t6073_propose_cands_turns_only_once_closed() {
     use super::super::crossovers::{propose_cands, MidRun};
-    assert!(propose_cands(MidRun::UntilClosed, true).turns_only);
-    assert!(!propose_cands(MidRun::UntilClosed, false).turns_only);
-    assert!(!propose_cands(MidRun::Lay, true).turns_only);
+    assert!(!propose_cands(MidRun::UntilClosed, true).mid.allows(0));
+    for closed in [false, true] {
+        let mut own = propose_cands(MidRun::OwnTrack, closed);
+        own.mid.refresh(|| vec![0]);
+        assert_eq!(own.mid.allows(0), !closed);
+    }
+    assert!(propose_cands(MidRun::UntilClosed, false).mid.allows(0));
+    assert!(propose_cands(MidRun::Lay, true).mid.allows(0));
 }
 
 /// T-6102: an open line on a plain double-track ring whose end stations sit partway along pieces (anchors, cutting

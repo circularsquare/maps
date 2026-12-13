@@ -144,6 +144,26 @@ fn add_west_feeder_station(a: &mut TrackApi) -> u32 {
 }
 
 #[test]
+fn t6336_lane_change_only_on_allowed_pieces() {
+    use crate::track::net::{Candidates, CycleInput};
+    let (mut a, _, sb) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
+    let sw = add_west_feeder_station(&mut a);
+    a.set_auto_crossovers(true);
+    assert_eq!(a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let inp = CycleInput::line(net, 1).unwrap();
+    let propose = |off: &mut Candidates| net.propose_cycle(&inp.runs(), off).unwrap();
+    let any = propose(&mut Candidates::default());
+    let x = any.laid.first().unwrap().piece;
+    let mut own = Candidates::own_track();
+    own.mid.refresh(|| vec![single_edge_near(&a, -400.0, 0.0)]);
+    assert!(propose(&mut own).laid.iter().all(|c| c.piece != x));
+    let mut own = Candidates::own_track();
+    own.mid.refresh(|| any.laid.iter().map(|c| c.piece).collect());
+    assert_eq!(propose(&mut own), any);
+}
+
+#[test]
 fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     // Trunk 0..2000 with west feeder W(-400) -> slot 0; direct leg ~4450 m;
     // North detour loop via y=2200 -> ~8100 m (~1.8x direct >= 1.5x).

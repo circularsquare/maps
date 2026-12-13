@@ -436,13 +436,15 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   A station building keeps only a name the player gave it (empty for none:
   it then shows its complex's name, worked out in the app); saves of level 23 and older stored a copy of a
   station's name in every building, so they load with none (T-3750).
-- **Old saves and turnbacks** (D6). When a 0.4 line needs a way back, the load first tries to build real crossovers for free.
+- **Old saves and turnbacks** (D6). The game tries to repair every 0.4 rail line that fails today's checks.
+  It first tries real crossovers for free. Where a train reversed partway onto the other track, the game
+  looks for a crossover on track the line already runs over.
   A working real turn stays even if it runs slowly. If the cycle still fails, the load tries a 0.4 turn at one end at a time,
   then both. A cycle using a legacy turn must have no slow wrong-way turn at either end (R73).
   Trains can leave on another track of the same piece after the usual turnaround. This applies only
   between the two runs at the saved end. Moving the end removes the permission. Stop edits cannot add one.
   The save records these stations in `LLT1`. On the first load in a newer update, or when the save has no release
-  in its header, lines stopped with `NoWayBack` or `NoLapBack` get one more free repair attempt off the undo history.
+  in its header, every broken rail line gets one more free repair attempt off the undo history, even if the player deleted track.
   The same update rule allows another crossover attempt at a legacy turnback.
 - **Crossovers** (`docs/track-rules.md` R13, D1, D2): manual crossovers are ordinary single tracks laid wherever
   they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one

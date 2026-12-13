@@ -27,12 +27,46 @@ impl Candidate {
     }
 }
 
-/// The candidates one call may not use (refused by the placer, or the costlier of two that collide),
-/// and whether mid-run lane-change candidates are excluded (`turns_only`).
+#[derive(Clone, Debug, Default)]
+pub enum MidPieces {
+    #[default]
+    Anywhere,
+    Only(Vec<u32>),
+    Nowhere,
+}
+
+impl MidPieces {
+    pub fn refresh(&mut self, pieces: impl FnOnce() -> Vec<u32>) {
+        if let Self::Only(ids) = self {
+            *ids = pieces();
+            ids.sort_unstable();
+            ids.dedup();
+        }
+    }
+
+    pub fn allows(&self, piece: u32) -> bool {
+        match self {
+            Self::Anywhere => true,
+            Self::Only(pieces) => pieces.binary_search(&piece).is_ok(),
+            Self::Nowhere => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Candidates {
     pub disabled: Vec<Candidate>,
-    pub turns_only: bool,
+    pub mid: MidPieces,
+}
+
+impl Candidates {
+    pub fn turnbacks() -> Self {
+        Self { mid: MidPieces::Nowhere, ..Self::default() }
+    }
+
+    pub fn own_track() -> Self {
+        Self { mid: MidPieces::Only(Vec::new()), ..Self::default() }
+    }
 }
 
 /// A cycle proposed with candidate crossovers: the cycle (a candidate crossed shows as two entries of one piece and
@@ -228,7 +262,7 @@ impl<'a> Pass<'a> {
             }
             // (of two that collide, the one whose cycle without it is cheaper goes, each judged by one pass)
             let mut without = |x: Candidate| {
-                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), turns_only: off.turns_only };
+                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), mid: off.mid.clone() };
                 self.with_cands(starts, &o, ub).map_or(f64::INFINITY, |y| y.cost)
             };
             let (wa, wb) = (without(a), without(b));

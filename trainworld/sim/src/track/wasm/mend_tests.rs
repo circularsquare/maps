@@ -89,6 +89,49 @@ fn old_save() -> (Vec<u8>, TrackApi) {
     (a.save(), a)
 }
 
+#[test]
+fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
+    let (_, mut a) = old_save();
+    let mut d = a.w.net.line_data(0).unwrap();
+    let from_end = crate::track::net::with_part(d.path[0], 0);
+    d.path.splice(..0, [a.w.net.partner_entry(from_end).unwrap(), from_end]);
+    a.w.net.set_line(0, Some(d)).unwrap();
+    let bytes = a.save();
+
+    let mut current = api();
+    current.set_load_level(LEVEL);
+    assert!(current.load(&bytes));
+    assert!(matches!(current.w.net.check_line(0), Err(Issue::LinePath { .. })));
+    assert!(current.load_mended().is_empty());
+
+    for (level, older) in [(OLD_CYCLES, false), (LEVEL, true)] {
+        let mut b = api();
+        b.set_load_level(level);
+        b.set_load_older_update(older);
+        assert!(b.load(&bytes));
+        assert_eq!(b.load_mended(), [0]);
+        assert!(b.load_stopped().is_empty());
+        assert!(!b.line_broken(0) && b.w.net.check_line(0).is_ok());
+        assert_eq!(b.w.net.line_stops(0), a.w.net.line_stops(0));
+        assert_mended_trains(&b);
+        assert_eq!(b.w.net.line_path(1), a.w.net.line_path(1));
+        assert_eq!(b.w.net.line_back[1], a.w.net.line_back[1]);
+        assert_eq!(b.w.net.line_runs(1), a.w.net.line_runs(1));
+        assert!(!b.line_broken(1));
+    }
+
+    // A crossover cannot reach a stop on the disconnected line.
+    let mut d = a.w.net.line_data(0).unwrap();
+    d.stops[1] = a.w.net.line_stops(1)[1];
+    a.w.net.set_line(0, Some(d)).unwrap();
+    let mut b = api();
+    b.set_load_level(OLD_CYCLES);
+    assert!(b.load(&a.save()));
+    assert!(b.line_broken(0) && b.load_mended().is_empty());
+    assert!(b.mend.stopped.is_empty());
+    assert!(b.load_stopped().is_empty());
+}
+
 // Inspect the fill before TrackApi takes its list for the relay.
 fn load_fill(bytes: &[u8], level: u32) -> TrackWorld {
     let mut net = crate::track::save::decode_at(super::super::saves::split_eras(bytes).0, level).unwrap();
@@ -106,7 +149,7 @@ fn t6400_current_nyc_keeps_returns() {
 
 fn assert_no_more_turns(net: &Network, l: u32) {
     let inp = crate::track::net::CycleInput::line(net, l).unwrap();
-    let mut turns = crate::track::net::Candidates { turns_only: true, ..Default::default() };
+    let mut turns = crate::track::net::Candidates::turnbacks();
     let proposal = net.propose_cycle(&inp.runs(), &mut turns).unwrap();
     assert!(proposal.laid.is_empty(), "line {l} still wants {:?}", proposal.laid);
 }

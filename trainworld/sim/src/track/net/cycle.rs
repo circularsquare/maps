@@ -873,7 +873,7 @@ impl<'a> Pass<'a> {
             // (a candidate crossover on `st`'s piece, crossed before it arrives: still in its layer, its entry run already)
             if let Some(off) = with {
                 // (not off a stub turn's wrong-way leg: a crossover there is a turnback laid away from any stop)
-                if !off.turns_only && net.track_of(st.p).is_some() {
+                if off.mid.allows(path_edge(st.p)) && net.track_of(st.p).is_some() {
                     steps.extend(self.cands(parts, st.p, false, off).map(|(q, s, c, _)| (q, s, Some(c), ku, false, false)));
                 }
                 // (an entry crossing behind a stop's platform to turn into it reverses there)
