@@ -7053,6 +7053,86 @@
       "note": "jobs short of the staff figure near the airport: 1,480 (before, packs today: IFN 25/1505); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
+      "id": "t4876-ir-relax",
+      "task": "T-4876",
+      "what": "Damavand (dmv) gets a water_points_in_water relax, under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "dmv",
+        "water_points_in_water",
+        "T-4876: 12 of 13 water points in water (0.92); the dry one is a 1.5 ha untagged pond in the hills east of Tehran (52.7575, 35.7528), smaller than the pack's water cells"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "as t4876-ec-relax; setbuilt leaves the status and pack alone"
+    },
+    {
+      "id": "t4876-ir-gate",
+      "task": "T-4876",
+      "what": "Damavand gated again on its pack (no rebuild) after its relax, so IR's join can ship it",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "dmv",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4876-ir-relax"
+      ],
+      "est_min": 30,
+      "note": "as t4876-ec-gate"
+    },
+    {
+      "id": "t4876-ir-join",
+      "task": "T-4876",
+      "what": "IR's joint solve again with Damavand gated, then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "IR",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "after": [
+        "t4876-ir-gate"
+      ],
+      "est_min": 60,
+      "note": "as t4876-ec-join"
+    },
+    {
       "id": "t4876-lnc",
       "task": "T-4876",
       "what": "Clarence built again on today's code so HBA get their staff figure in jobs, then the solve unit's join and a freeze",
