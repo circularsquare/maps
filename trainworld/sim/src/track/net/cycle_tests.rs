@@ -193,13 +193,83 @@ fn t5415_tie_once_per_candidate() {
     assert!(75.0 + XO_TIE_S < 100.0);
 }
 
+fn out_and_back<'a>(out: &'a [u32; 2], back: &'a [u32; 2], exact: &'a [RunStop]) -> CycleRuns<'a> {
+    CycleRuns {
+        legacy: &[], runs: [out, back], vias: [&[], &[]], one_way: false, tram: false, line: None,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [exact, &[]], lap: LapMode::default(), no_partway: false,
+    }
+}
+
+#[test]
+fn t6333_far_fast_track_leaves_the_bound() {
+    use crate::track::wasm::test_util::free;
+    let (mut a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
+    let (out, back) = ([w, e], [e, w]);
+    let c = out_and_back(&out, &back, &[]);
+    let at_e = |net: &Network| {
+        let pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[], &mut HopBounds::new(net)).unwrap();
+        let p = *net.route_cycle(&c).unwrap().runs[0].last().unwrap();
+        assert_eq!(net.path_nodes(p).1, e);
+        let rest = pass.rest(&State { start: 0, p, k: 0, lend: 0 });
+        let running = net.hop_time([e; 2], [w; 2], pass.v_top).unwrap();
+        assert!((rest - running - 2.0 * c.turn_s.terminus_s).abs() < 1e-6);
+        rest
+    };
+    let before = at_e(&a.w.net);
+    a.set_cash(1e9);
+    a.set_route_hsr(true);
+    assert_eq!(a.add_route(&[free(0.0, 10000.0), free(4000.0, 10000.0)].concat(), &[], 2, false), 0);
+    assert!(a.w.net.edge_kind.contains(&TrackKind::HighSpeed));
+    assert_eq!(before, at_e(&a.w.net));
+}
+
+#[test]
+fn t6333_bound_is_a_lower_bound() {
+    use crate::track::wasm::stubturn_tests::edge_at;
+    let check = |net: &Network, w, e, exact: &[RunStop]| {
+        let (out, back) = ([w, e], [e, w]);
+        let c = out_and_back(&out, &back, exact);
+        let make_pass = || Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[], &mut HopBounds::new(net)).unwrap();
+        let pass = make_pass();
+        // Search each start without the estimate under test. A start that cannot close has infinite cost.
+        let mut reference = make_pass();
+        reference.aim.fill(([w; 2], 0.0));
+        reference.v_top = f64::INFINITY;
+        let mut cheapest = f64::INFINITY;
+        for p in net.cycle_starts(w) {
+            let cost = reference.search(&[p], None, &[], f64::INFINITY).map_or(f64::INFINITY, |f| f.cost);
+            cheapest = cheapest.min(cost);
+            let rest = pass.rest(&State { start: 0, p, k: 0, lend: FRESH });
+            assert!(rest <= cost - net.entry_time(p), "{p:?}: {rest} against {}", cost - net.entry_time(p));
+            if exact.get(1).is_some_and(|s| s.serves != s.node && s.serves == net.path_nodes(p).1) {
+                assert_eq!(rest, pass.aim[0].1, "already at the served station");
+            }
+        }
+        assert_eq!(cheapest, net.route_cycle(&c).unwrap().cost_s);
+    };
+    let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
+    check(&a.w.net, w, e, &[]);
+    let (mut a, w, e) = fixture(true, Turnback::None, Turnback::None);
+    let tail = [3250.0, 3500.0, 3750.0].map(|x| station(&mut a, x, "Tail"));
+    let net = &a.w.net;
+    let starts = net.cycle_starts(w);
+    let direct = starts.iter().copied().find(|&p| path_key(p) != path_key(starts[0]) && net.path_nodes(p).1 == e).unwrap();
+    let (_, side, place) = stand_at(net, &RunStop::auto(e).stand(), direct).unwrap();
+    let pinned = [RunStop::auto(w), RunStop::pinned(e, side, place)];
+    check(net, w, e, &pinned);
+    let piece = edge_at(&a, 3000.0);
+    assert_eq!(a.set_tracks_way(&[piece], &[path_key(starts[0]) as u8], &[1]), 0);
+    check(&a.w.net, w, e, &pinned);
+    check(&a.w.net, w, tail[0], &[RunStop::auto(w), RunStop { serves: e, ..RunStop::auto(tail[0]) }]);
+}
+
 #[test]
 fn t5415_settle_cap_per_pass() {
     let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
     let net = &a.w.net;
     let back = [e, w];
     let c = CycleRuns { legacy: &[], runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
-    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[]).unwrap();
+    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[], &mut HopBounds::new(net)).unwrap();
     let starts = net.cycle_starts(w);
     pass.search(&starts, None, &[], f64::INFINITY);
     let full = net.route_cycle(&c).expect("a cycle");
@@ -228,7 +298,7 @@ fn t6253_one_pass_all_starts() {
     let (_, side, place) = stand_at(net, &RunStop::auto(e).stand(), direct).unwrap();
     let out = [RunStop::auto(w), RunStop::pinned(e, side, place)];
     let c = CycleRuns { legacy: &[], runs: [&[w, e], &[e, w]], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&out, &[]], lap: LapMode::default(), no_partway: false };
-    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[]).unwrap();
+    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[], &mut HopBounds::new(net)).unwrap();
     let full = net.route_cycle(&c).expect("the second track closes");
     pass.search(&starts, None, &[], f64::INFINITY).unwrap();
     let cap = pass.settled;
