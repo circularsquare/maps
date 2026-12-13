@@ -1,6 +1,6 @@
 // T-6069: Direction view chevron look (headings from toLocal points, two-way, set bit) and peer clearance isolation.
 import { HOME_ANCHOR, toLocal } from "./geo";
-import { assignPeerClearance, CHEVRON_STRIDE, chevronLook, sampleOneWayTracks, stopGridFlat, type OneWayTrack } from "./oneWayMarks";
+import { assignPeerClearance, CHEVRON_LOOK, CHEVRON_PEER, CHEVRON_SEP, CHEVRON_STRIDE, chevronLook, sampleOneWayTracks, stopGridFlat, type OneWayTrack } from "./oneWayMarks";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -33,7 +33,7 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
     const out: number[] = [];
     sampleOneWayTracks([tr], emptyStops, out);
     assert(out.length >= CHEVRON_STRIDE, `${name}: expected at least 1 chevron`);
-    const look = out[11];
+    const look = out[CHEVRON_LOOK];
     assert(look === expected, `${name}: expected look ${expected}, got ${look}`);
     assert(dirOk(out[2], out[3]), `${name}: unexpected direction (${out[2]}, ${out[3]})`);
   }
@@ -64,7 +64,7 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
 
   const peerMs = (buf: number[]) => {
     const res: number[] = [];
-    for (let o = 0; o < buf.length; o += CHEVRON_STRIDE) if ((buf[o + 11] & 3) !== 3) res.push(buf[o + 5]);
+    for (let o = 0; o < buf.length; o += CHEVRON_STRIDE) if ((buf[o + CHEVRON_LOOK] & 3) !== 3) res.push(buf[o + CHEVRON_PEER]);
     return res;
   };
   const pa = peerMs(a), pb = peerMs(b);
@@ -91,7 +91,7 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
 
   const singlePeerMs = (buf: number[]) => {
     const res: number[] = [];
-    for (let o = 0; o < buf.length; o += CHEVRON_STRIDE) if (buf[o + 4] >= 1e6) res.push(buf[o + 5]);
+    for (let o = 0; o < buf.length; o += CHEVRON_STRIDE) if (buf[o + CHEVRON_SEP] >= 1e6) res.push(buf[o + CHEVRON_PEER]);
     return res;
   };
   const pa = singlePeerMs(a), pb = singlePeerMs(b);

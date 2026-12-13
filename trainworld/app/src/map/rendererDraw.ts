@@ -13,7 +13,7 @@ import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf } from "./networkEval";
 import { TAIL_ROW } from "./lineTails";
 import type { NetworkBuffers } from "./networkTypes";
-import { FIXED_PITCH, bandGapPx, BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./bandConstants";
+import { FIXED_PITCH, bandGapPx, pitchAt, BAND_SHARE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
@@ -164,7 +164,8 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.bandOn = bandOn;
   rnd.bandMPx = bandOn * pxPerUnitAt(zoom) * kAtY(0);
   gl.uniform1f(u.u_band, bandOn);
-  gl.uniform1f(u.u_band_pitch, FIXED_PITCH);
+  rnd.bandPitch = rnd.trafficWidths ? FIXED_PITCH : pitchAt(zoom, opt.lineScale);
+  gl.uniform1f(u.u_band_pitch, rnd.bandPitch);
   gl.uniform1i(u.u_stroke_bends, 3);
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
   gl.uniform1i(u.u_band_traffic, rnd.trafficWidths ? 1 : 0);
@@ -386,7 +387,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, opt.flatMarks === false ? 0 : opt.allFlatMarks ? 2 : 1, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "built");
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (!opt.paint && !rnd.trafficWidths)
-    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1 });
+    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1 });
   // T-5264, T-6069: track chevrons, shown in the Direction view and while placing track/stations, editing stops, or deleting
   if (opt.showOneWayTrack) {
     rnd.oneWayTrack.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, lanes.share * G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(rnd, c, c.paintCode) });
@@ -972,7 +973,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     let gathered = false, pass0Count = rnd.tripCount, pass0Cars = rnd.maxCars, selIdx = -1, selCars = rnd.maxCars;
     if (rnd.trainCull) {
       const lag = rnd.follow ? rnd.guard.lag : null;
-      const margin = 96 + (rnd.bandPx > 0 ? BAND_RANGE * rnd.bandPx : 0) + (rnd.bandMPx > 0 ? BAND_M_RANGE * rnd.bandMPx : 0);
+      const margin = 96 + rnd.bandReach * pxPerUnitAt(zoom) * kAtY(0);
       const q = rnd.trainIndex.query(n, rnd.trips, rnd.tripCount, rnd.tripEnds, lag, vis.lines, uTime, cam, a, lc, wCss, hCss, margin, !!view);
       if (sel) selIdx = rnd.tripIndex(sel.profile, sel.dep - rnd.tripEpoch);
       if (q.count === 0 && selIdx < 0) return;
@@ -1030,6 +1031,11 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE10);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.lane);
     gl.uniform1i(rnd.trainU.u_lane_tex, 10);
+    gl.activeTexture(gl.TEXTURE12);
+    gl.bindTexture(gl.TEXTURE_2D, rnd.tex.curve);
+    gl.uniform1i(rnd.trainU.u_curve, 12);
+    gl.uniform1i(rnd.trainU.u_curve_tail, 2 * rnd.sampleSlots!.cap);
+    gl.uniform1f(rnd.trainU.u_band_pitch, rnd.bandPitch);
     // on its own track of a double (T-658): 2 m off its middle, and how far the lanes have parted, its width's ramp
     gl.uniform2f(rnd.trainU.u_lane, lanes.gap * dpr * 0.5, lanes.t);
     // on its line's band (T-1799)
@@ -1048,7 +1054,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.track);
     gl.uniform1i(rnd.trainU.u_track_tex, 15);
-    // T-5459: the track past each row's ends. Unit 11 is the one TRAIN_VS leaves free; vertex samplers must stay below 16.
+    // T-5459: the track past each row's ends. All 16 vertex units are in use.
     gl.activeTexture(gl.TEXTURE11);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.tail);
     gl.uniform1i(rnd.trainU.u_tail, 11);

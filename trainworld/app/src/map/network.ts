@@ -321,7 +321,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.oneWay = mb.oneWaySeen;
   cache.repeats = mb.repeatsSeen;
   cache.outside = sb.outsideSeen;
-  cache.tables = { table: r.lineTable.slice(), stroke: lb.sampleStroke.t, lane: lb.sampleLane.t, band: lb.sampleBand.t, stretch: lb.sampleStretch.t, base: lb.sampleStrokeBase, slots: lb.slotsSeen };
+  cache.tables = { table: r.lineTable.slice(), stroke: lb.sampleStroke.t, lane: lb.sampleLane.t, band: lb.sampleBand.t, curve: lb.sampleCurve.t, stretch: lb.sampleStretch.t, base: lb.sampleStrokeBase, slots: lb.slotsSeen };
   // (over the builds from a kept cache alone, not `?patch=check`'s from scratch)
   if (diff) {
     netWork.passMadeAll += netWork.passMade;
@@ -403,6 +403,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     sampleStrokeBase: lb.sampleStrokeBase,
     sampleLane: lb.sampleLane.t,
     sampleBand: lb.sampleBand.t,
+    sampleCurve: lb.sampleCurve.t,
     ...(lb.sampleTrack ? { sampleTrack: lb.sampleTrack } : {}),
     corridor: lb.corridor,
     sampleStretch: lb.sampleStretch.t,

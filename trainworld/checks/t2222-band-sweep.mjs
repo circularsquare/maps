@@ -58,7 +58,7 @@ const sweep = async ({ zooms, at }) => {
         const x0 = src.seg[i * 4], y0 = src.seg[i * 4 + 1], dx = src.seg[last * 4 + 2] - x0, dy = src.seg[last * 4 + 3] - y0, L2 = dx * dx + dy * dy;
         for (let v = i + 1; v <= last; v++) {
           const t = L2 > 0 ? Math.max(0, Math.min(1, ((src.seg[v * 4] - x0) * dx + (src.seg[v * 4 + 1] - y0) * dy) / L2)) : 0;
-          const merged = bandAt(lb, k, t), original = bandAt(bd, v, 0);
+          const merged = bandAt(lb, k, t, used.strokes.bends, r.bandPitch), original = bandAt(bd, v, 0, src.bends, r.bandPitch);
           const dm = merged.metres - original.metres;
           const ds = wm && used.wm ? used.wm[k * 3 + 1] + (used.wm[k * 3 + 2] - used.wm[k * 3 + 1]) * t - wm[v * 3 + 1] : merged.slot - original.slot;
           const e = Math.abs(ds * r.bandPx + dm * r.bandMPx);

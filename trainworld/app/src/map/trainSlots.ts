@@ -234,6 +234,8 @@ export interface SlotSrc {
   per: readonly number[];
   /** T-4314: values keyed per row (`rowKey`), avoiding a flat packed copy across every row on edits */
   rowMap?: ReadonlyMap<number, Float32Array>;
+  /** An arena extended in place, with the first appended float counted from the row's start. */
+  append?: { key: number; start: number };
   /** fill value for a key absent from `rowMap` (default 0) */
   fillVal?: number;
   /** a key's `count` texels from packed texel `first` into `out` from 0; absent: the one source as it is */
@@ -253,13 +255,15 @@ let scratch = new Float32Array(0);
 
 /** Key `key`'s texels in layout `L` from `src`: a view of its source where it is the values as they are, else made in
  * a scratch array (used until the next call). */
-function stage(src: SlotSrc, L: SlotLayout, key: number, comps: number, shift: number): Float32Array {
-  const f = L.first.get(key)!, c = L.count.get(key)!, s0 = src.srcs[0];
+function stage(src: SlotSrc, L: SlotLayout, key: number, comps: number, shift: number, skip = 0): Float32Array {
+  const f = L.first.get(key)!, c = L.count.get(key)! - skip, s0 = src.srcs[0];
   if (src.rowMap) {
-    const row = src.rowMap.get(key);
-    if (row && row.length >= c * comps) return row.subarray(0, c * comps);
+    const row = src.rowMap.get(key), start = skip * comps, end = start + c * comps;
+    if (row && row.length >= end) return row.subarray(start, end);
     if (scratch.length < c * comps) scratch = new Float32Array(Math.max(c * comps, scratch.length * 2));
-    return scratch.subarray(0, c * comps).fill(src.fillVal ?? 0);
+    const out = scratch.subarray(0, c * comps).fill(src.fillVal ?? 0);
+    if (row) out.set(row.subarray(start));
+    return out;
   }
   if (!src.pack && !src.shift && s0 instanceof Float32Array && src.per[0] === comps && (f + c) * comps <= s0.length) return s0.subarray(f * comps, (f + c) * comps);
   if (scratch.length < c * comps) scratch = new Float32Array(Math.max(c * comps, scratch.length * 2));
@@ -383,8 +387,18 @@ export function putSlots(rnd: NetworkRenderer, k: SlotTex | null, kind: TexKind,
     for (const [key, a] of L.at) {
       const s = src.shift ? src.shift(key) : 0;
       shifts?.set(key, s);
-      if (t.layout.at.get(key) === a && t.layout.count.get(key) === L.count.get(key) && !t.dirty?.has(key) && (listed ? !listed.has(key) : !differs(t, src, L, key, s, xs, ys, comps))) continue;
-      upload(gl, kind, width, a, L.count.get(key)!, stage(src, L, key, comps, s), 0);
+      let skip = 0;
+      if (t.layout.at.get(key) === a && !t.dirty?.has(key)) {
+        const append = src.append?.key === key ? src.append : null;
+        const prev = append && t.rowMap?.get(key), row = append && src.rowMap?.get(key);
+        if (append && prev && row && prev.length === append.start &&
+            prev.buffer === row.buffer && prev.byteOffset === row.byteOffset && row.length >= prev.length) {
+          if (row.length === prev.length) continue;
+          // The last texel may have held only one of its two bend pairs.
+          skip = Math.floor(prev.length / comps);
+        } else if (t.layout.count.get(key) === L.count.get(key) && (listed ? !listed.has(key) : !differs(t, src, L, key, s, xs, ys, comps))) continue;
+      }
+      upload(gl, kind, width, a + skip, L.count.get(key)! - skip, stage(src, L, key, comps, s, skip), 0);
       wrote.add(key);
     }
     t.wrote = wrote;

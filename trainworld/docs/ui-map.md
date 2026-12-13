@@ -295,11 +295,13 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   pitches wide round the mean of its lines' tracks, and two ribbons that would overlap are one, so across a gap
   wide enough for them (a held gap too) lines go back to their own tracks. A ribbon over 70 m across (a throat or yard,
   `SPAN_M`) or a place with over 32 tracks leaves each track as it is. In dev builds and on 8800 only (T-6163,
-  `PACK_LINES` in `map/lineBands.ts`, off in a published build until Anita says): the walk is one ribbon, and its lines
-  drawn at a place are packed there instead (`placeAt` in `map/ribbonSlots.ts`): left to right in the ribbon's order, a
-  line merges with its neighbours only while their bands, a pitch each at zoom 15 round their tracks' mean, would
-  overlap, and never past 70 m across; where the same lines change packs (tracks splaying), each moves between the two
-  over the 25 m between samples, slot and metres together, with no ease of its own. With the pack on, a pair once
+  `PACK_LINES` in `map/lineBands.ts`, off in a published build until Anita says): a walk splits into ribbons at 70 m across.
+  Within each ribbon, lines keep their network order and move only as far from their tracks as needed to leave one
+  band pitch between neighbours at the zoom and line width in view (T-6238). The stored bends cover the full
+  line width slider range from 0.5 to 2. A lone line narrows gradually from the pitch where
+  the full widths touch to the pitch where the bands meet. Each line's knots hold its position as a function of
+  pitch, with a bend at each merge, so strokes, trains, chevrons and picks follow the same moves without a new walk
+  on zoom. Traffic keeps the reference fit because its widths follow ridership. With the pack on, a pair once
   beside stays beside where its tracks part (T-6181, `steadyBeside`'s reach): along either track through plain joints
   while each place is beside the other track (not past its end) within 70 m and 25 degrees, up to 2 km, so a walk opens
   up as its tracks part. Its tracks' order
@@ -315,16 +317,16 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   place at every zoom (T-6147): the mean of its lines' tracks (a line on two of its tracks: their mean), every track's
   place read from the walk that set the ribbon there (`DepPool`, `RibbonRead.place`), so every line of the ribbon
   reads the same middle; a band's shift is its slot in line widths plus the metres from its track to that middle,
-  which the shaders draw at the zoom in view (T-2132; `a_band_m`, trains and picking alike). A line's metres follow
-  the middle every 25 m and are eased only where its ribbon's lines change: over one window of up to 250 m on the
-  side with fewer lines, the same for every line of both ribbons (a stop between the same lines is no change). **Along each line** (T-6077, `map/ribbonSlots.ts`) the slots side by side at a place
+  which the shaders draw at the zoom in view (T-2132). Within a walk the middle follows the tracks every 25 m.
+  When a line joins or leaves, including at a 70 m split, the middle moves on the same S-curve as the slot.
+  The published fit still moves its middle over a separate window of up to 250 m. **Along each line** (T-6077, `map/ribbonSlots.ts`) the slots side by side at a place
   are the lines whose strokes are drawn there, on that track or one beside it, one slot per line (a line drawn both
   ways, or on both tracks of a double, takes one), in the ribbon's order; nothing per run chooses a line's place. A
   ribbon of one line is a line alone, which keeps its full width; a line alone on its track narrows to a band only
   where its track is beside others' (T-6066). A line's strokes joined end to end (at a node, or at one place on a
   piece) make chains (a circle line's chain has no ends: it eases across every joint alike); where three or more of its stroke ends meet (a split, as at Bastioni) each starts from its slot
   in the widest ribbon there (ties: the longer piece, then the lower piece number), turned to its own way off the
-  node, so every branch starts where the line is. **Every change of a band's shift is a long S-curve** (T-2058,
+  node, so every branch starts where the line is. **A change of walk eases over a long S-curve** (T-2058,
   Anita: lines "never like suddenly turn or translate if they don't suddenly turn in the actual track"): a
   smoothstep 250 m long for ribbons of up to two lines and 50 m more per line beyond, at most 800 m (`SMOOTH_M`,
   `SMOOTH_PER_LINE_M`, `SMOOTH_MAX_M`), on the side with fewer lines (into the chain from a split; centred where

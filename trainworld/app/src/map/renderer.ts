@@ -37,7 +37,7 @@ import { F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { phaseRows, phasesFromFirst, type SlotLayout, type SlotTex } from "./trainSlots";
 import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
-import { BAND_ATTRS, BAND_RANGE } from "./bandConstants";
+import { BAND_ATTRS, bandBounds, BAND_M_RANGE } from "./bandConstants";
 import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
 import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
 import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, type GameTimeLayer, type PickShape, type StrokeBand } from "./rendererParts";
@@ -116,7 +116,7 @@ export class NetworkRenderer {
   profit: { ratio: Float32Array; edgeN: number } | null = null;
   /** the drawn pieces the texture's cuts were measured on, by edge, and their lengths */
   private profitLens = new Map<number, { pts: Float32Array | undefined; len: number }>();
-  tex: Record<TexName, WebGLTexture | null> = { phases: null, meta: null, samples: null, bendAt: null, bends: null, lines: null, colours: null, fill: null, cars: null, stretch: null, stationLine: null, lane: null, slevel: null, track: null, tail: null };
+  tex: Record<TexName, WebGLTexture | null> = { phases: null, meta: null, samples: null, bendAt: null, bends: null, lines: null, colours: null, fill: null, cars: null, stretch: null, stationLine: null, lane: null, curve: null, slevel: null, track: null, tail: null };
   /** The boarding account's hour the trip buffer holds (T-164), or null before demand has riders. */
   board: BoardHour | null = null;
   crowds = new PlatformCrowds(0);
@@ -226,6 +226,7 @@ export class NetworkRenderer {
    * where lines sharing track are drawn as one stroke (picking); the same in metres for trains */
   bandPx = 0;
   bandShiftM = 0;
+  bandPitch = 0;
   /** T-2132: how far lines are side by side at the last draw (0-1), which scales a band's metres to
    * its ribbon's middle; and CSS px those metres are drawn, a metre each (picking) */
   bandOn = 0;
@@ -242,9 +243,12 @@ export class NetworkRenderer {
   get sampleBand(): Float32Array | undefined {
     return this.trafficBands?.sample ?? this.net?.sampleBand;
   }
-  /** the most line widths a train is drawn off its line's centre line by its band (train picking's reach) */
+  /** Train culling and picking need the same conservative reach in ground metres. */
   get bandReach(): number {
-    return this.trafficBands ? this.trafficReach : BAND_RANGE / 2;
+    const lines = this.net?.lines;
+    if (!this.bandOn || !lines?.band) return 0;
+    const [slot, m] = this.trafficBands ? [this.trafficReach, BAND_M_RANGE] : bandBounds(lines.band, lines.bends);
+    return slot * this.bandShiftM + m * this.bandOn;
   }
   trafficBands: TrafficBands | null = null;
   trafficReach = 0;
@@ -439,7 +443,7 @@ export class NetworkRenderer {
     this.selProg = compile(gl, SEL_VS, SEL_FS);
     this.selU = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_shapes", "u_count", "u_dpr", "u_height", "u_ink", "u_outline", "u_glow"]);
     this.selTex = texture(this, this.selData, "rgba32f", SEL_MAX * SEL_STRIDE, []);
-    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_keep", "u_tracks", "u_track_tex", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows"]);
+    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_curve", "u_curve_tail", "u_band_pitch", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_keep", "u_tracks", "u_track_tex", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows"]);
     this.timer = new GpuTimer(gl);
     this.tripBuf = gl.createBuffer();
     this.endBuf = gl.createBuffer();
@@ -694,7 +698,7 @@ export class NetworkRenderer {
       if (bad) console.error(`T-4460 check: the train guard's state patched by changed lines differs from a whole one (${bad})`); // i18n-ignore: diagnostics, not shown to players
     }
     this.marks.setNetwork(n.marks);
-    this.oneWay.setNetwork(n.oneWay);
+    this.oneWay.setNetwork(n.oneWay, n.lines.band);
     this.oneWayTrack.setNetwork(n.oneWayTrack);
     this.chevronsAhead = false;
     this.lots.setNetwork(n.lots);
@@ -995,7 +999,7 @@ export class NetworkRenderer {
     if (!aheadEmpty(this.ahead) || this.aheadDrawn) this.buildAhead();
     if (this.checkPatch && this.keepGl) {
       this.texturesRead = checkTextures(this);
-      checkTrains(this, ["samples", "bendAt", "bends", "phases", "stretch", "lane", "track"], n);
+      checkTrains(this, ["samples", "bendAt", "bends", "phases", "stretch", "lane", "curve", "track"], n);
       if (!phasesFromFirst(n.meta, phaseRows(n.meta))) console.error("T-4274 check: a line's phases do not start at its first profile's first phase");
     }
     this.netMs = performance.now() - t0;

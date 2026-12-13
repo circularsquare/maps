@@ -8,6 +8,7 @@ import { interp } from "./gl";
 /** T-1821: the Line view's line width as a multiple of the width the Traffic view's scale is set
  * against (Anita, 2026-10-29: "raise normal line thickness by like 30% relative to traffic mode") */
 export const LINE_VIEW_WIDTH = 1.3;
+export const LINE_SCALE_MIN = 0.5, LINE_SCALE_MAX = 2;
 /** A line's width on screen by zoom, CSS px, before its kind's scale. The casing and a selected line's extra width
  * follow the same steps. */
 export const LINE_PX: [number, number][] = ([[9, 0.85], [12, 3.9], [15, 6.6]] as [number, number][]).map(([z, px]) => [z, px * LINE_VIEW_WIDTH]);

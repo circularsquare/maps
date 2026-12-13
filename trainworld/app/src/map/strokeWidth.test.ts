@@ -10,7 +10,7 @@ import { bpRailsPx, bpTrackPx, linePx, lineRampPx, pieceOuterPx, trackPx, trackR
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M } from "./trackStrokes";
-import { LINE_VIEW_WIDTH, bandWidth } from "./bandConstants";
+import { LINE_VIEW_WIDTH, bandWidth, widthRamp } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
 import { interp } from "./gl";
 
@@ -46,7 +46,7 @@ const glsl = { mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidt
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
-  u_band: 0, u_band_pitch: 0, a_start: 0, a_start_ref: 0, a_end: 0, a_end_ref: 0, bandEnd: () => ({ z: 0 }),
+  u_band: 0, u_band_pitch: 0, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ z: 0 }),
   a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
   striped: false, busway: false, road: false, hsr: false,
@@ -69,6 +69,21 @@ const env = (o: { kind: number; traffic: number; z: number; flags: number; lane:
   hsr: o.hsr !== undefined, striped: o.hsr !== undefined, u_hsr: { x: o.hsr ?? 1, y: 0, z: 0 },
   ghost: !!o.ghost, placement: !!o.ghost, u_ghost_layer: o.ghost ? 1 : -1, u_ghost_min: ghostMin,
 });
+
+// The double's extra width must fade with the band too, including before the pools touch.
+const rampBody = /float widthRamp\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
+assert(rampBody, "STROKE_VS needs a width ramp");
+const shaderRamp = new Function("lowCm", "highCm", "pitch", "clamp", "abs", rampBody);
+for (const lane of [0, 1]) {
+  let prev = Infinity;
+  for (const pitch of [9, 10, 10.01, 12, 15, 16]) {
+    const loss = shaderRamp(1000, 1500, pitch, clamp, Math.abs);
+    assert(Math.abs(loss - widthRamp(1000, 1500, pitch)) < 1e-6, "CPU and shader ramp disagree");
+    const d = drawnOf({ ...env({ kind: 1, traffic: 0, z: 0, flags: 0, lane, mode: 0 }), u_band: 1, u_band_pitch: pitch, a_start_ref: { w: 1500 }, a_end_ref: { w: 1500 }, bandEnd: () => ({ z: loss }) });
+    assert(d && d.w <= prev + 1e-6 && (pitch !== 10.01 || prev - d.w < 0.05), "band width jumps at first contact");
+    prev = d.w;
+  }
+}
 
 // every shape a piece's stroke takes: [flags, lane] for single, double and a station's split on single track (T-3212).
 // A 3+ bundle's or crossover's track is drawn as a single (lane 0, no flag): nothing else tells the shader its piece.

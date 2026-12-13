@@ -7,7 +7,7 @@ import { BUSES } from "../game/buses";
 import { BUS_CAR, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { BAND_GLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
+import { BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
@@ -343,7 +343,9 @@ void main() {
   float bandW = (1.0 - bandOut) * muteW;
   // a line on a double as one stroke covers it drawn on each of the two tracks (T-5878: so a pair row on the double's
   // middle reaches both); lines sharing track side by side keep their slots, taking the pair's width as the bands fold
-  float pairW = lfm * G * (shared ? 1.0 - bandOn : 1.0);
+  bool ramping = !tBand && (a_start_ref.w != 0 || a_end_ref.w != 0);
+  float paired = ramping ? clamp(bandOut / ${(1 - BAND_SHARE).toFixed(2)}, 0.0, 1.0) : (shared ? bandOn : 0.0);
+  float pairW = lfm * G * (1.0 - paired);
   float extra = sel ? u_width.y : 0.0;
   bool full = u_full_pass == 1 || u_full_pass == 2;
   bool fullOut = u_full_pass == 2;
@@ -1346,12 +1348,20 @@ flat out float v_boat;
 /** How far apart the two tracks are at distance d along run 0 (laneAt in network.ts), the
  * line's band's shift and metres there (bandAt), and m past a passing platform it stops at (T-2233). */
 ${RIBBON_PULL_GLSL}
+${trainBandGLSL(TEX_W)}
+vec4 laneSample(int i) {
+  vec4 lane = texelFetch(u_lane_tex, tc(i, ${TEX_W}), 0);
+  if (u_band_pitch > 0.0 && u_bands > 0.0) {
+    lane.yz += curveShift(curveTexel(2 * i)) + curveShift(curveTexel(2 * i + 1));
+  }
+  return lane;
+}
 vec4 laneAt(vec4 L, float d) {
   float dd = clamp(d, 0.0, L.z);
   float i0 = clamp(floor(dd / L.w), 0.0, max(L.y - 2.0, 0.0));
   float f = clamp((dd - i0 * L.w) / max(min(L.w, L.z - i0 * L.w), 1e-3), 0.0, 1.0);
   int si = int(L.x + i0);
-  return mix(texelFetch(u_lane_tex, tc(si, ${TEX_W}), 0), texelFetch(u_lane_tex, tc(si + (L.y > 1.5 ? 1 : 0), ${TEX_W}), 0), f);
+  return mix(laneSample(si), laneSample(si + (L.y > 1.5 ? 1 : 0)), f);
 }
 // T-2980, set in main: its run and that run's length, m
 int g_run = 0;

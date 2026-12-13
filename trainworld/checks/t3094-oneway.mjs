@@ -94,11 +94,12 @@ try {
     await page.screenshot({ path: join(ARTIFACTS, name) });
   };
   await shot('t3094-arrows-light.png');
-  const n1 = await page.evaluate(() => {
+  const n1 = await page.evaluate(async () => {
+    const { CHEVRON_STRIDE, CHEVRON_LOOK } = await import('/src/map/oneWayMarks.ts');
     const buf = window.tw.renderer.net?.oneWayTrack;
     if (!buf) return -1;
     let c = 0;
-    for (let i = 0; i + 12 <= buf.length; i += 12) if ((Math.round(buf[i + 11]) & 3) !== 3) c++;
+    for (let i = 0; i + CHEVRON_STRIDE <= buf.length; i += CHEVRON_STRIDE) if ((Math.round(buf[i + CHEVRON_LOOK]) & 3) !== 3) c++;
     return c;
   });
   check(n1 > 0, 'chevrons are laid on the one-way piece', `${n1}`);

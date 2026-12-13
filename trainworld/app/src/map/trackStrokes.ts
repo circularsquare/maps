@@ -5,7 +5,7 @@
 
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
-import { BAND_STRIDE, KNOT, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
+import { BAND_STRIDE, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
 import { kAtY } from "./geo";
 import { levelCode } from "./levelCode";
 import { M_CROSSING, M_JUNCTION, rampMarks } from "./markData";
@@ -92,7 +92,7 @@ export class StrokeBuilder {
     // (the segments added before the first band have none, 0)
     if (band && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
     if (stretch !== undefined && this.withStretch) this.stretch.fill(stretch, this.count, this.count + Math.max(0, n - 1));
-    const write = knots && knots.profile.length > knots.first + knots.count * KNOT ? bendWriter(this.bends, knots) : undefined;
+    const write = knots ? bendWriter(this.bends, knots) : undefined;
     const base = knots?.base ?? 0;
     const first = this.count, ms = this.minSeg;
     // i: the point the next segment starts from; s: where the last one added started

@@ -3,13 +3,15 @@
 // worker-only imports so main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
 
 import { kAtY, unitPerPxAt, type Anchor } from "./geo";
-import { lineRampPx } from "./strokeWidth";
+import { LINE_K, LINE_SCALE_MAX, lineRampPx } from "./strokeWidth";
 export { LINE_VIEW_WIDTH } from "./strokeWidth";
 
 /** a band's width as a share of a line's (Anita, 2026-10-29) */
 export const BAND_SHARE = 0.8;
 /** Local units, converted at the walk's common latitude so its lines agree on each merge. */
-export const pitchUnits = (zoom: number) => BAND_SHARE * lineRampPx(zoom, 1, 1) * unitPerPxAt(zoom);
+export const bandPitch = (lineWidth: number) => BAND_SHARE * lineWidth;
+export const pitchUnits = (zoom: number) => bandPitch(lineRampPx(zoom, 1, 1)) * unitPerPxAt(zoom);
+export const pitchAt = (zoom: number, scale = 1) => pitchUnits(zoom) * scale / kAtY(0);
 export const FIT_UNITS = pitchUnits(15);
 /** Slot `slot` of a ribbon of `n` lines: its shift left of the ribbon's middle, line widths. Slots are
  * BAND_SHARE apart, the same for every line, so trains, chevrons and picking read one pitch. */
@@ -43,6 +45,20 @@ export const BAND_RANGE = 16;
 export const SPAN_M = 70;
 /** and the metres from its track to its ribbon's middle as a share of this many (SPAN_M halved, with room) */
 export const BAND_M_RANGE = 64;
+const CM = 100;
+const LOSS = 1 - BAND_SHARE;
+const rampStart = (contact: number) => contact * BAND_SHARE / LINE_K;
+export const FAR_PITCH = pitchUnits(12);
+export const MAX_PITCH = FAR_PITCH * LINE_SCALE_MAX;
+// A lone line never touches. Give it a finite contact beyond the widest view so
+// easing towards it opens the gap instead of turning back towards zero clearance.
+export const SOLO_CONTACT = Math.ceil(MAX_PITCH / rampStart(1)) + 1;
+export function widthRamp(low: number, high: number, pitch: number) {
+  if (!high) return low / SCALE;
+  if (!pitch) return high < 0 ? LOSS : 0;
+  return LOSS * Math.max(0, Math.min(1, (pitch * CM - low) / (Math.abs(high) - low)));
+}
+
 const END = 8, SCALE = 32767, RADIX = 128;
 export const BAND_STRIDE = 2 * END;
 export const BAND_ATTRS = ["a_start", "a_start_ref", "a_end", "a_end_ref"] as const;
@@ -77,9 +93,12 @@ function visitBends(b: Int16Array, o: number, bends: Float32Array, visit: (at: n
 export function bandAt(b: Int16Array, segment: number, t: number, bends?: Float32Array, pitch = FIXED_PITCH) {
   const o = segment * BAND_STRIDE;
   const mix = (k: number) => b[o + k] + (b[o + END + k] - b[o + k]) * t;
-  const result = { slot: mix(0) * BAND_UNIT, widthLoss: mix(6) / SCALE, metres: mix(1) * BAND_M_UNIT };
-  if (bends && pitch !== FIXED_PITCH) for (let side = 0; side < 2; side++)
-    visitBends(b, o + side * END, bends, (at, delta) => addHinge(result, pitch, at, delta * (side ? t : 1 - t)));
+  const loss = (at: number) => widthRamp(b[at + 6], b[at + 7], pitch);
+  const result = { slot: mix(0) * BAND_UNIT, widthLoss: loss(o) * (1 - t) + loss(o + END) * t, metres: mix(1) * BAND_M_UNIT };
+  if (bends && pitch !== FIXED_PITCH) {
+    if (t < 1) visitBends(b, o, bends, (at, delta) => addHinge(result, pitch, at, delta * (1 - t)));
+    if (t > 0) visitBends(b, o + END, bends, (at, delta) => addHinge(result, pitch, at, delta * t));
+  }
   return result;
 }
 
@@ -89,7 +108,10 @@ function addHinge(value: { slot: number; metres: number }, pitch: number, at: nu
   value.metres -= at * delta;
 }
 
+const widestShift = new WeakMap<Int16Array, { bends?: Float32Array; bounds: [number, number] }>();
 export function bandBounds(b: Int16Array, bends?: Float32Array): [number, number] {
+  const had = widestShift.get(b);
+  if (had && had.bends === bends) return had.bounds;
   let slot = 0, metres = 0;
   for (let o = 0; o < b.length; o += END) {
     let s = Math.abs(b[o] * BAND_UNIT), m = Math.abs(b[o + 1] * BAND_M_UNIT);
@@ -100,7 +122,9 @@ export function bandBounds(b: Int16Array, bends?: Float32Array): [number, number
     slot = Math.max(slot, s);
     metres = Math.max(metres, m);
   }
-  return [slot, metres];
+  const bounds: [number, number] = [slot, metres];
+  widestShift.set(b, { bends, bounds });
+  return bounds;
 }
 
 export interface BandKnots { profile: BandProfile; first: number; count: number; base: number }
@@ -123,6 +147,14 @@ export function bendWriter(table: number[], knots: BandKnots) {
     append(k);
     const between = place > k && k + 1 < count;
     if (between) append(k + 1);
+    const x = first + k * KNOT + 7;
+    const contact = profile[x] + (between ? (place - k) * (profile[x + KNOT] - profile[x]) : 0);
+    const high = Math.round(contact * CM);
+    if (high > 0) {
+      // Traffic only needs to know whether this end is shared at the reference pitch.
+      b[o + 7] = b[o + 6] ? -high : high;
+      b[o + 6] = Math.min(high - 1, Math.round(rampStart(contact) * CM));
+    }
     const counts = sizes[k] * RADIX + (between ? sizes[k + 1] : 0);
     b[o + 2] = counts && between ? Math.round((place - k) * SCALE) : 0;
     b[o + 3] = counts;
@@ -135,6 +167,7 @@ export function writeBandEnd(b: Int16Array, segment: number, side: 0 | 1, slot: 
   b[o] = Math.round(slot * (SCALE / BAND_RANGE));
   b[o + 1] = Math.round(Math.max(-1, Math.min(1, metres / BAND_M_RANGE)) * SCALE);
   b[o + 6] = Math.round(widthLoss * SCALE);
+  b[o + 7] = 0;
   write?.(b, o, place);
 }
 
@@ -150,18 +183,38 @@ vec2 trackTangent(float along) {
   return vec2(along < 0.5 ? a_start.xy : a_end.xy) / ${SCALE}.0;
 }`;
 
-export const BAND_GLSL = `
-uniform highp sampler2D u_stroke_bends;
+/** One texel per end, relative to the posted stroke arena, shared by train and chevron uploads. */
+export function curveRefs(out: Float32Array, at: number, b: Int16Array, segment: number, t: number, sign: number, widths = false) {
+  let ramp = at + 8;
+  for (let side = 0; side < 2; side++) {
+    const o = segment * BAND_STRIDE + side * END;
+    if (widths) {
+      out[ramp++] = b[o + 6];
+      out[ramp++] = b[o + 7];
+    }
+    out[at++] = startOf(b, o);
+    out[at++] = b[o + 3];
+    out[at++] = b[o + 2];
+    out[at++] = sign * (side ? t : 1 - t);
+  }
+}
+
+const bandGLSL = (fetch: string) => `
 uniform float u_band_pitch;
+float widthRamp(float lowCm, float highCm, float pitch) {
+  if (highCm == 0.0) return lowCm / ${SCALE}.0;
+  if (pitch == 0.0) return highCm < 0.0 ? ${LOSS.toFixed(4)} : 0.0;
+  return ${LOSS.toFixed(4)} * clamp((pitch * ${CM}.0 - lowCm) / (abs(highCm) - lowCm), 0.0, 1.0);
+}
 vec3 bandEnd(ivec4 base, ivec4 ref, float pitch) {
-  vec3 band = vec3(float(base.x) / ${SCALE}.0 * ${BAND_RANGE}.0, float(base.y) / ${SCALE}.0 * ${BAND_M_RANGE}.0, float(ref.z) / ${SCALE}.0);
+  vec3 band = vec3(float(base.x) / ${SCALE}.0 * ${BAND_RANGE}.0, float(base.y) / ${SCALE}.0 * ${BAND_M_RANGE}.0, widthRamp(float(ref.z), float(ref.w), pitch));
   if (pitch == ${FIXED_PITCH}.0 || base.w == 0) return band;
   int start = (ref.y << 16) | (ref.x & 65535);
   int a = base.w / ${RADIX}, n = a + base.w % ${RADIX};
   float t = float(base.z) / ${SCALE}.0;
   for (int k = 0; k < n; k++) {
     int i = start + k;
-    vec2 bend = texelFetch(u_stroke_bends, ivec2(i % ${BEND_ROW}, i / ${BEND_ROW}), 0).rg;
+    vec2 bend = ${fetch};
     if (bend.x < 0.0 ? pitch < -bend.x : pitch > bend.x) {
       float delta = bend.y * (k < a ? 1.0 - t : t);
       band.x += (bend.x < 0.0 ? -delta : delta) * ${BAND_SHARE};
@@ -169,7 +222,27 @@ vec3 bandEnd(ivec4 base, ivec4 ref, float pitch) {
     }
   }
   return band;
+}
+vec2 curveShift(vec4 part) {
+  if (part.y == 0.0 || part.w == 0.0) return vec2(0.0);
+  int start = int(part.x);
+  return part.w * bandEnd(ivec4(0, 0, int(part.z), int(part.y)), ivec4(start & 65535, start >> 16, 0, 0), u_band_pitch).xy;
 }`;
+
+export const BAND_GLSL = `uniform highp sampler2D u_stroke_bends;
+${bandGLSL(`texelFetch(u_stroke_bends, ivec2(i % ${BEND_ROW}, i / ${BEND_ROW}), 0).rg`)}`;
+
+export const trainBandGLSL = (width: number) => `
+uniform highp sampler2D u_curve;
+uniform int u_curve_tail;
+vec4 curveTexel(int i) {
+  return texelFetch(u_curve, ivec2(i % ${width}, i / ${width}), 0);
+}
+vec2 curveBend(int i) {
+  vec4 pair = curveTexel(u_curve_tail + i / 2);
+  return (i & 1) == 0 ? pair.xy : pair.zw;
+}
+${bandGLSL("curveBend(i)")}`;
 
 export function joinBand(out: Int16Array, segment: number, b: Int16Array, first: number, last: number) {
   const o = segment * BAND_STRIDE, a = first * BAND_STRIDE, z = last * BAND_STRIDE + END;
@@ -204,10 +277,10 @@ export function bandDiffers(b: Int16Array, a: number, next: number, bends?: Floa
     || !sameEnd(b, o, b, p + END, bends, bends, true);
 }
 
-/** Travel fraction, zoom-15 tangent (slot, width loss, Traffic recipe, metres), bend start and count.
+/** Travel fraction, zoom-15 tangent (slot, width loss, Traffic recipe, metres), bend start, count and first contact pitch.
  * A positive pitch adds a hinge above it, a negative one below its magnitude. A Traffic cut between
  * samples references their lists so it never needs a new approximation of the pitch function. */
-export const KNOT = 7;
+export const KNOT = 8;
 export const bendRun = (pitch: number, at: number) => Math.max(0, at < 0 ? -at - pitch : pitch - at);
 
 export type Bend = { at: number; delta: number };
@@ -261,7 +334,9 @@ export function knotBand(b: BandProfile, x: number, pitch?: number) {
       addHinge(value, pitch, b[i], b[i + 1] * weight);
     }
   });
-  return { ...value, widthLoss: b[x + 2], recipe: b[x + 3] };
+  const contact = b[x + 7];
+  const widthLoss = pitch && contact ? widthRamp(rampStart(contact) * CM, contact * CM, pitch) : b[x + 2];
+  return { ...value, contact, bends: b[x + 6], widthLoss, recipe: b[x + 3] };
 }
 /** T-1799 stage 3's corridors: tracks side by side drawn as one ribbon. */
 export const CORRIDORS = true;
@@ -372,7 +447,7 @@ export function strokeRange(L: StrokeRead, f: number): [number, number] {
  * share) turns both round, and a stroke drawn off the centre line adds its offset to the metres it holds from itself.
  * `shift`: the Traffic view's per segment (2: start, end), else the stroke's own. Both views read their trains here.
  */
-export function sampleOnStroke(L: StrokeRead, w: StrokeWalk, f: number, xy: ArrayLike<number>, q: number, q0: number, q1: number, shift: Float32Array | null, out: Float32Array, o: number, a?: Anchor): void {
+export function sampleOnStroke(L: StrokeRead, w: StrokeWalk, f: number, xy: ArrayLike<number>, q: number, q0: number, q1: number, shift: Float32Array | null, out: Float32Array, o: number, a?: Anchor, curve?: Float32Array): void {
   const seg = L.seg, x = xy[q * 2], y = xy[q * 2 + 1];
   if (f < w.lo || f >= w.hi) {
     [w.lo, w.hi] = strokeRange(L, f);
@@ -402,6 +477,11 @@ export function sampleOnStroke(L: StrokeRead, w: StrokeWalk, f: number, xy: Arra
   const off = len > 0 ? ((ax - x) * dy - (ay - y) * dx) / len / w.perM : 0;
   const band = bandAt(L.band!, s, u);
   const v = shift ? shift[s * 2] + (shift[s * 2 + 1] - shift[s * 2]) * u : band.slot;
+  if (curve) {
+    // Segment zero must be distinguishable from an unbanded sample in either direction.
+    curve[o] = sign * (s + 1);
+    curve[o + 1] = u;
+  }
   out[o] = sign * v;
   out[o + 1] = sign * (band.metres + off);
 }

@@ -1,6 +1,7 @@
 // Train GPU slot tables, staging, trip buffer sync, and transform-feedback probe (T-5108, moved out of renderer.ts).
 
 import { readBoardHour, trainStands } from "../game/boarding";
+import { curveRefs } from "./bandConstants";
 import { compile, uniforms } from "./gl";
 import { backBaseOf, strokeSpans } from "./networkEval";
 import type { NetPatch, NetworkBuffers } from "./networkTypes";
@@ -14,7 +15,7 @@ import { bindTrainTextures } from "./rendererDraw";
 import type { NetworkRenderer } from "./renderer";
 
 /** the trains' tables kept in slots (trainSlots.ts) */
-export type SlotName = "samples" | "bendAt" | "bends" | "phases" | "stretch" | "lane" | "fill" | "slevel" | "track";
+export type SlotName = "samples" | "bendAt" | "bends" | "phases" | "stretch" | "lane" | "curve" | "fill" | "slevel" | "track";
 
 const EMPTY_FILL_ROWS: ReadonlyMap<number, Float32Array> = new Map();
 
@@ -45,6 +46,15 @@ function trainNames(was: NetworkBuffers, n: NetworkBuffers, touched: EditTouched
   const paths = namedKeys(touched.paths, true), bendAt = new Set(paths);
   if (bends !== bendsWere) for (const [k, a] of bends.at) if (bendsWere?.at.get(k) !== a) bendAt.add(k);
   const lane = namedKeys(patch.lanes, true);
+  // A new stroke can have the same tangent but refer to a newly appended bend list.
+  const curve = new Set(lane);
+  const ranges = patch.ranges.lines;
+  for (let j = 0; j < ranges.length; j += 2) {
+    for (let i = ranges[j]; i < ranges[j] + ranges[j + 1]; i++) {
+      const key = n.lines.colour[i] * 2;
+      curve.add(key).add(key + 1);
+    }
+  }
   // (near the bend points a code can hold, the clock worker draws the runs past it straight, wherever they lie: compared)
   const cut = Math.max(was.bends?.length ?? 0, n.bends?.length ?? 0) / 2 + 32 >= BEND_LIMIT;
   return {
@@ -52,6 +62,7 @@ function trainNames(was: NetworkBuffers, n: NetworkBuffers, touched: EditTouched
     ...(cut ? {} : { bendAt: { keys: bendAt, from: [was.sampleBend] }, bends: { keys: paths, from: [was.bends] } }),
     phases: { keys: namedKeys(touched.phases, false), from: [was.phases] },
     stretch: { keys: namedKeys(patch.stretches, true), from: [was.sampleStretch] },
+    curve: patch.modes.lines === "whole" ? undefined : { keys: curve, from: [was.sampleCurve, was.lines.bends] },
     lane: { keys: lane, from: [was.sampleLane?.length ? was.sampleLane : undefined, was.sampleBand] },
   };
 }
@@ -115,7 +126,7 @@ export function uploadTrainTables(
   // T-4280: each table written where the worker names a line changed since the network before (or its slot moved)
   const names = patch && was && touched && !touched.all ? trainNames(was, n, touched, patch, bendsWere, rnd.bendSlots!) : null;
   rnd.trainNamed = names ? { paths: touched!.paths.length, phases: touched!.phases.length, stretches: patch!.stretches.length, lanes: patch!.lanes.length } : null;
-  for (const name of ["samples", "bendAt", "bends", "phases", "stretch"] as const) putTrain(rnd, name, n, names?.[name]);
+  for (const name of ["samples", "bendAt", "bends", "phases", "stretch", "curve"] as const) putTrain(rnd, name, n, names?.[name]);
   const sw = rnd.slotTex.samples!.wrote, tw = rnd.slotTex.stretch!.wrote, stale = rnd.fillStale ? rnd.trainsWrote : null;
   // (two networks before a frame, as two staged states due at once: the lines either wrote)
   rnd.trainsWrote = sw === "all" || tw === "all" || stale === "all" ? "all" : new Set([...(stale ?? []), ...sw, ...tw]);
@@ -133,8 +144,46 @@ export function planPhases(rnd: NetworkRenderer, meta: Float32Array): SlotLayout
   return planSlots(rnd.keepGl ? rnd.phaseSlots : null, phaseRows(meta), TEX_W, Infinity, PHASE_ROOM);
 }
 
+/** Two texels per sample in the same slots, then the posted bend pairs. Keeping both in
+ * one texture leaves TRAIN_VS within WebGL2's sixteen vertex samplers. */
+function curveTable(n: NetworkBuffers, S: SlotLayout, old?: ReadonlyMap<number, Float32Array>, changed?: ReadonlySet<number>): [TexKind, SlotLayout, SlotSrc] {
+  const at = new Map<number, number>(), count = new Map<number, number>(), rows = new Map<number, Float32Array>();
+  const samples = n.sampleCurve, bands = n.lines.band, bends = n.lines.bends;
+  const base = backBaseOf(n.lineTable, n.meta);
+  for (const [key, a] of S.at) {
+    const first = S.first.get(key)!, size = S.count.get(key)!;
+    at.set(key, a * 2);
+    count.set(key, size * 2);
+    const kept = old?.get(key);
+    if (kept && kept.length === size * 8 && !changed?.has(key)) {
+      rows.set(key, kept);
+      continue;
+    }
+    if (!samples || !bands || !bends?.length) continue;
+    const start = n.sampleStrokeBase?.[(key >> 1) + (key & 1) * base] ?? 0;
+    const row = new Float32Array(size * 8);
+    for (let i = 0; i < size; i++) {
+      const o = 2 * (first + i), code = samples[o];
+      if (code) curveRefs(row, i * 8, bands, start + Math.abs(code) - 1, samples[o + 1], Math.sign(code));
+    }
+    rows.set(key, row);
+  }
+  const tail = S.cap * 2;
+  if (bends?.length) {
+    at.set(-1, tail);
+    count.set(-1, Math.ceil(bends.length / 4));
+    rows.set(-1, bends);
+  }
+  const end = tail + (count.get(-1) ?? 0);
+  const cap = tail + Math.ceil((bends?.buffer.byteLength ?? 0) / 16);
+  const src: SlotSrc = { srcs: [samples, bends], per: [], rowMap: rows };
+  const range = n.patch?.bendRanges?.lines;
+  if (range && range.generation === n.lines.bendGeneration) src.append = { key: -1, start: range.start * 2 };
+  return ["rgba32f", { ...S, at, count, end, cap, packed: false }, src];
+}
+
 /** T-4274: train table `name`'s kind, layout and sources for network `n` */
-function trainSrc(rnd: NetworkRenderer, name: SlotName, n: NetworkBuffers): [TexKind, SlotLayout, SlotSrc] | null {
+function trainSrc(rnd: NetworkRenderer, name: SlotName, n: NetworkBuffers, named?: SlotNames | null): [TexKind, SlotLayout, SlotSrc] | null {
   const S = rnd.sampleSlots, B = rnd.bendSlots, P = rnd.phaseSlots;
   if (!S || !B || !P) return null;
   switch (name) {
@@ -143,6 +192,11 @@ function trainSrc(rnd: NetworkRenderer, name: SlotName, n: NetworkBuffers): [Tex
     case "bends": return ["rg32f", B, { srcs: [n.bends], per: [2] }];
     case "phases": return ["rgba32f", P, { srcs: [n.phases], per: [4] }];
     case "stretch": return ["r32f", S, { srcs: [stretchOf(rnd, n)], per: [1] }];
+    case "curve": {
+      const prev = rnd.slotTex.curve;
+      const reuse = named && prev?.srcs.every((v, i) => named.from[i] === v);
+      return curveTable(n, S, reuse ? prev?.rowMap ?? undefined : undefined, named?.keys);
+    }
     case "lane": {
       const lane = n.sampleLane?.length ? n.sampleLane : undefined, band = rnd.trafficBands?.sample ?? n.sampleBand;
       return ["rgba32f", S, { srcs: [lane, band], per: [1, 2], pack: (out, f, c) => packLane(out, f, c, lane, band) }];
@@ -155,7 +209,7 @@ function trainSrc(rnd: NetworkRenderer, name: SlotName, n: NetworkBuffers): [Tex
 
 /** T-4274: train table `name` written for network `n` through its layout */
 export function putTrain(rnd: NetworkRenderer, name: SlotName, n: NetworkBuffers, named?: SlotNames | null) {
-  const t = trainSrc(rnd, name, n);
+  const t = trainSrc(rnd, name, n, named);
   if (!t) return;
   const u0 = rnd.gpuBytes.up;
   const k = putSlots(rnd, rnd.slotTex[name] ?? null, t[0], TEX_W, t[1], t[2], named);

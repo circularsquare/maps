@@ -10,7 +10,7 @@ import { backSlotOf } from "./networkEval";
 import { NO_WINDOWS, trackOf, winFrom, winTo, type LinesBuildResult } from "./networkLines";
 import type { NodeRow, StationsBuildResult } from "./networkStations";
 import { F_BLUEPRINT } from "./networkTypes";
-import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, chevronGroup, CHEVRON_STRIDE, PeerGrid, rankGroup, sampleOneWayTracks, SINGLES_SCALES, STOP_CELL, stopGridFlat, trainChevrons, type OneWayTrack, type StopGrid } from "./oneWayMarks";
+import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, chevronGroup, CHEVRON_PEER, CHEVRON_STRIDE, PeerGrid, rankGroup, sampleOneWayTracks, SINGLES_SCALES, STOP_CELL, stopGridFlat, trainChevrons, type OneWayTrack, type StopGrid } from "./oneWayMarks";
 import { trackIsSet, trackWay } from "../game/trackShare";
 import { backPathOf } from "./runRows";
 import { HALF_GAP_M } from "./trackStrokes";
@@ -316,7 +316,7 @@ function buildOneWayTrack(
         }
         rankGroup(tmp, offsets, scales, k0);
         for (let i = 0; i < count; i++) {
-          byEdge.get(items[i].eid)!.data[items[i].lo + 5] = tmp[i * CHEVRON_STRIDE + 5];
+          byEdge.get(items[i].eid)!.data[items[i].lo + CHEVRON_PEER] = tmp[i * CHEVRON_STRIDE + CHEVRON_PEER];
         }
       };
 
@@ -426,7 +426,7 @@ export function buildMarks(
     const uses = new Map<number, number>();
     for (const p of l.path) uses.set(p >> 1, (uses.get(p >> 1) ?? 0) + 1);
     const at = l.stops.map((id) => nodeLocal.get(id)).filter((p) => p !== undefined);
-    trainChevrons(c.strokes, l.id, uses, at, l.tram ? 0.75 : 1, F_BLUEPRINT, oneWay);
+    trainChevrons(c.strokes, l.id, uses, at, l.tram ? 0.75 : 1, F_BLUEPRINT, oneWay, lb.sampleStrokeBase[l.id]);
   }
   lap("rest.oneWayLoops");
   const jn = nodesSame && cache.nodes!.jn ? cache.nodes!.jn : s.nodes.filter((n) => n.ports >= 3 && n.platform === 0);

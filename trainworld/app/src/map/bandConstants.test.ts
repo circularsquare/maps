@@ -1,6 +1,6 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandShiftAt, bandWidth, copyBands, newBand, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd } from "./bandConstants";
-import { BAND_STRIDE, BEND_ROW, KNOT, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
+import { BAND_STRIDE, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY } from "./geo";
 import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
@@ -24,7 +24,7 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
   const block = (i: number) => ({ x: b[i], y: b[i + 1], z: b[i + 2], w: b[i + 3] });
   const start = side * BAND_STRIDE / 2;
   return shaderEnd({
-    base: block(start), ref: block(start + 4), pitch, u_stroke_bends: bends, float: Number,
+    base: block(start), ref: block(start + 4), pitch, widthRamp, u_stroke_bends: bends, float: Number,
     vec3: (x: number, y: number, z: number) => ({ x, y, z }),
     ivec2: (x: number, y: number) => x + Math.trunc(y) * BEND_ROW,
     texelFetch: (table: Float32Array, i: number) => ({ rg: { x: table[i * 2], y: table[i * 2 + 1] } }),

@@ -17,7 +17,7 @@ import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { LOT_STRIDE } from "./facilityPlace";
-import { BAND_M_RANGE, bandBounds, bandAt, bandCount, ribbonPull } from "./bandConstants";
+import { bandBounds, bandAt, bandCount, ribbonPull } from "./bandConstants";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
@@ -129,8 +129,6 @@ function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reac
   return m;
 }
 
-/** the largest band shift of a band array, line widths, and the largest metres, worked out once per array */
-const widestShift = new WeakMap<Int16Array, [number, number]>();
 
 /** The segment of a stroke set under the pointer, topmost first, else the nearest within the slop: [index, squared px
  * distance, whether it is drawn under the pointer]. `band` and
@@ -158,11 +156,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   // the most any segment is moved across, CSS px
   let maxShift = 0;
   if (bands) {
-    let had = widestShift.get(bands);
-    if (!had) {
-      had = bandBounds(bands, band?.bends);
-      widestShift.set(bands, had);
-    }
+    const had = bandBounds(bands, band?.bends);
     maxShift = had[0] * slot + had[1] * mPx;
   }
   let near: Int32Array | null = null, nearCount = 0;
@@ -193,7 +187,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // a line drawn wider than the slop is hit anywhere on it (T-227)
     const half = wide && widePx ? Math.max(slop, 0.5 * wide[i] * widePx) : slop;
     const reach = half + 1;
-    const start = bands && bandAt(bands, i, 0), finish = bands && bandAt(bands, i, 1);
+    const start = bands && bandAt(bands, i, 0, band?.bends, ov.renderer.bandPitch), finish = bands && bandAt(bands, i, 1, band?.bends, ov.renderer.bandPitch);
     const o0 = start ? start.slot * slot + ribbonPull(start.metres * mPx, linePx) : 0;
     const o1 = finish ? finish.slot * slot + ribbonPull(finish.metres * mPx, linePx) : 0;
     const om = Math.max(Math.abs(o0), Math.abs(o1));
@@ -470,7 +464,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
     const first = current?.kind === "train" ? r.tripIndex(current.profile, current.dep - r.tripsEpoch) : -1;
     const at = pointerLocal(ov, px, py);
     // T-724: only trips on a stretch of line near the pointer are placed (same answers)
-    const marked = at ? markNearBlocks(n, at[0], at[1], (Math.sqrt(best) + 1) * at[2] + 3 * r.laneShiftM + r.bandReach * r.bandShiftM + (BAND_M_RANGE / 2) * r.bandOn + 1) : null;
+    const marked = at ? markNearBlocks(n, at[0], at[1], (Math.sqrt(best) + 1) * at[2] + 3 * r.laneShiftM + r.bandReach + 1) : null;
     for (let k = r.tripCount - (first >= 0 ? 0 : 1); k >= 0; k--) {
       const i = k === r.tripCount ? first : k;
       if (k < r.tripCount && i === first) continue;
@@ -480,7 +474,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
       if (marked && !tripMayBeNear(n, marked, prof, dep, t)) continue;
       const owner = profileLine(prof);
       if (hidden.lines.has(owner)) continue; // T-3420
-      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, 0, r.tripBays ?? undefined, i * BAY_STRIDE);
+      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, r.bandPitch, 0, r.tripBays ?? undefined, i * BAY_STRIDE);
       if (!at || r.tripOnOffLevel(at)) continue; // T-3560
       if (r.detailedTrains) {
         const cars = Math.max(1, carsOf(n.lineCars?.[at.line] ?? 8));

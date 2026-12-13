@@ -4,6 +4,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
+import { LINE_SCALE_MAX, LINE_SCALE_MIN } from "../map/strokeWidth";
 import { budgetGB, budgetKind, gbText, liveGB } from "../game/memoryEstimate";
 import { CURRENCIES, CURRENCY, isCurrency } from "../game/currency";
 import { exact } from "../game/format";
@@ -202,7 +203,7 @@ export function SettingsTab() {
         <Segmented<Ground> options={worded(GROUND_OPTIONS)} value={d.satellite ? "satellite" : "map"} onChange={(v) => setDisplay("satellite", v === "satellite")}
           tips={(v) => (v === "satellite" ? t("settingsTab.satelliteTip") : undefined)} />
       </div>
-      <Slider label={t("settingsTab.lineWidth")} min={0.5} max={2} step={0.05} value={d.lineWidth} percent set={(v) => setDisplay("lineWidth", v)} />
+      <Slider label={t("settingsTab.lineWidth")} min={LINE_SCALE_MIN} max={LINE_SCALE_MAX} step={0.05} value={d.lineWidth} percent set={(v) => setDisplay("lineWidth", v)} />
       <Slider label={t("settingsTab.basemap")} min={0} max={1} step={0.05} value={d.basemapContrast} percent
         tip={t("settingsTab.basemapTip")} set={(v) => setDisplay("basemapContrast", v)} />
       <div class="checks">

@@ -1033,8 +1033,8 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     // and back on the other): the lines' slots take each line once (ribbonSlots.ts). T-6147: split into the ribbons that
     // hold together because their lines would not fit on their own tracks (`fitGroups`), the walk's tracks by group then
     // number, all of them kept with the walk's record so a change to any of them works the place out again. T-6163, with
-    // `pack`: the whole walk is one ribbon, its lines packed where drawn (ribbonSlots.ts `placeAt`)
-    const pos = walkOffsets(all, 1), grp = pack ? new Int32Array(all.length) : fitGroups(all, pos);
+    // `pack`: a split at the span limit is a walk step, so it eases like any other departure
+    const pos = walkOffsets(all, 1), grp = fitGroups(all, pos);
     const ord = all.map((_, k) => k).sort((x, y) => grp[x] - grp[y] || all[x].e - all[y].e);
     const mem = ord.map((k) => all[k]), mg = ord.map((k) => grp[k]), mids = new Float64Array(mem.length), codes = new Int32Array(mem.length);
     for (let a = 0, b = 0; a < mem.length; a = b) {
@@ -1117,6 +1117,16 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
    * asked (`pos` from `walkOffsets`, the pitch at the lowest numbered track's place). */
   const fitGroups = (all: readonly { e: number }[], pos: ArrayLike<number>): Int32Array => {
     const n = all.length, by = all.map((_, k) => k).sort((x, y) => pos[x] - pos[y] || all[x].e - all[y].e), grp = new Int32Array(n);
+    if (pack) {
+      // Start at the same physical end whichever track asked for the walk.
+      if (all[by[0]].e > all[by[n - 1]].e) by.reverse();
+      let start = 0;
+      for (let j = 0; j < n; j++) {
+        if (Math.abs(pos[by[j]] - pos[by[start]]) > SPAN_M) start = j;
+        grp[by[j]] = start;
+      }
+      return grp;
+    }
     let root = 0;
     for (let k = 1; k < n; k++) if (all[k].e < all[root].e) root = k;
     const half = FIT_UNITS / kAtY(pts.get(all[root].e)?.[1] ?? 0) / 2;

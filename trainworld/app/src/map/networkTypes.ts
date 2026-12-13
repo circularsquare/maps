@@ -276,6 +276,8 @@ export interface NetworkBuffers {
   /** per sample of `samples`, 2 (T-1799): its line's band's shift there, line widths left of run 0's
    * direction, and metres from its track to its ribbon's middle (T-2132; `lineBands`); absent: 0 */
   sampleBand?: Float32Array;
+  /** Signed local stroke segment plus one and fraction along it. The sign follows the run's travel. */
+  sampleCurve?: Float32Array;
   /** T-4034: per sample of `samples`, 4: on a piece drawn track by track, where run 0's and run 1's tracks are drawn
    * there (m left of run 0's direction, from the centre line the samples follow), and 1 where its line's band takes
    * that over as the band comes on zoomed out (`NetworkRenderer.bandOn`), else 0; absent where no line runs on one */
@@ -355,7 +357,7 @@ export interface NetPatch {
   moves?: Record<StrokeKind, Int32Array>;
   bendRanges?: Partial<Record<StrokeKind, BendRange>>;
   /** T-4280: the lines whose per-sample stretches (`sampleStretch`) differ from the last build's, and those whose lanes,
-   * bands or passing values do (`sampleLane`, `sampleBand`, `samplePass`): their samples made again to other values, or
+   * bands or passing values do (`sampleLane`, `sampleBand`, `sampleCurve`): their samples made again to other values, or
    * their passing stations elsewhere along them */
   stretches: number[];
   lanes: number[];

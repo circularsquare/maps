@@ -64,7 +64,8 @@ try {
     for (let i = 0; i < s.count; i++) {
       if (!single.has(s.edge[i])) continue;
       // the width values: its band's `1 - width share` at both ends, and the lane
-      const key = [s.band ? bandAt(s.band, i, 0).widthLoss : 0, s.band ? bandAt(s.band, i, 1).widthLoss : 0, s.lane[i * 2], s.lane[i * 2 + 1]].join('/');
+      const loss = (side) => s.band ? bandAt(s.band, i, side, s.bends, window.tw.renderer.bandPitch).widthLoss : 0;
+      const key = [loss(0), loss(1), s.lane[i * 2], s.lane[i * 2 + 1]].join('/');
       const e = seen.get(s.edge[i]) ?? new Set();
       e.add(key);
       seen.set(s.edge[i], e);

@@ -6,7 +6,8 @@
 // three or more of a line's stroke ends meet (an anchor), each starts from its slot in the widest ribbon there. Every
 // reader takes a line's place from its stroke's knots (`LineSlots.prof`), the Traffic view from their ribbons too.
 
-import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, FIT_UNITS, bendRun, pitchUnits, profileWithBends, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, SPAN_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile, type Bend, type BendSource } from "./bandConstants";
+import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, FAR_PITCH, FIT_UNITS, MAX_PITCH, SOLO_CONTACT, bendRun, pitchUnits, profileWithBends, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile, type Bend, type BendSource } from "./bandConstants";
+import { LINE_SCALE_MIN } from "./strokeWidth";
 import type { EdgeSamples } from "./corridors";
 import { kAtY } from "./geo";
 
@@ -74,11 +75,12 @@ export interface SlotState {
 export const newSlotState = (): SlotState => ({ lines: new Map(), cov: new Map(), ribId: new Map(), ribs: [], live: 0, table: new Float32Array(2) });
 
 interface Place { mem: number[]; values: Val[] }
-interface Tangent { scale: number; v: number; m: number }
+interface Tangent { contact: number; scale: number; v: number; m: number }
 interface Curve extends Tangent { sources: BendSource[] }
 interface Val extends Tangent { bends: Bend[]; K: number; q: number; rib: number; slot: number; s: number; walk: number }
-const farPitch = pitchUnits(12), closePitch = pitchUnits(18);
-const thinPitches = [farPitch, pitchUnits(14), FIT_UNITS, closePitch];
+const closePitch = pitchUnits(18);
+const minPitch = closePitch * LINE_SCALE_MIN;
+const thinPitches = [MAX_PITCH, FAR_PITCH, pitchUnits(14), FIT_UNITS, closePitch, minPitch];
 
 /** a stroke as what its slots depend on: piece, window, way and key */
 const shapeOf = (x: SlotStroke) => `${x.e}:${x.w0}:${x.w1}:${x.rev ? 1 : 0}:${x.key}`;
@@ -293,9 +295,8 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     if (code < 0) return { mem: [], values: [] };
     const ids = read.ids(code >> 1), tr = read.place(e, i), s = (code & 1) === 1 ? -1 : 1;
     const mem: number[] = [], ss: number[][] = [];
-    type Pool = { a: number; b: number; sum: number; lo: number; hi: number };
+    type Pool = { a: number; b: number; sum: number };
     const pools: Pool[] = [];
-    let low = Infinity, high = -Infinity;
     let root = tr.edges[0];
     for (let t = 1; t < tr.edges.length; t++) root = Math.min(root, tr.edges[t]);
     // (the pitch in metres at the walk's lowest numbered track, the same from whichever track asks)
@@ -313,8 +314,7 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
       if (!on) continue;
       const x = s * (at / on), j = mem.length;
       mem.push(ids[q]), ss.push(st.sort((a, b) => a - b));
-      pools.push({ a: j, b: j + 1, sum: x, lo: x, hi: x });
-      low = Math.min(low, x), high = Math.max(high, x);
+      pools.push({ a: j, b: j + 1, sum: x });
     }
     let walk = -1;
     if (mem.length) {
@@ -322,54 +322,35 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
       walk = walks.get(k) ?? walks.size;
       walks.set(k, walk);
     }
+    const contacts = new Float64Array(mem.length).fill(SOLO_CONTACT);
     const values: Val[] = [], bends: Bend[][] = mem.map(() => []);
     const snapshot = () => {
       for (const { a, b, sum } of pools) {
         const K = b - a, rib = ribOf(mem.slice(a, b), ss.slice(a, b));
         for (let j = a; j < b; j++) values.push({
-          K, rib, slot: j - a, walk, scale, bends: bends[j], s: K > 1 ? s : 1,
+          K: read.pack ? mem.length : K, rib, slot: j - a, walk, scale, contact: 0, bends: bends[j], s: K > 1 ? s : 1,
           v: s * slotShift(K, j - a), m: K > 1 ? s * sum / K : 0, q: K > 1 ? 1 - BAND_SHARE : 0,
         });
       }
     };
-    const span = (l: Pool, r: Pool) => Math.max(l.hi, r.hi) - Math.min(l.lo, r.lo);
     const contact = (l: Pool, r: Pool) => 2 * (l.sum / (l.b - l.a) - r.sum / (r.b - r.a)) / (r.b - l.a);
     const join = (l: Pool, r: Pool) => {
       l.b = r.b;
       l.sum += r.sum;
-      l.lo = Math.min(l.lo, r.lo);
-      l.hi = Math.max(l.hi, r.hi);
     };
-    // Only the cap makes the fit depend on merge order. Keep its left-to-right
-    // boundaries so an earlier contact cannot take a neighbour across the cap.
-    let cuts: Set<number> | undefined;
-    if (read.pack && high - low > SPAN_M) {
-      const fit: Pool[] = [];
-      for (const p of pools) {
-        fit.push({ ...p });
-        while (fit.length > 1) {
-          const l = fit[fit.length - 2], r = fit[fit.length - 1];
-          if (contact(l, r) >= pitch || span(l, r) > SPAN_M) break;
-          join(l, r);
-          fit.pop();
-        }
-      }
-      cuts = new Set();
-      for (let j = 1; j < fit.length; j++) if (span(fit[j - 1], fit[j]) > SPAN_M) cuts.add(fit[j].a);
-    }
     while (pools.length > 1) {
       let next = Infinity, index = -1;
       for (let t = 1; t < pools.length; t++) {
         const l = pools[t - 1], r = pools[t];
-        if (cuts && (cuts.has(r.a) || span(l, r) > SPAN_M)) continue;
         const at = contact(l, r);
         if (at < next) next = at, index = t;
       }
-      if (index < 0) break;
       const l = pools[index - 1], r = pools[index];
       if (read.pack && !values.length && next >= pitch) snapshot();
+      if (l.b === l.a + 1) contacts[l.a] = next;
+      if (r.b === r.a + 1) contacts[r.a] = next;
       // Outside this interval the fit tangent already includes every active merge.
-      if (read.pack && next > closePitch * scale && next < farPitch * scale) {
+      if (read.pack && next > minPitch * scale && next < MAX_PITCH * scale) {
         const at = next < pitch ? -next : next;
         for (let j = l.a; j < r.b; j++) {
           const delta = s * (j < r.a ? r.b - r.a : l.a - l.b) / 2;
@@ -380,13 +361,17 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
       pools.splice(index, 1);
     }
     if (!values.length) snapshot();
+    if (read.pack) for (let j = 0; j < values.length; j++) {
+      const at = contacts[j];
+      if (at > 0) values[j].contact = at;
+    }
     const p = { mem, values };
     if (cache) places.set(key, p);
     return p;
   };
   const valAt = (id: number, e: number, i: number, f: number, cache: boolean, key: number): Val => {
     const p = placeAt(e, i, f, cache);
-    return p.values[p.mem.indexOf(id)] ?? { K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0) };
+    return p.values[p.mem.indexOf(id)] ?? { contact: read.pack ? SOLO_CONTACT : 0, K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0) };
   };
   const cums = new Map<number, Float64Array>();
   const cumOf = (e: number) => {
@@ -511,7 +496,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const laps = closed ? Math.ceil(SMOOTH_MAX_M / Math.max(lap, LOOP_MIN_M)) : 0, t0 = laps * loop.length, t1 = t0 + loop.length;
     const links = closed ? Array.from({ length: (2 * laps + 1) * loop.length }, (_, i) => loop[i % loop.length]) : loop;
     const start = new Float64Array(links.length + 1), pcs: Piece[] = [];
-    const same = (p: Piece | undefined, x: Val) => !!p && p.rib === x.rib && p.slot === x.slot && p.s === x.s;
+    const same = (p: Piece | undefined, x: Val) => !!p && (!c.read.pack || p.w1 === x.walk) && p.rib === x.rib && p.slot === x.slot && p.s === x.s;
     const put = (a: number, b: number, x: Val) => {
       const p = pcs[pcs.length - 1];
       if (same(p, x)) (p.b = b), p.ms.push({ at: (a + b) / 2, value: x }), (p.w1 = x.walk);
@@ -574,20 +559,18 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       }
       return L0;
     };
-    const P = pcs.length, sc = new Float64Array(Math.max(0, P - 1)), sL = new Float64Array(Math.max(0, P - 1)), mc = new Float64Array(Math.max(0, P - 1)), mL = new Float64Array(Math.max(0, P - 1));
+    const P = pcs.length, sc = new Float64Array(Math.max(0, P - 1)), sL = new Float64Array(sc.length);
+    const legacy = c.read.pack ? undefined : { mc: new Float64Array(sc.length), mL: new Float64Array(sc.length) };
     // Stretch keys can split one walk into many Traffic pieces. Their windows
     // must all read the same samples at the current distance along the chain.
     const runs: Sample[][] = [pcs[0].ms.slice()];
     for (let i = 0; i + 1 < P; i++) {
       const A = pcs[i], B = pcs[i + 1], g = (A.b + B.a) / 2;
       sc[i] = g;
-      // the ribbon's middle moves over one window set only by where the ribbons change and which is wider, the same for
-      // every line of them whatever its slot does: in the narrower one (alone, or with fewer lines, all of whom change
-      // there too), so inside the wider one every band is at its middle. An anchor's pin's runs from the joint into the
-      // chain, and none crosses a joint with a pin, where every end reads the pin's metres
-      const pin = i === 0 && pinA ? 1 : i === P - 2 && pinB ? -1 : 0, ms = pin || (A.K > B.K ? 1 : A.K < B.K ? -1 : 0);
-      const sameLines = !pin && A.K === B.K && c.sameLines(A.rib, B.rib);
-      const packMove = !pin && !sameLines && A.w1 >= 0 && A.w1 === B.w0;
+      const pin = i === 0 && pinA ? 1 : i === P - 2 && pinB ? -1 : 0, side = pin || (A.K > B.K ? 1 : A.K < B.K ? -1 : 0);
+      const sameWalk = !pin && A.w1 >= 0 && A.w1 === B.w0;
+      const sameLines = !pin && (!c.read.pack || sameWalk) && A.K === B.K && c.sameLines(A.rib, B.rib);
+      const packMove = sameWalk && !sameLines;
       // A pack move inside a longer ease needs its own ordered step weight.
       // Sharing a run there would ease that step a second time.
       if (sameLines && A.slot === B.slot && A.s === B.s) {
@@ -595,30 +578,31 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
         for (const sample of B.ms) run.push(sample);
         runs.push(run);
       } else runs.push(B.ms.slice());
-      if (sameLines) {
-        // (the same lines both sides, only a stretch between them, as at a stop: one ribbon, so its middle runs straight on,
-        // each piece's metres carried on to the other's first or last place; no window)
-        const a = A.ms.slice(-1), b = B.ms.slice(0, 1);
-        A.ms.push(...b);
-        B.ms.unshift(...a);
-        (mL[i] = 0), (mc[i] = g);
-      } else if (packMove) {
-        // T-6163: the same lines drawn here in the same order, packed apart or together (`placeAt`): the packs move with
-        // the tracks, which the samples follow, so slot and metres step together between the last sample of one and the
-        // first of the other, as the metres move between any two samples (no ease of a line's own)
+      if (packMove) {
         const a = A.ms[A.ms.length - 1].at, b = B.ms[0].at;
-        sc[i] = mc[i] = (a + b) / 2;
-        sL[i] = mL[i] = Math.max(0, b - a);
+        sc[i] = (a + b) / 2;
+        sL[i] = Math.max(0, b - a);
         continue;
-      } else {
-        const room = ms > 0 ? (last ? end - g : SMOOTH_M) : ms < 0 ? (first ? g : SMOOTH_M) : Math.min(first ? 2 * g : SMOOTH_M, last ? 2 * (end - g) : SMOOTH_M);
-        mL[i] = Math.max(0, Math.min(SMOOTH_M, room));
-        mc[i] = g + (ms * mL[i]) / 2;
       }
-      if (A.rib === B.rib && A.slot === B.slot && A.s === B.s) continue;
+      // Only fitGroups still moves the middle over a separate, fixed-length window.
+      if (legacy) {
+        const { mc, mL } = legacy;
+        if (sameLines) {
+          // (the same lines both sides, only a stretch between them, as at a stop: one ribbon, so its middle runs straight on,
+          // each piece's metres carried on to the other's first or last place; no window)
+          const a = A.ms.slice(-1), b = B.ms.slice(0, 1);
+          A.ms.push(...b);
+          B.ms.unshift(...a);
+          (mL[i] = 0), (mc[i] = g);
+        } else {
+          const room = side > 0 ? (last ? end - g : SMOOTH_M) : side < 0 ? (first ? g : SMOOTH_M) : Math.min(first ? 2 * g : SMOOTH_M, last ? 2 * (end - g) : SMOOTH_M);
+          mL[i] = Math.max(0, Math.min(SMOOTH_M, room));
+          mc[i] = g + (side * mL[i]) / 2;
+        }
+      }
+      if ((!c.read.pack || sameWalk) && A.rib === B.rib && A.slot === B.slot && A.s === B.s) continue;
       const L0 = Math.min(SMOOTH_MAX_M, SMOOTH_M + SMOOTH_PER_LINE_M * Math.max(0, Math.max(A.K, B.K) - 2));
       // on the side with fewer lines (an anchor's pin: into the chain), else both ways
-      const side = i === 0 && pinA ? 1 : i === P - 2 && pinB ? -1 : A.K > B.K ? 1 : A.K < B.K ? -1 : 0;
       let L = side ? Math.min(straight(g, side, L0), side > 0 ? end - g : g) : Math.min(straight(g, -1, L0), straight(g, 1, L0), 2 * g, 2 * (end - g));
       L = Math.max(0, L);
       sc[i] = g + (side * L) / 2;
@@ -628,7 +612,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const prc = Int32Array.from(pcs, (p) => recOf(p.rib, p.slot, p.s));
     const N = links.length;
     const o: SweepOut = { km: [], curves: [], kq: [], ko: [], kn: [], kf: [], ke: [], nodes: [], nq: new Float64Array(N + 1), no: new Int32Array(N + 1), nn: new Int32Array(N + 1), ne: new Uint8Array(N + 1) };
-    sweepKnots({ start, pv, pw, runs, pq, prc, sc, sL, mc, mL }, o);
+    sweepKnots({ start, pv, pw, runs, pq, prc, sc, sL, legacy }, o);
     if (closed) for (const a of [o.nodes, o.nq, o.no, o.nn, o.ne]) a[t1] = a[t0];
     // each stroke's knots, in its own travel: its two ends' values and the knots between
     let q = 0;
@@ -675,7 +659,8 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
   let nk = 0;
   for (let k = 0; k < n; k++) {
     const rows = knots[k];
-    if (!rows.length || rows.every(({ curve: c, q }) => !c.sources.length && Math.abs(c.v) < 1e-9 && Math.abs(q) < 1e-9 && Math.abs(c.m) < 1e-9)) continue;
+    if (rows.every(({ curve: c, q }) => (!c.contact || c.contact >= SOLO_CONTACT - 1e-9) &&
+      !c.sources.length && Math.abs(c.v) < 1e-9 && Math.abs(q) < 1e-9 && Math.abs(c.m) < 1e-9)) continue;
     const p = new Float32Array(3 + rows.length * KNOT);
     p[0] = 1;
     p[2] = rows.length;
@@ -688,6 +673,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       p[x + 2] = r.q;
       p[x + 3] = !r.ease && mix.length === 2 ? mix[0] : -1;
       p[x + 4] = curve.m;
+      p[x + 7] = curve.contact;
       sec.push(mix.length / 2, ...mix);
     });
     prof[k] = profileWithBends(p, rows.map(({ curve }) => curve.sources));
@@ -704,7 +690,7 @@ const turned = (x: Val): Val => ({ ...x, v: -x.v, m: -x.m, s: -x.s, bends: x.ben
 /** What a chain's knots are swept from: its links' starts (m along it), its pieces' values (shift, the ribbon's middle as
  * `Piece.ms`, Traffic width) and recipes, its steps' middles and lengths (one step between each two pieces), and the
  * middles and lengths of the windows its ribbon's middle moves over at each step */
-interface SweepIn { start: Float64Array; pv: Float64Array; pw: Sample[][]; runs: Sample[][]; pq: Float64Array; prc: Int32Array; sc: Float64Array; sL: Float64Array; mc: Float64Array; mL: Float64Array }
+interface SweepIn { start: Float64Array; pv: Float64Array; pw: Sample[][]; runs: Sample[][]; pq: Float64Array; prc: Int32Array; sc: Float64Array; sL: Float64Array; legacy?: { mc: Float64Array; mL: Float64Array } }
 /** a sweep's knots (place, shift, ribbon's middle, Traffic width, recipe pairs in kf from ko, kn of them, and whether inside
  * an ease `ke`) and its value at each link's start (nodes, nq, recipes from no, nn, eased `ne`) */
 interface SweepOut { km: number[]; curves: Curve[]; kq: number[]; ko: number[]; kn: number[]; kf: number[]; ke: number[]; nodes: Curve[]; nq: Float64Array; no: Int32Array; nn: Int32Array; ne: Uint8Array }
@@ -713,8 +699,7 @@ const S3 = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** half a step of the metres as `Strokes.band` stores them: knots closer than this to the line between their neighbours
  * draw the same */
 const M_STEP = BAND_M_UNIT / 2;
-/** Interpolate along the track before easing. The middle has its own window, so its
- * fixed intercept can be read without gathering the bends a second time. */
+/** Read the whole curve at this distance before applying the walk step's weight. */
 function sampleAt(w: Sample[], m: number, into?: Curve, weight = 1): number {
   let lo = 0, hi = w.length - 1;
   while (hi - lo > 1) {
@@ -724,6 +709,7 @@ function sampleAt(w: Sample[], m: number, into?: Curve, weight = 1): number {
   const a = w[lo], b = w[hi];
   const t = b.at > a.at ? Math.max(0, Math.min(1, (m - a.at) / (b.at - a.at))) : 0;
   if (into) {
+    into.contact += weight * (a.value.contact + t * (b.value.contact - a.value.contact));
     into.scale += weight * (a.value.scale + t * (b.value.scale - a.value.scale));
     if (t < 1 && a.value.bends.length) into.sources.push({ bends: a.value.bends, weight: weight * (1 - t) });
     if (t > 0 && b.value.bends.length) into.sources.push({ bends: b.value.bends, weight: weight * t });
@@ -748,13 +734,13 @@ function offset(c: Curve, pitch: number) {
  * is fitted between the ordered moving steps so every piece's weight stays in 0..1. T-2059: in flat arrays, each list kept
  * in the order a Map or Set would keep it, so the sums are added in one order. */
 function sweepKnots(s: SweepIn, o: SweepOut): void {
-  const { start, pv, pw, runs, pq, prc, sc, sL, mc, mL } = s, { km, curves, kq, ko, kn, kf, ke, nodes, nq, no, nn, ne } = o;
+  const { start, pv, pw, runs, pq, prc, sc, sL, legacy } = s, { km, curves, kq, ko, kn, kf, ke, nodes, nq, no, nn, ne } = o;
   const N = start.length - 1, end = start[N], ns = sc.length, P = pv.length;
   const lo = new Float64Array(ns), hi = new Float64Array(ns), moves = new Uint8Array(ns);
   for (let k = 0; k < ns; k++) {
     lo[k] = sc[k] - sL[k] / 2;
     hi[k] = sc[k] + sL[k] / 2;
-    if (Math.abs(pv[k] - pv[k + 1]) >= 1e-9 || Math.abs(pq[k] - pq[k + 1]) >= 1e-9) moves[k] = 1;
+    if (legacy ? Math.abs(pv[k] - pv[k + 1]) >= 1e-9 || Math.abs(pq[k] - pq[k + 1]) >= 1e-9 : runs[k] !== runs[k + 1]) moves[k] = 1;
   }
   let rLo = -Infinity, rHi = Infinity;
   for (let k = 0; k < ns; k++) if (moves[k]) { if (lo[k] < rLo) lo[k] = rLo; rLo = lo[k]; }
@@ -779,30 +765,34 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       if (m > 0 && m < end) at.push(m);
     }
   }
-  // (and along each window the middle moves over, and where a piece's metres bend: its spans' centres; each a knot that
-  // may go again once the sweep is done)
-  // (a step that does not move it switches at its window's middle, where both pieces' metres agree; then every window's
-  // start and end are ordered against the others', so each piece's weight stays in 0..1, the middle between the pieces'
-  // own, and the windows under way at a place are those from the first not yet ended to the first not yet started)
-  const mLo = new Float64Array(ns), mHi = new Float64Array(ns), mMoves = new Uint8Array(ns);
-  for (let k = 0; k < ns; k++) {
-    mMoves[k] = Math.abs(sampleAt(pw[k + 1], mc[k]) - sampleAt(pw[k], mc[k])) > M_STEP ? 1 : 0;
-    mLo[k] = mc[k] - (mMoves[k] * mL[k]) / 2;
-    mHi[k] = mc[k] + (mMoves[k] * mL[k]) / 2;
-  }
-  for (let k = 1; k < ns; k++) mLo[k] = Math.max(mLo[k], mLo[k - 1]);
-  for (let k = ns - 2; k >= 0; k--) mHi[k] = Math.min(mHi[k], mHi[k + 1]);
-  for (let k = 0; k < ns; k++) mHi[k] = Math.max(mHi[k], mLo[k], k ? mHi[k - 1] : -Infinity);
-  for (let k = 0; k < ns; k++) {
-    const L = mHi[k] - mLo[k];
-    if (mMoves[k] && L > 0) for (let i = 0; i < SMOOTH_KNOTS; i++) {
-      const m = mLo[k] + (L * i) / (SMOOTH_KNOTS - 1);
-      if (m > 0 && m < end) at.push(m);
+  const mLo = new Float64Array(legacy ? ns : 0), mHi = new Float64Array(mLo.length);
+  if (legacy) {
+    const { mc, mL } = legacy;
+    // (and along each window the middle moves over, and where a piece's metres bend: its spans' centres; each a knot that
+    // may go again once the sweep is done)
+    // (a step that does not move it switches at its window's middle, where both pieces' metres agree; then every window's
+    // start and end are ordered against the others', so each piece's weight stays in 0..1, the middle between the pieces'
+    // own, and the windows under way at a place are those from the first not yet ended to the first not yet started)
+    const mMoves = new Uint8Array(ns);
+    for (let k = 0; k < ns; k++) {
+      mMoves[k] = Math.abs(sampleAt(pw[k + 1], mc[k]) - sampleAt(pw[k], mc[k])) > M_STEP ? 1 : 0;
+      mLo[k] = mc[k] - (mMoves[k] * mL[k]) / 2;
+      mHi[k] = mc[k] + (mMoves[k] * mL[k]) / 2;
+    }
+    for (let k = 1; k < ns; k++) mLo[k] = Math.max(mLo[k], mLo[k - 1]);
+    for (let k = ns - 2; k >= 0; k--) mHi[k] = Math.min(mHi[k], mHi[k + 1]);
+    for (let k = 0; k < ns; k++) mHi[k] = Math.max(mHi[k], mLo[k], k ? mHi[k - 1] : -Infinity);
+    for (let k = 0; k < ns; k++) {
+      const L = mHi[k] - mLo[k];
+      if (mMoves[k] && L > 0) for (let i = 0; i < SMOOTH_KNOTS; i++) {
+        const m = mLo[k] + (L * i) / (SMOOTH_KNOTS - 1);
+        if (m > 0 && m < end) at.push(m);
+      }
     }
   }
   for (const w of pw) {
     const first = w[0].value;
-    if (w.some(({ value: v }) => Math.abs(v.m - first.m) > M_STEP || v.bends.length !== first.bends.length ||
+    if (w.some(({ value: v }) => v.contact !== first.contact || Math.abs(v.m - first.m) > M_STEP || v.bends.length !== first.bends.length ||
       v.bends.some((b, i) => b.at !== first.bends[i].at || b.delta !== first.bends[i].delta))) {
       for (const p of w) if (p.at > 0 && p.at < end) at.push(p.at);
     }
@@ -843,7 +833,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       touch(k + 1, t);
       touch(k, -t);
     }
-    curve = { v: 0, m: 0, scale: 0, sources: [] };
+    curve = { contact: 0, v: 0, m: 0, scale: 0, sources: [] };
     weights.clear();
     q = 0;
     const o = kf.length;
@@ -865,15 +855,15 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
     for (let i = o; i < kf.length; i += 2) if (Math.abs(kf[i + 1]) > 1e-6) (kf[e] = kf[i]), (kf[e + 1] = kf[i + 1]), (e += 2);
     kf.length = e;
     if (e === o) kf.push(prc[0], 1);
-    // the middle: the pieces' metres here, each window's S-curve stepping from one piece's to the next (places come in
-    // order, so the windows all passed stay passed)
-    while (done < ns && m >= mHi[done]) done++;
-    for (const [run, weight] of weights) sampleAt(run, m, curve, weight);
-    curve.m = sampleAt(pw[done], m);
-    for (let k = done; k < ns && m >= mLo[k]; k++) {
-      const L = mHi[k] - mLo[k];
-      const t = L > 0 ? S3((m - mLo[k]) / L) : 1;
-      if (t > 0) curve.m += t * (sampleAt(pw[k + 1], m) - sampleAt(pw[k], m));
+    for (const [run, weight] of weights) curve.m += weight * sampleAt(run, m, curve, weight);
+    if (legacy) {
+      while (done < ns && m >= mHi[done]) done++;
+      curve.m = sampleAt(pw[done], m);
+      for (let k = done; k < ns && m >= mLo[k]; k++) {
+        const L = mHi[k] - mLo[k];
+        const t = L > 0 ? S3((m - mLo[k]) / L) : 1;
+        if (t > 0) curve.m += t * (sampleAt(pw[k + 1], m) - sampleAt(pw[k], m));
+      }
     }
     return o;
   };
@@ -942,6 +932,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
     const a = wOf(anchor), b = wOf(nx);
     const line = (x: number) => {
       const c = curves[x], t = (km[x] - m0) / dm;
+      if (Math.abs(a.contact + t * (b.contact - a.contact) - c.contact) > 0.01) return false;
       if (Math.abs(a.m + t * (b.m - a.m) - c.m) > M_STEP) return false;
       return thinPitches.every((units) => {
         const pitch = units * c.scale, left = offset(a, pitch);

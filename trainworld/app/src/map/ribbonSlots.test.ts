@@ -101,9 +101,13 @@ const trafficShift = (st: SlotState, o: LineSlots, t: number) =>
 /** stroke k's values at its end `end` (0 its start, 1 its end, in its travel), left of its travel: Line shift, metres, Traffic */
 const endOf = (r: Run, o: LineSlots, k: number, end: number) => {
   const ks = knotsOf(o, k);
-  if (!ks.length) return [0, 0, 0];
-  const x = end ? ks[ks.length - 1] : ks[0];
-  return [x.v, x.m, trafficShift(r.st, o, x.t)];
+  const pitches = [8.8, 21.4, 36];
+  if (!ks.length) return Array(3 + pitches.length).fill(0) as number[];
+  const i = end ? ks.length - 1 : 0, x = ks[i];
+  return [x.v, x.m, trafficShift(r.st, o, x.t), ...pitches.map((p) => {
+    const b = knotsOf(o, k, p)[i];
+    return b.m + b.v * p / BAND_SHARE;
+  })];
 };
 /** the point `f` of the way along edge e and the way it runs there, a to b */
 const pointOn = (n: Net, e: number, f: number): { p: Pt; u: Pt } => {
@@ -130,10 +134,22 @@ function checkFixed(r: Run, what: string) {
     const a = rows[i - 1], b = rows[i];
     return a[field] + (b[field] - a[field]) * (f - a[0]) / (b[0] - a[0]);
   };
+  // The old zoom-15 drawing remains the oracle within a walk. Across walks
+  // the new middle follows the slot, tested against the recipes below.
+  const walks = new Map<number, Set<string>>();
+  for (const [id, strokes] of r.strokes) {
+    const shapes = new Set<string>();
+    for (const { e } of strokes) for (let i = 0; i < (r.read.samples.get(e)?.n ?? 1); i++) {
+      const code = r.read.at(e, i);
+      if (code >= 0) shapes.add([...new Set(Array.from(r.read.ids(code >> 1)))].join(","));
+    }
+    walks.set(id, shapes);
+  }
   for (const [id, line] of r.out) line.prof.forEach((_, k) => {
     const key = `${what}/${id}/${k}`, rows = reference.get(key);
     assert(rows, `no zoom-15 reference for ${key}`);
     reference.delete(key);
+    if (walks.get(id)!.size > 1) return;
     const before = rows.map((row) => row.map(Math.fround));
     const after = knotsOf(line, k).map(({ f, v, q, m }) => [f, v, q, m]);
     const positions = new Set([...before, ...after].map((row) => row[0]));
@@ -172,7 +188,7 @@ const checkAll = (r: Run, what: string) => {
     // the same side for ends leaving the same way, as ribbonSlots' pin)
     for (const [key, v] of joints) for (let i = 1; i < v.length; i++) {
       const a = v[0], b = v[i], s = v.length === 2 ? -1 : a.u[0] * b.u[0] + a.u[1] * b.u[1] >= 0 ? 1 : -1;
-      ["Line shift", "metres", "Traffic shift"].forEach((name, x) => {
+      ["Line shift", "metres", "Traffic shift", "8.8 m", "21.4 m", "36 m"].forEach((name, x) => {
         assert(Math.abs(b.vals[x] - s * a.vals[x]) < 1e-3, `${what}: line ${id}'s strokes ${a.k} and ${b.k} meet at one place at ${key} (${name} ${(s * a.vals[x]).toFixed(4)} and ${b.vals[x].toFixed(4)})`);
         checked++;
       });
@@ -521,9 +537,7 @@ function checkPair(r: Run, spacing: (x: number) => number | undefined) {
 // ---- 13. Times Square's approach (T-6147, her day-506 save, lines 1/1X and 2/3 before the N/Q/R/W tracks join): track 1
 // from 0 to 2000 m east (lines 1 and 4), track 2 8 m north of it from 900 m (lines 2 and 5, starting there), track 3 19 m
 // north of that from 1000 m (lines 3 and 6). The pair's ribbon becomes six lines wide at 1000 m; line 1 eases its slot
-// over 300 m, line 2 over the 100 m it has, yet both read one middle at every place: its move belongs to the ribbon, not
-// to either line. (0.2 m: each line's knots also fall where its own slot ease puts them, and the middle's S-curve is drawn
-// straight between them)
+// over a longer distance than line 2. Their middles must use precisely their own slot weights.
 {
   const n = net([[1, 1, 2, [[0, 0], [2000, 0]]], [2, 3, 4, [[900, 8], [2000, 8]]], [3, 5, 6, [[1000, 27], [2000, 27]]]]);
   const lines: BandLine[] = [1, 2, 3, 4, 5, 6].map((id) => ({ id, ok: true, path: [fwd(((id - 1) % 3) + 1)] }));
@@ -538,10 +552,21 @@ function checkPair(r: Run, spacing: (x: number) => number | undefined) {
   };
   const eased = (x: number) => Math.abs(shiftAt(knotsOf(r.out.get(1)!, 0), x / 2000) - shiftAt(knotsOf(r.out.get(1)!, 0), 1)) > TOL;
   assert(eased(800), `Times Sq approach: line 1 still easing its slot at 800 m, where line 2 is not yet there`);
-  for (let x = 905; x <= 1995; x += 10) {
+  for (const { id } of lines) {
+    const o = r.out.get(id)!;
+    for (const k of knotsOf(o, 0)) {
+      const want = trafficKnot(o, k.t).reduce((m, x) => {
+        const ids = membersOf(r.st, x.rib);
+        return m + x.w * ids.reduce((sum, j) => sum + ys[(j - 1) % 3], 0) / ids.length;
+      }, 0);
+      assert(Math.abs(ys[(id - 1) % 3] + k.m - want) < TOL, `Times Sq approach: middle misses slot weight at ${k.f}`);
+      checked++;
+    }
+  }
+  for (let x = 1005; x <= 1995; x += 10) {
     const a = mid(1, x), b = mid(2, x);
     assert(Math.abs(a - b) < 0.2, `Times Sq approach: lines 1 and 2 read one middle at ${x} m (${a.toFixed(3)} and ${b.toFixed(3)} m north)`);
-    if (x >= 1005) assert(Math.abs(mid(3, x) - a) < 0.2, `Times Sq approach: line 3 reads it too at ${x} m (${mid(3, x).toFixed(3)} and ${a.toFixed(3)})`);
+    assert(Math.abs(mid(3, x) - a) < 0.2, `Times Sq approach: line 3 reads it too at ${x} m (${mid(3, x).toFixed(3)} and ${a.toFixed(3)})`);
     checked += 2;
   }
 }
@@ -606,7 +631,7 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   const lines: BandLine[] = [1, 2, 3, 4, 5, 6].map((id) => ({ id, ok: true, path: id < 3 ? [fwd(1), fwd(2)] : id < 5 ? [fwd(3)] : [fwd(4)] }));
   const r = run(n, lines);
   checkAll(r, "stop before a widening");
-  const want = (x: number) => (x >= 550 ? (2 * yB(x) - 12) / 6 : x <= 300 ? yB(x) / 2 : NaN);
+  const want = (x: number) => (x >= 550 ? (2 * yB(x) - 12) / 6 : x <= 550 - (SMOOTH_M + 4 * SMOOTH_PER_LINE_M) ? yB(x) / 2 : NaN);
   for (const l of lines) for (const at of l.id < 3 ? [0, 1] : [0]) for (const k of middles(r, l.id, want, at)) {
     // (and within half a sample of where track 2 bends, or a sample of where track 3 starts on its lines, the middle is
     // drawn straight between samples' centres)
@@ -677,7 +702,7 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
       let best = -1, overlap = 0;
       for (let j = 1; j < pools.length; j++) {
         const a = pools[j - 1], b = pools[j], positions = a.concat(b).map((x) => x.y);
-        if (Math.max(...positions) - Math.min(...positions) > SPAN_M) continue;
+        assert(Math.max(...positions) - Math.min(...positions) <= SPAN_M + TOL, "walk exceeds span cap");
         const width = positions.length * pitch / 2;
         const fraction = (width - (mean(a) - mean(b))) / width;
         if (fraction > overlap) best = j, overlap = fraction;
@@ -696,6 +721,27 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
       const lw = pitch / BAND_SHARE;
       const shifts = fit.map((_, i) => poolAt(e, i, id, pitch).shift);
       for (const k of knotsOf(r.out.get(id)!, at, pitch)) {
+        // During a walk transition the two runs can be sampled on opposite
+        // sides of a cut. Bound each contribution by that pool's own samples.
+        if (k.rec < 0) {
+          let low = 0, high = 0;
+          for (const x of trafficKnot(r.out.get(id)!, k.t)) {
+            const ids = membersOf(r.st, x.rib).join(",");
+            const possible = shifts.filter((_, j) => fit[j] === ids);
+            if (!possible.length) for (const other of r.strokes.get(id)!) {
+              for (let j = 0; j < (r.read.samples.get(other.e)?.n ?? 1); j++) {
+                if (poolAt(other.e, j, id, FIT_UNITS).members === ids) possible.push(poolAt(other.e, j, id, pitch).shift);
+              }
+            }
+            assert(possible.length, `no source for pool ${ids}`);
+            low += x.w * Math.min(...possible);
+            high += x.w * Math.max(...possible);
+          }
+          const drawn = k.m + k.v * lw;
+          assert(drawn >= low - 0.1 * lw && drawn <= high + 0.1 * lw, `Times Sq north: ${id} outside its walk mix at ${k.f}, pitch ${pitch}`);
+          checked++;
+          continue;
+        }
         const sample = Math.max(0, Math.min(count - 1, k.f * count - 0.5));
         const a = Math.floor(sample), b = Math.ceil(sample), t = sample - a;
         // The extra cuts on a fit pack change follow the same easing as the stroke.
@@ -783,7 +829,40 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   assert(shared > 0, "pack move and departure must overlap");
 }
 
-// ---- 21. A stop click on a trunk line (T-6273): trunk pieces 1, 2, 3 (W, A, B, Z), lines 1 and 2 side by side on all
+// ---- 21. Secaucus. Symmetric doubles, two lines each. Compare in the walk's
+// transverse frame so the slope of the track cannot shorten the measured width.
+{
+  const ys = [-1, 1], points = [[0, 15], [300, 15], [600, 45], [900, 15], [1200, 15]];
+  const n = net(ys.map((s, i) => [i + 1, i * 2 + 1, i * 2 + 2, points.map(([x, d]) => [x, d * s / 2])]));
+  const lines = [1, 2, 3, 4].map((id) => ({ id, ok: true, path: [fwd(id <= 2 ? 1 : 2)] }));
+  const r = run(n, lines), count = r.read.samples.get(1)!.n;
+  for (const pitch of [8.8, 21.4, 36]) {
+    const offsets = (live: boolean) => lines.map(({ id }) =>
+      knotsOf(r.out.get(id)!, 0, live ? pitch : undefined).map((k) => ({ ...k, v: k.m + k.v * pitch / BAND_SHARE })));
+    const live = offsets(true), fixed = offsets(false);
+    let narrowed = false;
+    for (let i = 0; i < count; i++) {
+      const f = (i + 0.5) / count, place = r.read.place(1, i);
+      assert(place.edges.length === 2, `Secaucus lost a track at ${f}`);
+      const gap = Math.max(...Array.from(place.off)) - Math.min(...Array.from(place.off));
+      const span = (rows: typeof live) => {
+        const y = rows.map((ks, j) => shiftAt(ks, f) + (j < 2 ? 0 : gap));
+        return Math.max(...y) - Math.min(...y) + pitch;
+      };
+      const min = Math.min(4 * pitch, gap + 2 * pitch);
+      assert(span(live) >= min - 0.1, `Secaucus at ${f}, pitch ${pitch}: width below ${min}`);
+      // The lesser bound alone also admits two overlapping pairs on their own tracks.
+      if (gap < 2 * pitch) {
+        assert(span(live) >= 4 * pitch - 0.1, `Secaucus at ${f}, pitch ${pitch}: four bands must fit`);
+        narrowed ||= span(fixed) < 4 * pitch - 0.1;
+      }
+      checked++;
+    }
+    if (pitch > FIT_UNITS) assert(narrowed, `Secaucus must reproduce the fixed-fit narrowing at ${pitch}`);
+  }
+}
+
+// ---- 22. A stop click on a trunk line (T-6273): trunk pieces 1, 2, 3 (W, A, B, Z), lines 1 and 2 side by side on all
 // three; line 2 comes in on branch piece 4, where line 3 runs beside it. A pass that only renumbers line 1's stretches (a
 // stop added before them) keeps every line's slots, and the Traffic table reads line 1's new numbers; a pass that gives
 // one of line 1's strokes a new stretch (a stop added on piece 3) works out again the lines on piece 3 alone.
