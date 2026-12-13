@@ -67,7 +67,23 @@ impl TrackWorld {
             let Some(mut d) = self.net.line_data(l) else { continue };
             if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
                 let hint = forward.then_some(crate::track::runs::PathHint::Run0(path));
-                d.runs = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
+                let [outward, mut back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
+                // Re-splitting a passing outward run can add stops off its saved path.
+                if !forward || d.runs[0].is_empty() {
+                    d.runs[0] = outward;
+                } else {
+                    // The generated return assumes the generated outward run serves the stops it skips.
+                    let mut i = 0;
+                    for &stop in d.stops.iter().rev() {
+                        if back.get(i).is_some_and(|s| s.serves == stop) {
+                            i += 1;
+                        } else if !d.runs[0].iter().any(|s| s.serves == stop) {
+                            back.insert(i, crate::track::runs::RunStop::auto(stop));
+                            i += 1;
+                        }
+                    }
+                }
+                d.runs[1] = back;
             } else if d.runs[1].is_empty() {
                 crate::track::runs::seed_empty_lap1(&self.net, &mut d, path, &cx);
             }

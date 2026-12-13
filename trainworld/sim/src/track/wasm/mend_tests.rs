@@ -589,9 +589,27 @@ fn load_real_bytes(path: &str, level: u32, bytes: &[u8]) -> TrackApi {
 #[ignore]
 fn t6332_korea_old_lines() {
     let path = std::env::var("T6179_SAVE").expect("pass Korea day 1737 with --save");
+    let (level, raw) = save_net(&path).expect("read Korea save");
+    let converted = TrackApi::convert_save_frame(&raw, 2);
+    let bytes = if converted.is_empty() { raw } else { converted };
+    let mut saved = crate::track::save::decode_at(super::super::saves::split_eras(&bytes).0, level).unwrap();
+    saved.touch_all();
+    let touch = saved.take_touch();
+    saved.derive(&touch);
+    saved.migrate_runs();
+    let outward_stops = |runs: &crate::track::runs::Runs| runs[0].iter().map(|s| (s.node, s.serves)).collect::<Vec<_>>();
+    let outward = outward_stops(saved.line_runs(23));
+    let stops = saved.line_stops(23).to_vec();
+    drop(saved);
     let start = std::time::Instant::now();
-    let a = load_real(&path).expect("read Korea save");
+    let a = load_real_bytes(&path, level, &bytes);
     eprintln!("load {:?}, mended {:?}, stopped {:?}, links {:?}", start.elapsed(), a.load_mended(), a.load_stopped(), a.load_stopped_links());
+    assert!(!a.line_broken(23) && a.w.net.check_line(23).is_ok());
+    let runs = a.w.net.line_runs(23);
+    assert_eq!(outward_stops(runs), outward);
+    for stop in stops {
+        assert!(runs.iter().flatten().any(|s| s.serves == stop), "line 23 misses stop {stop}");
+    }
     for l in [9, 23, 76, 78, 79, 117] {
         assert!(crate::track::net::CycleInput::line(&a.w.net, l).is_some(), "line {l}");
     }
