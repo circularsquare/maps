@@ -68,20 +68,62 @@ fn t6342_near_miss_retries_unbounded() {
     assert_eq!(runs, Some(full.runs));
 }
 
+fn y_line() -> (TrackApi, u32, [u32; 8]) {
+    let (w, nodes @ [s0, _, t, _, _, b1, b2, b3]) = y_fixture();
+    let mut a = api();
+    a.w = w;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0);
+    for s in [b3, b1, b2] {
+        assert_eq!(a.toggle_stop(id, s), 0, "{}", a.issues());
+    }
+    (a, id, nodes)
+}
+
+#[test]
+fn t6345_click_reuses_hover_pick() {
+    use crate::track::net::{with_bound, Bound};
+    use crate::track::scans::{take, Scan};
+
+    with_bound(Bound::On, || {
+        let (mut a, id, [_, s1, _, _, m, ..]) = y_line();
+        a.auto_turnbacks = false;
+        let click = |a: &mut TrackApi| {
+            take();
+            assert_eq!(a.toggle_stop(id, s1), 0, "{}", a.issues());
+            let result = (take()[Scan::RouteCycle as usize], a.w.net.line_runs(id).clone());
+            assert_eq!(a.undo(), 0);
+            result
+        };
+        a.click_path(id, s1);
+        let (warm, runs) = click(&mut a);
+        let cold = click(&mut a);
+        assert!(warm < cold.0);
+        assert_eq!(runs, cold.1);
+
+        a.click_path(id, s1);
+        assert_eq!(a.set_line_look(id, "Other".into(), 1), 0);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(click(&mut a), cold);
+
+        a.click_path(id, m);
+        assert_eq!(click(&mut a), cold);
+
+        a.click_path(id, s1);
+        a.set_auto_crossovers(false);
+        let flipped = click(&mut a);
+        assert!(flipped.0 > warm);
+        assert_eq!(flipped, click(&mut a));
+    });
+}
+
 #[test]
 fn t6342_bounded_pick_matches() {
     use crate::track::net::{with_bound, Bound};
     use crate::track::wasm::platforms::{beats_choice, take_slot_cuts};
 
     let click = |mode| with_bound(mode, || {
-        let (w, [s0, s1, t, _, _, b1, b2, b3]) = y_fixture();
-        let mut a = api();
-        a.w = w;
-        let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0);
-        for s in [b3, b1, b2] {
-            assert_eq!(a.toggle_stop(id, s), 0, "{}", a.issues());
-        }
+        let (mut a, id, [s0, s1, t, _, _, b1, b2, b3]) = y_line();
         let before = a.w.net.line_data(id).unwrap();
         take_slot_cuts();
         assert_eq!(a.toggle_stop(id, s1), 0, "{}", a.issues());

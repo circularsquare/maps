@@ -6,7 +6,7 @@
 //!    edges at it);
 //!  - a line: noted by the service (`Service::take_kept`: rebuilt, rescheduled, re-timed, a weekend setting), or whose
 //!    price factor the app moved (`set_line_run_factors`, `note_lines`);
-//!  - the passages and station buildings, set outside an edit (`link_stations`, `add_building`...: `note_extras`);
+//!  - the passages and station buildings, set outside the undo history (`ModelChange::Extras`);
 //!  - everything: a new model, a load or reload (`Service` noting every line), the water mask changed.
 //! The edge and node totals are exact sums (`Fx`), so taking a record's old part off and adding its new one gives
 //! what adding every record's part afresh gives: `TrackApi::kept_check` compares the two. The state's first read also
@@ -470,6 +470,29 @@ fn meta_rows_of(w: &TrackWorld, li: usize) -> Vec<[f32; 3]> {
     out
 }
 
+pub(super) enum ModelChange<'a> {
+    Edit(&'a crate::track::world::Dirty),
+    Extras,
+    Refused,
+}
+
+impl TrackApi {
+    // Passages and buildings can change the available stand-ins without touching a track record.
+    pub(super) fn note_model_change(&mut self, change: ModelChange<'_>) {
+        self.w.stop_pick = None;
+        match change {
+            ModelChange::Edit(d) => {
+                if !d.edges.is_empty() || !d.nodes.is_empty() {
+                    self.w.order_table = None;
+                }
+                self.note_dirty(d);
+            }
+            ModelChange::Extras => self.kept.extras = true,
+            ModelChange::Refused => {}
+        }
+    }
+}
+
 impl Kept {
     /// What an applied edit touched.
     pub(super) fn note(&mut self, d: &crate::track::world::Dirty) {
@@ -493,11 +516,6 @@ impl Kept {
         if !self.all {
             self.lines.extend_from_slice(lines);
         }
-    }
-
-    /// The passages or station buildings changed (they are set outside an edit).
-    pub(super) fn note_extras(&mut self) {
-        self.extras = true;
     }
 
     pub(super) fn everything(&mut self) {

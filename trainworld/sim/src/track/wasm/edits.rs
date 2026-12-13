@@ -22,19 +22,14 @@ impl TrackApi {
         self.money_short = None;
         match r {
             Ok(r) => {
-                if !r.dirty.edges.is_empty() || !r.dirty.nodes.is_empty() {
-                    self.w.order_table = None;
-                }
-                self.touched.note(&r.dirty);
-                self.kept.note(&r.dirty);
-                let s = &r.dirty.service;
-                self.service_moved |= !(r.dirty.lines.is_empty() && s.rebuilt.is_empty() && s.recomputed.is_empty() && s.shared.is_empty() && s.demand.is_empty());
+                self.note_model_change(kept::ModelChange::Edit(&r.dirty));
                 self.last = Some(r);
                 self.issues.clear();
                 self.impact = self.w.take_impact();
                 0
             }
             Err(e) => {
+                self.note_model_change(kept::ModelChange::Refused);
                 let n = e.len() as u32;
                 let _ = self.w.take_impact();
                 self.impact.clear();
@@ -235,8 +230,8 @@ impl TrackApi {
         self.answer_first = on;
     }
 
-    /// What owed services worked out touched, noted as an edit's is (`done`): for the rows and patch to come, the trips.
-    fn note_dirty(&mut self, d: &crate::track::world::Dirty) {
+    // Owed services also change the rows and trips, without changing the model used for stop picks.
+    pub(super) fn note_dirty(&mut self, d: &crate::track::world::Dirty) {
         self.touched.note(d);
         self.kept.note(d);
         let s = &d.service;
@@ -1203,7 +1198,7 @@ pub(super) fn lane_of(tracks: u8) -> u8 {
 }
 
 /// Active state for a dry run (`TrackApi::dry`): each trial commit pushes its inverse here.
-pub(super) struct DryRun { mend: bool, undo: Vec<Op> }
+pub(super) struct DryRun { mend: bool, tried: bool, undo: Vec<Op> }
 
 /// What a dry run (`TrackApi::dry`) returned and observed before rolling back.
 pub(crate) struct DryOut<T> {
@@ -1227,7 +1222,7 @@ impl TrackApi {
             self.placed_turnbacks.clone(),
             self.w.net.line_broken.clone(),
         );
-        self.dry = Some(DryRun { mend, undo: vec![] });
+        self.dry = Some(DryRun { mend, tried: false, undo: vec![] });
         let value = f(self);
         let (out_issues, rows, offer) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.impact), self.crossover_offer.is_some());
         for inv in self.dry.take().unwrap().undo.into_iter().rev() { self.w.unsketch(inv); }
@@ -1240,11 +1235,17 @@ impl TrackApi {
     #[cfg(test)]
     pub(crate) fn kept_gen(&mut self) -> u64 { self.kept_now(); self.kept.gen }
 
+    // Even after take_back empties the stack, line_broken is only restored on leaving dry.
+    pub(super) fn untried(&self) -> bool {
+        self.dry.as_ref().is_none_or(|d| !d.tried)
+    }
+
     fn dry_commit(&mut self, op: Op) -> u32 {
-        let mend = self.dry.as_ref().unwrap().mend;
-        match self.w.dry_apply(op, mend) {
+        let dry = self.dry.as_mut().unwrap();
+        dry.tried = true;
+        match self.w.dry_apply(op, dry.mend) {
             Ok((inv, rows)) => {
-                self.dry.as_mut().unwrap().undo.push(inv);
+                dry.undo.push(inv);
                 self.issues.clear();
                 self.impact = rows;
                 self.money_short = None;

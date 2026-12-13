@@ -1161,9 +1161,8 @@ impl TrackApi {
 
 impl TrackApi {
     /// Candidate runs for clicking `station` onto rail line `id`, priced by `choose_runs` on the one router.
-    fn best_runs(&self, id: u32, station: u32, no_pick: bool) -> Option<crate::track::runs::Runs> {
+    fn best_runs(&mut self, id: u32, d: &LineData, station: u32, no_pick: bool) -> Option<crate::track::runs::Runs> {
         let net = &self.w.net;
-        let d = net.line_data(id)?;
         if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.is_port(station) || d.stops.contains(&station) {
             return None;
         }
@@ -1171,10 +1170,27 @@ impl TrackApi {
             let runs = crate::track::runs::autofill(net, &d.runs, &[station], d.one_way, None);
             return Some(runs);
         }
-        let cx = crate::track::complexes::ComplexesOnce::new();
-        let cands = slot_cands(net, &d, &d.runs, station, no_pick, &cx);
-        let (i, _) = super::platforms::choose_runs(net, id, &d, &cands, self.turnbacks_enabled())?;
-        Some(cands[i].clone())
+        let turnbacks = self.turnbacks_enabled();
+        let price = || {
+            let cx = crate::track::complexes::ComplexesOnce::new();
+            let mut cands = slot_cands(net, d, &d.runs, station, no_pick, &cx);
+            let (i, _) = super::platforms::choose_runs(net, id, d, &cands, turnbacks)?;
+            Some(cands.swap_remove(i))
+        };
+        if !self.untried() {
+            return price();
+        }
+        let key = (id, station, no_pick, turnbacks);
+        if let Some((_, pick)) = self.w.stop_pick.as_ref().filter(|(k, _)| *k == key) {
+            #[cfg(test)]
+            if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
+                assert_eq!(*pick, price(), "stale stop pick {key:?}");
+            }
+            return pick.clone();
+        }
+        let pick = price();
+        self.w.stop_pick = Some((key, pick.clone()));
+        pick
     }
 
     /// Refusal when `best_runs` found no place to insert `station` into `stops`.
@@ -1194,7 +1210,7 @@ impl TrackApi {
         if self.port_clash(&before, &[station]) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        let Some(runs) = self.best_runs(id, station, no_pick) else {
+        let Some(runs) = self.best_runs(id, &before, station, no_pick) else {
             return self.refuse_no_insert(id, &before.stops, station);
         };
         match self.commit_runs(id, runs, vec![], crossovers::EditKind::Add, false) {

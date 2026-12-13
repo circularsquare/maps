@@ -47,7 +47,12 @@ fn belgrade_stop_probe() {
             let (code, ms) = measure("add", || a.toggle_stop(l, s));
             assert_eq!(code, 0, "{}", a.issue_text());
             assert!(a.line_stops(l).contains(&s));
-            ((hover, a.w.net.line_runs(l).clone()), ms)
+            let runs = a.w.net.line_runs(l).clone();
+            assert_eq!(a.undo(), 0);
+            let (code, _) = measure("add without hover", || a.toggle_stop(l, s));
+            assert_eq!(code, 0, "{}", a.issue_text());
+            assert_eq!(&runs, a.w.net.line_runs(l));
+            ((hover, runs), ms)
         });
         let (off, baseline) = run(Bound::Off);
         let (on, bounded) = run(Bound::On);
@@ -60,10 +65,10 @@ fn belgrade_stop_probe() {
 /// (2026-12-08: order 1 5 10 2 12, undo 0 3 1 2 0, drop end stop 1 5 6 2 7, service build 1 0 0 0 0;
 /// 2026-12-10: drag 0 0 10 0 10, markers 0 0 0 0 0;
 /// 2026-12-11, T-6123 every slot/hop priced: waypoint 0 6 0 4 52, stop hover 0 0 6 0 56, stop click 0 6 6 4 58,
-/// sort 0 3 0 2 1319). A change
+/// sort 0 3 0 2 1319; 2026-12-13: stop click after hover 0 6 6 4 7). A change
 /// that makes a figure fail on purpose resets it by the same rule, and its landing report gives the scan, the old and
 /// new count, and why the extra scans are real work and not a loop; a count that drops needs no change.
-const BUDGET: [(&str, [u32; ALL.len()]); 11] = [
+const BUDGET: [(&str, [u32; ALL.len()]); 12] = [
     ("table", [10; ALL.len()]),
     ("drag", [10, 10, 20, 10, 20]),
     ("order", [11, 15, 20, 12, 24]),
@@ -71,6 +76,7 @@ const BUDGET: [(&str, [u32; ALL.len()]); 11] = [
     ("waypoint", [10, 16, 10, 14, 104]),
     ("drop end stop", [11, 15, 16, 12, 17]),
     ("stop hover", [11, 16, 16, 14, 112]),
+    ("stop click after hover", [10, 16, 16, 14, 17]),
     ("stop click", [11, 16, 16, 14, 116]),
     ("markers", [10, 10, 10, 10, 10]),
     ("service build", [11, 10, 10, 10, 10]),
@@ -179,7 +185,7 @@ fn edit_scans_real_nyc() {
         .collect();
     near.sort_by(|&p, &q| a.w.net.passage_m(mid, p).total_cmp(&a.w.net.passage_m(mid, q)).then(p.cmp(&q)));
     let s = 38;
-    assert!(near.contains(&s) && a.click_path(l, s).len() > 2, "the NYC save changed: pick the station again");
+    assert!(near.contains(&s), "the NYC save changed: pick the station again");
     take();
 
     let t = std::time::Instant::now();
@@ -189,10 +195,16 @@ fn edit_scans_real_nyc() {
 
     let t = std::time::Instant::now();
     assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
+    assert_eq!(a.undo(), 0);
+    let warm = check("stop click after hover", t);
+
+    let t = std::time::Instant::now();
+    assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
     let click = t.elapsed();
     eprintln!("T6283 cold table {cold:?} ({searches} searches), stop click {click:?}");
     assert_eq!(a.undo(), 0);
-    check("stop click", t);
+    let fresh = check("stop click", t);
+    assert!(warm[Scan::RouteCycle as usize] < fresh[Scan::RouteCycle as usize]);
 
     let t = std::time::Instant::now();
     assert!(!a.marker_tiers(l).is_empty());

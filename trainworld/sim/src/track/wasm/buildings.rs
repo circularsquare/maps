@@ -45,7 +45,7 @@ impl TrackApi {
         }
         let id = self.w.net.buildings.len() as u32;
         self.w.net.buildings.push(Some(Building { name: name.trim().to_string(), corners: c }));
-        self.kept.note_extras();
+        self.note_model_change(kept::ModelChange::Extras);
         self.building_last = (id, price);
         0
     }
@@ -64,7 +64,7 @@ impl TrackApi {
             return 1;
         }
         self.w.net.buildings[id as usize].as_mut().unwrap().corners = c;
-        self.kept.note_extras();
+        self.note_model_change(kept::ModelChange::Extras);
         self.building_last = (u32::MAX, price);
         0
     }
@@ -86,7 +86,7 @@ impl TrackApi {
             return self.refuse(Issue::NoSuchBuilding { building: id });
         }
         self.w.net.buildings[id as usize] = None;
-        self.kept.note_extras();
+        self.note_model_change(kept::ModelChange::Extras);
         self.issues.clear();
         self.money_short = None;
         0
@@ -232,6 +232,26 @@ mod tests {
         let line = shares.chunks_exact(2).find(|p| p[0] == id as f64).unwrap()[1];
         let rest = shares.chunks_exact(2).find(|p| p[0] == -1.0).unwrap()[1];
         assert!(rest >= of(st[3]) - 1e-12 && line >= of(st[0]) + of(st[1]) - 1e-12, "Low has no line: its half is the rest's");
+    }
+
+    #[test]
+    fn t6345_building_edits_drop_the_hover_pick() {
+        let (mut a, st) = net();
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[st[0], st[1]], 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0);
+        let hover = |a: &mut TrackApi| {
+            a.click_path(l, st[2]);
+            assert!(a.w.stop_pick.is_some());
+        };
+        hover(&mut a);
+        assert_eq!(a.add_building(&rect(-100.0, -25.0, 100.0, 25.0), "".into()), 0);
+        assert!(a.w.stop_pick.is_none());
+        hover(&mut a);
+        assert_eq!(a.reshape_building(0, &rect(-100.0, -25.0, 100.0, 53.0)), 0);
+        assert!(a.w.stop_pick.is_none());
+        hover(&mut a);
+        assert_eq!(a.remove_building(0), 0);
+        assert!(a.w.stop_pick.is_none());
     }
 
     #[test]

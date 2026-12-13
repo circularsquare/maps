@@ -75,6 +75,24 @@ fn split_world(right_hand: bool, rail: u8) -> (TrackApi, u32, u32, u32, u32) {
 }
 
 #[test]
+fn t6345_passage_changes_the_return_stop_after_hover() {
+    let (mut a, p, q, n, s) = split_world(true, 2);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0);
+    a.click_path(l, n);
+    assert!(a.w.stop_pick.is_some());
+    assert_eq!(a.link_stations(n, s), 0);
+    assert!(a.w.stop_pick.is_none());
+    assert_eq!(a.toggle_stop(l, n), 0, "{}", a.issues());
+    assert_eq!(stand_in_of(&a.w.net, l), &[(n, s)]);
+    assert_eq!(a.undo(), 0);
+    a.click_path(l, n);
+    assert!(a.w.stop_pick.is_some());
+    assert_eq!(a.unlink_stations(n, s), 0);
+    assert!(a.w.stop_pick.is_none());
+}
+
+#[test]
 fn t3348_split_legs_stop_each_way_on_its_own_leg() {
     for right_hand in [true, false] {
         let (mut a, p, q, n, s) = split_world(right_hand, 2);

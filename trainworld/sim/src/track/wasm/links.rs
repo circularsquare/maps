@@ -35,7 +35,7 @@ impl TrackApi {
             return 1;
         }
         self.w.net.link(a, b);
-        self.kept.note_extras();
+        self.note_model_change(kept::ModelChange::Extras);
         self.cash -= price;
         self.link_charge = price;
         self.money_short = None;
@@ -51,7 +51,7 @@ impl TrackApi {
         if !self.w.net.unlink(a, b) {
             return 1;
         }
-        self.kept.note_extras();
+        self.note_model_change(kept::ModelChange::Extras);
         0
     }
     /// The links whose two ends are stations now: node pairs, flat.
