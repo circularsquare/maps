@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c600",
+      "text": "Fares set for a city stay set when an update redraws that city's zone.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6286",
+      "by": "trainworld orchestrator 6",
+      "at": "2026-12-13T12:26:57Z",
+      "rev": 1,
+      "area": "fares",
+      "fix": true,
+      "note": "T-6286"
+    },
+    {
       "id": "c599",
       "text": "A track drawn off one track of a double or quad onto single track now leaves from that track, with no drift toward the middle first.",
       "edited": null,

@@ -582,9 +582,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
   - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
   - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
-- T-6286 [P2] {L:fares} A save loaded and saved again keeps its fares (taking, 2026-12-13, agent t6286)
-  - Context: Diagnosis notes/T-6286-diag.md: the main fare cause is live only (fixed on master 11-29, T-4747; back-port is ask a-2026-12-13-34); silent train count lowering at load is ask a-2026-12-13-35. Left on master: fares.cityScales follows a zone's successor in currentZones, and one save-load-save test that fares and counts come back unchanged. About 40 min.
-  - Goal: Opening a save and saving it again with no edit writes the same fares, fare multiples and train counts
 - T-6287 [P3] {L:fares} The same intercity network always shows the same profit
   - Context: Live, report 1796732708: small changes to train count or stops flip intercity lines between big loss and profit, and undoing the change doesn't bring the old figure back. Needs a player save to reproduce. Reach: some.
   - Goal: Undoing an edit brings an intercity line's profit back to what it was
