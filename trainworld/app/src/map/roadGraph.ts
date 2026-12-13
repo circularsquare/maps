@@ -50,14 +50,16 @@ export interface Snap {
   d: number;
 }
 
+/** Stretch bits in the sim's BusRoute.kinds. */
+export const K_TRUNK = 4, K_BUSWAY = 8;
+
 /** The shortest road between two snapped points: the grid points from one to the other, and the length. */
 export interface RoadPath {
   pts: number[];
   m: number;
   /** where it ends: the destination or one of its alternatives */
   to: Snap;
-  /** per stretch between points of `pts`, on a trunk road; absent where a path only crosses a road */
-  fast?: boolean[];
+  flags?: number[];
 }
 
 export class RoadGraph {
@@ -187,19 +189,9 @@ export class RoadGraph {
     this.version++;
   }
 
-  /** Whether a bus runs edge `e` at highway speed: a trunk road or a motorway (links are not). */
-  private fastEdge(e: number): boolean {
-    return this.emotor[e] === 3 || this.emotor[e] === 1;
-  }
-
-  /** Whether the shortest edge a bus may drive from `a` to `b` is a highway-speed road. */
-  private edgeTrunk(a: number, b: number): boolean {
-    let best = Infinity, trunk = false;
-    for (let arc = this.head[a]; arc >= 0; arc = this.arcNext[arc]) {
-      const e = arc >> 1, towardB = (arc & 1) === 0, m = towardB ? this.eb[e] : this.ea[e];
-      if (m === b && this.drives(e, towardB) && this.elen[e] < best) (best = this.elen[e]), (trunk = this.fastEdge(e));
-    }
-    return trunk;
+  private stretch(e: number): number {
+    const kind = this.emotor[e];
+    return kind === 4 ? K_BUSWAY : kind === 3 || kind === 1 ? K_TRUNK : 0;
   }
 
   /** A bus may run edge `e` from its `a` end toward `b` when `towardB`, else the other way. */
@@ -543,7 +535,7 @@ export class RoadGraph {
     const mpu = metresPerUnit(d.y);
     const along = (e: number, fromT: number, toT: number) => fromT === toT || this.drives(e, toT >= fromT);
     if (froms.length === 0 && s.edge === d.edge && along(s.edge, s.t, d.t)) {
-      return { pts: [s.x, s.y, d.x, d.y], m: Math.abs(d.t - s.t) * this.elen[s.edge], to: d, fast: [this.fastEdge(s.edge)] };
+      return { pts: [s.x, s.y, d.x, d.y], m: Math.abs(d.t - s.t) * this.elen[s.edge], to: d, flags: [this.stretch(s.edge)] };
     }
     if (this.g.length < this.nodes) {
       const n = Math.max(this.nodes, this.g.length * 2);
@@ -564,7 +556,7 @@ export class RoadGraph {
     // cost is street-equivalent metres (`cw`); `real` is the road metres, which is what a leg reports
     const cw = this.cw, wl = (e: number) => this.elen[e] * cw[this.emotor[e]];
     // which snap a start node was entered from, so the road is drawn from the one the search chose
-    type Origin = { snap: Snap; via: [number, number] | null; pen: number };
+    type Origin = { snap: Snap; edge: number; via: [number, number] | null; pen: number };
     const viaStart = new Map<number, Origin>();
     const start = (n: number, off: number, origin: Origin, real: number) => {
       if (this.seen[n] === stamp && this.g[n] <= off) return;
@@ -577,7 +569,7 @@ export class RoadGraph {
     };
     // leave a snap only toward the ends its street allows
     const startFrom = (c: Snap, hop: number, via: [number, number] | null, snap: Snap, pen: number) => {
-      const l = this.elen[c.edge], w = cw[this.emotor[c.edge]], origin = { snap, via, pen };
+      const l = this.elen[c.edge], w = cw[this.emotor[c.edge]], origin = { snap, edge: c.edge, via, pen };
       if (this.drives(c.edge, false)) start(this.ea[c.edge], pen + hop + c.t * l * w, origin, hop + c.t * l);
       if (this.drives(c.edge, true)) start(this.eb[c.edge], pen + hop + (1 - c.t) * l * w, origin, hop + (1 - c.t) * l);
     };
@@ -594,7 +586,7 @@ export class RoadGraph {
     for (const c of froms) begin(c, penM(c), false);
     // where the path may end: a node of the destination's road or of the one across from it, and only
     // by running the street's way up to the snap
-    const ends = new Map<number, { off: number; real: number; via: [number, number] | null; to: Snap; pen: number }>();
+    const ends = new Map<number, { off: number; real: number; edge: number; via: [number, number] | null; to: Snap; pen: number }>();
     const endAt = (c: Snap, hop: number, via: [number, number] | null, to = d, pen = 0) => {
       const l = this.elen[c.edge], w = cw[this.emotor[c.edge]];
       const seats: [number, number, number, boolean][] = [
@@ -604,35 +596,35 @@ export class RoadGraph {
       for (const [n, off, real, towardB] of seats) {
         if (!this.drives(c.edge, towardB)) continue;
         const had = ends.get(n);
-        if (!had || off < had.off) ends.set(n, { off, real, via, to, pen });
+        if (!had || off < had.off) ends.set(n, { off, real, edge: c.edge, via, to, pen });
       }
     };
     endAt(d, 0, null);
     const dAcross = this.across(d);
     for (const c of dAcross) endAt(c, hopM(c), [c.x, c.y]);
     let best = capM, end = -1;
-    let direct: number[] | null = null, directTo = d, directReal = 0;
-    const noteDirect = (pts: number[], m: number, to: Snap, real: number) => {
-      if (m < best) (best = m), (direct = pts), (directTo = to), (directReal = real), (end = -1);
+    let direct: RoadPath | null = null;
+    const noteDirect = (pts: number[], m: number, to: Snap, real: number, flags: number[]) => {
+      if (m < best) (best = m), (direct = { pts, m: real, to, flags }), (end = -1);
     };
     let endReal = 0;
     // across the road with no junction between: the start crossing straight to the destination's road, or the reverse
     for (const c of sAcross) {
       if (c.edge !== d.edge || !along(d.edge, c.t, d.t)) continue;
-      noteDirect([s.x, s.y, c.x, c.y, d.x, d.y], hopM(c) + Math.abs(c.t - d.t) * wl(d.edge), d, hopM(c) + Math.abs(c.t - d.t) * this.elen[d.edge]);
+      noteDirect([s.x, s.y, c.x, c.y, d.x, d.y], hopM(c) + Math.abs(c.t - d.t) * wl(d.edge), d, hopM(c) + Math.abs(c.t - d.t) * this.elen[d.edge], [0, this.stretch(d.edge)]);
     }
     for (const c of dAcross) {
       if (c.edge !== s.edge || !along(s.edge, s.t, c.t)) continue;
-      noteDirect([s.x, s.y, c.x, c.y, d.x, d.y], hopM(c) + Math.abs(c.t - s.t) * wl(s.edge), d, hopM(c) + Math.abs(c.t - s.t) * this.elen[s.edge]);
+      noteDirect([s.x, s.y, c.x, c.y, d.x, d.y], hopM(c) + Math.abs(c.t - s.t) * wl(s.edge), d, hopM(c) + Math.abs(c.t - s.t) * this.elen[s.edge], [this.stretch(s.edge), 0]);
     }
     for (const c of alts) {
       const pen = penM(c);
-      if (c.edge === s.edge && along(s.edge, s.t, c.t)) noteDirect([s.x, s.y, c.x, c.y], pen + Math.abs(c.t - s.t) * wl(s.edge), c, Math.abs(c.t - s.t) * this.elen[s.edge]);
+      if (c.edge === s.edge && along(s.edge, s.t, c.t)) noteDirect([s.x, s.y, c.x, c.y], pen + Math.abs(c.t - s.t) * wl(s.edge), c, Math.abs(c.t - s.t) * this.elen[s.edge], [this.stretch(s.edge)]);
       else endAt(c, 0, null, c, pen);
     }
     for (const c of froms) {
       const pen = penM(c);
-      if (c.edge === d.edge && along(c.edge, c.t, d.t)) noteDirect([c.x, c.y, d.x, d.y], pen + Math.abs(d.t - c.t) * wl(c.edge), d, Math.abs(d.t - c.t) * this.elen[c.edge]);
+      if (c.edge === d.edge && along(c.edge, c.t, d.t)) noteDirect([c.x, c.y, d.x, d.y], pen + Math.abs(d.t - c.t) * wl(c.edge), d, Math.abs(d.t - c.t) * this.elen[c.edge], [this.stretch(c.edge)]);
     }
     while (this.hs > 0) {
       const n = this.pop();
@@ -641,7 +633,7 @@ export class RoadGraph {
       this.done[n] = stamp;
       const gn = this.g[n];
       const te = ends.get(n);
-      if (te && gn + te.off < best) (best = gn + te.off), (end = n), (direct = null), (directTo = d), (endReal = this.gm[n] + te.real);
+      if (te && gn + te.off < best) (best = gn + te.off), (end = n), (direct = null), (endReal = this.gm[n] + te.real);
       for (let a = this.head[n]; a >= 0; a = this.arcNext[a]) {
         const e = a >> 1, towardB = (a & 1) === 0;
         if (!this.drives(e, towardB)) continue;
@@ -653,27 +645,33 @@ export class RoadGraph {
         this.seen[m] = stamp;
         this.g[m] = ng;
         this.gm[m] = this.gm[n] + this.elen[e];
-        this.from[m] = n;
+        // Parallel edges can have different speeds. Keep the exact arc the search took.
+        this.from[m] = a;
         this.push(f, m);
       }
     }
-    if (direct) return { pts: direct, m: directReal, to: directTo };
+    if (direct) return direct;
     if (end < 0) return null;
     const chain: number[] = [];
-    for (let n = end; n >= 0; n = this.from[n]) chain.push(n);
+    for (let n = end; ; ) {
+      chain.push(n);
+      const arc = this.from[n];
+      if (arc < 0) break;
+      n = (arc & 1) === 0 ? this.ea[arc >> 1] : this.eb[arc >> 1];
+    }
     const origin = viaStart.get(chain[chain.length - 1]);
     if (!origin) return null;
-    const pts = [origin.snap.x, origin.snap.y], fast: boolean[] = [];
-    if (origin.via) pts.push(origin.via[0], origin.via[1]), fast.push(false);
+    const pts = [origin.snap.x, origin.snap.y], flags: number[] = [];
+    if (origin.via) pts.push(origin.via[0], origin.via[1]), flags.push(0);
     for (let i = chain.length - 1; i >= 0; i--) {
       pts.push(this.gx[chain[i]], this.gy[chain[i]]);
-      fast.push(i === chain.length - 1 ? this.fastEdge(origin.snap.edge) : this.edgeTrunk(chain[i + 1], chain[i]));
+      flags.push(this.stretch(i === chain.length - 1 ? origin.edge : this.from[chain[i]] >> 1));
     }
     const e = ends.get(end)!;
-    if (e.via) pts.push(e.via[0], e.via[1]), fast.push(false);
+    flags.push(this.stretch(e.edge));
+    if (e.via) pts.push(e.via[0], e.via[1]), flags.push(0);
     pts.push(e.to.x, e.to.y);
-    fast.push(this.fastEdge(e.to.edge));
-    return { pts, m: endReal, to: e.to, fast };
+    return { pts, m: endReal, to: e.to, flags };
   }
 }
 
@@ -889,19 +887,19 @@ export function thin(pts: number[], tol: number): number[] {
   return out;
 }
 
-/** `thin` with a flag per stretch between points: each stretch left takes the flag most of its length had. */
-export function thinFlagged(pts: number[], flags: boolean[], tol: number): { pts: number[]; flags: boolean[] } {
+/** Trunk speed follows the majority distance. Even a short busway must survive for Construct. */
+export function thinFlagged(pts: number[], flags: number[], tol: number): { pts: number[]; flags: number[] } {
   const n = pts.length / 2;
   if (n <= 2) return { pts, flags };
-  const keep = thinKeep(pts, tol), out = [pts[0], pts[1]], got: boolean[] = [];
+  const keep = thinKeep(pts, tol), out = [pts[0], pts[1]], got: number[] = [];
   let on = 0, all = 0;
   for (let i = 1; i < n; i++) {
     const d = Math.hypot(pts[2 * i] - pts[2 * i - 2], pts[2 * i + 1] - pts[2 * i - 1]);
     all += d;
-    if (flags[i - 1]) on += d;
-    if (!keep[i]) continue;
+    if (flags[i - 1] & K_TRUNK) on += d;
+    if (!keep[i] && !((flags[i - 1] ^ flags[i]) & K_BUSWAY)) continue;
     out.push(pts[2 * i], pts[2 * i + 1]);
-    got.push(on > all / 2);
+    got.push((flags[i - 1] & K_BUSWAY) | (on > all / 2 ? K_TRUNK : 0));
     on = all = 0;
   }
   return { pts: out, flags: got };

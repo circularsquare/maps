@@ -1208,6 +1208,83 @@ fn a_busway_costs_runs_buses_at_its_speed_and_saves() {
     assert!((time(&a, plain) - before).abs() < 1e-6, "{}", time(&a, plain));
 }
 
+#[test]
+fn a_busway_extension_beyond_the_last_stop_does_not_hold_or_charge_the_line() {
+    use bus::{K_BUSWAY, K_CORNER, K_ROAD};
+    let mut a = api();
+    a.set_route_kind(TrackKind::Busway as u8);
+    let way = [0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 3000.0, 50.0, 0.0];
+    assert_eq!(a.add_route(&way, &[], 2, false), 0, "{}", a.issues());
+    let end = a.w.net.edge_b[*a.w.net.blueprint_edges().last().unwrap() as usize];
+    let pts = [0.0, 50.0, K_CORNER as f64, 3000.0, 50.0, (K_CORNER | K_ROAD | K_BUSWAY) as f64];
+    let l = a.new_line_id();
+    assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0);
+    assert_eq!(a.construct_line(l), 0);
+    assert!(a.w.svc.lines[l as usize].running);
+
+    let extension = [1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 5000.0, 50.0, 0.0];
+    assert_eq!(a.add_route(&extension, &[], 2, false), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(!a.w.net.blueprint_edges().is_empty());
+    assert!(a.w.svc.lines[l as usize].running);
+    assert_eq!(a.line_build_cost(l), 0.0);
+    assert!((a.bus_quote(u32::MAX, &pts)[1] - 3.0 * BUS_ROUTE_COST_PER_KM).abs() < 1e-6);
+}
+
+#[test]
+fn t6427_a_bus_line_needs_the_busway_it_was_drawn_along() {
+    use bus::{K_BUSWAY, K_CORNER, K_ROAD, Pace};
+    let mut a = api();
+    let plan = |a: &mut TrackApi, y: f64| {
+        a.set_route_kind(TrackKind::Busway as u8);
+        let ends = [0.0, 0.0, -100.0, y, 0.0, 0.0, 0.0, 3100.0, y, 0.0];
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        a.w.net.blueprint_edges()
+    };
+    let route = |y: f64, mark: u8| [0.0, y, K_CORNER as f64, 3000.0, y, (K_CORNER | K_ROAD | mark) as f64];
+    let add = |a: &mut TrackApi, pts: &[f64]| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_bus_line(l, pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        l
+    };
+    let time = |a: &TrackApi, l| *a.stop_times(l, 0, 0).last().unwrap();
+    let want = 3000.0 * 3.6 / crate::track::streets::busway_kmh(crate::track::streets::CAR_TOWN_KMH) + (28.0 + BUSWAY_STOP_EXTRA_S) * 3000.0 / 400.0;
+    let ways = plan(&mut a, 50.0);
+    let pts = route(50.0, K_BUSWAY);
+    let cost = 3.0 * BUS_ROUTE_COST_PER_KM + a.w.net.total_cost() - a.w.net.built_cost();
+    assert!(!ways.is_empty() && (a.bus_quote(u32::MAX, &pts)[1] - cost).abs() < 1e-6);
+    let l = add(&mut a, &pts);
+    assert!(!a.w.svc.lines[l as usize].running);
+    assert!((a.line_build_cost(l) - cost).abs() < 1e-6);
+    let charge = cost + a.line_train_cost(l);
+    let cash = a.cash();
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    assert!((cash - a.cash() - charge).abs() < 1e-6);
+    assert!(ways.iter().all(|&e| a.w.net.edge_built[e as usize]));
+    assert!(a.w.svc.lines[l as usize].running && (time(&a, l) - want).abs() < 1e-6);
+
+    let plain = add(&mut a, &route(1005.0, 0));
+    assert_eq!(a.construct_line(plain), 0);
+    plan(&mut a, 1000.0);
+    a.settle_owed();
+    assert!(a.w.svc.lines[plain as usize].running);
+    assert!((time(&a, plain) - Pace::default().auto_time(0.0, 3000.0)).abs() < 1e-6);
+    assert_eq!(a.line_build_cost(plain), 0.0);
+    assert_eq!(a.construct_all(), 0);
+    assert!((time(&a, plain) - want).abs() < 1e-6);
+
+    let off = plan(&mut a, 2000.0);
+    assert_eq!(a.set_blueprint_off(&off, &[], true), 0);
+    let held = add(&mut a, &route(2000.0, K_BUSWAY));
+    assert_eq!(a.construct_all(), 0);
+    let saved = a.save();
+    assert!(a.load(&saved));
+    assert_ne!(a.w.net.line_bus[held as usize].as_ref().unwrap().kinds[1] & K_BUSWAY, 0);
+    assert!(!a.w.svc.lines[held as usize].running);
+    assert_eq!(a.construct_line(held), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[held as usize].running && off.iter().all(|&e| a.w.net.edge_built[e as usize]));
+}
+
 /// T-4069: Ctrl+click puts a by-hand stop where the pointer is, beside a station too; a plain click there is the station's.
 #[test]
 fn an_exact_stop_beside_a_station_stays_a_plain_stop_through_a_redraw_and_a_save() {

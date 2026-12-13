@@ -3102,7 +3102,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   for a new bus line). At each stop that is no station the bus stands 20 s (`bus::STREET_DWELL_S`, T-1798;
   on automatic stops at most 40% of the hop) inside the hop's time, so the run times do not see the stands.
   No accelerating drawn, no capacity, no holds.
-- **Trunk roads**: the route tool marks each stretch of route that lies on an OpenMapTiles `trunk` or `motorway` road (`RoadGraph.fastEdge`)
+- **Trunk roads**: the route tool marks each stretch of route that lies on an OpenMapTiles `trunk` or `motorway` road (`RoadGraph.stretch`)
   (`K_TRUNK` in the point's kind, saved with it); a route from before T-2904 has no marks until it is redrawn.
 - **Riders**: a Standard bus is 7/24 of a train car (T-2919, T-5950; Anita, 2026-12-09): 47 at the rated load, 70 at
   crush, 13 seats, so crowding is counted and shown as a train's (`BUS_CRUSH`, demand's `BUS_CARS`). **Bus sizes**
@@ -3176,7 +3176,13 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   (`BUSWAY_COST`: US$25M a km at ground, 30 at +1 and -1), its terrain and water shares, its own Construct row
   (`BUSWAY_ROW` 9); upkeep off-street tram track's (1.0x ground rail, US$350 a km a day real). The bus tool's router
   takes every busway, constructed or planned, as a street, each end joined to both ends of the nearest road piece
-  within 60 m (`BusRoads::withBusways`, fed from the drawn network by `busDraw.ts`). The sim decides where a route
+  within 60 m (`BusRoads::withBusways`, fed from the drawn network by `busDraw.ts`). The router marks each stretch it takes on a busway
+  with `K_BUSWAY` (8), keeping both ends through thinning. Construct on the line prices and builds the live
+  busway pieces along those stretches, including disabled pieces. Until then the line stays planned, including
+  after a redraw onto a planned busway. Construct blueprints skips disabled pieces. The sim samples only marked
+  stretches at intervals of at most 10 m with the distance and angle test below. Each sample counts toward
+  the nearest matching piece, preferring a built one on a tie, so an extension beyond the route is left out. A busway planned alongside
+  a road route or across it cannot hold that route. Speed is independent of the marks. The sim decides where a route
   runs on one: a 100 m pace step whose middle lies within 8 m of a constructed busway and runs within 30 degrees of
   it, either way (`BUSWAY_MATCH_M`, `BUSWAY_MATCH_DEG`, `bus::busway::Busways`, cached on `Network::busways` with
   `busway_key`), so deleting a busway takes its speed away. There any bus, plain or BRT (Anita 11-21: "off road every
@@ -3209,7 +3215,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   both passes (`Poly::project_passes`): a station within reach of the way out is a stop on the way out and on the
   way back, and a stop placed by hand there (`on_route_at`) is a stop on both passes and goes from both when taken
   out; so is a stop placed by hand on a route drawn out and back along one road without the loop-back gesture, on each run of stretches within 25 m of the nearest one (`Poly::near_passes`, T-3131, also on a loop whose way out and back are drawn so, T-3210; stations still take the one nearest pass), and two stops of a one-way loop within 25 m of each other that the route leaves by opposite headings are one place, served both ways (`route_stop_ways`); one on the loop is a stop once, served the way the bus goes around (both ways when the line runs both ways). The app sends the route so (ui-building.md "Loop back").
-- **Saves**: a trailing `LBS2` block holds each bus line's route (points and their bits) and whether it
+- **Saves**: a trailing `LBS2` block holds each bus line's route (points and their bits, including `K_BUSWAY`, absent on older routes) and whether it
   is constructed; an `LBS1` block (T-1464) loads with every stretch straight. A trailing `LBP1` block
   (T-2885) lists the lines with a stop spacing of their own, a trailing `LBH1` block (T-2891) those with stops
   placed by hand and the stops; without them, stops place themselves. A trailing `LOW1` block (T-2981, save

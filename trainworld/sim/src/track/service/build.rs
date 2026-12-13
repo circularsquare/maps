@@ -472,7 +472,8 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     let fwd_dw: Vec<f64> = plan.stops.iter().map(|s| if s.station.is_some() && !brt_at(s) { dwell } else { 0.0 }).collect();
     let fwd_cut: Vec<f64> = plan.stops.iter().map(|s| if brt_at(s) { crate::track::streets::BUS_STOP_S - BRT_STATION_STOP_S } else { 0.0 }).collect();
     let len = plan.len;
-    let pace = crate::track::bus::Pace::along(net, &r.points, &plan.cum, &r.kinds, len).brt(r.brt);
+    let ways = net.busways();
+    let pace = crate::track::bus::Pace::along_with(net, &ways, &r.points, &plan.cum, &r.kinds, len).brt(r.brt);
     let rev_s: Vec<f64> = fwd_s.iter().rev().map(|s| len - s).collect();
     let rev_dw: Vec<f64> = fwd_dw.iter().rev().copied().collect();
     let rev_cut: Vec<f64> = fwd_cut.iter().rev().copied().collect();
@@ -532,7 +533,7 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     ls.train_len = r.size.len_m();
     ls.bus_size = r.size;
     ls.ok = true;
-    ls.running = r.built;
+    ls.running = net.line_constructed_with(l, || ways);
     ls.shift = net.line_shift(l);
     ls.bus = Some(plan);
     ls

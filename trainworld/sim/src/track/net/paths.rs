@@ -125,10 +125,22 @@ impl<'a> Search<'a> {
 
 
 impl Network {
-    /// The constructed station or edge set is complete for a line: it can carry trains.
+    pub fn bus_busways(&self, l: u32, ways: impl FnOnce() -> std::sync::Arc<bus::busway::Busways>) -> Vec<u32> {
+        let Some(r) = self.line_bus.get(l as usize).and_then(|b| b.as_ref()) else { return vec![] };
+        if !r.kinds.iter().any(|k| k & bus::K_BUSWAY != 0) {
+            return vec![];
+        }
+        bus::route_busways(self, &ways(), &r.points, &r.kinds)
+    }
+
     pub fn line_constructed(&self, l: u32) -> bool {
+        self.line_constructed_with(l, || self.busways())
+    }
+
+    /// A bus service can reuse the grid it already looked up for speed.
+    pub fn line_constructed_with(&self, l: u32, ways: impl FnOnce() -> std::sync::Arc<bus::busway::Busways>) -> bool {
         if let Some(r) = self.line_bus.get(l as usize).and_then(|b| b.as_ref()) {
-            return r.built;
+            return r.built && self.bus_busways(l, ways).iter().all(|&e| self.edge_built[e as usize]);
         }
         if let Some(r) = self.line_ferry.get(l as usize).and_then(|f| f.as_ref()) {
             return r.built && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s));

@@ -328,11 +328,22 @@ impl TrackApi {
         let ok = bus::route_ok(net, &pts, &kinds);
         let poly = bus::Poly::new(net, &pts, &kinds);
         let road = if pts.len() >= 2 { poly.road_len() } else { 0.0 };
-        let rule = net.line_bus.get(line as usize).and_then(|b| b.as_ref()).map_or(bus::StopRule::Auto, |r| r.rule());
+        let route = net.line_bus.get(line as usize).and_then(|b| b.as_ref());
+        let rule = route.map_or(bus::StopRule::Auto, |r| r.rule());
         let plan = bus::plan_by(net, line, &pts, &kinds, false, rule);
         // T-3907: a BRT line's route pays its lanes in town too; T-3378: not where another BRT line has them
         let town = if net.is_brt(line) { net.brt_new_m(line, &pts, &kinds) } else { 0.0 };
-        let mut out = vec![road, road / 1000.0 * BUS_ROUTE_COST_PER_KM + town / 1000.0 * BRT_COST_PER_KM, (ok && plan.stops.len() >= 2) as u8 as f64, plan.stops.len() as f64];
+        let ways = net.busways();
+        let mut cost = road / 1000.0 * BUS_ROUTE_COST_PER_KM + town / 1000.0 * BRT_COST_PER_KM;
+        // A built route pays for extra road on redraw. The busway waits for Construct.
+        if !route.is_some_and(|r| r.built) {
+            for e in bus::route_busways(net, &ways, &pts, &kinds) {
+                if !net.edge_built[e as usize] {
+                    cost += net.edge_cost[e as usize];
+                }
+            }
+        }
+        let mut out = vec![road, cost, (ok && plan.stops.len() >= 2) as u8 as f64, plan.stops.len() as f64];
         for s in &plan.stops {
             out.extend([s.x, s.y, s.kind as f64]);
         }
@@ -342,7 +353,7 @@ impl TrackApi {
             out.extend([x, y]);
         }
         // then the stretches at one speed (`Pace::speed_runs`): count, then start m, end m, km/h, 1 on a trunk road
-        let runs = if pts.len() >= 2 { bus::Pace::along(net, &pts, &poly.road, &kinds, road).brt(net.is_brt(line)).speed_runs(road) } else { vec![] };
+        let runs = if pts.len() >= 2 { bus::Pace::along_with(net, &ways, &pts, &poly.road, &kinds, road).brt(net.is_brt(line)).speed_runs(road) } else { vec![] };
         out.push(runs.len() as f64);
         for (a, b, kmh, trunk) in runs {
             out.extend([a, b, kmh, trunk as u8 as f64]);

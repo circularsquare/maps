@@ -1428,9 +1428,9 @@ pub struct Network {
     pub wet_cache: bool,
     /// T-3378: every BRT line's lanes (`brt_lanes`), kept with a hash of everything it was worked out from.
     brt_lanes: std::cell::RefCell<Option<(u64, std::sync::Arc<(super::bus::lanes::Lanes, u32)>)>>,
-    /// T-3378 stage 4: the constructed busways (`busways`), kept with `busway_key`.
+    /// The same grid serves construction and speed, including during blueprint pricing.
     busways: std::cell::RefCell<Option<(u64, std::sync::Arc<super::bus::busway::Busways>)>>,
-    /// T-3378: set while the blueprint is priced, so the busways still to be built count as built (`built_busways`).
+    /// Set while the blueprint is priced so its active busways count as built.
     busways_planned: std::cell::Cell<bool>,
     /// T-5170: flat index over stored `Station::spread` pushes (`spread_all`), rebuilt lazily in O(pushes).
     spread_index: std::cell::RefCell<Option<std::sync::Arc<spread::Spreads>>>,

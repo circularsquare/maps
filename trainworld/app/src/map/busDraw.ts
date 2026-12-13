@@ -43,6 +43,7 @@ import type { ClockClient } from "../workers/clockClient";
 import { metresBetween } from "../game/frame";
 import { LONG_PRESS_MS, SAME_TAP_PX, suppressTap, TOUCH_HANDLE_PX, TOUCH_SLOP_PX, touchInput, type TouchCtl } from "./touch";
 import type { Overlay } from "./overlay";
+import { K_TRUNK, K_BUSWAY } from "./roadGraph";
 import { BusRoads, SNAP_M, type BusRefusal, type Leg } from "./busRoads";
 import { setGrabbing } from "./nodeDrag";
 import { playBuild } from "./buildSound";
@@ -106,8 +107,8 @@ function parseQuote(d: Float64Array): Quote {
   return { road: d[0], cost: d[1], ok: d[2] === 1, stops, street, runs };
 }
 
-/** the sim's `bus::K_CORNER`, `K_ROAD` and `K_TRUNK` */
-const K_CORNER = 1, K_ROAD = 2, K_TRUNK = 4;
+/** the sim's `bus::K_CORNER` and `K_ROAD` */
+const K_CORNER = 1, K_ROAD = 2;
 /** a route point this close (px) to the last drawn one is left out of the drawing */
 const DRAW_PX = 1.2;
 
@@ -246,10 +247,10 @@ export class BusDraw {
       const p = { lng: routeLL[2 * i], lat: routeLL[2 * i + 1] };
       if (from >= 0) {
         const road = !!((kinds[i] ?? 0) & K_ROAD);
-        // its trunk stretches as saved (open-source issue 28): a leg is searched again only when one of its
+        // its trunk and busway stretches as saved (open-source issue 28): a leg is searched again only when one of its
         // ends moves, so the save that ends this edit writes these back for the legs left alone
-        const fast = road ? Array.from({ length: i - from }, (_, j) => !!((kinds[from + 1 + j] ?? 0) & K_TRUNK)) : [];
-        this.legs.push(road ? { pts: routeLL.slice(2 * from, 2 * i + 2), road, ready: true, m: 0, ...(fast.some(Boolean) ? { fast } : {}) } : this.roads.leg(this.pts[this.pts.length - 1], p));
+        const flags = road ? Array.from({ length: i - from }, (_, j) => (kinds[from + 1 + j] ?? 0) & (K_TRUNK | K_BUSWAY)) : [];
+        this.legs.push(road ? { pts: routeLL.slice(2 * from, 2 * i + 2), road, ready: true, m: 0, ...(flags.some(Boolean) ? { flags } : {}) } : this.roads.leg(this.pts[this.pts.length - 1], p));
       }
       this.pts.push(p);
       from = i;
@@ -410,7 +411,7 @@ export class BusDraw {
       const from = kinds.length - 1;
       for (let k = 2; k < n; k += 2) {
         ll.push(leg.pts[k], leg.pts[k + 1]);
-        kinds.push((leg.road ? K_ROAD : 0) | (leg.fast?.[k / 2 - 1] ? K_TRUNK : 0) | (k + 2 >= n ? K_CORNER : 0));
+        kinds.push((leg.road ? K_ROAD : 0) | (leg.flags?.[k / 2 - 1] ?? 0) | (k + 2 >= n ? K_CORNER : 0));
       }
       if (isHover) {
         dim[0] = from;
@@ -1432,5 +1433,5 @@ function segM(x0: number, y0: number, x1: number, y1: number, q: Pt): number {
 function reversedLeg(leg: Leg): Leg {
   const pts: number[] = [];
   for (let i = leg.pts.length - 2; i >= 0; i -= 2) pts.push(leg.pts[i], leg.pts[i + 1]);
-  return { ...leg, pts, ...(leg.fast ? { fast: [...leg.fast].reverse() } : {}) };
+  return { ...leg, pts, ...(leg.flags ? { flags: [...leg.flags].reverse() } : {}) };
 }

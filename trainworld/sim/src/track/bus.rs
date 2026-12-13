@@ -34,6 +34,32 @@ pub const K_CORNER: u8 = 1;
 pub const K_ROAD: u8 = 2;
 /// The stretch up to this point is on a trunk road (T-2904). A save from before has none.
 pub const K_TRUNK: u8 = 4;
+/// Only stretches routed along a busway can require its construction. A nearby road never does.
+pub const K_BUSWAY: u8 = 8;
+
+pub fn route_busways(net: &Network, ways: &busway::Busways, pts: &[[f64; 2]], kinds: &[u8]) -> Vec<u32> {
+    let mut edges = Vec::new();
+    for (p, kind) in pts.windows(2).zip(kinds.iter().skip(1)) {
+        if kind & K_BUSWAY == 0 {
+            continue;
+        }
+        let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
+        let n = (dx.hypot(dy) / net.k_at((p[0][1] + p[1][1]) * 0.5) / busway::SAMPLE_M).ceil() as usize;
+        for j in 0..n {
+            let t = (j as f64 + 0.5) / n as f64;
+            let (x, y) = (p[0][0] + t * dx, p[0][1] + t * dy);
+            if let Some(e) = ways.nearest(x, y, dx, dy, net.k_at(y)) {
+                if edges.last() != Some(&e) {
+                    edges.push(e);
+                }
+            }
+        }
+    }
+    edges.sort_unstable();
+    edges.dedup();
+    edges
+}
+
 /// A train station this near the route (ground m) is a stop.
 pub const STATION_REACH_M: f64 = 200.0;
 /// Street stops along the road, m.
@@ -886,6 +912,10 @@ impl Pace {
     /// From the street grids, the constructed busways and the route's `kinds`, at the middle of each
     /// `PACE_STEP_M` of road. `cum`: the road metres at each of `pts`.
     pub fn along(net: &Network, pts: &[[f64; 2]], cum: &[f64], kinds: &[u8], len: f64) -> Pace {
+        Self::along_with(net, &net.busways(), pts, cum, kinds, len)
+    }
+
+    pub fn along_with(net: &Network, ways: &busway::Busways, pts: &[[f64; 2]], cum: &[f64], kinds: &[u8], len: f64) -> Pace {
         if len <= 0.0 || pts.len() < 2 {
             return Pace::default();
         }
@@ -893,9 +923,8 @@ impl Pace {
         let n = (len / PACE_STEP_M).ceil().max(1.0) as usize;
         let step = len / n as f64;
         let mid = |i: usize| (i as f64 + 0.5) * step;
-        let ways = net.busways();
         let mut busway: Vec<bool> = vec![];
-        if !ways.is_empty() {
+        if ways.has_built() {
             busway = (0..n)
                 .map(|i| {
                     let (x, y) = at_road(pts, cum, mid(i));

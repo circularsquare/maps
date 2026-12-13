@@ -219,12 +219,10 @@ impl Network {
         }
     }
 
-    /// T-3378 stage 4: the constructed busway edges.
-    pub fn built_busways(&self) -> impl Iterator<Item = u32> + '_ {
+    pub fn live_busways(&self) -> impl Iterator<Item = (u32, bool)> + '_ {
         let planned = self.busways_planned.get();
-        (0..self.edge_count() as u32).filter(move |&e| {
-            let e = e as usize;
-            self.edge_alive[e] && self.edge_kind[e].is_busway() && (self.edge_built[e] || planned && !self.edge_off[e])
+        (0..self.edge_count()).filter_map(move |e| {
+            (self.edge_alive[e] && self.edge_kind[e].is_busway()).then(|| (e as u32, self.edge_built[e] || planned && !self.edge_off[e]))
         })
     }
     /// T-3378: whether the blueprint holds a busway Construct would build.
@@ -239,12 +237,12 @@ impl Network {
         self.busways_planned.set(false);
         out
     }
-    /// T-3378: a hash of the constructed busways: each one's id, length and ends.
+    /// Blueprint pricing can change which busways count as built without editing any edge.
     pub fn busway_key(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        for e in self.built_busways() {
-            e.hash(&mut h);
+        for (e, built) in self.live_busways() {
+            (e, built).hash(&mut h);
             let len = self.edge_len[e as usize];
             len.to_bits().hash(&mut h);
             let pcs = self.edge_pieces(e);
@@ -255,7 +253,6 @@ impl Network {
         }
         h.finish()
     }
-    /// T-3378: the constructed busways a bus route runs along, worked out again only when `busway_key` changes.
     pub fn busways(&self) -> std::sync::Arc<super::bus::busway::Busways> {
         let key = self.busway_key();
         if let Some((k, b)) = self.busways.borrow().as_ref() {

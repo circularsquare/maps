@@ -512,6 +512,10 @@ function stopLinksOf(lines: Parameters<typeof busStopLinks>[0]): number[] {
 
 /** T-4150 stage 2: each bus line's source as last made, by its figures (its row with it) */
 const sourceOf = new WeakMap<LineStats, { l: LineInput; src: BusSource }>();
+function busBuilt(st: LineStats, b: NonNullable<LineStats["bus"]>): boolean {
+  return b.built && (!!b.ferry || st.status !== "planned");
+}
+
 function busSource(l: LineInput, st: LineStats, b: NonNullable<LineStats["bus"]>): BusSource {
   const stops: number[] = [], spurs: number[] = [], stopIds: number[] = [], transfers: number[] = [];
   // a ferry's stops are its ports, drawn as the stations they are
@@ -524,7 +528,7 @@ function busSource(l: LineInput, st: LineStats, b: NonNullable<LineStats["bus"]>
   const marks = b.ferry ? b.ferry.ports.flatMap((p) => p.berth) : b.stops.flatMap((s) => [s.lng, s.lat]);
   const n = marks.length / 2;
   const runs = st.status === "running" && Math.max(l.tph.high, l.tph.medium, l.tph.low) > 0 && st.stopS.length === 2 && st.stopS.every((s) => s.length === n);
-  return { id: l.num, colour: l.colour, built: b.built, route: b.routeLL, street: b.streetLL, stops, stopIds, transfers, ferry: !!b.ferry, brt: !!b.brt, lanes: b.lanes ?? [], spurs, marks, stopS: runs ? st.stopS : null, oneWay: !!st.loop && st.oneWay, ways: st.oneWayAt ?? {} };
+  return { id: l.num, colour: l.colour, built: busBuilt(st, b), route: b.routeLL, street: b.streetLL, stops, stopIds, transfers, ferry: !!b.ferry, brt: !!b.brt, lanes: b.lanes ?? [], spurs, marks, stopS: runs ? st.stopS : null, oneWay: !!st.loop && st.oneWay, ways: st.oneWayAt ?? {} };
 }
 
 export class BusLayer {
@@ -1351,7 +1355,7 @@ function vehicleIcon(kind: "bus" | "ferry"): HTMLSpanElement {
  * `rows` (its riders there) once it runs. */
 export function busLineTip(w: WorldView, line: number, rows: TipLine[] = []): TipLine[] {
   const l = w.save.lines.find((x) => x.num === line);
-  const b = l ? w.lineStats[l.id]?.bus : undefined, built = b ? b.built : true;
+  const st = l && w.lineStats[l.id], b = st?.bus, built = st && b ? busBuilt(st, b) : true;
   const name = nameRow(w, line);
   if (typeof name !== "string") name.append(vehicleIcon(b?.ferry ? "ferry" : "bus"));
   // T-3944: what the blue band round it is

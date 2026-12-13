@@ -33,7 +33,7 @@ export const busRoadFilter = (motorways = true): unknown[] => [
   ["all", ["==", ["get", "class"], "path"], ["==", ["get", "subclass"], PEDESTRIAN]],
 ];
 
-/** T-3829: the roads a bus runs at highway speed (`RoadGraph.fastEdge`: trunk roads and motorways, their ramps
+/** T-3829: the roads a bus runs at highway speed (`RoadGraph.stretch`: trunk roads and motorways, their ramps
  * too, which the tiles class as the road itself), as a MapLibre expression; every other road takes its speed from
  * the place, not its class. */
 export const FAST_ROAD_CLASSES = ["trunk", "motorway"];
@@ -88,8 +88,8 @@ export interface Leg {
   ready: boolean;
   /** road metres (the straight line's length when it is straight) */
   m: number;
-  /** per stretch between points of `pts`, on a trunk road (T-2904); absent for none */
-  fast?: boolean[];
+  /** Saved trunk and busway bits per stretch between points. */
+  flags?: number[];
   /** ready but with no road: why, and `pts` is the straight line */
   refused?: BusRefusal;
 }
@@ -455,7 +455,7 @@ export class BusRoads {
           const r: number[] = [];
           for (let i = got.pts.length - 2; i >= 0; i -= 2) r.push(got.pts[i], got.pts[i + 1]);
           got.pts = r;
-          got.fast?.reverse();
+          got.flags?.reverse();
         }
         path = got;
       } else if (!path && free) {
@@ -466,11 +466,11 @@ export class BusRoads {
         path = alts.length === 0 ? null : free === "b" ? this.graph.path(sa, sb, cap + SNAP_PEN * SNAP_M, alts, pen) : this.graph.path(sa, sb, cap + SNAP_PEN * SNAP_M, [], pen, alts);
       }
       if (path) {
-        const thinned = path.fast ? thinFlagged(path.pts, path.fast, THIN_M / mpu) : { pts: thin(path.pts, THIN_M / mpu), flags: undefined };
+        const thinned = path.flags ? thinFlagged(path.pts, path.flags, THIN_M / mpu) : { pts: thin(path.pts, THIN_M / mpu), flags: undefined };
         const pts = thinned.pts;
         const ll: number[] = [];
         for (let i = 0; i < pts.length; i += 2) ll.push(lngOf(pts[i]), latOf(pts[i + 1]));
-        out = { pts: ll, road: true, ready: true, m: path.m, fast: thinned.flags?.some(Boolean) ? thinned.flags : undefined };
+        out = { pts: ll, road: true, ready: true, m: path.m, flags: thinned.flags?.some(Boolean) ? thinned.flags : undefined };
       }
     }
     const ms = performance.now() - t0;
