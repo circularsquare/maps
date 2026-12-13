@@ -718,9 +718,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room
   - Context: R80's rule sentence reworded to cover junctions and the line's own leg, once Anita OKs the wording (a-2026-12-13-15).
   - Goal: A turnback finds room past a junction or where the track count grows, on the line's own leg (plan L1, notes/T-6313-plan.md; L2 is T-6390, L3 is T-6391)
-- T-6314 [P2] {L:track-rework} Tracks hidden at stations with many parallel tracks (taking, 2026-12-13, agent t6314)
-  - Context: Discord, 12-12, station Palmeiras-Barra Funda (about 10 parallel tracks): 'There's also a visual glitch here where after a certain point tracks won't be moved out for station platforms, they are there but they don't show up on the map itself.' Beta. Screenshot in Discord. Diagnosis first.
-  - Goal: Every track of a wide station moves out for its platforms and is drawn
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
   - Context: max xiong, Anita agrees it should be added: side platforms on the 2 outer tracks only of a quad.
   - Goal: A quad station can have side platforms on its two outer tracks only
@@ -768,7 +765,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, form 3): where a double parts into two singles, each single bends back in toward the double, then out, because the station's curve is carried onto it. Plan first (Opus planner). New track-rules row waits on her ask a-2026-12-13-19. About 75 min.
   - Goal: Singles parting off a station's tracks run outward from where they leave, with no dip toward the others
   - Other: notes/T-6304-diag.md
-- T-6395 [P2] {L:track-rework} Each station end stores where its tracks curve apart
+- T-6395 [P2] {L:track-rework} Each station end stores where its tracks curve apart (taking, 2026-12-13, agent t6395)
   - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, forms 1, 5, 6): a core track model change, stored once and read by branching, extending and the room check. Changes what T-6121 is about. Form 5 gets its own refusal text, draft for her review: 'Too close to a station for its tracks to come back together.' Plan first. About 60 min.
   - Goal: Branching, extending and refusals near a station agree on where its tracks curve apart
   - Other: notes/T-6304-diag.md
@@ -780,7 +777,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the branch's two ends sit on different lines of the piece, the route goes on the centre line. About 75 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
-- T-6398 [P1] {L:track-rework} A loading game lowers over-full lines together
+- T-6398 [P1] {L:track-rework} A loading game lowers over-full lines together (taking, 2026-12-13, agent t6398)
   - Context: T-6336 diag 3: lowering trains on over-full lines one edit at a time is 383 of 458 s of Osaka's load with T-6336, 74 of 140 s on master. Lower every over-full line in one edit per round, repeat until none is over. A few lines may end one train apart from today. About 70 min. Lands before T-6336.
   - Goal: Osaka's real network start loads faster than master, with no line left over its cap
   - Other: Plan: notes/T-6336-batch-plan.md
