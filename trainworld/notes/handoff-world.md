@@ -25,8 +25,8 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   (notes/T-6385-plan.md: deploy records the uploaded prefix in the freeze's manifest, then each freeze compares with
   the published one, 2 landings ~45+75 min; notes/T-6386-plan.md: perf_bench's runner on two builds of one tree, one
   per freeze, ber/lon/mad/par plus her Tallinn day-118 (copied to artifacts/trainworld/scratch/t6386/fetched/),
-  2 landings ~40+70 min). Neon check of both running (brief artifacts/trainworld/gemini/plan-check-world.md, out
-  notes/T-6385-check.md). Build after the tooling freeze ends 12-14. **v0.5.0.1 beta (12-13, build 11098d8e5, R2 prefix
+  2 landings ~40+70 min). Neon check: both VERDICT simplest, fixes folded in (6578b8d9b). On 12-14 (tooling freeze
+  over): launch T-6385 L1 on Astra, then T-6386 L1, then each L2 (T-6385 L2 after T-6326, same functions). **v0.5.0.1 beta (12-13, build 11098d8e5, R2 prefix
   2026-12-13) shipped freeze 20261212-230124**, kept at my ask: clear it (`freeze.py keep 20261212-230124 --off`) only
   once T-6385 L1 records published freezes in their manifests.
 - **Queue held 20:55 to ~21:50 for orchestrator 19's 0.5.0.1 benchmarks**, then restarted (cmd pid 37524 / python
