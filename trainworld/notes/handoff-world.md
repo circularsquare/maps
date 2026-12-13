@@ -51,11 +51,13 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 - **Europe queued (b60a5d71e):** eu-chlu and eu-rest at the top; 11 airport jobs and Erding go --no-join after eu-chlu;
   dry jobs and t4876-psh-xk dropped; 23 Chinese holds reworded. Her 12-13: an airport's staff never rebuilds alone (it
   rides the area's no-cut switch or a bigger rebuild); Tasmania, Semporna, Be'er Sheva, Bintulu dropped (841af1dd8).
-  **Runner stopped** (data/work/rebuildq/STOP) while the 26 other European countries get their first fit-board records
-  (artifacts/trainworld/scratch/orchestrator/measure26.log, pid 7028, 4 cores claimed as measure26). When it ends:
-  commit tools/fitboard/fit.json, release measure26, restart the runner (start_hidden.ps1 line below). eu-chlu then
-  ends 'fit held'; tell her it is ready to look at, with her question: are the five surveyed countries' lowest-to-
-  highest values the range for the 26 unsurveyed ones.
+  Runner restarted ~10:20; **eu-chlu running** (ends 'fit held'; then tell her it is ready to look at, with her
+  question: are the five surveyed countries' lowest-to-highest values the range for the 26 unsurveyed ones).
+  First fit records: CH, LU done; 19 more measuring (artifacts/trainworld/scratch/orchestrator/measure19.log, pid
+  1548, cores claim measure19; commit tools/fitboard/fit.json and release when done). ES, PT, CY, MT, IS crash on
+  never-joined islands' markets: **T-6415** (Astra t6415, tree t6415, started 10:26, brief
+  artifacts/trainworld/scratch/orchestrator/t6415-brief.md); after it lands, measure ES PT CY MT IS, before her yes
+  releases the airport rebuilds (mad-es and gra change ES packs).
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
   20:00 (63afd5480) with the DE pin fix.
 - **Queue runner** (restarted 19:54 via start_hidden.ps1, cmd pid 25032 / python 36676, .cmd
