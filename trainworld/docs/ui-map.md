@@ -291,7 +291,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   together as a ribbon only where their lines would not fit on their own tracks (T-6147, Anita 12-11: "lines sitting
   20 m off their tracks is fine and desired as long as there are other lines that are drawn in the way that prevent
   the line from sitting on their tracks"; `fitGroups` in `map/lineBands.ts`): each track's lines take a band pitch
-  each at zoom 15 (`FIT_ZOOM`, where a line stops growing on screen: 12.4 m at New York), a ribbon of n lines n
+  each at zoom 15 (`FIT_UNITS`, the pitch where a line stops growing on screen, 12.4 m at New York), a ribbon of n lines n
   pitches wide round the mean of its lines' tracks, and two ribbons that would overlap are one, so across a gap
   wide enough for them (a held gap too) lines go back to their own tracks. A ribbon over 70 m across (a throat or yard,
   `SPAN_M`) or a place with over 32 tracks leaves each track as it is. In dev builds and on 8800 only (T-6163,

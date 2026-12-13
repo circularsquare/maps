@@ -2,13 +2,15 @@
 // (`lineBands.ts`, `networkLines.ts`) and the main thread (`trafficBands.ts`, renderer, picking). Kept free of
 // worker-only imports so main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
 
-import { kAtY, type Anchor } from "./geo";
+import { kAtY, unitPerPxAt, type Anchor } from "./geo";
+import { lineRampPx } from "./strokeWidth";
+export { LINE_VIEW_WIDTH } from "./strokeWidth";
 
-/** T-1821: the Line view's line width as a multiple of the width the Traffic view's scale is set
- * against (Anita, 2026-10-29: "raise normal line thickness by like 30% relative to traffic mode") */
-export const LINE_VIEW_WIDTH = 1.3;
 /** a band's width as a share of a line's (Anita, 2026-10-29) */
 export const BAND_SHARE = 0.8;
+/** Local units, converted at the walk's common latitude so its lines agree on each merge. */
+export const pitchUnits = (zoom: number) => BAND_SHARE * lineRampPx(zoom, 1, 1) * unitPerPxAt(zoom);
+export const FIT_UNITS = pitchUnits(15);
 /** Slot `slot` of a ribbon of `n` lines: its shift left of the ribbon's middle, line widths. Slots are
  * BAND_SHARE apart, the same for every line, so trains, chevrons and picking read one pitch. */
 export const slotShift = (n: number, slot: number) => BAND_SHARE * ((n - 1) / 2 - slot);
@@ -103,11 +105,68 @@ export function bandDiffers(b: Int16Array, a: number, next: number) {
   return false;
 }
 
-/** numbers per knot of a band profile: where along the path entry (0-1, its travel direction), the
- * shift there (line widths, left of travel), `1 - width share`, which recipe (-1 inside an ease or mix), and
- * the metres from the line's track to its ribbon's middle (left of travel), which the shaders draw at
- * the zoom in view so a ribbon is centred on its tracks at every zoom (T-2132) */
-export const KNOT = 5;
+/** Travel fraction, zoom-15 tangent (slot, width loss, Traffic recipe, metres), bend start and count.
+ * A positive pitch adds a hinge above it, a negative one below its magnitude. A Traffic cut between
+ * samples references their lists so it never needs a new approximation of the pitch function. */
+export const KNOT = 7;
+export const bendRun = (pitch: number, at: number) => Math.max(0, at < 0 ? -at - pitch : pitch - at);
+
+export type Bend = { at: number; delta: number };
+export type BendSource = { bends: Bend[]; weight: number };
+
+/** The profile owns each sample's bends once. A negative count counts references
+ * (start, count, weight) instead of bends, including at cuts shared by several eases. */
+export function profileWithBends(head: Float32Array, sources: BendSource[][]): BandProfile {
+  const tail: number[] = [], seen = new Map<Bend[], number>();
+  const start = (bends: Bend[]) => {
+    let at = seen.get(bends);
+    if (at === undefined) {
+      at = head.length + tail.length;
+      seen.set(bends, at);
+      for (const b of bends) tail.push(b.at, b.delta);
+    }
+    return at;
+  };
+  sources.forEach((parts, k) => {
+    if (!parts.length) return;
+    const x = 2 + head[0] + k * KNOT;
+    if (parts.length === 1 && parts[0].weight === 1) {
+      head[x + 5] = start(parts[0].bends);
+      head[x + 6] = parts[0].bends.length;
+    } else {
+      const starts = parts.map(({ bends }) => start(bends));
+      head[x + 5] = head.length + tail.length;
+      head[x + 6] = -parts.length;
+      parts.forEach(({ bends, weight }, i) => tail.push(starts[i], bends.length, weight));
+    }
+  });
+  if (!tail.length) return head;
+  const profile = new Float32Array(head.length + tail.length);
+  profile.set(head);
+  profile.set(tail, head.length);
+  return profile;
+}
+
+export function knotBends(b: BandProfile, x: number, visit: (start: number, count: number, weight: number) => void) {
+  const start = b[x + 5], count = b[x + 6];
+  if (count > 0) visit(start, count, 1);
+  for (let i = start; i < start - count * 3; i += 3) visit(b[i], b[i + 1], b[i + 2]);
+}
+
+/** The fixed tangent is already the stroke's slot and metres. At another pitch in ground metres,
+ * crossing a bend changes the slope and intercept together, leaving the offset continuous. */
+export function knotBand(b: BandProfile, x: number, pitch?: number) {
+  let slot = b[x + 1], metres = b[x + 4];
+  if (pitch !== undefined) knotBends(b, x, (start, count, weight) => {
+    for (let i = start; i < start + count * 2; i += 2) {
+      const at = b[i], delta = b[i + 1] * weight;
+      if (!bendRun(pitch, at)) continue;
+      slot += (at < 0 ? -delta : delta) * BAND_SHARE;
+      metres -= at * delta;
+    }
+  });
+  return { slot, metres, widthLoss: b[x + 2], recipe: b[x + 3] };
+}
 /** T-1799 stage 3's corridors: tracks side by side drawn as one ribbon. */
 export const CORRIDORS = true;
 /** "smooth": a change's length, m, for ribbons of up to two lines, and more per line beyond (all of a
@@ -177,7 +236,7 @@ export const TRAFFIC_PICK_DIV = 4;
 export interface BandEdge { id: number; a: number; b: number }
 
 /**
- * A line's bands along its path: `[n, start of each path entry's knots (n + 1), knots...]`, KNOT
+ * A line's bands along its path: `[n, start of each path entry's knots (n + 1), knots..., bends...]`, KNOT
  * numbers a knot, linear between knots. Each entry has a knot at 0 and at 1.
  */
 export type BandProfile = Float32Array;

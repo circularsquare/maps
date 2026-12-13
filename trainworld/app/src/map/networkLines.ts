@@ -6,7 +6,7 @@ import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
 import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED } from "../workers/railPolylines";
-import { KNOT, bandKnots, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandProfile } from "./bandConstants";
+import { KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
 import { ribbonSlots, type LineSlots, type SlotState, type SlotStroke } from "./ribbonSlots";
@@ -438,20 +438,16 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     const fa = pieceAt(m), f = reverse ? 1 - fa : fa;
     let kc = 0;
     if (c <= 0) (band[q3] = 0), (band[q3 + 1] = 0), (band[q3 + 2] = 0);
-    else if (f <= b[o]) (band[q3] = b[o + 1]), (band[q3 + 1] = b[o + 2]), (band[q3 + 2] = b[o + 4]);
     else {
-      const i = firstGE(f);
-      if (i < c) {
-        const x = o + i * KNOT, q = x - KNOT, d = b[x] - b[q], t = d > 0 ? (f - b[q]) / d : 1;
-        band[q3] = b[q + 1] + (b[x + 1] - b[q + 1]) * t;
-        band[q3 + 1] = b[q + 2] + (b[x + 2] - b[q + 2]) * t;
-        band[q3 + 2] = b[q + 4] + (b[x + 4] - b[q + 4]) * t;
-        kc = i - 1 + t;
-      } else {
-        const x = o + (c - 1) * KNOT;
-        (band[q3] = b[x + 1]), (band[q3 + 1] = b[x + 2]), (band[q3 + 2] = b[x + 4]);
-        kc = c - 1;
-      }
+      const i = f <= b[o] ? 0 : firstGE(f);
+      const left = Math.max(0, i - 1), right = Math.min(c - 1, i);
+      const x = o + left * KNOT, y = o + right * KNOT;
+      const a = knotBand(b, x), z = x === y ? a : knotBand(b, y);
+      const t = x === y ? 0 : b[y] > b[x] ? (f - b[x]) / (b[y] - b[x]) : 1;
+      band[q3] = a.slot + (z.slot - a.slot) * t;
+      band[q3 + 1] = a.widthLoss + (z.widthLoss - a.widthLoss) * t;
+      band[q3 + 2] = a.metres + (z.metres - a.metres) * t;
+      kc = left + t;
     }
     knot[np - 1] = traffic ? base + kc : -1;
     // (left of travel)
@@ -476,7 +472,8 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     const f = pieceAt((ms[i] + ms[i + 1]) / 2), t = reverse ? 1 - f : f;
     const j = c > 1 ? Math.min(firstGE(t), c - 1) : 1;
     const x = o + (j - 1) * KNOT, y = o + j * KNOT;
-    ease[i] = (c > 1 && (b[x + 1] !== b[y + 1] || b[x + 2] !== b[y + 2] || b[x + 3] !== b[y + 3] || b[x + 3] < 0 || b[x + 4] !== b[y + 4])) || (track !== undefined && Math.abs(band[i * 3 + 2] - band[(i + 1) * 3 + 2]) > 1e-3) ? 1 : 0;
+    const a = c > 1 ? knotBand(b, x) : null, z = c > 1 ? knotBand(b, y) : null;
+    ease[i] = (a && z && (a.slot !== z.slot || a.widthLoss !== z.widthLoss || a.recipe !== z.recipe || a.recipe < 0 || a.metres !== z.metres)) || (track !== undefined && Math.abs(band[i * 3 + 2] - band[(i + 1) * 3 + 2]) > 1e-3) ? 1 : 0;
   }
   const same = np * 3 === p.length;
   return { pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne), knot: knot.subarray(0, np) };

@@ -12,23 +12,16 @@
 // CORRIDOR_MIN_M dropped (`steadyBeside`), so edges cut at different places on two tracks do not make a
 // line step sideways.
 
-import { BAND_SHARE, CORRIDORS, SPAN_M, type BandEdge } from "./bandConstants";
+import { FIT_UNITS, CORRIDORS, SPAN_M, type BandEdge } from "./bandConstants";
 import { BACK_KEY, expandRuns, outWay, turnedAt, type BandLine, type BandRun } from "./bandRuns";
 import { besideSamples, newBesideState, shiftBeside, steadyBeside, type Beside, type BesideState, type EdgeSamples } from "./corridors";
-import { kAtY, unitPerPxAt } from "./geo";
+import { kAtY } from "./geo";
 import type { RibbonPlace, RibbonRead } from "./ribbonSlots";
-import { LINE_PX } from "./strokeWidth";
 
 /** T-6163 (notes/T-6163-design.md): a walk's lines packed side by side only where they would overlap, in ribbonSlots.ts
  * (`placeAt`), in place of `fitGroups` here. Her 12-11 call: on in dev builds and on 8800, off in a published build
  * (beta included) until she says it goes on; off draws as before. The one place the switch is read. */
 const PACK_LINES = Boolean(import.meta.env?.DEV) || (typeof location !== "undefined" && location.port === "8800");
-/** T-6147: whether a ribbon's lines fit on their own tracks (`fitGroups`) is judged at this zoom, where a line stops
- * growing on screen (`LINE_PX`, flat from here in) and the lowest Anita looks at lines side by side (her Times Sq view,
- * z15-15.5); a band's pitch there in local units (metres on the equator): 16.4, 12.4 m at New York. T-6163's pack is
- * judged at it too (`RibbonRead.pitch`) until the pitch in view reaches the shaders (T-6166) */
-const FIT_ZOOM = 15;
-const FIT_UNITS = BAND_SHARE * LINE_PX[LINE_PX.length - 1][1] * unitPerPxAt(FIT_ZOOM);
 /** at most this many tracks side by side in one ribbon, against runaway work (the Long Island Rail
  * Road's main line on the real New York save is thirteen branches' edges on top of each other, and
  * with the Port Washington branch beside seventeen); SPAN_M is what keeps yards out */
@@ -1220,7 +1213,7 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     for (let k = da; k < db; k++) off[k - da] = s * (mid[k] - own);
     return { edges: depPool.flat.a.subarray(da, db), at: depPool.at.a.subarray(da, db), off };
   };
-  return { order, rule, ribbon: { samples, pitch: pack ? FIT_UNITS : Infinity, place, at: (e, i) => (on.has(e) ? ribbonAt(e, i) : -1), ids: (sh) => view(shPool.ids, sh), edges: (sh) => view(shPool.edges, sh), changed: mmKept ? changedEdges : null } };
+  return { order, rule, ribbon: { samples, pack, place, at: (e, i) => (on.has(e) ? ribbonAt(e, i) : -1), ids: (sh) => view(shPool.ids, sh), edges: (sh) => view(shPool.edges, sh), changed: mmKept ? changedEdges : null } };
 }
 
 
