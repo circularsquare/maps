@@ -939,6 +939,9 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
 - T-6263 [P1] {L:borders} {after:T-6326} Europe's no-cut figures, her yes, then Europe re-solved
   - Context: No-cut solves measured (notes/T-5548.md L2): trip bands mostly within 20% of the surveys at 16 km; commuters between packs over census in England (1.74, 1.39 at 12 km), Germany (2.31, lower-bound target) and France (1.40), before work from home. Left: her yes on each country's reach, then the settings change and the re-solve, Switzerland and Luxembourg first.
+- T-6415 [P1] {L:borders} The fit board measures countries with never-joined island zones (taking, 2026-12-13, agent t6415)
+  - Context: fit_board.py measure crashes (KeyError commute_place) on a pack whose market has no commute arrays: the never-joined islands of ES (eiv, mll, tee), PT (ret, reu), CY, MT and IS. Found measuring Europe's first fit-board records 12-13.
+  - Goal: ES, PT, CY, MT and IS get their first fit-board records before eu-rest; a never-joined pack counts 0 commuters between zones
   - Goal: Europe ships with no cut, each surveyed country's fit-board numbers within 40% of its survey
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md
 - T-6293 [P2] {L:borders} More countries' commute reach, and the default for the rest
