@@ -90,7 +90,7 @@ impl Network {
     }
 
     /// A track's offset at node `n`'s port `j` as seen along the node's heading is `sign * off` (as `compile_node`).
-    fn port_sign(&self, n: u32, j: usize) -> f64 {
+    pub(super) fn port_sign(&self, n: u32, j: usize) -> f64 {
         let p = &self.node_ports[n as usize];
         if (p.end[j] & 1 == 0) == (p.side[j] == 1) { 1.0 } else { -1.0 }
     }

@@ -31,6 +31,9 @@ fn t6416_four_singles_between_quads_cross_nothing() {
     }
     let n = &a.w.net;
     assert!(n.crossings.is_empty(), "{:?}", n.crossings);
+    for v in [l, r] {
+        assert!(!crate::track::capacity::junction_crosses(n, v), "false junction at {v}");
+    }
     let mut rails = vec![];
     for i in 0..n.edge_count() {
         let e = i as u32;

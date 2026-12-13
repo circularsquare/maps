@@ -221,8 +221,11 @@ impl TrackWorld {
                 for laid in [LaidEnds { ends: unpushed, ..Default::default() }, LaidEnds::of(&all)] {
                     for (e, recs) in self.net.end_eases(&laid, EndFrame::Drawn) {
                         self.net.edge_recs[e as usize].set_eases(recs);
+                        self.net.touch.edges.push(e);
                     }
                 }
+                // These legacy profiles change node order and rail crossings even where no later spread edit runs.
+                self.derive_pending();
             }
             EndsState::WithPushes => {}
         }

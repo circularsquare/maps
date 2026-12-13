@@ -480,11 +480,8 @@ impl Network {
         if lo.is_finite() { hi - lo } else { 0.0 }
     }
 
-    /// Node `n`'s track ends and moves from its ports (`derive_node`: sides, ranks) and its pieces' tracks. Piece
-    /// ends on one side sit in rank order, neighbours half their widths plus `END_GAP_M` apart (05-sim "Node
-    /// positions": two doubles 8 m, so a quad's ends never interleave with a neighbour's), and each track end lies at
-    /// its track's offset from its piece end's place. A move runs from a track bringing trains in to a track taking
-    /// them out through an end on the node's other side.
+    /// Two moves cross only if their tracks' drawn order swaps across the node. Ends share
+    /// a place unless their drawn rails meet at the node or cross within RANK_D.
     pub(super) fn compile_node(&mut self, n: u32) {
         let i = n as usize;
         if self.dg.nodes.len() <= i {
@@ -492,66 +489,81 @@ impl Network {
         }
         let p: Ports = self.node_ports[i];
         let k = if self.node_ok(n) { p.n as usize } else { 0 };
-        // a piece runs a to b outward from its end a, and an end on side 1 leaves along the heading: the sign of its
-        // tracks' offsets as seen along the heading
-        let sign = |j: usize| if (p.end[j] & 1 == 0) == (p.side[j] == 1) { 1.0 } else { -1.0 };
-        // T-3974: single track linked to a track of a wider piece across (a crossover's end) lies on that track: it
-        // takes no room in its side's order, and its end lies where that track's does
         let mut onto = [None; MAX_PORTS];
-        for (j, o) in onto.iter_mut().enumerate().take(k) {
-            *o = self.linked_onto(n, &p, j).map(|(q, off)| (q, sign(q) * off));
-        }
-        let mut place = [0.0f64; MAX_PORTS];
-        for side in 0..2u8 {
-            let mut idx: Vec<usize> = (0..k).filter(|&j| p.side[j] == side && onto[j].is_none()).collect();
-            idx.sort_by_key(|&j| p.rank[j]);
-            // T-3969: parted singles share both endpoints and centerline, so `rank` breaks their tie by edge id;
-            // order any such group by the track across each links to, so they never falsely cross each other
-            let shared_other = |j: usize| {
-                let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
-                let [r] = self.edge_recs[e as usize].recs() else { return None };
-                r.join[w].is_link().then(|| self.end_node(e, 1 - w as u32))
-            };
-            let mut a = 0;
-            while a < idx.len() {
-                let mut b = a + 1;
-                if let Some(other) = shared_other(idx[a]) {
-                    while b < idx.len() && shared_other(idx[b]) == Some(other) {
-                        b += 1;
-                    }
-                    if b - a >= 2 {
-                        idx[a..b].sort_by(|&u, &v| {
-                            let target = |j: usize| self.linked_target(n, &p, j).map_or(0.0, |(q, off)| sign(q) * off);
-                            target(u).total_cmp(&target(v))
-                        });
-                    }
-                }
-                a = b;
-            }
-            let mut at = 0.0;
-            for (r, &j) in idx.iter().enumerate() {
-                if r > 0 {
-                    let w = |q: usize| self.piece_width(p.end[q] >> 1);
-                    at += (w(idx[r - 1]) + w(j)) / 2.0 + END_GAP_M;
-                }
-                place[j] = at;
+        let mut count = [0; 2];
+        for (j, target) in onto.iter_mut().enumerate().take(k) {
+            *target = self.linked_onto(n, &p, j);
+            if target.is_none() {
+                count[p.side[j] as usize] += 1;
             }
         }
-        // (the single's own offset, T-4727, counted once: its end lies on that track)
+        let mut start = [0; MAX_PORTS + 1];
+        let mut layout = Vec::new();
+        let mut drawn: [Vec<f64>; MAX_PORTS] = Default::default();
+        let mut chords: [Vec<_>; MAX_PORTS] = Default::default();
         for j in 0..k {
-            if let Some((q, off)) = onto[j] {
-                place[j] = place[q] + off - sign(j) * self.piece_tracks(p.end[j] >> 1).next().map_or(0.0, |t| self.track(t).off as f64);
+            let c = p.end[j];
+            let compare = onto[j].is_none() && count[p.side[j] as usize] > 1 && !self.edge_pieces(c >> 1).is_empty();
+            let sign = self.port_sign(n, j);
+            for t in self.piece_tracks(c >> 1) {
+                layout.push((t, sign * self.track(t).off as f64));
+                if compare {
+                    let rail = self.node_rail(t);
+                    let len = rail.len();
+                    let d = super::net::RANK_D.min(len);
+                    drawn[j].push(sign * rail.off_at(if c & 1 == 0 { 0.0 } else { len }));
+                    chords[j].push(if c & 1 == 0 { rail.chords(0.0, d) } else { rail.chords(len - d, len) });
+                }
+            }
+            start[j + 1] = layout.len();
+        }
+        let range = |j: usize| start[j]..start[j + 1];
+        let together = |a: usize, b: usize| {
+            !chords[a].is_empty() && !chords[b].is_empty()
+                && drawn[a].iter().all(|x| drawn[b].iter().all(|y| (x - y).abs() >= TRACK_PITCH_M / 2.0))
+                && Self::chord_hits(&chords[a], &chords[b], false).is_empty()
+        };
+        let mut place = [0.0; MAX_PORTS];
+        for side in 0..2u8 {
+            let mut idx: Vec<_> = (0..k).filter(|&j| p.side[j] == side && onto[j].is_none()).collect();
+            idx.sort_by_key(|&j| p.rank[j]);
+            let mut first = 0;
+            let mut next = None;
+            while first < idx.len() {
+                let mut end = first + 1;
+                while end < idx.len() && idx[first..end].iter().all(|&a| together(a, idx[end])) {
+                    end += 1;
+                }
+                let group = &idx[first..end];
+                // A lone piece's tracks can ease onto the same point. Keep their stored order
+                // so Auto pairing cannot feed back through the eases it sets.
+                if group.len() > 1 {
+                    for &j in group {
+                        for (track, &off) in layout[range(j)].iter_mut().zip(&drawn[j]) {
+                            track.1 = off;
+                        }
+                    }
+                }
+                let offsets = group.iter().flat_map(|&j| &layout[range(j)]).map(|r| r.1);
+                let (lo, hi) = offsets.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), o| (l.min(o), h.max(o)));
+                let at = next.map_or(0.0, |x: f64| x - lo);
+                for &j in group {
+                    place[j] = at;
+                }
+                next = Some(at + hi + END_GAP_M);
+                first = end;
             }
         }
         let mut nt = NodeTracks::default();
         for j in 0..k {
-            let c = p.end[j];
-            let sign = sign(j);
-            // trains leave the node through end a on a track running a to b
-            let (out, inn) = if c & 1 == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
-            for t in self.piece_tracks(c >> 1) {
+            let (out, inn) = if p.end[j] & 1 == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+            for &(t, off) in &layout[range(j)] {
                 let tr = self.track(t);
-                nt.ends.push(TrackEnd { track: t, port: j as u8, arrive: tr.way & inn != 0, leave: tr.way & out != 0, pos: (place[j] + sign * tr.off as f64) as f32 });
+                let pos = match onto[j] {
+                    Some((q, target)) => place[q] + layout[range(q)].iter().find(|r| r.0 == target).unwrap().1,
+                    None => place[j] + off,
+                };
+                nt.ends.push(TrackEnd { track: t, port: j as u8, arrive: tr.way & inn != 0, leave: tr.way & out != 0, pos: pos as f32 });
             }
         }
         let station = k > 0 && self.platform_len(i as u32) > 0;
@@ -604,8 +616,8 @@ impl Network {
     }
 
     /// The end across node ports `p` from single track at port `j` that holds the link the single's end there holds
-    /// (`Join::Link`), on a piece of two or more tracks: its port and that track's offset. None for any other end.
-    fn linked_target(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, f64)> {
+    /// (`Join::Link`), on a piece of two or more tracks: its port and track id. None for any other end.
+    fn linked_target(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, TrackId)> {
         let [r] = self.edge_recs[(p.end[j] >> 1) as usize].recs() else { return None };
         let w = (p.end[j] & 1) as usize;
         let id = r.end[w];
@@ -619,7 +631,7 @@ impl Network {
             let recs = self.edge_recs[o as usize].recs();
             let key = recs.iter().find(|t| t.end[end] != 0 && mates.contains(&t.end[end])).filter(|_| recs.len() >= 2)?.key;
             let t = self.piece_tracks(o).find(|&t| self.track(t).key == key)?;
-            Some((q, self.track(t).off as f64))
+            Some((q, t))
         })
     }
 
@@ -753,7 +765,7 @@ impl Network {
     /// T-3974 / T-3969 / T-5121 / T-5261: `linked_target` for a crossover's or tail-merge's end only (a single
     /// running alongside a host piece or chain to the same other node): a parted double's single or linked branch
     /// keeps its own port rank so crossing tracks between is counted as a flat junction.
-    pub(crate) fn linked_onto(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, f64)> {
+    pub(crate) fn linked_onto(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, TrackId)> {
         let e = p.end[j] >> 1;
         if self.edge_recs[e as usize].n() != 1 {
             return None;

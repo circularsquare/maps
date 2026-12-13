@@ -1199,10 +1199,13 @@ its home piece (`Where::End`) instead points that axis line the way its home pie
 (T-5481, T-5861). Everything that goes
 "by its node's axis" (a stop's side at a node, and an older save's saved slots on load) is stored against
 it; a save from before (level 75 or lower) read the lowest-numbered end's way out, and is turned once on load at each
-station where the two point opposite ways (`home_saved`). Each end's tracks lie across the node about
-a place of its own (its rank right to left on its side, neighbouring ends half their widths plus
-4 m apart: two doubles 8 m), so each end's tracks stay together; single track linked to a track of a wider piece
-across (a drawn crossover's end, T-3974) takes no place in that order and lies on that track. The node's **moves**, compiled on
+station where the two point opposite ways (`home_saved`). In rank order on each side, piece ends
+share a place while every track on a new end stays at least 2 m from every track in the group at the
+node and their rails do not intersect within the first 200 m of each piece from the node.
+Ends sharing a place use their drawn offsets, including profiles and linked ends, before station pushes.
+A piece end alone keeps its stored offsets so tracks easing onto the same point stay in order.
+The next group starts 4 m beyond the previous group's outermost track. A crossover or tail merge
+takes no place in that order and lies on its linked track across the node. The node's **moves**, compiled on
 every edit with its ports, say which track ends a train arriving on each track may leave by: any
 on the other side running the way the move needs. Routing, a line's check, the badge, junction
 capacity and the train guard all read them. Each track has a **partner**, the track a return run
@@ -1213,7 +1216,7 @@ taking them out on the same side; at a bare track end, from each track to its pa
 path turns back (arrives and leaves on the same side) only by a turn move, and only at a station it stops
 at or at a track end, a station there or not (T-797, T-3595, 6.3); a turn crosses nothing and
 holds a turn place as before. In a **junction**, two moves conflict
-when their paths cross at the same level (their lanes' positions in opposite order on the two
+when their paths cross at the same level (their tracks' drawn order swaps between the two
 sides); merges and diverges do not, as track capacity counts them. A plain double-track Y has one
 crossing pair. Single track joined to the double's track beside it and running that track's way
 crosses nothing; one running both ways (a branch to a terminus) or joined to the far track crosses

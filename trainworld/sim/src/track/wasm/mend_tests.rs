@@ -743,6 +743,22 @@ fn t6416_her_niigata_parallel_tracks_cross_nothing() {
         let a = load_real(&path).unwrap_or_else(|| panic!("missing {path}"));
         let n = &a.w.net;
         eprintln!("{name} loaded in {:?}, {} crossings", start.elapsed(), n.crossings.len());
+        let crosses = |v| crate::track::capacity::junction_crosses(n, v);
+        let marks: Vec<_> = (0..n.node_count() as u32).filter(|&v| n.node_ok(v) && crosses(v)).collect();
+        eprintln!("{name} {} junctions {marks:?}", marks.len());
+        if name == "Tallinn" {
+            for v in [623, 560] {
+                assert!(!crosses(v), "false junction at {v}");
+            }
+            for v in [433, 561] {
+                assert!(crosses(v), "missing junction at {v}");
+            }
+        }
+        if name == "Niigata" {
+            for v in [407, 408, 400] {
+                assert!(!crosses(v), "false junction at {v}");
+            }
+        }
         for c in &n.crossings {
             eprintln!("{name} {} {} {} {}", c.e1, c.e2, c.x, c.y);
         }

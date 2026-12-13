@@ -89,8 +89,11 @@ impl<'a> Rail<'a> {
 
     // The chord's ground distance is the centre-line chainage span, so hits interpolate
     // between the same two samples even on an offset curve or a spread.
-    fn chords(&self) -> Vec<geom::Piece> {
-        let mut points = self.chainages(0.0, self.len()).into_iter().map(|s| (s, self.pos_at(s)));
+    pub(super) fn chords(&self, a: f64, b: f64) -> Vec<geom::Piece> {
+        if b - a <= SAME_S {
+            return vec![];
+        }
+        let mut points = self.chainages(a, b).into_iter().map(|s| (s, self.pos_at(s)));
         let mut prev = points.next().unwrap();
         points.map(|next| {
             let (s0, (x0, y0, _)) = std::mem::replace(&mut prev, next);
@@ -193,23 +196,26 @@ pub struct Lead {
 impl Network {
     pub(super) fn rail_hits(&self, e: u32, f: u32) -> Vec<(f64, f64, bool, f64, f64)> {
         let rails = |p: u32| self.edge_recs[p as usize].recs().iter()
-            .map(|r| self.rail(p, r.key).chords()).collect::<Vec<_>>();
+            .map(|r| self.rail(p, r.key).chords(0.0, self.edge_len[p as usize])).collect::<Vec<_>>();
         let left = rails(e);
         let other = (e != f).then(|| rails(f));
-        let right = other.as_ref().unwrap_or(&left);
+        Self::chord_hits(&left, other.as_ref().unwrap_or(&left), e == f)
+    }
+
+    pub(super) fn chord_hits(left: &[Vec<geom::Piece>], right: &[Vec<geom::Piece>], same: bool) -> Vec<(f64, f64, bool, f64, f64)> {
         let mut out = vec![];
         let mut hits = vec![];
         for (i, p) in left.iter().enumerate() {
-            for (j, q) in right.iter().enumerate().skip(if e == f { i } else { 0 }) {
+            for (j, q) in right.iter().enumerate().skip(if same { i } else { 0 }) {
                 let moved = cross::same_copy(p, q);
-                cross::intersect_alignments(p, moved.as_deref().unwrap_or(q), e == f && i == j, &mut hits);
+                cross::intersect_alignments(p, moved.as_deref().unwrap_or(q), same && i == j, &mut hits);
                 for (s, t, overlap) in hits.drain(..) {
-                    if e == f && cross::near_diagonal(s, t) {
+                    if same && cross::near_diagonal(s, t) {
                         continue;
                     }
                     let (x, y, _) = geom::pos_at(p, s);
                     // A self-crossing's centre hit always lists the earlier chainage first.
-                    let (s, t) = if e == f && s > t { (t, s) } else { (s, t) };
+                    let (s, t) = if same && s > t { (t, s) } else { (s, t) };
                     out.push((s, t, overlap, x, y));
                 }
             }
@@ -228,9 +234,13 @@ impl Network {
             vec![]
         };
         let ends = self.linked_end_offs(e);
-        let plain = pushes.is_empty() && !self.edge_recs[e as usize].has_ease(key) && !ends.iter().any(Option::is_some);
-        let spreads = (!pushes.is_empty()).then_some(spreads);
-        Rail { net: self, e, key, own, ends, spreads, pushes, plain }
+        let mut rail = self.rail_without_pushes(e, key, own, ends);
+        if !pushes.is_empty() {
+            rail.plain = false;
+            rail.spreads = Some(spreads);
+            rail.pushes = pushes;
+        }
+        rail
     }
 
     /// Compiled track `t`, as drawn (`Rail`).
@@ -283,14 +293,32 @@ impl Network {
     /// (`2+` tracks), as that track's drawn offset (`Rail::stored_at`, without its own ramp) in `e`'s
     /// frame (m, left looking a to b). None on wider pieces or unlinked ends, so the lookup cannot recurse.
     pub fn linked_end_offs(&self, e: u32) -> [Option<f64>; 2] {
+        self.linked_offsets(e, |o, key, s| self.rail(o, key).stored_at(s))
+    }
+
+    fn linked_offsets(&self, e: u32, offset: impl Fn(u32, u8, f64) -> f64) -> [Option<f64>; 2] {
         [0, 1].map(|w| {
             let (o, slot) = self.linked_rail_source(e << 1 | w)?;
             let (oe, ow) = (o >> 1, o & 1);
             let okey = self.edge_recs[oe as usize].recs()[slot].key;
             let os = if ow == 0 { 0.0 } else { self.edge_len[oe as usize] };
-            let off = self.rail(oe, okey).stored_at(os);
+            let off = offset(oe, okey, os);
             Some(if (ow == 1) == (w == 0) { off } else { -off })
         })
+    }
+
+    /// Node order excludes station pushes on both the rail and its link targets. Looking up spreads
+    /// here would also rebuild the whole spread index during trial edits.
+    pub(super) fn node_rail(&self, t: TrackId) -> Rail<'_> {
+        let tr = self.track(t);
+        let (e, key) = (tr.piece, tr.key);
+        let ends = self.linked_offsets(e, |o, key, s| self.track_laid_at(o, key, s));
+        self.rail_without_pushes(e, key, tr.off as f64, ends)
+    }
+
+    fn rail_without_pushes(&self, e: u32, key: u8, own: f64, ends: [Option<f64>; 2]) -> Rail<'_> {
+        let plain = !self.edge_recs[e as usize].has_ease(key) && !ends.iter().any(Option::is_some);
+        Rail { net: self, e, key, own, ends, spreads: None, pushes: vec![], plain }
     }
 
     /// Compiled track `t`'s unpushed end offsets at its piece's a and b (E16 linked ends follow their target track;
