@@ -63,6 +63,17 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   cell centred on land when that one is in the pack and within 1 km (`GATHER_KM`, T-2099).
   Packs built before T-1150 keep the unbounded GHS-POP until their `<id>.tier0_signals.npz` is
   deleted and the pack rebuilt.
+- **Work from home** (T-6307, her 12-12), one worldwide rule: commuters are jobs x (1 - the country's share) at both
+  ends, the share stored once per country in `pipeline/work_from_home.json` and read by `work_from_home.share(cfg)`
+  for the build and every re-solve alike. Order: a local figure in the config (`wfh`: each US row's ACS 2019-23 over
+  its counties, Sao Paulo's OD 2017, Mumbai's B-28; Toronto and Japan per cell) wins; else the country's entry, at most
+  0.20; else 0. An entry is Eurostat LFS lfsa_ehomp, 2025, employed 15-64, as days at home: 0.6 x "usually" + 0.2 x
+  "sometimes" (judgements, T-289), for 34 European countries and Turkey (France 0.115, Germany 0.101, Italy 0.027,
+  Netherlands 0.150, Finland 0.165, Turkey 0.033); Britain from ONS 2022-23 (0.27, capped to 0.20, so England's metros
+  go from 0.27 to 0.20); New Zealand 0.177 (census 2023) and Brazil 0.079 (PNAD 2024). The cap holds the table only: a
+  local figure above it stays. Canada's other rows and Australia have 0 (their 2021 censuses were in lockdown). A pack
+  built before takes the share at its next re-solve (`work_from_home.py`, docs/world-run.md), which leaves its
+  distance shares as they were.
 - **Jobs** are a proxy: population x the World Bank employment rate, spread 30% by GHSL
   non-residential volume weighted by height^2, 50% by OSM job places, 20% by population (T-360,
   the best joint fit on Toronto's census and London's BRES). The height in that weight stops at 40 m (`HEIGHT_CAP_M`,
@@ -174,8 +185,7 @@ Tier 0 with two INSEE upgrades; notes/T-289.md has the tables.
 - **Population**: the legal population by commune (geo.api.gouv.fr serves the latest), GHSL
   inside each commune. Filosofi's 200 m squares would refine it (T-384).
 - **Curve**: France's national reach (16 km).
-- **Work from home**: one national share, 0.12, from Eurostat's LFS (lfsa_ehomp: 11.1% usually,
-  24.4% sometimes, France 2025), judged at 0.6 and 0.2 of their days. Ile-de-France works at home
+- **Work from home**: France's national share (tier 0's rule above). Ile-de-France works at home
   more than France as a whole; not modelled.
 - **Schools**: tier 0's OSM sites; the ministry's files with pupils are T-385.
 
@@ -302,8 +312,7 @@ Tier 0 with three national upgrades; notes/T-290.md has the tables.
   in, unlike the BA's insured employees. Spread by tier 0's blend inside each Gemeinde, so inside
   Berlin the jobs have the proxy's shape.
 - **Curve**: Germany's national reach (12 km).
-- **Work from home**: 0.10, Eurostat LFS (lfsa_ehomp: 13.0% usually, 11.7% sometimes, Germany
-  2025), judged at 0.6 and 0.2 of their days.
+- **Work from home**: Germany's national share (tier 0's rule above).
 - **Schools and universities**: tier 0 (schools are per Land in Germany). Berlin holds more than
   its share of Germany's students, so the national tertiary rate likely leaves it short (no
   figure checked).
@@ -325,7 +334,7 @@ Tier 0 with one national upgrade; notes/T-457.md has the sources.
 - **Curve**: length fitted to Statistics Korea's mobile-data mean commute (20.4 km in the capital
   area, read as one way along the route, 15.7 km straight-line): at tier 0's power 1.4 that needs
   a 156 km length, close to a pure power curve.
-- **Work from home**: 0 (telework is uncommon; no figure checked).
+- **Work from home**: South Korea has no entry (telework is uncommon; no figure checked), so 0.
 - **Universities**: Wikidata has student counts for few sites; the national tertiary rate scales
   the total, so only the spread by site area is weak.
 

@@ -269,11 +269,6 @@ def itl3_boundary(city, units):
     return out
 
 
-# ONS Opinions and Lifestyle Survey (GB, 2022-23, "Who are the hybrid workers?", Nov 2024): 13% work
-# only from home, 28% hybrid; about half a hybrid worker's days at home
-WFH = 0.27
-
-
 def plan_hooks(row):
     """T-555: London's country keys for any planned row of English ITL3 units. Not carried: the
     curve (London's own fit on WU01EW), Heathrow's O&D share and the region name."""
@@ -286,7 +281,6 @@ def plan_hooks(row):
         "everyday": bres_sectors,
         "jobs_url": "https://www.nomisweb.co.uk/datasets/newbres6pub",
         "schools": gias_schools,
-        "wfh": WFH,
     }
 
 

@@ -325,7 +325,7 @@ real pack in notes/T-287.md):
 | Institutions | PL 94-171 P5 off homes | none (no small-area figure) | none |
 | Jobs at work | LODES WAC by block | census usual place of work by census tract of work (98-10-0498-01), at-home workers put back by income band, no fixed workplace added; to DAs by OSM job places and population | population x jobs a resident (World Bank: ILO employment-to-population 15+ x share 15+), spread 30% by GHSL non-residential built-up volume (GHS-BUILT-V NRES) x height^2, 50% OSM job places, 20% population; or a country's workplace counts by small area spread by that blend (`jobs` hook) |
 | Home end | LODES RAC x ACS work from home | commuters by tract of residence (98-10-0480-01) plus at-home workers commuting again | population x commuters a resident |
-| Work from home | ACS 2019-2023 by tract and industry | Labour Force Survey May 2024 (24.7%, Toronto CMA), at both ends | one national share from the config (default 0) |
+| Work from home | ACS 2019-2023 by tract and industry | Labour Force Survey May 2024 (24.7%, Toronto CMA), at both ends | the country's share from `pipeline/work_from_home.json` (0 with no entry; a `wfh` in the config wins) |
 | Everyday destinations | LODES retail, service, food, leisure sectors | the same sectors by census tract of work (98-10-0492-01) | each 2 km zone's jobs (errands also 25% residents) blended with its OSM shops and services, or restaurants, bars, venues and hotels, as far as the pack's OSM is complete; or a country's jobs by sector by small area that pass the plausibility check (`everyday` hook: Japan's mesh, England's BRES); set after the gravity (`tier0.everyday_pack`, T-453) |
 | Gravity curve | fitted on LODES OD (T-198) | fitted on census flows between municipalities (98-10-0459-01; `pipeline/curves/t277_fit.py`) | national reach if listed, otherwise power 1.4 with the length fitted to a published median or mean commute (`tier0.fit_curve`), or with none, `"curve": "borrowed"` (`tier0.borrowed_curve`, T-314); both parameters fitted to commuters by distance band (`tier0.fit_curve_bands`, Mumbai; a travel survey's home-to-job distances, Sao Paulo) |
 | Regions, border | states, 0.23 | provinces, factor 1 | one region, factor 1; or a module's `regions` hook with its factor (`usa`: the states, 0.23) |
@@ -406,7 +406,7 @@ cell (Manila's barangays) lose their totals where no cell centre falls in them: 
 London (`lon`,
 T-288 and T-360, notes/T-288.md) is the worked example: the outline as whole ITL3 units (ONS),
 Census 2021 population by LSOA, BRES jobs by LSOA, GIAS schools, the curve fitted on the 2011
-WU01EW flows (`pipeline/curves/t360_curve.py`), work from home one national share. The chain: read the
+WU01EW flows (`pipeline/curves/t360_curve.py`), work from home the country's share (`work_from_home.json`). The chain: read the
 extract's features and water, `build_city.py lon` (reads every OSM input from the feature cache),
 `routes.py lon --extracts europe/united-kingdom/england`, `places.py`. Measure each upgrade
 against tier 0 before switching, at the 2 km zone the game feels; use district totals and

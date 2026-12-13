@@ -141,9 +141,12 @@ class StagedSolve(Tree, unittest.TestCase):
         (self.root / "pipeline/world_plan.json").write_text(json.dumps({"metros": plan}), encoding="utf-8")
         self.r = world_run.Run({"jobs": 1, "root": str(self.root)})
         self.ran = []
+        self.off = []  # members the share check finds off their country's work-from-home share
 
     def step(self, crash):
         def fake(name, args, log, env=None, **kw):
+            if args[:1] == ["--differs"]:  # the share check: no step of its own, the answer is self.off
+                return True, 0, [i for i in args[1:] if i in self.off]
             self.ran.append("--joint" if "--joint" in args else args[0] if name == "pack_gate" else name)
             t = Path(env["TW_RUN_ROOT"])
             if name == "pack_gate" and args[0] == "snapshot":
@@ -202,6 +205,27 @@ class StagedSolve(Tree, unittest.TestCase):
             self.r.solve_staged(U, ["a"], self.root / "L", {"TW_RUN_ROOT": str(solve_stage.tree(self.root, "u1"))})
         self.assertEqual(merges, [])
         self.assertEqual(self.ran, ["snapshot", "intercity"])
+
+    def test_members_off_their_share_are_put_there_first(self):
+        """T-6307: a res-9 member goes through merge_cells, one with no res-9 copy is scaled where it is, both before the
+        snapshot; a member at its share has no step."""
+        (self.root / built_dirs.RES9 / "a.json").write_text("{}", encoding="utf-8")
+        self.r.o["merged_solve"] = True
+        self.off = ["a", "b"]
+        calls = []
+        fake = self.step(crash=False)
+        with mock.patch.object(self.r, "step", side_effect=lambda n, a, *x, **k: (calls.append((n, a)) if "--differs" not in a else None) or fake(n, a, *x, **k)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.r.solve_staged(U, ["a"], self.root / "L", {"TW_RUN_ROOT": str(solve_stage.tree(self.root, "u1"))})
+        self.assertEqual(calls[:2], [("merge_cells", ["a", "--through", "work_from_home {id}"]), ("work_from_home", ["b"])])
+        self.assertEqual(self.ran[:3], ["merge_cells", "work_from_home", "snapshot"])
+        self.ran.clear()
+        calls.clear()
+        self.off = []
+        with mock.patch.object(self.r, "step", side_effect=lambda n, a, *x, **k: (calls.append((n, a)) if "--differs" not in a else None) or fake(n, a, *x, **k)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.r.solve_staged(U, ["a"], self.root / "L", {"TW_RUN_ROOT": str(solve_stage.tree(self.root, "u1"))})
+        self.assertEqual(self.ran[0], "snapshot")
 
 
 if __name__ == "__main__":

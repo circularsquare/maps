@@ -144,11 +144,6 @@ def workplace_jobs(lands):
     return {r.ARS: num(r.EIP) + num(r.IOP) for r in t.itertuples()}
 
 
-# Eurostat LFS lfsa_ehomp, Germany 2025, employed 15-64: 13.0% usually work from home, 11.7% sometimes;
-# judged at about 0.6 and 0.2 of their days, as Paris's (T-290)
-WFH = 0.10
-
-
 def nuts_kreise(nuts_ids):
     """The Kreise (5-digit ARS) of NUTS-3 units, by VG250's own NUTS column (a Kreis is a NUTS-3 unit)."""
     import pyogrio
@@ -172,7 +167,6 @@ def plan_hooks(row):
         "population": lambda city, boundary, sig: zensus_population(city, boundary, sig, kreise()),
         "jobs": lambda city, boundary, sig, w: pendler_jobs(city, boundary, sig, w, kreise()),
         "jobs_url": "https://pendleratlas.statistikportal.de/",
-        "wfh": WFH,
     }
 
 

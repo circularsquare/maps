@@ -288,7 +288,11 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   commutes or report from an unsettled solve). A unit's successful solve and re-gate stamps `gate_sha` again on every gated
   member): a pack with no country in its header (tor, lon, par, sao) takes the registry's
   `country`. Each solve unit a gated pack joined (a group, or one country's part of a group
-  spanning countries with its neighbours held fixed, docs/zones.md 4) is solved once (members back
+  spanning countries with its neighbours held fixed, docs/zones.md 4) is solved once, after the members not at their
+  country's work-from-home share are put there before the snapshot (T-6307: `work_from_home.py`, one step per member
+  that differs, none for a member at its share, never a `--fixed` pack: a res-9 member through `merge_cells --through`
+  since the merge counts commuters, the others where they are; it scales both commute ends by (1 - share) / (1 - the
+  pack's stored share), so the solve that follows is the old one x (1 - share) inside a country) (members back
   to res-9; with `--merged-solve`, a trial switch off by default (T-6177), a member with no res-9 copy is solved on its
   merged pack and not merged again; `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
   `--jobs`, with four times the step's time limit for a unit of over 100 packs, until its max column error is
@@ -641,7 +645,7 @@ sources. Each field comes from the row or a rule:
 - **Jobs blend**: the population share is ILO's modelled vulnerable employment share (World Bank
   `SL.EMP.VULN.ZS`, cached per country), held to 0.2-0.5; the other two shares move with it from
   tier 0's `JOB_BLEND` (population 0.2) to Mumbai's and Lagos's (0.2, 0.3, 0.5).
-- **Curve** borrowed (T-314); **work from home** 0; airports from Wikidata, O&D share 1; hospitals
+- **Curve** borrowed (T-314); **work from home** the country's share in `work_from_home.json` (0 with no entry; docs/demand-worldwide.md "Work from home"); airports from Wikidata, O&D share 1; hospitals
   and the land-use cap tier 0's defaults; **Latin place names** when most of the units' OSM names
   are not in Latin script.
 - **Country keys** (T-555): when the row names a `module`, that module's `plan_hooks(row)` returns
@@ -654,9 +658,9 @@ sources. Each field comes from the row or a rule:
 
   | Module | Keys | For |
   |---|---|---|
-  | england | outline (whole ITL3 units, ONS BGC), district totals, population by LSOA, BRES jobs and sectors, GIAS schools, work from home 0.27 | English rows |
-  | france | outline (départements from their communes), population by commune, INSEE jobs by commune of work, work from home 0.12 | NUTS-3 units to départements by name |
-  | germany | outline (Kreise, VG250), Zensus 100 m population scaled to Gemeinden, Pendlerrechnung jobs, work from home 0.10 | NUTS-3 units to Kreise by VG250's `NUTS` |
+  | england | outline (whole ITL3 units, ONS BGC), district totals, population by LSOA, BRES jobs and sectors, GIAS schools | English rows |
+  | france | outline (départements from their communes), population by commune, INSEE jobs by commune of work | NUTS-3 units to départements by name |
+  | germany | outline (Kreise, VG250), Zensus 100 m population scaled to Gemeinden, Pendlerrechnung jobs | NUTS-3 units to Kreise by VG250's `NUTS` |
   | usa | outline (TIGER/Line counties drawn, the cartographic ones as footprint), people by 2020 block less institutions, LODES WAC jobs and sectors (newest year back to 2016), ACS work from home over the row's counties, the US curve and state factor 0.23 with each cell's state as its region; per-state caches in `data/work/usa/` (`usa.py state <fips>` ahead of a run, `usa.py check <id>` for figures by county) | US rows (unit set USA, county GEOIDs); Puerto Rico rows (PRI) take the outline, people and work from home only |
   | brazil | population by 2022 census tract (the states' GeoPackages in `data/raw/tier0/brazil/`, 1.5 GB); RAIS jobs at CNEFE's addresses up to PNAD's people at work (caches `rais_2025_cep.npz`, `cnefe_cep_cells.npz` there; `brazil.py check <ids>` for figures against a built row) | every Brazilian row, zones too (T-2437, T-3747) |
   | canada | everyday destinations by census tract of work | any province |

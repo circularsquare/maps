@@ -283,7 +283,7 @@ class UnifiedBordersTests(unittest.TestCase):
         self.assertEqual(borders.line_factor("US"), 0.23)
 
     def test_build_uses_pack_country_before_choosing_a_local_curve(self):
-        for city, km in (("lon", 12), ("par", 16), ("ber", 16), ("tyo", 10), ("aom", 10)):
+        for city, km in (("lon", 12), ("par", 16), ("ber", 12), ("tyo", 10), ("aom", 10)):
             cfg = build_city.CITIES[city].copy()
             self.assertEqual(build_city.listed_reach(cfg), km)
             tier0.choose_curve(cfg, None, None, None, None)

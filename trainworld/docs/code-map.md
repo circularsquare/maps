@@ -567,6 +567,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `simbin.py`, `packio.py`, `shared_lock.py`, `netget.py`: sim runner, atomic pack I/O, locks, retried fetches
 - `read_pack.py`, `look_pack.py`, `look_water.py`, `readsave.py`: pack/save inspection and debug images
 - `coarse_zones.py`, `merge_cells.py`: 4 km coarsening and final res-9 -> res-8 merge (`--undo`, `--through`)
+- `work_from_home.py`, `work_from_home.json`: the one reader of the work-from-home share (tier 0's build, the curves) and the step that puts a pack at it, first in every join
 - `routes.py`, `parts_run.py`: routed walks/drives and land-part splits
 - `regions.py`, `gap_fill.py`, `boundary_spikes.py`: state regions, gap filling, boundary spikes
 - `geom.py`: every set operation on shapes (cut, union, box clip); `checks/gates.mjs` refuses a raw shapely call elsewhere in pipeline/

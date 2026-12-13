@@ -290,9 +290,6 @@ CITIES = {
         "water_source": lambda bbox: __import__("osm_water").source(["europe/united-kingdom/england"])(bbox),
         "extract": "europe/united-kingdom/england",
         "iso2": "GB",
-        # ONS Opinions and Lifestyle Survey (GB, 2022-23, "Who are the hybrid workers?", Nov 2024):
-        # 13% work only from home, 28% hybrid; about half a hybrid worker's days at home
-        "wfh": 0.27,
         "od_share": {"EGLL": 0.7},  # Heathrow's transfer passengers, judgement as Pearson's 0.75
         "region_name": "England",
     },
@@ -309,9 +306,6 @@ CITIES = {
         "water_source": lambda bbox: __import__("osm_water").source(["europe/france/ile-de-france"])(bbox),
         "extract": "europe/france/ile-de-france",
         "iso2": "FR",
-        # Eurostat LFS lfsa_ehomp, France 2025, employed 15-64: 11.1% usually work from home, 24.4%
-        # sometimes; judged at about 0.6 and 0.2 of their days (T-289)
-        "wfh": 0.12,
         "od_share": {"LFPG": 0.75},  # Charles de Gaulle's transfer passengers, judgement as Pearson's
         "region_name": "Ile-de-France",
     },
@@ -437,9 +431,6 @@ CITIES = {
         "water_source": lambda bbox: __import__("osm_water").source(["europe/germany/brandenburg"])(bbox),
         "extract": "europe/germany/brandenburg",
         "iso2": "DE",
-        # Eurostat LFS lfsa_ehomp, Germany 2025, employed 15-64: 13.0% usually work from home, 11.7%
-        # sometimes; judged at about 0.6 and 0.2 of their days, as Paris's (T-290)
-        "wfh": 0.10,
         "region_name": "Berlin-Brandenburg",
     },
     # T-420 stage 1 and T-426: Greater Tokyo, five prefectures whole, with Tokyo's Izu Islands and of Ogasawara

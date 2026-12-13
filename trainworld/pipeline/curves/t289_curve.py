@@ -26,6 +26,7 @@ import build_city as b  # noqa: E402
 import england  # noqa: E402
 import france  # noqa: E402
 import tier0  # noqa: E402
+import work_from_home  # noqa: E402
 
 CITY = "par"
 OUT = os.path.join(ROOT, "..", "artifacts", "trainworld", "T-289-curve.json")
@@ -56,7 +57,7 @@ def main():
     li, near = england.cell_units(sig["lat"], sig["lon"], units)
     pop, _ = france.commune_population(CITY, boundary, sig, deps)
     jobs, _ = france.insee_jobs(CITY, boundary, sig, tier0.jobs_from(sig, 1.0), deps)
-    wfh = cfg.get("wfh", 0.0)
+    wfh = work_from_home.share(cfg)
     work_c = jobs * (1 - wfh)
     home_c = pop * work_c.sum() / pop.sum()
 

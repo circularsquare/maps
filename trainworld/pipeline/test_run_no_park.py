@@ -136,8 +136,13 @@ class RunNoPark(unittest.TestCase):
     def test_presolve_rates_failure_raises_runfault_and_drops_the_stage(self):
         r = self.setup_rows([("t9a", "gated")])
         r.everyday = Path("fake_everyday.exe")
-        calls = [(True, 0, "ok"), (False, 1, "rates timed out")]
-        with mock.patch.object(r, "step", side_effect=calls), contextlib.redirect_stdout(io.StringIO()):
+
+        def fake_step(name, args, log, **kw):
+            if name == "pack_gate" and args[0] == "rates":
+                return False, 1, "rates timed out"
+            return True, 0, []
+
+        with mock.patch.object(r, "step", side_effect=fake_step), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(world_run.RunFault) as ctx:
                 r.solve({"name": "u1", "members": ["t9a"], "fixed": []}, ["t9a"], self.root / "L")
         self.assertIn("pre-solve rates failed", str(ctx.exception))

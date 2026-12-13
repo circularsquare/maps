@@ -112,6 +112,7 @@ import osm_sweep  # noqa: E402
 import row_caches  # noqa: E402
 import run_report  # noqa: E402
 import solve_stage  # noqa: E402
+import work_from_home  # noqa: E402
 from gate_record import pack_sha  # noqa: E402
 from rebuild import Rebuild  # noqa: E402
 from run_redirect import Redirect  # noqa: E402
@@ -1923,21 +1924,20 @@ class Run(Rebuild):
         steps = [("snapshot", "pack_gate", ["snapshot", str(solve_stage.snapshot(self.root, name))]), *rates, ("merge_cells", "merge_cells", back + ["--undo"]),
                  ("intercity", "intercity", ["--solve", ",".join(g), "--name", name] + (["--fixed", ",".join(fixed)] if fixed else [])),
                  ("merge_cells", "merge_cells", back)]
-        for what, mod, args in [s for s in steps if s[1] != "merge_cells" or back]:
-            # nothing else runs during the join: each step takes every core, and a big unit's solve the long limit
-            solo = mod == "intercity"
-            ok, _, tail = self.step(mod, args, f"{tag}.log", threads=1 if what == "snapshot" else None, env=env,
-                                    big=solo and len(g) > 100)
+        def run(what, mod, args, **kw):
+            solo = mod == "intercity"  # nothing else runs during the join: each step takes every core, and a big unit's solve the long limit
+            ok, _, tail = self.step(mod, args, f"{tag}.log", threads=1 if what == "snapshot" else None, env=env, big=solo and len(g) > 100, **kw)
             if not ok:
                 solve_stage.drop(self.root, [], name=name)
                 self.check_sim()  # intercity builds from the sim copy
-                err = step_compile_error(f"{tag}.log", tail)
-                why = (f"{what} failed because sim/ did not compile ({err})" if err else
+                why = (f"{what} failed because sim/ did not compile ({err})" if (err := step_compile_error(f"{tag}.log", tail)) else
                        f"{what} {tail}" if solo and str(tail).startswith("stopped after") else
                        next((ln for ln in str(tail).splitlines() if intercity.UNSETTLED in ln), None) or
                        f"{what} failed: {str(tail)[-300:]}")
-                raise RunFault(f"joint group {name}: {why}; the live packs are untouched and its new packs "
-                               f"({' '.join(new)}) stay registered for the next run (see {tag}.log)")
+                raise RunFault(f"joint group {name}: {why}; the live packs are untouched and its new packs ({' '.join(new)}) stay registered for the next run (see {tag}.log)")
+            return tail
+        work_from_home.put_at_share(run, g, back)  # T-6307, before the snapshot
+        [run(*s) for s in steps if s[1] != "merge_cells" or back]
         solve_stage.mark(self.root, name, "solved")
 
     def regate(self, u, new, tag, env):

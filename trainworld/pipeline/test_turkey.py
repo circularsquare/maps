@@ -25,13 +25,11 @@ class TurkeyFeeds(unittest.TestCase):
         self.assertNotIn("LTAF", by)  # Adana closed in 2025, zero passengers left out
 
     def test_plan_hooks(self):
-        self.assertEqual(turkey.WFH, 0.033)
         try:
             hooks = turkey.plan_hooks({"id": "ist", "iso2": "TR"})
         except ModuleNotFoundError as e:
             self.skipTest(f"pipeline deps not installed ({e})")
-        self.assertEqual(set(hooks), {"admin_totals", "wfh"})
-        self.assertEqual(hooks["wfh"], 0.033)
+        self.assertEqual(set(hooks), {"admin_totals"})
         self.assertTrue(callable(hooks["admin_totals"]))
 
 

@@ -233,7 +233,7 @@ class SeamsKmRamp(unittest.TestCase):
             self.assertEqual(got, [], f"km={km} should produce no lift")
 
     def test_listed_country_keeps_full_factor_at_midpoint(self):
-        data = dict(self.BORDERS, commute_reach_km={"DE": 16})
+        data = dict(self.BORDERS, commute_reach_km={"DE": 12})
         got = seams.pairs_from_seams({(0, 1): {"km": 7.5, "side": 300_000.0}}, self.META, data)
         self.assertEqual(got[0]["factor"], 1.0)
 

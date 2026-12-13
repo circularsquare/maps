@@ -192,8 +192,8 @@ def plan_population(city, boundary, sig, ufs):
 
 def plan_hooks(row):
     """T-555, T-3747: the country keys for any planned Brazilian row: population by census tract, jobs from RAIS
-    (plan_jobs). Not carried: work from home and the curve, which come from the Metro's OD 2017 survey of
-    Sao Paulo alone, and Guarulhos's boardings and O&D share."""
+    (plan_jobs). Work from home is the country's share in work_from_home.json. Not carried: the curve, which
+    comes from the Metro's OD 2017 survey of Sao Paulo alone, and Guarulhos's boardings and O&D share."""
     ufs = unit_states(row["units"]["BRA"])
     return {"population": lambda city, boundary, sig: plan_population(city, boundary, sig, ufs),
             "jobs": lambda city, boundary, sig, weight: plan_jobs(city, boundary, sig, weight, ufs),

@@ -26,6 +26,7 @@ from geom import unite  # noqa: E402
 import build_city as b  # noqa: E402
 import england  # noqa: E402
 import tier0  # noqa: E402
+import work_from_home  # noqa: E402
 
 OUT = os.path.join(ROOT, "..", "artifacts", "trainworld", "T-360-curve.json")
 BINS = [0, 1.5, 3, 5, 7.5, 10, 15, 20, 30, 50, 1e9]
@@ -88,7 +89,7 @@ def main():
     li, _ = england.cell_units(sig["lat"], sig["lon"], lads)
     li = np.where(li < 0, 0, li)
     bres, _ = england.bres_jobs("lon", boundary, sig, tier0.jobs_from(sig, 1.0))
-    work_c = bres * (1 - b.CITIES["lon"]["wfh"])
+    work_c = bres * (1 - work_from_home.share(b.CITIES["lon"]))
     home_c = sig["pop"] * work_c.sum() / sig["pop"].sum()
     margins = {"census 2011": (Cz.sum(1), Cz.sum(0), None),
                "pack (2021 pop, BRES 2024)": (np.bincount(zs, weights=home_c, minlength=nz), np.bincount(zs, weights=work_c, minlength=nz), (home_c, work_c))}

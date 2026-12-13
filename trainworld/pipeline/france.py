@@ -115,9 +115,6 @@ def workplace_jobs():
 
 
 DEPS_URL = "https://geo.api.gouv.fr/departements?fields=nom,code"
-# Eurostat LFS lfsa_ehomp, France 2025, employed 15-64: 11.1% usually work from home, 24.4% sometimes;
-# judged at about 0.6 and 0.2 of their days (T-289)
-WFH = 0.12
 
 
 def _name_key(s):
@@ -147,7 +144,6 @@ def plan_hooks(row):
         "population": lambda city, boundary, sig: commune_population(city, boundary, sig, deps()),
         "jobs": lambda city, boundary, sig, w: insee_jobs(city, boundary, sig, w, deps()),
         "jobs_url": "https://www.insee.fr/fr/statistiques/8582949",
-        "wfh": WFH,
     }
 
 

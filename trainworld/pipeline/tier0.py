@@ -20,8 +20,9 @@ census or registers then upgrade single inputs by replacing one function. What e
   job places (shops, amenities, offices, crafts, commercial and industrial land;
   canada.osm_places) and population. The weights are JOB_BLEND (notes/T-287.md); a city with much
   informal or home-based work should raise the population share.
-- Commuters: jobs x (1 - work from home), the config's one national share (default 0), at both
-  ends; the home end in proportion to population (no small-area source of where workers live).
+- Commuters: jobs x (1 - work from home), the country's one share (work_from_home.share: the config's local `wfh`,
+  else work_from_home.json, capped at 0.20, else 0), at both ends; the home end in proportion to population (no
+  small-area source of where workers live).
 - Everyday destinations (T-453): jobs in the customer-facing sectors where a country publishes
   them by small area (the config's `everyday` hook) and they pass sector_check; otherwise
   everyday_fallback, each 2 km zone's jobs (and, for errands, residents) blended with its OSM
@@ -61,8 +62,8 @@ given, where the footprint boundary_file is clipped to the shore), cell_points (
 (lat, lon) arrays, optional: points that each get a cell, a census's small areas), regions
 (callable (lat, lon) of the pack's cells -> (u8 region per cell, the header's regions block),
 optional), admin_totals (callable boundary -> [(name, shapely geometry, population)] for the units
-touching it, optional; admin_totals.hook(iso2) reads them from a country's config), wfh (share
-working at home, optional, or a callable returning it; or per cell: at_home, callable (lat, lon) -> census at-home share, with
+touching it, optional; admin_totals.hook(iso2) reads them from a country's config), wfh (a local share
+working at home in place of the country's, optional, or a callable returning it; or per cell: at_home, callable (lat, lon) -> census at-home share, with
 telework, the share of the rest teleworking on a day), jobs (callable (city, boundary, signals, proxy weight per cell) ->
 (jobs per signal cell, source name), optional: a country's workplace counts by small area, spread
 inside each area by the proxy; jobs_url), population (callable (city, boundary, signals) ->
@@ -103,6 +104,7 @@ import netget
 from boundary_spikes import without_spikes
 import packio, row_caches
 import shared_lock
+import work_from_home
 
 GHSL = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/{group}/{product}/V1-0/tiles/{product}_V1_0_R{r}_C{c}.zip"
 PRODUCTS = {
@@ -1225,7 +1227,7 @@ def work_rule(cfg, wfh):
     if cfg.get("at_home"):
         return (f"tier 0 jobs x (1 - the census's at-home share of the municipality of work) x (1 - {cfg['telework']:.3f} "
                 f"teleworking); {wfh:.3f} of jobs in all")
-    return f"tier 0 jobs x (1 - {wfh:.3f} working at home)"
+    return work_from_home.PLAIN.format(wfh)
 
 
 def main(city):
@@ -1242,9 +1244,7 @@ def main(city):
     if cfg.get("population"):
         sig["pop"], pop_name = cfg["population"](city, boundary, sig)
     P = float(sig["pop"].sum())
-    if callable(cfg.get("wfh")):  # a share the module reads from a census table (T-1016)
-        cfg["wfh"] = cfg["wfh"]()
-    wfh = cfg.get("wfh", 0.0)
+    wfh = 0.0 if cfg.get("at_home") else work_from_home.share(cfg)
     if callable(cfg.get("job_blend")):  # a planned city's rule (plan_config.job_blend, T-537)
         cfg["job_blend"] = cfg["job_blend"]()
     job_blend = cfg.get("job_blend", JOB_BLEND)
