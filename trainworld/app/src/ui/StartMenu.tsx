@@ -146,8 +146,7 @@ function StartSettings() {
 }
 
 /** T-3630: the menu's foot, on the menu and the new game sheet alike: the build, About, Submit feedback (one click,
- * in words), the language and a gear for the settings that matter before a game loads. Under the update row, in
- * one column with it, so neither covers the other on a phone. */
+ * in words), the language and a gear for the settings that matter before a game loads. */
 function StartFoot({ update }: { update: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   const foot = useRef<HTMLDivElement>(null);
@@ -169,7 +168,7 @@ function StartFoot({ update }: { update: ComponentChildren }) {
     return () => ro.disconnect();
   }, []);
   return <div class="start-bottom" ref={bottom}>
-    {update}
+    <div class="start-updates">{update}</div>
     <div class="start-foot" ref={foot}>
       {open && <StartSettings />}
       <div class="start-foot-line">

@@ -231,13 +231,14 @@ body:has(.guide.open) .install-banner { display: none; }
 .start-menu.with-logo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; }
 .with-logo .start-box { min-height: 0; flex: 0 1 auto; box-sizing: border-box; max-width: 100%; }
 .start-logo { display: block; flex: none; pointer-events: none; max-width: 100%; }
-/* T-3630: the menu's foot: the update row (right) over the footer line (left) in one column, so on a phone the line
-   wraps upward instead of under the row; the map's attribution opens at the bottom right behind the menu */
-.start-bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+/* Put the banners first from the right so the footer wraps below them when space runs out. */
+.start-bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-flow: row-reverse wrap; align-items: flex-end; gap: 6px;
   padding: 0 max(12px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   pointer-events: none; }
-.start-bottom > * { pointer-events: auto; }
-.start-foot { align-self: flex-start; position: relative; max-width: 100%; zoom: var(--ui, 1); }
+.start-updates { display: flex; flex-direction: column; align-items: flex-end; gap: inherit; max-width: 100%; }
+.start-updates:empty { display: none; }
+.start-update, .start-foot { pointer-events: auto; }
+.start-foot { margin-inline-end: auto; position: relative; max-width: 100%; zoom: var(--ui, 1); }
 /* the build number first, so a player or Anita can tell which build is up */
 .start-foot-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 0; font-size: 12px; color: var(--muted); }
 .start-foot-line > * { min-height: 28px; display: inline-flex; align-items: center; }
@@ -275,7 +276,7 @@ a.btn { text-decoration: none; }
 .start-update { display: flex; align-items: center; gap: 4px; max-width: min(400px, 100%); box-sizing: border-box;
   padding: 3px 3px 3px 7px; border: 1px solid var(--accent); background: var(--bg); color: var(--muted); font-size: 12px; line-height: 1.4; }
 .start-update-line { flex: 1; min-width: 0; }
-.start-update .btn { flex: none; height: 24px; padding: 0 6px; color: inherit; font-size: inherit; }
+.start-update .btn { flex: none; align-self: flex-end; height: 24px; padding: 0 6px; color: inherit; font-size: inherit; }
 .start-update .btn.icon { width: 24px; min-width: 24px; padding: 0; }
 /* T-3468: the links to each x.y version's page, under the title */
 .changelog-pages { margin: 0 0 12px; }
