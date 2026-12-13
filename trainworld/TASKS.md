@@ -765,10 +765,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line whose station has no room before it turns back beyond the platform on a real crossover
 - T-6391 [P2] {L:track-rework} A ramp beside a station leaves turnback room (taking, 2026-12-13, agent t6391)
   - Context: T-6313 plan L3 (notes/T-6313-plan.md, survey cause 5): a ramp cut beside a station with 2+ tracks reads turn_run_out instead of the fixed 2 m PAST_PLATFORM gap (rebuild.rs:52), so a turnback crossover still fits. New edits only. Adds 'or a ramp' to R74, standard practice. About 40 min.
-- T-6392 [P2] {L:track-rework} The line check refuses a stop neither run serves
+  - Goal: A station next to a level change still fits a real turnback crossover on new edits
+- T-6392 [P2] {L:track-rework} The line check refuses a stop neither run serves (taking, 2026-12-13, agent t6392)
   - Context: T-6361's second diagnosis (notes/T-6361-diag2.md): validate.rs:400 fills a stop missing from a run with the stop itself and ones_of (runs.rs:765) lists only stops in exactly one run, so a line with a stop in neither run passes check_line (Korea 23's 4418). First count how many lines on the held saves it would stop.
   - Goal: A line with a stop that neither direction serves is caught by the line check, never shown as running
-  - Goal: A station next to a level change still fits a real turnback crossover on new edits
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 6ecd50c1-b60c-43d8-b60a-14518f8cf132, name trainworld orchestrator 0, account 1, since 2026-12-13 00:39
-Updated: 2026-12-13 04:14
+Orchestrator: session 59820956-4a71-4165-9c68-6e3150c29cb1, name trainworld orchestrator 4, account 1, since 2026-12-13 04:16
+Updated: 2026-12-13 04:16
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
 **Core cap 14.** She went to bed ~01:00 12-13: overnight, no publish or server deploy. **Owed to her in the morning (her ask):** the lost-saves result. Done 01:00: aqsed3 (live 0.4.7.4, Android) had its day-106 game and its day-94 version deleted 12-12 10:11 UTC, probably by the player; restorable as a new card until 12-19 10:11 UTC (ask a-2026-12-13-3; `restore_game.py undelete ubedbcf6cc257fe91 6xuifnhgtbmj`, dry run first). shion0605 (live, Chrome) reported while signed out, signed in after; no deleted games on the server; likely fine once signed in; reply is hers (ask a-2026-12-13-4). Not one bug: one other loss report in 140 threads over 7 days (12-07, no account). Tell her both asks in the morning. File (after the tooling freeze 12-14): `restore_game.py list <account>`, a read-only admin GET listing an account's live games (ids, revs, day, counts). Her words this session: artifacts/trainworld/scratch/orchestrator/her-words-orch19-for-orch0.md (pass on at handover with the two files it names).
@@ -11,12 +11,14 @@ Updated: 2026-12-13 04:14
 Landed 12-13 (orch 0): T-6272 (left: Astra's own Korea --save load), T-6388, T-6367, T-6345 (left: browser benches), T-6323, T-6389 (c592), T-6284, T-6351, T-6361, T-6313 L1 (left: R80 wording, ask a-2026-12-13-15; c594), T-6283 L2 (ff5c5ffdc, left: L3). Pushed 03:44.
 **Order (her 12-13: line routing first, several at once; at most two route-moving tasks):** T-6283 L3 (in review) -> T-6348 L1 (waits on L3; plan + check committed; then T-6393) -> T-6333 (re-planning) -> T-6392 (Up next; plan + check committed) -> T-6390 (P3, after T-6333; plan ready, likely 0 stations need it).
 
-**Running (04:20):**
-- t6283c T-6283 L3 (Astra): Code written; 8 Rust failures (waypoint vias_tests:47, one-way T-3565 x2, T-3672, T-3711, more in .tw-trees/t6283c/trainworld/sim/target/agent-test.log). Opus review + per-test verdict running -> artifacts/trainworld/claude-reviews/t6283c-review.md; resume the worker with it. Launched past the retry limit (runs 1-2 were L1, L2, landed): tell her (RECONSIDER WORKFLOW). Changelog item added by the worker. Edit_bench NYC by a builder at landing; publish L2+L3 together.
-- t6314 T-6314 (Astra): production code PASSED review; its test now refuses the second island (NoRoomToSpread node 2). Opus diagnosis d6314 -> notes/T-6314-diag.md; then resume. Visible change: Opus visual review at landing.
-- t6391 T-6391 (Astra, 04:08): ramp room (plan + check committed). R74 wording waits on her (a-2026-12-13-16); worker leaves track-rules untouched.
+**Running (04:25, orch 4):**
+- t6283c T-6283 L3 (Astra): review FAIL (artifacts/trainworld/claude-reviews/t6283c-review.md: rewrite 8 intended-reorder tests, fallback in commit_line_in, shared majority helper, early return). PLAN CHANGE settled as mid-build call 3 in notes/T-6283-plan3.md (end_line_at out of R77). Resumed 04:18 with all of it. Launched past the retry limit (runs 1-2 were L1, L2, landed): tell her (RECONSIDER WORKFLOW). Edit_bench NYC by a builder at landing; publish L2+L3 together.
+- t6314 T-6314 (Astra): resumed 04:18 with notes/T-6314-diag.md (beside: None for a bundled lane via one same_bundle helper). Side note in the diag (3/3 split per island) is a design call, not filed yet. Visible change: Opus visual review at landing.
+- t6391 T-6391 (Astra): Code written 04:19, stopped at its own test rebuild_tests.rs:210 (crossover endpoints vs midpoint). Opus Code-written review running -> artifacts/trainworld/claude-reviews/t6391-review.md; then resume. R74 wording waits on her (a-2026-12-13-16).
+- t6392 T-6392 (Astra, 04:20): line check catches a stop neither run serves, plus the load repair.
 - t6336b T-6336 (Astra): code done but HELD: Osaka first load 455 s vs master 136 s, 84% in lowerOverCap (one full edit per over-cap line, master's code; notes/T-6336-diag3.md). Measuring master's lowering and one native count edit on line 30. Lands only after her answer a-2026-12-13-17 (batch the lowering?). D6 wording in notes/T-6336.md, file its ask at the worker's report.
-- Planner a81ab11 (Opus helper, this session's): T-6333 plan fixes after Neon's check (edit-time risk, admissibility). It reports to orchestrator 0; ask me to forward, or re-plan from notes/T-6333-check.md.
+- T-6333: plan revised with Neon's check folded in (notes/T-6333-plan.md); second Neon check running -> notes/T-6333-check2.md, then launch (confirm --files against t6336b's net/cycle.rs#search).
+- Helpers (Opus, orch 4): p6285 plan -> notes/T-6285-plan.md; d6304 diagnosis -> notes/T-6304-diag.md.
 - t6326 (world data's).
 - Owed: T-6345 browser benches (Sonnet builder, bench_hold). T-6305 waits on her (ack a-2026-12-13-7). R80 wording (T-6313 left open) a-2026-12-13-15; R21 a-2026-12-13-12; R82/D5 a-2026-12-13-2.
 - Tell her in the morning: lost-saves result (asks a-2026-12-13-3, -4); T-6351 shipped to master ("~.24B" until ground loads); Osaka lowering ask; my slips: a conflict resolution dropped one DECISIONS line (restored before landing), commits during two landings, settled calls not written into plans until the close check refused.
@@ -24,7 +26,8 @@ Landed 12-13 (orch 0): T-6272 (left: Astra's own Korea --save load), T-6388, T-6
 **Owed:** NYC figure diff for T-6276, T-6278, T-6267, T-6266 (scratch/fdtrack/run5.sh).
 **After the tooling freeze (12-14):** T-6302, T-6303, T-6312, T-6297, T-6259; agent_cargo's rerun-note check.
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900).
-**Standbys:** A local_de627924 taken by the successor at 04:25; B local_6030e730 left: start a replacement on the first turn she begins.
+**Standbys:** A taken by orch 4 at 04:16; B local_6030e730 left: start a replacement on the first turn she begins (`next_orchestrator.py trainworld --standby`).
+**Unread reports:** ~30 old reports from 12-12 (18 Ask Anita lines, mostly settled by later plans and landings) still unread; sort and file or mark read when quiet.
 
 
 ## From the questions tab

@@ -37,19 +37,28 @@ a crossover) still use their whole 200,000 states, as on master; that load time 
 
 ## Changes
 
-1. `net/cycle.rs#Pass::new`: build `aim` from hop bounds instead of `passage_m / v_top` between stops. A hop bound
-   is the shortest track time between the two stops' nodes; where a stop is a stand-in (`serves != node`), the
-   smaller over its two nodes, at both ends of the hop (master adds nothing after a stand-in; that stays allowed but
-   the new bound is tighter and still a lower bound). Keep the turnaround stands exactly as now. A hop with no
-   track path between its stops means no cycle: return None (the search would flood and return None anyway).
-2. `net/cycle.rs#hop_time` (new, `impl Network`): point-to-point shortest time between two nodes on the track graph,
-   undirected, ignoring barred and one-way pieces (still a lower bound), each step costing `entry_time` of the entry.
-   A* with the straight line at `v_top` as its own estimate, so it explores only near the hop. Neighbours come from
-   the entries leaving a node.
-3. `net/cycle.rs#entries_out` (new) taken out of `Network::cycle_starts`: every track leaving a node by a port, or
-   both ways along its piece at an anchor. `cycle_starts` calls it and adds the stub first legs as now, so the two
-   share one enumeration.
-4. `Pass::rest` unchanged in shape (straight line to `aim[k].0` plus `aim[k].1`).
+1. `net/cycle.rs#hop_time` (new, `impl Network`): the shortest running time between two node sets on the track
+   graph with every direction allowed. It steps over (piece, part), never over tracks: from a node's ports
+   (`node_ports[n].ends()`, the part from `enter_part`) and, at an anchor, both parts beside its cut (`cut_at`: k and
+   k + 1). Each step costs that part's running time, which is the same on every track of the piece (derived.rs cuts
+   all tracks alike): `d_time` of any track's derived edge for the part (`d_of`), or `edge_time` with no cuts. It
+   never asks a track's way (no `port_entries`, no `track_of`), so wrong-way legs, stub legs, shunts and one-way
+   pieces can't make it overestimate. It is an A* with the straight line at `v_top` as its estimate, so it stays near
+   the hop; it returns None only when its open set empties (the stops aren't connected at all).
+2. `net/cycle.rs#HopBounds` (new, a plain local value, not stored): built once per `route_cycle_search` call from the
+   line's distinct stop pairs (both runs; a pair and its reverse share one entry, the graph being undirected), and
+   handed to every `Pass::new` of that call (`search_one`, both passes of `LapMode::Either`, lap 0 and lap 1). Each
+   bound is scaled by `1 - 1e-9` so a sum taken in another order than the search's can never round above the true
+   cost (see Check findings).
+3. `net/cycle.rs#Pass::new`: `aim[k]` becomes (stop node, stand-in node, rest): `rest` sums hop bounds instead of
+   `passage_m / v_top` between stops. A hop bound is the least over its end nodes: the stop's node and, for a stand-in
+   (`serves != node`), its served station, at both ends. Turnaround stands stay exactly as now. Return None only when
+   every pair of some hop is unconnected.
+4. `net/cycle.rs#Pass::rest`: the straight line from the current node to the nearer of the layer's two stop nodes at
+   `v_top`, plus `aim[k]`'s rest. (Master measures to the stop node only, which overestimates when the train stands
+   at the stand-in.)
+5. `net/cycle.rs#route_cycle_search`, `#search_one`, `#route_lap`: pass the `HopBounds` through. `cycle_starts` is
+   not touched.
 
 ## Readers, from a search (master)
 
@@ -59,15 +68,17 @@ a crossover) still use their whole 200,000 states, as on master; that load time 
 | `Pass::rest` | net/cycle.rs:769, :909 (`Pass::search`, unchanged) | `Pass` |
 | `v_top` | net/cycle.rs:580 (`Pass::new`), :659 (`Pass::rest`) | `Pass::new` |
 | `Pass::new` | net/cycle.rs:1170 (`search_one`), net/cycle_tests.rs:202, :231 | `Pass` |
-| `cycle_starts` | net/cycle.rs:1171 (`search_one`), net/cycle_tests.rs:203, :226 | `Network` |
-| `SEARCH_COUNTS` (test counts) | net/cycle.rs:914, :957, :993; wasm/scan_tests.rs:18, :23 | `Pass::search` (read only here) |
+| `search_one` | net/cycle.rs:1084 (`route_cycle_search`), :1145, :1150 (`route_lap`) | `Network` |
+| `route_lap` | net/cycle.rs:1088, :1099 (`route_cycle_search`) | `Network` |
+| `SEARCH_COUNTS` (test counts) | net/cycle.rs:914, :957, :993, :1073; wasm/scan_tests.rs:18, :23 | `Pass::search`, `route_cycle_search` (read only here) |
+| part time | derived.rs:350 `d_time`, :323 `d_of`, :242 `cut_at`, :215 `enter_part` (read only) | derived.rs |
 
-`Pass::search`, `next`, `stops`, propose.rs `cands`/`into_cands`/`propose_on` are not edited.
+`Pass::search`, `next`, `stops`, propose.rs `cands`/`into_cands`/`propose_on`, and `cycle_starts` are not edited.
 
 ## Deletes
 
 - The `passage_m(s, n) / v_top` hop term in `Pass::new`'s `aim` loop (replaced by the hop bound).
-- The port/anchor half of `cycle_starts`' body (moved into `entries_out`).
+- Master's "nothing after a stand-in" special case in that loop (the least over both nodes covers it).
 
 ## What the player will see
 
@@ -80,12 +91,21 @@ quicker. Lines 6 and 14 stay as they are (room cases, not budget).
 
 ## Edit time and derived state
 
-- Per search: one point-to-point query per stop layer (about 30-70 for these lines), each exploring around one hop.
-  No whole-world scan inside a loop over stops, except a hop whose stops are not connected, where the query floods
-  that component once and the search then ends at once instead of flooding it in every layer. No cache skipped, no
-  whole-save work per edit. Check with the T-5813 scan test (wasm/scan_tests.rs) and `belgrade_stop_probe`'s ms beside
-  master; if a preview gets slower, memo hop times per `Pass`-sharing call (same stop pairs recur in the two runs).
-- Derived state: none. Hop bounds are computed per `Pass` and dropped with it.
+- **Ok.** Hop bounds are worked out once per `route_cycle_search` call, one small query per distinct stop pair: about
+  58 on Belgrade's 58-stop line, where Neon counted 116 per pass. They are shared by every pass of that call: both
+  `LapMode::Either` passes, both laps, and `propose_on`'s clash re-searches, which reuse the same `Pass`. A slot
+  priced on a stop hover or click still pays them once, but they cost less than that slot's own search ever can. Each
+  query pops nodes near one hop, with no successor work, and the search it serves settles at least one full state per
+  entry of the cycle, hundreds on such a line. Belgrade slots take about 250 ms and NYC slots about 2.5 ms (T-6342's
+  log). On Belgrade the tighter bound should cut the wrong-slot searches that wander to the cap. Gate: `belgrade_stop_probe` (ms,
+  settled, capped per phase) and `edit_scans_real_nyc` beside master in the same run, as a stop rule.
+- No whole-world scan inside a loop over stops. The one exception is a hop whose stops aren't connected: its query
+  floods that component once, and then the pass returns None at once instead of flooding it per layer and per start.
+- Considered and rejected: computing the tight bound only for searches that run long. Rerunning a capped search
+  doubles the cost of the existing-track searches that can never close (several per long line at load), and switching
+  bounds partway through a search means editing `Pass::search` (held by t6336b). Also rejected: once per edit across
+  slots, which needs a memo that must follow the track as it changes.
+- Derived state: none. `HopBounds` is a local value of one search call, dropped with it; nothing to keep in sync.
 
 ## Tests and done
 
@@ -93,12 +113,19 @@ quicker. Lines 6 and 14 stay as they are (room cases, not budget).
   fixture. Build the `Pass`, then add an unconnected high-speed piece far away and build it again. Show `rest` at a
   state standing at stop e on its layer is the same in both and equals the track time back to w plus the terminus
   stand. On master the high-speed piece halves it.
-- `net/cycle_tests.rs#t6333_bound_is_a_lower_bound`: on the same fixture and on `t6253_one_pass_all_starts`' fixture,
-  `rest` at every start is at most the found cycle's cost minus that start's entry time.
-- Existing `t5415_settle_cap_per_pass` and `t6253_one_pass_all_starts` unchanged and passing.
-- Done: `python trainworld/tools/agent_cargo.py test --full` (routes: every pinned cycle unchanged), then the Korea
-  day-1737 probe `t6332_korea_old_lines` with `--save`, printing `Network::take_search_counts()` after the load and
-  the mended/stopped lists, on the tree and on master in the same session.
+- `net/cycle_tests.rs#t6333_bound_is_a_lower_bound`: on the same fixture, on `t6253_one_pass_all_starts`' fixture,
+  and on that fixture with E's track set one way and with E as a stand-in (`serves != node`), `rest` at every start is
+  at most the found cycle's cost minus that start's entry time.
+- Existing `t5415_settle_cap_per_pass` and `t6253_one_pass_all_starts`: only the extra `Pass::new` argument changes,
+  every assertion stays, and both pass.
+- Done, in order:
+  - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6333`, then `test --full` (every pinned cycle unchanged).
+  - Korea, tree and master in the same session: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test
+    t6332_korea_old_lines --save ../../artifacts/trainworld/scratch/t6243/fetched/trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save
+    --ignored --nocapture`. Add a temporary print to it (removed before landing): `Network::take_search_counts()` after
+    the load, the mended and stopped lists, and each running line's cycle cost (for stop rule 1).
+  - `belgrade_stop_probe` (needs `TW_PROBE_SAVE`) and `edit_scans_real_nyc`, both beside master.
+  - `node trainworld/checks/gates.mjs --change fix`.
 
 ## Stop rules (Korea, tree against master in the same session)
 
@@ -106,7 +133,9 @@ quicker. Lines 6 and 14 stay as they are (room cases, not budget).
    a cost change): the bound overestimates somewhere; stop and report the line and hop.
 2. Any of 60, 105, 61, 97, 143, 153, 158, 160 still not mended, or its candidate search still capped: report settled
    counts per search for it and stop. Then the fallback is a second task (below).
-3. Korea load time above master's figure in the same run: report both and stop (memo per change 2's note).
+3. Korea load time above master's figure in the same run: report both and stop.
+4. `belgrade_stop_probe` hover or click ms above master's in the same run, or `edit_scans_real_nyc` counting more
+   scans: report both and stop.
 
 ## Fallback, only if stop rule 2 fires (separate task, after t6336b lands)
 
@@ -116,14 +145,40 @@ and wasm/mend.rs `retry_legacy`/`mend_one`, all held by **t6336b**: that landing
 
 ## Production files
 
-- trainworld/sim/src/track/net/cycle.rs#Pass::new#hop_time#entries_out#cycle_starts
-- trainworld/sim/src/track/net/cycle_tests.rs#t6333_far_fast_track_leaves_the_bound#t6333_bound_is_a_lower_bound
+- trainworld/sim/src/track/net/cycle.rs#Pass::new#Pass::rest#hop_time#HopBounds#route_cycle_search#search_one#route_lap
+- trainworld/sim/src/track/net/cycle_tests.rs#t6333_far_fast_track_leaves_the_bound#t6333_bound_is_a_lower_bound#t5415_settle_cap_per_pass#t6253_one_pass_all_starts
+- trainworld/sim/src/track/wasm/mend_tests.rs#t6332_korea_old_lines (temporary print only, reverted before landing)
+
+## Check findings (Neon, notes/T-6333-check.md), each checked against master
+
+- **One-way pieces: right, adopted.** `port_entries` (compile.rs:387-392) keeps only tracks whose way runs out of the
+  node, and `cycle_starts`' anchor branch keeps only entries with `track_of`. A bound built on them could miss the
+  wrong-way legs the search takes (`stub_steps`, `stub_shunt_out`, legacy exits, shunts) and overestimate.
+  `hop_time` now steps over (piece, part) with no way check; `entries_out` is dropped and `cycle_starts` untouched.
+- **Stand-in in `rest`: right, adopted.** `stand_at` (runs.rs:65) lets a stop stand at `node` or `serves`, but
+  master's `rest` measures to `node` only. `aim` keeps both nodes and `rest` takes the nearer.
+- **Float rounding: right in principle, adopted.** The search breaks on `f > price` (cycle.rs:777), so a bound equal
+  to the true cost but summed in another order could round a hair high and keep a tie a few 1e-12 s dearer, enough
+  to fail an exact cost assertion (t5415). The `1 - 1e-9` scale on each hop bound keeps it strictly below.
+- **Edit time: right that Pass::new runs per slot.** Answered without a cache: one bound per distinct stop pair per
+  search call, shared across its passes, plus stop rule 4 (Edit time above).
+- **Table and done command: right.** cycle.rs:1073 added. The Korea test is ignored: `--ignored --nocapture` added,
+  with a temporary print. gates added.
+- Why this stays a lower bound, step by step (cycle.rs `next` and `search`): every step pays `entry_time` of an existing
+  entry, which is never below its part's time. Turn, stand, tie and crossover charges are never negative. A
+  same-piece candidate (`cands`, not turning) ends on the same node, and a shunt or stub leg comes back to the node it
+  left. The close subtracts only the start entry's time, which it had just added. A waypoint lies on some path
+  between its stops, so the stop-to-stop bound still holds.
 
 ## Order, overlap, estimate
 
-No overlap with open trees: t6336b holds `Pass::search` in net/cycle.rs (this edits `Pass::new` and two new helpers in
-the same file, a few hundred lines away; its tree has no changes yet), t6283c and t6314 touch other files. Land
-before t6336b's tree rebases if possible. Estimate: about 90 min of one agent (two helpers and an `aim` change, two
-small tests, the full suite, two Korea loads of about 4 min each). Builder: Gemini Neon (track work).
+No overlap with open trees: t6336b holds `Pass::search` in net/cycle.rs, which this leaves alone. It edits
+`Pass::new`, `Pass::rest`, the plumbing in `route_cycle_search`/`search_one`/`route_lap`, and two new items in the
+same file; t6336b's tree has no changes yet. Orchestrator: confirm "net/cycle.rs search" in t6336b's claim means
+`Pass::search` only. t6283c and t6314 touch other files. Land before t6336b's tree rebases if possible. Estimate:
+about 100 min of one agent: the helpers and `aim` change, two small tests, the full suite, two Korea loads of about
+4 min each, and the Belgrade and NYC edit probes. Builder: Gemini Neon (track work).
+
+Edit time: ok (one bound per stop pair per search call, gated by stop rule 4). Derived state: none.
 
 VERDICT: simplest
