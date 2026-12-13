@@ -48,6 +48,15 @@ impl TrackWorld {
         // T-5416 / T-5677: migrate pre-level-72 saves (without `LRS1`) from `load_table` into `line_runs` before
         // `keep_backs` judges stored returns against the real runs and before `merge_old_stations` emits `Op::Line`.
         let mut fill_ops = self.net.migrate_runs();
+        // keep_backs checks both runs, including stops omitted from both in older saves.
+        for l in 0..self.net.line_count() as u32 {
+            if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) || self.net.line_exact[l as usize] { continue; }
+            if crate::track::runs::has_unserved(self.net.line_runs(l), self.net.line_stops(l)) {
+                let mut d = self.net.line_data(l).unwrap();
+                crate::track::runs::serve_unserved(&mut d.runs, &d.stops);
+                fill_ops |= self.net.set_line(l, Some(d)).is_ok();
+            }
+        }
         // T-3954: a save from before kept returns (or a line that kept none) checks and fills partner returns here
         fill_ops |= self.net.keep_backs();
         // T-3954: a two-way rail line (open or both-ways ring) still with no passing stored return
@@ -67,23 +76,15 @@ impl TrackWorld {
             let Some(mut d) = self.net.line_data(l) else { continue };
             if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
                 let hint = forward.then_some(crate::track::runs::PathHint::Run0(path));
-                let [outward, mut back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
+                let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
+                d.runs[1] = back;
                 // Re-splitting a passing outward run can add stops off its saved path.
                 if !forward || d.runs[0].is_empty() {
                     d.runs[0] = outward;
                 } else {
                     // The generated return assumes the generated outward run serves the stops it skips.
-                    let mut i = 0;
-                    for &stop in d.stops.iter().rev() {
-                        if back.get(i).is_some_and(|s| s.serves == stop) {
-                            i += 1;
-                        } else if !d.runs[0].iter().any(|s| s.serves == stop) {
-                            back.insert(i, crate::track::runs::RunStop::auto(stop));
-                            i += 1;
-                        }
-                    }
+                    crate::track::runs::serve_unserved(&mut d.runs, &d.stops);
                 }
-                d.runs[1] = back;
             } else if d.runs[1].is_empty() {
                 crate::track::runs::seed_empty_lap1(&self.net, &mut d, path, &cx);
             }

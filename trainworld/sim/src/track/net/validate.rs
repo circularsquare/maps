@@ -415,6 +415,9 @@ impl Network {
             if let Err(err) = self.check_run(l, &k.stops, &k.path, rules, tram, e) {
                 return Err(if closed { Issue::NoLapBack { line: l } } else { err });
             }
+            if crate::track::runs::has_unserved(runs, stops) {
+                return Err(Issue::StopsOffPath { line: l });
+            }
             Some((k.stops.clone(), k.path.clone()))
         };
         let one = |s: &[u32]| s.iter().any(|&s| self.one_side(s).is_some() || self.by_track(s));

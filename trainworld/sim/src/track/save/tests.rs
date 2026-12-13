@@ -6,6 +6,23 @@ use super::super::net::{path_edge, EdgeData, LineData, NodeData, SavedStops, Sta
 use super::*;
 use crate::track::wasm::test_util::{older_save, strip_lrs1};
 
+#[test]
+fn t6392_a_saved_stop_in_neither_run_loads_in_run_1() {
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    let i = s.line as usize;
+    for run in &mut s.a.w.net.line_runs[i] {
+        run.retain(|stop| stop.serves != s.mid);
+    }
+    let saved = decode(&encode(&s.a.w.net)).unwrap();
+    let w = crate::track::world::TrackWorld::loaded(saved, false);
+    let runs = w.net.line_runs(s.line);
+    assert!(!w.net.line_broken[i]);
+    assert_eq!(w.net.line_stops(s.line), &[s.west, s.mid, s.east]);
+    assert!(runs[1].iter().map(|stop| stop.serves).eq([s.east, s.mid, s.west]));
+    assert!(w.net.line_stops(s.line).iter().all(|&n| crate::track::runs::stops_at(runs, n)));
+    assert!(w.net.check_line(s.line).is_ok());
+}
+
 /// A small network with a station, an edge and a line, in the world frame.
 fn sample() -> Vec<u8> {
     let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);

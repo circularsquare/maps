@@ -7,6 +7,16 @@ use crate::track::save::{decode_read, encode};
 use crate::track::wasm::test_util::{api_rich as api, draw_xo, ones_at, plat_of, saved_row, scenes};
 use crate::track::wasm::{PlatReach, TrackApi, REACH_STRIDE};
 
+#[test]
+fn t6392_a_stop_in_neither_run_fails_the_line_check() {
+    let mut s = scenes::double_line();
+    let net = &mut s.a.w.net;
+    for run in &mut net.line_runs[s.line as usize] {
+        run.retain(|stop| stop.serves != s.mid);
+    }
+    assert!(matches!(net.check_line(s.line), Err(crate::track::net::Issue::StopsOffPath { line }) if line == s.line));
+}
+
 fn has_offer(t: &TrackApi) -> bool {
     !t.crossover_offer_info().is_empty()
 }
@@ -458,6 +468,38 @@ fn t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs() {
     assert_eq!(runs[1].last().map(|s| s.node), Some(a), "A stays run 1's last stop: {runs:?}");
     let back = t.w.net.back_path(l).unwrap_or_default();
     assert!(!t.w.net.runs_off_path(runs, [t.w.net.line_path(l), &back], t.w.net.line_balloon(l)), "runs stand on path: {:?}", t.w.net.line_breaks(l));
+}
+
+#[test]
+fn t6392_migration_keeps_partner_when_neither_run_serves_a_stop() {
+    use crate::track::net::{path_key, with_part};
+    let (mut a, stops) = corridor(4, &[(500.0, "West"), (2000.0, "Mid"), (3500.0, "East")]);
+    let (west, mid, east) = (stops[0], stops[1], stops[2]);
+    let l = a.w.net.alloc_line();
+    let i = l as usize;
+    let mut line = crate::track::tests::line_data(&a.w, &[], l, None);
+    let net = &mut a.w.net;
+    // A pre-cycle save has a straight outward path without today's terminal crossovers.
+    let (piece, cut) = net.cut_at(mid).unwrap();
+    let outward = net.entry_for(piece, 0);
+    line.path = vec![with_part(outward, cut), with_part(outward, cut + 1)];
+    line.stops = stops;
+    line.legacy_ends = vec![west, east];
+    net.set_line(l, Some(line)).unwrap();
+    // The old one-way mark skips Mid on the return, but the outward track lost its platform.
+    let mut station = net.station_data(mid).unwrap();
+    station.at.retain(|at| at.place() != path_key(outward));
+    net.set_station(mid, Some(station)).unwrap();
+    net.load_table.lines.resize_with(i + 1, Default::default);
+    net.load_table.lines[i].ones.push((mid, 0));
+    net.line_runs[i] = [vec![], vec![]];
+
+    assert!(net.migrate_runs());
+    let runs = net.line_runs(l);
+    assert!(!runs[0].iter().any(|stop| stop.serves == mid));
+    assert_eq!(runs[1].get(1), Some(&RunStop::auto(mid)));
+    assert_eq!(net.line_back[i].as_ref().unwrap().stops, [east, mid, west]);
+    assert!(net.line_breaks(l).is_empty(), "{:?}", net.line_breaks(l));
 }
 
 /// T-5677: a pre-LRS1 line with no stored return takes its partner return as both run 1 and `line_back` during

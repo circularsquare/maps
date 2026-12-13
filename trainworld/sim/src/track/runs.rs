@@ -771,11 +771,15 @@ pub fn one_way_by_track(net: &Network, st: u32) -> bool {
     net.node_ok(st) && (net.leg_stop(st) || net.one_side(st).is_some() || (net.by_track(st) && net.served_ways(st) != 3))
 }
 
+fn has_open_return(runs: &Runs) -> bool {
+    !runs[1].is_empty() && !exact_closed(&runs[0])
+}
+
 /// The `ones` view of a line's runs: each station stopped at in one run only that a player can make one-way, with its
 /// side. A station one-way by its track (a leg's, or by its platforms) is no one-way stop.
 pub fn ones_of(net: &Network, runs: &Runs) -> Vec<(u32, u8)> {
     let mut ones: Vec<(u32, u8)> = vec![];
-    if !exact_closed(&runs[0]) && !runs[1].is_empty() {
+    if has_open_return(runs) {
         for (r, s) in runs[0].iter().map(|s| (0, s)).chain(runs[1].iter().map(|s| (1, s))) {
             let one = !runs[1 - r].iter().any(|x| x.serves == s.serves) && net.can_one_stop(s.serves);
             if one && !ones.iter().any(|x| x.0 == s.serves) {
@@ -1027,6 +1031,22 @@ pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
 /// Whether either run has a stop serving station `n`.
 pub fn stops_at(runs: &Runs, n: u32) -> bool {
     runs.iter().flatten().any(|s| s.serves == n)
+}
+
+pub(super) fn has_unserved(runs: &Runs, stops: &[u32]) -> bool {
+    has_open_return(runs) && stops.iter().any(|&stop| !stops_at(runs, stop))
+}
+
+pub(super) fn serve_unserved(runs: &mut Runs, stops: &[u32]) {
+    let mut i = 0;
+    for &stop in stops.iter().rev() {
+        if runs[1].get(i).is_some_and(|s| s.serves == stop) {
+            i += 1;
+        } else if !stops_at(runs, stop) {
+            runs[1].insert(i, RunStop::auto(stop));
+            i += 1;
+        }
+    }
 }
 
 impl LineData {

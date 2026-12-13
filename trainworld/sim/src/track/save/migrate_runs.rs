@@ -1,7 +1,7 @@
 //! T-5416 / T-5677: load-time migration of pre-level-72 saves from `load_table` into `line_runs`, before `keep_backs`.
 
 use crate::track::net::{EXACT_ONLY, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules};
-use crate::track::runs::stops_closed;
+use crate::track::runs::{has_unserved, serve_unserved, stops_closed};
 
 impl Network {
     /// Derive stored `RunStop` entries for one run from its routed `stops` and `path`
@@ -110,6 +110,10 @@ impl Network {
             }
         }
         if let Some(ref b) = offered {
+            // Rejecting the partner here would discard the migrated return before reload can repair it.
+            if pin == Pin::Auto && has_unserved(&runs, stops) {
+                serve_unserved(&mut runs, stops);
+            }
             let rules = StopRules { ones: &view.ones, plats: &saved.plats, vias: self.line_vias(l), line: Some(l), run: 0 };
             if self.check_route_with(l, stops, self.line_path(l), false, Some(b), rules, &runs).is_err() {
                 runs[1].clear();
