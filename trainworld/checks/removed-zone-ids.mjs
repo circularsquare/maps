@@ -26,7 +26,7 @@ const lost = Object.keys(table).filter((start) => {
 });
 assert.deepEqual(lost, [], `successor chains ending in no registered zone or plan row, or looping: ${lost.map((z) => `${z}=${table[z]}`).join(' ')}`);
 
-const { zoneNow, currentZones, isThisWorld } = await loadApp('src/workers/saveFile.ts');
+const { zoneNow, currentZones, isThisWorld, NO_CITIES } = await loadApp('src/workers/saveFile.ts');
 
 // zoneNow: registered ids as they are, removed ones through the table (chains too), else null
 const reg = new Set(['nyc', 'hfd', 'nhv']), at = (z) => reg.has(z);
@@ -45,13 +45,26 @@ const now = (z) => zoneNow(z, at, t);
 const day = (d, fares) => ({ day: d, fares, running: 1, trains: 0, build: 0, rides: 10 });
 const hour = (h, fares) => ({ hour: h, fares, running: 0, trains: 0, build: 0 });
 const h = {
-  game: 'anitabuilder', format: 1, city: 'nyc', region: 'northeast', clock: 400000, cash: 1, fleet: 0, fares: { base: 1.5, perKm: 0.1 }, ledger: [],
+  game: 'anitabuilder', format: 1, city: 'nyc', region: 'northeast', clock: 400000, cash: 1, fleet: 0, ledger: [],
+  fares: { base: 1.5, perKm: 0.1, byCity: true, cityScales: { wnd: 1.5, lit: 3, nyc: 2 } },
+  schematic: ['wnd', 'nyc'],
   cities: ['nyc', 'wnd', 'nlc', 'lit', 'hfd', 'made-up'], start: 'wnd', opened: ['nyc', 'wnd', 'made-up', 'nlc', 'hfd'],
   regions: { hfd: { ledger: [day(2, 5)], hours: [hour(50, 1)] }, wnd: { ledger: [day(2, 3), day(3, 4)], hours: [hour(50, 2)] }, 'made-up': { ledger: [day(2, 7)], hours: [] }, '': { ledger: [day(2, 1)], hours: [] } },
   stars: { wnd: 300, nlc: 200, hfd: 250, lit: 100 },
   notes: { 4: [3, 'wnd'], 5: [7, 'nyc'], 6: [2, 'made-up'] },
 };
+const original = structuredClone(h);
 const c = currentZones(h, now);
+assert.deepEqual(c.fares, { ...h.fares, cityScales: { hfd: 1.5, nyc: 2 } });
+const merged = (cityScales) => currentZones({ ...h, fares: { ...h.fares, cityScales } }, now).fares;
+assert.deepEqual(merged({ wnd: 1.5, nlc: 1, hfd: 2 }).cityScales, { hfd: 2 });
+assert.deepEqual(merged({ hfd: 2, nlc: 1, wnd: 1.5 }).cityScales, { hfd: 2 });
+assert.deepEqual(merged({ nlc: 1, wnd: 1.5 }).cityScales, { hfd: 1 });
+assert.deepEqual(merged({ wnd: 1.5, nlc: 1 }).cityScales, { hfd: 1 });
+assert.ok(!('cityScales' in merged({ lit: 3 })));
+assert.deepEqual(c.schematic, ['hfd', 'nyc']);
+assert.deepEqual(currentZones({ ...h, schematic: ['wnd', 'nyc', 'nlc', 'lit'] }, now).schematic, c.schematic);
+assert.deepEqual(currentZones({ ...h, schematic: [NO_CITIES] }, now).schematic, [NO_CITIES]);
 assert.deepEqual(c.cities, ['nyc', 'hfd']);
 assert.equal(c.start, 'hfd');
 assert.deepEqual(c.opened, ['nyc', 'hfd'], 'mapped, in order, once each, unknown dropped');
@@ -60,10 +73,10 @@ assert.deepEqual(c.regions.hfd.ledger.map((d) => [d.day, d.fares]), [[2, 5], [2,
 assert.deepEqual(c.regions[''].ledger.map((d) => [d.day, d.fares]).sort((a, b) => a[1] - b[1]), [[2, 1], [2, 7]],'no successor: outside every zone');
 assert.deepEqual(c.stars, { hfd: 200 }, 'the earliest star; none for a zone dropped');
 assert.deepEqual(c.notes, { 4: [3, 'hfd'], 5: [7, 'nyc'], 6: [2, 'made-up'] });
-assert.equal(h.cities.length, 6, 'the header passed in is not changed');
+assert.deepEqual(h, original, 'the header passed in is not changed');
 assert.equal(currentZones({ ...h, start: 'lit' }, now).start, undefined);
 // a header naming only registered zones comes back equal
-const plain = { ...h, cities: ['nyc', 'hfd'], start: 'nyc', opened: ['nyc', 'hfd'], regions: { hfd: h.regions.hfd, '': h.regions[''] }, stars: { hfd: 1 }, notes: { 5: [7, 'nyc'] } };
+const plain = { ...h, fares: c.fares, schematic: c.schematic, cities: ['nyc', 'hfd'], start: 'nyc', opened: ['nyc', 'hfd'], regions: { hfd: h.regions.hfd, '': h.regions[''] }, stars: { hfd: 1 }, notes: { 5: [7, 'nyc'] } };
 assert.deepEqual(currentZones(plain, now), plain);
 // legacy NYC saves (no world, no cities) and this world's open; another world's do not
 const world = JSON.parse(readFileSync(REG, 'utf8')).world;

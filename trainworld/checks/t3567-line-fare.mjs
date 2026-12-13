@@ -7,9 +7,10 @@
 // base fare to US$250 allows 4.00x ($1,000) and refuses higher multiples with the panel message. Shots of
 // the panel's bottom, light and dark, in artifacts/trainworld/. From the maps root (or a tree's root):
 //   node trainworld/checks/t3567-line-fare.mjs [url] [line number]   (about six minutes; default localhost:6144, line 14)
+import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, REAL_SAVE, importSave } from './lib.mjs';
+import { ARTIFACTS, REAL_SAVE, buildLine, importSave } from './lib.mjs';
 import { openGame } from './lib/play.mjs';
 
 const QUICK = process.argv.includes('--quick');
@@ -51,36 +52,86 @@ const shot = async (file) => {
 const fmt = (f) => `${Math.round(f.riders).toLocaleString('en-US')} riders, $${f.revenue.toFixed(2)}M a day, $${f.perRide.toFixed(3)} a ride`;
 try {
   if (QUICK) {
-    // Fast T-4253 check on a new NY game: build one line, test 10x save/load and the US$1,000 base fare refusal
-    const lineNum = await page.evaluate(async () => {
-      const a = window.tw.lngLatToPack(-73.99, 40.75), b = window.tw.lngLatToPack(-73.97, 40.75);
-      const r = await window.tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], tracks: 2 });
-      if (!r.ok) throw Error('route: ' + JSON.stringify(r));
-      const nodes = window.tw.world.value.save.stations;
-      const edge = window.tw.world.value.edges[0];
-      const s1 = await window.tw.client.edit({ op: 'addStation', at: { kind: 'node', node: edge.a }, platform: 160, name: 'West' });
-      const s2 = await window.tw.client.edit({ op: 'addStation', at: { kind: 'node', node: edge.b }, platform: 160, name: 'East' });
-      if (!s1.ok || !s2.ok) throw Error('stations: ' + JSON.stringify([s1, s2]));
-      await window.tw.client.edit({ op: 'constructAll' });
-      const ln = await window.tw.client.edit({ op: 'addLine', stops: [edge.a, edge.b], name: 'Fare Test', colour: '#2563eb' });
-      if (!ln.ok) throw Error('addLine: ' + JSON.stringify(ln));
-      await window.tw.client.edit({ op: 'setTrainCount', line: ln.line, trains: [4, 3, 2] });
-      return ln.line;
-    });
+    const exportGame = async () => {
+      const dl = page.waitForEvent('download', { timeout: 30000 });
+      await page.evaluate(() => window.tw.client.post({ kind: 'export' }));
+      const bytes = await readFile(await (await dl).path());
+      const fares = await page.evaluate(async (data) => {
+        const { decodeSave } = await import('/src/workers/saveFile.ts');
+        return (await decodeSave(Uint8Array.from(data))).header.fares;
+      }, Array.from(bytes));
+      return { bytes, fares };
+    };
+    const reload = async (bytes) => {
+      // Both imports report "file", so wait for a new load each time.
+      const previous = await page.evaluateHandle(() => window.tw.client.lastLoad);
+      await importSave(page, bytes);
+      await page.waitForFunction((old) => window.tw.client.lastLoad !== old && window.tw.client.lastLoad?.from === 'file', previous, { timeout: 30000 });
+      await previous.dispose();
+    };
+    const segment = (lat, name) => buildLine(page, [[-73.99, lat], [-73.97, lat]], { name });
+    const edit = async (op) => {
+      const result = await page.evaluate((op) => window.tw.client.edit(op), op);
+      assert.ok(result.ok, op.op + ' ' + JSON.stringify(result));
+      return result;
+    };
+    const gap = await segment(40.75, 'Gap');
+    assert.ok(gap.ok, JSON.stringify(gap));
+    const stops = await page.evaluate(() => window.tw.world.value.save.lines.find((l) => l.name === 'Gap').stops.map(Number));
+    const first = await edit({ op: 'addLine', stops, name: 'Fare Test', colour: '#2563eb' });
+    const second = await segment(40.77, 'Second');
+    assert.ok(second.ok, JSON.stringify(second));
+    await edit({ op: 'removeLine', line: gap.line });
+    assert.deepEqual([first.line, second.line], [1, 2]);
+
+    // Separate tracks and the panel's typed limits keep counts within caps. Over-cap loads follow T-3165.
+    const lines = [
+      { name: 'Fare Test', line: first.line, mul: 1.5, trains: [2, 2, 1] },
+      { name: 'Second', line: second.line, mul: 2, trains: [2, 1, 1] },
+    ];
+    const readLine = (name) => page.evaluate(async (name) => {
+      const { rowTrainsShown, world } = await import('/src/game/world.ts');
+      const l = world.value.save.lines.find((l) => l.name === name);
+      return { num: l.num, trains: rowTrainsShown(l.id) };
+    }, name);
+    const verifyLine = async ({ name, mul, trains }) => {
+      const shown = await readLine(name), fare = await row();
+      assert.deepEqual({ name, trains: shown.trains, fare }, { name, trains, fare: mul.toFixed(2) + 'x' });
+      console.log('PASS', name, 'id', shown.num, fare, 'within-cap counts', shown.trains);
+    };
+    await edit({ op: 'fareByCity', on: true });
+    await edit({ op: 'fareCityScale', city: 'nyc', scale: 1.25 });
+    for (const expected of lines) {
+      const { name, line, mul, trains } = expected;
+      await g.act.openLine(name);
+      assert.equal(await row(), '1.00x', name);
+      await edit({ op: 'fareLine', line, mul });
+      await g.act.setTrains(trains);
+      await verifyLine(expected);
+    }
+    const before = await exportGame();
+    assert.equal(before.fares.byCity, true);
+    assert.equal(before.fares.cityScales.nyc, 1.25);
+    assert.deepEqual(before.fares.lines, { 0: 1.5, 1: 2 });
+    await reload(before.bytes);
+    const after = await exportGame();
+    assert.deepEqual(after.fares, before.fares);
+    console.log('PASS save-load-save fares unchanged, NYC 1.25x, line ids 1 and 2 saved as 0 and 1');
+    for (const expected of lines) {
+      await g.act.openLine(expected.name);
+      await verifyLine(expected);
+    }
+    const lineNum = (await readLine('Fare Test')).num;
     await g.act.openLine('Fare Test');
-    check((await row()) === '1.00x', `line ${lineNum} starts at ${await row()}`);
 
     await g.act.type('Type fare multiple', '15', { within: '#inspector' });
     await page.waitForFunction((num) => window.tw.moneyState.value?.fares?.lines?.[String(num)] === 10, lineNum, { timeout: 10000 });
     check((await row()) === '10.00x', `typed 15: held to ${await row()}`);
 
-    const dl = page.waitForEvent('download', { timeout: 30000 });
-    await page.evaluate(() => window.tw.client.post({ kind: 'export' }));
-    const bytes = await readFile(await (await dl).path());
-    const saved = await page.evaluate(async (data) => { const s = await import('/src/workers/saveFile.ts'); return (await s.decodeSave(Uint8Array.from(data))).header.fares.lines ?? null; }, Array.from(bytes));
-    check(saved?.[lineNum] === 10, `exported save carries 10x: ${JSON.stringify(saved)}`);
-    await importSave(page, bytes);
-    await page.waitForFunction((num) => window.tw.client.lastLoad?.from === 'file' && window.tw.moneyState.value?.fares?.lines?.[String(num)] === 10, lineNum, { timeout: 30000 });
+    const saved = await exportGame();
+    check(saved.fares.lines?.[lineNum] === 10, `exported save carries 10x: ${JSON.stringify(saved.fares.lines)}`);
+    await reload(saved.bytes);
+    await page.waitForFunction((num) => window.tw.moneyState.value?.fares?.lines?.[String(num)] === 10, lineNum, { timeout: 30000 });
     await g.act.openLine('Fare Test');
     check((await row()) === '10.00x', `after save and load: the row still reads ${await row()}`);
 

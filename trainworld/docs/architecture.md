@@ -845,10 +845,12 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   legacy New York files do); the zones it names need not all exist. The header's `cities` lists
   every zone registered when it was written, so a replan that merges or re-splits zones would
   otherwise shut out every save. As it loads (`currentZones` in `workers/saveFile.ts`), each zone id
-  in `cities`, `start`, `opened`, `regions`, `stars` and the line notes' cities that the registry
-  lacks becomes its successor from `app/src/game/zone-successors.json` (`zoneNow`, followed through
-  later removals); a removed zone's ledgers add into its successor's, its star keeps the earlier
-  time, and an id with no successor is dropped (its ledgers go to "", outside every zone; a line
+  in `cities`, `start`, `opened`, `regions`, `stars`, line notes, the schematic selection and
+  `fares.cityScales` that the registry lacks becomes its successor from `app/src/game/zone-successors.json`
+  (`zoneNow`, followed through later removals). The successor keeps its own fare multiple if set,
+  otherwise it takes the lowest multiple among the zones it replaces. The schematic keeps an explicit
+  selection of no cities. A removed zone's ledgers add into its successor's and its star keeps the earlier
+  time. An id with no successor is dropped (its ledgers go to "", outside every zone; a line
   note keeps the old id, which only counts that zone's notes). Track, stations and lines are
   positions and need nothing. The table is written by `pipeline/zone_successors.py` whenever zone
   ids leave the registry: the successor is the zone whose outline holds the removed zone's old

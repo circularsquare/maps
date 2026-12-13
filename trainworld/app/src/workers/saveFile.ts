@@ -410,17 +410,27 @@ export function zoneNow(id: string, have: (id: string) => boolean = (z) => REGIS
   return id;
 }
 
-/** T-1053: the header with every zone id it keeps (the cities, start, home and opened zones, the region
- * ledgers, stars and line notes) as the registry has it now: a removed zone's ledgers add into its
- * successor's (or "", outside every zone, where it has none), its star keeps the earlier time, and
- * an id with no successor is dropped. Track, stations and lines are positions and need nothing. */
+/** Zone ids in cities, start, home, opened zones, demand, the schematic, city fares, region ledgers,
+ * stars, goals and line notes must match the registry before load-time validation drops old ids.
+ * Track, stations and lines are positions and need nothing. */
 export function currentZones(h: SaveHeader, now: (id: string) => string | null = (z) => zoneNow(z)): SaveHeader {
-  const list = (ids: string[]) => [...new Set(ids.map(now).filter((z): z is string => z !== null))];
+  const list = (ids: string[], resolve = now) => [...new Set(ids.map(resolve).filter((z): z is string => z !== null))];
   const out: SaveHeader = { ...h };
   if (h.cities) out.cities = list(h.cities);
   if (h.opened) out.opened = list(h.opened);
   if (h.demandFine) out.demandFine = list(h.demandFine);
-  if (h.demandBuilt) out.demandBuilt = h.demandBuilt.map(list).filter((b) => b.length);
+  if (h.demandBuilt) out.demandBuilt = h.demandBuilt.map((ids) => list(ids)).filter((b) => b.length);
+  if (Array.isArray(h.schematic)) out.schematic = list(h.schematic, (id) => id === NO_CITIES ? id : now(id));
+  if (h.fares?.cityScales) {
+    const { cityScales, ...rest } = h.fares;
+    const mapped: Record<string, number> = {};
+    for (const [id, scale] of Object.entries(cityScales)) {
+      const to = now(id);
+      // Respect an explicit choice on the successor. Otherwise a merger should never raise the fare.
+      if (to !== null) mapped[to] = cityScales[to] ?? Math.min(mapped[to] ?? Infinity, scale);
+    }
+    out.fares = Object.keys(mapped).length ? { ...rest, cityScales: mapped } : rest;
+  }
   if (h.demandCosts) {
     const costs: Record<string, number[]> = {};
     for (const [k, v] of Object.entries(h.demandCosts)) {
