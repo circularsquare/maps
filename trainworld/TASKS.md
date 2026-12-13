@@ -700,8 +700,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6283 [P1] {L:track-rework} A normal line puts its stops in the quickest order (taking, 2026-12-13, agent t6283b)
-  - Context: L2 (drag and Sort stops removed on normal lines) and L3 (every stop edit re-orders into the quickest order), notes/T-6283-plan3.md
+- T-6283 [P1] {L:track-rework} A normal line puts its stops in the quickest order (taking, 2026-12-13, agent t6283c)
+  - Context: L3: every stop edit on a normal line re-orders into the quickest order found (notes/T-6283-plan3.md L3; publish with L2).
   - Goal: Outside exact mode click order doesn't matter: each stop edit re-orders the line into the quickest order found, and a loop runs once (her 12-12; notes/T-6283-plan3.md)
   - Other: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md
 - T-6285 [P2] {L:track-rework} Old saves' lines turn back at the last built track
@@ -716,7 +716,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room (taking, 2026-12-13, agent t6313)
   - Context: Her 12-12: 'i dont really want to allow newly introducing cases that have legacy fake crossovers ... looked into what cases actually could cause there to be no room ... try sharper turns / shorter crossovers.' Stop edits keep refusing. Survey running (notes/T-6313-survey.md). Includes Korea lines 66 and 129, still no room after T-6276 (r-fc572a91).
   - Goal: A turnback finds room past a junction or where the track count grows, on the line's own leg (plan L1, notes/T-6313-plan.md; L2 is T-6390, L3 is T-6391)
-- T-6314 [P2] {L:track-rework} Tracks hidden at stations with many parallel tracks
+- T-6314 [P2] {L:track-rework} Tracks hidden at stations with many parallel tracks (taking, 2026-12-13, agent t6314)
   - Context: Discord, 12-12, station Palmeiras-Barra Funda (about 10 parallel tracks): 'There's also a visual glitch here where after a certain point tracks won't be moved out for station platforms, they are there but they don't show up on the map itself.' Beta. Screenshot in Discord. Diagnosis first.
   - Goal: Every track of a wide station moves out for its platforms and is drawn
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
@@ -738,7 +738,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
   - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
   - Goal: Every track rule reads plainly, once, and still matches the code and its check
-- T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs
+- T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs (taking, 2026-12-13, agent t6336b)
   - Context: Reverted 12-12 for 0.5.0.1 (3c153c41c): its partway mend stalled a fresh Osaka real network start at 160/171 lines in the browser, though native loads take 28 s (notes/T-6336-osaka-stall.md). Re-land with a browser load of every pack it mends; Chengdu 14 and Fukuoka 6 were still failing (notes/T-6336.md)
   - Goal: Those 25 lines run on their original stops without stopping another line
 - T-6338 [P3] {L:track-rework} {after:T-6336} Ship real network starts already repaired
@@ -761,11 +761,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6390 [P2] {L:track-rework} {after:T-6313} Trains turn back past the platform on through track
+- T-6390 [P3] {L:track-rework} {after:T-6333} Trains turn back past the platform on through track
   - Context: T-6313 plan L2 (notes/T-6313-plan.md, survey causes 3 and 4): where no crossover fits before the station, the train runs past the platform and reverses beyond a crossover, as R27 allows. Plan first: one-way double track, and whether the reversing train holds the running line. About 120 min. P1 if T-6313's Korea load finds over one such station.
   - Goal: A line whose station has no room before it turns back beyond the platform on a real crossover
-- T-6391 [P2] {L:track-rework} {after:T-6313} A ramp beside a station leaves turnback room
+- T-6391 [P2] {L:track-rework} A ramp beside a station leaves turnback room (taking, 2026-12-13, agent t6391)
   - Context: T-6313 plan L3 (notes/T-6313-plan.md, survey cause 5): a ramp cut beside a station with 2+ tracks reads turn_run_out instead of the fixed 2 m PAST_PLATFORM gap (rebuild.rs:52), so a turnback crossover still fits. New edits only. Adds 'or a ramp' to R74, standard practice. About 40 min.
+- T-6392 [P2] {L:track-rework} The line check refuses a stop neither run serves
+  - Context: T-6361's second diagnosis (notes/T-6361-diag2.md): validate.rs:400 fills a stop missing from a run with the stop itself and ones_of (runs.rs:765) lists only stops in exactly one run, so a line with a stop in neither run passes check_line (Korea 23's 4418). First count how many lines on the held saves it would stop.
+  - Goal: A line with a stop that neither direction serves is caught by the line check, never shown as running
   - Goal: A station next to a level change still fits a real turnback crossover on new edits
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.

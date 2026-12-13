@@ -1,29 +1,30 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 6ecd50c1-b60c-43d8-b60a-14518f8cf132, name trainworld orchestrator 0, account 1, since 2026-12-13 00:39
-Updated: 2026-12-13 02:28
+Updated: 2026-12-13 04:14
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
 **Core cap 14.** She went to bed ~01:00 12-13: overnight, no publish or server deploy. **Owed to her in the morning (her ask):** the lost-saves result. Done 01:00: aqsed3 (live 0.4.7.4, Android) had its day-106 game and its day-94 version deleted 12-12 10:11 UTC, probably by the player; restorable as a new card until 12-19 10:11 UTC (ask a-2026-12-13-3; `restore_game.py undelete ubedbcf6cc257fe91 6xuifnhgtbmj`, dry run first). shion0605 (live, Chrome) reported while signed out, signed in after; no deleted games on the server; likely fine once signed in; reply is hers (ask a-2026-12-13-4). Not one bug: one other loss report in 140 threads over 7 days (12-07, no account). Tell her both asks in the morning. File (after the tooling freeze 12-14): `restore_game.py list <account>`, a read-only admin GET listing an account's live games (ids, revs, day, counts). Her words this session: artifacts/trainworld/scratch/orchestrator/her-words-orch19-for-orch0.md (pass on at handover with the two files it names).
 
 **0.5.0.1 PUBLISHED to the beta channel 12-13 ~00:38.** Build 11098d8e5 on freeze 20261212-230124 (kept for world data's T-6385; world data clears it), R2 prefix 2026-12-13, website 4ad1627; `--verify --page` all pass except "entry script" (a check fault, same on the first beta; the page's ./assets/index-D7gUSvD7.js loads as JavaScript). perf_bench v0.5.0.1 marked published. T-6336 shipped reverted. Publish timings: notes/release-timings.md (her 12-13: estimates ran short). Releases from now: short-lived release branch in its own worktree (her 12-13, DECISIONS Tooling and process, orchestrator-ref release prep); the publish skill still needs that step and the timings pointer (skill edits go through the settings changer).
 
-Landed 12-13: T-6272 (left open: an Astra worker's own Korea load with --save --secs), T-6388, T-6367, T-6345 (left open: browser benches), T-6323, T-6389 (changelog c592 added by hand), T-6284, T-6351. Not landed by players yet: nothing published since 0.5.0.1.
-**Order (her 12-13: line routing first, several tasks at once):** T-6283 L2 (running) -> L3 (publish together; plan3) -> T-6336 plan 2 (check2 passes; Step 0 reproduces natively first; overlaps t6313's turns.rs functions? check --files) -> T-6348 L1 -> T-6333. Structural with localized allowed when no shared production files, at most two moving routes (her 12-07, 12-12).
+Landed 12-13 (orch 0): T-6272 (left: Astra's own Korea --save load), T-6388, T-6367, T-6345 (left: browser benches), T-6323, T-6389 (c592), T-6284, T-6351, T-6361, T-6313 L1 (left: R80 wording, ask a-2026-12-13-15; c594), T-6283 L2 (ff5c5ffdc, left: L3). Pushed 03:44.
+**Order (her 12-13: line routing first, several at once; at most two route-moving tasks):** T-6283 L3 (in review) -> T-6348 L1 (waits on L3; plan + check committed; then T-6393) -> T-6333 (re-planning) -> T-6392 (Up next; plan + check committed) -> T-6390 (P3, after T-6333; plan ready, likely 0 stations need it).
 
-**Running:**
-- t6283b T-6283 L2 (Astra, 02:27): drag and Sort stops removed on normal lines (brief scratch/orchestrator/brief-t6283b.md). Sim: Opus review at Code written.
-- t6313 T-6313 L1 (Astra, resumed 02:20): turnbacks past junctions onto the line's own leg. Master's fixture turns via a crossover 2.2 km away (the bug); building. Declared without mend_tests.rs (t6361 holds it; different test fns). Opus review at Code written. Ack a-2026-12-13-6; L2/L3 are T-6390, T-6391.
-- t6361 T-6361 (Astra, resumed 02:15): fast test dropped after 2 fixture tries (diag notes/T-6361-diag.md: fixture shape, not the fix); Korea test only. Opus review PASS (claude-reviews/t6361-review.md). Land with --task once its report says done.
-- t6326 (world data's; it lands it).
-- Owed: T-6345 browser benches (Belgrade/NYC/Tokyo edit_bench, a Sonnet builder with bench_hold; task left open). T-6305 waits on her (ack a-2026-12-13-7; its check's three gaps go to a planner before building). T-6321 was closed 12-12; ignore its 12-13 plan revision.
-- Tell her in the morning: T-6351's design (a long blueprint's cost shows at once as "~$1.24B", exact once roads and terrain load; strings quote.estimate "~{money}", quote.estimateTip "Estimate until roads and terrain finish loading"); T-6389 R82 + D5 rule wording waits on her (a-2026-12-13-2).
-
+**Running (04:20):**
+- t6283c T-6283 L3 (Astra): Code written; 8 Rust failures (waypoint vias_tests:47, one-way T-3565 x2, T-3672, T-3711, more in .tw-trees/t6283c/trainworld/sim/target/agent-test.log). Opus review + per-test verdict running -> artifacts/trainworld/claude-reviews/t6283c-review.md; resume the worker with it. Launched past the retry limit (runs 1-2 were L1, L2, landed): tell her (RECONSIDER WORKFLOW). Changelog item added by the worker. Edit_bench NYC by a builder at landing; publish L2+L3 together.
+- t6314 T-6314 (Astra): production code PASSED review; its test now refuses the second island (NoRoomToSpread node 2). Opus diagnosis d6314 -> notes/T-6314-diag.md; then resume. Visible change: Opus visual review at landing.
+- t6391 T-6391 (Astra, 04:08): ramp room (plan + check committed). R74 wording waits on her (a-2026-12-13-16); worker leaves track-rules untouched.
+- t6336b T-6336 (Astra): code done but HELD: Osaka first load 455 s vs master 136 s, 84% in lowerOverCap (one full edit per over-cap line, master's code; notes/T-6336-diag3.md). Measuring master's lowering and one native count edit on line 30. Lands only after her answer a-2026-12-13-17 (batch the lowering?). D6 wording in notes/T-6336.md, file its ask at the worker's report.
+- Planner a81ab11 (Opus helper, this session's): T-6333 plan fixes after Neon's check (edit-time risk, admissibility). It reports to orchestrator 0; ask me to forward, or re-plan from notes/T-6333-check.md.
+- t6326 (world data's).
+- Owed: T-6345 browser benches (Sonnet builder, bench_hold). T-6305 waits on her (ack a-2026-12-13-7). R80 wording (T-6313 left open) a-2026-12-13-15; R21 a-2026-12-13-12; R82/D5 a-2026-12-13-2.
+- Tell her in the morning: lost-saves result (asks a-2026-12-13-3, -4); T-6351 shipped to master ("~.24B" until ground loads); Osaka lowering ask; my slips: a conflict resolution dropped one DECISIONS line (restored before landing), commits during two landings, settled calls not written into plans until the close check refused.
 **File (owed):** saves review leftovers (artifacts/trainworld/gemini/b0501-saves-review.md: a beta loop that can stop when no crossover fits; retryLegacy marks the game edited from 0.5.0.2 on); after the tooling freeze (12-14): smoke.mjs:143 start-menu check counts T-4725's intended prefetch; deploy.py --verify's entry-script parse fails on the beta page.
 **Owed:** NYC figure diff for T-6276, T-6278, T-6267, T-6266 (scratch/fdtrack/run5.sh).
 **After the tooling freeze (12-14):** T-6302, T-6303, T-6312, T-6297, T-6259; agent_cargo's rerun-note check.
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900).
-**Standbys:** B local_6030e730 and a new one local_de627924 (started 00:45).
+**Standbys:** A local_de627924 taken by the successor at 04:25; B local_6030e730 left: start a replacement on the first turn she begins.
 
 
 ## From the questions tab
