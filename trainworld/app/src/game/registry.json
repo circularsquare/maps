@@ -40930,6 +40930,70 @@
       {
         "name": "Guayaquil",
         "regionName": "Guayaquil region"
+      },
+      {
+        "name": "Tunis",
+        "regionName": "Tunis region"
+      },
+      {
+        "name": "El Hencha",
+        "regionName": "El Hencha region"
+      },
+      {
+        "name": "الحمامات",
+        "regionName": "الحمامات region"
+      },
+      {
+        "name": "سوسة جوهرة",
+        "regionName": "سوسة جوهرة region"
+      },
+      {
+        "name": "بنزرت الشمالية",
+        "regionName": "بنزرت الشمالية region"
+      },
+      {
+        "name": "Jendouba Sud",
+        "regionName": "Jendouba Sud region"
+      },
+      {
+        "name": "المنستير",
+        "regionName": "المنستير region"
+      },
+      {
+        "name": "قفصة الجنوبية",
+        "regionName": "قفصة الجنوبية region"
+      },
+      {
+        "name": "القيروان الشمالية",
+        "regionName": "القيروان الشمالية region"
+      },
+      {
+        "name": "سيدي بوزيد الغربية",
+        "regionName": "سيدي بوزيد الغربية region"
+      },
+      {
+        "name": "بن قردان",
+        "regionName": "بن قردان region"
+      },
+      {
+        "name": "سبيطلة",
+        "regionName": "سبيطلة region"
+      },
+      {
+        "name": "الكاف الشرقية",
+        "regionName": "الكاف الشرقية region"
+      },
+      {
+        "name": "المهدية",
+        "regionName": "المهدية region"
+      },
+      {
+        "name": "قابس الجنوبية",
+        "regionName": "قابس الجنوبية region"
+      },
+      {
+        "name": "Kerkennah",
+        "regionName": "Kerkennah region"
       }
     ],
     "rule": {
@@ -122443,265 +122507,6 @@
       "realm": "algeria-tunisia"
     },
     {
-      "id": "tun",
-      "name": "Tunis",
-      "origin": {
-        "lon": 10.0989,
-        "lat": 36.8337
-      },
-      "center": [
-        10.0989,
-        36.8337
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        9.71,
-        36.375,
-        10.637,
-        37.134
-      ],
-      "place": 7119,
-      "country": "TN",
-      "localTrips": 7441179.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "elh",
-      "name": "El Hencha",
-      "kind": "zone",
-      "origin": {
-        "lon": 10.76,
-        "lat": 34.7398
-      },
-      "center": [
-        10.76,
-        34.7398
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        9.689,
-        34.149,
-        11.05,
-        35.297
-      ],
-      "place": 7120,
-      "country": "TN",
-      "localTrips": 2470858.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xaj",
-      "name": "الحمامات",
-      "kind": "zone",
-      "origin": {
-        "lon": 10.6231,
-        "lat": 36.4029
-      },
-      "center": [
-        10.6231,
-        36.4029
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        9.571,
-        35.982,
-        11.16,
-        37.108
-      ],
-      "place": 7121,
-      "country": "TN",
-      "localTrips": 2174015.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xak",
-      "name": "سوسة جوهرة",
-      "kind": "zone",
-      "origin": {
-        "lon": 10.6184,
-        "lat": 35.8066
-      },
-      "center": [
-        10.6184,
-        35.8066
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        10.135,
-        35.538,
-        10.71,
-        36.41
-      ],
-      "place": 7122,
-      "country": "TN",
-      "localTrips": 1792233.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xam",
-      "name": "بنزرت الشمالية",
-      "kind": "zone",
-      "origin": {
-        "lon": 9.8711,
-        "lat": 37.2742
-      },
-      "center": [
-        9.8711,
-        37.2742
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        8.875,
-        36.693,
-        10.304,
-        37.561
-      ],
-      "place": 7123,
-      "country": "TN",
-      "localTrips": 1508877.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "jeb",
-      "name": "Jendouba Sud",
-      "kind": "zone",
-      "origin": {
-        "lon": 9.1744,
-        "lat": 36.7281
-      },
-      "center": [
-        9.1744,
-        36.7281
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        8.131,
-        36.317,
-        9.887,
-        37.176
-      ],
-      "place": 7124,
-      "country": "TN",
-      "localTrips": 1584769.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xan",
-      "name": "بن قردان",
-      "kind": "zone",
-      "origin": {
-        "lon": 11.2216,
-        "lat": 33.1346
-      },
-      "center": [
-        11.2216,
-        33.1346
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        8.335,
-        30.21,
-        11.622,
-        33.935
-      ],
-      "place": 7125,
-      "country": "TN",
-      "localTrips": 1591317.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xao",
-      "name": "المنستير",
-      "kind": "zone",
-      "origin": {
-        "lon": 10.8199,
-        "lat": 35.7715
-      },
-      "center": [
-        10.8199,
-        35.7715
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        10.47,
-        35.404,
-        11.073,
-        35.807
-      ],
-      "place": 7126,
-      "country": "TN",
-      "localTrips": 1389965.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xap",
-      "name": "قفصة الجنوبية",
-      "kind": "zone",
-      "origin": {
-        "lon": 8.7866,
-        "lat": 34.4274
-      },
-      "center": [
-        8.7866,
-        34.4274
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        7.5,
-        32.484,
-        10.034,
-        34.829
-      ],
-      "place": 7127,
-      "country": "TN",
-      "localTrips": 1380362.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xaq",
-      "name": "القيروان الشمالية",
-      "kind": "zone",
-      "origin": {
-        "lon": 10.1518,
-        "lat": 35.7978
-      },
-      "center": [
-        10.1518,
-        35.7978
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        9.247,
-        35.002,
-        10.33,
-        36.157
-      ],
-      "place": 7128,
-      "country": "TN",
-      "localTrips": 1293462.0,
-      "realm": "algeria-tunisia"
-    },
-    {
       "id": "tlm",
       "name": "Tlemcen",
       "kind": "zone",
@@ -122985,58 +122790,6 @@
       "place": 7168,
       "country": "DZ",
       "localTrips": 1734022.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xav",
-      "name": "الكاف الشرقية",
-      "kind": "zone",
-      "origin": {
-        "lon": 8.7006,
-        "lat": 36.1747
-      },
-      "center": [
-        8.7006,
-        36.1747
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        8.231,
-        35.459,
-        9.793,
-        36.484
-      ],
-      "place": 7172,
-      "country": "TN",
-      "localTrips": 927939.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xaw",
-      "name": "المهدية",
-      "kind": "zone",
-      "origin": {
-        "lon": 11.0358,
-        "lat": 35.509
-      },
-      "center": [
-        11.0358,
-        35.509
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        10.138,
-        35.068,
-        11.189,
-        35.614
-      ],
-      "place": 7173,
-      "country": "TN",
-      "localTrips": 930083.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -123950,84 +123703,6 @@
       "realm": "algeria-tunisia"
     },
     {
-      "id": "xar",
-      "name": "سيدي بوزيد الغربية",
-      "kind": "zone",
-      "origin": {
-        "lon": 9.4936,
-        "lat": 35.0373
-      },
-      "center": [
-        9.4936,
-        35.0373
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        8.898,
-        34.246,
-        10.086,
-        35.514
-      ],
-      "place": 7313,
-      "country": "TN",
-      "localTrips": 1009392.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xas",
-      "name": "سبيطلة",
-      "kind": "zone",
-      "origin": {
-        "lon": 9.1229,
-        "lat": 35.2294
-      },
-      "center": [
-        9.1229,
-        35.2294
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        8.223,
-        34.609,
-        9.362,
-        35.81
-      ],
-      "place": 7314,
-      "country": "TN",
-      "localTrips": 997211.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "xax",
-      "name": "قابس الجنوبية",
-      "kind": "zone",
-      "origin": {
-        "lon": 10.1161,
-        "lat": 33.8625
-      },
-      "center": [
-        10.1161,
-        33.8625
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        9.225,
-        33.251,
-        10.502,
-        34.301
-      ],
-      "place": 7315,
-      "country": "TN",
-      "localTrips": 928478.0,
-      "realm": "algeria-tunisia"
-    },
-    {
       "id": "tmn",
       "name": "Tamanghasset",
       "kind": "zone",
@@ -124051,32 +123726,6 @@
       "place": 7317,
       "country": "DZ",
       "localTrips": 486943.0,
-      "realm": "algeria-tunisia"
-    },
-    {
-      "id": "kke",
-      "name": "Kerkennah",
-      "kind": "zone",
-      "origin": {
-        "lon": 11.0315,
-        "lat": 34.6537
-      },
-      "center": [
-        11.0315,
-        34.6537
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        10.944,
-        34.595,
-        11.341,
-        34.85
-      ],
-      "place": 7318,
-      "country": "TN",
-      "localTrips": 28040.0,
       "realm": "algeria-tunisia"
     },
     {
@@ -168100,6 +167749,395 @@
       "country": "EC",
       "localTrips": 9645950.0,
       "realm": "ecuador"
+    },
+    {
+      "id": "tun",
+      "name": "Tunis",
+      "origin": {
+        "lon": 10.0989,
+        "lat": 36.8337
+      },
+      "center": [
+        10.0989,
+        36.8337
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        9.71,
+        36.375,
+        10.637,
+        37.134
+      ],
+      "place": 10228,
+      "country": "TN",
+      "localTrips": 7460042.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "elh",
+      "name": "El Hencha",
+      "kind": "zone",
+      "origin": {
+        "lon": 10.76,
+        "lat": 34.7398
+      },
+      "center": [
+        10.76,
+        34.7398
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        9.689,
+        34.149,
+        11.05,
+        35.297
+      ],
+      "place": 10229,
+      "country": "TN",
+      "localTrips": 2475903.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xaj",
+      "name": "الحمامات",
+      "kind": "zone",
+      "origin": {
+        "lon": 10.6231,
+        "lat": 36.4029
+      },
+      "center": [
+        10.6231,
+        36.4029
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        9.571,
+        35.982,
+        11.16,
+        37.108
+      ],
+      "place": 10230,
+      "country": "TN",
+      "localTrips": 2185642.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xak",
+      "name": "سوسة جوهرة",
+      "kind": "zone",
+      "origin": {
+        "lon": 10.6184,
+        "lat": 35.8066
+      },
+      "center": [
+        10.6184,
+        35.8066
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        10.135,
+        35.538,
+        10.71,
+        36.41
+      ],
+      "place": 10231,
+      "country": "TN",
+      "localTrips": 1799001.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xam",
+      "name": "بنزرت الشمالية",
+      "kind": "zone",
+      "origin": {
+        "lon": 9.8711,
+        "lat": 37.2742
+      },
+      "center": [
+        9.8711,
+        37.2742
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        8.875,
+        36.693,
+        10.304,
+        37.561
+      ],
+      "place": 10232,
+      "country": "TN",
+      "localTrips": 1523626.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "jeb",
+      "name": "Jendouba Sud",
+      "kind": "zone",
+      "origin": {
+        "lon": 9.1744,
+        "lat": 36.7281
+      },
+      "center": [
+        9.1744,
+        36.7281
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        8.131,
+        36.317,
+        9.887,
+        37.176
+      ],
+      "place": 10233,
+      "country": "TN",
+      "localTrips": 1592435.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xao",
+      "name": "المنستير",
+      "kind": "zone",
+      "origin": {
+        "lon": 10.8199,
+        "lat": 35.7715
+      },
+      "center": [
+        10.8199,
+        35.7715
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        10.47,
+        35.404,
+        11.073,
+        35.807
+      ],
+      "place": 10234,
+      "country": "TN",
+      "localTrips": 1390546.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xap",
+      "name": "قفصة الجنوبية",
+      "kind": "zone",
+      "origin": {
+        "lon": 8.7866,
+        "lat": 34.4274
+      },
+      "center": [
+        8.7866,
+        34.4274
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        7.5,
+        32.484,
+        10.034,
+        34.829
+      ],
+      "place": 10235,
+      "country": "TN",
+      "localTrips": 1385862.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xaq",
+      "name": "القيروان الشمالية",
+      "kind": "zone",
+      "origin": {
+        "lon": 10.1518,
+        "lat": 35.7978
+      },
+      "center": [
+        10.1518,
+        35.7978
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        9.247,
+        35.002,
+        10.33,
+        36.157
+      ],
+      "place": 10236,
+      "country": "TN",
+      "localTrips": 1301614.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xar",
+      "name": "سيدي بوزيد الغربية",
+      "kind": "zone",
+      "origin": {
+        "lon": 9.4936,
+        "lat": 35.0373
+      },
+      "center": [
+        9.4936,
+        35.0373
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        8.898,
+        34.246,
+        10.086,
+        35.514
+      ],
+      "place": 10237,
+      "country": "TN",
+      "localTrips": 1011344.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xas",
+      "name": "سبيطلة",
+      "kind": "zone",
+      "origin": {
+        "lon": 9.1229,
+        "lat": 35.2294
+      },
+      "center": [
+        9.1229,
+        35.2294
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        8.223,
+        34.609,
+        9.362,
+        35.81
+      ],
+      "place": 10239,
+      "country": "TN",
+      "localTrips": 997140.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xav",
+      "name": "الكاف الشرقية",
+      "kind": "zone",
+      "origin": {
+        "lon": 8.7006,
+        "lat": 36.1747
+      },
+      "center": [
+        8.7006,
+        36.1747
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        8.231,
+        35.459,
+        9.793,
+        36.484
+      ],
+      "place": 10240,
+      "country": "TN",
+      "localTrips": 931106.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xaw",
+      "name": "المهدية",
+      "kind": "zone",
+      "origin": {
+        "lon": 11.0358,
+        "lat": 35.509
+      },
+      "center": [
+        11.0358,
+        35.509
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        10.138,
+        35.068,
+        11.189,
+        35.658
+      ],
+      "place": 10241,
+      "country": "TN",
+      "localTrips": 936096.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "xax",
+      "name": "قابس الجنوبية",
+      "kind": "zone",
+      "origin": {
+        "lon": 10.1161,
+        "lat": 33.8625
+      },
+      "center": [
+        10.1161,
+        33.8625
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        9.225,
+        33.251,
+        10.502,
+        34.301
+      ],
+      "place": 10242,
+      "country": "TN",
+      "localTrips": 936691.0,
+      "realm": "algeria-tunisia"
+    },
+    {
+      "id": "kke",
+      "name": "Kerkennah",
+      "kind": "zone",
+      "origin": {
+        "lon": 11.0315,
+        "lat": 34.6537
+      },
+      "center": [
+        11.0315,
+        34.6537
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        10.944,
+        34.595,
+        11.341,
+        34.85
+      ],
+      "place": 10243,
+      "country": "TN",
+      "localTrips": 29178.0,
+      "realm": "algeria-tunisia"
     }
   ]
 }
