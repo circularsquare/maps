@@ -274209,7 +274209,7 @@
    "id": "klm",
    "name": "Kalymnos, Karpathos, Kasos, Kos, Rodos",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "GRC"
@@ -274265,17 +274265,18 @@
      "bin_sha256": "76ba6fa8afd4084db44651cef6b757a9eb4182c37ac31c3ec9f72dcdeb3b9af8"
     },
     "built_on": "24b24043e56a6024",
-    "reason": "gate: water_points_in_water 0.875 24 points; dry: [[27.21016, 35.81902, 48], [25.34981, 37.07629, 45], [24.53088, 36.72215, 40]]",
     "gate": {
-     "fail": [
-      "water_points_in_water 0.875 24 points; dry: [[27.21016, 35.81902, 48], [25.34981, 37.07629, 45], [24.53088, 36.72215, 40]]"
-     ],
      "warn": [
+      "water_points_in_water 0.875",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-13T15:24:49",
-    "ran_on": "3948ad8eed162dc4"
+    "claim": "20261213-153759",
+    "gated": "2026-12-13T16:01:43",
+    "gate_sha": {
+     "json_sha256": "302139df13aa3c5bc2de8f64600a46db29c5d59421be14467f2495b9b15cb9c6",
+     "bin_sha256": "76ba6fa8afd4084db44651cef6b757a9eb4182c37ac31c3ec9f72dcdeb3b9af8"
+    }
    },
    "gate_relax": {
     "water_points_in_water": "T-4876: 21 of 24 water points in water (0.875); the three dry ones are untagged 1-2 ha ponds on Karpathos (27.210, 35.819), Naxos (25.350, 37.076) and Milos (24.531, 36.722), smaller than the pack's water cells"
