@@ -1,5 +1,7 @@
 # T-6422 plan: a double drawn off a bundle kinks near its far end
 
+**Mid-build call (orchestrator 13, 12-13 14:05, PLAN CHANGE from artifacts/trainworld/claude-reviews/t6422-failures.md):** blending a whole piece when both its ends are off collapses every passing loop and every double between two singles onto one line (T-6364; equal offsets blend to a constant). Rule: the whole-piece blend stays the single's (one track). On 2+ tracks with both ends off, each end gets its own stretched ramp, both shrunk by len/(la+lb) when they overlap; a whole-piece blend on 2+ tracks only when the piece's own spacing is narrower than both ends (the hourglass case T-5399 case 2 guards; the worker's rewrite of that case to the mean width stays). T-5401 and T-5399 case 1: post-edit checks use `assert_rails_kept` (T-5418b's helper for sampling bow), the 1 mm limit kept. T-6364's expectation stays as it is.
+
 Read-only plan, written 12-13 against master 72ad2a515. Nothing was run. Paths are under `trainworld/sim/src/track/`
 unless they start with `app/` or `docs/`. Cause: notes/kink-2026-12-13.md. Her 12-13 (relayed): "the single track off
 a quad connecting to something else looks fine. double track looks different and kinks for some reaosn. single has no
