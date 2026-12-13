@@ -181,7 +181,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
 - T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes
   - Context: T-6283 L3's NYC edit_bench (12-13, one sample, busy cores): first visible change after a stop click 290 ms vs 71 on master for a removal, 177 vs 44 for an add; whole wait +40% and +4%. The re-order runs before anything shows. Diagnosis first: where the time goes, and whether the click can show first. About 60 min.
-  - Goal: A stop click's first visible change is within 20% of master before T-6283 L3, on NYC
+  - Goal: A stop click's first visible change is within 20% of master just before T-6283 L3 (b922922ef), on NYC (diag: notes/T-6399-diag.md; the 71/44 ms figures predate T-6075's 12-10 change)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
