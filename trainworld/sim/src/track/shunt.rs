@@ -3,8 +3,21 @@
 //! and on through X onto `b`. The train reverses `shunt_m` in from X, so `h` and its way back each run that far, not
 //! their whole part: the router, the line check, timing, capacity and every reader of a run's windows take it from here.
 
-use super::net::{entry, path_dir, path_edge, path_key, path_part, with_part, Network, PathEntry};
+use super::net::{entry, path_dir, path_edge, path_key, path_part, with_part, Network, PathEntry, Through};
 use super::params::{BARE_END_CLEAR_M, CAR_LEN};
+
+#[derive(Clone, Copy)]
+pub(super) struct FarTurn<'a> {
+    pub shunt_m: f64,
+    pub tram: bool,
+    pub mirror: &'a [(u32, u32)],
+}
+
+impl FarTurn<'_> {
+    pub fn barred(self, net: &Network, p: PathEntry) -> bool {
+        net.edge_barred(path_edge(p), self.tram) || self.mirror.contains(&net.path_nodes(p))
+    }
+}
 
 impl Network {
     /// How many cars the shortest platform of stations `plats` holds, at least one: a line's longest train.
@@ -18,6 +31,58 @@ impl Network {
     /// stops alone, so the router, the check and timing agree whatever cars it runs, and no edit reads other lines.
     pub fn shunt_m(&self, stops: &[u32]) -> f64 {
         self.cars_fit(stops.iter().copied()) as f64 * CAR_LEN + 2.0 * BARE_END_CLEAR_M
+    }
+
+    pub(super) fn shunt_track(&self, from: u32, e: u32) -> bool {
+        self.edge_built[e as usize] && !self.edge_busway(e) && (!self.edge_tram(e) || self.edge_tram(from))
+    }
+
+    /// Before the crossover splits the piece there is no shunt entry to walk.
+    /// A leg ending at a bare end cannot shunt back partway, even on built track.
+    pub(super) fn far_turn_run(
+        &self, mut e: u32, mut s: f64, mut toward: usize, mut slots: [usize; 2], turn: FarTurn<'_>,
+    ) -> Option<f64> {
+        let mut distance = 0.0;
+        let mut can_shunt = true;
+        let mut facing_stub = true;
+        let mut from = e;
+        let mut seen = vec![];
+        loop {
+            if self.edge_tracks[e as usize] < 2 || seen.contains(&e) {
+                return None;
+            }
+            seen.push(e);
+            let cuts = self.cuts_of(e);
+            let part = cuts.partition_point(|c| c.1 < s || (toward == 1 && c.1 == s));
+            let cut = if toward == 1 { cuts.get(part) } else { cuts[..part].last() };
+            let key = self.edge_recs[e as usize].recs()[slots[1]].key;
+            let away = with_part(entry(e, key, 1 - toward as u32), part as u32);
+            let back = with_part(entry(e, key, toward as u32), part as u32);
+            if turn.barred(self, away) || turn.barred(self, back) {
+                return None;
+            }
+            // The future facing switch supplies the missing outward leg on one-way
+            // track, through consecutive wrong-way pieces only (stub_at).
+            facing_stub &= self.track_of(away).is_none();
+            self.track_of(back)?;
+            let end = self.end_node(e, toward as u32);
+            let limit = cut.map_or(if toward == 1 { self.edge_len[e as usize] } else { 0.0 }, |c| c.1);
+            distance += (limit - s).abs();
+            if cut.is_none() && self.bare_end(end) {
+                return Some(distance);
+            }
+            can_shunt &= self.shunt_track(from, e) && (facing_stub || self.shunt_back(away) == Some(back));
+            if can_shunt && distance >= turn.shunt_m {
+                return Some(turn.shunt_m);
+            }
+            if cut.is_some() {
+                return None;
+            }
+            let (o, which, a) = self.track_step(e, toward, slots[0], Through::Plain)?;
+            let (_, _, b) = self.track_step(e, toward, slots[1], Through::Plain)?;
+            (from, e, toward, slots) = (e, o, 1 - which, [a, b]);
+            s = if which == 0 { 0.0 } else { self.edge_len[o as usize] };
+        }
     }
 
     /// The way back of a shunt run in on entry `h` (from `shunts_from`): `h` run the other way on its own track and
@@ -41,7 +106,7 @@ impl Network {
         let e = path_edge(h);
         let n = self.path_nodes(h).1;
         let (o, which) = self.plain_joint_other(n, e)?;
-        if !self.edge_ok(o) || !self.edge_built[o as usize] || self.edge_busway(o) || (self.edge_tram(o) && !self.edge_tram(e)) {
+        if !self.edge_ok(o) || !self.shunt_track(e, o) {
             return None;
         }
         let slot = self.edge_recs[e as usize].slot_of(path_key(h))? as usize;

@@ -1072,7 +1072,7 @@ impl Network {
     /// in on `h`: built non-busway track open to `p`'s mode, reversible (`shunt_back`), with a way out other than `p`.
     fn shunt_ok(&self, p: PathEntry, h: PathEntry) -> bool {
         let eh = path_edge(h);
-        if !self.edge_built[eh as usize] || self.edge_busway(eh) || (self.edge_tram(eh) && !self.edge_tram(path_edge(p))) {
+        if !self.shunt_track(path_edge(p), eh) {
             return false;
         }
         let Some(back) = self.shunt_back(h) else { return false };

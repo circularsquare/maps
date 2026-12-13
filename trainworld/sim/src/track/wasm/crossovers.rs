@@ -9,6 +9,7 @@ use super::*;
 use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
 use crate::track::pair_walk::placement::{pair_on, Walk};
+use crate::track::shunt::FarTurn;
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use turns::CycleInput;
 pub(super) use turns::{propose_cands, CrossoverUsers, Laid, MidRun};
@@ -1233,7 +1234,7 @@ impl TrackApi {
         near_limit: Option<f64>,
         want_cap: Option<f64>,
     ) -> Option<[f64; 2]> {
-        self.spot_on_piece_ex(e, window, slots, near_hi, near_limit, want_cap, false)
+        self.spot_on_piece_ex(e, window, slots, near_hi, near_limit, want_cap, None, false)
     }
 
     /// T-5208: `spot_on_piece_budget` with `aggressive = true` shrinking down to the track kind's `min_radius`
@@ -1247,6 +1248,7 @@ impl TrackApi {
         near_hi: bool,
         near_limit: Option<f64>,
         want_cap: Option<f64>,
+        turn: Option<FarTurn<'_>>,
         aggressive: bool,
     ) -> Option<[f64; 2]> {
         let net = &self.w.net;
@@ -1263,13 +1265,12 @@ impl TrackApi {
         let base_d = (r1.own - r0.own).abs();
         let v_cap = net.v_cap(e);
         let r_min = net.edge_kind[e as usize].spec().min_radius;
-        let full_want = geom::s_len(base_d, AUTO_XO_V.min(v_cap));
-        let least = if aggressive {
-            min_radius_s_len(base_d, r_min)
-        } else {
-            geom::s_len(base_d, S_LEAST_V.min(v_cap))
+        let lengths = |gap| {
+            let full = geom::s_len(gap, AUTO_XO_V.min(v_cap));
+            let least = if aggressive { min_radius_s_len(gap, r_min) } else { geom::s_len(gap, S_LEAST_V.min(v_cap)) };
+            (least, want_cap.map_or(full, |c| c.clamp(least, full)))
         };
-        let want = want_cap.map_or(full_want, |c| c.clamp(least, full_want));
+        let (least, want) = lengths(base_d);
         let want_in = |a: f64, b: f64| -> f64 {
             if r0.plain && r1.plain {
                 return want;
@@ -1277,13 +1278,7 @@ impl TrackApi {
             let s0 = (b - a).min(want);
             let (lo0, hi0) = if near_hi { (b - s0, b) } else { (a, a + s0) };
             let d_true = (r1.off_at(hi0) - r0.off_at(lo0)).abs().max(base_d);
-            let w_true = geom::s_len(d_true, AUTO_XO_V.min(v_cap));
-            let l_true = if aggressive {
-                min_radius_s_len(d_true, r_min)
-            } else {
-                geom::s_len(d_true, S_LEAST_V.min(v_cap))
-            };
-            want_cap.map_or(w_true, |c| c.clamp(l_true, w_true))
+            lengths(d_true).1
         };
         let len = net.edge_len[e as usize];
         let (w0, w1) = (window.0.max(0.0), window.1.min(len));
@@ -1308,7 +1303,9 @@ impl TrackApi {
             if near_limit.is_some_and(|lim| if near_hi { hi_at < lim - PROJECT_EPS } else { lo_at > lim + PROJECT_EPS }) {
                 return false;
             }
-            self.crossover_span_ex(e, [lo, hi], slots, aggressive).is_ok()
+            let far = if near_hi { lo_at } else { hi_at };
+            turn.is_none_or(|t| net.far_turn_run(e, far, (!near_hi) as usize, slots, t).is_some())
+                && self.crossover_span_ex(e, [lo, hi], slots, aggressive).is_ok()
         };
         let mut fit_pieces: Option<Vec<(f64, f64)>> = None;
         for (fa, fb) in free {
@@ -1399,6 +1396,7 @@ impl TrackApi {
         mut fwd: bool,
         mut slots: [usize; 2],
         want_cap: Option<f64>,
+        turn: Option<FarTurn<'_>>,
         aggressive: bool,
         walk: Walk<'_>,
     ) -> Option<TurnbackSpot> {
@@ -1415,12 +1413,13 @@ impl TrackApi {
                 let window = if fwd { (start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), start_s) };
                 let remain = (reach - dist).max(0.0);
                 let near_limit = Some(if fwd { start_s + remain } else { start_s - remain });
-                if let Some(span) = self.spot_on_piece_ex(edge, window, slots, !fwd, near_limit, want_cap, aggressive) {
+                if let Some(span) = self.spot_on_piece_ex(edge, window, slots, !fwd, near_limit, want_cap, turn, aggressive) {
                     return Some(TurnbackSpot { edge, span, slots, toward_hi: !fwd, parallel_host: false, aggressive });
                 }
             } else if parallel_cand.is_none()
                 && dist <= reach + 1e-6
                 && parallel_host_slot_free(net, edge, slots, aggressive, None).is_some()
+                && turns::host_room(net, edge, fwd as u32, slots, turn)
             {
                 parallel_cand = Some(TurnbackSpot { edge, span: [0.0, len], slots, toward_hi: !fwd, parallel_host: true, aggressive });
             }

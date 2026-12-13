@@ -31,6 +31,7 @@
 use super::*;
 use super::validate::{Lends, Turn, TurnState};
 use crate::track::compile::TrackId;
+use crate::track::shunt::FarTurn;
 use crate::track::runs::{hop_targets, run_stands, serve_walk, stand_at, Stand, Visits};
 use crate::track::vias::HopVia;
 use std::cell::RefCell;
@@ -689,8 +690,12 @@ impl<'a> Pass<'a> {
         })
     }
 
+    fn far_turn(&self) -> FarTurn<'_> {
+        FarTurn { shunt_m: self.shunt_m, tram: self.c.tram, mirror: &self.mirror }
+    }
+
     fn barred(&self, p: PathEntry) -> bool {
-        self.net.edge_barred(path_edge(p), self.c.tram) || self.mirror.contains(&self.net.path_nodes(p))
+        self.far_turn().barred(self.net, p)
     }
 
     /// Only the unfinished hop uses straight-line distance. Later hops can follow the undirected track
@@ -739,7 +744,7 @@ impl<'a> Pass<'a> {
             Some((q, if rev { turn_s? } else { slow }, None, rev, false))
         }));
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
-            // (a far-flavour candidate reverses at its bare end R rather than at the platform, so it pays the bare price)
+            // The far turn reverses beyond the crossover, clear of the platform.
             out.extend(self.cands(parts, st, true, off).filter_map(|(q, s, cand, time)| {
                 let rev_s = if cand.far.is_some() { self.c.turn_s.of(if free { Turn::RunEnd } else { Turn::Bare }) } else { tc };
                 Some(((q, time?), rev_s + s, Some(cand), true, false))
@@ -1124,6 +1129,7 @@ impl Network {
                 let [r0, _] = l0.cycle.runs;
                 let [r1, _] = l1.cycle.runs;
                 let p = Proposal {
+                    shunt_m: e,
                     cycle: Cycle { runs: [r0, r1],
                         #[cfg(test)]
                         entries: [l0.cycle.entries[0].clone(), l1.cycle.entries[0].clone()],
@@ -1154,7 +1160,7 @@ impl Network {
     /// pairs it runs both ways (its stem, a tail it turns on, a spur) and a crossover it crosses with its host track
     /// beside it (both laps of a balloon turning at a plain double-track end cross it the same way). By nodes, not
     /// tracks, so lap 1 cannot go the same way around on the track beside lap 0's.
-    fn mirror_of(&self, lap: &[PathEntry]) -> Vec<(u32, u32)> {
+    pub(in crate::track) fn mirror_of(&self, lap: &[PathEntry]) -> Vec<(u32, u32)> {
         let pairs: Vec<(u32, u32)> = lap.iter().map(|&p| self.path_nodes(p)).collect();
         let mut shared: Vec<u32> = vec![];
         for e in lap.iter().map(|&p| path_edge(p)).filter(|&e| self.is_crossover_single(e)) {
@@ -1221,7 +1227,7 @@ impl Network {
                 }
             }
         }
-        Some((Proposal { cycle: Cycle { runs, #[cfg(test)] entries, cost_s: f.cost, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
+        Some((Proposal { shunt_m: e, cycle: Cycle { runs, #[cfg(test)] entries, cost_s: f.cost, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
     }
 
     /// T-5417: effective-seconds cost of a stored cycle `[run0, run1]` under the same cost function as `route_cycle`

@@ -111,6 +111,51 @@ fn mid_x(a: &TrackApi, s: u32) -> f64 {
     (n.node_x[n.edge_a[s as usize] as usize] + n.node_x[n.edge_b[s as usize] as usize]) * 0.5
 }
 
+#[test]
+fn t6390_a_line_turns_back_past_the_platform() {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (2860.0, "C"), (3000.0, "B")]);
+    let fork = on(edge_at(&a, 3500.0), 3500.0, 0.0);
+    assert_eq!(a.add_route(&[fork, free(5500.0, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, stations[0], stations[2]);
+    assert!(!a.line_broken(0) && a.runs_join(0), "the line turns back at B");
+    let net = &a.w.net;
+    let stops = net.line_stops(0);
+    let run = net.shunt_m(stops);
+    let xs = singles_in(&a, 3000.0, 3500.0);
+    assert_eq!(xs.len(), 1, "crossover centres {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
+    let x = xs[0] as usize;
+    for n in [net.edge_a[x], net.edge_b[x]] {
+        assert!((3060.0..=3500.0 - run).contains(&net.node_x[n as usize]));
+    }
+    let back = net.back_path(0).unwrap();
+    let reversals = net.shunts(run, &[stations[2], stations[0]], &back);
+    assert!(reversals.iter().any(|&k| back[..k].iter().any(|&p| path_edge(p) == xs[0])), "{back:?}");
+    assert!(net.line_legacy_ends(0).is_empty());
+}
+
+#[test]
+fn t6390_planned_double_turns_at_the_distant_bare_end() {
+    use crate::track::tests::{edge_with, node};
+    use crate::track::tracks::Tracks;
+
+    let mut a = api();
+    let [west, joint, east] = [0.0, 3800.0, 6000.0].map(|x| node(&mut a.w, x, 0.0, 0));
+    let main = edge_with(&mut a.w, west, joint, &[], 0, Tracks::new(2), false).unwrap();
+    edge_with(&mut a.w, joint, east, &[], 0, Tracks::new(2), false).unwrap();
+    for (x, name) in [(1500.0, "A"), (2860.0, "C"), (3000.0, "B")] {
+        assert_eq!(a.add_station(3, main, x, 0.0, 120, name.into()), 0, "{}", a.issues());
+    }
+    let (start, b) = (node_near(&a, 1500.0), node_near(&a, 3000.0));
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, start, b);
+    assert!(!a.line_broken(0) && a.runs_join(0));
+    let xs = singles_in(&a, 6000.0 - crate::track::throat::THROAT_MAX_M, 6000.0);
+    assert_eq!(xs.len(), 1, "crossover centres {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
+    assert!(singles_in(&a, 3060.0, 3800.0).is_empty());
+}
+
 /// An unfaced 200 m platform as in Korea, with the double continuing beyond the line's last stop.
 #[test]
 fn t6276_a_line_turns_back_at_a_passing_station() {
