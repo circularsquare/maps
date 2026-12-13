@@ -769,7 +769,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, forms 1, 5, 6): a core track model change, stored once and read by branching, extending and the room check. Changes what T-6121 is about. Form 5 gets its own refusal text, draft for her review: 'Too close to a station for its tracks to come back together.' Plan first. About 60 min.
   - Goal: Branching, extending and refusals near a station agree on where its tracks curve apart
   - Other: notes/T-6304-diag.md
-- T-6397 [P2] {L:track-rework} A squeezed branch lead-in stays on the branched track
+- T-6397 [P2] {L:track-rework} {after:T-6396} A squeezed branch lead-in stays on the branched track
   - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the shift squeezes a lead-in, it is dropped to the centre line, eased out 80 m. About 75 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
