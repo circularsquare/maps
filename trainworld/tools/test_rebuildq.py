@@ -66,7 +66,7 @@ class PruneBackup(unittest.TestCase):
                    "b": {"status": "fit held", "fit_held": ["LU"]}}
         rebuildq.change_state(lambda st: st.update(jobs=records))
         with mock.patch.object(rebuildq, "load_queue", return_value=jobs), \
-                mock.patch.object(rebuildq.fit_board, "held", return_value={"LU": ["no survey"]}) as held:
+                mock.patch.object(rebuildq.fit_board, "held", return_value={"LU": ["far"]}) as held:
             rebuildq.sweep_dead()
             self.assertTrue(old.exists())
             self.assertEqual(rebuildq.load_state()["jobs"]["a"]["status"], "done")
@@ -478,13 +478,13 @@ class DirectMessages(unittest.TestCase):
         job.update(cmd=["{py}", "-I", "trainworld/tools/chain.py"], writes=["packs"], locks="own", backup=False)
         later["after"] = [job["id"]]
         results = "\n".join(rebuildq.run_report.fit_line([cc]) for cc in ("IT", "CH"))
-        with mock.patch.object(rebuildq.fit_board, "held", return_value={"CH": ["no survey"], "DE": ["far"]}) as held:
+        with mock.patch.object(rebuildq.fit_board, "held", return_value={"CH": ["trips"], "DE": ["far"]}) as held:
             self._run_exec(job, results, 0)
             self.assertFalse(rebuildq.STOP.exists())
             st = rebuildq.load_state()
             self.assertEqual(st["jobs"]["j1"]["fit_held"], ["CH", "IT"])
             self.assertEqual(rebuildq.ended_from_logs()["j1"]["status"], "fit held")
-            held.return_value = {"CH": ["no survey"]}
+            held.return_value = {"CH": ["trips"]}
             self.assertEqual(rebuildq.job_status(job, st)[0], "fit held")
             self.assertEqual(rebuildq.job_status(later, st)[0], "blocked")
             held.return_value = {"DE": ["trips"]}
@@ -519,8 +519,9 @@ class DirectMessages(unittest.TestCase):
         rebuildq.QUEUE.write_text(json.dumps({"jobs": self.jobs}), encoding="utf-8")
         self.write_state({"jobs": {"j1": {"status": "fit held", "fit_held": ["CH"]}}})
         rows = []
-        board.update(rows, dict(country="CH", state="live", chosen=True, live={"trips": dict(real=None, model=2)}))
+        board.update(rows, dict(country="CH", state="live", chosen=True, live={"trips": dict(real=None, model=1)}))
         board.save(self.root, rows)
+        self.assertEqual(board.held(self.root), {"CH": ["trips"]})
         with mock.patch.object(board, "ROOT", self.root), mock.patch.object(sys, "argv", ["fit_board.py", "yes", "CH"]), \
                 mock.patch.object(sys, "path", sys.path.copy()), mock.patch.object(rebuildq.freeze, "live_runs", return_value=["batch"]):
             board.main()

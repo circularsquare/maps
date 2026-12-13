@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import borders
@@ -22,6 +23,8 @@ import survey_targets as survey
 ROOT = Path(__file__).resolve().parents[1]
 BOARD = Path("tools/fitboard/fit.json")
 BAR = .4
+RANGES = {cc: region["ranges"] for region in census.read(Path(__file__).with_name("fit_ranges.json")).values()
+          for cc in region["countries"]}
 
 
 def records(root=ROOT):
@@ -32,15 +35,54 @@ def records(root=ROOT):
 def save(root, rows):
     for row in rows:
         row["held"] = bool(reasons(row))
+        row["ranges"] = ranges(row)
+        row["off"] = list(misses(row["live"], row["ranges"]))
     write_atomic(root / BOARD, json.dumps(dict(bar=BAR, records=rows), ensure_ascii=False,
                                           indent=2, allow_nan=False) + "\n")
 
 
-def off(number):
-    if not number or not number["real"]:
+def ranges(row):
+    if row["live"].get("trips", {}).get("real") is not None:
+        return {}
+    return {key: bounds for key, bounds in RANGES.get(row["country"], {}).items()
+            if row["live"].get(key, {}).get("real") is None
+            and not (key == "between" and len(row.get("packs", {})) == 1)}
+
+
+def interval(number, fallback=None):
+    real = number["real"]
+    if real is None:
+        return fallback
+    if real:
+        return real, float("inf") if number["lower_bound"] else real
+
+
+def off(number, fallback=None):
+    if not number or not (bounds := interval(number, fallback)):
         return False
-    ratio = number["model"] / number["real"]
-    return ratio < 1 - BAR or (not number["lower_bound"] and ratio > 1 + BAR)
+    low, high = bounds
+    # Keep decimal endpoints inclusive even for products like 11.1 × 1.4.
+    model, low, high, bar = (Decimal(str(value)) for value in (number["model"], low, high, BAR))
+    return model < low * (1 - bar) or model > high * (1 + bar)
+
+
+def ratio(row, key):
+    number = row["live"][key]
+    bounds = interval(number, ranges(row).get(key))
+    if not bounds:
+        return None
+    low, high = bounds
+    model = number["model"]
+    reference = number["real"] or min(high, max(low, model))
+    return model / reference
+
+
+def misses(numbers, targets):
+    for key, number in numbers.items():
+        if key == "trips" and number["real"] is None and key not in targets:
+            yield "no survey"
+        elif off(number, targets.get(key)):
+            yield key
 
 
 def reasons(row):
@@ -50,10 +92,9 @@ def reasons(row):
         return [row["error"]]
     switched = row.get("chosen") and not row.get("accepted_chosen", row["chosen"])
     baseline = {} if switched else row["accepted"]
-    misses = [key for key, value in row["live"].items() if off(value) and not off(baseline.get(key))]
-    if switched and row["live"].get("trips", {}).get("real") is None:
-        misses.append("no survey")
-    return misses
+    targets = ranges(row)
+    accepted = set(misses(baseline, targets))
+    return [key for key in misses(row["live"], targets) if key not in accepted]
 
 
 def held(root=ROOT):
@@ -244,7 +285,8 @@ def measure(cc, root=ROOT, *, candidate=None, label="", binary=None, bands=None)
         raise ValueError(f"{cc}: packs changed during measurement")
     return dict(country=cc, name=card.get("area_name", bank["country"]["value"]),
                 state="candidate" if candidate else "live", label=label, reach=reach, chosen=chosen or bool(bands),
-                measured=datetime.now(timezone.utc).isoformat(timespec="seconds"), packs={} if bands else packs,
+                measured=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                packs=dict.fromkeys(ids) if bands else packs,
                 live=live, traits=axes)
 
 
@@ -299,7 +341,7 @@ def measure_stale(root=ROOT, only=None):
             measured.append(measure(cc, root))
         except (Exception, SystemExit) as exc:
             errors[cc] = f"{cc}: {exc}"
-    if measured or errors:
+    if measured or errors or any(row.get("ranges") != ranges(row) for row in rows):
         # Keep approvals made while trip_bands was running.
         with lock("registry", "fit board refresh", root=root):
             rows = records(root)
@@ -315,9 +357,8 @@ def measure_stale(root=ROOT, only=None):
 def describe(row, key):
     if key not in row["live"]:
         return key
-    value = row["live"][key]
     names = {"trips": "trips per person", "far": "share over 10 km", "between": "commuters to another zone"}
-    return f"{names.get(key, key)} {value['model'] / value['real']:.2f}x"
+    return f"{names.get(key, key)} {ratio(row, key):.2f}x"
 
 
 def main():
@@ -352,8 +393,8 @@ def main():
             row = measure(cc, candidate=args.root, label=args.label, binary=args.binary, bands=args.bands)
             update(rows, row)
             save(ROOT, rows)
-        print(cc, row["state"], {k: round(v["model"] / v["real"], 3) if v["real"] else None
-                                 for k, v in row["live"].items()}, flush=True)
+        print(cc, row["state"], {k: round(r, 3) if (r := ratio(row, k)) is not None else None
+                                 for k in row["live"]}, flush=True)
 
 
 if __name__ == "__main__":

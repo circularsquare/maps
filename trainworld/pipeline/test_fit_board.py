@@ -97,7 +97,7 @@ class FitBoard(unittest.TestCase):
             row = dict(record(10), country=cc, chosen=True)
             row["live"]["trips"]["real"] = None
             board.update(rows, row)
-            self.assertEqual(board.reasons(row), ["no survey"])
+            self.assertEqual(board.reasons(row), ["trips"])
         for cc in ("GB", "IT"):
             board.update(rows, dict(record(10), country=cc))
         cities = [dict(country=cc, id=pid) for cc, pid in (("IT", "rom"), ("GB", "lon"), ("GB", "edi"))]
@@ -134,7 +134,46 @@ class FitBoard(unittest.TestCase):
             registry.write_text(json.dumps(dict(cities=cities[1:])))
             self.assertEqual(board.settle(root, before)["fit_measured"], ["IT"])
 
-    def test_unsurveyed_switch_needs_one_yes(self):
+    def test_regional_switch_checks_each_end_and_reports_the_nearest_miss(self):
+        def switched(trips, far, between, packs=("a", "b")):
+            live = {key: dict(real=None, model=value) for key, value in
+                    dict(trips=trips, far=far, between=between).items()}
+            row = dict(country="PL", state="live", chosen=True, live=live, packs=dict.fromkeys(packs))
+            board.update([], row)
+            return row
+
+        for row in (switched(1.158, .392, 1.14), switched(4.382, .132, 15.54)):
+            self.assertFalse(board.reasons(row))
+            self.assertTrue(row["accepted_chosen"])
+        row = switched(1.1, .4, 15.6)
+        self.assertEqual(board.reasons(row), ["trips", "far", "between"])
+        self.assertEqual(board.held_words([row])["PL"], [
+            "trips per person 0.57x", "share over 10 km 1.43x", "commuters to another zone 1.41x"])
+        self.assertEqual(board.reasons(switched(4.4, .13, 1.1)), ["trips", "far", "between"])
+        island = switched(2, .25, 0, ("a",))
+        self.assertFalse(board.reasons(island))
+        self.assertEqual(board.reasons(switched(2, .25, 0)), ["between"])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            board.save(root, [island])
+            saved, = board.records(root)
+            self.assertEqual(saved["ranges"], {"trips": [1.93, 3.13], "far": [.22, .28]})
+            self.assertFalse(saved["off"])
+
+    def test_old_board_gets_ranges_without_measuring_packs(self):
+        row = dict(record(2), country="CH", chosen=True, accepted_chosen=False, accepted={}, held=True)
+        row["live"]["trips"]["real"] = None
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / board.BOARD
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(dict(records=[row])))
+            self.assertEqual(board.measure_stale(root, only=set()), {})
+            saved, = board.records(root)
+            self.assertFalse(saved["held"])
+            self.assertEqual(saved["ranges"]["trips"], [1.93, 3.13])
+
+    def test_unsurveyed_switch_without_a_region_needs_one_yes(self):
         doc = dict(packs=[dict(id="a", country="XX", both=dict(per_resident=dict(total=[3, 1])))],
                    bands=["0-10", "10+"])
         live = board.numbers("XX", doc, None, {}, None, 100, 2, ["a"])

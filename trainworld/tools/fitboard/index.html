@@ -38,7 +38,7 @@
 <body>
 <main>
   <h1>Commute fit board</h1>
-  <p class="sub">Each country's survey or census figure beside the game's, one number per plot.</p>
+  <p class="sub">The plots show countries with survey or census figures. The table also shows regional ranges.</p>
 
   <div class="bar">
     <span><span class="lab">Game</span><span class="seg" id="state">
@@ -81,8 +81,6 @@ document.querySelectorAll('.limit').forEach(e => e.textContent = (100 * bar).toF
 const W = 360, H = 250, M = { l: 40, r: 64, t: 10, b: 34 };
 const ns = 'http://www.w3.org/2000/svg';
 const el = (tag, at, parent) => { const e = document.createElementNS(ns, tag); for (const k in at) e.setAttribute(k, at[k]); parent && parent.appendChild(e); return e; };
-const off = ({model, real, lower_bound} = {}) => model != null && real > 0 &&
-  (model / real < 1 - bar || (!lower_bound && model / real > 1 + bar));
 const countries = records.filter(r => r.state === 'live').map(row => {
   const candidate = records.find(r => r.country === row.country && r.state === 'candidate' && r.reach === row.reach);
   const next = row.chosen ? row : candidate;
@@ -90,8 +88,10 @@ const countries = records.filter(r => r.state === 'live').map(row => {
 });
 function figure(c, key) {
   const record = state === 'now' ? c : c.next;
-  if (!record || record.error) return {...c.live[key], model: null};
-  return record.live[key];
+  const source = record && !record.error ? record : c;
+  const v = source.live[key];
+  return {...v, model: record && !record.error ? v.model : null,
+    range: source.ranges?.[key], off: source.off?.includes(key)};
 }
 
 function ticks(lo, hi, n) {
@@ -137,7 +137,7 @@ function plot(num) {
     const top = Y(v.lower_bound ? y1 : r * (1 + bar));
     el('rect', { x: x - 5, y: top, width: 10, height: Y(r * (1 - bar)) - top, fill: 'var(--band)' }, svg);
     if (m != null) {
-      el('line', { x1: x, x2: x, y1: Y(r), y2: Y(m), stroke: off(v) ? 'var(--off)' : '#aab', 'stroke-width': 2 }, svg);
+      el('line', { x1: x, x2: x, y1: Y(r), y2: Y(m), stroke: v.off ? 'var(--off)' : '#aab', 'stroke-width': 2 }, svg);
     }
     el('circle', { cx: x, cy: Y(r), r: 4.5, fill: 'var(--real)' }, svg);
     if (m != null) el('circle', { cx: x, cy: Y(m), r: 4, fill: '#fff', stroke: 'var(--game)', 'stroke-width': 2 }, svg);
@@ -163,8 +163,11 @@ function plot(num) {
 
 function cell(v, fmt) {
   const model = v.model == null ? 'No figure yet' : fmt(v.model);
-  const ratio = v.model == null || !v.real ? 'Unavailable' : '×' + (v.model / v.real).toFixed(2);
-  return `<td>${model}</td><td class="${off(v) ? 'bad' : 'r'}">${ratio}</td>`;
+  const [low, high] = v.range ?? [v.real, v.real];
+  const ratio = v.model == null || !low ? 'Unavailable' :
+    v.range && v.model >= low && v.model <= high ? 'In range' :
+    '×' + (v.model / (v.model < low ? low : high)).toFixed(2);
+  return `<td>${model}</td><td class="${v.model != null && v.off ? 'bad' : 'r'}">${ratio}</td>`;
 }
 function escapeText(value) {
   const e = document.createElement('span');
@@ -182,7 +185,8 @@ function table() {
     const label = c.chosen ? 'in the game now' : c.next?.label || 'no figure yet';
     const values = NUMBERS.map(n => {
       const v = figure(c, n.key);
-      const real = v.real == null ? 'No figure yet' : n.fmt(v.real) + (v.lower_bound ? ' or more' : '');
+      const real = v.range ? v.range.map(n.fmt).join('-') :
+        v.real == null ? 'No figure yet' : n.fmt(v.real) + (v.lower_bound ? ' or more' : '');
       const year = n.key === 'between' && v.year ? ` <span class="r">(${v.year})</span>` : '';
       return `<td>${real}${year}</td>` + cell(v, n.fmt);
     }).join('');
@@ -215,6 +219,7 @@ for (const v of location.hash.slice(1).split(',')) {
   }
 }
 const notes = [
+  'European ranges use the five surveyed countries. Outside a range the ratio uses the nearer end. A country with one zone has no between-zone comparison.',
   'The surveys cover an average day. Japan uses MLIT 2015, the Netherlands ODiN 2019, England NTS 2019, Germany MiD 2017, France EMP 2019 and Italy Audimob 2019.',
   'Italy leaves out walks under five minutes and people outside ages 14 to 80. That lowers its survey count.',
   'The game measures straight lines. We read 13 km along a route as 10 km straight. France and Italy publish wider distance bands.',
