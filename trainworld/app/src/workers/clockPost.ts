@@ -11,7 +11,7 @@ import { bandEdges, diagramGraph, placedOnPieces, type DiagramGraph } from "../d
 import { nodeLngLat, regionGroups } from "../diagram/regions";
 import { busGraph, stopsIn } from "../diagram/busGraph";
 import { cutLines } from "../diagram/cut";
-import { StrokeSender, strokesOfPieces, type StrokeKind, type StrokeMode } from "../map/strokePost";
+import { StrokeSender, strokesOfPieces, type BendRange, type StrokeKind, type StrokeMode } from "../map/strokePost";
 import { NO_CITIES } from "./saveFile";
 import { StateRows, weekendsOf } from "./stateRows";
 import type { ClockEdge, ClockLine, ClockNode, ClockState, EditTouched, MoneyPatch, MoneyState } from "./protocol";
@@ -247,6 +247,7 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
   const out: NetworkBuffers = { ...n };
   delete out.strokePieces;
   const t0 = performance.now();
+  const bendRanges: Partial<Record<StrokeKind, BendRange>> = {};
   const modes = {} as Record<StrokeKind, StrokeMode>, ranges = {} as Record<StrokeKind, Int32Array>, moves = {} as Record<StrokeKind, Int32Array>;
   for (const kind of ["track", "lines"] as const) {
     const r = sender.post(kind, pieces[kind], n[kind].count, whole ? null : n.patch![kind], whole ? 0 : kind === "track" ? n.patch!.oldTrack : n.patch!.oldLines);
@@ -254,6 +255,7 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     modes[kind] = r.mode;
     ranges[kind] = r.ranges;
     moves[kind] = r.moves;
+    if (r.bendRange) bendRanges[kind] = r.bendRange;
   }
   cs.timing.strokes = performance.now() - t0;
   cs.timing.modes = (["whole", "same", "patch"] as const).indexOf(modes.track) * 10 + (["whole", "same", "patch"] as const).indexOf(modes.lines);
@@ -294,7 +296,7 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     // (an optional array left out of this network is not the client's any more: never "same" next time, T-4038)
     for (const k of SAME_FIELDS) { const v = n[k]; if (v) keepPostedField(out, k, v); else posted.arrays.delete(k); }
   } else {
-    const patch = { ...n.patch!, same: [] as string[], modes, ranges, moves };
+    const patch = { ...n.patch!, same: [] as string[], modes, ranges, moves, bendRanges };
     const ts0 = performance.now();
     for (const k of SAME_FIELDS) {
       const v = n[k];

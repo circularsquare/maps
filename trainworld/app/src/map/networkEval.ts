@@ -2,7 +2,7 @@
 // lookups, platform shapes, line sampling, stroke spans) plus client-side `mergeNet`/`netIn`.
 // Kept free of worker-only network builder and `lineBands.ts` imports.
 
-import { bandShiftAt } from "./bandConstants";
+import { bandShiftAt, sameBands } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
 import { TAIL_N, tailAt, tailBase } from "./lineTails";
 import { DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
@@ -57,7 +57,7 @@ export function mergeNet(prev: NetworkBuffers | null, n: NetworkBuffers, service
   }
   for (; !w.done; w = was.next()) gone.push(w.value);
   const set = [...n.edgePts.keys()];
-  const track = planStrokes("track", prev.track, n.track, p.modes.track, p.ranges.track, p.moves?.track), lines = planStrokes("lines", prev.lines, n.lines, p.modes.lines, p.ranges.lines, p.moves?.lines);
+  const track = planStrokes("track", prev.track, n.track, p.modes.track, p.ranges.track, p.moves?.track, p.bendRanges?.track), lines = planStrokes("lines", prev.lines, n.lines, p.modes.lines, p.ranges.lines, p.moves?.lines, p.bendRanges?.lines);
   if (!track || !lines) return false;
   // T-4401: written only once `n` is drawn: until then the page still draws `prev` and reads its arrays (a state is
   // held for its trips, T-648, or staged until a train count takes effect, T-1071), and what the renderer makes of
@@ -111,6 +111,11 @@ function checkMergedStrokes(n: NetworkBuffers, modes: string) {
   for (const kind of ["track", "lines"] as const) {
     const a = n[kind], b = n.checkStrokes![kind];
     for (const f of Object.keys(b) as (keyof Strokes)[]) {
+      if (f === "bends") continue;
+      if (f === "band" && kind === "lines") {
+        if (!a.band || !b.band || a.band.length !== b.band.length || !sameBands(a.band, 0, b.band, 0, b.count, a.bends, b.bends)) bad.push("lines.band");
+        continue;
+      }
       const x = a[f], y = b[f];
       if (!ArrayBuffer.isView(x) || !ArrayBuffer.isView(y)) { if (x !== y) bad.push(`${kind}.${f}`); continue; }
       let same = x.byteLength === y.byteLength;

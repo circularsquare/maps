@@ -13,7 +13,7 @@ import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf } from "./networkEval";
 import { TAIL_ROW } from "./lineTails";
 import type { NetworkBuffers } from "./networkTypes";
-import { bandGapPx, BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./bandConstants";
+import { FIXED_PITCH, bandGapPx, BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
@@ -164,6 +164,8 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.bandOn = bandOn;
   rnd.bandMPx = bandOn * pxPerUnitAt(zoom) * kAtY(0);
   gl.uniform1f(u.u_band, bandOn);
+  gl.uniform1f(u.u_band_pitch, FIXED_PITCH);
+  gl.uniform1i(u.u_stroke_bends, 3);
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
   gl.uniform1i(u.u_band_traffic, rnd.trafficWidths ? 1 : 0);
   gl.uniform1f(u.u_band_gap, BAND_GAP ? bandGapPx(BAND_SHARE * wLine / dpr) * dpr : 0);
@@ -228,6 +230,9 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   // `cap` > 0: the track drawn through station boxes (T-236), no wider than that and no casing
   const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all") => {
     if (!s0 || !s0.count) return;
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, s0.bendTex?.tex ?? null);
+    gl.activeTexture(gl.TEXTURE0);
     const { vao: s, ranges } = picked.get(s0) ?? { vao: s0, ranges: null };
     gl.uniform1i(u.u_kind, kind);
     // each track's width once apart: a line's share of the gap, bare track as much thinner

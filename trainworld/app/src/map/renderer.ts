@@ -37,13 +37,13 @@ import { F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { phaseRows, phasesFromFirst, type SlotLayout, type SlotTex } from "./trainSlots";
 import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
-import { BAND_RANGE } from "./bandConstants";
+import { BAND_ATTRS, BAND_RANGE } from "./bandConstants";
 import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
 import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
 import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, type GameTimeLayer, type PickShape, type StrokeBand } from "./rendererParts";
 export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
-import { texture, buffer, attrib, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
+import { texture, buffer, attrib, strokes, strokeBends, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
 import { drawFrame } from "./rendererDraw";
 import { updateTrainSounds } from "./trainSound";
 import { drawnShapeOf, lotAt, selectedShapes, selectedStationAt, stationAt, stationReachStep, stationShapeOf, upgradeAt, type StationReach } from "./rendererSelect";
@@ -232,8 +232,8 @@ export class NetworkRenderer {
   bandMPx = 0;
   /** T-1799: the bands picked against (`Strokes.band`'s layout) and CSS px a unit of their shift is
    * drawn at the last draw; the Traffic view's own (`TrafficBands.pick`) while it is shown */
-  get pickBand(): Int16Array | undefined {
-    return this.trafficBands?.pick ?? this.net?.lines.band;
+  get pickBand() {
+    return this.trafficBands ? { band: this.trafficBands.pick } : this.net?.lines;
   }
   get pickBandPx(): number {
     return this.trafficBands ? this.bandPx * TRAFFIC_PICK_DIV : this.bandPx;
@@ -409,7 +409,7 @@ export class NetworkRenderer {
     this.selEdgesKey = "";
     if (this.profit) this.setProfit(this.profit);
     this.strokeProg = compile(gl, STROKE_VS, STROKE_FS);
-    for (const a of ["a_seg", "a_colour", "a_edge", "a_level", "a_flags", "a_speed", "a_lane", "a_wmul", "a_full", "a_band", "a_band_m"]) this.strokeLoc[a] = gl.getAttribLocation(this.strokeProg, a);
+    for (const a of ["a_seg", "a_colour", "a_edge", "a_level", "a_flags", "a_speed", "a_lane", "a_wmul", "a_full", ...BAND_ATTRS]) this.strokeLoc[a] = gl.getAttribLocation(this.strokeProg, a);
     this.stationProg = compile(gl, STATION_VS, STATION_FS);
     this.marks.init(gl);
     this.oneWay.init(gl);
@@ -423,7 +423,7 @@ export class NetworkRenderer {
     this.hasStencil = (gl.getParameter(gl.STENCIL_BITS) ?? 0) > 0;
     // (Firefox with fingerprinting resistance says 2048 for both, under many a window's canvas)
     this.cacheMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) ?? 0, gl.getParameter(gl.MAX_TEXTURE_SIZE) ?? 0);
-    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_casing_rgb", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_paint", "u_heading", "u_profit", "u_profit_n", "u_level_colours", "u_track", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_bp_off_rail", "u_bp_off_fade", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_gap", "u_band_m", "u_mute", "u_level_hide", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
+    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_casing_rgb", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_paint", "u_heading", "u_profit", "u_profit_n", "u_level_colours", "u_track", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_bp_off_rail", "u_bp_off_fade", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_pitch", "u_stroke_bends", "u_band_gap", "u_band_m", "u_mute", "u_level_hide", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
     this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_no_bp", "u_fade"]);
     this.bridgeProg = compile(gl, BRIDGE_VS, STATION_FS);
     this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade"]);
@@ -708,13 +708,15 @@ export class NetworkRenderer {
     const full = this.fullValues(n, keys, fullRuns, oldFull);
     // T-4262: each set's segments in slots in its own buffers, an edit's written where it changed them (strokeSlots.ts)
     this.track = strokes(this, n.track, [], patch && oldTrack ? { old: oldTrack, runs: patch.track } : null, { room: true });
-    this.lines = strokes(this, n.lines, [], patch && oldLines ? { old: oldLines, runs: patch.lines } : null, { full: full.out, fullKept: full.kept, room: true });
+    const lineRuns = patch && was?.lines.bendGeneration === n.lines.bendGeneration ? patch.lines : undefined;
+    this.lines = strokes(this, n.lines, [], lineRuns && oldLines ? { old: oldLines, runs: lineRuns } : null, { full: full.out, fullKept: full.kept, room: true });
+    strokeBends(this, this.lines, n.lines.bends);
     // a set keeps its simplified copies and culling boxes while none of its segments changed, and the culling boxes
     // of the chunks before its first change
-    const linesSame = this.lines === oldLines && !!patch && unchangedRuns(patch.lines, this.lines.count, patch.oldLines);
+    const linesSame = this.lines === oldLines && !!lineRuns && unchangedRuns(lineRuns, this.lines.count, patch!.oldLines);
     // (T-4274: their simplified copies carried through the edit once the marks and widths are set, below)
     const lod: [StrokeVao, StrokeVao, Int32Array | undefined, Strokes, boolean][] = [];
-    for (const [old, now, runs, src, isLines, was] of [[oldTrack, this.track, patch?.track, n.track, false, patch?.oldTrack], [oldLines, this.lines, patch?.lines, n.lines, true, patch?.oldLines]] as const) {
+    for (const [old, now, runs, src, isLines, was] of [[oldTrack, this.track, patch?.track, n.track, false, patch?.oldTrack], [oldLines, this.lines, lineRuns, n.lines, true, patch?.oldLines]] as const) {
       if (!old) continue;
       if (old !== now || !runs || !unchangedRuns(runs, now.count, was ?? -1)) {
         now.boxesFrom = this.keepGl ? keptBoxes(old, this.lodOf.get(old)?.boxes, runs) : undefined;
@@ -1040,7 +1042,11 @@ export class NetworkRenderer {
     this.aheadDrawn = !!n && !aheadEmpty(m);
     if (n && !aheadEmpty(m)) {
       const p = aheadParts(n, m);
-      if (p.lines) this.aheadVao = strokes(this, p.lines, this.aheadRes);
+      if (p.lines) {
+        this.aheadVao = strokes(this, p.lines, this.aheadRes);
+        if (p.lines.bends === n.lines.bends) this.aheadVao.bendTex = this.lines?.bendTex;
+        else strokeBends(this, this.aheadVao, p.lines.bends);
+      }
       if (p.track) this.aheadTrackVao = strokes(this, p.track, this.aheadRes);
       // lines drawn ahead: their own strokes not drawn; edges hidden or drawn with a new look: neither track nor lines on them
       const lines = [...[...m.lines].filter(([, a]) => a.edges).map(([l]) => l), ...m.hideLines];

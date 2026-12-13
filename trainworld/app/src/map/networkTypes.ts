@@ -4,7 +4,7 @@
 
 import type { BuildingDraw } from "./buildingNet";
 import type { Anchor } from "./geo";
-import type { StrokeKind, StrokeMode, StrokePiece } from "./strokePost";
+import type { BendRange, StrokeKind, StrokeMode, StrokePiece } from "./strokePost";
 
 export { levelAtStart, levelCode } from "./levelCode";
 
@@ -95,12 +95,11 @@ export interface Strokes {
   /** 2 per segment (T-658): how far apart its two tracks are drawn at its start and end, 0 (single
    * track, one track on the centre line) to 255 (double track); absent: all double */
   lane?: Uint8Array;
-  /** line strokes, BAND_STRIDE per segment (T-1799, map/lineBands.ts): its band's shift left of its
-   * direction at its start and end, as a share of BAND_RANGE line widths, `1 - its width share` at
-   * both, and the metres from its track to its ribbon's middle at both as a share of BAND_M_RANGE
-   * (T-2132), all Int16 normalised; absent or 0: one stroke on the centre line. T-6137: on track, slots 0..3
-   * hold start/end vertex unit tangents `(ux0, ux1, uy0, uy1)` for smooth Direction-view gradients (4..5 none) */
+  /** Two end blocks per segment (bandConstants.ts), shared with Direction-view track tangents. */
   band?: Int16Array;
+  /** Contact pitch and slope change per bend, indexed by line ends. */
+  bends?: Float32Array;
+  bendGeneration?: number;
   /** line strokes, per segment, at its start and end (T-6077): its place among the knots of its line's Traffic section
    * (bandConstants.ts `SlotTable`), counted within its line: 3.25 a quarter of the way from knot 3 to knot 4, as the Line
    * view's band is there; -1 alone */
@@ -354,6 +353,7 @@ export interface NetPatch {
   ranges: Record<StrokeKind, Int32Array>;
   /** patch: from, to, count triples of the runs of the last network's segments that moved (T-1509) */
   moves?: Record<StrokeKind, Int32Array>;
+  bendRanges?: Partial<Record<StrokeKind, BendRange>>;
   /** T-4280: the lines whose per-sample stretches (`sampleStretch`) differ from the last build's, and those whose lanes,
    * bands or passing values do (`sampleLane`, `sampleBand`, `samplePass`): their samples made again to other values, or
    * their passing stations elsewhere along them */

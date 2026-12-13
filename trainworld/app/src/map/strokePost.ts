@@ -14,7 +14,7 @@
 // network's arrays are views of the same buffers: so the write waits until the page draws the new
 // network (`netIn`, map/network.ts), and the last network is not read after that (`planStrokes`).
 
-import { BAND_STRIDE } from "./bandConstants";
+import { BAND_STRIDE, copyBands } from "./bandConstants";
 import type { Strokes, TrackStrokes } from "./networkTypes";
 
 export type StrokeKind = "track" | "lines";
@@ -57,11 +57,12 @@ function allocate(kind: StrokeKind, count: number, cap: number): { s: Strokes; w
 }
 
 /** One piece's segments into `out` at segment `to`. */
-function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, to: number) {
+function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, to: number, bendStart: number) {
   const n = p.strokes.count;
   for (const f of FIELDS[kind]) {
     const a = arrayOf(p, f);
     if (f === "trainSpeed" && a?.length === 0) out[f].fill(-1, to, to + n);
+    else if (f === "band" && a) copyBands(out.band as Int16Array, to, a as Int16Array, 0, n, bendStart);
     else if (a) out[f].set(a, to * WIDTH[f]);
     else if (f === "lane") out[f].fill(255, to * 2, (to + n) * 2);
     else if (f === "knot") out[f].fill(-1, to * 2, (to + n) * 2);
@@ -69,15 +70,31 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
   }
 }
 
-/** The pieces laid end to end, into arrays of exactly their total size. */
-export function strokesOfPieces(kind: StrokeKind, pieces: readonly StrokePiece[]): Strokes {
-  let n = 0;
-  for (const p of pieces) n += p.strokes.count;
-  const { s, whole } = allocate(kind, n, n);
-  let at = 0;
-  for (const p of pieces) if (p.strokes.count) put(kind, whole, p, (at += p.strokes.count) - p.strokes.count);
+const bendCount = (pieces: readonly StrokePiece[]) => pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes.bends?.length ?? 0 : 0), 0) / 2;
+
+function lay(kind: StrokeKind, pieces: readonly StrokePiece[], n: number, cap: number, start = 0, room = bendCount(pieces)) {
+  const { s, whole } = allocate(kind, n, cap);
+  const bends = kind === "lines" ? new Float32Array(room * 2) : undefined;
+  let at = 0, end = 0;
+  for (const p of pieces) if (p.strokes.count) {
+    put(kind, whole, p, at, start + end / 2);
+    at += p.strokes.count;
+    if (bends && p.strokes.bends) {
+      bends.set(p.strokes.bends, end);
+      end += p.strokes.bends.length;
+    }
+  }
+  if (bends) s.bends = bends.subarray(0, end);
   return s;
 }
+
+export function strokesOfPieces(kind: StrokeKind, pieces: readonly StrokePiece[]): Strokes {
+  const n = pieces.reduce((sum, p) => sum + p.strokes.count, 0);
+  return lay(kind, pieces, n, n);
+}
+
+export interface BendRange { start: number; generation: number }
+const buffersOf = (s: Strokes) => Object.values(s).filter(ArrayBuffer.isView).map(v => v.buffer);
 
 /** Strokes with a count and no segments, for a set that is not posted whole. */
 function bare(kind: StrokeKind, count: number): Strokes {
@@ -91,6 +108,7 @@ const MIN_ROOM = 2048;
 
 export interface StrokePost {
   mode: StrokeMode;
+  bendRange?: BendRange;
   /** what to post: the arrays whole, none, or (patch) those of the new segments laid end to end, `count` the set's */
   strokes: Strokes;
   buffers: ArrayBufferLike[];
@@ -104,6 +122,9 @@ export interface StrokePost {
 export class StrokeSender {
   /** segments the page's arrays of each set have room for; 0 until a set is posted whole */
   private room: Record<StrokeKind, number> = { track: 0, lines: 0 };
+  private bendEnd = 0;
+  private bendRoom = 0;
+  private generation = 0;
   forget() { this.room = { track: 0, lines: 0 }; }
 
   /**
@@ -136,25 +157,35 @@ export class StrokeSender {
         const moves = Int32Array.from([...right.reverse(), ...left].flat());
         const ranges: number[] = [];
         for (let k = 0; k < runs.length; k += 3) if (runs[k + 2] < 0) ranges.push(runs[k], runs[k + 1]);
-        const { s, whole } = allocate(kind, fresh, fresh);
-        let at = 0, r = 0, to = 0;
+        const added: StrokePiece[] = [];
+        let at = 0, r = 0;
         for (const p of pieces) {
           const n = p.strokes.count;
           if (!n) continue;
           while (runs[r * 3] + runs[r * 3 + 1] <= at) r++;
-          if (runs[r * 3 + 2] < 0) put(kind, whole, p, (to += n) - n);
+          if (runs[r * 3 + 2] < 0) added.push(p);
           at += n;
         }
-        s.count = count;
-        return { mode: "patch", strokes: s, buffers: FIELDS[kind].map((f) => whole[f].buffer), ranges: Int32Array.from(ranges), moves };
+        const start = kind === "lines" ? this.bendEnd : 0, size = bendCount(added);
+        if (start + size <= this.bendRoom) {
+          const s = lay(kind, added, fresh, fresh, start, size);
+          s.count = count;
+          if (kind === "lines") this.bendEnd += size;
+          const bendRange = kind === "lines" ? { start, generation: this.generation } : undefined;
+          return { mode: "patch", strokes: s, buffers: buffersOf(s), ranges: Int32Array.from(ranges), moves, bendRange };
+        }
       }
     }
     const cap = count + Math.max(count >> 3, MIN_ROOM);
-    const { s, whole } = allocate(kind, count, cap);
-    let at = 0;
-    for (const p of pieces) if (p.strokes.count) put(kind, whole, p, (at += p.strokes.count) - p.strokes.count);
+    if (kind === "lines") {
+      this.bendEnd = bendCount(pieces);
+      this.bendRoom = this.bendEnd + Math.max(this.bendEnd >> 3, 4096);
+      this.generation++;
+    }
+    const s = lay(kind, pieces, count, cap, 0, this.bendRoom);
+    if (kind === "lines") s.bendGeneration = this.generation;
     this.room[kind] = cap;
-    return { mode: "whole", strokes: s, buffers: FIELDS[kind].map((f) => whole[f].buffer), ranges: none, moves: none };
+    return { mode: "whole", strokes: s, buffers: buffersOf(s), ranges: none, moves: none };
   }
 }
 
@@ -171,7 +202,7 @@ export interface StrokeMerge {
  * with the new segments written by `write`. Null when it cannot be (the page then asks for the whole
  * state): nothing has been written then.
  */
-export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: Strokes, mode: StrokeMode, ranges: Int32Array, moves: Int32Array = new Int32Array(0)): StrokeMerge | null {
+export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: Strokes, mode: StrokeMode, ranges: Int32Array, moves: Int32Array = new Int32Array(0), range?: BendRange): StrokeMerge | null {
   if (mode === "whole") return { strokes: msg, write() {} };
   if (!prev) return null;
   if (mode === "same") return msg.count === prev.count ? { strokes: { ...prev }, write() {} } : null;
@@ -191,6 +222,15 @@ export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: St
   if (!kept && count > prev.count && !(ranges.length && ranges[ranges.length - 2] <= prev.count && reach === count)) return null;
   const out: Record<string, unknown> = { count };
   const writes: (() => void)[] = [];
+  if (kind === "lines") {
+    const old = prev.bends, tail = msg.bends;
+    if (!old || !tail || tail.length % 2 || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
+    if (range ? range.start * 2 !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
+    const bends = new Float32Array(old.buffer, 0, old.length + tail.length);
+    out.bends = bends;
+    out.bendGeneration = prev.bendGeneration;
+    writes.push(() => bends.set(tail, old.length));
+  }
   for (const f of FIELDS[kind]) {
     const a = prev[f] as TypedArray | undefined, tail = msg[f] as TypedArray | undefined, w = WIDTH[f];
     if (!a || !tail || a.byteOffset !== 0 || a.length !== prev.count * w || tail.length !== fresh * w || a.buffer.byteLength < count * w * a.BYTES_PER_ELEMENT) return null;
@@ -208,8 +248,8 @@ export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: St
 }
 
 /** `planStrokes`, then its write. */
-export function mergeStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: Strokes, mode: StrokeMode, ranges: Int32Array = new Int32Array(0), moves: Int32Array = new Int32Array(0)): Strokes | null {
-  const m = planStrokes(kind, prev, msg, mode, ranges, moves);
+export function mergeStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: Strokes, mode: StrokeMode, ranges: Int32Array = new Int32Array(0), moves: Int32Array = new Int32Array(0), range?: BendRange): Strokes | null {
+  const m = planStrokes(kind, prev, msg, mode, ranges, moves, range);
   m?.write();
   return m?.strokes ?? null;
 }

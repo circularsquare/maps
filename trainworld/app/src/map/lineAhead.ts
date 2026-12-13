@@ -5,7 +5,7 @@
 // player hid). An edge with a new look: its network strokes not drawn (the per-edge texture) and redrawn from the same
 // segments with the look changed. Station boxes are drawn by the station shader from `standInStations`.
 
-import { BAND_STRIDE } from "./bandConstants";
+import { BAND_STRIDE, copyBands } from "./bandConstants";
 import { levelsCode } from "./levelCode";
 import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
@@ -71,7 +71,7 @@ export function aheadStrokes(n: NetworkBuffers, ahead: ReadonlyMap<number, Ahead
   if (need.size) for (let j = 0; j < T.count; j++) for (const line of need.get(T.edge[j]) ?? []) add.push(j, line);
   const m = keep.length + add.length / 2;
   const lane = new Uint8Array(2 * m).fill(255), band = new Int16Array(BAND_STRIDE * m);
-  const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane, band, count: m };
+  const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane, band, bends: L.bends, count: m };
   let k = 0;
   for (const i of keep) {
     out.seg.set(L.seg.subarray(4 * i, 4 * i + 4), 4 * k);
@@ -207,7 +207,7 @@ export function aheadChevrons(n: NetworkBuffers, edges: ReadonlyMap<number, Edge
 /** Strokes `idx` of `s` copied out (lane and band where it has them). */
 function pick(s: Strokes, idx: number[]): Strokes {
   const m = idx.length, lane = new Uint8Array(2 * m).fill(255), band = new Int16Array(BAND_STRIDE * m);
-  const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane, band, count: m };
+  const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane, band, bends: s.bends, count: m };
   idx.forEach((i, k) => {
     out.seg.set(s.seg.subarray(4 * i, 4 * i + 4), 4 * k);
     out.colour[k] = s.colour[i];
@@ -225,6 +225,18 @@ function pick(s: Strokes, idx: number[]): Strokes {
 export function joinStrokes(parts: Strokes[]): Strokes {
   const m = parts.reduce((a, p) => a + p.count, 0);
   const out: Strokes = { seg: new Float32Array(4 * m), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane: new Uint8Array(2 * m).fill(255), band: new Int16Array(BAND_STRIDE * m), count: m };
+  // Several subsets can reference the same network. Only undo can bring another table.
+  const offsets = new Map<Float32Array, number>();
+  let size = 0;
+  for (const { bends } of parts) if (bends?.length && !offsets.has(bends)) {
+    offsets.set(bends, size / 2);
+    size += bends.length;
+  }
+  if (offsets.size === 1) out.bends = offsets.keys().next().value;
+  else if (size) {
+    out.bends = new Float32Array(size);
+    for (const [bends, start] of offsets) out.bends.set(bends, start * 2);
+  }
   let k = 0;
   for (const p of parts) {
     out.seg.set(p.seg.subarray(0, 4 * p.count), 4 * k);
@@ -234,7 +246,7 @@ export function joinStrokes(parts: Strokes[]): Strokes {
     out.flags.set(p.flags.subarray(0, p.count), k);
     out.dist.set(p.dist.subarray(0, p.count), k);
     if (p.lane) out.lane!.set(p.lane.subarray(0, 2 * p.count), 2 * k);
-    if (p.band) out.band!.set(p.band.subarray(0, BAND_STRIDE * p.count), BAND_STRIDE * k);
+    if (p.band) copyBands(out.band!, k, p.band, 0, p.count, p.bends && offsets.get(p.bends));
     k += p.count;
   }
   return out;

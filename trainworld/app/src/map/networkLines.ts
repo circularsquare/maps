@@ -6,7 +6,7 @@ import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
 import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED } from "../workers/railPolylines";
-import { KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandProfile } from "./bandConstants";
+import { KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandKnots, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
 import { ribbonSlots, type LineSlots, type SlotState, type SlotStroke } from "./ribbonSlots";
@@ -373,10 +373,10 @@ interface TrackShift { centre: Float32Array; len: number }
  * a piece drawn track by track, an offset double), subtract its drawn lateral offset so the ribbon's
  * middle—which `lineBands` measures from the unshifted centreline—never jumps across junctions. `win` (T-5854): the
  * stretch of the piece `dr` covers, as shares of it from a (a line row's window; the knots are along the whole piece).
- * `base` (T-6077): the profile's first knot in its line's Traffic section, which each point's `knot` counts from (-1:
+ * `base` (T-6077): the offset added to local knot positions for Traffic (-1:
  * none). (T-4153: views of `bpScratch`, read before the next call.)
  */
-function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: TrackShift, win?: readonly [number, number], base = -1): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array; knot: Float64Array } {
+function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: TrackShift, win?: readonly [number, number], base = -1): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array; knot: Float64Array; knots?: BandKnots } {
   const p = dr.lpts, n = p.length / 3, S = bpScratch;
   if (S.at.length < n) S.at = new Float64Array(n * 2);
   const at = S.at;
@@ -421,7 +421,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     S.knot = new Float64Array(cap * 2);
   }
   const out = S.pts, lane = S.lane, band = S.band, knot = S.knot, ms = S.ms;
-  const traffic = base >= 0 && c >= 2;
+  const knots = c ? { profile: b, first: o, count: c, base: c >= 2 ? base : -1 } : undefined;
   ms.length = 0;
   let np = 0;
   const laneAt = (k: number) => (typeof dr.lane === "number" ? dr.lane : dr.lane[k]);
@@ -449,7 +449,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
       band[q3 + 2] = a.metres + (z.metres - a.metres) * t;
       kc = left + t;
     }
-    knot[np - 1] = traffic ? base + kc : -1;
+    knot[np - 1] = knots ? kc : -1;
     // (left of travel)
     if (centreOff) band[q3 + 2] -= (reverse ? -1 : 1) * centreOff(fa * track!.len, x, y);
   };
@@ -476,7 +476,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     ease[i] = (a && z && (a.slot !== z.slot || a.widthLoss !== z.widthLoss || a.recipe !== z.recipe || a.recipe < 0 || a.metres !== z.metres)) || (track !== undefined && Math.abs(band[i * 3 + 2] - band[(i + 1) * 3 + 2]) > 1e-3) ? 1 : 0;
   }
   const same = np * 3 === p.length;
-  return { pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne), knot: knot.subarray(0, np) };
+  return { pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne), knot: knot.subarray(0, np), knots };
 }
 
 /** a band profile of one entry with no knots: no shift, a line's width */
@@ -597,7 +597,7 @@ function sameStroke(a: LineStrokes, fa: number, b: LineStrokes, fb: number): boo
   if (fa < 0 || fb < 0 || fa >= a.count || fb >= b.count) return fa < 0 && fb < 0;
   const [a0, a1] = strokeRange(a, fa), [b0, b1] = strokeRange(b, fb);
   if (a1 - a0 !== b1 - b0 || fa - a0 !== fb - b0) return false;
-  return sameBytes(a.seg.subarray(a0 * 4, a1 * 4), b.seg.subarray(b0 * 4, b1 * 4)) && sameBands(a.band!, a0, b.band!, b0, a1 - a0);
+  return sameBytes(a.seg.subarray(a0 * 4, a1 * 4), b.seg.subarray(b0 * 4, b1 * 4)) && sameBands(a.band!, a0, b.band!, b0, a1 - a0, a.bends, b.bends);
 }
 
 /** A line's `lineTrainSpeeds` and what they were worked out from. */
@@ -1075,7 +1075,7 @@ export function buildLines(
       return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane);
     }
     const wp = whole ? bp : windowPoints(bp.pts, bp.lane, w0, w1, bp.band, bp.ease, bp.knot);
-    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease, undefined, wp.knot);
+    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease, undefined, wp.knot, bp.knots);
   };
   /** shares of a piece `len` m long `m` m from a, its ends exact */
   const shareOf = (m: number, len: number) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };

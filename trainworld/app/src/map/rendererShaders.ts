@@ -7,7 +7,7 @@ import { BUSES } from "../game/buses";
 import { BUS_CAR, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
+import { BAND_GLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
@@ -192,8 +192,7 @@ in vec3 a_wmul;            // width as a multiple of the line width (riders, T-0
                            // Traffic view's band shift at its start and end, line widths left (T-1799)
 in vec2 a_lane;             // T-658: how far apart its two tracks are at its start and end, 0-1
 in vec2 a_full;             // T-819, T-1160: in the traffic view, the line segment's mark: below 0 track at capacity, above 0 its busiest hour's load over the rated load (T-2236), 0 none; and local units along its run to its start (T-2184)
-in vec4 a_band;             // T-1799: its band's shift left at its start and end (share of ${BAND_RANGE} line widths), 1 - its width share at both
-in vec2 a_band_m;           // T-2132: metres left from its track to its ribbon's middle at its start and end (share of ${BAND_M_RANGE})
+${BAND_GLSL}
 ${TRACK_TANGENT_GLSL}
 out vec3 v_color;
 out vec3 v_color_l;         // with v_split 1, the colour of the stroke's left half (across > 0), v_color its right's
@@ -331,10 +330,13 @@ void main() {
   // Traffic view each band is its riders' width (a_wmul.yz the shifts); through a station's box
   // (u_cap) every view takes the Line view's slots, a line wide each before the cap
   float bandOn = u_kind == 1 ? u_band : 0.0;
-  bool shared = bandOn > 0.0 && max(a_band.z, a_band.w) > 0.0;
   bool tBand = u_band_traffic == 1 && u_cap <= 0.0;
+  float pitch = tBand ? ${FIXED_PITCH}.0 : u_band_pitch;
+  vec3 band0 = bandEnd(a_start, a_start_ref, pitch);
+  vec3 band1 = bandEnd(a_end, a_end_ref, pitch);
+  bool shared = bandOn > 0.0 && max(band0.z, band1.z) > 0.0;
   float wmul = shared && u_cap > 0.0 ? 1.0 : a_wmul.x;
-  float bandOut = tBand ? 0.0 : bandOn * mix(a_band.z, a_band.w, along);
+  float bandOut = tBand ? 0.0 : bandOn * mix(band0.z, band1.z, along);
   // (T-5735: with a track selected the other track fades too, which is all the Level/Speed/Profit views draw)
   bool muted = u_mute.x > 0.0 && !sel && (u_kind == 1 || (u_kind == 0 && u_sel_edge_n > 0));
   float muteW = muted && u_kind == 1 ? u_mute.x : 1.0;
@@ -375,7 +377,7 @@ void main() {
     // T-2126: a band of shared track a pixel narrower in colour than its slot, the casing showing between
     // (none for a line easing out of the ribbon to its full width)
     if (shared && u_casing <= 0.0 && !full) {
-      w = max(1.0, w - u_band_gap * clamp(mix(a_band.z, a_band.w, along) / ${(1 - BAND_SHARE).toFixed(2)}, 0.0, 1.0));
+      w = max(1.0, w - u_band_gap * clamp(mix(band0.z, band1.z, along) / ${(1 - BAND_SHARE).toFixed(2)}, 0.0, 1.0));
     }
   } else if (bareOpen) {
     float wl = mix(core, lt, t);
@@ -444,9 +446,9 @@ void main() {
   // other's way); through a
   // station's box (u_cap) the bands close up as they narrow to fit
   if (bandOn > 0.0) {
-    float toMid = ribbonPull(mix(a_band_m.x, a_band_m.y, along) * ${BAND_M_RANGE.toFixed(1)} * u_band_m, u_width.x);
+    float toMid = ribbonPull(mix(band0.y, band1.y, along) * u_band_m, u_width.x);
     off += nrm * bandOn * (tBand ? u_width.x * mix(a_wmul.y, a_wmul.z, along) + toMid
-      : (u_width.x * mix(a_band.x, a_band.y, along) * ${BAND_RANGE.toFixed(1)} + toMid) * (u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0));
+      : (u_width.x * mix(band0.x, band1.x, along) + toMid) * (u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0));
   }
   c.xy += off / half_vp * c.w;
   gl_Position = c;

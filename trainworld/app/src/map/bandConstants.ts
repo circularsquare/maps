@@ -43,66 +43,165 @@ export const BAND_RANGE = 16;
 export const SPAN_M = 70;
 /** and the metres from its track to its ribbon's middle as a share of this many (SPAN_M halved, with room) */
 export const BAND_M_RANGE = 64;
-/** numbers per segment of `Strokes.band`: the shift at its start and end, `1 - width share` at both,
- * the metres at both (T-2132) */
-export const BAND_STRIDE = 6;
-export const BAND_UNIT = BAND_RANGE / 32767, BAND_M_UNIT = BAND_M_RANGE / 32767;
+const END = 8, SCALE = 32767, RADIX = 128;
+export const BAND_STRIDE = 2 * END;
+export const BAND_ATTRS = ["a_start", "a_start_ref", "a_end", "a_end_ref"] as const;
+export const BEND_ROW = 2048;
+// The reference pitch varies with latitude. Zero requests the stored tangent directly.
+export const FIXED_PITCH = 0;
+export const BAND_UNIT = BAND_RANGE / SCALE, BAND_M_UNIT = BAND_M_RANGE / SCALE;
 export const newBand = (count: number) => new Int16Array(count * BAND_STRIDE);
 export const bandCount = (b: Int16Array) => b.length / BAND_STRIDE;
+const startOf = (b: Int16Array, o: number) => ((b[o + 5] << 16) | (b[o + 4] & 0xffff)) >>> 0;
+function setStart(b: Int16Array, o: number, start: number) {
+  b[o + 4] = start;
+  b[o + 5] = start >>> 16;
+}
 
-export function copyBands(out: Int16Array, at: number, src: Int16Array, first: number, count: number) {
+export function copyBands(out: Int16Array, at: number, src: Int16Array, first: number, count: number, offset = 0) {
   out.set(src.subarray(first * BAND_STRIDE, (first + count) * BAND_STRIDE), at * BAND_STRIDE);
+  if (offset) for (let o = at * BAND_STRIDE; o < (at + count) * BAND_STRIDE; o += END)
+    if (out[o + 3]) setStart(out, o, startOf(out, o) + offset);
 }
 
-/** t = 0 or 1 reads an end. Interpolate before scaling so train samples round as the stroke does. */
-export function bandAt(b: Int16Array, segment: number, t: number) {
-  const o = segment * BAND_STRIDE;
-  return {
-    slot: (b[o] + (b[o + 1] - b[o]) * t) * BAND_UNIT,
-    widthLoss: (b[o + 2] + (b[o + 3] - b[o + 2]) * t) / 32767,
-    metres: (b[o + 4] + (b[o + 5] - b[o + 4]) * t) * BAND_M_UNIT,
-  };
-}
-
-export function writeBandEnd(b: Int16Array, segment: number, side: 0 | 1, slot: number, widthLoss: number, metres: number) {
-  const o = segment * BAND_STRIDE + side;
-  b[o] = Math.round(slot * (32767 / BAND_RANGE));
-  b[o + 2] = Math.round(widthLoss * 32767);
-  b[o + 4] = Math.round(Math.max(-1, Math.min(1, metres / BAND_M_RANGE)) * 32767);
-}
-
-// Direction view reuses the line's slot and width fields on track strokes.
-export function writeTrackTangent(b: Int16Array, segment: number, side: 0 | 1, x: number, y: number) {
-  const o = segment * BAND_STRIDE + side;
-  b[o] = Math.round(x * 32767);
-  b[o + 2] = Math.round(y * 32767);
-}
-
-export const TRACK_TANGENT_GLSL = `
-vec2 trackTangent(float along) {
-  return along < 0.5 ? a_band.xz : a_band.yw;
-}`;
-
-export function joinBand(out: Int16Array, segment: number, b: Int16Array, first: number, last: number) {
-  const o = segment * BAND_STRIDE, a = first * BAND_STRIDE, z = last * BAND_STRIDE;
-  for (let k = 0; k < BAND_STRIDE; k += 2) {
-    out[o + k] = b[a + k];
-    out[o + k + 1] = b[z + k + 1];
+function visitBends(b: Int16Array, o: number, bends: Float32Array, visit: (at: number, delta: number) => void) {
+  const counts = b[o + 3], a = Math.floor(counts / RADIX), n = a + counts % RADIX;
+  const start = startOf(b, o), t = b[o + 2] / SCALE;
+  for (let k = 0; k < n; k++) {
+    const i = (start + k) * 2;
+    visit(bends[i], bends[i + 1] * (k < a ? 1 - t : t));
   }
 }
 
-export function sameBands(a: Int16Array, first: number, b: Int16Array, other: number, count: number) {
-  const i = first * BAND_STRIDE, j = other * BAND_STRIDE;
-  for (let k = 0; k < count * BAND_STRIDE; k++) if (a[i + k] !== b[j + k]) return false;
+/** Interpolate before scaling so train samples round as the stroke does. */
+export function bandAt(b: Int16Array, segment: number, t: number, bends?: Float32Array, pitch = FIXED_PITCH) {
+  const o = segment * BAND_STRIDE;
+  const mix = (k: number) => b[o + k] + (b[o + END + k] - b[o + k]) * t;
+  const result = { slot: mix(0) * BAND_UNIT, widthLoss: mix(6) / SCALE, metres: mix(1) * BAND_M_UNIT };
+  if (bends && pitch !== FIXED_PITCH) for (let side = 0; side < 2; side++)
+    visitBends(b, o + side * END, bends, (at, delta) => addHinge(result, pitch, at, delta * (side ? t : 1 - t)));
+  return result;
+}
+
+function addHinge(value: { slot: number; metres: number }, pitch: number, at: number, delta: number) {
+  if (!bendRun(pitch, at)) return;
+  value.slot += (at < 0 ? -delta : delta) * BAND_SHARE;
+  value.metres -= at * delta;
+}
+
+export function bandBounds(b: Int16Array, bends?: Float32Array): [number, number] {
+  let slot = 0, metres = 0;
+  for (let o = 0; o < b.length; o += END) {
+    let s = Math.abs(b[o] * BAND_UNIT), m = Math.abs(b[o + 1] * BAND_M_UNIT);
+    if (bends && b[o + 3]) visitBends(b, o, bends, (at, delta) => {
+      s += Math.abs(delta) * BAND_SHARE;
+      m += Math.abs(at * delta);
+    });
+    slot = Math.max(slot, s);
+    metres = Math.max(metres, m);
+  }
+  return [slot, metres];
+}
+
+export interface BandKnots { profile: BandProfile; first: number; count: number; base: number }
+
+/** Points arrive in travel order, so the right knot is already in the table when it becomes the left. */
+export function bendWriter(table: number[], knots: BandKnots) {
+  const { profile, first, count } = knots;
+  const starts: number[] = [], sizes: number[] = [];
+  const append = (k: number) => {
+    if (starts[k] !== undefined) return;
+    starts[k] = table.length / 2;
+    knotBends(profile, first + k * KNOT, (i, n, weight) => {
+      for (const end = i + n * 2; i < end; i += 2) table.push(profile[i], profile[i + 1] * weight);
+    });
+    sizes[k] = table.length / 2 - starts[k];
+    if (sizes[k] >= RADIX) throw new Error("Too many bends at a line knot");
+  };
+  return (b: Int16Array, o: number, place: number) => {
+    const k = Math.max(0, Math.min(count - 1, Math.floor(place)));
+    append(k);
+    const between = place > k && k + 1 < count;
+    if (between) append(k + 1);
+    const counts = sizes[k] * RADIX + (between ? sizes[k + 1] : 0);
+    b[o + 2] = counts && between ? Math.round((place - k) * SCALE) : 0;
+    b[o + 3] = counts;
+    setStart(b, o, counts ? starts[k] : 0);
+  };
+}
+
+export function writeBandEnd(b: Int16Array, segment: number, side: 0 | 1, slot: number, widthLoss: number, metres: number, write?: ReturnType<typeof bendWriter>, place = 0) {
+  const o = segment * BAND_STRIDE + side * END;
+  b[o] = Math.round(slot * (SCALE / BAND_RANGE));
+  b[o + 1] = Math.round(Math.max(-1, Math.min(1, metres / BAND_M_RANGE)) * SCALE);
+  b[o + 6] = Math.round(widthLoss * SCALE);
+  write?.(b, o, place);
+}
+
+export function writeTrackTangent(b: Int16Array, segment: number, side: 0 | 1, x: number, y: number) {
+  const o = segment * BAND_STRIDE + side * END;
+  b[o] = Math.round(x * SCALE);
+  b[o + 1] = Math.round(y * SCALE);
+}
+
+export const TRACK_TANGENT_GLSL = `
+${BAND_ATTRS.map(name => "in ivec4 " + name + ";").join("\n")}
+vec2 trackTangent(float along) {
+  return vec2(along < 0.5 ? a_start.xy : a_end.xy) / ${SCALE}.0;
+}`;
+
+export const BAND_GLSL = `
+uniform highp sampler2D u_stroke_bends;
+uniform float u_band_pitch;
+vec3 bandEnd(ivec4 base, ivec4 ref, float pitch) {
+  vec3 band = vec3(float(base.x) / ${SCALE}.0 * ${BAND_RANGE}.0, float(base.y) / ${SCALE}.0 * ${BAND_M_RANGE}.0, float(ref.z) / ${SCALE}.0);
+  if (pitch == ${FIXED_PITCH}.0 || base.w == 0) return band;
+  int start = (ref.y << 16) | (ref.x & 65535);
+  int a = base.w / ${RADIX}, n = a + base.w % ${RADIX};
+  float t = float(base.z) / ${SCALE}.0;
+  for (int k = 0; k < n; k++) {
+    int i = start + k;
+    vec2 bend = texelFetch(u_stroke_bends, ivec2(i % ${BEND_ROW}, i / ${BEND_ROW}), 0).rg;
+    if (bend.x < 0.0 ? pitch < -bend.x : pitch > bend.x) {
+      float delta = bend.y * (k < a ? 1.0 - t : t);
+      band.x += (bend.x < 0.0 ? -delta : delta) * ${BAND_SHARE};
+      band.y -= bend.x * delta;
+    }
+  }
+  return band;
+}`;
+
+export function joinBand(out: Int16Array, segment: number, b: Int16Array, first: number, last: number) {
+  const o = segment * BAND_STRIDE, a = first * BAND_STRIDE, z = last * BAND_STRIDE + END;
+  out.set(b.subarray(a, a + END), o);
+  out.set(b.subarray(z, z + END), o + END);
+}
+
+function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32Array, y?: Float32Array, lod = false) {
+  for (let k = 0; k < END; k++) if (k !== 2 && k !== 4 && k !== 5 && a[i + k] !== b[j + k]) return false;
+  // Only simplification can drop an intermediate weight along the same linear knot pair.
+  if (a[i + 2] !== b[j + 2] && !(lod && startOf(a, i) === startOf(b, j))) return false;
+  const counts = a[i + 3];
+  if (!counts) return true;
+  const p = startOf(a, i), q = startOf(b, j);
+  if (x === y && p === q) return true;
+  if (!x || !y) return false;
+  const n = Math.floor(counts / RADIX) + counts % RADIX;
+  for (let k = 0; k < n * 2; k++) if (x[p * 2 + k] !== y[q * 2 + k]) return false;
   return true;
 }
 
-/** Even identical segments must stay separate if the band changes along them. */
-export function bandDiffers(b: Int16Array, a: number, next: number) {
-  if (!sameBands(b, a, b, next, 1)) return true;
-  const o = a * BAND_STRIDE;
-  for (let k = 0; k < BAND_STRIDE; k += 2) if (b[o + k] !== b[o + k + 1]) return true;
-  return false;
+export function sameBands(a: Int16Array, first: number, b: Int16Array, other: number, count: number, x?: Float32Array, y?: Float32Array) {
+  for (let k = 0; k < count * BAND_STRIDE; k += END)
+    if (!sameEnd(a, first * BAND_STRIDE + k, b, other * BAND_STRIDE + k, x, y)) return false;
+  return true;
+}
+
+export function bandDiffers(b: Int16Array, a: number, next: number, bends?: Float32Array) {
+  const o = a * BAND_STRIDE, p = next * BAND_STRIDE;
+  return !sameEnd(b, o, b, o + END, bends, bends, true)
+    || !sameEnd(b, o, b, p, bends, bends, true)
+    || !sameEnd(b, o, b, p + END, bends, bends, true);
 }
 
 /** Travel fraction, zoom-15 tangent (slot, width loss, Traffic recipe, metres), bend start and count.
@@ -156,16 +255,13 @@ export function knotBends(b: BandProfile, x: number, visit: (start: number, coun
 /** The fixed tangent is already the stroke's slot and metres. At another pitch in ground metres,
  * crossing a bend changes the slope and intercept together, leaving the offset continuous. */
 export function knotBand(b: BandProfile, x: number, pitch?: number) {
-  let slot = b[x + 1], metres = b[x + 4];
+  const value = { slot: b[x + 1], metres: b[x + 4] };
   if (pitch !== undefined) knotBends(b, x, (start, count, weight) => {
     for (let i = start; i < start + count * 2; i += 2) {
-      const at = b[i], delta = b[i + 1] * weight;
-      if (!bendRun(pitch, at)) continue;
-      slot += (at < 0 ? -delta : delta) * BAND_SHARE;
-      metres -= at * delta;
+      addHinge(value, pitch, b[i], b[i + 1] * weight);
     }
   });
-  return { slot, metres, widthLoss: b[x + 2], recipe: b[x + 3] };
+  return { ...value, widthLoss: b[x + 2], recipe: b[x + 3] };
 }
 /** T-1799 stage 3's corridors: tracks side by side drawn as one ribbon. */
 export const CORRIDORS = true;
@@ -248,7 +344,7 @@ export function bandKnots(b: BandProfile, k: number): [number, number] {
 }
 
 /** Line strokes as a train sample reads them: a line's own (`LineStrokes`, no `colour`) or the network's */
-export interface StrokeRead { seg: Float32Array; edge: Uint32Array; colour?: Uint32Array; stretch?: Float32Array; band?: Int16Array; count: number }
+export interface StrokeRead { seg: Float32Array; edge: Uint32Array; colour?: Uint32Array; stretch?: Float32Array; band?: Int16Array; bends?: Float32Array; count: number }
 
 /** T-6076: segments `lo`..`hi` of one stroke (one piece, line and stretch, each segment starting where the last ended),
  * the segment `s` a run's last sample was on and units a metre there (`perM`), kept from sample to sample */

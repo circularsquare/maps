@@ -43,7 +43,7 @@ function differs(a, b, dirty = []) {
   const skip = new Uint8Array(a.count);
   for (let k = 0; k < dirty.length; k += 2) skip.fill(1, dirty[k], Math.min(a.count, dirty[k] + dirty[k + 1]));
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (k === 'count') continue;
+    if (k === 'count' || k === 'bendGeneration') continue;
     const x = a[k], y = b[k];
     if (!x || !y) return `${k} missing`;
     if (x.constructor !== y.constructor || x.length !== y.length) return `${k} length ${x.length} vs ${y.length}`;
@@ -91,7 +91,7 @@ for (const kind of ['track', 'lines']) {
       const post = sender.post(kind, pieces, n, runs, last ? last.count : 0);
       seen[kind][post.mode]++;
       const cloned = structuredClone(post.strokes, { transfer: [...new Set(post.buffers)] });
-      const got = mergeStrokes(kind, merged ?? undefined, cloned, post.mode, post.ranges, post.moves);
+      const got = mergeStrokes(kind, merged ?? undefined, cloned, post.mode, post.ranges, post.moves, post.bendRange);
       steps++;
       const whole = strokesOfPieces(kind, pieces);
       const why = !got ? `mergeStrokes gave null for ${post.mode}` : differs(got, whole);
@@ -147,14 +147,14 @@ function netsCase(drawFirst) {
   let serial = 0;
   const post = (parts, last) => {
     const n = { serial: ++serial, edgePts: new Map() }, counts = {};
-    const patch = last ? { base: last.serial, oldTrack: last.counts.track, oldLines: last.counts.lines, same: [], edgeIds: new Uint32Array(0), modes: {}, ranges: {}, moves: {} } : null;
+    const patch = last ? { base: last.serial, oldTrack: last.counts.track, oldLines: last.counts.lines, same: [], edgeIds: new Uint32Array(0), modes: {}, ranges: {}, moves: {}, bendRanges: {} } : null;
     for (const kind of ['track', 'lines']) {
       const ps = parts[kind], c = ps.reduce((s, p) => s + p.strokes.count, 0);
       const runs = last ? strokeRuns(ps, (p) => p.strokes.count, last.parts[kind]) : null;
       const p = send[kind].post(kind, ps, c, runs, last ? last.counts[kind] : 0);
       n[kind] = structuredClone(p.strokes, { transfer: [...new Set(p.buffers)] });
       counts[kind] = c;
-      if (patch) Object.assign(patch, { [kind]: runs }), (patch.modes[kind] = p.mode), (patch.ranges[kind] = p.ranges), (patch.moves[kind] = p.moves);
+      if (patch) Object.assign(patch, { [kind]: runs }), (patch.modes[kind] = p.mode), (patch.ranges[kind] = p.ranges), (patch.moves[kind] = p.moves), (patch.bendRanges[kind] = p.bendRange);
     }
     if (patch) n.patch = patch;
     return { n, serial: n.serial, counts, parts };

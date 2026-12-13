@@ -179,6 +179,7 @@ export interface DrawOptions {
 }
 
 export interface StrokeVao {
+  bendTex?: import("./rendererStrokes").KeptTex;
   vao: WebGLVertexArrayObject;
   count: number;
   /** the per-segment width multipliers, rewritten by `setLayers` */

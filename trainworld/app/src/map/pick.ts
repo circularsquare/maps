@@ -17,7 +17,7 @@ import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { LOT_STRIDE } from "./facilityPlace";
-import { BAND_M_RANGE, bandAt, bandCount, ribbonPull } from "./bandConstants";
+import { BAND_M_RANGE, bandBounds, bandAt, bandCount, ribbonPull } from "./bandConstants";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
@@ -139,7 +139,7 @@ const widestShift = new WeakMap<Int16Array, [number, number]>();
  * find the segment `pick` hit. `wide` and `widePx`: per segment, the drawn width as a multiple of
  * `widePx` (line widths by riders, T-227); a segment drawn wider than the slop is hit anywhere across it. The network's
  * track, once double track's two tracks are drawn apart (`laneOffPx`), is near by its nearer drawn track (T-5460). */
-export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number, py: number, best: number, band?: Int16Array | null, slot = 0, accept?: (index: number) => boolean, wide?: Float32Array | null, widePx = 0, only?: Int32Array): [number, number, boolean?] {
+export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number, py: number, best: number, band?: { band?: Int16Array; bends?: Float32Array } | null, slot = 0, accept?: (index: number) => boolean, wide?: Float32Array | null, widePx = 0, only?: Int32Array): [number, number, boolean?] {
   // T-180: a segment whose box, grown by the slop and its sideways shift (and a pixel to spare),
   // misses the pointer cannot be within the slop, so it is skipped before the exact sum: first in
   // local units without projecting it (the pointer taken into local units once), then on screen.
@@ -150,7 +150,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   // off the globe nothing is under the pointer
   if (!at && ov.globe) return [-1, best];
   const lx = at ? at[0] : 0, ly = at ? at[1] : 0, perPx = at ? at[2] : 0;
-  const bands = band && slot > 0 && bandCount(band) >= count ? band : null;
+  const bands = band?.band && slot > 0 && bandCount(band.band) >= count ? band.band : null;
   // T-5460: the network's track with double track drawn apart: near by its nearer drawn track
   const T = ov.renderer.net?.track, own = !bands && T?.seg === seg, rails = own ? ov.renderer.laneOffPx : 0, lane = rails ? T!.lane : undefined;
   // CSS px a band's metre to its ribbon's middle is drawn (T-2132)
@@ -160,13 +160,8 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   if (bands) {
     let had = widestShift.get(bands);
     if (!had) {
-      let a = 0, b = 0;
-      for (let i = 0; i < bandCount(bands); i++) {
-        const start = bandAt(bands, i, 0), end = bandAt(bands, i, 1);
-        a = Math.max(a, Math.abs(start.slot), Math.abs(end.slot));
-        b = Math.max(b, Math.abs(start.metres), Math.abs(end.metres));
-      }
-      widestShift.set(bands, (had = [a, b]));
+      had = bandBounds(bands, band?.bends);
+      widestShift.set(bands, had);
     }
     maxShift = had[0] * slot + had[1] * mPx;
   }

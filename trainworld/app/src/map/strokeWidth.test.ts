@@ -30,7 +30,7 @@ assert(W_MIN > 0 && TRAFFIC_WIDTH > 0, "demandLayers.ts no longer has W_MIN and 
 const from = STROKE_VS.indexOf("  bool bpLine"), floorAt = STROKE_VS.indexOf("  w = max(w, 1.0);"), to = STROKE_VS.indexOf("\n", floorAt);
 assert(from > 0 && floorAt > STROKE_VS.indexOf("  if (ghost) {") && to > from, "STROKE_VS no longer has the bpLine..pixel floor slice");
 const body = STROKE_VS.slice(from, to)
-  .replace(/^\s*(bool|float|int)\s+/gm, "let ")
+  .replace(/^\s*(bool|float|int|vec3)\s+/gm, "let ")
   .replace(/\{ gl_Position = [^;]*; return; \}/g, "return null;");
 type Drawn = { core: number; w: number; lane_off: number } | null;
 const drawnOf = new Function("env", `with (env) {\n${body}\nreturn { core, w, lane_off };\n}`) as (env: object) => Drawn;
@@ -46,7 +46,8 @@ const glsl = { mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidt
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
-  u_band: 0, a_band: { x: 0, y: 0, z: 0, w: 0 }, a_band_m: { x: 0, y: 0 }, a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
+  u_band: 0, u_band_pitch: 0, a_start: 0, a_start_ref: 0, a_end: 0, a_end_ref: 0, bandEnd: () => ({ z: 0 }),
+  a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
   striped: false, busway: false, road: false, hsr: false,
 };

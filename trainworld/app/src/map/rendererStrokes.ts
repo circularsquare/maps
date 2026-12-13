@@ -4,9 +4,9 @@ import { type Project } from "./stationGeometry";
 import { F_HOLE, forPieces, planPatch, slotRanges, slotShare, wholeItems, wholeLayout } from "./strokeSlots";
 import { pxPerUnitAt } from "./geo";
 import { chunkBoxes, mergeRanges, patchSignificance, patchSimplified, significance, simplified, simplifiedLater, visibleRanges, type ChunkBoxes } from "./strokeLod";
-import { StrokeGather } from "./strokeGather";
+import { StrokeGather, bindBands } from "./strokeGather";
 import { type Strokes } from "./networkTypes";
-import { BAND_STRIDE } from "./bandConstants";
+import { BAND_STRIDE, BEND_ROW } from "./bandConstants";
 import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
 import { sameBytes } from "../same";
@@ -112,6 +112,20 @@ export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: Array
   }
   k.data = data;
   return k;
+}
+
+/** Only the source VAO owns the texture. Simplified and gathered draws use that same table. */
+export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, bends?: Float32Array) {
+  if (!bends?.length) return;
+  const old = v.bendTex;
+  const before = old?.data.byteLength ?? 0;
+  const rowBytes = BEND_ROW * 8, first = Math.floor(before / rowBytes);
+  const rows = old?.data.buffer === bends.buffer
+    ? before === bends.byteLength ? [] : [first, Math.ceil(bends.byteLength / rowBytes) - first]
+    : undefined;
+  v.bendTex = keepTexture(rnd, old ?? null, bends, "rg32f", BEND_ROW, rows);
+  if (!old) v.res!.push({ del: () => rnd.gl.deleteTexture(v.bendTex!.tex) });
+  else if (old !== v.bendTex) rnd.gl.deleteTexture(old.tex);
 }
 
 export function buffer(rnd: NetworkRenderer, data: ArrayBufferView, list = rnd.res): WebGLBuffer {
@@ -235,16 +249,7 @@ function vaoOf(rnd: NetworkRenderer, bufs: WebGLBuffer[], list: { del: () => voi
     gl.vertexAttribPointer(loc, 2, gl.UNSIGNED_BYTE, true, 0, 0);
     gl.vertexAttribDivisor(loc, 1);
   }
-  // lines side by side (T-1799): the shifts and widths, then the metres to the ribbon's middle (T-2132), from one
-  // buffer; on track a_band holds T-6137's tangents, and none on previews
-  for (const [name, size, off] of [["a_band", 4, 0], ["a_band_m", 2, 8]] as const) {
-    const bloc = gl.getAttribLocation(p, name);
-    if (bloc < 0) continue;
-    gl.bindBuffer(gl.ARRAY_BUFFER, bufs[7]);
-    gl.enableVertexAttribArray(bloc);
-    gl.vertexAttribPointer(bloc, size, gl.SHORT, true, BAND_STRIDE * 2, off);
-    gl.vertexAttribDivisor(bloc, 1);
-  }
+  bindBands(gl, bufs[7], name => rnd.strokeLoc[name]);
   gl.bindVertexArray(null);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
   return { vao, wmulBuf: bufs[WMUL], fullBuf: bufs[FULL], attribs: bufs.slice(0, WMUL).map((buf, i) => ({ buf, bytes: BYTES[i] })), res: list };
@@ -630,12 +635,12 @@ export function workLod(rnd: NetworkRenderer, s: StrokeVao, st: StrokeLodState, 
  * first instance. */
 export function bindAt(rnd: NetworkRenderer, v: StrokeVao, start: number) {
   const gl = rnd.gl, a = v.attribs!;
-  const set = (name: string, buf: WebGLBuffer, size: number, type: number, bytes: number, int = false, norm = false, stride = 0, off = 0) => {
+  const set = (name: string, buf: WebGLBuffer, size: number, type: number, bytes: number, int = false, norm = false) => {
     const loc = rnd.strokeLoc[name];
     if (loc < 0) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    if (int) gl.vertexAttribIPointer(loc, size, type, stride, start * bytes + off);
-    else gl.vertexAttribPointer(loc, size, type, norm, stride, start * bytes + off);
+    if (int) gl.vertexAttribIPointer(loc, size, type, 0, start * bytes);
+    else gl.vertexAttribPointer(loc, size, type, norm, 0, start * bytes);
   };
   set("a_seg", a[0].buf, 4, gl.FLOAT, 16);
   set("a_colour", a[1].buf, 1, gl.UNSIGNED_INT, 4, true);
@@ -644,8 +649,7 @@ export function bindAt(rnd: NetworkRenderer, v: StrokeVao, start: number) {
   set("a_flags", a[4].buf, 1, gl.FLOAT, 4);
   set("a_speed", a[5].buf, 1, gl.FLOAT, 4);
   set("a_lane", a[6].buf, 2, gl.UNSIGNED_BYTE, 2, false, true);
-  set("a_band", a[7].buf, 4, gl.SHORT, BAND_STRIDE * 2, false, true, BAND_STRIDE * 2);
-  set("a_band_m", a[7].buf, 2, gl.SHORT, BAND_STRIDE * 2, false, true, BAND_STRIDE * 2, 8);
+  bindBands(gl, a[7].buf, name => rnd.strokeLoc[name], start);
   set("a_wmul", v.wmulBuf, 3, gl.FLOAT, 12);
   set("a_full", v.fullBuf, 2, gl.FLOAT, 8);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);

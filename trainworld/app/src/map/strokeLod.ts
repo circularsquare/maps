@@ -120,7 +120,7 @@ export function significance(s: Strokes, speed: Float32Array | null, sig: Float3
       if (st && st[b] !== st[a]) break;
       // a band's shift easing at a node (T-1799) is never merged away
       // (nor one where only the Traffic view's shift eases, T-2132: merged, its S-curve became a chord)
-      if (st && bd && (bandDiffers(bd, a, b) || (s.flags[a] & F_EASE) !== 0)) break;
+      if (st && bd && (bandDiffers(bd, a, b, s.bends) || (s.flags[a] & F_EASE) !== 0)) break;
       if (speed && Math.abs(speed[b] - speed[a]) > SPEED_STEP) break;
     }
     sig[a] = Infinity;
@@ -155,7 +155,7 @@ export function runBreak(s: Strokes, b: number): boolean {
   if (Math.abs(seg[o] - seg[o - 2]) + Math.abs(seg[o + 1] - seg[o - 1]) > 1e-3) return true;
   if (s.colour[b] !== s.colour[a] || s.edge[b] !== s.edge[a] || s.level[b] !== s.level[a] || s.flags[b] !== s.flags[a]) return true;
   if (s.stretch && s.stretch[b] !== s.stretch[a]) return true;
-  return !!s.stretch && !!s.band && (bandDiffers(s.band, a, b) || (s.flags[a] & F_EASE) !== 0);
+  return !!s.stretch && !!s.band && (bandDiffers(s.band, a, b, s.bends) || (s.flags[a] & F_EASE) !== 0);
 }
 
 /**
@@ -209,7 +209,7 @@ export function simplifiedLater(s: Strokes, sig: Float32Array, tol: number, spee
 
 /** a simplified copy's arrays for `m` merged segments of `s` */
 function mergedArrays(s: Strokes, m: number, speed: Float32Array | null): Strokes {
-  return { seg: new Float32Array(m * 4), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), speed: speed ? new Float32Array(m) : undefined, dist: new Float32Array(s.dist.length ? m : 0), stretch: s.stretch ? new Float32Array(m) : undefined, lane: s.lane ? new Uint8Array(m * 2) : undefined, band: s.band ? newBand(m) : undefined, count: m };
+  return { seg: new Float32Array(m * 4), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), speed: speed ? new Float32Array(m) : undefined, dist: new Float32Array(s.dist.length ? m : 0), stretch: s.stretch ? new Float32Array(m) : undefined, lane: s.lane ? new Uint8Array(m * 2) : undefined, bends: s.bends, band: s.band ? newBand(m) : undefined, count: m };
 }
 
 /** merged segments `from` to `to` of a simplified copy `out` of `s` (`first`: each one's first segment) */

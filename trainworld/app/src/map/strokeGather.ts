@@ -2,7 +2,20 @@
 // a set by ranges (strokeLod.ts) rebinds its ten attribute buffers for every range, in every pass, and
 // zoomed in that is hundreds of ranges a pass. Gathered, a pass is one draw of a few thousand instances.
 
-import { BAND_STRIDE } from "./bandConstants";
+import { BAND_ATTRS, BAND_STRIDE } from "./bandConstants";
+
+export function bindBands(gl: WebGL2RenderingContext, buf: WebGLBuffer, loc: (name: string) => number, start?: number) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  BAND_ATTRS.forEach((name, i) => {
+    const l = loc(name);
+    if (l < 0) return;
+    if (start === undefined) {
+      gl.enableVertexAttribArray(l);
+      gl.vertexAttribDivisor(l, 1);
+    }
+    gl.vertexAttribIPointer(l, 4, gl.SHORT, BAND_STRIDE * 2, ((start ?? 0) * BAND_STRIDE + i * 4) * 2);
+  });
+}
 
 /** one stroke set's per-instance values, as its attribute buffers hold them; `wmul` and `full` null: all 1 and all 0 */
 export interface StrokeCpu {
@@ -66,14 +79,9 @@ export class StrokeGather {
     attrib("a_lane", 2, gl.UNSIGNED_BYTE, false, true);
     this.wmulBuf = attrib("a_wmul", 3, gl.FLOAT);
     this.fullBuf = attrib("a_full", 2, gl.FLOAT);
-    // (Strokes.band's BAND_STRIDE: the shifts and widths, then the metres, from one buffer)
-    const bb = attrib("a_band", 4, gl.SHORT, false, true, BAND_STRIDE * 2), lm = loc("a_band_m");
-    if (lm >= 0) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, bb);
-      gl.enableVertexAttribArray(lm);
-      gl.vertexAttribPointer(lm, 2, gl.SHORT, true, BAND_STRIDE * 2, 8);
-      gl.vertexAttribDivisor(lm, 1);
-    }
+    const bb = gl.createBuffer()!;
+    this.bufs.push(bb);
+    bindBands(gl, bb, loc);
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }

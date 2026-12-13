@@ -5,7 +5,7 @@
 
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
-import { BAND_STRIDE, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
+import { BAND_STRIDE, KNOT, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
 import { kAtY } from "./geo";
 import { levelCode } from "./levelCode";
 import { M_CROSSING, M_JUNCTION, rampMarks } from "./markData";
@@ -43,9 +43,10 @@ export class StrokeBuilder {
   /** `Strokes.stretch`, only when built with `withStretch` */
   stretch = new Float32Array(0);
   lane = new Uint8Array(0);
-  /** `Strokes.band`: line strokes (`withStretch`), and track (`track`: vertex tangents in 0..3, T-6137); `knot` with `withStretch` */
+  /** `Strokes.band`: line strokes (`withStretch`), and track (`track`: vertex tangents, T-6137); `knot` with `withStretch` */
   band = new Int16Array(0);
   knot = new Float32Array(0);
+  private bends: number[] = [];
   private banded: boolean;
   /** `minSeg`: points closer than this (plane m) to the last one kept are dropped (`MIN_SEG_M`). T-4187: `track`, a kept
    * piece of track, whose colour, edge and flags are one value each, and `oneColour`, a kept line's piece, whose colour is:
@@ -83,14 +84,16 @@ export class StrokeBuilder {
    * `pts`, 0 single track to 255 double (`Strokes.lane`), or one value for all; `band`: per point, its
    * shift (line widths), `1 - width share` and metres (`Strokes.band`); `from`, if given, gets each
    * added segment's first segment of `pts` (a to b order), which differ once `minSeg` drops points; `knot`: per point of
-   * `pts`, its place among its line's Traffic knots (`Strokes.knot`), -1 for all where absent */
-  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = 255, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>): number {
+   * `pts`, its local knot position before adding the Traffic section's base */
+  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = 255, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>, knots?: BandKnots): number {
     const n = pts.length / 3;
     let d = dist0;
     this.grow(this.count + Math.max(0, n - 1));
     // (the segments added before the first band have none, 0)
     if (band && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
     if (stretch !== undefined && this.withStretch) this.stretch.fill(stretch, this.count, this.count + Math.max(0, n - 1));
+    const write = knots && knots.profile.length > knots.first + knots.count * KNOT ? bendWriter(this.bends, knots) : undefined;
+    const base = knots?.base ?? 0;
     const first = this.count, ms = this.minSeg;
     // i: the point the next segment starts from; s: where the last one added started
     let i = reverse ? n - 1 : 0, s = i;
@@ -123,10 +126,12 @@ export class StrokeBuilder {
       this.dist[c] = d;
       this.lane[c * 2] = typeof lane === "number" ? lane : lane[i];
       this.lane[c * 2 + 1] = typeof lane === "number" ? lane : lane[j];
-      if (this.withStretch) (this.knot[c * 2] = knot ? knot[i] : -1), (this.knot[c * 2 + 1] = knot ? knot[j] : -1);
+      if (this.withStretch) (this.knot[c * 2] = knot && base >= 0 ? base + knot[i] : -1), (this.knot[c * 2 + 1] = knot && base >= 0 ? base + knot[j] : -1);
       if (band) {
-        writeBandEnd(this.band, c, 0, band[i * 3], band[i * 3 + 1], band[i * 3 + 2]);
-        writeBandEnd(this.band, c, 1, band[j * 3], band[j * 3 + 1], band[j * 3 + 2]);
+        writeBandEnd(this.band, c, 0, band[i * 3], band[i * 3 + 1], band[i * 3 + 2], write, knot?.[i]);
+        // The last short segment may replace this end. Only keep bends for points that survive.
+        if (c > first) writeBandEnd(this.band, c - 1, 1, band[i * 3], band[i * 3 + 1], band[i * 3 + 2], write, knot?.[i]);
+        if (k === n - 1) writeBandEnd(this.band, c, 1, band[j * 3], band[j * 3 + 1], band[j * 3 + 2], write, knot?.[j]);
       }
       d += Math.hypot(x1 - x0, y1 - y0);
       s = i;
@@ -165,7 +170,7 @@ export class StrokeBuilder {
       flags: this.flags.slice(0, n),
       dist: this.dist.slice(0, n),
       lane: this.lane.slice(0, n * 2),
-      ...(this.withStretch ? { stretch: this.stretch.slice(0, n), knot: this.knot.slice(0, n * 2) } : {}),
+      ...(this.withStretch ? { bends: Float32Array.from(this.bends), stretch: this.stretch.slice(0, n), knot: this.knot.slice(0, n * 2) } : {}),
       ...(this.banded ? { band: this.band.slice(0, n * BAND_STRIDE) } : {}),
       count: n,
     };
@@ -184,7 +189,7 @@ export class StrokeBuilder {
   private pack(): TrackStrokes | LineStrokes {
     const n = this.count, line = this.withStretch, track = this.track, colours = !this.oneColour, banded = this.banded;
     // (4-byte numbers first, then the bands' 2-byte, then the lanes' bytes, each view on its own size's boundary)
-    const buf = new ArrayBuffer(4 * n * (track ? 7 : (line ? 11 : 8) + (colours ? 1 : 0)) + (banded ? 2 * BAND_STRIDE * n : 0) + 2 * n);
+    const buf = new ArrayBuffer(4 * this.bends.length + 4 * n * (track ? 7 : (line ? 11 : 8) + (colours ? 1 : 0)) + (banded ? 2 * BAND_STRIDE * n : 0) + 2 * n);
     let at = 0;
     const take = <T extends Float32Array | Uint32Array | Int16Array | Uint8Array>(src: T, len: number): T => {
       const v = new (src.constructor as new (b: ArrayBuffer, o: number, l: number) => T)(buf, at, len);
@@ -201,8 +206,12 @@ export class StrokeBuilder {
       return { seg, level, dist, ...band, lane: take(this.lane, n * 2), count: n };
     }
     const colour = colours ? { colour: take(this.colour, n) } : {}, edge = take(this.edge, n), level = take(this.level, n), flags = take(this.flags, n), dist = take(this.dist, n);
-    const stretch = line ? take(this.stretch, n) : undefined, knot = line ? take(this.knot, n * 2) : undefined, band = line ? take(this.band, n * BAND_STRIDE) : undefined;
-    return { seg, ...colour, edge, level, flags, dist, lane: take(this.lane, n * 2), ...(line ? { stretch, band, knot } : {}), count: n };
+    const stretch = line ? take(this.stretch, n) : undefined, knot = line ? take(this.knot, n * 2) : undefined;
+    const bends = line ? new Float32Array(buf, at, this.bends.length) : undefined;
+    bends?.set(this.bends);
+    at += this.bends.length * 4;
+    const band = line ? take(this.band, n * BAND_STRIDE) : undefined;
+    return { seg, ...colour, edge, level, flags, dist, lane: take(this.lane, n * 2), ...(line ? { stretch, band, bends, knot } : {}), count: n };
   }
 }
 

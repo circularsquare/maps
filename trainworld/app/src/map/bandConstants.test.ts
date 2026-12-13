@@ -1,5 +1,7 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandShiftAt, bandWidth, copyBands, newBand, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd } from "./bandConstants";
+import { BAND_STRIDE, BEND_ROW, KNOT, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
+import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY } from "./geo";
 import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
 import { LINE_K, lineRampPx, TRACK_K } from "./strokeWidth";
@@ -11,6 +13,87 @@ function assert(cond: unknown, msg: string): asserts cond {
 (globalThis as Record<string, unknown>).location ??= { search: "" };
 const { HSR_WIDTH } = await import("./rendererParts");
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+// Execute the shader's own loop. JS needs GLSL's integer division and texture addressing.
+const body = /vec3 bandEnd\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
+assert(body?.includes("texelFetch"), "missing stroke bend lookup");
+const shaderEnd = new Function("env", "with (env) {\n" + body!
+  .replace(/\b(int|float|vec2|vec3) (?=\w+ =)/g, "let ")
+  .replace(/base\.w \/ (\d+)/, "Math.trunc(base.w / $1)") + "\n}") as (env: object) => { x: number; y: number; z: number };
+function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: number) {
+  const block = (i: number) => ({ x: b[i], y: b[i + 1], z: b[i + 2], w: b[i + 3] });
+  const start = side * BAND_STRIDE / 2;
+  return shaderEnd({
+    base: block(start), ref: block(start + 4), pitch, u_stroke_bends: bends, float: Number,
+    vec3: (x: number, y: number, z: number) => ({ x, y, z }),
+    ivec2: (x: number, y: number) => x + Math.trunc(y) * BEND_ROW,
+    texelFetch: (table: Float32Array, i: number) => ({ rg: { x: table[i * 2], y: table[i * 2 + 1] } }),
+  });
+}
+{
+  const head = new Float32Array(3 + 4 * KNOT);
+  head.set([1, 0, 4]);
+  const profile = profileWithBends(head, [
+    [],
+    [{ weight: 1, bends: [{ at: 12, delta: 1 }] }],
+    [{ weight: 1, bends: [{ at: -8, delta: 2 }, { at: 14, delta: -1 }, { at: 18, delta: 0.5 }] }],
+    Array.from({ length: 4 }, () => ({ weight: 0.25, bends: Array.from({ length: 31 }, (_, i) => ({ at: i + 11, delta: 1 })) })),
+  ]);
+  // The first contact has a nonzero high word and a negative low word. Its neighbour starts on the next row.
+  const table = new Array<number>(2 * 0x1ffff).fill(0);
+  const write = bendWriter(table, { profile, first: 3, count: 4, base: 0 });
+  const bands = newBand(3);
+  for (const [seg, lo, hi] of [[0, 0, 1], [1, 1.25, 2], [2, 2.5, 3]]) {
+    writeBandEnd(bands, seg, 0, 1.2, 0.1, -2, write, lo);
+    writeBandEnd(bands, seg, 1, -0.4, 0.2, 3, write, hi);
+  }
+  const bends = Float32Array.from(table);
+  assert(bends.length === 2 * (0x1ffff + 1 + 3 + 124), "each knot's bends stored once");
+  for (const [seg, lo, hi] of [[0, 0, 1], [1, 1.25, 2], [2, 2.5, 3]]) {
+    const b = bands.subarray(seg * BAND_STRIDE);
+    for (const pitch of [0, 5, 10, 12, 16, 50]) {
+      const ends = [lo, hi].map((place, side) => {
+        const gl = shaderBand(b, side, bends, pitch), fixed = bandAt(b, 0, side);
+        const k = Math.floor(place), t = Math.round((place - k) * 32767) / 32767;
+        const a = knotBand(profile, 3 + k * KNOT, pitch || undefined);
+        const z = t ? knotBand(profile, 3 + (k + 1) * KNOT, pitch || undefined) : a;
+        assert(near(gl.x, fixed.slot + a.slot + t * (z.slot - a.slot)) && near(gl.y, fixed.metres + a.metres + t * (z.metres - a.metres)) && near(gl.z, fixed.widthLoss), "shader differs from profile at knot " + place + " pitch " + pitch);
+        return gl;
+      });
+      for (const t of [0, 0.375, 1]) {
+        const v = bandAt(b, 0, t, bends, pitch);
+        const mix = (key: "x" | "y" | "z") => ends[0][key] * (1 - t) + ends[1][key] * t;
+        assert(near(v.slot, mix("x")) && near(v.metres, mix("y")) && near(v.widthLoss, mix("z")), "CPU and shader disagree at pitch " + pitch);
+        if (pitch === 10) {
+          const fixed = bandAt(b, 0, t);
+          assert(v.slot === fixed.slot && v.metres === fixed.metres && v.widthLoss === fixed.widthLoss, "no bends active at the reference pitch");
+        }
+      }
+    }
+  }
+
+  const band = newBand(2);
+  for (const i of [0, 1]) for (const side of [0, 1] as const)
+    writeBandEnd(band, i, side, 0, 0, 0, write, 1.25 + (i + side) / 4);
+  const s = { count: 2, band, bends, seg: Float32Array.of(0, 0, 1, 0, 1, 0, 2, 0), colour: new Uint32Array(2), edge: new Uint32Array(2),
+    stretch: new Float32Array(2), level: new Float32Array(2), flags: new Float32Array(2), dist: new Float32Array(2) };
+  assert(!sameBands(band, 0, band, 1, 1, bends, bends), "cache equality must see changed weights");
+  assert(!runBreak(s, 1), "linear weights inside a knot pair do not break a run");
+  const sig = new Float32Array(2);
+  significance(s, null, sig);
+  const merged = simplified(s, sig, 1, null).strokes;
+  assert(merged.count === 1 && merged.bends === bends, "LOD shares the table and merges a straight run");
+  for (const side of [0, 1]) assert(near(bandAt(merged.band!, 0, side, bends, 16).slot, bandAt(band, side, side, bends, 16).slot), "LOD keeps the outer weights");
+  writeBandEnd(band, 1, 1, 0, 0, 0, write, 2.25);
+  assert(runBreak(s, 1), "a different knot pair breaks the run");
+
+  const track = newBand(1);
+  writeTrackTangent(track, 0, 0, -0.6, 0.8);
+  writeTrackTangent(track, 0, 1, 0.8, 0.6);
+  for (const [i, x, y] of [[0, -0.6, 0.8], [BAND_STRIDE / 2, 0.8, 0.6]]) {
+    assert(Math.abs(track[i] / 32767 - x) < 1 / 32767 && Math.abs(track[i + 1] / 32767 - y) < 1 / 32767 && track[i + 3] === 0, "Direction tangent in the first two components, no bends");
+  }
+}
 
 // every width a line's stroke takes alone, as STROKE_VS multiplies them (tram, track and line, blueprint's middle eased
 // to all of it, high speed)
