@@ -62,7 +62,8 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   (artifacts/trainworld/review/t6326-review3.md: a reach-only change re-measures ~26 countries inside the 30-min freeze
   step; a broken board input fails unrelated runs; light pass resume loses the job's changes), all code fixes, no plan
   change; exit 0 for a hold accepted. Astra resumed with artifacts/trainworld/scratch/orchestrator/t6326-fix3-note.md.
-  Next: a short fourth review of the three fixes (same brief, out t6326-review4.md), then land with STOP. It changes
+  Fixes reported done (r-6f937c77, 347 + 56 tests). Fourth review running 09:35 (brief
+  artifacts/trainworld/review/t6326-review4-brief.md, out t6326-review4.md); then land with STOP. It changes
   world_run.py, freeze.py and rebuildq.py: land it only with no join running (STOP between jobs, as T-6307), then
   restart the runner. After it: paste eu-chlu (T-6263-plan.md appendix) once the airport jobs are through.
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
@@ -130,6 +131,8 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-12 09:40 (orchestrator 9), feedback sort's data bugs, yours to file or fold (evidence: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md bugs 11-13): Shanghai and Nanjing real networks differ from the real ones (reports 1796716289, 1796717491; the Shanghai player offers an improved version); Macau's land sits mostly in Zhuhai's zone (1796956127); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350, 1581288029849395261; OSM has it right). Also the players' demand-number requests (same file, "For Anita to decide", Demand numbers line: long trips low, airports and tourist spots low, Luxembourg cross-border, Wroclaw car times, car speed and population) are yours to put to her; long trips and Luxembourg are now covered by T-5960 and the Europe re-solve.
 
 ## Only a person knows
+- An Astra (codex) agent's report sends no message: it only lands in `reports.py list`. While one is out, run that
+  list on every queue message (12-13: t6326's fix report sat unread until morning).
 - Never `git checkout` a tree's game json (registry, market-rows) or served.json to tidy it before landing: the tree's
   copies are the main tree's, and finish then warns they "land with the work" (12-12 t6292: harmless, nothing landed).
   A tree's served.json change for a page lands badly against the main tree's dirty served.json: repoint with
