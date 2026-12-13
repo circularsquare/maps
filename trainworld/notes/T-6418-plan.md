@@ -1,5 +1,7 @@
 # T-6418 plan: passing tracks added at an end station show as added
 
+**Mid-build call (orchestrator 10, 12-13 13:15, review artifacts/trainworld/claude-reviews/t6418-review.md, PLAN CHANGE settled: yes):** the joins-on-one-side, ends-on-the-other case counts as passing tracks only when the station has more than 2 tracks, the same threshold as the button's guard (passing.rs:42). A 2-track terminus fed by a single track, both tracks two-way, has no passing tracks yet.
+
 Read-only plan, written 12-13 against master 72ad2a515. Nothing was run. Paths are under `trainworld/sim/src/track/`
 unless they start with `app/`, `docs/` or `wiki/`. Triage: notes/triage-2026-12-13-players.md item 2. Her 12-13: "it
 should show the statin as having passing tracks so it stops adding more."
