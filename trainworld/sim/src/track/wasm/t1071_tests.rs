@@ -471,22 +471,53 @@ fn an_unrecorded_count_change_stays_off_the_undo_history_and_lowers_for_free() {
     for (t, i) in [(&mut a, id), (&mut b, idb)] {
         assert_eq!(t.set_train_counts(i, 3, 3, 3), 0, "{}", t.issues());
     }
-    assert_eq!(b.set_train_counts_unrecorded(idb, 4, 4, 4), 0, "{}", b.issues());
+    assert_eq!(b.set_train_counts_unrecorded(&[idb], &[4; 3]), 0, "{}", b.issues());
     assert_eq!(depth(a), depth(b), "the lowering is not an undo step");
     let (mut c, idc) = line_api();
     assert_eq!(c.set_train_counts(idc, 3, 3, 3), 0, "{}", c.issues());
     assert_eq!(c.undo(), 0, "{}", c.issues());
-    assert_eq!(c.set_train_counts_unrecorded(idc, 4, 4, 4), 0, "{}", c.issues());
+    assert_eq!(c.set_train_counts_unrecorded(&[idc], &[4; 3]), 0, "{}", c.issues());
     assert!(c.can_redo(), "the lowering must not clear the redo history");
 
     let (mut a, id) = line_api();
     assert_eq!(a.set_train_counts(id, 6, 6, 6), 0, "{}", a.issues());
     a.set_fleet(0);
     a.set_cash(1.0);
-    assert_eq!(a.set_train_counts_unrecorded(id, 4, 4, 4), 0, "{}", a.issues());
+    assert_eq!(a.set_train_counts_unrecorded(&[id], &[4; 3]), 0, "{}", a.issues());
     assert_eq!(a.cash(), 1.0, "the lowering costs nothing");
     assert_eq!(a.fleet(), 0, "and gives no cars");
-    assert_eq!(a.set_train_counts_unrecorded(id, 5, 5, 5), 1, "a rise still pays for its trains");
+    assert_eq!(a.set_train_counts_unrecorded(&[id], &[5; 3]), 1, "a rise still pays for its trains");
+}
+
+#[test]
+fn load_lowers_two_lines_together_for_free_off_history() {
+    let scene = || {
+        let (mut a, id) = line_api();
+        let copy = a.new_line_id();
+        assert_eq!(a.copy_line(id, copy, "C".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_train_counts(copy, 6, 5, 4), 0, "{}", a.issues());
+        assert_eq!(a.set_train_counts(id, 3, 3, 3), 0, "{}", a.issues());
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        (a, id, copy)
+    };
+    let (mut a, id, copy) = scene();
+    let (cash, fleet) = (a.cash(), a.fleet());
+    assert_eq!(a.set_train_counts_unrecorded(&[id, copy], &[1, 2, 1, 4, 3, 2]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_trains[id as usize], Some([1, 2, 1]));
+    assert_eq!(a.w.net.line_trains[copy as usize], Some([4, 3, 2]));
+    assert_eq!((a.cash(), a.fleet()), (cash, fleet));
+    assert!(a.can_redo());
+    let mut control = scene().0;
+    assert_eq!(control.undo(), 0);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_trains[id as usize], Some([1, 2, 1]), "the other line stays lowered");
+    assert_eq!(a.w.net.line_trains[copy as usize], control.w.net.line_trains[copy as usize]);
+    while control.can_undo() {
+        assert_eq!(control.undo(), 0);
+        assert!(a.can_undo());
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+    }
+    assert!(!a.can_undo());
 }
 
 

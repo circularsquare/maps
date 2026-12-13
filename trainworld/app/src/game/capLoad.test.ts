@@ -34,8 +34,10 @@ got = loweredCounts({ loop: "circle", oneWay: false }, [41, 8, 2], trip, held([3
 assert(same(got, [14, 8, 2]), `a two-way loop's cap is even: ${got}`);
 
 /** a model's lines for `lowerOverCap`: each with its counts and its capping headway; `set` records what was written */
-type FakeLine = { id: number; trains: number[]; rows?: number; auto?: boolean; capS?: number };
-function fakeApi(lines: FakeLine[]) {
+type FakeLine = { id: number; trains: number[]; rows?: number; auto?: boolean; daily?: boolean; capS?: number };
+function fakeApi(lines: FakeLine[], refuse = false) {
+  const calls: number[][] = [];
+  let reads = 0;
   const set = new Map<number, number[]>();
   const byId = new Map(lines.map((l) => [l.id, l]));
   const li = new Float64Array(lines.length * LINE_INFO_STRIDE);
@@ -46,22 +48,48 @@ function fakeApi(lines: FakeLine[]) {
     li.set(l.trains, o + LINE_COL.trains);
   });
   const api: CapApi = {
-    lines_info: () => li,
+    lines_info: () => { reads++; return li.slice(); },
     line_period_count: (id) => byId.get(id)!.rows ?? 3,
+    line_daily_mode: (id) => !!byId.get(id)!.daily,
     line_auto: (id) => new Float64Array(byId.get(id)!.auto ? 3 : 0),
     line_loop: () => 0,
     line_one_way: () => false,
     line_held: (id) => { const s = byId.get(id)!.capS ?? 300; return held([s, s, s])(); },
-    set_train_counts_unrecorded: (id, h, m, l) => (set.set(id, [h, m, l]), 0),
+    set_train_counts_unrecorded: (ids, counts) => {
+      calls.push([...ids]);
+      if (refuse) return 1;
+      ids.forEach((id, i) => {
+        const row = [...counts.slice(i * 3, i * 3 + 3)];
+        const offset = lines.indexOf(byId.get(id)!) * LINE_INFO_STRIDE + LINE_COL.trains;
+        assert(row.every((n, j) => n <= li[offset + j]), "no count rises");
+        li.set(row, offset);
+        set.set(id, row);
+      });
+      return 0;
+    },
   };
-  return { api, set };
+  return { api, set, calls, get reads() { return reads; } };
 }
 
 let f = fakeApi([{ id: 1, trains: [40, 10, 5] }]);
 assert(lowerOverCap(f.api), "a line over its cap is lowered");
 assert(same(f.set.get(1) ?? null, [13, 10, 5]), `line lowered to its cap: ${f.set.get(1)}`);
 
-// rows lines and headway lines keep their counts
+f = fakeApi([{ id: 1, trains: [40, 10, 5] }, { id: 2, trains: [9, 20, 3] }]);
+assert(lowerOverCap(f.api) && f.calls.length === 1 && same(f.calls[0], [1, 2]), "both lines lowered together");
+assert(f.reads === 2 && same(f.set.get(2) ?? null, [9, 13, 3]), "second read finds no over-cap count");
+
+f = fakeApi([{ id: 1, trains: [40, 10, 5] }, { id: 2, trains: [12, 6, 3] }]);
+f.api.line_held = (id) => held(id === 2 && f.set.has(1) ? [600, 600, 600] : [300, 300, 300])();
+assert(lowerOverCap(f.api) && f.calls.length === 2 && same(f.calls[0], [1]) && same(f.calls[1], [2]), "tightened cap needs another round");
+assert(same(f.set.get(2) ?? null, [7, 6, 3]), "second line lowered to its new cap");
+
+f = fakeApi([{ id: 1, trains: [40, 10, 5] }], true);
+assert(!lowerOverCap(f.api) && f.calls.length === 1, "a refusal ends the load's lowering");
+
+f = fakeApi([{ id: 1, trains: [40, 40, 40], daily: true }, { id: 2, trains: [20, 6, 3] }]);
+assert(lowerOverCap(f.api) && f.calls.length === 1 && same(f.calls[0], [2]), "exact daily fleet excluded from lowering");
+
 f = fakeApi([{ id: 1, trains: [40, 40, 40], rows: 4 }, { id: 2, trains: [40, 40, 40], auto: true }]);
 assert(!lowerOverCap(f.api) && f.set.size === 0, `rows and headway lines left alone (${[...f.set.keys()]})`);
 

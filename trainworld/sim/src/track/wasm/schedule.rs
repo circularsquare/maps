@@ -43,21 +43,32 @@ impl TrackApi {
     /// Allocate whole trains to the entire line, across both directions.
     /// T-3333: a line run on both pairs takes the whole line's counts, half for each pair.
     pub fn set_train_counts(&mut self, id: u32, high: u32, medium: u32, low: u32) -> u32 {
-        self.train_counts(id, [high, medium, low], true)
+        match self.train_counts_op(id, [high, medium, low]) {
+            Ok(op) => self.run(op),
+            Err(issue) => self.refuse(issue),
+        }
     }
     /// T-3528: `set_train_counts` that stays off the undo and redo history, for the cap lowering a
     /// game load makes (the player never made that edit, so an undo must not take it back).
-    pub fn set_train_counts_unrecorded(&mut self, id: u32, high: u32, medium: u32, low: u32) -> u32 {
-        self.train_counts(id, [high, medium, low], false)
+    pub fn set_train_counts_unrecorded(&mut self, ids: &[u32], counts: &[u32]) -> u32 {
+        debug_assert_eq!(counts.len(), ids.len() * 3);
+        if ids.is_empty() { return 0; }
+        let mut ops = Vec::with_capacity(ids.len());
+        for (&id, row) in ids.iter().zip(counts.chunks_exact(3)) {
+            // make_again refreshes rates only one batch deep.
+            match self.train_counts_op(id, [row[0], row[1], row[2]]) {
+                Ok(Op::Batch(batch)) => ops.extend(batch),
+                Ok(op) => ops.push(op),
+                Err(issue) => return self.refuse(issue),
+            }
+        }
+        self.run_off_history(Op::Batch(ops), true)
     }
-    fn train_counts(&mut self, id: u32, counts: [u32; 3], recorded: bool) -> u32 {
-        let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        let [high, medium, low] = counts;
-        let op = if d.auto.is_some() { Op::AutoTrains { id, auto: None, trains: Some([high, medium, low]) } } else { Op::TrainCounts { id, trains: Some([high, medium, low]), tph: d.tph } };
-        let op = self.high_rows(id, op, |x| x.trains = [high; 2]);
-        // T-3646: an edit before it that is undone takes it back, and makes it again unless it set
-        // this line (`TrackWorld::step`)
-        if recorded { self.run(op) } else { self.run_off_history(op, true) }
+    fn train_counts_op(&self, id: u32, counts: [u32; 3]) -> Result<Op, Issue> {
+        let d = self.w.net.line_data(id).ok_or(Issue::NoSuchLine { line: id })?;
+        let trains = Some(counts);
+        let op = if d.auto.is_some() { Op::AutoTrains { id, auto: None, trains } } else { Op::TrainCounts { id, trains, tph: d.tph } };
+        Ok(self.high_rows(id, op, |x| x.trains = [counts[0]; 2]))
     }
     /// T-3542: an edit of three rows (high, medium, low) on a line of four or five rows sets all
     /// its high periods' rows (`set`: midday's and afternoon's from high's) with it.

@@ -2018,8 +2018,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   well under the limit is not clamped: the trains past it wait at the ends and the panel warns.
   A hand-set count is held by the panel to one train (a loop's two) more than the whole trains the
   limit allows: it refuses a rise at that and clamps a typed number to it (ui-inspectors.md; T-3165),
-  so one train is held and shows as such; a count past it is lowered when a game loads and otherwise
-  kept until it is lowered. The limit the count is held to counts single track's margin even for a
+  so one train is held and shows as such. On load, the game lowers all over-cap manual counts on
+  three-row lines together and repeats until none exceeds its cap. Headways and exact daily schedules
+  are excluded. Later track edits leave the counts alone.
+  The limit the count is held to counts single track's margin even for a
   lone train (`line_held`'s capped headway, `line_limits_lone`; T-3526), so a line of one train is
   capped by what two would meet, not by its lone figure (T-3201).
   Every edit that changes the line, its track or shared track settles the counts

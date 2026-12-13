@@ -207,7 +207,16 @@ impl TrackWorld {
                         self.note_run_undo(step.1.run, &inv.1.lines);
                     }
                     let set = op_lines(&step.0);
-                    let keep: Vec<Op> = again.iter().filter(|o| set.as_ref().is_some_and(|s| op_lines(o).is_some_and(|l| l.iter().all(|x| !s.contains(x))))).cloned().collect();
+                    let keep = again.iter().filter_map(|op| {
+                        let set = set.as_ref()?;
+                        let untouched = |lines: &[u32]| lines.iter().all(|l| !set.contains(l));
+                        // A load round can span unrelated lines. Keep non-service edits indivisible.
+                        let lines = op_lines(op)?;
+                        if untouched(&lines) { return Some(op.clone()); }
+                        let Op::Batch(batch) = op else { return None };
+                        let rest: Vec<_> = batch.iter().filter(|o| op_lines(o).is_some_and(|l| untouched(&l))).cloned().collect();
+                        (!rest.is_empty()).then_some(Op::Batch(rest))
+                    }).collect();
                     self.redo.push((inv, self.undo.len(), again));
                     self.make_again(&mut all, keep);
                 }
