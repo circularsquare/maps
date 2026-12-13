@@ -251,6 +251,16 @@ export function sameSlotTable(a: Float32Array, b: Float32Array): boolean {
 }
 
 type Ctx = ReturnType<typeof context>;
+function segmentAt(metres: ArrayLike<number>, m: number): number {
+  // A shared endpoint belongs to the first segment reaching it, even at repeated metres.
+  let lo = 0, hi = metres.length - 2;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (metres[mid + 1] < m) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
 function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, BandEdge>, lenOf: (e: number) => number, st: SlotState) {
   const places = new Map<number, Place>();
   const ribOf = (mem: number[], ss: number[][]) => {
@@ -394,8 +404,7 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     const p = pts.get(e), c = cumOf(e), n = c.length;
     if (!p || n < 2) return [0, 0];
     const want = Math.max(0, Math.min(1, f)) * c[n - 1];
-    let lo = 0, hi = n - 2;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (c[mid + 1] < want) lo = mid + 1; else hi = mid; }
+    const lo = segmentAt(c, want);
     const sl = c[lo + 1] - c[lo], t = sl > 0 ? (want - c[lo]) / sl : 0;
     return [p[lo * 3] + (p[lo * 3 + 3] - p[lo * 3]) * t, p[lo * 3 + 1] + (p[lo * 3 + 4] - p[lo * 3 + 1]) * t];
   };
@@ -536,8 +545,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     };
     const at = (m: number): [number, number] => {
       const g = geoOf(), M = g.m;
-      let i = 0;
-      while (i + 2 < M.length && M[i + 1] < m) i++;
+      const i = segmentAt(M, m);
       const t = M[i + 1] > M[i] ? Math.max(0, Math.min(1, (m - M[i]) / (M[i + 1] - M[i]))) : 0;
       return [g.x[i] + (g.x[i + 1] - g.x[i]) * t, g.y[i] + (g.y[i + 1] - g.y[i]) * t];
     };
@@ -548,8 +556,14 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       const [x0, y0] = at(g0), [hx, hy] = at(Math.max(0, Math.min(end, g0 + side * HEAD_M)));
       const h = Math.atan2(hy - y0, hx - x0);
       let px = x0, py = y0, pm = g0;
-      for (let i = side > 0 ? 0 : G.m.length - 1; i >= 0 && i < G.m.length; i += side) {
-        if ((G.m[i] - g0) * side <= 1e-6) continue;
+      // Search in travel order so both directions skip the same tolerance at the joint.
+      const from = side > 0 ? 0 : G.m.length - 1;
+      let lo = 0, hi = G.m.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if ((G.m[from + mid * side] - g0) * side <= 1e-6) lo = mid + 1; else hi = mid;
+      }
+      for (let i = from + lo * side; i >= 0 && i < G.m.length; i += side) {
         const dx = G.x[i] - px, dy = G.y[i] - py;
         if (Math.hypot(dx, dy) > 1e-9) {
           const turn = Math.abs(((Math.atan2(dy, dx) - h + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
