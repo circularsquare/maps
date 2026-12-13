@@ -22924,7 +22924,7 @@
    "order": 250,
    "id": "guy",
    "name": "Guayaquil",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "ECU"
@@ -22980,7 +22980,7 @@
    "run": {
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:08:45",
-    "shipped": "2026-11-07T05:45:29",
+    "shipped": "2026-12-12T22:55:55",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 114.4,
@@ -23003,8 +23003,8 @@
     },
     "gated": "2026-12-12T21:46:47",
     "gate_sha": {
-     "json_sha256": "b7576be67b7401c6cbe42a6762f13e732ea49d10734363528309aaccb3cf079f",
-     "bin_sha256": "60f96afffa6abaee2a3f824fa8423acc26e218629d55491e87b800f2653dd6cc"
+     "json_sha256": "0dccde91289bec133990e2795711fefbb1cec7e43ae19776d392ce6d05fb9dc0",
+     "bin_sha256": "908d902d1e0ff6e6bdcb49d424162e51d27d485e54902559455fe2c00fc0b173"
     }
    },
    "gate_relax": {
