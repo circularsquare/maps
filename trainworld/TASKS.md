@@ -179,6 +179,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
+- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes
+  - Context: T-6283 L3's NYC edit_bench (12-13, one sample, busy cores): first visible change after a stop click 290 ms vs 71 on master for a removal, 177 vs 44 for an add; whole wait +40% and +4%. The re-order runs before anything shows. Diagnosis first: where the time goes, and whether the click can show first. About 60 min.
+  - Goal: A stop click's first visible change is within 20% of master before T-6283 L3, on NYC
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -703,11 +706,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6283 [P1] {L:track-rework} A normal line puts its stops in the quickest order (taking, 2026-12-13, agent t6283c)
-  - Context: L3: every stop edit on a normal line re-orders into the quickest order found (notes/T-6283-plan3.md L3; publish with L2).
-  - Goal: Outside exact mode click order doesn't matter: each stop edit re-orders the line into the quickest order found, and a loop runs once (her 12-12; notes/T-6283-plan3.md)
-  - Other: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md
-- T-6285 [P2] {L:track-rework} Old saves' lines turn back at the last built track
+- T-6285 [P2] {L:track-rework} Old saves' lines turn back at the last built track (taking, 2026-12-13, agent t6285)
   - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. T-3422 fixed this for trains in 0.4. Also check 1581071450419499009 (buses over an unbuilt busway bridge). Reach: some.
   - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
