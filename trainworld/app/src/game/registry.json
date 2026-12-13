@@ -40922,6 +40922,14 @@
       {
         "name": "Chone",
         "regionName": "Chone region"
+      },
+      {
+        "name": "Guayaquil",
+        "regionName": "Guayaquil region"
+      },
+      {
+        "name": "Guayaquil",
+        "regionName": "Guayaquil region"
       }
     ],
     "rule": {
@@ -167649,7 +167657,7 @@
       ],
       "place": 10209,
       "country": "EC",
-      "localTrips": 8620067.0,
+      "localTrips": 8619963.0,
       "realm": "ecuador"
     },
     {
@@ -167675,7 +167683,7 @@
       ],
       "place": 10210,
       "country": "EC",
-      "localTrips": 3395401.0,
+      "localTrips": 3394942.0,
       "realm": "ecuador"
     },
     {
@@ -167701,7 +167709,7 @@
       ],
       "place": 10211,
       "country": "EC",
-      "localTrips": 3122098.0,
+      "localTrips": 3120908.0,
       "realm": "ecuador"
     },
     {
@@ -167727,7 +167735,7 @@
       ],
       "place": 10212,
       "country": "EC",
-      "localTrips": 2600876.0,
+      "localTrips": 2575812.0,
       "realm": "ecuador"
     },
     {
@@ -167753,7 +167761,7 @@
       ],
       "place": 10213,
       "country": "EC",
-      "localTrips": 2260358.0,
+      "localTrips": 2252475.0,
       "realm": "ecuador"
     },
     {
@@ -167779,7 +167787,7 @@
       ],
       "place": 10214,
       "country": "EC",
-      "localTrips": 2021602.0,
+      "localTrips": 2021328.0,
       "realm": "ecuador"
     },
     {
@@ -167805,7 +167813,7 @@
       ],
       "place": 10215,
       "country": "EC",
-      "localTrips": 1797604.0,
+      "localTrips": 1795063.0,
       "realm": "ecuador"
     },
     {
@@ -167831,7 +167839,7 @@
       ],
       "place": 10216,
       "country": "EC",
-      "localTrips": 1517033.0,
+      "localTrips": 1516816.0,
       "realm": "ecuador"
     },
     {
@@ -167857,7 +167865,7 @@
       ],
       "place": 10217,
       "country": "EC",
-      "localTrips": 1439268.0,
+      "localTrips": 1439182.0,
       "realm": "ecuador"
     },
     {
@@ -167883,7 +167891,7 @@
       ],
       "place": 10218,
       "country": "EC",
-      "localTrips": 1349837.0,
+      "localTrips": 1215714.0,
       "realm": "ecuador"
     },
     {
@@ -167909,7 +167917,7 @@
       ],
       "place": 10219,
       "country": "EC",
-      "localTrips": 1451174.0,
+      "localTrips": 1451399.0,
       "realm": "ecuador"
     },
     {
@@ -167935,7 +167943,7 @@
       ],
       "place": 10220,
       "country": "EC",
-      "localTrips": 1293216.0,
+      "localTrips": 1251066.0,
       "realm": "ecuador"
     },
     {
@@ -167961,7 +167969,7 @@
       ],
       "place": 10221,
       "country": "EC",
-      "localTrips": 1325443.0,
+      "localTrips": 1324657.0,
       "realm": "ecuador"
     },
     {
@@ -167987,7 +167995,7 @@
       ],
       "place": 10222,
       "country": "EC",
-      "localTrips": 1100189.0,
+      "localTrips": 1100363.0,
       "realm": "ecuador"
     },
     {
@@ -168013,7 +168021,7 @@
       ],
       "place": 10223,
       "country": "EC",
-      "localTrips": 1036267.0,
+      "localTrips": 1035661.0,
       "realm": "ecuador"
     },
     {
@@ -168039,7 +168047,7 @@
       ],
       "place": 10224,
       "country": "EC",
-      "localTrips": 1043369.0,
+      "localTrips": 1039387.0,
       "realm": "ecuador"
     },
     {
@@ -168065,7 +168073,32 @@
       ],
       "place": 10225,
       "country": "EC",
-      "localTrips": 934695.0,
+      "localTrips": 934823.0,
+      "realm": "ecuador"
+    },
+    {
+      "id": "guy",
+      "name": "Guayaquil",
+      "origin": {
+        "lon": -79.9109,
+        "lat": -2.1232
+      },
+      "center": [
+        -79.9109,
+        -2.1232
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -80.582,
+        -3.083,
+        -79.427,
+        -1.428
+      ],
+      "place": 10227,
+      "country": "EC",
+      "localTrips": 9645950.0,
       "realm": "ecuador"
     }
   ]
