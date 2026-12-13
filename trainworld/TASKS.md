@@ -179,7 +179,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes (taking, 2026-12-13, agent t6399)
+- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes (taking, 2026-12-13, agent bench6399)
   - Context: T-6283 L3's NYC edit_bench (12-13, one sample, busy cores): first visible change after a stop click 290 ms vs 71 on master for a removal, 177 vs 44 for an add; whole wait +40% and +4%. The re-order runs before anything shows. Diagnosis first: where the time goes, and whether the click can show first. About 60 min.
   - Goal: A stop click's first visible change is within 20% of master just before T-6283 L3 (b922922ef), on NYC (diag: notes/T-6399-diag.md; the 71/44 ms figures predate T-6075's 12-10 change)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -663,7 +663,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6348 [P2] {L:track-simplify} One price for a line's round trip (taking, 2026-12-13, agent t6348)
   - Context: From T-6342's diagnosis (notes/T-6342-diag.md): the router charges a change_ends(false) reversal at an open line's end, while cycle_cost (cycle.rs:1212) counts that reversal as the end's own turn and charges nothing. Two prices for one move. Making cycle_cost match moves D4 prices and line figures, so the NYC figure diff decides.
   - Goal: One reversal price that the router, cycle_cost and the sim all call, so a line's round trip has one price (survey done: notes/T-6342-diag3.md, ten differences; 3 landings, about 2.5 h; after T-6342 lands)
-- T-6393 [P2] {L:track-simplify} {after:T-6348} One function prices every reversal
+- T-6393 [P2] {L:track-simplify} {after:T-6348} One function prices every reversal (taking, 2026-12-13, agent t6348)
   - Context: T-6348 L1 (notes/T-6348-plan.md) makes the router and the stored round trip agree by test; the reversal rule still lives in three places (end_turns_on, cycle_cost/lap_price, the router's steps). Move it into one function they all call, and fix any term L1 stopped on (lends, lap kind). About 60 min.
   - Goal: A turn back has one price in the code, so the route planner and the trains can't drift apart again
 - T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
@@ -752,10 +752,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6391 [P3] {L:track-rework} {after:T-6390} A ramp beside a station leaves turnback room
   - Context: Shelved 12-13 (notes/T-6391-diag.md): today a line turns past a platform only at a track end beyond it, where master already turns, so reserved room past a station gives no turn and costs 27-35 m more ramp track. Useful only once trains can turn back past a platform on through track (T-6390). Code kept: artifacts/trainworld/shelved/t6391.patch.
   - Goal: A station next to a level change still fits a real turnback crossover on new edits
-- T-6394 [P2] {L:track-rework} Tracks leaving a station's tracks never bend back toward them (taking, 2026-12-13, agent t6394)
-  - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, form 3): where a double parts into two singles, each single bends back in toward the double, then out, because the station's curve is carried onto it. Plan first (Opus planner). New track-rules row waits on her ask a-2026-12-13-19. About 75 min.
-  - Goal: Singles parting off a station's tracks run outward from where they leave, with no dip toward the others
-  - Other: notes/T-6304-diag.md
 - T-6397 [P2] {L:track-rework} A squeezed branch lead-in stays on the branched track (taking, 2026-12-13, agent t6397)
   - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the shift squeezes a lead-in, it is dropped to the centre line, eased out 80 m. About 75 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line

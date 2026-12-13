@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c601",
+      "text": "Tracks parting just past a station's platforms no longer bend back toward each other first.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6394",
+      "by": "t6394",
+      "at": "2026-12-13T12:57:11Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c600",
       "text": "Fares set for a city stay set when an update redraws that city's zone.",
       "edited": null,
