@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 73468b2d-f611-44a3-8b3d-30c4db7b0914, name world data orch 11, account 1, since 2026-12-12 11:25
-Updated: 2026-12-12 11:25 (local clock, UTC-5)
+Updated: 2026-12-12 19:58 (local clock, UTC-5)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
@@ -14,20 +14,24 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 
 ## In flight
 
-- **Her break (12-12 ~15:35, "ok lets just wait for ecuador, then stop after that")**: once Ecuador's job ends the
-  runner stops (STOP is in) and stays stopped; t6307b's landing, T-6329's dry solves (builder stopped before any solve,
-  no claims; binaries built and scratch roots ready in artifacts/trainworld/scratch/t6329/, run order in its tree's
-  notes/T-6263.md T0; resume it by SendMessage, agent a33fe252a6b8b2a05) and every other core user wait until she says she's back. Her later word to trainworld orchestrator 15 (15:45): core cap 10, and once Ecuador
-  finishes trainworld may use its freed cores; world data stays stopped.
-
-- **Queue runner** (restarted 14:29, cmd pid 22752 / python 34504, .cmd
-  artifacts/trainworld/scratch/orchestrator/rebuildq-run-bd-1212.cmd, log data/work/rebuildq/runner-stdout.log):
-  Ecuador (t4876-amt-ec) ended 16:35 "failed" only for guy's park (its other rows shipped); its record leaves the
-  queue file once t4876-ec-join ships. Runner stopped for her break. world_cores set to 3 at 14:30 so T-6329 gets 3; set back to 6 when it ends.
-  Guayaquil (guy) parked on drive_factor_median 2.02 (near miss; notes/T-4876-guy.md): queued t4876-ec-relax,
-  -ec-gate, -ec-join after it. Then Tunisia, Argentina, Chile, Iran, Malaysia, Israel, Tasmania, Bintulu (old cut,
-  her OK). If t4876-amt-ec ends failed only for guy, take its record out once ec-join ships (her 12-10 rule). Edit rebuildq.json only
-  as UTF-8 without BOM (PowerShell's Set-Content broke it once, 14:30).
+- **Her overnight plan (12-12 ~19:50, told her):** queue runs Ecuador then the 8 airport rebuilds; code chain
+  T-6325 -> T-6292 -> T-6326 on Astra, each landed in turn; then paste eu-chlu (after the airport jobs), which ends
+  'fit held' for her look at Switzerland and Luxembourg in the morning. Light helper for T-6293 (India, South Africa)
+  if cores are free. Check the BA licence (Germany's census) before any publish.
+- **Her question 12-12 ~20:00: sanity checks before data reaches the beta.** Gaps put to her, waiting for her pick:
+  (1) per-zone before/after list against the last publish at each freeze, (2) player saves in a rebuilt region run
+  before and after a freeze, (3) long trips and airports against known figures, (4) the hold covers only fit-board
+  countries. I proposed filing 1 now and 2 before Europe ships.
+- **T-6325 census targets raw** (Astra t6325, tree t6325, started 19:55, brief
+  artifacts/trainworld/scratch/orchestrator/t6325-brief.md): landing 1 of T-6292-plan.md with Germany's full BA count.
+  On landing: brief and launch T-6292 (the board, landing 2), then T-6326 (the hold, landing 3).
+- **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
+  20:00 (63afd5480) with the DE pin fix.
+- **Queue runner** (restarted 19:54 via start_hidden.ps1, cmd pid 25032 / python 36676, .cmd
+  artifacts/trainworld/scratch/orchestrator/rebuildq-run-bd-1212.cmd, log data/work/rebuildq/runner-stdout.log),
+  world_cores 6. t4876-ec-relax done 19:55; then -ec-gate, -ec-join (take t4876-amt-ec's failed record out once
+  ec-join ships, her 12-10 rule), then Tunisia, Argentina, Chile, Iran, Malaysia, Israel, Tasmania, Bintulu (old cut,
+  her OK). Edit rebuildq.json only as UTF-8 without BOM (PowerShell's Set-Content broke it once, 14:30).
 - **Europe (T-6263), her reaches yes 12-12 ~12:45** (NL, FR, DE 16, GB 12, IT 9). Landed: T-6327 sim (c4354dc84),
   T-6328 reach table (eecf7b47f, borders.json committed with it). **T-6329** test small (Sonnet builder t6329, tree
   t6329, started 14:32; dry solves of tyo-jp twice, lum-lu, zur-ch per notes/T-6263-plan.md T0). Then queue eu-chlu
@@ -35,11 +39,7 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   the eu-chlu look: are the five surveyed countries' lowest-to-highest values the range for the 26 unsurveyed ones.
 - **T-5960** long-trip fit rule landed 14:10 (9bba5d50d). Left: the values, with one world market pass after
   Europe's re-solve (notes/T-5960-plan.md); the two pinned Rust tests need the trainworld orchestrator's OK.
-- **t6307b** (T-6307 work from home): landing refused 14:13 after the rebase:
-  test_presolve_rates_failure_raises_runfault_and_drops_the_stage (work_from_home now fails first on the mocked rates
-  timeout). Fixed 14:27 (report r-236ca5f5: the test's mock now times out the rates call itself; 317 pass). STOP
-  written 14:45: land t6307b when Ecuador's job ends and the runner stops, then restart the runner. Changelog item waits for
-  Europe's re-solve.
+- **T-6307's changelog item** waits for Europe's re-solve.
 
 ## Next
 
@@ -82,10 +82,14 @@ T-5960 L1 pair rows. Closed: T-6050, T-1193, T-765, T-6298.
 
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-12 19:20 (orchestrator 17): her new priority meanings (trainworld/CLAUDE.md Tasks: P1 next release, P2 soon, P3 maybe, P4 someday). A helper's suggested re-sort of your 11 P1s (6 stay, 5 to P2: T-5933, T-5549, T-5865, T-6293, T-6326) is in notes/p1-resort-2026-12-12.md; your call, and hers on the board.
 - 12-12 10:10 (orchestrator 9), her answer on players' place requests: "yeah we can add these as build queue, none that high prio": Scranton and Wilkes-Barre (report 1797019689), Palau and Micronesia (1797045625), Sakhalin north of Poronaysk has no trips (1796725019), Chicago's real network in sandbox (1796695391).
 - 12-12 09:40 (orchestrator 9), feedback sort's data bugs, yours to file or fold (evidence: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md bugs 11-13): Shanghai and Nanjing real networks differ from the real ones (reports 1796716289, 1796717491; the Shanghai player offers an improved version); Macau's land sits mostly in Zhuhai's zone (1796956127); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350, 1581288029849395261; OSM has it right). Also the players' demand-number requests (same file, "For Anita to decide", Demand numbers line: long trips low, airports and tourist spots low, Luxembourg cross-border, Wroclaw car times, car speed and population) are yours to put to her; long trips and Luxembourg are now covered by T-5960 and the Europe re-solve.
 
 ## Only a person knows
+- A landing that changes only `pipeline/*.json` (T-6360's borders.json, 12-12) runs no pipeline tests, so a test pin
+  on the old value breaks master quietly (test_crossunit_borders pinned DE 16; fixed in t6307b). After a json-only
+  pipeline landing, run the pipeline suite or brief the worker to update pins.
 - Persistent, don't kill: the queue runner (above; restart with start_hidden.ps1 on the same .cmd, which clears STOP)
   and serve.py on 8800 (restart only with tools/ops/restart_serve.py). twfit (the fit board mockup) is registered on 8800.
 - Uncommitted on purpose: `pipeline/{world_plan,borders}.json` and the files runs write in `app/src/game/`
