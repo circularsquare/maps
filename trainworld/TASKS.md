@@ -127,9 +127,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6260 [P2] {L:loading} NYC's load calculates trips as fast as v0.4.7.2
   - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
   - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
-- T-6269 [P2] {L:loading} NYC and Tokyo maps load as fast as on v0.4.7.2
-  - Context: L2 (ribbonSlots' eases read only the points near them, after T-6403) and the final re-saved first map against v0.4.7.2 on NYC and Tokyo
-  - Goal: A re-saved NYC and Tokyo game shows its first map within 20% of v0.4.7.2's time
+- T-6269 [P2] {L:loading} Find where NYC's line slots spend 2.3 s at load
+  - Context: L2 landed: binary search in ribbonSlots, same output, Tokyo lines.slots 1440 to 1247 ms, NYC unchanged (2298 to 2395 ms, within its 290 ms spread). NYC's slot step still takes about 2.3 s; the profile in notes/T-6269.md is the start.
+  - Goal: NYC's map loads as fast as on v0.4.7.2
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -176,7 +176,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes
+- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes (taking, 2026-12-13, agent bench6399b)
   - Context: Add-stop first frame is 20% over b922922ef (195 vs 162 ms) and burst first frames 33-55% over; the network wait dominates the bursts
   - Goal: A stop click's first visible change is within 20% of master just before T-6283 L3 (b922922ef), on NYC (diag: notes/T-6399-diag.md; the 71/44 ms figures predate T-6075's 12-10 change)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -565,10 +565,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
-- T-6413 [P1] {L:achievements} Share achievements can't be earned in the 0.5 beta (taking, 2026-12-13, agent t6413)
-  - Context: Her 12-13: Edison's game is normal, since it earned Transfers world. Since T-4607 (11-28) the achievement figures read the list of built cities once, then loop over it again empty, so Transit city, Transit paradise, Bus, Tram and Water city, Grounded, Grand Tour and the national railway steps can't be earned. Beta only; live 0.4.7.4 is fine.
-  - Goal: Every share achievement is earned in a normal game once a city reaches its share; open beta games pick up the missing ones at their next figures.
-  - Other: notes/T-6413.md, notes/triage-2026-12-13-players.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -606,10 +602,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied
   - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
   - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
-- T-6405 [P3] {L:track-drawing} Six NYC line joins part by over half a metre (taking, 2026-12-13, agent t6405)
+- T-6405 [P3] {L:track-drawing} Six NYC line joins part by over half a metre
   - Context: Found by T-6402's screenshot checks 12-13, failing the same on master (Opus review, claude-reviews/t6402-review.md): the I5 check (I5_JOIN_M 0.5 m, railPolylines.ts) sees N at 0.92 m, PATH 1.18 m and Ronkonkoma Branch 0.55 m apart where pieces join. Rail geometry, not the band record. Diagnose first. About 30 min.
   - Goal: Where a line's pieces join, the drawn rails meet within the I5 check's half metre
-- T-6417 [P2] {L:track-drawing} Extension start flickers at a platform-spread loose end
+- T-6417 [P2] {L:track-drawing} Extension start flickers at a platform-spread loose end (taking, 2026-12-13, agent t6417)
   - Context: Her 12-13: "when i extend a track from a loose end thats been spread out by a platform, the like start point of my extension flickers between its correct spot ... and where it would be if the platform was not there". Any track count. Likely: the start is read with and without the spread. No save yet.
   - Goal: A track drawn from a spread loose end starts on that track every frame.
   - Other: notes/T-6417.md
@@ -673,12 +669,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6348 [P2] {L:track-simplify} One price for a line's round trip (taking, 2026-12-13, agent t6348)
-  - Context: From T-6342's diagnosis (notes/T-6342-diag.md): the router charges a change_ends(false) reversal at an open line's end, while cycle_cost (cycle.rs:1212) counts that reversal as the end's own turn and charges nothing. Two prices for one move. Making cycle_cost match moves D4 prices and line figures, so the NYC figure diff decides.
-  - Goal: One reversal price that the router, cycle_cost and the sim all call, so a line's round trip has one price (survey done: notes/T-6342-diag3.md, ten differences; 3 landings, about 2.5 h; after T-6342 lands)
-- T-6393 [P2] {L:track-simplify} {after:T-6348} One function prices every reversal
-  - Context: T-6348 L1 (notes/T-6348-plan.md) makes the router and the stored round trip agree by test; the reversal rule still lives in three places (end_turns_on, cycle_cost/lap_price, the router's steps). Move it into one function they all call, and fix any term L1 stopped on (lends, lap kind). About 60 min.
-  - Goal: A turn back has one price in the code, so the route planner and the trains can't drift apart again
 - T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
@@ -689,8 +679,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6121 [P1] {L:track-rework} A branch can start on a station's curve
-  - Context: Her 12-13 (ask -31, -52 yes): would be nice if everything worked as normal on a station's curve. The station already stores and moves tracks carrying on past it (T-6394); the same storage can hold a branch's start. Revisits T-6395, which moves such a branch past the curve. About 2 hours, one landing.
+- T-6121 [P1] {L:track-rework} A branch can start on a station's curve (taking, 2026-12-13, agent t6121b)
+  - Context: L2: a branch on a station's curve joins both tracks; its refusal message changes (plan notes/T-6121-plan.md L2)
   - Goal: A branch starts where clicked on a station's curve and stays joined when the station is moved, lengthened, deleted or re-spread.
   - Other: notes/track-rules-review-2026-12-10.md S12
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
@@ -709,7 +699,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6235 [P3] {L:track-rework} An exact line's full Terminal suggests something that helps
   - Context: From T-6200's review (finding 3): after T-6200 a Terminal at an exact line's end only lays the X and adds no turning, but the line panel's upgrade table and the Issues list still say 'build a terminal' there. One answer read by both panels, with tram wording. After the beta. About 30-45 min.
   - Goal: At a full exact-line terminus, the line panel and the Issues list give the same advice, and it is one that helps
-- T-6238 [P2] {L:track-rework} {after:T-6404} Bundled lines keep their width and joins at every zoom
+- T-6238 [P2] {L:track-rework} Bundled lines keep their width and joins at every zoom (taking, 2026-12-13, agent t6238)
   - Context: Her 12-11 boblovespi save (docs/test-scenes.md): bundles narrow at mid zoom where tracks part, because packing is judged at the zoom-15 width. Folds in T-6166 (joins land too far or overlap by zoom). Plan L4 (notes/T-6238-plan.md): the width in view reaches strokes, picking, trains and chevrons. About 90-120 min.
   - Goal: A bundle keeps its width where its tracks part, and joining lines land right beside it, at every zoom
 - T-6285 [P2] {L:track-rework} {waits:Anita} Old saves' lines turn back at the last built track
@@ -722,7 +712,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Fable's v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md), her 12-12: 'yeah this would be nice to have'. Shown once when a 0.4 save first opens in 0.5: how many lines got crossovers or kept a legacy turnback, with pictures. Offer its design with T-6299's.
   - Goal: A player opening a 0.4 save in 0.5 sees once what the game changed on their lines
 - T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room
-  - Context: R80's rule sentence reworded to cover junctions and the line's own leg, once Anita OKs the wording (a-2026-12-13-15).
+  - Context: L1 is on master and R80 reads as she OKed it 12-13 (a-2026-12-13-15: look up to 450 m along the line's own tracks). Left: L2 (T-6390, building) and L3 (T-6391, shelved behind it).
   - Goal: A turnback finds room past a junction or where the track count grows, on the line's own leg (plan L1, notes/T-6313-plan.md; L2 is T-6390, L3 is T-6391)
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
   - Context: max xiong, Anita agrees it should be added: side platforms on the 2 outer tracks only of a quad.
@@ -748,55 +738,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6390 [P1] {L:track-rework} Trains turn back past the platform on through track
+- T-6390 [P1] {L:track-rework} Trains turn back past the platform on through track (taking, 2026-12-13, agent t6390)
   - Context: T-6313 plan L2 (notes/T-6313-plan.md, survey causes 3 and 4): where no crossover fits before the station, the train runs past the platform and reverses beyond a crossover, as R27 allows. P1 since 12-13: T-6410 (lengthening, her 'refusals should be basically 0') lands after it. Plan: notes/T-6390-plan.md. About 120 min.
   - Goal: A line whose station has no room before it turns back beyond the platform on a real crossover
 - T-6391 [P3] {L:track-rework} {after:T-6390} A ramp beside a station leaves turnback room
   - Context: Shelved 12-13 (notes/T-6391-diag.md): today a line turns past a platform only at a track end beyond it, where master already turns, so reserved room past a station gives no turn and costs 27-35 m more ramp track. Useful only once trains can turn back past a platform on through track (T-6390). Code kept: artifacts/trainworld/shelved/t6391.patch.
   - Goal: A station next to a level change still fits a real turnback crossover on new edits
-- T-6400 [P2] {L:track-rework} Lines coming off legacy ends get crossover candidates at load (taking, 2026-12-13, agent t6400)
-  - Context: From T-6333's Korea run (notes/T-6333.md): on the final network, line 105's proposed crossovers on pieces 3182 and 36 cut its round trip from 21,708 to 18,293 s (16%), but the load never offers them. Check how the load places and prices D1's candidates for a line leaving legacy ends. Plan first. About 60-90 min.
-  - Goal: A line that leaves legacy turnbacks at load gets the same crossover choice a fresh edit would give it
-  - Other: notes/T-6333.md
-- T-6404 [P2] {L:track-rework} Line strokes carry the zoom function to the shader
-  - Context: T-6238 plan L3: the stroke record grows from 6 to 16 numbers with a bend reference, plus a bend table on one texture unit; one evaluator in TS and GLSL. Draws at the zoom-15 width, nothing changes on screen. About 60-90 min.
-  - Goal: The stroke shader draws from the stored function, identical to today
-  - Other: Plan: notes/T-6238-plan.md
 - T-6410 [P1] {L:track-rework} Lengthening a platform finds the line somewhere to turn back
   - Context: Revisits T-6340 (landed 12-13), which refuses a lengthen with 'The line needs this crossover to turn back.' when no crossover fits past the longer platform. Her 12-13: 'there's no this crossover, theres nothig built ... we can go way past the station and add a crossover, or even use an earlier crossover ... refusals ... should be basiaclly 0.'
   - Goal: Lengthening a platform is almost never refused for turnback room: the line turns back on a crossover further out or one it already reaches; a refusal says what is missing
   - Other: notes/her-answers-2026-12-13.md; search further out shares T-6313's and T-6390's; code wasm/stations.rs lengthen_op, reached_turnbacks
-- T-6419 [P2] {L:track-rework} 0.4 saves keep one-way stations one way
-  - Context: Discord 12-13 (weik): opening a 0.4 save in the beta turns one-way stations on a loop into two-way ones until the stops are removed and added again. Not settled from code alone. Lead: the load drops old one-way stop marks on every stop of a loop line. Check Noyaxae's held 0.4 Melbourne save first.
-  - Goal: A 0.4 save's one-way stations and one-way stops serve the same direction after it opens in 0.5.
-  - Other: notes/triage-2026-12-13-players.md
-- T-6423 [P3] {L:track-rework} A 0.4 ring with no return keeps its one-way mark
-  - Context: Follow-up of T-6419 (review: claude-reviews/t6419-review.md). On an old ring line whose return lap was refused, a one-way stop mark is lost when autofill later makes the return lap, so that stop is served both ways. None of our saves has such a mark; few players would meet it.
-  - Goal: A 0.4 ring line's one-way stop stays one way even when its return lap is made after the save opens
-- T-6424 [P2] {L:track-rework} Passing tracks follow one shape rule with no 2-track exception
-  - Context: Her 12-13 after T-6418: drop the 2-track exception for simplicity. A station has passing tracks when it has more platform tracks than the line feeding it, at any size; Add passing tracks is offered only where it doesn't. Code: compile.rs station_passing_state, passing.rs passing_windows guard (:42). About 30 min.
-  - Goal: One rule decides whether a station has passing tracks and whether the button is offered, with no special case for 2-track stations
-  - Other: notes/T-6418-plan.md; claude-reviews/t6418-review.md
-- T-6418 [P2] {L:track-rework} Passing tracks added at an end station show as added
-  - Context: Discord 12-13 (KAWASAKI, translated, with pictures): at an end station the panel never shows passing tracks as added, so each click adds and charges two more tracks, up to 16. Her 12-13: stays offered at an end station, "it should show the statin as having passing tracks so it stops adding more."
-  - Goal: After passing tracks are added at any station, its panel shows them and doesn't offer them again.
-  - Other: notes/triage-2026-12-13-players.md
 - T-6414 [P1] {L:track-rework} New track runs straight and closes up only as needed
   - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. Example: a quad with 4 m, 10 m, 4 m gaps; a double drawn from its top two tracks, already 4 m apart, carries straight on, no easing toward the quad's centre line. Not unique to quads or stations. Revisits T-6394 and T-6396/T-6397. Discord 12-13: a double drawn from a big bundle's outer tracks to a double nearby gets a sudden diagonal kink and a sharp corner near its far end.
   - Goal: A track drawn on runs straight from its real start to its real end; tracks drawn on close up only to the spacing they need.
   - Other: notes/her-answers-2026-12-13.md; her save niigata-day-5 (artifacts/trainworld/scratch/t6416/fetched) has quad-to-quad singles and an island station; their false marks are T-6416
-- T-6416 [P1] {L:track-rework} Parallel tracks show false flat crossing and junction marks
-  - Context: Her 12-13: "4 singles ... its saying theres 2 junctions and one flat crosing ... th tracks just look like 4 parallel tracks"; island station: "the tracks dont actually cross". Her save: trainsworld-niigata-day-5.save (scratch/t6416/fetched). Cause, from the save: crossings are found between piece centre lines, which cross while the offset tracks stay apart; the junction marks likely likewise.
-  - Goal: Flat crossing and junction marks, and their train delays, appear only where tracks really meet.
-  - Other: notes/T-6416.md
-- T-6421 [P2] {L:track-rework} Parallel tracks show false junction marks
+- T-6421 [P2] {L:track-rework} Parallel tracks show false junction marks (taking, 2026-12-13, agent t6421)
   - Context: Her 12-13 save (niigata-day-5): two Y marks at the ends of four singles running between two quads. T-6416 removes the flat crossing there. Two pieces tie in rank at the node, sit 8 m apart at their base offsets without the drawn profile, so the quad's tracks swap order and a junction is marked. About 55-70 min, lands after T-6416.
   - Goal: Junction marks, and their train delays, appear only where tracks really cross or branch at a node
   - Other: notes/T-6416-plan.md section 'Follow-up task'
-- T-6422 [P2] {L:track-rework} A double drawn off a bundle kinks near its end
-  - Context: Discord 12-13, hers on 8800: a double from a big bundle's lower tracks to a nearby double jogs 12 m in its last 40 m, with two sharp corners, from a straight 40 m end ramp. Plan first: route from the real start to the real end (DECISIONS Track 12-13), or smooth, longer end ramps.
-  - Goal: A new double or bundle meets the track at its far end with no visible jog or corner; a single's approved ease stays as it is
-  - Other: notes/kink-2026-12-13.md
+- T-6423 [P3] {L:track-rework} A 0.4 ring with no return keeps its one-way mark
+  - Context: Follow-up of T-6419 (review: claude-reviews/t6419-review.md). On an old ring line whose return lap was refused, a one-way stop mark is lost when autofill later makes the return lap, so that stop is served both ways. None of our saves has such a mark; few players would meet it.
+  - Goal: A 0.4 ring line's one-way stop stays one way even when its return lap is made after the save opens
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -808,10 +770,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
-- T-6412 [P2] {L:timetables} A track edit lowers train counts that no longer fit
-  - Context: Reverses T-3165 (11-11: a cap that falls after a track edit leaves the count alone until the next load), her 12-13 yes on a-2026-12-13-35: 'i think the count should change in the edit itself.' Players read the silent lowering at launch as frequencies changing by themselves (notes/T-6286-diag.md).
-  - Goal: An edit that lowers a line's cap lowers its hand-set count in that edit, shown and undone with it; a load then lowers only older saves' counts
-  - Other: notes/her-answers-2026-12-13.md; code app/src/game/capLoad.ts, TrackWorld settle_train_counts
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
@@ -962,25 +920,21 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md; notes/T-4053.md
 - T-6047 [P2] {L:borders} A place's trips abroad take away its own directed trips
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
-- T-6425 [P1] {L:borders} Countries with no survey judged against the surveyed range (taking, 2026-12-13, agent t6425)
-  - Context: Her 12-13: a European country with no survey passes when each number is inside the five surveyed countries' real range (trips 1.93-3.13 a day, over 10 km 22-28%, between zones 1.9-11.1 per 100) or within 40% of its nearer end; the range is stored and moves only with her OK. Today every such country is held ('no survey').
-  - Goal: eu-rest's 24 unsurveyed countries are held only where a number misses the range with its 40% slack
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
-- T-6263 [P1] {L:borders} {after:T-6326} Europe's no-cut figures, her yes, then Europe re-solved
+- T-6263 [P1] {L:borders} Europe's no-cut figures, her yes, then Europe re-solved
   - Context: No-cut solves measured (notes/T-5548.md L2): trip bands mostly within 20% of the surveys at 16 km; commuters between packs over census in England (1.74, 1.39 at 12 km), Germany (2.31, lower-bound target) and France (1.40), before work from home. Left: her yes on each country's reach, then the settings change and the re-solve, Switzerland and Luxembourg first.
   - Goal: Europe ships with no cut, each surveyed country's fit-board numbers within 40% of its survey
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md
 - T-6293 [P2] {L:borders} More countries' commute reach, and the default for the rest
   - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
   - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
-- T-6326 [P1] {L:borders} Re-solves missing the fit board's 40% bar held for her (taking, 2026-12-12, agent t6326)
-  - Context: Landing 3 of notes/T-6292-plan.md: a number newly more than 40% off holds the freeze ('fit held' in the queue) until fit_board.py yes <cc> (her 12-12). A country's first measure after its switch passes only inside its bars, else held (notes/T-6263-plan.md). Before any Europe re-solve job. About 95 min; the check's reader fixes are here (notes/T-6292-check.md item 5).
-  - Goal: A re-solve that lands a fit-board number newly more than 40% off ships only after her yes
-  - Other: Plan: notes/T-6292-plan.md
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: Her 12-12 yes (gap 2), for Europe's re-solve. Run the real world network starts of each rebuilt European city, plus her Tallinn save, on the last published freeze and on the new one; list total riders and the lines that move most. Saves picked by the orchestrator. After the tooling freeze ends 12-14.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
+- T-6425 [P1] {L:borders} Countries with no survey judged against the surveyed range (taking, 2026-12-13, agent t6425)
+  - Context: Her 12-13: a European country with no survey passes when each number is inside the five surveyed countries' real range (trips 1.93-3.13 a day, over 10 km 22-28%, between zones 1.9-11.1 per 100) or within 40% of its nearer end; the range is stored and moves only with her OK. Today every such country is held ('no survey').
+  - Goal: eu-rest's 24 unsurveyed countries are held only where a number misses the range with its 40% slack
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
