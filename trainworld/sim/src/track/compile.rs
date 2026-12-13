@@ -24,13 +24,6 @@ use super::params::{END_GAP_M, TRACK_PITCH_M};
 /// part and meet: a station on a joint (2) and a piece or two more.
 const PASS_REACH: usize = 4;
 
-#[derive(PartialEq)]
-enum SideMeet {
-    Joins,
-    Ends,
-    Parts,
-}
-
 /// Directions a track carries: a to b, b to a.
 pub const WAY_AB: u8 = 1;
 pub const WAY_BA: u8 = 2;
@@ -896,28 +889,11 @@ impl Network {
     /// that parts behind and meets ahead within `PASS_REACH` nodes; `include_planned` counts tracks still in the
     /// blueprint on a constructed piece.
     pub fn passes_beside_track(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool) -> bool {
-        self.any_parallel_track(e, t0, dir, include_planned, |t1| {
-            self.side_meet(e, t0, t1, dir, false, include_planned) == SideMeet::Joins
-                && self.side_meet(e, t0, t1, dir, true, include_planned) == SideMeet::Joins
-        })
-    }
-
-    fn passing_pair_track(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool) -> bool {
-        use SideMeet::*;
-        self.any_parallel_track(e, t0, dir, include_planned, |t1| {
-            let meet = |ahead| self.side_meet(e, t0, t1, dir, ahead, include_planned);
-            match meet(false) {
-                Joins => matches!(meet(true), Joins | Ends),
-                Ends => meet(true) == Joins,
-                Parts => false,
-            }
-        })
-    }
-
-    fn any_parallel_track(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool, accepts: impl Fn(TrackId) -> bool) -> bool {
         let want = if dir == 0 { WAY_AB } else { WAY_BA };
         self.edge_ok(e) && self.passing_track_laid(t0, include_planned) && self.piece_tracks(e).any(|t1| {
-            t1 != t0 && self.track(t1).way & want != 0 && self.passing_track_laid(t1, include_planned) && accepts(t1)
+            t1 != t0 && self.track(t1).way & want != 0 && self.passing_track_laid(t1, include_planned)
+                && self.side_meet(e, t0, t1, dir, false, include_planned)
+                && self.side_meet(e, t0, t1, dir, true, include_planned)
         })
     }
 
@@ -926,84 +902,68 @@ impl Network {
         tr.piece != u32::MAX && (include_planned || !(self.edge_built[tr.piece as usize] && self.edge_recs[tr.piece as usize].recs().iter().any(|r| r.key == tr.key && r.planned)))
     }
 
-    fn side_meet(&self, e: u32, t0: TrackId, t1: TrackId, dir: u32, ahead: bool, include_planned: bool) -> SideMeet {
+    fn side_meet(&self, e: u32, t0: TrackId, t1: TrackId, dir: u32, ahead: bool, include_planned: bool) -> bool {
         let laid = |t| self.passing_track_laid(t, include_planned);
         let (mut a, mut b) = ((t0, e, dir), (t1, e, dir));
         for _ in 0..PASS_REACH {
             let na: Vec<_> = self.track_moves(a.1, a.0, a.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
             let nb: Vec<_> = self.track_moves(b.1, b.0, b.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
             if na.iter().any(|x| nb.iter().any(|y| y.0 == x.0)) {
-                return SideMeet::Joins;
+                return true;
             }
             // T-4858: carry both parallel tracks onto the next shared piece even if a branch or crossover also meets the node
             let next = na.iter().find_map(|x| nb.iter().find(|y| x.1 == y.1 && x.2 == y.2 && x.0 != y.0).map(|y| (*x, *y)));
             match next {
                 Some((x, y)) => (a, b) = (x, y),
-                None if na.is_empty() && nb.is_empty() => return SideMeet::Ends,
-                None => return SideMeet::Parts,
+                None => return false,
             }
         }
-        SideMeet::Parts
+        false
     }
 
-    pub(super) fn has_extra_tracks(&self, n: u32) -> bool {
-        self.node_tracks(n) > 2
+    // Equal-width pieces across a plain joint can be parts of the same platform stretch.
+    fn fed_by(&self, mut e: u32, mut end: u32, include_planned: bool) -> Option<(usize, usize)> {
+        let count = |piece| self.piece_tracks(piece).filter(|&t| self.passing_track_laid(t, include_planned)).count();
+        let own = count(e);
+        for _ in 0..PASS_REACH {
+            let p = &self.node_ports[self.end_node(e, end) as usize];
+            let mut others = p.ends().iter().copied().filter(|&c| c != (e << 1 | end));
+            let next = others.next()?;
+            let feed = count(next >> 1) + others.map(|c| count(c >> 1)).sum::<usize>();
+            if p.n != 2 || p.side[0] == p.side[1] || feed != own {
+                return Some((own, feed));
+            }
+            e = next >> 1;
+            end = 1 - (next & 1);
+        }
+        Some((own, own))
     }
 
-    /// Each way needs a pair joining on both sides. Above two tracks the pair can instead
-    /// end together on one side, since a plain double can itself run both ways into a buffer.
-    /// 0 = none, 1 = planned in the blueprint, 2 = built.
+    /// Passing tracks require at least one continuing side and fewer tracks feeding the station
+    /// on every continuing side, regardless of direction. 0 = none, 1 = planned, 2 = built.
     pub fn station_passing_state(&self, n: u32) -> u8 {
-        if !self.is_station(n) || self.platform_len(n) == 0 {
+        if self.station_data(n).is_none_or(|d| d.one != 0) {
             return 0;
         }
-        let pieces: Vec<u32> = match self.anchor_of(n) {
-            Some((e, _)) => vec![e],
+        let ends = match self.anchor_of(n) {
+            Some((e, _)) => [(e, 0), (e, 1)],
             None => {
                 let p = &self.node_ports[n as usize];
                 if p.n != 2 || p.side[0] == p.side[1] {
                     return 0;
                 }
-                p.ends().iter().map(|&c| c >> 1).collect()
+                [p.end[0], p.end[1]].map(|c| (c >> 1, 1 - (c & 1)))
             }
         };
-        if pieces.is_empty() || !pieces.iter().all(|&e| self.edge_ok(e)) {
+        if !ends.iter().all(|&(e, _)| self.edge_ok(e)) {
             return 0;
         }
-        let pair = if self.has_extra_tracks(n) { Self::passing_pair_track } else { Self::passes_beside_track };
-        let has = |include_planned: bool| {
-            pieces.iter().all(|&e| {
-                let ways = self.edge_recs[e as usize].run_ways(self.right_hand);
-                let ab = ways.iter().any(|&w| w & WAY_AB != 0);
-                let ba = ways.iter().any(|&w| w & WAY_BA != 0);
-                if !ab && !ba {
-                    return false;
-                }
-                let ok_way = |w: u8, dir: u32| {
-                    self.piece_tracks(e).any(|t| self.track(t).way & w != 0 && pair(self, e, t, dir, include_planned))
-                };
-                (!ab || ok_way(WAY_AB, 0)) && (!ba || ok_way(WAY_BA, 1))
-            })
+        let has = |include_planned| {
+            let mut feeds = ends.iter().filter_map(|&(e, end)| self.fed_by(e, end, include_planned)).peekable();
+            feeds.peek().is_some() && feeds.all(|(own, feed)| feed < own)
         };
-        // T-4796: on a built 4+ track piece, adding passing tracks cuts it into a 4-to-6 Auto joint where the inner
-        // built tracks immediately meet across the cut (`has(false)` is true), while the new outer tracks are still
-        // planned; report 1 (planned) until those tracks are constructed so Construct runs `outer_plat_ops`.
-        let has_planned_pass = pieces.iter().any(|&e| {
-            if !self.edge_built[e as usize] {
-                return false;
-            }
-            let recs = self.edge_recs[e as usize].recs();
-            self.piece_tracks(e).any(|t| {
-                let tr = self.track(t);
-                recs.iter().any(|r| r.key == tr.key && r.planned)
-                    && ((tr.way & WAY_AB != 0 && pair(self, e, t, 0, true))
-                        || (tr.way & WAY_BA != 0 && pair(self, e, t, 1, true)))
-            })
-        });
-        if has_planned_pass {
-            1
-        } else if has(false) {
-            if pieces.iter().all(|&e| self.edge_built[e as usize]) { 2 } else { 1 }
+        if ends.iter().all(|&(e, _)| self.edge_built[e as usize]) && has(false) {
+            2
         } else if has(true) {
             1
         } else {

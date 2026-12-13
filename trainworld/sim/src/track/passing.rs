@@ -36,10 +36,8 @@ fn passing_windows(net: &Network, n: u32, l: f64) -> Result<Vec<(u32, (f64, f64)
     }
     // (a port or a BRT stop has no track of its own; a station joined across pieces has its tracks on several;
     // a passing loop's station takes a middle track instead (T-4796), not built yet — both on a piece and at a joint;
-    // a station that already has passing tracks, planned or built on >2 tracks, does not take another pair; a 2-track
-    // A A piece still takes a third track of that way, T-4765/T-4796)
-    let ps = net.station_passing_state(n);
-    if net.platform_len(n) == 0 || d.berth.is_some() || d.road.is_some() || net.station_of(n).is_some_and(|s| net.station_nodes(s).len() > 1) || super::loops::on_loop(net, n, false) || (ps > 0 && net.has_extra_tracks(n)) {
+    // a station with planned or built passing tracks does not take another pair)
+    if net.platform_len(n) == 0 || d.berth.is_some() || d.road.is_some() || net.station_of(n).is_some_and(|s| net.station_nodes(s).len() > 1) || super::loops::on_loop(net, n, false) || net.station_passing_state(n) > 0 {
         return Err(here);
     }
     // another station's platforms inside the cut, on its piece or run on onto it, would stand on the passing tracks too

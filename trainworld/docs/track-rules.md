@@ -115,7 +115,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | E15 | A click over another station's platform adds platforms to that station at its middle. | exception to R43 | `wasm/stations.rs` `anchor_joined`, `beside_level` | `wasm/station_join_tests.rs` `t5067_merge_only_within_twelve_percent_and_snap_pick_to_station` |
 | R54 | A station on a joint keeps its platforms on its home piece, whatever track counts the pieces there have. | rule | `net/stations.rs` `home_of`, `home_track`; `net/validate.rs` `check_node_with`; `world/remap.rs` `TrackRemap::home` | `wasm/trackflip_tests.rs` `t5861_a_station_where_the_count_changes_stays_on_the_joint` |
 | R60 | Reshaping track never moves a platform to the other side of its track; only joining pieces that run opposite ways swaps sides. | rule | `net.rs` `FACE_LEFT`, `PlatformAt`; `world/remap.rs` `TrackRemap::platform` | `wasm/onetrack_tests.rs` `a_flip_keeps_the_platform_on_its_track` |
-| R82 | A station has passing tracks when each direction has two tracks joining on both sides or, above two tracks, joining on one side and ending together on the other. | rule | `compile.rs` `station_passing_state`, `passing_pair_track` | `wasm/tests/reach_tests.rs` `t6418_end_station_passing_tracks_count_once`, `t6418_two_way_double_at_a_single_track_terminus_still_offers_passing_tracks` |
+| R82 | A station already has passing tracks and cannot add more when at least one side continues and each continuing side feeds fewer tracks than the station has. | rule | `compile.rs` `station_passing_state`, `fed_by` | `wasm/tests/reach_tests.rs` `t6418_end_station_passing_tracks_count_once`, `t6424_a_single_track_into_a_double_end_station_has_passing_tracks` |
 
 ### Line routing, cycles and stops
 
