@@ -19,6 +19,13 @@ def record(value, state="live"):
 
 
 class FitBoard(unittest.TestCase):
+    def test_never_joined_island_sends_no_commuters_between_zones(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "island.market.json").write_text(json.dumps(dict(place=1)))
+            (folder / "main.market.json").write_text(json.dumps(dict(place=2, commute_place=[2], commute_trips=[10])))
+            self.assertEqual(board.commuters(folder, ["island", "main"], None), 0)
+
     def test_inclusive_edges(self):
         for value in [6, 14]:
             self.assertFalse(board.off(number(value)))

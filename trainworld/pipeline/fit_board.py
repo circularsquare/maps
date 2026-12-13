@@ -169,11 +169,15 @@ def commuters(folder, ids, report):
         at = [i for i, p in enumerate(r["packs"]) if p in members]
         return sum(r["by_pack"][i * len(r["packs"]) + j] for i in at for j in at if i != j)
     markets = [census.read(folder / f"{pid}.market.json") for pid in ids]
-    if any(len(m["commute_place"]) != len(m["commute_trips"]) for m in markets):
-        raise ValueError("market commute places and counts have different lengths")
     places = {m["place"] for m in markets}
-    return sum(t for m in markets for p, t in zip(m["commute_place"], m["commute_trips"])
-               if p in places and p != m["place"])
+    total = 0
+    for m in markets:
+        # Never-joined packs omit both commute arrays.
+        destinations, trips = m.get("commute_place", []), m.get("commute_trips", [])
+        if len(destinations) != len(trips):
+            raise ValueError("market commute places and counts have different lengths")
+        total += sum(t for p, t in zip(destinations, trips) if p in places and p != m["place"])
+    return total
 
 
 def trip_bands(root, folder, ids, binary):
