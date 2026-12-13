@@ -232,9 +232,13 @@ class Locked:
                 pass
             except PermissionError:    # Windows: EACCES while another caller's lock is being deleted, or sandbox refusal
                 if os.environ.get(twpaths.SANDBOXED_RUN) and not self.path.exists():
+                    tree = pathlib.Path(twpaths.worker_tree()).name
+                    owner = f" ({tree})" if tree else ""
                     sys.exit(
                         f"cannot create {self.path} from inside the sandbox: run cores.py or agent_cargo.py "
-                        "as a command of its own (no chaining with ; | &&, no script block, and no bare --)"
+                        "as a command of its own (no chaining with ; | &&, no script block, and no bare --). "
+                        f"Claim and release under your tree's name{owner}. "
+                        "agent_cargo.py test takes --ignored, --nocapture, --save and --secs with no bare --."
                     )
             try:
                 if time.time() - self.path.stat().st_mtime > 30:    # left by a crash
