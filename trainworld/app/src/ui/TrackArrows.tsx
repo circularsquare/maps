@@ -88,7 +88,7 @@ export function DirectionToggle({ rows, class: cls, label, mouse, children }: Ro
   const toggle = () => setOpen(!open);
   return <>
     <button class={cls} ref={anchor} aria-label={label} aria-expanded={open}
-      {...(mouse && !touchInput.value ? directionMouse(mouse, toggle) : { onClick: toggle })}>{children}</button>
+      {...(mouse && !touchInput.value ? directionMouse(mouse) : { onClick: toggle })}>{children}</button>
     {open && anchor.current && <DirectionsPop anchor={anchor.current}
       rows={mouse ? rows.map((r) => ({ ...r, bold: r === mouse })) : rows} close={() => setOpen(false)} />}
   </>;

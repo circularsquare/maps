@@ -960,8 +960,8 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   north up (west up where the track runs more north-south, by the nearest compass word), a stroke per track in red
   where trains head right (east or north), blue the other way, grey with both arrows for two-way (hover "Eastbound
   track", "Two way track"), each track's stopping lines as bullets at its right end. Except on a passing loop,
-  click or tap a stroke to open the directions box, right-click to flip, Shift-click to switch between one-way
-  and two-way, or Shift-right-click to restore automatic direction where available [T-6389]. If a track
+  tap a stroke on a phone to open the directions box. With a mouse, right-click to flip, Shift-click to switch
+  between one-way and two-way, or Shift-right-click to restore automatic direction where available [T-6389, T-6429]. If a track
   runs both ways until Construct, its stroke stays grey and the box edits its planned direction.
   A platform is a grey block
   beside its track (hover "Click to remove the platform"), a place one could go a dashed box ("Click to add a
