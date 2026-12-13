@@ -1610,12 +1610,11 @@ fn t5880_station_past_extension_keeps_rails_joined() {
 }
 
 #[test]
-fn t6395_a_branch_past_a_station_curve_leaves_its_spread_as_laid() {
+fn t6395_a_branch_on_a_station_curve_matches_a_fresh_spread() {
     let (mut a, e, _, st) = island_across_joint();
     let branch = [2.0, e as f64, 1060.0, 0.0, 0.0, 0.0, 0.0, 1460.0, 120.0, 0.0];
     assert_eq!(a.add_route(&branch, &[], 2, false), 0, "{}", a.issues());
     let net = &a.w.net;
-    let j = net.edge_a[a.route_pieces[0] as usize];
     let stored = net.station_spread(st).unwrap();
     let fresh = net.compute_station_spread_full(st, false).1.unwrap();
     assert_eq!(stored.len(), fresh.len());
@@ -1624,9 +1623,6 @@ fn t6395_a_branch_past_a_station_curve_leaves_its_spread_as_laid() {
         for side in 0..2 {
             assert!((q.l[side] - p.l[side]).abs() < 0.01, "stored {p:?}, recomputed {q:?}");
         }
-    }
-    for p in stored.iter().filter(|p| p.piece == e) {
-        assert!(net.node_x[j as usize] >= p.throat().1 - 1e-6);
     }
 }
 
@@ -1671,6 +1667,44 @@ fn island_across_joint() -> (TrackApi, u32, u32, u32) {
     (a, e1, j, st)
 }
 
+fn assert_refresh_matches(a: &TrackApi, st: u32, width: u8, tracks: u8) {
+    let net = &a.w.net;
+    let mut stored = net.station_spread(st).unwrap();
+    let mut refreshed = net.refresh_stored_spread_s(st, &[]).1.unwrap();
+    for list in [&mut stored, &mut refreshed] {
+        list.sort_by_key(|p| (p.piece, p.key));
+    }
+    let label = format!("({width}, {tracks}) stored {stored:?}, refreshed {refreshed:?}");
+    assert_eq!(stored.len(), refreshed.len(), "{label}");
+    for (p, q) in stored.iter().zip(&refreshed) {
+        assert_eq!((p.piece, p.key), (q.piece, q.key), "{label}");
+        assert!((p.d - q.d).abs() < 0.01, "{label}");
+        for i in 0..2 {
+            assert!((p.s[i] - q.s[i]).abs() < 0.01 && (p.l[i] - q.l[i]).abs() < 0.01, "{label}");
+        }
+    }
+}
+
+#[test]
+fn t6121_branch_five_metres_past_curve_keeps_full_length() {
+    let (mut a, e, joint, st) = island_across_joint();
+    let net = &a.w.net;
+    let east = net.node_ports[joint as usize].ends().iter().map(|c| c >> 1).find(|&p| p != e).unwrap();
+    let stored = net.station_spread(st).unwrap();
+    let key = net.edge_recs[east as usize].recs()[0].key;
+    let p = stored.iter().find(|p| p.piece == east && p.key == key).unwrap();
+    let s = p.s[1] + p.l[1] + 5.0;
+    let x = net.node_x[joint as usize] + s;
+    let branch = [2.0, east as f64, x, 0.0, 0.0, 0.0, 0.0, x + 400.0, 120.0, 0.0];
+    a.set_route_pick(&[east as f64, 0.0, s, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(a.add_route(&branch, &[], 1, false), 0, "{}", a.issues());
+    assert!(a.issues().is_empty(), "{}", a.issues());
+    let node = a.w.net.edge_a[a.route_pieces[0] as usize];
+    assert!((a.w.net.node_x[node as usize] - x).abs() < 1e-3);
+    assert_eq!(a.w.net.station_spread(st).unwrap(), stored);
+    assert_refresh_matches(&a, st, 2, 1);
+}
+
 #[test]
 fn t6121_a_station_curve_runs_on_through_a_branch() {
     for tracks in [1, 2] {
@@ -1708,6 +1742,7 @@ fn t6121_a_station_curve_runs_on_through_a_branch() {
             }
         };
         check(&a, true);
+        assert_refresh_matches(&a, st, 2, tracks);
         let stored = a.w.net.station_spread(st).unwrap();
         assert_eq!(a.remove_station(st), 0, "{}", a.issues());
         check(&a, false);
@@ -1724,14 +1759,109 @@ fn t6121_a_station_curve_runs_on_through_a_branch() {
     }
 }
 
+fn quad_island_end() -> (TrackApi, u32, u32, u32, f64, Vec<u8>) {
+    let mut a = api();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1040.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let e1 = a.route_pieces[0];
+    let j = a.w.net.edge_b[e1 as usize];
+    assert_eq!(a.add_station_as(3, e1, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 4, 900.0, 0.0), 0, "{}", a.issues());
+    let st = a.last_stations()[0];
+    let len = a.w.net.edge_len[e1 as usize];
+    let keys: Vec<u8> = a.w.net.edge_recs[e1 as usize].recs().iter().map(|r| r.key).collect();
+    assert!(a.w.net.spread_push_at(e1, keys[0], len, &[]).abs() > 0.1, "quad end j must be inside station curve");
+    (a, e1, j, st, len, keys)
+}
+
+fn assert_branch_joined(a: &TrackApi, br: u32) {
+    let net = &a.w.net;
+    let n = net.edge_a[br as usize];
+    let pairs = net.node_at(n);
+    for (slot, r) in net.edge_recs[br as usize].recs().iter().enumerate() {
+        let i = pairs.ends.iter().position(|x| x.edge == br && x.slot == slot && x.w == 0).unwrap();
+        assert_eq!(pairs.conn[i].len(), 1, "branch slot {slot}");
+        let x = pairs.ends[pairs.conn[i][0]];
+        let key = net.edge_recs[x.edge as usize].recs()[x.slot].key;
+        let (mx, my, mh) = net.track_pos_at(x.edge, key, net.edge_len[x.edge as usize] * x.w as f64);
+        let (bx, by, bh) = net.track_pos_at(br, r.key, 0.0);
+        let gap = (mx - bx).hypot(my - by) / net.k_at(my);
+        let delta = geom::wrap(bh - mh - if x.w == 0 { PI } else { 0.0 });
+        assert!(gap < 1e-3, "branch {br} slot {slot} gap {gap} m, heading difference {delta} rad");
+    }
+}
+
 #[test]
-fn t5880_branch_on_station_s_moves_past_it() {
+fn t6121_branch_at_a_kink_follows_the_joined_piece() {
+    let (mut a, e, j, _) = island_across_joint();
+    let net = &a.w.net;
+    let east = net.node_ports[j as usize].ends().iter().map(|c| c >> 1).find(|&p| p != e).unwrap();
+    let far = net.edge_b[east as usize];
+    let x = net.node_x[j as usize];
+    assert_eq!(a.set_node(far, x + 1000.0, 1.0, 0.0, false), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let key = net.edge_recs[e as usize].recs()[0].key;
+    let len = net.edge_len[e as usize];
+    let (_, _, th) = net.track_pos_at(e, key, len);
+    let offset = net.track_off_at(e, key, len);
+    assert!(((net.node_heading[j as usize] - th).sin() * offset).abs() > 1e-3);
+    a.set_route_pick(&[e as f64, key as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    let branch = [1.0, j as f64, x, 0.0, 0.0, 0.0, 0.0, x + 400.0, 120.0, 0.0];
+    assert_eq!(a.add_route(&branch, &[], 1, false), 0, "{}", a.issues());
+    let br = a.route_pieces[0];
+    assert_eq!(a.w.net.edge_a[br as usize], j);
+    assert_branch_joined(&a, br);
+}
+
+#[test]
+fn t6121_a_branch_starts_where_clicked_on_a_station_curve() {
+    for (width, tracks) in [(2, 1), (2, 2), (4, 2)] {
+        let (mut a, e, st, x) = if width == 4 {
+            let (a, e, _, st, _, _) = quad_island_end();
+            (a, e, st, 1020.0)
+        } else {
+            let (a, e, _, st) = island_across_joint();
+            (a, e, st, 1060.0)
+        };
+        let branch = [2.0, e as f64, x, 0.0, 0.0, 0.0, 0.0, x + 400.0, 120.0, 0.0];
+        let pick = |a: &mut TrackApi| {
+            if width == 4 {
+                a.set_route_pick(&[e as f64, 0.0, x, 1.0, -1.0, -1.0, f64::NAN, -1.0]);
+            }
+        };
+        pick(&mut a);
+        let _ = a.preview_route(&branch, &[], tracks, false);
+        assert!(a.issues().is_empty(), "{width} -> {tracks} preview: {}", a.issues());
+        pick(&mut a);
+        assert_eq!(a.add_route(&branch, &[], tracks, false), 0, "{}", a.issues());
+        assert!(a.issues().is_empty(), "{}", a.issues());
+        let br = a.route_pieces[0];
+        let net = &a.w.net;
+        let node = net.edge_a[br as usize];
+        let actual = net.node_x[node as usize];
+        assert!((actual - x).abs() < 1e-3, "{width} -> {tracks} clicked {x}, got {actual}");
+        if width == 4 {
+            for slot in 0..2 {
+                assert!(net.linked_ends(br << 1, slot).iter().any(|&(_, s)| s == slot), "picked slot {slot}");
+            }
+        }
+        assert_branch_joined(&a, br);
+        assert_refresh_matches(&a, st, width, tracks);
+        for length in [220, 180] {
+            assert_eq!(a.set_station_props(st, length, "Mid".into()), 0, "{}", a.issues());
+            assert_branch_joined(&a, br);
+        }
+        assert_eq!(a.remove_station(st), 0, "{}", a.issues());
+        assert_branch_joined(&a, br);
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_branch_joined(&a, br);
+    }
+}
+
+#[test]
+fn t5880_branch_on_station_s_stays_at_click() {
     for tracks in [1u8, 2u8] {
         for from_edge in [false, true] {
-            let (mut a, e1, j, st) = island_across_joint();
+            let (mut a, e1, j, _) = island_across_joint();
             let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
-            let st_x = a.w.net.node_x[st as usize];
-            let spread_before = a.w.net.station_spread(st).unwrap();
             let snap = super::tests::offset_tests::snapshot_rails(&a.w.net, 2.0);
             let label = format!("{tracks}-track {}", if from_edge { "edge-60m" } else { "joint" });
             let branch = if from_edge {
@@ -1746,23 +1876,8 @@ fn t5880_branch_on_station_s_moves_past_it() {
             assert!(a.issues().is_empty(), "{label} edit issues: {}", a.issues());
             let br = a.route_pieces[0];
             let jn = a.w.net.edge_a[br as usize];
-            assert!(
-                a.w.net.node_x[jn as usize] - st_x >= a.w.net.platform_reach(st) + crate::track::wasm::draw::PLAT_TURNOUT_CLEAR - 1e-6,
-                "{label} junction too close to station: x={}",
-                a.w.net.node_x[jn as usize]
-            );
-            for &c in a.w.net.node_ports[jn as usize].ends() {
-                let (pe, pw) = (c >> 1, c & 1);
-                if pe == br {
-                    continue;
-                }
-                let ps = if pw == 0 { 0.0 } else { a.w.net.edge_len[pe as usize] };
-                for r in a.w.net.edge_recs[pe as usize].recs() {
-                    let push = a.w.net.spread_push_at(pe, r.key, ps, &[]).abs();
-                    assert!(push < 1e-6, "{label} junction still pushed by {push:.4} m on edge {pe} key {}", r.key);
-                }
-            }
-            assert_eq!(a.w.net.station_spread(st).unwrap(), spread_before, "{label} must not alter spread");
+            assert!((a.w.net.node_x[jn as usize] - branch[2]).abs() < 1e-3, "{label}");
+            assert_branch_joined(&a, br);
             super::tests::offset_tests::assert_rails_kept(&label, &a.w.net, &snap, 0.001);
         }
     }
@@ -1784,7 +1899,7 @@ fn t5880_branch_on_station_s_moves_past_it() {
         c.w.net.node_x[c_jn as usize]
     );
 
-    // A plain joint inside the S cannot take a turnout.
+    // A second fixture puts the joint near the end of the curve.
     let (probe, pe1, _, pst) = island_across_joint();
     let s_end = probe
         .w
@@ -1803,22 +1918,12 @@ fn t5880_branch_on_station_s_moves_past_it() {
     let (djx, djy) = (d.w.net.node_x[dj as usize], d.w.net.node_y[dj as usize]);
     assert_eq!(d.add_route(&[1.0, dj as f64, djx, djy, 0.0, 0.0, 0.0, djx + 1000.0, djy, 0.0], &[], 2, false), 0, "{}", d.issues());
     assert_eq!(d.add_station_as(3, de1, 900.0, 0.0, 200, "NearJoint".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", d.issues());
-    let d_branch = [2.0, de1 as f64, 1060.0, 0.0, 0.0, 0.0, 0.0, 1460.0, 120.0, 0.0];
+    let d_branch = [1.0, dj as f64, djx, djy, 0.0, 0.0, 0.0, djx + 400.0, 120.0, 0.0];
     assert_eq!(d.add_route(&d_branch, &[], 2, false), 0, "joint-near-S-end branch: {}", d.issues());
     let d_br = d.route_pieces[0];
     let d_jn = d.w.net.edge_a[d_br as usize];
-    assert_ne!(d_jn, dj, "branch must step past pushed joint instead of snapping to it");
-    for &c in d.w.net.node_ports[d_jn as usize].ends() {
-        let (pe, pw) = (c >> 1, c & 1);
-        if pe == d_br {
-            continue;
-        }
-        let ps = if pw == 0 { 0.0 } else { d.w.net.edge_len[pe as usize] };
-        for r in d.w.net.edge_recs[pe as usize].recs() {
-            let push = d.w.net.spread_push_at(pe, r.key, ps, &[]).abs();
-            assert!(push < 1e-6, "joint-near-S-end junction still pushed by {push:.4} m");
-        }
-    }
+    assert_eq!(d_jn, dj);
+    assert_branch_joined(&d, d_br);
 
     // 1-track extension at an island's dead end (2 -> 1 where a push reaches) is still refused with StationCurve
     let mut b = api();
@@ -3526,49 +3631,25 @@ fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
             }
         }
 
-        // 4. Branch from nb on a pushed slot moves past the S-curve onto ext where it fits, else BranchNoRoom (never StationCurve/NoRoomToSpread)
         let pushed_slot = carried_slots
             .iter()
             .map(|&(ps, _)| ps)
             .find(|&ps| a.w.net.spread_push_at(e, keys[ps], len, &[]).abs() > 0.1)
             .expect("carried pushed slot");
-        let spread_before = a.w.net.station_spread(se).unwrap();
-        let reach = spread_before
-            .iter()
-            .filter(|p| p.piece == ext && p.d.abs() > 1e-6)
-            .map(|p| if ext_w == 0 { p.throat().1 } else { ext_len - p.throat().0 })
-            .fold(a.w.net.platform_reach(se) + crate::track::wasm::draw::PLAT_TURNOUT_CLEAR, f64::max);
-        let fits = reach <= ext_len - crate::track::wasm::stroke::JOINT_SNAP;
+        let clear = crate::track::wasm::draw::PLAT_TURNOUT_CLEAR;
         let branch = [1.0, nb as f64, nx, ny, 0.0, 0.0, 0.0, nx + 400.0, ny + 120.0, 0.0];
         a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
         let _ = a.preview_route(&branch, &[], 1, false);
-        assert!(!a.issues().contains("StationCurve") && !a.issues().contains("NoRoomToSpread"), "{tag} preview issues: {}", a.issues());
-        if fits {
-            assert!(a.issues().is_empty(), "{tag} turnout preview issues: {}", a.issues());
-            a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
-            assert_eq!(a.add_route(&branch, &[], 1, false), 0, "{tag} turnout edit issues: {}", a.issues());
-            assert!(a.issues().is_empty(), "{tag} turnout edit issues: {}", a.issues());
-            let br = a.route_pieces[0];
-            let jn = a.w.net.edge_a[br as usize];
-            assert_ne!(jn, nb, "{tag} turnout must move past nb");
-            for &c in a.w.net.node_ports[jn as usize].ends() {
-                let (pe, pw) = (c >> 1, c & 1);
-                if pe == br {
-                    continue;
-                }
-                let ps = if pw == 0 { 0.0 } else { a.w.net.edge_len[pe as usize] };
-                for r in a.w.net.edge_recs[pe as usize].recs() {
-                    let push = a.w.net.spread_push_at(pe, r.key, ps, &[]).abs();
-                    assert!(push < 1e-6, "{tag} junction still pushed by {push:.4} m on edge {pe} key {}", r.key);
-                }
-            }
-        } else {
-            assert!(a.issues().contains("BranchNoRoom"), "{tag} turnout preview expected BranchNoRoom, got: {}", a.issues());
-            a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
-            assert_ne!(a.add_route(&branch, &[], 1, false), 0, "{tag} turnout edit should be refused as BranchNoRoom");
-            assert!(a.issues().contains("BranchNoRoom"), "{tag} turnout edit expected BranchNoRoom, got: {}", a.issues());
-        }
-        assert_eq!(a.w.net.station_spread(se).unwrap(), spread_before, "{tag} branch must not alter spread");
+        assert!(a.issues().is_empty(), "{tag} turnout preview issues: {}", a.issues());
+        a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(a.add_route(&branch, &[], 1, false), 0, "{tag} turnout edit issues: {}", a.issues());
+        assert!(a.issues().is_empty(), "{tag} turnout edit issues: {}", a.issues());
+        let br = a.route_pieces[0];
+        let jn = a.w.net.edge_a[br as usize] as usize;
+        let dist = (a.w.net.node_x[jn] - nx).hypot(a.w.net.node_y[jn] - ny) / a.w.net.k_at(ny);
+        // nb is the platform end. The minimum split distance can move the turnout out to 5.1 m.
+        assert!(clear - 1e-3 <= dist && dist < clear + 1.0, "{tag} turnout {dist} m past platform, expected {clear} m clearance");
+        assert_branch_joined(&a, br);
     }
 }
 
@@ -3818,8 +3899,8 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     both_a.w.net.set_edge(bbr, Some(ed_bbr)).unwrap();
     both_a.w.reload();
     let pre_laid = crate::track::ends::LaidEnds { ends: both_a.w.net.ramped_ends(), ..Default::default() };
-    let (pre_o, pre_r) = both_a.w.net.opened_spreads(&pre_laid);
-    assert!(!pre_o.is_empty() && !pre_r.is_empty(), "case 6 must trigger both opened and refused: o={pre_o:?} r={pre_r:?}");
+    let (pre_o, pre_b, pre_r) = both_a.w.net.opened_spreads(&pre_laid);
+    assert!(!pre_o.is_empty() && !pre_b.is_empty() && pre_r.is_empty(), "case 6: o={pre_o:?} b={pre_b:?} r={pre_r:?}");
     let both_eases = all_eases(&both_a.w.net);
     let both_spreads = all_spreads(&both_a.w.net);
     let both_bytes = encode(&both_a.w.net);
@@ -3840,14 +3921,15 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     nr_a.w.net.set_station_spread(nse, vec![]);
     nr_a.w.reload();
     let (nnx, nny) = (nr_a.w.net.node_x[nnb as usize], nr_a.w.net.node_y[nnb as usize]);
-    assert_eq!(nr_a.add_route(&[1.0, nnb as f64, nnx, nny, 0.0, 0.0, 0.0, nnx + 40.0, nny, 0.0], &[], 2, false), 0, "{}", nr_a.issues());
+    assert_eq!(nr_a.add_route(&[1.0, nnb as f64, nnx, nny, 0.0, 0.0, 0.0, nnx + 25.0, nny, 0.0], &[], 2, false), 0, "{}", nr_a.issues());
     let next_e = nr_a.route_pieces[0];
     let j2 = nr_a.w.net.edge_b[next_e as usize];
     let (j2x, j2y) = (nr_a.w.net.node_x[j2 as usize], nr_a.w.net.node_y[j2 as usize]);
     assert_eq!(nr_a.add_route(&[1.0, j2 as f64, j2x, j2y, 0.0, 0.0, 0.0, j2x + 400.0, j2y, 0.0], &[], 2, false), 0, "{}", nr_a.issues());
     assert_eq!(nr_a.add_route(&[1.0, j2 as f64, j2x, j2y, 0.0, 0.0, 0.0, j2x + 400.0, j2y + 120.0, 0.0], &[], 2, false), 0, "{}", nr_a.issues());
     make_old("no-room", &mut nr_a, ne, nnb, nse, next_e, npre);
-    assert!(nr_a.w.net.compute_station_spread_in(nse, &[ne, next_e], &[]).1.is_err(), "recompute must fail with no room");
+    let covered = nr_a.w.net.covered(&nr_a.w.net.live_stored_spread(nse), &[nse], &[next_e], false);
+    assert!(nr_a.w.net.compute_station_spread_in(nse, &covered, &[]).1.is_err(), "recompute must fail with no room");
     let nr_eases = all_eases(&nr_a.w.net);
     let nr_spreads = all_spreads(&nr_a.w.net);
     let nr_bytes = encode(&nr_a.w.net);
@@ -3988,19 +4070,7 @@ fn t6394_tracks_parting_right_past_platforms_carry_on_outward() {
 
 #[test]
 fn t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station() {
-    let make_fixture = || {
-        let mut a = api();
-        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1040.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
-        let e1 = a.route_pieces[0];
-        let j = a.w.net.edge_b[e1 as usize];
-        assert_eq!(a.add_station_as(3, e1, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 4, 900.0, 0.0), 0, "{}", a.issues());
-        let st = a.last_stations()[0];
-        let len = a.w.net.edge_len[e1 as usize];
-        let keys: Vec<u8> = a.w.net.edge_recs[e1 as usize].recs().iter().map(|r| r.key).collect();
-        assert!(a.w.net.spread_push_at(e1, keys[0], len, &[]).abs() > 0.1, "quad end j must be inside station curve");
-        (a, e1, j, st, len, keys)
-    };
-
+    let make_fixture = quad_island_end;
     let sample_s = |len: f64| -> Vec<f64> { (0..=40).map(|i| (len - 400.0 + i as f64 * 10.0).max(0.0).min(len)).collect() };
 
     let sample_pushes = |a: &crate::track::wasm::TrackApi, e1: u32, len: f64, keys: &[u8]| -> Vec<Vec<f64>> {
@@ -4133,9 +4203,8 @@ fn t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station() {
     run_two_doubles("case-C-join", true, false);
     run_two_doubles("case-C-pick", true, true);
 
-    // Case D: double picked on the carried-on piece d1 at j must branch past the curve (or refuse BranchNoRoom), never lay at j
     {
-        let (mut a, e1, j, _st, len, keys) = make_fixture();
+        let (mut a, e1, j, st, len, keys) = make_fixture();
         let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
         let y0 = a.w.net.track_pos_at(e1, keys[0], len).1;
         let side01 = if y0 >= jy { 1.0 } else { -1.0 };
@@ -4150,24 +4219,11 @@ fn t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station() {
         let d1_s = if a.w.net.edge_a[d1 as usize] == j { 0.0 } else { a.w.net.edge_len[d1 as usize] };
         a.set_route_pick(&[d1 as f64, 0.0, d1_s, 1.0, -1.0, -1.0, f64::NAN, -1.0]);
         let res = a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 500.0, jy + side01 * 160.0, 0.0], &[], 2, false);
-        if res == 0 {
-            let br = a.route_pieces[0];
-            let jn = a.w.net.edge_a[br as usize];
-            assert_ne!(jn, j, "case-D double picked on d1 must slide past j, not carry on at j");
-            for &c in a.w.net.node_ports[jn as usize].ends() {
-                let (pe, pw) = (c >> 1, c & 1);
-                if pe == br {
-                    continue;
-                }
-                let ps = if pw == 0 { 0.0 } else { a.w.net.edge_len[pe as usize] };
-                for r in a.w.net.edge_recs[pe as usize].recs() {
-                    let push = a.w.net.spread_push_at(pe, r.key, ps, &[]).abs();
-                    assert!(push < 1e-6, "case-D junction still pushed by {push:.4} m on edge {pe} key {}", r.key);
-                }
-            }
-        } else {
-            assert!(a.issues().contains("BranchNoRoom"), "case-D unexpected refusal: {}", a.issues());
-        }
+        assert_eq!(res, 0, "case-D branch: {}", a.issues());
+        let br = a.route_pieces[0];
+        assert_eq!(a.w.net.edge_a[br as usize], j, "case-D branch must start at the picked joint");
+        assert_branch_joined(&a, br);
+        assert_refresh_matches(&a, st, 4, 2);
     }
 }
 
@@ -4284,6 +4340,7 @@ fn t6197_fewer_tracks_carry_on_off_a_station_end_either_way() {
     for node_station in [false, true] {
         for offsets in [&[60.0, -60.0][..], &[0.0][..], &[90.0, 30.0, -30.0, -90.0][..]] {
             let (mut a, mut q, n) = fixture(node_station);
+            let st = a.last_stations()[0];
             let mut j = n;
             let width = if offsets.len() == 4 { 1 } else { 2 };
             let mut first = 0;
@@ -4326,19 +4383,9 @@ fn t6197_fewer_tracks_carry_on_off_a_station_end_either_way() {
                 let x = a.w.net.node_x[j as usize];
                 a.set_route_pick(&[first as f64, 0.0, 0.0, 1.0, -1.0, -1.0, f64::NAN, -1.0]);
                 let branch = [1.0, j as f64, x, 0.0, 0.0, 0.0, 0.0, x + 500.0, 160.0, 0.0];
-                if a.add_route(&branch, &[], 2, false) == 0 {
-                    let start = a.w.net.edge_a[a.route_pieces[0] as usize];
-                    assert_ne!(start, j, "branch at node={node_station}");
-                    for &c in a.w.net.node_ports[start as usize].ends() {
-                        let piece = c >> 1;
-                        let s = if c & 1 == 0 { 0.0 } else { a.w.net.edge_len[piece as usize] };
-                        for r in a.w.net.edge_recs[piece as usize].recs() {
-                            assert!(a.w.net.spread_push_at(piece, r.key, s, &[]).abs() < 1e-6);
-                        }
-                    }
-                } else {
-                    assert!(a.issues().contains("BranchNoRoom"), "{}", a.issues());
-                }
+                assert_eq!(a.add_route(&branch, &[], 2, false), 0, "branch at node={node_station}: {}", a.issues());
+                assert_branch_joined(&a, a.route_pieces[0]);
+                assert_refresh_matches(&a, st, 4, 2);
             }
         }
     }

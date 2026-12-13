@@ -678,9 +678,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   where it can be removed again.
 - **Branching from a station** (T-1155, T-5173, T-6170, `branch_end` in `wasm/draw.rs`): a station's node takes
   no junction (`StationPorts`). A branch from a through station's node or inside its reach (including a plain
-  joint there) moves to the nearest point clear of the branching tracks' platforms and curves (R59, E29).
-  A pushed track needs 20 m (`SPREAD_CLEAR_M`) past its curve so a later platform edit can fit the same curve.
-  A platform alone needs 5 m (`PLAT_TURNOUT_CLEAR`), and an unpushed track without a platform keeps 1 m
+  joint there) moves to the nearest point clear of the branching tracks' platforms.
+  A platform needs 5 m (`PLAT_TURNOUT_CLEAR`), and a track without a platform keeps 1 m
   past the piece anchor. The new flat junction goes on the side the
   route's next point lies (for its end, the side its previous point lies), the branch leaving it
   away from the station. A plain joint within 8 m of that point takes the junction; a track end
@@ -688,11 +687,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station at the end of its track is extended from its node when the route heads out past that
   end (fewer tracks drawn off its end are some of its tracks carrying on one to one, the rest ending there, T-6115;
   a piece joining only loose tracks carries on at a terminal station's node or a plain joint inside its curve alike, T-6197;
-  a turnout on the curve itself is refused as `StationCurve`: "Track can't branch where a
-  station is curving tracks apart."). Existing junctions within 20 m past the curve remain editable.
+  R59 allows a branch to start on the curve at the click). A single rail cannot join two pushed rails
+  (E29, `StationCurve`: "Track can't join both tracks where a station is curving them apart.").
   Drawn back toward its approach from either its node or its platform it branches past
-  the track's own platform and spread far end into a Y (T-4860, T-5173, T-6170).
-  Refused where a junction, another station's platform or spread curve, or a crossover is in the way
+  the track's own platform into a Y (T-4860, T-5173, T-6170).
+  Refused where a junction, another station's platform, or a crossover is in the way
   (`BranchNoRoom`: "Track cannot branch off just past this platform, because a junction or another
   station is too close."), and on a ramp as any split is. The junction takes the track's level
   there and the branch ramps to the level selected. On quad track only the pair clicked branches;

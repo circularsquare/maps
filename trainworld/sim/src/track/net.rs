@@ -1050,7 +1050,7 @@ pub enum Issue {
     NoRoomToSpread { node: u32 },
     /// A one-to-one extension leaves too little room for the station's tracks to come back together.
     StationThroatRoom { node: u32 },
-    /// T-6170: a turnout a station's pushed track meets on its curve (R59).
+    /// One laid track would join two tracks held apart by a station (E29).
     StationCurve { node: u32 },
     /// T-4864: moving a station would stretch an existing passage past `PASSAGE_MAX_M`.
     PassageTooLong { a: u32, b: u32 },
@@ -1673,6 +1673,7 @@ pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candid
 #[cfg(test)]
 pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;
+pub(crate) use spread::Covered;
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 
 mod keeps;

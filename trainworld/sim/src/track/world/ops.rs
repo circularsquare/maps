@@ -306,8 +306,8 @@ impl TrackWorld {
             if done.contains(&sn) || !self.net.station_faced(sn) {
                 continue;
             }
-            let mut allowed: Vec<u32> = self.net.live_stored_spread(sn).iter().map(|p| p.piece).collect();
-            allowed.extend(extra);
+            let (owner, members) = self.net.stored_spread_group(sn);
+            let allowed = self.net.covered(&self.net.live_stored_spread(owner), &members, extra, false);
             let (cluster, res, seamed) = self.net.compute_station_spread_in(sn, &allowed, &[]);
             let res = res.map_err(|issue| match issue {
                 Issue::NoRoomToSpread { node } if validate => Issue::StationThroatRoom { node },
@@ -339,7 +339,7 @@ impl TrackWorld {
                 process_s_only(&self.net, &hit_others, validate, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
             }
             if spread_issues.is_empty() {
-                for (m, old_pieces) in &plan.old_partners {
+                for (m, covered) in &plan.old_partners {
                     if !self.net.node_ok(*m) {
                         continue;
                     }
@@ -347,7 +347,7 @@ impl TrackWorld {
                     if done.contains(&sm) || !self.net.station_faced(sm) {
                         continue;
                     }
-                    let (cluster, res, seamed) = self.net.compute_station_spread_in(sm, old_pieces, &[]);
+                    let (cluster, res, seamed) = self.net.compute_station_spread_in(sm, covered, &[]);
                     record_result(&self.net, sm, cluster, res, seamed, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
                 }
                 if !plan.s_refresh.is_empty() {
@@ -986,15 +986,14 @@ pub(super) struct SpreadPlan {
     resized_edges: Vec<u32>,
     /// Surviving stop nodes of a multi-node station that lost a stop node (full recompute).
     surviving_nodes: Vec<u32>,
-    /// Former coordinated cluster partners `(partner_spread_node, old_cluster_pieces)` when a cluster member is
-    /// deleted or platform-edited (refreshed on `old_cluster_pieces` + partner's own pieces, not newly drawn lanes).
-    old_partners: Vec<(u32, Vec<u32>)>,
+    /// Capture coverage before a cluster member is deleted or its platforms change.
+    old_partners: Vec<(u32, super::net::Covered)>,
     /// Already-spread neighboring stations whose stored S-curve was shortened, seamed, or span-extended by a
     /// deleted or platform-edited station (refreshed S-lengths only, never grabbing newly drawn lanes).
     s_refresh: Vec<u32>,
-    /// Stations with a pushed track carrying on one to one onto a laid piece, each with the laid pieces it meets.
+    /// Stations with a pushed track continuing or branching onto a laid piece, each with the laid pieces it meets.
     pub(super) opened: Vec<(u32, Vec<u32>)>,
-    /// Nodes where a pushed track met a non-crossover laid piece as a turnout (refused `StationCurve`, R59).
+    /// Nodes where one laid track would join multiple pushed tracks (refused `StationCurve`, E29).
     pub(super) refused: Vec<u32>,
 }
 
@@ -1117,27 +1116,10 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
         if net.station_faced(node) {
             let (owner, members) = net.stored_spread_group(sn);
             if members.len() > 1 {
-                let mut old_cluster_pieces: Vec<u32> = net.live_stored_spread(owner).iter().map(|p| p.piece).collect();
-                for &m in &members {
-                    let nodes: Vec<u32> = match net.station_of(m) {
-                        Some(s) => net.station_nodes(s).to_vec(),
-                        None => vec![m],
-                    };
-                    for mn in nodes {
-                        for (_, p) in net.node_platforms(mn) {
-                            if let Some(PlatformAt::On { piece, .. }) = p.at() {
-                                if net.edge_ok(piece) {
-                                    old_cluster_pieces.push(piece);
-                                }
-                            }
-                        }
-                    }
-                }
-                old_cluster_pieces.sort_unstable();
-                old_cluster_pieces.dedup();
+                let covered = net.covered(&net.live_stored_spread(owner), &members, &[], false);
                 for &m in &members {
                     if m != sn {
-                        plan.old_partners.push((m, old_cluster_pieces.clone()));
+                        plan.old_partners.push((m, covered.clone()));
                     }
                 }
                 group_members = members;

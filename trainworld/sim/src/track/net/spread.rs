@@ -9,6 +9,21 @@ mod parting;
 mod way;
 use way::{Leg, Way, WayOut};
 
+/// A restricted refit must remember exactly which tracks the station moved. At the
+/// platforms even unmoved tracks count when finding neighbouring lanes.
+#[derive(Clone)]
+pub(crate) struct Covered(Vec<(u32, u8)>);
+
+impl Covered {
+    fn has_piece(&self, piece: u32) -> bool {
+        self.0.binary_search_by_key(&piece, |&(e, _)| e).is_ok()
+    }
+
+    fn has_track(&self, piece: u32, key: u8) -> bool {
+        self.0.binary_search(&(piece, key)).is_ok()
+    }
+}
+
 /// The most the headings of two pieces side by side may differ by (sin).
 const LANE_SIN: f64 = 0.1;
 /// How far one end of a platform's span may sit off the other's lateral position on a piece beside, ground m: further
@@ -184,7 +199,7 @@ impl Network {
 
     /// T-5170: `lanes_around`, optionally restricted to pieces in `allowed` (so S-only refreshes and stored-subset
     /// pricing never pull in parallel track drawn since the spread was stored).
-    fn lanes_around_in(&self, e: u32, s: f64, span: f64, allowed: Option<&[u32]>) -> (Vec<Lane>, [Option<f64>; 2]) {
+    fn lanes_around_in(&self, e: u32, s: f64, span: f64, allowed: Option<&Covered>) -> (Vec<Lane>, [Option<f64>; 2]) {
         let len = self.edge_len[e as usize];
         let s = s.clamp(0.0, len);
         let (x, y, th) = geom::pos_at(self.edge_pieces(e), s);
@@ -205,7 +220,7 @@ impl Network {
         let b = [x - reach, y - reach, x + reach, y + reach];
         let near = self.grid.in_box(b).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
         for f in near {
-            if spans[0].1.contains(&f) || !self.edge_ok(f) || allowed.is_some_and(|a| !a.contains(&f)) || self.edge_kind[f as usize].spec().family != self.edge_kind[e as usize].spec().family {
+            if spans[0].1.contains(&f) || !self.edge_ok(f) || allowed.is_some_and(|a| !a.has_piece(f)) || self.edge_kind[f as usize].spec().family != self.edge_kind[e as usize].spec().family {
                 continue;
             }
             let (sf, dist) = self.project(f, x, y);
@@ -488,17 +503,21 @@ impl Network {
         self.compute_station_spread_with(n, planned, true, skip_clear, None)
     }
 
-    /// T-5170: recompute a former coordinated cluster partner's spread restricted to `allowed_pieces` (plus its own
-    /// platform pieces) so deleting or editing one partner never pulls newly drawn parallel track into a survivor.
-    pub(crate) fn compute_station_spread_in(&self, n: u32, allowed_pieces: &[u32], skip_clear: &[u32]) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
-        let mut allowed = allowed_pieces.to_vec();
-        let (_, plats) = self.station_plats(n, false);
-        for (pe, _, _, _, _) in plats {
-            allowed.push(pe);
+    pub(crate) fn covered(&self, stored: &[Push], members: &[u32], extra: &[u32], planned: bool) -> Covered {
+        let mut tracks: Vec<_> = stored.iter().map(|p| (p.piece, p.key)).collect();
+        let platforms = members.iter().flat_map(|&m| self.station_plats(m, planned).1.into_iter().map(|p| p.0));
+        for e in platforms.chain(extra.iter().copied()) {
+            if self.edge_ok(e) {
+                tracks.extend(self.edge_recs[e as usize].recs().iter().map(|r| (e, r.key)));
+            }
         }
-        allowed.sort_unstable();
-        allowed.dedup();
-        self.compute_station_spread_with(n, false, true, skip_clear, Some(&allowed))
+        tracks.sort_unstable();
+        tracks.dedup();
+        Covered(tracks)
+    }
+
+    pub(crate) fn compute_station_spread_in(&self, n: u32, allowed: &Covered, skip_clear: &[u32]) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
+        self.compute_station_spread_with(n, false, true, skip_clear, Some(allowed))
     }
 
     /// T-5170: refresh ONLY the S-curve lengths / open seams of already-spread station `n` (and its existing stored
@@ -511,7 +530,7 @@ impl Network {
     pub(crate) fn refresh_stored_spread_s_with(&self, n: u32, skip_clear: &[u32], planned: bool) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
         let (owner, members) = self.stored_spread_group(n);
         let stored = self.live_stored_spread(owner);
-        let mut allowed: Vec<u32> = stored.iter().map(|p| p.piece).collect();
+        let allowed = self.covered(&stored, &members, &[], planned);
         let mut all_nodes = vec![];
         let mut all_plats = vec![];
         for &m in &members {
@@ -521,16 +540,11 @@ impl Network {
                     all_nodes.push(x);
                 }
             }
-            for &(pe, _, _, _, _) in &mp {
-                allowed.push(pe);
-            }
             all_plats.extend(mp);
         }
         if members.len() > 1 {
             all_plats.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)));
         }
-        allowed.sort_unstable();
-        allowed.dedup();
         let plen = all_plats.first().map_or(self.platform_len(owner) as f64, |p| p.3 * 2.0);
         let mut seamed = vec![];
         let res = self.spread_groups_raw(owner, &all_nodes, &all_plats, plen, planned, false, &members, true, skip_clear, Some(&allowed), false, &mut seamed);
@@ -568,7 +582,7 @@ impl Network {
                 if !near_end {
                     continue;
                 }
-                let way = self.way_out(q.piece, slot as usize, tip.clamp(0.0, len), side == 1, reach, None, false);
+                let way = self.way_out(q.piece, slot as usize, tip.clamp(0.0, len), side == 1, reach);
                 for g in way.main.legs.iter().skip(1) {
                     let gk = self.edge_recs[g.piece as usize].recs()[g.slot].key;
                     let (glo, ghi) = g.span();
@@ -592,7 +606,7 @@ impl Network {
         planned: bool,
         check_others: bool,
         skip_clear: &[u32],
-        allowed: Option<&[u32]>,
+        allowed: Option<&Covered>,
     ) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
         let (nodes, plats) = self.station_plats(n, planned);
         let (all_nodes, all_plats, cluster) = self.expand_cluster(&nodes, plats, planned, allowed);
@@ -663,7 +677,7 @@ impl Network {
 
     /// T-4941: expand a station's `(nodes, plats)` to include any side-by-side faced stations on adjacent parallel pieces
     /// whose platform spans overlap and that also face into a gap between tracks in the same `lanes_around` run.
-    fn expand_cluster(&self, nodes: &[u32], plats: Vec<(u32, u8, f64, f64, u8)>, planned: bool, allowed: Option<&[u32]>) -> (Vec<u32>, Vec<(u32, u8, f64, f64, u8)>, Vec<u32>) {
+    fn expand_cluster(&self, nodes: &[u32], plats: Vec<(u32, u8, f64, f64, u8)>, planned: bool, allowed: Option<&Covered>) -> (Vec<u32>, Vec<(u32, u8, f64, f64, u8)>, Vec<u32>) {
         let mut cluster: Vec<u32> = nodes.iter().map(|&m| self.spread_node(m)).collect();
         cluster.sort_unstable();
         cluster.dedup();
@@ -736,7 +750,7 @@ impl Network {
     /// shift (ground m, left of `e`), `k` at `(e, mid)`, and the union `[rel_lo, rel_hi]` span across its corridor
     /// platforms. None when no lane has a platform face.
     #[allow(clippy::type_complexity)]
-    fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[(u32, u8, f64, f64, u8)], allowed: Option<&[u32]>) -> Option<(Vec<Lane>, Vec<Vec<(u32, u8, bool, f64)>>, [Option<f64>; 2], Vec<Option<u8>>, Vec<f64>, f64, [f64; 2])> {
+    fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[(u32, u8, f64, f64, u8)], allowed: Option<&Covered>) -> Option<(Vec<Lane>, Vec<Vec<(u32, u8, bool, f64)>>, [Option<f64>; 2], Vec<Option<u8>>, Vec<f64>, f64, [f64; 2])> {
         let (s, _) = self.cover_sample(e, mid, plen / 2.0);
         let (lanes, outside) = self.lanes_around_in(e, s, plen, allowed);
         let k = self.k_at(geom::pos_at(self.edge_pieces(e), s).1);
@@ -941,15 +955,7 @@ impl Network {
         if stored.is_empty() || subset.is_empty() {
             return vec![];
         }
-        let mut allowed: Vec<u32> = stored.iter().map(|p| p.piece).collect();
-        for &m in members {
-            let (_, mp) = self.station_plats(m, false);
-            for (pe, _, _, _, _) in mp {
-                allowed.push(pe);
-            }
-        }
-        allowed.sort_unstable();
-        allowed.dedup();
+        let allowed = self.covered(stored, members, &[], false);
         let mut nodes = vec![];
         let mut plats = vec![];
         for &m in subset {
@@ -988,7 +994,7 @@ impl Network {
         cluster: &[u32],
         check_others: bool,
         skip_clear: &[u32],
-        allowed: Option<&[u32]>,
+        allowed: Option<&Covered>,
         clamp_room: bool,
         seamed: &mut Vec<u32>,
     ) -> Result<Vec<Push>, Issue> {
@@ -1038,7 +1044,7 @@ impl Network {
         plats: &[(u32, u8, f64, f64, u8)],
         planned: bool,
         built_only: bool,
-        allowed: Option<&[u32]>,
+        allowed: Option<&Covered>,
         clamp_room: bool,
         seamed: &mut Vec<u32>,
     ) -> Result<(Vec<u32>, Vec<Push>), Issue> {
@@ -1114,7 +1120,7 @@ impl Network {
                     let n_e = self.edge_recs[e as usize].recs().len();
                     for slot in 0..n_e {
                         for fwd in [false, true] {
-                            v.extend(self.way_out(e, slot, mid, fwd, reach, allowed, clamp_room).main.legs.iter().skip(1).map(|g| g.piece));
+                            v.extend(self.way_out(e, slot, mid, fwd, reach).main.legs.iter().skip(1).map(|g| g.piece));
                         }
                     }
                     v.sort_unstable();
@@ -1146,7 +1152,7 @@ impl Network {
             for side in 0..2 {
                 let fwd = side == 1;
                 let walk = |reach| {
-                    let way = self.way_out(p, l.slot, span[side], fwd, reach, allowed, clamp_room);
+                    let mut way = self.way_out(p, l.slot, span[side], fwd, reach);
                     let room = |w: &Way| self.room_out(&w.legs, w.ended, &nodes, beside, k, built_only, planned, (dp, fwd));
                     let mut stop = room(&way.main);
                     // Only the main track can stay open or seam to a neighbour. A short branch carries
@@ -1157,9 +1163,13 @@ impl Network {
                             _ => {}
                         }
                     }
-                    (way, stop)
+                    let cap = allowed.map_or(f64::INFINITY, |a| way.fork_limit(|branch| {
+                        let g = branch.legs[0];
+                        a.has_track(g.piece, self.edge_recs[g.piece as usize].recs()[g.slot].key)
+                    }));
+                    (way, stop, cap)
                 };
-                let (mut way, mut stop) = walk(station_reach);
+                let (mut way, mut stop, cap) = walk(station_reach);
                 // R3: a new continuation cannot re-lay a sibling already pushed across the joint.
                 // A full platform edit works out both sides afresh.
                 let main = &way.main.legs;
@@ -1174,7 +1184,7 @@ impl Network {
                     }
                 }
                 match stop {
-                    Stop::Hard(dist) => (ls[side], vs[side]) = fit_room(dist - SPREAD_CLEAR_M).ok_or_else(|| none.clone())?,
+                    Stop::Hard(dist) => (ls[side], vs[side]) = fit_room((dist - SPREAD_CLEAR_M).min(cap)).ok_or_else(|| none.clone())?,
                     Stop::Loose(dist) => {
                         let room = dist - SPREAD_CLEAR_M;
                         if room >= least - 1e-9 {
@@ -1203,9 +1213,9 @@ impl Network {
                 if let Some(j) = part.filter(|&j| !open[side] && main[j].at < stop.dist()) {
                     let at = main[j].at;
                     let max = 4.0 * full;
-                    let (long, limit) = walk(at + max + SPREAD_CLEAR_M);
+                    let (long, limit, cap) = walk(at + max + SPREAD_CLEAR_M);
                     way = long;
-                    let room = max.min(limit.dist() - SPREAD_CLEAR_M - at);
+                    let room = max.min((limit.dist() - SPREAD_CLEAR_M).min(cap) - at);
                     let push = Push { piece: p, key: l.key, s: span, d: dp, l: ls, v: vs };
                     if let Some(length) = self.outward_length(&way.main.legs, j, side, push, full, room) {
                         (hold[side], ls[side], vs[side]) = (at, length, vt);
@@ -1246,7 +1256,7 @@ impl Network {
             out.push(push);
             for (side, way) in m.ways.iter().enumerate() {
                 let reach = m.hold[side] + m.ls[side];
-                let branches = way.branches.iter().flat_map(|b| self.pushed_legs(&b.legs, reach, 0));
+                let branches = way.branches.iter().filter(|b| b.admitted).flat_map(|b| self.pushed_legs(&b.legs, reach, 0));
                 for g in self.pushed_legs(&way.main.legs, reach, 1).chain(branches) {
                     out.push(self.on_leg(push, g, side, m.span[side]));
                 }
@@ -1261,8 +1271,9 @@ impl Network {
     /// and only a crossing at the platforms refuses (`PlatformCrossing`). When `allowed` is `Some`, unpushed tracks on
     /// pieces outside `allowed` are skipped (so S-only refreshes do not fail against parallel track drawn after the
     /// spread was stored).
-    fn spread_clear(&self, pushes: &[Push], others: &[Push], allowed: Option<&[u32]>) -> bool {
+    fn spread_clear(&self, pushes: &[Push], others: &[Push], allowed: Option<&Covered>) -> bool {
         if pushes.is_empty() { return true; }
+        let siblings = self.spread_siblings(pushes);
         // R72: flat crossings of pushed pieces as `(other_piece, s_on_other, 1 / sin(angle))` for per-sample bands.
         let mut flat_cross: Vec<(u32, f64, f64)> = vec![];
         for c in self.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_)) && c.e1 != c.e2) {
@@ -1300,6 +1311,7 @@ impl Network {
             let near: Vec<(u32, f64, Vec<&Push>, Vec<&Push>)> = cand
                 .into_iter()
                 .filter(|&f| self.edge_ok(f) && !self.is_crossover_single(f) && (f != ep || n_p > 1 || others.iter().any(|q| q.piece == f)))
+                .filter(|&f| ep == f || !siblings(ep, f))
                 .map(|f| {
                     let nf = self.edge_recs[f as usize].recs().len();
                     let own_f: Vec<&Push> = pushes.iter().filter(|q| q.piece == f).collect();
@@ -1358,7 +1370,7 @@ impl Network {
                         let base_f = self.track_laid_at(f, rf.key, sf);
                         let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
                         let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
-                        if allowed.is_some_and(|a| !a.contains(&f)) && own_f.is_empty() && dq_other.abs() < 1e-6 {
+                        if allowed.is_some_and(|a| !a.has_piece(f)) && own_f.is_empty() && dq_other.abs() < 1e-6 {
                             continue;
                         }
                         let qb = (fx + (base_f + dq_other) * k * fnx, fy + (base_f + dq_other) * k * fny);

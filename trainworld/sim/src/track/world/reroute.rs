@@ -103,7 +103,12 @@ impl TrackWorld {
                 }
             }
             if let Some(plan) = spread_plan.as_mut() {
-                (plan.opened, plan.refused) = self.net.opened_spreads(&laid);
+                let (mut opened, branched, refused) = self.net.opened_spreads(&laid);
+                for (_, owner, piece) in branched {
+                    opened.entry(owner).or_default().push(piece);
+                }
+                plan.opened = opened.into_iter().collect();
+                plan.refused = refused;
             }
         }
         // T-5861 (R14, R15, R18, R22, R32): a station on track with no home piece (just placed, its track drawn back, or

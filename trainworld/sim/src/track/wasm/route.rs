@@ -1124,7 +1124,7 @@ impl TrackApi {
         on_ramp_end(net, a)?;
         // Both ends on one edge: the second split must name the half it falls in.
         let first_split = if let End::Edge { e, x, y } = a { Some((e, self.w.net.project(e, x, y).0)) } else { None };
-        let mut ra = self.resolve(a, None, &mut new_nodes, &mut new_edges)?;
+        let mut ra = self.resolve(a, pick0, None, &mut new_nodes, &mut new_edges)?;
         leave_away(&mut ra, from_a);
         let toward_b = pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y));
         let (b, from_b) = match branch_end(&self.w.net, b, toward_b, pick1, tracks) {
@@ -1141,7 +1141,7 @@ impl TrackApi {
         }
         let existing = [matches!(a, End::Node(_)), matches!(b, End::Node(_))];
         at_station = [at_station[0] || from_a.is_some(), at_station[1] || from_b.is_some()];
-        let mut rb = self.resolve(b, first_split, &mut new_nodes, &mut new_edges)?;
+        let mut rb = self.resolve(b, pick1, first_split, &mut new_nodes, &mut new_edges)?;
         leave_away(&mut rb, from_b);
         if ra.node == rb.node {
             self.release(&new_nodes, &new_edges);

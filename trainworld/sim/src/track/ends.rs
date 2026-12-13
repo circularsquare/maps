@@ -304,17 +304,16 @@ impl Network {
         out
     }
 
-    /// T-6115: for `laid`, classify each laid end meeting a non-zero (> 1e-6 m) stored push
-    /// across its node, per pushed track: a track carrying on one to one (`track_partner`) onto the laid end sends
-    /// the owning station to `opened` with the laid piece; crossover singles are exempt (E16); any other pushed
-    /// track connected to the laid end is a turnout on the curve and adds its node to `refused`.
-    pub(crate) fn opened_spreads(&self, laid: &LaidEnds) -> (Vec<(u32, Vec<u32>)>, Vec<u32>) {
+    /// A single laid rail can follow one pushed track. Only a one-to-one continuation is
+    /// safe to re-spread on old saves, so keep branches (node, owner, piece) separate.
+    pub(crate) fn opened_spreads(&self, laid: &LaidEnds) -> (std::collections::BTreeMap<u32, Vec<u32>>, Vec<(u32, u32, u32)>, Vec<u32>) {
         let spreads = self.spread_all();
         if spreads.pieces.is_empty() {
-            return (vec![], vec![]);
+            return Default::default();
         }
-        let mut by_owner: std::collections::BTreeMap<u32, Vec<u32>> = Default::default();
-        let mut refused: Vec<u32> = vec![];
+        let mut opened = std::collections::BTreeMap::<u32, Vec<u32>>::new();
+        let mut branched = vec![];
+        let mut refused = vec![];
         for &c in &laid.ends {
             let (e, w) = (c >> 1, (c & 1) as usize);
             if !self.edge_ok(e) || self.edge_kind[e as usize].is_busway() || self.is_crossover_single(e) {
@@ -326,63 +325,56 @@ impl Network {
             }
             let p = &self.node_ports[n as usize];
             let Some(j) = p.find(e, w as u32) else { continue };
-            for q in 0..p.n as usize {
-                if p.side[q] == p.side[j] {
-                    continue;
-                }
-                let (oe, ow) = (p.end[q] >> 1, (p.end[q] & 1) as usize);
-                if oe == e || !self.edge_ok(oe) || !spreads.pieces.contains(&oe) {
-                    continue;
-                }
-                let olen = self.edge_len[oe as usize];
-                let os = if ow == 0 { 0.0 } else { olen };
-                let elen = self.edge_len[e as usize];
-                let es = if w == 0 { 0.0 } else { elen };
-                let has_own_push = |owner: u32, key: u8| -> bool {
-                    spreads.pieces.contains(&e)
-                        && spreads.on(e).iter().any(|&k| {
-                            let (o2, p2) = &spreads.pushes[k];
-                            *o2 == owner && p2.key == key && super::net::push_at(p2, es, elen).abs() > 1e-6
-                        })
-                };
-                let connects_key = |key: u8| -> bool {
-                    let Some(slot) = self.edge_recs[oe as usize].slot_of(key).map(|s| s as usize) else { return false };
-                    if self.linked_ends(p.end[q], slot).iter().any(|&(o, _)| o == c) {
-                        return true;
-                    }
-                    let pairs = self.node_at(n);
-                    pairs
-                        .ends
-                        .iter()
-                        .position(|o| o.edge == oe && o.w == ow && o.slot == slot)
-                        .is_some_and(|i| pairs.conn[i].iter().any(|&y| pairs.ends[y].at.port as usize == j))
-                };
-                for &i in spreads.on(oe) {
+            if !p.ends().iter().any(|&other| other >> 1 != e && spreads.pieces.contains(&(other >> 1))) {
+                continue;
+            }
+            let pairs = self.node_at(n);
+            let spreads = &spreads;
+            let pushed = |edge: u32, end: usize, slot: usize| {
+                let len = self.edge_len[edge as usize];
+                let s = if end == 0 { 0.0 } else { len };
+                let key = self.edge_recs[edge as usize].recs()[slot].key;
+                spreads.on(edge).iter().filter_map(move |&i| {
                     let (owner, push) = &spreads.pushes[i];
-                    if super::net::push_at(push, os, olen).abs() > 1e-6 {
-                        let partner = self.edge_recs[oe as usize]
-                            .slot_of(push.key)
-                            .and_then(|slot| self.track_partner(oe, ow, slot as usize))
-                            .filter(|&(pe, pw, _)| pe == e && pw == w);
-                        if let Some((_, _, eslot)) = partner {
-                            let ekey = self.edge_recs[e as usize].recs().get(eslot).map(|r| r.key);
-                            if !ekey.is_some_and(|k| has_own_push(*owner, k)) {
-                                by_owner.entry(*owner).or_default().push(e);
-                            }
-                        } else if !has_own_push(*owner, push.key) && connects_key(push.key) {
-                            refused.push(n);
-                        }
+                    (push.key == key && super::net::push_at(push, s, len).abs() > 1e-6).then_some(*owner)
+                })
+            };
+            for (i, x) in pairs.ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == j) {
+                let mut connected = pairs.conn[i].iter().filter_map(|&k| {
+                    let y = pairs.ends[k];
+                    if y.edge == e || !spreads.pieces.contains(&y.edge) {
+                        return None;
+                    }
+                    let mut owners = pushed(y.edge, y.w, y.slot).peekable();
+                    owners.peek()?;
+                    Some((y, owners))
+                });
+                let Some((y, owners)) = connected.next() else { continue };
+                if connected.next().is_some() {
+                    refused.push(n);
+                    continue;
+                }
+                for owner in owners {
+                    if pushed(e, w, x.slot).any(|o| o == owner) {
+                        continue;
+                    }
+                    if self.track_partner(y.edge, y.w, y.slot) == Some((e, w, x.slot)) {
+                        opened.entry(owner).or_default().push(e);
+                    } else {
+                        branched.push((n, owner, e));
                     }
                 }
             }
         }
-        for v in by_owner.values_mut() {
-            v.sort_unstable();
-            v.dedup();
+        for pieces in opened.values_mut() {
+            pieces.sort_unstable();
+            pieces.dedup();
         }
+        branched.sort_unstable();
+        branched.dedup();
         refused.sort_unstable();
         refused.dedup();
-        (by_owner.into_iter().collect(), refused)
+        (opened, branched, refused)
     }
 
     /// The lead links at the end nodes of `pieces` (R9, I5: every stored move is drawn). A move between track ends

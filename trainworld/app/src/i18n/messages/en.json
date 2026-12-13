@@ -1226,7 +1226,7 @@
   "issues.crossoverOnPlatform": "A crossover can't sit on a platform.",
   "issues.noRoomToSpread": "No room to spread out tracks here.",
   "issues.stationThroatRoom": "Too close to a station for its tracks to come back together.",
-  "issues.stationCurve": "Track can't branch where a station is curving tracks apart.",
+  "issues.stationCurve": "Track can't join both tracks where a station is curving them apart.",
   "issues.strokeTooShort": "Draw a longer segment to reach those tracks.",
   "issues.platformsThere": "These tracks have a platform here already.",
   "issues.stationOnJunction": "A station cannot be on a junction.",

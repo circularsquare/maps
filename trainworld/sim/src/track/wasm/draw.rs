@@ -13,7 +13,7 @@ pub(super) use super::stations::{
 
 #[wasm_bindgen]
 impl TrackApi {
-    pub(super) fn resolve(&mut self, end: End, other_split: Option<(u32, f64)>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
+    pub(super) fn resolve(&mut self, end: End, pick: Option<TrackPick>, other_split: Option<(u32, f64)>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
         let net = &self.w.net;
         match end {
             End::Free { x, y, level } => {
@@ -28,11 +28,22 @@ impl TrackApi {
                 let i = n as usize;
                 let p = &net.node_ports[i];
                 let h = net.node_heading[i];
+                // At a kink, the average axis offsets the branch along a different normal from the rail it joins.
+                let continuation = |side: u8| {
+                    let mut ends = p.ends().iter().enumerate()
+                        .filter(|&(j, _)| p.side[j] == side && !net.is_crossover_port(n, p, j))
+                        .map(|(_, &c)| c);
+                    let picked = pick.and_then(|pk| ends.clone().find(|&c| c >> 1 == pk.piece));
+                    let joined = picked.or_else(|| {
+                        let c = ends.next()?;
+                        ends.next().is_none().then_some(c)
+                    });
+                    joined.and_then(|c| net.end_bearing(c)).map_or(if side == 1 { h + PI } else { h }, |th| th + PI)
+                };
                 let dirs = match p.n {
                     0 => vec![],
-                    // A track end: carry on away from the track that is there.
-                    1 => vec![if p.side[0] == 1 { h + PI } else { h }],
-                    _ => vec![h, h + PI],
+                    1 => vec![continuation(p.side[0])],
+                    _ => vec![continuation(0), continuation(1)],
                 };
                 Ok(Resolved { node: n, x: net.node_x[i], y: net.node_y[i], level: net.node_level[i], dirs, new_junction: p.n == 2 && net.platform_len(i as u32) == 0, ops: vec![] })
             }
@@ -45,8 +56,15 @@ impl TrackApi {
                 }
                 let (mut s, _) = net.project(e, x, y);
                 let mut target = e;
-                let (nd, _, _) = net.split_plan(e, s)?;
-                let heading = geom::pos_at(net.edge_pieces(e), net.project(e, nd.x, nd.y).0).2;
+                let (nd, first, second) = net.split_plan(e, s)?;
+                // Rounding the split to millimetres can leave the two halves with different tangents.
+                let neighbor = |pi: Option<&Pi>, n: u32| {
+                    pi.map_or_else(|| (net.node_x[n as usize], net.node_y[n as usize]), |p| (p.x, p.y))
+                };
+                let (ax, ay) = neighbor(first.pis.last(), first.a);
+                let (bx, by) = neighbor(second.pis.first(), second.b);
+                let forward = (nd.y - ay).atan2(nd.x - ax);
+                let backward = (by - nd.y).atan2(bx - nd.x) + PI;
                 if let Some((oe, os)) = other_split {
                     if oe == e {
                         // The first split keeps `e` for 0..os; anything beyond is in its new half.
@@ -66,7 +84,7 @@ impl TrackApi {
                     // The first end's split created edges[0] (its new half).
                     target = edges[0];
                 }
-                Ok(Resolved { node, x: nd.x, y: nd.y, level: nd.level, dirs: vec![heading, heading + PI], new_junction: true, ops: vec![Op::Split { edge: target, s, node, new_edge }] })
+                Ok(Resolved { node, x: nd.x, y: nd.y, level: nd.level, dirs: vec![forward, backward], new_junction: true, ops: vec![Op::Split { edge: target, s, node, new_edge }] })
             }
         }
     }
@@ -1011,13 +1029,8 @@ pub(super) fn pick_window(net: &Network, pk: TrackPick, e: u32, k: usize) -> Opt
     Some((start..start + k).collect())
 }
 
-/// T-5172 / T-5173 / T-5232 / T-6170 (E29): `branch_end` — a station node takes no junction, and a turnout cannot sit
-/// on a platform or on a station's spread curve (R59), so a click anywhere inside a station's reach on the branching
-/// track(s) (platform + `PLAT_TURNOUT_CLEAR`, or a stored push's throat, including a plain joint
-/// inside it) moves to the nearest point past that reach on the side `toward` lies (or a plain joint within `JOINT_SNAP`
-/// of that), or carries on from a track end short of it. When branching fewer tracks than a bundle piece has, anchors
-/// with no platform or push on the branching slot(s) are ignored, while node stations on other slots keep only the 1 m
-/// physical node-station margin. At a plain joint or a terminal station, joining only loose tracks carries on (R66).
+/// Junctions must clear platforms by `PLAT_TURNOUT_CLEAR` and station nodes by 1 m even on
+/// tracks without a platform. A station curve can carry a branch at the click (R59).
 pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8) -> Result<(End, Option<(f64, f64)>), Issue> {
     let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
     let joint = match split_room(net, end, toward) {
@@ -1052,13 +1065,10 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             None
         }
     };
-    let spreads = net.spread_all();
     // One reach for trigger window, slide target, and other-station clearance on piece `e` at chainage `s_ref`:
     // every station reaching `e` contributes `(node, owner, lo, hi, dist)` in `e`'s chainage.
     let edge_reaches = |e: u32, s_ref: f64, exclude_owner: Option<u32>, slots: Option<Vec<usize>>| -> Vec<(u32, u32, f64, f64, f64)> {
         let len = net.edge_len[e as usize];
-        let recs = net.edge_recs[e as usize].recs();
-        let bkeys: Option<Vec<u8>> = slots.as_ref().map(|sl| sl.iter().filter_map(|&i| recs.get(i).map(|r| r.key)).collect());
         let ok_owner = |owner: u32| exclude_owner != Some(owner);
         let mut out = vec![];
         for w in [0u32, 1] {
@@ -1082,16 +1092,6 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             if hits {
                 let r = net.platform_reach(p.node) + PLAT_TURNOUT_CLEAR;
                 out.push((p.node, owner, p.mid - r, p.mid + r, (p.mid - s_ref).abs()));
-            }
-        }
-        for &idx in spreads.on(e) {
-            let (owner, p) = spreads.pushes[idx];
-            if !ok_owner(owner) || p.d.abs() <= 1e-6 {
-                continue;
-            }
-            if bkeys.as_ref().is_none_or(|ks| ks.contains(&p.key)) {
-                let (lo, hi) = p.throat();
-                out.push((owner, owner, lo, hi, ((p.s[0] + p.s[1]) * 0.5 - s_ref).abs()));
             }
         }
         out
