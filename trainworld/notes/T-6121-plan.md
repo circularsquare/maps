@@ -1,3 +1,5 @@
+**Mid-build call (orchestrator 10, 12-13 11:30, review artifacts/trainworld/claude-reviews/t6121-review.md finding 1, PLAN CHANGE settled: yes):** where a branch end connects to several tracks of one piece, the branch walk follows every one of them, not only the rank partner (each track is its own unit, DECISIONS Track 12-13); this closes T-6111's 2.67 m gaps. The walk moves to `net/spread/way.rs`.
+
 # T-6121 plan: a branch can start on a station's curve
 
 Written 12-13 against master e3f38e815, read only; nothing here was run. The five fixes and the visited-set guard of
