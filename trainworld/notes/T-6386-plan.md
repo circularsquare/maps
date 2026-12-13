@@ -36,8 +36,9 @@ probes, not for loading saves back to back.
    builds and releases them before the bench, which claims its own. The publish build took 74 s; two builds, about 3
    minutes.
 2. **Which saves.** The real starts are `real/<id>.save` in the published (old) freeze's `packs/`: the network players
-   start from now, the same bytes for both runs. A start runs when its zone's country (the registry's `country` of the
-   start's id; all 41 ids are zones) has any zone in `freeze.changed_zones(old, new)`. For Europe's re-solve that is
+   start from now, the same bytes for both runs. A start runs when its zone's country (the `country` of the start's id
+   in the OLD freeze's registry, `freeze.game_entries(old)`: the start's own zone may be carried or absent in the new
+   one; all 41 ids are zones there) has any zone in `freeze.changed_zones(old, new)`. For Europe's re-solve that is
    ber, lon, mad and par (DE, GB, ES, FR); mos and ist only if RU or TR changed. At most `--max` (default 6) starts,
    the largest save files first (bigger networks); the rest are listed in the report as not run. `--saves` adds saves
    that always run: an id (`ber`, a real start even if its country did not change) or `key=path` (`tallinn=<file>`).
@@ -54,7 +55,12 @@ probes, not for loading saves back to back.
    fixed edit) with `STATE.trips({ byId: true })` from checks/lib/reads.mjs, the one copy of that read:
    `{tripsPerDay, railTripsPerDay, byId: {lineId: [name, ridersPerDay]}}`. Not in the ledger line. `--saves` takes
    `key=path` items (key: lowercase letters, digits and hyphens, not a bench save's name); a bare name still means a
-   bench save or `perfbench/saves/<name>.save`. A failed save's record has `failed`; the report shows it and goes on.
+   bench save or `perfbench/saves/<name>.save`. `fetchSaves` parses the items, registers each `key=path` in `SAVES`
+   under its key and returns the keys; `main()` replaces `names` with that list before `measure()` or `compare` use it,
+   so `SAVES[n]` and the run file name `<label>-<key>-1.json` only ever see the key, never a path. perf_bench imports
+   `{ STATE }` from `../checks/lib/reads.mjs` (it imports none of it today) and calls
+   `page.evaluate(STATE.trips, { byId: true })` right after `rec.counts`. A failed save's record has `failed`; the
+   report shows it and goes on.
 5. **The report.** `artifacts/trainworld/review/riders-<new stamp>.md`, for her:
    - a header naming the published freeze (channel, prefix, stamp), the new freeze, the code (.tw-snap's commit),
      the zones each freeze carries, if any, and the minutes the check took;
@@ -83,8 +89,8 @@ Estimates from finished Astra tooling landings, launch to landing: T-6255 7 min 
 lines), T-6292 the fit board 74 min (262 lines). Both landings after T-6385 landing 1.
 
 1. **The bench and the build learn the check** (Astra, ~40 min).
-   - `checks/lib/reads.mjs#STATE.trips` (`byId`), `tools/perf_bench.mjs#fetchSaves#runOnce` (key=path saves,
-     `rec.riders`) and its header comment, `pipeline/freeze.py#build#main` (`check`, `--check`, the riders default out,
+   - `checks/lib/reads.mjs#STATE.trips` (`byId`), `tools/perf_bench.mjs#fetchSaves#main#runOnce` (key=path saves
+     returned as keys and used as `names`, the `STATE` import, `rec.riders`) and its header comment, `pipeline/freeze.py#build#main` (`check`, `--check`, the riders default out,
      `TW_LINK_PACKS`), `tools/deploy.py#preflight` (refuses a check build).
    - Tests: `pipeline/test_freeze_carry.py` (deploy refuses a dist whose frozen.json has `check`). The bench has no
      unit tests; landing 2's run is its check.
@@ -94,15 +100,18 @@ lines), T-6292 the fit board 74 min (262 lines). Both landings after T-6385 land
    - New `tools/release/riders_check.py#main#pick_saves#build_both#run_bench#compare#write_md`: CLI
      `venv\Scripts\python.exe -I trainworld/tools/release/riders_check.py [<new stamp>] [--against <stamp>]
      [--saves ber,tallinn=<path>] [--max 6] [--keep-dists]`; default new = the newest freeze, against = the published
-     one (`freeze.published`); refuses when they are the same freeze, or when there is no published freeze and no
-     `--against`; with no save to run it says so and builds nothing.
+     one (`freeze.published`, which warns and names the channel when a newer channel's served prefix has no freeze on
+     disk; the report header repeats that warning); refuses when they are the same freeze, or when there is no
+     published freeze and no `--against`; with no save to run it says so and builds nothing.
    - Docs: docs/world-run.md, a short "Riders on real networks" section after "Commute fit board" (what it runs, the
      command, where the report goes, about 45 minutes); .claude/skills/publish/SKILL.md "Before asking for the yes":
      "If `freeze.py moved` lists zones in a country with a real network start, or a re-solve's plan asks for it, run
      riders_check.py on the freeze being built (about 45 minutes on 4 cores) and give her the report's full path";
      docs/code-map.md (tools/release).
    - Done: one real run, `riders_check.py --saves ber,tallinn=C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t6386/fetched/trainsworld-helsinki-day-118.save --max 0`
-     on the newest freeze against the published one: four bench runs finish, the report is written, both dists are
+     on the newest freeze against the published one (20261212-230124, beta 2026-12-13); when the newest freeze is
+     the published one, add `--against <the newest older freeze>` (`freeze.py list`) so the two sides differ: four
+     bench runs finish, the report is written, both dists are
      gone, nothing in data/packs or data/frozen changed (`freeze.py check` on both freezes). For a save whose country
      has no changed zone between the two freezes, the rail trips match within 0.1%, or the spread goes into the report
      header as settled 7 says. Gates `--change tooling`.

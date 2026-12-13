@@ -41,10 +41,14 @@ Why nothing simpler:
 1. **Which published freeze.** `freeze.published()` lists, per channel (live, beta), the prefix its page serves at the
    website clone's HEAD (`git show HEAD:trainsworld/index.html`, `HEAD:trainsworld/beta/index.html`: the committed page,
    so a deploy copied but not yet committed still counts the old one) and the freeze holding that prefix in `uploaded`,
-   or none. The compare uses the newest of those freezes that still exists (by stamp; data only goes forward). The line
-   names the channel, its prefix and the stamp, and says so when a newer published freeze is gone ("beta's freeze is
-   gone; compared with live's"). With none: "moved: no published freeze to compare with" plus why (no page read, or
-   no freeze uploaded that prefix). A missing or unreadable website clone gives no channels, never an error.
+   or none. Channels are ordered by their served prefix, newest first (R2 prefixes are dates, `YYYY-MM-DD`, so they
+   sort as strings; r2_purge.py already relies on that; a prefix that is not a date sorts last). The compare uses the
+   newest channel's freeze. When that channel's prefix has no freeze on disk (rotated out, or published from live
+   data/packs before deploy recorded uploads), it never falls back quietly: `published()` returns a `warning`, the
+   compare goes on against the next channel that has one, and the line, manifest `moved` (`warning`) and moved.md all
+   start with it: "beta's 2026-12-13 has no freeze on disk; compared with live's 2026-11-25 (freeze <stamp>)". With
+   none at all: "moved: no published freeze to compare with" plus why (no page read, or no freeze uploaded either
+   prefix, named). A missing or unreadable website clone gives no channels, never an error.
 2. **Kept on disk.** `freeze.rotated` also skips any freeze whose `uploaded` holds a prefix a page serves. The live
    and beta channels can hold two freezes at once. Cost: such a freeze keeps the old copies of every pack file
    replaced since its publish (hard links); a Europe re-solve's packs are a few GB at most, against the 6.3 GB of a
@@ -54,17 +58,23 @@ Why nothing simpler:
    prefix to manifest `uploaded`, `shared_lock.write_atomic` as `keep` does). A publish built on live data/packs marks
    nothing and prints "no freeze recorded for <prefix>: the next freezes compare with the previous publish". A publish
    abandoned after its upload needs nothing undone: its prefix is served by no page, so it protects nothing.
-4. **Bootstrap.** `freeze.py uploaded <stamp> <prefix>` does the same by hand. v0.5.0.1 is being published on
-   20261212-230124 (kept "v0.5.0.1"): until landing 1 is in, that freeze stays kept (skip the skill's `keep --off`
-   after `--verify`); landing 1's done step records it (`freeze.py uploaded 20261212-230124 <the beta's new prefix>`)
-   and then clears the keep. If it has rotated out by then, the first compare waits for the next publish.
+4. **Bootstrap.** `freeze.py uploaded <stamp> <prefix>` does the same by hand. v0.5.0.1 shipped to beta on freeze
+   20261212-230124, R2 prefix 2026-12-13; the freeze stays kept "v0.5.0.1" until landing 1 is in. Landing 1's done
+   step records it (`freeze.py uploaded 20261212-230124 2026-12-13`), checks `freeze.py list` names it published, and
+   only then clears the keep (`freeze.py keep 20261212-230124 --off`). Live serves 2026-11-25, whose freeze is long
+   gone, so live has no freeze until its next publish (the warning in settled 1 does not fire, since beta's prefix
+   is newer).
 5. **The site's frozen.json goes.** copy_site skips `frozen.json` and deletes one already in the destination folder,
    so the next website commit removes live's stale copy and beta's. Nothing reads it (grep: only deploy's preflight,
    which reads the dist's own).
 6. **The figures** (measured on the shipped freezes: all 4,905 zones have each one; out4.txt):
-   - **people**, **jobs**: the pack header's `totals.pop`, `totals.jobs` (`packs/<id>.json`, or `carried/<id>.json`
-     for a carried zone). A header is read only when its manifest entry ([size, mtime_ns]) differs between the two
-     freezes; the same entry is the same file (hard link), so its people and jobs are "same" and never flag.
+   - **people**, **jobs**: the pack header's `totals.pop`, `totals.jobs`, at `packs/<id>.json` or else
+     `carried/<id>.json`, in each freeze (the manifest key is `packs/<id>.json` or `carried/<id>.json`; look up both). A
+     carried zone recorded with `files: false` (no files in any freeze) has no header: its people and jobs are "-".
+     The skip: only for a 1-to-1 group (the same id in both freezes, no other old id joining it, settled 8) whose
+     header's manifest entry ([size, mtime_ns]) is the same in both freezes: that is the same file (hard link), so its
+     people and jobs are "same" and never flag. Every other group reads all its members' headers, both sides (a merge
+     sums old headers even when the surviving id's own header did not change).
    - **trips within the zone**: the registry's `localTrips` (the zone's local trip legs a day, every purpose, before
      mode choice; what sizes its far bubble).
    - **trips to other zones**: from the zone's market row: the sum of `near` with every other place, plus `commute` to
@@ -84,9 +94,11 @@ Why nothing simpler:
    piece compared with the whole and the other pieces added; the md says so under the table (the successor table
    names one piece per old id, as saves follow it).
 9. **When.** Inside `freeze._freeze`, on the `.part` folder after `publishable()` and before manifest.json is written:
-   `moved()` reads only frozen copies (immutable), so it needs no lock. Measured on the real folders (out1, out2):
+   `moved()` reads only frozen copies (immutable) and needs no lock of its own, though `_freeze` already runs under
+   the packs and registry locks, so it lengthens their hold by its time. Measured on the real folders (out1, out2):
    both freezes' game json 1.4 s; the headers of the 18 zones that changed between 20261212-140543 and -230124, 0.0 s;
-   every one of the 4,905 headers of both freezes, 5.2 s (255 MB, warm). So about 2 s a freeze, 8 s at most. Any
+   every one of the 4,905 headers of both freezes, 5.2 s (255 MB, warm). So about 2 s a freeze, about 8 s warm when
+   every header changed (more from a cold disk, still small beside a whole-world rebuild). Any
    exception inside it is caught: manifest `moved` {"error": "..."} and the line "moved: not worked out (<error>)";
    the freeze goes on (this is a report, not a gate).
 10. **Shown.**
@@ -105,11 +117,13 @@ Why nothing simpler:
       prep runs this.
 11. **Publish prep** (.claude/skills/publish/SKILL.md "Before asking for the yes", a new item after "New zones image"):
     "Zones that moved: `venv\Scripts\python.exe -I trainworld/pipeline/freeze.py moved <stamp>` (seconds) on the freeze
-    being built; give her its line and the full path of moved.md, or one line saying nothing moved." The "New zones
-    image" item says it compares with the published freeze (below).
-12. **new_zones_map.py folded onto it.** Its `--before` default becomes the newest published freeze's
-    `packs/outlines.json` (`freeze.published`), no download; with none it exits naming `--before`. Its own page parse
-    and download cache go.
+    being built; give her its line (with any warning) and the full path of moved.md, or one line saying nothing moved."
+    The "New zones image" item says it compares with the channel's published freeze (below).
+12. **new_zones_map.py folded onto it.** It gains `--channel live|beta`, default `live` (its baseline today is the live
+    game; a live release post after a beta must still diff against live). Its `--before` default becomes that
+    channel's published freeze's `packs/outlines.json` (`freeze.published`), no download; when that channel has no
+    freeze on disk it exits naming the channel, its prefix and `--before` (it never takes another channel's). Its own
+    page parse and download cache go. The publish skill's item passes `--channel beta` for a beta publish.
 
 ## Landings
 
@@ -125,25 +139,32 @@ Estimates from finished Astra tooling landings, launch to landing (launches.json
      commands `uploaded <stamp> <prefix>`), docstring lines for both.
    - `tools/deploy.py#main` (mark after the upload, the line when nothing is marked), `tools/deploy.py#copy_site`
      (skip and delete frozen.json).
-   - `tools/release/new_zones_map.py#main` (`--before` from `freeze.published`), its docstring.
-   - Tests: `pipeline/test_freeze_keep.py` (a freeze whose `uploaded` prefix a page serves survives rotation past
-     KEEP, and rotates once no page serves it; `published` picks the newest existing, names a gone one; `served` on a
-     page string and on a missing clone; `mark_uploaded` appends once), `pipeline/test_freeze_carry.py`
+   - `tools/release/new_zones_map.py#main` (`--channel`, default live; `--before` from that channel's
+     `freeze.published` entry), its docstring.
+   - Tests: `pipeline/test_freeze_keep.py`, which first gets `sys.path.insert(0, str(Path(__file__).parent))` before
+     `import freeze` as test_freeze_carry.py has (without it the `-m unittest` done command fails on `import freeze`):
+     a freeze whose `uploaded` prefix a page serves survives rotation past KEEP, and rotates once no page serves it;
+     `published` orders channels by prefix, and when the newest channel's prefix has no freeze it returns the next
+     channel's freeze with a warning naming the first; `served` on a page string and on a missing clone;
+     `mark_uploaded` appends once. `pipeline/test_freeze_carry.py`
      (`Root` points `freeze.WEBSITE` at a missing folder in its temp dir, so no test reads the real site; copy_site
      leaves no frozen.json).
    - Docs: docs/world-run.md "Freeze, run commit and clean up" (the published freeze rule, the newest three plus the
      published ones), .claude/skills/publish/SKILL.md item 7 wording.
    - Done: `venv\Scripts\python.exe -m unittest pipeline.test_freeze_keep pipeline.test_freeze_carry` (from
-     trainworld), `freeze.py list` on the real tree names beta's freeze, then the bootstrap in settled 4; gates
+     trainworld); then the bootstrap in settled 4 (`freeze.py uploaded 20261212-230124 2026-12-13`), then `freeze.py
+     list` on the real tree names 20261212-230124 as published (beta 2026-12-13), then `keep --off` on it; gates
      `--change tooling`.
 2. **The comparison** (Astra, ~75 min, after landing 1 and T-6326).
    - `pipeline/freeze.py#zone_figures#moved#moved_md#moved_line#_freeze#main` (`MOVED_BAR`; `moved` command; RESULT
      `moved`), `pipeline/world_run.py#Run.freeze`, `tools/rebuildq.py#finish_data`.
-   - Tests: new `pipeline/test_freeze_moved.py` on `test_freeze_carry.Root` with headers that carry `totals` and rows
-     with `near` and `commute`: a 21% people move flags and 19% does not, both ways; old 0 to new flags; an unchanged
-     header shows "same" and never flags; a merge (two old ids, one successor) compares summed figures; an entry of
-     none is retired; a new id is added; a carried zone compares with its carried files; no published freeze gives the
-     why line and no md; an exception inside `moved` still makes the freeze, with the error in the manifest.
+   - Tests: new `pipeline/test_freeze_moved.py` (with the same `sys.path.insert` before `import freeze`) on
+     `test_freeze_carry.Root` with headers that carry `totals` and rows with `near` and `commute`: a 21% people move
+     flags and 19% does not, both ways; old 0 to new flags; an unchanged header of a 1-to-1 zone shows "same" and never
+     flags; a merge (old b into old c, c's own header unchanged) still reads both and compares b + c; an entry of
+     none is retired; a new id is added; a carried zone compares with its `carried/` header, and one with `files: false`
+     shows "-"; the published-freeze warning reaches the line and the md; no published freeze gives the why line and
+     no md; an exception inside `moved` still makes the freeze, with the error in the manifest.
    - Docs: docs/world-run.md (the moved line, `freeze.py moved`), the publish skill's new item, docs/code-map.md if
      it lists freeze.py's commands.
    - Done: `venv\Scripts\python.exe -m unittest pipeline.test_freeze_moved pipeline.test_freeze_keep
@@ -158,6 +179,8 @@ Total about 120 min.
 - new_zones_map.py: `live_data_url`, `cached_before`, the URL branch of `read_bytes`, `PAGE`, `DATA_ROOT`,
   `SITE_INDEX`, `WORK`, and its download cache files `data/work/outlines-*.json`.
 - deploy.py: its `WEBSITE` and `SITE_DIR` constants (now freeze's); the site's `frozen.json` copies.
+- Left alone: tools/r2_purge.py and tools/opensource/export.py also read `tw-data`, from the working tree and as live
+  URLs, for other needs; folding them onto `served()` is not this task's.
 - Nothing else does this job: the pack gate's ranges and the fit board's 40% hold stay as they are (one checks a pack
   alone, the other a country against surveys).
 
