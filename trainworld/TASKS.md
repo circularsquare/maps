@@ -785,9 +785,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. Example: a quad with 4 m, 10 m, 4 m gaps; a double drawn from its top two tracks, already 4 m apart, carries straight on, no easing toward the quad's centre line. Not unique to quads or stations. Revisits T-6394 and T-6396/T-6397. Discord 12-13: a double drawn from a big bundle's outer tracks to a double nearby gets a sudden diagonal kink and a sharp corner near its far end.
   - Goal: A track drawn on runs straight from its real start to its real end; tracks drawn on close up only to the spacing they need.
   - Other: notes/her-answers-2026-12-13.md; her save niigata-day-5 (artifacts/trainworld/scratch/t6416/fetched) has quad-to-quad singles and an island station; their false marks are T-6416
-- T-6423 [P3] {L:track-rework} A 0.4 ring with no return keeps its one-way mark
-  - Context: Follow-up of T-6419 (review: claude-reviews/t6419-review.md). On an old ring line whose return lap was refused, a one-way stop mark is lost when autofill later makes the return lap, so that stop is served both ways. None of our saves has such a mark; few players would meet it.
-  - Goal: A 0.4 ring line's one-way stop stays one way even when its return lap is made after the save opens
 - T-6416 [P1] {L:track-rework} Parallel tracks show false flat crossing and junction marks
   - Context: Her 12-13: "4 singles ... its saying theres 2 junctions and one flat crosing ... th tracks just look like 4 parallel tracks"; island station: "the tracks dont actually cross". Her save: trainsworld-niigata-day-5.save (scratch/t6416/fetched). Cause, from the save: crossings are found between piece centre lines, which cross while the offset tracks stay apart; the junction marks likely likewise.
   - Goal: Flat crossing and junction marks, and their train delays, appear only where tracks really meet.
