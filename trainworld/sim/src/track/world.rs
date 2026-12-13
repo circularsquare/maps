@@ -340,6 +340,8 @@ pub struct EditResult {
 }
 
 pub struct TrackWorld {
+    #[cfg(feature = "track-api")]
+    pub(super) order_table: Option<Box<super::wasm::order_table::HopTable>>,
     pub net: Network,
     pub svc: Service,
     /// T-4552: the 90 s gap between lines at shared stops (`gap_pass`), and the waits from real gaps (`span::gaps`), run. On

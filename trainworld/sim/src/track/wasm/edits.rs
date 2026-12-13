@@ -22,6 +22,9 @@ impl TrackApi {
         self.money_short = None;
         match r {
             Ok(r) => {
+                if !r.dirty.edges.is_empty() || !r.dirty.nodes.is_empty() {
+                    self.w.order_table = None;
+                }
                 self.touched.note(&r.dirty);
                 self.kept.note(&r.dirty);
                 let s = &r.dirty.service;

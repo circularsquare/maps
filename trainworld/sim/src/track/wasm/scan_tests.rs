@@ -63,7 +63,8 @@ fn belgrade_stop_probe() {
 /// sort 0 3 0 2 1319). A change
 /// that makes a figure fail on purpose resets it by the same rule, and its landing report gives the scan, the old and
 /// new count, and why the extra scans are real work and not a loop; a count that drops needs no change.
-const BUDGET: [(&str, [u32; ALL.len()]); 10] = [
+const BUDGET: [(&str, [u32; ALL.len()]); 11] = [
+    ("table", [10; ALL.len()]),
     ("drag", [10, 10, 20, 10, 20]),
     ("order", [11, 15, 20, 12, 24]),
     ("undo", [10, 13, 11, 12, 10]),
@@ -102,6 +103,16 @@ fn edit_scans_real_nyc() {
     let l = a.rail_lines().max_by_key(|&l| (a.line_stops(l).len(), std::cmp::Reverse(l))).unwrap();
     let old = a.line_stops(l);
     assert_eq!((l, old.len()), (1, 49), "the NYC save changed: pick the line again");
+
+    take();
+    let t = std::time::Instant::now();
+    let limit = super::route_search::line_cycle_cost(&a.w.net, l, &a.w.net.line_data(l).unwrap()).unwrap();
+    let table = super::order_table::HopTable::prepare(&mut a.w, l, &old, limit);
+    let cold = t.elapsed();
+    check("table", t);
+    let searches = table.searches;
+    assert_eq!(searches, old.len() * 2);
+    super::order_table::tests::check_cold_rows(table);
 
     take();
     let i = old.len() >> 1;
@@ -178,6 +189,8 @@ fn edit_scans_real_nyc() {
 
     let t = std::time::Instant::now();
     assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
+    let click = t.elapsed();
+    eprintln!("T6283 cold table {cold:?} ({searches} searches), stop click {click:?}");
     assert_eq!(a.undo(), 0);
     check("stop click", t);
 

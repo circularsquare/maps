@@ -511,6 +511,8 @@ mod saves;
 pub(crate) mod mend;
 mod world_data;
 mod route_search;
+#[cfg_attr(not(test), allow(dead_code))]
+pub(super) mod order_table;
 mod stroke;
 mod money;
 mod edits;
