@@ -1,3 +1,5 @@
+**Check findings taken (orchestrator 4, from notes/T-6285-check.md, Neon, PASS WITH FIXES):** (1) `runs_built` is false for an empty path, so an unrouted line never reads as built. (2) The update-retry test saves the mended network and reloads it with `set_load_older_update(true)` (as `older_placer_save()` does), asserts `load_retries() == [0]`, then calls `retry_legacy(0)`; as first written it was a no-op. (3) `one_way_old_rings` gets the same built-before guard, so old rings re-routed at load keep the invariant. No overlap by function with t6336b (it changes only `mend_old_cycles` and `mend_cycles`); both touch mend_tests.rs and D6's row.
+
 # T-6285 plan: old saves' lines turn back at the last built track
 
 Written 12-13 against master bed8cdad0, read only. Paths are under `trainworld/sim/src/track/` unless they start with
