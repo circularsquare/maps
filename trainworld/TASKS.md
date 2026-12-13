@@ -167,18 +167,21 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6311 [P1] {L:edit-speed} Stop edits show up faster
   - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' Beta exit condition: edits within 20% of 0.4.7. Survey: notes/T-6311-survey.md. Its parts: T-6320 (measure the players' 10-20 s wait first), T-6321 (panel stop edits send rows before the network), T-6322 (bounded slot search, needs her OK).
   - Goal: Adding, removing or moving a stop shows up within 20% of 0.4.7 on the three test saves
-- T-6320 [P1] {L:edit-speed} Find what makes stop edits take 10-20 s for players
-  - Context: Split NYC's and Tokyo's stop waits on master and v0472 with the new burst mode (run with T-6342's final bench).
-  - Goal: The players' stop wait is split into its steps on NYC, Tokyo and Belgrade, master and v0472
+- T-6320 [P1] {L:edit-speed} Quick stop clicks on one line are placed together
+  - Context: On boblovespi's save one stop click shows up in 1.2-1.9 s, quick clicks in 4.5-8 s (p90 8-15 s): each waits for every earlier click's 1-2 s placing (notes/T-6399-boblovespi-2026-12-13.md). Plan L1 (sim, toggle_stops): notes/T-6320-plan.md; L2 is T-6426. About 55 min.
+  - Goal: One sim call places a group of stop clicks on one line as one edit and one undo step, or splits with nothing changed
 - T-6324 [P2] {L:edit-speed} A load doesn't search again for lines saved broken
   - Context: T-6282's diagnosis (notes/T-6282-diagnosis.md): each load's fill searches the cycle of every open line again, including the ~100 lines day-324 saved broken. First a cheap read: does a re-saved day-324 still fill about 100 lines? If so, store that verdict once. Bigger load steps there: passing tracks 28 s (48%), the mend 19.7 s (34%). Lead (Korea probe 12-12): an existing-track search that can't get past a turn spends its whole 200,000-state cap each load.
   - Goal: A re-saved game skips the searches whose answer it already saved
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes (taking, 2026-12-13, agent bench6399b)
+- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes
   - Context: Add-stop first frame is 20% over b922922ef (195 vs 162 ms) and burst first frames 33-55% over; the network wait dominates the bursts
   - Goal: A stop click's first visible change is within 20% of master just before T-6283 L3 (b922922ef), on NYC (diag: notes/T-6399-diag.md; the 71/44 ms figures predate T-6075's 12-10 change)
+- T-6426 [P1] {L:edit-speed} {after:T-6320} The app groups quick stop clicks on one line
+  - Context: T-6320 plan L2 (notes/T-6320-plan.md, calls at its top): the worker queue joins a stop click to a waiting one on the same line and fans the group's answers out to each click. About 55 min.
+  - Goal: Quick stop clicks on boblovespi's save show up in about two single clicks' time, beside master in the same run
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -932,9 +935,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: Her 12-12 yes (gap 2), for Europe's re-solve. Run the real world network starts of each rebuilt European city, plus her Tallinn save, on the last published freeze and on the new one; list total riders and the lines that move most. Saves picked by the orchestrator. After the tooling freeze ends 12-14.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
-- T-6425 [P1] {L:borders} Countries with no survey judged against the surveyed range (taking, 2026-12-13, agent t6425)
-  - Context: Her 12-13: a European country with no survey passes when each number is inside the five surveyed countries' real range (trips 1.93-3.13 a day, over 10 km 22-28%, between zones 1.9-11.1 per 100) or within 40% of its nearer end; the range is stored and moves only with her OK. Today every such country is held ('no survey').
-  - Goal: eu-rest's 24 unsurveyed countries are held only where a number misses the range with its 40% slack
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
