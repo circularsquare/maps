@@ -1,3 +1,5 @@
+**Mid-build call (orchestrator 0, 12-13, from artifacts/trainworld/claude-reviews/t6313-review.md):** the stub walk forks onto every leg at a junction with two or more same-count legs across (the same check per fork target), instead of picking the straightest by heading, so it always walks the leg the placer laid the crossover on. This is the plan's own step rule applied at every junction. The Korea test's pinned line_tph values move with the new turns (expected; update them with a one-line comment).
+
 # T-6313 plan: fewer places where a turnback crossover has no room
 
 Written 12-13 against master 48c43f778 (T-6276 landed) and tree t6323's working copy (T-6323 not landed). Sources:
