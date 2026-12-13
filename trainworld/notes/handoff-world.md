@@ -46,26 +46,16 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 - **T-6325 census targets raw** landed 20:57 (6537101be), closed; downloads copied to data/raw/census.
 - **T-6292 the fit board** landed 22:12 (b69c5d42d), closed; twfit on 8800 now serves trainworld/tools/fitboard (the
   mockup is retired, old scratch targets deleted). France's candidate commuters x1.40 and Italy's x2.01 show as off.
-- **T-6326 the hold** (Astra t6326, tree t6326, started 22:14, brief
-  artifacts/trainworld/scratch/orchestrator/t6326-brief.md): landing 3; also rounds ratios to 2 decimals. Reported
-  done 22:31; Opus review FAIL (artifacts/trainworld/review/t6326-review.md: every unrelated rebuild would be held on
-  any held board country; first record on no cut auto-accepted). Resumed ~23:20 with six fixes
-  (artifacts/trainworld/scratch/orchestrator/t6326-fix-note.md); item 3 settled by me as her 12-12 first-measure rule.
-  Re-review (same brief) before landing. Fix round reported done 23:39 (r-1fd90699); Opus re-review running 00:45
-  (out artifacts/trainworld/review/t6326-rereview.md): FAIL again (a zero reference turns off every hold; a skipped
-  freeze puts the hold on the wrong job). Design round started ~01:00 (Opus, board helper t6326-design): rewrites
-  landing 3 of T-6292-plan.md around "a job's hold = its own countries x the board"; then Neon check, then Astra
-  reworks tree t6326, then a third review. STOP lifted, queue keeps running (pause again only to land).
-  Design done ~01:15 (landing 3 rewritten, fedca0339; Neon VERDICT simplest, 8 fixes in
-  artifacts/trainworld/scratch/orchestrator/t6326-rework-note.md); my calls: heal_market on a held country and a job
-  touching an already-held country both count as the job's. Rework done (r-532f2444); third Opus review FAIL
-  (artifacts/trainworld/review/t6326-review3.md: a reach-only change re-measures ~26 countries inside the 30-min freeze
-  step; a broken board input fails unrelated runs; light pass resume loses the job's changes), all code fixes, no plan
-  change; exit 0 for a hold accepted. Astra resumed with artifacts/trainworld/scratch/orchestrator/t6326-fix3-note.md.
-  Fixes reported done (r-6f937c77, 347 + 56 tests). Fourth review running 09:35 (brief
-  artifacts/trainworld/review/t6326-review4-brief.md, out t6326-review4.md); then land with STOP. It changes
-  world_run.py, freeze.py and rebuildq.py: land it only with no join running (STOP between jobs, as T-6307), then
-  restart the runner. After it: paste eu-chlu (T-6263-plan.md appendix) once the airport jobs are through.
+- **T-6326 the hold** landed 12-13 ~10:05 (752b0e14f) after four Opus reviews (last PASS,
+  artifacts/trainworld/review/t6326-review4.md; two low residuals named there, accepted). A held run exits 0.
+- **Europe queued (b60a5d71e):** eu-chlu and eu-rest at the top; 11 airport jobs and Erding go --no-join after eu-chlu;
+  dry jobs and t4876-psh-xk dropped; 23 Chinese holds reworded. Her 12-13: an airport's staff never rebuilds alone (it
+  rides the area's no-cut switch or a bigger rebuild); Tasmania, Semporna, Be'er Sheva, Bintulu dropped (841af1dd8).
+  **Runner stopped** (data/work/rebuildq/STOP) while the 26 other European countries get their first fit-board records
+  (artifacts/trainworld/scratch/orchestrator/measure26.log, pid 7028, 4 cores claimed as measure26). When it ends:
+  commit tools/fitboard/fit.json, release measure26, restart the runner (start_hidden.ps1 line below). eu-chlu then
+  ends 'fit held'; tell her it is ready to look at, with her question: are the five surveyed countries' lowest-to-
+  highest values the range for the 26 unsurveyed ones.
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
   20:00 (63afd5480) with the DE pin fix.
 - **Queue runner** (restarted 19:54 via start_hidden.ps1, cmd pid 25032 / python 36676, .cmd
