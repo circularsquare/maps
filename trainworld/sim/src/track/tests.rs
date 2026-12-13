@@ -1522,15 +1522,15 @@ fn fullest(w: &TrackWorld, lev: usize) -> f64 {
 fn a_fleet_beyond_capacity_waits_at_the_ends() {
     let (mut w, ns) = corridor(5);
     let id = line(&mut w, &ns, [8.0, 3.0, 1.0]);
-    set_counts(&mut w, id, [20, 3, 0]);
+    set_counts(&mut w, id, [6, 3, 0]);
     let (rate, trip) = (w.net.line_tph[id as usize][HIGH], w.svc.lines[id as usize].round_trip[HIGH]);
     assert!((fullest(&w, HIGH) - 1.0).abs() < 1e-4, "{}", fullest(&w, HIGH));
-    assert!(rate as f64 * trip / 3600.0 < 19.0, "the fleet is held by the track");
+    assert!(rate as f64 * trip / 3600.0 < 6.0, "the fleet is held by the track");
     for n in [30, 300, 3000] {
         set_counts(&mut w, id, [n, 3, 0]);
         assert_eq!(w.net.line_tph[id as usize][HIGH].to_bits(), rate.to_bits(), "{n} trains");
         assert_eq!(w.svc.lines[id as usize].round_trip[HIGH], trip, "surplus trains add no delay");
-        assert_eq!(w.svc.lines[id as usize].trains[HIGH], n);
+        assert_eq!(w.svc.lines[id as usize].trains[HIGH], 6, "{n} requested, capped at six");
     }
     // a fleet that fits runs at its own rate again
     set_counts(&mut w, id, [4, 3, 0]);
@@ -1557,10 +1557,14 @@ fn shared_track_splits_its_capacity() {
     let high = rates(&w);
     assert!(high[0][HIGH] > 0.0 && high[1][HIGH] > 0.0, "{high:?}");
     // editing another level leaves the held one to the bit
-    set_counts(&mut w, short, [40, 5, 2]);
+    let mut current = w.net.line_trains[short as usize].unwrap();
+    current[1] = 5;
+    set_counts(&mut w, short, current);
     assert_eq!(rates(&w).map(|r| r[HIGH].to_bits()), high.map(|r| r[HIGH].to_bits()));
     // fewer trains on one line leave room for the other
-    set_counts(&mut w, long, [3, 4, 2]);
+    let mut current = w.net.line_trains[long as usize].unwrap();
+    current[0] = 0;
+    set_counts(&mut w, long, current);
     assert!(w.net.line_tph[short as usize][HIGH] > high[1][HIGH]);
     assert!(fullest(&w, HIGH) <= 1.0 + 1e-4);
 }
@@ -1639,7 +1643,7 @@ fn a_new_line_on_full_track_gets_its_share_at_the_edit() {
         if headway {
             w.apply(Op::AutoTrains { id: new, auto: Some([300, 600, 1800]), trains: counts[new as usize] }).unwrap();
         } else {
-            set_counts(&mut w, new, [8, 4, 2]);
+            set_counts(&mut w, new, counts[new as usize].unwrap());
         }
         for l in [busy, new, other] {
             assert_eq!(w.net.line_tph[l as usize].map(f32::to_bits), at_edit[l as usize].map(f32::to_bits), "line {l} moved: {:?} -> {:?}", at_edit[l as usize], w.net.line_tph[l as usize]);
@@ -1720,12 +1724,11 @@ fn full_corridor() -> (TrackWorld, u32, u32) {
 
 #[test]
 fn an_edit_off_the_history_stays_through_undo_and_redo() {
-    // T-3646: the load's cap lowering (an edit on neither history, T-3528) between two edits on
-    // another line: undoing both gives what the lowering alone gives, to the bit, and redoing both
-    // what there was; an undo of an edit of the lowered line itself takes the lowering with it
+    // An off-history edit stays through edits on other lines but follows its own line's undo.
+    let reduced = Some([6, 4, 2]);
     let lower = |w: &mut TrackWorld, busy: u32| {
         let tph = slots_to_rows(w.net.line_tph[busy as usize]);
-        w.apply_off_history(Op::TrainCounts { id: busy, trains: Some([20, 4, 2]), tph }, f64::INFINITY, &|_| 0.0, true).unwrap();
+        w.apply_off_history(Op::TrainCounts { id: busy, trains: reduced, tph }, f64::INFINITY, &|_| 0.0, true).unwrap();
     };
     let (mut alone, busy, _) = full_corridor();
     lower(&mut alone, busy);
@@ -1742,7 +1745,7 @@ fn an_edit_off_the_history_stays_through_undo_and_redo() {
     assert!(world_state(&w) == world_state(&alone), "undone to the start with the lowering");
     w.redo().unwrap().unwrap();
     assert!(world_state(&w) == lowered, "redone to the lowering");
-    assert_eq!(w.net.line_trains[busy as usize], Some([20, 4, 2]));
+    assert_eq!(w.net.line_trains[busy as usize], reduced);
     w.redo().unwrap().unwrap();
     assert!(world_state(&w) == end, "redone to the end");
     assert!(!w.can_redo());
@@ -1753,7 +1756,7 @@ fn an_edit_off_the_history_stays_through_undo_and_redo() {
     w.undo().unwrap().unwrap();
     assert!(world_state(&w) == start, "undone with the lowering of the line it set");
     w.redo().unwrap().unwrap();
-    assert_eq!(w.net.line_trains[busy as usize], Some([20, 4, 2]), "redone with it");
+    assert_eq!(w.net.line_trains[busy as usize], reduced, "redone with it");
 }
 
 #[test]
@@ -2698,7 +2701,8 @@ fn set_one_way(w: &mut TrackWorld, id: u32, on: bool) {
 fn a_one_way_circle_goes_round_once_with_every_train() {
     let (mut w, ns) = ring_fixture();
     let id = line(&mut w, &closed(&ns), [12.0, 6.0, 3.0]);
-    set_counts(&mut w, id, [8, 4, 2]);
+    let trains = [6, 4, 2];
+    set_counts(&mut w, id, trains);
     let both = w.svc.lines[id as usize].round_trip;
     let plats = |w: &TrackWorld| (0..w.svc.cap.res.len()).filter(|&r| w.svc.cap.res[r].kind == ResKind::Platform).map(|r| w.svc.cap.users_of(r).len()).sum::<usize>();
     let users_both = plats(&w);
@@ -2713,7 +2717,7 @@ fn a_one_way_circle_goes_round_once_with_every_train() {
         assert!((ls.round_trip[lev] - both[lev] / 2.0).abs() < 1.0, "half the both-ways round trip on a symmetric ring");
     }
     // the same trains all go one way: twice as often
-    assert_eq!(slots_to_rows(ls.trains), [8, 4, 2]);
+    assert_eq!(slots_to_rows(ls.trains), trains);
     assert!((3600.0 / w.net.line_tph[id as usize][MEDIUM] as f64 - ls.round_trip[MEDIUM] / 4.0).abs() < 1.0, "{:?} {:?}", w.net.line_tph[id as usize], ls.round_trip);
     // run 1 has no departures, no trips and no capacity users
     let lat = w.svc.lattice(&w.net, id as usize).unwrap();
@@ -2740,7 +2744,7 @@ fn a_one_way_circle_goes_round_once_with_every_train() {
     let back = TrackWorld::new(super::save::decode(&bytes).unwrap());
     assert!(back.svc.lines[id as usize].one_way);
     assert_eq!(super::save::encode(&back.net), bytes);
-    set_counts(&mut w, id, [8, 4, 2]);
+    set_counts(&mut w, id, trains);
     set_one_way(&mut w, id, false);
     assert!(!super::save::encode(&w.net).windows(4).any(|x| x == b"LOW1"));
     assert!((w.svc.lines[id as usize].round_trip[HIGH] - both[HIGH]).abs() < 1e-6);

@@ -92,15 +92,8 @@ impl TrackWorld {
         Ok((r, x))
     }
 
-    /// T-3528: an edit the game makes for the player (the cap lowering on load): applied and paid as
-    /// `apply_paid`, but on neither history, so an undo takes back the player's own last edit.
-    pub fn apply_unrecorded(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64) -> Result<(EditResult, f64), ChargeError> {
-        self.apply_off_history(op, cash, extra, false)
-    }
-
-    /// `apply_unrecorded`, and T-3646, where `with_edit`: belonging to the player's edit before it, so
-    /// that edit's undo takes it back and its redo makes it again (the load's cap lowering, which can
-    /// come after the first edits). Without, it stays whatever the history does (a removed fare area).
+    /// With `with_edit`, undo and redo take this edit with the preceding player edit.
+    /// Otherwise it stays independent of history (a removed fare area).
     pub fn apply_off_history(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool) -> Result<(EditResult, f64), ChargeError> {
         self.apply_off_history_priced(op, cash, extra, with_edit, None)
     }
@@ -110,9 +103,7 @@ impl TrackWorld {
         self.settle_owed_here();
         let phases = self.phases();
         let again = op.clone();
-        // T-3655: the game's own edit pays only for the trains it adds: a save running more than its
-        // fleet (London's realnet save) had every cap lowering on load refused for money, and the first
-        // let through charged the whole shortfall
+        // A game-made edit pays only for trains it adds, even with a pre-existing fleet shortfall.
         let x0 = extra(self);
         self.off_history = true;
         let r = self.commit_priced(op, price);
@@ -1302,10 +1293,7 @@ impl TrackWorld {
             self.settle_edited_rest = a.none_at(&changed, 1);
             self.settle_reshare = a.reshare_at(&self.net, &changed);
             if self.off_history {
-                // only where the line now has fewer trains than its rate runs: one still over it (the
-                // load's caps) keeps the rate it was saved with; one under it must come down anyway, and
-                // the re-share takes it there from any state alike (T-3646: the cap lowering made again
-                // on another state)
+                // A line that still has enough trains for its rate can keep its share.
                 let svc = &self.svc;
                 let net = &self.net;
                 self.settle_reshare.retain_mut(|(l, at)| {

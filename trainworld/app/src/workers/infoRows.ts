@@ -84,5 +84,5 @@ export const HELD_COL = {
   limitNode: 9,
   limitX: 10,
   limitY: 11,
-  capS: 12,
+  cap: 12, // whole trains, 0 for no cap
 } as const;

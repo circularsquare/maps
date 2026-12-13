@@ -238,7 +238,7 @@ impl TrackApi {
         self.service_moved |= !(d.lines.is_empty() && s.rebuilt.is_empty() && s.recomputed.is_empty() && s.shared.is_empty() && s.demand.is_empty());
     }
 
-    /// T-3528: an edit on neither undo nor redo (`apply_unrecorded`).
+    /// T-3528: an edit on neither undo nor redo.
     pub(super) fn run_unrecorded(&mut self, op: Op) -> u32 {
         self.run_off_history(op, false)
     }
@@ -264,9 +264,7 @@ impl TrackApi {
         } else {
             self.w.apply_off_history(op, cash, &|w| trains_to_buy(w, fleet), with_edit)
         };
-        // T-3655: one that buys nothing leaves the fleet too: a save running more trains than its fleet
-        // would be given the shortfall's cars by the first cap lowering on load, before the rest bring
-        // what runs under the fleet
+        // An edit buying nothing must not fill a pre-existing fleet shortfall for free.
         let no_purchase = matches!(r, Ok((_, t)) if t <= 0.0);
         let out = self.settle(r, Some(&before));
         if no_purchase { self.fleet = fleet; }

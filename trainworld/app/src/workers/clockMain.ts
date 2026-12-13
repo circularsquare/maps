@@ -26,7 +26,6 @@ import { checkRows, DiagramIn, keepPosted, netForPost, NO_PHASES, postCfg, postD
 import { sameBytes } from "../same";
 import { anchorSpec, applyRunFactors, cs, frameSpec, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, wallNow } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
-import { lowerOverCap } from "../game/capLoad";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
  * (T-3542: `TrackApi.line_upkeep_periods`) */
@@ -767,8 +766,8 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
   cs.clk = { t, rate: cs.clk.rate, at: wallNow() };
   game++;
   saves.edited = false;
-  // once per load: a rebuilt model (a panic, a side flip) is the game in hand, whose later cap falls stand (T-3165)
-  saves.loadLowered = reason !== "rebuilt" && lowerOverCap(cs.api!);
+  const lowered = cs.api!.take_counts_lowered();
+  saves.loadLowered = reason !== "rebuilt" && lowered;
   saves.dirty ||= saves.loadLowered;
   // T-284: the loaded hour counts as paid up to the clock, evenly (its trains' timing is not known yet)
   cs.settledT = t;

@@ -1495,11 +1495,7 @@ times to the bit (T-1863). Sharing counts as it was before the edit too, so remo
 trains among them) steps the lines it shared track with (T-3646). An undo or redo is not settled: it puts
 back every rate, train count, pacing and departure the edit moved, to the bit, and the services those lines
 run, so it lands where the edit started (or ended) rather than wherever a settle from the edited state would
-go. The load's cap lowering, an edit off the history that can come after the first edits, keeps its place
-in it: an undo under it takes it back exactly, undoes, and makes it again (an undo takes back the player's
-edit, not the game's, T-3528), except where the undone edit set that same line's trains; the redo takes it
-back and makes it again after the edit. So undoing back to the load gives the loaded game with the cap
-lowering (T-3646). A bus or ferry line shares no track, so it is stepped exactly when its own
+go. A bus or ferry line shares no track, so it is stepped exactly when its own
 counts or headways change (T-3704). The step's 1% probe reads each round trip's rise
 from the capacity solve alone, as the change in the line's hold delays, so the run profiles are
 worked out once a round instead of twice. A save carries the settled rates to the bit, so a load
@@ -2022,11 +2018,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   well under the limit is not clamped: the trains past it wait at the ends and the panel warns.
   A hand-set count is held by the panel to one train (a loop's two) more than the whole trains the
   limit allows: it refuses a rise at that and clamps a typed number to it (ui-inspectors.md; T-3165),
-  so one train is held and shows as such. On load, the game lowers all over-cap manual counts on
-  three-row lines together and repeats until none exceeds its cap. Headways and exact daily schedules
-  are excluded. Later track edits leave the counts alone.
+  so one train is held and shows as such. An edit that lowers a cap lowers any manual weekday count
+  above it in the same undo step, including on other lines sharing the track. Each row takes the
+  lowest cap across its slots. Loading an older save applies the same rule for free. Headways and
+  exact daily schedules are excluded.
   The limit the count is held to counts single track's margin even for a
-  lone train (`line_held`'s capped headway, `line_limits_lone`; T-3526), so a line of one train is
+  lone train (`line_held`'s count cap, `line_limits_lone`; T-3526), so a line of one train is
   capped by what two would meet, not by its lone figure (T-3201).
   Every edit that changes the line, its track or shared track settles the counts
   again (`TrackWorld::settle_train_counts`: count from the round trip, settle the rates, repeat up

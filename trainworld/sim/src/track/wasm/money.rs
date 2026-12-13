@@ -430,14 +430,13 @@ fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// What the trains a planned line needs would cost once it runs, US$M, after the spare cars of
-    /// its kind.
-    pub fn line_train_cost(&self, line: u32) -> f64 {
-        let Some(s) = self.svc_line(line).filter(|s| !s.running) else { return 0.0 };
-        let want = s.trains.iter().copied().max().unwrap_or(0) * s.cars;
-        let k = fleet_kind(&self.w.net, line as usize);
-        let spare = self.fleet[k].saturating_sub(cars_needed(&self.w)[k]);
-        want.saturating_sub(spare) as f64 * CAR_PRICES[k]
+    /// Fleet cost of constructing the line, including changes on shared track, US$M.
+    pub fn line_train_cost(&mut self, line: u32) -> f64 {
+        let Some(_) = self.svc_line(line).filter(|s| !s.running) else { return 0.0 };
+        self.pay_owed();
+        let Some((edges, stops, buses)) = self.line_parts(line) else { return 0.0 };
+        let ops = self.construct_ops(&edges, &stops, &buses);
+        self.construct_quote(ops).map_or(0.0, |(_, buy)| fleet_price(buy))
     }
     /// Whether a line runs high-speed trains (T-817).
     pub fn line_fast(&self, line: u32) -> bool {
@@ -558,13 +557,8 @@ impl TrackApi {
         if rows.is_empty() && moves == 0 {
             return rows;
         }
-        // T-5441: the very edit Construct all makes (`construct_batch`: the lines a held track's way moves, the passing
-        // tracks' outer platforms, the move groups), tried with its services, so the quote is its charge and the cars it
-        // buys, running lines' included; starting several lines together can change junction delays and their fleet needs
         let ops = self.construct_all_ops(held);
-        let fleet = self.fleet;
-        let tried = if ops.is_empty() { None } else { self.construct_batch(ops).ok().and_then(|op| self.w.trial_with(op, cars_needed).ok()) };
-        let Some((r, need)) = tried else {
+        let Some((r, buy)) = self.construct_quote(ops) else {
             // (Construct all is refused then, charging nothing: the blueprint's own prices and the moves' own are all there is
             // to show, and a row keeps Construct pressable so the refusal reaches the player)
             if moves > 0 {
@@ -579,7 +573,6 @@ impl TrackApi {
             // sum to the charge
             rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, moves as f64, r.charge - infra]);
         }
-        let buy: [u32; FLEETS] = std::array::from_fn(|k| need[k].saturating_sub(fleet[k]));
         let cost = buy[0] as f64 * CAR_PRICES[0] + buy[1] as f64 * CAR_PRICES[1];
         if cost > 0.0 {
             rows.extend([5.0, 0.0, 0.0, 0.0, 0.0, (buy[0] + buy[1]) as f64, cost]);
@@ -599,6 +592,16 @@ impl TrackApi {
             rows.extend([13.0, 0.0, 0.0, 0.0, 0.0, boats as f64, BOAT_FLEETS.iter().map(|&k| buy[k] as f64 * CAR_PRICES[k]).sum()]);
         }
         rows
+    }
+}
+
+impl TrackApi {
+    // Construction can change both the train caps and the fleet needed on lines already running.
+    fn construct_quote(&mut self, ops: Vec<Op>) -> Option<(EditResult, [u32; FLEETS])> {
+        if ops.is_empty() { return None; }
+        let op = self.construct_batch(ops).ok()?;
+        let (r, need) = self.w.trial_with(op, cars_needed).ok()?;
+        Some((r, fleet_shortfall(need, self.fleet)))
     }
 }
 
@@ -651,8 +654,15 @@ pub(super) const CAR_PRICES: [f64; FLEETS] = [CAR_PRICE, HS_CAR_PRICE, BUS_PRICE
 
 /// What buying the cars the running lines need beyond `fleet` costs, US$M.
 pub(super) fn trains_to_buy(w: &TrackWorld, fleet: [u32; FLEETS]) -> f64 {
-    let need = cars_needed(w);
-    (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * CAR_PRICES[k]).sum()
+    fleet_price(fleet_shortfall(cars_needed(w), fleet))
+}
+
+fn fleet_shortfall(need: [u32; FLEETS], fleet: [u32; FLEETS]) -> [u32; FLEETS] {
+    std::array::from_fn(|k| need[k].saturating_sub(fleet[k]))
+}
+
+fn fleet_price(buy: [u32; FLEETS]) -> f64 {
+    (0..FLEETS).map(|k| buy[k] as f64 * CAR_PRICES[k]).sum()
 }
 
 /// A constructed edge's upkeep a game day, US$M; None for blueprint.

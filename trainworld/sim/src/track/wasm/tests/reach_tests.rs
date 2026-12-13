@@ -174,7 +174,8 @@ fn t6340_built_automatic_crossover_moves_charged_as_new() {
     a.finalize_line_crossovers(l);
     let mut a = reload(&a);
     a.set_cash(cash);
-    assert_eq!(a.fleet(), 20);
+    let cap = a.line_held(l)[service::HELD_CAP] as u32;
+    assert_eq!(a.fleet(), 5 * cap.min(4));
     let n = a.line_stops(l)[1];
     let automatic = |a: &TrackApi, xo| a.is_auto_turnback(xo) && a.w.net.edge_built[xo as usize];
     assert!(a.line_crossovers(l).iter().any(|&xo| automatic(&a, xo) && a.crossover_spot(xo)[0] < 344.0));

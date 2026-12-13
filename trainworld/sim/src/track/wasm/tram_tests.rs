@@ -247,7 +247,8 @@ fn a_tram_line_has_its_own_fleet_and_defaults() {
     assert_eq!(a.set_line_with_trains(l, &stops, 3, 2, 1, DEFAULT_DWELL_S, 120.0, 2, 0xff0000, "Tram".into()), 0, "{}", a.issues());
     assert!(a.line_tram(l));
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_eq!((a.trams_needed(), a.cars_needed(), a.buses_needed()), (6, 0, 0));
+    let cap = a.line_held(l)[service::HELD_CAP] as u32;
+    assert_eq!((a.trams_needed(), a.cars_needed(), a.buses_needed()), (2 * cap.min(3), 0, 0));
     // a high-speed tram line is refused
     let mut d = a.w.net.line_data(l).unwrap();
     d.fast = true;

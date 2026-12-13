@@ -728,7 +728,7 @@ mod drawn_tests {
         assert_eq!(parse_const(info_rows, "STATION_PICK_STRIDE") as usize, super::stations::STATION_PICK_STRIDE);
         assert_eq!(parse_const(info_rows, "HELD_STRIDE") as usize, super::service::HELD_STRIDE);
         assert_eq!(parse_col(info_rows, "HELD_COL", "limitS"), super::service::HELD_LIMIT, "update HELD_COL in app/src/workers/infoRows.ts");
-        assert_eq!(parse_col(info_rows, "HELD_COL", "capS"), super::service::HELD_CAP, "update HELD_COL in app/src/workers/infoRows.ts");
+        assert_eq!(parse_col(info_rows, "HELD_COL", "cap"), super::service::HELD_CAP, "update HELD_COL in app/src/workers/infoRows.ts");
         let check_cover = |obj: &str, stride: usize, triples: &[&str]| {
             let cols = parse_cols(info_rows, obj);
             let mut seen = vec![0usize; stride];

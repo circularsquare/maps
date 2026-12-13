@@ -28,7 +28,7 @@ const STATE = join(HOME, 'state.json');
 const SNAP = join(MAPS, '.tw-snap');
 const SAVES = { nyc: 'T-007-real-nyc-converted.save', tokyo: 't3939-standin-13zones-converted.save' };
 /** what a load's solves and downloads come from: a change here can move the invariants */
-const WATCH = ['trainworld/app/src/workers', 'trainworld/app/src/game/capLoad.ts', 'trainworld/app/src/game/loading.ts',
+const WATCH = ['trainworld/app/src/workers', 'trainworld/app/src/game/loading.ts',
   'trainworld/app/src/game/registry.json', 'trainworld/app/src/game/market-rows.json', 'trainworld/sim/src/demand'];
 const EVERY_MS = 4 * 3600e3;
 /** as perf_bench: a fixed worker count, so the plan (and its re-deal) is the same whatever the cores */

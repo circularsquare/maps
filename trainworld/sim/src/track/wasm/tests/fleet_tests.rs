@@ -128,7 +128,8 @@ fn a_part_train_is_not_marked_as_held() {
     assert_eq!(a.set_train_counts(id, up, 1, 1), 0, "{}", a.issues());
     assert!(a.line_held(id)[0] > 0.0 && a.line_held(id)[0] < 0.99, "part of a train past the limit: {}", a.line_held(id)[0]);
     assert!(!marked(&a));
-    assert_eq!(a.set_train_counts(id, up + 2, 1, 1), 0, "{}", a.issues());
+    // Switching to a headway keeps the supplied fleet, including whole trains waiting at the ends.
+    assert_eq!(a.run(Op::AutoTrains { id, auto: Some([120, 480, 480]), trains: Some([up + 2, 1, 1]) }), 0, "{}", a.issues());
     assert!(a.line_held(id)[0] >= 1.0);
     assert!(marked(&a));
 }

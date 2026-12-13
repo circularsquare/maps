@@ -143,7 +143,7 @@ struct LineRates {
 /// T-3646: an edit's effect on the settled state, to undo exactly: per line it moved, its state
 /// after the edit (what the undo expects to find) and before it (what the undo puts back), and the
 /// weekends' `rest_solved` the same way. An undo that finds anything else (an edit off the history
-/// came between, the load's cap lowering) settles instead.
+/// came between) settles instead.
 #[derive(Clone, Debug, Default)]
 struct Rates {
     lines: Vec<(u32, Option<LineRates>, Option<LineRates>)>,
@@ -283,7 +283,7 @@ impl Ahead {
 }
 
 /// One entry of the undo history: the step back (the inverse and what it puts back) and, for an edit
-/// off the history (the load's cap lowering, T-3528), the edit itself, which the redo of the edit
+/// off the history, the edit itself, which the redo of the edit
 /// before it makes again (`TrackWorld::step`). Such an entry is never undone by itself.
 #[derive(Clone, Debug)]
 struct Back {
@@ -378,6 +378,7 @@ pub struct TrackWorld {
     /// back): no fill has given them a share there, so being short on full track does not settle them
     /// in the edit's first settle (`settle_unpaced`, up to its trim). Empty outside an edit.
     settle_edited: Vec<(u32, [bool; SLOTS])>,
+    pub(crate) counts_lowered: bool,
     /// T-3482: `settle_edited` for the weekends' settle (`settle_weekend`), by the weekend rates.
     settle_edited_rest: Vec<(u32, [bool; SLOTS])>,
     /// T-3655: the lines the edit gave other trains or another headway, sorted, with the levels where
@@ -388,8 +389,7 @@ pub struct TrackWorld {
     settle_reshare_rest: Vec<(u32, [bool; SLOTS])>,
     /// T-3655: an edit the game makes off the history is being committed (`apply_off_history`,
     /// `make_again`): it seeds a re-share only where it leaves a line fewer trains than its rate
-    /// runs. The load's cap lowering leaves held lines' counts over what they run, so they keep the
-    /// rates the player saved.
+    /// runs.
     off_history: bool,
     /// T-3521: the weekend service (`settle_weekend`) where weekends were settled on their own; not
     /// saved. None: worked out again from the weekdays' at the next weekend settle.

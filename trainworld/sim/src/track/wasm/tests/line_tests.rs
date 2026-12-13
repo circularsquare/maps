@@ -324,8 +324,8 @@ fn render_segment_speeds_and_whole_line_fleet_charge() {
     assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0);
     assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[n0, n1], 8, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
-    assert_eq!(slots_to_rows(a.w.svc.lines[id as usize].trains), [8, 4, 2]);
+    assert_eq!(a.set_line_with_trains(id, &[n0, n1], 2, 2, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(slots_to_rows(a.w.svc.lines[id as usize].trains), [2, 2, 1]);
     let before = a.save();
     let (cash_before, undo_before) = (a.cash(), a.can_undo());
     let quoted: f64 = a.blueprint_cost_items().chunks(7).map(|r| r[6]).sum();
@@ -336,15 +336,15 @@ fn render_segment_speeds_and_whole_line_fleet_charge() {
     assert_eq!(a.construct_all(), 0);
     assert!((a.last_charge() - quoted).abs() < 0.000001);
     let cars = a.w.svc.lines[id as usize].cars;
-    assert_eq!(a.fleet(), 8 * cars);
+    assert_eq!(a.fleet(), 2 * cars);
     let cash = a.cash();
-    assert_eq!(a.set_train_counts(id, 9, 4, 0), 0);
+    assert_eq!(a.set_train_counts(id, 3, 2, 0), 0);
     assert!((cash - a.cash() - cars as f64 * CAR_PRICE).abs() < 0.000001);
-    assert_eq!(slots_to_rows(a.w.svc.lines[id as usize].trains), [9, 4, 0]);
+    assert_eq!(slots_to_rows(a.w.svc.lines[id as usize].trains), [3, 2, 0]);
     let snapshot = a.save();
     let mut b = api();
     assert!(b.load(&snapshot));
-    assert_eq!(slots_to_rows(b.w.svc.lines[0].trains), [9, 4, 0]);
+    assert_eq!(slots_to_rows(b.w.svc.lines[0].trains), [3, 2, 0]);
 }
 
 #[test]

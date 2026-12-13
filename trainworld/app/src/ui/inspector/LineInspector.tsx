@@ -15,7 +15,7 @@ import { peakLoadText, today, useToday } from "../../game/today";
 import { CAR_M, CRUSH_PER_CAR, PLATFORM_MAX_M, RATED_PER_CAR, type CrowdedStretch } from "../../game/boarding";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
-import { loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
+import { MAX_TYPED_VEHICLES, loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
 import { display, lineDraft, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool, TRAM_PLATFORM } from "../../game/ui";
 import { purposeName } from "../../game/purposes";
 import { dailyRiders } from "../../map/trackHover";
@@ -146,6 +146,10 @@ function heldFrom(v: Float64Array, vehicle: Vehicle): Held[] {
   return out;
 }
 
+export function capsFrom(v: Float64Array): number[] {
+  return Array.from({ length: rowsIn(v) }, (_, row) => v[row * HELD_STRIDE + HELD_COL.cap] || MAX_TYPED_VEHICLES);
+}
+
 /** What limits a line per row (T-679, `Limit`); null where nothing does. From `TrackApi.line_row_held`. */
 export function limitsFrom(v: Float64Array, vehicle: Vehicle): (Limit | null)[] {
   const st = stationsNow(), n = rowsIn(v);
@@ -158,8 +162,7 @@ export function limitsFrom(v: Float64Array, vehicle: Vehicle): (Limit | null)[] 
     const x = v[o + HELD_COL.limitX];
     const y = v[o + HELD_COL.limitY];
     const name = ((node >= 0 ? st.get(node) : undefined) ?? nearestStation(x, y))?.name ?? "";
-    const capS = v[o + HELD_COL.capS];
-    return { s, what: fullParts(kind, name, vehicle).head + name, capS: capS > 0 ? capS : s };
+    return { s, what: fullParts(kind, name, vehicle).head + name };
   });
 }
 
@@ -567,7 +570,7 @@ function RailLineInspector({ id }: { id: string }) {
   // where it loses time to busy track, asked again after every edit and when the period turns
   const spots = useClockQuery(l ? { what: "lineDelays", line: l.num, period } : null, [l?.num, w?.version, period, rv], (d) => spotsFrom(d, rv)) ?? NO_SPOTS;
   const waitSpots = useClockQuery(l ? { what: "lineWaits", line: l.num, period } : null, [l?.num, w?.version, period, rv], (d) => waitSpotsFrom(d, rv)) ?? [];
-  const heldAnswer = useClockQuery(l ? { what: "lineHeld", line: l.num } : null, [l?.num, w?.version, rv], (d) => ({ held: heldFrom(d, rv), limits: limitsFrom(d, rv) }));
+  const heldAnswer = useClockQuery(l ? { what: "lineHeld", line: l.num } : null, [l?.num, w?.version, rv], (d) => ({ held: heldFrom(d, rv), limits: limitsFrom(d, rv), caps: capsFrom(d) }));
   const held = heldAnswer?.held ?? [], limits = heldAnswer?.limits ?? NO_LIMITS;
   if (l && heldAnswer) noteHeadwayLimits(l.id, limits.map((x) => x?.s ?? 0));
   const marks = useClockQuery(l ? { what: "lineMarks", line: l.num } : null, [l?.num, w?.version], marksFrom) ?? [];
@@ -944,7 +947,7 @@ function RailLineInspector({ id }: { id: string }) {
       </div>
       {editingStops && stopsBlock}
 
-      <Schedule l={l} st={st} period={period} limits={limits} crowd={periods} canAuto={canAuto} copy={<ScheduleButtons l={l} st={st} />} />
+      <Schedule l={l} st={st} period={period} limits={limits} caps={heldAnswer?.caps} crowd={periods} canAuto={canAuto} copy={<ScheduleButtons l={l} st={st} />} />
       {st.status !== "broken" && <TrainType l={l} st={st} lev={lev} />}
       {st.status !== "broken" && <TrainLength l={l} st={st} />}
       {st.status === "running" && held.length > 0 && (

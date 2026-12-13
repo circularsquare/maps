@@ -303,7 +303,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `placeLineOrder.ts`: the order of the lines at a station, stop, track or junction (Settings' Sort lines by)
 - `lineVisibility.ts`, `linesView.ts`, `listScope.ts`, `lineRunning.ts`: visibility, tab filters/scope, running lines
 - `northUp.ts`, `relatedLines.ts`, `relatedLayout.ts`, `turnedLine.ts`, `repeatTrack.ts`: diagram orientation, related/looped/repeated lines
-- `carryLoads.ts`, `openingDay.ts`, `capLoad.ts`: load carryover, opening day, fleet cap on load
+- `carryLoads.ts`, `openingDay.ts`: load carryover, opening day
 - `nudge.ts`, `trainMove.ts`: departure nudge and single-train move helpers
 - `vehicle.ts`, `boats.ts`, `trackKinds.ts`: vehicle and track metadata
 - `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`, `pickParts.ts`: single/one-way track, speed limits, sub-piece picks

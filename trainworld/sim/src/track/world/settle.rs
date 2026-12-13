@@ -236,6 +236,14 @@ pub fn clamp_auto(want: u32, trip_s: f64, headway_s: u32, most_tph: f64) -> u32 
     want.min(((most_tph * trip_s / 3600.0 + 1e-6).floor() as u32).max(1))
 }
 
+// One step beyond what fits leaves the first held train visible, in pairs on a two-way loop.
+fn train_cap(halves: bool, trip_s: f64, headway_s: f64) -> Option<u32> {
+    if headway_s == 0.0 || trip_s <= 0.0 { return None; }
+    let k = if halves { 2 } else { 1 };
+    let room = (trip_s / headway_s + 0.01).floor() as u32;
+    Some((room - room % k).max(k).saturating_add(k).min(MAX_VEHICLES))
+}
+
 impl TrackWorld {
     fn drawn_trip(&self, l: usize) -> [f64; SLOTS] {
         self.svc_week.as_deref().unwrap_or(&self.svc).lines[l].round_trip
@@ -526,31 +534,80 @@ impl TrackWorld {
 
     /// The settle without `pace_merges`.
     pub(super) fn settle_unpaced(&mut self, full: bool) -> Vec<u32> {
-        if !(0..self.net.line_count()).any(|l| self.net.line_auto[l].is_some() && self.in_scope(l)) {
-            let affected = self.settle_counts(full);
-            self.settle_edited.clear();
-            return affected;
-        }
-        // T-625: the counts of headway lines follow their round trips, which follow the counts
-        // through shared track, so settle and ask again until they hold still (a few rounds).
+        let first: Vec<_> = (0..self.net.line_count()).filter(|&l| self.in_scope(l)).map(|l| (l, self.net.trains_of(l))).collect();
+        let auto = first.iter().any(|&(l, _)| self.net.line_auto[l].is_some());
         let mut affected = vec![];
-        let first = self.net.line_trains.clone();
-        for round in 0..AUTO_ROUNDS {
-            let moved = self.auto_counts(round + 1 == AUTO_ROUNDS);
-            let kept = self.net.settle_kept.clone();
-            let settled = self.settle_counts(full);
-            // a round that moved no count and left every rate, service and kept line as it found them is the next one too
-            let still = settled.is_empty() && self.net.settle_kept == kept;
-            affected.extend(settled);
-            if !moved && (round > 0 || still) { break; }
+        if auto {
+            // Headways follow round trips, which follow the counts through shared track.
+            for round in 0..AUTO_ROUNDS {
+                let moved = self.auto_counts(round + 1 == AUTO_ROUNDS);
+                let kept = self.net.settle_kept.clone();
+                let settled = self.settle_counts(full);
+                let still = settled.is_empty() && self.net.settle_kept == kept;
+                affected.extend(settled);
+                if !moved && (round > 0 || still) { break; }
+            }
+        } else {
+            affected = self.settle_counts(full);
         }
-        // T-3482: the edited lines have their share of full track, with the counts that took it; the
-        // trains it leaves waiting are trimmed from them as from any other line
+        // Edited lines have taken their share of full track before any counts are trimmed.
         self.settle_edited.clear();
-        // counts the full track would keep waiting at the ends are not bought
-        if self.trim_auto() { affected.extend(self.settle_counts(full)); }
-        affected.extend((0..self.net.line_count() as u32).filter(|&l| self.net.line_trains[l as usize] != first[l as usize]));
+        if auto && self.trim_auto() { affected.extend(self.settle_counts(full)); }
+        for _ in 0..AUTO_ROUNDS {
+            if !self.cap_counts() { break; }
+            affected.extend(self.settle_counts(full));
+        }
+        debug_assert!(self.over_cap_counts().is_empty(), "manual counts still over cap after {AUTO_ROUNDS} rounds");
+        affected.extend(first.into_iter().filter_map(|(l, old)| (self.net.trains_of(l) != old).then_some(l as u32)));
         affected.sort_unstable(); affected.dedup(); affected
+    }
+
+    pub(crate) fn limit_s(tph: f64) -> f64 {
+        if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY }
+    }
+
+    pub(crate) fn lone_level(&self, l: usize) -> bool {
+        self.net.trains_of(l).map_or(true, |t| ROW_PLACES[self.net.rows(l) - ROWS_MIN].iter().any(|&k| t[k] <= 1))
+    }
+
+    pub(crate) fn count_caps(&self, l: usize, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS]) -> Vec<Option<u32>> {
+        let trip = self.drawn_trip(l);
+        let halves = self.svc.lines[l].paired();
+        rows.iter().map(|(_, slots)| slots.iter().filter_map(|&s| {
+            let (tph, r) = if paired[s].1 != u32::MAX { paired[s] } else { most[s] };
+            (r != u32::MAX).then(|| Self::limit_s(tph)).and_then(|h| train_cap(halves, trip[s], h))
+        }).min()).collect()
+    }
+
+    fn over_cap_counts(&self) -> Vec<(usize, [u32; 5])> {
+        let mut most = None;
+        let mut paired = None;
+        let mut changes = vec![];
+        for l in 0..self.net.line_count() {
+            if !self.in_scope(l) || self.net.line_auto[l].is_some() || !self.settled_line(l) { continue; }
+            let old = self.net.trains_of(l).unwrap();
+            if ROW_PLACES[self.net.rows(l) - ROWS_MIN].iter().all(|&k| old[k] <= 1) { continue; }
+            let limits = most.get_or_insert_with(|| self.svc.cap.line_limits(&self.net));
+            let tight = if self.lone_level(l) {
+                &paired.get_or_insert_with(|| self.svc.cap.line_limits_lone(&self.net, false))[l]
+            } else { &limits[l] };
+            let rows = self.net.row_slots(l);
+            let mut counts = old;
+            for ((k, _), cap) in rows.iter().zip(self.count_caps(l, &rows, &limits[l], tight)) {
+                if let Some(n) = cap { counts[*k] = counts[*k].min(n); }
+            }
+            if counts != old { changes.push((l, counts)); }
+        }
+        changes
+    }
+
+    fn cap_counts(&mut self) -> bool {
+        // All lines sharing track must read the same round's limits.
+        let changes = self.over_cap_counts();
+        let lowered = !changes.is_empty();
+        for (l, counts) in changes { self.net.set_trains_of(l, Some(counts)); }
+        self.counts_lowered |= lowered;
+        lowered
     }
 
     /// T-625: each headway line's counts, the fewest trains that keep its headway over the round

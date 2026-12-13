@@ -183,6 +183,10 @@ fn t3542_switch_up_copies_down_takes_most() {
     let mut w = busy(None);
     let ls = running(&w);
     let (count, auto) = (ls[3] as usize, ls[0] as usize);
+    // Leave room for the afternoon increase even where the joined row shares a busier midday.
+    let mut trains = w.net.line_trains[count].unwrap();
+    trains[0] = 2;
+    super::tests::set_counts(&mut w, count as u32, trains);
     let before = (w.net.trains_of(count).unwrap(), w.net.auto_of(auto).unwrap());
     let op = w.rows_ops(Some(count as u32), 5).unwrap();
     w.apply(op).unwrap();
@@ -194,7 +198,7 @@ fn t3542_switch_up_copies_down_takes_most() {
     assert_eq!((a[3], a[4]), (before.1[0], before.1[0]));
     // the afternoon busier, the midday's headway shorter
     let mut x = w.net.line_x[count];
-    x.trains[1] = t[0] + 3;
+    x.trains[1] = t[0] + 1;
     w.apply(Op::Extra { id: count as u32, x }).unwrap();
     let mut x = w.net.line_x[auto];
     x.auto[0] = a[0] / 2;

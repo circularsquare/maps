@@ -48,22 +48,6 @@ impl TrackApi {
             Err(issue) => self.refuse(issue),
         }
     }
-    /// T-3528: `set_train_counts` that stays off the undo and redo history, for the cap lowering a
-    /// game load makes (the player never made that edit, so an undo must not take it back).
-    pub fn set_train_counts_unrecorded(&mut self, ids: &[u32], counts: &[u32]) -> u32 {
-        debug_assert_eq!(counts.len(), ids.len() * 3);
-        if ids.is_empty() { return 0; }
-        let mut ops = Vec::with_capacity(ids.len());
-        for (&id, row) in ids.iter().zip(counts.chunks_exact(3)) {
-            // make_again refreshes rates only one batch deep.
-            match self.train_counts_op(id, [row[0], row[1], row[2]]) {
-                Ok(Op::Batch(batch)) => ops.extend(batch),
-                Ok(op) => ops.push(op),
-                Err(issue) => return self.refuse(issue),
-            }
-        }
-        self.run_off_history(Op::Batch(ops), true)
-    }
     fn train_counts_op(&self, id: u32, counts: [u32; 3]) -> Result<Op, Issue> {
         let d = self.w.net.line_data(id).ok_or(Issue::NoSuchLine { line: id })?;
         let trains = Some(counts);

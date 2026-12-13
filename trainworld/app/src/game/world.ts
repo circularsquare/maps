@@ -303,7 +303,7 @@ export function setWeekendShareAll(share: number): void {
   void edit({ op: "weekendShareAll", share: s });
 }
 
-export { MAX_TYPED_VEHICLES, trainCap } from "./types";
+export { MAX_TYPED_VEHICLES } from "./types";
 
 /** The step of a line's train count: 2 on a loop run both ways, whose trains are half each way (T-798). */
 export function trainStep(id: LineId): number {
@@ -660,7 +660,7 @@ export function setRowWeekendShare(id: LineId, share: number): boolean {
   return true;
 }
 
-/** Set a line's weekend trains in row `row` by hand, kept between none and `most` (`trainCap`, as a weekday count);
+/** Set a line's weekend trains in row `row` by hand, kept between none and `most` (the panel's cap, as for a weekday count);
  * false when that changes nothing. */
 export function setRowWeekendCount(id: LineId, row: number, want: number, most: number): boolean {
   const cur = rowWeekendShown(id);

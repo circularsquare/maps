@@ -10,6 +10,10 @@ pub(super) const HELD_CAP: usize = 12;
 
 #[wasm_bindgen]
 impl TrackApi {
+    pub fn take_counts_lowered(&mut self) -> bool {
+        std::mem::take(&mut self.w.counts_lowered)
+    }
+
     // ---- service
     /// Time of each stop from the start of the line (SPEC 6.3), seconds: arrival times, at row
     /// `level` (high, medium, low).
@@ -498,7 +502,7 @@ impl TrackApi {
     /// Per level (high, medium, low), `HELD_STRIDE` numbers each: held `[wait, kind, node or -1,
     /// x, y, capacity tph, cross-turn flag]` (0 when nothing waits), limit `[shortest headway s
     /// with other lines as they run (inf when full), kind, node or -1, x, y]` (0 when unblocked),
-    /// and capped headway (single-track margin included for a lone train too; 0 when unblocked).
+    /// and cap in whole trains (single-track margin included for a lone train too; 0 when unblocked).
     pub fn line_held(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         let l = line as usize;
@@ -523,9 +527,9 @@ impl TrackApi {
         let mut out = vec![0.0; HELD_STRIDE * rows.len()];
         let most = cap.line_limits(net)[l];
         // the lone case only differs for a line with one train or none
-        let lone = net.line_trains[l].map_or(true, |t| t.iter().any(|&n| n <= 1));
+        let lone = self.w.lone_level(l);
         let paired = if lone { cap.line_limits_lone(net, false)[l] } else { most };
-        self.row_limits(rows, &most, &paired, &mut out);
+        self.row_limits(l, rows, &most, &paired, &mut out);
         let worst = cap.bottlenecks(net.line_count());
         for (row, (_, slots)) in rows.iter().enumerate() {
             let held = slots.iter().copied().filter_map(|s| {
@@ -543,7 +547,7 @@ impl TrackApi {
         out
     }
 
-    /// T-4728: `line_row_held`'s limit and capped headway on weekends, with every other line's
+    /// T-4728: `line_row_held`'s limit and cap in whole trains on weekends, with every other line's
     /// weekend rate (`TrackWorld::weekend_limits`), held numbers 0. What a weekend count is capped by.
     pub fn line_row_limits_rest(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
@@ -552,21 +556,20 @@ impl TrackApi {
         let rows = net.row_slots(l);
         let mut out = vec![0.0; HELD_STRIDE * rows.len()];
         let most = self.w.weekend_limits(true)[l];
-        let lone = net.line_trains[l].map_or(true, |t| t.iter().any(|&n| n <= 1));
+        let lone = self.w.lone_level(l);
         let paired = if lone { self.w.weekend_limits(false)[l] } else { most };
-        self.row_limits(&rows, &most, &paired, &mut out);
+        self.row_limits(l, &rows, &most, &paired, &mut out);
         out
     }
 
-    /// Writes the limit and capped headway of each row (`Network::row_slots`) into `out`. A row
+    /// Writes the limit and cap in whole trains of each row (`Network::row_slots`) into `out`. A row
     /// over several slots takes the tightest.
-    fn row_limits(&self, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS], out: &mut [f64]) {
-        // a limit's shortest headway, longest first: infinite for a full stretch
-        let limit_s = |tph: f64| if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY };
+    fn row_limits(&self, l: usize, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS], out: &mut [f64]) {
+        let limit_s = TrackWorld::limit_s;
+        let caps = self.w.count_caps(l, rows, most, paired);
         for (row, (_, slots)) in rows.iter().enumerate() {
             let base = row * HELD_STRIDE;
-            let tight = slots.iter().copied().filter(|&s| paired[s].1 != u32::MAX).map(|s| limit_s(paired[s].0)).fold(0.0, f64::max);
-            out[base + HELD_CAP] = tight;
+            out[base + HELD_CAP] = caps[row].unwrap_or(0) as f64;
             if let Some(s) = slots.iter().copied().filter(|&s| most[s].1 != u32::MAX).max_by(|&a, &b| limit_s(most[a].0).total_cmp(&limit_s(most[b].0))) {
                 let (tph, r) = most[s];
                 let (kind, node, x, y) = self.limit_place(r);

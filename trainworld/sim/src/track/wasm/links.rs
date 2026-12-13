@@ -241,7 +241,7 @@ impl TrackApi {
 
     /// What a line needs constructed to run: its path's edges, its stations, and itself when it is a
     /// bus line (its route; its stations are those its planned route stops at).
-    fn line_parts(&self, line: u32) -> Option<(Vec<u32>, Vec<u32>, Vec<u32>)> {
+    pub(super) fn line_parts(&self, line: u32) -> Option<(Vec<u32>, Vec<u32>, Vec<u32>)> {
         let net = &self.w.net;
         if !net.line_ok(line) {
             return None;

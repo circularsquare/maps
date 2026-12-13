@@ -47,9 +47,21 @@ fn edges(a: &TrackApi) -> usize {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count()
 }
 
+const OLD_TRAINS: [u32; 3] = [4, 2, 0];
+
+fn assert_mended_trains(a: &TrackApi) {
+    use crate::track::wasm::service::{HELD_CAP, HELD_STRIDE};
+    let held = a.line_held(0);
+    let expected = std::array::from_fn(|row| {
+        let cap = held[row * HELD_STRIDE + HELD_CAP] as u32;
+        if cap == 0 { OLD_TRAINS[row] } else { OLD_TRAINS[row].min(cap) }
+    });
+    assert_eq!(a.w.net.line_trains[0], Some(expected), "saved trains up to the repaired line's cap");
+}
+
 /// Line `l` along `stops` as a save from before full cycles holds it: on the track as drawn, no crossover laid for it.
 pub(crate) fn old_line(a: &mut TrackApi, l: u32, stops: &[u32]) {
-    let d = crate::track::tests::line_data(&a.w, stops, l, Some([4, 2, 0]));
+    let d = crate::track::tests::line_data(&a.w, stops, l, Some(OLD_TRAINS));
     assert!(a.w.sketch(Op::Line { id: l, data: Some(d) }, false).is_ok());
     a.w.reload();
 }
@@ -193,7 +205,7 @@ fn t6299_mend_rollback_keeps_the_turnback() {
     assert!(!a.line_broken(0) && a.w.net.check_line(0).is_ok());
     assert!(a.w.net.line_breaks(0).is_empty());
     assert_eq!(a.slow_end(0), None);
-    assert_eq!(a.w.net.line_trains[0], Some([4, 2, 0]));
+    assert_mended_trains(&a);
     let mut b = api();
     assert!(b.load(&a.save()));
     assert!(b.load_retries().is_empty());
@@ -218,7 +230,7 @@ fn t6353_stopped_line_retried_once_per_update() {
     assert!(a.load_stopped().is_empty());
     assert_eq!(a.load_mended(), [0]);
     assert!(!a.line_broken(0));
-    assert_eq!(a.w.net.line_trains[0], Some([4, 2, 0]));
+    assert_mended_trains(&a);
     let mut b = api();
     assert!(b.load(&a.save()));
     assert!(b.load_mended().is_empty());
@@ -284,13 +296,13 @@ fn t6332_old_line_without_return_is_mended() {
     assert_eq!(b.load_mended(), vec![0]);
     assert!(b.load_stopped().is_empty());
     assert!(!b.line_broken(0) && b.w.net.check_line(0).is_ok());
-    assert_eq!(b.w.net.line_trains[0], Some([4, 2, 0]));
+    assert_mended_trains(&b);
     let net = &b.w.net;
     let new: Vec<_> = (0..net.edge_count()).filter(|&e| net.edge_ok(e as u32) && net.edge_tracks[e] == 1).collect();
     assert!(!new.is_empty() && new.iter().all(|&e| net.edge_built[e]));
 }
 
-/// Test 1: at `OLD_CYCLES`, the line with no full cycle is mended free with built crossovers and keeps its trains; the
+/// Test 1: at `OLD_CYCLES`, the line with no full cycle is mended free with built crossovers and keeps the trains that fit; the
 /// valid line is left exactly as it was.
 #[test]
 fn t5414_old_save_mends_failing_only() {
@@ -303,7 +315,7 @@ fn t5414_old_save_mends_failing_only() {
     assert_eq!(b.mend.mended, vec![0]);
     assert!(b.mend.stopped.is_empty());
     assert!(!b.line_broken(0) && b.w.net.check_line(0).is_ok(), "mended and running");
-    assert_eq!(b.w.net.line_trains[0], Some([4, 2, 0]), "its saved trains");
+    assert_mended_trains(&b);
     let new: Vec<u32> = (0..b.w.net.edge_count() as u32).filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 1).collect();
     assert!(!new.is_empty() && new.iter().all(|&e| b.w.net.edge_built[e as usize]), "built crossovers: {new:?}");
     assert_eq!(b.w.net.line_path(1), made.w.net.line_path(1), "the valid line untouched");

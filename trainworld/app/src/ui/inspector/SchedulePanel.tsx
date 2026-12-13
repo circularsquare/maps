@@ -26,7 +26,7 @@ import { GroupPill } from "../GroupPill";
 import { useModalDialog, useOutsideClose } from "../Modal";
 import { useClockQuery, useFirstAsk, useLatestAnswer } from "../useClockQuery";
 import { Chip, Icon, Segmented, Stepper } from "../widgets";
-import { limitsFrom } from "./LineInspector";
+import { capsFrom, limitsFrom } from "./LineInspector";
 import { useChartLinks } from "./MareyChart";
 import { dayViewRow, dayViewStart, TrainTable, useRelated } from "./TrainTable";
 import { AutoSpace, ResetMoves } from "./TrainMove";
@@ -315,10 +315,12 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
     const timer = setTimeout(() => setAutoSpaceAlert(null), 7000);
     return () => clearTimeout(timer);
   }, [autoSpaceAlert]);
-  const limits = useClockQuery({ what: "lineHeld", line: l.num }, [l.num, w.version, rv], (d) => limitsFrom(d, rv)) ?? NO_LIMITS;
+  const readLimits = (d: Float64Array) => ({ limits: limitsFrom(d, rv), caps: capsFrom(d) });
+  const weekday = useClockQuery({ what: "lineHeld", line: l.num }, [l.num, w.version, rv], readLimits);
+  const limits = weekday?.limits ?? NO_LIMITS;
   if (limits !== NO_LIMITS) noteHeadwayLimits(l.id, limits.map((x) => x?.s ?? 0));
   // the weekends' own: with every other line's weekend rate (T-4728)
-  const restLimits = useClockQuery({ what: "lineHeld", line: l.num, weekend: true }, [l.num, w.version, rv], (d) => limitsFrom(d, rv)) ?? limits;
+  const weekend = useClockQuery({ what: "lineHeld", line: l.num, weekend: true }, [l.num, w.version, rv], readLimits);
   const { periods } = useLinePeriods(l.id, l);
   const { links, related } = useRelated(l, st, useChartLinks(l, st));
   const any = related.length > 0 || (!!links && (links.shared.size > 0 || links.passes.length > 0));
@@ -329,7 +331,7 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
       <div class={"sp-left" + (showOffsets ? " sp-nudge" : "")}>
         {daily.isDaily
           ? <ExactControls l={l} daily={daily} viewingWeekend={viewingWeekend} />
-          : <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} limits={limits} restLimits={restLimits} crowd={periods} label={t("schedulePanel.setBy")} weekends hours nudge above={<Periods l={l} st={st} />} />}
+          : <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} limits={limits} caps={weekday?.caps} restLimits={weekend?.limits} restCaps={weekend?.caps} crowd={periods} label={t("schedulePanel.setBy")} weekends hours nudge above={<Periods l={l} st={st} />} />}
         <Board key={l.num} l={l} st={st} />
       </div>
       <div class="sp-right">
