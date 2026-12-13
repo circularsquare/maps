@@ -460,6 +460,21 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   count) or a run holds the extract. `.admin.fgb` stays.
   A later rebuild downloads the extract again (`downloads()`).
 
+### Commute fit board
+
+[Commute fit board](http://localhost:8800/twfit/) compares trips per person per average day, the share
+over 10 km and daily commuters between zones per 100 residents. The survey and census cover the same
+packs as the game figures. England uses the English part of the England and Wales census.
+A number misses when the game is more than 40% above or below the reference. Only the low side
+counts for a lower bound. A first measurement sets the baseline. A new miss keeps the previous
+accepted figures until a clean measure or Anita's yes. A failed refresh needs a successful retry.
+
+From trainworld, run `python pipeline/fit_board.py measure JP` for live packs. Add
+`--root <solve folder> --label "no cut"` for a comparison at the reach in `pipeline/borders.json`.
+A candidate never changes the accepted figures. After Anita approves a live miss, run
+`python pipeline/fit_board.py yes JP` with the country's two-letter code. These commands update
+`tools/fitboard/fit.json`. The board alone does not block a freeze or publish.
+
 ### The light pass (T-3244)
 
 A demand change that needs no extract read and no joint solve (education, airports, the everyday kernel's

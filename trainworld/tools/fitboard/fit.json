@@ -1,0 +1,2677 @@
+{
+  "bar": 0.4,
+  "records": [
+    {
+      "country": "JP",
+      "name": "Japan",
+      "state": "live",
+      "label": "",
+      "reach": 10,
+      "chosen": true,
+      "measured": "2026-12-13T02:09:22+00:00",
+      "packs": {
+        "akt": [
+          1296032,
+          1797052967850681800
+        ],
+        "aom": [
+          1207694,
+          1797052961101901000
+        ],
+        "ehm": [
+          1399713,
+          1797052977241684800
+        ],
+        "fki": [
+          722562,
+          1797052967881427600
+        ],
+        "fks": [
+          1995055,
+          1797052964852077700
+        ],
+        "fuk": [
+          2026437,
+          1797052966426364300
+        ],
+        "gnm": [
+          1342298,
+          1797052970840357800
+        ],
+        "hij": [
+          1971965,
+          1797052954622680300
+        ],
+        "isk": [
+          939609,
+          1797052965438016100
+        ],
+        "iwt": [
+          1808683,
+          1797052964456172300
+        ],
+        "kch": [
+          1002465,
+          1797052972514776800
+        ],
+        "kgs": [
+          1841467,
+          1797052981557550500
+        ],
+        "kgw": [
+          781194,
+          1797052975326391500
+        ],
+        "kmk": [
+          1127531,
+          1797052985535132700
+        ],
+        "kmm": [
+          1624833,
+          1797052979455294600
+        ],
+        "mzk": [
+          1192854,
+          1797052978106410800
+        ],
+        "ngn": [
+          1824345,
+          1797052974471373900
+        ],
+        "ngo": [
+          5273354,
+          1797052976916249500
+        ],
+        "ngs": [
+          1547418,
+          1797052977203728300
+        ],
+        "nig": [
+          1911486,
+          1797052974542613100
+        ],
+        "oit": [
+          1256920,
+          1797052981504520600
+        ],
+        "oka": [
+          706591,
+          1797052983288154400
+        ],
+        "oky": [
+          1762648,
+          1797052969354783800
+        ],
+        "osa": [
+          5423100,
+          1797052982315358700
+        ],
+        "osh": [
+          491536,
+          1797052978369573200
+        ],
+        "sag": [
+          895330,
+          1797052974473887300
+        ],
+        "sdj": [
+          1652959,
+          1797052958082416500
+        ],
+        "shg": [
+          888744,
+          1797052969467584500
+        ],
+        "smn": [
+          1300223,
+          1797052976386347900
+        ],
+        "spk": [
+          2138848,
+          1797052963664811400
+        ],
+        "szo": [
+          1850368,
+          1797052966279734400
+        ],
+        "tcg": [
+          1587432,
+          1797052968119240100
+        ],
+        "tkc": [
+          1829254,
+          1797052988604231500
+        ],
+        "tks": [
+          767436,
+          1797052973915587300
+        ],
+        "ttr": [
+          613480,
+          1797052973910551700
+        ],
+        "tym": [
+          759757,
+          1797052963698767000
+        ],
+        "tyo": [
+          9187640,
+          1797052959144045000
+        ],
+        "wky": [
+          882609,
+          1797052971971043000
+        ],
+        "ygt": [
+          1081024,
+          1797052960640501100
+        ],
+        "ymg": [
+          1459171,
+          1797052972068368400
+        ],
+        "yns": [
+          691246,
+          1797052971147879900
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 1.9151,
+          "model": 1.743175585080877,
+          "source": "MLIT nationwide person-trip survey (zenkoku toshi kotsu tokusei chosa) H27 (FY2015), cross-tab a006_H27, gross rate, all modes",
+          "year": "FY2015 (H27); taken over the 2021 edition, which was surveyed under COVID-19 (her 12-09)",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.23706333872904808,
+          "model": 0.21116337538077898,
+          "source": "MLIT nationwide person-trip survey (zenkoku toshi kotsu tokusei chosa) H27 (FY2015), cross-tab a006_H27, gross rate, all modes",
+          "year": "FY2015 (H27); taken over the 2021 edition, which was surveyed under COVID-19 (her 12-09)",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 0.6049646933789761,
+          "model": 1.0203972523931926,
+          "source": "Census table 4, employed people by municipality, home workplaces excluded",
+          "year": 2020,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 48283.3723959465,
+        "gdp_year": "2025",
+        "dense": 0.7310156630985025,
+        "cars": null,
+        "cars_year": null
+      },
+      "accepted": {
+        "trips": {
+          "real": 1.9151,
+          "model": 1.743175585080877,
+          "source": "MLIT nationwide person-trip survey (zenkoku toshi kotsu tokusei chosa) H27 (FY2015), cross-tab a006_H27, gross rate, all modes",
+          "year": "FY2015 (H27); taken over the 2021 edition, which was surveyed under COVID-19 (her 12-09)",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.23706333872904808,
+          "model": 0.21116337538077898,
+          "source": "MLIT nationwide person-trip survey (zenkoku toshi kotsu tokusei chosa) H27 (FY2015), cross-tab a006_H27, gross rate, all modes",
+          "year": "FY2015 (H27); taken over the 2021 edition, which was surveyed under COVID-19 (her 12-09)",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 0.6049646933789761,
+          "model": 1.0203972523931926,
+          "source": "Census table 4, employed people by municipality, home workplaces excluded",
+          "year": 2020,
+          "lower_bound": false
+        }
+      }
+    },
+    {
+      "country": "NL",
+      "name": "Netherlands",
+      "state": "live",
+      "label": "",
+      "reach": 16,
+      "chosen": false,
+      "measured": "2026-12-13T02:09:29+00:00",
+      "packs": {
+        "ams": [
+          989416,
+          1796024325368725600
+        ],
+        "ane": [
+          1151751,
+          1796024440607453600
+        ],
+        "flv": [
+          775542,
+          1796024440720475300
+        ],
+        "kop": [
+          643363,
+          1796024327889980800
+        ],
+        "noe": [
+          838121,
+          1796024327928182900
+        ],
+        "nox": [
+          819869,
+          1796024327950187300
+        ],
+        "nrf": [
+          1156668,
+          1796024440749259100
+        ],
+        "nro": [
+          1558349,
+          1796024440448287900
+        ],
+        "ove": [
+          785529,
+          1796024327993671100
+        ],
+        "rot": [
+          1844593,
+          1796024324273406300
+        ],
+        "twe": [
+          630802,
+          1796024327905567000
+        ],
+        "utr": [
+          981909,
+          1796024327878917900
+        ],
+        "vew": [
+          796814,
+          1796024440670520500
+        ],
+        "wed": [
+          1251226,
+          1796024440642253700
+        ],
+        "zui": [
+          658059,
+          1796024328297789900
+        ],
+        "zul": [
+          1006927,
+          1796024440697482800
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 2.5483999999999996,
+          "model": 2.838426218286697,
+          "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
+          "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.259613875372783,
+          "model": 0.18650524760467233,
+          "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
+          "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 11.065600769788906,
+          "model": 5.56497050741653,
+          "source": "CBS StatLine 85481NED, December employee jobs by COROP (provisional)",
+          "year": 2024,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 71378.4856331012,
+        "gdp_year": "2025",
+        "dense": 0.5934831520605419,
+        "cars": 493.0,
+        "cars_year": 2019
+      },
+      "accepted": {
+        "trips": {
+          "real": 2.5483999999999996,
+          "model": 2.838426218286697,
+          "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
+          "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.259613875372783,
+          "model": 0.18650524760467233,
+          "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
+          "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 11.065600769788906,
+          "model": 5.56497050741653,
+          "source": "CBS StatLine 85481NED, December employee jobs by COROP (provisional)",
+          "year": 2024,
+          "lower_bound": false
+        }
+      }
+    },
+    {
+      "country": "GB",
+      "name": "England",
+      "state": "live",
+      "label": "",
+      "reach": 12,
+      "chosen": false,
+      "measured": "2026-12-13T02:09:43+00:00",
+      "packs": {
+        "bef": [
+          219328,
+          1796024442707470000
+        ],
+        "bek": [
+          427351,
+          1796024329199981800
+        ],
+        "bir": [
+          865546,
+          1796024323542498800
+        ],
+        "bop": [
+          744352,
+          1796024438339926300
+        ],
+        "bry": [
+          628369,
+          1796024438008322600
+        ],
+        "cah": [
+          941978,
+          1796024328463557000
+        ],
+        "cea": [
+          393604,
+          1796024438430399000
+        ],
+        "ceh": [
+          811055,
+          1796024329289948300
+        ],
+        "chy": [
+          384061,
+          1796024329234792800
+        ],
+        "cnw": [
+          955096,
+          1796024329182112600
+        ],
+        "cum": [
+          1134064,
+          1796024329216535800
+        ],
+        "dev": [
+          1516913,
+          1796024328349257100
+        ],
+        "ead": [
+          927033,
+          1796024438192507700
+        ],
+        "eae": [
+          646561,
+          1796024438299213400
+        ],
+        "eak": [
+          418311,
+          1796024438394051600
+        ],
+        "eal": [
+          279286,
+          1796024329244482300
+        ],
+        "eat": [
+          1063498,
+          1796024328561826100
+        ],
+        "ese": [
+          527870,
+          1796024329160248400
+        ],
+        "ess": [
+          307768,
+          1796024329027594600
+        ],
+        "glo": [
+          802318,
+          1796024328612498800
+        ],
+        "hak": [
+          382190,
+          1796024328510405700
+        ],
+        "iso": [
+          188609,
+          1796024329263361900
+        ],
+        "lee": [
+          1421536,
+          1796024323457325100
+        ],
+        "lei": [
+          874997,
+          1796024328677709600
+        ],
+        "lic": [
+          1296297,
+          1796024328649705800
+        ],
+        "liv": [
+          632033,
+          1796024323395984200
+        ],
+        "lon": [
+          5309875,
+          1796024321189132700
+        ],
+        "man": [
+          1158942,
+          1796024323379320000
+        ],
+        "mda": [
+          661095,
+          1796024438356215600
+        ],
+        "mit": [
+          209736,
+          1796024329254698300
+        ],
+        "mkx": [
+          400921,
+          1796024438411711800
+        ],
+        "new": [
+          1511291,
+          1796024323566416800
+        ],
+        "nom": [
+          373794,
+          1796024328624729500
+        ],
+        "nor": [
+          1603348,
+          1796024328498049100
+        ],
+        "not": [
+          1497116,
+          1796024323492579000
+        ],
+        "nrw": [
+          1294332,
+          1796024438274951000
+        ],
+        "oxf": [
+          805198,
+          1796024328777538100
+        ],
+        "por": [
+          1034310,
+          1796024323422866400
+        ],
+        "she": [
+          625393,
+          1796024323518916100
+        ],
+        "shr": [
+          898378,
+          1796024328438022400
+        ],
+        "smr": [
+          885662,
+          1796024438037609200
+        ],
+        "sta": [
+          1037346,
+          1796024328375896600
+        ],
+        "was": [
+          804929,
+          1796024438166287600
+        ],
+        "weh": [
+          744286,
+          1796024438379771100
+        ],
+        "wew": [
+          422494,
+          1796024438316568600
+        ],
+        "wil": [
+          908651,
+          1796024328590584100
+        ],
+        "woc": [
+          1142935,
+          1796024328409487500
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 2.6098000000000003,
+          "model": 2.8277838925758756,
+          "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
+          "year": "2019 (NTS0308 as updated 10 September 2026)",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.22315886274810323,
+          "model": 0.1866593728707297,
+          "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
+          "year": "2019 (NTS0308 as updated 10 September 2026)",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 5.183519075619189,
+          "model": 4.094480073054197,
+          "source": "Census WU01EW, MSOA of residence to workplace in England and Wales",
+          "year": 2011,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 53993.1172607885,
+        "gdp_year": "2025",
+        "dense": 0.6949813497489807,
+        "cars": 474.0,
+        "cars_year": 2018
+      },
+      "accepted": {
+        "trips": {
+          "real": 2.6098000000000003,
+          "model": 2.8277838925758756,
+          "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
+          "year": "2019 (NTS0308 as updated 10 September 2026)",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.22315886274810323,
+          "model": 0.1866593728707297,
+          "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
+          "year": "2019 (NTS0308 as updated 10 September 2026)",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 5.183519075619189,
+          "model": 4.094480073054197,
+          "source": "Census WU01EW, MSOA of residence to workplace in England and Wales",
+          "year": 2011,
+          "lower_bound": false
+        }
+      }
+    },
+    {
+      "country": "DE",
+      "name": "Germany",
+      "state": "live",
+      "label": "",
+      "reach": 12,
+      "chosen": false,
+      "measured": "2026-12-13T02:10:21+00:00",
+      "packs": {
+        "asb": [
+          1022050,
+          1796024436062391600
+        ],
+        "aui": [
+          1587933,
+          1796024434559235600
+        ],
+        "auu": [
+          623177,
+          1796024435998074400
+        ],
+        "bdz": [
+          1691018,
+          1796024434965365300
+        ],
+        "ber": [
+          3229063,
+          1796024321497596900
+        ],
+        "bic": [
+          729018,
+          1796024435386299900
+        ],
+        "bif": [
+          1186181,
+          1796024434453215000
+        ],
+        "bkn": [
+          555312,
+          1796024434914463300
+        ],
+        "bmb": [
+          1600206,
+          1796024435500215100
+        ],
+        "bmx": [
+          1269509,
+          1796024434523206400
+        ],
+        "bun": [
+          1190286,
+          1796024434487283200
+        ],
+        "but": [
+          1435157,
+          1796024434231007300
+        ],
+        "clp": [
+          993941,
+          1796024434869306500
+        ],
+        "col": [
+          1755801,
+          1796024324050112300
+        ],
+        "dad": [
+          903583,
+          1796024435751615700
+        ],
+        "dor": [
+          2836167,
+          1796024323945288100
+        ],
+        "drd": [
+          1529477,
+          1796024434025479400
+        ],
+        "dus": [
+          768745,
+          1796024491047516100
+        ],
+        "ems": [
+          1016226,
+          1796024327976239800
+        ],
+        "ere": [
+          1137784,
+          1796024434127398300
+        ],
+        "eru": [
+          1785226,
+          1796024435214204500
+        ],
+        "fra": [
+          1936033,
+          1796024324002290000
+        ],
+        "frr": [
+          1070641,
+          1796024435327371700
+        ],
+        "fud": [
+          1423089,
+          1796024435922802800
+        ],
+        "gex": [
+          1353639,
+          1796024435255797800
+        ],
+        "gix": [
+          1020121,
+          1796024435727062600
+        ],
+        "gtt": [
+          653695,
+          1796024434890713500
+        ],
+        "guh": [
+          1216756,
+          1796024434593591600
+        ],
+        "ham": [
+          1764106,
+          1796024324433312200
+        ],
+        "han": [
+          742183,
+          1796024324456431700
+        ],
+        "heo": [
+          1448128,
+          1796024435584888000
+        ],
+        "hid": [
+          949474,
+          1796024434801849400
+        ],
+        "hle": [
+          1458581,
+          1796024434092839600
+        ],
+        "hrz": [
+          957354,
+          1796024434357189000
+        ],
+        "ing": [
+          722880,
+          1796024328238471800
+        ],
+        "kle": [
+          533201,
+          1796024328712523500
+        ],
+        "klh": [
+          587688,
+          1796024435648029000
+        ],
+        "kss": [
+          608159,
+          1796024435944316400
+        ],
+        "lig": [
+          1030020,
+          1796024434054092200
+        ],
+        "lne": [
+          1395362,
+          1796024434838424500
+        ],
+        "luk": [
+          528686,
+          1796024434370435200
+        ],
+        "lut": [
+          1565861,
+          1796024434266702500
+        ],
+        "mah": [
+          1205131,
+          1796024325772269700
+        ],
+        "mcn": [
+          2058982,
+          1796024434300156500
+        ],
+        "mde": [
+          2185508,
+          1796024434187541100
+        ],
+        "mun": [
+          1344117,
+          1796024324487075800
+        ],
+        "myn": [
+          895919,
+          1796024434996377900
+        ],
+        "nex": [
+          912683,
+          1796024436029438100
+        ],
+        "nur": [
+          907861,
+          1796024325295490600
+        ],
+        "oba": [
+          1137950,
+          1796024435977144000
+        ],
+        "obr": [
+          450108,
+          1796024328014549800
+        ],
+        "oru": [
+          1394150,
+          1796024435296359200
+        ],
+        "osk": [
+          774036,
+          1796024374011697800
+        ],
+        "pab": [
+          669188,
+          1796024328751197800
+        ],
+        "pss": [
+          2230546,
+          1796024435135882900
+        ],
+        "reb": [
+          2542748,
+          1796024433985672400
+        ],
+        "rge": [
+          2326335,
+          1796024435080368700
+        ],
+        "rse": [
+          1861352,
+          1796024435540762100
+        ],
+        "rst": [
+          1010277,
+          1796024435624679000
+        ],
+        "rut": [
+          951285,
+          1796024435359172300
+        ],
+        "rve": [
+          716474,
+          1796024435410542000
+        ],
+        "sbr": [
+          800180,
+          1796024435668247300
+        ],
+        "sdx": [
+          1700608,
+          1796024434771785700
+        ],
+        "ssx": [
+          1445228,
+          1796024435456244900
+        ],
+        "stc": [
+          1152119,
+          1796024435168549800
+        ],
+        "stn": [
+          1546837,
+          1796024434419697600
+        ],
+        "stu": [
+          1369464,
+          1796024324984632700
+        ],
+        "trb": [
+          1012969,
+          1796024328533271600
+        ],
+        "vix": [
+          448323,
+          1796024328692319800
+        ],
+        "vop": [
+          1381086,
+          1796024434328241500
+        ],
+        "wei": [
+          927687,
+          1796024328261303200
+        ],
+        "wer": [
+          779451,
+          1796024435026029400
+        ],
+        "wur": [
+          1334804,
+          1796024435702712700
+        ],
+        "zwi": [
+          706468,
+          1796024328319768100
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 3.134,
+          "model": 2.8706342680624335,
+          "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
+          "year": "2017 edition, fieldwork 2016-2017",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.2185386088066369,
+          "model": 0.20604016646714493,
+          "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
+          "year": "2017 edition, fieldwork 2016-2017",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 7.072032339871397,
+          "model": 4.854991458570492,
+          "source": "BA Pendlerverflechtungen nach Kreisen, employees subject to social insurance, 30 June",
+          "year": 2023,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 62823.7736648822,
+        "gdp_year": "2025",
+        "dense": 0.4478956192099973,
+        "cars": 574.0,
+        "cars_year": 2019
+      },
+      "accepted": {
+        "trips": {
+          "real": 3.134,
+          "model": 2.8706342680624335,
+          "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
+          "year": "2017 edition, fieldwork 2016-2017",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.2185386088066369,
+          "model": 0.20604016646714493,
+          "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
+          "year": "2017 edition, fieldwork 2016-2017",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 7.072032339871397,
+          "model": 4.854991458570492,
+          "source": "BA Pendlerverflechtungen nach Kreisen, employees subject to social insurance, 30 June",
+          "year": 2023,
+          "lower_bound": false
+        }
+      }
+    },
+    {
+      "country": "FR",
+      "name": "France",
+      "state": "live",
+      "label": "",
+      "reach": 16,
+      "chosen": false,
+      "measured": "2026-12-13T02:11:17+00:00",
+      "packs": {
+        "ain": [
+          1564495,
+          1796895803286931600
+        ],
+        "ais": [
+          1325998,
+          1796897637892462100
+        ],
+        "bor": [
+          2270281,
+          1796897640158604200
+        ],
+        "bsr": [
+          1087907,
+          1796897641591682600
+        ],
+        "ces": [
+          864824,
+          1796897642904386200
+        ],
+        "cex": [
+          2467845,
+          1796897645291168600
+        ],
+        "clv": [
+          3782734,
+          1796897648482973800
+        ],
+        "coe": [
+          1710547,
+          1796897649861949800
+        ],
+        "crm": [
+          2610323,
+          1796897651908851700
+        ],
+        "cte": [
+          1219186,
+          1796897653602845200
+        ],
+        "dbs": [
+          2689503,
+          1796897656890935800
+        ],
+        "doe": [
+          2924182,
+          1796897659234737400
+        ],
+        "drx": [
+          2267750,
+          1796897661560771300
+        ],
+        "eur": [
+          1460529,
+          1796897663124715900
+        ],
+        "fin": [
+          1831578,
+          1796897664623719400
+        ],
+        "gar": [
+          1380485,
+          1796897666582063400
+        ],
+        "hat": [
+          841514,
+          1796897667590322300
+        ],
+        "hea": [
+          1282639,
+          1796897668923566900
+        ],
+        "htc": [
+          1096672,
+          1796897670543884100
+        ],
+        "hte": [
+          2169462,
+          1796897672878817600
+        ],
+        "hup": [
+          1744964,
+          1796942441547928800
+        ],
+        "huv": [
+          2051589,
+          1796897676799654500
+        ],
+        "ill": [
+          1970572,
+          1796897678353060600
+        ],
+        "int": [
+          3641916,
+          1796897681742283200
+        ],
+        "ise": [
+          1925189,
+          1796897683616549300
+        ],
+        "lil": [
+          1981856,
+          1796897686512221500
+        ],
+        "loe": [
+          1468400,
+          1796897688102198400
+        ],
+        "loi": [
+          2016215,
+          1796897689490088100
+        ],
+        "lor": [
+          1253936,
+          1796897690809853300
+        ],
+        "loz": [
+          612128,
+          1796897691903917700
+        ],
+        "lyo": [
+          1297827,
+          1796897693027062900
+        ],
+        "maf": [
+          3319682,
+          1796897696609676400
+        ],
+        "mar": [
+          1523112,
+          1796897698496595700
+        ],
+        "mie": [
+          1824408,
+          1796897700173447600
+        ],
+        "mob": [
+          1835818,
+          1796897702019103800
+        ],
+        "mol": [
+          1421707,
+          1796897703884315900
+        ],
+        "mrt": [
+          2723476,
+          1796897706790498700
+        ],
+        "nic": [
+          795314,
+          1796897708049597700
+        ],
+        "ois": [
+          1301359,
+          1796897709911829700
+        ],
+        "par": [
+          3962501,
+          1796024321273336100
+        ],
+        "pas": [
+          1764380,
+          1796897711514184000
+        ],
+        "pum": [
+          4119954,
+          1796897714958344400
+        ],
+        "pyi": [
+          2212215,
+          1796897717081770200
+        ],
+        "pys": [
+          2845192,
+          1796897719570330400
+        ],
+        "sbk": [
+          2537536,
+          1796897721813733800
+        ],
+        "sei": [
+          1623950,
+          1796897723125128000
+        ],
+        "soe": [
+          1713223,
+          1796897724789279800
+        ],
+        "som": [
+          1189107,
+          1796897726273841000
+        ],
+        "tan": [
+          4156548,
+          1796897730023135700
+        ],
+        "tou": [
+          1666044,
+          1796897731516168600
+        ],
+        "vau": [
+          910965,
+          1796897732579174700
+        ],
+        "ved": [
+          1732075,
+          1796897733983683200
+        ],
+        "vee": [
+          2368195,
+          1796897735875004300
+        ],
+        "vxx": [
+          2651001,
+          1796897738806668400
+        ],
+        "yne": [
+          2115223,
+          1796897741255791900
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 2.6294,
+          "model": 2.7589335772582597,
+          "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
+          "year": "2018-2019, labelled 2019",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.2808245227047996,
+          "model": 0.1925447804730139,
+          "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
+          "year": "2018-2019, labelled 2019",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 3.0715777628774656,
+          "model": 2.331684781576909,
+          "source": "INSEE MOBPRO, employed people by commune of usual workplace",
+          "year": 2022,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 55124.5392564395,
+        "gdp_year": "2025",
+        "dense": 0.40810565039102703,
+        "cars": 569.0,
+        "cars_year": 2019
+      },
+      "accepted": {
+        "trips": {
+          "real": 2.6294,
+          "model": 2.7589335772582597,
+          "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
+          "year": "2018-2019, labelled 2019",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.2808245227047996,
+          "model": 0.1925447804730139,
+          "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
+          "year": "2018-2019, labelled 2019",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 3.0715777628774656,
+          "model": 2.331684781576909,
+          "source": "INSEE MOBPRO, employed people by commune of usual workplace",
+          "year": 2022,
+          "lower_bound": false
+        }
+      }
+    },
+    {
+      "country": "IT",
+      "name": "Italy",
+      "state": "live",
+      "label": "",
+      "reach": 9,
+      "chosen": false,
+      "measured": "2026-12-13T02:11:42+00:00",
+      "packs": {
+        "aez": [
+          1859911,
+          1796024439802449800
+        ],
+        "agg": [
+          946510,
+          1796024440096637800
+        ],
+        "alx": [
+          1214825,
+          1796024439976279200
+        ],
+        "ano": [
+          1029967,
+          1796024439764228800
+        ],
+        "avl": [
+          1095338,
+          1796024439882790600
+        ],
+        "bai": [
+          711728,
+          1796024326653678200
+        ],
+        "bbp": [
+          1667206,
+          1796024439166430100
+        ],
+        "bea": [
+          933869,
+          1796024324156315400
+        ],
+        "bnt": [
+          1605409,
+          1796024439605812300
+        ],
+        "boz": [
+          885856,
+          1796024326894678400
+        ],
+        "bre": [
+          1170578,
+          1796024326537444500
+        ],
+        "caw": [
+          1031836,
+          1796024440021972600
+        ],
+        "cbc": [
+          1194585,
+          1796024439947590000
+        ],
+        "cgr": [
+          1133422,
+          1796024440073873500
+        ],
+        "cmx": [
+          763217,
+          1796024439548417100
+        ],
+        "cos": [
+          917183,
+          1796024326703312200
+        ],
+        "cun": [
+          1143162,
+          1796024326593233400
+        ],
+        "fog": [
+          866919,
+          1796024326717881000
+        ],
+        "frn": [
+          1200242,
+          1796024439099254200
+        ],
+        "gno": [
+          1175434,
+          1796024439127271100
+        ],
+        "lec": [
+          636731,
+          1796024326684886500
+        ],
+        "ltn": [
+          1356393,
+          1796024439440479100
+        ],
+        "lxx": [
+          696916,
+          1796024439996368900
+        ],
+        "mav": [
+          723821,
+          1796024326615711500
+        ],
+        "mct": [
+          1035170,
+          1796024439914391300
+        ],
+        "mes": [
+          586268,
+          1796024326746289800
+        ],
+        "mil": [
+          2201107,
+          1796024324096511600
+        ],
+        "mod": [
+          821723,
+          1796024326847876800
+        ],
+        "nap": [
+          1369195,
+          1796024324229633800
+        ],
+        "nvr": [
+          1035082,
+          1796024439849298500
+        ],
+        "pae": [
+          747048,
+          1796024326729607300
+        ],
+        "pav": [
+          828949,
+          1796024326564536000
+        ],
+        "pdo": [
+          1572829,
+          1796024439281605400
+        ],
+        "pgi": [
+          2129303,
+          1796024439247469600
+        ],
+        "pma": [
+          1783583,
+          1796024439398414000
+        ],
+        "psc": [
+          1705158,
+          1796024439520285600
+        ],
+        "psx": [
+          904178,
+          1796024439819237500
+        ],
+        "reg": [
+          700205,
+          1796024326864556400
+        ],
+        "rgg": [
+          1429476,
+          1796024439475973700
+        ],
+        "rom": [
+          1644046,
+          1796024324193800400
+        ],
+        "rvn": [
+          1276503,
+          1796024439352416300
+        ],
+        "scu": [
+          772692,
+          1796024440115575200
+        ],
+        "sle": [
+          952606,
+          1796024326672593800
+        ],
+        "son": [
+          293250,
+          1796024326622931200
+        ],
+        "ssi": [
+          2098277,
+          1796024440050037700
+        ],
+        "tno": [
+          901050,
+          1796024439569350300
+        ],
+        "tra": [
+          466109,
+          1796024326756021000
+        ],
+        "trn": [
+          785740,
+          1796024326878432400
+        ],
+        "trv": [
+          1457213,
+          1796024439322908000
+        ],
+        "tur": [
+          1411760,
+          1796024324125890300
+        ],
+        "udn": [
+          1492899,
+          1796024439199706200
+        ],
+        "vao": [
+          299543,
+          1796024326640093400
+        ],
+        "veb": [
+          313580,
+          1796024326632321500
+        ],
+        "ven": [
+          967864,
+          1796024326825715300
+        ],
+        "ver": [
+          934740,
+          1796024326780167000
+        ],
+        "vic": [
+          899675,
+          1796024326802967800
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 1.933,
+          "model": 2.448448380458054,
+          "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
+          "year": "2019",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.2322814278323849,
+          "model": 0.2009217517205237,
+          "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
+          "year": "2019",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 1.9177769032442362,
+          "model": 3.178049265735136,
+          "source": "ISTAT Matrice del pendolarismo, daily work trips between communes (L)",
+          "year": 2011,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 53606.0789571011,
+        "gdp_year": "2025",
+        "dense": 0.4937933446039367,
+        "cars": 663.0,
+        "cars_year": 2019
+      },
+      "accepted": {
+        "trips": {
+          "real": 1.933,
+          "model": 2.448448380458054,
+          "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
+          "year": "2019",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.2322814278323849,
+          "model": 0.2009217517205237,
+          "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
+          "year": "2019",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 1.9177769032442362,
+          "model": 3.178049265735136,
+          "source": "ISTAT Matrice del pendolarismo, daily work trips between communes (L)",
+          "year": 2011,
+          "lower_bound": false
+        }
+      }
+    },
+    {
+      "country": "NL",
+      "name": "Netherlands",
+      "state": "candidate",
+      "label": "no cut",
+      "reach": 16,
+      "chosen": true,
+      "measured": "2026-12-13T02:11:59+00:00",
+      "packs": {},
+      "live": {
+        "trips": {
+          "real": 2.5483999999999996,
+          "model": 2.83790254186077,
+          "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
+          "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.259613875372783,
+          "model": 0.2271546098870545,
+          "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
+          "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 11.065600769788906,
+          "model": 10.903113433097465,
+          "source": "CBS StatLine 85481NED, December employee jobs by COROP (provisional)",
+          "year": 2024,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 71378.4856331012,
+        "gdp_year": "2025",
+        "dense": 0.5934831520605419,
+        "cars": 493.0,
+        "cars_year": 2019
+      }
+    },
+    {
+      "country": "GB",
+      "name": "England",
+      "state": "candidate",
+      "label": "no cut",
+      "reach": 12,
+      "chosen": true,
+      "measured": "2026-12-13T02:12:16+00:00",
+      "packs": {
+        "bef": [
+          246231,
+          1797093295319310700
+        ],
+        "bek": [
+          479607,
+          1797093293792148500
+        ],
+        "bir": [
+          863958,
+          1797093291972545600
+        ],
+        "bop": [
+          805373,
+          1797093294978326000
+        ],
+        "bry": [
+          690333,
+          1797093294193895900
+        ],
+        "cah": [
+          1039631,
+          1797093292666869200
+        ],
+        "cea": [
+          448497,
+          1797093295232715400
+        ],
+        "ceh": [
+          901428,
+          1797093294041213100
+        ],
+        "chy": [
+          431283,
+          1797093293884135800
+        ],
+        "cnw": [
+          1001513,
+          1797093293746661000
+        ],
+        "cum": [
+          1182152,
+          1797093293845012500
+        ],
+        "dev": [
+          1601811,
+          1797093292277208300
+        ],
+        "ead": [
+          986841,
+          1797093294628659800
+        ],
+        "eae": [
+          712408,
+          1797093294883801400
+        ],
+        "eak": [
+          451085,
+          1797093295130844100
+        ],
+        "eal": [
+          315425,
+          1797093293914771200
+        ],
+        "eat": [
+          1158265,
+          1797093292905022900
+        ],
+        "ese": [
+          588013,
+          1797093293695055300
+        ],
+        "ess": [
+          345113,
+          1797093293646865400
+        ],
+        "glo": [
+          886029,
+          1797093293055014200
+        ],
+        "hak": [
+          415184,
+          1797093292817939000
+        ],
+        "iso": [
+          206201,
+          1797093293957902900
+        ],
+        "lee": [
+          1447171,
+          1797093291664094900
+        ],
+        "lei": [
+          966481,
+          1797093293273560100
+        ],
+        "lic": [
+          1387978,
+          1797093293194244800
+        ],
+        "liv": [
+          655549,
+          1797093291460111100
+        ],
+        "lon": [
+          5650648,
+          1797093291311240200
+        ],
+        "man": [
+          1170847,
+          1797093291400567100
+        ],
+        "mda": [
+          718416,
+          1797093295032072100
+        ],
+        "mit": [
+          237009,
+          1797093293936522500
+        ],
+        "mkx": [
+          453720,
+          1797093295183399400
+        ],
+        "new": [
+          1562309,
+          1797093292047032300
+        ],
+        "nom": [
+          421665,
+          1797093293095912100
+        ],
+        "nor": [
+          1730719,
+          1797093292779414300
+        ],
+        "not": [
+          1557552,
+          1797093291849846100
+        ],
+        "nrw": [
+          1382999,
+          1797093294818301100
+        ],
+        "oxf": [
+          903925,
+          1797093293388311000
+        ],
+        "por": [
+          1086905,
+          1797093291558818600
+        ],
+        "she": [
+          640854,
+          1797093291905271200
+        ],
+        "shr": [
+          986144,
+          1797093292583661800
+        ],
+        "smr": [
+          974698,
+          1797093294258050000
+        ],
+        "sta": [
+          1151651,
+          1797093292386249900
+        ],
+        "was": [
+          895717,
+          1797093294568514600
+        ],
+        "weh": [
+          831043,
+          1797093295099002600
+        ],
+        "wew": [
+          471811,
+          1797093294928127200
+        ],
+        "wil": [
+          1004195,
+          1797093292982266700
+        ],
+        "woc": [
+          1254881,
+          1797093292495547000
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 2.6098000000000003,
+          "model": 2.825740328322605,
+          "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
+          "year": "2019 (NTS0308 as updated 10 September 2026)",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.22315886274810323,
+          "model": 0.2018908381484734,
+          "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
+          "year": "2019 (NTS0308 as updated 10 September 2026)",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 5.183519075619189,
+          "model": 6.185318223336841,
+          "source": "Census WU01EW, MSOA of residence to workplace in England and Wales",
+          "year": 2011,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 53993.1172607885,
+        "gdp_year": "2025",
+        "dense": 0.6949813497489807,
+        "cars": 474.0,
+        "cars_year": 2018
+      }
+    },
+    {
+      "country": "FR",
+      "name": "France",
+      "state": "candidate",
+      "label": "no cut",
+      "reach": 16,
+      "chosen": true,
+      "measured": "2026-12-13T02:13:14+00:00",
+      "packs": {
+        "ain": [
+          1731375,
+          1797093062029189300
+        ],
+        "ais": [
+          1473889,
+          1797093063871101500
+        ],
+        "bor": [
+          2391619,
+          1797093061089790700
+        ],
+        "bsr": [
+          1195749,
+          1797093063228797100
+        ],
+        "ces": [
+          917841,
+          1797093068231603100
+        ],
+        "cex": [
+          2599855,
+          1797093065171543800
+        ],
+        "clv": [
+          4017762,
+          1797093064695832600
+        ],
+        "coe": [
+          1837768,
+          1797093063151541700
+        ],
+        "crm": [
+          2789382,
+          1797093067493698100
+        ],
+        "cte": [
+          1298710,
+          1797093064061288600
+        ],
+        "dbs": [
+          2987107,
+          1797093066412760000
+        ],
+        "doe": [
+          3113100,
+          1797093067319609600
+        ],
+        "drx": [
+          2445707,
+          1797093065821567500
+        ],
+        "eur": [
+          1641857,
+          1797093062393469700
+        ],
+        "fin": [
+          1932317,
+          1797093062900665100
+        ],
+        "gar": [
+          1517724,
+          1797093062637387900
+        ],
+        "hat": [
+          984022,
+          1797093063299350700
+        ],
+        "hea": [
+          1379668,
+          1797093062518432800
+        ],
+        "htc": [
+          1128700,
+          1797093068136668900
+        ],
+        "hte": [
+          2300409,
+          1797093067967067000
+        ],
+        "hup": [
+          1869312,
+          1797093066945219900
+        ],
+        "huv": [
+          2265754,
+          1797093065650031100
+        ],
+        "ill": [
+          2155568,
+          1797093062781624100
+        ],
+        "int": [
+          3936363,
+          1797093065033426200
+        ],
+        "ise": [
+          2138721,
+          1797093061797179900
+        ],
+        "lil": [
+          2142275,
+          1797093060765820600
+        ],
+        "loe": [
+          1579161,
+          1797093063961475200
+        ],
+        "loi": [
+          2206686,
+          1797093061232820500
+        ],
+        "lor": [
+          1398527,
+          1797093061904269300
+        ],
+        "loz": [
+          646257,
+          1797093068269065500
+        ],
+        "lyo": [
+          1416204,
+          1797093060621562800
+        ],
+        "maf": [
+          3509088,
+          1797093066038537500
+        ],
+        "mar": [
+          1621475,
+          1797093060967256500
+        ],
+        "mie": [
+          1991048,
+          1797093061348096000
+        ],
+        "mob": [
+          1976678,
+          1797093063033771400
+        ],
+        "mol": [
+          1611176,
+          1797093063542888200
+        ],
+        "mrt": [
+          2959528,
+          1797093066219125300
+        ],
+        "nic": [
+          828404,
+          1797093068181204600
+        ],
+        "ois": [
+          1479642,
+          1797093063666159500
+        ],
+        "par": [
+          4259138,
+          1797093060406305200
+        ],
+        "pas": [
+          1932579,
+          1797093061636910300
+        ],
+        "pum": [
+          4356202,
+          1797093065428229300
+        ],
+        "pyi": [
+          2342980,
+          1797093066818725200
+        ],
+        "pys": [
+          2980121,
+          1797093067117476200
+        ],
+        "sbk": [
+          2737353,
+          1797093067832361600
+        ],
+        "sei": [
+          1769150,
+          1797093062172531900
+        ],
+        "soe": [
+          1853104,
+          1797093064272111700
+        ],
+        "som": [
+          1337079,
+          1797093063767006400
+        ],
+        "tan": [
+          4407801,
+          1797093066681356300
+        ],
+        "tou": [
+          1804398,
+          1797093060522578800
+        ],
+        "vau": [
+          1019105,
+          1797093063416394800
+        ],
+        "ved": [
+          1896384,
+          1797093061486172200
+        ],
+        "vee": [
+          2538176,
+          1797093067651508500
+        ],
+        "vxx": [
+          2789809,
+          1797093064445624900
+        ],
+        "yne": [
+          2248952,
+          1797093068083807600
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 2.6294,
+          "model": 2.757506433984378,
+          "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
+          "year": "2018-2019, labelled 2019",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.2808245227047996,
+          "model": 0.21417094857758287,
+          "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
+          "year": "2018-2019, labelled 2019",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 3.0715777628774656,
+          "model": 4.302591140456618,
+          "source": "INSEE MOBPRO, employed people by commune of usual workplace",
+          "year": 2022,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 55124.5392564395,
+        "gdp_year": "2025",
+        "dense": 0.40810565039102703,
+        "cars": 569.0,
+        "cars_year": 2019
+      }
+    },
+    {
+      "country": "IT",
+      "name": "Italy",
+      "state": "candidate",
+      "label": "no cut",
+      "reach": 9,
+      "chosen": true,
+      "measured": "2026-12-13T02:13:43+00:00",
+      "packs": {
+        "aez": [
+          1940662,
+          1797114375859855000
+        ],
+        "agg": [
+          975789,
+          1797114376557326900
+        ],
+        "alx": [
+          1283946,
+          1797114376282777300
+        ],
+        "ano": [
+          1089159,
+          1797114375764471100
+        ],
+        "avl": [
+          1178089,
+          1797114376093180500
+        ],
+        "bai": [
+          743544,
+          1797114373293955700
+        ],
+        "bbp": [
+          1768579,
+          1797114374343152300
+        ],
+        "bea": [
+          943144,
+          1797114372658880000
+        ],
+        "bnt": [
+          1672080,
+          1797114375678195900
+        ],
+        "boz": [
+          928350,
+          1797114374043567000
+        ],
+        "bre": [
+          1245871,
+          1797114373003444900
+        ],
+        "caw": [
+          1073294,
+          1797114376377310100
+        ],
+        "cbc": [
+          1249351,
+          1797114376208457700
+        ],
+        "cgr": [
+          1170123,
+          1797114376513702500
+        ],
+        "cmx": [
+          839322,
+          1797114375507431400
+        ],
+        "cos": [
+          957017,
+          1797114373444799900
+        ],
+        "cun": [
+          1206573,
+          1797114373131236700
+        ],
+        "fog": [
+          894346,
+          1797114373483410400
+        ],
+        "frn": [
+          1266283,
+          1797114374136393700
+        ],
+        "gno": [
+          1226999,
+          1797114374218183200
+        ],
+        "lec": [
+          661171,
+          1797114373390164000
+        ],
+        "ltn": [
+          1433501,
+          1797114375156014300
+        ],
+        "lxx": [
+          741371,
+          1797114376326929200
+        ],
+        "mav": [
+          785033,
+          1797114373195361400
+        ],
+        "mct": [
+          1093790,
+          1797114376150822400
+        ],
+        "mes": [
+          618347,
+          1797114373546559400
+        ],
+        "mil": [
+          2203257,
+          1797114372477187500
+        ],
+        "mod": [
+          885252,
+          1797114373866548000
+        ],
+        "nap": [
+          1380115,
+          1797114372868538800
+        ],
+        "nvr": [
+          1101518,
+          1797114375993375700
+        ],
+        "pae": [
+          772246,
+          1797114373514994400
+        ],
+        "pav": [
+          888996,
+          1797114373064551300
+        ],
+        "pdo": [
+          1674526,
+          1797114374682585800
+        ],
+        "pgi": [
+          2230725,
+          1797114374540585200
+        ],
+        "pma": [
+          1892972,
+          1797114375067674100
+        ],
+        "psc": [
+          1788730,
+          1797114375360878700
+        ],
+        "psx": [
+          949527,
+          1797114375916516300
+        ],
+        "reg": [
+          753307,
+          1797114373930238900
+        ],
+        "rgg": [
+          1482843,
+          1797114375234968900
+        ],
+        "rom": [
+          1669620,
+          1797114372771669300
+        ],
+        "rvn": [
+          1343117,
+          1797114374932086900
+        ],
+        "scu": [
+          803658,
+          1797114376593439400
+        ],
+        "sle": [
+          1015163,
+          1797114373351068900
+        ],
+        "son": [
+          318222,
+          1797114373219933600
+        ],
+        "ssi": [
+          2159754,
+          1797114376458542700
+        ],
+        "tno": [
+          945970,
+          1797114375578388000
+        ],
+        "tra": [
+          479455,
+          1797114373566595600
+        ],
+        "trn": [
+          829480,
+          1797114373986891700
+        ],
+        "trv": [
+          1549873,
+          1797114374831350600
+        ],
+        "tur": [
+          1453838,
+          1797114372576474400
+        ],
+        "udn": [
+          1560991,
+          1797114374431356200
+        ],
+        "vao": [
+          316677,
+          1797114373261387800
+        ],
+        "veb": [
+          340276,
+          1797114373246000200
+        ],
+        "ven": [
+          1025835,
+          1797114373792877200
+        ],
+        "ver": [
+          998073,
+          1797114373647833800
+        ],
+        "vic": [
+          966480,
+          1797114373728172000
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 1.933,
+          "model": 2.4437542130191856,
+          "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
+          "year": "2019",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.2322814278323849,
+          "model": 0.19653430544293246,
+          "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
+          "year": "2019",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 1.9177769032442362,
+          "model": 3.85470875742833,
+          "source": "ISTAT Matrice del pendolarismo, daily work trips between communes (L)",
+          "year": 2011,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 53606.0789571011,
+        "gdp_year": "2025",
+        "dense": 0.4937933446039367,
+        "cars": 663.0,
+        "cars_year": 2019
+      }
+    },
+    {
+      "country": "DE",
+      "name": "Germany",
+      "state": "candidate",
+      "label": "no cut",
+      "reach": 12,
+      "chosen": true,
+      "measured": "2026-12-13T02:14:27+00:00",
+      "packs": {
+        "asb": [
+          1137541,
+          1797116883124066300
+        ],
+        "aui": [
+          1692613,
+          1797116879477446800
+        ],
+        "auu": [
+          693531,
+          1797116882950013600
+        ],
+        "bdz": [
+          1879554,
+          1797116880297258600
+        ],
+        "ber": [
+          3365287,
+          1797116875555226400
+        ],
+        "bic": [
+          821331,
+          1797116881542588200
+        ],
+        "bif": [
+          1312862,
+          1797116879184563200
+        ],
+        "bkn": [
+          623890,
+          1797116880134180500
+        ],
+        "bmb": [
+          1746969,
+          1797116881860262000
+        ],
+        "bmx": [
+          1393947,
+          1797116879375476000
+        ],
+        "bun": [
+          1306249,
+          1797116879272930900
+        ],
+        "but": [
+          1528361,
+          1797116878467412600
+        ],
+        "clp": [
+          1096644,
+          1797116880007306400
+        ],
+        "col": [
+          1788455,
+          1797116876083510300
+        ],
+        "dad": [
+          1010530,
+          1797116882629222400
+        ],
+        "dor": [
+          2895868,
+          1797116875762128000
+        ],
+        "drd": [
+          1657352,
+          1797116877798383400
+        ],
+        "dus": [
+          799262,
+          1797116883199012600
+        ],
+        "ems": [
+          1110831,
+          1797116876905000100
+        ],
+        "ere": [
+          1252622,
+          1797116878161529700
+        ],
+        "eru": [
+          1952927,
+          1797116881053020700
+        ],
+        "fra": [
+          2005827,
+          1797116875923267400
+        ],
+        "frr": [
+          1195606,
+          1797116881375670500
+        ],
+        "fud": [
+          1574113,
+          1797116882755433900
+        ],
+        "gex": [
+          1501992,
+          1797116881165799300
+        ],
+        "gix": [
+          1152060,
+          1797116882532230400
+        ],
+        "gtt": [
+          726849,
+          1797116880069561900
+        ],
+        "guh": [
+          1358533,
+          1797116879596310400
+        ],
+        "ham": [
+          1835543,
+          1797116876195559200
+        ],
+        "han": [
+          771082,
+          1797116876259259100
+        ],
+        "heo": [
+          1615731,
+          1797116882114226100
+        ],
+        "hid": [
+          1067417,
+          1797116879820618800
+        ],
+        "hle": [
+          1598644,
+          1797116878035091800
+        ],
+        "hrz": [
+          1058107,
+          1797116878891366200
+        ],
+        "ing": [
+          802092,
+          1797116877034463100
+        ],
+        "kle": [
+          590610,
+          1797116877387174300
+        ],
+        "klh": [
+          657200,
+          1797116882276012000
+        ],
+        "kss": [
+          679097,
+          1797116882808140600
+        ],
+        "lig": [
+          1127373,
+          1797116877897706100
+        ],
+        "lne": [
+          1509225,
+          1797116879919121000
+        ],
+        "luk": [
+          574914,
+          1797116878930967700
+        ],
+        "lut": [
+          1667341,
+          1797116878591706200
+        ],
+        "mah": [
+          1220281,
+          1797116876820525600
+        ],
+        "mcn": [
+          2148120,
+          1797116878729798400
+        ],
+        "mde": [
+          2326372,
+          1797116878339146600
+        ],
+        "mun": [
+          1411428,
+          1797116876374678900
+        ],
+        "myn": [
+          1002384,
+          1797116880391017300
+        ],
+        "nex": [
+          1025009,
+          1797116883035220800
+        ],
+        "nur": [
+          966005,
+          1797116876568267900
+        ],
+        "oba": [
+          1239233,
+          1797116882891806300
+        ],
+        "obr": [
+          517199,
+          1797116876969711500
+        ],
+        "oru": [
+          1552155,
+          1797116881288966600
+        ],
+        "osk": [
+          877638,
+          1797116877519069000
+        ],
+        "pab": [
+          752683,
+          1797116877451349100
+        ],
+        "pss": [
+          2382557,
+          1797116880811794800
+        ],
+        "reb": [
+          2674011,
+          1797116877666544200
+        ],
+        "rge": [
+          2499750,
+          1797116880649608900
+        ],
+        "rse": [
+          2008258,
+          1797116882000364000
+        ],
+        "rst": [
+          1136494,
+          1797116882218034200
+        ],
+        "rut": [
+          1084141,
+          1797116881473408300
+        ],
+        "rve": [
+          800376,
+          1797116881611725900
+        ],
+        "sbr": [
+          895659,
+          1797116882340195600
+        ],
+        "sdx": [
+          1842306,
+          1797116879735831400
+        ],
+        "ssx": [
+          1608848,
+          1797116881750610700
+        ],
+        "stc": [
+          1268564,
+          1797116880924527300
+        ],
+        "stn": [
+          1710561,
+          1797116879079565500
+        ],
+        "stu": [
+          1375962,
+          1797116876490495900
+        ],
+        "trb": [
+          1149819,
+          1797116877278586600
+        ],
+        "vix": [
+          502288,
+          1797116877333025200
+        ],
+        "vop": [
+          1438242,
+          1797116878814441200
+        ],
+        "wei": [
+          1019812,
+          1797116877120750400
+        ],
+        "wer": [
+          885252,
+          1797116880484414800
+        ],
+        "wur": [
+          1456468,
+          1797116882431873400
+        ],
+        "zwi": [
+          790179,
+          1797116877188363300
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 3.134,
+          "model": 2.8677077969872196,
+          "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
+          "year": "2017 edition, fieldwork 2016-2017",
+          "lower_bound": false
+        },
+        "far": {
+          "real": 0.2185386088066369,
+          "model": 0.21942468592992712,
+          "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
+          "year": "2017 edition, fieldwork 2016-2017",
+          "lower_bound": false
+        },
+        "between": {
+          "real": 7.072032339871397,
+          "model": 7.206301404479019,
+          "source": "BA Pendlerverflechtungen nach Kreisen, employees subject to social insurance, 30 June",
+          "year": 2023,
+          "lower_bound": false
+        }
+      },
+      "traits": {
+        "gdp": 62823.7736648822,
+        "gdp_year": "2025",
+        "dense": 0.4478956192099973,
+        "cars": 574.0,
+        "cars_year": 2019
+      }
+    }
+  ]
+}

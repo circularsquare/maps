@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Commute fit board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink: #222; --soft: #626970; --line: #ddd; --real: #2b3a4a; --game: #2f6fb5; --off: #b9530c; --band: #e9edf1; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fafafa; }
+  main { max-width: 1180px; margin: 0 auto; padding: 18px 20px 40px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--soft); margin: 0 0 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-bottom: 12px; }
+  .seg { display: inline-flex; border: 1px solid #ccc; border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 5px 10px; font: inherit; cursor: pointer; color: var(--ink); }
+  .seg button + button { border-left: 1px solid #ccc; }
+  .seg button.on { background: var(--real); color: #fff; }
+  .lab { color: var(--soft); margin-right: 6px; }
+  .key { display: flex; flex-wrap: wrap; gap: 16px; color: var(--soft); font-size: 13px; }
+  .key svg { vertical-align: -2px; margin-right: 4px; }
+  .plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px; }
+  .plot { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 10px 4px; }
+  .plot h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+  .plot p { margin: 0 0 4px; color: var(--soft); font-size: 12.5px; }
+  svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink); }
+  svg .axis text { fill: var(--soft); }
+  table { border-collapse: collapse; margin-top: 18px; background: #fff; border: 1px solid var(--line); width: 100%; font-size: 13px; }
+  th, td { padding: 5px 6px; text-align: right; border-bottom: 1px solid #eee; white-space: nowrap; }
+  th { white-space: normal; font-weight: 600; background: #f3f4f6; }
+  th:first-child, td:first-child, th:last-child { text-align: left; }
+  td.note { text-align: left; white-space: normal; color: var(--soft); max-width: 330px; }
+  .r { color: var(--soft); }
+  .bad { color: var(--off); font-weight: 600; }
+  .notes { color: var(--soft); font-size: 12.5px; margin-top: 14px; }
+  .notes li { margin: 2px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Commute fit board</h1>
+  <p class="sub">Each country's survey or census figure beside the game's, one number per plot.</p>
+
+  <div class="bar">
+    <span><span class="lab">Game</span><span class="seg" id="state">
+      <button data-v="now" class="on">In the game now</button><button data-v="next">No cut, at the chosen reach</button></span></span>
+    <span><span class="lab">Across</span><span class="seg" id="xaxis">
+      <button data-v="gdp" class="on">Income</button><button data-v="dense">Dense areas</button><button data-v="cars">Cars</button></span></span>
+    <span class="key">
+      <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="var(--real)"/></svg>survey or census</span>
+      <span><svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="#fff" stroke="var(--game)" stroke-width="2"/></svg>game</span>
+      <span><svg width="10" height="14"><rect x="1" y="0" width="8" height="14" fill="var(--band)"/></svg>within <span class="limit"></span></span>
+      <span><svg width="18" height="12"><line x1="0" y1="6" x2="18" y2="6" stroke="var(--off)" stroke-width="2"/></svg>more than <span class="limit"></span> off</span>
+    </span>
+  </div>
+
+  <div class="plots" id="plots"></div>
+  <div style="overflow-x:auto"><table id="tab"></table></div>
+  <ul class="notes" id="notes"></ul>
+</main>
+<script type="module">
+const NUMBERS = [
+  { key: 'trips', title: 'Trips a person makes a day', fmt: v => v.toFixed(2), unit: '' },
+  { key: 'far', title: 'Trips over 10 km', fmt: v => (100 * v).toFixed(0) + '%', unit: 'share of all trips', pct: true },
+  { key: 'between', title: 'Commuters to another zone', fmt: v => v.toFixed(1), unit: 'a day per 100 people, between zones of the same country' },
+];
+const AXES = {
+  gdp: { label: 'GDP per person (PPP, thousand $)', get: c => c.traits.gdp / 1000, fmt: v => v.toFixed(0) },
+  dense: { label: 'people in dense areas (1,500+ a km²)', get: c => c.traits.dense * 100, fmt: v => v.toFixed(0) + '%' },
+  cars: { label: 'cars per 1,000 people', get: c => c.traits.cars, fmt: v => v.toFixed(0) },
+};
+let state = 'now', xaxis = 'gdp';
+const board = await fetch('fit.json').then(response => {
+  if (!response.ok) throw Error(response.statusText);
+  return response.json();
+}).catch(error => {
+  document.querySelector('.sub').textContent = 'Could not load the measurements. ' + error.message;
+  throw error;
+});
+const {bar, records} = board;
+document.querySelectorAll('.limit').forEach(e => e.textContent = (100 * bar).toFixed(0) + '%');
+const W = 360, H = 250, M = { l: 40, r: 64, t: 10, b: 34 };
+const ns = 'http://www.w3.org/2000/svg';
+const el = (tag, at, parent) => { const e = document.createElementNS(ns, tag); for (const k in at) e.setAttribute(k, at[k]); parent && parent.appendChild(e); return e; };
+const off = ({model, real, lower_bound}) => model != null &&
+  (model / real < 1 - bar || (!lower_bound && model / real > 1 + bar));
+const countries = records.filter(r => r.state === 'live').map(row => {
+  const candidate = records.find(r => r.country === row.country && r.state === 'candidate' && r.reach === row.reach);
+  const next = row.chosen ? row : candidate;
+  const held = NUMBERS.some(({key}) => off(row.live[key]) && !off(row.accepted[key]));
+  return {...row, next, held};
+});
+function figure(c, key) {
+  const record = state === 'now' ? c : c.next;
+  if (!record || record.error) return {...c.live[key], model: null};
+  return record.live[key];
+}
+
+function ticks(lo, hi, n) {
+  const step = Math.pow(10, Math.floor(Math.log10((hi - lo) / n)));
+  const s = [1, 2, 5, 10].map(m => m * step).find(s => (hi - lo) / s <= n);
+  const out = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(+v.toFixed(6)); return out;
+}
+
+function plot(num) {
+  const div = document.createElement('div'); div.className = 'plot';
+  div.innerHTML = `<h2>${num.title}</h2><p>${num.unit || '&nbsp;'}</p>`;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' }, div);
+  const ax = AXES[xaxis];
+  const pts = countries.filter(c => c.traits[xaxis] != null && figure(c, num.key).real != null);
+  const missing = countries.filter(c => !pts.includes(c)).map(c => c.name);
+  if (missing.length) {
+    const p = document.createElement('p');
+    p.textContent = missing.join(', ') + ' omitted because a figure is missing.';
+    div.appendChild(p);
+  }
+  if (!pts.length) return div;
+  const xs = pts.map(ax.get);
+  const ys = pts.flatMap(c => {
+    const v = figure(c, num.key);
+    return [v.real * (1 + bar), v.model ?? 0];
+  });
+  const xlo = Math.min(...xs), xhi = Math.max(...xs), pad = (xhi - xlo) * 0.12 || 1;
+  const x0 = xlo - pad, x1 = xhi + pad, y1 = Math.max(...ys) * 1.08;
+  const X = v => M.l + (v - x0) / (x1 - x0) * (W - M.l - M.r);
+  const Y = v => H - M.b - v / y1 * (H - M.t - M.b);
+  const g = el('g', { class: 'axis' }, svg);
+  for (const t of ticks(0, y1, 5)) {
+    el('line', { x1: M.l, x2: W - M.r, y1: Y(t), y2: Y(t), stroke: '#eee' }, g);
+    el('text', { x: M.l - 5, y: Y(t) + 3.5, 'text-anchor': 'end' }, g).textContent = num.pct ? (100 * t).toFixed(0) + '%' : t;
+  }
+  for (const t of ticks(x0, x1, 5)) {
+    el('text', { x: X(t), y: H - M.b + 14, 'text-anchor': 'middle' }, g).textContent = ax.fmt(t);
+  }
+  el('text', { x: (M.l + W - M.r) / 2, y: H - 4, 'text-anchor': 'middle' }, g).textContent = ax.label;
+  const labels = [];
+  for (const c of pts) {
+    const v = figure(c, num.key), x = X(ax.get(c)), r = v.real, m = v.model;
+    const top = Y(v.lower_bound ? y1 : r * (1 + bar));
+    el('rect', { x: x - 5, y: top, width: 10, height: Y(r * (1 - bar)) - top, fill: 'var(--band)' }, svg);
+    if (m != null) {
+      el('line', { x1: x, x2: x, y1: Y(r), y2: Y(m), stroke: off(v) ? 'var(--off)' : '#aab', 'stroke-width': 2 }, svg);
+    }
+    el('circle', { cx: x, cy: Y(r), r: 4.5, fill: 'var(--real)' }, svg);
+    if (m != null) el('circle', { cx: x, cy: Y(m), r: 4, fill: '#fff', stroke: 'var(--game)', 'stroke-width': 2 }, svg);
+    const left = x > M.l + 65 && pts.some(p => X(ax.get(p)) > x && X(ax.get(p)) < x + 24);
+    labels.push({ x: x + (left ? -8 : 8), left, y: Y(m == null ? r : (r + m) / 2) + 4,
+      text: c.name, pending: m == null, h: m == null ? 23 : 12 });
+  }
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const a = labels[j], b = labels[i];
+      if (Math.abs(a.x - b.x) < 75 && b.y - a.y < a.h) b.y = a.y + a.h;
+    }
+  }
+  for (const l of labels) {
+    const pos = {x: l.x, 'text-anchor': l.left ? 'end' : 'start', stroke: '#fff', 'stroke-width': 2, 'paint-order': 'stroke'};
+    el('text', { ...pos, y: l.y }, svg).textContent = l.text;
+    if (l.pending) el('text', { ...pos, y: l.y + 11 }, svg).textContent = 'no figure yet';
+  }
+
+  return div;
+}
+
+function cell(v, fmt) {
+  const model = v.model == null ? 'No figure yet' : fmt(v.model);
+  const q = v.model / v.real;
+  const nearEdge = Math.abs(Math.abs(q - 1) - bar) < 0.005;
+  const ratio = v.model == null || !v.real ? 'Unavailable' : '×' + q.toFixed(nearEdge ? 4 : 2);
+  return `<td>${model}</td><td class="${off(v) ? 'bad' : 'r'}">${ratio}</td>`;
+}
+function escapeText(value) {
+  const e = document.createElement('span');
+  e.textContent = value;
+  return e.innerHTML;
+}
+
+function table() {
+  const head = '<tr><th>Country</th>' + NUMBERS.map(n => `<th>${n.title}<br><span class="r">real</span></th><th><span class="r">game</span></th><th><span class="r">game / real</span></th>`).join('') + '<th>No cut, at the chosen reach</th></tr>';
+  const rows = countries.map(c => {
+    const status = c.error ? '<br><span class="bad">held, measure again</span>'
+      : c.held ? '<br><span class="bad">held, waiting for a yes</span>' : '';
+    const error = c.error ? '<br>' + escapeText(c.error) : '';
+    const label = c.chosen ? 'in the game now' : c.next?.label || 'no figure yet';
+    const values = NUMBERS.map(n => {
+      const v = figure(c, n.key);
+      const real = v.real == null ? 'No figure yet' : n.fmt(v.real) + (v.lower_bound ? ' or more' : '');
+      const year = n.key === 'between' ? ` <span class="r">(${v.year})</span>` : '';
+      return `<td>${real}${year}</td>` + cell(v, n.fmt);
+    }).join('');
+    return `<tr><td>${escapeText(c.name)}${status}</td>${values}<td class="note">${c.reach} km, ${escapeText(label)}${error}</td></tr>`;
+  }).join('');
+  document.getElementById('tab').innerHTML = head + rows;
+}
+
+function draw() {
+  const p = document.getElementById('plots'); p.innerHTML = '';
+  for (const n of NUMBERS) p.appendChild(plot(n));
+  table();
+}
+
+function seg(id, set) {
+  const s = document.getElementById(id);
+  s.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    set(b.dataset.v); draw();
+  });
+}
+seg('state', v => state = v);
+seg('xaxis', v => xaxis = v);
+
+for (const v of location.hash.slice(1).split(',')) {
+  for (const id of ['state', 'xaxis']) {
+    const b = document.querySelector(`#${id} button[data-v="${v}"]`);
+    if (b) { document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); id === 'state' ? state = v : xaxis = v; }
+  }
+}
+const notes = [
+  'The surveys cover an average day. Japan uses MLIT 2015, the Netherlands ODiN 2019, England NTS 2019, Germany MiD 2017, France EMP 2019 and Italy Audimob 2019.',
+  'Italy leaves out walks under five minutes and people outside ages 14 to 80. That lowers its survey count.',
+  'The game measures straight lines. We read 13 km along a route as 10 km straight. France and Italy publish wider distance bands.',
+  'The Netherlands counts jobs. Germany counts employees covered by social insurance. The English figures cover England alone.',
+  'A zone usually has one to three million people. The last plot counts people who live in one zone and work in another in the same country.',
+  'Dense areas are 2 km squares with at least 1,500 residents per km². Income uses World Bank GDP per person at purchasing power parity. Eurostat car counts use 2019 or the closest available year.',
+  'No cut means that crossing a zone boundary within a country carries no penalty. The reach in kilometres controls how quickly commuting falls with distance.'
+];
+for (const note of notes) {
+  const li = document.createElement('li');
+  li.textContent = note;
+  document.getElementById('notes').appendChild(li);
+}
+draw();
+</script>
+</body>
+</html>

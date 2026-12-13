@@ -593,6 +593,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `intercity.py`, `cross_everyday.py`, `seams.py`, `seam_record.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings, seamless pairs
 - `world_field_build.py`, `world_field.py`, `longhaul_fit.py`, `longhaul.json`: global H3 r5 market field and long-trip tail fit
 - `census_targets/` stores raw home-to-work counts between registered packs. `write.py <cc>` remaps a download after the pack set changes. `between(cc, packs)` counts both ends in the requested area and applies the work pack’s solved share only for sources that include home workers.
+- `fit_board.py` measures the survey and census comparisons for live packs and candidate solves. `tools/fitboard/index.html` reads its `fit.json` at `/twfit/`. See [Commute fit board](world-run.md#commute-fit-board).
 - `survey_targets.json`, `survey_targets.py`: every survey figure a fit or check uses, stored once as the game's trip; the reader refuses a mismatched scope, mode, day or band, and `compare` checks `trip_bands --json` against it, elsewhere by scope beside its over-counted and no-country parts
 - `country_parts.py`: each pack's zone normalisers split by world field country, the cells with no country in a bin of their own that trip_bands counts as unknown (`data/work/country_parts`), for `trip_bands --country-parts`
 - `market_zones.py`, `market_rows.py`, `pair_files.py`, `market_drives.py`: market packs, `market-rows.json`, routed drives (`market-drives.bin`)

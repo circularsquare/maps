@@ -117,17 +117,32 @@ class Pairs(unittest.TestCase):
             self.assertTrue(r["steps"], r["id"])
 
 
+class Tiling(unittest.TestCase):
+    def test_distance_classes(self):
+        for cc, scope, edges in [("JP", "domestic", [0, 2, 5, 10, None]),
+                                 ("FR", "both", [0, 10, 100, None]),
+                                 ("GB", "domestic", GAME_EDGES[:-2] + [None]),
+                                 ("IT", "both", [0, 10, None])]:
+            tiles = ST.tiling(ST.rows(cc, scope, edges=GAME_EDGES))
+            self.assertEqual([r["band"] for r in tiles], [list(pair) for pair in zip(edges, edges[1:])])
+
+    def test_gap(self):
+        with self.assertRaisesRegex(ST.Mismatch, "10 km"):
+            ST.tiling(ST.rows("IT", "both", edges=GAME_EDGES)[:1])
+
+
 class Compare(unittest.TestCase):
     def test_prints_each_row_and_its_elsewhere_lines(self):
         lines = []
         ok = ST.compare(FIXTURE, "JP", "domestic", out=lines.append)
-        self.assertEqual(len(lines), 24)
+        self.assertEqual(len(lines), 28)
         self.assertRegex(lines[0], r"^jp-pt-0-2 .* game 0\.70000 .* survey 0\.68090")
         self.assertRegex(lines[1], r"no band 0\.00040 elsewhere, 0\.1% of the game figure")
         self.assertRegex(lines[2], r"over-counted 0\.00010 elsewhere, 0\.0% of the game figure \(KR 0\.00008, CN 0\.00002\)$")
         self.assertRegex(lines[3], r"no country 0\.00005 elsewhere, 0\.0% of the game figure$")
-        self.assertRegex(lines[16], r"^jp-ir-100-300 .* game 0\.01000 .* floor FAIL")
-        self.assertRegex(lines[20], r"^jp-ir-300-up .* game 0\.00900 .* floor pass")
+        self.assertRegex(lines[16], r"^jp-pt-10-up .* game 0\.36900 .* survey 0\.45400")
+        self.assertRegex(lines[20], r"^jp-ir-100-300 .* game 0\.01000 .* floor FAIL")
+        self.assertRegex(lines[24], r"^jp-ir-300-up .* game 0\.00900 .* floor pass")
         self.assertFalse(ok)
 
     def test_an_abroad_row_counts_international_elsewhere(self):

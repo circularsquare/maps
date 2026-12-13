@@ -58,6 +58,24 @@ def rows(country, scope, *, edges, modes="all", day="average", region=None, by_d
     return out
 
 
+def tiling(rows):
+    """Select a single chain from zero to the open top, preferring complete counts to floors."""
+    tiles = []
+    edge = 0
+    while edge is not None:
+        options = [r for r in rows if r["band"][0] == edge]
+        choices = [r for r in options if r["bound"] == "within"] or options
+        if len(choices) != 1:
+            raise Mismatch(f"tiling at {edge} km: expected one band, got {[r['id'] for r in choices]}")
+        row, = choices
+        end = row["band"][1]
+        if end is not None and end <= edge:
+            raise Mismatch(f"tiling: invalid band {row['band']}")
+        tiles.append(row)
+        edge = end
+    return tiles
+
+
 PAIR_SCOPES = ("domestic", "international")
 
 
