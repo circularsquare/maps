@@ -30,9 +30,9 @@ The check then guards every later load and candidate, and a line in this state c
 ## Simplest model and invariant
 - **Invariant: where a line has both runs, every stop in its stop list is served by run 0 or run 1 (`runs.rs`
   `stops_at`).** Runs are the truth (T-5416); `stops` is their derived view.
-- Load half: after the load fill, a stop of a simple (non-exact) line that neither run serves goes into run 1 at its
-  place in reverse stop order as an Auto stop: exactly T-6361's rule (b), made one helper and applied to every simple
-  line with both runs, not only the fill branch. One rule instead of a branch-local fix.
+- Load half: a stop of a simple (non-exact) line that neither run serves goes into run 1 at its place in reverse stop
+  order as an Auto stop, once before anything checks the line at load and again where the fill builds run 1: exactly
+  T-6361's rule (b), made one helper and applied to every simple line with both runs, not only the fill branch.
 - Why not derive `stops` from runs at load for every line (no check needed)? `sync_stops` would drop the stop from the
   line, losing a stop that is served today; and setting every line at load is whole-save work on every load, inside
   `reload_with` and the save reader (wasm/saves.rs `load`, held by tree t6336b). Repair-then-check touches only the
@@ -53,21 +53,25 @@ neither run, and whether the line is exact. Print save, line, stops; the counts 
   covers simple lines only, as (b) does; an exact line would be stopped by the check).
 
 ## Changes
-- **net/validate.rs `check_route_with`**: before reading `run_nodes` (:400), where the scope above holds, a stop in
-  `stops` that `stops_at` finds in neither run is `Issue::StopsOffPath { line }` (an existing issue: no new player text).
+- **net/validate.rs `check_route_with`**: after both runs pass `check_run` (so the more specific stop and path issues
+  of T-4374 still win), where the scope above holds, a stop in `stops` that `stops_at` finds in neither run is
+  `Issue::StopsOffPath { line }` (an existing issue: no new player text).
 - **runs.rs**: a small helper `serve_unserved(runs, stops)` (name the worker's) holding rule (b)'s insertion: each stop
   neither run serves goes into run 1 at its place in reverse order, `RunStop::auto`.
-- **world/load.rs `reload_with`**: (b)'s loop (:75-84) becomes the helper call; the same helper runs, for every simple
-  line with both runs, before `kept` is judged, and a line it changed is set with `set_line` (so `stops`, views and
-  `line_back` follow). Untouched lines are not set again.
+- **world/load.rs `reload_with`**: (b)'s loop (:75-84) becomes the helper call; the same helper runs once for every
+  simple line with both runs (`!d.exact && !d.runs[1].is_empty() && !exact_closed(&d.runs[0])`) right after
+  `migrate_runs` (:50) and before `keep_backs` (:52), since `keep_backs` already checks lines through
+  `check_route_with` (perdir.rs:698, :701). A line it changed is set with `set_line` and ORed into `fill_ops`; untouched
+  lines are not set again. `set_line` keeps `line_back` as given (edit.rs:399), which is right: a stored back's stops
+  already list the station where run 1 had no stop (the `routed_back_stops` fill), so it agrees with the repaired run.
 - **Docs**: track-rules.md R18, code cell gains `net/validate.rs` `check_route_with`, `world/load.rs` `reload_with`;
   test cell the two tests. Wording unchanged. DECISIONS.md: none (no lie added).
 
 ## Readers (`git grep` on master 2c2a5979c)
 | Thing | Readers (file:line) | Owner |
 |---|---|---|
-| `check_route_with` (validate.rs:393) | validate.rs:315 `check_line`; world/load.rs:62 (`kept`), :66 (forward, `once`), :96 (routed), :319, :349 `settle_lines`; perdir.rs:698, :701; save/migrate_runs.rs:114 | net/validate.rs |
-| `check_line` (validate.rs:308) | net/derive.rs:306 (`line_broken`), validate.rs:49, :79; loops.rs:483, :500; passing.rs:456, :467, :530 | net/validate.rs |
+| `check_route_with` (validate.rs:393) | validate.rs:315 `check_line`; world/load.rs:62 (`kept`), :66 (forward, `once`), :96 (routed), :319, :349 `settle_lines`; perdir.rs:698, :701 (`keep_backs`); save/migrate_runs.rs:114; wasm/onetrack.rs:223 (`autofill_in` output), :268 (`plan_removal_ops` output); tests plats_tests.rs:272, tests/route_tests.rs:340 (`exact_closed`, unaffected), world/impact_tests.rs:848 | net/validate.rs |
+| `check_line` (validate.rs:308) | net/derive.rs:306 (`line_broken`), validate.rs:49, :79; loops.rs:483, :500; passing.rs:456, :467, :530; world/impact.rs:210-308; world/load.rs:367, :403; world/reroute.rs:359, :368; wasm/turns.rs:128 | net/validate.rs |
 | `run_nodes` (runs.rs:845) | validate.rs:400; service/build.rs:341; net/paths.rs:153; perdir.rs:528, :680, :682; vias.rs:298; runs.rs:1072; wasm/detour.rs:72; wasm/lines.rs:654, :787, :1480; wasm/polylines.rs:288; wasm/route_search.rs:143, :185, :187, :215; wasm/vias.rs:233 | runs.rs (unchanged) |
 | `ones_of` (runs.rs:765) | runs.rs:1056 `run_rules`, :1099 `write_line_views`; wasm/lines.rs:485; wasm/tests/util.rs:124 | runs.rs (unchanged) |
 | `stops_at` (runs.rs:1017) | wasm/lines.rs:284, :299, :317 | runs.rs |
@@ -121,6 +125,15 @@ share nothing). If tree t6345 (world/load.rs, per T-6313-plan) is still open at 
 ## Estimate
 About 65 min: step 0 20 (plus the orchestrator's Korea load), check 10, helper and load 15, tests 20. T-6361's build
 was 12 min for the six-line (b); this is wider. One landing. Builder: Gemini Neon (or Astra, as T-6361).
+
+## Check findings (notes/T-6392-check.md, Neon, checked against master)
+- Taken: the load repair moves ahead of `keep_backs` (right after `migrate_runs`), with the scope guard, ORed into
+  `fill_ops`. Real: `keep_backs` checks lines through `check_route_with` before the per-line loop, and `set_line`
+  copies `back` as given (edit.rs:399), so the plan's "line_back follows" was wrong; the stored back already agrees.
+- Taken: the new check goes after `check_run`, so `StopNotStation`, `StopTwice`, `LineStops` and `LinePath` still name
+  the problem first.
+- Taken: the missing readers (onetrack.rs:223, :268, both checking freshly synced output; impact.rs, load.rs:367,
+  :403, reroute.rs, turns.rs:128 for `check_line`; three test callers) added to the table. None changes the design.
 
 VERDICT: simplest
 edit time ok (one pass over a line's stops per check; load repair sets only changed lines)
