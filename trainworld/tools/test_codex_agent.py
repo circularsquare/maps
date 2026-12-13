@@ -92,6 +92,19 @@ class CodexAgentTests(unittest.TestCase):
             note=None,
         )
 
+    def test_probe_is_specific_to_the_worker_tree(self):
+        path = "trainworld/checks/t6231-probe.mjs"
+        prompt = codex_agent.worker_prompt("worker", self.maps / "t6231", "t6231", None, "", "")
+        self.assertIn(path, prompt)
+        with mock.patch.object(worker_allowlist, "checks_scripts", return_value=[]):
+            rules = worker_allowlist.codex_rules("t6231")
+            self.assertNotIn("-probe.mjs", worker_allowlist.codex_rules(None))
+        self.assertNotIn('pattern=["node"], decision="allow"', rules)
+        self.assertEqual([line for line in rules.splitlines() if "-probe.mjs" in line], [
+            f'prefix_rule(pattern=["node", {json.dumps(p)}], decision="allow")'
+            for p in (path, path.replace("/", "\\"))
+        ])
+
     def test_codex_rules_allows_trusted_entry_points_and_forbids_denies(self):
         rules = worker_allowlist.codex_rules("t6231")
         self.assertIn(

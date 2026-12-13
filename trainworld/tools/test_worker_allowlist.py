@@ -574,8 +574,13 @@ class BriefCommands(Rooted):
         cmd = "node trainworld/checks/gates.mjs --change delete --deletes trainworld/notes/T-1.md"
         self.assertEqual(wl.verdict(cmd, "t1"), {"gemini": True, "claude": True})
 
+    def test_worker_probe(self):
+        self.assertEqual(wl.verdict("node trainworld/checks/t6231-probe.mjs", "t6231"),
+                         {"gemini": True, "claude": True})
+
     def test_gemini_prompt_python_lines_are_allowed(self):
         lines = wl.prompt_lines()
+        self.assertIn("test <name> [--ignored] [--nocapture] [--save <path>] [--secs N]", lines[0])
         self.assertTrue(lines[0].startswith(f"{wl.VENV_PY} trainworld/tools/agent_cargo.py test | wasm | check | figures"))
         for sub in ("test", "wasm", "check", "figures"):
             self.assertTrue(wl.verdict(f"{wl.VENV_PY} trainworld/tools/agent_cargo.py {sub}")["gemini"])
@@ -617,6 +622,7 @@ class RerunCap(unittest.TestCase):
         self.assertEqual(agent_cargo.streaks(entries, run="run-a"), {})
 
     def test_main_refuses_the_sixth_run_before_claiming_cores(self):
+        testroot.make(self)
         sim = self.tmp.name
         self.log = agent_cargo.runs_log(sim)
         self.failing(times=5)

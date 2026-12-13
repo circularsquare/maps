@@ -282,6 +282,7 @@ class ReusedPid(unittest.TestCase):
     def test_locked_fast_exits_on_sandbox_permission_error_only(self):
         from unittest import mock
         with mock.patch.dict(os.environ, {twpaths.SANDBOXED_RUN: "1"}), \
+                mock.patch.object(twpaths, "worker_tree", return_value=str(Path("trees") / "t6231")), \
                 mock.patch.object(os, "open", side_effect=PermissionError("Access is denied")):
             t0 = time.monotonic()
             with self.assertRaises(SystemExit) as cm:
@@ -290,7 +291,8 @@ class ReusedPid(unittest.TestCase):
             self.assertLess(time.monotonic() - t0, 2.0)
             msg = str(cm.exception)
             self.assertIn("as a command of its own", msg)
-            self.assertIn("--", msg)
+            self.assertIn("(t6231)", msg)
+            self.assertIn("--ignored, --nocapture, --save and --secs with no bare --", msg)
 
         # Normal lock contention (FileExistsError or PermissionError while lock file exists) retries instead of fast-exiting.
         lock_path = self.cores_mod.ledger_path().with_name(self.cores_mod.ledger_path().name + ".lock")

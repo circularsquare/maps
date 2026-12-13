@@ -433,6 +433,10 @@ def _slash_variants(rel_path):
     return (rel_path, win) if win != rel_path else (rel_path,)
 
 
+def probe_check(tree):
+    return f"trainworld/checks/{Path(tree).name}-probe.mjs"
+
+
 def codex_rules(tree=None):
     """Codex execpolicy .rules text for an Astra worker on `tree`: allow rules for trusted entry points that run
     outside the sandbox under their own guards, plus forbidden rules from the shared deny data."""
@@ -464,8 +468,11 @@ def codex_rules(tree=None):
         lines.append(_codex_rule(["npm", "run", "test:ts", "--prefix", app_dir], "allow"))
     lines.append(_codex_rule(["npx", "tsc", "--noEmit"], "allow"))
 
-    for name in checks_scripts():
-        for script in _slash_variants(f"trainworld/checks/{name}"):
+    checks = [f"trainworld/checks/{name}" for name in checks_scripts()]
+    if tree_name:
+        checks.append(probe_check(tree_name))
+    for check in dict.fromkeys(checks):
+        for script in _slash_variants(check):
             lines.append(_codex_rule(["node", script], "allow"))
     if tree_name:
         for sub in TREE_SUBCOMMANDS:
@@ -547,6 +554,7 @@ def prompt_lines(tree=None):
     py = VENV_PY
     out = [
         f"{py} trainworld/tools/agent_cargo.py test | wasm | check | figures"
+        + "   (filtered run: test <name> [--ignored] [--nocapture] [--save <path>] [--secs N], never a bare --)"
         + "   (never raw cargo; test runs check first, then the tests of the modules you changed (the landing runs them all); "
         + "wasm only when app/ or game checks need it)",
         f"{py} trainworld/tools/agent_cargo.py cargo " + " | ".join(agent_cargo.WORKER_VERBS)

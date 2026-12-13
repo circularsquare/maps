@@ -64,6 +64,8 @@ PROMPT = (
     npm run check --prefix trainworld/app        (the typecheck)
 {py_commands}
     node trainworld/checks/<check>.mjs ...       (the runner hosts the game when one is open; never 8800)
+- Write your own browser check at {probe}. It runs outside the sandbox so it can claim cores and start headless
+  Chrome against the hosted game. Save screenshots to scratch. Delete the check before reporting unless the brief keeps it.
 - Bookkeeping files (TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md, notes/asks.json,
   CLAUDE.md, GEMINI.md) and shared folders (trainworld/data, trainworld/app/node_modules, artifacts/trainworld, venv)
   are read-only: say in your report what should change there. Detail goes in trainworld/notes/{note} in your tree
@@ -91,6 +93,7 @@ def worker_prompt(name, tree, tree_name, task, brief, game_text):
         brief=brief,
         game=game_text,
         py_commands=py_commands,
+        probe=worker_allowlist.probe_check(tree_name),
         note=(task + ".md") if task else "T-xxxx.md",
         report_lines=reports.REPORT_LINES,
     )

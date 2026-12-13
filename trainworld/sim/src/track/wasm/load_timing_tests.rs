@@ -56,7 +56,7 @@ fn load_timed(path: &str) -> Loaded {
 /// T-6179: her day-324 Hokkaido save (community copy vnf283we, `T6179_SAVE` names another) loads, waited on for
 /// `T6179_SECS` (default 600); prints the whole load's seconds, the stations that took passing tracks and the rail lines
 /// left broken. Asserts no time: the figure is judged against master's.
-/// `T6179_SECS=600 python trainworld/tools/agent_cargo.py test t6179_day324_loads_in_time -- --ignored --nocapture`
+/// `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6179_day324_loads_in_time --ignored --nocapture --secs 600`
 #[test]
 #[ignore]
 fn t6179_day324_loads_in_time() {

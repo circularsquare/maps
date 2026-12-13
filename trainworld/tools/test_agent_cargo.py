@@ -62,6 +62,23 @@ class TestPlanTests(unittest.TestCase):
                          (False, False, [], ["a", "--skip", "slow", "--exact", "b"], {}))
         self.assertEqual(p(["--demand", "-v", "x"]), (True, True, [], ["x"], {}))
 
+    def test_load_timeout(self):
+        parse = agent_cargo.parse_test_opts
+        self.assertEqual(parse(["--secs", "1800"])[-1], {"T6179_SECS": "1800"})
+        for args in ([], ["0"], ["x"], ["-1"], [str(2**64)]):
+            with self.subTest(args=args), self.assertRaisesRegex(ValueError, "--secs"):
+                parse(["--secs", *args])
+
+    def test_sandbox_refusal_precedes_seed_and_compile(self):
+        with mock.patch.dict(os.environ, {agent_cargo.twpaths.SANDBOXED_RUN: "1"}), \
+             mock.patch.object(agent_cargo._cores(), "Locked", side_effect=SystemExit("ledger denied")), \
+             mock.patch.object(agent_cargo, "seed_target") as seed, \
+             mock.patch.object(agent_cargo, "compile_check") as compile_check:
+            with self.assertRaisesRegex(SystemExit, "ledger denied"):
+                agent_cargo.main(["test", "t620", "--", "--ignored"])
+            seed.assert_not_called()
+            compile_check.assert_not_called()
+
     def test_parse_test_rejects_unsafe(self):
         for bad in (
             ["x&calc"], ["x|y"], ["x;y"], ["a b"], ["%PATH%"], ['"x"'], ["x>out"], ["^x"],
@@ -130,9 +147,10 @@ class TestPlanTests(unittest.TestCase):
              mock.patch.object(agent_cargo, "run_cargo_captured") as run:
             run.return_value = subprocess.CompletedProcess([], 0, stdout="test result: ok. 1 passed\n")
             for save in (tree / "day.save", scratch / "day.save", other / "fetched" / "day 324.save"):
-                self._run_main(["test", name, "--ignored", "--save", str(save)])
+                self._run_main(["test", name, "--save", str(save), "--ignored", "--nocapture", "--secs", "900"])
                 cmd, env, _ = run.call_args.args
-                self.assertEqual(cmd[-2:], [name, "--ignored"])
+                self.assertEqual(cmd[-3:], [name, "--ignored", "--nocapture"])
+                self.assertEqual(env["T6179_SECS"], "900")
                 self.assertEqual(env["T6179_SAVE"], str(save.resolve()))
                 self.assertEqual(os.environ["T6179_SAVE"], "original")
             for folder in (other, other / "fetched" / "..", other / "private" / "fetched", tree.parent / "other" / "fetched"):
@@ -531,6 +549,7 @@ class Lnk1120RetryTests(unittest.TestCase):
             )
 
     def test_wasm_main_retries_on_rust_lld_and_stamps_sim_tree(self):
+        testroot.make(self)
         err = (
             "error: linking with `rust-lld` failed: exit code: 1\n"
             "  = note: rust-lld: error: undefined symbol: llvm.expect.i1\n"

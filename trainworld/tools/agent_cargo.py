@@ -10,7 +10,8 @@ cores claimed in the ledger for the run and released after (not for `check`, bel
                                                    T-5781: without --full, only the tests of the modules whose files the tree
                                                    changed (changed_test_filters); the landing runs --full on the rebased tree.
                                                    --full stamps tw-sim-tested and is skipped when the stamp holds this sim/
-    python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--save <path>] [--skip <name>] [-- --nocapture|--exact|...]
+    python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--save <path>] [--skip <name>] [--ignored] [--nocapture] [--secs N]
+                                                   Astra runs a command with a bare -- inside the sandbox. Pass test flags directly.
                                                    a filtered run (names: letters, digits, _ and :: only)
                                                    every test run is a line in target/agent-cargo-runs.jsonl; the 6th run of
                                                    one filter in a row without a pass does not start (--force: the
@@ -94,14 +95,18 @@ def _iso_now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _cores():
+    if TREE not in sys.path:
+        sys.path.insert(0, TREE)
+    import cores
+    return cores
+
+
 def _pid_alive(pid):
     if not isinstance(pid, int) or pid <= 0:
         return False
-    if TREE not in sys.path:
-        sys.path.insert(0, TREE)
     try:
-        import cores
-        return bool(cores.alive(pid))
+        return bool(_cores().alive(pid))
     except Exception:
         return False
 
@@ -875,6 +880,11 @@ def parse_test_opts(argv):
                 raise ValueError(f"--save must be inside the tree ({tree}), its scratch folder ({scratch}), "
                                  f"or a shared fetched folder ({scratch.parent / '<name>' / 'fetched'})")
             test_env["T6179_SAVE"] = str(save)
+        elif a == "--secs":
+            value = next(it, "")
+            if not value.isascii() or not value.isdecimal() or not 1 <= int(value) < 2**64:
+                raise ValueError("--secs requires a positive whole number of seconds")
+            test_env["T6179_SECS"] = value
         elif a in ("--demand", "--all-features"):
             force_demand = True
         elif a in ("--verbose", "-v"):
@@ -887,7 +897,7 @@ def parse_test_opts(argv):
         elif a.startswith("-"):
             raise ValueError(
                 f"unknown test option: {a} (use --demand, --all-features, --verbose/-v, -q/--quiet, --lib, a test name filter, "
-                f"--save <path>, --filter/--skip <name>, or after --: {', '.join(_HARNESS_FLAGS)})"
+                f"--save <path>, --secs N, --filter/--skip <name>, or {', '.join(_HARNESS_FLAGS)})"
             )
         else:
             harness.append(_test_name(a))
@@ -1441,6 +1451,10 @@ def main(argv=None):
         if why:
             print(f"refused in a worker run: {why}", file=sys.stderr)
             sys.exit(2)
+    if os.environ.get(twpaths.SANDBOXED_RUN):
+        # A sandboxed command cannot seed or claim cores. Surface the ledger diagnostic before either step.
+        with _cores().Locked():
+            pass
     win_pin.pin_self()
     if cmd == "checked":
         sys.exit(checked())
