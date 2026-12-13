@@ -8,7 +8,7 @@
 
 import { t } from "../i18n";
 import { addTrackPicked, bpPicked, canMakeAuto, directTracks, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, selectPicked, type DirectionTarget } from "../game/blueprintPick";
-import { boundOf, isPicked, placeTracks, type PlaceTrack } from "../game/oneTrack";
+import { boundOf, isPicked, placeTracks, type Bound, type PlaceTrack } from "../game/oneTrack";
 import type { TrackEdge } from "../game/types";
 import { tool } from "../game/ui";
 import { world } from "../game/world";
@@ -40,6 +40,17 @@ export function useAddTrack(pieces: number[], side: -1 | 0 | 1): { tip: string |
   return { tip, ok, counts: { done: answer.done, total: answer.total, why: answer.why } };
 }
 
+export function directionRow(key: string, bound: Bound | "both", num: number | null, target: DirectionTarget): TrackArrowRow {
+  return {
+    key,
+    dir: bound === "both" ? 0 : bound === "east" || bound === "north" ? 1 : -1,
+    label: num === null ? t("trackInspector.oneTrack", { bound }) : t("stopMarkers.platformTrack", { num, bound }),
+    oneWay: bound !== "both",
+    canAuto: canMakeAuto(target),
+    act: (a) => directTracks(target, a),
+  };
+}
+
 export function TrackPicture() {
   const p = bpPicked.value, w = world.value;
   const place = w ? pickPlace(p) : null;
@@ -53,13 +64,6 @@ export function TrackPicture() {
   const up = useAddTrack(top ? [top.id] : [], top && leftUp(top) ? 1 : -1);
   const down = useAddTrack(bottom ? [bottom.id] : [], bottom && leftUp(bottom) ? -1 : 1);
   if (!w || !place || tracks.length < 1) return null;
-  // where a track's trains head in the picture, whose right is east (north on north-south track): 1 right, -1 left, 0 both
-  const heading = (tr: PlaceTrack): -1 | 0 | 1 => {
-    if (tr.dir === null) return 0;
-    const b = boundOf(w, row(tr.edge), tr.dir);
-    return b === "east" || b === "north" ? 1 : -1;
-  };
-  const label = (tr: PlaceTrack, i: number) => t("stopMarkers.platformTrack", { num: i + 1, bound: tr.dir === null ? "both" : boundOf(w, row(tr.edge), tr.dir) });
   const pickTrack = (tr: PlaceTrack) => {
     const again = !!picked && picked.length === 1 && isPicked(tr, picked, []);
     bpPicked.value = onlyOneKind(again ? { edges: place, stations: [] } : { edges: [tr.edge], stations: [], ...(tr.slot !== null ? { tracks: [{ edge: tr.edge, slot: tr.slot }] } : {}) });
@@ -73,15 +77,10 @@ export function TrackPicture() {
     return { multi: picked && isPicked(tr, picked, []) ? picked : [{ edge: tr.edge, slot: tr.slot }] };
   };
   const rows: TrackArrowRow[] = tracks.map((tr, i) => ({
-    key: `${tr.edge}:${tr.slot}`,
-    dir: heading(tr),
+    ...directionRow(`${tr.edge}:${tr.slot}`, tr.dir === null ? "both" : boundOf(w, row(tr.edge), tr.dir), i + 1, targetsFor(tr)),
     bold: isPicked(tr, picked, p.edges),
-    label: label(tr, i),
-    oneWay: tr.dir !== null,
-    canAuto: canMakeAuto(targetsFor(tr)),
     pressed: isPicked(tr, picked, p.edges),
     pick: () => pickTrack(tr),
-    act: (a) => directTracks(targetsFor(tr), a),
   }));
   const plus = (a: ReturnType<typeof useAddTrack>, e: TrackEdge, side: -1 | 1) => (
     <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}

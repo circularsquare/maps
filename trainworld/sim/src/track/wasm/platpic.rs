@@ -6,6 +6,8 @@ use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 
+pub(crate) const PICTURE_ROW: usize = 11;
+
 /// One track across the picture.
 struct Row {
     t: TrackId,
@@ -78,7 +80,8 @@ impl TrackApi {
     /// (m, up positive), line count, its platform's edges (T-3977: the one above the track's state, 0 none, 1 both
     /// ways, 2 boarding only, 3 disembarking only, plus 4 times the one below's; T-4829: as Construct will leave them, plus
     /// 16 where the one above is held until Construct, 32 the one below), the additional spread price (US$M, T-4998)
-    /// Construct will charge on a built station when the missing edge on this track is added (0 for none), and the lines stopping beside it. A station on single track with a passing loop
+    /// Construct will charge on a built station when the missing edge on this track is added (0 for none), the track
+    /// slot for direction edits, and the lines stopping beside it. A station on single track with a passing loop
     /// has two rows on its one track, one each way. Empty for no station, a port or a BRT station.
     /// T-5227: every station of `level_set` draws the same picture, turned by its first node.
     pub fn station_picture(&self, node: u32) -> Vec<f64> {
@@ -124,7 +127,9 @@ impl TrackApi {
             let price = if st >= 0.0 && net.station_built(st as u32) { self.station_tracks_cost(st as u32) } else { 0.0 };
             out.extend([st, kind, id, price, rows.len() as f64]);
             for r in rows {
-                out.extend([r.piece as f64, r.key as f64, r.way as f64, r.platform, r.x, r.y, r.lat, r.lines.len() as f64, r.edges as f64, r.edge_price]);
+                let slot = net.edge_recs[r.piece as usize].slot_of(r.key).unwrap();
+                let row: [f64; PICTURE_ROW] = [r.piece as f64, r.key as f64, r.way as f64, r.platform, r.x, r.y, r.lat, r.lines.len() as f64, r.edges as f64, r.edge_price, slot as f64];
+                out.extend(row);
                 out.extend(r.lines.iter().map(|&l| l as f64));
             }
         }

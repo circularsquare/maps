@@ -1,6 +1,7 @@
 //! T-3980 (stage 11a of notes/T-3444-design/04-stops.md): exact stops. A line switched to exact changes no run, path or
 //! figure; it keeps the order it has; it lists its stop points in running order; the save carries it.
 
+use super::platpic::PICTURE_ROW;
 use super::*;
 use crate::track::tests::{edge, node, single, station, world};
 use crate::track::wasm::test_util::{api_bare as api, older_save, ones_at, plat_of, stand_in_of};
@@ -955,7 +956,7 @@ fn t5249_remove_platform_with_stopping_lines() {
                         empty_key = Some(key);
                     }
                 }
-                k += 10 + nl;
+                k += PICTURE_ROW + nl;
             }
         }
         let (pid, ek) = (plat_id.expect("platform with stopping line"), empty_key.expect("empty track at 4-track station"));

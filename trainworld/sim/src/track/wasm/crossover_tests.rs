@@ -1,5 +1,6 @@
 //! T-3974: crossovers drawn as single track.
 
+use super::platpic::PICTURE_ROW;
 use super::*;
 use crate::track::wasm::test_util::{api_bare as api, free};
 
@@ -1857,11 +1858,11 @@ fn picture_line_platforms(a: &TrackApi, station: u32, line: u32) -> usize {
         k += 5;
         for _ in 0..rows {
             let nl = pic[k + 7] as usize;
-            let lines = &pic[k + 10..k + 10 + nl];
+            let lines = &pic[k + PICTURE_ROW..k + PICTURE_ROW + nl];
             if lines.iter().any(|&v| v as u32 == line) {
                 hits += 1;
             }
-            k += 10 + nl;
+            k += PICTURE_ROW + nl;
         }
     }
     hits

@@ -2,6 +2,7 @@
 //! between two tracks pushes the tracks side by side apart.
 
 use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
+use super::platpic::PICTURE_ROW;
 use super::*;
 use crate::track::geom;
 use crate::track::wasm::test_util::api_rich as api;
@@ -611,7 +612,7 @@ fn edges_of(a: &TrackApi, n: u32) -> Vec<(u32, u8)> {
     let (mut k, mut out) = (7, vec![]);
     for _ in 0..v[6] as usize {
         out.push((v[k + 3] as u32, v[k + 8] as u8));
-        k += 10 + v[k + 7] as usize;
+        k += PICTURE_ROW + v[k + 7] as usize;
     }
     out
 }
@@ -960,7 +961,7 @@ fn t5024_older_built_old_quad_keeps_zero_spread_until_construct() {
             let mut rs = vec![];
             for _ in 0..n {
                 rs.push((v[k + 3] as u32, v[k + 8] as u8));
-                k += 10 + v[k + 7] as usize;
+                k += PICTURE_ROW + v[k + 7] as usize;
             }
             if st == m as f64 {
                 return rs;
@@ -1024,7 +1025,7 @@ fn t5024_older_use_only_beside_other_track_is_free_and_unspread() {
             let mut rs = vec![];
             for _ in 0..n {
                 rs.push((v[k + 3] as u32, v[k + 8] as u8));
-                k += 10 + v[k + 7] as usize;
+                k += PICTURE_ROW + v[k + 7] as usize;
             }
             if st == m as f64 {
                 return rs;
@@ -1970,7 +1971,7 @@ fn t4998_edge_add_price_and_station_faces_uses() {
         let (mut k, mut out) = (7, vec![]);
         for _ in 0..v[6] as usize {
             out.push(v[k + 9]);
-            k += 10 + v[k + 7] as usize;
+            k += PICTURE_ROW + v[k + 7] as usize;
         }
         out
     };

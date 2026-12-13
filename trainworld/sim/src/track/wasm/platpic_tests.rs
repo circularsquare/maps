@@ -1,5 +1,6 @@
 //! T-3964: the station panel's platform picture (`station_picture`).
 
+use super::platpic::PICTURE_ROW;
 use super::*;
 
 /// The picture as (station, place kind, rows of (way, platform, lines)), groups and rows up first.
@@ -13,8 +14,8 @@ fn picture(a: &TrackApi, n: u32) -> (f64, Vec<(f64, f64, Vec<(u8, f64, Vec<u32>)
         let mut rs = vec![];
         for _ in 0..rows {
             let nl = v[k + 7] as usize;
-            rs.push((v[k + 2] as u8, v[k + 3], v[k + 10..k + 10 + nl].iter().map(|&l| l as u32).collect()));
-            k += 10 + nl;
+            rs.push((v[k + 2] as u8, v[k + 3], v[k + PICTURE_ROW..k + PICTURE_ROW + nl].iter().map(|&l| l as u32).collect()));
+            k += PICTURE_ROW + nl;
         }
         groups.push((st, kind, rs));
     }
@@ -29,7 +30,7 @@ fn key_rows(a: &TrackApi, n: u32) -> (f64, Vec<(u8, f64, u8)>) {
     let mut out = vec![];
     for _ in 0..v[6] as usize {
         out.push((v[k + 1] as u8, v[k + 3], v[k + 8] as u8));
-        k += 10 + v[k + 7] as usize;
+        k += PICTURE_ROW + v[k + 7] as usize;
     }
     (v[0], out)
 }
@@ -80,10 +81,28 @@ fn twin_place(a: &TrackApi, n: u32) -> Option<(u32, f64, f64, f64)> {
         }
         k += 5;
         for _ in 0..rows {
-            k += 10 + v[k + 7] as usize;
+            k += PICTURE_ROW + v[k + 7] as usize;
         }
     }
     None
+}
+
+#[test]
+fn t6389_picture_slot_names_the_track_its_direction_edit_sets() {
+    let (mut a, [_, mid, _]) = run(2);
+    let before = a.station_picture(mid);
+    let rows = &before[7..];
+    assert_eq!(rows.len(), 2 * PICTURE_ROW);
+    for r in rows.chunks_exact(PICTURE_ROW) {
+        assert_eq!(a.w.net.edge_recs[r[0] as usize].slot_of(r[1] as u8), Some(r[10] as u8));
+    }
+    let other = 3 - rows[2] as u8;
+    assert_eq!(a.set_tracks_way(&[rows[0] as u32], &[rows[10] as u8], &[other]), 0, "{}", a.issues());
+    let after = a.station_picture(mid);
+    assert_eq!(after[9], other as f64);
+    assert_eq!(after[9 + PICTURE_ROW], rows[PICTURE_ROW + 2]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.station_picture(mid), before);
 }
 
 /// The stations a picture shows, ascending.

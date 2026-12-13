@@ -1,6 +1,7 @@
 // T-6080: stacked track-direction arrows shared by the selection bar's TrackPicture and the track tool's WayPicker.
 // Red points right (east/north in TrackPicture, forward in WayPicker), blue left, grey both ways.
 
+import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { directionActs, directionGesture, directionHint, type DirAct } from "../game/blueprintPick";
@@ -33,10 +34,10 @@ const colour = (h: -1 | 0 | 1) => (h === 0 ? "var(--none-grey)" : h > 0 ? "var(-
 
 type Rows = { rows: readonly TrackArrowRow[] };
 
-function mouseActions(r: TrackArrowRow) {
+export function directionMouse(r: TrackArrowRow, click = r.pick) {
   const gesture = (right: boolean, shift: boolean) => {
     const a = directionGesture(right, shift);
-    if (!a) r.pick?.();
+    if (!a) click?.();
     else if (a !== "auto" || r.canAuto) r.act(a);
   };
   return {
@@ -58,7 +59,7 @@ function Arrows({ rows, mouse = false }: Rows & { mouse?: boolean }) {
         // the stroke runs into the head, its round end inside it
         const head = (to: 1 | -1) => { const tip = to > 0 ? ARROW_W - 1 : 1, base = tip - to * len; return `M${tip} ${y}L${base} ${y - half}L${base} ${y + half}Z`; };
         return (
-          <g key={r.key} class="tp-track" aria-label={r.label} aria-pressed={r.pressed} {...(mouse && mouseActions(r))}>
+          <g key={r.key} class="tp-track" aria-label={r.label} aria-pressed={r.pressed} {...(mouse && directionMouse(r))}>
             <rect x={0} y={y - ARROW_STEP / 2} width={ARROW_W} height={ARROW_STEP} fill="transparent" stroke="none" />
             <g opacity={op}>
               <line x1={r.dir <= 0 ? 1 + len : 2} x2={r.dir >= 0 ? ARROW_W - 1 - len : ARROW_W - 2} y1={y} y2={y}
@@ -74,16 +75,22 @@ function Arrows({ rows, mouse = false }: Rows & { mouse?: boolean }) {
 }
 
 export function TrackArrows({ rows }: Rows) {
-  return touchInput.value ? <TouchArrows rows={rows} /> : <Arrows rows={rows} mouse />;
+  return touchInput.value
+    ? <DirectionToggle rows={rows} class="directions-toggle" label={t("toolBar.trackWays")}><Arrows rows={rows} /></DirectionToggle>
+    : <Arrows rows={rows} mouse />;
 }
 
-function TouchArrows({ rows }: Rows) {
+export function DirectionToggle({ rows, class: cls, label, mouse, children }: Rows & {
+  class: string; label: string; mouse?: TrackArrowRow; children: ComponentChildren;
+}) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
+  const toggle = () => setOpen(!open);
   return <>
-    <button class="directions-toggle" ref={anchor} aria-label={t("toolBar.trackWays")} aria-expanded={open}
-      onClick={() => setOpen(!open)}><Arrows rows={rows} /></button>
-    {open && anchor.current && <DirectionsPop anchor={anchor.current} rows={rows} close={() => setOpen(false)} />}
+    <button class={cls} ref={anchor} aria-label={label} aria-expanded={open}
+      {...(mouse && !touchInput.value ? directionMouse(mouse, toggle) : { onClick: toggle })}>{children}</button>
+    {open && anchor.current && <DirectionsPop anchor={anchor.current}
+      rows={mouse ? rows.map((r) => ({ ...r, bold: r === mouse })) : rows} close={() => setOpen(false)} />}
   </>;
 }
 
@@ -132,7 +139,8 @@ function DirectionsPop({ anchor, rows, close }: Rows & { anchor: HTMLElement; cl
           onClick={() => { r.pick?.(); close(); }}><Arrows rows={[r]} /></button> : <Arrows rows={[r]} />}
         {directionActs(r.oneWay, r.canAuto).map((a) => {
           const { label, icon } = directionButton(a, r.oneWay);
-          return <button key={a} class="btn" aria-label={label} onClick={() => { r.act(a); close(); }}>{icon}</button>;
+          return <button key={a} class="btn" aria-label={label} data-tip={touchInput.value ? undefined : label}
+            onClick={() => { r.act(a); close(); }}>{icon}</button>;
         })}
       </div>
     ))}

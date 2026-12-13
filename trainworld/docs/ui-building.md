@@ -241,8 +241,9 @@ mouse moving again takes it back).
   end there, and the end can be dragged by its handle (a 44 px ring round the point); a tap on the
   end or the handle, or confirm, places the segment, and with keep placing the next starts at its
   end. A tap on the start with no end waiting ends the run, as a click on it does.
-- **Track directions**: tap the track picture in the selection bar or the arrows in the track tool's
-  speed pop-up or Advanced settings. Each track has its own row. Tap to flip a one-way track, change
+- **Track directions**: tap a track in the station panel's platform picture, the track picture in the selection
+  bar or the arrows in the track tool's speed pop-up or Advanced settings. Each track has its own row.
+  Tap to flip a one-way track, change
   between one-way and two-way, or restore automatic direction where available. In the selection bar,
   tap a row's arrow to pick that track alone or tap the picked track's arrow to pick the whole place.
 - **Stations**: on track, a tap shows the platform ghost and its tag, a second tap or confirm

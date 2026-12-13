@@ -5,7 +5,10 @@
 // shows too, with its twin station or the dashed boxes that place one.
 
 import { t } from "../../i18n";
-import { compass } from "../../game/oneTrack";
+import type { DirectionTarget } from "../../game/blueprintPick";
+import { edgeOf } from "../../game/worldDiff";
+import { DirectionToggle } from "../TrackArrows";
+import { boundOf, compass, trackDir } from "../../game/oneTrack";
 import { money } from "../../game/format";
 import { describeIssues, platformRefusal, shownLine } from "../../game/issues";
 import { removeThing } from "../../game/remove";
@@ -16,7 +19,7 @@ import type { LineInput, StationInput } from "../../game/types";
 import { clearBadNotice, edit, say, world } from "../../game/world";
 import { refreshBlueprintQuote } from "../../game/quotes";
 import type { EditOp } from "../../workers/protocol";
-import { useAddTrack } from "../TrackPicture";
+import { directionRow, useAddTrack } from "../TrackPicture";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
 import { useRef, useState } from "preact/hooks";
@@ -24,7 +27,7 @@ import { useRef, useState } from "preact/hooks";
 /** `edges` (T-3977): its platform's edge above the track (bits 0-1) and below it (bits 2-3), each 0 none, 1 boarding and disembarking,
  * 2 boarding only, 3 disembarking only, as Construct will leave them; `held` (T-4829): the edge above (bit 0) and below (bit 1)
  * that a constructed station lays or takes away only at Construct; `edgePrice` (T-4998): US$M Construct will add if the missing edge is added */
-interface Row { piece: number; key: number; way: 1 | 2 | 3; platform: number; x: number; y: number; edges: number; held: number; edgePrice: number; lines: number[] }
+interface Row { piece: number; key: number; slot: number; way: 1 | 2 | 3; platform: number; x: number; y: number; edges: number; held: number; edgePrice: number; lines: number[] }
 /** `station` -1: none yet (the pair beside); `kind` 0 a station by its node's axis, 3 by track, 1 or 2
  * where a station would go (on node `id`, on piece `id`); `moves` (T-5444): its platforms may move between its tracks,
  * as the sim's `move_platform` takes them; `price` US$M a constructed station pays for its second platform */
@@ -40,13 +43,14 @@ function parse(d: Float64Array): Picture | null {
     const n = d[k + 4];
     k += 5;
     for (let r = 0; r < n; r++) {
-      const nl = d[k + 7];
-      group.rows.push({ piece: d[k], key: d[k + 1], way: d[k + 2] as 1 | 2 | 3, platform: d[k + 3], x: d[k + 4], y: d[k + 5], edges: d[k + 8] & 15, held: d[k + 8] >> 4, edgePrice: d[k + 9], lines: Array.from(d.subarray(k + 10, k + 10 + nl)) });
-      k += 10 + nl;
+      const start = k + 11, end = start + d[k + 7];
+      group.rows.push({ piece: d[k], key: d[k + 1], way: d[k + 2] as Row["way"], platform: d[k + 3], x: d[k + 4], y: d[k + 5],
+        edges: d[k + 8] & 15, held: d[k + 8] >> 4, edgePrice: d[k + 9], slot: d[k + 10], lines: Array.from(d.subarray(start, end)) });
+      k = end;
     }
     groups.push(group);
   }
-  return { right: d[0], groups };
+  return k === d.length ? { right: d[0], groups } : null;
 }
 
 /** The picture of station `node`, asked again after each edit. */
@@ -125,10 +129,6 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   const dragged = useRef(false);
   if (!w) return null;
   const headingOf = (way: 1 | 2) => p.right + (way === 2 ? Math.PI : 0);
-  const trackTip = (r: Row, num: number | null) => {
-    const bound = r.way === 3 ? "both" : compass(headingOf(r.way));
-    return num !== null ? t("stopMarkers.platformTrack", { num, bound }) : t("trackInspector.oneTrack", { bound });
-  };
   // a station on single track with its passing loop: two rows on its one track
   const looped = (g: Group) => g.rows.length === 2 && g.rows[0].piece === g.rows[1].piece && g.rows[0].key === g.rows[1].key;
   const platforms = (g: Group) => g.rows.filter((r) => r.platform >= 0).length;
@@ -270,9 +270,9 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       } else if (!fixed && (g.station < 0 || n === 2)) slots[i][side] = { group: g, row: r, on: false };
     });
     // T-5229, T-5272: "+" controls only at the outermost top and bottom of the picture (at most 2, none between groups)
-    const piece = g.station >= 0 && n > 0 ? g.rows[0].piece : -1;
-    const edge = piece >= 0 ? w.edges.find((e) => e.id === piece) : undefined;
-    const canAddTrack = !!edge && edge.kind !== 4;
+    const piece = g.rows[0]?.piece ?? -1;
+    const edge = piece >= 0 ? edgeOf(w, piece) : undefined;
+    const canAddTrack = g.station >= 0 && !!edge && edge.kind !== 4;
     const upSide: -1 | 1 = (() => {
       if (!edge) return 1;
       const a = w.nodes.get(edge.a), b = w.nodes.get(edge.b);
@@ -318,17 +318,22 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
         </div>
       );
     };
-    const numbered = n >= 2 && !looped(g);
+    // A held track can still run both ways until Construct. The controls edit its planned direction.
+    const arrows = !edge || looped(g) ? null : g.rows.map((r, i) => {
+      const dir = trackDir(edge, r.slot);
+      const target: DirectionTarget = edge.tracks === 1
+        ? { single: [edge] } : { multi: [{ edge: r.piece, slot: r.slot }] };
+      return directionRow(`${r.piece}:${r.slot}`, dir === null ? "both" : boundOf(w, edge, dir), n >= 2 ? i + 1 : null, target);
+    });
     g.rows.forEach((r, i) => {
       if (i === 0 || slots[i][0]) out.push(slotEl(slots[i][0], `${g.station}:${i}:up`, i, false, i === 0 && separable), <span key={`${g.station}:${i}:upx`} />);
       const shown = new Map<string, LineInput>();
       for (const num of r.lines) { const l = shownLine(num); if (l) shown.set(l.id, l); }
       const lines = sortLines([...shown.values()]);
       const wayColour = r.way === 3 ? "var(--none-grey)" : r.way === 1 ? "var(--dl-high)" : "var(--dl-low)"; // i18n-ignore: CSS colours
-      const trackNum = numbered ? i + 1 : null;
-      out.push(
-        <div key={`${g.station}:${i}`} class="pp-track" data-tip={trackTip(r, trackNum)}>
-          {trackNum !== null && <span class="pp-num" aria-hidden="true">{trackNum}</span>}
+      const stroke = (
+        <>
+          {arrows && n >= 2 && <span class="pp-num" aria-hidden="true">{i + 1}</span>}
           <svg width="100%" height="12" aria-hidden="true">
             <line x1="1" x2="100%" y1="6" y2="6" stroke={wayColour} stroke-width="2.5" />
             {(r.way === 3 ? [[0.3, -1], [0.7, 1]] : [[0.3, r.way === 1 ? 1 : -1], [0.7, r.way === 1 ? 1 : -1]]).map(([at, d]) => (
@@ -337,7 +342,12 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
               </svg>
             ))}
           </svg>
-        </div>,
+        </>
+      );
+      out.push(
+        arrows
+          ? <DirectionToggle key={`${g.station}:${i}`} class="pp-track" rows={arrows} label={arrows[i].label} mouse={arrows[i]}>{stroke}</DirectionToggle>
+          : <div key={`${g.station}:${i}`} class="pp-track" data-tip={t("trackInspector.oneTrack", { bound: r.way === 3 ? "both" : compass(headingOf(r.way)) })}>{stroke}</div>,
         <span key={`${g.station}:${i}:l`} class="bullets pp-lines">
           {lines.slice(0, CHIPS).map((l) => <span class="pp-chip" onClick={() => (selection.value = { kind: "line", line: l.id })}><Chip line={l} size="sm" /></span>)}
           {lines.length > CHIPS && <span class="stop-more" data-tip={lines.slice(CHIPS).map((l) => l.name).join("\n")}>+</span>}
