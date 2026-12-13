@@ -605,6 +605,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied
   - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
   - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
+- T-6405 [P3] {L:track-drawing} Six NYC line joins part by over half a metre
+  - Context: Found by T-6402's screenshot checks 12-13, failing the same on master (Opus review, claude-reviews/t6402-review.md): the I5 check (I5_JOIN_M 0.5 m, railPolylines.ts) sees N at 0.92 m, PATH 1.18 m and Ronkonkoma Branch 0.55 m apart where pieces join. Rail geometry, not the band record. Diagnose first. About 30 min.
+  - Goal: Where a line's pieces join, the drawn rails meet within the I5 check's half metre
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -660,7 +663,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6348 [P2] {L:track-simplify} One price for a line's round trip
+- T-6348 [P2] {L:track-simplify} One price for a line's round trip (taking, 2026-12-13, agent t6348)
   - Context: From T-6342's diagnosis (notes/T-6342-diag.md): the router charges a change_ends(false) reversal at an open line's end, while cycle_cost (cycle.rs:1212) counts that reversal as the end's own turn and charges nothing. Two prices for one move. Making cycle_cost match moves D4 prices and line figures, so the NYC figure diff decides.
   - Goal: One reversal price that the router, cycle_cost and the sim all call, so a line's round trip has one price (survey done: notes/T-6342-diag3.md, ten differences; 3 landings, about 2.5 h; after T-6342 lands)
 - T-6393 [P2] {L:track-simplify} {after:T-6348} One function prices every reversal
@@ -753,11 +756,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-6333's Korea run (notes/T-6333.md): on the final network, line 105's proposed crossovers on pieces 3182 and 36 cut its round trip from 21,708 to 18,293 s (16%), but the load never offers them. Check how the load places and prices D1's candidates for a line leaving legacy ends. Plan first. About 60-90 min.
   - Goal: A line that leaves legacy turnbacks at load gets the same crossover choice a fresh edit would give it
   - Other: notes/T-6333.md
-- T-6402 [P2] {L:track-rework} One reader for the lines' band record (taking, 2026-12-13, agent t6402)
-  - Context: T-6238 plan L1 (notes/T-6238-plan.md): every reader that indexes the band record by stride goes through one set of functions in bandConstants; nothing changes on screen. About 40-60 min.
-  - Goal: The band record's layout is read and written in one place
-  - Other: Plan: notes/T-6238-plan.md
-- T-6403 [P2] {L:track-rework} {after:T-6402} Store each line's band place as a function of zoom
+- T-6403 [P2] {L:track-rework} Store each line's band place as a function of zoom
   - Context: T-6238 plan L2: lines pack per place by merge events over the band width, and the knots carry the result. Still read at the zoom-15 width, so nothing changes on screen. About 70-90 min.
   - Goal: Every knot gives a line's place at any zoom, matching today's at zoom 15
   - Other: Plan: notes/T-6238-plan.md
