@@ -11012,26 +11012,37 @@
     "hand_edit": {
      "task": "T-3506",
      "why": "La Plata's zone was an enclave in Buenos Aires's metro (T-3506): Magdalena, Punta Indio and Chascomús, rural partidos south of La Plata at the far edge of the Buenos Aires row, join La Plata, which then borders the Tandil and Chivilcoy zones"
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261117-215054",
-    "built": "2026-11-17T22:08:21",
-    "gated": "2026-11-17T22:35:31",
-    "shipped": "2026-11-18T01:53:53",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:54:37",
+    "shipped": "2026-12-13T03:14:15",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 96.2,
-     "stations": 0.8,
-     "places": 3.8,
-     "routes": 248.0,
-     "merge": 1.9,
-     "nocar": 1.7,
-     "everyday": 0.9
+     "build": 127.2,
+     "stations": 7.3,
+     "places": 5.5,
+     "routes": 351.3,
+     "merge": 2.2,
+     "everyday": 1.6
     },
+    "built_sha": {
+     "json_sha256": "db0e6fa3d77e4232f182fb8afe9b00c8ca66d724e83aaad14b6a024d5bc3ecb2",
+     "bin_sha256": "318564351db0f46d80286b39d52d93cb9c30bbfb9b0e63eaf280cbb43fa2b3ab"
+    },
+    "built_on": "f0672555d27e6c6a",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "5e67a155ced9b5a15489e1c5c71dfed7f6881a043093fccd1657260465f1068b",
+     "bin_sha256": "7e8ff05283b9b22527247906974a140c252dbdf122f75ef88a2aac91def1f83f"
     }
    }
   },
@@ -34985,25 +34996,36 @@
       "61730980B56418772605079",
       "61730980B52469297457294"
      ]
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:48:50",
+    "shipped": "2026-12-13T03:14:16",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 40.8,
-     "stations": 1.0,
-     "places": 3.0,
-     "routes": 99.1,
-     "merge": 4.7,
-     "nocar": 5.6,
-     "everyday": 11.9
+     "build": 65.9,
+     "stations": 11.4,
+     "places": 3.1,
+     "routes": 63.6,
+     "merge": 1.7,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:21:20",
+    "built_sha": {
+     "json_sha256": "7c9f091895e850ddabc1b1e5f37a93ad06e36acfcf219bdf63c499e841132139",
+     "bin_sha256": "b809768944733db7512b7f42eae2fd1a25b4e820d395c0365654beea81718a92"
+    },
+    "built_on": "46ac0e0fb85b01e6",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-07T02:27:35",
-    "shipped": "2026-11-07T05:45:33"
+    "gate_sha": {
+     "json_sha256": "0131afcbdf53bb0eafccdc93dda31ae56c70cb51a36668cd501dbf25366ed39f",
+     "bin_sha256": "00f77c2cba78c0ef3df25a2971ad57642b5bd4ffab80ed63228fa48b4dd664ca"
+    }
    }
   },
   {
@@ -35680,28 +35702,38 @@
       "61730980B68223475909099",
       "61730980B65517483181137"
      ]
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:49:25",
+    "shipped": "2026-12-13T03:14:17",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 82.3,
-     "stations": 1.5,
-     "places": 3.4,
-     "routes": 156.2,
-     "merge": 3.2,
-     "nocar": 2.9,
-     "everyday": 1.4
+     "build": 78.5,
+     "stations": 14.2,
+     "places": 2.7,
+     "routes": 81.4,
+     "merge": 1.7,
+     "everyday": 1.1
     },
-    "built": "2026-11-07T00:22:41",
+    "built_sha": {
+     "json_sha256": "021a56253678b5652f90207801d8298cd57aae840f12ef39b7b27c10ecfc5902",
+     "bin_sha256": "593ea3ba64474b4ad6e55bb3ac9d588e6f1e404392fc80b9bf6e0bff63f5fdc9"
+    },
+    "built_on": "1516e72b7d61b893",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.4084986081634974",
-      "top_zone_jobs_share 0.10628651180249657"
+      "pop_vs_fua 1.4084959102772359"
      ]
     },
-    "gated": "2026-11-07T02:27:36",
-    "shipped": "2026-11-07T05:45:34"
+    "gate_sha": {
+     "json_sha256": "e3771ebccf2d72b2b768fa8050d16378a4cf78c812f4e249b09288515dc79843",
+     "bin_sha256": "48dcae056b5d4d468a1a5b46cdf63088319734244d4c7cd5263856c7498cad0f"
+    }
    }
   },
   {
@@ -40576,27 +40608,36 @@
       "61730980B55098803042234",
       "61730980B15586340414503"
      ]
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:48:36",
+    "shipped": "2026-12-13T03:14:18",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 68.9,
-     "stations": 1.5,
-     "places": 3.1,
-     "routes": 79.4,
-     "merge": 14.7,
-     "nocar": 4.1,
-     "everyday": 1.9
+     "build": 62.6,
+     "stations": 2.9,
+     "places": 2.2,
+     "routes": 61.4,
+     "merge": 1.3,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:21:25",
+    "built_sha": {
+     "json_sha256": "7f95fbb7858c658f60e3dfe1b1d320a4920dae20c03107ab62d13da14afbc5f3",
+     "bin_sha256": "bdf00de8fcbfd98291f68bcd961d3b260e483386f4d681c81186cd1be729f817"
+    },
+    "built_on": "664a20a7502497d0",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11479010533612798"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-07T02:27:36",
-    "shipped": "2026-11-07T05:45:35"
+    "gate_sha": {
+     "json_sha256": "0e56c269eec94c0a2d39ddadc629fd5ce8424d285e17d42d7a00415793a327c9",
+     "bin_sha256": "147cdeebc6bbbbc0e9c2700819e24c41d631bac05e01267e37c95ffc63deeecb"
+    }
    }
   },
   {
@@ -316963,25 +317004,36 @@
      "La Cocha",
      "Trancas",
      "Graneros"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:49:13",
+    "shipped": "2026-12-13T03:14:19",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 55.8,
-     "stations": 1.4,
-     "places": 2.5,
-     "routes": 58.8,
-     "merge": 6.2,
-     "nocar": 5.1,
-     "everyday": 2.8
+     "build": 60.4,
+     "stations": 59.1,
+     "places": 2.3,
+     "routes": 42.9,
+     "merge": 1.4,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:20:42",
+    "built_sha": {
+     "json_sha256": "9e7a48d905ae58561e477d44dd6679f1bee414137a34dcc2688598f029fe1604",
+     "bin_sha256": "3a9550d828c9e0d592713f6940c70308849cbdd2d4015e4ec9ac7fb04aa87ae9"
+    },
+    "built_on": "a707c7962e4b68c9",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-07T02:27:37",
-    "shipped": "2026-11-07T05:45:36"
+    "gate_sha": {
+     "json_sha256": "99ba20ec8f7eb74d7b6065cf86b0332fd3f893a4bd0679532c84c4e54e1efa47",
+     "bin_sha256": "29dff7d28755e462f67888c10141a003ce91ac5b4bdd20c3912f85244189f12a"
+    }
    }
   },
   {
@@ -317046,29 +317098,40 @@
      "Presidente Roque Sáenz Peña",
      "General Roca",
      "Rivadavia"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:56:38",
+    "shipped": "2026-12-13T03:14:25",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 328.0,
-     "stations": 1.5,
-     "places": 4.2,
-     "routes": 488.0,
-     "merge": 39.0,
-     "nocar": 3.2,
-     "everyday": 1.3
+     "build": 188.4,
+     "stations": 4.4,
+     "places": 3.9,
+     "routes": 385.8,
+     "merge": 27.2,
+     "everyday": 1.2
     },
-    "built": "2026-11-07T00:32:57",
+    "built_sha": {
+     "json_sha256": "4681a3f43102746d5476ea2ade55b9ded72e2e6b439a65d9fea609c7b330fb7f",
+     "bin_sha256": "ecec93cf033b4809ce1742f145c35a588b6fcf98979e2b02b02dfa7e836b22b5"
+    },
+    "built_on": "b5f00ea8f8703d85",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
      "warn": [
-      "area_km2 111097.85393312524",
-      "road_snap_median_m 519.1",
+      "area_km2 110128.51451063577",
+      "road_snap_median_m 517.6",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:41",
-    "shipped": "2026-11-07T05:45:37"
+    "gate_sha": {
+     "json_sha256": "d5c3a6750c9c228e8d51158a99228a10da1cd71fa91b0dcc210dc4e5dde08c31",
+     "bin_sha256": "a7243390c08758ee8096e902544ebe77910ab193e16f2d229622c47cc0502488"
+    }
    }
   },
   {
@@ -317127,29 +317190,40 @@
      "San Justo",
      "9 de Julio",
      "Garay"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:54:53",
+    "shipped": "2026-12-13T03:14:20",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 203.2,
-     "stations": 1.4,
-     "places": 3.7,
-     "routes": 210.5,
-     "merge": 12.8,
-     "nocar": 2.2,
-     "everyday": 0.9
+     "build": 140.1,
+     "stations": 26.6,
+     "places": 3.5,
+     "routes": 193.5,
+     "merge": 10.4,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:34:22",
+    "built_sha": {
+     "json_sha256": "7b95ded75bd51ca480c2e4b9cf58599e2823a9c1a60b7c0fdb7d0e922bb28f14",
+     "bin_sha256": "612dd2840b2f56b254a6dba27e584ac86ba0e8e12cddef0404ebdaed92c07074"
+    },
+    "built_on": "465f35e225b4411c",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
      "warn": [
-      "area_km2 69695.63549858947",
+      "area_km2 69695.67885526866",
       "road_snap_median_m 410.8",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:42",
-    "shipped": "2026-11-07T05:45:37"
+    "gate_sha": {
+     "json_sha256": "d233b619223aff9b1fe25b95becdc380c70dbb2164ef2a37cf2cf6e996133301",
+     "bin_sha256": "7e242e35f7e87ad2072800a5a36fc24b42d20e739a16457edadd7ffc3fd27d6f"
+    }
    }
   },
   {
@@ -317216,28 +317290,39 @@
      "Adolfo Gonzáles Chaves",
      "San Cayetano",
      "General Lavalle"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:52:01",
+    "shipped": "2026-12-13T03:14:21",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 123.0,
-     "stations": 1.4,
-     "places": 2.9,
-     "routes": 95.3,
-     "merge": 6.2,
-     "nocar": 3.1,
+     "build": 97.6,
+     "stations": 8.1,
+     "places": 2.5,
+     "routes": 73.8,
+     "merge": 4.7,
      "everyday": 1.6
     },
-    "built": "2026-11-07T00:25:16",
+    "built_sha": {
+     "json_sha256": "b8c8d22264695fc1e75b875cdf03f7a0e85deedd12ae4a1b94a88ae0177893f2",
+     "bin_sha256": "c1c8731b2966873103460997873a725b57aff5b861274dbfa4bbf94341b6a5ca"
+    },
+    "built_on": "20e7e3efbc658f2a",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
      "warn": [
-      "road_snap_median_m 394.8",
+      "road_snap_median_m 394.5",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:27:38",
-    "shipped": "2026-11-07T05:45:38"
+    "gate_sha": {
+     "json_sha256": "f7d4b0a19f948105c8489db41c35816e6785d30d9fb43557e6cf8f1d16beca39",
+     "bin_sha256": "649bc860927bfdc163fe111512f7cf32216b5568e6f5fe98959d4fe50f1be7a4"
+    }
    }
   },
   {
@@ -317314,30 +317399,40 @@
      "Carlos Tejedor",
      "General Pinto",
      "Florentino Ameghino"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:52:58",
+    "shipped": "2026-12-13T03:14:21",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 106.2,
-     "stations": 1.3,
-     "places": 3.0,
-     "routes": 161.5,
-     "merge": 10.4,
-     "nocar": 2.4,
-     "everyday": 1.2
+     "build": 78.0,
+     "stations": 3.8,
+     "places": 2.5,
+     "routes": 128.2,
+     "merge": 8.5,
+     "everyday": 1.8
     },
-    "built": "2026-11-07T00:26:13",
+    "built_sha": {
+     "json_sha256": "646cb59963c33e12429f73809b1d3aa3fb86baf3fc4d0dc177400c1eaab0d1ad",
+     "bin_sha256": "72dd19d2180ca97fc1c7d4ef28db40ed008250599d2e7105424616bda951056e"
+    },
+    "built_on": "cdbfe9712b05538b",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
      "warn": [
-      "area_km2 57337.22429125626",
-      "top_zone_jobs_share 0.1396946559771278",
-      "road_snap_median_m 402.8",
+      "area_km2 57330.93067603735",
+      "road_snap_median_m 402.1",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:38",
-    "shipped": "2026-11-07T05:45:39"
+    "gate_sha": {
+     "json_sha256": "d0956f495a7a5fc03de409aba99cbc2ba92bf03059670410f6114525732dc596",
+     "bin_sha256": "c2d8107dc523d09f7747b0fd97e3860066a1c06a126617c958e3bbc91faddba7"
+    }
    }
   },
   {
@@ -317428,28 +317523,39 @@
      "Guasayán",
      "Sarmiento",
      "Mitre"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:55:27",
+    "shipped": "2026-12-13T03:14:22",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 254.9,
-     "stations": 1.3,
-     "places": 3.2,
-     "routes": 182.5,
-     "merge": 23.4,
-     "nocar": 2.8,
-     "everyday": 1.6
+     "build": 165.8,
+     "stations": 10.3,
+     "places": 3.0,
+     "routes": 165.2,
+     "merge": 14.3,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T00:30:33",
+    "built_sha": {
+     "json_sha256": "4b57e714096d063470a06c57c6b1f44e77cf59b840852f1fa60a68d8ccffeafb",
+     "bin_sha256": "69ce0ae69f42b23a432dd00b90c60152e9872405977312427bed2f7767396630"
+    },
+    "built_on": "ed1da1c90b711214",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
      "warn": [
-      "area_km2 132964.79680969476",
+      "area_km2 133931.81010054445",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:27:39",
-    "shipped": "2026-11-07T05:45:39"
+    "gate_sha": {
+     "json_sha256": "916ca6eef4756010dc38ec3eb67ffd0ff84ce34124a6f766f4d4a72d0b6a8d21",
+     "bin_sha256": "21006bf3969fbed650d2c7d92ad716a45968d1a3b6b29e383a71616f9621f54e"
+    }
    }
   },
   {
@@ -317504,26 +317610,35 @@
     "hand_edit": {
      "task": "T-3506",
      "why": "La Plata's zone was an enclave in Buenos Aires's metro (T-3506): Magdalena, Punta Indio and Chascomús, rural partidos south of La Plata at the far edge of the Buenos Aires row, join La Plata, which then borders the Tandil and Chivilcoy zones"
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261117-234520",
-    "built": "2026-11-17T23:55:59",
-    "gated": "2026-11-17T23:58:32",
-    "shipped": "2026-11-18T01:54:00",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:54:28",
+    "shipped": "2026-12-13T03:14:23",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 44.7,
-     "stations": 0.7,
-     "places": 2.1,
-     "routes": 34.4,
-     "merge": 0.9,
-     "nocar": 1.3,
-     "everyday": 0.8
+     "build": 64.6,
+     "stations": 7.2,
+     "places": 3.7,
+     "routes": 66.6,
+     "merge": 1.4,
+     "everyday": 1.5
     },
+    "built_sha": {
+     "json_sha256": "7eeb313c192baf79bed82db89fdb5585f7d4f54f0564176ab4055c4e8b08716a",
+     "bin_sha256": "3b0226afcfb89718a4e619b1d62c548d1dd7b07d603a04de6a96e2882942ce5f"
+    },
+    "built_on": "38220ef8a8a5b2d1",
+    "gated": "2026-12-13T02:00:29",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.10585458126458146"
-     ]
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "498f9430070cfb32b72783a3e61278153610a14d9b3b303d90700c2e5310efee",
+     "bin_sha256": "d5477b5ca6eb23b74a8b85a235494c66162b4904fbfea8ffda169f43ec076bdf"
     }
    }
   },
@@ -317603,28 +317718,39 @@
      "Collón Curá",
      "Catan Lil",
      "Ñorquinco"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:58:28",
+    "shipped": "2026-12-13T03:14:26",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 242.1,
-     "stations": 1.8,
-     "places": 4.0,
-     "routes": 105.6,
-     "merge": 5.3,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 213.0,
+     "stations": 21.6,
+     "places": 3.3,
+     "routes": 84.0,
+     "merge": 4.6,
+     "everyday": 1.5
     },
-    "built": "2026-11-07T00:32:18",
+    "built_sha": {
+     "json_sha256": "73f3a7703b91a21140c97eb04e086bb359d3588bb280b250c5eba5aa6a31a750",
+     "bin_sha256": "ba22e4f9522c2010f3dc54556af4205ff6005cfe8aa4c76dd9232aa53f282043"
+    },
+    "built_on": "6ceb134cbbb8c264",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
      "warn": [
-      "area_km2 136358.56490337526",
+      "area_km2 136631.48911633357",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:27:43",
-    "shipped": "2026-11-07T05:45:40"
+    "gate_sha": {
+     "json_sha256": "02e4008148da06811d0c1f7ee860f7a2966e140d5321b13c46a61cfd4f2c66bb",
+     "bin_sha256": "ac052e85bbbfe5aac3393e3ddb36957b56d5b0340f6221cf495370ee91a0c21c"
+    }
    }
   },
   {
@@ -317701,29 +317827,40 @@
      "Sauce",
      "General Alvear",
      "Berón de Astrada"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:59:04",
+    "shipped": "2026-12-13T03:14:27",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 149.4,
-     "stations": 1.6,
-     "places": 4.5,
-     "routes": 114.0,
-     "merge": 7.0,
-     "nocar": 2.8,
-     "everyday": 1.7
+     "build": 144.2,
+     "stations": 32.3,
+     "places": 2.9,
+     "routes": 89.4,
+     "merge": 4.5,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T00:31:12",
+    "built_sha": {
+     "json_sha256": "f2c6521182de68fb522253108b28cf15248f578e4ac2dc73d0db915f65f069d6",
+     "bin_sha256": "6484b8890ee698d9d47cef16cd97d32841107d1906017a9cf5361a7b81e813cc"
+    },
+    "built_on": "96ca94e181f29738",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
      "warn": [
-      "area_km2 75009.9832458053",
-      "road_snap_median_m 386.9",
+      "area_km2 75009.85378010925",
+      "road_snap_median_m 386.4",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:40",
-    "shipped": "2026-11-07T05:45:41"
+    "gate_sha": {
+     "json_sha256": "25d751a89e2c4127e8a00918495ff02007e20f20a922e3849da0dd2ac9f7b3de",
+     "bin_sha256": "567f9501b7b7ab7547395d5ad71754aa9ec1be27ed1f23c17f0806e2bc2929e2"
+    }
    }
   },
   {
@@ -317778,25 +317915,36 @@
      "Cachi",
      "San Carlos",
      "La Poma"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:56:23",
+    "shipped": "2026-12-13T03:14:28",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 48.8,
-     "stations": 1.7,
-     "places": 2.9,
-     "routes": 33.3,
+     "build": 69.9,
+     "stations": 2.7,
+     "places": 2.8,
+     "routes": 25.2,
      "merge": 1.2,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "everyday": 1.8
     },
-    "built": "2026-11-07T00:31:58",
+    "built_sha": {
+     "json_sha256": "75044562efcf1b03e7793c53b85b104e9323b33ed13333eb02d7e77eca76fb0f",
+     "bin_sha256": "5b54484274e095494690ca646b3f8eb02635b4509b92f014e0680526b28740ad"
+    },
+    "built_on": "e8a97197d3f80a7a",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-07T02:27:43",
-    "shipped": "2026-11-07T05:45:41"
+    "gate_sha": {
+     "json_sha256": "f40f9b4068be9886c171000cb945ab49e6c2a2365a860a9cbf0fbd634cd6fda5",
+     "bin_sha256": "2425d446bd2b5bf6c008ded877162ea83f06d0f8e2c701756212564b72f948d3"
+    }
    }
   },
   {
@@ -317865,28 +318013,38 @@
      "Santa Catalina",
      "Valle Grande",
      "Rinconada"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:56:37",
+    "shipped": "2026-12-13T03:14:29",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 47.8,
-     "stations": 1.3,
-     "places": 2.7,
-     "routes": 39.4,
-     "merge": 1.6,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 51.5,
+     "stations": 7.6,
+     "places": 2.6,
+     "routes": 36.9,
+     "merge": 1.9,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T00:32:10",
+    "built_sha": {
+     "json_sha256": "f1d466fb3c2af3607cb5dd366de5f5d50a7420aa5074e70d461d0b0331eb838c",
+     "bin_sha256": "bd100a297d15b9b4cb8c0f73838ba8e9e590badbc0b9c51bf2a41e6d83754c0f"
+    },
+    "built_on": "d1a8a0d455b86a89",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
      "warn": [
-      "area_km2 43247.7961939492",
-      "top_zone_jobs_share 0.11793061387574076"
+      "area_km2 43247.78656526647"
      ]
     },
-    "gated": "2026-11-07T02:27:44",
-    "shipped": "2026-11-07T05:45:42"
+    "gate_sha": {
+     "json_sha256": "dc30b850a8c6b4f4a51c48b11f5358e0ddce4e8dde2d10e77e16396f686ac1fa",
+     "bin_sha256": "0fff627cc8dece50358df9611753d2c4084181b2b6453f36d0fed32a68305069"
+    }
    }
   },
   {
@@ -317947,28 +318105,39 @@
      "Tala",
      "San Salvador",
      "Feliciano"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T01:59:12",
+    "shipped": "2026-12-13T03:14:30",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 125.0,
-     "stations": 1.4,
-     "places": 2.9,
-     "routes": 88.5,
-     "merge": 6.2,
-     "nocar": 2.5,
-     "everyday": 1.1
+     "build": 109.9,
+     "stations": 17.7,
+     "places": 2.7,
+     "routes": 86.0,
+     "merge": 5.3,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:35:02",
+    "built_sha": {
+     "json_sha256": "7de86528cd1c8fa4fc06c26530bec1d2d3261e79280ce4fd95e2cf0124fd9087",
+     "bin_sha256": "e1e1325af06f991a210b786a3ccf2747ea67ff5e77b27a06c9218a6dcfc83887"
+    },
+    "built_on": "eed1131e5e45a048",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
      "warn": [
-      "area_km2 48153.88652225251",
+      "area_km2 48153.851923065944",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:27:44",
-    "shipped": "2026-11-07T05:45:42"
+    "gate_sha": {
+     "json_sha256": "2194411177d64ca6be880dfed760cb9e8581954292923cb8b086f1b56ef16aa2",
+     "bin_sha256": "db91232a3902358eb4ac4df0e55a3d8193007f676a7ab353d5ef6af593610af6"
+    }
    }
   },
   {
@@ -318043,28 +318212,39 @@
      "Valle Fértil",
      "Zonda",
      "Ullum"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:02:46",
+    "shipped": "2026-12-13T03:14:35",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 63.7,
-     "stations": 1.1,
-     "places": 2.4,
-     "routes": 34.5,
-     "merge": 1.3,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 66.3,
+     "stations": 5.1,
+     "places": 3.6,
+     "routes": 31.0,
+     "merge": 1.5,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T00:50:16",
+    "built_sha": {
+     "json_sha256": "a0da56622a905206a45ca62d23bad8da7842bbb606d74434678d53c91fdae69d",
+     "bin_sha256": "6d90555e593eab80cc8b78e6f47f9355222f7494fc53986a2b63ac5db8c7f135"
+    },
+    "built_on": "b31dc7907a3db5ed",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": [
-      "area_km2 69281.7118051735",
+      "area_km2 68943.14773572875",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:27:55",
-    "shipped": "2026-11-07T05:45:43"
+    "gate_sha": {
+     "json_sha256": "a5d2985319870b177cb5305f3719e80d5ec0763bf944c95e998271e1769c6459",
+     "bin_sha256": "25cf23621884200f2fdde5c457cc2087412a7e92fa8f66dc5e776174aac82a4f"
+    }
    }
   },
   {
@@ -318125,25 +318305,36 @@
      "San Pedro",
      "25 de Mayo",
      "San Javier"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:03:31",
+    "shipped": "2026-12-13T03:14:36",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 73.5,
-     "stations": 1.0,
-     "places": 2.2,
-     "routes": 56.2,
-     "merge": 2.4,
-     "nocar": 2.3,
-     "everyday": 1.3
+     "build": 69.4,
+     "stations": 31.1,
+     "places": 3.1,
+     "routes": 46.9,
+     "merge": 2.9,
+     "everyday": 1.6
     },
-    "built": "2026-11-07T00:50:50",
+    "built_sha": {
+     "json_sha256": "19d8f8c8fe42c71719fdbbb3235e1b6b96cd3f0d0501f8cd29be95d3229c44be",
+     "bin_sha256": "e13cbc2f339db8f7929340f587350b1e1ae0c0ddbc7813b5f081afd4db46a447"
+    },
+    "built_on": "fca70f519dd0136a",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-07T02:27:55",
-    "shipped": "2026-11-07T05:45:44"
+    "gate_sha": {
+     "json_sha256": "fa80eaf91bcdd13ab8b6331b337e49a146ca9d5c188b23a497dc445108116edf",
+     "bin_sha256": "8e577cfce63943aa05de0dff1be0515883ba1bf31f63a0a0c838ae788e40f0e0"
+    }
    }
   },
   {
@@ -318210,25 +318401,36 @@
      "Carmen de Areco",
      "Islas del Ibicuy",
      "Suipacha"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:00:38",
+    "shipped": "2026-12-13T03:14:31",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 93.8,
-     "stations": 1.3,
-     "places": 4.8,
-     "routes": 124.3,
+     "build": 96.0,
+     "stations": 13.1,
+     "places": 5.7,
+     "routes": 120.3,
      "merge": 2.2,
-     "nocar": 2.2,
-     "everyday": 1.4
+     "everyday": 1.2
     },
-    "built": "2026-11-07T00:36:10",
+    "built_sha": {
+     "json_sha256": "e304157e6e150eda404141e42df242b5f40f40dece7a22173cd96295e397110e",
+     "bin_sha256": "72f68507f482f557f2405d8022bca9800a3bec131b7c2b6cfe26e3a9f8252cf4"
+    },
+    "built_on": "bdb7a4aebb37ff5a",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-07T02:27:45",
-    "shipped": "2026-11-07T05:45:44"
+    "gate_sha": {
+     "json_sha256": "7629f6bab7fbc51b507e75e76d6c7c59267b1ff9993caca149a6651e77e285f9",
+     "bin_sha256": "d7553e3eb63afc6b1c37e6686e9c0ef1b3a410456189312036e877c30da66e3f"
+    }
    }
   },
   {
@@ -318305,29 +318507,40 @@
      "General Belgrano",
      "Fray Justo Santa María de Oro",
      "2 de Abril"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:02:01",
+    "shipped": "2026-12-13T03:14:32",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 114.6,
-     "stations": 1.3,
-     "places": 2.8,
-     "routes": 115.2,
-     "merge": 11.9,
-     "nocar": 2.4,
-     "everyday": 1.3
+     "build": 97.7,
+     "stations": 4.9,
+     "places": 3.2,
+     "routes": 94.7,
+     "merge": 9.0,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T00:37:08",
+    "built_sha": {
+     "json_sha256": "b475a032c7463071002523fc1a15cea8f379e3e455db590b09ebc54f7d3146da",
+     "bin_sha256": "3036a0b8cd017d242bf00e2fc6d5cc7099525e50c979c9332116f90178b0d0a7"
+    },
+    "built_on": "0a16927a4d9b20b8",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
      "warn": [
-      "area_km2 84239.61096377535",
-      "road_snap_median_m 545.8",
+      "area_km2 84240.15688424779",
+      "road_snap_median_m 545.6",
       "fleet_range 3"
      ]
     },
-    "gated": "2026-11-07T02:27:46",
-    "shipped": "2026-11-07T05:45:45"
+    "gate_sha": {
+     "json_sha256": "1df813a0d3faa11fee7de27f1a7f483356520fd0591b835d1f81e3cf5dfa2b1f",
+     "bin_sha256": "d27c8b4c7462474adcb3b6ac8439647fceaf6921c638413b55efb1a03e3ea9d5"
+    }
    }
   },
   {
@@ -318384,29 +318597,40 @@
      "San Carlos",
      "Santa Rosa",
      "La Paz"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:01:20",
+    "shipped": "2026-12-13T03:14:33",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 56.2,
-     "stations": 1.3,
-     "places": 2.7,
-     "routes": 69.8,
-     "merge": 3.2,
-     "nocar": 2.1,
+     "build": 65.1,
+     "stations": 4.2,
+     "places": 3.0,
+     "routes": 56.5,
+     "merge": 2.9,
      "everyday": 1.5
     },
-    "built": "2026-11-07T00:36:40",
+    "built_sha": {
+     "json_sha256": "0a637035d89e18951d92a2591a4c03f8411602279bfa608738fd865d3c206cbd",
+     "bin_sha256": "a4873cad038f3f8d5a931b0127ecb605910d923b92f3cf93b6c4c6c477d3ccad"
+    },
+    "built_on": "ba998c9d918512ee",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
      "warn": [
-      "area_km2 81366.38918881744",
+      "area_km2 81366.39498801417",
       "road_snap_median_m 309.7",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:27:47",
-    "shipped": "2026-11-07T05:45:45"
+    "gate_sha": {
+     "json_sha256": "7111aa6628de5f553b7cd9bb75bc8232c88f7ffbe627e4166a47fed768b4bdb4",
+     "bin_sha256": "b8823d451a3a750bab71fe945e30e56b3b97034ca8f07ef56f74bdac90a8bed4"
+    }
    }
   },
   {
@@ -318471,30 +318695,40 @@
      "Tornquist",
      "Guaminí",
      "Monte Hermoso"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:03:35",
+    "shipped": "2026-12-13T03:14:36",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 162.9,
-     "stations": 1.1,
-     "places": 2.8,
-     "routes": 84.0,
-     "merge": 9.2,
-     "nocar": 1.9,
-     "everyday": 1.0
+     "build": 150.8,
+     "stations": 7.8,
+     "places": 6.2,
+     "routes": 85.7,
+     "merge": 8.7,
+     "everyday": 1.8
     },
-    "built": "2026-11-07T00:39:28",
+    "built_sha": {
+     "json_sha256": "e74d1e067a0c7f9115983a4820b88c07fc2b9263b03f106030800bd4828c6f15",
+     "bin_sha256": "750597af8c5665f6c9e2332dc100b8de2ae3186bdc8de024f4dd92273eb2b4f7"
+    },
+    "built_on": "463b1d8a60c47236",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": [
-      "area_km2 69335.77307596216",
-      "top_zone_jobs_share 0.10475158527258929",
-      "road_snap_median_m 725.8",
+      "area_km2 69336.14595951272",
+      "road_snap_median_m 721.5",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:47",
-    "shipped": "2026-11-07T05:45:46"
+    "gate_sha": {
+     "json_sha256": "a4f0a949de72606245e7823ca87f129407c97bb2b627e2260885e236460ecf5c",
+     "bin_sha256": "8c4fbc7cbd555711fef2616c0956a4c4830f24dd8f1c4573c6a894f6a932fa2a"
+    }
    }
   },
   {
@@ -318545,27 +318779,36 @@
      "Apostoles",
      "Candelaria",
      "Concepción"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:02:12",
+    "shipped": "2026-12-13T03:14:34",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 51.0,
-     "stations": 1.2,
-     "places": 2.7,
-     "routes": 23.1,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 51.9,
+     "stations": 7.3,
+     "places": 2.9,
+     "routes": 26.5,
+     "merge": 1.5,
+     "everyday": 1.5
     },
-    "built": "2026-11-07T00:37:34",
+    "built_sha": {
+     "json_sha256": "08cd9303f66e775cfa6eed8fc0b2c91fbf58349b30d94fdb0577dc6e9e79a443",
+     "bin_sha256": "97e7c6a7befd410eb9aac18f18b61f24519295884554777dbfdb5b40099d1f88"
+    },
+    "built_on": "53fe4105df03760f",
+    "gated": "2026-12-13T02:08:02",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.15610566818967525"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-07T02:27:48",
-    "shipped": "2026-11-07T05:45:46"
+    "gate_sha": {
+     "json_sha256": "5d801d66e0cb964ed41285ce28368b7095d77b04750a995da665d5d91f0b739c",
+     "bin_sha256": "41d16af53fd2a679a9254e99ed1bfd86f59e3baa2150a6178c9ce42c87e90700"
+    }
    }
   },
   {
@@ -318607,29 +318850,40 @@
     "zone": "T-723",
     "unit_names": [
      "Formosa"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:05:58",
+    "shipped": "2026-12-13T03:14:37",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 126.3,
-     "stations": 0.9,
-     "places": 2.1,
-     "routes": 115.1,
-     "merge": 5.9,
-     "nocar": 2.6,
-     "everyday": 1.6
+     "build": 132.9,
+     "stations": 39.7,
+     "places": 2.7,
+     "routes": 95.4,
+     "merge": 3.9,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:40:57",
+    "built_sha": {
+     "json_sha256": "1a02026545ef618c079493913e1014e3cc425b8e50737894f3bacdb1aeac9f5a",
+     "bin_sha256": "be9f3523b7e0d9edd999a6ba8148d9cb28299027eb7d9b8f4f556d716ddc13c4"
+    },
+    "built_on": "4b9d3c2286852bf9",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": [
-      "area_km2 75793.39822779802",
-      "road_snap_median_m 323.3",
+      "area_km2 75153.49044740119",
+      "road_snap_median_m 324.4",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:49",
-    "shipped": "2026-11-07T05:45:47"
+    "gate_sha": {
+     "json_sha256": "3aabe4758e299cd959e74845f1286d1b6da3fe1af40beea91d8ced53d7f66e3c",
+     "bin_sha256": "2bc94b3cf81643b37cf84ebd51213f49f17a23dbabb59b6b8e66b7cd01b680c1"
+    }
    }
   },
   {
@@ -318694,30 +318948,41 @@
      "La Candelaria",
      "Iruya",
      "Guachipas"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:04:31",
+    "shipped": "2026-12-13T03:14:38",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 70.1,
-     "stations": 0.9,
-     "places": 2.0,
-     "routes": 67.9,
-     "merge": 5.2,
-     "nocar": 2.0,
-     "everyday": 1.1
+     "build": 68.3,
+     "stations": 7.0,
+     "places": 2.7,
+     "routes": 64.8,
+     "merge": 3.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-07T00:39:40",
+    "built_sha": {
+     "json_sha256": "d0fef706924be813110d452e10006e5211fd41d87e9893146b86ca6bdb66355a",
+     "bin_sha256": "5deb1fe9a0896161b750cd69927a0e63ce7adeeb56c2a6fba3cf636e87b6d020"
+    },
+    "built_on": "7a51c06c6eda769f",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": [
-      "area_km2 104696.10090938096",
+      "area_km2 104696.06190637746",
       "drive_factor_median 2.0518667734879767",
-      "road_snap_median_m 582.5",
+      "road_snap_median_m 582.4",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:49",
-    "shipped": "2026-11-07T05:45:48"
+    "gate_sha": {
+     "json_sha256": "1d901bf8e9033ca741fd9e24ad78aa6cca58539d07211d876a8cd04f629d4945",
+     "bin_sha256": "58b7d2c290e53b2f662a7d586456b52c9fcee4ca52612310fce15b6f948f09d8"
+    }
    }
   },
   {
@@ -318794,30 +319059,40 @@
      "Tres Lomas",
      "Salliqueló",
      "Pellegrini"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:07:30",
+    "shipped": "2026-12-13T03:14:39",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 121.4,
-     "stations": 1.3,
-     "places": 3.2,
-     "routes": 299.7,
-     "merge": 11.0,
-     "nocar": 2.4,
-     "everyday": 1.3
+     "build": 108.7,
+     "stations": 2.8,
+     "places": 3.4,
+     "routes": 192.7,
+     "merge": 6.6,
+     "everyday": 1.2
     },
-    "built": "2026-11-07T00:44:56",
+    "built_sha": {
+     "json_sha256": "5483e467337dbd29a386e4f1146c0bfeef1d4149ba85721a3452ef7825918e85",
+     "bin_sha256": "d59ea44bb846073738b7f5c290d7dfa55edc0d21ab2a54634a00693520301629"
+    },
+    "built_on": "72a5cdf342991478",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": [
-      "area_km2 54215.214038378326",
-      "top_zone_jobs_share 0.10852866354583772",
-      "road_snap_median_m 462.9",
+      "area_km2 54214.97640412839",
+      "road_snap_median_m 459.5",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:50",
-    "shipped": "2026-11-07T05:45:48"
+    "gate_sha": {
+     "json_sha256": "cec3d5ada6456560ebd3ef852965b4678b9d3b7e251870b44c1b5ef0367a3fc2",
+     "bin_sha256": "487e3a21ece63da57f2a92aab21f32e65bbf57b90a6f39b80dd156b2029dcd1b"
+    }
    }
   },
   {
@@ -318864,25 +319139,36 @@
      "La Paz",
      "Diamante",
      "Nogoya"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:10:57",
+    "shipped": "2026-12-13T03:14:44",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 71.6,
-     "stations": 1.6,
-     "places": 2.4,
-     "routes": 56.0,
-     "merge": 2.5,
-     "nocar": 4.1,
-     "everyday": 1.7
+     "build": 77.2,
+     "stations": 13.8,
+     "places": 2.9,
+     "routes": 49.6,
+     "merge": 2.1,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:41:50",
+    "built_sha": {
+     "json_sha256": "64338ef76ffd0ebf8924b1130bcc1df39a0034901c00e7bd53fd1706d8b626f5",
+     "bin_sha256": "48dc0f138bd27b156ce2bbc4a42f590454a46b083c65adb9b52f9e939a1e356f"
+    },
+    "built_on": "3996617dd6e5d741",
+    "gated": "2026-12-13T02:17:04",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-07T02:27:51",
-    "shipped": "2026-11-07T05:45:49"
+    "gate_sha": {
+     "json_sha256": "cd7505f99f99b8d8e52886eb8937d5624747782a2ab3c5973b07e4533c24b473",
+     "bin_sha256": "52c6b74ca8595532c7273ba7d714a46b826fe1507b71866f73d3b4cb5f48380f"
+    }
    }
   },
   {
@@ -318937,30 +319223,40 @@
      "Coronel Pringles",
      "Libertador General San Martín",
      "Belgrano"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:10:55",
+    "shipped": "2026-12-13T03:14:45",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 56.4,
-     "stations": 1.1,
-     "places": 2.2,
-     "routes": 71.3,
-     "merge": 7.3,
-     "nocar": 3.1,
-     "everyday": 1.9
+     "build": 68.2,
+     "stations": 9.1,
+     "places": 2.3,
+     "routes": 61.5,
+     "merge": 3.3,
+     "everyday": 1.5
     },
-    "built": "2026-11-07T00:42:05",
+    "built_sha": {
+     "json_sha256": "7bbcc6014cbd2a788acc1e82630145b525eeb955f9a682f4954e4d5c8f99068d",
+     "bin_sha256": "862ed7e73dace0e54497cd3a2efab239cf9170e218c8e5633ed6b4f224fb7d54"
+    },
+    "built_on": "9e6dc2ed54dc91ff",
+    "gated": "2026-12-13T02:17:04",
     "gate": {
      "warn": [
-      "area_km2 57476.26816062948",
-      "top_zone_jobs_share 0.13347069321677893",
-      "road_snap_median_m 526.6",
+      "area_km2 57176.574726502906",
+      "road_snap_median_m 526.3",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:51",
-    "shipped": "2026-11-07T05:45:49"
+    "gate_sha": {
+     "json_sha256": "ede6374ff1edfb05d984dea3267fb3ce7925006c27c111c4b5604609f19580cc",
+     "bin_sha256": "b6abe122a4ae64825cafffd72f541911ee4e47bc7c7edea82ba936f213a1b3f6"
+    }
    }
   },
   {
@@ -319011,27 +319307,38 @@
      "Libertad",
      "1ro. de Mayo",
      "Tapenagá"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:04:56",
+    "shipped": "2026-12-13T03:14:40",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 50.1,
-     "stations": 2.6,
-     "places": 4.7,
-     "routes": 47.5,
-     "merge": 6.4,
-     "nocar": 3.8,
-     "everyday": 2.6
+     "build": 47.4,
+     "stations": 5.2,
+     "places": 2.2,
+     "routes": 21.3,
+     "merge": 1.6,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:42:58",
+    "built_sha": {
+     "json_sha256": "154faca010781fee5537f7a790c8e025f8b25d51df620b71e1bf94880d43f10b",
+     "bin_sha256": "3d874ed0a8c09e6569e9a415f2af40350fbba964ff49434bceffb84d10810e4c"
+    },
+    "built_on": "0c0ec3eee4cd505b",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.13649693076757533"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:27:52",
-    "shipped": "2026-11-07T05:45:50"
+    "gate_sha": {
+     "json_sha256": "ff836ae139f8f92c629b700cd82e7b731cfcf7e88c02682040fec26e983bdb9d",
+     "bin_sha256": "1cfd6d4391d6b9ed1729ea4e9ee20f893229c84bc520471f7318a44a850afc60"
+    }
    }
   },
   {
@@ -319102,30 +319409,40 @@
      "Pila",
      "General Guido",
      "Tordillo"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:07:21",
+    "shipped": "2026-12-13T03:14:41",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 127.3,
-     "stations": 2.3,
-     "places": 4.2,
-     "routes": 118.7,
-     "merge": 14.6,
-     "nocar": 2.8,
-     "everyday": 1.8
+     "build": 61.7,
+     "stations": 4.5,
+     "places": 2.3,
+     "routes": 91.0,
+     "merge": 6.8,
+     "everyday": 1.5
     },
-    "built": "2026-11-07T00:46:25",
+    "built_sha": {
+     "json_sha256": "37e430f38de0dd567e8acc299ac1463367c5d0e01858e31fb329799178dee423",
+     "bin_sha256": "f4577082d1a10fbba6fba22d20f3832514195c362bfd9e269bc6e01d5590b438"
+    },
+    "built_on": "476e2059e53dfa07",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": [
-      "area_km2 62851.86972840718",
-      "top_zone_jobs_share 0.1118750778717684",
-      "road_snap_median_m 556.1",
+      "area_km2 62851.86922792605",
+      "road_snap_median_m 554.9",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:53",
-    "shipped": "2026-11-07T05:45:50"
+    "gate_sha": {
+     "json_sha256": "563bc208c84459ca9287962f3484503b0518714c8aa799ade197dbc1674b5de6",
+     "bin_sha256": "bb6ae06555866c8d86005d91f751ca50c4afeb02baf46cb77ad1dff936a8ad24"
+    }
    }
   },
   {
@@ -319174,29 +319491,40 @@
      "Avellaneda",
      "Conesa",
      "El Cuy"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:08:49",
+    "shipped": "2026-12-13T03:14:42",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 160.4,
-     "stations": 1.6,
-     "places": 3.5,
-     "routes": 77.1,
-     "merge": 5.4,
-     "nocar": 2.8,
+     "build": 106.1,
+     "stations": 60.2,
+     "places": 3.0,
+     "routes": 57.0,
+     "merge": 3.1,
      "everyday": 1.7
     },
-    "built": "2026-11-07T00:46:21",
+    "built_sha": {
+     "json_sha256": "f1e22755badec1110e6a134da97cbc6f7cdd292476e11a23717b60c39f64d222",
+     "bin_sha256": "fa5633923cb71992e909fab7242712c986a9cb9ff89215a637870958c71213aa"
+    },
+    "built_on": "e2ed4adc5dd3738d",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": [
-      "area_km2 74635.89874495988",
-      "road_snap_median_m 398.2",
+      "area_km2 74635.8898278356",
+      "road_snap_median_m 398.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:53",
-    "shipped": "2026-11-07T05:45:51"
+    "gate_sha": {
+     "json_sha256": "319516c24b4af4d8c5fcae2a7d21c46970e298d124e3fb8c8b8ab3f2573a4ab6",
+     "bin_sha256": "f3ecb7f505754b64f774d8a961759a236005ce831fddb603b5bb73e039414d46"
+    }
    }
   },
   {
@@ -319251,29 +319579,40 @@
      "Esquina",
      "Lavalle",
      "San Roque"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:09:03",
+    "shipped": "2026-12-13T03:14:43",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 161.0,
-     "stations": 1.7,
-     "places": 3.0,
-     "routes": 72.1,
-     "merge": 6.2,
-     "nocar": 2.9,
-     "everyday": 1.5
+     "build": 97.1,
+     "stations": 23.8,
+     "places": 2.4,
+     "routes": 54.5,
+     "merge": 3.7,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T00:47:09",
+    "built_sha": {
+     "json_sha256": "899b6aaa4cfdd5f23c86070eb44f6ee839e62c9a6be59d2133efc36020d80e7a",
+     "bin_sha256": "c3ffc4da15d5c1b699349f10cb672e83bcf0e8f12477d5cd3ac91fb19a31bd08"
+    },
+    "built_on": "bfe521c853233bc5",
+    "gated": "2026-12-13T02:14:21",
     "gate": {
      "warn": [
-      "area_km2 53121.223632557834",
-      "road_snap_median_m 356.5",
+      "area_km2 53121.23497518653",
+      "road_snap_median_m 351.4",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:54",
-    "shipped": "2026-11-07T05:45:51"
+    "gate_sha": {
+     "json_sha256": "7ff5c4121ff623ea29977b3fa4fbf901e934a073dfd2449ed3745710a2e28652",
+     "bin_sha256": "7efa41fe600616214748ec07e9219223b6fbb5d1193235039cd6427d2e9fa57d"
+    }
    }
   },
   {
@@ -319322,31 +319661,42 @@
      "Sarmiento",
      "Río Senguer",
      "Florentino Ameghino"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:10:35",
+    "shipped": "2026-12-13T03:14:46",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 142.3,
-     "stations": 1.5,
-     "places": 3.4,
-     "routes": 72.5,
-     "merge": 4.3,
-     "nocar": 2.5,
-     "everyday": 2.0
+     "build": 128.0,
+     "stations": 4.1,
+     "places": 2.9,
+     "routes": 52.3,
+     "merge": 3.1,
+     "everyday": 1.4
     },
-    "built": "2026-11-07T00:48:47",
+    "built_sha": {
+     "json_sha256": "5a59d7a4ceace80d62437ea0b6dd666082013a17c2a3b22875fac15e0195ba05",
+     "bin_sha256": "2641e2c4856d59d8809bc7c64f235c674244ad46cbd1711d850e04e18d836926"
+    },
+    "built_on": "fd92a7775a2371a4",
+    "gated": "2026-12-13T02:17:04",
     "gate": {
      "warn": [
-      "area_km2 130882.49933356057",
+      "area_km2 130976.2669565152",
       "drive_factor_median 2.1503379159523",
-      "road_snap_median_m 1198.1",
-      "osm_land_share 0.9503",
+      "road_snap_median_m 1197.9",
+      "osm_land_share 0.8326",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:56",
-    "shipped": "2026-11-07T05:45:52"
+    "gate_sha": {
+     "json_sha256": "21e68e824e21eb5fdd20736eae710ce88a15617134792c15166a44964aa46c00",
+     "bin_sha256": "df2fdf77b6b201b97e995914afe8823b51c0b582c24064f5efb59baf59ff0d00"
+    }
    }
   },
   {
@@ -319419,28 +319769,39 @@
      "El Alto",
      "Paclin",
      "Ancasti"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:09:28",
+    "shipped": "2026-12-13T03:14:47",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 68.0,
-     "stations": 1.7,
-     "places": 3.7,
-     "routes": 66.8,
-     "merge": 3.7,
-     "nocar": 2.3,
-     "everyday": 1.3
+     "build": 59.7,
+     "stations": 2.9,
+     "places": 3.4,
+     "routes": 46.4,
+     "merge": 2.2,
+     "everyday": 1.7
     },
-    "built": "2026-11-07T00:48:52",
+    "built_sha": {
+     "json_sha256": "d93b16d3f1a0b85879f7ca9bc667ed4f44a52a50362361bcfe52bf2f20653433",
+     "bin_sha256": "70b49451294bfef9fffed46636e27f5394723c9a1d6e1e6d062574b7f289976a"
+    },
+    "built_on": "6b56e284ca55113f",
+    "gated": "2026-12-13T02:17:04",
     "gate": {
      "warn": [
-      "area_km2 57819.86989947201",
+      "area_km2 57819.87110107007",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-07T02:27:57",
-    "shipped": "2026-11-07T05:45:52"
+    "gate_sha": {
+     "json_sha256": "7f1bd32267d7e42b9c6bdd209474d3854fd0cf9c2e37f71aa57db036e4ed6875",
+     "bin_sha256": "740387f4dee4a064930d959b2f176a420bb0e946c8c89f192d70baf05534db54"
+    }
    }
   },
   {
@@ -319515,30 +319876,40 @@
      "General Angel V. Peñaloza",
      "Sanagasta",
      "General Lamadrid"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:11:10",
+    "shipped": "2026-12-13T03:14:48",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 67.6,
-     "stations": 1.8,
-     "places": 4.2,
-     "routes": 63.4,
-     "merge": 3.7,
-     "nocar": 2.2,
+     "build": 89.1,
+     "stations": 2.4,
+     "places": 3.4,
+     "routes": 40.5,
+     "merge": 2.0,
      "everyday": 1.3
     },
-    "built": "2026-11-07T00:48:52",
+    "built_sha": {
+     "json_sha256": "42c40d7d49359dc257057e53b00627863e8508e6244cfff33ee8925123e770bf",
+     "bin_sha256": "39647aaa8927ebee7e83c2506523477a249af36b8ad8e3bd25a52aa7d277d475"
+    },
+    "built_on": "308cc694e9b41905",
+    "gated": "2026-12-13T02:17:04",
     "gate": {
      "warn": [
-      "area_km2 91379.77105821362",
-      "top_zone_jobs_share 0.15915471428404035",
-      "road_snap_median_m 371.0",
+      "area_km2 91834.01670645367",
+      "road_snap_median_m 370.5",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:27:57",
-    "shipped": "2026-11-07T05:45:53"
+    "gate_sha": {
+     "json_sha256": "73e92eaef97e8d7f808c82adb1f9c21b08f09bc14f810ffa2de5b1a2fc256ec9",
+     "bin_sha256": "b21cb3df8a4299af00c3529dc370ee1ee56bd0c549cf0f043343c126836c7829"
+    }
    }
   },
   {
@@ -319613,30 +319984,40 @@
      "Trenel",
      "Caleu Caleu",
      "Curacó"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:13:13",
+    "shipped": "2026-12-13T03:14:49",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 171.3,
-     "stations": 1.1,
-     "places": 2.6,
-     "routes": 108.4,
-     "merge": 14.8,
-     "nocar": 3.1,
-     "everyday": 2.2
+     "build": 129.4,
+     "stations": 11.8,
+     "places": 2.7,
+     "routes": 96.5,
+     "merge": 7.0,
+     "everyday": 1.2
     },
-    "built": "2026-11-07T00:52:16",
+    "built_sha": {
+     "json_sha256": "6cd3c125de1e3bb41e90c1a0c0862a0ff9ed8c74f45a35147fd214ce2812592e",
+     "bin_sha256": "9bb8934ce6b4ce154d35d58796343d2f6ba12032fd2d8fac67cdb8c6cb374b3f"
+    },
+    "built_on": "b2996d07034e706a",
+    "gated": "2026-12-13T02:17:04",
     "gate": {
      "warn": [
-      "area_km2 103113.81910884746",
-      "top_zone_jobs_share 0.10953110585166508",
-      "road_snap_median_m 1045.3",
+      "area_km2 103109.51877934883",
+      "road_snap_median_m 1053.0",
       "fleet_range 3"
      ]
     },
-    "gated": "2026-11-07T02:27:58",
-    "shipped": "2026-11-07T05:45:53"
+    "gate_sha": {
+     "json_sha256": "19aec26a8114da34ffddff6f17784c13b4c7e1b790cc0e0d790aafc8223725b4",
+     "bin_sha256": "b456b4e721da458c49576be62c415b39abcfaebc4d0755466e336d261b93e279"
+    }
    }
   },
   {
@@ -319685,27 +320066,36 @@
      "San Alberto",
      "Pocho",
      "Minas"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:12:41",
+    "shipped": "2026-12-13T03:14:50",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 39.3,
-     "stations": 1.3,
-     "places": 2.6,
-     "routes": 47.0,
-     "merge": 2.0,
-     "nocar": 2.6,
-     "everyday": 1.5
+     "build": 44.2,
+     "stations": 4.0,
+     "places": 2.8,
+     "routes": 35.2,
+     "merge": 1.4,
+     "everyday": 1.2
     },
-    "built": "2026-11-07T00:52:29",
+    "built_sha": {
+     "json_sha256": "fabdbdedb116f75f89cba28cc7434b1dbb79b5d4dec666f9f1e81d657aa60d6e",
+     "bin_sha256": "88c42d72bb1ab70ecee9a809bbdceef7bebe48343526829bd9eb2b69fa1b347d"
+    },
+    "built_on": "dce1c01cc160cecd",
+    "gated": "2026-12-13T02:17:04",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.14725772381063668"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-07T02:27:58",
-    "shipped": "2026-11-07T05:45:54"
+    "gate_sha": {
+     "json_sha256": "6ecbcf30b34b9f32db575f6420ea965ed5110bb01f01639a9206a2a0e6adc5a3",
+     "bin_sha256": "0c94fbb49a16c90b9c71b0b5de4c0258e276dad6c4106663d4ac0f267010af13"
+    }
    }
   },
   {
@@ -319750,29 +320140,36 @@
      "Rawson",
      "Biedma",
      "Gaiman"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:12:29",
+    "shipped": "2026-12-13T03:14:51",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 47.9,
-     "stations": 1.3,
-     "places": 3.2,
-     "routes": 21.0,
-     "merge": 1.2,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 52.9,
+     "stations": 13.9,
+     "places": 2.3,
+     "routes": 18.5,
+     "merge": 1.3,
+     "everyday": 1.5
     },
-    "built": "2026-11-07T00:53:32",
+    "built_sha": {
+     "json_sha256": "695610370fb5bd1e2f1a6cbd56c91e5328a3f99e48b03b16907a6f126962db9d",
+     "bin_sha256": "85857d38830303286b76703ad4b8330467949b46cd13717904bf720d931bdab0"
+    },
+    "built_on": "7d3c965e4269aef7",
+    "gated": "2026-12-13T02:17:04",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.25027625675732196",
-      "fleet_range 1"
-     ]
+     "warn": []
     },
-    "parked": "2026-11-07T01:18:33",
-    "gated": "2026-11-07T02:41:18",
-    "shipped": "2026-11-07T05:45:55"
+    "gate_sha": {
+     "json_sha256": "c71797dab1f9496de78c69cc6f52b6d8051489c32d90230c3ac1001e26f41a58",
+     "bin_sha256": "8b2ca867b0f58b68661ab6dd3601b90dfd8e0f60c18bd122b9e60d0319a1391e"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-2695: one town's centre holds the jobs of a rural or small zone (Trelew, Rio Gallegos, Punta Arenas, Pereira, Riohacha, Florencia, Ayacucho, Girardot, Fusagasuga, Leticia), as Mexico's San Cristobal and Brazil's Cruzeiro do Sul"
@@ -319954,30 +320351,40 @@
      "Río Seco",
      "Tulumba",
      "Sobremonte"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261107-000313",
+    "run_batch": "20261213-010353",
+    "built": "2026-12-13T02:12:39",
+    "shipped": "2026-12-13T03:14:52",
+    "claim": "20261213-010353",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 45.9,
-     "stations": 1.3,
-     "places": 2.8,
-     "routes": 50.3,
-     "merge": 3.5,
-     "nocar": 3.1,
-     "everyday": 2.1
+     "build": 50.3,
+     "stations": 2.0,
+     "places": 3.6,
+     "routes": 43.1,
+     "merge": 1.8,
+     "everyday": 1.3
     },
-    "built": "2026-11-07T00:52:11",
+    "built_sha": {
+     "json_sha256": "18251004b00b7440915dc9b9b9b9fe7cb3725e5189cc412fd2268edcac703c54",
+     "bin_sha256": "ce258fd64fa0a1d4c7530c5133f6fb2cf06c2371f958a0b5727af1d5e556fe69"
+    },
+    "built_on": "6944fab2e2d528c4",
+    "gated": "2026-12-13T02:17:04",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.1552422194765014",
-      "road_snap_median_m 327.1",
+      "road_snap_median_m 327.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-07T02:28:00",
-    "shipped": "2026-11-07T05:45:57"
+    "gate_sha": {
+     "json_sha256": "5afed0a92eb74c715f75f08950ea0d067bb7dc1c2cdb232beb91dc2b8b5831b8",
+     "bin_sha256": "ec10a591bebd065547a1e49f62d5cea15016241f30333cea6bd5247ebc9696f3"
+    }
    }
   },
   {
