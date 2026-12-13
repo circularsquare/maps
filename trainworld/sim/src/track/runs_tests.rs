@@ -459,8 +459,7 @@ fn t5416_migrated_one_way_stop_sets_one_as_auto() {
     assert!(kept[0].pin == Pin::Auto && kept[0].one && kept[0].place.is_none() && kept[0].side == 0, "{:?}", kept[0]);
 }
 
-#[test]
-fn t6419_old_one_way_mark_on_a_ring_keeps_it_in_one_lap() {
+fn migrated_ring_with_one_way_stops() -> (TrackApi, u32, [u32; 5]) {
     let s = scenes::double_ring();
     let (mut t, a, b, c, d) = (s.a, s.st_a, s.st_b, s.st_c, s.st_d);
     let l = t.new_line_id();
@@ -481,7 +480,12 @@ fn t6419_old_one_way_mark_on_a_ring_keeps_it_in_one_lap() {
     net.line_runs[i] = [vec![], vec![]];
     net.line_back[i] = None;
     t.w.reload();
+    (t, l, stops)
+}
 
+#[test]
+fn t6419_old_one_way_mark_on_a_ring_keeps_it_in_one_lap() {
+    let (t, l, [a, b, c, d, _]) = migrated_ring_with_one_way_stops();
     let net = &t.w.net;
     let runs = net.line_runs(l);
     let laps = runs.each_ref().map(|run| run.iter().map(|s| (s.serves, s.one)).collect::<Vec<_>>());
@@ -490,6 +494,37 @@ fn t6419_old_one_way_mark_on_a_ring_keeps_it_in_one_lap() {
         vec![(a, false), (d, false), (c, true), (a, false)],
     ]);
     assert!(!net.runs_off_path(runs, [net.line_path(l), &net.back_path(l).unwrap()], net.line_balloon(l)));
+}
+
+#[test]
+fn t6423_a_ring_lap_made_again_keeps_its_one_way_stop() {
+    let (mut t, l, [_, b, ..]) = migrated_ring_with_one_way_stops();
+    let check = |runs: &Runs, b: u32| {
+        assert!(runs[0].iter().any(|s| s.serves == b && s.one), "{runs:?}");
+        assert!(!runs[1].is_empty() && !runs[1].iter().any(|s| s.serves == b), "{runs:?}");
+    };
+    let net = &mut t.w.net;
+    let i = l as usize;
+    net.line_runs[i][1].clear();
+    net.line_back[i] = None;
+    let path = net.line_path(l);
+    let filled = autofill_in(net, net.line_runs(l), net.line_stops(l), false, Some(PathHint::Run0(path)), &ComplexesOnce::new());
+    check(&filled, b);
+    // Without a partner on one piece, keep_backs leaves the empty return for the load fill.
+    let piece = crate::track::net::path_edge(path[0]);
+    for track in net.edge_recs[piece as usize].recs_mut() {
+        track.partner = None;
+    }
+    t.w.reload();
+    let net = &t.w.net;
+    check(net.line_runs(l), b);
+    assert!(!t.line_broken(l), "{:?}", net.check_line(l));
+    assert!(!net.runs_off_path(net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap()], net.line_balloon(l)));
+
+    let (mut t, l, [_, b, ..]) = migrated_ring_with_one_way_stops();
+    assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_one_way(l, false), 0, "{}", t.issue_text());
+    check(t.w.net.line_runs(l), b);
 }
 
 #[test]

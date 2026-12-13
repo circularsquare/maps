@@ -486,11 +486,17 @@ pub enum PathHint<'a> {
     Stops(&'a [PathEntry]),
 }
 
+pub(crate) fn return_stops(outward: &[RunStop]) -> impl Iterator<Item = &RunStop> {
+    outward.iter().enumerate().rev().filter_map(move |(i, s)| {
+        (i == 0 || i + 1 == outward.len() || !s.one).then_some(s)
+    })
+}
+
 /// Fill an empty run 1 on a two-way line before writing a non-empty return lap (simple: `autofill_in`,
 /// exact: reversed run 0 as Auto stops).
 pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path_hint: &[PathEntry], cx: &ComplexesOnce) {
     if !d.exact { d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(PathHint::Run0(path_hint)), cx); }
-    else { d.runs[1] = d.runs[0].iter().rev().map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..*s }).collect(); }
+    else { d.runs[1] = return_stops(&d.runs[0]).map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..*s }).collect(); }
 }
 
 /// Simple-mode stop-list builder: builds `[run 0, run 1]` for `order`, preserving existing stops from `old`
@@ -567,7 +573,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     // A station stays out of a run only where the player made it a one-way stop (`one`) or its
     // track forces it now; a split the track forced once is worked out again (notes/T-5416.md §1.2).
     let player_one = |run: &[RunStop], other: &[RunStop], st: u32| {
-        had_r1 && !is_end(st) && !other.iter().any(|s| s.serves == st) && run.iter().any(|s| s.serves == st && s.one)
+        !is_end(st) && !other.iter().any(|s| s.serves == st) && run.iter().any(|s| s.serves == st && s.one)
     };
 
     let inner = &order[1..order.len().saturating_sub(1)];

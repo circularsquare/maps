@@ -935,7 +935,7 @@ impl TrackApi {
                     return self.refuse(Issue::LinePath { line: id });
                 }
             } else if d.runs[1].is_empty() {
-                d.runs[1] = d.runs[0].iter().rev().map(|s| crate::track::runs::RunStop::auto(s.serves)).collect();
+                d.runs[1] = crate::track::runs::return_stops(&d.runs[0]).map(|s| RunStop::auto(s.serves)).collect();
             }
             d.back = None;
             if !d.path.is_empty() {
