@@ -1,3 +1,7 @@
+**Mid-build call 1 (orchestrator 4, 12-13, from notes/T-6314-diag.md):** spread_group gives `beside: None` to a lane whose piece shares a bundle with the station track, read through one shared helper `same_bundle` (net/corridor.rs) used by both `lane_gap_max` and spread_group. A bundle member lies beside the station track by construction, so room_out's branch-distance test does not apply to it; spread_clear still checks clearance. This is the planned fix's missing reader (the plan's table left out room_out's branch test), not a special case.
+
+**Mid-build call 2 (orchestrator 4, 12-13, answer to a-2026-12-13-18):** a bare gap within rounding (the existing `QUANT`) of the required pitch counts as meeting it, so a float shortfall never relays existing rails (track-rules precedence); the due-north fixture stays unchanged.
+
 # T-6314 plan: every track of a wide station moves out for its platforms (one landing)
 
 Written 12-13 against master 92bf1a468 from the code; nothing built or run. No save or screenshot of the player's
