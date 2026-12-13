@@ -1,6 +1,17 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6422 [P2] {L:track-rework} A double drawn off a bundle kinks near its end (2026-12-13): Shared smoothstep end ramps for every track count; passing loops open to full pitch; singles' approved ease unchanged. Close check (Claude Opus): done.
+- T-6424 [P2] {L:track-rework} Passing tracks follow one shape rule with no 2-track exception (2026-12-13): One rule decides passing state and the offer; the 2-track exception, direction-pair detection and SideMeet removed. Close check (Claude Opus): done.
+- T-6393 [P2] {L:track-simplify} One function prices every reversal (2026-12-13): One round-trip price and one function pricing every reversal (design4 L2) Close check (Neon): done.
+- T-6348 [P2] {L:track-simplify} One price for a line's round trip (2026-12-13): One round-trip price and one function pricing every reversal (design4 L2) Close check (Claude Opus): done.
+- T-6416 [P1] {L:track-rework} Parallel tracks show false flat crossing and junction marks (2026-12-13): Crossings and junction marks decided by where drawn rails meet; L2 is T-6421. Close check (Claude Opus): done.
+- T-6418 [P2] {L:track-rework} Passing tracks added at an end station show as added (2026-12-13): full suite 1,904 passed; second click refused, station stays at four tracks. Close check (Claude Opus): done.
+- T-6419 [P2] {L:track-rework} 0.4 saves keep one-way stations one way (2026-12-13): full suite passed; ring regression fails on master, passes now; a ring with no return is T-6423. Rest: T-6423. Close check (Claude Opus): done.
+- T-6412 [P2] {L:timetables} A track edit lowers train counts that no longer fit (2026-12-13): full suite 1,904 passed; 15 outdated tests updated, quote equals charge; NYC boot smoke ok. Close check (Claude Opus): done.
+- T-6404 [P2] {L:track-rework} Line strokes carry the zoom function to the shader (2026-12-13): six TS suites pass; NYC z15 screenshot matches master; review findings fixed; the six I5 join warnings are master's, T-6405. Rest: T-6405. Close check (Neon): done.
+- T-6400 [P2] {L:track-rework} Lines coming off legacy ends get crossover candidates at load (2026-12-13): full suite 1,900 passed; Korea line 105 cycle 32,489 s -> 18,251 s, 12 of 13 relayed lines cheaper, none newly broken. Close check (Claude Opus): done.
+- T-6413 [P1] {L:achievements} Share achievements can't be earned in the 0.5 beta (2026-12-13): beta-only iterator bug fixed; NYC probe earns city, city50 and nation:US. Close check (Neon): done.
 - T-6415 [P1] {L:borders} The fit board measures countries with never-joined island zones (2026-12-13): Code landed (fit_board.commuters: no commute arrays count 0); ES, PT, CY, MT and IS measured, so all 31 European countries have first fit-board records.
 - T-6403 [P2] {L:track-rework} Store each line's band place as a function of zoom (2026-12-13): L2 of T-6238: per-knot bend table, function from the samples inside a walk; zoom-15 equal to master (231 profiles at 1e-4, two regression cases); NYC segments +1.27%; review findings fixed. Close check (Neon): done.
 - T-6326 [P1] {L:borders} Re-solves missing the fit board's 40% bar held for her (2026-12-13): The fit hold: each job measures the board countries whose packs it changed and is held ('fit held') until fit_board.py yes; freezes record holds and block publishing. Four Opus reviews, last PASS. Close check (Neon): done.
