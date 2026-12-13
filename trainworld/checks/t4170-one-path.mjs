@@ -386,7 +386,16 @@ try {
       let rest = wm.world.peek().edges.filter((e) => !e.built && !e.off);
       if (!rest.length) { await blueprint(); rest = wm.world.peek().edges.filter((e) => !e.built && !e.off); }
       if (rest.length) {
-        await qm.blueprintQuote(wm.world.peek().version, true);
+        const deadline = performance.now() + 20000;
+        do {
+          await qm.blueprintQuote(wm.world.peek().version, true);
+          if (qm.blueprintTotalNow(wm.world.peek().version) !== undefined) break;
+          if (performance.now() >= deadline) {
+            bad('Construct all had no final blueprint quote after 20 s');
+            return out;
+          }
+          await new Promise(requestAnimationFrame);
+        } while (true);
         const c2 = cash();
         const pa = wm.edit({ op: 'constructAll' });
         const tAll = c2 - pm.cashShown(c2);

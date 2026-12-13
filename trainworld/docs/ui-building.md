@@ -72,7 +72,10 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   model. Each row reads one line, "3.7 km viaduct (+2)" and its price, and its hover is the price worked out, one item a line: "Base cost $90M per km", then "Length × 3.7 km", "Viaduct × 1.3", "Over water × 2", "Hills × 1.25", "Single track × 0.6" or "High-speed track × 1.5" for each factor that is not 1, and "= $430M" [T-1839]. Track rows are split by level, track type, water and terrain class (the sixth quote field, `blueprint_cost_items`; ramps are not told apart, being charged at the dearer end; there is no separate terrain row); stations, junctions, flyovers, crossings, cars, buses, passages and upgrades keep their own rows with the same kind of hover, and the roads crossed at ground level are one "Road crossings" row, "12 road crossings" (hover "Base cost $10M per road crossing", "Road crossings × 12", "= $72M") [T-1929, T-2017]. The fleet quote previews the constructed service, so lines started together include their
   resulting delays, without changing the game. The quote, and a planned line's Construct price in
   its panel, are asked of the clock worker only while a panel shows them, 250 ms after the last
-  edit (`game/quotes.ts`, T-1171); a state carries neither.
+  edit (`game/quotes.ts`, T-1171). The worker quotes using the ground already loaded. While roads,
+  terrain or water masks are loading, the total and Construct prices show an estimate such as
+  "~$1.2B". Panels ask again when the price changes or loading finishes. Only Construct waits
+  for the ground (T-6351).
 - **Undo**: Ctrl+Z; redo Ctrl+Y or Ctrl+Shift+Z. What undo covers: [track-and-service.md](track-and-service.md)
   6.4.
 - **Esc** undoes one thing at a time: a question waiting is answered Keep, a drag goes back, a

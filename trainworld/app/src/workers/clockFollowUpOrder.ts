@@ -111,10 +111,6 @@ export function clockMsgClass(m: ToClock, env?: ClockMsgEnv): ClockMsgClass {
   return typeof entry === "function" ? entry(m, env) : entry;
 }
 
-/** T-5441: queries priced on blueprint ground that wait for `groundForBlueprint()` outside the queue before enqueueing. */
-export const waitsGroundBeforeQueue = (m: ToClock): boolean =>
-  m.kind === "query" && (m.q.what === "blueprintQuote" || m.q.what === "lineCost");
-
 /** Cap follow-up hold to half a game hour at fast clock rates so the renderer never runs past its buffered trips. */
 export const holdLimitMs = (rate: number, maxMs: number): number =>
   rate > 0 ? Math.min(maxMs, Math.max(250, Math.floor(1_800_000 / rate))) : maxMs;

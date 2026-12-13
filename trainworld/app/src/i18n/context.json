@@ -224,6 +224,8 @@
   "blueprint.factorTimes": "Line in the price breakdown hover: a multiplication. name: e.g. \"Length\" or \"Single track\"; amount: a number or distance, e.g. \"3.7 km\" or \"0.6\".",
   "blueprint.sum": "Last line of the price breakdown hover: the total. money: e.g. \"$120M\".",
   "blueprint.title": "Heading of the quote in the Build tab for what is planned but not yet built.",
+  "quote.estimate": "Approximate construction price while ground loads. {money} is formatted with currency. Use a local approximation mark if ~ suggests a range, as in Japanese or Chinese.",
+  "quote.estimateTip": "Hover line on the blueprint total and planned line Construct buttons while the ground under the blueprint loads.",
   "blueprint.totalTip": "Hover of the total price in the Build tab.",
   "blueprint.undoTip": "Hover of the undo button in the Build tab.",
   "blueprint.undo": "Screen-reader label of the undo button in the Build tab.",

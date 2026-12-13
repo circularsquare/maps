@@ -223,6 +223,8 @@
   "blueprint.factorTimes": "{name} × {amount}",
   "blueprint.sum": "= {money}",
   "blueprint.title": "Blueprint",
+  "quote.estimate": "~{money}",
+  "quote.estimateTip": "Estimate until roads and terrain finish loading",
   "blueprint.totalTip": "Total construction cost",
   "blueprint.undoTip": "Undo (Ctrl+Z)",
   "blueprint.undo": "Undo",

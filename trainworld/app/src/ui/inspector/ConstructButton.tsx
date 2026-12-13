@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { money } from "../../game/format";
-import { useLineQuote } from "../../game/quotes";
+import { quoteMoney, useLineQuote } from "../../game/quotes";
 import { t } from "../../i18n";
 import { Icon } from "../widgets";
 
@@ -10,7 +10,7 @@ type Kind = "line" | "tram" | "bus" | "boat";
  * (T-1171) and left off until the first answer. `kind`: what the line runs. */
 function ConstructButton({ num, build, kind }: { num: number; build: () => void; kind: Kind }) {
   const q = useLineQuote(num);
-  const price = q && money(q.build + q.trains);
+  const price = q && quoteMoney(q.build + q.trains, q.estimate);
   // a bus or ferry line owes no track, and crossovers bought along with vehicles are neither wording's price
   const owed = !q || q.build === 0 || kind === "bus" || kind === "boat" ? "constructButton.priced"
     : !q.crossovers ? "constructButton.track"
@@ -19,10 +19,11 @@ function ConstructButton({ num, build, kind }: { num: number; build: () => void;
   const detail = !q ? t("constructButton.tipNone", { kind })
     : q.trains > 0 ? t("constructButton.tipBoth", { kind, build: money(q.build), trains: money(q.trains) })
     : t("constructButton.tipBuild", { kind, build: money(q.build) });
+  const tip = action + "\n" + detail + (q?.estimate ? "\n" + t("quote.estimateTip") : "");
   return (
     // data-line-edit: a press here is not "a click away" from the title editor, which would close it, shift the
     // panel and eat the click; the press keeps focus in the name box (T-3891)
-    <button class="btn text line-construct" data-line-edit data-tip={action + "\n" + detail} aria-label={action} onMouseDown={(e) => e.preventDefault()} onClick={build}>
+    <button class="btn text line-construct" data-line-edit data-tip={tip} aria-label={action} onMouseDown={(e) => e.preventDefault()} onClick={build}>
       <Icon.wrench />{price}
     </button>
   );

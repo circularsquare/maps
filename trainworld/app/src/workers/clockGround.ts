@@ -1,4 +1,4 @@
-﻿// The ground the model needs, fetched on demand: water masks, terrain classes, street speeds, the world's water, road crossings, and the masks an edit or a load waits for (T-2374).
+// The ground the model needs, fetched on demand: water masks, terrain classes, street speeds, the world's water, road crossings, and the masks an edit or a load waits for (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { NEW_GAME_FRAME, zoneBox, zonesTouching } from "../game/cities";
@@ -353,13 +353,20 @@ function retryGroundLater() {
 function retryGround() {
   if (!cs.api) return;
   // (T-4072: and the loaded track's, whose masks a load no longer waits on for long)
-  const wantedZones = new Set([...groundState.viewZones, ...loadZones, ...zonesOfPoints(blueprintPolylines().flat())]);
+  const lines = blueprintPolylines();
+  const blueprintZones = zonesOfPoints(lines.flat());
+  const wantedZones = new Set([...groundState.viewZones, ...loadZones, ...blueprintZones]);
   // a block under any live edge is still needed, not just the blueprint's: its Built figure waits for it
   const wantedBlocks = new Set<number>([...groundState.viewBlocks, ...cs.api.terrain_blocks_under(false)]);
   const needed = (k: string) => (k[0] === "t" ? wantedBlocks.has(Number(k.slice(2))) : k[0] === "w" && k[1] === ":" ? wantedZones.has(k.slice(2)) : true);
   for (const k of [...groundFailed]) if (!needed(k)) groundFailed.delete(k);
   sendGround();
-  if (!groundFailed.size) { groundWait = 0; return; }
+  if (!groundFailed.size) groundWait = 0;
+  else retryFailedGround();
+  if (estimateOwed) watchBlueprintGround(blueprintGroundNeed(lines, blueprintZones));
+}
+
+function retryFailedGround() {
   if (groundFailed.has("world")) void worldWaterIntoModel();
   if (groundFailed.has("index")) void terrainIndexIntoModel();
   const failedBlocks = [...groundFailed].filter((k) => k[0] === "t").map((k) => Number(k.slice(2)));
@@ -505,23 +512,54 @@ const GROUND_WAIT_MS = 20_000;
 const within = (p: Promise<unknown>, until: number) =>
   Promise.race([p.then(() => {}), new Promise<void>((r) => setTimeout(r, Math.max(0, until - performance.now())))]);
 
-/** Before Construct: the terrain, water and roads (T-1929) under every constructible blueprint piece; the issue that
- * refuses it when one of them could not be had (T-2613), or null. */
-export async function groundForBlueprint(): Promise<string | null> {
-  const lines = blueprintPolylines();
-  if (!lines.length) return null;
-  const until = performance.now() + GROUND_WAIT_MS;
-  const zones = zonesOfPoints(lines.flat());
-  const need = zones.filter((id) => !masksIn.has(id));
-  const roads = roadKeys(lines);
-  await within(Promise.all([worldWaterIntoModel(), terrainIndexIntoModel(), need.length ? ensureMasks(need) : null, roadFeed.ensure(roads)]), until);
+interface BlueprintGround { zones: string[]; roads: number[] }
+
+function blueprintGroundNeed(lines = blueprintPolylines(), zones = zonesOfPoints(lines.flat())): BlueprintGround | null {
+  return lines.length ? { zones, roads: roadKeys(lines) } : null;
+}
+
+async function fetchBlueprintGround({ zones, roads }: BlueprintGround) {
+  const masks = zones.filter((id) => !masksIn.has(id));
+  await Promise.all([worldWaterIntoModel(), terrainIndexIntoModel(), masks.length ? ensureMasks(masks) : null, roadFeed.ensure(roads)]);
+  // Only the index tells the model which blocks along a long edge exist.
+  if (groundState.terrainIndexIn && cs.api) await ensureBlocks(cs.api.terrain_blocks_under(true));
+}
+
+function blueprintGroundMissing({ zones, roads }: BlueprintGround): string | null {
   if (!groundState.worldWaterIn || !groundState.terrainIndexIn || zones.some((id) => !masksIn.has(id))) return "TerrainMissing";
-  // walked by the track model along each edge at its own sample spacing, so a long straight piece counts
-  // every block it crosses, after the index has made listed blocks known
-  const blocks = cs.api!.terrain_blocks_under(true);
-  await within(ensureBlocks(blocks), until);
-  if (blocks.some((k) => !blocksIn.has(k))) return "TerrainMissing";
+  if (cs.api!.terrain_blocks_under(true).some((k) => !blocksIn.has(k))) return "TerrainMissing";
   return roadFeed.missing(roads) ? "RoadsMissing" : null;
+}
+
+export async function groundForBlueprint(): Promise<string | null> {
+  const need = blueprintGroundNeed();
+  if (!need) return null;
+  await within(fetchBlueprintGround(need), performance.now() + GROUND_WAIT_MS);
+  return blueprintGroundMissing(need);
+}
+
+// A failed download can succeed on retry without changing the price or sending state.
+let estimateOwed = false;
+function finishEstimate(need: BlueprintGround | null) {
+  if (need && blueprintGroundMissing(need)) return;
+  estimateOwed = false;
+  send({ kind: "blueprintGround" });
+}
+
+function watchBlueprintGround(need: BlueprintGround | null) {
+  if (!need) return finishEstimate(null);
+  // Fetches are shared, so a new blueprint can finish before an old one's slow tiles.
+  void fetchBlueprintGround(need).catch(() => {}).then(() => {
+    if (estimateOwed && cs.api) finishEstimate(blueprintGroundNeed());
+  });
+}
+
+export function quoteGroundIn(): boolean {
+  const need = blueprintGroundNeed();
+  if (!need || !blueprintGroundMissing(need)) return true;
+  estimateOwed = true;
+  watchBlueprintGround(need);
+  return false;
 }
 
 // ---------------------------------------------------------------- road crossings (T-1929)

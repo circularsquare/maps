@@ -34,7 +34,7 @@ import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, demandState, editSteps, groundK, nameOnly, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour } from "./clockDemand";
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, waitsGroundBeforeQueue, Waiting, whenStateWent } from "./clockFollowUp";
+import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { edgeDrawn, forget, forgetDrawn, game, mainState, planeToLocal, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
@@ -204,10 +204,6 @@ onmessage = (e: MessageEvent<ToClock>) => {
   if (isPreview(msg)) demandState.previewAt = performance.now();
   // T-4214: a station's name, taken by its edit if that still waits in the queue
   if (msg.kind === "stationName") nameArrived(msg.ticket, msg.name, msg.game);
-  // T-5441: the blueprint's and a planned line's quotes are priced on the ground Construct's edit waits for
-  // (`groundForBlueprint`), so they quote what Construct charges; the wait is outside the queue, so edits and previews
-  // go on meanwhile
-  if (waitsGroundBeforeQueue(msg) && cs.api) return void groundForBlueprint().catch(() => null).then(() => enqueue(msg));
   enqueue(msg);
 };
 function enqueue(msg: ToClock, keptGame?: number) {

@@ -898,6 +898,8 @@ export type FromClock =
   | { kind: "ground"; pending: number; failed: number; why: string[] }
   /** T-1929: road tiles just put in the track model: a preview asked before them is out of date */
   | { kind: "roads" }
+  /** The ground under the blueprint is complete, so estimates can be replaced. */
+  | { kind: "blueprintGround" }
   /** T-729: the opened zones of the game in hand, sent before its snapshot; null for a save from
    * before T-729; `start`, its start zone (T-728), whose realm shows (T-975) */
   | { kind: "opened"; zones: string[] | null; start?: string }

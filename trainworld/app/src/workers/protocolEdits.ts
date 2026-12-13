@@ -568,7 +568,8 @@ export type ToClock =
    * what adding a track adds to the blueprint (`[US$M]`, or `[-1, ...]` and the refusal's
    * kinds as character codes, joined by newlines; T-708), or what removing pieces does to lines
    * (`removal_lines`, T-859), the blueprint's quote rows (`blueprint_cost_items`, seven numbers a
-   * row, US$M), its pieces' prices (`blueprint_piece_costs`, five a row, T-2269) or a planned line's `[build, trains]` in US$M (T-1171: priced only when a panel asks),
+   * row, US$M) or a planned line's [build, trains, ...line_plan_info] (US$M), both prefixed by
+   * 1 for complete ground or 0 for an estimate, its pieces' prices (`blueprint_piece_costs`, five a row, T-2269),
    * or the gap between a line and a station no track joins it to (`stop_gap`, T-1896) */
   | {
       kind: "query";

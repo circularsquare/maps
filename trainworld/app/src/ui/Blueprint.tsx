@@ -13,7 +13,7 @@ import type { BlueprintItem } from "../game/types";
 import { constructBlueprints } from "../game/lineActions";
 import { edit, say, world } from "../game/world";
 import { tipGrid, tipKeys } from "./tip";
-import { heldPlatformVersion, useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
+import { heldPlatformVersion, quoteMoney, useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
 import { blueprintParts, bpHover, switchRow, type BpPart } from "../game/blueprintStretches";
 import { locateNodes } from "./locate";
 import { copying } from "../game/clips";
@@ -149,7 +149,8 @@ function rowTip(r: BlueprintItem) {
 /** Build's quote and undo controls. Every item is priced by the clock worker's track model. */
 export function BlueprintControls() {
   const w = world.value;
-  const items = useBlueprintQuote();
+  const { items, estimate } = useBlueprintQuote();
+  const totalTip = t("blueprint.totalTip") + (estimate ? "\n" + t("quote.estimateTip") : "");
   const total = items.reduce((sum, r) => sum + r.cost, 0);
   const m = moneyState.value;
   // T-867: what the blueprint will cost a day once constructed, the pieces switched off left out
@@ -167,7 +168,7 @@ export function BlueprintControls() {
       <div class="blueprint-head">
         <span class="b">{t("blueprint.title")}</span>
         <span class="bp-total">
-          <b class={"num" + (m?.mode !== "sandbox" && total > liveMoney.value.cash * 1e6 ? " bad" : "")} data-tip={t("blueprint.totalTip")}>{money(total)}</b>
+          <b class={"num" + (m?.mode !== "sandbox" && total > liveMoney.value.cash * 1e6 ? " bad" : "")} data-tip={totalTip}>{quoteMoney(total, estimate)}</b>
           <OffCost items={items} />
         </span>
         <div class="group">

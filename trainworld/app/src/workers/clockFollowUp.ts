@@ -2,7 +2,7 @@
 
 import { TRAITS } from "./editTraits";
 import type { ClockState, EditOp, ToClock } from "./protocol";
-import { dropSupersededKept, goesAheadRule, holdCapped, holdLimitMs, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp, waitsGroundBeforeQueue } from "./clockFollowUpOrder";
+import { dropSupersededKept, goesAheadRule, holdCapped, holdLimitMs, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp } from "./clockFollowUpOrder";
 import { forget, game, mainState, sendRows, sendState, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, panicState, recover } from "./clockPanic";
 import { postCfg, postDiagram, posted } from "./clockPost";
@@ -11,7 +11,7 @@ import { editSteps, loadsOwed, scheduleSnapshot } from "./clockDemand";
 import { bookTrains } from "./clockMoney";
 import { checkEditInvariants } from "./clockInvariants";
 
-export { holdCapped, holdLimitMs, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp, waitsGroundBeforeQueue };
+export { holdCapped, holdLimitMs, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp };
 
 // T-1039: previews the main thread no longer wants (`previewStale`, sent outside the queue) are
 // answered `stale` without being worked out, or while they wait for masks; `serviceEditMs` is

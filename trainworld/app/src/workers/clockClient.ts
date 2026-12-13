@@ -117,9 +117,6 @@ function answer(h: Waiting, d: Float64Array) {
 const POLL_READS = new Set<ClockQ["what"]>(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks",
   "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "upgradeCosts", "upgradeCost", "platformCost", "junction",
   "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "movePlanGroupCost", "lineCost"]);
-/** reads the worker holds outside its queue while the ground downloads (`groundForBlueprint`, up to 20 s): they hold
- * no one else's poll slot, only each other's, since the worker runs the others meanwhile */
-const GROUND_POLLS = new Set<ClockQ["what"]>(["blueprintQuote", "lineCost"]);
 const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;
 /** a read unanswered this long, ms, no longer counts as queued (a worker that never answers holds no read for ever) */
@@ -202,6 +199,10 @@ export function onFirstState(f: () => void) {
 }
 /** T-4583: a game loaded into a page already running (a new game came first) has its own first state to wait for */
 export function awaitFirstState() { stateOut = false; }
+const blueprintGroundListeners: (() => void)[] = [];
+export function onBlueprintGround(f: () => void) {
+  blueprintGroundListeners.push(f);
+}
 const roadsListeners: (() => void)[] = [];
 /** T-1929: call `f` whenever road tiles land in the track model (a ghost priced before them is out of date). */
 export function onRoadsLanded(f: () => void) {
@@ -1191,6 +1192,9 @@ export class ClockClient {
         groundNet.value = { pending: msg.pending, failed: msg.failed };
         this.groundWhy = msg.why;
         break;
+      case "blueprintGround":
+        for (const f of blueprintGroundListeners) f();
+        break;
       case "roads":
         for (const f of roadsListeners) f();
         break;
@@ -1433,7 +1437,7 @@ export class ClockClient {
     const same = key ? this.readsOut.get(key) : undefined;
     if (same && same.posts === this.posts) return PANEL_READS.has(q.what) ? same.p : same.p.then((d) => d.slice());
     if (poll) this.dropUnwanted();
-    if (poll && !fresh && (this.pollWait.has(key) || !this.pollGoes(key, soon, GROUND_POLLS.has(q.what)))) {
+    if (poll && !fresh && (this.pollWait.has(key) || !this.pollGoes(key, soon))) {
       return new Promise((res) => {
         addAsker(this.pollWait, key, q, { res, live, soon, fresh });
         this.pumpPolls();
@@ -1450,7 +1454,7 @@ export class ClockClient {
     this.post({ kind: "query", seq, q });
     const at = performance.now();
     this.sent.set(seq, { what: q.what, at });
-    if (poll) this.pollsOut.set(seq, { at, ground: GROUND_POLLS.has(q.what) });
+    if (poll) this.pollsOut.set(seq, at);
     const p = new Promise<Float64Array>((res) => this.queries.set(seq, res));
     if (key) {
       const read = { posts: this.posts, p };
@@ -1465,16 +1469,16 @@ export class ClockClient {
   private dropUnwanted() {
     for (const [key, h] of this.pollWait) if (!wanted(h)) this.pollWait.delete(key);
   }
-  /** poll reads sent and not answered, by seq: when each was sent, and its question */
-  private pollsOut = new Map<number, { at: number; ground: boolean }>();
+  /** poll reads sent and not answered, by seq: when each was sent */
+  private pollsOut = new Map<number, number>();
   /** no poll read before this time (performance.now), after the last one's answer */
   private pollRestUntil = 0;
   private pollTimer = 0;
   /** a refresh may go: none other in flight and the rest over (`soon` skips the rest); a `fresh` read never asks */
-  private pollGoes(key: string, soon: boolean, ground: boolean): boolean {
+  private pollGoes(key: string, soon: boolean): boolean {
     const now = performance.now();
-    for (const [seq, r] of this.pollsOut) if (now - r.at > POLL_LOST_MS) this.pollsOut.delete(seq);
-    return ![...this.pollsOut.values()].some((r) => ground || !r.ground) && (soon || now >= this.pollRestUntil) && (this.pollWait.size === 0 || this.pollWait.has(key));
+    for (const [seq, at] of this.pollsOut) if (now - at > POLL_LOST_MS) this.pollsOut.delete(seq);
+    return this.pollsOut.size === 0 && (soon || now >= this.pollRestUntil) && (this.pollWait.size === 0 || this.pollWait.has(key));
   }
   /** the first waiting poll read (a `soon` one first) that may go; else a timer for the rest's end (or a lost read's) */
   private pumpPolls() {
@@ -1485,22 +1489,22 @@ export class ClockClient {
     const first = waiting.find(([, h]) => wantedSoon(h)) ?? waiting[0];
     if (!first) return;
     const [key, h] = first, soon = wantedSoon(h);
-    if (this.pollGoes(key, soon, GROUND_POLLS.has(h.q.what))) {
+    if (this.pollGoes(key, soon)) {
       this.pollWait.delete(key);
       void this.sendQuery(h.q, key, true).then((d) => answer(h, d));
       return;
     }
     const now = performance.now();
     let at = soon ? now : Math.max(now, this.pollRestUntil);
-    for (const r of this.pollsOut.values()) if (GROUND_POLLS.has(h.q.what) || !r.ground) at = Math.max(at, r.at + POLL_LOST_MS);
+    for (const sent of this.pollsOut.values()) at = Math.max(at, sent + POLL_LOST_MS);
     this.pollTimer = setTimeout(() => this.pumpPolls(), Math.max(1, at - now)) as unknown as number;
   }
   /** a poll read answered: the rest from the worker's own time for it, then the next waiting one */
   private pollAnswered(seq: number, ms: number | undefined) {
-    const r = this.pollsOut.get(seq);
-    if (!r) return;
+    const at = this.pollsOut.get(seq);
+    if (at === undefined) return;
     this.pollsOut.delete(seq);
-    const cost = ms ?? Math.min(performance.now() - r.at, POLL_REST_MAX_MS);
+    const cost = ms ?? Math.min(performance.now() - at, POLL_REST_MAX_MS);
     this.pollRestUntil = Math.max(this.pollRestUntil, performance.now() + Math.min(POLL_REST_MAX_MS, POLL_REST * cost));
     this.pumpPolls();
   }

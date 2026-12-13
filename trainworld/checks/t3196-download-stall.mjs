@@ -6,7 +6,7 @@
 // drawn and Construct pressed. It must be refused as the roads not loading within GROUND_WAIT_MS plus a
 // margin, a quote and a new line must be answered after it, and the trains' hour must follow the clock at
 // speed while Construct waits.
-//   node trainworld/checks/t3196-download-stall.mjs [url]
+//   node trainworld/checks/t3196-download-stall.mjs [url] [estimate.png]
 import { collectErrors, launchChrome, acrossLine } from './lib.mjs';
 
 const URL = process.argv[2] ?? 'http://localhost:6119/?new=1&debug=1&acct=off&notrack';
@@ -18,8 +18,13 @@ const { ctx, close } = await launchChrome({ prefix: 'tw-t3196-' });
 let fails = 0;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails++; };
 try {
-  let hold = false, held = 0;
-  await ctx.route((u) => TILE.test(u.href), (route) => { if (!hold) return route.continue(); held++; /* never answered */ });
+  let hold = false, retry = false;
+  const held = [];
+  await ctx.route((u) => TILE.test(u.href), (route) => {
+    if (!hold) return route.continue();
+    if (retry) return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    held.push(route);
+  });
   const page = ctx.pages()[0] ?? await ctx.newPage();
   const errors = [];
   collectErrors(page, errors);
@@ -36,6 +41,18 @@ try {
     return tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], tracks: 2 });
   });
   check(route.ok, 'blueprint drawn');
+  const estimate = await page.evaluate(async () => {
+    const q = await Promise.race([
+      window.tw.client.query({ what: 'blueprintQuote' }),
+      new Promise((resolve) => setTimeout(() => resolve(null), 2000)),
+    ]);
+    return q && q.length > 1 && q[0] === 0;
+  });
+  check(estimate, 'blueprint quote returned estimated rows within 2 s with road tiles held');
+  await page.click('[data-guide-tab="build"]');
+  const total = page.locator('.bp-total b');
+  await total.filter({ hasText: '~' }).waitFor();
+  if (process.argv[3]) await page.screenshot({ path: process.argv[3] });
   await page.evaluate(() => window.tw.clock.setMultiple(100));
   // Construct, with the trains' hour sampled while it waits
   const r = await page.evaluate(async (limit) => {
@@ -45,17 +62,24 @@ try {
     clearInterval(timer);
     return { a: a && { ok: a.ok, issues: a.issues }, ms: Math.round(performance.now() - t0), lags };
   }, GROUND_WAIT_MS + MARGIN_MS);
-  console.log(`      construct after ${r.ms} ms: ${JSON.stringify(r.a)}; ${held} tiles held; hours behind each second: ${r.lags.join(' ')}`);
+  console.log(`      construct after ${r.ms} ms: ${JSON.stringify(r.a)}; ${held.length} tiles held; hours behind each second: ${r.lags.join(' ')}`);
   check(!!r.a, `Construct answered within ${(GROUND_WAIT_MS + MARGIN_MS) / 1000} s`);
   check(r.a && !r.a.ok && r.a.issues.includes('RoadsMissing'), 'refused as the roads not loading');
   check(r.lags.length > 5 && Math.max(...r.lags.slice(2)) <= 1, 'the trains\' hour kept up with the clock meanwhile');
+  // Empty tiles leave the price alone, so only the ground notification can retire the estimate.
+  const price = await total.innerText();
+  await Promise.all(held.map((route) => route.abort()));
+  retry = true;
+  await page.evaluate(async () => (await import('/src/workers/clockClient.ts')).retryGround());
+  const final = await total.filter({ hasNotText: '~' }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+  check(final && await total.innerText() === price.slice(1), 'retry cleared the estimate without changing the price');
   const after = await page.evaluate(async () => {
     const c = window.tw.client, wait = (p) => Promise.race([p, new Promise((d) => setTimeout(() => d(null), 10000))]);
     const q = await wait(c.query({ what: 'blueprintQuote' }));
     const l = await wait(c.edit({ op: 'addLine', stops: [], name: 'After', colour: '#336699' }));
     return { quote: q ? q.length : null, line: l ? l.ok : null };
   });
-  check(after.quote > 0, 'the blueprint quote answered after it');
+  check(after.quote > 1, 'the blueprint quote answered after it');
   check(after.line === true, 'a new line added after it');
   const real = errors.filter((e) => !/net::ERR|Failed to fetch|AbortError|TimeoutError|signal timed out|not loaded/.test(e));
   check(!real.length, `no page errors${real.length ? ': ' + real.slice(0, 3).join(' | ') : ''}`);

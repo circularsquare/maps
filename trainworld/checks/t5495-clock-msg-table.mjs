@@ -19,7 +19,6 @@ const {
   jumpsAhead,
   passesFollowUp,
   waitsFollowUp,
-  waitsGroundBeforeQueue,
   TRAITS,
 } = await loadApp(`
   export {
@@ -34,7 +33,6 @@ const {
     jumpsAhead,
     passesFollowUp,
     waitsFollowUp,
-    waitsGroundBeforeQueue,
   } from '@app/src/workers/clockFollowUpOrder.ts';
   export { TRAITS } from '@app/src/workers/editTraits.ts';
 `);
@@ -116,16 +114,10 @@ for (const kind of protocolKinds) {
       checkInvariants(msg, `query:${what}`);
       const isRemoval = what === 'removal' || what === 'removalSpans';
       assert.equal(clockMsgClass(msg), isRemoval ? 'preview' : 'wait', `query:${what} class`);
-      assert.equal(
-        waitsGroundBeforeQueue(msg),
-        what === 'blueprintQuote' || what === 'lineCost',
-        `query:${what} waitsGroundBeforeQueue`,
-      );
     }
   } else {
     const msg = sampleMsg(kind);
     checkInvariants(msg, kind);
-    assert.equal(waitsGroundBeforeQueue(msg), false, `${kind}: only blueprintQuote/lineCost wait for ground`);
   }
 }
 
@@ -251,11 +243,10 @@ for (const kind of protocolKinds) {
   assert.equal(goesAheadRule(sampleMsg(kind), baseEnv), false, `${kind}: non-edit never goesAhead`);
 }
 
-// 6. Verify clock.worker.ts wires `holdCapped`, `holdLimitMs`, `epoch`, `dropKeptSuperseded`, and `waitsGroundBeforeQueue` directly.
+// 6. Verify clock.worker.ts wires `holdCapped`, `holdLimitMs`, `epoch`, and `dropKeptSuperseded` directly.
 assert.match(workerSrc, /\bconst due\s*=\s*!!followUp\s*&&\s*holdCapped\(msg\)\s*&&\s*performance\.now\(\)\s*-\s*followUp\.ask\.at\s*>=\s*holdLimitMs\(cs\.clk\.rate,\s*HOLD_MS\);/);
 assert.match(workerSrc, /\bwaitsFollowUp\(msg,\s*\{\s*epoch:\s*cs\.epoch\s*\}\)/);
 assert.match(workerSrc, /\bdropKeptSuperseded\(msg\);/);
-assert.match(workerSrc, /\bif\s*\(waitsGroundBeforeQueue\(msg\)\s*&&\s*cs\.api\)/);
 
 console.log(
   `t5495-clock-msg-table ok: ${protocolKinds.size} ToClock kinds, ${queryWhats.length} query variants, ${opNames.length} edit ops verified`,

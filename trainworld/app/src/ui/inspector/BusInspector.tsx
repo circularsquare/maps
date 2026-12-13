@@ -29,7 +29,7 @@ import { busDraft } from "../../map/busDraw";
 import { ferryDraft } from "../../map/ferryDraw";
 import { edit, fleetOf, linesById, namedBusStops, say, stationNames, world } from "../../game/world";
 import { Icon, Row, Segmented, Stepper, SwapLabel } from "../widgets";
-import { useLineQuote } from "../../game/quotes";
+import { quoteMoney, useLineQuote } from "../../game/quotes";
 import { demandView, complexTransfers } from "../../game/demand";
 import { placesNear, hoodsNear, townsNear } from "../../game/placeList";
 import { endsInStation, placeName } from "../../map/stationNames";
@@ -396,8 +396,8 @@ function BrtRow({ l, bus }: { l: LineInput; bus: ClockBus }) {
       </button>
       <span class="grow" data-tip={tip}>{t("busInspector.brt")}</span>
       {pending && (
-        <button class="btn text" onClick={() => void build()}>
-          {q ? t("constructButton.priced", { price: money(q.build + q.trains) }) : t("constructButton.plain")}
+        <button class="btn text" data-tip={q?.estimate ? t("quote.estimateTip") : undefined} onClick={() => void build()}>
+          {q ? t("constructButton.priced", { price: quoteMoney(q.build + q.trains, q.estimate) }) : t("constructButton.plain")}
         </button>
       )}
     </li>

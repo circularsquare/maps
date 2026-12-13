@@ -2312,7 +2312,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   or more off the ground, which can never be charged). Each crossing is found in one tile, so a
   tile landing adds its own to the edges near it (found in the 1 km edge grid) and changes nothing
   else; a split, a reshape or a load works them out from the tiles in hand, nothing is saved.
-  No preview waits for tiles: one priced before they land is asked again when they do, and
+  No preview or quote waits for tiles: one priced before they land is asked again when they do, and
   Construct waits for the tiles under the blueprint and is refused ("The roads here did not load.
   Try again.") while one cannot be fetched, so nothing is paid on a guess (T-2613; a 404 or 204 tile
   has no roads). The blueprint quote has one "Road crossings" row, kind 7,

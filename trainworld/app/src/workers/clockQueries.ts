@@ -5,7 +5,7 @@ import { lineProfile, type WaterDepth } from "./lineProfile";
 import type { ToClock } from "./protocol";
 import { busQuoteLL, complexOfNodes } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, partsAtAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
-import { fetchWater, fetchWaterDepth, WaterRaster, zonesOfPoints } from "./clockGround";
+import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
 import { linesPeriods, today } from "./clockMoney";
 import { cs, packLngLat, send } from "./clockState";
 
@@ -77,11 +77,11 @@ const QUERY_HANDLERS: QueryHandlers = {
   partsAt: (_a, q) => partsAtAnswer(q.edges, q.x, q.y),
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
   rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks, q.parts),
-  blueprintQuote: (a) => Float64Array.from(a.blueprint_cost_items()),
+  blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_cost_items()]),
   blueprintPieces: (a) => Float64Array.from(a.blueprint_piece_costs()),
   movePlanGroups: (a) => Float64Array.from(a.move_plan_groups()),
   movePlanGroupCost: (a, q) => Float64Array.of(a.move_plan_group_cost(q.root)),
-  lineCost: (a, q) => new Float64Array([a.line_build_cost(q.line), a.line_train_cost(q.line), ...a.line_plan_info(q.line)]),
+  lineCost: (a, q) => new Float64Array([+quoteGroundIn(), a.line_build_cost(q.line), a.line_train_cost(q.line), ...a.line_plan_info(q.line)]),
   buildingQuote: (_a, q) => buildingQuoteAnswer(q.id, q.corners),
   lineWaits: (a, q) => a.line_waits_in(q.line, q.period),
   lineDelays: (a, q) => a.line_delays_in(q.line, q.period),
