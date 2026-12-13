@@ -892,8 +892,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   platforms, with an S at each end laid for its track's speed there (two equal curves, `geom::s_len`: about 147 m for
   3 m at 160 km/h). An S runs on through a plain joint where its track carries on slot to slot (T-4940, notes/T-4940.md:
   a drawn route is a piece per segment, so a curve is several pieces), and keeps 20 m from what it cannot pass: a junction,
-  a station or a loose end at a node, another station's platform on that track, a ramp, or where a piece beside parts
-  from the track it ran beside. Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
+  a station or a loose end at a node, another station's platform on that track, a ramp, a node where the station's tracks
+  part onto different pieces, or where a piece beside parts from the track it ran beside. If the 40 km/h S cannot fit
+  before a parting and would pull a leaving track inward, the track stays pushed to the parting and starts its S there,
+  lengthening it until the rail moves only outward where room allows. Drawing another track leaves an existing
+  station push on a sibling track alone (R3). A platform edit works out the spread for both tracks again.
+  Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
   up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
   own, and inner tracks pushed the same way as an outer neighbour shorten their S to match so they never cross it (T-5088).
   If a one-to-one extension leaves too little room to bring the tracks back together, preview and edit refuse

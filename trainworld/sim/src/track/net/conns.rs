@@ -1129,6 +1129,13 @@ impl Network {
         }
         self.track_partner_inner(e, end, slot, true)
     }
+
+    /// A track ending beside a continuing track doesn't split the bundle.
+    pub(super) fn parts_at(&self, e: u32, end: usize) -> bool {
+        let mut pieces = (0..self.edge_recs[e as usize].recs().len())
+            .filter_map(|slot| self.track_on_past_crossover(e, end, slot).map(|t| t.0));
+        pieces.next().is_some_and(|first| pieces.any(|p| p != first))
+    }
 }
 
 /// T-4913 / T-6111 / T-6150 (R13, R57): the pairs from each drawn track end at a node to the tracks across it joins,

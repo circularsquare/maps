@@ -5,6 +5,8 @@ use super::corridor::{Through, LANE_GAP_M};
 use super::*;
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
+mod parting;
+
 /// The most the headings of two pieces side by side may differ by (sin).
 const LANE_SIN: f64 = 0.1;
 /// How far one end of a platform's span may sit off the other's lateral position on a piece beside, ground m: further
@@ -110,6 +112,7 @@ impl Stop {
 /// (`Network::way_out`).
 #[derive(Clone, Copy, Debug)]
 struct Leg {
+    parted: bool,
     piece: u32,
     slot: usize,
     /// Chainage where the way enters the piece (the platforms' end on the first).
@@ -1089,7 +1092,7 @@ impl Network {
             ls: [f64; 2],
             vs: [f64; 2],
             open: [bool; 2],
-            open_len: [f64; 2],
+            hold: [f64; 2],
             ways: [Vec<Leg>; 2],
         }
         let mut max_full = 0.0f64;
@@ -1158,7 +1161,7 @@ impl Network {
             let dp = if l.turned { -d } else { d };
             let least = geom::s_len(d.abs(), S_LEAST_V.min(vt));
             let (mut ls, mut vs) = ([full; 2], [vt; 2]);
-            let (mut open, mut open_len) = ([false; 2], [0.0; 2]);
+            let (mut open, mut hold) = ([false; 2], [0.0; 2]);
             let mut ways: [Vec<Leg>; 2] = [vec![], vec![]];
             let fit_room = |room: f64| -> Option<(f64, f64)> {
                 if room >= least - 1e-9 {
@@ -1173,8 +1176,25 @@ impl Network {
             let station_reach = (full + geom::s_len(d.abs(), self.v_cap(p))).max(full + SPREAD_CLEAR_M);
             for side in 0..2 {
                 let fwd = side == 1;
-                let (way, ended) = self.way_out(p, l.slot, span[side], fwd, station_reach, allowed, clamp_room);
-                match self.room_out(&way, ended, &nodes, beside, k, built_only, planned, (dp, fwd)) {
+                let walk = |reach| {
+                    let (way, ended) = self.way_out(p, l.slot, span[side], fwd, reach, allowed, clamp_room);
+                    let stop = self.room_out(&way, ended, &nodes, beside, k, built_only, planned, (dp, fwd));
+                    (way, stop)
+                };
+                let (mut way, mut stop) = walk(station_reach);
+                // R3: a new continuation cannot re-lay a sibling already pushed across the joint.
+                // A full platform edit works out both sides afresh.
+                let part = way.iter().position(|g| g.parted).filter(|&j| {
+                    let g = &way[j];
+                    let key = self.edge_recs[g.piece as usize].recs()[g.slot].key;
+                    g.at < stop.dist() && !(allowed.is_some() && self.stored_spread(n).iter().any(|q| q.piece == g.piece && q.key == key))
+                });
+                if let Some(j) = part {
+                    if way[j].at - SPREAD_CLEAR_M >= least {
+                        stop = Stop::Hard(way[j].at);
+                    }
+                }
+                match stop {
                     Stop::Hard(dist) => (ls[side], vs[side]) = fit_room(dist - SPREAD_CLEAR_M).ok_or_else(|| none.clone())?,
                     Stop::Loose(dist) => {
                         let room = dist - SPREAD_CLEAR_M;
@@ -1182,7 +1202,7 @@ impl Network {
                             (ls[side], vs[side]) = fit_room(room).ok_or_else(|| none.clone())?;
                         } else {
                             open[side] = true;
-                            open_len[side] = dist;
+                            hold[side] = dist;
                             ls[side] = 0.0;
                         }
                     }
@@ -1193,7 +1213,7 @@ impl Network {
                         let full_m = geom::s_len(d.abs(), self.spread_speed(mp, m_span[0], m_span[1]));
                         if (d_m - dp_m).abs() < 1e-3 && full + full_m > dist {
                             open[side] = true;
-                            open_len[side] = dist / 2.0;
+                            hold[side] = dist / 2.0;
                             ls[side] = 0.0;
                             seamed.push(self.spread_node(m));
                         } else {
@@ -1201,61 +1221,38 @@ impl Network {
                         }
                     }
                 }
+                if let Some(j) = part.filter(|&j| !open[side] && way[j].at < stop.dist()) {
+                    let at = way[j].at;
+                    let max = 4.0 * full;
+                    let (long, limit) = walk(at + max + SPREAD_CLEAR_M);
+                    way = long;
+                    let room = max.min(limit.dist() - SPREAD_CLEAR_M - at);
+                    let push = Push { piece: p, key: l.key, s: span, d: dp, l: ls, v: vs };
+                    if let Some(length) = self.outward_length(&way, j, side, push, full, room) {
+                        (hold[side], ls[side], vs[side]) = (at, length, vt);
+                    }
+                }
                 ways[side] = way;
             }
-            moved[i] = Some(Moved { d, vt, least, span, ls, vs, open, open_len, ways });
+            moved[i] = Some(Moved { d, vt, least, span, ls, vs, open, hold, ways });
         }
         // T-5088: an inner track pushed the same way as an outer neighbour must return at least as soon as the outer
         // track, so a shortened S on the outer track (e.g. for another station ahead) never lets the inner track cross it
         for dir in 0..2 {
-            let mut cap = f64::INFINITY;
-            for i in 0..lanes.len() {
-                if shift[i] > 1e-6 {
-                    let m = moved[i].as_mut().unwrap();
+            for positive in [true, false] {
+                let mut cap = f64::INFINITY;
+                for index in 0..lanes.len() {
+                    let i = if positive { index } else { last - index };
+                    let Some(m) = moved[i].as_mut() else { continue };
                     let side = if lanes[i].turned { 1 - dir } else { dir };
-                    if m.open[side] {
-                        continue;
-                    }
-                    let ext = if side == 1 { m.span[1] - lanes[i].chain } else { lanes[i].chain - m.span[0] };
+                    if m.open[side] || (if positive { m.d <= 1e-6 } else { m.d >= -1e-6 }) { continue; }
+                    let ext = m.hold[side] + if side == 1 { m.span[1] - lanes[i].chain } else { lanes[i].chain - m.span[0] };
                     if ext + m.ls[side] > cap {
                         let need = cap - ext;
-                        if !(need >= m.least - 1e-9) {
-                            if !clamp_room {
-                                return Err(none);
-                            }
-                            let clamped = need.max(0.0);
-                            m.ls[side] = clamped;
-                            m.vs[side] = if clamped > 0.0 { geom::s_speed(clamped, m.d.abs()).min(m.vt) } else { m.vt };
-                        } else {
-                            m.ls[side] = need;
-                            m.vs[side] = geom::s_speed(need, m.d.abs()).min(m.vt);
-                        }
-                    }
-                    cap = ext + m.ls[side];
-                }
-            }
-            let mut cap = f64::INFINITY;
-            for i in (0..lanes.len()).rev() {
-                if shift[i] < -1e-6 {
-                    let m = moved[i].as_mut().unwrap();
-                    let side = if lanes[i].turned { 1 - dir } else { dir };
-                    if m.open[side] {
-                        continue;
-                    }
-                    let ext = if side == 1 { m.span[1] - lanes[i].chain } else { lanes[i].chain - m.span[0] };
-                    if ext + m.ls[side] > cap {
-                        let need = cap - ext;
-                        if !(need >= m.least - 1e-9) {
-                            if !clamp_room {
-                                return Err(none);
-                            }
-                            let clamped = need.max(0.0);
-                            m.ls[side] = clamped;
-                            m.vs[side] = if clamped > 0.0 { geom::s_speed(clamped, m.d.abs()).min(m.vt) } else { m.vt };
-                        } else {
-                            m.ls[side] = need;
-                            m.vs[side] = geom::s_speed(need, m.d.abs()).min(m.vt);
-                        }
+                        if need < m.least - 1e-9 && !clamp_room { return Err(none); }
+                        let length = need.max(0.0);
+                        m.ls[side] = length;
+                        m.vs[side] = if length > 0.0 { geom::s_speed(length, m.d.abs()).min(m.vt) } else { m.vt };
                     }
                     cap = ext + m.ls[side];
                 }
@@ -1264,25 +1261,13 @@ impl Network {
         let mut out = vec![];
         for (l, m) in lanes.iter().zip(&moved) {
             let Some(m) = m.as_ref() else { continue };
-            let (p, ls, vs) = (l.piece, m.ls, m.vs);
-            let dp = if l.turned { -m.d } else { m.d };
-            let s0 = m.span[0] - if m.open[0] { m.open_len[0] } else { 0.0 };
-            let s1 = m.span[1] + if m.open[1] { m.open_len[1] } else { 0.0 };
-            out.push(Push { piece: p, key: l.key, s: [s0, s1], d: dp, l: ls, v: vs });
-            // and the pieces its S (or open stretch) runs on into past a plain joint, the same push in each one's chainage
+            let d = if l.turned { -m.d } else { m.d };
+            let s = [m.span[0] - m.hold[0], m.span[1] + m.hold[1]];
+            let push = Push { piece: l.piece, key: l.key, s, d, l: m.ls, v: m.vs };
+            out.push(push);
             for (side, way) in m.ways.iter().enumerate() {
-                let end = m.span[side];
-                let reach = if m.open[side] { m.open_len[side] } else { ls[side] };
-                for g in self.pushed_legs(way, reach) {
-                    let same = g.fwd == (side == 1);
-                    let at = |x: f64| if same { g.chain(0.0) + (x - end) } else { g.chain(0.0) - (x - end) };
-                    let (a, b) = (at(s0), at(s1));
-                    let key = self.edge_recs[g.piece as usize].recs()[g.slot].key;
-                    out.push(if same {
-                        Push { piece: g.piece, key, s: [a, b], d: dp, l: ls, v: vs }
-                    } else {
-                        Push { piece: g.piece, key, s: [b, a], d: -dp, l: [ls[1], ls[0]], v: [vs[1], vs[0]] }
-                    });
+                for g in self.pushed_legs(way, m.hold[side] + m.ls[side]) {
+                    out.push(self.on_leg(push, g, side, m.span[side]));
                 }
             }
         }
@@ -1436,17 +1421,19 @@ impl Network {
     /// it stops sooner.
     fn way_out(&self, e: u32, slot: usize, s: f64, fwd: bool, reach: f64, allowed: Option<&[u32]>, allow_turnout: bool) -> (Vec<Leg>, bool) {
         let mut legs: Vec<Leg> = vec![];
+        let mut parted = false;
         let (mut p, mut slot, mut from, mut fwd, mut at) = (e, slot, s, fwd, 0.0);
         let through = if !self.spreads_known || allow_turnout { Through::PastTurnout } else { Through::PastCrossover };
         loop {
             let len = if fwd { self.edge_len[p as usize] - from } else { from }.max(0.0);
-            legs.push(Leg { piece: p, slot, from, fwd, at, len });
+            legs.push(Leg { piece: p, slot, from, fwd, at, len, parted });
             if at + len >= reach {
                 return (legs, false);
             }
             let past_turnout = || self.track_step(p, fwd as usize, slot, Through::PastTurnout).filter(|&(o, _, _)| allowed.is_some_and(|a| a.contains(&o)));
             let next = self.track_step(p, fwd as usize, slot, through).or_else(past_turnout).filter(|&(o, _, _)| !legs.iter().any(|g| g.piece == o));
             let Some((o, which, s)) = next else { return (legs, true) };
+            parted = self.parts_at(p, fwd as usize);
             // (a way starting past its piece's end, as from a platform running on across an inline node, starts that far
             // into the next)
             let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
