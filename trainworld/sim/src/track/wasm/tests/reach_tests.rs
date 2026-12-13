@@ -18,12 +18,12 @@ fn terminus_track(first: f64) -> (TrackApi, Vec<u32>) {
 
 #[test]
 fn t6315_click_short_of_a_loose_end_places_an_end_station() {
-    for (first, x) in [(3000.0, 40.0), (30.0, 60.0)] {
+    for (first, x, pointer_x) in [(3000.0, 40.0, 40.0), (30.0, 60.0, 60.0), (3000.0, 0.0, -20.0)] {
         let (mut a, _) = terminus_track(first);
         let e = edge_under(&a, x, 0.0);
-        let preview = a.preview_station_pick(e, x, 0.0, 200, scenes::TEMPLATE_SIDE, 2, x, 0.0);
+        let preview = a.preview_station_pick(e, x, 0.0, 200, scenes::TEMPLATE_SIDE, 2, pointer_x, 0.0);
         assert_eq!(preview[0], 1.0, "{}", a.issue_kinds());
-        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, pointer_x, 0.0), 0, "{}", a.issues());
         let n = a.nodes_info().chunks(10).find(|c| c[7] > 0.0).unwrap()[0] as u32;
         let (home, mid) = a.w.net.anchor_of(n).unwrap();
         let (_, end, covered) = a.w.net.loose_end_reached(home, mid, &a.w.net.anchor_keys(n, home), 104.0).unwrap();

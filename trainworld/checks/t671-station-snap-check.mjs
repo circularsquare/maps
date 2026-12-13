@@ -87,6 +87,7 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   assert.deepEqual(L(on(40, 0.5), 200), [], '150 m either way: room for 100 m');
   // T-6067: each names what it meets and the node it stops at (the page can't name a joint's change)
   assert.deepEqual(L(on(40, 0.2), 200), [], '60 m from the dead end');
+  assert.deepEqual(L(on(40, 0), 200), [], 'a click past dead end 41 clamped to the start of edge 40');
   assert.deepEqual(L(on(43, 0.1), 200), [], 'the plain joint 30 m away is crossed (sim platNext)');
   assert.deepEqual(L(on(43, 0.95), 200), ['PlatformRoom:Junction:44'], '15 m from the junction');
   edges[0].platNext = [-1, -1]; edges[1].platNext = [-1, -1];
