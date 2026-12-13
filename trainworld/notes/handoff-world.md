@@ -53,11 +53,8 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   rides the area's no-cut switch or a bigger rebuild); Tasmania, Semporna, Be'er Sheva, Bintulu dropped (841af1dd8).
   Runner restarted ~10:20; **eu-chlu running** (ends 'fit held'; then tell her it is ready to look at, with her
   question: are the five surveyed countries' lowest-to-highest values the range for the 26 unsurveyed ones).
-  First fit records: CH, LU done; 19 more measuring (artifacts/trainworld/scratch/orchestrator/measure19.log, pid
-  1548, cores claim measure19; commit tools/fitboard/fit.json and release when done). ES, PT, CY, MT, IS crash on
-  never-joined islands' markets: **T-6415** (Astra t6415, tree t6415, started 10:26, brief
-  artifacts/trainworld/scratch/orchestrator/t6415-brief.md); after it lands, measure ES PT CY MT IS, before her yes
-  releases the airport rebuilds (mad-es and gra change ES packs).
+  All 31 European countries have first fit records (f19815dfe, 62404ed0d); T-6415 (never-joined islands count 0
+  commuters) landed and closed.
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
   20:00 (63afd5480) with the DE pin fix.
 - **Queue runner** (restarted 19:54 via start_hidden.ps1, cmd pid 25032 / python 36676, .cmd
