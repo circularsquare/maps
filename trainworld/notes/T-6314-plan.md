@@ -28,34 +28,44 @@ unless they start with `app/` or `docs/`. Rows: R16 (platforms shift the station
 - **Not a deliberate limit.** 8.5 m is "side by side" (one station's tracks against a neighbouring line); it stays.
 
 ## Simplest model and invariant
-- **I1: the run is read where the tracks are drawn.** Two tracks are side by side at a station when their *drawn*
-  centres there (laid plus stored spread pushes) are at most `lane_gap_max` apart. A lane keeps its laid `off` for
-  the shift arithmetic; only the gap test reads the drawn offset.
+- **I1: a piece beside is judged as it was laid beside the station, with its own jog taken out.** Its jog is how much
+  further its centre line sits from the hovered piece at the click than just past the end of the station's S-curves on
+  its side. The gap test (and the `LANE_SAME_M` merge) uses its offset minus that jog; the hovered piece's own lanes stay
+  at their laid `place`, as today. Every lane keeps its real `off` for the shift arithmetic. A piece laid straight
+  has no jog and is judged exactly as today. (Revised after Neon's check: the first I1, "read drawn offsets", split
+  every island station and broke t5088; see Check findings.)
 - **I2: a track moves only as far as the gaps between it and the station's middle need.** Each gap needs `TRACK_PITCH_M`,
   plus `PLATFORM_STRIP_M` where a face stands in it. Walking out from the middle, a track's new offset is its laid one,
   or its inner neighbour's new offset plus the need, whichever is further out. Today `lane_shifts` adds every strip's
   push to every track past it (spread.rs:821-822), so a jogged piece already 8 m clear would be pushed a second time
   once I1 puts it in the run. Inside one 4 m piece I2 gives today's numbers exactly (the gap is the need); the strip at
   the middle still splits half each way.
-- **Why nothing simpler works.** Storing nothing new is already the case: pushes are stored once (`Station::spread`) and
-  the drawing reads them. Only reading the jog back out of the beside piece's geometry would avoid I1, and the jog is
-  baked into its PIs. Dropping the jog (T-5437) puts new track 8 m from the laid rail, inside the pushed one. Raising
-  `LANE_GAP_M` would pull unrelated lines into stations. I1 without I2 double-pushes; I2 without I1 never sees the
-  new tracks.
+- **Why nothing simpler works.** Nothing new needs storing: pushes are stored once (`Station::spread`) and the drawing
+  reads them. The jog is baked into the beside piece's PIs, so it can only be read back from where the piece lies, and a
+  track pushed toward an independent line looks the same as a line jogged toward a track at the click. They differ only in
+  whether the piece beside moves with the push along the S-curves, which is what I1 reads.
+  - Reading drawn offsets: refuted by Neon (Check findings).
+  - Dropping the jog (T-5437): puts new track 8 m from the laid rail, so 5 m from the pushed one, and reverses a landed
+    design.
+  - Raising `LANE_GAP_M`: pulls unrelated lines into stations.
+  - I1 without I2 pushes the jogged piece twice; I2 without I1 never sees the new tracks.
 
 ## Places that change
-- `sim/src/track/net/spread.rs#lanes_around_in`: the gap test (and `LANE_SAME_M` merge) compares drawn offsets: each
-  lane's `off` plus its track's stored push at its chain (`spread_push_at(piece, key, chain, &[])`, drawn.rs:171, times `k`,
-  negated on a turned lane). `Lane.off` and `out` stay laid.
+- `sim/src/track/net/spread.rs#lanes_around_in`: each piece beside gets a jog, used only in the gap test and the
+  `LANE_SAME_M` merge. Where the hovered piece's track nearest that side has a stored push at the click (spread index by
+  piece, `Spreads::on`), take that push's far S end on the side away from the click (`s[0] - l[0]` or `s[1] + l[1]`),
+  project that point onto the piece beside, and read its lateral distance from the hovered piece there the same way `aside`
+  does. The jog is the lateral at the click minus that one. It is 0 where there is no push, or where the end point is off
+  the piece beside's corridor (`corridor_span`), which is today's behaviour. `Lane.off` and `out` keep their real values.
 - `sim/src/track/net/spread.rs#lane_shifts`: shifts by I2 instead of the cumulative sum, same return shape.
-- `docs/track-and-service.md`, "Across pieces" (:851-855) and "Platforms take room" (:883-888): the 8.5 m gap is read as
-  drawn, spreads included; a gap wider than its need takes up a move before it reaches the tracks past it.
+- `docs/track-and-service.md`, "Across pieces" (:851-855) and "Platforms take room" (:883-888): a piece drawn beside
+  that jogs out around a station's spread is judged on its gap without the jog; a gap wider than its need takes up a move before it reaches the tracks past it.
 - `sim/src/track/wasm/spread_tests.rs`: one new test (below).
 
 ## Readers (grep `lanes_around(_in)?\(|lane_shifts\(`), owner `Network::lanes_around_in`
 | Reader | Use | After |
 |---|---|---|
-| net/spread.rs:369 `spread_covers_member` | cluster member check | more lanes only at spread stations |
+| net/spread.rs:369 `spread_covers_member` | cluster member check | more lanes only where a piece beside jogs round a spread |
 | net/spread.rs:716 `expand_cluster` | side-by-side cluster | jogged neighbour joins the cluster (wanted) |
 | net/spread.rs:771 `lane_shifts` -> :852 `station_track_shift`, :917 `spread_shifts_with_nodes`, :1072 `spread_group` | shifts | I2 |
 | net/spread.rs:1937 `legacy_cluster_around_spans` | legacy load (spreads not yet stored) | no pushes yet, unchanged |
@@ -66,6 +76,34 @@ unless they start with `app/` or `docs/`. Rows: R16 (platforms shift the station
 | wasm/wedge.rs:472, :570, :687, :832 | island wedges | check its tests pass unchanged |
 | tests: demand.rs:336-432, lanes_tests.rs:1328, template_tests.rs:165-186 | | must pass unchanged |
 
+## What the change breaks, and how tests change
+- **I1 changes nothing without a jog.** A piece laid straight beside a spread station (t5088's `e2`, a separate line 9-11.5
+  m away) has jog 0, so it is judged on its laid gap exactly as today: t5088 still refuses B with `NoRoomToSpread`. The
+  hovered piece's own tracks are never judged on drawn offsets, so an island's 10 m gap can't split the run. Every
+  existing test passes unchanged under I1.
+- **I2 changes one kind of case: a push carried across a gap wider than it needs.** Example: an island on one double with
+  a second double 8 m beside it and no platforms. Today the island splits 3/3 and the beside double moves 3 m with it;
+  under I2 it stays (gap 8 m, so 5 m after the push, need 4 m). Cases that stay the same: island or side platforms inside
+  one 4 m piece (the gap is the need), two doubles 8 m apart with Side on each sharing one strip (t4941 case 2: +1/-1),
+  and islands on both pairs of an old two-pair quad (case 3: outer +-6, inner 0).
+- **Tests whose expected values change:** any spread, cluster, legacy-upgrade or wedge test asserting that a track
+  *without* a face in its gap moves because a strip further in pushed it across a gap wider than 4 m. The builder lists
+  each one with its old and new number in the report and updates it to I2 (an intended rule change, named here). Any
+  other change of result: stop and ask.
+- **Pricing:** `pushes_price` / `spread_price` charge fewer moved tracks in those cases (cheaper). No other reader changes.
+
+## Check findings (Neon, notes/T-6314-check.md, 12-13)
+- **The first I1 split every spread island station: right.** Island gap drawn 4 + 6 = 10 m, over `lane_gap_max` 8.5 m
+  (corridor.rs:335-342; same-piece lanes are `joined`, so `LANE_GAP_M.max(pitch + slack)` = 8.5 m). The run would break
+  inside the hovered piece (spread.rs:289-296). Fixed: the hovered piece's lanes stay laid; only a beside piece's own
+  jog comes out.
+- **The first I1 broke t5088: right.** spread_tests.rs:1185-1198: doubles 13 m apart (9 m inner gap); after A's island the
+  drawn gap is 9 - 3 = 6 m, so `e2` would join A's run, and B would coordinate where it must refuse. No single drawn or
+  laid threshold separates this from the jogged piece (laid 9 vs 11, drawn 6 vs 8). What does separate them is whether
+  the piece beside follows the push along the S-curves. Fixed by that rule (I1 above).
+- **Separate parallel line 9-11.5 m away joining on click: right for the first I1, gone now.** It has no jog.
+- Edit time, derived state, readers, fixture, done command: as checked.
+
 ## Deletes
 - The cumulative `shift[..=g]` / `shift[g + 1..]` loop in `lane_shifts` (replaced by I2). Nothing else.
 
@@ -74,13 +112,15 @@ Tracks drawn beside a station that already has platforms now count as that stati
 joins the station, pushes every track apart enough for each platform, and the platforms show on the map. Tracks that
 already have room no longer move: a double drawn 8 m beside a station keeps its place when the station's island pushes
 its own tracks 3 m. Adding platforms on the new tracks re-spreads the whole station from its middle, as a 4-track piece
-does today, so the first tracks' S-curves can shift. No new control, text or rule a player reasons about; one changelog
+does today, so the first tracks' S-curves can shift. A separate line laid parallel more than 8.5 m from a station's
+tracks stays its own, as today, even where the station's platforms push its tracks toward it. No new control, text or rule a player reasons about; one changelog
 item (track area, `--fix`): "Platforms added on tracks drawn beside a station now push those tracks apart and show on the
 map."
 
 ## Edit time and derived state
-- One `spread_push_at` per lane in `lanes_around_in`: reads the cached `spread_all` index by piece (spread.rs:1581-1625),
-  no new scan, no loop over stops or lines. No whole-save work per edit or preview.
+- In `lanes_around_in`, one lookup in the cached `spread_all` index by piece (spread.rs:1581-1625) for the hovered piece's
+  outer track on each side. Where that track has a push, one extra `project` and `pos_at` per piece beside. No new scan,
+  no loop over stops or lines, no whole-save work per edit or preview. Unspread stations do no extra work.
 - Derived state: none new. The spread index is already rebuilt when a spread is stored.
 
 ## Production files
@@ -99,9 +139,12 @@ show:
 2. the new platforms are a stop of the first station (`beside_level` joined it);
 3. at the platforms every gap holding a strip is at least 4 + 6 m drawn, and the gap between the doubles is at least 4 m;
 4. respreading the first station alone (before step 3's click) leaves the new double's drawn offset as it was (I2: no
-   second push).
+   second push);
+5. the same station with a double laid straight 13 m away (t5088's layout) keeps `lanes_around` at two tracks: no jog,
+   no join.
 Stop rule: if 1 already passes on master, the cause is not this; stop and report (next suspects: the parallel test
-`LANE_PARALLEL_M`, spread.rs:264, and `whole`, :245). Any existing spread or wedge test that changes result: stop and ask
+`LANE_PARALLEL_M`, spread.rs:264, and `whole`, :245). t5088 and the t4941 cases above must pass unchanged. An existing
+test changing in the I2 way ("What the change breaks") gets updated and listed; any other change: stop and ask
 (CLAUDE.md), with what it expected and got.
 
 ## Done
@@ -113,7 +156,10 @@ Stop rule: if 1 already passes on master, the cause is not this; stop and report
   docs/test-scenes.md); if it shows all ten tracks laid before the first platform, this plan is wrong (see stop rule).
 
 ## Estimate and builder
-About 80-90 min of one Gemini Neon (track work): two functions in one file, one test from a fixture that already
-exists; the time is in I2's middle-split and whatever existing spread tests it touches.
+About 90 min of one Gemini Neon (track work): two functions in one file, one test from a fixture that already exists.
+Most of the time goes on the jog read, I2's middle split, and the existing tests I2 moves.
 
-VERDICT: simplest
+VERDICT: simplest (revised after Neon's check: I1 now reads the beside piece's own jog, not drawn offsets; t5088 and
+existing islands are unaffected by I1)
+EDIT TIME: ok (index lookup per side, only at spread stations)
+DERIVED STATE: none
