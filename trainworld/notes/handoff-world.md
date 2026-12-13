@@ -56,7 +56,10 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "i'd like to not manually approve each country with no cut so
   for the next 20 hours or so just go ahead unless something looks clearly wrong AND it needs my input to help
   resolve it." So run fit_board.py yes <cc> for a held country myself, unless it is clearly wrong and needs her.
-  Runner restarted 13:05 after both yeses.
+  Runner restarted 13:05 after both yeses. 18:15 the 15 GB OSM cap refused Oslo and Prague; paused, freed 8.5 GB by
+  hand (Japan's unused regional extracts, Sweden, Italy nord-est/ovest, Greece: gated rows, eu-rest reads no OSM;
+  scratchpad drop_osm.py), `again` both, runner restarted ~18:40. If the cap refuses again before eu-rest, free the
+  gated rows' extracts the same way (T-6436 makes the sweep do it).
   eu-chlu ended 'fit held' 11:29; **her yes on CH and LU 12-13 ~12:55** ("they look o to ship to me"), fit_board yes
   run for both. Her range rule and China before the US are in DECISIONS.md. **T-6425** (the range check,
   pipeline/fit_ranges.json) landed 14:33 (c813f0b86); fit_board.held() is empty.
