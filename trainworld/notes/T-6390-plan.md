@@ -1,5 +1,7 @@
 # T-6390 plan: trains turn back past the platform on through track (T-6313 L2)
 
+**Mid-build call (orchestrator 13, 12-13 14:20, from notes/T-6390-diag.md):** the test's expected first failure on master is a running line that turns at a track end past the fork (a free fresh reversal at a run end), so zero crossovers lie between B and the fork; that tail turn kilometres past B is the bug this task fixes. "No room for crossovers" happens only where the search reaches nothing past B to turn on. "What the player will see", Before: a long tail turn where a track end can be reached, the refusal only where none can. The worker continues with the test as it stands and adds the crossover centres to the count assertion's message (as t6323's `centres()` does).
+
 Written 12-13 against master 2c2a5979c; line numbers and the check's fixes (notes/T-6390-check.md) updated against
 151bb4b89 (T-6333 landed), then the second Neon check's four fixes (same file, section 5) folded in against master
 after T-6313 L1 and T-6340 landed. Read only, nothing run. Sources: notes/T-6313-plan.md (L2), T-6313-survey.md

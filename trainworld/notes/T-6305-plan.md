@@ -1,5 +1,7 @@
 # T-6305 plan: one card, once, says what the load changed on an old save's lines (with T-6366's row designed in)
 
+**Call before launch (orchestrator 13, 12-13, her answer on a-2026-12-13-88: "i think one box makes sense, these are asking for basically the same thing right?"):** the legacy stations question ("Redraw them for free?") moves into this card as a row with a Redraw all button, so an old save opens with one box, not two. The separate legacy stations box goes.
+
 **A big design** (it adds a card players see, the confirmation look): the orchestrator files the ack.
 
 Written 12-13 against master b0184366a, read only; nothing was run. Source: Fable's v0.5 assessment
