@@ -2735,7 +2735,7 @@
    "order": 17,
    "id": "mil",
    "name": "Milan",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "ITA"
@@ -2770,23 +2770,36 @@
    "source": {
     "fua": [
      1600
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261017-193804",
+    "run_batch": "20261213-130442",
+    "built": "2026-12-13T14:04:10",
+    "shipped": "2026-10-17T20:33:54",
+    "claim": "20261213-130442",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 174.9,
-     "places": 8.8,
-     "routes": 64.1,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "build": 207.4,
+     "stations": 9.9,
+     "places": 13.0,
+     "routes": 193.5,
+     "merge": 1.1,
+     "everyday": 1.2
     },
-    "built": "2026-10-17T20:23:58",
+    "built_sha": {
+     "json_sha256": "b3ff0956bf03ad47d6dac5d36dc74fddea4a8daa189a4ea9d907340b02fb3670",
+     "bin_sha256": "af9437c52145e1f4c7a35a28e7253581b477a1811f46756ba5bf3a70dee46742"
+    },
+    "built_on": "681eca83f1f3dc3b",
+    "gated": "2026-12-13T14:06:40",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-17T20:33:54"
+    "gate_sha": {
+     "json_sha256": "b3ff0956bf03ad47d6dac5d36dc74fddea4a8daa189a4ea9d907340b02fb3670",
+     "bin_sha256": "af9437c52145e1f4c7a35a28e7253581b477a1811f46756ba5bf3a70dee46742"
+    }
    }
   },
   {
@@ -277174,7 +277187,7 @@
    "id": "ven",
    "name": "Venezia",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "ITA"
@@ -277207,26 +277220,36 @@
     "zone": "T-723",
     "unit_names": [
      "Venezia"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261020-070051",
+    "run_batch": "20261213-130442",
+    "built": "2026-12-13T14:27:52",
+    "shipped": "2026-10-20T09:00:32",
+    "claim": "20261213-130442",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 142.7,
-     "stations": 0.7,
-     "places": 2.4,
-     "routes": 17.1,
-     "merge": 0.6,
-     "nocar": 1.1,
-     "everyday": 0.8
+     "build": 89.0,
+     "stations": 53.7,
+     "places": 4.4,
+     "routes": 41.0,
+     "merge": 1.2,
+     "everyday": 1.6
     },
-    "built": "2026-10-20T08:02:07",
-    "reason": "joint group mil (mil tur bea rom nap bre gen cox pav cun mav als noa lex cre svo las asi imp bie son vec veb vao bai sle lec cos tat fog rei ave bax brn chi pec pox caz ter cao laq bev mte cro vib pae cta agi tra sir rag cae enn bol fir pao tre ver vic ven mod peu lat reg udi fro pam anc pis rav fol peo fer rim pod arz lir pia vir mce pit prt sie tei rov gro asc bll fem goz rie): after the joint solve mil: joint_borders 91; tur: joint_borders 91; bea: joint_borders 91; rom: joint_borders 91; nap: joint_borders 91; bre: joint_borders 91; gen: joint_borders 91; cox: joint_borders 91; pav: joint_",
-    "parked": "2026-10-20T08:43:52",
+    "built_sha": {
+     "json_sha256": "423e954f2c600ceeba52eb9b44fecc4dae0178a5801cf4990a064e8bd9f72a84",
+     "bin_sha256": "3c6be44867d968137c80ef9dc0fcbaea89bf7b184c7a72719d30254b46ee57af"
+    },
+    "built_on": "b38b561502999b45",
+    "gated": "2026-12-13T14:30:15",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-20T09:00:32"
+    "gate_sha": {
+     "json_sha256": "423e954f2c600ceeba52eb9b44fecc4dae0178a5801cf4990a064e8bd9f72a84",
+     "bin_sha256": "3c6be44867d968137c80ef9dc0fcbaea89bf7b184c7a72719d30254b46ee57af"
+    }
    }
   },
   {

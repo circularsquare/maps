@@ -2771,28 +2771,28 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.779525899753417,
+          "model": 2.6817979892771304,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.19723334142144847,
+          "model": 0.19758570574552692,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 4.82306436730845,
+          "model": 5.769795415290209,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
-      "accepted_chosen": false,
-      "held": true
+      "accepted_chosen": true,
+      "held": false
     },
     {
       "country": "LU",
@@ -2841,14 +2841,14 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.6502212279397908,
+          "model": 2.5335518573688716,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.19460859569369887,
+          "model": 0.19153175123289248,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -2861,8 +2861,8 @@
           "lower_bound": false
         }
       },
-      "accepted_chosen": false,
-      "held": true
+      "accepted_chosen": true,
+      "held": false
     },
     {
       "country": "PL",
