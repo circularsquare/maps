@@ -58,17 +58,33 @@ Classify where the two rails meet:
 - **net/spread.rs `Leg`:** `parted` becomes `leaves`: entered where the station's tracks carry on as another bundle:
   `parts_at` (as now) or onto a piece with fewer tracks than the one before. **`way_out`** sets it (one more test).
 - **net/spread.rs `spread_group`:** the per-lane loop splits in two passes over the same work. Pass 1, per moved lane
-  and side: the walk and its stop (`way_out`, `room_out`), as now. Then one map: each `leaves` leg's piece with the
-  push every station track reaching it carries there (the lane's `d`, signed as `on_leg` signs it). A leg is
-  **even** when every track of its piece is reached and all pushes agree within 1 mm. Pass 2, per lane and side:
-  the first even `leaves` leg before the stop, closer than `full + SPREAD_CLEAR_M`, and not excluded by the R3 filter
-  (T-6394's: a leg whose piece and key already hold this owner's push in a restricted refresh). If there is one: re-walk
-  to `at + 4 * full + SPREAD_CLEAR_M` (as now), room = the lesser of `4 * full` and the stop less the clear and `at`;
-  hold = `at`, the S length = room, its speed `vt` from `full` up, else `fit_room`'s; below `least`, the Hard arm's
-  refusal. Otherwise master's match. Part 1's Hard stop at the parting goes: with `full` as its condition it is
-  master's S.
-- **net/spread/parting.rs:** `outward_length` goes; `on_leg` stays (the emit loop's one mapping).
-- The T-5088 cap loop keeps held sides with the hold in their extent (unchanged).
+  and side: the walk and its stop (`way_out`, `room_out`), as now; after T-6121 L1 `way_out` returns its struct (legs,
+  ended, branch ways), and Pass 1 and Pass 2 read the main legs only, while branch ways take the lane's push, hold
+  included, through the emit loop as T-6121 L1 lays it out. Then one map, keyed by `(piece, slot)` so one track reaching
+  a two-track piece from both ends counts once: each `leaves` leg's track with the push every station track reaching
+  it carries there (the lane's `d`, signed as `on_leg` signs it). A leg is **even** when every track of its piece is
+  reached and all pushes agree within 1 mm. Pass 2, per lane and side: the first even `leaves` leg before the stop and
+  closer than `full + SPREAD_CLEAR_M`. If there is one: re-walk to `at + 4 * full + SPREAD_CLEAR_M` (as now), hold =
+  `at`, and the re-walk's stop goes through the same three arms as the first walk's, measured from `at` (`dist - at`,
+  capped at `4 * full`): **Hard** fits the S in that room, speed `vt` from `full` up, else `fit_room`'s, below `least`
+  refused as the Hard arm does; **Loose** (a short dead-end stub ahead) holds open to the end as the Loose arm does
+  (T-5089) when no S fits; **Station** seams onto a matching station ahead as the Station arm does. The three-arm match
+  becomes one helper called on both stops, so there is one copy of it. Otherwise master's match. Part 1's Hard stop at
+  the parting goes: with `full` as its condition it is master's S.
+- **T-6394's R3 filter goes** (spread.rs:1187-1191, `allowed.is_some() && stored_spread(n)` holds this owner's push on
+  that piece and key). With `leaves` true on the first narrower piece, the first single drawn already gets the held
+  push; when a second single is drawn, `plan.opened` re-spreads with `allowed` (world/ops.rs:309-311) and the filter
+  would drop the first back to master's S, moving it: the opposite of R3, failing t6394's "drawing the second single
+  moved the first" (spread_tests.rs:3865) and the delete-and-redraw half (:3851-3853). Without it R3 holds by
+  construction: a leg's push depends only on its own track's walk, so drawing a sibling gives the same answer.
+- **The T-5088 cap loop** (spread.rs:1241-1260): a lane whose track ends at a loose end sets no cap past that end, so an
+  inner lane held to or beyond it is not capped by it. Today an outer lane pushed the same way and ending loose at
+  `at` (S fitted inside, `open` false) caps an inner lane carrying on as a single there (hold `at`) at `need = cap -
+  ext < 0`, and the station is refused though the outer track has ended. `Moved` keeps where each side's track ends
+  (the Loose stop's distance, else none); `spread_clear` still checks the two tracks' clearance before that end.
+- **net/spread/parting.rs:** `outward_length` goes; `on_leg` stays (the emit loop's one mapping). The even-leg map and
+  Pass 2's pick go here, where `outward_length` was: net/spread.rs is just under 2,000 lines and T-6121 L1 adds to it first,
+  so the landing gate (DECISIONS 12-03, 2,000 lines) would flag growth there.
 - **Docs:** docs/track-rules.md new row R82 (T-6394's proposal, reworded, 23 words): "Past a station's platforms,
   tracks carrying on as a bundle the station pushes evenly run straight on; others close up as at any station."
   Code: `net/spread.rs` `spread_group`, `way_out`; Check: the L1 tests. docs/track-and-service.md: the S paragraph
@@ -94,6 +110,9 @@ Classify where the two rails meet:
 | Thing | Readers (file:line) | Owner |
 |---|---|---|
 | `Leg::parted` -> `leaves` | set net/spread.rs:1436 (`way_out`); read :1187 (`spread_group`) | net/spread.rs |
+| R3 filter (goes) | net/spread.rs:1187-1191; `allowed` from world/ops.rs:309-311 (`plan.opened`), :1003 (`stored_subset_pushes`); pinned by spread_tests.rs:3851-3853, :3862-3865 | net/spread.rs |
+| `spread_group` stop arms (one helper after) | net/spread.rs:1197-1222 (first walk), :1224-1234 (part 2's re-walk) | net/spread.rs |
+| T-5088 cap loop | net/spread.rs:1241-1260 (reads `Moved` `open`, `hold`, `ls`) | net/spread.rs |
 | `parts_at` | net/conns.rs:1134; read net/spread.rs:1436 only | net/conns.rs |
 | `outward_length` (goes) | net/spread/parting.rs:16; called net/spread.rs:1231 only | - |
 | `on_leg` | net/spread/parting.rs:4; net/spread.rs:1270 (emit); parting.rs:30 (goes with `outward_length`) | parting.rs |
@@ -104,8 +123,9 @@ Classify where the two rails meet:
 | `LaidEnds::runs` | set ends.rs:62 (`run`), wasm/draw.rs:535 (`push_pieces`); read reroute.rs (`carried_ways`), and `end_eases` after L2 | ends.rs |
 
 ## Deletes
-- L1: `outward_length`; part 1's Hard stop at a parting; `Leg::parted` (renamed); T-6394's two sentences in
-  track-and-service.md; the t6394 tests' "outward" and "closes down to 40 km/h" assertions (rewritten below).
+- L1: `outward_length`; part 1's Hard stop at a parting; T-6394's R3 filter; part 2's own stop handling (folded into
+  the one three-arm helper); `Leg::parted` (renamed); T-6394's two sentences in track-and-service.md; the t6394 tests'
+  "outward" and "closes down to 40 km/h" assertions (rewritten below).
 - L2: the 80 m / 40 m end ramp for drawn strokes; the "eases over 80 m" sentence in track-and-service.md.
 
 ## What the player will see
@@ -126,8 +146,8 @@ them up to 4x as often (T-6394's part 2 already did, for partings). L2: one memb
 None. Pushes stay stored once in `Station::spread`; ramps are stored on the track as laid.
 
 ## Production files (for --files)
-- L1: trainworld/sim/src/track/net/spread.rs#Leg#way_out#spread_group
-- L1: trainworld/sim/src/track/net/spread/parting.rs#outward_length
+- L1: trainworld/sim/src/track/net/spread.rs#Leg#way_out#spread_group#Moved
+- L1: trainworld/sim/src/track/net/spread/parting.rs#outward_length (goes) and the new even-leg map and pick
 - L1: trainworld/sim/src/track/wasm/spread_tests.rs#t6394_a_station_closes_up_before_its_tracks_part#t6394_tracks_parting_right_past_platforms_carry_on_outward (and new tests)
 - L1: trainworld/docs/track-rules.md (R82), trainworld/docs/track-and-service.md, trainworld/DECISIONS.md
 - L2: trainworld/sim/src/track/lateral.rs#laid_lens
@@ -143,10 +163,15 @@ master's code; each must fail on master as said. One that passes on master: stop
   station's pushes on the double's two tracks are equal, held from the joint, S length at least `full` (on master,
   `full` with no hold, so this fails); the two rails stay 4.0 m apart (1 mm) every 5 m; `track_limits` equals
   `edge_limits` on the double; after `remove_station` the rails meet at the joint within 1 mm (T-5880).
-- **L1 test 2, rewrite of `t6394_tracks_parting_right_past_platforms_carry_on_outward`:** Step 0's shape (a), else
-  T-6394's fixture. Must show: each single holds the station track's push to the parting; sampled every 5 m to
-  400 m, the distance between the two singles' rails never shrinks by more than 1 mm (no crossing); no S cap on a
-  single; `remove_station` joins within 1 mm.
+- **L1 test 2, rewrite of `t6394_tracks_parting_right_past_platforms_carry_on_outward`:** T-6394's fixture
+  (`parting_double`; Step 0 is dropped). Must show: each single holds the station track's push to the parting; sampled
+  every 5 m to 400 m, the distance between the two singles' rails never shrinks by more than 1 mm (no crossing); no S
+  cap on a single; drawing the second single leaves the first's stored push unchanged (its R3 assertion, kept);
+  `remove_station` joins within 1 mm.
+- **L1 test 4, `t6414_an_outer_track_ending_leaves_the_inner_held`:** `TEMPLATE_SIDE` quad, its two outer tracks
+  ending loose at the joint where the two inner ones carry on as singles. Must show: no refusal, the inner singles
+  held from the joint (on master this shape gets part 2's outward S or master's, not a hold, so the hold assertion
+  fails).
 - **L1 test 3, rewrite of `t6394_a_station_closes_up_before_its_tracks_part`:** her -43 case, platform end 80 m before
   the parting. Must show: no push on the double ends before the parting (held), no S cap on the double, the singles
   carry the push. The delete-and-redraw half stays.
@@ -167,7 +192,8 @@ master's code; each must fail on master as said. One that passes on master: stop
 
 ## Estimate and builder
 Builder Astra (codex_agent.py). Similar: T-6394 71 min start to landing (+119/-71), T-6396 17 min, T-6397 12 min
-(agent-tokens.jsonl). Step 0 about 15 min. L1: about 60 production lines in, 70 out, three tests: **70-85 min**.
+(agent-tokens.jsonl). Step 0 about 15 min (dropped). L1: about 70 production lines in, 90 out (the R3 filter and the
+duplicate stop arms go, the cap-loop end added), four tests: **75-90 min**.
 L2: about 15 production lines, two rewritten assertions, two doc lines: **25-35 min**.
 
 VERDICT: simplest

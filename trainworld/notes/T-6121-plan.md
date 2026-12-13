@@ -1,6 +1,7 @@
 # T-6121 plan: a branch can start on a station's curve
 
-Written 12-13 against master e3f38e815, read only; nothing here was run. Paths are under `trainworld/sim/src/track/`
+Written 12-13 against master e3f38e815, read only; nothing here was run. The five fixes and the visited-set guard of
+the Neon check (notes/T-6121-check.md) folded in after reading the code. Paths are under `trainworld/sim/src/track/`
 unless they start with `trainworld/`. Sources: her 12-13 yes on a-2026-12-13-52 and her -31 ("we shouldn't be
 refusing things on station's curves in general"), notes/her-answers-2026-12-13.md section 6 and Round 2 part 31,
 notes/T-5880-plan.md, notes/T-6395-plan.md, notes/T-6394-plan.md. **Two landings** (the estimate there, about
@@ -23,6 +24,10 @@ notes/T-5880-plan.md, notes/T-6395-plan.md, notes/T-6394-plan.md. **Two landings
   The branch's own stored ease never holds a push (T-5880's rule, kept): it is laid onto the unpushed rail.
 - The branch leg takes the main track's S as it continues past the node (`on_leg`, the mapping the emit loop already
   uses), so at the node the branch has the main rail's place and slope, then runs out the rest of the S.
+- **Every track beyond the node is a branch way, whatever its width.** Where the station's track stops at a node it
+  doesn't pass plainly, each track its end connects to there becomes a branch way, the same-width one included; the
+  main way ends at the node as it does today. So `2 -> 2 + 2`, `1 -> 1 + 1` and a single off a double are one case,
+  and every reader of the main legs sees what it sees now.
 - **Why nothing simpler:**
   - Drawing the branch's end where the main rail is, live (E16's `linked_end_offs`): singles only (it refuses wider
     pieces so it cannot recurse), so a double off a quad's pair (R69) is left out, and it is a second way for a
@@ -32,14 +37,24 @@ notes/T-5880-plan.md, notes/T-6395-plan.md, notes/T-6394-plan.md. **Two landings
   - Keeping the refusal: her -31.
 
 ## Changes, L1: the station's curve runs on through a branch
-- **net/spread.rs `way_out`:** past a node where the track has no single partner but carries on along the one
-  same-width piece with only narrower pieces branching off (`track_step` with `Through::PastTurnout`, as legacy load
-  walks today), step on, and return each narrower track this track's end connects to there (the node's pairs, as
-  `opened_spreads`' `connects_key` reads them; crossover singles excluded, E16) as a branch way: its own `way_out`
-  from that end, its legs' `at` counted on from the node. The return becomes a small struct (legs, ended, branches).
+- **net/spread.rs `way_out`:** its walk is unchanged. Where it stops at a node that is neither a loose end nor a
+  station, it returns every track this track's end connects to across that node, whatever the width (the node's pairs,
+  `node_at(n)`'s `conn`, as `opened_spreads`' `connects_key` reads them; crossover singles excluded, E16), each as a
+  branch way: its own `way_out` from that end, its legs' `at` counted on from the node. `track_step` with
+  `Through::PastTurnout` is no use here: it returns None as soon as a second same-width piece leaves the node
+  (net/corridor.rs:110-114), which is the `2 -> 2 + 2` and `1 -> 1 + 1` shape of t5880, t6395 test 1 and t6115 part 4.
+  Branch ways nest (a ladder inside the S) and all of one call share one set of visited pieces with the main way, so a
+  short loop or yard ladder can't fan out or walk a piece twice. The return becomes a small struct (legs, ended,
+  branches).
 - **net/spread.rs `spread_group`:** per side, the stop is the nearest of the main way's and each branch way's
-  (`room_out` on each); `Moved` keeps the branch ways; the emit loop pushes onto branch legs with the same
-  `pushed_legs` reach and `on_leg` as main legs. T-6394's parting logic reads the main legs only.
+  (`room_out` on each). The main way's end at a node with branch ways is not a stop of its own (its `ended` reads false
+  for `room_out`). On a branch way, `Stop::Loose` is ignored (the branch carries the push to its own loose end; today a
+  `Loose` would set `open[side]` on the main track) and `Stop::Station` counts as `Stop::Hard(dist)` (the seam arm
+  looks its piece up in the main way, `way.iter().find(..).unwrap()`, and would panic; a station on a branch is not
+  seamed to). `Moved` keeps the branch ways; the emit loop pushes onto branch legs with the same reach and `on_leg` as
+  main legs, but from each branch way's first leg: `pushed_legs` skips leg 0 because on the main way that is the
+  station's own piece, so it takes how many legs to skip (1 on the main way, 0 on a branch way). T-6394's parting
+  logic reads the main legs only.
 - `spread_affected_by` and `own_way` read the main legs (`own_way` must not count a branch as the station's track);
   stored branch pushes are checked by `spread_affected_by` like any stored push.
 - **Docs:** docs/track-and-service.md, the S paragraph: a branch off a station's track no longer ends its curve; the
@@ -48,10 +63,12 @@ notes/T-5880-plan.md, notes/T-6395-plan.md, notes/T-6394-plan.md. **Two landings
   branch moves with it."
 
 ## Changes, L2: a branch may start on the curve
-- **ends.rs `opened_spreads`:** returns three lists. An end meeting exactly one pushed track across that it does not
-  carry on from goes to a new `branched` list under its owner. `refused` keeps only an end meeting two or more
-  tracks the station pushes apart at that node (one track can't meet two rails held apart: t5880's 1-track dead-end
-  case). **world/reroute.rs:** `branched` joins `plan.opened`, so the station re-spreads and L1 gives the branch
+- **ends.rs `opened_spreads`:** returns three lists, and judges per track of the laid end, not per piece end. For each
+  track slot of the laid piece `e`: if it connects across the node to two or more tracks the station pushes apart
+  there, the node goes to `refused` (one track can't meet two rails held apart: t5880's 1-track dead-end case);
+  otherwise each pushed track it connects to and does not carry on from sends the owner and `e` to a new `branched`
+  list. Counting per piece end, as the loop does today, would refuse a double branch off a double or a side-platform
+  quad, whose two tracks each meet one pushed track. **world/reroute.rs:** `branched` joins `plan.opened`, so the station re-spreads and L1 gives the branch
   its leg. **world/load.rs `ends_push_free`** (old saves only) keeps `branched` ends as saved, as it keeps refused
   ones today. **wasm/mend.rs** rejects `branched` like `refused`, as today.
 - **wasm/draw.rs `branch_end`:** `edge_reaches` drops its stored-push arm; platform reaches (`PLAT_TURNOUT_CLEAR`)
@@ -71,16 +88,18 @@ notes/T-5880-plan.md, notes/T-6395-plan.md, notes/T-6394-plan.md. **Two landings
 |---|---|---|
 | `way_out` | net/spread.rs:602 (`spread_affected_by`), :1148 (`own_way`), :1180 (lanes), :1414 (`pushed_pieces`, test) | net/spread.rs |
 | `Leg` / `pushed_legs` / `on_leg` | built net/spread.rs:1429; `room_out` :1452; `pushed_legs` :1269, :1408, :1415; `on_leg` parting.rs:4, called :1270, parting.rs:30 | net/spread.rs |
-| `track_step` `PastTurnout` | net/corridor.rs:75; today only through `way_out`'s legacy and `allowed` arms (net/spread.rs:1426, :1433) | net/corridor.rs |
-| `opened_spreads` | world/reroute.rs:106; world/load.rs:263, :273, :286; wasm/mend.rs:165; spread_tests.rs:3730 | ends.rs |
+| `track_step` `PastTurnout` (read, unchanged) | net/corridor.rs:75, None at :110-114 on a second same-width piece; `way_out`'s legacy and `allowed` arms (net/spread.rs:1426, :1433); stubturn.rs:276 | net/corridor.rs |
+| node pairs (read) | `node_at(n)` `ends`/`conn`, as ends.rs:336-341 `connects_key` reads them | net |
+| `spread_group` stops on a branch way | net/spread.rs:1197-1222 (`Loose` sets `open`; `Station` looks its piece up in the main way, :1211) | net/spread.rs |
+| `opened_spreads` | world/reroute.rs:106; world/load.rs:263, :273, :286; wasm/mend.rs:165; spread_tests.rs:3730-3731 (t6070 case 6, a 2-tuple and `!pre_r.is_empty()`) | ends.rs |
 | `SpreadPlan::refused` -> `StationCurve` | world/ops.rs:998, :197, :207-212 (unchanged, merges only) | world/ops.rs |
 | `StationCurve` text | net.rs:1054; wasm/copy.rs:93; wasm/rebuild.rs:975; app/src/game/issues.ts:43; en.json:1229; context.json:1227; 17 locale messages/ and sources/ files | net.rs `Issue` |
 | `edge_reaches` push arm (goes) | wasm/draw.rs:1069-1078; read by `hit_on_edge` :1081, `owner_reach_on` :1096 (`from_node_station` :1119), `slide_from_edge` via `hit_on_edge` | wasm/draw.rs |
-| `Push::throat` after L2 | net/spread.rs:585 (`spread_affected_by`), world/ops.rs:503 (`spread_zone_hits`): overlap checks only | net/spread.rs |
+| `Push::throat` after L2 | net/spread.rs:585 (`spread_affected_by`), world/ops.rs:503 (`spread_zone_hits`): overlap checks only; spread_tests.rs:1630 (t6395 test 1, goes), :3452 (t6115) | net/spread.rs |
 | Stored pushes (now also on branch pieces) | as in notes/T-6414-plan.md's table: `pushes_price` net/spread.rs:1722 (a branch's first stretch is priced like any moved track), `spread_clear` :1283, `slow` :1600, drawn.rs:145, world/ops.rs prune in `apply_raw` (a deleted branch's pushes go) | `Station::spread` |
 
 ## Deletes
-- L1: none in code (`way_out` gains an arm; legacy's `PastTurnout` arm becomes the general one).
+- L1: none in code (`way_out` gains its branch ways; its walk, legacy's `PastTurnout` arm included, is unchanged).
 - L2: `edge_reaches`' push arm; `opened_spreads`' refusal of a single branch; R59's old text and E29's slide;
   T-6395's branch sentence in docs/track-and-service.md; the slide expectations in the tests below.
 
@@ -94,7 +113,8 @@ joining both of a station's spread tracks. A station's spread price includes its
 
 ## Edit time
 L1: per moved track, one extra `way_out` and `room_out` per branch track within the S's reach, and pushes on those
-legs for `spread_clear` to sample (at most the S's remaining length). No whole-save scan, no cache skipped. L2: less
+legs for `spread_clear` to sample (at most the S's remaining length). One visited set per call bounds nested branch
+ways to each piece once. No whole-save scan, no cache skipped. L2: less
 work (no slide).
 
 ## Derived state
@@ -102,12 +122,13 @@ None. Branch pushes live in `Station::spread` and are worked out by the same tri
 branch laid on a push (L2, R8).
 
 ## Production files (for --files)
-- L1: trainworld/sim/src/track/net/spread.rs#way_out#spread_group#spread_affected_by#pushed_pieces
+- L1: trainworld/sim/src/track/net/spread.rs#way_out#spread_group#pushed_legs#spread_affected_by#own_way#pushed_pieces
 - L1: trainworld/sim/src/track/wasm/spread_tests.rs (new test), trainworld/docs/track-and-service.md
 - L2: trainworld/sim/src/track/ends.rs#opened_spreads
 - L2: trainworld/sim/src/track/world/reroute.rs#apply_rerouted_inner, trainworld/sim/src/track/world/load.rs#ends_push_free, trainworld/sim/src/track/wasm/mend.rs#keeps_mend
 - L2: trainworld/sim/src/track/wasm/draw.rs#branch_end
-- L2: trainworld/sim/src/track/wasm/spread_tests.rs#t5880_branch_on_station_s_moves_past_it#t6115_tracks_carry_on_one_to_one_from_a_station_curve#t6395_a_branch_past_a_station_curve_leaves_its_spread_as_laid (and new test)
+- L2: trainworld/sim/src/track/wasm/spread_tests.rs#t5880_branch_on_station_s_moves_past_it#t6115_tracks_carry_on_one_to_one_from_a_station_curve#t6395_a_branch_past_a_station_curve_leaves_its_spread_as_laid#t6070_old_station_ends_lose_the_push_on_load (and new test)
+- L1: trainworld/sim/src/track/wasm/spread_tests.rs#t6395_carrying_on_into_a_junction_just_past_a_station_says_why
 - L2: trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json, trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md, trainworld/DECISIONS.md
 
 ## Tests, done command, fixtures
@@ -118,7 +139,12 @@ on master's code; it must fail as said. If it passes on master, stop and report.
   until the branch node is inside the new S (assert `spread_push_at` > 0.1 there). Must show: no issue; the main
   track's S lengths equal a fresh `compute_station_spread_full` of the same station with the branch deleted, within
   0.01 m (master: shortened before the branch, or refused); the branch rail meets the main rail at the node within
-  1 mm; after `remove_station` they meet within 1 mm and no push is left; after `undo`, within 1 mm again.
+  1 mm; after `remove_station` they meet within 1 mm and no push is left; after `undo`, within 1 mm again. A second
+  case on the same fixture with a double branch off the double (`2 -> 2 + 2`): both branch tracks meet their rails
+  within 1 mm, each pushed from its first piece.
+- **L1 rewrite (planned):** `t6395_carrying_on_into_a_junction_just_past_a_station_says_why` (a `2 -> 2 + 2`
+  junction 30 m past a station) now succeeds, since the junction is no longer a stop. To keep testing
+  `StationThroatRoom`, its obstacle becomes another station's platform 30 m past, a real stop.
 - **L2, `t6121_a_branch_starts_where_clicked_on_a_station_curve`:** same fixture, single branch clicked at 1060 (the
   t5880 from-edge click): its node is at the click or the joint it snaps to (`JOINT_SNAP`), preview and edit have no
   issue, rails meet within 1 mm; then lengthen, shorten, `remove_station`, `undo`: within 1 mm after each. (JOINT_SNAP
@@ -129,8 +155,11 @@ on master's code; it must fail as said. If it passes on master, stop and report.
   sits at the click with rails joined, and the main track's pushes are unchanged; the plain-joint case may branch
   at the joint; the platform-spanning case and the 1-track dead-end refusal stay. `t6115` part 4: the branch from
   `nb` lands `platform_reach + PLAT_TURNOUT_CLEAR` past the station, no issue, rails joined. `t6395` test 1: the
-  throat assertion goes; stored equals fresh stays.
-- **Stop rules:** any other failing test (t6183, t6197, t6394 pair, t6395 test 2, t6070, offset_tests' StationCurve
+  throat assertion goes; stored equals fresh stays. `t6070_old_station_ends_lose_the_push_on_load` case 6
+  (spread_tests.rs:3729-3731): destructures three lists, and its 1-track branch off slot 0 now lands in `branched`, so
+  the assertion becomes "opened and branched both non-empty, refused empty"; its load checks stay (`ends_push_free`
+  keeps branched ends as saved). L2 also adds a double branch off a double to its new test: no refusal.
+- **Stop rules:** any other failing test (t6183, t6197, t6394 pair, offset_tests' StationCurve
   ghost test, branch_tests, mend_tests): stop at the first, report test, expected, got, and which is right.
 - **Done:** `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`; L2 also `npm run check --prefix
   trainworld/app` and `node trainworld/checks/i18n.mjs`; `node trainworld/checks/gates.mjs --change fix` (L1) and
@@ -148,8 +177,9 @@ on master's code; it must fail as said. If it passes on master, stop and report.
 
 ## Estimate and builder
 Builder Astra (codex_agent.py). Similar: T-6394 71 min start to landing (+119/-71, same function); T-6395 about
-60 min with strings and docs; T-5880 68 min (Opus) for the refusal it lifts. L1: about 60 production lines, one test:
-**65-80 min**. L2: about 30 lines out, 20 in, one new test and three rewritten, strings and docs: **50-60 min**.
+60 min with strings and docs; T-5880 68 min (Opus) for the refusal it lifts. L1: about 80 production lines (branch
+ways of any width, the stop rules on them, the visited set), one test with two cases, one rewritten: **75-90 min**. L2:
+about 40 lines out, 25 in (the per-track count), one new test and four rewritten, strings and docs: **55-65 min**.
 
 VERDICT: simplest
 edit time ok
