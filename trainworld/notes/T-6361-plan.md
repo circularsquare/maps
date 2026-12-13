@@ -1,3 +1,5 @@
+**Mid-build call (orchestrator 0, 12-13, from notes/T-6361-diag2.md):** keeping the stored run 0 pairs it with the fill's run 1, which complements the fill's own run 0, so a stop can fall in neither run (Korea 23's 4418). Rule (b): keep the stored run 0 and add each stop neither run lists to run 1 at its place in reverse order; fall back to rule (a) (keep run 0 only when run 1 covers every stop it leaves out) if run 1 then fails the check on 23. The fast fixture is dropped (two tries, plan's limit); the Korea test is the proof. 143 and 153 stop on master since T-6323 (T-6333's).
+
 # T-6361 plan: old saves keep a stored outward run that already passes
 
 Written 12-12 against master as it is now (T-6336 reverted in 3c153c41c; that revert touched `wasm/mend.rs`, not the
