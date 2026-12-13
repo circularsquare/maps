@@ -167,9 +167,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6311 [P1] {L:edit-speed} Stop edits show up faster
   - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' Beta exit condition: edits within 20% of 0.4.7. Survey: notes/T-6311-survey.md. Its parts: T-6320 (measure the players' 10-20 s wait first), T-6321 (panel stop edits send rows before the network), T-6322 (bounded slot search, needs her OK).
   - Goal: Adding, removing or moving a stop shows up within 20% of 0.4.7 on the three test saves
-- T-6320 [P1] {L:edit-speed} Quick stop clicks on one line are placed together
-  - Context: On boblovespi's save one stop click shows up in 1.2-1.9 s, quick clicks in 4.5-8 s (p90 8-15 s): each waits for every earlier click's 1-2 s placing (notes/T-6399-boblovespi-2026-12-13.md). Plan L1 (sim, toggle_stops): notes/T-6320-plan.md; L2 is T-6426. About 55 min.
-  - Goal: One sim call places a group of stop clicks on one line as one edit and one undo step, or splits with nothing changed
 - T-6324 [P2] {L:edit-speed} A load doesn't search again for lines saved broken
   - Context: T-6282's diagnosis (notes/T-6282-diagnosis.md): each load's fill searches the cycle of every open line again, including the ~100 lines day-324 saved broken. First a cheap read: does a re-saved day-324 still fill about 100 lines? If so, store that verdict once. Bigger load steps there: passing tracks 28 s (48%), the mend 19.7 s (34%). Lead (Korea probe 12-12): an existing-track search that can't get past a turn spends its whole 200,000-state cap each load.
   - Goal: A re-saved game skips the searches whose answer it already saved
@@ -179,7 +176,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes
   - Context: Add-stop first frame is 20% over b922922ef (195 vs 162 ms) and burst first frames 33-55% over; the network wait dominates the bursts
   - Goal: A stop click's first visible change is within 20% of master just before T-6283 L3 (b922922ef), on NYC (diag: notes/T-6399-diag.md; the 71/44 ms figures predate T-6075's 12-10 change)
-- T-6426 [P1] {L:edit-speed} {after:T-6320} The app groups quick stop clicks on one line
+- T-6426 [P1] {L:edit-speed} The app groups quick stop clicks on one line (taking, 2026-12-13, agent t6426)
   - Context: T-6320 plan L2 (notes/T-6320-plan.md, calls at its top): the worker queue joins a stop click to a waiting one on the same line and fans the group's answers out to each click. About 55 min.
   - Goal: Quick stop clicks on boblovespi's save show up in about two single clicks' time, beside master in the same run
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -605,13 +602,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied
   - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
   - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
-- T-6405 [P3] {L:track-drawing} Six NYC line joins part by over half a metre
-  - Context: Found by T-6402's screenshot checks 12-13, failing the same on master (Opus review, claude-reviews/t6402-review.md): the I5 check (I5_JOIN_M 0.5 m, railPolylines.ts) sees N at 0.92 m, PATH 1.18 m and Ronkonkoma Branch 0.55 m apart where pieces join. Rail geometry, not the band record. Diagnose first. About 30 min.
-  - Goal: Where a line's pieces join, the drawn rails meet within the I5 check's half metre
-- T-6417 [P2] {L:track-drawing} Extension start flickers at a platform-spread loose end (taking, 2026-12-13, agent t6417)
-  - Context: Her 12-13: "when i extend a track from a loose end thats been spread out by a platform, the like start point of my extension flickers between its correct spot ... and where it would be if the platform was not there". Any track count. Likely: the start is read with and without the spread. No save yet.
-  - Goal: A track drawn from a spread loose end starts on that track every frame.
-  - Other: notes/T-6417.md
+- T-6431 [P2] {L:track-drawing} Line 4 and Newark Heights lines part at joins
+  - Context: Found by T-6405 on boblovespi's NYC day-511 save, same on master: line 4's centre lines part by 1.50 m at a join, and LIRR Newark Heights parts by 4.01 m four times where a pair meets a single. Detail: notes/T-6405.md.
+  - Goal: On boblovespi's day-511 save all five joins meet within 0.5 m
+- T-6432 [P3] {L:track-drawing} Ribbon slots stay in order where a line reverses
+  - Context: Found by T-6405 on boblovespi's NYC day-511 save: AX, TX and SEPTA Wawa reverse ribbon slots on the same piece at zero distance, so the line's lane jumps sideways there. Detail: notes/T-6405.md.
+  - Goal: A line's ribbon slot stays continuous through a reversal on one piece
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -682,10 +678,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6121 [P1] {L:track-rework} A branch can start on a station's curve (taking, 2026-12-13, agent t6121b)
-  - Context: L2: a branch on a station's curve joins both tracks; its refusal message changes (plan notes/T-6121-plan.md L2)
-  - Goal: A branch starts where clicked on a station's curve and stays joined when the station is moved, lengthened, deleted or re-spread.
-  - Other: notes/track-rules-review-2026-12-10.md S12
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track
@@ -702,21 +694,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6235 [P3] {L:track-rework} An exact line's full Terminal suggests something that helps
   - Context: From T-6200's review (finding 3): after T-6200 a Terminal at an exact line's end only lays the X and adds no turning, but the line panel's upgrade table and the Issues list still say 'build a terminal' there. One answer read by both panels, with tram wording. After the beta. About 30-45 min.
   - Goal: At a full exact-line terminus, the line panel and the Issues list give the same advice, and it is one that helps
-- T-6238 [P2] {L:track-rework} Bundled lines keep their width and joins at every zoom (taking, 2026-12-13, agent t6238)
-  - Context: Her 12-11 boblovespi save (docs/test-scenes.md): bundles narrow at mid zoom where tracks part, because packing is judged at the zoom-15 width. Folds in T-6166 (joins land too far or overlap by zoom). Plan L4 (notes/T-6238-plan.md): the width in view reaches strokes, picking, trains and chevrons. About 90-120 min.
-  - Goal: A bundle keeps its width where its tracks part, and joining lines land right beside it, at every zoom
-- T-6285 [P2] {L:track-rework} {waits:Anita} Old saves' lines turn back at the last built track
-  - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. 12-13: the plan's shape (notes/T-6285-plan.md) doesn't reproduce on master; waits on the player's save (ask a-2026-12-13-30). Test kept: artifacts/trainworld/shelved/t6285-test.patch. Buses on a planned busway: ask a-2026-12-13-21.
-  - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
   - Context: Her 12-12: players keep reporting that extending track near a station's curving-apart tracks is wonky. Diagnosis done (notes/T-6304-diag.md). Split into T-6394, T-6395, T-6396, T-6397; also T-6314, T-6362, T-6234, T-6121 cover its other forms.
   - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
 - T-6305 [P3] {L:track-rework} A card says what changed when a 0.4 save opens
   - Context: Fable's v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md), her 12-12: 'yeah this would be nice to have'. Shown once when a 0.4 save first opens in 0.5: how many lines got crossovers or kept a legacy turnback, with pictures. Offer its design with T-6299's.
   - Goal: A player opening a 0.4 save in 0.5 sees once what the game changed on their lines
-- T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room
-  - Context: L1 is on master and R80 reads as she OKed it 12-13 (a-2026-12-13-15: look up to 450 m along the line's own tracks). Left: L2 (T-6390, building) and L3 (T-6391, shelved behind it).
-  - Goal: A turnback finds room past a junction or where the track count grows, on the line's own leg (plan L1, notes/T-6313-plan.md; L2 is T-6390, L3 is T-6391)
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
   - Context: max xiong, Anita agrees it should be added: side platforms on the 2 outer tracks only of a quad.
   - Goal: A quad station can have side platforms on its two outer tracks only
@@ -729,7 +712,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
   - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
   - Goal: Every track rule reads plainly, once, and still matches the code and its check
-- T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs
+- T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs (taking, 2026-12-13, agent t6336c)
   - Context: Reverted 12-12 for 0.5.0.1 (3c153c41c): its partway mend stalled a fresh Osaka real network start at 160/171 lines in the browser, though native loads take 28 s (notes/T-6336-osaka-stall.md). Re-land with a browser load of every pack it mends; Chengdu 14 and Fukuoka 6 were still failing (notes/T-6336.md)
   - Goal: Those 25 lines run on their original stops without stopping another line
 - T-6338 [P3] {L:track-rework} {after:T-6336} Ship real network starts already repaired
@@ -741,27 +724,29 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6390 [P1] {L:track-rework} Trains turn back past the platform on through track (taking, 2026-12-13, agent t6390)
-  - Context: T-6313 plan L2 (notes/T-6313-plan.md, survey causes 3 and 4): where no crossover fits before the station, the train runs past the platform and reverses beyond a crossover, as R27 allows. P1 since 12-13: T-6410 (lengthening, her 'refusals should be basically 0') lands after it. Plan: notes/T-6390-plan.md. About 120 min.
-  - Goal: A line whose station has no room before it turns back beyond the platform on a real crossover
-- T-6391 [P3] {L:track-rework} {after:T-6390} A ramp beside a station leaves turnback room
-  - Context: Shelved 12-13 (notes/T-6391-diag.md): today a line turns past a platform only at a track end beyond it, where master already turns, so reserved room past a station gives no turn and costs 27-35 m more ramp track. Useful only once trains can turn back past a platform on through track (T-6390). Code kept: artifacts/trainworld/shelved/t6391.patch.
-  - Goal: A station next to a level change still fits a real turnback crossover on new edits
-- T-6410 [P1] {L:track-rework} Lengthening a platform finds the line somewhere to turn back
+- T-6410 [P1] {L:track-rework} Lengthening a platform finds the line somewhere to turn back (taking, 2026-12-13, agent t6410)
   - Context: Revisits T-6340 (landed 12-13), which refuses a lengthen with 'The line needs this crossover to turn back.' when no crossover fits past the longer platform. Her 12-13: 'there's no this crossover, theres nothig built ... we can go way past the station and add a crossover, or even use an earlier crossover ... refusals ... should be basiaclly 0.'
   - Goal: Lengthening a platform is almost never refused for turnback room: the line turns back on a crossover further out or one it already reaches; a refusal says what is missing
   - Other: notes/her-answers-2026-12-13.md; search further out shares T-6313's and T-6390's; code wasm/stations.rs lengthen_op, reached_turnbacks
-- T-6414 [P1] {L:track-rework} New track runs straight and closes up only as needed
-  - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. Example: a quad with 4 m, 10 m, 4 m gaps; a double drawn from its top two tracks, already 4 m apart, carries straight on, no easing toward the quad's centre line. Not unique to quads or stations. Revisits T-6394 and T-6396/T-6397. Discord 12-13: a double drawn from a big bundle's outer tracks to a double nearby gets a sudden diagonal kink and a sharp corner near its far end.
-  - Goal: A track drawn on runs straight from its real start to its real end; tracks drawn on close up only to the spacing they need.
+- T-6414 [P1] {L:track-rework} New track runs straight without shifting sideways (taking, 2026-12-13, agent t6414)
+  - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. A double drawn from a quad's top two tracks, already 4 m apart, carries straight on with no sideways shift toward the quad's centre line. Revisits T-6394, T-6396/T-6397. Discord 12-13: a double drawn off a big bundle kinks near its far end.
+  - Goal: A track drawn on runs straight from its real start to its real end, shifting sideways only where it must to clear other track
   - Other: notes/her-answers-2026-12-13.md; her save niigata-day-5 (artifacts/trainworld/scratch/t6416/fetched) has quad-to-quad singles and an island station; their false marks are T-6416
-- T-6421 [P2] {L:track-rework} Parallel tracks show false junction marks (taking, 2026-12-13, agent t6421)
-  - Context: Her 12-13 save (niigata-day-5): two Y marks at the ends of four singles running between two quads. T-6416 removes the flat crossing there. Two pieces tie in rank at the node, sit 8 m apart at their base offsets without the drawn profile, so the quad's tracks swap order and a junction is marked. About 55-70 min, lands after T-6416.
-  - Goal: Junction marks, and their train delays, appear only where tracks really cross or branch at a node
-  - Other: notes/T-6416-plan.md section 'Follow-up task'
 - T-6423 [P3] {L:track-rework} A 0.4 ring with no return keeps its one-way mark
   - Context: Follow-up of T-6419 (review: claude-reviews/t6419-review.md). On an old ring line whose return lap was refused, a one-way stop mark is lost when autofill later makes the return lap, so that stop is served both ways. None of our saves has such a mark; few players would meet it.
   - Goal: A 0.4 ring line's one-way stop stays one way even when its return lap is made after the save opens
+- T-6427 [P2] {L:track-rework} Constructing a bus line builds the busway it uses
+  - Context: Discord report: a constructed bus line runs over a planned busway as if built. Her 12-13 call, option (b) and 'done neatly and correctly': Construct on a bus line builds the planned busway pieces its route was drawn along, as a train line builds its track; a planned busway never stops a running line. Plan: notes/T-6427-plan.md (approved).
+  - Goal: A bus line drawn along a planned busway constructs it with the line; no running bus stops because a busway was planned nearby
+- T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur (taking, 2026-12-13, agent t6428)
+  - Context: Discord 12-13 15:14 (weik), save artifacts/trainworld/feedback/discord/bug-reports/1581766209769054360-1-trainsworld-singapore-day-292_1.save, likely played in 0.5.0.1: line Cawangan Melaka turns back at Pulau Sebang/Tampin instead of running to Kuala Lumpur, and the game says Padang Besar has no room for a turnback. Diagnose on master first: today's turnback landings (c88eeaf64, de498c078) may already fix it.
+  - Goal: On weik's save, Cawangan Melaka runs to Kuala Lumpur and Padang Besar gets a turnback, or the cause is named
+- T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
+  - Context: Revisits T-6389 (landed c6544bdb0). Her 12-13: on desktop, right-click already flips and Shift-click toggles one-way in the platform picture, 'thats all we need for desktop. so yeah i think we can just remove the box for desktop. i think for phone tapping to open the box is also fine.'
+  - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
+- T-6430 [P1] {L:track-rework} Shared track at capacity stops a line's train count rising
+  - Context: Revisits T-6412 (2f4b0c0b2), whose build dropped the panel's stop at the cap, so raising one line can lower another's hand-set count. Her 12-13: build it like live, where the count shows red and it is clear the track can't take more. 0.4's panel: notes/T-6430.md. The cap stays worked out once, in the sim, which the panel reads.
+  - Goal: The train count stops at the shared track's capacity, shown in red as on live; raising one line never lowers another
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
