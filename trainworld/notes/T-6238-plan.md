@@ -1,6 +1,6 @@
 # T-6238 plan: a bundle keeps its width at every zoom where its tracks part (with T-6166)
 
-**Mid-build call (orchestrator 9, 12-13 09:45, notes/T-6403-diag.md):** where L2 (and L3, L4) reduce bends, "the two nearest merge into one" becomes: merge the two nearest by contact pitch whose slope changes have the same sign, on either side of the fit; never merge opposite signs. A pair across the fit keeps the merged bend on the side of the larger change, so the fit tangent stays within 1e-4 of master. With no like-signed pair left, fold in the bend that moves the offset least over the z12-z18 pitches. The ribbonSlots test's width-27 m read uses the function at pitch 21.6 (27 x 0.8), not the 8.8 m tangent. The no-swing expectation at shape 19 stays as it is.
+**Mid-build call (orchestrator 9, 12-13):** no bend reduction anywhere. L2 and L3 below are rewritten to match notes/T-6403-design2.md (the like-signed merge rule in T-6403-diag.md is withdrawn).
 
 Written 12-13 against master 850d6f85d, with all five fixes from the Neon check (notes/T-6238-check.md) folded in.
 Read only, nothing run. Paths are under `trainworld/app/src/map/` unless they start
@@ -34,9 +34,11 @@ and 2 are T-6163 and T-6181, landed; this is its landings 3 and 4), review notes
   view.
 - The function is exact and small. The merge is a pool-adjacent merge, and pools only merge as the pitch grows. So a line's
   offset is a base plus a slope times the pitch, with a bend at each merge it takes part in. Two pools that just touch
-  give the same places packed or apart, so the offset has no jump at any zoom. Record per segment end, as the design
-  fixes it: base, slope, two bends (pitch, slope change), and the two pitches its width ramps between (alone to band, so
-  nothing pops on zoom). 8 Int16 an end, 16 a segment.
+  give the same places packed or apart, so the offset has no jump at any zoom. A line takes part in up to n-1 merges in
+  a walk of n tracks (3 at Times Sq, about 12 on the LIRR main line), so each knot keeps all its bends, stored once per
+  knot in a table, never cut to a fixed count (T-6403-design2.md: cutting to two moved lines up to 30 m). Record per
+  segment end: base, slope, a reference into the bend table, and the two pitches its width ramps between (alone to
+  band, so nothing pops on zoom). 8 Int16 an end, 16 a segment, plus the table.
 - **Why nothing simpler works:** a fixed fit at a lower zoom pulls lines off their tracks at z15 where there is room
   (her T-6147 rule), and the thinning moves below that zoom. A longer ease at the pack step hides the jog, but the
   bundle still overlaps itself. Knots recomputed per zoom mean a whole-network ribbon pass on zoom, and values at fixed
@@ -58,42 +60,65 @@ units) keeps its tolerance: scaled to line widths (`BAND_RANGE / 32767`) when it
   track strokes, named by their own writer and reader, so no attribute is added); checks t2222-band-sweep.mjs,
   t1799-bands.mjs, t3157-look.mjs; bandConstants.test.ts, lineAhead.test.ts.
 
-**L2, new task: each knot holds a line's place as a function of the pitch, read at the z15 pitch (70-90 min).** No visible
-change: `Strokes.band` keeps today's 6 numbers, written from the function at the z15 pitch.
-- ribbonSlots.ts#placeAt: merge events in pitch, replacing the stack. For two adjacent pools the merge pitch is
-  2 x (mean difference) / (lines in both). Take the smallest, merge, and redo its neighbours, until none is left (at most
-  32 tracks). A merge whose tracks would span more than SPAN_M doesn't happen. Each member gets its function.
-- ribbonSlots.ts#valAt, `Val`, `Piece`, `pieceOf`, `turned`, `easeChain` (`same`, `put`, the pack-move step), `sweepKnots`
-  (a step mixes the two sides' functions with its one S weight; where the mix has more than two bends, the two nearest
-  merge into one), the knot rows and `KNOT`, and the knot thinning (`M_STEP`): drop a knot only where its place at three
-  pitches (z12, z14, z15) is within 0.1 m of the line between its neighbours.
-- lineBands.ts: `FIT_UNITS` moves to bandConstants.ts as the one fixed pitch, read by L2's writer and the Traffic view;
-  `ribbon.pitch` goes. With the pack off, `placeAt` still makes one pack of all drawn lines: its function has no bends,
-  so the old drawing comes back at every pitch.
+**L2, T-6403: each knot holds a line's exact place as a function of the pitch, read at the z15 pitch (25-40 min left).**
+No visible change: `Strokes.band` keeps today's 6 numbers, written from the function at the z15 pitch. The tree
+(`.tw-trees/t6403`) already has the merge events, the fit-anchored tangent and the zoom-15 reference; what is left is
+the two rules below and the tests.
+- **Rule 1, a knot never holds a blend made on the CPU inside a walk.** At stretch-only steps (same lines and slot both
+  sides) and pack moves (same walk), the knot takes its whole function (tangent and bends) from the samples, as the
+  metres already do; the step's S window stays only for the Traffic recipe. Between two samples nothing is mixed: each
+  knot is its place's own merge result, and readers interpolate evaluated values. Only real walk steps (a line joins or
+  leaves, the order changes) still mix both sides with the step's weight, keeping the union of their bends; the middle
+  keeps T-6147's own window there until L4 (orchestrator 9's call), so the zoom-15 drawing stays master's.
+- **Rule 2, no reduction.** `reduceBends` goes. A knot keeps every bend, stored once: fixed numbers per knot (place,
+  tangent slot, width loss, recipe, metres, bend start, bend count) and the bends (contact pitch, slope change) in the
+  profile's own tail. Bends whose contact lies outside the z12-z18 pitches fold exactly into the tangent, or drop.
+- Knot thinning: drop a knot only where its evaluated place at the z12, z14, z15 and z18 pitches is within 0.1 m of the
+  line between its neighbours (readers interpolate evaluated values, so this tests the drawing exactly).
+- With the pack off, `placeAt` still makes one pack of all drawn lines: no bends, the old drawing at every pitch.
 - networkLines.ts#bandPoints: evaluates the knots at the fixed pitch into today's three numbers a point.
-- Tests, ribbonSlots.test.ts: every shape's knots at the fixed pitch equal master's within 1e-4 (stop at the first
-  that doesn't, and report). Shapes 14 and 20 at pitches 8.8, 12.4, 21.4 and 36 m: no line moves more than 0.05 m
-  between two pitches 0.1 m apart (no jumps). Each line is on its own track, or at least one pitch from its neighbours
+- Tests, ribbonSlots.test.ts: every shape's knots at the fixed pitch equal master's within 1e-4 (ribbonSlots.z15.json;
+  stop at the first that doesn't). Shape 19's no-swing check reads the function at each pitch it draws at (8.8 m, 21.6 m
+  for width 27, and z18's pitch, 2.05 m at the test's equator anchor), allowing 0.1 of a line width there
+  (0.1 x pitch / BAND_SHARE) in place of 1 m; line 3's 3.09 m at 21.6 must pass. Shapes 14 and 20 at 8.8, 12.4, 21.4 and
+  36 m: no jump over 0.05 m between pitches 0.1 m apart, each line on its own track or one pitch from its neighbours
   less 1e-3.
+- Gate: segments on her day-506 save within +10% of master's count in the same run (unchanged).
 
-**L3, new task: the record carries the function (70-90 min).** Still no visible change: the shader evaluates it at the
-fixed pitch.
+**L3, T-6404: the record carries the function, bends in a table (60-90 min).** Still no visible change: the shader
+evaluates it at the fixed pitch.
+- **The record, per segment end (8 Int16, 16 a segment):** base and slope (mixed exactly between knots, being linear),
+  the weight t between its two knots, a reference to their bends (start, and both counts packed in one number, as
+  `u_bend_at` packs first x 32 + count), and the two width-ramp pitches. A point between knots A and B evaluates
+  (1 - t) x A's bends + t x B's: a convex mix at every pitch, so no swing, and nothing is merged. (Not 12 numbers as
+  T-6403-design2.md first said: points between knots need both lists and the weight.)
+- **The bend table** (RG32F: contact pitch, slope change), one row per bend of each kept knot, stored once. It lives
+  beside the band record in each stroke array, with indices local to that array, so the copiers that move whole strides
+  (lineAhead, strokePost, strokeGather, strokeLod's merge, rendererStrokes) carry it too and kept patches need no global
+  index. Bound to STROKE_VS on one texture unit (it uses 5 samplers today); the loop runs to the knot's count, capped at
+  32 (MAX_TRACKS).
 - bandConstants.ts: `BAND_STRIDE` 16, the record's scales, one evaluator (TS) and its GLSL twin generated from the same
   constants (as `BAND_WIDTH_GLSL` is); `bandShiftAt` takes the evaluated metres; L1's readers evaluate at the fixed pitch.
-- networkLines.ts#bandPoints#windowPoints carry the function per point. trackStrokes.ts#add#pack quantize it.
-- rendererShaders.ts STROKE_VS: four vec4 attributes replace `a_band` and `a_band_m` (14 of 16). It evaluates at each
-  segment end at `u_band_pitch` and mixes along. rendererDraw.ts#strokeUniforms sets the fixed pitch.
-  rendererStrokes.ts#vaoOf#bindAt and the strokeGather.ts constructor bind them.
+- networkLines.ts#bandPoints#windowPoints carry the function per point (base, slope, t, bend reference) and build the
+  table. trackStrokes.ts#add#pack quantize it.
+- rendererShaders.ts STROKE_VS: four vec4 attributes replace `a_band` and `a_band_m` (14 of 16), plus the table sampler.
+  It evaluates at each segment end at `u_band_pitch` and mixes along. rendererDraw.ts#strokeUniforms sets the fixed pitch.
+  rendererStrokes.ts#vaoOf#bindAt and the strokeGather.ts constructor bind them; rendererStrokes uploads the table.
+- For L4: trains read the same functions. TRAIN_VS has one free texture unit, so the per-sample function and its bends
+  share one texture there.
 - trafficBands.ts#trafficBands: writes its `pick` through L1's writer at the fixed pitch.
 - The Traffic view's metres to the middle: with `a_band_m` gone, the evaluator gives them at the fixed pitch p0 as the
   value there less its slope times p0. One TS function feeds `sampleOnStroke` and trafficBands, and STROKE_VS's `tBand`
   branch uses its GLSL twin at the fixed pitch constant, never `u_band_pitch`.
 - renderer.ts: `strokeLoc` (the hardcoded `a_band`/`a_band_m` list) and `strokeU` (adds `u_band_pitch`).
 - pick.ts `widestShift`: stays one bound per array, worked out once and independent of zoom (largest base; largest
-  slope plus both bends' slope changes). Never rescanned on zoom.
+  slope plus all of a knot's slope changes). Never rescanned on zoom.
 - Memory: track strokes carry the record too (`banded` is set for track strokes for T-6137's tangents), so the +20 B
-  hits track segments as well. perf_bench NYC measures the total. If it is large, track strokes keep a 4-number
+  hits track segments as well; track strokes have no bends, so they add nothing to the table. The table is 8 B a bend,
+  only on packed knots. perf_bench NYC measures the total. If the record is large, track strokes keep a 4-number
   tangent field of their own.
+- Tests: bandConstants.test.ts, the TS evaluator against the GLSL twin's formula on a knot with 0, 1 and 3 bends and a
+  point between two knots; strokeWidth.test.ts's STROKE_VS slice covers the table loop.
 
 **L4, T-6238 (with T-6166): lines packed at the zoom in view (90-120 min).** This is the one she sees.
 - bandConstants.ts: `pitchAt(zoom)` (BAND_SHARE x line px in view / px a ground metre), the one source for the shader
@@ -114,6 +139,9 @@ fixed pitch.
 - Traffic view: stays at the fixed pitch (riders' widths don't follow a line's pitch), as the design says:
   `u_band_pitch` is the pitch in view only in the Line view.
 - strokeWidth.test.ts: its STROKE_VS slice covers the width ramp.
+- Real walk steps (a line joins or leaves, the order changes): the middle moves on the slot's S weight with the rest of
+  the function, retiring T-6147's own middle window there, so the mix is one weight at every pitch (T-6403-design2.md;
+  moved here from L2 so L2 keeps "nothing changes at zoom 15").
 - If this runs over: trains and chevrons as L4b, landed right after L4a, before 8800 restarts. Between the two, trains
   would sit off their bands at mid zoom.
 - trainworld/docs/ui-map.md side-by-side paragraph: packs follow the zoom in view (the "a pitch each at zoom 15" text).
@@ -124,6 +152,7 @@ fixed pitch.
 - By stride: bandConstants.ts:189-192; pick.ts:135, :155-200; drawnJoins.ts:16, :25; oneWayMarks.ts:69, :83-84;
   trafficBands.ts:97, :143, :160, :206; strokeLod.ts:12-13, :244; networkLines.ts:603-604, :651-653.
 - Copiers: lineAhead.ts:73-237; strokeLod.ts:220, :295; strokePost.ts:24; strokeGather.ts:70-131; rendererStrokes.ts:201-255, :382-393, :647-648.
+  From L3 each also carries the stroke array's bend table (indices local to the array).
 - Shaders: rendererShaders.ts:195-196, :446-448 (STROKE_VS), :1373-1553 (TRAIN_VS `shiftAt`); oneWayMarks.ts:424, :468.
 - The pitch: lineBands.ts:30-31, :1127, :1221; ribbonSlots.ts:37-39, :298, :315; rendererDraw.ts:167, :970; renderer.ts:246; pick.ts:474.
 - Trains: networkLines.ts:962, :1276, :1308; rendererTrains.ts:147; networkEval.ts:369-371; pick.ts:484.
@@ -131,7 +160,8 @@ fixed pitch.
   lineAhead.test.ts:16; strokeWidth.test.ts:49-50, :250-252; ribbonSlots.test.ts:58-59, :499, :644.
 
 ## Deletes
-- L2: the stack merge in `placeAt`, `RibbonRead.pitch`, and lineBands.ts's `FIT_UNITS` (it moves).
+- L2: the stack merge in `placeAt`, `RibbonRead.pitch`, and lineBands.ts's `FIT_UNITS` (it moves); in the tree,
+  `reduceBends` and the two fixed bend slots of `KNOT` (knotBand's two-slot loop reads the knot's count instead).
 - L3: the `a_band_m` attribute and the separate slot and metres fields of the record.
 - L4: the lineBands.ts comment "until the pitch in view reaches the shaders (T-6166)", and docs text giving the pack's
   pitch at zoom 15.
@@ -147,10 +177,11 @@ screen. The published game is unchanged until she turns the packing on. Changelo
 
 ## Edit time and derived state
 - **Edit time:** merge events are O(n^2) per place (n up to 32) against today's O(n) stack, cached per place per call
-  (`places`) as now: no whole-world scan, no new per-edit pass. Zoom costs no CPU work (shaders evaluate two bends a
-  vertex; strokeCache already redraws on zoom). Knots can rise on splays: L2 gate, segments on her day-506 save within
-  +10% of master's count in the same run.
-- **Memory:** +20 B a segment (16 Int16 against 6), about +2.9 MB CPU and GPU each on NYC, plus a train texture.
+  (`places`) as now: no whole-world scan, no new per-edit pass. Zoom costs no CPU work (shaders loop over two knots'
+  bends a vertex, n-1 at most each; strokeCache already redraws on zoom). Knots can rise on splays: L2 gate, segments
+  on her day-506 save within +10% of master's count in the same run.
+- **Memory:** +20 B a segment (16 Int16 against 6), about +2.9 MB CPU and GPU each on NYC, plus the bend table (8 B a
+  bend, packed knots only; not yet measured) and a train texture.
   perf_bench NYC in L3 and L4 (orchestrator's builder).
 - **Derived state:** none new. The function comes from the tracks' places where the knots do now; `?patch=check` and
   t4153-net cover it. Ground metres throughout (`kAtY`), so `shiftKept` stays valid. t4153-net builds in production
@@ -161,11 +192,13 @@ screen. The published game is unchanged until she turns the packing on. Changelo
   `oneWayMarks.ts#trainChevrons`, `trafficBands.ts#trafficBands`, `strokeLod.ts#bandDiffers#fillMerged`,
   `networkLines.ts#sameStroke`, `trackStrokes.ts#add`, `drawnJoins.ts#*`, `bandConstants.test.ts#*`, `lineAhead.test.ts#*`,
   `trainworld/checks/t2222-band-sweep.mjs`, `trainworld/checks/t1799-bands.mjs`, `trainworld/checks/t3157-look.mjs`
-- L2: `ribbonSlots.ts#placeAt#valAt#easeChain#sweepKnots#lineSlots#pieceOf#turned`, `ribbonSlots.test.ts#*`,
-  `lineBands.ts#lineBands#bands`, `bandConstants.ts#*`, `networkLines.ts#bandPoints`
+- L2: `ribbonSlots.ts#placeAt#valAt#easeChain#sweepKnots#sampleAt#reduceBends#offset#lineSlots#pieceOf#turned`,
+  `bandConstants.ts#KNOT#knotBand#bendRun#bandKnots`, `networkLines.ts#bandPoints`, `lineBands.ts#lineBands#bands`,
+  `ribbonSlots.test.ts#*`
 - L3: `bandConstants.ts#*`, `networkLines.ts#bandPoints#windowPoints`, `trackStrokes.ts#add#pack`,
-  `rendererShaders.ts#STROKE_VS`, `rendererDraw.ts#strokeUniforms`, `rendererStrokes.ts#vaoOf#bindAt`,
-  `strokeGather.ts#constructor`, `trafficBands.ts#trafficBands`, `renderer.ts#strokeLoc#strokeU`, `pick.ts#topSeg`,
+  `rendererShaders.ts#STROKE_VS`, `rendererDraw.ts#strokeUniforms`, `rendererStrokes.ts#vaoOf#bindAt` (and its table
+  upload), `strokeGather.ts#constructor`, `strokeLod.ts#fillMerged`, `strokePost.ts#*`, `lineAhead.ts#*`,
+  `trafficBands.ts#trafficBands`, `renderer.ts#strokeLoc#strokeU`, `pick.ts#topSeg#widestShift`,
   `bandConstants.test.ts#*`, `strokeWidth.test.ts#*`
 - L4: `bandConstants.ts#*`, `rendererDraw.ts#strokeUniforms#trainsPass`, `rendererShaders.ts#STROKE_VS#TRAIN_VS`,
   `pick.ts#topSeg`, `renderer.ts#bandReach#trainU`, `networkLines.ts#makeSamples`, `rendererTrains.ts#trainSrc`,
@@ -194,9 +227,12 @@ screen. The published game is unchanged until she turns the packing on. Changelo
 
 ## Estimate
 - Similar: T-6169 47 min (+344/-169); T-6077 34 + 52 + 23 min (+861/-509); T-6163 19 + 6 + 26 min (+98/-39); T-6181 19 min.
-- L1 40-60 min, L2 70-90, L3 70-90, L4 90-120 (or L4a 60-80 plus L4b 40-60): about 4.5-6 h in all (the design said 4-5 h
-  for its landings 3 and 4). Builder: Astra. L2 is where a wrong call stays quiet (mixing functions at a step, knot
-  thinning), so its review compares against master's knots at the fixed pitch.
+  Actuals so far (agent-tokens.jsonl, landings.jsonl): L1, T-6402, 11.8 min on Astra (+108/-84) against 40-60 estimated;
+  L2's first build, T-6403, 17.1 min (its builder) plus a 3.5 min rerun.
+- L2 25-40 min left (two rules, no reduction, the tests). L3 60-90 (the record as planned, plus the bend table, its
+  copiers and one sampler). L4 90-120 (or L4a 60-80 plus L4b 40-60), now with the walk-step middle on one weight.
+  About 3-4 h left. Builder: Astra. L2 is where a wrong call stays quiet (what a knot mixes, knot thinning), so its
+  review compares against master's knots at the fixed pitch and reads shape 19 at three pitches.
 
 Ask Anita: none now. When L4 is on 8800 and she has looked: does the packing go on in the published game? Until then the
 published build keeps T-6147's zoom-15 fit, and with it the same thinning.
