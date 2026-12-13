@@ -224,6 +224,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6291 [P3] {L:small-fixes} A Madrid sandbox save loads
   - Context: Live, Discord 1579565548491243651 (12-07): a day-73 world sandbox save of Madrid (60 KB, attached on Discord, not downloaded) fails to load. Needs the file; check it on the beta first. Reach: few.
   - Goal: The player's Madrid save loads on the beta
+- T-6401 [P2] {L:small-fixes} Asking for more cars on a line adds only one
+  - Context: Found by T-6340's game run 12-13: asking for 15 cars lengthened the platform right but took trains from 5 to only 6 cars; the hover quoted US$75M for the extra cars while the purchase charged US$7.5M. LineInspector.tsx passes a one-car step to stepLineCars. Check it on master first. About 30 min.
+  - Goal: Asking for a number of cars gives each train that many, and the price shown matches the charge
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -752,10 +755,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6391 [P3] {L:track-rework} {after:T-6390} A ramp beside a station leaves turnback room
   - Context: Shelved 12-13 (notes/T-6391-diag.md): today a line turns past a platform only at a track end beyond it, where master already turns, so reserved room past a station gives no turn and costs 27-35 m more ramp track. Useful only once trains can turn back past a platform on through track (T-6390). Code kept: artifacts/trainworld/shelved/t6391.patch.
   - Goal: A station next to a level change still fits a real turnback crossover on new edits
-- T-6397 [P2] {L:track-rework} A squeezed branch lead-in stays on the branched track (taking, 2026-12-13, agent t6397)
-  - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the shift squeezes a lead-in, it is dropped to the centre line, eased out 80 m. About 75 min. Plan first.
-  - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
-  - Other: notes/branch-easing-2026-12-12.md
 - T-6398 [P1] {L:track-rework} {waits:Anita} A loading game lowers over-full lines together
   - Context: T-6336 diag 3: lowering trains on over-full lines one edit at a time is 383 of 458 s of Osaka's load with T-6336, 74 of 140 s on master. Lower every over-full line in one edit per round, repeat until none is over. A few lines may end one train apart from today. About 70 min. Lands before T-6336.
   - Goal: Osaka's real network start loads faster than master, with no line left over its cap

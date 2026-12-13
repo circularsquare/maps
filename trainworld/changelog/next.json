@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c602",
+      "text": "Track drawn off one track of a double or quad with a gentle first bend toward the other tracks now leaves from that track, with no drift toward the middle.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6397",
+      "by": "agent",
+      "at": "2026-12-13T13:10:25Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "follows t6396-1"
+    },
+    {
       "id": "c601",
       "text": "Tracks parting just past a station's platforms no longer bend back toward each other first.",
       "edited": null,

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6397 [P2] {L:track-rework} A squeezed branch lead-in stays on the branched track (2026-12-13): shift kept, centre line re-laid through moved clicks; full suite 1,894 pass; Opus review and visual PASS. Close check (Claude Opus): done.
 - T-6394 [P2] {L:track-rework} Tracks leaving a station's tracks never bend back toward them (2026-12-13): parts_at + held S; t6115/t6183/t6197 unchanged; full suite 1,895 pass; visual PASS. Close check (Claude Opus): done.
 - T-6286 [P2] {L:fares} A save loaded and saved again keeps its fares (2026-12-13): save-load-save keeps fares, multiples and counts on NYC; removed-zone check covers the merge rule; Opus review PASS. Close check (Neon): done.
 - T-6396 [P2] {L:track-rework} A branch with ends on different lines leaves its track (2026-12-13): off-centre end sets the branch's line; double and quad tests, full suite 1,889 pass; visual PASS. Close check (Claude Opus): done.
