@@ -22981,7 +22981,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:08:45",
     "shipped": "2026-11-07T05:45:29",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 114.4,
@@ -23007,6 +23006,9 @@
     },
     "parked": "2026-12-12T15:13:33",
     "ran_on": "3143834f420ff08e"
+   },
+   "gate_relax": {
+    "drive_factor_median": "T-4876: Guayaquil 2.02, just over the metro's 2.0 (1.99 on its last build, before the outline took 14 more zones): the Guayas estuary and the Estero Salado's creeks cut the city, so near drives go round by the bridges; roads snap normally (median 217 m)"
    }
   },
   {
@@ -23709,7 +23711,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:08:24",
     "shipped": "2026-12-12T15:57:40",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 75.6,
@@ -326755,7 +326756,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:08:20",
     "shipped": "2026-12-12T15:57:41",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 70.4,
@@ -326860,7 +326860,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:07:53",
     "shipped": "2026-12-12T15:57:43",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 63.7,
@@ -326968,7 +326967,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:08:02",
     "shipped": "2026-12-12T15:57:45",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 67.1,
@@ -327058,7 +327056,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:07:50",
     "shipped": "2026-12-12T15:57:46",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 62.7,
@@ -327159,7 +327156,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:09:34",
     "shipped": "2026-12-12T15:57:48",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 50.3,
@@ -327258,7 +327254,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:09:19",
     "shipped": "2026-12-12T15:57:49",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 48.7,
@@ -327343,7 +327338,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:09:57",
     "shipped": "2026-12-12T15:57:50",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 46.5,
@@ -327465,7 +327459,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:10:05",
     "shipped": "2026-12-12T15:57:51",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 49.4,
@@ -327558,7 +327551,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:10:21",
     "shipped": "2026-12-12T15:57:53",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 48.4,
@@ -327636,7 +327628,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:10:08",
     "shipped": "2026-12-12T15:57:54",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 42.3,
@@ -327724,7 +327715,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:10:46",
     "shipped": "2026-12-12T15:57:55",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 46.1,
@@ -327814,7 +327804,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:10:45",
     "shipped": "2026-12-12T15:57:56",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 40.0,
@@ -327907,7 +327896,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:13:13",
     "shipped": "2026-12-12T15:57:58",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 73.4,
@@ -328023,7 +328011,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:12:04",
     "shipped": "2026-12-12T15:57:59",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 52.3,
@@ -328100,7 +328087,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:11:43",
     "shipped": "2026-12-12T15:58:00",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 32.7,
@@ -328182,7 +328168,6 @@
     "run_batch": "20261212-142934",
     "built": "2026-12-12T15:13:15",
     "shipped": "2026-12-12T15:58:02",
-    "claim": "20261212-142934",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 65.2,
