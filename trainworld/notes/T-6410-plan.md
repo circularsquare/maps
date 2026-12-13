@@ -1,5 +1,7 @@
 # T-6410 plan: lengthening a platform finds the line somewhere to turn back
 
+**Her answer (a-2026-12-13-55, orchestrator 10 11:40): build branch A only, the refusal.** "it should not use 0.4 turning. we should never be creating 0.4 turning due to an action the player takes. it should only be possible to create 0.4 turning when converting a legacy save. i think we can refuse. though ideally we should try quite hard to fit the crossover somewhere along the route". Branch B is dropped; D6 is unchanged. Lands after T-6390, whose turn past the platform is the "try hard" part; if the plan's own search leaves a common case refused (stations not "insanely close together"), say so in the report.
+
 Written 12-13 against master f79cf2cb5 (T-6340 landed 85321a532, T-6313 L1 landed c88eeaf64). Read only, nothing run.
 Paths under `trainworld/sim/src/track/` unless they start otherwise. Her words (ask a-2026-12-13-36, 12-13): "there's no
 'this' crossover, theres nothig built ... if it's still possible for the line to find *somewhere* to turn back ... we

@@ -767,7 +767,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Lengthening a platform is almost never refused for turnback room: the line turns back on a crossover further out or one it already reaches; a refusal says what is missing
   - Other: notes/her-answers-2026-12-13.md; search further out shares T-6313's and T-6390's; code wasm/stations.rs lengthen_op, reached_turnbacks
 - T-6414 [P1] {L:track-rework} New track runs straight and closes up only as needed
-  - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. Example: a quad with 4 m, 10 m, 4 m gaps; a double drawn from its top two tracks, already 4 m apart, carries straight on, no easing toward the quad's centre line. Not unique to quads or stations. Revisits T-6394 and T-6396/T-6397.
+  - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. Example: a quad with 4 m, 10 m, 4 m gaps; a double drawn from its top two tracks, already 4 m apart, carries straight on, no easing toward the quad's centre line. Not unique to quads or stations. Revisits T-6394 and T-6396/T-6397. Discord 12-13: a double drawn from a big bundle's outer tracks to a double nearby gets a sudden diagonal kink and a sharp corner near its far end.
   - Goal: A track drawn on runs straight from its real start to its real end; tracks drawn on close up only to the spacing they need.
   - Other: notes/her-answers-2026-12-13.md; her save niigata-day-5 (artifacts/trainworld/scratch/t6416/fetched) has quad-to-quad singles and an island station; their false marks are T-6416
 - T-6416 [P1] {L:track-rework} Parallel tracks show false flat crossing and junction marks
