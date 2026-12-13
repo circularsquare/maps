@@ -4,7 +4,7 @@ use super::*;
 /// (`Network::way_out`).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Leg {
-    pub(super) parted: bool,
+    pub(super) leaves: bool,
     pub(super) piece: u32,
     pub(super) slot: usize,
     /// Chainage where the way enters the piece (the platforms' end on the first).
@@ -57,7 +57,7 @@ impl WayOut {
 #[test]
 fn t6121_a_covered_child_needs_a_pushed_parent() {
     let branch = |piece, parent, at| Way {
-        legs: vec![Leg { piece, slot: 0, parted: false, from: 0.0, fwd: true, at, len: 10.0 }],
+        legs: vec![Leg { piece, slot: 0, leaves: false, from: 0.0, fwd: true, at, len: 10.0 }],
         parent,
         admitted: true,
         ..Way::default()
@@ -161,17 +161,17 @@ impl Network {
         let mut current = 0;
         // A fork can reach several slots on one piece. Reserve each track once, even in a loop.
         let mut visited = std::collections::HashSet::from([(e, slot)]);
-        let mut parted = false;
+        let mut leaves = false;
         let (mut p, mut slot, mut from, mut fwd, mut at) = (e, slot, s, fwd, 0.0);
         let through = if !self.spreads_known { Through::PastTurnout } else { Through::PastCrossover };
         loop {
             let len = if fwd { self.edge_len[p as usize] - from } else { from }.max(0.0);
-            way.legs.push(Leg { piece: p, slot, from, fwd, at, len, parted });
+            way.legs.push(Leg { piece: p, slot, from, fwd, at, len, leaves });
             at += len;
             if at < reach {
                 let end = fwd as usize;
                 if let Some((o, which, s)) = self.track_step(p, end, slot, through).filter(|&(o, _, t)| visited.insert((o, t))) {
-                    parted = self.parts_at(p, end);
+                    leaves = self.parts_at(p, end) || self.edge_recs[o as usize].recs().len() < self.edge_recs[p as usize].recs().len();
                     // Platforms can extend across an inline joint into the next piece.
                     let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
                     (p, slot, fwd) = (o, s, which == 0);
@@ -196,7 +196,7 @@ impl Network {
             let Some((next, track, forward, dist, parent)) = pending.pop() else { return out };
             (p, slot, fwd, at) = (next, track, forward, dist);
             from = if fwd { 0.0 } else { self.edge_len[p as usize] };
-            parted = false;
+            leaves = false;
             out.branches.push(Way { parent, admitted: true, ..Way::default() });
             current = out.branches.len();
             way = out.branches.last_mut().unwrap();

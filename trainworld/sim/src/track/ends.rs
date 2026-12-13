@@ -336,7 +336,8 @@ impl Network {
                 let key = self.edge_recs[edge as usize].recs()[slot].key;
                 spreads.on(edge).iter().filter_map(move |&i| {
                     let (owner, push) = &spreads.pushes[i];
-                    (push.key == key && super::net::push_at(push, s, len).abs() > 1e-6).then_some(*owner)
+                    (push.key == key && (super::net::push_at(push, s, len).abs() > 1e-6
+                        || self.within_full_spread(push, end, s))).then_some(*owner)
                 })
             };
             for (i, x) in pairs.ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == j) {

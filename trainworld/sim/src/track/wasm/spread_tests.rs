@@ -1760,15 +1760,26 @@ fn t6121_a_station_curve_runs_on_through_a_branch() {
 }
 
 fn quad_island_end() -> (TrackApi, u32, u32, u32, f64, Vec<u8>) {
+    let fixture = quad_end(TEMPLATE_ISLAND);
+    let (a, e1, _, _, len, keys) = &fixture;
+    assert!(a.w.net.spread_push_at(*e1, keys[0], *len, &[]).abs() > 0.1, "quad end j must be inside station curve");
+    fixture
+}
+
+fn bare_quad(end: f64) -> (TrackApi, u32) {
     let mut a = api();
-    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1040.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, end, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
     let e1 = a.route_pieces[0];
+    (a, e1)
+}
+
+fn quad_end(template: u8) -> (TrackApi, u32, u32, u32, f64, Vec<u8>) {
+    let (mut a, e1) = bare_quad(1040.0);
     let j = a.w.net.edge_b[e1 as usize];
-    assert_eq!(a.add_station_as(3, e1, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 4, 900.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e1, 900.0, 0.0, 200, "Mid".into(), template, 4, 900.0, 0.0), 0, "{}", a.issues());
     let st = a.last_stations()[0];
     let len = a.w.net.edge_len[e1 as usize];
     let keys: Vec<u8> = a.w.net.edge_recs[e1 as usize].recs().iter().map(|r| r.key).collect();
-    assert!(a.w.net.spread_push_at(e1, keys[0], len, &[]).abs() > 0.1, "quad end j must be inside station curve");
     (a, e1, j, st, len, keys)
 }
 
@@ -4004,21 +4015,84 @@ fn check_parting(net: &Network, e: u32, singles: &[Vec<u32>; 2]) {
 }
 
 #[test]
-fn t6394_a_station_closes_up_before_its_tracks_part() {
-    use crate::track::params::{SPREAD_CLEAR_M, S_LEAST_V};
+fn t6414_a_double_off_a_quad_carries_straight_on() {
+    let (mut a, e, j, st, len, keys) = quad_end(TEMPLATE_SIDE);
+    let net = &a.w.net;
+    let (x, y) = (net.node_x[j as usize], net.node_y[j as usize]);
+    let (x0, y0, _) = net.track_pos_at(e, keys[0], len);
+    let (x1, y1, _) = net.track_pos_at(e, keys[1], len);
+    a.set_route_join(&[(x0 + x1) * 0.5, (y0 + y1) * 0.5, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&[1.0, j as f64, x, y, 0.0, 0.0, 0.0, x + 600.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let double = a.route_pieces[0];
+    let net = &a.w.net;
+    let tracks = net.edge_recs[double as usize].recs();
+    let cap = net.v_cap(double);
+    for (slot, r) in tracks.iter().enumerate() {
+        assert_eq!(net.track_partner(double, 0, slot), Some((e, 1, slot)));
+        let p = net.stored_spread(st).iter().find(|p| p.piece == double && p.key == r.key).unwrap();
+        assert!((p.d.abs() - 3.0).abs() < 1e-3 && p.s[1].abs() < 1e-3, "{p:?}");
+        assert!(p.l[1] >= geom::s_len(p.d.abs(), net.v_cap(e)) - 1e-6, "{p:?}");
+        assert_eq!(net.track_limits(double, r.key, cap), net.edge_limits(double, cap));
+    }
+    for i in 0..=(net.edge_len[double as usize] / 5.0) as usize {
+        let offset = |slot: usize| net.track_off_at(double, tracks[slot].key, i as f64 * 5.0);
+        assert!(((offset(0) - offset(1)).abs() - 4.0).abs() < 1e-3, "sample {i}");
+    }
+    assert_branch_joined(&a, double);
+    assert_eq!(a.remove_station(st), 0, "{}", a.issues());
+    assert_branch_joined(&a, double);
+}
+
+fn check_held_single(net: &Network, st: u32, e: u32, slot: usize, single: u32) {
+    let key = net.edge_recs[e as usize].recs()[slot].key;
+    let pushes = net.stored_spread(st);
+    let from = pushes.iter().find(|p| p.piece == e && p.key == key).unwrap();
+    let onto = pushes.iter().find(|p| p.piece == single).unwrap();
+    assert!((from.s[1] - net.edge_len[e as usize]).abs() < 1e-3, "{from:?}");
+    assert!((onto.d - from.d).abs() < 1e-3 && onto.s[1].abs() < 1e-3, "{onto:?}");
+}
+
+#[test]
+fn t6414_an_outer_track_ending_leaves_the_inner_held() {
+    for station_first in [false, true] {
+        let (mut a, e) = bare_quad(1120.0);
+        let add = |a: &mut TrackApi| assert_eq!(place(a, e, 900.0, TEMPLATE_SIDE, 4, 0.0), 0, "{}", a.issues());
+        if station_first { add(&mut a); }
+        let singles = [1, 2].map(|slot| draw_single(&mut a, e, slot, 60.0));
+        if !station_first { add(&mut a); }
+        let st = station(&a);
+        let net = &a.w.net;
+        let len = net.edge_len[e as usize];
+        for slot in [0, 3] {
+            let key = net.edge_recs[e as usize].recs()[slot].key;
+            let outer = net.stored_spread(st).iter().find(|p| p.piece == e && p.key == key).unwrap();
+            assert!(outer.l[1] == 0.0 && (outer.s[1] - len).abs() < 1e-3, "station first {station_first}: {outer:?}");
+        }
+        for (slot, pieces) in [1, 2].into_iter().zip(singles) {
+            check_held_single(net, st, e, slot, pieces[0]);
+        }
+    }
+}
+
+#[test]
+fn t6414_a_station_holds_to_the_parting_without_slowing() {
     let (mut a, e) = parting_double();
     let mut singles = [0, 1].map(|slot| draw_single(&mut a, e, slot, 60.0));
     let len = a.w.net.edge_len[e as usize];
-    assert_eq!(place(&mut a, e, len - 200.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, len - 180.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
     let check = |a: &TrackApi, singles: &[Vec<u32>; 2]| {
-        let pushes = a.w.net.station_spread(station(a)).unwrap();
-        assert_eq!(pushes.len(), 2, "{pushes:?}");
-        for p in pushes {
-            assert_eq!(p.piece, e);
-            assert!(p.s[1] + p.l[1] <= len - SPREAD_CLEAR_M + 1e-6);
-            assert!(p.l[1] >= geom::s_len(p.d.abs(), S_LEAST_V) - 1e-6);
+        let net = &a.w.net;
+        for (slot, pieces) in singles.iter().enumerate() {
+            check_held_single(net, station(a), e, slot, pieces[0]);
+            for &piece in pieces {
+                let key = net.edge_recs[piece as usize].recs()[0].key;
+                let cap = net.v_cap(piece);
+                assert_eq!(net.track_limits(piece, key, cap), net.edge_limits(piece, cap));
+            }
+            let key = net.edge_recs[e as usize].recs()[slot].key;
+            assert_eq!(net.track_limits(e, key, net.v_cap(e)), net.edge_limits(e, net.v_cap(e)));
         }
-        check_parting(&a.w.net, e, singles);
+        check_parting(net, e, singles);
     };
     check(&a, &singles);
     assert_eq!(a.delete_pieces(&singles[1], &[]), 0, "{}", a.issues());
@@ -4027,7 +4101,7 @@ fn t6394_a_station_closes_up_before_its_tracks_part() {
 }
 
 #[test]
-fn t6394_tracks_parting_right_past_platforms_carry_on_outward() {
+fn t6414_tracks_parting_right_past_platforms_stay_apart() {
     let (mut a, e) = parting_double();
     let mid = a.w.net.edge_len[e as usize] - 130.0;
     assert_eq!(place(&mut a, e, mid, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
@@ -4036,34 +4110,35 @@ fn t6394_tracks_parting_right_past_platforms_carry_on_outward() {
     let laid = *a.w.net.stored_spread(st).iter().find(|p| p.piece == first[0]).unwrap();
     let singles = [first, draw_single(&mut a, e, 1, 15.0)];
     assert!(a.w.net.stored_spread(st).contains(&laid), "drawing the second single moved the first");
-    let check_outward = |net: &Network, pieces: &[u32]| {
-        assert!(net.stored_spread(st).iter().any(|p| p.piece == pieces[0]));
-        let mut previous = 0.0;
-        let (mut start, mut sample) = (0.0, 0.0);
-        for &p in pieces {
-            let key = net.edge_recs[p as usize].recs()[0].key;
-            let len = net.edge_len[p as usize];
-            while sample <= 400.0 && sample <= start + len {
-                let s = sample - start;
-                let y = net.track_pos_at(p, key, s).1;
-                let dist = y.abs() / net.k_at(y);
-                assert!(dist >= previous - 1e-3, "piece {p} at {s}: {previous} -> {dist}");
-                previous = dist;
-                sample += 5.0;
+    let check = |net: &Network| {
+        check_parting(net, e, &singles);
+        let rails = [0, 1].map(|slot| {
+            check_held_single(net, st, e, slot, singles[slot][0]);
+            let mut points = vec![];
+            let mut start = 0.0;
+            for &p in &singles[slot] {
+                let key = net.edge_recs[p as usize].recs()[0].key;
+                let cap = net.v_cap(e);
+                assert_eq!(net.track_limits(p, key, cap), net.edge_limits(p, cap));
+                let len = net.edge_len[p as usize];
+                while points.len() <= 80 && points.len() as f64 * 5.0 <= start + len {
+                    points.push(net.track_pos_at(p, key, points.len() as f64 * 5.0 - start));
+                }
+                start += len;
             }
-            start += len;
-            let cap = net.v_cap(e);
-            assert_eq!(net.track_limits(p, key, cap), net.edge_limits(p, cap));
+            assert_eq!(points.len(), 81);
+            points
+        });
+        let mut previous = 0.0;
+        for (&(x, y, _), &(u, v, _)) in rails[0].iter().zip(&rails[1]) {
+            let gap = (x - u).hypot(y - v) / net.k_at((y + v) * 0.5);
+            assert!(gap >= previous - 1e-3, "{previous} -> {gap}");
+            previous = gap;
         }
-        assert!(sample > 400.0);
     };
-    check_parting(&a.w.net, e, &singles);
-    check_outward(&a.w.net, &singles[1]);
+    check(&a.w.net);
     assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
-    check_parting(&a.w.net, e, &singles);
-    for pieces in &singles {
-        check_outward(&a.w.net, pieces);
-    }
+    check(&a.w.net);
     assert_eq!(a.remove_station(st), 0, "{}", a.issues());
     check_parting(&a.w.net, e, &singles);
 }

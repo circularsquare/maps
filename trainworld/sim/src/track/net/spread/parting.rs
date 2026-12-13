@@ -13,42 +13,37 @@ impl Network {
         }
     }
 
-    pub(super) fn outward_length(&self, way: &[Leg], i: usize, side: usize, push: Push, full: f64, max: f64) -> Option<f64> {
-        let part = way[i].at;
-        let incoming = &way[i - 1];
-        let (x, y, heading) = geom::pos_at(self.edge_pieces(incoming.piece), incoming.chain(part));
-        let sign = if incoming.fwd == (side == 1) { push.d } else { -push.d }.signum();
-        let (nx, ny) = (-heading.sin() * sign, heading.cos() * sign);
-        let outward = |hold: f64, length: f64| {
-            let mut trial = push;
-            trial.s[side] += if side == 1 { hold } else { -hold };
-            trial.l[side] = length;
-            let reach = hold + length;
-            let mut w = part;
-            let mut previous = f64::NEG_INFINITY;
-            for g in self.pushed_legs(way, reach, 1).skip(i - 1) {
-                let p = self.on_leg(trial, g, side, push.s[side]);
-                while w <= g.at + g.len {
-                    let s = g.chain(w);
-                    let (px, py, th) = geom::pos_at(self.edge_pieces(g.piece), s);
-                    let off = self.track_laid_at(g.piece, p.key, s) + push_at(&p, s, self.edge_len[g.piece as usize]);
-                    let offset = off * self.k_at(py);
-                    let dist = ((px - x - offset * th.sin()) * nx + (py - y + offset * th.cos()) * ny) / self.k_at(y);
-                    if dist < previous - 1e-3 { return false; }
-                    if w == reach { return true; }
-                    previous = dist;
-                    w = (w + CLEAR_STEP_M).min(reach);
-                }
-            }
-            true
-        };
-        if !outward(0.0, push.l[side]) {
-            let mut length = full;
-            while length <= max {
-                if outward(part, length) { return Some(length); }
-                length *= 1.1;
-            }
+}
+
+impl Leg {
+    pub(super) fn signed(&self, d: f64, fwd: bool) -> f64 {
+        if self.fwd == fwd { d } else { -d }
+    }
+}
+
+// A slot reached from both ends counts once, but both pushes must agree.
+#[derive(Default)]
+pub(super) struct Leaving(std::collections::HashMap<(u32, usize), (f64, f64)>);
+
+impl Leaving {
+    pub(super) fn record(&mut self, way: &Way, stop: Stop, d: f64, fwd: bool) {
+        for g in way.legs.iter().filter(|g| g.leaves && g.at < stop.dist()) {
+            let push = g.signed(d, fwd);
+            let range = self.0.entry((g.piece, g.slot)).or_insert((push, push));
+            *range = (range.0.min(push), range.1.max(push));
         }
-        None
+    }
+
+    pub(super) fn first_even(&self, net: &Network, way: &Way, stop: Stop, full: f64) -> Option<f64> {
+        way.legs.iter().find(|g| {
+            if !g.leaves || g.at >= stop.dist() || g.at >= full + SPREAD_CLEAR_M { return false; }
+            let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+            (0..net.edge_recs[g.piece as usize].recs().len()).all(|slot| {
+                let Some(&(a, b)) = self.0.get(&(g.piece, slot)) else { return false };
+                lo = lo.min(a);
+                hi = hi.max(b);
+                hi - lo < 1e-3
+            })
+        }).map(|g| g.at)
     }
 }

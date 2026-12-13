@@ -897,10 +897,15 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   3 m at 160 km/h). An S runs on through a plain joint where its track carries on slot to slot (T-4940, notes/T-4940.md:
   a drawn route is a piece per segment, so a curve is several pieces). At a branch the S continues onto the first
   stretch of each connected track. A short branch stays pushed out to its loose end. The S keeps 20 m from
-  a station or a loose end on the main track, another station's platform on any connected track, a ramp, a node where the station's tracks
-  part onto different pieces, or where a piece beside parts from the track it ran beside. If the 40 km/h S cannot fit
-  before a parting and would pull a leaving track inward, the track stays pushed to the parting and starts its S there,
-  lengthening it until the rail moves only outward where room allows. Drawing another track leaves an existing
+  a station or a loose end on the main track, another station's platform on any connected track, a ramp,
+  or where a piece beside parts from the track it ran beside. Where tracks part or continue as a narrower bundle
+  before the full S and its margin fit, a bundle pushed evenly stays pushed to the joint and eases back over
+  the room ahead, up to four times the full S length (R85). Other bundles follow the normal S through the joint.
+  Before a hard obstacle the hold applies only if the full S still fits. Facing stations measure from the platforms
+  so their pushes meet halfway when joined. Otherwise each uses at most one full S length.
+  A loose outer track stays open if it ends alongside a held inner track. Drawing a continuation within the
+  full curve and its margin recalculates the spread even if a shortened curve already closed before the joint.
+  Drawing another track leaves an existing
   station push on a sibling track alone (R3). A platform edit works out the spread for both tracks again.
   Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
   up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
