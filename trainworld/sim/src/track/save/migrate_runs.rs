@@ -88,15 +88,14 @@ impl Network {
     }
 
     /// Derive `[run0, run1]` for rail line `l` from `saved` stop blocks, plus any passing partner return when none was stored.
-    /// Old one-way marks on an end or a loop stop are dropped through `legs` (R49).
+    /// R49 excludes only the ends, even when both ends are the same station.
     fn derive_legacy_runs(&self, l: u32, pin: Pin, saved: &SavedStops) -> (Runs, Option<RoutedBack>) {
         let stops = self.line_stops(l);
-        let legs = self.legs(stops, &saved.ones);
         let ones: Vec<(u32, u8)> = saved
             .ones
             .iter()
             .copied()
-            .filter(|&(st, _)| stops.iter().zip(&legs).any(|(&s, &ok)| s == st && ok))
+            .filter(|&(st, _)| stops.windows(3).any(|w| w[1] == st) && self.one_stop_side(&saved.ones, st).is_some())
             .collect();
         let view = SavedStops { ones, plats: saved.plats.clone(), picks: saved.picks.clone() };
         let (mut runs, offered) = self.derive_legacy_runs_raw(l, pin, &view);

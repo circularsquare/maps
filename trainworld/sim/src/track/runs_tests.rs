@@ -444,6 +444,39 @@ fn t5416_migrated_one_way_stop_sets_one_as_auto() {
 }
 
 #[test]
+fn t6419_old_one_way_mark_on_a_ring_keeps_it_in_one_lap() {
+    let s = scenes::double_ring();
+    let (mut t, a, b, c, d) = (s.a, s.st_a, s.st_b, s.st_c, s.st_d);
+    let l = t.new_line_id();
+    let stops = [a, b, c, d, a];
+    assert_eq!(t.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_one_way(l, false), 0, "{}", t.issue_text());
+    let net = &mut t.w.net;
+    let arrival = |path: &[PathEntry], st| {
+        let sn = net.stop_nodes_for(path, &stops);
+        let k = sn.nodes.iter().position(|&n| n == st).unwrap();
+        net.arrive_side(sn.arr[k - 1]).unwrap()
+    };
+    let mut row = saved_row(net, l);
+    row.ones = vec![(b, arrival(net.line_path(l), b)), (c, arrival(&net.back_path(l).unwrap(), c))];
+    let i = l as usize;
+    net.load_table.lines.resize_with(i + 1, Default::default);
+    net.load_table.lines[i] = row;
+    net.line_runs[i] = [vec![], vec![]];
+    net.line_back[i] = None;
+    t.w.reload();
+
+    let net = &t.w.net;
+    let runs = net.line_runs(l);
+    let laps = runs.each_ref().map(|run| run.iter().map(|s| (s.serves, s.one)).collect::<Vec<_>>());
+    assert_eq!(laps, [
+        vec![(a, false), (b, true), (d, false), (a, false)],
+        vec![(a, false), (d, false), (c, true), (a, false)],
+    ]);
+    assert!(!net.runs_off_path(runs, [net.line_path(l), &net.back_path(l).unwrap()], net.line_balloon(l)));
+}
+
+#[test]
 fn t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs() {
     let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
     let a = st[0];
