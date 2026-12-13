@@ -27,9 +27,12 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   message was an old parked row's, lel). Freeze 20261212-140543 is kept as "v0.5.0.1" (19's publish, now held on an
   Osaka load stall): leave its keep mark alone.
 - **T-6325 census targets raw** landed 20:57 (6537101be), closed; downloads copied to data/raw/census.
-- **T-6292 the fit board** (Astra t6292, tree t6292, started 20:59, brief
-  artifacts/trainworld/scratch/orchestrator/t6292-brief.md): landing 2; also retires the old scratch targets. Then
-  T-6326 (the hold, landing 3, Astra).
+- **T-6292 the fit board** landed 22:12 (b69c5d42d), closed; twfit on 8800 now serves trainworld/tools/fitboard (the
+  mockup is retired, old scratch targets deleted). France's candidate commuters x1.40 and Italy's x2.01 show as off.
+- **T-6326 the hold** (Astra t6326, tree t6326, started 22:14, brief
+  artifacts/trainworld/scratch/orchestrator/t6326-brief.md): landing 3; also rounds ratios to 2 decimals. It changes
+  world_run.py, freeze.py and rebuildq.py: land it only with no join running (STOP between jobs, as T-6307), then
+  restart the runner. After it: paste eu-chlu (T-6263-plan.md appendix) once the airport jobs are through.
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
   20:00 (63afd5480) with the DE pin fix.
 - **Queue runner** (restarted 19:54 via start_hidden.ps1, cmd pid 25032 / python 36676, .cmd
@@ -95,6 +98,10 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-12 09:40 (orchestrator 9), feedback sort's data bugs, yours to file or fold (evidence: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md bugs 11-13): Shanghai and Nanjing real networks differ from the real ones (reports 1796716289, 1796717491; the Shanghai player offers an improved version); Macau's land sits mostly in Zhuhai's zone (1796956127); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350, 1581288029849395261; OSM has it right). Also the players' demand-number requests (same file, "For Anita to decide", Demand numbers line: long trips low, airports and tourist spots low, Luxembourg cross-border, Wroclaw car times, car speed and population) are yours to put to her; long trips and Luxembourg are now covered by T-5960 and the Europe re-solve.
 
 ## Only a person knows
+- Never `git checkout` a tree's game json (registry, market-rows) or served.json to tidy it before landing: the tree's
+  copies are the main tree's, and finish then warns they "land with the work" (12-12 t6292: harmless, nothing landed).
+  A tree's served.json change for a page lands badly against the main tree's dirty served.json: repoint with
+  `serve.py remove/add` in the main tree after the landing.
 - A failed queue job's one-line reason is the log's first error-looking line, which can be an old parked row's error
   from the plan listing at the run's end (12-12: lel's park coverage shown for guy's stopped gate). Read the batch's
   own "STOPPED"/"parked" lines before acting.
