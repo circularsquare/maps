@@ -51,7 +51,7 @@ Counts are refusals each removes on Korea. Step 0 decides between L2 and L3 if i
 platform obstacle, a ramp, 450 m). Prints removed; the table goes in notes/T-6313.md. Not a test hunt: one print per
 already-refused walk.
 
-**L1. Pass a junction or fan-out onto the line's leg (survey 1b; about 110 min).** Count: 1998 known; others from step 0.
+**L1. Pass a junction or fan-out onto the line's leg (survey 1b; about 130 min plus step 0).** Count: 1998 known; others from step 0.
 Leaves: causes 3-5, and junctions where both tracks don't reach one leg (a single-track branch, a flat crossing).
 
 **L2. Turn past the platform on through track (survey 3 and 4; about 120 min, design read first).** `far_cand`
@@ -62,27 +62,39 @@ close behind (cause 4) and a junction the line can't use. Leaves: cause 5. Open 
 double, where the shunt runs as a stub turn (stubturn.rs), and whether the reversing train holds the running line
 (capacity). If its plan is over 90 min, split proposer and placer halves.
 
-**L3. Level change beside a station leaves turnback room (survey 5; about 40 min).** rebuild.rs `windows` and the ramp
-cut at :215 read `loops::run_out` (a station of 2+ tracks gets `turn_run_out`) instead of `PAST_PLATFORM`; delete
-`PAST_PLATFORM`. R74's text gains "or a ramp". New edits only; laid ramps stay (R32). Leaves: ramps already in saves.
+**L3. Level change beside a station leaves turnback room (survey 5; about 40 min).** rebuild.rs `windows` (:1418) and
+the ramp cut at :215 give a station of 2+ tracks `throat.rs` `turn_run_out` past its platform instead of
+`PAST_PLATFORM`. Not through `loops::run_out`: it returns `turn_run_out` only where the track count changes (`here !=
+beyond`), and a level change keeps the count, so it would give 20 m. The owner of "room for a turn past a platform"
+stays `turn_run_out`; single track keeps `PAST_PLATFORM`, which then has one reader. R74's text gains "or a ramp". New edits only; laid ramps stay (R32). Leaves: ramps already in saves.
 
 **Not planned: survey cause 2** (proposer prices room as the placer does). Its measured count is gone (see above). The
 orchestrator files it only if step 0 shows walks that never reach the placer's spot being offered round after round.
 
 ## L1 in detail
 Changes (on T-6323's code, after it lands):
-- **wasm/crossovers.rs:** `Walk` gains a third value carrying the line's pieces (`PastJunction`); a new
-  `pair_past_junction(net, e, w, slots, line_pieces)`: `pair_past_merge` first; else at a node of 3+ pieces, or a
-  two-piece node with more tracks ahead, each slot by `tracks_into`, keeping only targets on a piece in `line_pieces`,
-  both slots onto one piece on different slots. `spot_on_side_ex` steps by it under `PastJunction`.
+- **wasm/crossovers.rs:** `Walk` gains a third value carrying the line's tracks (`PastJunction`); a new
+  `pair_past_junction(net, e, w, slots, line_tracks)`, where `line_tracks` is the cycle's (edge, key) pairs, not piece
+  ids (at a fan-out both slots' targets sit on one quad piece, so only the key tells which two the line runs):
+  `pair_past_merge` first; else at a node of 3+ pieces, or a two-piece node with more tracks ahead, each slot by
+  `tracks_into`, keeping only the target whose (edge, key) the line runs, both slots onto one piece on different
+  slots. `spot_on_side_ex` steps by it under `PastJunction`.
 - **wasm/turns.rs:** `lay_turn` tries `PastJunction` (normal, then aggressive) after T-6323's four tries, so every spot
-  found today and every past-merge spot stays. `lay_candidate` passes the cycle's pieces (from `all`, already built
-  there). `ensure_terminal_scissors` keeps `Throat` (D2's finder walks `pair_on`; T-6323's reason).
-- **stubturn.rs:** `stub_walk`'s fork also passes a junction inward (each leg track runs onto one station track, a
-  trailing move), within 450 m from X (diag3's limit, which T-6323 adds).
-- **throat.rs:** `throat`'s `reach_end` walks through a junction node onto the leg's 2+ track as it does two-port
-  joints, within `THROAT_MAX_M`, so the wrong-way leg counts as the station's terminal throat, not single track. The
-  lie: a turning train's run through the junction is not charged against the branch's trains; DECISIONS.md (track).
+  found today and every past-merge spot stays. `lay_candidate` passes the (edge, key) of `all`'s entries (already
+  built there). `ensure_terminal_scissors` keeps `Walk::Throat` (D2's finder walks `pair_on`; T-6323's reason).
+- **stubturn.rs:** one rule for `stub_walk` where today's step (`track_step` PastTurnout, then the heading fallback)
+  finds nothing: step onto every track `tracks_into` gives, at any node with no platform (T-6323's fan, plus a 3+ piece
+  junction and a two-piece merge, both of which give exactly one target walking inward: a trailing move). This replaces
+  T-6323's `plain_joint_other` + more-tracks-ahead test with no added branch. **The whole W is capped at
+  `THROAT_MAX_M` from X once it takes such a step** (T-6323 caps only the metres up to its fork): the placer never lays
+  past 450 m, so no W it needs is longer, every forked W keeps `slow_s` 0, and `compile_stub_turns`'s keep-the-larger
+  `slow_s` dedup of `wrong` stays harmless.
+- **throat.rs:** `throat`'s `reach_end` becomes a small search instead of a line: at a node of 3+ ports it goes on
+  through every port on the side opposite the one it came in on (`node_ports` `side`, as `stub_walk`'s fallback reads
+  it), with a `seen` list of pieces, the metres still capped at `THROAT_MAX_M`; a port on the same side is never
+  taken (a train can't reach it without reversing). So the wrong-way leg through a junction counts as the station's
+  terminal throat, not single track. The lie: a turning train's run through the junction is not charged against the
+  branch's trains; DECISIONS.md (track).
 - **Docs:** track-rules.md, T-6323's new row (R80 if T-6323 takes it) reworded to "past where a station's tracks
   merge or a junction, onto the leg the line uses, only when none fits nearer"; its code cell gains
   `pair_past_junction` and `throat.rs` `throat`. docs/track-and-service.md "Crossovers": one sentence.
@@ -95,7 +107,8 @@ Readers (`git grep` on master 48c43f778 and tree t6323, 12-13):
 | `lay_turn` (turns.rs:271) | turns.rs:230 `lay_candidate`, :577 `ensure_terminal_scissors` | wasm/turns.rs |
 | `lay_candidate` (turns.rs:199) | turns.rs:359 `lay_input` | wasm/turns.rs |
 | `tracks_into` (tree conns.rs:1001) | tree stubturn.rs:291 `stub_walk`, crossovers.rs:435 `pair_past_merge` | net/conns.rs |
-| `Walk`, `pair_past_merge` (tree crossovers.rs:425, :427) | tree crossovers.rs:1431, turns.rs:230, :290 | wasm/crossovers.rs |
+| `Walk`, `pair_past_merge` (tree crossovers.rs:425, :427) | tree crossovers.rs:1431 `spot_on_side_ex`, turns.rs:230 `lay_candidate`, :290 `lay_turn`, :577 `ensure_terminal_scissors` (`Walk::Throat`) | wasm/crossovers.rs |
+| `StubTurns::wrong` dedup (tree stubturn.rs:112-113) | stubturn.rs `wrong_cost`, `stub_steps` (read by net/cycle.rs) | stubturn.rs |
 | `stub_walk` (stubturn.rs:228) | stubturn.rs:167 `stub_at` | stubturn.rs |
 | `throat` (throat.rs:74) | throat.rs:34 `turn_holds`, :47, :49 (section kind) | throat.rs |
 
@@ -122,7 +135,8 @@ mend; its D6 half moves to a station step 0 finds still without room (2435 if it
 `wasm/turns_tests.rs#t6313_a_line_turns_back_past_a_junction`, copying T-6299-diagnosis3's 1998 shape (200 m platform
 anchored at 236.232 on a 356.232 m double, a double fork 20 m past its end, a double branch at the far end so no bare
 end is reachable): the crossover lies past the fork on the leg the line uses, the line's turn at B is a stub turn
-whose W crosses the fork, and no single-track resource covers that leg.
+whose W crosses the fork, that W is at most 450 m long with `slow_s` 0, and no single-track resource covers that
+leg (as `mend_tests.rs` t6118 reads `cap.res` kinds).
 
 Done command: `agent_cargo.py test t6313`, `test t6323`, `test t6276`, `test --full`, `node trainworld/checks/gates.mjs
 --change fix`; Korea load compared with master by `cmp_load.py` (orchestrator). Stop rules: the fixture passes on
@@ -145,12 +159,39 @@ starts only after T-6323 lands. Tree t6345 (world.rs `TrackWorld`, load.rs, edit
 (platpic.rs): no shared function. L2 shares propose.rs `far_cand` with nobody in flight; L3's rebuild.rs `windows` with
 nobody.
 
-Estimate: T-6323 planned 110 min and needed three mid-build calls; L1 is the same machinery one step wider: **about
-110 min plus 20 for step 0**, one landing. L2 about 120, L3 about 40. Whole task about 290 min, so three landings,
-each landing alone. Builder: Astra (`codex_agent.py`) for L1, as T-6323; L2 needs a planner first.
+Estimate: T-6323 planned 110 min and needed three mid-build calls; L1 is the same machinery one step wider, plus the
+`throat` search and the W cap from the check: **about 130 min plus 20 for step 0**, one landing (placer, stub walk and
+throat can't land apart: T-6323 showed the placer half alone lays a crossover no cycle uses). L2 about 120, L3 about
+40. Whole task about 310 min, so three landings, each landing alone. Builder: Astra (`codex_agent.py`) for L1, as
+T-6323; L2 needs a planner first.
+
+Filing: file L2 and L3 as their own tasks now, both {L:track-rework}, both after T-6323 lands (L2 edits `lay_candidate`'s
+far branch, which T-6323 changes; L3 shares nothing). L3 at P2 (small, new edits only); L2 at P2 with "plan first",
+raised to P1 if step 0 counts more than one Korea station for causes 3 or 4. T-6313 itself becomes L1.
+
+## Check findings (notes/T-6313-check.md, Neon, read against master and tree t6323)
+- Taken: (edge, key) pairs for `pair_past_junction`. Real: at a 2-onto-4 fan `tracks_into` gives two targets on one
+  piece per slot, so piece ids can't choose.
+- Taken, reframed: the stub walk at a junction. Neon's mechanism (the heading fallback picks the other leg B) doesn't
+  hold walking inward: B is on the same side of the node as the leg W comes in on, and the fallback takes only
+  opposite-side ports (tree stubturn.rs:270). The real gap is the same one: T-6323's fork fires only at a two-piece
+  node (`plain_joint_other`), so a 3+ piece junction ends W. Folded with the next item into one `tracks_into` step rule.
+- Taken: a two-piece merge inward (4 onto 2) ends W today (tree stubturn.rs:285 wants more tracks ahead); a crossover
+  on a quad behind a double station needs it.
+- Taken: cap the whole W at 450 m once it takes a `tracks_into` step, not only the metres before it, so no forked W is
+  slow and the `wrong` dedup by move (larger `slow_s` kept) can't price a short turn as a long one. Residual: two forks
+  from one X ending at two different stations within 450 m would share one `r`; the dedup keeps one. Rare; the worker
+  names it in DECISIONS.md with the fork's other choices.
+- Taken: `throat` as a bounded search over opposite-side ports with a `seen` list.
+- Taken: `ensure_terminal_scissors` added to the `Walk` readers row.
+- Taken (L3): `loops::run_out` gives 20 m on a level change; L3 reads `turn_run_out`.
 
 Needs Anita: no rule change and no new divergence (R27 already allows L2's turn; L3 extends R74 in standard practice).
 Acks, filed by the orchestrator: L1 and L2 change where automatic crossovers can go (past a junction; beyond the
 platform with trains running on past it to turn).
 
 VERDICT: simplest
+edit time ok (junction pass only after four failed tries, 16 pieces and 450 m; stub walk and throat capped at 450 m)
+derived state: none new (stub turns rebuilt each compile; throat computed on demand)
+visible: turnbacks past a junction on the line's own leg; every nearer spot stays
+gaps: causes 3-5 (L2, L3); two stations within 450 m of one crossover share a stub `r` (named, rare)

@@ -224,12 +224,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6291 [P3] {L:small-fixes} A Madrid sandbox save loads
   - Context: Live, Discord 1579565548491243651 (12-07): a day-73 world sandbox save of Madrid (60 KB, attached on Discord, not downloaded) fails to load. Needs the file; check it on the beta first. Reach: few.
   - Goal: The player's Madrid save loads on the beta
-- T-6367 [P2] {L:small-fixes} Renamed bus stops' names gather in the map's corner (taking, 2026-12-12, agent t6367)
-  - Context: Discord, Stormy Kara, 12-12 19:17: after renaming bus stops, all their names show stacked in the top left corner of the map, while the stops keep their names. Not a repeat (repeats.md, ARCHIVE). Diagnosis first, from the code: what places a stop's label after a rename.
-  - Goal: A renamed bus stop's name shows beside the stop, never in the corner
-- T-6388 [P2] {L:small-fixes} Update banner's Changelog button sits in its bottom right (taking, 2026-12-13, agent t6388)
-  - Context: Her 12-13 on the live beta's start banner ('update v0.5.0.1: old save fixes, faster edits, peru zones, mobile controls' [Changelog] x): when the line wraps to two rows, the Changelog button floats beside the second row instead of in the banner's bottom right corner. About 15 min, CSS.
-  - Goal: The Changelog button sits in the banner's bottom right corner however many rows the line takes
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -727,7 +721,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A player opening a 0.4 save in 0.5 sees once what the game changed on their lines
 - T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room
   - Context: Her 12-12: 'i dont really want to allow newly introducing cases that have legacy fake crossovers ... looked into what cases actually could cause there to be no room ... try sharper turns / shorter crossovers.' Stop edits keep refusing. Survey running (notes/T-6313-survey.md). Includes Korea lines 66 and 129, still no room after T-6276 (r-fc572a91).
-  - Goal: A stop edit or a load finds room for a real turnback crossover wherever a real railway would fit one
+  - Goal: A turnback finds room past a junction or where the track count grows, on the line's own leg (plan L1, notes/T-6313-plan.md; L2 is T-6390, L3 is T-6391)
 - T-6314 [P2] {L:track-rework} Tracks hidden at stations with many parallel tracks
   - Context: Discord, 12-12, station Palmeiras-Barra Funda (about 10 parallel tracks): 'There's also a visual glitch here where after a certain point tracks won't be moved out for station platforms, they are there but they don't show up on the map itself.' Beta. Screenshot in Discord. Diagnosis first.
   - Goal: Every track of a wide station moves out for its platforms and is drawn
@@ -776,9 +770,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6389 [P2] {L:track-rework} Track direction set from the platforms view
+- T-6389 [P2] {L:track-rework} Track direction set from the platforms view (taking, 2026-12-13, agent t6389)
   - Context: Her 12-13: players ask to change a track's direction in the station's platforms view. The track tool's direction box already has Flip, One-way and Two-way (T-6295); reuse that edit. Plan first: what happens to a line running through a platform track that gets flipped or made one-way, and the exact player-visible design for her before building.
   - Goal: A player can flip a platform track or make it one-way or two-way from the platforms view
+- T-6390 [P2] {L:track-rework} {after:T-6313} Trains turn back past the platform on through track
+  - Context: T-6313 plan L2 (notes/T-6313-plan.md, survey causes 3 and 4): where no crossover fits before the station, the train runs past the platform and reverses beyond a crossover, as R27 allows. Plan first: one-way double track, and whether the reversing train holds the running line. About 120 min. P1 if T-6313's Korea load finds over one such station.
+  - Goal: A line whose station has no room before it turns back beyond the platform on a real crossover
+- T-6391 [P2] {L:track-rework} {after:T-6313} A ramp beside a station leaves turnback room
+  - Context: T-6313 plan L3 (notes/T-6313-plan.md, survey cause 5): a ramp cut beside a station with 2+ tracks reads turn_run_out instead of the fixed 2 m PAST_PLATFORM gap (rebuild.rs:52), so a turnback crossover still fits. New edits only. Adds 'or a ramp' to R74, standard practice. About 40 min.
+  - Goal: A station next to a level change still fits a real turnback crossover on new edits
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

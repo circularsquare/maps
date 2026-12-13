@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6367 [P2] {L:small-fixes} Renamed bus stops' names gather in the map's corner (2026-12-13): Labels start hidden and get a finite position before showing; renamed bus stop names sit beside their stops; Opus code and visual review PASS. Close check (Neon): done.
+- T-6388 [P2] {L:small-fixes} Update banner's Changelog button sits in its bottom right (2026-12-13): Banner shares the footer's bottom edge on desktop and stacks above it on phones; Opus visual review passed. Close check (Neon): done.
 - T-6370 [P1] {L:track-rework} 0.5.0.1 text translated into every language (2026-12-12): i18n --stale clean in all 15 languages (3968/3968); typecheck and gates pass. Close check (Neon): done.
 - T-6369 [P1] {L:track-rework} Turnback hover shortened to her wording (2026-12-12): Hover reads 'No crossover fits, so trains use v0.4 turning.'; v0.5 (213 changes, 'track rework!') and v0.5.0.1 (24 changes) entries in updates.ts, both channel beta; next.json holds only c587. Close check (Neon): done.
 - T-6292 [P1] {L:borders} Commute fit board, built after her look at the mockup (2026-12-12): board, measuring script and tests landed (b69c5d42d); twfit on 8800 repointed to trainworld/tools/fitboard and checked; old scratch targets retired; the hold on a missed bar is T-6326. Rest: T-6326.
