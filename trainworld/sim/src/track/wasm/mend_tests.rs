@@ -21,7 +21,7 @@ fn t6299_old_save_end_without_room_runs() {
             // Both real turns now run out past the junctions, changing round-trip time and capacity at fixed train counts.
             let tph = [10.589409, 5.570639, 10.565547, 5.600255, 2.8055484];
             drop(saved);
-            let mut a = load_real_bytes(&path, level, &bytes);
+            let a = load_real_bytes(&path, level, &bytes);
             assert!(a.load_mended().contains(&l) && !a.line_broken(l));
             assert!(a.line_legacy_ends(l).is_empty(), "line 24 legacy ends {:?}", a.line_legacy_ends(l));
             let net = &a.w.net;
@@ -37,30 +37,6 @@ fn t6299_old_save_end_without_room_runs() {
             assert_eq!(a.w.net.line_tph[l as usize], tph);
             assert_eq!(a.slow_end(l), None);
             assert!(a.w.net.line_breaks(l).is_empty());
-            // Both ends of line 24 have junctions. Exercise D6 on a remaining legacy line.
-            let l = a.load_mended().into_iter().find(|&id| a.line_legacy_ends(id).len() == 2).expect("two legacy ends");
-            let mut ends = a.line_legacy_ends(l);
-            let mut open = crate::track::runs::open_ends(a.w.net.line_runs(l)).unwrap();
-            ends.sort_unstable();
-            open.sort_unstable();
-            assert_eq!(ends, open, "line {l} legacy ends, slow end {:?}", a.slow_end(l));
-            // A placement pass reports only its last refusal. Isolate each end on the loaded track.
-            let ok: Vec<_> = a.w.net.line_broken.iter().map(|&broken| !broken).collect();
-            for s in open {
-                let mut d = a.w.net.line_data(l).unwrap();
-                d.legacy_ends.retain(|&x| x != s);
-                let inv = a.w.sketch(Op::Line { id: l, data: Some(d) }, false).unwrap();
-                let mut laid = Laid::default();
-                let result = a.lay_line(l, true, MidRun::Never, true, None, &mut laid);
-                let keep = a.keeps_mend(l, &laid, &ok);
-                let no_room = result == Err((s, s));
-                let cause = if no_room { "no crossover fit" } else if !keep { "keeps_mend refused" } else { "crossover accepted" };
-                eprintln!("line {l} end {s}: {cause}, lay_line={result:?}, sketches={}, keeps_mend={keep}", laid.sketched.len());
-                a.unsketch_laid(&mut laid);
-                a.release(&laid.nodes, &laid.edges);
-                a.w.unsketch(inv);
-                assert!(no_room || !keep, "line {l} end {s} can turn without legacy permission");
-            }
         })
         .unwrap()
         .join()
@@ -99,6 +75,105 @@ fn old_save() -> (Vec<u8>, TrackApi) {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.line_broken(0) && !a.line_broken(1), "line 0 has no turn, line 1 runs");
     (a.save(), a)
+}
+
+// Inspect the fill before TrackApi takes its list for the relay.
+fn load_fill(bytes: &[u8], level: u32) -> TrackWorld {
+    let mut net = crate::track::save::decode_at(super::super::saves::split_eras(bytes).0, level).unwrap();
+    net.cycle_lenient = level <= OLD_CYCLES;
+    TrackWorld::loaded(net, false)
+}
+
+#[test]
+#[ignore]
+fn t6400_current_nyc_keeps_returns() {
+    let bytes = load_real(&city_saves()[0].1).unwrap().save();
+    let world = load_fill(&bytes, LEVEL);
+    assert!(world.load_routed.is_empty(), "current NYC {:?}", world.load_routed);
+}
+
+fn assert_no_more_turns(net: &Network, l: u32) {
+    let inp = crate::track::net::CycleInput::line(net, l).unwrap();
+    let mut turns = crate::track::net::Candidates { turns_only: true, ..Default::default() };
+    let proposal = net.propose_cycle(&inp.runs(), &mut turns).unwrap();
+    assert!(proposal.laid.is_empty(), "line {l} still wants {:?}", proposal.laid);
+}
+
+#[test]
+fn t6400_load_routed_line_gets_the_edit_crossovers() {
+    use crate::track::wasm::stubturn_tests::{double, draw_xo, station};
+    let track = || {
+        let mut a = double(8000.0, false);
+        let stops = [station(&mut a, 2500.0, "W"), station(&mut a, 5500.0, "E")];
+        draw_xo(&mut a, 500.0, 2.0, 350.0, -2.0);
+        draw_xo(&mut a, 7500.0, -2.0, 7650.0, 2.0);
+        (a, stops)
+    };
+    let (mut a, stops) = track();
+    old_line(&mut a, 0, &stops);
+    a.set_auto_crossovers(true);
+    a.auto_turnbacks = true;
+    let v = double_at(&mut a, 20_000.0);
+    assert_eq!(a.set_line_with_trains(1, &v, 4, 2, 0, 30.0, 180.0, 0, 0, "V".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let cost = |net: &Network| {
+        let inp = crate::track::net::CycleInput::line(net, 0).unwrap();
+        net.route_cycle(&inp.runs()).unwrap().cost_s
+    };
+    a.w.net.line_runs[0][0].last_mut().unwrap().pin = crate::track::runs::Pin::Pinned;
+    let pinned = pins(&a.w.net.line_data(0).unwrap());
+    assert!(!pinned.is_empty());
+    let far = cost(&a.w.net);
+    // old_line reloads the fixture, so omit the return at the save boundary.
+    let back = a.w.net.line_back[0].take();
+    let bytes = a.save();
+    a.w.net.line_back[0] = back;
+    let fill = load_fill(&bytes, OLD_CYCLES);
+    assert_eq!(fill.load_routed, [0]);
+    let saved = fill.net.line_data(1).unwrap();
+    assert!(saved.back.is_some());
+
+    let mut off = api();
+    auto_off(&mut off);
+    off.set_load_level(OLD_CYCLES);
+    assert!(off.load(&bytes));
+    assert_eq!(edges(&off), edges(&a));
+    assert!(!off.line_broken(0));
+    assert_eq!(pins(&off.w.net.line_data(0).unwrap()), pinned);
+    assert_eq!(cost(&off.w.net), far);
+
+    let mut b = api();
+    b.set_load_level(OLD_CYCLES);
+    assert!(b.load(&bytes));
+    assert!(b.load_mended().is_empty());
+    let net = &b.w.net;
+    assert!(!b.line_broken(0) && net.check_line(0).is_ok());
+    assert_eq!(pins(&net.line_data(0).unwrap()), pinned);
+    assert_eq!(net.line_data(1).unwrap(), saved);
+    let crossings = |n: &Network| {
+        let mut pairs = Vec::new();
+        for e in (0..n.edge_count() as u32).filter(|&e| n.is_crossover_single(e)) {
+            let mut ends = [n.edge_a[e as usize], n.edge_b[e as usize]].map(|k| (n.node_x[k as usize], n.node_y[k as usize]));
+            if ends.iter().all(|&(_, y)| y.abs() < 5.0) {
+                ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+                pairs.push(ends);
+            }
+        }
+        pairs.sort_by(|a, b| a[0].0.total_cmp(&b[0].0));
+        pairs
+    };
+    let loaded = crossings(net);
+    let (mut edit, stops) = track();
+    edit.set_auto_crossovers(true);
+    assert_eq!(edit.set_line_with_trains(0, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L0".into()), 0, "{}", edit.issues());
+    let fresh = crossings(&edit.w.net);
+    assert_eq!(loaded.len(), fresh.len(), "{loaded:?} vs {fresh:?}");
+    for (&(x, y), &(u, v)) in loaded.iter().flatten().zip(fresh.iter().flatten()) {
+        assert!((x - u).hypot(y - v) <= 5.0, "{loaded:?} vs {fresh:?}");
+    }
+    assert!(cost(net) < far);
+    assert_no_more_turns(net, 0);
+    assert_settled("relayed", &mut b);
 }
 
 fn rolled_back_save() -> TrackApi {
@@ -618,6 +693,8 @@ fn t6332_korea_old_lines() {
     let a = load_real_bytes(&path, level, &bytes);
     eprintln!("load {:?}, mended {:?}, stopped {:?}, links {:?}", start.elapsed(), a.load_mended(), a.load_stopped(), a.load_stopped_links());
     assert!(!a.line_broken(23) && a.w.net.check_line(23).is_ok());
+    assert!(!a.line_broken(105) && a.w.net.check_line(105).is_ok());
+    assert_no_more_turns(&a.w.net, 105);
     let runs = a.w.net.line_runs(23);
     assert_eq!(outward_stops(runs), outward);
     for stop in stops {

@@ -622,6 +622,8 @@ fn t3651_side_platforms_beside_passing_tracks() {
             assert_eq!(a.w.net.line_stops(l), &bad[..], "{what}: the save holds the broken order");
             let saved_path = a.w.net.line_path(l).to_vec();
             let mut b = api(right_hand);
+            // A new crossover can split the pieces whose IDs this check compares.
+            crate::track::wasm::test_util::auto_off(&mut b);
             assert!(b.load(&a.save()), "{what}: loads");
             assert_eq!(b.w.net.line_stops(l), &bad[..], "{what}: loads with its saved stops");
             assert_eq!(b.w.net.line_path(l), saved_path.as_slice(), "{what}: loads with its saved path");

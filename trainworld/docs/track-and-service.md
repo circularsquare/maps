@@ -388,8 +388,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   has no return run and needs none). On load and reload
   (`Network::keep_backs`), any two-way rail line saved without a return — or with a stale one that fails the route check
   while the worked-out return passes — stores its return (`Network::partner_back`
-  where every step is a valid move or turn, else the cycle router), so loading
-  moves no route. An open two-way line keeps its return stops even when no return path works,
+  where every step is a valid move or turn, else the cycle router). A return that passes the route and gap
+  checks stays put. After repairs, a running line whose return failed those checks or whose route was repaired
+  gets the same crossover choice as an edit, unless the mend already laid it. With Auto-build crossovers
+  off, this final pass routes the line on existing track.
+  An open two-way line keeps its return stops even when no return path works,
   so the old-save mend can search for a turnback. After that search, an old ring still missing
   its return lap switches to One way if a single lap works on existing track (R76).
   A stored return is judged as stored

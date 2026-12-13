@@ -1,7 +1,8 @@
 //! A save from before a line had to run one full cycle
 //! (`save::OLD_CYCLES`) is derived as its own build judged it (`Network::cycle_lenient`), and then each line that ran by
 //! that rule but closes no cycle by today's is mended once, free and off the undo history, as an edit would lay its
-//! crossovers (`lay_line`). A line it cannot mend is left as saved and stops. Valid lines are not touched.
+//! crossovers (`lay_line`). A line it cannot mend is left as saved and stops. After repairs, the edit's writer
+//! retries running lines whose returns failed the fill or whose routes changed, except those already mended.
 
 use super::*;
 use super::crossovers::{Laid, MidRun};
@@ -149,10 +150,46 @@ impl TrackApi {
             .filter(|&(k, l)| {
                 crate::progress::step_of("mending old lines", crate::progress::Unit::Lines, k, lines.len());
                 let mid = if link_broken.contains(&l) { MidRun::UntilClosed } else { MidRun::Never };
-                self.mend_one(l, &mut ok, mid)
+                let keep = self.mend_one(l, &ok, mid, self.legacy_trials(l));
+                ok[l as usize] = keep;
+                keep
             })
             .map(|(_, l)| l)
             .collect()
+    }
+
+    pub(super) fn relay_load_lines(&mut self, mut lines: Vec<u32>) {
+        lines.sort_unstable();
+        lines.dedup();
+        lines.retain(|l| self.mend.mended.binary_search(l).is_err());
+        if !lines.is_empty() {
+            let net = &self.w.net;
+            let ok: Vec<_> = (0..net.line_count() as u32)
+                .map(|l| net.line_ok(l) && !net.line_broken[l as usize] && net.check_line(l).is_ok())
+                .collect();
+            lines.retain(|&l| ok[l as usize]);
+            let fleet = SavedFleet::of(net);
+            let enabled = self.turnbacks_enabled();
+            // Even a rejected relay leaves a running line to protect from later splits.
+            let kept: Vec<_> = lines.iter().enumerate().filter_map(|(k, &l)| {
+                crate::progress::step_of("line repairs", crate::progress::Unit::Lines, k, lines.len());
+                let sets = vec![self.line_legacy_ends(l)];
+                let keep = if enabled {
+                    self.mend_one(l, &ok, MidRun::UntilClosed, Some(sets))
+                } else {
+                    self.mend_on_track(l, &sets, &ok)
+                };
+                keep.then_some(l)
+            }).collect();
+            fleet.restore(&mut self.w.net);
+            if !kept.is_empty() {
+                self.reload_as_saved(&kept);
+            }
+        }
+    }
+
+    fn mend_on_track(&mut self, l: u32, sets: &[Vec<u32>], ok: &[bool]) -> bool {
+        self.try_turns(l, sets, None, &mut Laid::default(), |api, plan| api.keeps_mend(l, plan, ok))
     }
 
     fn keeps_mend(&self, l: u32, laid: &Laid, ok: &[bool]) -> bool {
@@ -167,8 +204,7 @@ impl TrackApi {
             && (laid.edges.is_empty() || self.rail_lines().filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok()))
     }
 
-    fn mend_one(&mut self, l: u32, ok: &mut [bool], mid: MidRun) -> bool {
-        let trials = self.legacy_trials(l);
+    fn mend_one(&mut self, l: u32, ok: &[bool], mid: MidRun, trials: Option<Vec<Vec<u32>>>) -> bool {
         let mut laid = Laid::default();
         let mark = laid.mark();
         let mut sketched = false;
@@ -200,7 +236,7 @@ impl TrackApi {
             // A crossover can break a neighbour even when this cycle needs no new track.
             if sketched {
                 if let Some(sets) = trials {
-                    keep = self.try_turns(l, &sets, None, &mut laid, |api, plan| api.keeps_mend(l, plan, ok));
+                    keep = self.mend_on_track(l, &sets, ok);
                 } else {
                     let data = self.w.net.line_data(l);
                     if self.write_cycle_runs(l, false, None, None) {
@@ -212,7 +248,6 @@ impl TrackApi {
                 }
             }
         }
-        ok[l as usize] = keep;
         keep
     }
 
@@ -224,18 +259,18 @@ impl TrackApi {
     }
 
     /// A repair keeps a line only where it is no more broken than before and its pinned stops are
-    /// where they were; the others of `changed` go back as they were. Whether any went back.
-    pub(super) fn undo_worse(&mut self, was: &[Option<LineWas>], changed: &[u32]) -> bool {
-        let mut any = false;
+    /// where they were. Return the lines put back in the order of `changed`.
+    pub(super) fn undo_worse(&mut self, was: &[Option<LineWas>], changed: &[u32]) -> Vec<u32> {
+        let mut restored = vec![];
         for &l in changed {
             let Some(Some((d, ran))) = was.get(l as usize) else { continue };
             let net = &self.w.net;
             let worse = (*ran && net.line_broken[l as usize]) || net.line_data(l).is_some_and(|now| pins(&now) != pins(d));
             if worse && self.w.net.set_line(l, Some(d.clone())).is_ok() {
-                any = true;
+                restored.push(l);
             }
         }
-        any
+        restored
     }
 }
 

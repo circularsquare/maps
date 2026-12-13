@@ -231,10 +231,15 @@ impl TrackApi {
                     if joined {
                         self.w.resettle();
                     }
-                    if self.undo_worse(&was, &changed) {
+                    let restored = self.undo_worse(&was, &changed);
+                    if !restored.is_empty() {
+                        changed.retain(|l| restored.binary_search(l).is_err());
                         self.w.resettle();
                     }
                 }
+                let mut routed = std::mem::take(&mut self.w.load_routed);
+                routed.extend(changed);
+                self.relay_load_lines(routed);
                 crate::progress::step("trains and stops");
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again
                 self.run_factor.clear();
