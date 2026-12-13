@@ -1,5 +1,7 @@
 # T-6238 plan: a bundle keeps its width at every zoom where its tracks part (with T-6166)
 
+**Order: L3 (T-6404) lands before T-6405 (notes/T-6405-plan.md), which appends its across after T-6404's two end blocks; T-6404 does not wait for it.**
+
 **Mid-build call (orchestrator 9, 12-13 12:30, notes/T-6403-design2.md "Build check 12-13"):** shape 19 line 3's 3.09 m is in the samples (a four-track pool's middle drifting before the 70 m SPAN_M cap splits it), the same at every pitch, so L2 is right. The ribbonSlots test keeps its no-swing check at zoom 15 only; at other pitches each knot is compared with a small independent pool merge in the test within 0.1 of a line width, plus the existing jump checks. L4 adds: the 70 m cap becomes part of the walk (the ribbon ends where its tracks would span more than 70 m and the split eases like a line leaving; placeAt drops its own cap), next to the walk-step middle.
 
 **Mid-build call (orchestrator 9, 12-13):** no bend reduction anywhere. L2 and L3 below are rewritten to match notes/T-6403-design2.md (the like-signed merge rule in T-6403-diag.md is withdrawn).

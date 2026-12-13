@@ -774,6 +774,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13: "4 singles ... its saying theres 2 junctions and one flat crosing ... th tracks just look like 4 parallel tracks"; island station: "the tracks dont actually cross". Her save: trainsworld-niigata-day-5.save (scratch/t6416/fetched). Cause, from the save: crossings are found between piece centre lines, which cross while the offset tracks stay apart; the junction marks likely likewise.
   - Goal: Flat crossing and junction marks, and their train delays, appear only where tracks really meet.
   - Other: notes/T-6416.md
+- T-6421 [P2] {L:track-rework} Parallel tracks show false junction marks
+  - Context: Her 12-13 save (niigata-day-5): two Y marks at the ends of four singles running between two quads. T-6416 removes the flat crossing there. Two pieces tie in rank at the node, sit 8 m apart at their base offsets without the drawn profile, so the quad's tracks swap order and a junction is marked. About 55-70 min, lands after T-6416.
+  - Goal: Junction marks, and their train delays, appear only where tracks really cross or branch at a node
+  - Other: notes/T-6416-plan.md section 'Follow-up task'
 - T-6419 [P2] {L:track-rework} 0.4 saves keep one-way stations one way
   - Context: Discord 12-13 (weik): opening a 0.4 save in the beta turns one-way stations on a loop into two-way ones until the stops are removed and added again. Not settled from code alone. Lead: the load drops old one-way stop marks on every stop of a loop line. Check Noyaxae's held 0.4 Melbourne save first.
   - Goal: A 0.4 save's one-way stations and one-way stops serve the same direction after it opens in 0.5.
