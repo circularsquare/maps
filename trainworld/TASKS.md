@@ -758,9 +758,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6391 [P3] {L:track-rework} {after:T-6390} A ramp beside a station leaves turnback room
   - Context: Shelved 12-13 (notes/T-6391-diag.md): today a line turns past a platform only at a track end beyond it, where master already turns, so reserved room past a station gives no turn and costs 27-35 m more ramp track. Useful only once trains can turn back past a platform on through track (T-6390). Code kept: artifacts/trainworld/shelved/t6391.patch.
   - Goal: A station next to a level change still fits a real turnback crossover on new edits
-- T-6392 [P2] {L:track-rework} The line check refuses a stop neither run serves (taking, 2026-12-13, agent t6392)
-  - Context: T-6361's second diagnosis (notes/T-6361-diag2.md): validate.rs:400 fills a stop missing from a run with the stop itself and ones_of (runs.rs:765) lists only stops in exactly one run, so a line with a stop in neither run passes check_line (Korea 23's 4418). First count how many lines on the held saves it would stop.
-  - Goal: A line with a stop that neither direction serves is caught by the line check, never shown as running
 - T-6394 [P2] {L:track-rework} Tracks leaving a station's tracks never bend back toward them
   - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, form 3): where a double parts into two singles, each single bends back in toward the double, then out, because the station's curve is carried onto it. Plan first (Opus planner). New track-rules row waits on her ask a-2026-12-13-19. About 75 min.
   - Goal: Singles parting off a station's tracks run outward from where they leave, with no dip toward the others
