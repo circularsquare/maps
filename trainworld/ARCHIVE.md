@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6410 [P1] {L:track-rework} Lengthening a platform finds the line somewhere to turn back (2026-12-13): shared turnback search for lengthens; full suite 1,927 passed. Close check (Claude Opus): done.
 - T-6405 [P3] {L:track-drawing} Six NYC line joins part by over half a metre (2026-12-13): six NYC joins meet; boblovespi day-511 205 banded breaks against master's 234; rest filed as T-6431 and T-6432. Close check (Neon): done.
 - T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room (2026-12-13): All stages done: L1 (look past a junction, c88eeaf64), L2 as T-6390 (de498c078); L3 (T-6391) closed as not worth doing.
 - T-6391 [P3] {L:track-rework} A ramp beside a station leaves turnback room (2026-12-13): closed without code: Not worth doing after T-6390 (notes/T-6391-plan.md verdict): a line ending at a rebuilt stretch's outer station turns on its flat side, and when blocked T-6390's placer lays the crossover at the ramp's foot; only a 3+ level change falls back to v0.4 turning, while the patch would add 27-35 m of track at every rebuilt station end. notes/T-6391-plan.md.

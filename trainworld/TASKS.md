@@ -176,8 +176,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes
   - Context: Add-stop first frame is 20% over b922922ef (195 vs 162 ms) and burst first frames 33-55% over; the network wait dominates the bursts
   - Goal: A stop click's first visible change is within 20% of master just before T-6283 L3 (b922922ef), on NYC (diag: notes/T-6399-diag.md; the 71/44 ms figures predate T-6075's 12-10 change)
-- T-6426 [P1] {L:edit-speed} The app groups quick stop clicks on one line (taking, 2026-12-13, agent t6426)
-  - Context: T-6320 plan L2 (notes/T-6320-plan.md, calls at its top): the worker queue joins a stop click to a waiting one on the same line and fans the group's answers out to each click. About 55 min.
+- T-6426 [P1] {L:edit-speed} The app groups quick stop clicks on one line
+  - Context: Measure quick stop clicks on boblovespi's save beside master (edit_bench, Sonnet bench builder)
   - Goal: Quick stop clicks on boblovespi's save show up in about two single clicks' time, beside master in the same run
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
@@ -724,10 +724,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6410 [P1] {L:track-rework} Lengthening a platform finds the line somewhere to turn back (taking, 2026-12-13, agent t6410)
-  - Context: Revisits T-6340 (landed 12-13), which refuses a lengthen with 'The line needs this crossover to turn back.' when no crossover fits past the longer platform. Her 12-13: 'there's no this crossover, theres nothig built ... we can go way past the station and add a crossover, or even use an earlier crossover ... refusals ... should be basiaclly 0.'
-  - Goal: Lengthening a platform is almost never refused for turnback room: the line turns back on a crossover further out or one it already reaches; a refusal says what is missing
-  - Other: notes/her-answers-2026-12-13.md; search further out shares T-6313's and T-6390's; code wasm/stations.rs lengthen_op, reached_turnbacks
 - T-6414 [P1] {L:track-rework} New track runs straight without shifting sideways (taking, 2026-12-13, agent t6414)
   - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. A double drawn from a quad's top two tracks, already 4 m apart, carries straight on with no sideways shift toward the quad's centre line. Revisits T-6394, T-6396/T-6397. Discord 12-13: a double drawn off a big bundle kinks near its far end.
   - Goal: A track drawn on runs straight from its real start to its real end, shifting sideways only where it must to clear other track
@@ -735,7 +731,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6423 [P3] {L:track-rework} A 0.4 ring with no return keeps its one-way mark
   - Context: Follow-up of T-6419 (review: claude-reviews/t6419-review.md). On an old ring line whose return lap was refused, a one-way stop mark is lost when autofill later makes the return lap, so that stop is served both ways. None of our saves has such a mark; few players would meet it.
   - Goal: A 0.4 ring line's one-way stop stays one way even when its return lap is made after the save opens
-- T-6427 [P2] {L:track-rework} Constructing a bus line builds the busway it uses
+- T-6427 [P2] {L:track-rework} Constructing a bus line builds the busway it uses (taking, 2026-12-13, agent t6427)
   - Context: Discord report: a constructed bus line runs over a planned busway as if built. Her 12-13 call, option (b) and 'done neatly and correctly': Construct on a bus line builds the planned busway pieces its route was drawn along, as a train line builds its track; a planned busway never stops a running line. Plan: notes/T-6427-plan.md (approved).
   - Goal: A bus line drawn along a planned busway constructs it with the line; no running bus stops because a busway was planned nearby
 - T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur (taking, 2026-12-13, agent t6428)
