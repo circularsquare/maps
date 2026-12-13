@@ -26,8 +26,9 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   the published one, 2 landings ~45+75 min; notes/T-6386-plan.md: perf_bench's runner on two builds of one tree, one
   per freeze, ber/lon/mad/par plus her Tallinn day-118 (copied to artifacts/trainworld/scratch/t6386/fetched/),
   2 landings ~40+70 min). Neon check of both running (brief artifacts/trainworld/gemini/plan-check-world.md, out
-  notes/T-6385-check.md). Build after the tooling freeze ends 12-14. Asked orchestrator 19 to keep v0.5.0.1's freeze
-  marked kept until T-6385 L1 lands (nothing else records the published freeze); clear it myself after.
+  notes/T-6385-check.md). Build after the tooling freeze ends 12-14. **v0.5.0.1 beta (12-13, build 11098d8e5, R2 prefix
+  2026-12-13) shipped freeze 20261212-230124**, kept at my ask: clear it (`freeze.py keep 20261212-230124 --off`) only
+  once T-6385 L1 records published freezes in their manifests.
 - **Queue held 20:55 to ~21:50 for orchestrator 19's 0.5.0.1 benchmarks**, then restarted (cmd pid 37524 / python
   37884). Ecuador shipped 23:02 with Guayaquil (freeze 20261212-230124); t4876-amt-ec and t4876-asy-eg failed records
   taken out (1de3d3be2). Airport rebuilds next. Tunisia (t4876-tun-tn, 23:03): xan (Ben Gardane) parked on
