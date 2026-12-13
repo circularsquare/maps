@@ -1,5 +1,7 @@
 # T-6238 plan: a bundle keeps its width at every zoom where its tracks part (with T-6166)
 
+**Mid-build call (orchestrator 9, 12-13 09:45, notes/T-6403-diag.md):** where L2 (and L3, L4) reduce bends, "the two nearest merge into one" becomes: merge the two nearest by contact pitch whose slope changes have the same sign, on either side of the fit; never merge opposite signs. A pair across the fit keeps the merged bend on the side of the larger change, so the fit tangent stays within 1e-4 of master. With no like-signed pair left, fold in the bend that moves the offset least over the z12-z18 pitches. The ribbonSlots test's width-27 m read uses the function at pitch 21.6 (27 x 0.8), not the 8.8 m tangent. The no-swing expectation at shape 19 stays as it is.
+
 Written 12-13 against master 850d6f85d, with all five fixes from the Neon check (notes/T-6238-check.md) folded in.
 Read only, nothing run. Paths are under `trainworld/app/src/map/` unless they start
 with `trainworld/`. Her report: 8800, 12-11 21:39, `artifacts/trainworld/review/her-8800-2026-12-11/constrict-{1,2,3}.png`
