@@ -656,22 +656,19 @@ pub fn track_cost_t(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[
     c
 }
 
-/// A track type's upkeep over double ground rail: 0.6x single, then the kind's `upkeep` (1.5x high speed,
-/// which is always double).
+/// Track upkeep relative to double ground rail.
 pub fn track_factor(tracks: u8, kind: TrackKind) -> f64 {
-    if tracks == 1 { SINGLE_TRACK_COST * kind.spec().upkeep } else { kind.spec().upkeep }
+    share_factor(tracks_share(tracks), kind)
 }
 
-/// T-4024 (03-tools "Price"): a piece's tracks against double track, from each slot's way (`WAY_*`, slot order):
-/// single track 0.6; else each track half a double beside a track running the other way (a two-way track counts as
-/// the other way), 0.6 of one otherwise. So double 1.0, three side by side 1.5, A B A B 2.0, A A B B 2.2.
-pub fn tracks_share(ways: &[u8]) -> f64 {
-    use super::compile::{WAY_AB, WAY_BA};
-    if ways.len() < 2 {
-        return SINGLE_TRACK_COST;
-    }
-    let other = |a: u8, b: u8| a | b == WAY_AB | WAY_BA;
-    (0..ways.len()).map(|s| if (s > 0 && other(ways[s - 1], ways[s])) || ways.get(s + 1).is_some_and(|&b| other(ways[s], b)) { 0.5 } else { SINGLE_TRACK_COST }).sum()
+/// 0.2 per piece plus 0.4 per track, starting from single to keep 0.6 and 1.0 exact.
+pub fn tracks_share(tracks: u8) -> f64 {
+    if tracks == 0 { 0.0 } else { SINGLE_TRACK_COST + TRACK_SHARE_PER * (tracks - 1) as f64 }
+}
+
+/// The longest moved track covers the shared alignment. For n full-piece lengths this is tracks_share(n).
+pub fn tracks_share_by_len(longest: f64, total: f64) -> f64 {
+    SINGLE_TRACK_COST * longest + TRACK_SHARE_PER * (total - longest)
 }
 
 /// What `track_factor` gives a piece whose tracks cost `share` of double track (`tracks_share`).
@@ -693,10 +690,9 @@ pub fn track_cost_span(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain:
     c
 }
 
-/// What the preview's multiplier is measured against: single track's 0.6, and the kind's own price scale
-/// (high speed's 1.5), so the multiplier is the level's figure from the kind's table.
+/// Scale the preview base by count and kind so the multiplier shows the level's contribution.
 pub fn price_scale(tracks: u8, kind: TrackKind) -> f64 {
-    if tracks == 1 { SINGLE_TRACK_COST * kind.spec().price_scale } else { kind.spec().price_scale }
+    tracks_share(tracks) * kind.spec().price_scale
 }
 
 /// Visit each priced interval on flat ground: charged level, water, ramp, metres, US$M.
@@ -707,8 +703,7 @@ pub fn track_cost_parts(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], tracks:
 /// Visit each priced interval: charged level, water, ramp, terrain class, metres, US$M.
 /// Shared by the price and its explanation, including the dearer end of a ramp (terrain counted).
 pub fn track_cost_parts_t(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], tracks: u8, kind: TrackKind, part: impl FnMut(Lv, bool, bool, u8, f64, f64)) {
-    // T-3352: single track is 0.6x its kind's price
-    track_cost_parts_s(len, vert, water, terrain, if tracks == 1 { SINGLE_TRACK_COST } else { 1.0 }, kind, part)
+    track_cost_parts_s(len, vert, water, terrain, tracks_share(tracks), kind, part)
 }
 
 /// `track_cost_parts_t` for a piece whose tracks cost `share` of double track (`tracks_share`).
@@ -799,16 +794,14 @@ pub fn crossing_cost(level: Lv, wet: bool) -> f64 {
 mod tests {
     use super::*;
 
-    /// T-4024: 03-tools' per-track figures, single and double exactly as before.
     #[test]
-    fn t4024_tracks_share_by_the_per_track_rule() {
-        use super::super::compile::{WAY_AB as A, WAY_BA as B};
-        let both = A | B;
-        for (ways, want) in [(&[A][..], 0.6), (&[B, A], 1.0), (&[A, A], 1.2), (&[A, B, A], 1.5), (&[both, B, A], 1.5), (&[A, B, A, B], 2.0), (&[A, A, B, B], 2.2), (&[A, B, B, A], 2.0), (&[A, B, A, B, A, B], 3.0)] {
-            assert!((tracks_share(ways) - want).abs() < 1e-12, "{ways:?}: {}", tracks_share(ways));
+    fn t6317_tracks_share_by_count() {
+        assert_eq!(tracks_share(0), 0.0);
+        assert_eq!(tracks_share(1), SINGLE_TRACK_COST);
+        assert_eq!(tracks_share(2), 1.0);
+        for (n, want) in [(3, 1.4), (4, 1.8), (16, 6.6)] {
+            assert!((tracks_share(n) - want).abs() < 1e-12, "{n}: {}", tracks_share(n));
         }
-        assert_eq!(tracks_share(&[B, A]), 1.0);
-        assert_eq!(tracks_share(&[A]), SINGLE_TRACK_COST);
     }
 
     #[test]

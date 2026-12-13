@@ -2040,7 +2040,7 @@ fn t5600_old_west_node_station_keeps_its_tracks() {
 
 /// T-5861: the fixture, saved before stations were stored on their home pieces, loads with West, Mid and East each on
 /// its home piece, Mid's platforms and L's pinned stop on the same tracks, L running with its return, and the stations'
-/// tracks, the build price, the upkeep and L's one-way stops as a build before T-5861 loaded them. Saved again and
+/// tracks and L's one-way stops preserved. Construction and upkeep use current prices. Saved again and
 /// loaded at `LEVEL`, it has nothing left to convert and saves to the same bytes.
 #[test]
 fn t5861_old_save_stations_go_onto_home_pieces() {
@@ -2054,9 +2054,9 @@ fn t5861_old_save_stations_go_onto_home_pieces() {
     let net = &a.w.net;
     let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).expect("line L");
     let ones: Vec<Vec<bool>> = net.line_runs(l).iter().map(|r| r.iter().map(|s| s.one).collect()).collect();
-    // (as the same body printed them with the home step at load switched off)
-    let price = 750.46388363449;
-    let upkeep_was = vec![0.5879329580588574, 0.43793295805885735, 0.15000000000000002, 12.187283717088446, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    // X to Mid to Y has four km of three-track ground rail, even though Mid serves only two tracks.
+    let price = 735.46388363449;
+    let upkeep_was = vec![0.5739329580588574, 0.42393295805885733, 0.15000000000000002, 12.187283717088446, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     assert_eq!((nodes.map(|n| net.station_tracks(n)), net.total_and_built_cost(), upkeep, ones), ([2; 3], (price, price), upkeep_was, vec![vec![false; 3]; 2]));
     for (name, n) in names.iter().zip(nodes) {
         assert!(net.home_end(n).is_some(), "{name} on its home piece");

@@ -217,7 +217,7 @@ fn edge_now(n: &Network, e: usize) -> EdgeK {
     };
     let c = n.edge_cost[e];
     // (a constructed piece's tracks still in the blueprint are not in the built cost, as `total_and_built_cost`)
-    EdgeK { ends: Some([n.edge_a[e], n.edge_b[e]]), up, km, cost: [Fx::of(c), if n.edge_built[e] { Fx::of(c - n.planned_cost(e as u32)) } else { Fx::default() }] }
+    EdgeK { ends: Some([n.edge_a[e], n.edge_b[e]]), up, km, cost: [Fx::of(c), if n.edge_built[e] { Fx::of(n.built_edge_cost(e as u32)) } else { Fx::default() }] }
 }
 
 /// The nodes whose station reads node `v`: the stations at the ends of the pieces at `v` or among `pieces`, the

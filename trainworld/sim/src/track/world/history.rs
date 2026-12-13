@@ -944,7 +944,7 @@ impl TrackWorld {
         }
         let old_edges_built: f64 = applied_edges
             .iter()
-            .map(|&e| net.edge_cost[e as usize] - net.planned_cost(e))
+            .map(|&e| net.built_edge_cost(e))
             .sum();
         let mut cand_stations: Vec<u32> = vec![];
         for &n in applied_nodes.iter().chain(applied_anchors.iter()) {

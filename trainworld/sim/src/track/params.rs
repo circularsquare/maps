@@ -166,6 +166,8 @@ pub const BASE_COST_PER_KM: f64 = 75.0;
 /// Multiplier per level, -5 to +5 (`at_level`): 0.5 a level up from +1, 0.4 a level down from -2 (T-3691).
 pub const LEVEL_MULT: [f64; LEVELS] = [2.8, 2.4, 2.0, 1.6, 1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0];
 pub const SINGLE_TRACK_COST: f64 = 0.6;
+/// Each additional track shares the same alignment with the first.
+pub const TRACK_SHARE_PER: f64 = 0.4;
 /// High-speed track's price over double track at the same level (T-817, notes/T-817.md).
 pub const HSR_COST: f64 = 1.5;
 /// The track count a blueprint quote row gives high-speed track (`blueprint_cost_items`).
@@ -237,7 +239,7 @@ pub const HS_RUN_COST_TRAIN_KM: f64 = 5.0;
 pub const HS_RUN_COST_CAR_KM: f64 = 3.0;
 /// Upkeep a day, real US$ (US$35k, 50k, 100k, 130k, 50k and 200k a game day at `ECONOMY`), charged
 /// whether trains run or not (T-867, notes/T-867.md): per route-km of constructed double track,
-/// times `track_factor` (so quad track, two pairs, pays twice), and per constructed station.
+/// times `track_factor`, and per constructed station.
 /// Track pays by structure (T-1931, Anita 2026-11-02): ground, viaduct (+1 to +5), cut and cover
 /// (-1), bored tunnel (-2 to -5); an edge pays the dearest it touches (`cost::track_upkeep_km`). A
 /// station pays `UPKEEP_STATION` at grade or above and `UPKEEP_STATION_UNDER` below ground, -1 to

@@ -263,8 +263,7 @@ impl Network {
     /// T-4024: what piece `e`'s tracks cost against double track (`cost::tracks_share`), from its records alone, so
     /// a price never waits on the compile.
     pub fn edge_share(&self, e: u32) -> f64 {
-        let recs = &self.edge_recs[e as usize];
-        if recs.n() < 2 { super::cost::tracks_share(&[0]) } else { super::cost::tracks_share(&recs.ways(self.right_hand)) }
+        super::cost::tracks_share(self.edge_recs[e as usize].n())
     }
 
     // ---- T-4085: tracks still in the blueprint on a constructed piece (`TrackRec::planned`)
@@ -304,9 +303,7 @@ impl Network {
         if !self.edge_planned(e) {
             return self.edge_share(e);
         }
-        let ways = self.edge_recs[e as usize].ways(self.right_hand);
-        let built: Vec<u8> = self.edge_recs[e as usize].recs().iter().zip(ways).filter(|(t, _)| !t.planned).map(|(_, w)| w).collect();
-        if built.is_empty() { 0.0 } else { super::cost::tracks_share(&built) }
+        super::cost::tracks_share(self.built_tracks(e))
     }
 
     /// What piece `e`'s planned tracks add to its price, US$M: their share of its track (`edge_share` less
@@ -317,6 +314,11 @@ impl Network {
         }
         let i = e as usize;
         super::cost::track_cost_s(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), self.edge_share(e) - self.built_share(e), self.edge_kind[i])
+    }
+
+    /// A constructed piece keeps its road crossings when more tracks are planned beside it.
+    pub(crate) fn built_edge_cost(&self, e: u32) -> f64 {
+        self.edge_cost[e as usize] - self.planned_cost(e)
     }
 
     /// Whether piece `e` is drawn track by track, each line and train on the track its path names (T-4034): more than

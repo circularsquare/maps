@@ -179,14 +179,8 @@ function TrackBar() {
   const busway = tt === "busway";
   const tram = tt === "tram" || busway;
   const n = buildMode().count;
-  const bw = buildWays.value, pv = previewSlotWays.value;
-  const ways = busway
-    ? undefined
-    : bw.some((v) => v > 0) || pv.length === n
-      ? Array.from({ length: n }, (_, i) => bw[i] || (pv.length === n ? pv[i] : 0))
-      : undefined;
   const m = moneyState.value;
-  const mult = trackMult(lv, tt, n, ways);
+  const mult = trackMult(lv, tt, n);
   const upkeep = upkeepAt(lv, tt, m, n);
   const adv = buildAdvanced.value;
   const [open, setOpen] = useState<"level" | "type" | "speed" | null>(null);
@@ -196,9 +190,9 @@ function TrackBar() {
       <div class="tool-bar track-bar" role="group" aria-label={t("toolBar.track")} style={{ "--mode": clickColour("track") }}>
         <div class="tb-row">
           <span class="muted tb-wide">{t("toolBar.level")}</span>
-          <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n, ways)} onPick={(l) => (buildLevel.value = l)} /></div>
+          <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} /></div>
           <button class="btn lv on tb-narrow tb-level" style={{ "--lc": levelColour(lv), "--lk": inkOn(levelColour(lv)) }}
-            data-tip={levelTip(lv, tt, m, n, ways)} aria-label={t("toolBar.level")} aria-expanded={open === "level"} onClick={() => toggle("level")}>{levelLabel(lv)}</button>
+            data-tip={levelTip(lv, tt, m, n)} aria-label={t("toolBar.level")} aria-expanded={open === "level"} onClick={() => toggle("level")}>{levelLabel(lv)}</button>
           {!busway && <button class={"btn icon tb-ramp" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
             data-tip={t("toolBar.rampTip")}
             onClick={() => (autoRamp.value = !autoRamp.peek())}><Icon.autoRamp /></button>}
@@ -206,7 +200,7 @@ function TrackBar() {
             data-tip={tipKeys(t(mobileDevice() ? "toolBar.keepPlacingTipTouch" : "toolBar.keepPlacingTip"))}
             onClick={toggleKeepPlacing}><Icon.keepPlacing /></button>
           <p class="muted small price tb-wide" data-tip={t(busway ? "toolBar.priceTipBusway" : tram ? "toolBar.priceTipTram" : "toolBar.priceTip", { level: levelName(lv), hsr: tt === "hsr", street: tram && snapStreets.value }) + (upkeep ? "\n" + upkeep : "")}>
-            {tRich("toolBar.price", { price: millions(unitPrice(lv, tt, n, ways)), unit: distUnit(), cost: <span class={costBackground(mult) ? "cost-mult tinted" : "cost-mult"} style={{ background: costBackground(mult) }}>{t("toolBar.cost", { mult: multText(lv, tt, n, ways) })}</span> })}
+            {tRich("toolBar.price", { price: millions(unitPrice(lv, tt, n)), unit: distUnit(), cost: <span class={costBackground(mult) ? "cost-mult tinted" : "cost-mult"} style={{ background: costBackground(mult) }}>{t("toolBar.cost", { mult: multText(lv, tt, n) })}</span> })}
           </p>
         </div>
         <div class="tb-row">
@@ -251,7 +245,7 @@ function TrackBar() {
       {!keepPlacing.value && <div class="tool-chip" role="status">{t("toolBar.keepPlacingOffChip", { touch: mobileDevice() })}</div>}
       {open === "level" && (
         <div class="tool-bar-pop touch-levels">
-          <LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n, ways)} onPick={(l) => (buildLevel.value = l)} close={() => setOpen(null)} />
+          <LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} close={() => setOpen(null)} />
         </div>
       )}
       {open === "type" && (

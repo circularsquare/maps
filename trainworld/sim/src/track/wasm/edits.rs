@@ -275,9 +275,8 @@ impl TrackApi {
 
     /// T-3378: an edit that charges nothing for construction (trains it needs still paid), final or undoable:
     /// taking a bus line off BRT, or deleting a bus line, where the lanes another BRT line shared are counted
-    /// on that line again and could move the built value up by a step; a way set on built track (T-4520), which
-    /// can move the built value too (`cost::tracks_share`). Undoable, it takes back with the edit before it as
-    /// `run` does (T-4185).
+    /// on that line again and could move the built value up by a step. Setting a way is also free.
+    /// Undoable, it takes back with the edit before it as `run` does (T-4185).
     pub(crate) fn run_free(&mut self, op: Op, final_: bool) -> u32 {
         self.run_priced(op, 0.0, final_)
     }

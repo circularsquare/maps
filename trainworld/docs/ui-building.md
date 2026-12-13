@@ -125,8 +125,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   The second row: **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked], the
   selection bar's words, then three icon buttons, **Single track** (one line), **Double track** (two lines)
   and More, named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16; its icon is that
-  number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Single is 0.6x the cost and the single-track upkeep shown;
-  each track of 2 or more is half a double's (4 tracks 2x the cost and upkeep shown, 6 tracks 3x; `tracksShare`). Single goes with every type, High speed and Tram too [T-3352]
+  number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Price and upkeep scale with track count
+  (`tracksShare`). Single is 0.6x double and each additional track adds 0.4x, so four tracks cost 1.8x. Single goes with every type, High speed and Tram too [T-3352]
   (0.6x of the type's price); More can be high speed [T-3126]; picking single clears More. More of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
   count picked and More's count (`build.tracks`, `build.more`). The selection bar has Single and Double, and **Add a track** in place of More (T-4024).
@@ -389,7 +389,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   on `costTint`'s colours, as the Build tab's price: light yellow at 1x, deeper up to 2.5x, light
   green below 1x [T-2271]. It is the level's multiplier
   (6.4: 0.5x at ground, 1.0x at +1) plus terrain's and water's surcharges, averaged over the track
-  priced, all the tracks with More, each half a double track's [T-711, T-3968]. Where the segment could not be
+  priced. The track count scales both the price and its base, leaving the multiplier unchanged [T-711, T-6317]. Where the segment could not be
   built ending at the cursor, the reason comes first, in red, and the cost line is left out. With the
   ramp switch on, a junction the segment makes that has no room for a flyover adds "No room for a
   flyover here" after the cost line [T-3092]. The

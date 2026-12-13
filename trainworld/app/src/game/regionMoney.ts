@@ -13,7 +13,7 @@ import { placeAt, zonesLoaded } from "./zones";
 import { zoneCountry } from "./cities";
 import { runFactorOf } from "./income";
 import { packToLngLat } from "./coords";
-import { rightHand, world } from "./world";
+import { world } from "./world";
 import type { WorldView } from "./types";
 import { ascendingBy, checkPatches, sameBuilt, worldDiff } from "./worldDiff";
 import { add, busKmByRegion, edgeUpkeepAt, lineSharesFor, norm, upkeepSharesFor, type LineShares, type Shares } from "./regionRules";
@@ -43,18 +43,17 @@ export const lineShares = computed<LineShares>(() => {
  * shares, `runFactorOf`); the clock worker charges it the same. 1 before the line is placed. */
 export const lineRunFactor = (num: number): number => runFactorOf(lineShares.value.get(num)?.run, zoneCountry);
 
-/** `edgeUpkeepAt` on the game's running side */
-export const edgeUpkeep = (e: Parameters<typeof edgeUpkeepAt>[0], m: Parameters<typeof edgeUpkeepAt>[1]) => edgeUpkeepAt(e, m, rightHand.peek());
+export const edgeUpkeep = edgeUpkeepAt;
 
 const sameShares = (a: Shares, b: Shares) => a.length === b.length && a.every(([k, v], i) => k === b[i][0] && v === b[i][1]);
 let lastUpkeep: Shares = [];
 
 /** `upkeepSharesFor` the world in hand; the last shares while they come out the same. */
 export const upkeepShares = computed<Shares>(() => {
-  const w = world.value, m = moneyTerms.value, right = rightHand.value;
+  const w = world.value, m = moneyTerms.value;
   if (!w || !m || m.upkeepTrackKm === undefined) return (lastUpkeep = []);
   zonesLoaded.value; // boundaries arriving re-place the edges and stations
-  const next = upkeepSharesFor(w, m, right);
+  const next = upkeepSharesFor(w, m);
   if (!sameShares(next, lastUpkeep)) lastUpkeep = next;
   return lastUpkeep;
 });

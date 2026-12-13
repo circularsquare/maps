@@ -352,9 +352,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   switch and Reverse with one track picked) takes a way the same way: reversed (A A, or with the other one too the
   double mirrored), two-way, or back to the running side's (0), spread along that track by its slot to the branch
   points; the piece's records then hold every track's way (`Tracks::set_slot_way`; all back to 0 where they are the
-  running side's) and re-pair by 01's bracket rule. Free, as single track's way (T-4520, `run_free`): the per-track
-  price values a same-way pair above a double, which is set when track is laid, so the built value follows the ways
-  and the cash does not. Its lines are moved or the edit refused naming one, as above. A
+  running side's) and re-pair by 01's bracket rule. Changing direction leaves track value unchanged and costs nothing for construction. Its lines are moved or the edit refused naming one, as above. A
   station at an end of a piece that gets ways of its own keeps its platforms on the tracks of its home piece, whatever
   track counts meet there, and they serve the ways those run now (T-5861). A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a station on one-way track
@@ -444,7 +442,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one
   makes the cycle more than 20 s faster, D1) and as arrival-side scissors for Terminal stations, on the arrival track and its partner (D2).
   If no turnback crossover fits nearer the platform, the proposer can place one past a junction or a change in track count where both tracks continue separately on the leg the line uses (R80).
-- **High-speed track** (T-817, design notes/T-817.md): the third setting, single, double or quad (T-3352: single high-speed is 0.6 x 1.5 of double, one way or two; T-3126; 4 m apart, quad is one 4-track high-speed piece, priced twice the double), a flyover's legs are one-way single high-speed (T-3170, "Flyovers" below), and a flying junction can be built by hand of the same.
+- **High-speed track** (T-817, design notes/T-817.md): the third setting, single, double or quad (T-3352: single high-speed is 0.6 x 1.5 of double, one way or two; T-3126; 4 m apart, quad is one 4-track high-speed piece, priced at 1.8 times the double), a flyover's legs are one-way single high-speed (T-3170, "Flyovers" below), and a flying junction can be built by hand of the same.
   An edge flag (`EdgeData::hsr`, `TrackApi::set_route_hsr`), so a station placed on open ground
   with it set lays high-speed track too. It costs `HSR_COST` (1.5x) double track's price at the
   same level (6.4); stations, junctions and flyovers on it cost as on double track. It meets
@@ -457,7 +455,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   trains use; ordinary trains run on it at 160. The track inspector shows the limit.
 - **Tram track** (T-2921, T-2926; design notes/T-2921.md): a third kind of track, `TrackKind::Tram` (the table
   `TRACK_SPECS` in params.rs holds every kind's figures; `game/trackKinds.ts` copies them for the app).
-  Single, double or quad (T-3352: single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (T-3563: trams path as trains in every way); T-3166: quad is one 4-track tram piece, off-street, priced twice the double), curves down to 18 m (`TRAM_MIN_RADIUS`, T-2997), 75 km/h cap, priced by level at 0.1x (on streets,
+  Single, double or quad (T-3352: single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (T-3563: trams path as trains in every way); T-3166: quad is one 4-track tram piece, off-street, priced at 1.8 times the double), curves down to 18 m (`TRAM_MIN_RADIUS`, T-2997), 75 km/h cap, priced by level at 0.1x (on streets,
   T-2927), 0.5x (off street) of the 75M a km, viaducts and tunnels 0.4 under rail's, plus a quarter of what hills
   and mountains add (`TRAM_TERRAIN`, T-3004), and it pays no road crossings. The track bar's
   Tram type (`TrackApi::set_route_kind(3)`, also the Build tab's Tram button) lays it at ground level; the ramp
@@ -549,8 +547,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Refused with `AddTrack`: "Tight" (a curve bending toward the new track's side whose inside radius
   would be under the kind's smallest radius), "NoFit" (16 tracks, a busway, or the trial's own refusal). Other
   track, water or a bridge beside the segment are not checked (the game has no structure width). Priced by the
-  per-track rule (cost.rs `tracks_share`: single 0.6 of double; else each track 0.5 beside one running the other
-  way or two-way, 0.6 otherwise). On constructed track the new track is **blueprint beside built tracks** (T-4085,
+  track count (cost.rs `tracks_share`, T-6317). Price and upkeep are 0.2 of double track per piece plus 0.4 per track,
+  regardless of direction. Four tracks on one piece cost 1.8 times double. Two separate doubles each cost 1.0. On constructed track the new track is **blueprint beside built tracks** (T-4085,
   `TrackRec::planned`): the piece stays constructed, the new track is drawn as blueprint, adds its share of the
   piece's track (`planned_cost`; the road crossings are the piece's, already paid) to the blueprint total, with what a
   constructed station beside it still owes for the tracks it gains (`station_price_owed`, a station-upgrade row), and is built
@@ -905,11 +903,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Platform edits are refused (`NoRoomToSpread`) where a moved track would come within 4 m of or cross a neighbouring track at the same level
   (a track crossing the moved track flat is not one: the moved track crosses it, R72; a crossing at the platforms refuses
   with `PlatformCrossing`) along the platforms or either S (including another track family, a piece split inside the platform span, or a track moved
-  by another nearby station's spread), or an S has less room than that. Platforms from before faces, and those `add_station` places, have none and take no room until a side is moved or added. Only unfaced stations marked on loading an older save offer the legacy redraw (`LLG1` keeps that offer across saves until redraw). Each station's spread is worked out and stored once when platforms are placed or edited (`Station::spread`, saved in `LSS1` alongside `LFC1`; older saves without `LSS1` compute stored spreads once on load; T-5170). Only station/platform edits may refuse with `NoRoomToSpread`; drawing track beside a side platform, branching, placing crossovers, or deleting track never re-validates or shifts existing stations' spreads, and piece splits (`Op::Split`) and joins (`unjoin_near`) carry stored pushes along. A crossover or other single track linked onto a moved track of a wider piece is drawn on that track, its linked ends following it (`drawn.rs` `linked_end_offs`, E16; T-5796 landed as 7ab2ba658). It adds each moved track's share of its piece's price per
-  metre over the platforms and both S to the station's price (`spread_split`), on blueprint track as on constructed
-  track; a track's share is paid with the station where it is constructed, and on Construct where it is not yet (a
-  piece in the blueprint, a switched-off one not counted, or a planned track), so the quote is what Construct charges; the part of an S
-  on the piece past a joint is priced with that piece. Trains run moved tracks at the piece's length, held to each S's
+  by another nearby station's spread), or an S has less room than that. Platforms from before faces, and those `add_station` places, have none and take no room until a side is moved or added. Only unfaced stations marked on loading an older save offer the legacy redraw (`LLG1` keeps that offer across saves until redraw). Each station's spread is worked out and stored once when platforms are placed or edited (`Station::spread`, saved in `LSS1` alongside `LFC1`; older saves without `LSS1` compute stored spreads once on load; T-5170). Only station/platform edits may refuse with `NoRoomToSpread`; drawing track beside a side platform, branching, placing crossovers, or deleting track never re-validates or shifts existing stations' spreads, and piece splits (`Op::Split`) and joins (`unjoin_near`) carry stored pushes along. A crossover or other single track linked onto a moved track of a wider piece is drawn on that track, its linked ends following it (`drawn.rs` `linked_end_offs`, E16; T-5796 landed as 7ab2ba658).
+  A station pays for the tracks it moves over the platforms and both S (`spread_split`). On each piece, the
+  longest moved track costs 0.6 of the double-track rate for its moved length. Each other moved track costs
+  0.4 of that rate for its own moved length. Road crossings are paid once with the piece. An S extending past
+  a joint uses each piece's rate for the part on that piece. Built value counts only the moved tracks already
+  constructed. The quote is the difference between the completed spread and its built value, excluding
+  switched-off blueprint pieces. Trains run moved tracks at the piece's length, held to each S's
   speed over it (`Network::track_limits`), so only trains on the moved tracks slow, and a line on one is timed again
   when its S changes. The map draws it from `TrackApi::spreads` (T-4828).
   **What an edge is for** (T-3977, notes/T-3977.md; `face_use`, `TrackApi::set_platform_edges`): each edge of a platform that has a
@@ -2499,9 +2499,10 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   bored tunnel (-2 to -5) (T-1931; figures Anita's, T-2619, 2026-11-06, after research/upkeep-france.md),
   so a tunnel's gains are mountains and long water, a
   viaduct's cheaper upkeep. An edge pays the dearest structure between its lowest and highest level
-  (a ramp into a tunnel makes the whole edge a tunnel's rate; a -1 to -2 edge pays bored). Times
-  its price factor (`track_factor`: high-speed 1.5x, single 0.6x; quad is two double-track edges,
-  so twice). A constructed station pays US$200k underground (its level -1 to -5, where its price takes
+  (a ramp into a tunnel makes the whole edge a tunnel's rate; a -1 to -2 edge pays bored).
+  Each piece pays 0.2 of the double-track rate plus 0.4 per constructed track, regardless of direction
+  (`tracks_share`). Four tracks on one piece pay 1.8 times the rate. High-speed track multiplies
+  upkeep by 1.5. A constructed station pays US$200k underground (its level -1 to -5, where its price takes
   the dearer step a level, 6.4 "Stations") and US$50k at grade or above (T-2619), either one times
   `UPKEEP_ONE_PLATFORM_SHARE` (0.6, Anita 2026-11-13) when its platform is on one track only: a one way
   station, or a stop on single track without a passing loop (`Network::one_platform`; the app reads the set

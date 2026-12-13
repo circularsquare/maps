@@ -748,6 +748,8 @@ mod drawn_tests {
         let track_price = include_str!("../../../../app/src/ui/trackPrice.ts");
         assert_eq!(parse_const(track_price, "BASE_M_PER_KM"), crate::track::params::BASE_COST_PER_KM);
         assert_eq!(parse_const(track_price, "SINGLE_TRACK_COST"), crate::track::params::SINGLE_TRACK_COST);
+        let track_share = include_str!("../../../../app/src/game/trackShare.ts");
+        assert_eq!(parse_const(track_share, "TRACK_SHARE_PER"), crate::track::params::TRACK_SHARE_PER);
         assert_eq!(parse_const(track_price, "STATION_FIXED_M"), crate::track::params::STATION_FIXED_200);
         assert_eq!(parse_const(track_price, "SINGLE_STATION_COST"), crate::track::params::SINGLE_TRACK_STATION);
         assert_eq!(parse_const(track_price, "HSR_TRACK_COST"), crate::track::params::HSR_COST);

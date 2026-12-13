@@ -159,15 +159,15 @@ export function busKmByRegion(w: WorldView, line: string): Map<string, number> {
 }
 type UpkeepTerms = Pick<MoneyState, "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepSingle" | "upkeepHsr" | "economy">;
 /** T-867: a constructed edge's upkeep a game day, US$ (0 for blueprint; T-4085: its tracks still in the blueprint,
- * `plannedSlots`, left out), on the side the game runs on (`rightHand`). */
-export function edgeUpkeepAt(e: { built: boolean; tracks: number; ways?: number[]; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: UpkeepTerms, rightHand: boolean): number {
+ * `plannedSlots`, left out). */
+export function edgeUpkeepAt(e: { built: boolean; tracks: number; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: UpkeepTerms): number {
   if (!e.built) return 0;
   // T-1931: the dearest structure the edge touches, as the track model counts it (`cost::upkeep_km_along`); T-4754: a height
   // between two levels pays the two either side blended. The rate only falls toward the ground and rises away from it, so the
   // dearest height is one of the edge's two ends.
   const at = (l: number) => blendLevels(l, (w) => w <= -2 ? m.upkeepBoredKm : w === -1 ? m.upkeepCutKm : w > 0 ? m.upkeepViaductKm : m.upkeepTrackKm);
   const rate = Math.max(at(e.levelMin), at(e.levelMax), m.upkeepTrackKm);
-  return (e.lengthM / 1000) * rate * builtShare(e.tracks, e.ways, e.plannedSlots, m.upkeepSingle, rightHand) * (e.hsr ? m.upkeepHsr : e.kind ? TRACK_SPECS[e.kind === 4 ? "busway" : e.kind === 2 ? "streetTram" : "tram"].upkeep : 1) * m.economy;
+  return (e.lengthM / 1000) * rate * builtShare(e.tracks, e.plannedSlots?.length ?? 0, m.upkeepSingle) * (e.hsr ? m.upkeepHsr : e.kind ? TRACK_SPECS[e.kind === 4 ? "busway" : e.kind === 2 ? "streetTram" : "tram"].upkeep : 1) * m.economy;
 }
 /** T-867: a station's upkeep a day: a tram stop's is its own figure (T-2926), and a BRT station's the same (T-3378, sim
  * `UPKEEP_BRT_STATION`), without what is bought on it; T-2619: dearer below ground, as the track model counts it
@@ -183,10 +183,10 @@ export const stationUpkeep = (m: Pick<MoneyState, "upkeepStation" | "upkeepStati
 
 /** T-867: how the network's upkeep divides between regions: each constructed edge by its midpoint, each constructed
  * station by its own region, each bus route's by its road km. */
-export function upkeepSharesFor(w: WorldView, m: MoneyTerms, rightHand: boolean): Shares {
+export function upkeepSharesFor(w: WorldView, m: MoneyTerms): Shares {
   const out = new Map<string, number>();
   for (const e of w.edges) {
-    const u = edgeUpkeepAt(e, m, rightHand);
+    const u = edgeUpkeepAt(e, m);
     const a = u > 0 && w.nodes.get(e.a), b = u > 0 && w.nodes.get(e.b);
     if (a && b) add(out, midZone(e.id, (a.lng + b.lng) / 2, (a.lat + b.lat) / 2), u);
   }

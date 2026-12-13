@@ -254,7 +254,7 @@ impl Network {
             if self.edge_alive[e] {
                 t += self.edge_cost[e];
                 if self.edge_built[e] {
-                    b += self.edge_cost[e] - self.planned_cost(e as u32);
+                    b += self.built_edge_cost(e as u32);
                 }
             }
         }
@@ -308,7 +308,7 @@ impl Network {
             if i < self.edge_count() && self.edge_alive[i] {
                 t += self.edge_cost[i];
                 if self.edge_built[i] {
-                    b += self.edge_cost[i] - self.planned_cost(e);
+                    b += self.built_edge_cost(e);
                 }
             }
         }
@@ -334,7 +334,7 @@ impl Network {
 
     pub(crate) fn crossover_built_value(&self, xo: u32) -> f64 {
         let i = xo as usize;
-        let mut value = self.edge_cost[i] - self.planned_cost(xo);
+        let mut value = self.built_edge_cost(xo);
         for n in [self.edge_a[i], self.edge_b[i]] {
             // A shared junction loses its built value only with the last crossover that needs it.
             if self.priced_ends(n, |e| e != i && self.edge_built[e]) < 3 {
@@ -402,7 +402,7 @@ impl Network {
         let mut c = 0.0;
         for e in 0..self.edge_count() {
             if self.edge_alive[e] && self.edge_built[e] {
-                c += self.edge_cost[e] - self.planned_cost(e as u32);
+                c += self.built_edge_cost(e as u32);
             }
         }
         for n in 0..self.node_count() {

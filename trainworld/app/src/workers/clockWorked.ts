@@ -44,7 +44,6 @@ const fresh = () => ({
   state: null as ClockState | null,
   ids: null as { edges: Set<number>; nodes: Set<number> } | null,
   world: null as WorldView | null,
-  rightHand: true,
   inputs: 0,
   inputsKey: "",
   income: null as { w: WorldView; t: MoneyTerms; zl: number; views: (DemandView | null)[]; own: (Income | null)[]; out: Income[] } | null,
@@ -96,7 +95,6 @@ onZonesIn(() => { if (st.on) soon(); });
  * it, and so does this thread before its next sums. */
 export function workedState(s: ClockState, ids: { edges: number[]; nodes: number[] } | null) {
   st.state = s;
-  st.rightHand = s.rightHand ?? st.rightHand;
   if (!st.on || !ids || !st.ids) st.ids = null;
   else {
     for (const id of ids.edges) st.ids.edges.add(id);
@@ -156,7 +154,7 @@ function work(fed: boolean) {
   const pts = covered(full, cov.cover);
   pay(inc, w.version, fed);
   cs.lineShares = sh;
-  cs.upkeepRegions = upkeepSharesFor(w, t, st.rightHand);
+  cs.upkeepRegions = upkeepSharesFor(w, t);
   cs.linePoints = new Map(pts.map((x) => [x.line, x.regions]));
   // the money state carries the running cost an hour, which the run factors move, and the stars and goals
   const moved = applyRunFactors();

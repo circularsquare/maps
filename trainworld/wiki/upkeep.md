@@ -13,7 +13,7 @@ A km of double track costs this much a game day:
 
 A piece's upkeep is its length, times the rate of the dearest structure on it, times the track kind's factor, scaled to game money.
 
-A piece of track pays the dearest thing it touches, so a ramp down into a tunnel makes the whole piece a tunnel. High-speed track is {{sim/src/track/params.rs:HSR_COST}} times that. Track pays by its tracks: each pays half of double track where a track beside it runs the other way (or both ways), and {{sim/src/track/params.rs:SINGLE_TRACK_COST}} of it otherwise, so four tracks side by side pay twice what double track does.
+A piece of track pays the dearest thing it touches, so a ramp down into a tunnel makes the whole piece a tunnel. High-speed track is {{sim/src/track/params.rs:HSR_COST}} times that. Upkeep follows the same rule as the price of [[tracks]]. Four tracks on one piece cost {{sim/src/track/params.rs:SINGLE_TRACK_COST + 3 * TRACK_SHARE_PER}} times as much to maintain as double track, whichever way the trains run.
 
 A station costs ${{sim/src/track/params.rs:UPKEEP_STATION*ECONOMY/1000|0}}k a day at ground level or above, and ${{sim/src/track/params.rs:UPKEEP_STATION_UNDER*ECONOMY/1000|0}}k underground. A station with a platform on one track only (a station on one-way track, or a stop on single track without a passing loop) pays {{sim/src/track/params.rs:UPKEEP_ONE_PLATFORM_SHARE*100|0}}% of that. Junctions and flyovers cost nothing on top.
 
@@ -24,4 +24,4 @@ A tunnel costs more to keep up as well as more to [[levels-and-tunnels|build]]. 
 Your lines share the bill by how many trains they run on each stretch, so a line's profit already has its share taken out. [[terrain|Terrain]] and [[water]] don't change upkeep.
 
 Exact rule: `docs/track-and-service.md` "Blueprint, trains and running costs", the Upkeep item, which also has how it splits by line and region.
-In the code: **main** `sim/src/track/cost.rs` `track_upkeep_km`, also `station_upkeep` `sim/src/track/wasm/money.rs` `edge_upkeep_km`, `upkeep`, `line_upkeep` `sim/src/track/params.rs` `UPKEEP_GROUND_KM`, `ECONOMY`
+In the code: **main** `sim/src/track/cost.rs` `track_upkeep_km`, `tracks_share`, also `station_upkeep` `sim/src/track/wasm/money.rs` `edge_upkeep_km`, `upkeep`, `line_upkeep` `sim/src/track/params.rs` `UPKEEP_GROUND_KM`, `ECONOMY`

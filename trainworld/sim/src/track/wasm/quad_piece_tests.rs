@@ -14,7 +14,7 @@ fn free(x0: f64, y0: f64, x1: f64, y1: f64) -> [f64; 10] {
     [0.0, 0.0, x0, y0, 0.0, 0.0, 0.0, x1, y1, 0.0]
 }
 
-/// The 4 button lays one piece of 4 tracks, priced as two doubles; a station on open ground has a platform on each track.
+/// The 4 button lays one piece of 4 tracks; a station on open ground has a platform on each track.
 #[test]
 fn the_4_button_lays_one_piece() {
     let (mut a, mut d) = (api(), api());
@@ -26,7 +26,7 @@ fn the_4_button_lays_one_piece() {
     assert_eq!(a.w.net.edge_tracks[p[0] as usize], 4);
     assert!(!a.w.net.edge_bundle[p[0] as usize].is_some(), "no bundle: nothing beside it");
     assert_eq!(d.add_route(&ends, &[], 2, false), 0, "{}", d.issues());
-    assert!((a.total_cost() - 2.2 * d.total_cost()).abs() < 1e-6 * a.total_cost(), "{} against 2.2x double's {}", a.total_cost(), 2.2 * d.total_cost());
+    assert!((a.total_cost() - 1.8 * d.total_cost()).abs() < 1e-6 * a.total_cost(), "{} against 1.8x double's {}", a.total_cost(), 1.8 * d.total_cost());
 
     let mut s = api();
     assert_eq!(s.add_free_station(&free(0.0, 0.0, 220.0, 0.0), 4, 200, "F".into()), 0, "{}", s.issues());
@@ -37,8 +37,7 @@ fn the_4_button_lays_one_piece() {
     assert_eq!(keys.len(), 4, "a platform on every track: {keys:?}");
 }
 
-/// T-3968: the Advanced row's track count: one stroke lays one piece of any count, each track half a double's price, the
-/// ghost's price the same.
+/// The Advanced row lays a single piece at the price shown by the ghost.
 #[test]
 fn any_count_lays_one_piece_priced_per_track() {
     let ends = free(0.0, 0.0, 3000.0, 0.0);
@@ -52,7 +51,7 @@ fn any_count_lays_one_piece_priced_per_track() {
         let p = live(&a);
         assert_eq!(p.len(), 1, "{n}: one piece");
         assert_eq!(a.w.net.edge_tracks[p[0] as usize], n);
-        let want = n as f64 / 2.0 * d.total_cost();
+        let want = crate::track::cost::tracks_share(n) * d.total_cost();
         assert!((a.total_cost() - want).abs() < 1e-6 * want, "{n} tracks cost {} against {want}", a.total_cost());
         assert!((ghost[1] - a.total_cost()).abs() < 1e-6 * want, "{n}: the ghost's {} against {}", ghost[1], a.total_cost());
     }

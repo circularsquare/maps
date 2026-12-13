@@ -69,8 +69,7 @@ impl TrackApi {
     /// to a, 3 both, 0 its default: single track's automatic way, a bundle's by the running side), the way spread
     /// along that track to the nearest branch points as single track's is (`spread_ways`). One undoable edit; lines
     /// are moved or the edit refused as `set_edges_oneway`'s are; a station where pieces of two track counts meet that
-    /// would have two tracks running one way moves onto the piece with more tracks (T-4877). Free, as any way (T-4520): the per-track price (`cost::tracks_share`) puts a
-    /// same-way pair above an A B pair, which is set when track is laid, never charged for a way set on built track.
+    /// would have two tracks running one way moves onto the piece with more tracks (T-4877). Free, as any way (T-4520).
     pub fn set_tracks_way(&mut self, edges: &[u32], slots: &[u8], ways: &[u8]) -> u32 {
         let set = zip3(edges, slots, ways);
         let plan = self.oneway_plan(&set, true);

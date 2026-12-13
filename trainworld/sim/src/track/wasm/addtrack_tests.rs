@@ -99,7 +99,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
         let price = a.preview_add_track(&[xm], 0);
         assert_eq!(&price[1..], &[1.0, 1.0], "one segment");
         let before = a.w.net.edge_cost[xm as usize] + a.w.net.edge_cost[my as usize];
-        assert!((price[0] - 0.5 * before).abs() < 1e-6, "a third track is half a double: {} of {before}", price[0]);
+        assert!((price[0] - 0.4 * before).abs() < 1e-6, "a third track is 0.4 of a double: {} of {before}", price[0]);
 
         assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
         for p in [xm, my] {
@@ -119,7 +119,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
         assert!(runs(&a, l));
         let bytes1 = a.save();
         let after_one = a.preview_add_track(&[my], 0);
-        assert!((after_one[0] - 0.5 * before).abs() < 1e-6, "a fourth track another half: {} of {before}", after_one[0]);
+        assert!((after_one[0] - 0.4 * before).abs() < 1e-6, "a fourth track another 0.4: {} of {before}", after_one[0]);
 
         assert_eq!(a.add_track(&[my], 0), 0, "{}", a.issue_kinds());
         for p in [xm, my] {
@@ -137,7 +137,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
         assert_eq!(a.w.net.line_path(l), &path[..]);
         assert!(runs(&a, l));
         let expect = (a.w.net.edge_cost[xm as usize] + a.w.net.edge_cost[my as usize]) / before;
-        assert!((expect - 2.0).abs() < 1e-9, "4 tracks side by side cost two doubles: {expect}");
+        assert!((expect - 1.8).abs() < 1e-9, "4 tracks side by side cost 1.8 times double: {expect}");
 
         // saved and loaded: the same records and bytes
         let bytes = a.save();
@@ -281,7 +281,7 @@ fn t4085_built_double_takes_a_blueprint_track() {
         assert!(a.blueprint_cost().abs() < 1e-6);
         let price = a.preview_add_track(&[xm], 0)[0];
         let before = a.w.net.edge_cost[xm as usize] + a.w.net.edge_cost[my as usize];
-        assert!((price - 0.5 * before).abs() < 1e-6, "{price} of {before}");
+        assert!((price - 0.4 * before).abs() < 1e-6, "{price} of {before}");
 
         assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
         assert_eq!(a.cash(), cash, "nothing paid");

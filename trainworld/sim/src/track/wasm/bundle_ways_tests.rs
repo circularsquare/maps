@@ -385,9 +385,9 @@ fn t6080_a_level12_save_runs_as_it_did() {
 }
 
 /// T-6080: `set_route_ways` lays player-set tracks on touched slots and automatic tracks on untouched slots,
-/// and prices a 4-track A B A B quad cheaper than an A A B B quad.
+/// and prices a 4-track A B A B quad the same as an A A B B quad.
 #[test]
-fn t6080_set_route_ways_lays_set_and_prices_by_ways() {
+fn t6080_set_route_ways_lays_set_ways_priced_alike() {
     for rh in [true, false] {
         let mut a = api(rh);
         // Double laid A A: both slots run WAY_AB and are set
@@ -405,7 +405,7 @@ fn t6080_set_route_ways_lays_set_and_prices_by_ways() {
         let cost_abab = a.preview_route(&ends(free(0.0, 400.0), free(2000.0, 400.0)), &[], 4, false)[1];
         a.set_route_ways(&[WAY_AB, WAY_AB, WAY_BA, WAY_BA]);
         let cost_aabb = a.preview_route(&ends(free(0.0, 400.0), free(2000.0, 400.0)), &[], 4, false)[1];
-        assert!(cost_abab > 0.0 && cost_abab < cost_aabb, "rh {rh}: ABAB ({cost_abab}) < AABB ({cost_aabb})");
+        assert!(cost_abab > 0.0 && (cost_abab - cost_aabb).abs() < 1e-6, "rh {rh}: ABAB ({cost_abab}) == AABB ({cost_aabb})");
 
         // Single track set forward via picker
         a.set_route_ways(&[WAY_AB]);
@@ -523,8 +523,7 @@ fn t6080_old_quad_splits_route_ways_by_side() {
     assert_eq!(a.w.net.slot_ways(expr2), vec![WAY_BA, WAY_BA], "side < 0: express (right) pair gets slots 2..4");
 }
 
-/// T-6080 (Landing B): preview `route_slot_ways` and preview cost include lay-time copied ways (side-by-side merge
-/// of two doubles lays A B A B at 2.0x, matching explicit A B A B).
+/// The preview carries both doubles' ways into the quad at the same price as explicit A B A B.
 #[test]
 fn t6080_preview_slot_ways_and_price_match_carried_ways() {
     for rh in [true, false] {
@@ -554,7 +553,7 @@ fn t6080_preview_slot_ways_and_price_match_carried_ways() {
         let want = vec![left_w, right_w, left_w, right_w];
         assert_eq!(a.w.net.slot_ways(q), want, "rh {rh}: quad lays A B A B by copying both doubles");
         assert_eq!(pv_auto_ways, want, "rh {rh}: preview route_slot_ways equals laid");
-        assert!((pv_auto_cost - pv_abab_cost).abs() < 1e-6, "rh {rh}: auto quad priced at copied 2.0x ({pv_auto_cost} vs {pv_abab_cost})");
+        assert!((pv_auto_cost - pv_abab_cost).abs() < 1e-6, "rh {rh}: auto and explicit A B A B quads cost the same ({pv_auto_cost} vs {pv_abab_cost})");
         assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "rh {rh}: nothing set");
         assert_eq!(a.undo(), 0, "{}", a.issues());
         assert_eq!(a.save(), before, "rh {rh}: undo restores");

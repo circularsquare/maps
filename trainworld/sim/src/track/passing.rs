@@ -186,7 +186,7 @@ impl Network {
         for (e, (a, b)) in wins {
             let Some(d) = self.edge_data(e) else { return f64::NAN };
             let (tracks, _, _) = passing_tracks(self, e, &d, d.built);
-            let delta = (super::cost::tracks_share(&tracks.ways(self.right_hand)) - self.edge_share(e)).max(0.0);
+            let delta = (super::cost::tracks_share(tracks.n()) - self.edge_share(e)).max(0.0);
             let i = e as usize;
             total += super::cost::track_cost_span(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), a, b, delta, self.edge_kind[i]);
         }

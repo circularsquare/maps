@@ -4,7 +4,7 @@
 //     high speed quad, single, quad, tram, a low target speed, ramp off) and the delete tool in hand, hovering each
 //     picks that piece (`Tools.delHover`), and a click removes the tram one with high speed set.
 //  B  the track tool with high speed and quad: both signals stay on, the ghost is ok and asks hsr + quad, its price is
-//     twice the double's, building it makes four high-speed pieces' worth (two double high-speed edges side by side).
+//     1.8 times the double's for one four-track high-speed piece.
 // Pictures in artifacts/trainworld/t3153-*.png.
 // From the maps root, on a Vite of your own (node trainworld/checks/dev-nowatch.mjs 6204):
 //   node trainworld/checks/t3153-trackmode.mjs [dev url]
@@ -143,7 +143,7 @@ try {
   await page.mouse.move(ex - 30, ey, { steps: 2 });
   await page.mouse.move(ex, ey, { steps: 3 });
   const gd = await ghostCost();
-  check(gd?.ok && gq?.cost > 1.8 * gd.cost && gq.cost < 2.2 * gd.cost, 'B: the high-speed quad costs about twice the high-speed double', `${gq?.cost} vs ${gd?.cost}`);
+  check(gd?.ok && Math.abs(gq?.cost / gd.cost - 1.8) < 0.05, 'B: the high-speed quad costs about 1.8 times the high-speed double', `${gq?.cost} vs ${gd?.cost}`);
   await page.evaluate(async () => { (await import('/src/game/ui.ts')).setQuadTrack(true); });
   await page.mouse.move(ex - 30, ey, { steps: 2 });
   await page.mouse.move(ex, ey, { steps: 3 });
@@ -152,7 +152,7 @@ try {
   await page.mouse.click(ex, ey);
   await wait(2000);
   const made = await page.evaluate((before) => window.tw.world.value.edges.filter((e) => !before.includes(e.id)).map((e) => ({ id: e.id, tracks: e.tracks, hsr: !!e.hsr })), before);
-  check(made.length >= 2 && made.every((e) => e.hsr && e.tracks === 2), 'B: building it makes high-speed double pieces, two side by side', JSON.stringify(made));
+  check(made.length === 1 && made.every((e) => e.hsr && e.tracks === 4), 'B: building it makes one four-track high-speed piece', JSON.stringify(made));
   await jump([0, 1000], 17);
   await shot('hsr-quad-built');
   const bad = errors.filter((e) => !/favicon|404/.test(String(e)));

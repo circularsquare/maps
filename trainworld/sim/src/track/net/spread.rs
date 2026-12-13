@@ -1647,16 +1647,9 @@ impl Network {
         }
     }
 
-    /// T-3976: what laying station `n`'s spread costs, US$M: each moved track rebuilt over the platforms and both S, as its
-    /// share of the piece's price per metre. Counted at the station's first stop node only, and 0 where the spread has no
-    /// room. `(all, built)`: `all` counts the tracks Construct will have laid (a piece constructed, or in the blueprint and
-    /// not switched off), `built` those laid now (a constructed piece, the track not one of its planned ones), so the quote
-    /// of a station or piece still to be constructed is `all - built` whatever the pieces' state, and what Construct adds
-    /// to the built cost is the same. A spread on blueprint track is priced as on built track, the price of the moved
-    /// track's metres, since the one price per metre is all there is. T-4829: with sides held until Construct (`face_plan`),
-    /// `all` is the dearer of `built` and the held sides' `all`: Construct lays the held sides, never the tracks of the laid
-    /// spread still to lay (on a planned track or a blueprint piece beside), so a held change that takes a spread away is
-    /// quoted and charged nothing and refunds nothing, as removing constructed track refunds nothing (SPEC 6.4).
+    /// Only moved tracks contribute to (all, built) in US$M. The piece already paid for road crossings.
+    /// The quote is all after Construct minus built now. Held platform sides replace the current spread
+    /// at Construct, so their quote excludes any unbuilt part of the old spread and never gives a refund.
     pub fn spread_split(&self, n: u32) -> (f64, f64) {
         if !self.station_faced(n) || self.spread_node(n) != n {
             return (0.0, 0.0);
@@ -1727,7 +1720,7 @@ impl Network {
 
     /// `spread_split` of the moved tracks `pushes`.
     fn pushes_price(&self, pushes: &[Push]) -> (f64, f64) {
-        let (mut all, mut built) = (0.0, 0.0);
+        let mut pieces: Vec<(u32, [(f64, f64); 2])> = Vec::new();
         for p in pushes {
             let i = p.piece as usize;
             if !self.edge_built[i] && self.edge_off[i] {
@@ -1738,11 +1731,28 @@ impl Network {
             if on <= 0.0 {
                 continue;
             }
-            let price = on / self.edge_len[i].max(1.0) * self.edge_cost[i] / self.edge_recs[i].n().max(1) as f64;
-            all += price;
+            let fraction = on / self.edge_len[i].max(1.0);
+            let idx = pieces.iter().position(|&(e, _)| e == p.piece).unwrap_or_else(|| {
+                pieces.push((p.piece, [(0.0, 0.0); 2]));
+                pieces.len() - 1
+            });
+            let [all, built] = &mut pieces[idx].1;
+            let add = |(longest, total): &mut (f64, f64)| {
+                *longest = longest.max(fraction);
+                *total += fraction;
+            };
+            add(all);
             if self.edge_built[i] && !self.edge_recs[i].recs().iter().any(|r| r.key == p.key && r.planned) {
-                built += price;
+                add(built);
             }
+        }
+        let (mut all, mut built) = (0.0, 0.0);
+        for (e, lengths) in pieces {
+            let i = e as usize;
+            let double = cost::track_cost_s(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), 1.0, self.edge_kind[i]);
+            let [full, laid] = lengths.map(|(longest, total)| double * cost::tracks_share_by_len(longest, total));
+            all += full;
+            built += laid;
         }
         (all, built)
     }

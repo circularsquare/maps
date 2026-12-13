@@ -381,7 +381,7 @@ fn t3976_spreads_are_charged_as_quoted() {
     let (cash, built) = (a.cash(), a.costs()[1]);
     assert_eq!(a.add_track(&[e], 1), 0, "{}", a.issue_kinds());
     assert_eq!(a.cash(), cash, "nothing paid");
-    assert!((a.costs()[1] - built).abs() < 1e-6, "the built value is unchanged: {} of {built}", a.costs()[1]);
+    assert!((a.costs()[1] - built).abs() < 1e-9, "the built value is unchanged: {} of {built}", a.costs()[1]);
     kept_same(&mut a, "track added");
     charged_as_quoted(&mut a, None, "track added");
     kept_same(&mut a, "track built");
@@ -560,6 +560,31 @@ fn t3976_spreads_are_charged_as_quoted() {
     kept_same(&mut a, "an island by a joint held back to Side");
     charged_as_quoted(&mut a, Some(other), "an island by a joint held back to Side");
     assert!(a.w.net.station_spread(m).unwrap().is_empty());
+}
+
+#[test]
+fn t6317_construct_charges_the_quote_when_the_new_track_is_not_moved() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    let laid = a.w.net.stored_spread(m).to_vec();
+    assert_eq!(laid.len(), 2);
+    let double = island_spread(&a, e);
+    a.w.net.set_station_spread(m, vec![laid[0]]);
+    assert!((a.w.net.spread_price(m) - 0.6 * double).abs() < 1e-6);
+    a.w.net.set_station_spread(m, laid.clone());
+
+    let built = a.w.net.total_and_built_cost().1;
+    assert_eq!(a.add_track(&[e], 1), 0, "{}", a.issues());
+    // A stored spread can still end at the original pair, leaving the new track straight.
+    a.w.net.set_station_spread(m, laid);
+    assert!((a.w.net.total_and_built_cost().1 - built).abs() < 1e-9);
+    let quote = a.blueprint_cost_items().chunks_exact(7).map(|row| row[6]).sum::<f64>();
+    assert!(quote > 0.0);
+    charged_as_quoted(&mut a, Some(quote), "third track outside the spread");
+    assert!((a.w.net.spread_price(m) - double).abs() < 1e-6);
 }
 
 const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 4.0, 6.0];

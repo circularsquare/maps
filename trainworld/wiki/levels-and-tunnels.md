@@ -24,7 +24,7 @@ The level buttons go from {{sim/src/track/params.rs:BASE_REACH|0}} up to {{sim/s
 
 Each stretch of an edge costs its length, times the base price a km, times its level's multiplier plus whatever the ground or water adds, times a factor for the kind of track. Long edges are cut into stretches wherever any of those change.
 
-High-speed track is {{sim/src/track/params.rs:HSR_COST}} times that. Four tracks are two lots of double, and regular, high-speed and tram track can all have four. Single track costs {{sim/src/track/params.rs:SINGLE_TRACK_COST}} of double for every type.
+High-speed track is {{sim/src/track/params.rs:HSR_COST}} times that. For regular, high-speed and tram track, a piece with four tracks costs {{sim/src/track/params.rs:SINGLE_TRACK_COST + 3 * TRACK_SHARE_PER}} times as much as double track. Two separate doubles each cost the full double track price. Single track costs {{sim/src/track/params.rs:SINGLE_TRACK_COST}} of that price.
 
 **Ground isn't always cheap.** Ground-level track through a city has to knock things down, so it adds US${{sim/src/track/params.rs:ROAD_CROSSING_COST|0}}M for every road it crosses, more for a motorway. A viaduct or a tunnel goes past all of them, so past about {{sim/src/track/params.rs:BASE_COST_PER_KM*(LEVEL_MULT[6]-LEVEL_MULT[5])/ROAD_CROSSING_COST|1}} roads a km a viaduct is cheaper than the ground. Out in the country there's hardly a road to cross and the ground stays cheapest.
 
@@ -37,4 +37,4 @@ High-speed track is {{sim/src/track/params.rs:HSR_COST}} times that. Four tracks
 What the ground is like adds more: see [[terrain]]. Water does too: see [[water]]. Then the track costs money every day: see [[upkeep]].
 
 Exact rule: `docs/track-and-service.md` "Construction prices", and "Placing stations, curve speed and levels" for how levels and ramps fit, and "Rebuilding constructed track" for changing built track.
-In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, also `track_factor` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`
+In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, `tracks_share`, also `track_factor` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`

@@ -1812,7 +1812,7 @@ impl TrackApi {
 /// The full price of building `edges` and `stations` new as they stand, and of the constructed stretches `beyond` (edge, the node it starts at, metres), US$M.
 fn full_price(net: &Network, edges: &[u32], stations: &[u32], beyond: &[(u32, u32, f64)]) -> f64 {
     // T-4085: tracks still in the blueprint stay there, paid on Construct at the new settings
-    edges.iter().map(|&e| net.edge_cost[e as usize] - net.planned_cost(e)).sum::<f64>()
+    edges.iter().map(|&e| net.built_edge_cost(e)).sum::<f64>()
         + beyond.iter().map(|&(e, from, m)| stretch_price(net, e, from, m)).sum::<f64>()
         + stations.iter().map(|&n| net.station_build_price(n)).sum::<f64>()
 }
@@ -1840,7 +1840,7 @@ fn stretch_price(net: &Network, e: u32, from: u32, m: f64) -> f64 {
     }
     let len = net.edge_len[i];
     if m >= len - 1e-6 {
-        return net.edge_cost[i] - net.planned_cost(e);
+        return net.built_edge_cost(e);
     }
     // the stretch as [0, m] of a copy shifted so that it starts at 0
     let off = if net.edge_a[i] == from { 0.0 } else { len - m };

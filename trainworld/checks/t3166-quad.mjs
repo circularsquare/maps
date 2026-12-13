@@ -1,11 +1,11 @@
 // T-3166, T-4024. High-speed and tram track take more tracks (Add a track), and tram quad is drawn.
 //  A  a high-speed double given a track twice (the Select bar's Add a track, `addTrack`): the same pieces, high speed,
-//     3 then 4 tracks, each add half the double's price; a line on it between two stations keeps its stops and status.
+//     3 then 4 tracks, each add 0.4 times the double's price; a line on it between two stations keeps its stops and status.
 //  B  the track bar with Tram picked: Quad can be picked, quad turns Snap to streets off and
-//     turning that on picks Double again; the ghost asks tram + quad and costs twice the double; built, it is four
-//     tram tracks (two tram doubles) and a station goes on each pair.
-//  C  an off-street tram double with a line given a track: 3 tram tracks, half an off-street double more, the line kept.
-//  D  a station and a line on each pair of the drawn tram quad.
+//     turning that on picks Double again; the ghost asks tram + quad and costs 1.8 times the double; built, it is four
+//     tram tracks on one piece.
+//  C  an off-street tram double with a line given a track: 3 tram tracks, 0.4 of an off-street double more, the line kept.
+//  D  stations and a line on the drawn tram quad.
 //  E  (T-4085) a built double with a line given a track: built pieces, the new track blueprint beside the built ones,
 //     the line kept; undo takes it out, Construct builds it.
 // Pictures in artifacts/trainworld/t3166-*.png.
@@ -78,15 +78,14 @@ try {
   const lineState = (id) => page.evaluate((id) => { const w = window.tw.world.value, l = w.save.lines.find((x) => x.id === String(id) || x.num === id); return l ? { stops: l.stops.map(Number), status: w.lineStats[l.id]?.status ?? null } : null; }, id);
 
   // T-4024: Add a track on every piece of a double, `addTrack` and its preview (price US$M, segments taking a
-  // track, segments picked); each add costs half the double (03-tools "Price": 0.5 a track beside
-  // one running the other way). Edge costs are US$.
+  // track, segments picked). Edge costs are US$.
   const sum = (es) => es.reduce((s, e) => s + e.cost, 0) / 1e6;
   const near = (a, b) => Math.abs(a - b) < 0.005 * Math.max(Math.abs(b), 1e-9);
   const addTrack = async (name, ids, double0) => {
     const q = await page.evaluate((ids) => window.tw.client.query({ what: 'addTrack', edges: ids, side: 0 }).then((a) => a && [...a]), ids);
     check(q && q[0] > 0 && q[1] === 1 && q[2] === 1 && q.length === 3, `${name}: Add a track is offered on one segment`, JSON.stringify(q));
-    // (double0 null: on street grid, whose road crossings are the piece's and not halved)
-    if (double0 !== null) check(q && near(q[0], double0 / 2), `${name}: its price is half the double's`, `${q?.[0]} vs ${double0 / 2}`);
+    // (double0 null: on street grid, where adding track adds no road crossing charge)
+    if (double0 !== null) check(q && near(q[0], 0.4 * double0), `${name}: its price is 0.4 times the double's`, `${q?.[0]} vs ${0.4 * double0}`);
     const r = await edit({ op: 'addTrack', edges: ids, side: 0 });
     check(r.ok, `${name}: Add a track works`, JSON.stringify(r));
     await wait(800);
@@ -108,10 +107,10 @@ try {
   const a3 = await addTrack('A', hsIds, sum(hs));
   check(a3.length === hs.length && (await edges()).length === a0.length + 2, 'A: the same pieces, no new ones', `${a3.length} of ${hs.length}`);
   check(a3.every((e) => e.hsr && e.tracks === 3 && !e.built), 'A: each piece is 3 blueprint high-speed tracks', JSON.stringify(a3));
-  check(near(sum(a3), 1.5 * sum(hs)), 'A: 3 tracks cost 1.5 doubles', `${sum(a3)} vs ${sum(hs)}`);
+  check(near(sum(a3), 1.4 * sum(hs)), 'A: 3 tracks cost 1.4 doubles', `${sum(a3)} vs ${sum(hs)}`);
   const a4 = await addTrack('A again', hsIds, sum(hs));
   check(a4.every((e) => e.hsr && e.tracks === 4), 'A: a second add makes 4 high-speed tracks', JSON.stringify(a4));
-  check(near(sum(a4), 2 * sum(hs)), 'A: 4 tracks cost 2 doubles', `${sum(a4)} vs ${sum(hs)}`);
+  check(near(sum(a4), 1.8 * sum(hs)), 'A: 4 tracks cost 1.8 doubles', `${sum(a4)} vs ${sum(hs)}`);
   const lineA1 = await lineState(lineA);
   check(lineA0 && JSON.stringify(lineA1) === JSON.stringify(lineA0), 'A: the line keeps its stops and status', `${JSON.stringify(lineA0)} -> ${JSON.stringify(lineA1)}`);
   await jump([0, -1500], 14);
@@ -174,7 +173,7 @@ try {
   await page.mouse.move(ex - 30, ey, { steps: 2 });
   await page.mouse.move(ex, ey, { steps: 3 });
   const gd = await ghostCost();
-  check(gd?.ok && gq?.cost > 1.8 * gd.cost && gq.cost < 2.2 * gd.cost, 'B: the tram quad costs about twice the tram double', `${gq?.cost} vs ${gd?.cost}`);
+  check(gd?.ok && Math.abs(gq?.cost / gd.cost - 1.8) < 0.05, 'B: the tram quad costs about 1.8 times the tram double', `${gq?.cost} vs ${gd?.cost}`);
   await ui(() => window.__m.setQuadTrack(true));
   await page.mouse.move(ex - 30, ey, { steps: 2 });
   await page.mouse.move(ex, ey, { steps: 3 });
@@ -185,7 +184,7 @@ try {
   await wait(2000);
   await ui(() => { window.__m.tool.value = 'select'; });
   const made = (await edges()).filter((e) => !before.includes(e.id));
-  check(made.length >= 2 && made.every((e) => e.kind === 3 && e.tracks === 2), 'B: building it makes tram double pieces, two side by side', JSON.stringify(made));
+  check(made.length === 1 && made.every((e) => e.kind === 3 && e.tracks === 4), 'B: building it makes one four-track tram piece', JSON.stringify(made));
 
   // ---- C: an off-street tram double with two stations and a line, made 3 tracks; the line kept
   r = await route([-1200, 1500], [1200, 1500], { tram: true });
@@ -198,12 +197,10 @@ try {
   const lineC0 = await lineState(lineC);
   const c3 = await addTrack('C', tr.map((e) => e.id), sum(tr));
   check(c3.length === tr.length && c3.every((e) => e.kind === 3 && e.tracks === 3), 'C: each piece is 3 tram tracks', JSON.stringify(c3));
-  check(near(sum(c3), 1.5 * sum(tr)), 'C: 3 tram tracks cost 1.5 off-street doubles', `${sum(c3)} vs ${sum(tr)}`);
+  check(near(sum(c3), 1.4 * sum(tr)), 'C: 3 tram tracks cost 1.4 off-street doubles', `${sum(c3)} vs ${sum(tr)}`);
   const lineC1 = await lineState(lineC);
   check(lineC0 && JSON.stringify(lineC1) === JSON.stringify(lineC0), 'C: the line keeps its stops and status', `${JSON.stringify(lineC0)} -> ${JSON.stringify(lineC1)}`);
 
-  // ---- D: the drawn tram quad: a station and a line on each pair
-  check(made.length === 2, 'D: tram quad drawn: two double pieces', JSON.stringify(made.map((e) => e.id)));
   for (const e of made) await stationsAndLine('D: tram quad drawn', e.id);
   const bad0 = await page.evaluate(() => window.tw.world.value.lines?.map((l) => ({ id: l.id, ok: l.broken !== true })) ?? []);
   console.log('lines:', JSON.stringify(bad0));
