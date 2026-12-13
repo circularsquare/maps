@@ -252,7 +252,10 @@ export function SortHead<K extends string>({ sort, cols, hand }: { sort: Signal<
 
 /** T-748: one alert in a plain list (`<ul class="alerts">`): a red exclamation point, the text, and
  * under it any detail lines. */
-export function Alert({ tip, children }: { tip?: string; children: ComponentChildren }) {
+export function Alert({ tip, children, inline }: { tip?: string; children: ComponentChildren; inline?: false } | { tip: string; children: string; inline: true }) {
+  if (inline) {
+    return <span class="alert-mark inline" role="img" aria-label={children} data-tip={children + "\n" + tip}><Icon.alert /></span>;
+  }
   return (
     <li class="alert bad">
       <span class="alert-mark"><Icon.alert /></span>

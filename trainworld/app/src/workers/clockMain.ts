@@ -791,10 +791,11 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
   // T-5325: a network viewed from Community (`intoView` loads into no slot, "") is offered the redraw once saved and opened again
   const isView = saves.loadingInto === "";
   const skipLegacy = cs.legacyAsked || isView;
-  // T-5414 / T-6111: optional getters; empty on current-level saves, Community views and rebuilt models
-  const stoppedTurnback = reason === "rebuilt" || isView ? [] : [...((cs.api as TrackApi & { load_stopped?: () => Iterable<number> }).load_stopped?.() ?? [])];
-  const stoppedLinks = reason === "rebuilt" || isView ? [] : [...((cs.api as TrackApi & { load_stopped_links?: () => Iterable<number> }).load_stopped_links?.() ?? [])];
-  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), stoppedTurnback, stoppedLinks });
+  const load = reason !== "rebuilt" && !isView ? cs.api : null;
+  const stoppedTurnback = load ? [...load.load_stopped()] : [];
+  const stoppedLinks = load ? [...load.load_stopped_links()] : [];
+  const retryLegacy = load ? [...load.load_retries()] : [];
+  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), stoppedTurnback, stoppedLinks, retryLegacy });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   mainState.convertedOnLoad = false;

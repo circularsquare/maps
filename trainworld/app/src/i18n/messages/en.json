@@ -1372,6 +1372,8 @@
   "lineInspector.brokenNoTurn": "Trains can't turn back at the end of this line. Add a crossover near the end station.",
   "lineInspector.brokenNoLap": "This loop's track only goes around one way. Set the line to One way to run it.",
   "lineInspector.brokenOtherWay": "Track this line runs on goes the other way",
+  "lineInspector.legacyTurn": "Trains turn back at {station} without a crossover.",
+  "lineInspector.legacyTurnTip": "No crossover fits, so trains use v0.4 turning, with no extra wait. A newer version of the game may try again.",
   "lineInspector.repeatTrack": "Runs the same track twice",
   "lineInspector.repeatTrackTip": "{vehicle, select, tram {Trams} other {Trains}} on this line pass the same track twice in the same direction",
   "lineInspector.direction": "Direction",

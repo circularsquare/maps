@@ -394,6 +394,11 @@ the button is gone.
   "Try: " that names what to do about it (a few words per kind of capacity limit, `fix` in
   `game/capacityKinds.ts`; more trains for crowding; stations for a line with none; rebuilding the track
   for a broken line) [T-2933].
+- A loaded line that turns back without a crossover stays out of this list for that reason.
+  Unless the line is broken, its panel shows a small red alert beside the length for each
+  such end, in the same row. Hover names the station and explains that the old turn adds
+  no wait and a newer version may try again. The alert follows the saved end and disappears
+  when an edit or a successful retry removes it [T-6300].
 - **A click** moves the camera as search does: a line to its stops, a place to zoom 14 or closer.
   With the select tool it also selects the line, the reversal's first line, a capacity tag's
   junction or station (a tag on plain track selects nothing).

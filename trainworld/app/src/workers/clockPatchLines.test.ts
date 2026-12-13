@@ -59,6 +59,7 @@ function makeLineRow(id: number, overrides: Partial<ClockLine> = {}): ClockLine 
     passed: [],
     reversals: [],
     endTurns: [],
+    legacyEnds: [],
     ways: [],
     oneStops: [],
     hand: 0,

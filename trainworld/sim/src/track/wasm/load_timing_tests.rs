@@ -45,12 +45,10 @@ fn load_timed(path: &str) -> Loaded {
     eprintln!("  rail lines with a legacy turnback: {legacy:?}");
     let slow = a.rail_lines().filter(|&l| !a.line_broken(l) && a.slow_end(l).is_some()).count();
     eprintln!("  rail lines turning slowly on the wrong track at an end: {slow}");
-    if a.retry_legacy_due() {
-        for (l, _) in legacy {
-            let start = Instant::now();
-            let result = a.retry_legacy(l);
-            eprintln!("  retry_legacy {l}: {result}, {:.3} s", start.elapsed().as_secs_f64());
-        }
+    for l in a.load_retries() {
+        let start = Instant::now();
+        let result = a.retry_legacy(l);
+        eprintln!("  retry_legacy {l}: {result}, {:.3} s", start.elapsed().as_secs_f64());
     }
     Loaded { secs, old_passing: old.len(), took, broken, breaks, steps }
 }

@@ -314,8 +314,8 @@ impl TrackApi {
         self.w.net.line_legacy_ends(id).to_vec()
     }
 
-    pub fn retry_legacy_due(&self) -> bool {
-        !self.mend.retries.is_empty()
+    pub fn load_retries(&self) -> Vec<u32> {
+        self.mend.retries.iter().copied().collect()
     }
 
     /// A line's stops; a bus line's as its service places them (T-1464, `bus::plan`), empty while

@@ -108,7 +108,7 @@ fn t6299_mend_rollback_keeps_the_turnback() {
     assert_eq!(a.w.net.line_trains[0], Some([4, 2, 0]));
     let mut b = api();
     assert!(b.load(&a.save()));
-    assert!(!b.retry_legacy_due());
+    assert!(b.load_retries().is_empty());
     assert_eq!(b.line_legacy_ends(0), a.line_legacy_ends(0));
     assert_eq!(b.w.net.line_path(0), a.w.net.line_path(0));
     assert!(!b.line_broken(0) && !b.line_broken(1));
@@ -144,7 +144,7 @@ fn t6299_retry_lays_the_crossover_once_room_is_made() {
     let before = edges(&a);
     assert_eq!(a.retry_legacy(0), 0, "{}", a.issues());
     assert!(a.line_legacy_ends(0).is_empty());
-    assert!(!a.retry_legacy_due());
+    assert!(a.load_retries().is_empty());
     assert!(edges(&a) > before && !a.line_broken(0));
     assert_eq!(a.cash(), cash);
     assert!(!a.w.can_undo());
@@ -155,7 +155,7 @@ fn older_placer_save() -> TrackApi {
     let mut a = api();
     a.set_load_older_update(true);
     assert!(a.load(&bytes));
-    assert!(a.retry_legacy_due());
+    assert_eq!(a.load_retries(), [0]);
     a
 }
 

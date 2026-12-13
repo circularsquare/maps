@@ -133,6 +133,7 @@ export const TRAITS: Record<OpName, Traits> = {
   dropExactStop: TRAINS,
   addExactStopAfter: TRAINS,
   finalizeLineCrossovers: BUILD,
+  retryLegacy: { history: "drawn" },
   acceptCrossoverOffer: TRAINS,
   dropCrossover: TRAINS,
   turnEnd: TRAINS,

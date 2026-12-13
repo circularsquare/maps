@@ -98,6 +98,7 @@ import { startRestList } from "./map/hoverRest";
 import { startOverChrome } from "./map/overChrome";
 import { startStationLife } from "./map/stationLife";
 import { soundLog, startBuildSounds } from "./map/buildSound";
+import { startLegacyRetry } from "./game/legacyRetry";
 import { openings, startOpeningDay } from "./game/openingDay";
 import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
@@ -633,6 +634,7 @@ startRestList(map, overlay, (x, y) => demandClick?.(x, y, false, true));
 const stationLife = startStationLife(map, overlay, (notes) => client.post({ kind: "lineNotes", notes }));
 if (DEBUG) (window as any).twLife = stationLife;
 startBuildSounds(); // T-1282: placing and constructing blueprint
+startLegacyRetry();
 map.on("load", () => {
   // T-974: no city names behind the start menu; T-1567: no names at all behind its logo
   effect(() => setBasemapLabels(map, display.value.basemapLabels && !(choosing.value && START_LOGO), choosing.value));

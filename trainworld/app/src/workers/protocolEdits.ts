@@ -256,6 +256,7 @@ export type EditOp =
   | { op: "addExactStopAfter"; line: number; run: number; after: number; station: NodeId; side: number; place: number }
   /** T-5049: finalize auto-placed blueprint crossovers on exiting Edit stops (promotes built-host crossovers and cleans up stale blueprints) */
   | { op: "finalizeLineCrossovers"; line: number }
+  | { op: "retryLegacy"; line: number }
   /** T-5054: accept the pending manual crossover offer and apply its line edit in one undoable edit (`TrackApi::accept_crossover_offer`) */
   | { op: "acceptCrossoverOffer" }
   /** T-6127 / T-5834: drop whichever proposed blueprint auto crossover of `line` passes through plane spot `at` so the game never lays one through that spot for `line` again (`TrackApi::drop_auto_crossover`) */

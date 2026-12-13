@@ -132,6 +132,7 @@ export interface Heavy {
   passed: number[];
   reversals: number[];
   endTurns: number[];
+  legacyEnds: number[];
   ways: number[];
   oneStops: number[];
   /** T-4929: `TrackApi.line_vias` */
@@ -308,6 +309,7 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
     passed: heavy.passed,
     reversals: heavy.reversals,
     endTurns: heavy.endTurns,
+    legacyEnds: heavy.legacyEnds,
     ways: heavy.ways,
     oneStops: heavy.oneStops,
     ...(heavy.vias.length ? { vias: heavy.vias } : {}),
@@ -623,6 +625,7 @@ export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {
     passed: [...a.passed_stations(id)],
     reversals: [...a.line_reversals(id)],
     endTurns: [...a.line_end_turns(id)],
+    legacyEnds: [...a.line_legacy_ends(id)],
     ways: [...a.line_stop_ways(id)],
     oneStops: [...a.line_one_stops(id)],
     vias: [...a.line_vias(id)],
