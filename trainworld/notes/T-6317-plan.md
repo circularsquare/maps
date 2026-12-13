@@ -1,6 +1,6 @@
 # T-6317 plan: track price by track count alone, 0.2 + 0.4 per track
 
-**Mid-build call (orchestrator 9, 12-13 10:20, r-6e163185):** planning a track never changes built value (T-3976's assertion stays). A spread piece's built value is the price of its built tracks alone, 0.2 + 0.4 per built track as a share of a double; each planned track adds its own 0.4 share when built. net/spread.rs stops averaging the whole piece's price over built and planned tracks. Same rule as the plan; only where the share is taken changes.
+**Mid-build call (orchestrator 9, 12-13 11:50; replaces the 10:20 one after the re-review claude-reviews/t6317-spread-review.md failed it):** take notes/T-6317-design-spread.md's pick (c): a spread is priced by the tracks it moves on each piece, never the piece's own track count: the longest moved track pays 0.6 and each other 0.4, times the piece's double price, no road crossings; built value is that over the built moved tracks, the quote over all moved tracks minus built value, so Construct charges the quote exactly and planning never moves built value. One helper beside `tracks_share` in cost.rs; the tree's built/planned if/else goes.
 
 Written against master 850d6f85d; the Neon check's fixes folded in (notes/T-6317-check.md). Paths are under `trainworld/sim/src/track/` unless they start with `app/`, `checks/`,
 `docs/`, `wiki/` or a root file. Nothing here was run. Ack for Anita already noted on the task (a price rule a player
