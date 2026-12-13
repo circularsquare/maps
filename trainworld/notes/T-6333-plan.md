@@ -1,3 +1,5 @@
+**Mid-build call (orchestrator 4, 12-13, from notes/T-6333-diag.md):** stop rule 1's cross-build comparison is replaced by a same-network probe: one tree-only Korea load with a temporary flag in `HopBounds` restoring master's straight-line estimate; after the load, run each running line's search with both estimates on the same network and print cost, states settled and whether it capped, plus per-hop times for any line whose costs differ. Pass: every line where neither search capped has equal cost (within float rounding). The flag is removed before the report. In the same load, print `propose_cycle` for line 105 (a follow-up outside this task if a crossover saves more than 20 s).
+
 # T-6333 plan: the cycle search's estimate of the rest of the cycle uses the track, so long lines close under the cap at load
 
 Written 12-13 against master 2c2a5979c, read only. Paths under `trainworld/sim/src/track/` unless they start with
