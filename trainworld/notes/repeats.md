@@ -15,8 +15,12 @@ meanwhile.
   11-27 19:16: "is it expected that the selected city sometimes still takes > a minute to load? im experiencing that. on using oen core."
   11-28 10:00: "im waiting for like 3 minutes for chongqing demand bubbles to load. is that expected? (ive asked this before, ideally you should just be able to find the answer)". Cause and fix: notes/T-4501.md (a city a new line first reaches waited for the whole recalculation).
   11-28 14:06 (on T-4640, the quick stage for edits opening new cities): "if i forget and ask about it again in the future you should know that this is why / you should be able to remind me rather than rederiving it from scratch". So: a city a new line reaches shows rail at the first estimate, about 78 s on her Asia save on one core (T-4614); under a minute needs T-4640 (P3, later, her call).
+  12-11: "the issue is that it shows 'a few seconds left' then jumps to saying like '4 minutes left' and actually ends
+  up taking about 4 minutes"; "the first 50% loads in like 2-5 seconds ... then the second 50% shows a more realistic
+  '4 minutes left' and takes like 4 minutes". Still there after T-5826 (artifacts/trainworld/scratch/v5826/samples.md).
 - Claimed fixes: T-793 (10-21), T-884 (10-21), T-1195 (10-24), T-2552 (11-05), T-2638 (11-07), T-3876 (11-20),
-  T-3881 (11-20), T-4051 (11-24), the half-bar shift (11-22, app/src/game/loadBarCore.ts). Open: T-344 [P4].
+  T-3881 (11-20), T-4051 (11-24), the half-bar shift (11-22, app/src/game/loadBarCore.ts), T-5826 (12-11). Open: T-344
+  [P4], T-6184 [P1].
 - Why they didn't hold (T-4263, from her 11-25 diagnostics and the code): seven of them changed the bar's model, not
   the wait; T-4051 sped up a zone with no figures. Her Shenyang wait was a whole recalculation no question can answer
   from: 24 s after the load's first final the pool was cut 2 -> 1 (the load-time memory check left out the aux worker;
@@ -106,6 +110,7 @@ meanwhile.
 - Evidence: `artifacts/trainworld/t5349-line-gap-kopli.png`, `t5349-line-gap-estonia.jpg`, `t5349-line-gap-tammsaare.png`, `t5349-tammsaare-still-gap.png`, `t5349-lillekula-gap.jpg`.
 - Open: `T-5349` [P1]. Stage 1 (`8692684b2`) fixed `networkLines.ts` per-track spans on bundle pieces, but STILL leaves gaps on (a) crossover single pieces (Tammsaare tee diagonal single stays grey) and (b) mid-station gaps (`Lillekula`). Next brief must trace from the sim's actual `run` edge list (including crossover singles & station spans) all the way through emitted map polylines and assert geometric endpoint continuity along the entire drawn run! Closes when Anita confirms on 8800.
 - 12-08 15:03 (8800, 909d07446): brown line gaps at its westmost stop and ~4 places (board pads 20261208-150332-99df.png, 20261208-150439-615a.png) after T-5349 closed on "seems good so far": T-5833.
+- 12-12 ~18:30 (8800, 2e4a73a90, Niigata save trainsworld-niigata-day-1.save): "the way the line is drawn at the point where the two platform station has its tracks merge into the two-way single track is discontinuous. ive seen this in a bunch of cases, but this is one of them." Triage: notes/playtest-2026-12-12-evening.md (the sim's rows join, the gap is in networkLines.ts). Open: T-6364.
 
 ## Additional track or crossover placement moves already-placed track
 

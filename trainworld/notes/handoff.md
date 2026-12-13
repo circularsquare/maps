@@ -1,42 +1,30 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 6f51d687-e008-410c-a7c1-9469e842f9e7, name trainworld orchestrator 17, account 1, since 2026-12-12 17:59
-Updated: 2026-12-12 17:59
+Orchestrator: session 065df1f0-423a-42cf-9374-2eb3ff76cb62, name trainworld orchestrator 19, account 1, since 2026-12-12 19:48
+Updated: 2026-12-12 19:48
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
-**Core cap 14** (her break ended 12-12 evening: "lets end the break. can continue as usual."). Loading with repairs (T-6335's slower real network starts) is fine by her: the repair loading bars will explain it.
-**Her direction (12-12, DECISIONS.md Track):** beta 0.5.0.1 when more automatic crossover cases work (T-6299, T-6332, T-6323), tonight if ready (her yes to publish). Beta exit conditions (docs/orchestrator.md Scope): no line newly stopped on held community saves; >99% of real world network starts' lines running (T-6330); speed within 20% of 0.4.7; every track tool by tap. Her plan doc: notes/plan-0.5.0.1.md, keep it current. She is out, reachable by remote control: decide what's reversible, don't stall on her. (Evening: she is home.)
+**Core cap 14.** She is home and active (12-12 evening).
 
-**0.5.0.1 (her 12-12 ~18:00): "i'd like to wait for 6342, 6349 and then go"; publish also waits for T-6337's findings. Release prep (publish skill) starts once T-6349 lands. Plan doc notes/plan-0.5.0.1.md is current. Beta exit conditions don't gate 0.5.0.1 (her 12-12, docs/orchestrator.md Scope). Old-save repair loads have their own goal of about 5 min (T-6337: Asahikawa day-324 141-146 s, Korea 290 s, within it). Before publish: a fresh Osaka start shows T-6244's converting bar through its repair (else skip T-6338's conversion is fine). Changelog: hide 0.5.0.1 items, publish 0.5, show, publish 0.5.0.1.**
+**0.5.0.1: START RELEASE PREP NOW (publish skill).** Her gates are met: T-6342, T-6349 (86a33f4fc) landed, T-6337's findings in. She sanity-tested 8800 at 86a33f4fc: "1 and 2 feels good. 3 feels fine ... 4 is hard to test so ill juts take ur wor dfor it ... so yeah i think good to go." The publish itself still needs her yes to that exact action (publish skill). Plan doc: notes/plan-0.5.0.1.md. Beta exit conditions don't gate it (docs/orchestrator.md Scope); an old save's one-time repair load has its own ~5 min goal (Korea 210 s now). Before publish: a fresh Osaka start shows T-6244's converting bar through its repair. Changelog: hide 0.5.0.1 items, publish 0.5, show, publish 0.5.0.1 (her release shape; T-6310 is the v0.5 beta entry, changelog/next.json uncommitted with that pass).
+Prep started 19:55 (orch 19): freeze 20261212-140543 kept "v0.5.0.1" (newest publishable; clear with `freeze.py keep 20261212-140543 --off` after --verify); review scope settled from her 12-11 "yeah lighter review for beta": smoke + saves review only (Neon, brief artifacts/trainworld/gemini/b0501-saves-review-brief.md, out b0501-saves-review.md, log scratch/orchestrator/b0501-saves-review.log); changelog 0.5 vs 0.5.0.1 split by a Sonnet helper -> scratch/orchestrator/changelog-split-0501.md. Still to do once the release hash is set: perf_bench build + 3 saves, 8800 rebuild + smoke8800, Osaka converting-bar check, Neon changelog pass on 0.5.0.1 items, strings OK, playtest list.
+Release contents: master as of T-6336's landing, plus T-6363 and T-6364 if their reviews pass soon (both fix things she hit tonight); otherwise ship without them. T-6323 lands AFTER the publish (it newly stops Korea 143 and 153, which T-6333 picks up).
 
-**Landed 12-12 (orch 15):** T-6299, T-6339, T-6341, T-6320 (left: NYC/Tokyo splits), T-6344, T-6346, T-6281, T-6335, T-6332, T-6342 (5adcd4af5, first build by her call, DECISIONS Track). T-6350 landing (in orch 15's session). T-6301, T-6321 closed. NYC figure diff T-6266..T-6332: identical. Pushed at 0e4310567.
+**Landed 12-12 (orch 17):** T-6337 (diagnosis), T-6353 (39603facc), T-6300 (0c2c26dd2), T-6349 (86a33f4fc, plan 2: one switch per platform, her call, DECISIONS Stations). T-6336 landing at 19:45 (--left: Chengdu 14 and Fukuoka 6; log artifacts/trainworld/scratch/orchestrator/finish-t6336.log): 23 of 25 real network lines run again; community day-212 all run, day-324 2 stopped, Korea 5.
 
 **Running:**
-- t6349 T-6349 (Astra, ttcm's can't-build): Opus review FAIL, redo simpler (claude-reviews/t6349.md): one on/off switch per platform; reverses her a-126 Enable rule, so ask a-2026-12-12-129 waits on her. Either way: an explicit Construct of a line or station with a disabled station builds it whole (player act first; orch 17's call). Then a design round, a rebuild on tree t6349, land, release prep.
-- t6337 T-6337 (Opus builder, orch 15's session, agent ac85d0a8b0896a305): report due ~19:30. Stopped now: day-324 5/164, day-212 7/44, Korea 6/161, Melbourne 0. Causes: (a) mid-line reversal with no crossover (0.4 free turn): all 12 + Korea 87, 141 -> file as top track task; (b) search budget: Korea 61, 97 (T-6333); (c) Korea 23 broken by T-6332's fill (follow-up); (d) Korea 9 off-track link. Melbourne "double read as single" is a separate diagnosis.
-- t6323 T-6323 (Astra): stopped again 17:58, Korea lines 143 and 153 still newly stop (report r-0fae515e). Opus read-only diagnosis running (orch 17, notes/T-6323-diag3.md); resume after it. Not for 0.5.0.1; lands after T-6353 (both touch mend.rs).
-- t6353 T-6353 (Astra, started 18:07; retry stopped lines once per new update, her "quite important", for 0.5.0.1): plan with check fixes folded (080d5530d). Rings keep the player's One way setting (decided).
-- t6300 T-6300 (Astra, started 18:03, resumed 18:06 after its D6 ask, settled from her T-6353 words: retry only when retry_legacy_due(), tooltip ends "A newer version of the game may try again."). Player-visible: Opus visual review of its screenshots before landing, and she sees the look first (plan top). At its next report: hover text becomes "No crossover fits, so trains use v0.4 turning, with no extra wait. A newer version of the game may try again." (her 12-12 wording, "v0.4 turning").
-- T-6349 plan 2 (one switch per platform, her call, DECISIONS Stations): Opus planner writing; then Neon check, rebuild on tree t6349. T-6362 (filed, design first) is her wish to divorce station from track; one switch ships now, T-6362 may undo it later.
-- T-6336 plan (Opus) + Neon check PASS WITH FIXES; planner folding; launch after T-6323 and T-6353 land.
-- T-6283 L1 waits for T-6353: both change saves.rs#load.
-- T-6348 one price (survey notes/T-6342-diag3.md): 3 landings, Opus, after T-6342 (now landed): next track slot.
+- t6363 T-6363 (Astra; stations get the legacy mark only when an old save loads, LLG1 block, save level 93): code written; Opus review PASS; resumed 19:48 to run its full suite, WASM save check (it can't start Vite in its sandbox: host the game yourself with `node trainworld/checks/dev-nowatch.mjs <port>` from its tree, then `node trainworld/checks/t1826-saves.mjs http://localhost:<port>/`), typecheck, gates; then land.
+- t6364 T-6364 (Astra; line colour joins the single track at loop merges, her repeat): done; Opus review running, out artifacts/trainworld/claude-reviews/t6364.md. It added an UNPLANNED draw-anchor change (Float32 rounding at the New York anchor; geo.ts, clockSaveOpen.ts, clock.worker.ts, clockClient.ts, protocolEdits.ts, clockState.ts): judge the review on that. Screenshot artifacts/trainworld/review/t6364-merge.png looks joined.
+- t6323 T-6323 (Astra): done, full suite green, held on purpose; lands after the publish with --rest T-6333, rebased onto T-6336 (both change mend.rs, turns.rs lay_once).
 
-**Her standing asks tonight:** check blocking agents every 40 min (now in docs/orchestrator.md).
+**Next after the publish, in order:** T-6283 L1 (P1, her: "one of the highest prio tasks ... right after 0.5.0.1 is pushed, or possibly before"; plan notes/T-6283-plan3.md; was waiting only on T-6336's saves.rs#load) -> T-6361 (Korea 23, trivial, Up next) -> T-6348 L1 (one price) -> T-6333 (bigger search after show; now also Korea 61, 97, 143, 153) -> T-6336's two lines. T-6367 (renamed bus stop names in the corner): diagnosis notes/T-6367-diag.md, needs a short plan. T-6366 (flag lines >5% longer after conversion): measure the held saves first. T-6365 (twstats plays by version): server deploy waits for her yes.
 
-**Filed tonight:** T-6340, T-6343, T-6345 (P2), T-6346 (landed), T-6347, T-6348 (P2), T-6349, T-6350, T-6351 (quote at once), T-6352 (P3), T-6353.
+**Owed:** NYC figure diff for T-6276, T-6278, T-6267, T-6266 (artifacts/trainworld/scratch/fdtrack/run5.sh), and one for T-6336 (moves routes on repairing loads only). Commit: TASKS.md (T-6365..T-6368 filed, T-6283/T-6314/T-6334/T-6340 priority moves), CLAUDE.md (priority meanings, "v0.4 turning"), handoff-world.md lines are world's, notes/repeats.md, notes/T-6300-plan.md (mid-build call), notes/route-choice-2026-12-12.md, notes/p1-resort-2026-12-12.md, notes/playtest-2026-12-12-evening.md, notes/T-6323-diag3.md, notes/T-6367-diag.md. Stage TASKS.md with keep_hunks (world's hunks stay).
 
-**T-6283 live re-order:** plan notes/T-6283-plan3.md; L1 after T-6342 (now landed): pass the edit's cost as starting bound, time Belgrade.
-
-**Ready, next slots:** T-6353, T-6348 L1, the mid-line reversal task from T-6337, T-6283 L1, T-6343 plan, T-6340 plan, T-6300 plan, T-6351, T-6314 diagnosis.**Then:** T-6334 rules pass: apply notes/T-6334-proposal.md (no meaning changes) after T-6283/T-6299/T-6315/T-6332 land their rows; check its Unsure list against code; checks/track-rules.mjs. T-6300 (alert + after-show retry) after T-6299; T-6333 (bigger search in that retry) after T-6300. Korea group D (lines 87, 141: saved running, path breaks in a load step, notes/korea-lines-2026-12-12.md): no task yet. T-6324 has a load-time lead (capped existing-track searches).
-
-**Owed by the orchestrator:** one NYC figure diff covering T-6276, T-6278, T-6267, T-6266 (pattern artifacts/trainworld/scratch/fdtrack/run5.sh). T-6310: v0.5 beta changelog entry after her board read (notes/T-6310.md; changelog/next.json uncommitted with that pass). 8800 = 2e4a73a90 (12-12 16:15).
-
-**After the tooling freeze (12-14):** T-6302, T-6303, T-6312, T-6297, T-6259; agent_cargo's rerun-note check (see "Only a person knows").
-
+**After the tooling freeze (12-14):** T-6302, T-6303, T-6312, T-6297, T-6259; agent_cargo's rerun-note check.
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900).
+**Standbys:** only B local_6030e730 left (A became orch 19). Start one replacement on the first turn she begins (`next_orchestrator.py trainworld --standby`). Orchestrator 17 is local_caf7d1a2 (session 6f51d687).
 
-**Standbys:** B local_6030e730; new one local_df9436c0 (started 12-12 18:05). Orchestrator 17 (this) was standby A; orchestrator 15 (local_85f13744) is done.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

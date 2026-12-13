@@ -221,6 +221,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6291 [P3] {L:small-fixes} A Madrid sandbox save loads
   - Context: Live, Discord 1579565548491243651 (12-07): a day-73 world sandbox save of Madrid (60 KB, attached on Discord, not downloaded) fails to load. Needs the file; check it on the beta first. Reach: few.
   - Goal: The player's Madrid save loads on the beta
+- T-6367 [P2] {L:small-fixes} Renamed bus stops' names gather in the map's corner
+  - Context: Discord, Stormy Kara, 12-12 19:17: after renaming bus stops, all their names show stacked in the top left corner of the map, while the stops keep their names. Not a repeat (repeats.md, ARCHIVE). Diagnosis first, from the code: what places a stop's label after a rename.
+  - Goal: A renamed bus stop's name shows beside the stop, never in the corner
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -534,6 +537,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} {after:her answer} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
+- T-6365 [P2] {L:community} Stats page shows plays by game version
+  - Context: Her 12-12: 'could we record for like twstats what version people are playing on?' The server already counts plays by build per day (playtime.json, trainworld_playtime.go) but /trainworld/stats doesn't return them and twstats doesn't show them. Name each build by its release where builds.json knows it. Server deploy waits for her yes.
+  - Goal: twstats shows each day's plays per game version
 - T-3418 [P3] {L:map-look} {after:her OK on the design} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -599,6 +605,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
   - Goal: The ghost on a tight curve draws where the track will go
   - Other: notes/triage-2026-12-11-1630.md
+- T-6364 [P1] {L:track-drawing} Line colour unbroken where loop tracks merge into single (taking, 2026-12-12, agent t6364)
+  - Context: Repeat (notes/repeats.md 'Drawn line routes have gaps'; T-5349, T-5833). Her 12-12 on 8800: a line's colour breaks where a two-platform station's tracks merge into two-way single track, 'in a bunch of cases'. The sim's rows join; the gap is in networkLines.ts drawing, which has no continuity check (notes/playtest-2026-12-12-evening.md).
+  - Goal: A line's colour is one unbroken stroke through every turnout, with an app check that fails on a gap
+  - Other: notes/playtest-2026-12-12-evening.md
+- T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied
+  - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
+  - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -694,9 +707,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6283 [P2] {L:track-rework} Lines through loops with one-way stations keep their stop order
+- T-6283 [P1] {L:track-rework} A normal line puts its stops in the quickest order
   - Context: Beta and live, 12-12: a line through a city loop with one-way or island stations reorders stops, runs the loop again or says no track connects them in this order; one ran 100 km past its end. T-6073 fixed the plain loop. Evidence: feedback-sort-2026-12-12.md bug 1 (8 Discord posts). Reach: some. weik 12-12: the 'N passed' add button then refused, no track connects. Diagnosis first.
-  - Goal: On a loop the order clicked is the order kept, with a Sort stops button for the quickest order, and the loop runs once (her 12-12 yes, Fable change 5, a must goal)
+  - Goal: Outside exact mode the order stops are clicked doesn't matter: each stop edit re-orders the line into the quickest order found, and a loop runs once (her 12-12, DECISIONS Track; plan 3, notes/T-6283-plan3.md)
   - Other: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md
 - T-6284 [P2] {L:track-rework} A station clicked past a track end snaps onto it
   - Context: Beta, report 1797072876: in 0.4 a station placed just beyond a dangling track end moved onto it; in the beta it stays off. T-5296 (archived 12-03) added the end snap: find why it no longer reaches this click. Reach: some.
@@ -704,10 +717,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6285 [P2] {L:track-rework} Old saves' lines turn back at the last built track
   - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. T-3422 fixed this for trains in 0.4. Also check 1581071450419499009 (buses over an unbuilt busway bridge). Reach: some.
   - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
-- T-6300 [P1] {L:track-rework} A line still runs when its automatic crossover fails (taking, 2026-12-12, agent t6300)
-  - Context: Her 12-12 yes (Fable change 3, a must goal): a new line with no room for a crossover runs with no added delay (rule D6) instead of stopping, and its message names the fix: 'Trains turn back here without a crossover' with a button that builds one (today: 'delay from single track'). Shares the turnback rule with T-6299. Plan first.
-  - Goal: No line stops running only because the game couldn't fit a crossover, and its message offers to build one
-  - Other: artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
   - Context: Her 12-12: 'people keep complaining about how extending track near station eased track is wonky ... i notice / is annoying too. that should definitely be a task. people mention it in several forms.' Related: T-6121 (branch inside a spread refused, after 0.5), T-6234 (spreads feel long). First a read-only diagnosis collecting the player reports' forms and what each hits.
   - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
@@ -717,7 +726,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room
   - Context: Her 12-12: 'i dont really want to allow newly introducing cases that have legacy fake crossovers ... looked into what cases actually could cause there to be no room ... try sharper turns / shorter crossovers.' Stop edits keep refusing. Survey running (notes/T-6313-survey.md). Includes Korea lines 66 and 129, still no room after T-6276 (r-fc572a91).
   - Goal: A stop edit or a load finds room for a real turnback crossover wherever a real railway would fit one
-- T-6314 [P1] {L:track-rework} Tracks hidden at stations with many parallel tracks
+- T-6314 [P2] {L:track-rework} Tracks hidden at stations with many parallel tracks
   - Context: Discord, 12-12, station Palmeiras-Barra Funda (about 10 parallel tracks): 'There's also a visual glitch here where after a certain point tracks won't be moved out for station platforms, they are there but they don't show up on the map itself.' Beta. Screenshot in Discord. Diagnosis first.
   - Goal: Every track of a wide station moves out for its platforms and is drawn
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
@@ -736,31 +745,25 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5
   - Context: Real network starts reach more than 99% of lines running once T-6335, T-6332 and T-6336 land; re-run the probe then
   - Goal: More than 99% of the real world network starts' lines run on v0.5 (her 12-12, a beta exit condition)
-- T-6333 [P1] {L:track-rework} {after:T-6300} A crossover search that runs out retries after loading
+- T-6333 [P1] {L:track-rework} A crossover search that runs out retries after loading
   - Context: Korea probe (notes/T-6332-plan.md last section): a 2,000,000 cap mends 8 of group B (60 105 61 97 143 153 158 160) but nearly doubles load (178 to 342 s), so not at load. Put the bigger budget in T-6300's retry after the game shows. Lines 6 and 14 find no cycle: room cases (T-6323). Korea 61 and 97 are the two community-save lines left (T-6337). Re-run the probe after T-6299 lands first.
   - Goal: Lines whose crossover search ran out of budget get their crossover after the game shows, with no added load time
-- T-6334 [P1] {L:track-rework} Track rules trimmed and reworded to read plainly
+- T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
   - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
   - Goal: Every track rule reads plainly, once, and still matches the code and its check
 - T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs
-  - Context: T-6330 probe: 25 real network start lines still fail LinePath after repairs (notes/T-6330.md). T-6337 (notes/T-6337.md): 14 community-save lines reverse partway onto the other track with no crossover (0.4 allowed it), and Korea 9 has an old off-track link. Proposal: old saves send every line failing the strict check through the mend, partway crossovers allowed.
+  - Context: Chengdu 14 and Fukuoka 6 still fail at their original reversals (notes/T-6336.md)
   - Goal: Those 25 lines run on their original stops without stopping another line
 - T-6338 [P3] {L:track-rework} {after:T-6336} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
-- T-6340 [P1] {L:track-rework} Built automatic crossovers move out of a lengthened platform's way
+- T-6340 [P2] {L:track-rework} Built automatic crossovers move out of a lengthened platform's way
   - Context: Her 12-12 on E32: 'yeah lets move it and charge for the new crossover ... if theres no room to fit in the new crossover in its full length we can also squish it a bit'. Today E32 moves only planned automatic crossovers; a built one refuses the lengthen. Saves must know which built crossovers the game laid. Plan first.
   - Goal: Lengthening an end platform moves a built automatic crossover beyond it, charged as new, shortened when full length won't fit
 - T-6343 [P2] {L:track-rework} A branch leaves from the track it branches off
   - Context: Her 12-12: players are confused that a track branched off one track of a double or quad eases toward the middle line first. The laid track does it: when the two ends sit on different lines, or the shift squeezes a lead-in, the route goes on the centre line, eased out 80 m (route_end_targets). About 150 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
-- T-6349 [P1] {L:track-rework} Blueprint track past a platform no longer blocks Construct (taking, 2026-12-12, agent t6349)
-  - Context: Beta, ttcm on Discord 12-12: Line 1's Construct is refused every time with 'Built and blueprint track meet partway along the platform.', and its bill shows only trains. Likely: construct_line builds only the line's own pieces, while a platform reaching onto unbuilt track past the stop trips continues_across (stations.rs). notes/ttcm-cant-build-2026-12-12.md. Save asked for.
-  - Goal: Constructing one line also builds the track under its stops' platforms, so the line builds
-- T-6353 [P1] {L:track-rework} Stopped lines are retried once on each new update (taking, 2026-12-12, agent t6353)
-  - Context: From notes/beta-saves-repair-2026-12-12.md: a beta save's stopped lines get the crossover repair once, on its first 0.5.0.1 load; after that, fixes like T-6323 and T-6333 never reach them. Her 12-12: 'quite important. once per save if it is on a new update.' Key the load's retry (saves.rs:203) to the game version that wrote the save. For 0.5.0.1. About 45 min.
-  - Goal: The first time a save opens in a newer update, its stopped lines are retried once
 - T-6361 [P1] {L:track-rework} Old saves keep a stored outward run that already passes
   - Context: T-6337 (notes/T-6337.md cause C): on Korea day-1737, T-6332's load fill re-filled both runs of line 23 when only the return was empty. The saved outward run went from 35 to 37 stops and now fails StopsOffPath, which the mend skips, so the line stops. Fix: the load fill never rewrites a stored run that passes its check. About 30 min.
   - Goal: Korea line 23 runs after loading, with its saved outward stops
@@ -768,6 +771,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
   - Context: Her 12-12 on T-6349: 'we should be able to divorce the station from the track, and have a station blueprint sit above any pattern of track under it.' Today R41 lets a platform cross a joint only where pieces are built or planned alike, so T-6349 bundles the station's switch with its track. Design first.
   - Goal: A station blueprint can sit over any mix of built and planned track, and its switch no longer moves the track with it
+- T-6363 [P2] {L:track-rework} Stations placed now never offer the legacy redraw (taking, 2026-12-12, agent t6363)
+  - Context: Her 12-12 on 8800: a new side-platform station on two-way single track shows Redraw legacy station layout. 'if im adding a station now it should already be updated.' Legacy is worked out from face bits; placement on single track and the no-room path lay face 0 (notes/playtest-2026-12-12-evening.md). Same fault as T-5295, fixed for one path only.
+  - Goal: Only stations from old saves offer the legacy redraw
+  - Other: notes/playtest-2026-12-12-evening.md
+- T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
+  - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
+  - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

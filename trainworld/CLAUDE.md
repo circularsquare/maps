@@ -97,8 +97,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 - **DECISIONS.md** holds the reasons for lasting choices; what qualifies, and where the rule and its working-out go
   instead, is at its top.
 - **Tasks**: written to her and very short; leave out what you're unsure of. Examples: notes/T-3394.md.
-  - Priorities: P1 now, P2 this milestone, P3 later, P4 lowest (set by her on the board). Someday tasks are P4 and
-    don't count as open.
+  - Priorities (her 12-12): P1 goes in the next release, P2 soon, P3 normal (wanted, not soon), P4 someday (set by her on the board).
+    Someday tasks are P4 and don't count as open. What is up next or being worked on is the board's Up next and
+    running list, not a priority.
   - Use only the ids your brief gives you. A new task joins an existing line or adds one. A worker gives its line, title, context and goal in its report; the orchestrator files it with `tasks.py add` (flags in its help; it checks format, limits and ids).
   - Before proposing a follow-up, judge whether it is worth doing: what a player would see, or what breaks, without it (her 12-10). If you aren't sure, say so, and the orchestrator files it as an ack for her instead of a task.
   - The orchestrator runs `tasks.py start <ids> --agent <name>` only for a task picked up beyond the brief's (launch marks that one), `done <id> --outcome "..."` when done, and `check` at the end of a round.
