@@ -766,6 +766,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Revisits T-6340 (landed 12-13), which refuses a lengthen with 'The line needs this crossover to turn back.' when no crossover fits past the longer platform. Her 12-13: 'there's no this crossover, theres nothig built ... we can go way past the station and add a crossover, or even use an earlier crossover ... refusals ... should be basiaclly 0.'
   - Goal: Lengthening a platform is almost never refused for turnback room: the line turns back on a crossover further out or one it already reaches; a refusal says what is missing
   - Other: notes/her-answers-2026-12-13.md; search further out shares T-6313's and T-6390's; code wasm/stations.rs lengthen_op, reached_turnbacks
+- T-6419 [P2] {L:track-rework} 0.4 saves keep one-way stations one way
+  - Context: Discord 12-13 (weik): opening a 0.4 save in the beta turns one-way stations on a loop into two-way ones until the stops are removed and added again. Not settled from code alone. Lead: the load drops old one-way stop marks on every stop of a loop line. Check Noyaxae's held 0.4 Melbourne save first.
+  - Goal: A 0.4 save's one-way stations and one-way stops serve the same direction after it opens in 0.5.
+  - Other: notes/triage-2026-12-13-players.md
+- T-6418 [P2] {L:track-rework} Passing tracks added at an end station show as added
+  - Context: Discord 12-13 (KAWASAKI, translated, with pictures): at an end station the panel never shows passing tracks as added, so each click adds and charges two more tracks, up to 16. Her 12-13: stays offered at an end station, "it should show the statin as having passing tracks so it stops adding more."
+  - Goal: After passing tracks are added at any station, its panel shows them and doesn't offer them again.
+  - Other: notes/triage-2026-12-13-players.md
 - T-6414 [P1] {L:track-rework} New track runs straight and closes up only as needed
   - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. Example: a quad with 4 m, 10 m, 4 m gaps; a double drawn from its top two tracks, already 4 m apart, carries straight on, no easing toward the quad's centre line. Not unique to quads or stations. Revisits T-6394 and T-6396/T-6397. Discord 12-13: a double drawn from a big bundle's outer tracks to a double nearby gets a sudden diagonal kink and a sharp corner near its far end.
   - Goal: A track drawn on runs straight from its real start to its real end; tracks drawn on close up only to the spacing they need.
