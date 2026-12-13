@@ -3,6 +3,44 @@
   "line": "",
   "items": [
     {
+      "id": "c626",
+      "text": "Constructing a bus line also constructs the planned busway it runs on. Until then the line waits.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6427",
+      "by": "t6427",
+      "at": "2026-12-13T23:32:10Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c625",
+      "text": "Tracks carrying on from a station as a single or an evenly spread pair run straight on instead of curving back toward the station's other tracks.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6414",
+      "by": "agent",
+      "at": "2026-12-13T22:53:21Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "supersedes T-6394's"
+    },
+    {
+      "id": "c624",
+      "text": "Lengthening a platform where no turnback fits says which station has no room.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6410",
+      "by": "agent",
+      "at": "2026-12-13T22:06:58Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "fixes unreleased T-6340"
+    },
+    {
       "id": "c623",
       "text": "A double line's two lanes meet cleanly where its pieces join, with no gap or step at corners",
       "edited": null,
@@ -390,9 +428,11 @@
       "task": "T-6389",
       "by": "trainworld orchestrator 0",
       "at": "2026-12-13T07:14:01Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": false
+      "fix": false,
+      "reworded": "Track directions can be changed from a station's platform picture: right-click a track to flip it, Shift-click to switch between one-way and two-way, or tap it on a phone.",
+      "changed": "2026-12-13T22:25:00Z"
     },
     {
       "id": "c591",

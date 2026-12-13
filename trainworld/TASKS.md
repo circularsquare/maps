@@ -185,6 +185,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6426 [P1] {L:edit-speed} The app groups quick stop clicks on one line
   - Context: Measure quick stop clicks on boblovespi's save beside master (edit_bench, Sonnet bench builder)
   - Goal: Quick stop clicks on boblovespi's save show up in about two single clicks' time, beside master in the same run
+- T-6438 [P1] {L:edit-speed} Moving an exact stop across a 14-platform station is slow
+  - Context: Her 12-13 playtest on the Tokyo real network save: a station with 14 platforms beside a 2-platform one; setting an exact stop from the northernmost to the southernmost platform takes over 5 s, while other lines' stop edits are instant. Her guess: big bundles or the automatic crossovers make the work grow. Save needed from her.
+  - Goal: Moving an exact stop between platforms of a big station shows up about as fast as other stop edits
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -718,10 +721,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
   - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
   - Goal: Every track rule reads plainly, once, and still matches the code and its check
-- T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs (taking, 2026-12-13, agent t6336c)
-  - Context: Reverted 12-12 for 0.5.0.1 (3c153c41c): its partway mend stalled a fresh Osaka real network start at 160/171 lines in the browser, though native loads take 28 s (notes/T-6336-osaka-stall.md). Re-land with a browser load of every pack it mends; Chengdu 14 and Fukuoka 6 were still failing (notes/T-6336.md)
-  - Goal: Those 25 lines run on their original stops without stopping another line
-- T-6338 [P3] {L:track-rework} {after:T-6336} Ship real network starts already repaired
+- T-6338 [P3] {L:track-rework} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
 - T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
@@ -730,25 +730,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6414 [P1] {L:track-rework} New track runs straight without shifting sideways (taking, 2026-12-13, agent t6414)
-  - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. A double drawn from a quad's top two tracks, already 4 m apart, carries straight on with no sideways shift toward the quad's centre line. Revisits T-6394, T-6396/T-6397. Discord 12-13: a double drawn off a big bundle kinks near its far end.
-  - Goal: A track drawn on runs straight from its real start to its real end, shifting sideways only where it must to clear other track
-  - Other: notes/her-answers-2026-12-13.md; her save niigata-day-5 (artifacts/trainworld/scratch/t6416/fetched) has quad-to-quad singles and an island station; their false marks are T-6416
-- T-6423 [P3] {L:track-rework} A 0.4 ring with no return keeps its one-way mark
-  - Context: Follow-up of T-6419 (review: claude-reviews/t6419-review.md). On an old ring line whose return lap was refused, a one-way stop mark is lost when autofill later makes the return lap, so that stop is served both ways. None of our saves has such a mark; few players would meet it.
-  - Goal: A 0.4 ring line's one-way stop stays one way even when its return lap is made after the save opens
-- T-6427 [P2] {L:track-rework} Constructing a bus line builds the busway it uses (taking, 2026-12-13, agent t6427)
-  - Context: Discord report: a constructed bus line runs over a planned busway as if built. Her 12-13 call, option (b) and 'done neatly and correctly': Construct on a bus line builds the planned busway pieces its route was drawn along, as a train line builds its track; a planned busway never stops a running line. Plan: notes/T-6427-plan.md (approved).
-  - Goal: A bus line drawn along a planned busway constructs it with the line; no running bus stops because a busway was planned nearby
-- T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur (taking, 2026-12-13, agent t6428)
-  - Context: Discord 12-13 15:14 (weik), save artifacts/trainworld/feedback/discord/bug-reports/1581766209769054360-1-trainsworld-singapore-day-292_1.save, likely played in 0.5.0.1: line Cawangan Melaka turns back at Pulau Sebang/Tampin instead of running to Kuala Lumpur, and the game says Padang Besar has no room for a turnback. Diagnose on master first: today's turnback landings (c88eeaf64, de498c078) may already fix it.
+- T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur
+  - Context: Check both of weik's symptoms in the browser on the rebuilt 8800 (Cawangan Melaka extended to Kuala Lumpur, Padang Besar turnback); notes/T-6428.md
   - Goal: On weik's save, Cawangan Melaka runs to Kuala Lumpur and Padang Besar gets a turnback, or the cause is named
 - T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
-  - Context: Revisits T-6389 (landed c6544bdb0). Her 12-13: on desktop, right-click already flips and Shift-click toggles one-way in the platform picture, 'thats all we need for desktop. so yeah i think we can just remove the box for desktop. i think for phone tapping to open the box is also fine.'
+  - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
   - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
-- T-6430 [P1] {L:track-rework} Shared track at capacity stops a line's train count rising
+- T-6430 [P1] {L:track-rework} Shared track at capacity stops a line's train count rising (taking, 2026-12-13, agent t6430)
   - Context: Revisits T-6412 (2f4b0c0b2), whose build dropped the panel's stop at the cap, so raising one line can lower another's hand-set count. Her 12-13: build it like live, where the count shows red and it is clear the track can't take more. 0.4's panel: notes/T-6430.md. The cap stays worked out once, in the sim, which the panel reads.
   - Goal: The train count stops at the shared track's capacity, shown in red as on live; raising one line never lowers another
+- T-6433 [P2] {L:track-rework} A double drawn off a station has no sideways wobble
+  - Context: Left by T-6414: with the far end placed straight ahead, a 600 m double drawn off a quad's top two tracks still moves about 0.3 m out, then 0.46 m in, ending where it started (master: 2.5 m in). Source of the wobble not yet named. Detail: notes/T-6414.md.
+  - Goal: A track drawn straight ahead off a station keeps its lateral offset within a few centimetres over its whole length
+- T-6434 [P1] {L:track-rework} Chengdu real network line 14 fails its path check
+  - Context: Left by T-6336 (24 of 25 real-network pack failures fixed): Chengdu line 14's saved step 50 of 188 reverses on piece 161 at bare end 312, and the repair leaves it failing LinePath. Detail: notes/T-6336.md.
+  - Goal: Chengdu's line 14 runs on its original stops without stopping another line
+- T-6437 [P1] {L:track-rework} Lengthening a platform moves the automatic crossovers in its way
+  - Context: Her 12-13 playtest: on a plain double line with island stations for 10 cars, lengthening stops at 11 cars with 'the platform would reach a junction'; the junction is the game's own automatic crossover, which doesn't move. 'extending basically doesn't work'. T-6121 and T-6410 didn't change this. Revisits E32 and her 12-12 call on ask a-2026-12-12-97.
+  - Goal: Lengthening a platform moves or re-lays the automatic crossovers in its way, so a plain double line's stations lengthen freely
+- T-6439 [P1] {L:track-rework} Extending off a big bundle reports an infinite rail move
+  - Context: Her 12-13 playtest on 8800 (ebd40a6b1), Niigata save: extending a double from the two middle tracks of a 13-track bundle with platforms shows the red banner I3, 'piece 346 track 0 rail moved inf cm' (preview), node 431, 71 times; it mostly looks fine on screen. Check on master first: T-6414 landed after that build.
+  - Goal: Extending track off any bundle never reports an infinite or non-finite rail move
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

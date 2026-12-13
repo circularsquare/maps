@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs (2026-12-13): 24 of 25 real-network pack failures fixed, 1,025 earlier repairs kept, Osaka 56.0 vs 56.4 s; Chengdu 14 is T-6434. Rest: T-6434. Close check (Claude Opus): done.
+- T-6427 [P2] {L:track-rework} Constructing a bus line builds the busway it uses (2026-12-13): NYC: Construct for 17.4M built the 672 m busway and started Bus 1; 84 bus tests passed. Close check (Neon): done.
+- T-6423 [P3] {L:track-rework} A 0.4 ring with no return keeps its one-way mark (2026-12-13): shared helper for autofill, exact-line seeding and set one-way; full suite 1,929 passed. Close check (Claude Opus): done.
+- T-6414 [P1] {L:track-rework} New track runs straight without shifting sideways (2026-12-13): a 600 m double off a quad drifts 0.46 m (master 2.5 m); full suite 1,927 passed; rest is T-6433. Rest: T-6433. Close check (Claude Opus): done.
 - T-6410 [P1] {L:track-rework} Lengthening a platform finds the line somewhere to turn back (2026-12-13): shared turnback search for lengthens; full suite 1,927 passed. Close check (Claude Opus): done.
 - T-6405 [P3] {L:track-drawing} Six NYC line joins part by over half a metre (2026-12-13): six NYC joins meet; boblovespi day-511 205 banded breaks against master's 234; rest filed as T-6431 and T-6432. Close check (Neon): done.
 - T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room (2026-12-13): All stages done: L1 (look past a junction, c88eeaf64), L2 as T-6390 (de498c078); L3 (T-6391) closed as not worth doing.

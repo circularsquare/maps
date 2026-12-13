@@ -1,5 +1,7 @@
 Size: about 70 min, one landing.
 
+**Mid-build call (orchestrator 15, 12-13 18:35, on claude-reviews/t6430-review.md):** (1) a full-track refusal stays shown until the next accepted edit of any kind (no version stamp). (2) Changing a line's periods or hours (`Op::Rows`, `Op::Hours`, the game-wide `Rows { line: None }` for every line following the game's periods) is a schedule edit: refused when any edited line's trains go up in any of the five time slots (`trains_at` before and after) and that would lower another line; that one comparison may replace `ScheduleBefore::raised`'s branches. Her rule: raising one line never silently lowers another. (3) Joined follow-ups of a line edit (kind-change default headways, a new bus or ferry line's headways) stay unchecked: they belong to the line edit, which may lower counts by T-6412. (4) Add the trains-path refusal test from the fixture in notes/T-6430.md (A 1 to 2 lowered B from 6,6,6 to 5,6,6).
+
 **Call (orchestrator 15, 12-13):** the plan check's fixes (notes/T-6430-check.md) are part of the plan. The two "Not asked for" items (count red at a line's own limit; naming the other line in the notice) are asked of her (a-2026-12-13-103, -104) and stay out of the build until she says yes.
 
 # T-6430 plan: shared track at capacity stops a line's train count rising
