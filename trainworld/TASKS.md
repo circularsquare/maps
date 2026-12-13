@@ -778,6 +778,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13 save (niigata-day-5): two Y marks at the ends of four singles running between two quads. T-6416 removes the flat crossing there. Two pieces tie in rank at the node, sit 8 m apart at their base offsets without the drawn profile, so the quad's tracks swap order and a junction is marked. About 55-70 min, lands after T-6416.
   - Goal: Junction marks, and their train delays, appear only where tracks really cross or branch at a node
   - Other: notes/T-6416-plan.md section 'Follow-up task'
+- T-6422 [P2] {L:track-rework} A double drawn off a bundle kinks near its end
+  - Context: Discord 12-13, hers on 8800: a double from a big bundle's lower tracks to a nearby double jogs 12 m in its last 40 m, with two sharp corners, from a straight 40 m end ramp. Plan first: route from the real start to the real end (DECISIONS Track 12-13), or smooth, longer end ramps.
+  - Goal: A new double or bundle meets the track at its far end with no visible jog or corner; a single's approved ease stays as it is
+  - Other: notes/kink-2026-12-13.md
+- T-6421 [P2] {L:track-rework} Parallel tracks show false junction marks
+  - Context: Her 12-13 save (niigata-day-5): two Y marks at the ends of four singles running between two quads. T-6416 removes the flat crossing there. Two pieces tie in rank at the node, sit 8 m apart at their base offsets without the drawn profile, so the quad's tracks swap order and a junction is marked. About 55-70 min, lands after T-6416.
+  - Goal: Junction marks, and their train delays, appear only where tracks really cross or branch at a node
+  - Other: notes/T-6416-plan.md section 'Follow-up task'
 - T-6419 [P2] {L:track-rework} 0.4 saves keep one-way stations one way
   - Context: Discord 12-13 (weik): opening a 0.4 save in the beta turns one-way stations on a loop into two-way ones until the stops are removed and added again. Not settled from code alone. Lead: the load drops old one-way stop marks on every stop of a loop line. Check Noyaxae's held 0.4 Melbourne save first.
   - Goal: A 0.4 save's one-way stations and one-way stops serve the same direction after it opens in 0.5.
