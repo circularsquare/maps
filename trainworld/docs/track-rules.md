@@ -29,13 +29,14 @@ seconds plus these prices, each written only here:
   quick; the 1.5 s is Anita's for now (2026-12-09).
 - A tie keeps what the line had: an Auto stop leans 0.05 s to where it was.
 
-On a normal line a partway reversal is priced like any other turn and taken when it is quickest. Existing stops keep
-their order.
+On a normal line a partway reversal is priced like any other turn and taken when it is quickest.
+On a normal line the game picks the stop order (`R77`).
 
 ## Part A: The model
 
 **Quickest slot (`D4`, Anita 2026-12-09).** In NIMBY Rails and Transport Fever 2 a clicked stop goes where the player
-puts it in the list; here it goes in the quickest slot.
+puts it in the list. Here it goes in the quickest slot, and on a normal line every stop edit then puts all its
+stops in the quickest order found (`R77`, Anita 2026-12-12). End the line here keeps the end the player picked.
 
 **Words the rows use.**
 
@@ -124,7 +125,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R48 | Once an exact line has run, all its stops are set, and opening or turning its loop keeps the return run's set stops. | rule | `runs.rs` `settle_auto`, `autofill_in`, `opened`; `wasm/lines.rs` `open_loop` | `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`; `wasm/turn_tests.rs` `t6017_exact_loop_turn_keeps_return_pins`, `t6030_open_loop_keeps_return_pins` |
 | R49 | A stop the player sets to one way stays in its run until the player sets it both ways or it becomes an end. | rule | `runs.rs` `RunStop`, `autofill_in`; `wasm/lines.rs` `one_way_stop`; `save/migrate_runs.rs` `derive_legacy_runs` | `runs_tests.rs` `t6029_one_way_keeps_picked_platform`, `t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs` |
 | R50 | A station only one run can stop at goes in the run that passes it on the line's current round trip when given, else its quickest through the other stops. | rule | `runs.rs` `autofill_in`; `net/cycle.rs` `plain_cycle` | `wasm/oneleg_tests.rs` `t3672_lines_saved_before_the_rule_load` |
-| R75 | Adding a stop moves no other stop to the other trip, and a former end stays on the outward trip; the return trip may stop there too (her 12-12). | rule | `runs.rs` `autofill_in` (target: T-6283) | (target: T-6283) |
+| R77 | After a stop edit on a normal open line, its stops take the quickest order found for its stations, keeping their previous order on a tie. | rule | `wasm/order_table.rs` `HopTable`, `solve_near`, `solve_wide`, `quickest_runs`; `wasm/platforms.rs` `commit_line_in` | `wasm/tests/route_tests.rs` `t6283_click_order_does_not_change_the_round_trip` |
+| E33 | A stop hover previews where a click puts the station, without R77's re-order of the other stops (her 12-12). | exception to R36 | `wasm/order_table.rs` `quickest_runs`; `wasm/lines.rs` `click_path` | `wasm/tests/route_tests.rs` `t6283_hover_leaves_out_the_reorder` |
 | E23 | A one-way station the line passes on neither run goes in the run with the quicker round trip; fewer reversals only break a tie. | exception to R50 | `runs.rs` `autofill_in`; `net/cycle.rs` `quicker` | `wasm/oneleg_tests.rs` `t3651_passing_tracks_click_order_never_matters`; `net/cycle_tests.rs` `t6120_quicker_prefers_seconds_then_reversals` |
 | R44 | An Auto stop whose station can't serve its run's direction uses another station of its complex, the one it used before if possible, else the nearest, or skips that run. | rule | `runs.rs` `autofill`, `resplit_routed`; `perdir.rs` `serving_station`; `world/load.rs` `settle_lines` | `runs_tests.rs`, `wasm/stand_in_tests.rs` |
 | R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |

@@ -1611,8 +1611,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one-track station on double track is none) is a station on one-way track. A line stopping at one is served there once a round trip, by the run whose track passes it, where
   that run passes it; the other run goes by on its own track, neither turning back nor looping to reach it. The cycle router
   places stations on one-way track in the run that can serve them (`runs.rs` `autofill_in`, `net/cycle.rs` `route_cycle`). The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
-  `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there). A station on
-  one-way track keeps the place its click gave it (T-5684).
+  `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there).
+  When the station set changes on a normal open line, `commit_line_in` compares the edit with up to three
+  orders from `quickest_runs` (R77). The hop table ranks moves near the edit and then across the line.
+  It can miss a shortcut that needs a new crossover. Only a routed improvement greater than 0.001 s wins.
+  A refused reorder or one that would stop a running line falls back to the edit's own order.
+  Hover previews, station deletion, End the line here and edits that first change the track skip this comparison.
   Clicked alone, a station on one-way track is a two-way
   stop by its pick on the other leg (above); listed with that station, each is a stop of its own served one way
   (T-3605, Anita 2026-11-17), so the stop list and its half dot say where trains stop, and taking one of two side by
@@ -1678,7 +1682,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   and whether it stops or goes by). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is
-  pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md); every line keeps the order it has (T-5684). No bus or ferry line is exact; a copy of an exact line is. The line
+  pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). At a shared end of an open line the pin
   is stored once, on the arriving copy, and the departing copy mirrors it unpinned (`runs::share_ends`, `runs::end_pin`,
   R22, T-6030); when a stop edit extends past a shared end, the arriving copy keeps its pin and the departing copy is
@@ -1876,7 +1880,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`[A, B, C, B, A]`) as its open line (`[A, B, C]`, both ways; `save::fold_manual`); any other
   listed line loads as the normal line with those stops. Nothing writes the block now.
   Empty and one-stop lines are valid inactive drafts with an empty path. Older saves can list manually ordered
-  lines in `LHO1`. The reader skips those indices and loads the saved stops in order (T-6283).
+  lines in `LHO1`. The reader skips those indices and loads the saved stops in order. R77 applies at the
+  next stop addition or removal on a normal open line (T-6283).
   Copying preserves stops, exact path, dwell, turnaround, cars,
   colour and custom badge as independent inputs, and starts with no trains (counts at 0, or a
   headway line's headways at none) until the player sets them, so a copy never doubles a

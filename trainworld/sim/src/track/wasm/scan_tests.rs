@@ -124,7 +124,7 @@ fn edit_scans_real_nyc() {
     let mut order = old.clone();
     order.swap(i, i + 1);
     assert_eq!(a.set_stops(l, &order), 0, "{}", a.issue_text());
-    assert_eq!(a.line_stops(l), order);
+    assert_eq!(a.line_stops(l), order, "a swap leaves the station set unchanged");
     assert!(check("order", t)[Scan::AnyOneWay as usize] > 0, "the edit's scans counted on this thread");
 
     let t = std::time::Instant::now();
@@ -178,17 +178,37 @@ fn edit_scans_real_nyc() {
     near.sort_by(|&p, &q| a.w.net.passage_m(mid, p).total_cmp(&a.w.net.passage_m(mid, q)).then(p.cmp(&q)));
     let s = 38;
     assert!(near.contains(&s), "the NYC save changed: pick the station again");
+    use super::order_table::{with_order, WIDE};
+    let routes = Scan::RouteCycle as usize;
+    let (hover_off, warm_off, baseline) = with_order(false, || {
+        take();
+        assert!(a.click_path(l, s).len() > 2);
+        let hover = take()[routes];
+        assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
+        assert_eq!(a.undo(), 0);
+        let warm = take()[routes];
+        let start = std::time::Instant::now();
+        assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
+        let baseline = start.elapsed();
+        assert_eq!(a.undo(), 0);
+        (hover, warm, baseline)
+    });
     take();
 
     let t = std::time::Instant::now();
     assert!(a.click_path(l, s).len() > 2);
     let hc = check("stop hover", t);
+    assert!(hc[routes] <= hover_off);
     assert!(hc[Scan::RouteCycle as usize] > 12, "stop hover must price every slot, not a shortlist");
 
     let t = std::time::Instant::now();
     assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
     assert_eq!(a.undo(), 0);
     let warm = check("stop click after hover", t);
+    let wide = WIDE.take();
+    eprintln!("T6283 wide {wide:?}, baseline {baseline:?}, warm {} vs {warm_off}, hover {} vs {hover_off}", warm[routes], hc[routes]);
+    assert!(!wide.is_zero() && wide <= baseline);
+    assert!(warm[routes] <= warm_off + 4);
 
     let t = std::time::Instant::now();
     assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());

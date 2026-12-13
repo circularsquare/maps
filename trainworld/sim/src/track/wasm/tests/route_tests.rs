@@ -1,5 +1,75 @@
 use super::*;
 
+fn city_lap(net: &Network, d: &LineData, junction: u32) -> bool {
+    let mut parts = std::collections::HashSet::new();
+    let back = net.return_path(&d.stops, &d.path, d.back.as_ref().map(|b| b.path.as_slice()));
+    let x = net.node_x[junction as usize];
+    for &p in d.path.iter().chain(&back) {
+        let (a, b) = net.path_nodes(p);
+        if net.node_x[a as usize].max(net.node_x[b as usize]) > x && !parts.insert((a, b)) {
+            return false;
+        }
+    }
+    !parts.is_empty()
+}
+
+#[test]
+fn t6283_click_order_does_not_change_the_round_trip() {
+    for through in [false, true] {
+        let mut expected = None;
+        for clicks in [[1, 2, 3, 4], [1, 4, 3, 2], [4, 2, 1, 3]] {
+            let (mut a, id, stations, junction) = order_table::tests::city_loop(through);
+            for i in clicks {
+                assert_eq!(a.toggle_stop(id, stations[i]), 0, "through={through} {clicks:?} at {i}: {}", a.issues());
+            }
+            let net = &a.w.net;
+            let d = net.line_data(id).unwrap();
+            let seconds = route_search::line_cycle_cost(net, id, &d).unwrap();
+            eprintln!("through={through} {clicks:?}: {:?} {seconds}s {:?} {:?} {:?}", d.stops, d.runs, d.path, d.back);
+            assert_eq!(d.stops.len(), stations.len());
+            assert!(stations.iter().all(|s| d.stops.contains(s)));
+            assert!(city_lap(net, &d, junction));
+            assert!((seconds - *expected.get_or_insert(seconds)).abs() <= 0.001);
+        }
+    }
+}
+
+#[test]
+fn t6283_end_line_at_keeps_the_chosen_end() {
+    let (w, [sa, x1, x2, sb]) = stop_edit_tests::detour_fixture();
+    let mut a = api();
+    a.w = w;
+    let id = a.new_line_id();
+    order_table::with_order(false, || {
+        assert_eq!(a.set_line_with_trains(id, &[x2, sa, x1, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    });
+    assert_eq!(a.end_line_at(id, 1), 0, "{}", a.issues());
+    assert_eq!(a.line_stops(id), [sa, x1, sb]);
+}
+
+#[test]
+fn t6283_hover_leaves_out_the_reorder() {
+    let (w, [sa, x1, x2, sb]) = stop_edit_tests::detour_fixture();
+    let mut a = api();
+    a.w = w;
+    let id = a.new_line_id();
+    // An old save can contain a manually ordered detour.
+    order_table::with_order(false, || {
+        assert_eq!(a.set_line_with_trains(id, &[x1, sa, x2], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    });
+    let hover = a.click_path(id, sb);
+    assert_eq!(order_table::with_order(false, || a.toggle_stop(id, sb)), 0, "{}", a.issues());
+    let before = a.w.net.line_data(id).unwrap();
+    let edges: Vec<_> = lines::drawn_edges(&a.w.net, id, &before).into_iter().map(f64::from).collect();
+    assert_eq!(hover[2..], edges);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.toggle_stop(id, sb), 0, "{}", a.issues());
+    let after = a.w.net.line_data(id).unwrap();
+    let seconds = |d| route_search::line_cycle_cost(&a.w.net, id, d).unwrap();
+    assert!(seconds(&after) + 0.001 < seconds(&before), "{:?} -> {:?}", before.stops, after.stops);
+    assert_ne!(before.stops, after.stops);
+}
+
 #[test]
 fn degenerate_routes_do_not_panic() {
     let mut a = api();
@@ -474,7 +544,8 @@ fn t6043_a_line_turning_only_at_its_ends_counts_no_partway() {
         .unwrap();
     assert_eq!(a.set_station(spur, 200, "S".into()), 0, "{}", a.issues());
     a.construct_all();
-    assert_eq!(a.set_stops(id, &[ns[0], ns[1], spur, ns[2], ns[3], ns[4]]), 0, "{}", a.issues());
+    // The reversal count needs a line visiting the spur in both directions.
+    assert_eq!(order_table::with_order(false, || a.set_stops(id, &[ns[0], ns[1], spur, ns[2], ns[3], ns[4]])), 0, "{}", a.issues());
     let back = a.w.net.back_path(id).unwrap_or_default();
     assert_eq!(a.w.net.runs_partway_reversals(a.w.net.line_runs(id), [a.w.net.line_path(id), &back], false), 4);
     assert_eq!(a.w.net.turn_count(id, a.w.net.line_stops(id), a.w.net.line_path(id)), 4);
@@ -509,8 +580,7 @@ fn uneven_double_ring() -> (TrackApi, [u32; 4]) {
     (a, stops)
 }
 
-/// T-6073: clicking four stations around an uneven double-track ring keeps the clicked order (A B C D) instead of
-/// reordering to A C B because of earlier ends' crossovers.
+/// Earlier ends' crossovers must not send a run across the ring and back.
 #[test]
 fn t6073_ring_clicked_in_order_keeps_its_order() {
     let (mut a, [sa, sb, sc, sd]) = uneven_double_ring();
@@ -525,7 +595,17 @@ fn t6073_ring_clicked_in_order_keeps_its_order() {
     });
     assert!(!passes_d, "run 0 after C must not pass D");
     assert_eq!(a.add_stop(id, sd), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_stops(id), &[sa, sb, sc, sd], "after clicking D");
+    let ring = [sa, sb, sc, sd];
+    let stops = a.w.net.line_stops(id);
+    assert_eq!(stops.len(), ring.len());
+    assert!(ring.iter().all(|s| stops.contains(s)));
+    for pair in stops.windows(2) {
+        let index = |s| ring.iter().position(|&n| n == s).unwrap();
+        assert!(matches!(index(pair[0]).abs_diff(index(pair[1])), 1 | 3), "{stops:?}");
+    }
+    for run in a.w.net.line_runs(id) {
+        assert!(!run.windows(3).any(|w| [w[0].serves, w[1].serves, w[2].serves] == [sa, sc, sb]), "{run:?}");
+    }
 }
 
 /// T-6073: when auto-build crossovers is off, an end-moving click does not price turnbacks the commit will not lay,

@@ -37,6 +37,26 @@ fn on(a: &TrackApi, l: u32, e: u32) -> bool {
     a.w.net.line_path(l).iter().any(|&p| path_edge(p) == e)
 }
 
+#[test]
+fn t6283_waypoint_stays_on_a_reordered_line() {
+    let (mut a, l, [sa, x1, x2, sb], far) = detour_line();
+    assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
+    let order = [sa, x2, x1, sb];
+    assert_eq!(a.set_stops(l, &order), 0, "{}", a.issues());
+    assert_ne!(a.line_stops(l), order);
+    // A new turnback can split the piece under the waypoint.
+    let vias = a.line_vias(l);
+    assert_eq!(vias.len(), 6);
+    let piece = vias[0] as u32;
+    let net = &a.w.net;
+    for end in 0..2 {
+        let n = net.end_node(piece, end) as usize;
+        assert_eq!(net.node_y[n], 15000.0, "{vias:?}");
+        assert!((4000.0..=8000.0).contains(&net.node_x[n]), "{vias:?}");
+    }
+    assert!(on(&a, l, piece) || net.back_path(l).is_some_and(|p| p.iter().any(|&e| path_edge(e) == piece)), "{vias:?}");
+}
+
 /// A waypoint on the long way round takes the line there through X1 and X2 without stopping; its stops stay A and B.
 /// The save carries it and writes it back; with the block cut off the line has none. Removing its track drops it, and the
 /// line runs the direct way again.

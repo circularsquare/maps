@@ -135,9 +135,10 @@ fn the_visits_list_the_stop_points_out_and_back() {
     let (mut a, [sa, x1, _, sb]) = detour();
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[sa, x1, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.line_stops(l), [x1, sa, sb]);
     let v = a.line_visits(l);
     let rows: Vec<(u32, i32, u32, u32)> = v.chunks_exact(7).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32, c[3] as u32)).collect();
-    assert_eq!(rows, [(0, 0, sa, 1), (0, 1, x1, 1), (0, 2, sb, 1), (1, 2, sb, 1), (1, 1, x1, 1), (1, 0, sa, 1)]);
+    assert_eq!(rows, [(0, 0, x1, 1), (0, 1, sa, 1), (0, 2, sb, 1), (1, 2, sb, 1), (1, 1, sa, 1), (1, 0, x1, 1)]);
     // one way stop: the way back goes by
     let (mut p, [e0, e1, n, s]) = super::oneleg_tests::pair(true, 40.0);
     let m = super::oneleg_tests::new_line(&mut p, &[e0, n, e1]);

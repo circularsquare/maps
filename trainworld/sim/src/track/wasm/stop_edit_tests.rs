@@ -201,9 +201,9 @@ pub(super) fn detour_fixture() -> (TrackWorld, [u32; 4]) {
     (w, [a, x1, x2, b])
 }
 
-/// T-5684: stop edits on the detour keep the order given.
 #[test]
-fn t5684_detour_keeps_order() {
+fn t5684_detour_clicks_find_one_round_trip() {
+    let mut expected = None;
     let orders: [[usize; 4]; 6] = [[0, 3, 1, 2], [0, 3, 2, 1], [3, 0, 1, 2], [1, 0, 3, 2], [0, 1, 3, 2], [2, 3, 0, 1]];
     for order in orders {
         let (w, s) = detour_fixture();
@@ -213,25 +213,16 @@ fn t5684_detour_keeps_order() {
         assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         for &k in &order {
             let st = s[k];
-            let prev = a.w.net.line_stops(id).to_vec();
             assert_eq!(a.add_stop(id, st), 0, "clicked {order:?}, add {st}: {}", a.issues());
             let got = a.w.net.line_stops(id).to_vec();
             assert!(got.contains(&st), "clicked {order:?}: {st} added, got {got:?}");
-            let kept: Vec<u32> = got.iter().copied().filter(|&x| x != st).collect();
-            assert_eq!(kept, prev, "clicked {order:?}: existing stops kept relative order");
         }
         assert!(!a.w.net.line_broken[id as usize], "clicked {order:?}: line runs");
+        let d = a.w.net.line_data(id).unwrap();
+        let secs = super::route_search::line_cycle_cost(&a.w.net, id, &d).unwrap();
+        eprintln!("detour {order:?} -> {:?} {secs}", d.stops);
+        assert!((secs - *expected.get_or_insert(secs)).abs() <= 0.001);
     }
-    let (w, [sa, x1, x2, sb]) = detour_fixture();
-    let mut a = api();
-    a.w = w;
-    let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    assert_eq!(a.set_stops(id, &[x2, x1, sa, sb]), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_stops(id), &[x2, x1, sa, sb]);
-    assert!(!a.line_reversals(id).is_empty(), "trains reverse partway");
-    assert_eq!(a.set_stops(id, &[x1, sa, sb]), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_stops(id), &[x1, sa, sb]);
 }
 
 /// No reversing limiter (capacity kind 9) on any of the line's nodes.
@@ -392,7 +383,7 @@ fn t5685_click_path_is_the_commit() {
     let check_click = |a: &mut TrackApi, id: u32, s: u32, tag: &str| -> bool {
         let hover = a.click_path(id, s);
         let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
-        let code = a.toggle_stop(id, s);
+        let code = super::order_table::with_order(false, || a.toggle_stop(id, s));
         let hover_edges = if hover.len() > 2 { &hover[2..] } else { &[] };
         if hover_edges.is_empty() {
             assert!(

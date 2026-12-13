@@ -831,10 +831,27 @@ impl TrackApi {
         self.commit_line_in(id, d, pre_ops, kind, allow_dup, false)
     }
 
-    pub(super) fn commit_line_in(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, keep_kind: bool) -> Result<u32, PlatReach> {
+    pub(super) fn commit_line_in(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, keep_kind: bool) -> Result<u32, PlatReach> {
         if d.bus.is_some() || d.ferry.is_some() {
             return Err(PlatReach::NoRoute);
         }
+        if pre_ops.is_empty() && self.dry.is_none() {
+            if let Some(runs) = super::order_table::quickest_runs(self, id, &d) {
+                // A proposed crossover may not fit when laid. A removal can even succeed with no path.
+                let candidate = LineData { runs, ..d.clone() };
+                if let Ok(0) = self.commit_order(id, candidate, vec![], kind, allow_dup, keep_kind) {
+                    if kind != EditKind::Removal || (!self.w.net.line_broken[id as usize] && !self.w.net.line_path(id).is_empty()) {
+                        return Ok(0);
+                    }
+                    self.take_back();
+                }
+                self.clear_crossover_offer();
+            }
+        }
+        self.commit_order(id, d, pre_ops, kind, allow_dup, keep_kind)
+    }
+
+    pub(super) fn commit_order(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, keep_kind: bool) -> Result<u32, PlatReach> {
         let had_pre = !pre_ops.is_empty();
         // Sketch `pre_ops` before `settle_edit` so waypoints on a rejoined piece validate against the post-`pre_ops` network.
         let pre_inv = if had_pre {
@@ -865,8 +882,7 @@ impl TrackApi {
             let mut all = pre_ops;
             all.push(Op::Line { id, data: Some(unrouted(&self.w.net, &d)) });
             let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
-            let _ = if had_pre { self.run_free(op, false) } else { self.run(op) };
-            return Ok(0);
+            return Ok(if had_pre { self.run_free(op, false) } else { self.run(op) });
         }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);

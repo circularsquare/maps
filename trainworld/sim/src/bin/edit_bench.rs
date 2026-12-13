@@ -206,7 +206,7 @@ fn main() {
             let s = a.line_stops(l);
             if s.len() < 4 { continue; }
             let t = trains(&a, l)[1];
-            if t > top && a.set_stops(l, &s[..s.len() - 1]) == 0 { a.set_stops(l, &s); best = l; top = t; }
+            if t > top && a.set_stops(l, &s[..s.len() - 1]) == 0 { assert_eq!(a.undo(), 0); best = l; top = t; }
         }
         eprintln!("stop line {best}: {top} medium trains");
         time(&mut a, "headways (not in the stop rows)", &|a| a.set_auto_headway(best, 300, 600, 1200));
@@ -218,7 +218,7 @@ fn main() {
             c.remove(k);
             let r = a.set_stops(best, &c);
             eprintln!("cut stop {k}: r={r}");
-            if r == 0 { cut = c; a.set_stops(best, &full); break; }
+            if r == 0 { cut = c; assert_eq!(a.undo(), 0); break; }
         }
         for i in 0..reps.max(2) {
             for (what, stops) in [("remove stop", &cut), ("add stop", &full)] {
@@ -226,7 +226,11 @@ fn main() {
                 let rc = std::cell::Cell::new(0);
                 let ms = time(&mut a, &format!("{what} {i}"), &|a| { let r = a.set_stops(best, stops); rc.set(r); r });
                 eprintln!("STOPS {what} {i}: {ms:.1} ms, {} settle rounds, r={}, {} stops", rounds() - r0, rc.get(), stops.len());
+                assert_eq!(rc.get(), 0);
             }
+            // Adding the stop back can change the order, so reset both timed edits before repeating.
+            assert_eq!(a.undo(), 0);
+            assert_eq!(a.undo(), 0);
         }
         return;
     }

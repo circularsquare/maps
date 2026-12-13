@@ -1227,7 +1227,10 @@ the line panel (Edit stops). Map clicks price every insertion slot on the one cy
 `route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays (`propose_cycle`)),
 keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). The hover
 preview runs the click itself in dry mode (`click_path`) and draws the existing edges of its path and return,
-drawing only existing track where the click lays new crossovers. No stop edit reorders the line's other stops (T-5684). Ties within 0.001 s in
+drawing only existing track where the click lays new crossovers. On a normal open line, adding or removing a stop
+then puts the whole list in the quickest order found in that same undo step. Hover skips this step (R77, E33).
+End the line here keeps the selected station at the end.
+Ties within 0.001 s in
 `choose_runs` keep the player's click order first (a stop clicked after the last stop goes after it), then pick the
 position where the stops lie closest together along the path (`stop_spread`, T-1674, so a station on a stretch run out
 and back past a reversal is served on the pass leading on to the rest of the line), then the first candidate priced
@@ -1240,7 +1243,7 @@ platform in order; stops you click stay on their platform"), one edit (`lineExac
 figure; on, every stop becomes Pinned, off, every stop Auto (T-5416). Every rail line carries its runs' stops
 (`LineStats.visits`, `line_visits`, seven numbers a stop, the last 1 Pinned / 0 Auto); only an exact line lists them as
 rows. An Auto stop's number in the list is italic with a dashed underline and its lit platform circle has a dashed ring
-(hover "Platform chosen automatically; it may move when the track changes"; a Pinned one "You chose this platform"). An exact line keeps its stop order as a line ordered by hand does, takes manual clicks only (no implicit
+(hover "Platform chosen automatically; it may move when the track changes"; a Pinned one "You chose this platform"). An exact line keeps its stop order, takes manual clicks only (no implicit
 auto-added opposite-direction stops when extending past a terminus, no auto-picked opposite-leg stations, no auto-added
 loop passes), and its list is a plain numbered list in running order (`line_visits`): the way out, then the way back,
 each simple terminus counting as one stop (the far turnaround and return to the start terminus merged), a stop a run
@@ -1251,8 +1254,7 @@ on their tracks, pushed apart along the platform within its length (and across s
 track level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first; chosen circles show the visit number(s) of the stops that light them (`line_platform_visits`) in the line's colour (`inkOn`) with a visible outside one-way direction chevron in the line's colour (a stop with no side set yet numbers the first platform each way), and merge into a numbered station circle when
 zoomed out past `n * (d + 2) <= lengthM / mPerPx + d + 2`. Hovering a circle names its canonical track number (1, 2,
 3...), direction and level ("Track 1, Eastbound, Level -1") and lights its station; Shift+click on a circle or
-track places a waypoint. Switching back says nothing, since nothing is dropped: an order made while exact stays as a
-hand order (`set_line_exact`).
+track places a waypoint. Switching back keeps the order until the next stop addition or removal (`set_line_exact`).
 
 A **new line** (T-1899) is one from New line until its stop editing first ends (Done, Enter, Escape,
 another tool or line). While it is new, each stop added or removed on the map sets its trains: high

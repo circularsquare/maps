@@ -2,6 +2,7 @@
 //! trip, by the run along its leg, wherever it was clicked in.
 
 use super::*;
+use super::order_table::with_order;
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, ones_at, stand_in_of};
 
 fn station_near(a: &mut TrackApi, x: f64, y: f64) -> u32 {
@@ -407,8 +408,7 @@ fn t3565_click_order_never_matters() {
     }
 }
 
-/// Stops given with a one-way station first: `set_stops` keeps the order given (T-5684) and the line
-/// runs.
+/// A one-way terminus from an older save runs. A fresh edit may serve it on its own leg instead.
 #[test]
 fn t3565_leg_end_given_first() {
     for right_hand in [true, false] {
@@ -416,16 +416,24 @@ fn t3565_leg_end_given_first() {
         let l = new_line(&mut a, &[p, q]);
         let west = |a: &TrackApi, k: u32| a.w.net.leg_heading(k).unwrap().cos() < 0.0;
         let (w, e) = if west(&a, n) { (n, s) } else { (s, n) };
-        assert_eq!(a.set_stops(l, &[w, p, e, q]), 0, "{}", a.issues());
+        let given = [w, p, e, q];
+        let cost = |a: &TrackApi| super::route_search::line_cycle_cost(&a.w.net, l, &a.w.net.line_data(l).unwrap()).unwrap();
+        assert_eq!(with_order(false, || a.set_stops(l, &given)), 0, "{}", a.issues());
         assert_eq!(a.w.net.line_stops(l), &[w, p, e, q], "right hand {right_hand}: kept as given");
         assert!(!a.w.net.line_broken[l as usize], "right hand {right_hand}: runs");
+        let before = cost(&a);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.set_stops(l, &given), 0, "{}", a.issues());
+        assert_served_once(&a, l, &[w, e], &format!("right hand {right_hand}"));
+        for (run, station) in a.w.net.line_runs(l).iter().zip([e, w]) {
+            assert!(run.iter().any(|s| s.serves == station), "{station} on its own leg: {run:?}");
+        }
+        assert!(cost(&a) <= before + 0.001);
     }
 }
 
-/// Explicit stop lists keep the given order, one-way stations against the track
-/// included, and still each served once with nothing turning back.
 #[test]
-fn t3565_given_order_kept() {
+fn t3565_stations_follow_their_leg() {
     for right_hand in [true, false] {
         let (mut a, [ar, lo, e12, un], ns, _) = pair_wide(right_hand, 250.0, &[-500.0, 500.0], &[]);
         let l = new_line(&mut a, &[ar, lo, e12, un]);
@@ -434,9 +442,9 @@ fn t3565_given_order_kept() {
         let mid = if along { [ns[1], ns[0]] } else { ns.clone().try_into().unwrap() };
         let given = [ar, lo, mid[0], mid[1], e12, un];
         assert_eq!(a.set_stops(l, &given), 0, "{}", a.issues());
-        assert_eq!(a.w.net.line_stops(l), &given[..], "right hand {right_hand}: the player's order");
+        assert_eq!(a.w.net.line_stops(l), &[ar, lo, mid[1], mid[0], e12, un], "right hand {right_hand}: leg order");
         assert!(!a.w.net.line_broken[l as usize], "right hand {right_hand}: runs");
-        assert_all_served(&a, l, &format!("right hand {right_hand}, by hand"));
+        assert_all_served(&a, l, &format!("right hand {right_hand}"));
     }
 }
 
@@ -798,7 +806,9 @@ fn t3672_lines_saved_before_the_rule_load() {
         for &e in &north {
             assert_eq!(a.set_edge_oneway(e, 3), 0, "{what}: {}", a.issues());
         }
-        let lines: Vec<u32> = [&[p, q][..], &[q, p], &[p, n, q], &[q, n, p], &[p, s, q], &[p, n, s, q]].iter().map(|st| new_line(&mut a, st)).collect();
+        let lines: Vec<u32> = with_order(false, || {
+            [&[p, q][..], &[q, p], &[p, n, q], &[q, n, p], &[p, s, q], &[p, n, s, q]].iter().map(|st| new_line(&mut a, st)).collect()
+        });
         assert!(lines.iter().any(|&l| a.w.svc.lines[l as usize].runs.iter().all(|r| r.piece_path(&a.w.net).iter().any(|&x| by.contains(&crate::track::net::path_edge(x))))), "{what}: some line runs both ways over the bypass, as on master");
         for &e in &north {
             a.w.net.edge_recs[e as usize].set_way(0);
@@ -863,7 +873,9 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
             let near_a = a.w.net.edge_a[e as usize] == st;
             TrackApi::lay_test_turnback(&mut a.w, e, near_a);
         }
-        let l = new_line(&mut a, &[p, n, s, q]);
+        // A shift-click only sets a one-way stop in the interior.
+        let l = with_order(false, || new_line(&mut a, &[p, n, s, q]));
+        eprintln!("{rh}: shift-click N={n} on {:?}", a.line_stops(l));
         let zig = a.w.svc.lines[l as usize].runs.iter().any(|r| !a.w.net.path_reversals(&r.piece_path(&a.w.net)).is_empty());
         assert!(zig, "{rh}: the line zigzags without it, stops {:?}", a.w.net.line_stops(l));
         assert_eq!(a.one_way_stop(l, n), 0, "{rh}: {}", a.issues());
@@ -899,7 +911,7 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
         // an end taken off, or the line ended, beside it: refused or the line still runs
         for (k, end) in [(0, false), (3, false), (1, true), (2, true)] {
             let what = format!("{rh}, cut {k} end {end}");
-            let c = new_line(&mut a, &[p, n, s, q]);
+            let c = with_order(false, || new_line(&mut a, &[p, n, s, q]));
             assert_eq!(a.one_way_stop(c, n), 0, "{what}: {}", a.issues());
             let r = if end { a.end_line_at(c, k) } else { a.drop_stop(c, k) };
             let net = &a.w.net;

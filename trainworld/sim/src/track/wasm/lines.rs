@@ -175,7 +175,7 @@ impl TrackApi {
         self.take_stop(id, d.stops[i as usize])
     }
     /// End the line at stop `i` (index into `stops`): drops every stop past it toward the nearer end
-    /// (the later end when level) from both runs by position and routes the line again (`commit_runs`).
+    /// (the later end when level) from both runs by position. The chosen stop must stay an end.
     pub fn end_line_at(&mut self, id: u32, i: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let (i, n) = (i as usize, d.stops.len());
@@ -195,7 +195,7 @@ impl TrackApi {
         } else {
             refill(&self.w.net, id, &d, &runs, kept)
         };
-        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
+        self.commit_order(id, d, vec![], crossovers::EditKind::Removal, true, false).unwrap_or(0)
     }
     /// T-1791 / T-5416: make a station the line passes a stop, mutating `runs` cleanly (preserving asymmetric return runs).
     pub fn stop_passed(&mut self, id: u32, station: u32) -> u32 {
@@ -1360,7 +1360,7 @@ fn insert_tier(net: &Network, prev_app: &[u32], prev_turns: &[u32], new_stops: &
 }
 
 /// Edges drawn for a routed `LineData`: its forward path followed by its stored return (when the line runs both ways).
-fn drawn_edges(net: &Network, line: u32, ld: &LineData) -> Vec<u32> {
+pub(super) fn drawn_edges(net: &Network, line: u32, ld: &LineData) -> Vec<u32> {
     let back = if net.line_runs_once(line) {
         &[][..]
     } else {

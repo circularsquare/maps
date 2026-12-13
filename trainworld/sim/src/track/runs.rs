@@ -424,14 +424,25 @@ pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hi
     autofill_in(net, old, order, one_way, path_hint, &ComplexesOnce::new())
 }
 
+/// A majority of reversed neighbours swaps which trip carries the player's platform choices.
+pub(crate) fn reversed_order(positions: impl Iterator<Item = usize>) -> bool {
+    let mut previous = None;
+    let mut balance = 0;
+    for position in positions {
+        if let Some(prev) = previous {
+            balance += (prev > position) as i32 - (prev < position) as i32;
+        }
+        previous = Some(position);
+    }
+    balance > 0
+}
+
 pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<PathHint<'_>>, cx: &ComplexesOnce) -> Runs {
     let old_closed = exact_closed(&old[0]);
     let new_closed = stops_closed(order);
     let had_r1 = !old[1].is_empty();
-    let flipped = !old_closed && !new_closed && had_r1 && {
-        let pos: Vec<usize> = old[0].iter().filter_map(|s| order.iter().position(|&x| x == s.serves)).collect();
-        pos.windows(2).filter(|w| w[0] > w[1]).count() > pos.windows(2).filter(|w| w[0] < w[1]).count()
-    };
+    let flipped = !old_closed && !new_closed && had_r1
+        && reversed_order(old[0].iter().filter_map(|s| order.iter().position(|&x| x == s.serves)));
     let (old0, old1) = if flipped { (&old[1], &old[0]) } else { (&old[0], &old[1]) };
     let mut used0 = vec![false; old0.len()];
     let mut used1 = vec![false; old1.len()];

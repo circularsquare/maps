@@ -1,6 +1,7 @@
 //! Estimates for ranking stop orders only. R21 still prices the complete runs on the router.
 
-use super::{Network, PathEntry, TrackWorld, XO_TIE_S};
+use super::{LineData, Network, PathEntry, TrackApi, TrackWorld, XO_TIE_S};
+use crate::track::runs::{autofill_in, exact_closed, one_way_by_track, reversed_order, Runs};
 use crate::track::net::{path_edge, with_part, TurnCosts};
 use crate::track::runs::{stand_at, RunStop};
 use std::cmp::Reverse;
@@ -58,9 +59,14 @@ fn heading(net: &Network, p: PathEntry, incoming: bool) -> Option<Heading> {
 }
 
 impl HopTable {
+    #[cfg(test)]
     pub(super) fn prepare<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64) -> &'a mut Self {
+        Self::prepare_with(w, line, stops, limit, TurnCosts::line(&w.net, line))
+    }
+
+    fn prepare_with<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64, turns: TurnCosts) -> &'a mut Self {
         let net = &w.net;
-        let key = (line, net.stops_tram(stops), TurnCosts::line(net, line));
+        let key = (line, net.stops_tram(stops), turns);
         if w.order_table.as_ref().is_none_or(|t| t.key != key) {
             w.order_table = Some(Box::new(Self {
                 key, stations: HashSet::new(), times: HashMap::new(), turns: HashSet::new(),
@@ -84,7 +90,7 @@ impl HopTable {
             }
             for side in 0..2 {
                 table.search(net, (n, side), false, &stations, limit, None);
-                if warm || !net.line_stops(line).contains(&n) {
+                if warm || !net.line_ok(line) || !net.line_stops(line).contains(&n) {
                     table.search(net, (n, side), true, &stations, limit, None);
                 }
             }
@@ -104,8 +110,19 @@ impl HopTable {
     pub(super) fn hop(&mut self, net: &Network, from: Heading, to: Heading, fresh: bool, limit: f64) -> f64 {
         let pair = (from, to, fresh);
         if !self.times.contains_key(&pair) && self.misses.get(&pair).is_none_or(|&old| old < limit) {
-            self.search(net, from, false, &HashSet::from([to.0]), limit, Some(pair));
-            if !self.times.contains_key(&pair) { self.misses.insert(pair, limit); }
+            // An unreachable heading exhausts the radius. Keep all the other answers it proved too.
+            let stops = std::mem::take(&mut self.stations);
+            self.search(net, from, false, &stops, limit, Some(pair));
+            if !self.times.contains_key(&pair) {
+                for &n in &stops {
+                    for side in 0..2 {
+                        for f in [false, true] {
+                            self.misses.entry((from, (n, side), f)).and_modify(|x| *x = x.max(limit)).or_insert(limit);
+                        }
+                    }
+                }
+            }
+            self.stations = stops;
         }
         self.times.get(&pair).copied().filter(|&t| t <= limit).unwrap_or(f64::INFINITY)
     }
@@ -174,6 +191,321 @@ impl HopTable {
             }
         }
     }
+}
+
+
+#[cfg(test)]
+thread_local! {
+    static ORDER: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    pub(super) static WIDE: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
+}
+
+#[cfg(test)]
+pub(super) fn with_order<T>(enabled: bool, f: impl FnOnce() -> T) -> T {
+    let old = ORDER.replace(enabled);
+    let result = f();
+    ORDER.set(old);
+    result
+}
+
+const INF: f64 = f64::INFINITY;
+const EPS: f64 = 0.001;
+type Matrix = [[f64; 2]; 2];
+
+struct Station {
+    id: u32,
+    pin: [Option<u8>; 2],
+    only: Option<usize>,
+    limited: bool,
+}
+
+// Station indices stay local to this edit. The inner loop reuses the same two-by-two
+// heading transitions across thousands of neighbouring orders.
+struct Solve<'a> {
+    net: &'a Network,
+    table: &'a mut HopTable,
+    stations: Vec<Station>,
+    outward: Vec<usize>,
+    positions: Vec<usize>,
+    near: Vec<Vec<usize>>,
+    distance: Vec<Vec<f64>>,
+    steps: Vec<Option<[Matrix; 2]>>,
+    limit: f64,
+    auto: bool,
+}
+
+impl Solve<'_> {
+    fn step(&mut self, a: usize, b: usize, end: bool) -> Matrix {
+        let key = a * self.stations.len() + b;
+        if let Some(m) = self.steps[key] { return m[end as usize]; }
+        let (x, y) = (self.stations[a].id, self.stations[b].id);
+        let mut m = [[[INF; 2]; 2]; 2];
+        for leave in 0..2 {
+            for arrive in 0..2 {
+                let from = (x, leave);
+                let to = (y, arrive);
+                let normal = self.table.hop(self.net, from, to, false, self.limit);
+                let fresh = self.table.hop(self.net, from, to, true, self.limit);
+                for side in 0..2 {
+                    for end in [false, true] {
+                        let hop = if end && side == leave { fresh } else { normal };
+                        let cell = &mut m[end as usize][side as usize][arrive as usize];
+                        *cell = cell.min(hop + self.table.turn((x, side), leave, end, self.auto));
+                    }
+                }
+            }
+        }
+        self.steps[key] = Some(m);
+        m[end as usize]
+    }
+
+    fn cost(&mut self, order: &[usize]) -> f64 {
+        let last = order.len() - 1;
+        if [order[0], order[last]].iter().any(|&i| self.stations[i].only.is_some()) { return INF; }
+        let flip = if self.outward.is_empty() {
+            0
+        } else {
+            for (j, &i) in order.iter().enumerate() { self.positions[i] = j; }
+            usize::from(reversed_order(self.outward.iter().map(|&i| self.positions[i])))
+        };
+        let mut visits = Vec::with_capacity(order.len() * 2);
+        let mut back = Vec::with_capacity(order.len());
+        visits.push((order[0], 1, true));
+        for j in 1..last {
+            let i = order[j];
+            let st = &self.stations[i];
+            let only = st.only.map(|r| r ^ flip).or_else(|| {
+                if !st.limited { return None; }
+                if st.pin[1 ^ flip].is_some() { return Some(1); }
+                if st.pin[flip].is_some() { return Some(0); }
+                let extra = |a: usize, b: usize| {
+                    let d = &self.distance;
+                    d[a][i] + d[i][b] - d[a][b]
+                };
+                let next = order[j + 1];
+                let prev = back.last().map_or(order[0], |&(k, _, _)| k);
+                Some(usize::from(extra(next, prev) < extra(visits.last().unwrap().0, next)))
+            });
+            if only != Some(1) { visits.push((i, 0, false)); }
+            if only != Some(0) { back.push((i, 1, false)); }
+        }
+        visits.push((order[last], 0, true));
+        visits.extend(back.into_iter().rev());
+        // Track both possible arrivals at the first terminus so the return must close on it.
+        let mut costs = [[0.0, INF], [INF, 0.0]];
+        for j in 0..visits.len() {
+            let (a, run, end) = visits[j];
+            let b = visits[(j + 1) % visits.len()].0;
+            let step = self.step(a, b, end);
+            for c in &mut costs {
+                if let Some(side) = self.stations[a].pin[run ^ flip] { c[1 - side as usize] = INF; }
+                *c = [(c[0] + step[0][0]).min(c[1] + step[1][0]),
+                      (c[0] + step[0][1]).min(c[1] + step[1][1])];
+            }
+        }
+        costs[0][0].min(costs[1][1])
+    }
+
+    fn improve(&mut self, mut order: Vec<usize>, local: Option<&[usize]>) -> Vec<usize> {
+        let mut best = self.cost(&order);
+        loop {
+            let mut winner = None;
+            for i in 0..order.len() {
+                for j in 0..order.len() {
+                    if i == j { continue; }
+                    let (a, b) = (order[i], order[j]);
+                    if let Some(set) = local {
+                        if !set.contains(&a) && !set.contains(&b) { continue; }
+                    } else if !self.near[a].contains(&b) { continue; }
+                    for reverse in [false, true] {
+                        let mut trial = order.clone();
+                        if reverse {
+                            trial[i.min(j)..=i.max(j)].reverse();
+                        } else {
+                            trial.remove(i);
+                            trial.insert(j, a);
+                        }
+                        let price = self.cost(&trial);
+                        if price + EPS < best {
+                            best = price;
+                            winner = Some(trial);
+                        }
+                    }
+                }
+            }
+            let Some(next) = winner else { return order };
+            order = next;
+        }
+    }
+
+    fn solve_near(&mut self, changed: &[usize]) -> Vec<usize> {
+        let mut local = changed.to_vec();
+        for &i in changed { local.extend_from_slice(&self.near[i]); }
+        self.improve((0..self.stations.len()).collect(), Some(&local))
+    }
+
+    fn greedy(&mut self) -> Vec<usize> {
+        let n = self.stations.len();
+        let mut parts: Vec<_> = (0..n).map(|i| vec![i]).collect();
+        let mut owner: Vec<_> = (0..n).collect();
+        let mut pairs = vec![];
+        for a in 0..n {
+            for b in 0..a {
+                let (i, j) = if self.stations[a].id < self.stations[b].id { (a,b) } else { (b,a) };
+                let cost = self.distance[i][j].min(self.distance[j][i]);
+                pairs.push((cost.to_bits(), self.stations[i].id, self.stations[j].id, i, j));
+            }
+        }
+        pairs.sort_unstable();
+        let mut remaining = n;
+        for missing in [true, false] {
+            let mut long = vec![];
+            for &(bits, x, y, i, j) in &pairs {
+                let (a, b) = (owner[i], owner[j]);
+                let end = |k: usize, v| parts[k].first() == Some(&v) || parts[k].last() == Some(&v);
+                if a == b || !end(a, i) || !end(b, j) { continue; }
+                if missing && bits == INF.to_bits() {
+                    self.step(i, j, false);
+                    self.step(j, i, false);
+                    let price = [i*n+j, j*n+i].iter().flat_map(|&k| self.steps[k].unwrap()[0]).flatten().fold(INF, f64::min);
+                    long.push((price.to_bits(), x, y, i, j));
+                    continue;
+                }
+                if parts[a].last() != Some(&i) { parts[a].reverse(); }
+                if parts[b].first() != Some(&j) { parts[b].reverse(); }
+                for &v in &parts[b] { owner[v] = a; }
+                let tail = std::mem::take(&mut parts[b]);
+                parts[a].extend(tail);
+                remaining -= 1;
+                if remaining == 1 { break; }
+            }
+            long.sort_unstable();
+            pairs = long;
+        }
+        std::mem::take(&mut parts[owner[0]])
+    }
+
+    fn axis(&self) -> Vec<usize> {
+        let point = |i: usize| {
+            let k = self.stations[i].id as usize;
+            (self.net.node_x[k], self.net.node_y[k])
+        };
+        let mut order: Vec<_> = (0..self.stations.len()).collect();
+        order.sort_by_key(|&i| self.stations[i].id);
+        let mut axis = (0.0, 0.0);
+        let mut far = 0.0;
+        for &a in &order {
+            for &b in &order {
+                let (dx, dy) = (point(b).0 - point(a).0, point(b).1 - point(a).1);
+                let length = dx * dx + dy * dy;
+                if length > far { far = length; axis = (dx, dy); }
+            }
+        }
+        let dot = |i| point(i).0 * axis.0 + point(i).1 * axis.1;
+        order.sort_by(|&a, &b| dot(a).total_cmp(&dot(b)));
+        order
+    }
+
+    fn solve_wide(&mut self, near: Vec<usize>) -> Vec<Vec<usize>> {
+        let mut choices = vec![];
+        for seed in [near, self.greedy(), self.axis()] {
+            if choices.contains(&seed) { continue; }
+            let order = self.improve(seed, None);
+            if !choices.contains(&order) { choices.push(order); }
+        }
+        choices
+    }
+}
+
+pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option<Runs> {
+    #[cfg(test)]
+    if !ORDER.get() { return None; }
+    let net = &api.w.net;
+    if d.exact || d.balloon() || exact_closed(&d.runs[0]) { return None; }
+    let old = if net.line_ok(id) { net.line_stops(id) } else { &[] };
+    if super::route_search::closed(old) { return None; }
+    let before: HashSet<_> = old.iter().copied().collect();
+    let after: HashSet<_> = d.runs.iter().flatten().map(|s| s.serves).collect();
+    if after.len() < 3 || before == after { return None; }
+
+    // Runs are authoritative here. The edit still carries the previous line's stop list.
+    let mut view = d.clone();
+    view.sync_stops(net);
+    let stops = &view.stops;
+    if stops.len() != after.len() || !after.iter().all(|n| stops.contains(n)) { return None; }
+    let anchor = old.iter().find(|s| after.contains(s)).copied().unwrap_or(stops[0]);
+    let mut changed: Vec<_> = stops.iter().enumerate().filter_map(|(i,s)| (!before.contains(s)).then_some(i)).collect();
+    for pair in old.windows(2) {
+        if after.contains(&pair[0]) != after.contains(&pair[1]) {
+            changed.extend(stops.iter().position(|n| pair.contains(n)));
+        }
+    }
+    let auto = api.turnbacks_enabled();
+    let mut base = d.clone();
+    if net.line_ok(id) { base.runs = net.line_runs(id).clone(); }
+    let price = |net: &Network, runs: &Runs| {
+        super::platforms::choose_runs_cost(net, id, &base, std::slice::from_ref(runs), auto).map(|v| v.1)
+    };
+    let mut best = price(net, &d.runs).filter(|s| s.is_finite())?;
+    let turns = TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 };
+    HopTable::prepare_with(&mut api.w, id, stops, best, turns);
+    let net = &api.w.net;
+    let table = api.w.order_table.as_deref_mut().unwrap();
+    let stations: Vec<_> = stops.iter().map(|&id| {
+        let mut st = Station { id, pin: [None; 2], only: None, limited: one_way_by_track(net, id) };
+        for (r, run) in d.runs.iter().enumerate() {
+            for s in run.iter().filter(|s| s.serves == id) {
+                if s.one { st.only = Some(r); }
+                if s.is_pinned() && s.side < 2 { st.pin[r] = Some(s.side); }
+            }
+        }
+        st
+    }).collect();
+    let n = stations.len();
+    let mut distance = vec![vec![INF; n]; n];
+    let index: HashMap<_,_> = stops.iter().enumerate().map(|(i,&s)| (s,i)).collect();
+    for (&((x,_),(y,_),_), &t) in table.times.iter().filter(|(k,_)| !k.2) {
+        if let (Some(&a), Some(&b)) = (index.get(&x), index.get(&y)) {
+            distance[a][b] = distance[a][b].min(t);
+        }
+    }
+    let near = (0..n).map(|i| {
+        let mut row: Vec<_> = (0..n).filter(|&j| j != i).collect();
+        row.sort_by_key(|&j| (distance[i][j].min(distance[j][i]).to_bits(), stops[j]));
+        row.truncate(NEAREST);
+        row
+    }).collect();
+    let outward = if !d.runs[1].is_empty() && stations.iter().any(|s| s.only.is_some() || s.pin != [None; 2]) {
+        d.runs[0].iter().map(|s| index[&s.serves]).collect()
+    } else { vec![] };
+    let mut solve = Solve { net, table, stations, outward, positions: vec![0; n], near, distance, steps: vec![None; n*n], limit: best, auto };
+    let local = solve.solve_near(&changed);
+    #[cfg(test)]
+    let start = std::time::Instant::now();
+    let orders = solve.solve_wide(local);
+    #[cfg(test)]
+    WIDE.set(start.elapsed());
+
+    let cx = crate::track::complexes::ComplexesOnce::new();
+    let mut seen = vec![stops.clone()];
+    let mut winner = None;
+    for indices in orders {
+        let mut order: Vec<_> = indices.iter().map(|&i| stops[i]).collect();
+        if order.iter().position(|&s| s == anchor).unwrap() * 2 >= n { order.reverse(); }
+        if seen.contains(&order) { continue; }
+        let runs = autofill_in(net, &d.runs, &order, d.one_way, None, &cx);
+        seen.push(order);
+        if !d.runs.iter().flatten().filter(|s| s.one || s.is_pinned()).all(|s| runs.iter().flatten().any(|t|
+            s.serves == t.serves && (!s.one || t.one) && (!s.is_pinned() || t.is_pinned() && s.same_plat(t))
+        )) { continue; }
+        if let Some(cost) = price(net, &runs) {
+            if cost + EPS < best {
+                best = cost;
+                winner = Some(runs);
+            }
+        }
+    }
+    winner
 }
 
 #[cfg(test)]
