@@ -179,7 +179,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes
+- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes (taking, 2026-12-13, agent t6399)
   - Context: T-6283 L3's NYC edit_bench (12-13, one sample, busy cores): first visible change after a stop click 290 ms vs 71 on master for a removal, 177 vs 44 for an add; whole wait +40% and +4%. The re-order runs before anything shows. Diagnosis first: where the time goes, and whether the click can show first. About 60 min.
   - Goal: A stop click's first visible change is within 20% of master just before T-6283 L3 (b922922ef), on NYC (diag: notes/T-6399-diag.md; the 71/44 ms figures predate T-6075's 12-10 change)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -582,9 +582,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
   - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
   - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
-- T-6286 [P2] {L:fares} A loaded save keeps its fares and train counts
-  - Context: Live, report 1796958654: fares reset or rise on every launch; Discord 1579266705442734133: fare multiples and frequencies change by themselves. T-5634 was closed 12-07 as already fixed, so check the beta first, then live. Reach: some (2 sources).
-  - Goal: Saving and loading leaves every fare and train count exactly as the player set it
+- T-6286 [P2] {L:fares} A save loaded and saved again keeps its fares
+  - Context: Diagnosis notes/T-6286-diag.md: the main fare cause is live only (fixed on master 11-29, T-4747; back-port is ask a-2026-12-13-34); silent train count lowering at load is ask a-2026-12-13-35. Left on master: fares.cityScales follows a zone's successor in currentZones, and one save-load-save test that fares and counts come back unchanged. About 40 min.
+  - Goal: Opening a save and saving it again with no edit writes the same fares, fare multiples and train counts
 - T-6287 [P3] {L:fares} The same intercity network always shows the same profit
   - Context: Live, report 1796732708: small changes to train count or stops flip intercity lines between big loss and profit, and undoing the change doesn't bring the old figure back. Needs a player save to reproduce. Reach: some.
   - Goal: Undoing an edit brings an intercity line's profit back to what it was
@@ -762,15 +762,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, form 3): where a double parts into two singles, each single bends back in toward the double, then out, because the station's curve is carried onto it. Plan first (Opus planner). New track-rules row waits on her ask a-2026-12-13-19. About 75 min.
   - Goal: Singles parting off a station's tracks run outward from where they leave, with no dip toward the others
   - Other: notes/T-6304-diag.md
-- T-6395 [P2] {L:track-rework} Each station end stores where its tracks curve apart (taking, 2026-12-13, agent t6395)
-  - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, forms 1, 5, 6): a core track model change, stored once and read by branching, extending and the room check. Changes what T-6121 is about. Form 5 gets its own refusal text, draft for her review: 'Too close to a station for its tracks to come back together.' Plan first. About 60 min.
-  - Goal: Branching, extending and refusals near a station agree on where its tracks curve apart
-  - Other: notes/T-6304-diag.md
 - T-6397 [P2] {L:track-rework} {after:T-6396} A squeezed branch lead-in stays on the branched track
   - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the shift squeezes a lead-in, it is dropped to the centre line, eased out 80 m. About 75 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
-- T-6396 [P2] {L:track-rework} A branch with ends on different lines leaves its track
+- T-6396 [P2] {L:track-rework} A branch with ends on different lines leaves its track (taking, 2026-12-13, agent t6396)
   - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the branch's two ends sit on different lines of the piece, the route goes on the centre line. About 75 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
@@ -778,6 +774,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-6336 diag 3: lowering trains on over-full lines one edit at a time is 383 of 458 s of Osaka's load with T-6336, 74 of 140 s on master. Lower every over-full line in one edit per round, repeat until none is over. A few lines may end one train apart from today. About 70 min. Lands before T-6336.
   - Goal: Osaka's real network start loads faster than master, with no line left over its cap
   - Other: Plan: notes/T-6336-batch-plan.md
+- T-6400 [P2] {L:track-rework} Lines coming off legacy ends get crossover candidates at load
+  - Context: From T-6333's Korea run (notes/T-6333.md): on the final network, line 105's proposed crossovers on pieces 3182 and 36 cut its round trip from 21,708 to 18,293 s (16%), but the load never offers them. Check how the load places and prices D1's candidates for a line leaving legacy ends. Plan first. About 60-90 min.
+  - Goal: A line that leaves legacy turnbacks at load gets the same crossover choice a fresh edit would give it
+  - Other: notes/T-6333.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
