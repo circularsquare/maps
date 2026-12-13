@@ -498,10 +498,10 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   const run = w.running;
   const firsts = new Map<FirstId, Detail>();
   // Trips a day: the Cities tab's World row, coarse zones included
-  const built = builtCitiesOf(w.w).keys();
+  const built = [...builtCitiesOf(w.w).keys()];
   // (T-3509: each zone's trips within it, its far-apart parts' longer trips included)
   const zones = zoneViewsOf(d);
-  const views = [...built].map((id) => zones.get(id)).filter((x) => x?.final);
+  const views = built.map((id) => zones.get(id)).filter((x) => x?.final);
   const trips = sumModes(views)?.rides.train ?? 0;
   // T-4049: a city counts as served once its zone has CITY_MIN_RIDES transit trips a day, whatever the kind of line (railTripsPerDay counts them all)
   const cities = served.filter((id) => { const z = zones.get(id); return z?.final && z.railTripsPerDay >= CITY_MIN_RIDES; }).length;
