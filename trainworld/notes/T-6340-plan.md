@@ -4,6 +4,8 @@
 
 **Mid-build call 2 (orchestrator 6, 07:50, after the quote 74.06 vs charge 124.06 failure at reach_tests.rs:164):** one charged path, as the review's finding 3 says: keep the unfloored rise in `EditResult` and charge `construction_charge(rise + moved)` both in the quote (`platform_cost`) and the commit, so the two can't differ. With V = 0 it is today's charge exactly; `run_charged_new` and its separate branch go. Find and say what made the quote and charge differ by US$50M before folding. Split `crossovers.rs` and `stations.rs` under the file-length limit by moving whole functions, no behaviour change.
 
+**Mid-build call 3 (orchestrator 6, 08:05, from notes/T-6340-diag.md):** test 1's oracle was wrong, the charge is right. V' is the built value of the replacement crossovers only, trains excluded: assert the twin bought no trains on the lengthen, tie finalize's cash minus trains to the sum of `crossover_built_value` over what it built, and compare quote == cash charged == P + N, N = the built value of the twin's crossovers on the End side only. Same 1e-6, no loosening.
+
 Written 12-13 against master 17bf271c2; revised after Neon's check (notes/T-6340-check.md, all four fixes folded in,
 listed at the end) and re-checked against master d9336738b (T-6395 landed).
 
