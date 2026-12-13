@@ -1,7 +1,5 @@
-//! A save from before a line had to run one full cycle
-//! (`save::OLD_CYCLES`) is derived as its own build judged it (`Network::cycle_lenient`), and then each line that ran by
-//! that rule but closes no cycle by today's is mended once, free and off the undo history, as an edit would lay its
-//! crossovers (`lay_line`). A line it cannot mend is left as saved and stops. Valid lines are not touched.
+//! Saves do not record which lines ran. On an old save or a new update's retry, each line that fails today's
+//! check gets one free mend off the undo history. A line it cannot mend is left as saved and stops.
 
 use super::*;
 use super::crossovers::{Laid, MidRun};
@@ -61,34 +59,38 @@ impl TrackApi {
         matches!(self.w.net.check_line(l), Err(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }))
     }
 
-    /// Close the load's lenient window, and mend each line that ran under it (including `NoWayBack` lines whose
-    /// old save had no stored return and no partner lookup) but closes no cycle now (Option A), plus (`mend_loops`)
-    /// any loop whose lap does not close (I1), plus (`link_broken`, T-6111) lines broken by dropping old cross-track
-    /// links. The window is closed whatever happens.
+    /// Close the lenient window before checking lines so a missing cycle counts as a failure too.
     pub(super) fn mend_old_cycles(&mut self, mend_loops: bool, link_broken: &[u32], retry: &[u32]) {
         let net = &mut self.w.net;
         let lenient = std::mem::replace(&mut net.cycle_lenient, false);
         let net = &self.w.net;
-        let ran = |l: u32| !net.line_broken[l as usize] || self.no_return(l);
         let open_lap = |l: u32| mend_loops && crate::track::net::stops_closed(net.line_stops(l))
             && self.no_return(l) && !self.runs_join(l);
-        // Only lines admitted by the old save rules can change direction or count as newly stopped.
+        // A retry alone must never switch a ring to One way or count a line as newly stopped.
         let mut old = Vec::new();
         let mut m = Vec::new();
+        let mut partway = Vec::new();
         for l in self.rail_lines() {
-            let old_rule = (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l) || link_broken.contains(&l);
+            let fails = (lenient || retry.binary_search(&l).is_ok()) && net.check_line(l).is_err();
+            let dropped = link_broken.binary_search(&l).is_ok();
+            let old_rule = (lenient && fails) || open_lap(l) || dropped;
             if old_rule {
                 old.push(l);
             }
-            if old_rule || retry.binary_search(&l).is_ok() {
+            if old_rule || fails {
                 m.push(l);
+                if dropped || !net.path_runs(net.line_path(l))
+                    || net.line_back[l as usize].as_ref().is_some_and(|b| !net.path_runs(&b.path))
+                {
+                    partway.push(l);
+                }
             }
         }
         if m.is_empty() {
             return;
         }
         let fleet = SavedFleet::of(net);
-        self.mend.mended = self.mend_cycles(&m, link_broken);
+        self.mend.mended = self.mend_cycles(&m, &partway);
         // Try One way only after the mend has had its chance to save both laps.
         let rings = self.one_way_old_rings(&old);
         self.mend.mended.extend(rings);
@@ -138,7 +140,7 @@ impl TrackApi {
     /// Mend `lines` in id order (a crossover laid for one is existing track for the next): each line's cycle crossovers
     /// laid built like their hosts and its runs written as its cheapest cycle, kept where the line then passes the
     /// strict check and every line on a piece it split passes as before, else rolled back. The lines mended.
-    pub(super) fn mend_cycles(&mut self, lines: &[u32], link_broken: &[u32]) -> Vec<u32> {
+    pub(super) fn mend_cycles(&mut self, lines: &[u32], partway: &[u32]) -> Vec<u32> {
         let n = self.w.net.line_count() as u32;
         // (the lines that pass the strict check now: none of `lines` until it is mended)
         let mut ok: Vec<bool> = (0..n).map(|l| self.w.net.line_ok(l) && !self.w.net.line_broken[l as usize] && !lines.contains(&l)).collect();
@@ -148,7 +150,7 @@ impl TrackApi {
             .enumerate()
             .filter(|&(k, l)| {
                 crate::progress::step_of("mending old lines", crate::progress::Unit::Lines, k, lines.len());
-                let mid = if link_broken.contains(&l) { MidRun::UntilClosed } else { MidRun::Never };
+                let mid = if partway.binary_search(&l).is_ok() { MidRun::UntilClosed } else { MidRun::Never };
                 self.mend_one(l, &mut ok, mid)
             })
             .map(|(_, l)| l)
