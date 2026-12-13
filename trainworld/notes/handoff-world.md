@@ -21,8 +21,13 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 - **Sanity checks before data reaches the beta (her 12-12 ~23:50: "gap 1: yes", "gap 2: ... would also be good to
   have for europe", "idk which save to use"; "twfit seems okay"):** filed T-6385 (each freeze lists zones that moved
   over 20% against the last publish) and T-6386 (real world network starts of the rebuilt European cities plus her
-  Tallinn save, run on the last published freeze and the new one). Saves were my pick. Opus planner t6385-plan
-  writing both plans now; Neon plan check each; build after the tooling freeze ends 12-14, T-6386 before Europe ships.
+  Tallinn save, run on the last published freeze and the new one). Saves were my pick. Plans written 12-13 ~00:30
+  (notes/T-6385-plan.md: deploy records the uploaded prefix in the freeze's manifest, then each freeze compares with
+  the published one, 2 landings ~45+75 min; notes/T-6386-plan.md: perf_bench's runner on two builds of one tree, one
+  per freeze, ber/lon/mad/par plus her Tallinn day-118 (copied to artifacts/trainworld/scratch/t6386/fetched/),
+  2 landings ~40+70 min). Neon check of both running (brief artifacts/trainworld/gemini/plan-check-world.md, out
+  notes/T-6385-check.md). Build after the tooling freeze ends 12-14. Asked orchestrator 19 to keep v0.5.0.1's freeze
+  marked kept until T-6385 L1 lands (nothing else records the published freeze); clear it myself after.
 - **Queue held 20:55 to ~21:50 for orchestrator 19's 0.5.0.1 benchmarks**, then restarted (cmd pid 37524 / python
   37884). Ecuador shipped 23:02 with Guayaquil (freeze 20261212-230124); t4876-amt-ec and t4876-asy-eg failed records
   taken out (1de3d3be2). Airport rebuilds next. Tunisia (t4876-tun-tn, 23:03): xan (Ben Gardane) parked on
