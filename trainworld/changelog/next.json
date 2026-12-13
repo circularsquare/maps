@@ -3,6 +3,55 @@
   "line": "",
   "items": [
     {
+      "id": "c593",
+      "text": "Long blueprints now show an estimated cost while roads and terrain load.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6351",
+      "by": "agent",
+      "at": "2026-12-13T07:27:06Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c592",
+      "text": "Track directions can be changed from a station's platform picture: click a track.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6389",
+      "by": "trainworld orchestrator 0",
+      "at": "2026-12-13T07:14:01Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c591",
+      "text": "Lines ending at a station whose extra tracks end close to the platform get a turnback crossover just past where the tracks merge.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6323",
+      "by": "t6323",
+      "at": "2026-12-13T06:44:42Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c590",
+      "text": "fixed renamed bus stops' names showing in the map's top left corner",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6367",
+      "by": "trainworld orchestrator 0",
+      "at": "2026-12-13T05:55:05Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true,
+      "note": "Discord 12-12; lands with tree t6367"
+    },
+    {
       "id": "c589",
       "text": "Fixed gaps in line colors where two tracks merge into one.",
       "edited": null,

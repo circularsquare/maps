@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6351 [P2] {L:edit-speed} Blueprint cost shows at once on very long lines (2026-12-13): Quotes answer at once flagged as estimates; final quotes equal Construct's charge; retry review fix in; Opus visual PASS. Close check (Neon): done.
+- T-6284 [P2] {L:track-rework} A station clicked past a track end snaps onto it (2026-12-13): Already fixed on master by T-6315; a past-end click at z16 and z18 lands on the end; two assertions added. Close check (Neon): done.
+- T-6389 [P2] {L:track-rework} Track direction set from the platforms view (2026-12-13): Platform picture rows carry their slot; strokes open the shared directions box; Opus review findings fixed; fresh phone shot checked. Close check (Neon): done.
+- T-6323 [P1] {L:track-rework} Turnback search walks on through turnouts where both tracks continue (2026-12-13): Turnbacks found past two-piece merges; stub walks fork within 450 m; Opus review PASS; full Rust suite passes. Rest: T-6333. Close check (Claude Opus): done.
 - T-6367 [P2] {L:small-fixes} Renamed bus stops' names gather in the map's corner (2026-12-13): Labels start hidden and get a finite position before showing; renamed bus stop names sit beside their stops; Opus code and visual review PASS. Close check (Neon): done.
 - T-6388 [P2] {L:small-fixes} Update banner's Changelog button sits in its bottom right (2026-12-13): Banner shares the footer's bottom edge on desktop and stacks above it on phones; Opus visual review passed. Close check (Neon): done.
 - T-6370 [P1] {L:track-rework} 0.5.0.1 text translated into every language (2026-12-12): i18n --stale clean in all 15 languages (3968/3968); typecheck and gates pass. Close check (Neon): done.

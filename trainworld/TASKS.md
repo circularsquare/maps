@@ -176,12 +176,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6324 [P2] {L:edit-speed} A load doesn't search again for lines saved broken
   - Context: T-6282's diagnosis (notes/T-6282-diagnosis.md): each load's fill searches the cycle of every open line again, including the ~100 lines day-324 saved broken. First a cheap read: does a re-saved day-324 still fill about 100 lines? If so, store that verdict once. Bigger load steps there: passing tracks 28 s (48%), the mend 19.7 s (34%). Lead (Korea probe 12-12): an existing-track search that can't get past a turn spends its whole 200,000-state cap each load.
   - Goal: A re-saved game skips the searches whose answer it already saved
-- T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick (taking, 2026-12-13, agent t6345)
-  - Context: Plan: notes/T-6342-plan.md, L2. The click reuses the hover's worked-out slot, kept per model state (cleared in done and load, keyed with turnbacks_enabled), and turn offers are bounded by the line's own round trip. About 90 min. Its final bench: Belgrade stop rows within 20% of v0472, NYC not worse, NYC and Tokyo splits (T-6320's rest).
+- T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
+  - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6351 [P2] {L:edit-speed} Blueprint cost shows at once on very long lines
-  - Context: Her 12-12: a ~1,760 km line's cost estimate took about a minute. Each quote waits up to 20 s for road tiles (groundForBlueprint, clockGround.ts; ~800 tiles, 6 at a time), and each tile burst starts a new wait. Quote at once on the ground in hand, marked as an estimate; Construct keeps its wait. notes/flicker-2026-12-12.md. About 45 min.
-  - Goal: A long blueprint's cost shows within about a second, refined as road tiles arrive
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -703,13 +700,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6238 [P2] {L:track-rework} Bundled lines narrow where their tracks part at mid zoom
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
-- T-6283 [P1] {L:track-rework} A normal line puts its stops in the quickest order
+- T-6283 [P1] {L:track-rework} A normal line puts its stops in the quickest order (taking, 2026-12-13, agent t6283b)
   - Context: L2 (drag and Sort stops removed on normal lines) and L3 (every stop edit re-orders into the quickest order), notes/T-6283-plan3.md
   - Goal: Outside exact mode click order doesn't matter: each stop edit re-orders the line into the quickest order found, and a loop runs once (her 12-12; notes/T-6283-plan3.md)
   - Other: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md
-- T-6284 [P2] {L:track-rework} A station clicked past a track end snaps onto it
-  - Context: Beta, report 1797072876: in 0.4 a station placed just beyond a dangling track end moved onto it; in the beta it stays off. T-5296 (archived 12-03) added the end snap: find why it no longer reaches this click. Reach: some.
-  - Goal: A station clicked up to 30 m past a dangling end lands on the end
 - T-6285 [P2] {L:track-rework} Old saves' lines turn back at the last built track
   - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. T-3422 fixed this for trains in 0.4. Also check 1581071450419499009 (buses over an unbuilt busway bridge). Reach: some.
   - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
@@ -719,7 +713,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6305 [P3] {L:track-rework} A card says what changed when a 0.4 save opens
   - Context: Fable's v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md), her 12-12: 'yeah this would be nice to have'. Shown once when a 0.4 save first opens in 0.5: how many lines got crossovers or kept a legacy turnback, with pictures. Offer its design with T-6299's.
   - Goal: A player opening a 0.4 save in 0.5 sees once what the game changed on their lines
-- T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room
+- T-6313 [P1] {L:track-rework} Fewer places where a turnback crossover has no room (taking, 2026-12-13, agent t6313)
   - Context: Her 12-12: 'i dont really want to allow newly introducing cases that have legacy fake crossovers ... looked into what cases actually could cause there to be no room ... try sharper turns / shorter crossovers.' Stop edits keep refusing. Survey running (notes/T-6313-survey.md). Includes Korea lines 66 and 129, still no room after T-6276 (r-fc572a91).
   - Goal: A turnback finds room past a junction or where the track count grows, on the line's own leg (plan L1, notes/T-6313-plan.md; L2 is T-6390, L3 is T-6391)
 - T-6314 [P2] {L:track-rework} Tracks hidden at stations with many parallel tracks
@@ -735,9 +729,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
   - Context: max xiong, Anita agrees, low prio, not needed in 0.5: 'we should maybe be able to snap next to and lay a high speed next to a normal track, and have that recognized as one bundle and have stations on them be joined as one station.' No fast way to lay mixed classes needed.
   - Goal: Parallel tracks of different class and speed form one bundle with one joint station
-- T-6323 [P1] {L:track-rework} Turnback search walks on through turnouts where both tracks continue (taking, 2026-12-12, agent t6323)
-  - Context: T-6313 survey's top fix (notes/T-6313-survey.md, about 90 min): every no-room refusal stops at a turnout close behind the platform (crossovers.rs spot_on_side_ex, conns.rs track_partner_inner). Try past the turnout only after both fits fail before it, so no spot found today moves. Covers beta saves' 20 m passing tracks without a save migration, and Korea lines 66 and 129. Plan first.
-  - Goal: A turnback crossover fits past a turnout behind the platform where a real railway would put one
 - T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5
   - Context: Real network starts reach more than 99% of lines running once T-6335, T-6332 and T-6336 land; re-run the probe then
   - Goal: More than 99% of the real world network starts' lines run on v0.5 (her 12-12, a beta exit condition)
@@ -760,7 +751,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12: players are confused that a track branched off one track of a double or quad eases toward the middle line first. The laid track does it: when the two ends sit on different lines, or the shift squeezes a lead-in, the route goes on the centre line, eased out 80 m (route_end_targets). About 150 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
-- T-6361 [P1] {L:track-rework} Old saves keep a stored outward run that already passes
+- T-6361 [P1] {L:track-rework} Old saves keep a stored outward run that already passes (taking, 2026-12-13, agent t6361)
   - Context: T-6337 (notes/T-6337.md cause C): on Korea day-1737, T-6332's load fill re-filled both runs of line 23 when only the return was empty. The saved outward run went from 35 to 37 stops and now fails StopsOffPath, which the mend skips, so the line stops. Fix: the load fill never rewrites a stored run that passes its check. About 30 min.
   - Goal: Korea line 23 runs after loading, with its saved outward stops
   - Other: notes/T-6337.md
@@ -770,9 +761,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6389 [P2] {L:track-rework} Track direction set from the platforms view (taking, 2026-12-13, agent t6389)
-  - Context: Her 12-13: players ask to change a track's direction in the station's platforms view. The track tool's direction box already has Flip, One-way and Two-way (T-6295); reuse that edit. Plan first: what happens to a line running through a platform track that gets flipped or made one-way, and the exact player-visible design for her before building.
-  - Goal: A player can flip a platform track or make it one-way or two-way from the platforms view
 - T-6390 [P2] {L:track-rework} {after:T-6313} Trains turn back past the platform on through track
   - Context: T-6313 plan L2 (notes/T-6313-plan.md, survey causes 3 and 4): where no crossover fits before the station, the train runs past the platform and reverses beyond a crossover, as R27 allows. Plan first: one-way double track, and whether the reversing train holds the running line. About 120 min. P1 if T-6313's Korea load finds over one such station.
   - Goal: A line whose station has no room before it turns back beyond the platform on a real crossover

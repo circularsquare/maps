@@ -1,29 +1,29 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 6ecd50c1-b60c-43d8-b60a-14518f8cf132, name trainworld orchestrator 0, account 1, since 2026-12-13 00:39
-Updated: 2026-12-13 00:39
+Updated: 2026-12-13 02:28
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
-**Core cap 14.** She went to bed ~00:45 12-13: overnight, no publish or server deploy. Nothing waits on her except a-2026-12-12-139 (0.4.7.5 hotfix for bus names in the corner, or wait for 0.5; recommended wait).
+**Core cap 14.** She went to bed ~01:00 12-13: overnight, no publish or server deploy. **Owed to her in the morning (her ask):** the lost-saves result. Done 01:00: aqsed3 (live 0.4.7.4, Android) had its day-106 game and its day-94 version deleted 12-12 10:11 UTC, probably by the player; restorable as a new card until 12-19 10:11 UTC (ask a-2026-12-13-3; `restore_game.py undelete ubedbcf6cc257fe91 6xuifnhgtbmj`, dry run first). shion0605 (live, Chrome) reported while signed out, signed in after; no deleted games on the server; likely fine once signed in; reply is hers (ask a-2026-12-13-4). Not one bug: one other loss report in 140 threads over 7 days (12-07, no account). Tell her both asks in the morning. File (after the tooling freeze 12-14): `restore_game.py list <account>`, a read-only admin GET listing an account's live games (ids, revs, day, counts). Her words this session: artifacts/trainworld/scratch/orchestrator/her-words-orch19-for-orch0.md (pass on at handover with the two files it names).
 
 **0.5.0.1 PUBLISHED to the beta channel 12-13 ~00:38.** Build 11098d8e5 on freeze 20261212-230124 (kept for world data's T-6385; world data clears it), R2 prefix 2026-12-13, website 4ad1627; `--verify --page` all pass except "entry script" (a check fault, same on the first beta; the page's ./assets/index-D7gUSvD7.js loads as JavaScript). perf_bench v0.5.0.1 marked published. T-6336 shipped reverted. Publish timings: notes/release-timings.md (her 12-13: estimates ran short). Releases from now: short-lived release branch in its own worktree (her 12-13, DECISIONS Tooling and process, orchestrator-ref release prep); the publish skill still needs that step and the timings pointer (skill edits go through the settings changer).
 
-**Landing now:** T-6272 (--left T-6272: the live proof, an Astra worker's own Korea load with --save --secs; log scratch/orchestrator/finish-t6272.log; cores.py landed by hand in its own commit).
-**Then land:** T-6388 (t6388, her banner: update banner on the footer row at bottom right on wide screens, Changelog/x bottom right; Opus visual PASS artifacts/trainworld/claude-reviews/t6388-visual2.md; report r-02d0d320 read; dev-nowatch on 5800 failed early and isn't running).
-**Then:** land T-6323 (t6323, done and held; rebase meets the T-6336 revert in mend.rs/turns.rs; --rest T-6333) -> launch T-6361 (plan+check committed; was refused only because t6323 holds mend_tests.rs) -> launch T-6336 plan 2 (notes/T-6336-plan2.md, check2 passes; Step 0 must reproduce natively first; overlaps t6323) -> T-6283 L2+L3 (publish together; plan3) -> T-6348 L1 -> T-6333.
+Landed 12-13: T-6272 (left open: an Astra worker's own Korea load with --save --secs), T-6388, T-6367, T-6345 (left open: browser benches), T-6323, T-6389 (changelog c592 added by hand), T-6284, T-6351. Not landed by players yet: nothing published since 0.5.0.1.
+**Order (her 12-13: line routing first, several tasks at once):** T-6283 L2 (running) -> L3 (publish together; plan3) -> T-6336 plan 2 (check2 passes; Step 0 reproduces natively first; overlaps t6313's turns.rs functions? check --files) -> T-6348 L1 -> T-6333. Structural with localized allowed when no shared production files, at most two moving routes (her 12-07, 12-12).
 
 **Running:**
-- t6345 T-6345 (Astra, started 00:31): a stop click reuses the hover's slot pick (plan + Neon check committed). Edit-speed row: one edit_bench Belgrade by a builder at landing.
-- t6367 T-6367 (Astra): labels visible only once placed; code done; its probe (tree checks/t6367-probe.mjs, delete before landing) timed out twice at the rename step on the tree's game (port 5798, dev-nowatch task bmcy5dnwj, maybe gone). Next: run that probe against master on 8800 to tell a probe fault from a real one, then resume it. Astra can't claim cores (T-6272 fixes it once landed): run its probes yourself.
-- Planner for T-6389 (her 12-13: change track direction from the platforms view; Opus helper, plan to notes/T-6389-plan.md). Its "What the player will see" goes to her exactly, before building (her 12-11 rule); a new control is a big design: file an ack.
-- t6307b (world data's).
+- t6283b T-6283 L2 (Astra, 02:27): drag and Sort stops removed on normal lines (brief scratch/orchestrator/brief-t6283b.md). Sim: Opus review at Code written.
+- t6313 T-6313 L1 (Astra, resumed 02:20): turnbacks past junctions onto the line's own leg. Master's fixture turns via a crossover 2.2 km away (the bug); building. Declared without mend_tests.rs (t6361 holds it; different test fns). Opus review at Code written. Ack a-2026-12-13-6; L2/L3 are T-6390, T-6391.
+- t6361 T-6361 (Astra, resumed 02:15): fast test dropped after 2 fixture tries (diag notes/T-6361-diag.md: fixture shape, not the fix); Korea test only. Opus review PASS (claude-reviews/t6361-review.md). Land with --task once its report says done.
+- t6326 (world data's; it lands it).
+- Owed: T-6345 browser benches (Belgrade/NYC/Tokyo edit_bench, a Sonnet builder with bench_hold; task left open). T-6305 waits on her (ack a-2026-12-13-7; its check's three gaps go to a planner before building). T-6321 was closed 12-12; ignore its 12-13 plan revision.
+- Tell her in the morning: T-6351's design (a long blueprint's cost shows at once as "~$1.24B", exact once roads and terrain load; strings quote.estimate "~{money}", quote.estimateTip "Estimate until roads and terrain finish loading"); T-6389 R82 + D5 rule wording waits on her (a-2026-12-13-2).
 
 **File (owed):** saves review leftovers (artifacts/trainworld/gemini/b0501-saves-review.md: a beta loop that can stop when no crossover fits; retryLegacy marks the game edited from 0.5.0.2 on); after the tooling freeze (12-14): smoke.mjs:143 start-menu check counts T-4725's intended prefetch; deploy.py --verify's entry-script parse fails on the beta page.
 **Owed:** NYC figure diff for T-6276, T-6278, T-6267, T-6266 (scratch/fdtrack/run5.sh).
 **After the tooling freeze (12-14):** T-6302, T-6303, T-6312, T-6297, T-6259; agent_cargo's rerun-note check.
 **Release leftovers:** open-source sync for 0.4.x (check export.py won't export master's beta code first); master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900).
-**Uncommitted from orch 19 (commit once T-6272's landing ends; stage shared files with keep_hunks):** notes/handoff.md, notes/release-timings.md, docs/orchestrator-ref.md (release branch + timings lines), DECISIONS.md (the 12-13 release-branch entry, marker "2026-12-13 (Anita): Release prep"), TASKS.md hunks for T-6283 (Goal trimmed), T-6388, T-6389.
-**Standbys:** after this handover one is left (B local_6030e730 or the 12-12 23:50 one, local_681a6620); start a replacement on the first turn she begins.
+**Standbys:** B local_6030e730 and a new one local_de627924 (started 00:45).
 
 
 ## From the questions tab
