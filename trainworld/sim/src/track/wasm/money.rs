@@ -545,7 +545,14 @@ impl TrackApi {
     pub fn blueprint_cost_items(&mut self) -> Vec<f64> {
         // (T-4272: the trains owed services need are bought first, as on the whole path, so the quote prices only its own)
         self.pay_owed();
-        let mut rows = self.w.net.blueprint_cost_items();
+        let held = self.held_off_ops();
+        // Spread prices read the switches of neighbouring stations and track too.
+        let mut rows = if held.ops.is_empty() {
+            self.w.net.blueprint_cost_items()
+        } else {
+            self.w.trial_with(Op::Batch(held.ops.clone()), |w| w.net.blueprint_cost_items())
+                .map_or_else(|_| self.w.net.blueprint_cost_items(), |(_, rows)| rows)
+        };
         let net = &self.w.net;
         let moves = if net.move_plan.is_empty() { 0 } else { net.move_plan.groups(net).iter().filter(|g| !g.off).count() };
         if rows.is_empty() && moves == 0 {
@@ -554,7 +561,7 @@ impl TrackApi {
         // T-5441: the very edit Construct all makes (`construct_batch`: the lines a held track's way moves, the passing
         // tracks' outer platforms, the move groups), tried with its services, so the quote is its charge and the cars it
         // buys, running lines' included; starting several lines together can change junction delays and their fleet needs
-        let ops = self.construct_all_ops();
+        let ops = self.construct_all_ops(held);
         let fleet = self.fleet;
         let tried = if ops.is_empty() { None } else { self.construct_batch(ops).ok().and_then(|op| self.w.trial_with(op, cars_needed).ok()) };
         let Some((r, need)) = tried else {

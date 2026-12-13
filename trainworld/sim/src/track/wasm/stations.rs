@@ -14,6 +14,10 @@ struct CrossoverUsers {
 
 const END_PAD: f64 = 3.0;
 
+fn anchor_mid(s: f64, len: f64) -> f64 {
+    (s.clamp(0.0, len) * 1000.0).round() / 1000.0
+}
+
 fn end_mid(len: f64, at_b: bool, platform: u16) -> f64 {
     let offset = (platform as f64 / 2.0 + END_PAD).min(len / 2.0);
     if at_b { len - offset } else { offset }
@@ -650,6 +654,23 @@ impl TrackApi {
         let mut placed_spans: Vec<(u32, f64, f64)> = vec![];
         let facing = (anchor && route.is_none()).then(|| self.facing_island_partner(planned, st.platform, pick)).flatten();
         let mut partner_faced = false;
+        // A multi-piece pick reserves an id before placement. Only an occupied id carries a station's switch.
+        let net = &self.w.net;
+        let off = st.off || st.id.is_none_or(|id| net.station_nodes(id).is_empty()) && planned.iter().any(|&(e, s, ref plats)| {
+            if e == u32::MAX {
+                return net.node_ports[s as usize].ends().iter().any(|&end| net.edge_off[(end >> 1) as usize]);
+            }
+            if net.edge_off[e as usize] {
+                return true;
+            }
+            let mid = anchor_mid(s, net.edge_len[e as usize]);
+            if !net.platform_reaches_joint(e, mid, st.platform) {
+                return false;
+            }
+            let keys: Vec<_> = plats.iter().map(|&PlatformAt::On { key, .. }| key).collect();
+            net.platform_walk_from(e, mid, &keys, crate::track::net::Network::platform_clear(st.platform))
+                .into_iter().flatten().flat_map(|side| side.hops).any(|h| net.edge_off[h.piece as usize])
+        });
         for (e, s, plats) in planned {
             let (e, s) = (*e, *s);
             // T-3740: a new station takes its neighbours' fare zone, in the same edit (one Ctrl+Z)
@@ -662,7 +683,7 @@ impl TrackApi {
                 let (x, y, _) = geom::pos_at(self.w.net.edge_pieces(e), s);
                 self.neighbour_fare(x, y)
             };
-            let mut st = StationData { one: 0, fare, ..st.clone() };
+            let mut st = StationData { one: 0, fare, off, ..st.clone() };
             // T-3963: a platform placed over an anchor adds its platforms to that station
             if let Some(m) = (anchor && e != u32::MAX).then(|| self.anchor_joined(e, s, st.platform)).flatten() {
                 let want = if !plats.is_empty() {
@@ -1036,7 +1057,7 @@ impl TrackApi {
         if !net.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
         }
-        let mid = (s.clamp(0.0, net.edge_len[e as usize]) * 1000.0).round() / 1000.0;
+        let mid = anchor_mid(s, net.edge_len[e as usize]);
         let (x, y, _) = geom::pos_at(net.edge_pieces(e), mid);
         let level = crate::track::cost::level_of(geom::height_at(net.edge_vert(e), mid));
         let nd = NodeData { x: crate::track::params::quant(x), y: crate::track::params::quant(y), level, flying: false };

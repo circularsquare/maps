@@ -1,6 +1,108 @@
 use super::*;
 
 #[test]
+fn t6349_construct_line_builds_the_track_under_its_end_platform() {
+    use crate::track::wasm::test_util::{edge_at, scenes::{station_named, straight, TEMPLATE_SIDE}};
+    let scene = |late: bool| {
+        let places = [(300.0, "W 2nd St"), (2000.0, "Av E")];
+        let mut s = straight(2, 3000.0, if late { &places[..1] } else { &places });
+        let mut a = s.a;
+        for x in [1100.0, 2030.0] {
+            assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
+        }
+        if late {
+            assert_eq!(a.set_blueprint_off(&[edge_at(&a, 2050.0)], &[], true), 0);
+            let (x, name) = places[1];
+            assert_eq!(a.add_station_as(3, edge_at(&a, x), x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+            s.stations.push(station_named(&a, name));
+        }
+        (a, s.stations)
+    };
+    let with_line = || {
+        let (mut a, stops) = scene(false);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, 30.0, 180.0, 0, 0, "Line 1".into()), 0, "{}", a.issues());
+        (a, l, stops[1])
+    };
+    let (mut a, l, _) = with_line();
+    let build = a.line_build_cost(l);
+    let trains = a.line_train_cost(l);
+    assert!(build > 0.0 && trains > 0.0);
+    let quote = build + trains;
+    a.set_cash(1.0);
+    let before = a.save();
+    assert_eq!(a.construct_line(l), 1);
+    assert!(a.issue_kinds().starts_with("Money:"), "{}", a.issue_kinds());
+    assert_eq!(before, a.save());
+    a.set_cash(quote + 1.0);
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    assert!(a.w.net.edge_built[edge_at(&a, 2050.0) as usize]);
+    assert!((quote - a.last_charge()).abs() < 1e-8);
+    assert!(a.line_running(l));
+
+    let (mut a, _) = scene(false);
+    assert_eq!(a.construct(&[edge_at(&a, 2050.0)], &[]), 0, "{}", a.issues());
+    assert!(a.w.net.edge_built[edge_at(&a, 2000.0) as usize]);
+
+    let (mut a, l, av) = with_line();
+    assert_eq!(a.set_blueprint_off(&[edge_at(&a, 2050.0)], &[], true), 0);
+    assert_eq!(a.off_stations(), [av]);
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(av) && a.off_stations().is_empty() && a.line_running(l));
+    assert!([2000.0, 2050.0].into_iter().all(|x| a.w.net.edge_built[edge_at(&a, x) as usize]));
+
+    for late in [false, true] {
+        let (mut a, stops) = scene(late);
+        let (home, past) = (edge_at(&a, 2000.0), edge_at(&a, 2050.0));
+        let both = [home.min(past), home.max(past)];
+        if late {
+            assert_eq!(a.off_edges(), [past]);
+        } else {
+            assert_eq!(a.set_blueprint_off(&[past], &[], true), 0);
+            for (edges, stations) in [(vec![home], vec![]), (vec![], vec![stops[1]])] {
+                assert_eq!(a.off_edges(), both);
+                assert_eq!(a.off_stations(), [stops[1]]);
+                assert_eq!(a.set_blueprint_off(&edges, &stations, false), 0);
+                assert!(a.off_edges().is_empty() && a.off_stations().is_empty());
+                assert_eq!(a.undo(), 0);
+            }
+            assert_eq!(a.off_edges(), both);
+        }
+        assert_eq!(a.off_stations(), [stops[1]]);
+        let total: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+        if late { assert_eq!(a.off_edges(), [past], "the quote must restore the mixed switches"); }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!((total - a.last_charge()).abs() < 1e-8);
+        assert!(a.w.net.station_built(stops[0]) && a.w.net.edge_built[edge_at(&a, 300.0) as usize]);
+        assert!(!a.w.net.station_built(stops[1]));
+        assert_eq!(a.off_stations(), [stops[1]]);
+        assert_eq!(a.off_edges(), both);
+        assert!(!a.w.net.edge_built[home as usize] && !a.w.net.edge_built[past as usize]);
+        assert_eq!(a.set_blueprint_off(&[], &[stops[1]], false), 0, "{}", a.issues());
+        assert!(a.off_edges().is_empty() && a.off_stations().is_empty());
+        assert_eq!(a.construct(&[], &[stops[1]]), 0, "{}", a.issues());
+        assert!(a.w.net.station_built(stops[1]));
+    }
+
+    let (mut a, stops) = scene(false);
+    let (home, past) = (edge_at(&a, 2000.0), edge_at(&a, 2050.0));
+    assert_eq!(a.construct(&[], &[stops[1]]), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(stops[1]));
+    assert_eq!(a.set_blueprint_off(&[past], &[], true), 0);
+    assert_eq!(a.off_edges(), [home.min(past), home.max(past)]);
+    assert!(a.off_stations().is_empty());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_built[home as usize] && !a.w.net.edge_built[past as usize]);
+
+    let (mut a, stops) = scene(true);
+    assert_eq!(a.construct(&[edge_at(&a, 300.0)], &[stops[0]]), 0, "{}", a.issues());
+    assert!(a.blueprint_cost_items().is_empty());
+    assert_eq!(a.construct_all(), 1);
+    assert_eq!(a.issue_kinds(), "NothingToConstruct");
+    assert_eq!(a.off_edges(), [edge_at(&a, 2050.0)]);
+}
+
+#[test]
 fn blueprint_construct_run() {
     let mut a = api();
     a.set_auto_crossovers(false);
@@ -161,7 +263,7 @@ fn blueprint_switched_off_is_skipped_saved_and_undone() {
     let snapshot = a.save();
     let mut b = api();
     assert!(b.load(&snapshot));
-    assert_eq!(b.off_edges(), edges[1..].to_vec());
+    assert_eq!(b.off_edges(), edges);
     assert_eq!(b.off_stations(), vec![n0]);
     // undo puts the station back
     assert_eq!(a.undo(), 0);
