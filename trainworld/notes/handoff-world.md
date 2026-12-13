@@ -22,14 +22,22 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   (1) per-zone before/after list against the last publish at each freeze, (2) player saves in a rebuilt region run
   before and after a freeze, (3) long trips and airports against known figures, (4) the hold covers only fit-board
   countries. I proposed filing 1 now and 2 before Europe ships.
-- **T-6325 census targets raw** (Astra t6325, tree t6325, started 19:55, brief
-  artifacts/trainworld/scratch/orchestrator/t6325-brief.md): landing 1 of T-6292-plan.md with Germany's full BA count.
-  On landing: brief and launch T-6292 (the board, landing 2), then T-6326 (the hold, landing 3).
+- **Queue held for orchestrator 19's 0.5.0.1 benchmarks (asked 20:50, about an hour):** rebuildq STOP and world_run
+  STOP written 20:55; t4876-ec-gate (second try) stops at its next step. When 19 says the benchmarks are done (or by
+  ~22:00 after checking with it): delete data/work/world_run/STOP, `rebuildq.py again t4876-ec-gate`, restart the
+  runner with start_hidden.ps1 (which clears rebuildq's STOP).
+- **T-6325 census targets raw** landed 20:57 (6537101be), closed; downloads copied to data/raw/census.
+- **T-6292 the fit board** (Astra t6292, tree t6292, started 20:59, brief
+  artifacts/trainworld/scratch/orchestrator/t6292-brief.md): landing 2; also retires the old scratch targets. Then
+  T-6326 (the hold, landing 3, Astra).
 - **Germany's reach**: 12 km landed (T-6360, a35b56082): 1.02x the full BA count. T-6307 (work from home) landed
   20:00 (63afd5480) with the DE pin fix.
 - **Queue runner** (restarted 19:54 via start_hidden.ps1, cmd pid 25032 / python 36676, .cmd
   artifacts/trainworld/scratch/orchestrator/rebuildq-run-bd-1212.cmd, log data/work/rebuildq/runner-stdout.log),
-  world_cores 6. t4876-ec-relax done 19:55; then -ec-gate, -ec-join (take t4876-amt-ec's failed record out once
+  world_cores 6. t4876-ec-relax done 19:55. -ec-gate failed 20:35: guy's browser check timed out opening a new game
+  (240 s twice) on a loaded machine (rates test build 687 s, register 677 s; passed in 37 s at 14:29, Macau control
+  passed); `again` 20:36, no relax. If it times out again on a quiet machine, look at the gate's Vite before relaxing.
+  Then -ec-join (take t4876-amt-ec's failed record out once
   ec-join ships, her 12-10 rule), then Tunisia, Argentina, Chile, Iran, Malaysia, Israel, Tasmania, Bintulu (old cut,
   her OK). Edit rebuildq.json only as UTF-8 without BOM (PowerShell's Set-Content broke it once, 14:30).
 - **Europe (T-6263), her reaches yes 12-12 ~12:45** (NL, FR, DE 16, GB 12, IT 9). Landed: T-6327 sim (c4354dc84),
