@@ -6019,40 +6019,6 @@
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 27 (group, members); 25 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
-      "id": "t4876-ath-gr",
-      "task": "T-4876",
-      "what": "Athens, Kalymnos, Karpathos, Kasos, Kos, Rodos, Irakleio built again on today's code so ATH, RHO, CHQ get their staff figure in jobs, gated with no join (eu-rest solves it)",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "ath,klm,irl",
-        "--rebuild",
-        "T-4876",
-        "--no-join",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 120,
-      "need_gb": 0.9,
-      "note": "jobs short of the staff figure near the airport: 20,469 (before, packs today: ATH 5310/20459; RHO 710/4434; CHQ 791/2387); notes/T-4876.md",
-      "after": [
-        "eu-chlu"
-      ]
-    },
-    {
       "id": "t4876-gr-relax",
       "task": "T-4876",
       "what": "Kalymnos (klm) gets a water_points_in_water relax, under the plan lock",
