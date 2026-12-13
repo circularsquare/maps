@@ -1,3 +1,5 @@
+**Mid-build call (orchestrator 4, 12-13, from artifacts/trainworld/claude-reviews/t6391-review.md):** the review's two optional PLAN CHANGE items are not taken (the placer preferring the near tight turn; full `ramp_room` again on later pieces past a plain joint): the plan stays as written. The new test's scene moves to a 3 level change, since a 1 level change lets the placer lay a normal crossover past the ramp on master too.
+
 # T-6391 plan: a ramp beside a station leaves turnback room
 
 Written 12-13 against master 2c2a5979c (T-6313 L1 landed). Sources: notes/T-6313-plan.md (L3), T-6313-survey.md cause 5,
