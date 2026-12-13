@@ -993,29 +993,46 @@ export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Arr
     }
     return v;
   };
-  /** sample i of edge g's place and direction a to b, local units */
-  const placeOf = (g: number, i: number): [number, number, number, number] => {
-    const { p, cum } = geoOf(g), m = cum.length, want = ((i + 0.5) / raw.get(g)!.n) * cum[m - 1];
-    let j = 0;
-    while (j < m - 2 && cum[j + 1] < want) j++;
-    const sl = cum[j + 1] - cum[j], f = sl > 0 ? (want - cum[j]) / sl : 0;
-    const dx = p[j * 3 + 3] - p[j * 3], dy = p[j * 3 + 4] - p[j * 3 + 1], dl = Math.hypot(dx, dy) || 1;
-    return [p[j * 3] + dx * f, p[j * 3 + 1] + dy * f, dx / dl, dy / dl];
+  type Place = { px: number; py: number; tx: number; ty: number; pieces?: Map<number, { d: number; j: number; t: number }> };
+  const places = new Map<number, Place[]>();
+  const placeOf = (g: number, i: number): Place => {
+    let row = places.get(g);
+    if (!row) {
+      const { p, cum } = geoOf(g), m = cum.length, n = raw.get(g)!.n;
+      row = [];
+      for (let q = 0, j = 0; q < n; q++) {
+        const want = ((q + 0.5) / n) * cum[m - 1];
+        while (j < m - 2 && cum[j + 1] < want) j++;
+        const sl = cum[j + 1] - cum[j], f = sl > 0 ? (want - cum[j]) / sl : 0;
+        const dx = p[j * 3 + 3] - p[j * 3], dy = p[j * 3 + 4] - p[j * 3 + 1], dl = Math.hypot(dx, dy) || 1;
+        row.push({ px: p[j * 3] + dx * f, py: p[j * 3 + 1] + dy * f, tx: dx / dl, ty: dy / dl });
+      }
+      places.set(g, row);
+    }
+    return row[i];
   };
   /** the record sample i of edge g would have of the nearest of `track`'s pieces: [edge, off, at, rel], or null past
    * HOLD_M (a gap's), or for a `hold` past its reach, more than COS_MIN off the piece's way, or past the track's end */
   const nearest = (g: number, i: number, track: readonly number[], hold: boolean): [number, number, number, number] | null => {
-    const [px, py, tx, ty] = placeOf(g, i), k = kAtY(py), r = (hold ? reach : HOLD_M) * k;
+    const place = placeOf(g, i), { px, py, tx, ty } = place, k = kAtY(py), r = (hold ? reach : HOLD_M) * k;
     let best = r * r, bc = -1, bj = 0, bt = 0;
     for (const c of track) {
       const { p, box } = geoOf(c);
       if (px < box[0] - r || px > box[2] + r || py < box[1] - r || py > box[3] + r) continue;
-      for (let j = 0; j + 1 < p.length / 3; j++) {
-        const ax = p[j * 3], ay = p[j * 3 + 1], ex = p[j * 3 + 3] - ax, ey = p[j * 3 + 4] - ay, l2 = ex * ex + ey * ey;
-        const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey) / l2)) : 0;
-        const d = (ax + ex * t - px) ** 2 + (ay + ey * t - py) ** 2;
-        if (d <= best) (best = d), (bc = c), (bj = j), (bt = t);
+      // Gaps and holds use different radii but share the last segment tied for closest.
+      const pieces = place.pieces ??= new Map();
+      let hit = pieces.get(c);
+      if (!hit) {
+        hit = { d: Infinity, j: 0, t: 0 };
+        for (let j = 0; j + 1 < p.length / 3; j++) {
+          const ax = p[j * 3], ay = p[j * 3 + 1], ex = p[j * 3 + 3] - ax, ey = p[j * 3 + 4] - ay, l2 = ex * ex + ey * ey;
+          const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey) / l2)) : 0;
+          const d = (ax + ex * t - px) ** 2 + (ay + ey * t - py) ** 2;
+          if (d <= hit.d) (hit.d = d), (hit.j = j), (hit.t = t);
+        }
+        pieces.set(c, hit);
       }
+      if (hit.d <= best) (best = hit.d), (bc = c), (bj = hit.j), (bt = hit.t);
     }
     if (bc < 0) return null;
     const { p, cum } = geoOf(bc), ex = p[bj * 3 + 3] - p[bj * 3], ey = p[bj * 3 + 4] - p[bj * 3 + 1], el = Math.hypot(ex, ey) || 1;
@@ -1037,30 +1054,35 @@ export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Arr
     const steps: [number, boolean][] = [...onFrom(e, ed.a, HOLD_RUN_M).reverse().map(([h, rev]): [number, boolean] => [h, !rev]), [e, false], ...onFrom(e, ed.b, HOLD_RUN_M)];
     if (steps.every(([g]) => !raw.get(g)!.edge.length)) return { drop, fills: [], consulted: [] };
     const mine = new Set(steps.map((x) => x[0]));
-    const wE: number[] = [], wI: number[] = [], wLen: number[] = [], wSees: number[][] = [];
+    const wE: number[] = [], wI: number[] = [], wLen: number[] = [];
+    const size = steps.reduce((n, [g]) => n + raw.get(g)!.n, 0);
+    type Group = { tr: number[]; at: Uint8Array };
+    const group = new Map<number, Group>(), tracks: Group[] = [];
     let e0 = 0;
     for (const [g, rev] of steps) {
       const t = raw.get(g)!;
       if (g === e) e0 = wE.length;
       for (let q = 0; q < t.n; q++) {
-        const i = rev ? t.n - 1 - q : q, sees: number[] = [];
-        for (let z = t.first[i]; z < t.first[i + 1]; z++) if (!mine.has(t.edge[z]) && settle(g, z) === 1) sees.push(t.edge[z]);
-        wE.push(g), wI.push(i), wLen.push(t.len / t.n), wSees.push(sees);
+        const i = rev ? t.n - 1 - q : q;
+        // A later stretch can change a graze's fate, so settle only outside partners in window order.
+        for (let z = t.first[i]; z < t.first[i + 1]; z++) {
+          const f = t.edge[z];
+          if (mine.has(f) || settle(g, z) !== 1) continue;
+          let track = group.get(f);
+          if (!track) {
+            const tr = trackOf(f);
+            for (const h of tr) if (group.has(h)) { track = group.get(h); break; }
+            if (!track) tracks.push(track = { tr: [], at: new Uint8Array(size) });
+            for (const h of tr) if (!group.has(h)) (group.set(h, track), track.tr.push(h));
+          }
+          track.at[wE.length] = 1;
+        }
+        wE.push(g), wI.push(i), wLen.push(t.len / t.n);
       }
     }
     const e1 = e0 + s.n - 1, fills: number[] = [], consulted = new Set<number>();
-    // the partners' tracks: partners on one track are one
-    const group = new Map<number, number>(), tracks: number[][] = [];
-    for (const sees of wSees) for (const f of sees) if (!group.has(f)) {
-      const tr = trackOf(f);
-      let id = -1;
-      for (const g of tr) if (group.has(g)) { id = group.get(g)!; break; }
-      if (id < 0) (id = tracks.length), tracks.push([]);
-      for (const g of tr) if (!group.has(g)) (group.set(g, id), tracks[id].push(g));
-    }
-    tracks.forEach((tr, id) => {
+    tracks.forEach(({ tr, at }) => {
       if (tr.some((g) => mine.has(g))) return;
-      const at = (w: number) => wSees[w].some((f) => group.get(f) === id);
       /** from window sample `from`, a step `dir` at a time, the samples holding the track (`nearest`'s hold) up to
        * HOLD_RUN_M, those of e's lo..hi filled; the first sample the other end's walk may still hold */
       const walk = (from: number, dir: number, lo: number, hi: number): number => {
@@ -1081,9 +1103,9 @@ export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Arr
       };
       // each stretch of the window not seeing the track that reaches e's samples, after a run seeing it, before one, or both
       for (let w = 0; w < wE.length; ) {
-        if (at(w)) { w++; continue; }
+        if (at[w]) { w++; continue; }
         let w1 = w, len = 0;
-        while (w1 < wE.length && !at(w1)) len += wLen[w1++];
+        while (w1 < wE.length && !at[w1]) len += wLen[w1++];
         const after = w > 0, before = w1 < wE.length, lo = Math.max(w, e0), hi = Math.min(w1 - 1, e1);
         if (lo > hi || (!after && !before)) { w = w1; continue; }
         if (after && before && len <= HOLD_RUN_M) {

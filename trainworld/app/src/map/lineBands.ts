@@ -798,7 +798,10 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
   const useCorridors = (opts?.corridors ?? CORRIDORS) && on.size > 1;
   // (T-4153: with `delta`, the corridors look again only at the edges that changed or whose lines did; T-6079: steadied once)
   const besideIn = delta && { edges: [delta.edges, delta.moved.edges], has: (e: number) => on.has(e) };
-  const beside: Beside = useCorridors ? steadyBeside(besideSamples(on, pts, ends, opts?.within, opts?.beside, besideIn || undefined), pts, ends, opts?.beside, pack ? SPAN_M : 0) : { edges: new Map(), pair: new Map() };
+  const rawBeside = useCorridors ? besideSamples(on, pts, ends, opts?.within, opts?.beside, besideIn || undefined) : null;
+  blap("beside");
+  const beside: Beside = rawBeside ? steadyBeside(rawBeside, pts, ends, opts?.beside, pack ? SPAN_M : 0) : { edges: new Map(), pair: new Map() };
+  blap("steady");
   const samples = beside.edges;
   const lowest = (e: number) => {
     const od = order.get(e);
@@ -819,7 +822,6 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
   // wherever the two meet), -1 right, none: never beside
   // (T-4153: the metres summed as whole PAIR_FIX parts, so the sums are the same whatever order the corridors' records
   // come in, which they keep from call to call)
-  blap("corridors");
   const pairSums = new Map<number, [number, number]>();
   for (const [e, nb] of beside.pair) {
     if (!on.has(e)) continue;
