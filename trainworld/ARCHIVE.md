@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6322 [P2] {L:edit-speed} Bound the stop click's slot search on existing track (2026-12-13): closed without code: Done by T-6342 L1 (5adcd4af5): the bounded slot search landed there with her OK (a-2026-12-11-4, exception E34); Sort stops is gone (ff5c5ffdc). notes/speed-triage-2026-12-13.md.
 - T-6340 [P2] {L:track-rework} Built automatic crossovers move out of a lengthened platform's way (2026-12-13): placed_turnbacks kept for built crossovers (save bit 9); one charged path, quote matched charge in game; full suite 1,896 pass; visual PASS. Close check (Claude Opus): done.
 - T-6166 [P2] {L:track-rework} Lines join a bundle right beside it at every zoom (2026-12-13): closed without code: Folded into T-6238 (same cause: band fit judged at the zoom-15 width); plan notes/T-6238-plan.md covers both.
 - T-6397 [P2] {L:track-rework} A squeezed branch lead-in stays on the branched track (2026-12-13): shift kept, centre line re-laid through moved clicks; full suite 1,894 pass; Opus review and visual PASS. Close check (Claude Opus): done.

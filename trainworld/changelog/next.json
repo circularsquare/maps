@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c604",
+      "text": "Adding or removing a stop shows up faster on big networks.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6399",
+      "by": "trainworld orchestrator 6",
+      "at": "2026-12-13T13:35:13Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false,
+      "note": "T-6399; NYC add-stop first frame 229 -> 195 ms vs master; fixes unreleased T-6283 L3 slowdown in part"
+    },
+    {
       "id": "c603",
       "text": "Lengthening a platform moves a built automatic crossover past it, charged as a new crossover.",
       "edited": null,

@@ -170,17 +170,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6320 [P1] {L:edit-speed} Find what makes stop edits take 10-20 s for players
   - Context: Split NYC's and Tokyo's stop waits on master and v0472 with the new burst mode (run with T-6342's final bench).
   - Goal: The players' stop wait is split into its steps on NYC, Tokyo and Belgrade, master and v0472
-- T-6322 [P2] {L:edit-speed} Bound the stop click's slot search on existing track
-  - Context: T-6123's option 2: an added stop prices every slot (NYC line 1, native: click 0.20 s, hover 0.16 s, Sort stops 2.99 s). A bound on existing track would cut about 10-20% of an added stop's wait. It can pick a different slot where the quickest needs a new crossover, so it needs Anita's OK. Overlaps T-6282. notes/T-6311-survey.md fix D
-  - Goal: An added stop, a hover and Sort stops take less time on NYC line 1
 - T-6324 [P2] {L:edit-speed} A load doesn't search again for lines saved broken
   - Context: T-6282's diagnosis (notes/T-6282-diagnosis.md): each load's fill searches the cycle of every open line again, including the ~100 lines day-324 saved broken. First a cheap read: does a re-saved day-324 still fill about 100 lines? If so, store that verdict once. Bigger load steps there: passing tracks 28 s (48%), the mend 19.7 s (34%). Lead (Korea probe 12-12): an existing-track search that can't get past a turn spends its whole 200,000-state cap each load.
   - Goal: A re-saved game skips the searches whose answer it already saved
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes (taking, 2026-12-13, agent bench6399)
-  - Context: T-6283 L3's NYC edit_bench (12-13, one sample, busy cores): first visible change after a stop click 290 ms vs 71 on master for a removal, 177 vs 44 for an add; whole wait +40% and +4%. The re-order runs before anything shows. Diagnosis first: where the time goes, and whether the click can show first. About 60 min.
+- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes
+  - Context: Add-stop first frame is 20% over b922922ef (195 vs 162 ms) and burst first frames 33-55% over; the network wait dominates the bursts
   - Goal: A stop click's first visible change is within 20% of master just before T-6283 L3 (b922922ef), on NYC (diag: notes/T-6399-diag.md; the 71/44 ms figures predate T-6075's 12-10 change)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
@@ -717,7 +714,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
   - Context: max xiong, Anita agrees it should be added: side platforms on the 2 outer tracks only of a quad.
   - Goal: A quad station can have side platforms on its two outer tracks only
-- T-6317 [P2] {L:track-rework} Quad track price ignores track directions
+- T-6317 [P2] {L:track-rework} Quad track price ignores track directions (taking, 2026-12-13, agent t6317)
   - Context: max xiong, Anita agrees: 'The price of quad track should not depend on track directions (I think making the track price 0.2+0.4n makes more sense)'. Changes a price players reason about: ack.
   - Goal: Quad track costs the same whatever its directions, per 0.2+0.4n
   - Other: ack for Anita: price rule change
@@ -752,11 +749,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-6336 diag 3: lowering trains on over-full lines one edit at a time is 383 of 458 s of Osaka's load with T-6336, 74 of 140 s on master. Lower every over-full line in one edit per round, repeat until none is over. A few lines may end one train apart from today. About 70 min. Lands before T-6336.
   - Goal: Osaka's real network start loads faster than master, with no line left over its cap
   - Other: Plan: notes/T-6336-batch-plan.md
-- T-6400 [P2] {L:track-rework} Lines coming off legacy ends get crossover candidates at load
+- T-6400 [P2] {L:track-rework} Lines coming off legacy ends get crossover candidates at load (taking, 2026-12-13, agent t6400)
   - Context: From T-6333's Korea run (notes/T-6333.md): on the final network, line 105's proposed crossovers on pieces 3182 and 36 cut its round trip from 21,708 to 18,293 s (16%), but the load never offers them. Check how the load places and prices D1's candidates for a line leaving legacy ends. Plan first. About 60-90 min.
   - Goal: A line that leaves legacy turnbacks at load gets the same crossover choice a fresh edit would give it
   - Other: notes/T-6333.md
-- T-6402 [P2] {L:track-rework} One reader for the lines' band record
+- T-6402 [P2] {L:track-rework} One reader for the lines' band record (taking, 2026-12-13, agent t6402)
   - Context: T-6238 plan L1 (notes/T-6238-plan.md): every reader that indexes the band record by stride goes through one set of functions in bandConstants; nothing changes on screen. About 40-60 min.
   - Goal: The band record's layout is read and written in one place
   - Other: Plan: notes/T-6238-plan.md
