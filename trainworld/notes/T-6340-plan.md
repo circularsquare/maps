@@ -1,5 +1,7 @@
 # T-6340 plan: built automatic crossovers move out of a lengthened platform's way (E32)
 
+**Mid-build call (orchestrator 6, 12-13 07:25, from the Code written review finding 1, claude-reviews/t6340-review.md):** the no-room refusal applies only to a line that ran before the lengthen and would stop running after it (`joined` and the relay fails or the line no longer joins), as R64's `drop_auto_crossover` and `commit_line` already gate it. A line already broken elsewhere never makes the lengthen refuse. This narrows the plan's own refusal to what it meant; nothing else changes.
+
 Written 12-13 against master 17bf271c2; revised after Neon's check (notes/T-6340-check.md, all four fixes folded in,
 listed at the end) and re-checked against master d9336738b (T-6395 landed).
 
