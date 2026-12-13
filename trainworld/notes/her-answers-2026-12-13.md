@@ -171,3 +171,95 @@ Her rule (12-13): one word for one thing. "Branch" is the word for a point where
 "switch" are gone from the track rules (a crossover is two branches joining two parallel tracks) and the text style
 row says "branch, never turnout or switch". Other words in these answers follow docs/text-style.md: "carry on" and
 "end" where track counts change, never "split" or "narrow".
+
+# Round 2 (her replies of 12-13)
+
+## R2-15. Is "four tracks become two" just a branch?
+
+Yes. On the map, four tracks becoming two is either branches (the two outer tracks join the two inner ones) or two
+tracks that end with nothing beyond them. The game makes the second kind when you draw a double off the end of a
+station on a quad: two tracks carry on and two stop. Both are ordinary branches and track ends, modelled like any
+other.
+
+What was different is how the game stores track: in bundles of side-by-side tracks, a double as one bundle and a
+quad as another. The search for room for the crossover used to walk along one bundle and stop wherever the bundle
+changed: where three or more bundles meet, where a four-track bundle meets a two-track one, or the other way round.
+So my three names were three ways the bundles change, not three kinds of track, and the rule doesn't need them.
+
+One real limit stays: the search stops where a single track branches off one of the line's two tracks, because a
+turning train could then run through that single track instead of the crossover, which the turning check doesn't
+handle.
+
+**Rewritten rule line:** "When no turnback crossover fits right past the platform, the game looks up to 450 m along
+the line's own tracks, past branches other than a single track branching off." Same behaviour as before; only the
+wording is new.
+
+## R2-19. Why would a station's tracks come back together and then part?
+
+**What pushes them together:** nothing physical. Away from a station, a double's two tracks are always 4 m apart. An
+island platform is 6 m wide, so along the platform the station moves its two tracks apart until they are 10 m apart
+(3 m out each). Past the platform the station brings them back to 4 m on a curve about 100-170 m long at full speed.
+The station's spread is only for the platform; beyond it, the track goes back to being a plain double.
+
+One picture: a double runs east through an island station whose platform ends at point P. A little east of P the
+double becomes two single tracks, one curving off northeast and one southeast.
+- **The two singles start 300 m past P.** The station's tracks curve from 10 m back to 4 m apart in the first 100-170 m,
+  run on as a plain double, and the singles start at 300 m. This is what any station does; nothing odd.
+- **The two singles start 30 m past P.** There's no room for that curve. On 8800 today, each single first bends in
+  toward the other, then curves away (the Nanjing reports). On master, each single starts where the platform put it,
+  10 m from the other, and only curves away. This is your answer.
+- **The two singles start 80 m past P.** Master squeezes in a shorter curve back to 4 m in the first 60 m, with a
+  speed limit as low as 40 km/h, and the singles start at 80 m. That's the case you said no to. It would go like the
+  30 m case instead.
+
+"Leaving about 60 m or more past the platform" in my first answer meant: the point where the double becomes two
+single tracks is 60 m or more past the end of the platform. "Leaving" was the singles starting there.
+
+**Proposed rule:** the station's tracks come back together before the singles start only where the full-speed curve
+fits (the 300 m case); anywhere closer, the singles start where the platform put them. That's the draft task in
+section 4, still held for your OK.
+
+## R2-29. A branch drawn off one track of a quad: what "the sideways move" is
+
+One picture: a quad runs east. Its four tracks sit 6 m and 2 m north of its middle, and 2 m and 6 m south. You draw a
+new single track from the northmost track, at point A, to a separate single track B about 500 m to the northeast.
+- **On 8800 today:** in its first 80 m after A, the new track bends 6 m south toward the middle of the quad, passing
+  over where the next two tracks are, and only then heads northeast. The reason: the game keeps the point where a new
+  track joins a quad on the quad's middle line, lays the new track from there, and bends its first 80 m out to meet
+  the north track.
+- **On master:** the new track runs from the north track on that track's own line and doesn't bend at A. But because
+  the whole track was moved 6 m north, its far end would miss B by 6 m, so it bends 6 m south over its last 80 m to
+  land on B. That bend is what I called "the sideways move". It bends toward the track it joins, not back toward
+  the quad, but it is still a bend you didn't draw.
+- **The clean way:** aim the new track straight from where it really starts (on the north track) to where it really
+  ends (on B). The 6 m then disappears into a tiny change of direction (6 m over 500 m) and there is no bend at
+  either end. The game already does this when both ends are on outer tracks of bundles. This fits your rule that a
+  track heading straight stays straight. My pick: do it for every new track.
+
+Draft task, held for her OK: T-new [P1] {L:track-rework} "A new track runs straight between where it starts and
+ends". Context: revisits T-6396 and T-6397 (landed 12-13), which lay a branch on its track's line and bend its last
+80 m onto the track it joins; her 12-13 doubts on the easing. Goal: a new track drawn between two tracks has no bend
+the player didn't draw; any offset between its true ends is spread along its whole length.
+
+## R2-31. Doesn't lengthening a station already re-lay a branch just past its curve?
+
+Checked in the code: no, not today. When a station is lengthened and a branch sits just past its curve, the branch
+stays where it is. The station's curve gets shorter so that it ends 20 m before the branch, with a lower speed limit
+(as low as 40 km/h), and if even that doesn't fit, the lengthening is refused with "No room to spread out tracks
+here."
+
+But you're right about the mechanism. Since today's change for tracks parting near stations (round 1, section 4), a
+station that pushes its tracks apart also stores how far it pushes the tracks that carry on past it onto separate
+pieces, and moves them with itself whenever it changes. The same storage can hold the start of a branch on the
+curve: the station would own the branch's first stretch and move it along whenever the station is moved,
+lengthened, deleted or re-spread. So allowing branches on a station's curve is the same kind of work as today's
+change, not a new system.
+
+Estimate: about 2 hours of one agent, one landing (today's similar change took 71 minutes from start to landing; the
+original fix that brought in the refusal took about 4 hours over two tries).
+
+Updated draft task, held for her OK: T-6121 moves to P1 with {after:0.5} dropped. Title "A branch can start on a
+station's curve". Context: her 12-13 'would be nice if we could get everything working as normal on a station's
+curve'; revisits T-6395's rule that moves such a branch past the curve; the station already stores and moves tracks
+carrying on past it (T-6394), the same storage holds a branch's start. About 2 hours. Goal: a branch starts where
+clicked on a station's curve and stays joined when the station is later moved, lengthened, deleted or re-spread.

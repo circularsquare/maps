@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-13 (Anita, a-2026-12-13-50/-51): New track acts as if stored as single tracks: straight from its real start to its real end, closing up only to the spacing it needs, never toward its source's centre line. Quad gaps 4/10/4 m: a double from the top two carries straight on (T-6414).
 - 2026-12-13 (T-6283 L3): R77's re-order ranks candidate orders with the hop table and lets the router price at most three; the lie: an order that needs a new crossover can be missed (the router still decides every winner). E33 leaves the re-order out of hover previews (her 12-12). "End the line here" stays out of R77, as station deletion is, so the player's chosen end stays an end (track-rules precedence, orchestrator 4). A re-ordered commit that fails falls back to the edit's own order. Plan: notes/T-6283-plan3.md.
 - 2026-12-13 (T-6323): A turnback tries normal then tight fits before a two-piece merge, then repeats beyond it (D2 stays local because its finder stops there). Stub walks fork only within 450 m of the crossover and keep the larger `slow_s` for shared moves.
 - 2026-12-12 (her, on T-6342 after its redo hit a third repair stage): "land teh first build and also start a new general survey to unify the two prices". A stop click's slot search skips a slot once its quick round-trip estimate (plus two end-turn allowances on an open line and a near-miss retry) can't beat the best found. The lie: the router and cycle_cost price turnbacks differently (ten terms, notes/T-6342-diag3.md), so in a rare network shape a new stop may go in a slot a few seconds slower than the quickest. Unifying the prices is T-6348. Her 12-12 also: stop edits close to live speed are fine to publish.
@@ -577,8 +578,8 @@ artifacts/trainworld/T-4120/.
 
 ## World data and zones
 
-- 2026-12-11 (her 12-11: "ok yeah 0.07 is fine", T-6174): commutes and everyday outings across Europe's open land borders (Schengen, the microstates, Ireland-Northern Ireland) take 0.07, was the 0.05 default, fitted on published cross-border workers; Italy-Slovenia stays 0.05. It lands with Europe's no-cut re-solve. notes/T-6174.md
 - 2026-12-13 (her 12-13: "lets juts get rid of them as independent tasks", T-4876): an airport's staff figure is never a rebuild of its own; it is picked up when the area switches to no cut or is next rebuilt for a bigger reason. The last four (Hobart, Tawau, Eilat, Bintulu; 639-1,240 jobs short each) were dropped.
+- 2026-12-11 (her 12-11: "ok yeah 0.07 is fine", T-6174): commutes and everyday outings across Europe's open land borders (Schengen, the microstates, Ireland-Northern Ireland) take 0.07, was the 0.05 default, fitted on published cross-border workers; Italy-Slovenia stays 0.05. It lands with Europe's no-cut re-solve. notes/T-6174.md
 - **Zone size sits between people and area** (her 12-07, closing T-5584): zones aim at neither pure population nor pure area; merging the super dense zones is that middle ground, and no bigger dense-countryside zones for now.
 - 2026-12-10 (Anita, T-2108): the gate's `top_zone_jobs_share` fails over 0.35 (was 0.2), warns from 0.25. At 0.2 it was relaxed on 178 rows, each a real town centre, none a fault. Her words: "maybe we should just raise the threshold so that we don't have to think about exceptions".
 - 2026-12-10 (Anita, T-5609): the gate's `mean_commute_km` floor is 2 km (was 3): lone and tiny towns parked on it (Whyalla 2.74, Macau). Her words: "we stop running into it, seems like mostly false positives".

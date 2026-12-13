@@ -565,6 +565,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her Tallinn line 61: run 1 reverses just past platform 1127, so the standing train is bent along where it would carry on. Fix: bend a standing train only where it really carries on. Why the route reverses there is not yet read.
   - Goal: A train standing on a straight platform draws straight
   - Other: notes/line61-tallinn-diagnosis.md
+- T-6413 [P2] {L:achievements} Tutorial's 1% share step works in a sandbox
+  - Context: Her 12-13: if Edison's game is a sandbox nothing changes for achievements, since sandboxes earn none on purpose. Reports: Transit city, Grounded, Tram city on Hong Kong, beta 0.5, no save. The tutorial's step 'reach 1% ridership share' is not an achievement, so it must work in a sandbox too.
+  - Goal: The tutorial's 1% ridership share step completes in a sandbox; a sandbox keeps earning no achievements.
+  - Other: notes/T-6413.md
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
@@ -684,9 +688,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6121 [P3] {L:track-rework} {after:0.5} Allow a branch inside a station's spread
-  - Context: Her 12-11 answer (track rules review S12, ask a-2026-12-10-39): refusing a branch or narrowing where a station's tracks curve apart (track-rules R8) is 'a limit to lift later'. Real stations have junctions in their throats.
-  - Goal: A branch or narrowing can be laid inside a station's spread
+- T-6121 [P1] {L:track-rework} A branch can start on a station's curve
+  - Context: Her 12-13 (ask -31, -52 yes): would be nice if everything worked as normal on a station's curve. The station already stores and moves tracks carrying on past it (T-6394); the same storage can hold a branch's start. Revisits T-6395, which moves such a branch past the curve. About 2 hours, one landing.
+  - Goal: A branch starts where clicked on a station's curve and stays joined when the station is moved, lengthened, deleted or re-spread.
   - Other: notes/track-rules-review-2026-12-10.md S12
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
@@ -766,13 +770,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Revisits T-6340 (landed 12-13), which refuses a lengthen with 'The line needs this crossover to turn back.' when no crossover fits past the longer platform. Her 12-13: 'there's no this crossover, theres nothig built ... we can go way past the station and add a crossover, or even use an earlier crossover ... refusals ... should be basiaclly 0.'
   - Goal: Lengthening a platform is almost never refused for turnback room: the line turns back on a crossover further out or one it already reaches; a refusal says what is missing
   - Other: notes/her-answers-2026-12-13.md; search further out shares T-6313's and T-6390's; code wasm/stations.rs lengthen_op, reached_turnbacks
-  - Context: T-6238 plan L2 (rewritten 12-13, notes/T-6403-design2.md): knots keep every bend and take their function from the samples inside a walk; read at the zoom-15 width, nothing changes on screen. About 25-40 min left.
-  - Goal: Every knot gives a line's place at any zoom, matching today's at zoom 15
-  - Other: Plan: notes/T-6238-plan.md
-- T-6404 [P2] {L:track-rework} {after:T-6403} Line strokes carry the zoom function to the shader
-  - Context: T-6238 plan L3: the stroke record grows from 6 to 16 numbers with a bend reference, plus a bend table on one texture unit; one evaluator in TS and GLSL. Draws at the zoom-15 width, nothing changes on screen. About 60-90 min.
-  - Goal: The stroke shader draws from the stored function, identical to today
-  - Other: Plan: notes/T-6238-plan.md
+- T-6414 [P1] {L:track-rework} New track runs straight and closes up only as needed
+  - Context: Her 12-13 (asks -19, -29, -43): new track behaves as if each track were stored separately. Example: a quad with 4 m, 10 m, 4 m gaps; a double drawn from its top two tracks, already 4 m apart, carries straight on, no easing toward the quad's centre line. Not unique to quads or stations. Revisits T-6394 and T-6396/T-6397.
+  - Goal: A track drawn on runs straight from its real start to its real end; tracks drawn on close up only to the spacing they need.
+  - Other: notes/her-answers-2026-12-13.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
