@@ -1,5 +1,7 @@
 # T-6400 plan: lines the load routes get the edit's crossover choice
 
+**Mid-build call (orchestrator 6, 12-13 09:20, design round notes/T-6400-design2.md):** a two-way rail line keeps its return through a load only if that return passes the route and gap checks at the fill; every other two-way rail line the mend did not lay is laid again by the edit's writer at the end of the load. One push site: add the line to `load_routed` right after `if kept { continue; }` in world/load.rs `reload_with`, before any write. The worker's widening to every partner return is rejected (a passing return stays put). `load_routed` must be empty on a current save: assert it on the test's line 1 and print NYC's count in the step-1 redo (stop if not empty); relayed lines keep their pinned stops.
+
 Written 12-13 against master 5e0759c3e (T-6333 landed as 151bb4b89). Paths are under `trainworld/sim/src/track/`.
 Nothing here was run. Rule rows: R21 (one router, the quickest full round trip, stored once), D1 (a new crossover
 must save more than 20 s), D6 (the load's mend).
