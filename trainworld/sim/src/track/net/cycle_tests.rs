@@ -210,7 +210,7 @@ fn t6333_far_fast_track_leaves_the_bound() {
         let pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false, &[], &[], &mut HopBounds::new(net)).unwrap();
         let p = *net.route_cycle(&c).unwrap().runs[0].last().unwrap();
         assert_eq!(net.path_nodes(p).1, e);
-        let rest = pass.rest(&State { start: 0, p, k: 0, lend: 0 });
+        let rest = pass.rest(&State { start: 0, p, k: 0, lend: TurnState::default() });
         let running = net.hop_time([e; 2], [w; 2], pass.v_top).unwrap();
         assert!((rest - running - 2.0 * c.turn_s.terminus_s).abs() < 1e-6);
         rest
@@ -239,7 +239,8 @@ fn t6333_bound_is_a_lower_bound() {
         for p in net.cycle_starts(w) {
             let cost = reference.search(&[p], None, &[], f64::INFINITY).map_or(f64::INFINITY, |f| f.cost);
             cheapest = cheapest.min(cost);
-            let rest = pass.rest(&State { start: 0, p, k: 0, lend: FRESH });
+            let lend = TurnState::depart(net, w, p, true, None, [false; 2]);
+            let rest = pass.rest(&State { start: 0, p, k: 0, lend });
             assert!(rest <= cost - net.entry_time(p), "{p:?}: {rest} against {}", cost - net.entry_time(p));
             if exact.get(1).is_some_and(|s| s.serves != s.node && s.serves == net.path_nodes(p).1) {
                 assert_eq!(rest, pass.aim[0].1, "already at the served station");
@@ -516,7 +517,7 @@ fn t6021_exact_loops_keep_no_partway() {
     let around_lap = &around.runs[0];
     assert_eq!(net.partway(&[around_lap], 1), 0);
     let mut runs_data = crate::track::runs::autofill(net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(around_lap)));
-    crate::track::runs::settle_auto(net, &mut runs_data, &[around_lap.clone(), vec![]], true, false);
+    crate::track::runs::settle_auto(net, &mut runs_data, &[around_lap.clone(), vec![]], true, false, &[]);
     for rs in &mut runs_data[0] {
         rs.pin = crate::track::runs::Pin::Pinned;
     }
@@ -569,7 +570,7 @@ fn t6021_exact_loops_keep_no_partway() {
     let ring_lap = &ring.runs[0];
     assert_eq!(net.partway(&[ring_lap], 0), 0);
     let mut cruns = crate::track::runs::autofill(net, &[vec![], vec![]], &cstops, true, Some(crate::track::runs::PathHint::Stops(ring_lap)));
-    crate::track::runs::settle_auto(net, &mut cruns, &[ring_lap.clone(), vec![]], false, false);
+    crate::track::runs::settle_auto(net, &mut cruns, &[ring_lap.clone(), vec![]], false, false, &[]);
     for rs in &mut cruns[0] {
         rs.pin = crate::track::runs::Pin::Pinned;
     }
@@ -633,7 +634,7 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
         cy
     };
     let cy = route(&exact);
-    settle_auto(net, &mut exact, &cy.runs, false, false);
+    settle_auto(net, &mut exact, &cy.runs, false, false, &[]);
 
     // Every settled stop after index 0 matches what `stand_at` answers on the routed path.
     let mid_entry = cy.runs[0].iter().copied().find(|&p| net.path_nodes(p).1 == mid).expect("run 0 passes M");
@@ -641,12 +642,12 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
     assert_eq!(exact[0][1].plat_key(), expected);
 
     // Stand-in Auto stop accepts `serves`; Pinned stop accepts only its own `node` and `side`.
-    let stand_in = Stand { node: e, serves: mid, pinned: None };
+    let stand_in = Stand { side: None, node: e, serves: mid, pinned: None };
     assert_eq!(stand_at(net, &stand_in, mid_entry), Some(expected));
     let wrong_side = 1 - expected.1;
-    assert_eq!(stand_at(net, &Stand { node: mid, serves: mid, pinned: Some((wrong_side, None)) }, mid_entry), None);
-    assert_eq!(stand_at(net, &Stand { node: e, serves: mid, pinned: Some((expected.1, expected.2)) }, mid_entry), None);
-    assert_eq!(stand_at(net, &Stand { node: mid, serves: mid, pinned: Some((expected.1, expected.2)) }, mid_entry), Some(expected));
+    assert_eq!(stand_at(net, &Stand { side: None, node: mid, serves: mid, pinned: Some((wrong_side, None)) }, mid_entry), None);
+    assert_eq!(stand_at(net, &Stand { side: None, node: e, serves: mid, pinned: Some((expected.1, expected.2)) }, mid_entry), None);
+    assert_eq!(stand_at(net, &Stand { side: None, node: mid, serves: mid, pinned: Some((expected.1, expected.2)) }, mid_entry), Some(expected));
 
     // Pinned stop is never rewritten by `settle_auto` and routes identically when pinned to its settled platform.
     exact[0][1].pin = Pin::Pinned;
@@ -693,7 +694,7 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
         );
         cy_lap
     };
-    settle_auto(tnet, &mut lap_exact, &cy_lap.runs, true, false);
+    settle_auto(tnet, &mut lap_exact, &cy_lap.runs, true, false, &[]);
     assert_eq!(lap_exact[0][1].node, s.mid, "settle_auto settles stand-in onto serves (Mid)");
     assert_eq!(lap_exact[0][1].serves, s.mid);
 }

@@ -334,7 +334,7 @@ impl TrackWorld {
             }
             let mut runs = self.net.line_runs[i].clone();
             let paths = [self.net.line_path(l).to_vec(), self.net.back_path(l).unwrap_or_default()];
-            crate::track::runs::settle_auto(&self.net, &mut runs, &paths, self.net.line_balloon(l), self.net.line_exact.get(i).copied().unwrap_or(false));
+            crate::track::runs::settle_auto(&self.net, &mut runs, &paths, self.net.line_balloon(l), self.net.line_exact.get(i).copied().unwrap_or(false), self.net.line_vias(l));
             crate::track::runs::share_ends(&mut runs, self.net.line_kind[i]);
             if runs != self.net.line_runs[i] {
                 if let Some(mut d) = self.net.line_data(l) {

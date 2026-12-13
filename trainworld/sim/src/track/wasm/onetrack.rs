@@ -225,7 +225,7 @@ impl TrackApi {
                     d.sync_stops(net);
                     let balloon = d.balloon();
                     let back_path = net.back_path(l).unwrap_or_default();
-                    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back_path.clone()], balloon, d.exact);
+                    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back_path.clone()], balloon, d.exact, &d.vias);
                     if !net.runs_off_path(&d.runs, [&d.path, &back_path], balloon) {
                         if d.runs != old_runs {
                             ops.push(Op::Line { id: l, data: Some(d) });

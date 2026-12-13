@@ -45,29 +45,6 @@ fn y_fixture() -> (TrackWorld, [u32; 8]) {
     (w, [s0, s1, t, j, m, b1, b2, b3])
 }
 
-#[test]
-fn t6342_near_miss_retries_unbounded() {
-    use crate::track::net::CycleInput;
-    use crate::track::scans::{take, Scan};
-
-    let (w, [s0, _, t, ..]) = y_fixture();
-    let mut a = api();
-    a.w = w;
-    let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0);
-    let net = &a.w.net;
-    let d = net.line_data(id).unwrap();
-    let inp = CycleInput::of(net, id, &d, true).unwrap();
-    let full = net.route_cycle(&inp.runs()).unwrap();
-    // Put the complete route one second beyond the ordinary cutoff.
-    let limit = full.cost_s - inp.slot_bound(0.0) - 1.0;
-    take();
-    let (runs, cut) = CycleInput::route_under(net, id, &d, limit);
-    assert_eq!(take()[Scan::RouteCycle as usize], 2);
-    assert!(!cut);
-    assert_eq!(runs, Some(full.runs));
-}
-
 fn y_line() -> (TrackApi, u32, [u32; 8]) {
     let (w, nodes @ [s0, _, t, _, _, b1, b2, b3]) = y_fixture();
     let mut a = api();

@@ -16,7 +16,7 @@
 //! a loop runs comes from its setting alone: one-way or balloon runs lap 0 only, and a both-ways ring runs two laps or
 //! none. A circle lap
 //! carries straight on through its first stop, stands no turnaround, and reverses on the stretches touching its first
-//! stop only at a stop. A balloon lap turns back there as an open line's run end (`FRESH`, the turnaround once, a
+//! stop only at a stop. A balloon lap turns back there as an open line's run end (`TurnState`, the turnaround once, a
 //! closing step that may turn). Which a lap is, is stored on the line (`LineData::balloon`). Lap 1 goes the other way around: it
 //! runs no piece the way lap 0 runs it, pieces lap 0 runs both ways excepted.
 //!
@@ -29,8 +29,9 @@
 //! obligation laid before this search runs (T-5415b), so they are existing track here.
 
 use super::*;
+use super::validate::{Lends, Turn, TurnState};
 use crate::track::compile::TrackId;
-use crate::track::runs::{stand_at, Stand};
+use crate::track::runs::{hop_targets, run_stands, serve_walk, stand_at, Stand, Visits};
 use crate::track::vias::HopVia;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -123,7 +124,7 @@ impl CycleInput {
             d.runs[1].clone()
         };
         let runs = [r0, r1];
-        let vias = [0, 1].map(|r| net.hop_vias(&runs[r], &d.vias, r as u8).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect());
+        let vias = [0, 1].map(|r| net.cycle_vias(&runs[r], &d.vias, r));
         let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
         let mut exact = [d.runs[0].clone(), ex1];
         crate::track::runs::share_ends(&mut exact, if is_loop { d.loop_kind } else { LoopKind::None });
@@ -219,7 +220,7 @@ impl CycleInput {
                 net.fill_first_exact_stop(&mut d.runs[1], in1, &runs[1]);
             }
         }
-        crate::track::runs::settle_auto(net, &mut d.runs, &runs, balloon, d.exact);
+        crate::track::runs::settle_auto(net, &mut d.runs, &runs, balloon, d.exact, &d.vias);
         let [r0, r1] = runs;
         d.path = r0;
         d.sync_stops(net);
@@ -230,41 +231,35 @@ impl CycleInput {
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.
     /// For an exact loop with a no-partway handed lap (E10), searches bounded first and falls back to the kind alone.
     pub fn route(net: &Network, l: u32, d: &LineData) -> Option<[Vec<PathEntry>; 2]> {
-        Self::route_under(net, l, d, f64::INFINITY).0
+        Self::route_under(net, l, d, f64::INFINITY).0.map(|cy| cy.runs)
     }
 
-    pub(crate) fn route_under(net: &Network, l: u32, d: &LineData, limit: f64) -> (Option<[Vec<PathEntry>; 2]>, bool) {
+    pub(crate) fn route_under(net: &Network, l: u32, d: &LineData, limit: f64) -> (Option<Cycle>, bool) {
         let mut cut = false;
-        let runs = Self::route_with(net, l, d, None, limit, &mut cut);
-        (runs, cut)
+        let cycle = Self::route_with(net, l, d, None, limit, &mut cut);
+        (cycle, cut)
     }
 
     // Some(None) means the first search already failed. Only the relaxed lap still needs searching.
-    fn route_with(net: &Network, l: u32, d: &LineData, first: Option<Option<Cycle>>, limit: f64, cut: &mut bool) -> Option<[Vec<PathEntry>; 2]> {
+    fn route_with(net: &Network, l: u32, d: &LineData, first: Option<Option<Cycle>>, limit: f64, cut: &mut bool) -> Option<Cycle> {
         let inp = Self::of(net, l, d, true)?;
         let mut cr = inp.runs();
         // Only a proven failure permits relaxing the handed lap.
         if cr.no_partway {
             if let Some(cy) = first.unwrap_or_else(|| net.route_cycle(&cr)) {
-                return Some(cy.runs);
+                return Some(cy);
             }
             cr.no_partway = false;
         } else if let Some(cy) = first {
-            return cy.map(|cy| cy.runs);
+            return cy;
         }
         if !limit.is_finite() {
-            return net.route_cycle(&cr).map(|cy| cy.runs);
+            return net.route_cycle(&cr);
         }
-        // Test the margin on a complete cycle. Partial paths can reach the cutoff
-        // long before a losing slot closes, causing needless full searches.
-        let ub = inp.slot_bound(limit);
-        let margin = inp.slot_ties() + crate::track::params::DEFAULT_TURNAROUND_S as f64;
-        let (cy, pruned) = net.route_cycle_bounded(&cr, (ub + margin).next_up());
-        if cy.as_ref().is_some_and(|cy| cy.cost_s >= ub) {
-            return net.route_cycle(&cr).map(|cy| cy.runs);
-        }
+        let ub = limit + cr.slot_ties() + 2.0 * QUICKER_TIE_S;
+        let (cy, pruned) = net.route_cycle_bounded(&cr, ub.next_up());
         *cut = pruned;
-        cy.map(|cy| cy.runs)
+        cy
     }
 
     /// Line `l` running `d` as its cheapest cycle on existing track: `d` written by `apply_runs` (with `d.back` set;
@@ -275,7 +270,7 @@ impl CycleInput {
 
     pub(crate) fn on_track_with(net: &Network, l: u32, d: &mut LineData, first: Option<Option<Cycle>>) -> bool {
         let is_loop = exact_closed(&d.runs[0]);
-        let Some(runs) = Self::route_with(net, l, d, first, f64::INFINITY, &mut false).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
+        let Some(runs) = Self::route_with(net, l, d, first, f64::INFINITY, &mut false).map(|cy| cy.runs).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
             return false;
         };
         if !is_loop && net.runs_gap(false, [&runs[0], &runs[1]], &d.legacy_ends).is_some() {
@@ -319,6 +314,14 @@ impl TurnCosts {
     pub fn change_ends(&self, at_stop: bool) -> f64 {
         if at_stop { (self.terminus_s - self.dwell_s).max(0.0) } else { self.terminus_s }
     }
+
+    fn of(&self, turn: Turn) -> f64 {
+        match turn {
+            Turn::RunEnd | Turn::Lent => 0.0,
+            Turn::AtStop => self.change_ends(true),
+            Turn::Bare => self.change_ends(false),
+        }
+    }
 }
 
 /// A line's cycle to search: each run's stops in its own order, and the waypoints of each run with the index of the
@@ -340,31 +343,16 @@ pub struct CycleRuns<'a> {
     pub no_partway: bool,
 }
 
+fn append_layers(net: &Network, c: &CycleRuns, r: usize, prefs: bool, layers: &mut Vec<Layer>) {
+    for (i, stand) in run_stands(c, r).into_iter().enumerate().skip(1) {
+        layers.extend(hop_targets(net, c.vias[r], i - 1).map(Layer::Via));
+        let at = c.exact[r].get(i).filter(|rs| rs.node == stand.node);
+        let pref = at.filter(|rs| prefs && !rs.is_pinned() && rs.side < 2).map(|rs| (rs.side, rs.place));
+        layers.push(Layer::Stop { stand, pref });
+    }
+}
+
 impl CycleRuns<'_> {
-    /// Whether `node` matches any mid stop (excluding ends) of run `r` by its `node` or, for an Auto stop in `exact`,
-    /// its `serves` station.
-    fn is_mid_stop(&self, r: usize, node: u32) -> bool {
-        let stops = self.runs[r];
-        if stops.len() <= 2 {
-            return false;
-        }
-        stops[1..stops.len() - 1].iter().enumerate().any(|(j, &s)| {
-            s == node || self.exact[r].get(j + 1).is_some_and(|rs| rs.node == s && rs.stand().serves == node)
-        })
-    }
-
-    /// Every stop node of run `r`, including `serves` for Auto stand-in stops in `exact` (matching `Pass::stop_nodes`).
-    fn stop_nodes(&self, r: usize) -> Vec<u32> {
-        let mut out = self.runs[r].to_vec();
-        for rs in self.exact[r].iter().skip(1) {
-            let s = rs.stand().serves;
-            if !out.contains(&s) {
-                out.push(s);
-            }
-        }
-        out
-    }
-
     /// Real round-trip seconds for a cycle of `kind` priced by `cycle_cost`/`Cycle::cost_s` (`cost_s`):
     /// adds `turn_s.dwell_s` for every non-end stop visit, which `cycle_cost` omits (and `change_ends(true)`
     /// subtracts on a partway reversal at a stop). Used when comparing cycles of different `LoopKind` or stop counts.
@@ -392,6 +380,8 @@ pub struct Cycle {
     pub runs: [Vec<PathEntry>; 2],
     pub cost_s: f64,
     pub capped: bool,
+    #[cfg(test)]
+    pub(crate) entries: [Vec<u32>; 2],
 }
 
 /// Tie window (s) when comparing two round-trip costs in `quicker`.
@@ -410,17 +400,27 @@ const AUTO_MOVE_TIE_S: f64 = 0.05;
 const UNAIMED_S: f64 = 1.5;
 const STAND_IN_TIE_S: f64 = 0.01;
 
-impl CycleInput {
+impl CycleRuns<'_> {
     fn slot_ties(&self) -> f64 {
         let stops = self.runs[0].len() + self.runs[1].len();
         stops as f64 * (UNAIMED_S + AUTO_MOVE_TIE_S + STAND_IN_TIE_S)
     }
 
-    /// Stored costs omit platform preferences and can include a reversal in each
-    /// open end's turnaround that the router charges separately.
-    pub(crate) fn slot_bound(&self, best: f64) -> f64 {
-        let reversals = if stops_closed(&self.runs[0]) { 0.0 } else { 2.0 * self.turn_s.change_ends(false) };
-        best + reversals + 2.0 * QUICKER_TIE_S + self.slot_ties()
+    #[cfg(test)]
+    pub(crate) fn assert_visits(&self, net: &Network, paths: [&[PathEntry]; 2], entries: &[Vec<u32>; 2], slot: Option<usize>) {
+        for r in 0..2 {
+            let visits = serve_walk(net, &run_stands(self, r), self.vias[r], paths[r]);
+            assert_eq!(entries[r], visits.entries().collect::<Vec<_>>(),
+                "line {:?}, run {r}, slot {slot:?}, router vs walk {visits:?}", self.line);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn assert_price(&self, router: f64, stored: f64, slot: Option<usize>) {
+        let ties = self.slot_ties();
+        // The search adds entry and turn times in a different order from the finished path.
+        assert!((-1e-9..=ties).contains(&(router - stored)),
+            "line {:?}, slot {slot:?}, router {router}, stored {stored}, ties {ties}, stops {:?}", self.line, self.runs);
     }
 }
 
@@ -429,12 +429,20 @@ enum Layer {
     /// A stop: target `node`, optional stand-in `serves` (for Auto stand-ins), hard `(side, place)` if Pinned,
     /// and soft preferred `(side, place)` if Auto.
     Stop {
-        node: u32,
-        serves: u32,
-        pinned: Option<(u8, Option<u8>)>,
+        stand: Stand,
         pref: Option<(u8, Option<u8>)>,
     },
     Via((u32, u8, u32)),
+}
+
+fn past_vias(net: &Network, layers: &[Layer], p: PathEntry, mut k: usize) -> usize {
+    while let Some(Layer::Via(t)) = layers.get(k) {
+        if !net.via_hits(*t, p) {
+            break;
+        }
+        k += 1;
+    }
+    k
 }
 
 /// Different starts at the same entry still need different closing moves.
@@ -443,20 +451,8 @@ struct State {
     start: usize,
     p: PathEntry,
     k: u16,
-    lend: u8,
+    lend: TurnState,
 }
-
-/// Left a run end with no stop or reversal since: reversing at a track end now is in the turnaround stood there.
-const FRESH: u8 = 1;
-/// The start took that free reversal, so reversing again at stop 0 to close the cycle is a second change of ends.
-const FRESH_USED0: u8 = 2;
-/// T-5426 (notes/T-5424-T-5426.md section 3.3): stop 0, which cannot turn a train (`turnless`), lent its turnaround to
-/// a reversal at a turn point on a stretch next to it.
-const LENT0: u8 = 4;
-/// Run 0's last stop lent its turnaround so.
-const LENT_K0: u8 = 8;
-/// A turnaround was lent on this stretch already (cleared at each stop).
-const SEG: u8 = 16;
 
 /// A state reached at `cost` from label `prev`, over candidate `cand` where the step crossed one; `shunt` where the
 /// step reversed in a shunt (`shunt.rs`), its entry the way back out of it.
@@ -506,7 +502,7 @@ struct Successors {
     legacy: Part<Exit>,
     ways_out: Part<Exit>,
     stubs: Part<(Exit, f64, bool, bool)>,
-    shunts: Part<(Exit, f64)>,
+    shunts: [Part<(Exit, f64)>; 2],
     candidates: [Part<(PathEntry, f64, Candidate, Option<f64>)>; 2],
 }
 
@@ -597,10 +593,8 @@ struct Pass<'a> {
     mirror: Vec<(u32, u32)>,
     /// Lap 0's crossovers, when this is lap 1: laid already, so crossing them costs nothing more.
     fixed: Vec<Candidate>,
-    /// Per layer, which run ends (`LENT0`, `LENT_K0`) may lend their turnaround on the stretch holding it.
+    /// Each waypoint shares its stretch's eligible lenders.
     lends: Vec<u8>,
-    /// The cycle's stops.
-    stop_nodes: Vec<u32>,
     /// Each layer targets the next stop at either possible node, followed by the remaining hops and stands.
     aim: Vec<(StopNodes, f64)>,
     /// The fastest any track runs, m/s: straight-line distance at it never overstates running time.
@@ -618,29 +612,21 @@ struct Pass<'a> {
 }
 
 impl<'a> Pass<'a> {
+    fn run(&self, layer: usize) -> usize {
+        usize::from(layer > self.k0)
+    }
+
     /// `prefs`: an Auto stop leans to the platform it has; off where crossovers may be laid, so none is laid just to
     /// keep it. `c` is an open line's two runs, or one lap of a loop line (`one_way`), searched as a circle lap
     /// (`circle`) or as a balloon lap. Its shunts reverse `shunt_m` in.
     fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, circle: bool, mirror: &[(u32, u32)], fixed: &[Candidate], bounds: &mut HopBounds) -> Option<Pass<'a>> {
         let (mut layers, mut laps) = (vec![], vec![]);
         for r in 0..if c.one_way { 1 } else { 2 } {
-            for (i, &s) in c.runs[r].iter().enumerate().skip(1) {
-                layers.extend(c.vias[r].iter().filter(|v| v.0 + 1 == i && net.hop_via_live(v.1)).map(|v| Layer::Via(net.via_target(v.1))));
-                let at = c.exact[r].get(i).filter(|x| x.node == s);
-                let (serves, pinned, pref) = match at {
-                    Some(rs) => {
-                        let st = rs.stand();
-                        let pref = (!rs.is_pinned() && prefs && rs.side < 2).then_some((rs.side, rs.place));
-                        (st.serves, st.pinned, pref)
-                    }
-                    None => (s, None, None),
-                };
-                layers.push(Layer::Stop { node: s, serves, pinned, pref });
-            }
+            append_layers(net, c, r, prefs, &mut layers);
             laps.push(layers.len().checked_sub(1)?);
         }
         let first = *c.runs[0].first()?;
-        if !matches!(layers.last(), Some(&Layer::Stop { node, serves, .. }) if node == first || serves == first) || !net.node_ok(first) {
+        if !matches!(layers.last(), Some(&Layer::Stop { stand: Stand { node, serves, .. }, .. }) if node == first || serves == first) || !net.node_ok(first) {
             return None;
         }
         // (run 0's last stop: the open line's far end, or the lap's own close)
@@ -650,7 +636,7 @@ impl<'a> Pass<'a> {
         let mut aim = vec![([first; 2], 0.0); layers.len()];
         let mut next: Option<(StopNodes, f64)> = None;
         for k in (0..layers.len()).rev() {
-            if let Layer::Stop { node: s, serves, .. } = layers[k] {
+            if let Layer::Stop { stand: Stand { node: s, serves, .. }, .. } = layers[k] {
                 let nodes = [s, serves];
                 let on = match next {
                     Some((target, rest)) => bounds.between(net, nodes, target)? + rest,
@@ -662,26 +648,21 @@ impl<'a> Pass<'a> {
             aim[k] = next?;
         }
         let first_stop = layers.iter().position(|l| matches!(l, Layer::Stop { .. }))?;
-        // (the stretch holding layer k ends at stop `ends[k]`, counted among the stop layers: stop 0 touches the first
-        // stretch and the last, run 0's last stop the stretches either side of it)
-        let stop_at: Vec<usize> = (0..layers.len()).filter(|&k| matches!(layers[k], Layer::Stop { .. })).collect();
-        let i0 = stop_at.iter().position(|&k| k == k0)?;
-        let last_stretch = stop_at.len().checked_sub(2).map_or(0, |i| stop_at[i] + 1);
-        // (a balloon lap has one run end, its first stop, lending on both stretches touching it)
-        let (lend0, lend_k0) = (!circle && net.turnless(first), !circle && !c.one_way && c.runs[0].last().is_some_and(|&s| net.turnless(s)));
-        let lends = (0..layers.len())
-            .map(|k| {
-                let i = stop_at.iter().position(|&s| s >= k).unwrap_or(0);
-                (if lend0 && (i == 0 || i + 1 == stop_at.len()) { LENT0 } else { 0 }) | if lend_k0 && (i == i0 || i == i0 + 1) { LENT_K0 } else { 0 }
-            })
-            .collect();
-        let stop_nodes = stop_at.iter().flat_map(|&k| if let Layer::Stop { node, serves, .. } = layers[k] { vec![node, serves] } else { vec![] }).collect();
+        let last_stretch = layers.iter().enumerate().rev().filter(|(_, l)| matches!(l, Layer::Stop { .. })).nth(1).map_or(0, |(k, _)| k + 1);
+        let kind = if circle { LoopKind::Circle } else if c.one_way { LoopKind::Balloon } else { LoopKind::None };
+        let mut lends = Vec::with_capacity(layers.len());
         let mut hop_start = Vec::with_capacity(layers.len());
         let mut hs = 0;
-        for (k, l) in layers.iter().enumerate() {
-            hop_start.push(hs);
-            if matches!(l, Layer::Stop { .. }) {
-                hs = k + 1;
+        for (r, last) in laps.into_iter().enumerate() {
+            let ends = Lends::new(net, c.runs[r], kind);
+            let mut next = 1;
+            for k in hs..=last {
+                lends.push(ends.stretch(next));
+                hop_start.push(hs);
+                if matches!(layers[k], Layer::Stop { .. }) {
+                    hs = k + 1;
+                    next += 1;
+                }
             }
         }
         Some(Pass {
@@ -696,7 +677,6 @@ impl<'a> Pass<'a> {
             mirror: mirror.to_vec(),
             fixed: fixed.to_vec(),
             lends,
-            stop_nodes,
             aim,
             v_top,
             shunt_m,
@@ -711,17 +691,6 @@ impl<'a> Pass<'a> {
 
     fn barred(&self, p: PathEntry) -> bool {
         self.net.edge_barred(path_edge(p), self.c.tram) || self.mirror.contains(&self.net.path_nodes(p))
-    }
-
-    /// `k` moved on past the waypoints entry `p` runs over.
-    fn past_vias(&self, p: PathEntry, mut k: usize) -> usize {
-        while let Some(Layer::Via(t)) = self.layers.get(k) {
-            if !self.net.via_hits(*t, p) {
-                break;
-            }
-            k += 1;
-        }
-        k
     }
 
     /// Only the unfinished hop uses straight-line distance. Later hops can follow the undirected track
@@ -739,7 +708,7 @@ impl<'a> Pass<'a> {
     /// field) so the path puts its in leg back. When `from_shunt` is true (`st` is a shunt's way back), first-leg
     /// wrong-way exits (`stub_shunt_out`) cost 0.
     #[allow(clippy::type_complexity)]
-    fn next(&self, parts: &mut Successors, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<f64>, from_shunt: bool, legacy: bool) -> Vec<(Exit, f64, Option<Candidate>, bool, bool)> {
+    fn next(&self, parts: &mut Successors, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<(usize, f64)>, from_shunt: bool, legacy: bool) -> Vec<(Exit, f64, Option<Candidate>, bool, bool)> {
         let net = self.net;
         let exit = |q| (!self.barred(q) && net.entry_d(q).is_some()).then(|| (q, net.entry_time(q)));
         let moves = parts.moves.get_or_insert_with(|| net.moves_from(st).filter_map(|(q, _)| exit(q)).collect());
@@ -772,14 +741,14 @@ impl<'a> Pass<'a> {
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
             // (a far-flavour candidate reverses at its bare end R rather than at the platform, so it pays the bare price)
             out.extend(self.cands(parts, st, true, off).filter_map(|(q, s, cand, time)| {
-                let rev_s = if cand.far.is_some() { if free { 0.0 } else { self.c.turn_s.change_ends(false) } } else { tc };
+                let rev_s = if cand.far.is_some() { self.c.turn_s.of(if free { Turn::RunEnd } else { Turn::Bare }) } else { tc };
                 Some(((q, time?), rev_s + s, Some(cand), true, false))
             }));
         }
-        if let Some(tc) = shunt {
+        if let Some((run, tc)) = shunt {
             let e = self.shunt_m;
-            let shunts = parts.shunts.get_or_insert_with(|| net.shunts_from(st).filter_map(|h0| {
-                let (legs, rem) = net.shunt_walk(h0, e, &self.stop_nodes, |p| self.barred(p))?;
+            let shunts = parts.shunts[run].get_or_insert_with(|| net.shunts_from(st).filter_map(|h0| {
+                let (legs, rem) = net.shunt_walk(h0, e, self.c.runs[run], |p| self.barred(p))?;
                 let back0 = net.shunt_back(h0)?;
                 let last = *legs.last()?;
                 let back_last = net.shunt_back(last)?;
@@ -798,8 +767,9 @@ impl<'a> Pass<'a> {
     /// Pinned stops require exact `(node, side, place)`; Auto stops accept any serving platform of `node` (or `serves`
     /// for a stand-in) with a tiny penalty for moving off their current `(side, place)`.
     fn stops(&self, st: PathEntry, layer: Layer) -> Option<f64> {
-        let Layer::Stop { node, serves, pinned, pref } = layer else { return None };
-        let (arr, side, place) = stand_at(self.net, &Stand { node, serves, pinned }, st)?;
+        let Layer::Stop { stand, pref } = layer else { return None };
+        let (arr, side, place) = stand_at(self.net, &stand, st)?;
+        let Stand { node, serves, pinned, .. } = stand;
         if pinned.is_some() {
             return Some(0.0);
         }
@@ -835,8 +805,8 @@ impl<'a> Pass<'a> {
             labels.push(l);
         };
         for (start, &p) in starts.iter().enumerate().filter(|(_, p)| !self.barred(**p)) {
-            let lend = if self.circle || net.track_of(p).is_none() { 0 } else { FRESH };
-            let st = State { start, p, k: self.past_vias(p, 0) as u16, lend };
+            let lend = TurnState::depart(net, self.c.runs[0][0], p, !self.circle && net.track_of(p).is_some(), None, [false; 2]);
+            let st = State { start, p, k: past_vias(net, &self.layers, p, 0) as u16, lend };
             let cost = net.entry_time(p);
             push(&mut labels, &mut heap, &mut best_at, Label { cost, st, prev: None, cand: None, lays: false, shunt: false }, cost + self.rest(&st));
         }
@@ -860,42 +830,34 @@ impl<'a> Pass<'a> {
             // (a run's end: the train stands its turnaround there whether it reverses there or further on)
             let end = at_stop && !self.circle && (ku == self.k0 || ku == self.layers.len() - 1);
             let stand = stop_tie.unwrap_or(0.0) + if end { self.c.turn_s.terminus_s } else { 0.0 };
-            let fresh = st.lend & FRESH != 0;
+            let run = self.run(ku);
             let n = net.path_nodes(st.p).1;
-            // (a stop of the cycle reached out of its order is no track end the run runs on to)
-            let bare = if fresh && !self.stop_nodes.contains(&n) { 0.0 } else { self.c.turn_s.change_ends(false) };
-            // (a reversal off the stops: at a track end, or where a run end that cannot turn lends its turnaround)
-            let free_lent = self.lends[ku] & !st.lend;
-            let lend_ok = !at_stop && free_lent != 0 && st.lend & SEG == 0;
-            let lent = lend_ok && !(net.turn_end(n) && bare == 0.0) && net.turn_point(st.p);
-            // (off the stops: a circle lap never reverses on a stretch touching stop 0, and with `no_partway` an exact
-            // loop lap reverses only as its run end's turn)
-            let locked = self.circle && (ku <= self.first_stop || ku >= self.last_stretch);
-            let off_stop = !locked && (bare == 0.0 || !self.c.no_partway);
-            let used0 = st.lend & FRESH_USED0;
-            // (a run end's turn, unless the way out of stop 0 took it already)
-            let end_turn = !self.circle && (ku == self.k0 || ku + 1 == self.layers.len()) && used0 == 0;
-            let may_turn = end_turn || !self.c.no_partway;
-            let turn_s = if at_stop {
-                may_turn.then_some(if end { 0.0 } else { self.c.turn_s.change_ends(true) })
-            } else if lent {
-                Some(0.0)
-            } else if net.turn_end(n) && off_stop {
-                Some(bare)
-            } else {
-                None
-            };
-            // (a crossover is laid to turn at a stop or where the turnaround is already stood, never for a bare
-            // reversal partway)
-            let free = if at_stop { end } else { turn_s == Some(0.0) };
-            let with_turn = with.filter(|_| at_stop || free);
-            // (only a step that stops leaves its layer)
+            let ends = self.lends[ku];
+            let first = ku <= self.first_stop;
+            let own = st.lend.needs_stop(ends) && self.c.runs[run].contains(&n);
+            let passed = st.lend.passed(own);
+            let (turn, reversed) = st.lend.reverse(net, st.p, own, false, ends, first);
+            // A shunt passes this junction before it reverses off the run's stops.
+            let (shunt_turn, shunted) = passed.reverse(net, st.p, false, true, ends, first);
             let close = ku + 1 == self.layers.len();
-            // (a shunt is a reversal off the stops, free as a fresh run-end turn or lent turnaround)
-            let shunt = (!at_stop && !locked && (lend_ok || off_stop)).then_some(if lend_ok { 0.0 } else { bare });
+            let locked = self.circle && (first || ku >= self.last_stretch);
+            let end_turn = !self.circle && (ku == self.k0 || close) && st.lend.close(true) == Turn::RunEnd;
+            let may_turn = end_turn || !self.c.no_partway;
+            let allowed = |turn: Turn| !locked && (!self.c.no_partway || turn.covered());
+            let turn_at = if at_stop {
+                may_turn.then_some(Turn::at_stop(end))
+            } else {
+                let point = net.turn_end(n) || (st.lend.can_lend(ends) && net.turn_point(st.p));
+                (point && allowed(turn)).then_some(turn)
+            };
+            let turn_s = turn_at.map(|t| self.c.turn_s.of(t));
+            let free = turn_at.is_some_and(Turn::covered);
+            let with_turn = with.filter(|_| at_stop || free);
+            let shunt = (!at_stop && allowed(shunt_turn))
+                .then_some((run, self.c.turn_s.of(shunt_turn)));
             let mut successors = self.successors.borrow_mut();
             let parts = successors.entry(st.p).or_default();
-            let legacy = !self.c.one_way && end && matches!(self.layers[ku], Layer::Stop { node, serves, .. }
+            let legacy = !self.c.one_way && end && matches!(self.layers[ku], Layer::Stop { stand: Stand { node, serves, .. }, .. }
                 if self.c.legacy.contains(&node) || self.c.legacy.contains(&serves));
             #[allow(clippy::type_complexity)]
             let mut steps: Vec<(PathEntry, f64, Option<Candidate>, usize, bool, bool)> = self
@@ -915,7 +877,6 @@ impl<'a> Pass<'a> {
                 }
             }
             drop(successors);
-            let lent_bits = st.lend & (LENT0 | LENT_K0);
             let hop0 = self.hop_start[ku];
             for (q, run_s, cand, k2, rev, shunt) in steps {
                 // Within a hop that has passed a waypoint, never repeat a directed `(piece, part, dir)` segment
@@ -947,7 +908,7 @@ impl<'a> Pass<'a> {
                 let c2 = cost + run_s + cand.filter(|c| !prepaid.contains(c)).map_or(0.0, |_| XO_TIE_S);
                 if close && k2 > ku {
                     // (closing onto the entry it left on, already run; a circle carries straight on)
-                    let c2 = c2 - net.entry_time(q) + if used0 != 0 && rev { self.c.turn_s.change_ends(false) } else { 0.0 };
+                    let c2 = c2 - net.entry_time(q) + self.c.turn_s.of(st.lend.close(rev));
                     if q != starts[st.start] || (self.circle && !net.moves_from(st.p).any(|(m, _)| m == q)) {
                         continue;
                     }
@@ -959,25 +920,16 @@ impl<'a> Pass<'a> {
                     }
                     continue;
                 }
-                // (FRESH lasts from a run end's stop to the first reversal or stop; a free reversal on the way out of
-                // stop 0 is remembered for the close; a lent turnaround takes the lowest end still free to lend and
-                // closes its stretch to another)
-                let lend = if at_stop {
-                    lent_bits | used0 | if end && !rev { FRESH } else { 0 }
-                } else if !rev && k2 == ku {
-                    // (passing one of the cycle's stops, not stopping there, ends the run on from a run end too)
-                    if self.stop_nodes.contains(&n) { st.lend & !FRESH } else { st.lend }
-                } else if (lent || shunt) && lend_ok && bare != 0.0 && rev && k2 == ku {
-                    lent_bits | used0 | SEG | (free_lent & free_lent.wrapping_neg())
+                let lend = if k2 > ku {
+                    st.lend.stopped(!self.circle && ku == self.k0, rev)
+                } else if shunt {
+                    shunted
+                } else if rev {
+                    reversed
                 } else {
-                    let seg = if k2 == ku { st.lend & SEG } else { 0 };
-                    // (a free fresh reversal, `bare == 0.0`, takes its run end's turnaround and any lend on that end,
-                    // matching `end_turns_on`; a paid one leaves stop 0's close free)
-                    let free_fresh = fresh && rev && k2 == ku && bare == 0.0;
-                    let end_lent = if free_fresh { self.lends[ku] & if ku <= self.first_stop { LENT0 } else { LENT_K0 } } else { 0 };
-                    lent_bits | end_lent | used0 | seg | if free_fresh && ku <= self.first_stop { FRESH_USED0 } else { 0 }
+                    passed
                 };
-                let st2 = State { start: st.start, p: q, k: self.past_vias(q, k2) as u16, lend };
+                let st2 = State { start: st.start, p: q, k: past_vias(net, &self.layers, q, k2) as u16, lend };
                 push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, st: st2, prev: Some(i), cand, lays, shunt }, c2 + self.rest(&st2));
             }
         }
@@ -996,7 +948,8 @@ impl<'a> Pass<'a> {
                 // (reconstruct the shunt's in-legs and out-legs through any plain joints; reversed below into
                 // [h_0, .., h_{m-1}, back_{m-1}, .., back_0])
                 let h0 = net.shunt_back(labels[j].st.p)?;
-                let (legs, _) = net.shunt_walk(h0, self.shunt_m, &self.stop_nodes, |p| self.barred(p))?;
+                let run = self.run(labels[j].st.k as usize);
+                let (legs, _) = net.shunt_walk(h0, self.shunt_m, self.c.runs[run], |p| self.barred(p))?;
                 for &h in &legs[1..] {
                     path.push(State { p: net.shunt_back(h)?, ..labels[j].st });
                 }
@@ -1086,10 +1039,7 @@ impl Network {
         let one_way = closed && runs[1].is_empty();
         if !one_way && runs[1].len() < 2 { return None; }
         let line = line.filter(|&l| self.line_ok(l));
-        let vias_of = |s: &[u32], r: u8| -> Vec<(usize, HopVia)> {
-            self.hop_vias(s, vias, r).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect()
-        };
-        let (v0, v1) = (vias_of(runs[0], 0), if one_way { vec![] } else { vias_of(runs[1], 1) });
+        let (v0, v1) = (self.cycle_vias(runs[0], vias, 0), if one_way { vec![] } else { self.cycle_vias(runs[1], vias, 1) });
         let tram = self.stops_tram(runs[0]) || self.stops_tram(runs[1]);
         let turn_s = line.map_or(
             TurnCosts { terminus_s: crate::track::params::DEFAULT_TURNAROUND_S as f64, dwell_s: crate::track::params::DEFAULT_DWELL_S as f64 },
@@ -1174,7 +1124,10 @@ impl Network {
                 let [r0, _] = l0.cycle.runs;
                 let [r1, _] = l1.cycle.runs;
                 let p = Proposal {
-                    cycle: Cycle { runs: [r0, r1], cost_s: l0.cycle.cost_s + l1.cycle.cost_s, capped: l0.cycle.capped || l1.cycle.capped },
+                    cycle: Cycle { runs: [r0, r1],
+                        #[cfg(test)]
+                        entries: [l0.cycle.entries[0].clone(), l1.cycle.entries[0].clone()],
+                        cost_s: l0.cycle.cost_s + l1.cycle.cost_s, capped: l0.cycle.capped || l1.cycle.capped },
                     laid: l0.laid.into_iter().chain(l1.laid).collect(),
                 };
                 (p, d0.into_iter().chain(d1).collect())
@@ -1182,6 +1135,11 @@ impl Network {
                 (l0, d0)
             }
         };
+        #[cfg(test)]
+        if cands.is_none() {
+            c.assert_visits(self, [&prop.cycle.runs[0], &prop.cycle.runs[1]], &prop.cycle.entries, None);
+            c.assert_price(prop.cycle.cost_s, self.cycle_cost(c, &prop.cycle.runs).unwrap(), None);
+        }
         if let Some(off) = cands {
             for x in disabled {
                 if !off.disabled.contains(&x) {
@@ -1249,10 +1207,21 @@ impl Network {
         *cut |= pass.cut;
         let f = f?;
         let mut runs = [vec![], vec![]];
-        for st in &f.path {
-            runs[(st.k as usize > pass.k0) as usize].push(st.p);
+        #[cfg(test)]
+        let mut entries = [vec![], vec![]];
+        for (_i, st) in f.path.iter().enumerate() {
+            let r = pass.run(st.k as usize);
+            runs[r].push(st.p);
+            #[cfg(test)]
+            {
+                if entries[r].is_empty() { entries[r].push(0); }
+                if matches!(pass.layers[st.k as usize], Layer::Stop { .. })
+                    && f.path.get(_i + 1).is_none_or(|next| next.k > st.k) {
+                    entries[r].push(runs[r].len() as u32);
+                }
+            }
         }
-        Some((Proposal { cycle: Cycle { runs, cost_s: f.cost, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
+        Some((Proposal { cycle: Cycle { runs, #[cfg(test)] entries, cost_s: f.cost, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
     }
 
     /// T-5417: effective-seconds cost of a stored cycle `[run0, run1]` under the same cost function as `route_cycle`
@@ -1268,18 +1237,13 @@ impl Network {
                 (0..2)
                     .filter(|&r| !runs[r].is_empty() && stops_closed(c.runs[r]))
                     .map(|r| {
-                        let balloon = match c.lap {
-                            LapMode::Balloon => true,
-                            LapMode::Circle => false,
-                            LapMode::Either => self.lap_kind(c.runs[r], &runs[r]) == LoopKind::Balloon,
-                        };
+                        let balloon = self.priced_lap_kind(c, r, &runs[r]) == LoopKind::Balloon;
                         self.lap_price(c, r, &runs[r], balloon, e)
                     })
                     .sum(),
             );
         }
-        let all: Vec<PathEntry> = runs[0].iter().chain(&runs[1]).copied().collect();
-        let (sn0, sn1) = (c.stop_nodes(0), c.stop_nodes(1));
+        let [(idx0, sn0), (idx1, sn1)] = [0, 1].map(|r| self.priced_stops(c, r, &runs[r]));
         let mut cost: f64 = self.path_time(e, &sn0, &runs[0])
             + self.path_time(e, &sn1, &runs[1])
             + self.wrong_cost(e, &sn0, &runs[0])
@@ -1288,54 +1252,55 @@ impl Network {
         if !runs[1].is_empty() {
             cost += c.turn_s.terminus_s;
         }
-        let et = self.open_end_turns(c.runs, [&runs[0], &runs[1]]);
-        let n0 = runs[0].len();
-        let total = all.len();
-        for i in 0..total {
-            let (p, q) = (all[i], all[(i + 1) % total]);
-            let at_run_end = i + 1 == n0 || i + 1 == total;
-            if !at_run_end && self.turns_back(p, q) {
-                let node = self.path_nodes(p).1;
-                let r = usize::from(i >= n0);
-                let k = if r == 0 { i + 1 } else { i + 1 - n0 };
-                if et[r].contains(&k) {
-                    // (run end's own turn, already paid in terminus_s)
-                } else if c.is_mid_stop(r, node) {
-                    cost += c.turn_s.change_ends(true);
-                } else {
-                    cost += c.turn_s.change_ends(false);
-                }
-            }
-        }
-        Some(cost)
+        let turns = self.open_end_turns(c, [&runs[0], &runs[1]], [&idx0, &idx1]);
+        Some(cost + turns.iter().flatten().map(|&(_, turn)| c.turn_s.of(turn)).sum::<f64>())
     }
 
-    /// L3: one lap of a loop line over `stops`, as the router prices it. A balloon lap's first stop is a run end: the
-    /// turnaround once, covering its close and one reversal at a track end run on to from it (with both, the second
-    /// costs the turnaround), or, where it cannot turn a train (`turnless`), lent once to a turn point on a stretch
-    /// touching it. A circle lap stands none. A reversal at another stop costs `change_ends(true)`, any other
-    /// `change_ends(false)`. Its shunts reverse `e` m in (the line's, `shunt_m` of its forward stops).
+    pub(crate) fn cycle_vias(&self, stops: &[u32], vias: &[crate::track::vias::Via], r: usize) -> Vec<(usize, HopVia)> {
+        self.hop_vias(stops, vias, r as u8).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn price_visits(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], r: usize) -> (Visits, Vec<usize>) {
+        let (visits, _) = self.priced_stops(c, r, paths[r]);
+        let turns = if c.one_way || stops_closed(c.runs[0]) {
+            let kind = self.priced_lap_kind(c, r, paths[r]);
+            self.run_turns(c.runs[r], paths[r], &visits, kind, paths[r].last().copied(), &mut [false; 2])
+        } else {
+            let (other, _) = self.priced_stops(c, 1 - r, paths[1 - r]);
+            let mut pair = [&visits, &other];
+            pair.swap(0, r);
+            self.open_end_turns(c, paths, pair).into_iter().nth(r).unwrap()
+        };
+        (visits, turns.into_iter().filter_map(|(k, t)| t.covered().then_some(k)).collect())
+    }
+
+    fn priced_lap_kind(&self, c: &CycleRuns, r: usize, lap: &[PathEntry]) -> LoopKind {
+        match c.lap {
+            LapMode::Balloon => LoopKind::Balloon,
+            LapMode::Circle => LoopKind::Circle,
+            LapMode::Either => self.lap_kind(c.runs[r], lap),
+        }
+    }
+
+    fn priced_stops(&self, c: &CycleRuns, r: usize, path: &[PathEntry]) -> (Visits, Vec<u32>) {
+        let visits = serve_walk(self, &run_stands(c, r), c.vias[r], path);
+        let nodes = visits.nodes(self, path);
+        (visits, nodes)
+    }
+
     fn lap_price(&self, c: &CycleRuns, r: usize, lap: &[PathEntry], balloon: bool, e: f64) -> f64 {
         let stops = c.runs[r];
         let kind = if balloon { LoopKind::Balloon } else { LoopKind::Circle };
-        let end_turns = self.end_turns(stops, lap, kind, lap.last().copied());
-        let sn = c.stop_nodes(r);
-        let mut cost: f64 = self.path_time(e, &sn, lap) + self.wrong_cost(e, &sn, lap) + if balloon { c.turn_s.terminus_s } else { 0.0 };
-        for i in 0..lap.len() {
-            let (p, q) = (lap[i], lap[(i + 1) % lap.len()]);
-            if !self.turns_back(p, q) {
-                continue;
-            }
-            let node = self.path_nodes(p).1;
-            cost += if (i + 1 == lap.len() && balloon) || end_turns.contains(&(i + 1)) {
-                0.0
-            } else if c.is_mid_stop(r, node) {
-                c.turn_s.change_ends(true)
-            } else {
-                c.turn_s.change_ends(false)
-            };
+        let (idx, nodes) = self.priced_stops(c, r, lap);
+        let turns = self.run_turns(stops, lap, &idx, kind, lap.last().copied(), &mut [false; 2]);
+        let mut cost = self.path_time(e, &nodes, lap) + self.wrong_cost(e, &nodes, lap);
+        if balloon {
+            cost += c.turn_s.terminus_s;
+        } else if self.turns_back(lap[lap.len() - 1], lap[0]) {
+            cost += c.turn_s.of(Turn::Bare);
         }
-        cost
+        cost + turns.iter().map(|&(_, turn)| c.turn_s.of(turn)).sum::<f64>()
     }
 
     /// The entries a cycle may leave its first stop `n` on: every track leaving it by a port or, at an anchor, both ways

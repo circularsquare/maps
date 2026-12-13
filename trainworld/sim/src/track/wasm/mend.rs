@@ -280,6 +280,7 @@ impl TrackApi {
 pub(crate) fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
     if !d.exact && !d.stops.is_empty() && (d.runs[0].is_empty() || d.runs[0].len() != d.stops.len() || d.runs[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
         d.runs = crate::track::runs::autofill(&w.net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&d.path)));
+        d.back = None;
     }
     if !d.one_way && !d.balloon() && d.back.is_none() {
         let _ = crate::track::net::CycleInput::on_track(&w.net, id, &mut d);

@@ -1932,38 +1932,42 @@ fn t5393_exact_loop_closure_by_node_only() {
     assert!(!t2.w.net.line_path(l2).is_empty(), "re-closed loop still routes after remove_station");
 }
 
+pub(super) fn t5348_corridor(exact: bool) -> (TrackApi, u32, [u32; 5]) {
+    use super::draw::TEMPLATE_SIDE;
+    let mut t = api();
+    t.set_auto_crossovers(true);
+    t.set_cash(1e9);
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3200.0, 0.0, 0.0], &[], 2, false), 0, "exact={exact}: {}", t.issues());
+    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+    // A at 400, B at 1000, C at 1130 (10 m gap from B), D at 1260 (10 m gap from C), E at 2500.
+    // L1 turns back at E; L2 stops at [A, C] and turns back via distant E (so L2's return run passes D on the return track).
+    for (x, name) in [(400.0, "A"), (1000.0, "B"), (1130.0, "C"), (1260.0, "D"), (2500.0, "E")] {
+        assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "exact={exact} {name}: {}", t.issues());
+    }
+    let st = |api: &TrackApi, name: &str| {
+        (0..api.w.net.node_count() as u32)
+            .find(|&n| api.w.net.node_ok(n) && api.w.net.is_station(n) && api.w.net.station_name(n) == name)
+            .unwrap()
+    };
+    let (na, nb, nc, nd, ne) = (st(&t, "A"), st(&t, "B"), st(&t, "C"), st(&t, "D"), st(&t, "E"));
+    let l1 = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "exact={exact}: {}", t.issues());
+    let l2 = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "exact={exact}: {}", t.issues());
+    if exact {
+        assert_eq!(t.set_line_exact(l2, true), 0, "{}", t.issues());
+    }
+    (t, l2, [na, nb, nc, nd, ne])
+}
+
 /// T-5348: (1) adding a platform that an open line's return run (`back_run`) already traverses succeeds in both
 /// non-exact and exact modes without returning `LinePath` ("No route to this platform");
 /// (2) `platform_reach` (`can_platform_stop`) matches `platform_stop` across all unstopped platforms of a corridor,
 /// never lighting a circle as clickable (`Ok`) that then refuses on click.
 #[test]
 fn t5348_passed_through_return_platform_and_reach_parity() {
-    use super::draw::TEMPLATE_SIDE;
-
     for exact in [false, true] {
-        let mut t = api();
-        t.set_auto_crossovers(true);
-        t.set_cash(1e9);
-        assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3200.0, 0.0, 0.0], &[], 2, false), 0, "exact={exact}: {}", t.issues());
-        let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
-        // A at 400, B at 1000, C at 1130 (10 m gap from B), D at 1260 (10 m gap from C), E at 2500.
-        // L1 turns back at E; L2 stops at [A, C] and turns back via distant E (so L2's return run passes D on the return track).
-        for (x, name) in [(400.0, "A"), (1000.0, "B"), (1130.0, "C"), (1260.0, "D"), (2500.0, "E")] {
-            assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "exact={exact} {name}: {}", t.issues());
-        }
-        let st = |api: &TrackApi, name: &str| {
-            (0..api.w.net.node_count() as u32)
-                .find(|&n| api.w.net.node_ok(n) && api.w.net.is_station(n) && api.w.net.station_name(n) == name)
-                .unwrap()
-        };
-        let (na, nb, nc, nd, ne) = (st(&t, "A"), st(&t, "B"), st(&t, "C"), st(&t, "D"), st(&t, "E"));
-        let l1 = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "exact={exact}: {}", t.issues());
-        let l2 = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "exact={exact}: {}", t.issues());
-        if exact {
-            assert_eq!(t.set_line_exact(l2, true), 0, "{}", t.issues());
-        }
+        let (mut t, l2, [_, nb, _, nd, ne]) = t5348_corridor(exact);
         let (_, ret_path) = t.w.net.back_run(l2).expect("L2 has a return run");
         // Find the return-direction platform (side, place) at D that `ret_path` literally passes through.
         let mut d_ret_plat: Option<(u8, u8)> = None;
@@ -2016,6 +2020,22 @@ fn t5348_passed_through_return_platform_and_reach_parity() {
         });
         assert!(ret_stops.contains(&nd), "exact={exact}: return run now stops at D: {ret_stops:?}");
     }
+}
+
+#[test]
+fn t5348_return_platform_gets_its_dwell() {
+    let (mut t, l, [a, _, c, d, _]) = t5348_corridor(true);
+    let net = &t.w.net;
+    let (_, path) = net.back_run(l).unwrap();
+    let arrival = path.into_iter().rev().find(|&p| net.path_nodes(p).1 == d).unwrap();
+    let side = net.arrive_side(arrival).unwrap();
+    let place = net.arrive_place(d, side, net.track_of(arrival).unwrap()).unwrap();
+    // A platform click can extend the line to D, where turnaround replaces dwell.
+    assert_eq!(t.add_exact_stop_after(l, 1, 0, d, side.into(), place.into()), 0, "{}", t.issues());
+    assert_eq!(t.w.net.back_run(l).unwrap().0, [c, d, a]);
+    let run = &t.w.svc.lines[l as usize].runs[1];
+    assert!(!run.passes(1), "D is served on the return pass");
+    assert!((run.free.dep[1] - run.free.arr[1] - 30.0).abs() < 1e-6, "dwell at D");
 }
 
 /// T-5409 (M3): `ExactStopInUse` ("{line} stops at this platform.") only fires when an edit alters, drops, or moves
@@ -2682,6 +2702,27 @@ fn t6013_circle_on_turned_exact_line_picks_its_leg() {
         .collect();
 
     let snap = s.a.save();
+    let mut removed = api();
+    assert!(removed.load(&snap));
+    removed.set_cash(1e9);
+    assert_eq!(removed.remove_exact_stop(id, 0, 3), 0, "{}", removed.issues());
+    let net = &removed.w.net;
+    let line = &removed.w.svc.lines[id as usize];
+    assert_eq!(line.stops, net.line_stops(id));
+    assert_eq!(line.stops, [s.first, b, s.mid, b, s.first]);
+    assert_eq!(net.line_runs(id)[0].len(), 6);
+    let run = &line.runs[0];
+    let visits: Vec<_> = run.visits().filter(|v| v.row == 2).collect();
+    assert_eq!(visits.len(), 2);
+    assert!(visits[0].idx < visits[1].idx);
+    for p in std::iter::once(&run.free).chain(run.prof.iter().filter(|p| !p.arr.is_empty())) {
+        assert_eq!(p.arr.len(), line.stops.len());
+        assert_eq!(p.dep.len(), line.stops.len());
+        let first = visits[0].s + visits[0].jump;
+        let last = visits[1].s + visits[1].jump;
+        assert_eq!(p.arr[2], p.phases.iter().find(|phase| phase.s == first && phase.v == 0.0).unwrap().t);
+        assert_eq!(p.dep[2], crate::track::profile::time_at(&p.phases, last));
+    }
     let mut halves = vec![];
     for &(side, place) in &stem_rows {
         let mut a = api();

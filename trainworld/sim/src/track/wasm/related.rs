@@ -13,10 +13,10 @@ const PART_BASE: u32 = 1 << 30;
 /// its own, keyed by the piece and its place along it, so lines over the same part meet on it whatever their track.
 pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
     let mut r = Route { line, nodes: run.nodes.clone(), node_s: run.node_s.clone(), stop_at: vec![-1; run.nodes.len()], ..Default::default() };
-    for (i, &k) in run.stop_idx.iter().enumerate() {
-        if let Some(x) = r.stop_at.get_mut(k as usize) {
+    for visit in run.visits() {
+        if let Some(x) = r.stop_at.get_mut(visit.idx as usize) {
             if *x < 0 {
-                *x = i as i32;
+                *x = visit.row as i32;
             }
         }
     }

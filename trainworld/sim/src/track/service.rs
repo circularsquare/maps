@@ -41,6 +41,16 @@ pub(crate) use lattice::level_stretches;
 use eras::{era_var, ERA_LOOKBACK_S};
 use lattice::{DAY_S, MIN_GAP_SHARE};
 
+/// A physical stop on the path. Several visits can share a timetable row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Visit {
+    pub row: usize,
+    pub idx: u32,
+    pub s: f64,
+    pub jump: f64,
+    pub turn: bool,
+}
+
 /// One direction of a line. Offsets are metres along this direction's path, from the first
 /// stop's node.
 #[derive(Clone, Debug, Default)]
@@ -55,6 +65,7 @@ pub struct Run {
     pub len: f64,
     /// Per stop: index into `nodes` and where the train's middle stands.
     pub stop_idx: Vec<u32>,
+    pub(crate) revisits: Vec<Visit>,
     pub stop_s: Vec<f64>,
     /// Per stop: trains reverse there (T-797), standing the line's turnaround; and how far on the
     /// train's middle leaves from (`stop_s + jump`: the same place on the ground, past the turn in
@@ -65,8 +76,8 @@ pub struct Run {
     /// `Network::run_passes`). It keeps its place in every per-stop array, timed as the train passes
     /// (`arr` and `dep` alike), so the runs' stops stay the line's; empty for none.
     pub pass: Vec<bool>,
-    /// T-3565: the one-way stations on the other run's track (`Network::match_run`), as (stop index,
-    /// station): passed (`pass`), each placed at the node of this run's path nearest it.
+    /// Stations this run does not serve, as (stop index, station). Each keeps a timetable row
+    /// at the nearest available node on the path.
     pub away: Vec<(u32, u32)>,
     /// Track ends where trains reverse between stops (T-797 B3; a station there no stop, T-3595): index into `nodes`, where
     /// the train's middle stands on arrival, how far on it leaves from (`stop_s`/`jump`), and `own` (true when this
@@ -111,6 +122,23 @@ pub struct Variant {
 }
 
 impl Run {
+    pub(crate) fn visits(&self) -> impl Iterator<Item = Visit> + '_ {
+        let mut later = self.revisits.as_slice();
+        self.stop_idx.iter().enumerate().flat_map(move |(row, &idx)| {
+            let first = Visit { row, idx, s: self.stop_s[row], jump: self.jump[row], turn: self.turn[row] };
+            let mut n = 0;
+            while later.get(n).is_some_and(|v| v.row == row) { n += 1; }
+            let (more, rest) = later.split_at(n);
+            later = rest;
+            std::iter::once(first).chain(more.iter().copied())
+        })
+    }
+
+    pub(crate) fn stop_at(&self, k: usize) -> Option<(usize, f64)> {
+        self.stop_idx.iter().position(|&i| i as usize == k).map(|j| (j, self.stop_s[j]))
+            .or_else(|| self.revisits.iter().find(|v| v.idx as usize == k).map(|v| (v.row, v.s)))
+    }
+
     /// The variant a departure at `place` (`Dep`'s) of slot `lev` runs: 0 for the slot's own.
     pub fn var_at(&self, lev: usize, place: u32) -> u8 {
         let p = &self.pattern[lev];

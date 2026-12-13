@@ -43,7 +43,7 @@ fn chip_row(a: &TrackApi, l: u32) -> (f64, [Option<u32>; 2], [Vec<u32>; 2]) {
 /// Her split (Anita 2026-11-13): a double splits into two one-way singles about 150 m apart and rejoins, a station on each
 /// leg. `rail` 2: double track at the ends, the legs set to run one way each; 1: single track throughout, both legs
 /// two-way. Returns the world, the two end stations and the two leg stations (north, south).
-fn split_world(right_hand: bool, rail: u8) -> (TrackApi, u32, u32, u32, u32) {
+pub(super) fn split_world(right_hand: bool, rail: u8) -> (TrackApi, u32, u32, u32, u32) {
     let mut a = api(right_hand);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], rail, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], rail, false), 0, "{}", a.issues());

@@ -429,7 +429,7 @@ fn passing_tracks_where_express_never_catches_local_change_nothing() {
 /// T-5871: assert line `l`'s stored runs are already settled against its path and back path.
 fn assert_settled(w: &TrackWorld, l: u32) {
     let mut runs = w.net.line_runs(l).clone();
-    crate::track::runs::settle_auto(&w.net, &mut runs, &[w.net.line_path(l).to_vec(), w.net.back_path(l).unwrap_or_default()], w.net.line_balloon(l), w.net.line_exact.get(l as usize).copied().unwrap_or(false));
+    crate::track::runs::settle_auto(&w.net, &mut runs, &[w.net.line_path(l).to_vec(), w.net.back_path(l).unwrap_or_default()], w.net.line_balloon(l), w.net.line_exact.get(l as usize).copied().unwrap_or(false), w.net.line_vias(l));
     assert_eq!(&runs, w.net.line_runs(l), "line {l} runs not settled");
 }
 

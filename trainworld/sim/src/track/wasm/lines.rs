@@ -123,7 +123,7 @@ impl TrackApi {
         if on && !d.path.is_empty() {
             let back_p = self.w.net.back_run(id).map_or_else(Vec::new, |(_, p)| p);
             let balloon = d.balloon();
-            crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p], balloon, on);
+            crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p], balloon, on, &d.vias);
         }
         let pin = if on { crate::track::runs::Pin::Pinned } else { crate::track::runs::Pin::Auto };
         for run in &mut d.runs {
@@ -1511,6 +1511,10 @@ fn two_way_stop_ways(net: &Network, ls: &crate::track::service::LineSvc) -> Vec<
             let turn = run.turn.get(j).copied().unwrap_or(false);
             let at_idx = if j == 0 { run.end_back.map_or(i as usize, |(ek, _)| ek as usize) } else { i as usize };
             at.push((node, if turn { None } else { stop_heading(net, &paths[r], at_idx, node) }));
+            for visit in run.revisits.iter().filter(|v| v.row == j) {
+                let node = run.nodes[visit.idx as usize];
+                at.push((node, if visit.turn { None } else { stop_heading(net, &paths[r], visit.idx as usize, node) }));
+            }
         }
         let one = at.first().and_then(|x| x.1).filter(|&h| at.iter().all(|x| x.1.is_some_and(|g| (g - h).cos() > 0.0)));
         for &(node, h) in &at {

@@ -497,8 +497,8 @@ impl TrackApi {
             }
             let circle = ls.kind == LoopKind::Circle;
             for run in ls.runs.iter().take(ls.live_runs()) {
-                for (j, &i) in run.stop_idx.iter().enumerate() {
-                    let i = i as usize;
+                for visit in run.visits() {
+                    let (j, i) = (visit.row, visit.idx as usize);
                     // (a stop its trains pass on a track with no platform, T-3332)
                     if run.nodes.get(i) != Some(&n) || run.segs.is_empty() || run.pass.get(j) == Some(&true) {
                         continue;

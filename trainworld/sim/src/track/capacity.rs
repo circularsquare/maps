@@ -725,7 +725,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 if !in_n(n) || (inner && net.anchor_of(n).is_none()) { continue; }
                 if net.d_turns_back(run.segs[k - 1], run.segs[k]) {
                     // T-797: reversing partway turns as a line's end does, a run end's turn at the run end, a shunt on `h` (`throat::SHUNT`).
-                    let stand = run.stop_idx.iter().position(|&s| s as usize == k).map(|j| (run.stop_s[j], super::runs::platform_set(net.line_runs(l as u32), net.line_stops(l as u32), r, j, n)))
+                    let stand = run.stop_at(k).map(|(j, offset)| (offset, super::runs::platform_set(net.line_runs(l as u32), net.line_stops(l as u32), r, j, n)))
                         .or_else(|| run.ends.iter().find(|x| x.0 as usize == k && !x.3 && !run.shunts.contains(&x.0)).map(|x| (x.1, false)));
                     if let Some((stand, set)) = stand {
                         let at = stand - (net.platform_len(n) as f64).max(ls.train_len) - HOLD_MARGIN_M;
@@ -740,8 +740,8 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                     // another track its way where one parts from its own and meets it again (passing tracks,
                     // `overtake::passing_at`), else through the platform track
                     let end_back = run.end_back.filter(|&(ek, _)| ek as usize == k);
-                    let (stop, at, occ) = match run.stop_idx.iter().position(|&s| s as usize == k) {
-                        Some(j) => (j as i32, run.stop_s[j], dwell + net.node_margin_s(n as u32)),
+                    let (stop, at, occ) = match run.stop_at(k) {
+                        Some((j, offset)) => (j as i32, offset, dwell + net.node_margin_s(n as u32)),
                         None => match end_back {
                             Some((_, es)) => (-1, es, dwell + net.node_margin_s(n as u32)),
                             None => (-1, hold_at(k), PASSING_S),
@@ -1409,7 +1409,7 @@ fn stretches(net: &Network, lines: &[LineSvc], f: u32) -> [Vec<Stretch>; 2] {
                                         }
                                         break;
                                     }
-                                    stopped |= s_run.stop_idx.iter().position(|&x| x as usize == jn).is_some_and(|q| !s_run.passes(q));
+                                    stopped |= s_run.stop_at(jn).is_some_and(|(q, _)| !s_run.passes(q));
                                 }
                                 if beside(s_run.segs[j + d], run.segs[i + d]) {
                                     d += 1;
@@ -1446,7 +1446,7 @@ fn stretches(net: &Network, lines: &[LineSvc], f: u32) -> [Vec<Stretch>; 2] {
                                             }
                                             break;
                                         }
-                                        stopped |= s_run.stop_idx.iter().position(|&x| x as usize == s1).is_some_and(|q| !s_run.passes(q));
+                                        stopped |= s_run.stop_at(s1).is_some_and(|(q, _)| !s_run.passes(q));
                                     }
                                 }
                             }

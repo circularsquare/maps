@@ -14,7 +14,7 @@ fn stored_back(d: &LineData) -> Option<&crate::track::net::RoutedBack> {
 }
 
 /// Return path for `d`: stored return when present, else reversed `d.path` for an open line and empty for a loop.
-fn line_back(net: &Network, d: &LineData) -> Vec<PathEntry> {
+pub(super) fn line_back(net: &Network, d: &LineData) -> Vec<PathEntry> {
     net.return_path(&d.stops, &d.path, stored_back(d).map(|b| b.path.as_slice()))
 }
 

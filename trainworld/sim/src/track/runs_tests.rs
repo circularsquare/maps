@@ -8,6 +8,22 @@ use crate::track::wasm::test_util::{api_rich as api, draw_xo, ones_at, plat_of, 
 use crate::track::wasm::{PlatReach, TrackApi, REACH_STRIDE};
 
 #[test]
+fn t6348_return_rows_keep_platform_visits_in_travel_order() {
+    let s = scenes::double_line();
+    let net = &s.a.w.net;
+    let mut d = net.line_data(s.line).unwrap();
+    let [a, b, c] = [d.stops[0], s.mid, *d.stops.last().unwrap()];
+    d.runs[1] = vec![RunStop::auto(c), RunStop::pinned(b, 1, Some(0)), RunStop::pinned(b, 0, Some(1)), RunStop::auto(a)];
+    d.exact = true;
+    let (nodes, rows) = d.return_rows(net);
+    assert_eq!(nodes, [c, b, a]);
+    assert_eq!(rows, [0..1, 1..3, 3..4]);
+    let (_, padded) = service_rows(&d.runs[1], &[a, b, u32::MAX, c], true);
+    assert!(padded[2].is_empty());
+    assert_eq!(padded.into_iter().rev().flatten().collect::<Vec<_>>(), [0, 1, 2, 3]);
+}
+
+#[test]
 fn t6392_a_stop_in_neither_run_fails_the_line_check() {
     let mut s = scenes::double_line();
     let net = &mut s.a.w.net;

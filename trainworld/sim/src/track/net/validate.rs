@@ -2,6 +2,112 @@
 
 use super::*;
 use crate::track::derived::DEntry;
+use crate::track::runs::{serve_walk, stand_list, Visits};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Turn {
+    RunEnd,
+    Lent,
+    AtStop,
+    Bare,
+}
+
+impl Turn {
+    pub(super) fn at_stop(end: bool) -> Self {
+        if end { Self::RunEnd } else { Self::AtStop }
+    }
+
+    pub(super) fn covered(self) -> bool {
+        matches!(self, Self::RunEnd | Self::Lent)
+    }
+}
+
+const FRESH: u8 = 1;
+const FRESH_USED0: u8 = 2;
+const START: u8 = 4;
+const END: u8 = 8;
+const SEG: u8 = 16;
+
+/// The two ends are relative to this run. A balloon has just one turnaround to lend.
+pub(super) struct Lends {
+    first: u8,
+    last: u8,
+    stops: usize,
+}
+
+impl Lends {
+    pub(super) fn new(net: &Network, stops: &[u32], kind: LoopKind) -> Self {
+        let first = if kind != LoopKind::Circle && stops.first().is_some_and(|&s| net.turnless(s)) { START } else { 0 };
+        let last = match kind {
+            LoopKind::Balloon => first,
+            LoopKind::None if stops.last().is_some_and(|&s| net.turnless(s)) => END,
+            _ => 0,
+        };
+        Self { first, last, stops: stops.len() }
+    }
+
+    pub(super) fn stretch(&self, next: usize) -> u8 {
+        (if next == 1 { self.first } else { 0 }) | (if next + 1 == self.stops { self.last } else { 0 })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) struct TurnState(u8);
+
+impl TurnState {
+    pub(super) fn depart(net: &Network, start: u32, first: PathEntry, can_start: bool, came_in: Option<PathEntry>, lent: [bool; 2]) -> Self {
+        // Before the search closes, only a track end forces the arrival to reverse.
+        let fresh = can_start && came_in.map_or_else(|| !net.turn_end(start), |p| !net.turns_back(p, first));
+        Self((u8::from(fresh) * FRESH) | (u8::from(lent[0]) * START) | (u8::from(lent[1]) * END))
+    }
+
+    fn lent(self) -> [bool; 2] {
+        [self.0 & START != 0, self.0 & END != 0]
+    }
+
+    pub(super) fn stopped(self, end: bool, rev: bool) -> Self {
+        let mut bits = self.0 & (START | END | FRESH_USED0);
+        if end {
+            // The departing run sees the arriving run's ends in reverse order.
+            bits = (bits & FRESH_USED0) | ((bits & START) << 1) | ((bits & END) >> 1);
+            if !rev { bits |= FRESH; }
+        }
+        Self(bits)
+    }
+
+    pub(super) fn passed(self, own: bool) -> Self {
+        if own { Self(self.0 & !FRESH) } else { self }
+    }
+
+    pub(super) fn can_lend(self, ends: u8) -> bool {
+        self.0 & SEG == 0 && ends & !self.0 != 0
+    }
+
+    pub(super) fn needs_stop(self, ends: u8) -> bool {
+        self.0 & FRESH != 0 || self.can_lend(ends)
+    }
+
+    pub(super) fn reverse(self, net: &Network, p: PathEntry, own: bool, shunt: bool, ends: u8, first: bool) -> (Turn, Self) {
+        let mut bits = self.0 & !FRESH;
+        if !own {
+            if self.0 & FRESH != 0 && (shunt || net.turn_end(net.path_nodes(p).1) || net.platform_len(net.path_nodes(p).1) > 0) {
+                bits |= ends & START;
+                if first { bits |= FRESH_USED0; }
+                return (Turn::RunEnd, Self(bits));
+            }
+            if self.can_lend(ends) && (shunt || net.turn_point(p)) {
+                let free = ends & !self.0;
+                return (Turn::Lent, Self(bits | SEG | (free & free.wrapping_neg())));
+            }
+        }
+        (Turn::Bare, Self(bits))
+    }
+
+    /// If the first departure used stop 0's turnaround, a reversing close is a second turn.
+    pub(super) fn close(self, rev: bool) -> Turn {
+        if rev && self.0 & FRESH_USED0 != 0 { Turn::Bare } else { Turn::RunEnd }
+    }
+}
 
 impl Network {
     /// Problems with the given edges, nodes (with their stations) and lines, and the crossings of
@@ -597,84 +703,65 @@ impl Network {
         stops_loop_kind(self.line_stops(l), self.line_balloon(l))
     }
 
-    /// Internal reversals of a run (`1..path.len()`, matching `path_reversals`) that are a run end's own turn,
-    /// priced as `route_cycle` prices them: a fresh tail turn leaving `stops[0]` without reversing there (`came_in`
-    /// does not turn back into `path[0]`), or a turnaround lent by a `turnless` run end to a `turn_point` or a shunt
-    /// (`shunt_at`) on a touching stretch. Empty for a circle lap. Note: where a cycle reverses at stop 0 and also on a tail,
-    /// `route_cycle` frees the tail and charges the close + the turnaround whereas `end_turns` frees the close and leaves the
-    /// tail partway; the totals match (pinned by `t5695_run_end_turnaround_counted_once`).
+    /// Internal turns covered by the terminus stands, without platform or waypoint constraints.
     pub fn end_turns(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> Vec<usize> {
-        self.end_turns_on(stops, path, kind, came_in, &mut [false, false])
+        let visits = serve_walk(self, &stand_list(stops, &[]), &[], path);
+        self.end_turns_on(stops, path, &visits, kind, came_in, &mut [false; 2]).0
     }
 
-    /// `end_turns` with `lent` (`[start_lent, end_lent]`) tracking which ends already lent their turnaround on the
-    /// other run of an open cycle (`LENT0`/`LENT_K0` in `route_cycle`).
-    pub fn end_turns_on(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>, lent: &mut [bool; 2]) -> Vec<usize> {
-        if kind == LoopKind::Circle || stops.len() < 2 || path.len() < 2 {
+    /// The sim stands no extra turnaround for a reversal covered by `TurnState`.
+    pub(crate) fn end_turns_on(&self, stops: &[u32], path: &[PathEntry], visits: &Visits, kind: LoopKind, came_in: Option<PathEntry>, lent: &mut [bool; 2]) -> (Vec<usize>, Vec<usize>) {
+        let mut covered = vec![];
+        let mut borrowed = vec![];
+        for (k, turn) in self.run_turns(stops, path, visits, kind, came_in, lent) {
+            if turn.covered() { covered.push(k); }
+            if turn == Turn::Lent { borrowed.push(k); }
+        }
+        (covered, borrowed)
+    }
+
+    /// Only stops this run serves bound a stretch or end a fresh departure.
+    pub(super) fn run_turns(&self, stops: &[u32], path: &[PathEntry], visits: &Visits, kind: LoopKind, came_in: Option<PathEntry>, lent: &mut [bool; 2]) -> Vec<(usize, Turn)> {
+        if stops.len() < 2 || path.len() < 2 {
             return vec![];
         }
-        let balloon = kind == LoopKind::Balloon;
-        let came_in = if balloon { came_in.or_else(|| path.last().copied()) } else { came_in };
-        let mut fresh = came_in.map_or(!self.turn_end(stops[0]), |p| !self.turns_back(p, path[0]));
-        let mut lend_start = !lent[0] && self.turnless(stops[0]);
-        let mut lend_end = !balloon && !lent[1] && self.turnless(stops[stops.len() - 1]);
-        let (first_in, last_out) = self.end_bounds(stops, path);
+        let indices: Vec<_> = visits.entries().collect();
+        let listed: Vec<_> = stops.iter().zip(&visits.served).filter_map(|(&s, &ok)| ok.then_some(s)).collect();
+        let stops = listed.as_slice();
+        let ends = Lends::new(self, stops, kind);
+        let came_in = if kind == LoopKind::Balloon { came_in.or_else(|| path.last().copied()) } else { came_in };
+        let mut state = TurnState::depart(self, stops[0], path[0], kind != LoopKind::Circle, came_in, *lent);
+        let mut next = 1;
         let mut out = vec![];
         for k in 1..path.len() {
-            let (p, q) = (path[k - 1], path[k]);
-            let node = self.path_nodes(p).1;
-            if !self.turns_back(p, q) {
-                fresh &= !stops.contains(&node);
-                continue;
-            }
-            let off_stop = !stops.contains(&node);
-            // (a fresh reversal off the stops — shunt, track end, or stored non-stop station — is the run end's turn)
-            let shunt = self.shunt_at(stops, path, k);
-            if fresh && off_stop && (shunt || self.turn_end(node) || self.platform_len(node) > 0) {
-                out.push(k);
-                fresh = false;
-                if lend_start {
-                    lent[0] = true;
-                    lend_start = false;
-                }
-                continue;
-            }
-            fresh = false;
-            if !shunt && (!off_stop || !self.turn_point(p)) {
-                continue;
-            }
-            if balloon {
-                if lend_start && (k <= first_in || k > last_out) {
-                    out.push(k);
-                    lend_start = false;
-                    lent[0] = true;
-                }
-            } else if k <= first_in && k > last_out {
-                if lend_start || lend_end {
-                    out.push(k);
-                    if lend_start { lent[0] = true; } else { lent[1] = true; }
-                    lend_start = false;
-                    lend_end = false;
-                }
-            } else if k <= first_in && lend_start {
-                out.push(k);
-                lend_start = false;
-                lent[0] = true;
-            } else if k > last_out && lend_end {
-                out.push(k);
-                lend_end = false;
-                lent[1] = true;
+            let p = path[k - 1];
+            let rev = self.turns_back(p, path[k]);
+            let at = indices.get(next).is_some_and(|&i| i as usize == k);
+            let stretch = ends.stretch(next);
+            let own = state.needs_stop(stretch) && stops.contains(&self.path_nodes(p).1);
+            if at {
+                if rev { out.push((k, Turn::AtStop)); }
+                state = state.stopped(false, rev);
+                next += 1;
+            } else if rev {
+                let (turn, after) = state.reverse(self, p, own, self.shunt_at(stops, path, k), stretch, false);
+                out.push((k, turn));
+                state = after;
+            } else {
+                state = state.passed(own);
             }
         }
+        *lent = state.lent();
         out
     }
 
-    /// `end_turns_on` for both runs of an open line, sharing `lent` across the two runs.
-    pub fn open_end_turns(&self, stops: [&[u32]; 2], paths: [&[PathEntry]; 2]) -> [Vec<usize>; 2] {
-        let mut lent = [false, false];
-        let et0 = self.end_turns_on(stops[0], paths[0], LoopKind::None, paths[1].last().copied(), &mut lent);
-        lent.swap(0, 1);
-        [et0, self.end_turns_on(stops[1], paths[1], LoopKind::None, paths[0].last().copied(), &mut lent)]
+    pub(super) fn open_end_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> [Vec<(usize, Turn)>; 2] {
+        let mut lent = [false; 2];
+        std::array::from_fn(|r| {
+            let turns = self.run_turns(c.runs[r], paths[r], visits[r], LoopKind::None, paths[1 - r].last().copied(), &mut lent);
+            lent.swap(0, 1);
+            turns
+        })
     }
 
     /// Changes of ends in the closed cycle formed by the non-empty `laps` in order, beyond `ends`

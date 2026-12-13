@@ -302,7 +302,7 @@ impl TrackWorld {
                 let old_runs = d.runs.clone();
                 let bp = net.back_path(l).unwrap_or_default();
                 let balloon = d.balloon();
-                settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon, d.exact);
+                settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon, d.exact, &d.vias);
                 // (a kept line still off its path once settled routes again below; these ops stand where that finds no
                 // route, and its ops, coming later, win where it does)
                 let off = why == Why::Kept && (reroutes_off_path(net, l, &d.runs, [&d.path, &bp]) || net.check_line(l).is_err());
@@ -318,7 +318,7 @@ impl TrackWorld {
                     let old_runs = d.runs.clone();
                     let bp = net.back_path(l).unwrap_or_default();
                     let balloon = d.balloon();
-                    settle_auto(net, &mut d.runs, &[d.path.clone(), bp], balloon, d.exact);
+                    settle_auto(net, &mut d.runs, &[d.path.clone(), bp], balloon, d.exact, &d.vias);
                     if d.runs != old_runs {
                         d.sync_stops(net);
                         ops.push(Op::Line { id: l, data: Some(d) });

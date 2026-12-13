@@ -199,17 +199,14 @@ impl<'a> Pass<'a> {
     /// own way. Each with the entry it leaves on, what the stop, the turn and the S cost, and the candidate.
     pub(super) fn into_cands(&self, parts: &mut Successors, st: PathEntry, ku: usize, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
         let net = self.net;
-        let Layer::Stop { node: n, pinned: aim, .. } = self.layers[ku] else { return vec![] };
-        let Some(side) = net.arrive_side(st).filter(|&s| net.path_nodes(st).1 == n && aim.is_none_or(|a| a.0 == s)) else { return vec![] };
+        let Layer::Stop { stand, .. } = self.layers[ku] else { return vec![] };
+        let node = net.path_nodes(st).1;
+        let Some(side) = stand.matches_node(node).then(|| net.arrive_side(st)).flatten() else { return vec![] };
         let end = ku == self.k0 || ku == self.layers.len() - 1;
-        let stop_s = if end { self.c.turn_s.terminus_s } else { self.c.turn_s.change_ends(true) };
+        let stop_s = self.c.turn_s.of(Turn::at_stop(end)) + if end { self.c.turn_s.terminus_s } else { 0.0 };
         self.cands(parts, st, true, &Candidates::default())
-            .filter(|(q, _, c, _)| {
-                c.far.is_none()
-                    && net.track_of(*q).is_some_and(|t| {
-                        net.stop_point(n, side, t).is_some() && aim.and_then(|a| a.1).is_none_or(|pl| net.arrive_place(n, side, t).is_none_or(|x| x == pl))
-                    })
-            })
+            .filter(|(q, _, c, _)| c.far.is_none() && net.track_of(*q)
+                .and_then(|t| crate::track::runs::stand_on(net, &stand, node, side, t)).is_some())
             .map(|(q, s, c, _)| (q, stop_s + s, Candidate { a_key: c.b_key, b_key: c.a_key, ..c }))
             .filter(|(_, _, c)| !off.disabled.contains(c))
             .collect()

@@ -443,6 +443,10 @@ fn units_key(w: &TrackWorld, l: usize, weight: f64) -> u64 {
         for &x in &r.stop_idx {
             add(x as u64);
         }
+        for visit in &r.revisits {
+            add(visit.row as u64);
+            add(visit.idx as u64);
+        }
         for &(k, v) in &r.away {
             add(k as u64);
             add(v as u64);

@@ -137,7 +137,7 @@ pub struct Plan {
 /// sidings and rejoined), or None where the slower run stops at no passing station strictly inside.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr: &Run, i0: usize, i1: usize, j0: usize, j1: usize, detours: &[capacity::Detour], spacing: f64) -> Option<Plan> {
-    let stops = |run: &Run, k: usize| run.stop_idx.iter().position(|&x| x as usize == k).filter(|&j| !run.passes(j));
+    let stops = |run: &Run, k: usize| run.stop_at(k).map(|(j, _)| j).filter(|&j| !run.passes(j));
     let (fa, fb, sa, sb) = (fr.seg_off[i0], fr.node_s[i1 + 1], sr.seg_off[j0], sr.node_s[j1 + 1]);
     let (f0, s0) = (reach_at(fr, fa), reach_at(sr, sa));
     let times = |run: &Run, x: f64, t0: f64, stops: bool| {

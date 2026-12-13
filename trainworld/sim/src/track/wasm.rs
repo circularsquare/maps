@@ -718,8 +718,9 @@ impl TrackApi {
         for r in 0..ls.live_runs() {
             let run = &ls.runs[r];
             stops += (1..run.stop_s.len().saturating_sub(1)).filter(|&j| !run.turn[j] && !run.passes(j)).count() as f64
+                + run.revisits.iter().filter(|v| !v.turn).count() as f64
                 + if circle { 1.0 } else { 0.0 };
-            let mid_stops = run.turn.iter().filter(|&&t| t).count();
+            let mid_stops = run.turn.iter().filter(|&&t| t).count() + run.revisits.iter().filter(|v| v.turn).count();
             let mid_ends = run.ends.iter().filter(|x| !x.3).count();
             turns += (mid_stops + mid_ends + usize::from(!circle)) as f64;
         }

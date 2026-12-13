@@ -275,13 +275,17 @@ impl Network {
     /// `match_run` treating `passable` stops (the skeleton's dropped set in `autofill_in`) as skippable on this run.
     pub(crate) fn match_run_passable(&self, nodes: &[u32], stops: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry], passable: &[bool]) -> Option<(Vec<usize>, Vec<bool>)> {
         let (at, mut stopped) = self.match_kept(nodes, stops, must, rules, path, passable).or_else(|| self.match_lent(nodes, stops, must, rules, path, passable))?;
-        if self.end_once(stops, rules.ones) {
+        self.apply_end_once(stops, rules.ones, path, &at, &mut stopped);
+        Some((at, stopped))
+    }
+
+    pub(crate) fn apply_end_once(&self, stops: &[u32], ones: &[(u32, u8)], path: &[PathEntry], at: &[usize], stopped: &mut [bool]) {
+        if self.end_once(stops, ones) {
             let next = (1..stops.len()).find(|&j| stopped[j]).map_or(at[0], |j| at[j]);
             if self.path_reversals(path).into_iter().any(|k| k > at[0] && k <= next) {
                 stopped[0] = false;
             }
         }
-        Some((at, stopped))
     }
 
     /// T-5426 (notes/T-5424-T-5426.md sections 3.3-3.4): `match_kept` where a run end that cannot turn a train
@@ -348,22 +352,29 @@ impl Network {
                 None => keep[j] = false,
             }
         }
-        let (x, y) = (&self.node_x, &self.node_y);
         let mut it = kat.into_iter();
-        let mut at: Vec<Option<usize>> = keep.iter().map(|&k| if k { it.next() } else { None }).collect();
-        for j in 0..stops.len() {
-            if keep[j] {
+        let at = keep.iter().map(|&k| if k { it.next() } else { None }).collect();
+        Some((self.place_passed(nodes, stops, must, at), keep))
+    }
+
+    pub(crate) fn place_passed(&self, nodes: &[u32], stops: &[u32], must: &[usize], mut at: Vec<Option<usize>>) -> Vec<usize> {
+        // The timetable keeps its endpoint rows even if the platform is no longer served.
+        let last = at.len() - 1;
+        at[0].get_or_insert(0);
+        at[last].get_or_insert(nodes.len() - 1);
+        for j in 1..last {
+            if at[j].is_some() {
                 continue;
             }
-            // the ends are kept, so a stop before and after it is
-            let lo = at[j - 1]?;
-            let hi = (j + 1..stops.len()).find_map(|q| at[q])?;
+            let lo = at[j - 1].unwrap();
+            let hi = at[j + 1..].iter().flatten().next().copied().unwrap();
+            let (x, y) = (&self.node_x, &self.node_y);
             let s = stops[j] as usize;
             let d = |k: usize| (x[nodes[k] as usize] - x[s]).hypot(y[nodes[k] as usize] - y[s]);
             // never where the run turns back (a track end): that place is its turnaround's
             at[j] = Some((lo + 1..hi).filter(|&k| !must.contains(&k) && !self.turn_end(nodes[k])).min_by(|&a, &b| d(a).total_cmp(&d(b))).unwrap_or(lo));
         }
-        Some((at.into_iter().collect::<Option<Vec<usize>>>()?, keep))
+        at.into_iter().map(Option::unwrap).collect()
     }
 
     /// Whether `path` runs through node `n` (its first node included).

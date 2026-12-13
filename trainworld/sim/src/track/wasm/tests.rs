@@ -145,6 +145,8 @@ mod branch_tests;
 mod diamond_tests;
 
 /// T-1273: stop edits leave a line's ends as termini.
+#[path = "cycle_price_tests.rs"]
+mod cycle_price_tests;
 #[path = "stop_edit_tests.rs"]
 mod stop_edit_tests;
 /// T-3021: turning a line's end round a loop.
