@@ -578,6 +578,7 @@ artifacts/trainworld/T-4120/.
 ## World data and zones
 
 - 2026-12-11 (her 12-11: "ok yeah 0.07 is fine", T-6174): commutes and everyday outings across Europe's open land borders (Schengen, the microstates, Ireland-Northern Ireland) take 0.07, was the 0.05 default, fitted on published cross-border workers; Italy-Slovenia stays 0.05. It lands with Europe's no-cut re-solve. notes/T-6174.md
+- 2026-12-13 (her 12-13: "lets juts get rid of them as independent tasks", T-4876): an airport's staff figure is never a rebuild of its own; it is picked up when the area switches to no cut or is next rebuilt for a bigger reason. The last four (Hobart, Tawau, Eilat, Bintulu; 639-1,240 jobs short each) were dropped.
 - **Zone size sits between people and area** (her 12-07, closing T-5584): zones aim at neither pure population nor pure area; merging the super dense zones is that middle ground, and no bigger dense-countryside zones for now.
 - 2026-12-10 (Anita, T-2108): the gate's `top_zone_jobs_share` fails over 0.35 (was 0.2), warns from 0.25. At 0.2 it was relaxed on 178 rows, each a real town centre, none a fault. Her words: "maybe we should just raise the threshold so that we don't have to think about exceptions".
 - 2026-12-10 (Anita, T-5609): the gate's `mean_commute_km` floor is 2 km (was 3): lone and tiny towns parked on it (Whyalla 2.74, Macau). Her words: "we stop running into it, seems like mostly false positives".

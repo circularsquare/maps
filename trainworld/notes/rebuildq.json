@@ -7133,96 +7133,6 @@
       "note": "as t4876-ec-join"
     },
     {
-      "id": "t4876-lnc",
-      "task": "T-4876",
-      "what": "Clarence built again on today's code so HBA get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "cln",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 65,
-      "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 1,240 (before, packs today: HBA 985/2225); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
-    },
-    {
-      "id": "t4876-kta-my",
-      "task": "T-4876",
-      "what": "Semporna built again on today's code so TWU get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "kta,kuh,sep,sna,sib,keg,tua,mii",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 70,
-      "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 1,188 (before, packs today: TWU 278/1466); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
-    },
-    {
-      "id": "t4876-bse-il",
-      "task": "T-4876",
-      "what": "Be'er Sheva built again on today's code so ETM get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "tel,jer,hif,bse",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 65,
-      "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 1,094 (before, packs today: ETM 133/1227); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
-    },
-    {
       "id": "t4876-chg-cn-sichuan",
       "task": "T-4876",
       "what": "Yibin built again on today's code so YBP get their staff figure in jobs, then the solve unit's join and a freeze",
@@ -7283,36 +7193,6 @@
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 701 (before, packs today: HMI 168/869); notes/T-4876.md",
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 18 (group, members); 17 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
-    },
-    {
-      "id": "t4876-bit",
-      "task": "T-4876",
-      "what": "Bintulu built again on today's code so BTU get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "bit",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 60,
-      "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 639 (before, packs today: BTU 253/891); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
       "id": "t3375-ua-plan",
