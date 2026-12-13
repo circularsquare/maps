@@ -169,7 +169,13 @@ Rebuild 8800 only when she asks, or when the last rebuild is at least 6 hours ol
 - **Release prep** (the `publish` skill): one Gemini adversarial pass over everything since the last publish, split by
   area, given each change's Goal (not the builders' reports) and `notes/release-findings.md`; one fix round; one full
   text and translation sweep across all locales (Anita 12-02, `i18n.mjs` + player wording); then the
-  skill's checks. Clear the list after the publish.
+  skill's checks. Clear the list after the publish. Release fixes after the cut (wording, translations, changelog)
+  land on a short-lived release branch at the tested commit, built on that commit's freeze, merged back to master
+  right after the deploy (her 12-13, DECISIONS Tooling and process), so world data's syncs to master don't move it.
+  Build it in its own worktree (agent-tree style), never checked out in the main tree: run_commit.py refuses any branch
+  but master there, so every freeze and queue job would stop committing. Release fixes are code only; game json
+  (freeze.GAME files) changes only through freezes. Estimates to her for a publish come from `notes/release-timings.md`
+  (her 12-13: deploys take longer than estimated); add a row after each publish.
 
 - **Smoke only on master** (11-24): after a batch lands (fix or revert a commit that breaks master), with 1 NYC
    `perf_bench` or `edit_bench` run if it touched speed, loading or memory; and before a publish. At release, pause

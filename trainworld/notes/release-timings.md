@@ -1,0 +1,26 @@
+# Release timings: what publishing actually took
+
+Read this before giving Anita a publish estimate (her 12-13: "deploying updates takes longer than your estimates").
+Estimate from these rows, not from each step's ideal time; add a row after every publish.
+
+## Beta 0.5.0.1 (12-12 evening to 12-13, orchestrator 19)
+
+Her "good to go" on 8800 ~19:45 -> release prep -> her text OK and yes ~22:55 -> live on the beta page ~00:38.
+**From her yes to live: about 1 h 45 min. I had said 01:00-01:30 at 23:58, and "about an hour" was what she expected.**
+
+| Step | Took | Ideal (what I'd have guessed) | Why longer |
+|---|---|---|---|
+| Release prep before her yes (saves review, changelog split, 8800 rebuild, smoke, 3-save perf_bench, Osaka check) | 19:48-22:05, 2 h 15 | ~1 h | A release blocker found by the Osaka check (T-6336 stall): diagnosis 25 min, revert, WASM + 8800 rebuild, recheck |
+| Her text changes (one string, both changelog entries published, beta flags) via an Astra worker | 22:58-23:10, ~15 min incl. landing | 5 min | Orchestrators can't edit game text; the publish step tried to delete a file the worker can't touch, one resume |
+| Translations of the new keys, 15 languages (Neon) | 23:13-23:55, ~40 min incl. landing | 20 min | 239 changelog keys plus interface keys |
+| 8800 rebuild at the release commit | ~15 min, then a second one | 0 | The kept freeze no longer matched master (world data shipped Ecuador at 23:02); rebuild on the new freeze. Fixed for next time by release branches (DECISIONS 12-13) |
+| Smoke | skipped (her call; it had passed twice on the same code) | 6 min | |
+| freeze.py build | 2 min | 15-25 min | faster than the old guess |
+| deploy.py dry run | 1 min | 5 min | |
+| deploy.py upload (pack + R2, 4 cores) | ~15 min (00:13-00:28) | 10-30 min | |
+| Website push, Pages, --verify --page | ~6 min | 10 min | |
+
+Rules of thumb from this one:
+- From her yes to live, with text changes to make after the yes: **about 2 hours**. With no changes after the yes: about 45 min (build, dry run, upload, push, verify).
+- Every text change after her yes costs a worker run and a landing, 15-40 min each; ask for the text OK early, before the benchmarks, so it overlaps.
+- Translations take ~40 min when a whole changelog is new; start them as soon as the changelog wording is OK'd.

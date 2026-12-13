@@ -176,7 +176,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6324 [P2] {L:edit-speed} A load doesn't search again for lines saved broken
   - Context: T-6282's diagnosis (notes/T-6282-diagnosis.md): each load's fill searches the cycle of every open line again, including the ~100 lines day-324 saved broken. First a cheap read: does a re-saved day-324 still fill about 100 lines? If so, store that verdict once. Bigger load steps there: passing tracks 28 s (48%), the mend 19.7 s (34%). Lead (Korea probe 12-12): an existing-track search that can't get past a turn spends its whole 200,000-state cap each load.
   - Goal: A re-saved game skips the searches whose answer it already saved
-- T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
+- T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick (taking, 2026-12-13, agent t6345)
   - Context: Plan: notes/T-6342-plan.md, L2. The click reuses the hover's worked-out slot, kept per model state (cleared in done and load, keyed with turnbacks_enabled), and turn offers are bounded by the line's own round trip. About 90 min. Its final bench: Belgrade stop rows within 20% of v0472, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
 - T-6351 [P2] {L:edit-speed} Blueprint cost shows at once on very long lines
@@ -224,9 +224,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6291 [P3] {L:small-fixes} A Madrid sandbox save loads
   - Context: Live, Discord 1579565548491243651 (12-07): a day-73 world sandbox save of Madrid (60 KB, attached on Discord, not downloaded) fails to load. Needs the file; check it on the beta first. Reach: few.
   - Goal: The player's Madrid save loads on the beta
-- T-6367 [P2] {L:small-fixes} Renamed bus stops' names gather in the map's corner
+- T-6367 [P2] {L:small-fixes} Renamed bus stops' names gather in the map's corner (taking, 2026-12-12, agent t6367)
   - Context: Discord, Stormy Kara, 12-12 19:17: after renaming bus stops, all their names show stacked in the top left corner of the map, while the stops keep their names. Not a repeat (repeats.md, ARCHIVE). Diagnosis first, from the code: what places a stop's label after a rename.
   - Goal: A renamed bus stop's name shows beside the stop, never in the corner
+- T-6388 [P2] {L:small-fixes} Update banner's Changelog button sits in its bottom right (taking, 2026-12-13, agent t6388)
+  - Context: Her 12-13 on the live beta's start banner ('update v0.5.0.1: old save fixes, faster edits, peru zones, mobile controls' [Changelog] x): when the line wraps to two rows, the Changelog button floats beside the second row instead of in the banner's bottom right corner. About 15 min, CSS.
+  - Goal: The Changelog button sits in the banner's bottom right corner however many rows the line takes
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -707,8 +710,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 8800 boblovespi save (re-downloaded): lines in a bundle visibly narrow at a few spots at mid zoom, smooth when zoomed in; she guesses where two tracks part past a set gap. A regression, not beta blocking. Start the side-by-side track drawing thread soon after the deploy. Screenshots: artifacts/trainworld/review/her-8800-2026-12-11/constrict-*.png
   - Goal: A bundle keeps its width at every zoom where its tracks part
 - T-6283 [P1] {L:track-rework} A normal line puts its stops in the quickest order
-  - Context: Beta and live, 12-12: a line through a city loop with one-way or island stations reorders stops, runs the loop again or says no track connects them in this order; one ran 100 km past its end. T-6073 fixed the plain loop. Evidence: feedback-sort-2026-12-12.md bug 1 (8 Discord posts). Reach: some. weik 12-12: the 'N passed' add button then refused, no track connects. Diagnosis first.
-  - Goal: Outside exact mode the order stops are clicked doesn't matter: each stop edit re-orders the line into the quickest order found, and a loop runs once (her 12-12, DECISIONS Track; plan 3, notes/T-6283-plan3.md)
+  - Context: L2 (drag and Sort stops removed on normal lines) and L3 (every stop edit re-orders into the quickest order), notes/T-6283-plan3.md
+  - Goal: Outside exact mode click order doesn't matter: each stop edit re-orders the line into the quickest order found, and a loop runs once (her 12-12; notes/T-6283-plan3.md)
   - Other: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md
 - T-6284 [P2] {L:track-rework} A station clicked past a track end snaps onto it
   - Context: Beta, report 1797072876: in 0.4 a station placed just beyond a dangling track end moved onto it; in the beta it stays off. T-5296 (archived 12-03) added the end snap: find why it no longer reaches this click. Reach: some.
@@ -773,6 +776,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
+- T-6389 [P2] {L:track-rework} Track direction set from the platforms view
+  - Context: Her 12-13: players ask to change a track's direction in the station's platforms view. The track tool's direction box already has Flip, One-way and Two-way (T-6295); reuse that edit. Plan first: what happens to a line running through a platform track that gets flipped or made one-way, and the exact player-visible design for her before building.
+  - Goal: A player can flip a platform track or make it one-way or two-way from the platforms view
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -863,7 +869,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on
 - T-6272 [P2] {L:board} Astra workers run the Korea load test themselves
-  - Context: Three times on 12-12 (t6253p, t6270, t6252) Astra's sandbox refused agent_cargo.py test with --save and -- --ignored: it can't create cores.json.lock at the maps root, so the orchestrator ran the load on the tree by hand. t6276 hit it again (.tw-trees/_seed/readers write). Fix: a reviewed permission (writable paths for the lock and the seed readers). Her 12-12: "if theres no good reason we can allow it": freeze lifted for this one.
+  - Context: The proof: an Astra worker runs t6179_day324_loads_in_time with --save --secs on its own tree (needs this change on master first)
   - Goal: An Astra worker runs t6179_day324_loads_in_time with --save on its own tree
 - T-6297 [P2] {L:board} {after:the tooling freeze (12-14)} Beta builds show as v0.5 beta in the feedback inbox
   - Context: Her 12-12: beta players' reports showed v0.4.7.2. deploy.py record_release labels a build with the newest version in its updates.ts, and the beta's newest was 0.4.7.2, so build mxjzd832 was recorded as v0.4.7.2 (fixed by hand in builds.json 12-12). A beta deploy should record the beta's own label.
@@ -880,6 +886,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6347 [P2] {L:board} {after:the tooling freeze (12-14)} Astra workers can stage files during a rebase
   - Context: Twice on 12-12 (t6335, t6332) an Astra worker resolved a rebase conflict but git add was refused: its sandbox can't write .git/worktrees/<tree>/index.lock, so the orchestrator staged and continued by hand. Add the tree's own git dir to worker_allowlist.sandbox_roots, reviewed by Opus first.
   - Goal: An Astra worker finishes its own rebase without the orchestrator
+- T-6387 [P3] {L:checks} Weekly non-default settings check
+  - Context: node trainworld/checks/settings-matrix.mjs (T-4426; about 5 minutes, 3 cores, its own Vite; --last says when it last ran). It runs the game under the settings the standing checks never use.
+  - Goal: A passing run in notes/settings-check-ledger.jsonl, or a task for each failing scenario.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
