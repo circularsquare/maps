@@ -14,6 +14,12 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 
 ## In flight
 
+- **Her 12-13 ~01:00 calls:** priorities are mine ("you can do whtaever you want with priorities. theyre mostly just
+  to help you keep track"): T-5933, T-5549, T-5865, T-6293 moved to P2, T-6326 stays P1. Players' demand requests:
+  airports and tourist spots folded into T-3270 ("airport: yeah fold"); Wroclaw car times ignored ("i dont think this
+  is likely to be real.... lets ignore it"); car speed 0.75x and population 1.25x: no. Long trips (T-5960) and
+  Luxembourg (Europe's re-solve) were already covered.
+
 - **Her overnight plan (12-12 ~19:50, told her):** queue runs Ecuador then the 8 airport rebuilds; code chain
   T-6325 -> T-6292 -> T-6326 on Astra, each landed in turn; then paste eu-chlu (after the airport jobs), which ends
   'fit held' for her look at Switzerland and Luxembourg in the morning. Light helper for T-6293 (India, South Africa)
