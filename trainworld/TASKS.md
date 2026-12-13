@@ -582,7 +582,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
   - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
   - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
-- T-6286 [P2] {L:fares} A save loaded and saved again keeps its fares
+- T-6286 [P2] {L:fares} A save loaded and saved again keeps its fares (taking, 2026-12-13, agent t6286)
   - Context: Diagnosis notes/T-6286-diag.md: the main fare cause is live only (fixed on master 11-29, T-4747; back-port is ask a-2026-12-13-34); silent train count lowering at load is ask a-2026-12-13-35. Left on master: fares.cityScales follows a zone's successor in currentZones, and one save-load-save test that fares and counts come back unchanged. About 40 min.
   - Goal: Opening a save and saving it again with no edit writes the same fares, fare multiples and train counts
 - T-6287 [P3] {L:fares} The same intercity network always shows the same profit
@@ -759,7 +759,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, form 3): where a double parts into two singles, each single bends back in toward the double, then out, because the station's curve is carried onto it. Plan first (Opus planner). New track-rules row waits on her ask a-2026-12-13-19. About 75 min.
   - Goal: Singles parting off a station's tracks run outward from where they leave, with no dip toward the others
   - Other: notes/T-6304-diag.md
-- T-6397 [P2] {L:track-rework} A squeezed branch lead-in stays on the branched track
+- T-6397 [P2] {L:track-rework} A squeezed branch lead-in stays on the branched track (taking, 2026-12-13, agent t6397)
   - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the shift squeezes a lead-in, it is dropped to the centre line, eased out 80 m. About 75 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
