@@ -203,6 +203,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-12-13 (Anita, a-2026-12-13-35, T-6412): an edit that lowers a line's train cap lowers its hand-set count in that edit, shown and undone with it; a load lowers only older saves' counts. Reverses T-3165 (a fallen cap left the count until the next load) and T-6398's load-time lowering rounds: "i think the count should change in the edit itself." Raising one line can lower another on shared track in the same edit (ack -54).
 - 2026-12-12 (orchestrator 11, T-6279 closed, notes/T-6279-design.md): a late timed local keeps its passing waits. Dropping them to make its next departure lets an express run through it, which looks worse than an occasional missed departure; real saves showed no missed departures on weekdays. If they ever matter, the fix is the count line running slightly less often (end_wait sized on the slowest trip), with an ack first.
 - 2026-12-06 (Anita, T-5543): Expand R27 after T-5472 so trains may reverse right past a branch/crossover on two-way track rather than having to run out to the next dead-end spur.
 - 2026-12-06 (Anita, T-5536): Keep scheduling by train count alongside headways (players like it and want low-frequency train-count options like 1 train/day), keep the averaged fallback at rare passing-track boundary counts like (11, 12), and do not pursue a headways-only rewrite.
