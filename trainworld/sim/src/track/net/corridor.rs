@@ -8,9 +8,7 @@ use crate::track::tracks::{Join, Tracks};
 
 /// How much wider than the tools lay them two neighbouring tracks may lie and still count as side by side, ground m.
 pub(super) const LANE_SLACK_M: f64 = 0.5;
-/// The widest gap between neighbouring tracks that still counts as one station's tracks side by side, ground m: the
-/// 8 m `beside_spacing` keeps between the nearest tracks of two pieces drawn beside each other, and a little more;
-/// wider where both tracks were laid together at a wider spacing (T-5413, `lane_gap_max`).
+/// Unrelated tracks count as side by side up to the usual 8 m clearance plus slack, in ground metres.
 pub(super) const LANE_GAP_M: f64 = 8.0 + LANE_SLACK_M;
 
 /// What a track walks through at a node, each tier holding the one before it.
@@ -328,14 +326,16 @@ impl Network {
         Run { len: total, start, ends }
     }
 
-    /// T-5413, T-5418: the widest gap between neighbouring lanes `a` and `b` that still holds them side by side, ground
-    /// m at scale `k`: their pieces' spacing (clamped as the tools lay it, since deleting inner tracks leaves the outer
-    /// ones far apart) where the tracks were laid together (`joined`: one piece or its split halves; or one bundle),
-    /// never under `LANE_GAP_M`; else `LANE_GAP_M`, so unrelated pieces never merge.
+    /// A route drawn beside a station can jog around its platforms and still belong to the same bundle.
+    pub(super) fn same_bundle(&self, a: u32, b: u32) -> bool {
+        let (ba, bb) = (self.edge_bundle[a as usize], self.edge_bundle[b as usize]);
+        ba.is_some() && ba.id == bb.id
+    }
+
+    /// Within one corridor the pitch stays capped because deleting inner tracks can leave the outer ones far apart.
     pub fn lane_gap_max(&self, a: &Lane, b: &Lane, joined: bool, k: f64) -> f64 {
-        let (ba, bb) = (self.edge_bundle[a.piece as usize], self.edge_bundle[b.piece as usize]);
-        if !joined && !(ba.is_some() && ba.id == bb.id) {
-            return LANE_GAP_M * k;
+        if !joined {
+            return if self.same_bundle(a.piece, b.piece) { f64::INFINITY } else { LANE_GAP_M * k };
         }
         let pitch = |l: &Lane| self.edge_recs[l.piece as usize].pitch_m().min(TRACK_PITCH_MAX_M);
         LANE_GAP_M.max(pitch(a).max(pitch(b)) + LANE_SLACK_M) * k

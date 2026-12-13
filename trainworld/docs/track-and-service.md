@@ -850,9 +850,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   both the ghost and the placed station so uncovered middle tracks remain visible (T-5063).
   **Across pieces** (T-4827, T-5062, `wasm/across.rs`): the window runs over every track side by side at the click, not the piece's alone:
   the live pieces parallel there (within 0.1 in sine, level, of the same kind, long enough for the platform), chained outward
-  while the gap between neighbouring tracks is at most 8.5 m (an old two-pair quad's pairs, a double drawn beside a double,
-  or parallel single tracks), left to right in the clicked piece's direction, the window's start read between the tracks'
-  offsets as drawn (for Single template too). A window covering another piece puts one anchor on each covered piece, all
+  across gaps up to 8.5 m between unrelated pieces. Parallel pieces in one bundle stay together however far the track
+  drawn beside the station jogs around its platforms. The window runs left to right in the clicked piece's direction,
+  its start read between the tracks' offsets as drawn (for Single template too). A window covering another piece puts
+  one anchor on each covered piece, all
   stop nodes of one station, one edit. A covered piece with a
   station aligned within 12% of platform length takes its platforms on the tracks it lacks and the new anchors join that
   station while it is a blueprint with no upgrades, else they are a station of their own named alike; a window whose
@@ -881,8 +882,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   window's two outer tracks out and pair the tracks between into islands from the left (an odd one left over facing right);
   Island pairs from the left, an odd last one facing out; Single faces the pointer's side of its track on 1-2 track pieces and inner tracks of 3+ track bundles, while outer tracks on 3+ track bundles face outward with zero spread (T-5254). A face between two
   tracks stands on a 6 m strip (two faces in one gap share it), and the tracks side by side there, whatever piece they are
-  on, are pushed apart from the station's middle (between its outer platforms' tracks) until that gap is 4 m plus the
-  strip; a strip at the middle pushes half each way, and a gap already that wide moves nothing. Side-by-side faced stations
+  on, are pushed apart from the station's middle (between its outer platforms' tracks). A strip at the middle pushes
+  half each way. Moving outward, each gap needs 4 m plus 6 m if it holds a strip. Any spare room absorbs the inner
+  track's movement before the next track moves. Side-by-side faced stations
   on adjacent parallel pieces whose spans overlap and that face into gaps between tracks coordinate as one cluster (T-4941),
   so shared gaps take one strip and the cluster's spread is emitted and priced once. So an island on a double
   moves both tracks 3 m and side platforms on a quad's middle two move the outer two 6 m. A moved track is moved along the

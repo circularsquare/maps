@@ -42,6 +42,66 @@ fn s160(d: f64) -> f64 {
 }
 
 #[test]
+fn t6314_station_spreads_over_tracks_drawn_beside() {
+    use super::test_util::live;
+
+    fn first_pair() -> (TrackApi, u32) {
+        let mut a = api();
+        a.set_route_tangent(true);
+        let e = route(&mut a, 2);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+        (a, e)
+    }
+    fn add_pair(a: &mut TrackApi, start: f64, y: f64) -> u32 {
+        let before = live(a);
+        let ends = [0.0, 0.0, start, y, 0.0, 0.0, 0.0, 4000.0 - start, y, 0.0];
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        live(a).into_iter().filter(|e| !before.contains(e)).min_by(|&p, &q| {
+            a.w.net.project(p, 2000.0, y).1.total_cmp(&a.w.net.project(q, 2000.0, y).1)
+        }).unwrap()
+    }
+    let count = |a: &TrackApi, e| a.w.net.lanes_around(e, a.w.net.project(e, 2000.0, 0.0).0, 200.0).0.len();
+    let (mut a, e) = first_pair();
+    a.set_route_beside(e, e);
+    let f = add_pair(&mut a, 500.0, 10.0);
+    let bundle = a.w.net.edge_bundle[e as usize];
+    assert!(bundle.is_some());
+    assert_eq!(a.w.net.edge_bundle[f as usize].id, bundle.id);
+    assert_eq!([count(&a, e), count(&a, f)], [4, 4]);
+
+    let drawn = |a: &TrackApi, p: u32| {
+        let net = &a.w.net;
+        let s = net.project(p, 2000.0, 0.0).0;
+        let mut ys: Vec<_> = net.edge_recs[p as usize].recs().iter().map(|r| net.track_pos_at(p, r.key, s).1).collect();
+        ys.sort_by(f64::total_cmp);
+        ys
+    };
+    let m = station_on(&a, e);
+    let before = drawn(&a, f);
+    drag(&mut a, m, false);
+    drag(&mut a, m, true);
+    assert_eq!(drawn(&a, f), before, "the jog already leaves room for the first island");
+
+    let y = (before[0] + before[1]) / 2.0;
+    assert_eq!(a.add_station_as(3, f, 2000.0, y, 200, "S2".into(), TEMPLATE_ISLAND, 2, 2000.0, y), 0, "{}", a.issues());
+    let id = a.w.net.station_of(m).unwrap();
+    assert_eq!(a.w.net.station_of(station_on(&a, f)), Some(id));
+    let (first, second) = (drawn(&a, e), drawn(&a, f));
+    assert!(first[1] - first[0] >= 10.0 - 1e-6 && second[1] - second[0] >= 10.0 - 1e-6, "{first:?} {second:?}");
+    assert!(second[0] - first[1] >= 4.0 - 1e-6, "{first:?} {second:?}");
+
+    a.set_route_beside(f, f);
+    let h = add_pair(&mut a, 800.0, 24.0);
+    let row = edges_of(&a, m).into_iter().rfind(|r| r.1 != 0).unwrap().0;
+    assert_eq!(a.set_platform_edges(m, row, 0.0, 0, 1), 0, "{}", a.issues());
+    assert_eq!([count(&a, e), count(&a, f), count(&a, h)], [6, 6, 6]);
+
+    let (mut separate, original) = first_pair();
+    let other = add_pair(&mut separate, 0.0, -13.0);
+    assert_eq!([count(&separate, original), count(&separate, other)], [2, 2]);
+}
+
+#[test]
 fn t3976_island_on_a_double_spreads_both_tracks_3_m() {
     let mut a = api();
     let e = route(&mut a, 2);
@@ -606,15 +666,26 @@ fn t3976_a_station_in_anothers_s_zone_is_refused() {
 
 // T-3977: what each platform edge is for, and a second edge on one track (the Spanish solution).
 
-/// The station panel's picture rows of station `n` (the first group), up first: platform id and edges.
-fn edges_of(a: &TrackApi, n: u32) -> Vec<(u32, u8)> {
+/// A bundle's upper group can be a placeholder or another stop, so only the stop ID identifies its rows.
+fn picture_rows<T>(a: &TrackApi, n: u32, read: impl Fn(&[f64]) -> T) -> Vec<T> {
     let v = a.station_picture(n);
-    let (mut k, mut out) = (7, vec![]);
-    for _ in 0..v[6] as usize {
-        out.push((v[k + 3] as u32, v[k + 8] as u8));
-        k += PICTURE_ROW + v[k + 7] as usize;
+    let mut k = 2;
+    let mut out = vec![];
+    for _ in 0..v[1] as usize {
+        let (stop, rows) = (v[k], v[k + 4] as usize);
+        k += 5;
+        for _ in 0..rows {
+            if stop == f64::from(n) {
+                out.push(read(&v[k..k + PICTURE_ROW]));
+            }
+            k += PICTURE_ROW + v[k + 7] as usize;
+        }
     }
     out
+}
+
+fn edges_of(a: &TrackApi, n: u32) -> Vec<(u32, u8)> {
+    picture_rows(a, n, |r| (r[3] as u32, r[8] as u8))
 }
 
 #[test]
@@ -951,25 +1022,7 @@ fn t5024_older_built_old_quad_keeps_zero_spread_until_construct() {
     let m = station(&a);
     strip_faces(&mut a, m);
     assert!(a.w.net.station_spread(m).unwrap().is_empty());
-    // find station m's own group in the quad picture
-    let rows_of = |a: &TrackApi| -> Vec<(u32, u8)> {
-        let v = a.station_picture(m);
-        let mut k = 2;
-        for _ in 0..v[1] as usize {
-            let (st, n) = (v[k], v[k + 4] as usize);
-            k += 5;
-            let mut rs = vec![];
-            for _ in 0..n {
-                rs.push((v[k + 3] as u32, v[k + 8] as u8));
-                k += PICTURE_ROW + v[k + 7] as usize;
-            }
-            if st == m as f64 {
-                return rs;
-            }
-        }
-        vec![]
-    };
-    let rows = rows_of(&a);
+    let rows = edges_of(&a, m);
     assert_eq!(rows.iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4], "{rows:?}");
     // drag the inner track's platform into the gap: laid stays 0 (no spread yet), planned spreads at Construct
     assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 1), 0, "{}", a.issues());
@@ -1016,23 +1069,6 @@ fn t5024_older_blueprint_drags_at_once_and_passing_loop_stays_refused() {
 /// survives save/load.
 #[test]
 fn t5024_older_use_only_beside_other_track_is_free_and_unspread() {
-    let quad_rows = |a: &TrackApi, m: u32| -> Vec<(u32, u8)> {
-        let v = a.station_picture(m);
-        let mut k = 2;
-        for _ in 0..v[1] as usize {
-            let (st, n) = (v[k], v[k + 4] as usize);
-            k += 5;
-            let mut rs = vec![];
-            for _ in 0..n {
-                rs.push((v[k + 3] as u32, v[k + 8] as u8));
-                k += PICTURE_ROW + v[k + 7] as usize;
-            }
-            if st == m as f64 {
-                return rs;
-            }
-        }
-        vec![]
-    };
     let setup = |x: f64, built: bool| {
         let mut a = api();
         a.old_quads = true;
@@ -1060,36 +1096,36 @@ fn t5024_older_use_only_beside_other_track_is_free_and_unspread() {
     };
     // 1. Built on an old two-pair quad: use-only on the inner platform (facing the other pair) costs nothing, moves nothing, needs no Construct, survives save/load, and undoes
     let (mut a, m) = setup(2000.0, true);
-    let rows = quad_rows(&a, m);
+    let rows = edges_of(&a, m);
     assert_eq!(rows.iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4], "{rows:?}");
     let cash = a.cash();
     assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 2, 0), 0, "{}", a.issues());
-    assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
     assert!(!a.w.net.station_planned(m) && !a.w.net.station_faced(m) && a.w.net.station_spread(m).unwrap().is_empty());
     assert!(near(a.cash(), cash) && a.blueprint_cost() < 1e-9);
     assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 3, 0), 0, "{}", a.issues());
-    assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![3, 4]);
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![3, 4]);
     let back = &crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
     let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
     assert!(!back.station_planned(n) && !back.station_faced(n) && back.station_spread(n).unwrap().is_empty());
     let uses: Vec<u16> = back.node_platforms(n).filter_map(|p| match p.1.at() { Some(crate::track::net::PlatformAt::On { face, .. }) => Some(face), _ => None }).collect();
     assert!(uses.iter().any(|&f| f != 0 && f & crate::track::net::FACE_SIDES == 0), "saved use with laid=0: {uses:?}");
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4]);
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4]);
     // 2. Built near piece end (no room to spread): use-only still succeeds, never refused with NoRoomToSpread
     let (mut b, mb) = setup(150.0, true);
-    let rows = quad_rows(&b, mb);
+    let rows = edges_of(&b, mb);
     assert_eq!(b.set_platform_edges(mb, rows[0].0, 0.0, 2, 0), 0, "{}", b.issues());
-    assert_eq!(quad_rows(&b, mb).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert_eq!(edges_of(&b, mb).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
     assert!(!b.w.net.station_planned(mb) && b.blueprint_cost() < 1e-9);
     // 3. Blueprint on an old two-pair quad: use-only spreads nothing and adds no cost
     let (mut c, mc) = setup(2000.0, false);
     let cost_before = c.blueprint_cost();
-    let rows = quad_rows(&c, mc);
+    let rows = edges_of(&c, mc);
     assert_eq!(c.set_platform_edges(mc, rows[0].0, 0.0, 2, 0), 0, "{}", c.issues());
-    assert_eq!(quad_rows(&c, mc).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert_eq!(edges_of(&c, mc).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
     assert!(c.w.net.station_spread(mc).unwrap().is_empty());
     assert!((c.blueprint_cost() - cost_before).abs() < 1e-9, "blueprint cost moved: {cost_before} -> {}", c.blueprint_cost());
 }
@@ -1966,15 +2002,7 @@ fn t4941_side_by_side_stations_on_parallel_pieces_share_one_strip() {
 #[test]
 fn t4998_edge_add_price_and_station_faces_uses() {
     use crate::track::net::{ALIGHT_ONLY, BOARD_ONLY, FACE_LEFT, FACE_RIGHT};
-    let row_prices = |a: &TrackApi, m: u32| -> Vec<f64> {
-        let v = a.station_picture(m);
-        let (mut k, mut out) = (7, vec![]);
-        for _ in 0..v[6] as usize {
-            out.push(v[k + 9]);
-            k += PICTURE_ROW + v[k + 7] as usize;
-        }
-        out
-    };
+    let row_prices = |a: &TrackApi, m: u32| picture_rows(a, m, |r| r[9]);
     let mut a = api();
     let e = route(&mut a, 2);
     assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());

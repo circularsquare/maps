@@ -203,8 +203,7 @@ impl Network {
 
     /// T-4827: the tracks side by side at chainage `s` of piece `e` over a span `span` m long, left to right looking a to
     /// b: `e`'s own, and those of the live pieces beside it (parallel there and at the span's ends, level, of its kind,
-    /// long enough for the span), chained outward while the gap between neighbouring tracks is at most `LANE_GAP_M`, or
-    /// their pieces' track spacing where wider.
+    /// long enough for the span), chained outward according to `lane_gap_max`.
     /// T-3976: and the offsets of the nearest such track past that run on the left and on the right, where there is one.
     pub fn lanes_around(&self, e: u32, s: f64, span: f64) -> (Vec<Lane>, [Option<f64>; 2]) {
         self.lanes_around_in(e, s, span, None)
@@ -800,26 +799,29 @@ impl Network {
         if !rel_lo.is_finite() {
             (rel_lo, rel_hi) = (-plen / 2.0, plen / 2.0);
         }
-        let covered: Vec<usize> = (0..lanes.len()).filter(|&i| faces[i].is_some()).collect();
-        let (Some(&i0), Some(&i1)) = (covered.first(), covered.last()) else { return None };
+        let (i0, i1) = (faces.iter().position(Option::is_some)?, faces.iter().rposition(Option::is_some)?);
         let middle = (lanes[i0].off + lanes[i1].off) / 2.0;
         let mut shift = vec![0.0f64; lanes.len()];
-        for g in 0..lanes.len().saturating_sub(1) {
+        // A negative deficit absorbs movement from the next track in, including room already made by a jog.
+        let deficit = |g: usize| {
             let strip = faces[g].is_some_and(|f| u16::from(f) & FACE_RIGHT != 0) || faces[g + 1].is_some_and(|f| u16::from(f) & FACE_LEFT != 0);
-            let push = if strip { TRACK_PITCH_M + PLATFORM_STRIP_M - (lanes[g].off - lanes[g + 1].off) / k } else { 0.0 };
-            if push < 1e-6 {
-                continue;
-            }
-            let at = (lanes[g].off + lanes[g + 1].off) / 2.0;
-            let (out_left, out_right) = if at > middle + 0.01 * k {
-                (push, 0.0)
-            } else if at < middle - 0.01 * k {
-                (0.0, push)
-            } else {
-                (push / 2.0, push / 2.0)
-            };
-            shift[..=g].iter_mut().for_each(|s| *s += out_left);
-            shift[g + 1..].iter_mut().for_each(|s| *s -= out_right);
+            let need = TRACK_PITCH_M + if strip { PLATFORM_STRIP_M } else { 0.0 };
+            let short = need - (lanes[g].off - lanes[g + 1].off) / k;
+            if !strip && (0.0..QUANT).contains(&short) { 0.0 } else { short }
+        };
+        let at = |g: usize| (lanes[g].off + lanes[g + 1].off) / 2.0;
+        let last = lanes.len() - 1;
+        let left = (0..last).take_while(|&g| at(g) > middle + 0.01 * k).count();
+        let right = left + usize::from(left < last && at(left) >= middle - 0.01 * k);
+        if right != left {
+            shift[left] = deficit(left).max(0.0) / 2.0;
+            shift[right] = -shift[left];
+        }
+        for g in (0..left).rev() {
+            shift[g] = (shift[g + 1] + deficit(g)).max(0.0);
+        }
+        for g in right..last {
+            shift[g + 1] = (shift[g] - deficit(g)).min(0.0);
         }
         Some((lanes, corrs, outside, faces, shift, k, [rel_lo, rel_hi]))
     }
@@ -1133,7 +1135,7 @@ impl Network {
             if !full.is_finite() || (!clamp_room && (!whole || ramp)) {
                 return Err(none);
             }
-            let beside = if p == e {
+            let beside = if p == e || self.same_bundle(p, e) {
                 None
             } else {
                 let way = own_way.get_or_insert_with(|| {
