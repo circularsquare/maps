@@ -32,8 +32,10 @@ is E20 working ("no longer"). Two dwell fixes do belong here:
 - Term 2: `cycle_cost` and `lap_price` charge `change_ends(true)` (turnaround minus dwell) for a reversal at any node
   of the run's stops (`is_mid_stop`), even out of order where the train doesn't stop and stands the full turnaround.
   The one rule says "at a stop" means where the run stops.
-- R21's wording says the price includes dwells. Rewrite it: the price is running, turnarounds and the listed prices;
-  a stop's dwell is left out because it is the same whichever way the line runs to it.
+- R21's wording says the price includes dwells. Proposed (Part B row, at most 30 words for `checks/track-rules.mjs`):
+  "One router finds each line's quickest full round trip in seconds (running, turnarounds and the listed prices;
+  stop dwells left out), and the line stores it once." **Waits on Anita's OK** (ask filed by the orchestrator): the
+  L1 worker leaves docs/track-rules.md untouched and puts this wording in notes/T-6348.md.
 `real_cost_s` (dwell per stop by count, for loop against open and circle against balloon) stays. It counts passed
 stops the sim doesn't dwell at; only fix if L1's check shows it.
 
@@ -54,15 +56,24 @@ the orchestrator reruns turns_tests after the rebase.
 3. `net/cycle.rs#Pass::new#Pass::search`: the `bare` test and the FRESH clear use the current layer's run's own stop
    nodes (run 0 up to `k0`, run 1 after, a lap its own), as `end_turns_on` does (design2's change). Keep two
    per-run node lists in `Pass`; `shunt_walk` takes the same per-run list (term 6, `path_time` already uses it).
+   The shunt cache becomes per run (`Successors::shunts` as two parts, indexed by the layer's run, since
+   `successors` is keyed by entry only), and the path rebuild after the search passes the same run's list to
+   `shunt_walk`.
 4. `net/cycle.rs#CycleRuns::is_mid_stop#cycle_cost#lap_price`: a reversal is "at a stop" only where the run stops
    there in order (term 2), found by walking the path against the run's stop list as `build_run`'s `stop_idx`
    does. Term 7 stays as is: `balloon_tests.rs` `t5695_run_end_turnaround_counted_once` must stay green.
-5. `net/cycle.rs#route_cycle`: under `cfg(test)` assert the invariant against `cycle_cost` of the same input on
-   every return (covers terms 3, 5, 6, 8, 9 in every test). `wasm/platforms.rs#price_slots`: under `Bound::Check`
-   assert it against `line_cycle_cost(routed)` (term 4). On failure print line, slot, both costs and the ties.
+5. `net/cycle.rs#route_cycle_search`: under `cfg(test)`, when it searches without candidates, assert the invariant
+   against `cycle_cost` of the same input on every return. It goes there, not in `route_cycle`, because
+   `route_cycle_bounded` calls `route_cycle_search` directly, so bounded searches are checked too (terms 3, 5, 6, 8,
+   9 in every test). `wasm/platforms.rs#price_slots`: under `Bound::Check` assert it against
+   `line_cycle_cost(routed)` (term 4). That needs the cycle's `cost_s` carried out: `route_under`/`route_with`
+   return it and `route_on_track` passes it on (`route_existing` drops it). On failure print line, slot, both costs
+   and the ties.
 6. If the full suite passes: `net/cycle.rs#slot_bound#route_with` drop the `2 x change_ends(false)` allowance and
-   the `DEFAULT_TURNAROUND_S` margin and its retry; DECISIONS.md drops T-6342's pricing lie.
-7. `docs/track-rules.md` R21 wording (above); `net/validate.rs#end_turns_on` doc: it is the router's rule too.
+   the `DEFAULT_TURNAROUND_S` margin and its retry; delete `stop_edit_tests.rs` `t6342_near_miss_retries_unbounded`
+   with the retry (it pins the retry: `slot_bound(0.0)`, two `RouteCycle` calls; `t6342_bounded_pick_matches` and
+   the new tests cover the bound); DECISIONS.md drops T-6342's pricing lie.
+7. `net/validate.rs#end_turns_on` doc: it is the router's rule too. R21's wording goes in notes/T-6348.md only (above).
 **Stop rule:** if either assertion fails on a term other than 2, 3 or 6, stop and report the line, both costs and
 which term; keep the allowance; L2 takes it. Never widen the tolerance.
 
@@ -72,7 +83,7 @@ turnless end on the stretch next to it; else `change_ends(at a stop)`). `end_tur
 `cycle_cost`/`lap_price` and `Pass::search`'s `bare`, `lent` and FRESH steps call it; `propose.rs#into_cands` and
 the candidate `rev_s` (cycle.rs `Pass::next`) take their price from it. Fixes whatever L1 stopped on (likely term 8,
 lends by stretch against `first_in`/`last_out`; term 9, lap kind). L1's assertions are the test. Drop the allowance
-here if L1 couldn't.
+here if L1 couldn't. `end_turns` keeps its signature: `balloon_tests.rs` calls it directly at :225 and :333.
 
 **L3 only if needed (Sonnet, about 30 min):** term 10, score proposer slots as `cycle_cost` of their runs plus 20 s a
 laid crossover so ties don't rank slots. Skip if L1 or L2 already made it moot.
@@ -98,6 +109,7 @@ on load. No new controls or text.
 ## Deletes
 - `CycleInput::slot_bound`'s reversal allowance and `route_with`'s turnaround margin and retry (L1 if green, else L2).
 - `Pass::stop_nodes` as a whole-cycle set (L1).
+- `stop_edit_tests.rs` `t6342_near_miss_retries_unbounded`, with the retry it pins.
 - DECISIONS.md's T-6342 pricing-lie paragraph, replaced by one line on the router pricing a turn as the train
   stands it.
 
@@ -108,17 +120,19 @@ only. Derived state: none.
 
 ## Production files
 
-- L1: `trainworld/sim/src/track/net/cycle.rs#Pass::new#Pass::search#Pass::next#CycleRuns::is_mid_stop#cycle_cost#lap_price#route_cycle#slot_bound#route_with`,
-  `trainworld/sim/src/track/net/validate.rs#end_turns_on` (doc), `trainworld/sim/src/track/wasm/platforms.rs#price_slots`,
-  `trainworld/sim/src/track/net/cycle_price_tests.rs#*` (new, mod line in cycle.rs; cycle_tests.rs and
-  stop_edit_tests.rs are t6283b's), `trainworld/docs/track-rules.md` (R21), `trainworld/DECISIONS.md`.
+- L1: `trainworld/sim/src/track/net/cycle.rs#Pass::new#Pass::search#Pass::next#Successors#CycleRuns::is_mid_stop#cycle_cost#lap_price#route_cycle_search#slot_bound#route_under#route_with`,
+  `trainworld/sim/src/track/net/validate.rs#end_turns_on` (doc), `trainworld/sim/src/track/wasm/platforms.rs#price_slots#route_on_track#route_existing`,
+  `trainworld/sim/src/track/net/cycle_price_tests.rs#*` (new, mod line in cycle.rs; cycle_tests.rs is t6283b's),
+  `trainworld/sim/src/track/wasm/stop_edit_tests.rs#t6342_near_miss_retries_unbounded` (deleted; t6283b also
+  edits this file, so L1 lands after it), `trainworld/DECISIONS.md`, `trainworld/notes/T-6348.md` (R21 wording).
 - L2: `trainworld/sim/src/track/net/validate.rs#end_turns_on#open_end_turns`, `trainworld/sim/src/track/net/cycle.rs#Pass::search#Pass::next#cycle_cost#lap_price`,
   `trainworld/sim/src/track/net/propose.rs#into_cands`.
 
 ## Done command and budget
 
 `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (routes move), then the ignored
-`belgrade_stop_probe` (scan_tests.rs) bounded against `Bound::Off` in one run. Row: trip figures, sim. The
+`belgrade_stop_probe` (scan_tests.rs) bounded against `Bound::Off` in one run, then
+`node trainworld/checks/gates.mjs --change fix`. Row: trip figures, sim. The
 orchestrator runs the NYC figure diff at landing (lines that move most).
 
 ## Estimate
@@ -131,6 +145,28 @@ alone. Builder: Opus for L1 and L2 (a quiet wrong price survives), Neon if the o
 
 "A line can now turn back at a station only its other direction stops at, when that makes the round trip quicker.
 Trains already took one turnaround there, but the route planner charged two." Plus the NYC figure diff's numbers.
-No rule she reasons about changes; R21's text is corrected to say dwells are left out, as the code always did.
+Separately, an ask (filed): R21's new wording saying stop dwells are left out of the round trip price, as the code
+always did. Nothing waits on it except the docs edit.
 
-VERDICT: simplest
+## Check findings (notes/T-6348-check.md, Neon: PASS WITH FIXES)
+
+All five gaps were real and are folded into L1: the retry test deleted with the retry (step 6), the shunt cache made
+per run and the path rebuild given the run's list (step 3), `cost_s` carried out to `price_slots` (step 5), the
+invariant assert moved into `route_cycle_search` so bounded searches are checked (step 5), and the gates command
+added (done command) with L2 keeping `end_turns`' signature for its two direct test readers. The R21 wording was
+taken in a shorter form to fit the 30-word row limit, and moved to an ask; the worker doesn't edit track-rules.md.
+None rejected.
+
+## Tasks to file (L2 and L3 as their own)
+
+- **L2**, line track-simplify, P2. Title: "One function prices every reversal". Context: T-6348 L1 makes the router
+  and the stored round trip agree by test; the reversal rule still lives in three places (`end_turns_on`,
+  `cycle_cost`/`lap_price`, the router's steps). Move it into one function they all call, and fix any term L1 stopped
+  on (lends, lap kind). After T-6348 L1. Goal: A turn back has one price in the code, so the route planner and the
+  trains can't drift apart again.
+- **L3**, line track-simplify, P3. Title: "Proposed crossover slots ranked in train seconds". Context: after T-6348
+  L1, a stop click still ranks slots needing a new crossover by the router's own seconds, platform tie-breaks
+  included, beside other slots in stored seconds. Score them as the stored price plus 20 s per crossover. File only
+  if L1 and L2 leave it open. Goal: Every slot of a stop click is compared in the same seconds.
+
+Check: PASS WITH FIXES, fixes folded. VERDICT: simplest
