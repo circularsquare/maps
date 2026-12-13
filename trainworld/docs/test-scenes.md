@@ -57,6 +57,7 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 
 | Save | What it shows | Tasks |
 |---|---|---|
+| `scratch/t6416/fetched/trainsworld-niigata-day-5.save` | Her 12-13, near Nakanoyama 2-chome: four parallel singles between two quads (nodes 407-408, stored as two 2-track pieces `e331`, `e332`) marked with two flat junctions and a flat crossing; and the island station just west of node 400 (likely Higashinakanoyama 1-chome) whose two tracks (`e327`, `e328` off node 400) come close past the platform, marked with a flat crossing though they never cross (notes/T-6416.md) | T-6416, T-6414 |
 | `feedback/discord/bug-reports/1581374730730999848-1-trainsworld-melbourne-sandbox-day-336.save` | Community save (noyaxae, Discord 12-12): a 0.4 Melbourne sandbox opened in 0.5. Eltham/Hurstbridge and Craigieburn/Upfield lose their turnbacks; Frankston at Caulfield and North Melbourne treat double track as single; Werribee won't take both Southern Cross platforms; Williamstown passes over itself (notes/noyaxae-melbourne-2026-12-12.md) | T-6337 |
 | `scratch/t6364/fetched/trainsworld-niigata-day-1.save` | Niigata line 0, including pieces 74 and 75. The line color broke at 24 merges between passing loops and single track. | T-6364 |
 | `scratch/t6211/fetched/trainsworld-shanghai-dalex-day-8.save` | Shanghai, node 1943: a wrong-way Y where a single splits onto both tracks of a one-way double (`1928`), lines 19 and 20 turning back by running the double the wrong way (`stubs.moves`) | T-6211, T-6251 |

@@ -87,40 +87,118 @@ the two rules below and the tests.
   less 1e-3.
 - Gate: segments on her day-506 save within +10% of master's count in the same run (unchanged).
 
-**L3, T-6404: the record carries the function, bends in a table (60-90 min).** Still no visible change: the shader
-evaluates it at the fixed pitch.
-- **The record, per segment end (8 Int16, 16 a segment):** base and slope (mixed exactly between knots, being linear),
-  the weight t between its two knots, a reference to their bends (start, and both counts packed in one number, as
-  `u_bend_at` packs first x 32 + count), and the two width-ramp pitches. A point between knots A and B evaluates
-  (1 - t) x A's bends + t x B's: a convex mix at every pitch, so no swing, and nothing is merged. (Not 12 numbers as
-  T-6403-design2.md first said: points between knots need both lists and the weight.)
-- **The bend table** (RG32F: contact pitch, slope change), one row per bend of each kept knot, stored once. It lives
-  beside the band record in each stroke array, with indices local to that array, so the copiers that move whole strides
-  (lineAhead, strokePost, strokeGather, strokeLod's merge, rendererStrokes) carry it too and kept patches need no global
-  index. Bound to STROKE_VS on one texture unit (it uses 5 samplers today); the loop runs to the knot's count, capped at
-  32 (MAX_TRACKS).
+**L3, T-6404: the record carries the function, bends in a table (70-100 min).** Still no visible change: the shader
+evaluates it at the fixed pitch. Revised 12-13 for the four L3 gaps in Neon's check (notes/T-6238-check2.md), against
+master with T-6403 landed (150a3cf93), then for the four gaps and the packing note of the T-6404 check
+(notes/T-6404-check.md section 5). Its L2 note is done: lineBands.ts imports `FIT_UNITS` from bandConstants.ts.
+- **The function as T-6403 stores it.** A knot's zoom-15 tangent (slot and metres, bandConstants.ts `KNOT`) is its value
+  at the fixed pitch p0, and every bend is a hinge that is zero at p0 (`bendRun`: a positive contact acts above it, a
+  negative one below its magnitude). So the value at p0 needs no bends; only a reader at another pitch reads the table.
+  "Base and slope" below are that tangent.
+- **The record: 8 Int16 a segment end, 16 a segment, each end's 8 together** (end 0, then end 1, so reading, writing,
+  joining and comparing an end is one block of 8):
+  - 0 slot at p0 (`BAND_UNIT`), 1 metres at p0 (`BAND_M_UNIT`): the end's mix of its knots A and B, exact because the
+    tangent is linear;
+  - 2 the weight t from A to B (1/32767);
+  - 3 both bend counts in one number, countA x 128 + countB (each at most 127, so at most 16383: a knot of a 32-track
+    walk has at most 31 bends of its own, and a walk step's ease mixes up to four samples' bends, two from each side's
+    run in `sampleAt`, ribbonSlots.ts:714-715 and :857, so its flattened union is at most 124);
+  - 4 and 5 A's bend start as a 32-bit index, low 16 bits then high (one Int16 overflows: NYC has about 145k segments,
+    Japan 746k); B's bends follow A's in the table (start + countA), because the table is written knot by knot along
+    each line, a walk step's union flattened with its weights into the deltas;
+  - 6 the end's width loss (1/32767, as `bandAt` reads it today), from the knot's scalar width loss (`KNOT` slot 1);
+    7 is 0 and unread. In L3 `BandProfile` holds only that scalar (it eases in 0-0.2, and `p0 = FIT_UNITS / kAtY(y)`
+    varies with latitude, so two ramp pitches can't be derived from it without ribbonSlots). L4 makes 6 and 7 the
+    width ramp's two pitches (0.01 m units), written from ribbonSlots' knots, and adds ribbonSlots.ts to its files.
+  - On track strokes, 0 and 1 of each end's block are T-6137's tangent x and y (`writeTrackTangent`, raw /32767, no
+    scale), 3 is 0 (no bends), and the rest 0.
+  A point between A and B evaluates (1 - t) x A's bends + t x B's: a convex mix at every pitch, so no swing, and nothing
+  is merged.
+- **Integer attributes.** STROKE_VS reads the 16 as four `ivec4` (`vertexAttribIPointer`, `gl.SHORT`): end 0's two
+  blocks, then end 1's. One decode, generated from the same constants as the TS evaluator (as `BAND_WIDTH_GLSL` is),
+  scales 0-3 and 6 and rebuilds the start as `(hi << 16) | (lo & 0xFFFF)`. Today's normalised binds change:
+  rendererStrokes.ts:240-245 (`vaoOf`), :647-648 (`bindAt`), strokeGather.ts:70-76 (constructor), and `BYTES`' band
+  entry becomes 32.
+- **Track tangents follow the attributes.** bandConstants.ts `TRACK_TANGENT_GLSL` (injected into STROKE_VS at
+  rendererShaders.ts:197) reads `a_band.xz` / `a_band.yw` as normalised floats today; with `a_band` gone it reads the
+  `.xy` of end 0's first `ivec4` and of end 1's first `ivec4`, as floats over 32767.0, or the shader doesn't compile and
+  the Direction view loses its track tangents. `writeTrackTangent` writes those two numbers of each end's block, through
+  the same offset constants. strokeWidth.test.ts's `a_band` stub (:49) becomes the four blocks.
+- **The bend table: one arena per stroke set, which only grows between whole posts.** RG32F (contact pitch, slope
+  change), 2048 texels a row; start s is texel (s mod 2048, s / 2048). Track strokes have no bends and no arena.
+  - A line's strokes as built (networkLines.ts `bandPoints`, `windowPoints` -> trackStrokes.ts `add`, kept per line in
+    network.ts) carry their own `bends` with starts counted from 0 within that line.
+  - **Laying strokes end to end rebases.** strokePost.ts `put` (so `strokesOfPieces` and `StrokeSender.post`) appends a
+    piece's bends at the set's arena end and adds that offset to both ends' starts of the segments it copies.
+    lineAhead.ts `joinStrokes` does the same for its parts. These two are the only concatenations.
+  - **A patch never moves a kept bend.** `StrokeSender` keeps the arena's end and room beside each set's segment room: a
+    patch appends only the fresh pieces' bends after the end, posted as one more range, so kept segments keep their
+    starts on the page and on the GPU. Bends of replaced segments stay unused until the next whole post. A patch whose
+    bends don't fit the room is posted whole, as a patch whose segments don't fit is. A whole post lays the arena afresh
+    (only bends a segment references, room an eighth more, at least 4096 bends) and bumps the set's bend generation.
+    `planStrokes` takes the appended range only where it starts at the page's arena end, else returns null (the page
+    asks for the whole state, as for any patch it can't place).
+  - **The range and generation travel with the patch.** workers/clockPost.ts `netForPost` takes them from
+    `sender.post`'s result beside `strokes`, `mode`, `ranges` and `moves` (:250-257) and puts them in the patch (:297);
+    networkTypes.ts `NetPatch` (:341-366) gains them per kind (beside `modes`, `ranges`, `moves`); networkEval.ts
+    `mergeNet` (:60) passes them to `planStrokes`.
+  - **`?patch=check` compares what is drawn.** networkEval.ts `checkMergedStrokes` (:109-126) compares every `Strokes`
+    field byte for byte against the worker's fresh `strokesOfPieces` build (clockPost.ts:261). After a patch the arena
+    keeps unused bends and the band's starts differ from a fresh build's, so for `band` and `bends` it compares, per
+    segment end, the block without its start and the bends the start references, by value (as `sameStroke` does);
+    every other field stays byte for byte. Without this t4153-net (`?patch=check`) fails on every patch.
+  - **The GPU follows the generation.** rendererStrokes.ts holds the table with `keepTexture`, writing only the appended
+    rows on a patch. On a new generation, `slotted` lays the set out afresh (no `from` runs), since every kept
+    segment's start moved. `slotted` can still hand back the same `StrokeVao` object then (its `reuse` path, :278-293,
+    when the old buffers have room), so renderer.ts `setNetwork` sets `linesSame` false (:714) and `carryLod` (called at
+    :739) returns null, dropping the set's simplified copies, when the bend generation changed: strokeLod.ts
+    `patchSimplified` (:279) would otherwise copy old copies' bands with the old generation's starts.
+  - **Subsets share, never copy.** strokeLod.ts's merged sets (`mergedArrays`, :211-213, takes `bends: s.bends`),
+    lineAhead.ts `aheadStrokes` and its pick, and strokeGather.ts take segments of one set and keep its starts: they
+    hold the source's `bends` by reference and draw with the source's table.
+  - **The table lives on the set's `StrokeVao`** (`bendTex`, a `KeptTex` from `keepTexture`), not in `rnd.keptTex`, so no
+    `TexName` is added (`"bends"` is already the trains' sample bends, rendererParts.ts:202). rendererDraw.ts
+    `strokeDraws`' `stroke` binds `s0.bendTex`, the set it was asked to draw, not the picked VAO: `pickStrokes`
+    (rendererStrokes.ts:466-508) may hand back a simplified copy's `band.vao` or a `StrokeGather`, which hold no table
+    of their own and whose segments keep `s0`'s starts. `rnd.lines` and `rnd.aheadVao` each pass their own `s0`.
+  - Bound to STROKE_VS on one texture unit (it uses 5 samplers today); the loop runs to the end's two counts.
+- **Files and callers the table reaches:** networkTypes.ts `Strokes.bends` (Float32Array, line strokes only);
+  bandConstants.ts `StrokeRead.bends`; trackStrokes.ts `build`, `repacked`, `pack` (in `pack`'s one buffer the Float32
+  bends go before the Int16 band, so both stay aligned); rendererParts.ts `StrokeVao.bendTex`; rendererDraw.ts
+  `strokeDraws` binds `s0.bendTex` each draw (above), and `strokeUniforms` sets the fixed pitch; renderer.ts `pickBand` passes the bends with the band into pick.ts `topSeg`
+  (:133, :142, :160-172), which trackHover.ts reaches through `topSeg`; networkLines.ts `sameStroke` compares the bends
+  each segment references by value, not by start (one line laid at two arena offsets is the same stroke).
+- **Readers at the fixed pitch need no table.** `bandAt(b, segment, t, bends?)`: without bends it returns slot, width
+  loss (slot 6) and metres at p0, exact since bends vanish there, so drawnJoins.ts, oneWayMarks.ts and the checks
+  t1799-bands.mjs, t2222-band-sweep.mjs and t3157-look.mjs call it as today. With bends and a pitch it evaluates there
+  (L4's readers). `BAND_UNIT`, `BAND_M_RANGE` and `BAND_M_UNIT` stay exported (t2222 imports the last two).
 - bandConstants.ts: `BAND_STRIDE` 16, the record's scales, one evaluator (TS) and its GLSL twin generated from the same
-  constants (as `BAND_WIDTH_GLSL` is); `bandShiftAt` takes the evaluated metres; L1's readers evaluate at the fixed pitch.
-- networkLines.ts#bandPoints#windowPoints carry the function per point (base, slope, t, bend reference) and build the
-  table. trackStrokes.ts#add#pack quantize it.
-- rendererShaders.ts STROKE_VS: four vec4 attributes replace `a_band` and `a_band_m` (14 of 16), plus the table sampler.
-  It evaluates at each segment end at `u_band_pitch` and mixes along. rendererDraw.ts#strokeUniforms sets the fixed pitch.
-  rendererStrokes.ts#vaoOf#bindAt and the strokeGather.ts constructor bind them; rendererStrokes uploads the table.
+  constants; `bandShiftAt` takes the evaluated metres; L1's readers evaluate at the fixed pitch. `joinBand`,
+  `sameBands`, `bandDiffers` work on the per-end blocks.
+- rendererShaders.ts STROKE_VS: the four `ivec4` replace `a_band` and `a_band_m`, plus the table sampler. It evaluates
+  each segment end at `u_band_pitch` and mixes along.
 - For L4: trains read the same functions. TRAIN_VS has one free texture unit, so the per-sample function and its bends
   share one texture there.
 - trafficBands.ts#trafficBands: writes its `pick` through L1's writer at the fixed pitch.
-- The Traffic view's metres to the middle: with `a_band_m` gone, the evaluator gives them at the fixed pitch p0 as the
-  value there less its slope times p0. One TS function feeds `sampleOnStroke` and trafficBands, and STROKE_VS's `tBand`
-  branch uses its GLSL twin at the fixed pitch constant, never `u_band_pitch`.
+- The Traffic view's metres to the middle: with `a_band_m` gone, record slot 1 is the metres at p0. One TS function
+  feeds `sampleOnStroke` and trafficBands, and STROKE_VS's `tBand` branch uses its GLSL twin at the fixed pitch
+  constant, never `u_band_pitch`.
 - renderer.ts: `strokeLoc` (the hardcoded `a_band`/`a_band_m` list) and `strokeU` (adds `u_band_pitch`).
-- pick.ts `widestShift`: stays one bound per array, worked out once and independent of zoom (largest base; largest
-  slope plus all of a knot's slope changes). Never rescanned on zoom.
+- pick.ts `widestShift`: one bound per array, worked out once when the array arrives (largest base; largest slope plus
+  all of a knot's slope changes, read from `bends`) and independent of zoom. Never rescanned on zoom.
 - Memory: track strokes carry the record too (`banded` is set for track strokes for T-6137's tangents), so the +20 B
-  hits track segments as well; track strokes have no bends, so they add nothing to the table. The table is 8 B a bend,
-  only on packed knots. perf_bench NYC measures the total. If the record is large, track strokes keep a 4-number
-  tangent field of their own.
-- Tests: bandConstants.test.ts, the TS evaluator against the GLSL twin's formula on a knot with 0, 1 and 3 bends and a
-  point between two knots; strokeWidth.test.ts's STROKE_VS slice covers the table loop.
+  hits track segments as well; they add nothing to the table. The table is 8 B a bend, packed knots only, plus its room
+  and the unused bends a patch leaves until the next whole post. perf_bench NYC measures the total. If the record is
+  large, track strokes keep a 4-number tangent field of their own.
+- Tests: bandConstants.test.ts, the TS evaluator against the GLSL twin's formula on a knot with 0, 1 and 3 bends, a
+  point between two knots, a start over 65535, and `bandAt` without bends equal to the evaluator at p0;
+  strokeWidth.test.ts's STROKE_VS slice covers the table loop; new strokePost.test.ts: a whole post rebases two lines'
+  starts; a patch keeps the kept lines' starts, appends the fresh line's bends at the arena end, and `planStrokes`
+  merges it; a patch past the room comes back whole with the generation bumped; `joinStrokes` rebases its parts.
+  This test earns its place: a stale start draws a line at a wrong place only at other zooms, which nothing else
+  catches until L4. bandConstants.test.ts also packs a count of 124 and reads it back, and writes and reads a track
+  tangent through the new offsets. Stop rule: the record read at p0 (slot, metres, width loss) equals master's on every
+  ribbonSlots.test.ts shape within one Int16 step; t4153-net's `?patch=check` stays clean on the day-506 save.
 
 **L4, T-6238 (with T-6166): lines packed at the zoom in view (90-120 min).** This is the one she sees.
 - bandConstants.ts: `pitchAt(zoom)` (BAND_SHARE x line px in view / px a ground metre), the one source for the shader
@@ -154,7 +232,18 @@ evaluates it at the fixed pitch.
 - By stride: bandConstants.ts:189-192; pick.ts:135, :155-200; drawnJoins.ts:16, :25; oneWayMarks.ts:69, :83-84;
   trafficBands.ts:97, :143, :160, :206; strokeLod.ts:12-13, :244; networkLines.ts:603-604, :651-653.
 - Copiers: lineAhead.ts:73-237; strokeLod.ts:220, :295; strokePost.ts:24; strokeGather.ts:70-131; rendererStrokes.ts:201-255, :382-393, :647-648.
-  From L3 each also carries the stroke array's bend table (indices local to the array).
+  From L3 the two concatenations (strokePost.ts `put`, lineAhead.ts `joinStrokes`) append bends and rebase starts; the
+  rest share the source's bends by reference.
+- From L3, the bends: networkTypes.ts `Strokes` (:71-109); bandConstants.ts `StrokeRead` (:251), `bandAt` (:58);
+  trackStrokes.ts `build`, `repacked` (:210), `pack`; rendererParts.ts `StrokeVao` (:181); rendererDraw.ts `strokeDraws`;
+  renderer.ts `pickBand` (:235-237); pick.ts :133, :142, :160-172; trackHover.ts :240-242; networkLines.ts `sameStroke`
+  (:598-604); integer binds rendererStrokes.ts:240-245, :647-648, strokeGather.ts:70-76; track tangents
+  bandConstants.ts:75-84 (`writeTrackTangent`, `TRACK_TANGENT_GLSL`), trackStrokes.ts:143-151, rendererShaders.ts:197;
+  the patch's bend range and generation clockPost.ts:250-257, :297, networkTypes.ts:341-366 `NetPatch`, networkEval.ts:60
+  `mergeNet`, :109-126 `checkMergedStrokes` (fresh build at clockPost.ts:261); simplified copies renderer.ts:714
+  (`linesSame`), :739 (`carryLod`), rendererStrokes.ts:683 `carryLod`, :278-293 `slotted`'s reuse, strokeLod.ts:211-213
+  `mergedArrays`, :279 `patchSimplified`; the drawn VAO rendererStrokes.ts:466-508 `pickStrokes`, rendererDraw.ts:229-236
+  (`stroke` in `strokeDraws`); `TexName` rendererParts.ts:202 (unchanged: the table is not a named texture).
 - Shaders: rendererShaders.ts:195-196, :446-448 (STROKE_VS), :1373-1553 (TRAIN_VS `shiftAt`); oneWayMarks.ts:424, :468.
 - The pitch: lineBands.ts:30-31, :1127, :1221; ribbonSlots.ts:37-39, :298, :315; rendererDraw.ts:167, :970; renderer.ts:246; pick.ts:474.
 - Trains: networkLines.ts:962, :1276, :1308; rendererTrains.ts:147; networkEval.ts:369-371; pick.ts:484.
@@ -164,7 +253,8 @@ evaluates it at the fixed pitch.
 ## Deletes
 - L2: the stack merge in `placeAt`, `RibbonRead.pitch`, and lineBands.ts's `FIT_UNITS` (it moves); in the tree,
   `reduceBends` and the two fixed bend slots of `KNOT` (knotBand's two-slot loop reads the knot's count instead).
-- L3: the `a_band_m` attribute and the separate slot and metres fields of the record.
+- L3: the `a_band_m` attribute, `a_band` and its normalised `gl.SHORT` binds (the four `ivec4` replace them), and the
+  record's two-ends-interleaved layout. The width loss stays, one number an end (slot 6), until L4's ramps.
 - L4: the lineBands.ts comment "until the pitch in view reaches the shaders (T-6166)", and docs text giving the pack's
   pitch at zoom 15.
 - Not here (after her word on the published build): `PACK_LINES`, `fitGroups`, `FIT_ZOOM`, `DepPool.grp`, the old path.
@@ -197,11 +287,15 @@ screen. The published game is unchanged until she turns the packing on. Changelo
 - L2: `ribbonSlots.ts#placeAt#valAt#easeChain#sweepKnots#sampleAt#reduceBends#offset#lineSlots#pieceOf#turned`,
   `bandConstants.ts#KNOT#knotBand#bendRun#bandKnots`, `networkLines.ts#bandPoints`, `lineBands.ts#lineBands#bands`,
   `ribbonSlots.test.ts#*`
-- L3: `bandConstants.ts#*`, `networkLines.ts#bandPoints#windowPoints`, `trackStrokes.ts#add#pack`,
-  `rendererShaders.ts#STROKE_VS`, `rendererDraw.ts#strokeUniforms`, `rendererStrokes.ts#vaoOf#bindAt` (and its table
-  upload), `strokeGather.ts#constructor`, `strokeLod.ts#fillMerged`, `strokePost.ts#*`, `lineAhead.ts#*`,
-  `trafficBands.ts#trafficBands`, `renderer.ts#strokeLoc#strokeU`, `pick.ts#topSeg#widestShift`,
-  `bandConstants.test.ts#*`, `strokeWidth.test.ts#*`
+- L3: `bandConstants.ts#*`, `networkTypes.ts#Strokes`, `networkLines.ts#bandPoints#windowPoints#sameStroke`,
+  `trackStrokes.ts#add#pack#build#repacked`, `rendererShaders.ts#STROKE_VS`, `rendererDraw.ts#strokeUniforms#strokeDraws`,
+  `rendererStrokes.ts#vaoOf#bindAt#slotted#BYTES` (and its table upload), `rendererParts.ts#StrokeVao`,
+  `strokeGather.ts#constructor`, `strokeLod.ts#fillMerged#mergedArrays`, `strokePost.ts#*`,
+  `lineAhead.ts#joinStrokes#aheadStrokes`, `trafficBands.ts#trafficBands`,
+  `renderer.ts#strokeLoc#strokeU#pickBand#setNetwork`, `rendererStrokes.ts#carryLod`, `pick.ts#topSeg#widestShift`,
+  `trackHover.ts` (the `topSeg` call), `networkTypes.ts#NetPatch`, `networkEval.ts#mergeNet#checkMergedStrokes`,
+  `trainworld/app/src/workers/clockPost.ts#netForPost`, `bandConstants.test.ts#*`, `strokeWidth.test.ts#*`,
+  `strokePost.test.ts#*` (new)
 - L4: `bandConstants.ts#*`, `rendererDraw.ts#strokeUniforms#trainsPass`, `rendererShaders.ts#STROKE_VS#TRAIN_VS`,
   `pick.ts#topSeg`, `renderer.ts#bandReach#trainU`, `networkLines.ts#makeSamples`, `rendererTrains.ts#trainSrc`,
   `networkEval.ts#pointAt`, `network.ts#*` (sample tables), `trainworld/app/src/workers/clockPost.ts#SAME_FIELDS`,
@@ -231,8 +325,9 @@ screen. The published game is unchanged until she turns the packing on. Changelo
 - Similar: T-6169 47 min (+344/-169); T-6077 34 + 52 + 23 min (+861/-509); T-6163 19 + 6 + 26 min (+98/-39); T-6181 19 min.
   Actuals so far (agent-tokens.jsonl, landings.jsonl): L1, T-6402, 11.8 min on Astra (+108/-84) against 40-60 estimated;
   L2's first build, T-6403, 17.1 min (its builder) plus a 3.5 min rerun.
-- L2 25-40 min left (two rules, no reduction, the tests). L3 60-90 (the record as planned, plus the bend table, its
-  copiers and one sampler). L4 90-120 (or L4a 60-80 plus L4b 40-60), now with the walk-step middle on one weight.
+- L2 25-40 min left (two rules, no reduction, the tests). L3 70-100 (the record as planned, plus the bend table, its
+  copiers and one sampler, the patch's bend range through the worker, the value compare in `?patch=check`, and the
+  generation drop of simplified copies). L4 90-120 (or L4a 60-80 plus L4b 40-60), now with the walk-step middle on one weight.
   About 3-4 h left. Builder: Astra. L2 is where a wrong call stays quiet (what a knot mixes, knot thinning), so its
   review compares against master's knots at the fixed pitch and reads shape 19 at three pitches.
 
