@@ -334,6 +334,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-054): Commute demand leaves out people who work at home: the home end is LODES jobs by home block times (1 - tract work-from-home share), the work end each sector's jobs times its industry's share, so Midtown loses more than the Bronx. notes/T-054.md
 
 ## Fares and money
+- 2026-12-13 (T-6286): When a data update removes a zone, its fares-by-city multiple moves to the successor zone with the other zone-keyed save fields. A successor that still has its own multiple keeps it; otherwise the lowest incoming multiple wins, so the result doesn't depend on order and an update never raises a fare. notes/T-6286.md
 - 2026-12-05 (Anita, T-5495): Narrowed `T-5495` to Slice 1 only (typed clock-worker message class table + exhaustive test, zero timing change, after `T-5494`); dropped Slices 2–4 per Fable review (`notes/T-5495-fable-review.md`).
 - 2026-12-05 (Anita, T-5494): Approved worker-side money, points, and stars design (`notes/T-5494-design-v2.md`): transient border ledger split OK, score lag OK, tiny edit-tick gap OK if Stage 2 confirms, keep achievements light on the main UI thread.
 - 2026-12-01 (Anita, T-3744): Signed 'Fare per stop' (step ~0.01, default 0, floored at base*M before transfers, counting all intermediate stops across modes/zones, under Transfer fare in Advanced Fares); held post-0.5 unless asked. T-4345 Park-and-ride fee deferred to P4. notes/T-3744.md
