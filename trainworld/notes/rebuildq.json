@@ -6023,36 +6023,6 @@
       "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
-      "id": "t4876-asy-eg",
-      "task": "T-4876",
-      "what": "Hurghada 1, Sharm el-Sheikh built again on today's code so HRG, RMF, SSH get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "cai,elm,ale,lux,asy,suh,alz,bah,duu,elr,mrz,tta,kbu,als,bnw,fay,mrm,mrb,kay,ngh,all,miq,mkz,ahu,ity,abs,azh,mks,faq,mif,bbw,ats,tmy,abg,abm,qut,aai,abl,mrq,isy,adi,scc,dut,sds,amn,mzl,bil,auh,mib,kmh,abk,rfa,asw,ggx,ari,afa,kfr,ghy,qia,ahn,tlx,skm,myr,msr,asd,kfs,brt,hud,rmd,eli,idk,shl,adk",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 125,
-      "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 16,027 (before, packs today: HRG 1255/9140; RMF 254/2254; SSH 1096/7237); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready | failed 09:54 on three parked rows; finished by t4876-eg-gate and t4876-eg-join, never rerun whole"
-    },
-    {
       "id": "t4876-eg-gate",
       "task": "T-4876",
       "what": "Nag Hammadi, Qina and Al-Balyana gated again on their packs (no rebuild) after their relaxes, so Egypt's join can ship them",
@@ -6709,9 +6679,29 @@
       "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): every world run claims its rows under the plan lock, held by pid 8768 (world_plan.py row tor rebuilding state.pkl, hours more); lift when it ends; its unit (val-es) has every res-9 copy (Spain rebuilt 12-07), no widening"
     },
     {
-      "id": "t4876-amt-ec",
+      "id": "t4876-ec-relax",
       "task": "T-4876",
-      "what": "Quito built again on today's code so UIO get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Guayaquil (guy) gets a drive_factor_median relax (2.02 against 2.0, the Guayas estuary and Estero Salado creeks), under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "guy",
+        "drive_factor_median",
+        "T-4876: Guayaquil 2.02, just over the metro's 2.0 (1.99 on its last build, before the outline took 14 more zones): the Guayas estuary and the Estero Salado's creeks cut the city, so near drives go round by the bridges; roads snap normally (median 217 m)"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "notes/T-4876-guy.md; as t4686-ang-relax; setbuilt leaves the status and pack alone"
+    },
+    {
+      "id": "t4876-ec-gate",
+      "task": "T-4876",
+      "what": "Guayaquil gated again on its pack (no rebuild) after its relax, so Ecuador's join can ship it",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -6719,9 +6709,8 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "guy,qui,amt,prj,quv,ccx,ibx,mcx,esm,loj,dul,std,mir,rim,lgr,azo,stl,cbg",
-        "--rebuild",
-        "T-4876",
+        "guy",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -6734,9 +6723,40 @@
       ],
       "locks": "own",
       "backup": false,
-      "est_min": 75,
-      "need_gb": 0.7,
-      "note": "jobs short of the staff figure near the airport: 2,974 (before, packs today: UIO 1056/4030); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
+      "after": [
+        "t4876-ec-relax"
+      ],
+      "est_min": 15,
+      "note": "as t4876-eg-gate"
+    },
+    {
+      "id": "t4876-ec-join",
+      "task": "T-4876",
+      "what": "Ecuador's joint solve again with Guayaquil gated, then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "EC",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "after": [
+        "t4876-ec-gate"
+      ],
+      "est_min": 90,
+      "note": "as t4876-eg-join"
     },
     {
       "id": "t4876-bao-cn-innermongolia",
