@@ -342582,7 +342582,7 @@
    "id": "xan",
    "name": "بن قردان",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUN"
@@ -342666,19 +342666,20 @@
      "bin_sha256": "f8d5cf00387fdf020e886fd7e7bef317ea384dc53acd9bf9b3f7d9451b2961e3"
     },
     "built_on": "d05e9aa24f8eebd4",
-    "reason": "gate: water_points_in_water 0.9230769230769231 13 points; dry: [[9.16851, 31.6474, 47]]",
     "gate": {
-     "fail": [
-      "water_points_in_water 0.9230769230769231 13 points; dry: [[9.16851, 31.6474, 47]]"
-     ],
      "warn": [
+      "water_points_in_water 0.9230769230769231",
       "area_km2 48660.62271672338",
       "road_snap_median_m 330.8",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-12-12T23:33:36",
-    "ran_on": "8ab5791b38550bdf"
+    "claim": "20261213-001545",
+    "gated": "2026-12-13T00:19:40",
+    "gate_sha": {
+     "json_sha256": "99bf163df6c28917984178fda2ff8b40fc4ed5d684cddee72b17652393d9acf8",
+     "bin_sha256": "f8d5cf00387fdf020e886fd7e7bef317ea384dc53acd9bf9b3f7d9451b2961e3"
+    }
    },
    "gate_relax": {
     "water_points_in_water": "T-4876: 12 of 13 water points in water (0.92); the dry one is a 1 ha water=basin pond beside the El Borma oilfield's industrial land in the Sahara (9.1685, 31.6474), a man-made basin often dry, like seasonal wetland"
