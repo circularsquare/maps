@@ -958,6 +958,9 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md; notes/T-4053.md
 - T-6047 [P2] {L:borders} A place's trips abroad take away its own directed trips
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
+- T-6425 [P1] {L:borders} Countries with no survey judged against the surveyed range (taking, 2026-12-13, agent t6425)
+  - Context: Her 12-13: a European country with no survey passes when each number is inside the five surveyed countries' real range (trips 1.93-3.13 a day, over 10 km 22-28%, between zones 1.9-11.1 per 100) or within 40% of its nearer end; the range is stored and moves only with her OK. Today every such country is held ('no survey').
+  - Goal: eu-rest's 24 unsurveyed countries are held only where a number misses the range with its 40% slack
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
 - T-6263 [P1] {L:borders} {after:T-6326} Europe's no-cut figures, her yes, then Europe re-solved

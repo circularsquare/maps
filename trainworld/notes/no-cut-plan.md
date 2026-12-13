@@ -53,7 +53,8 @@ roughly, the fit board says so beside the number.
 2. **Each country's reach** (T-6293): more countries (India found; the US waits on her download) on the fit board,
    to compare reaches and see whether the 10 km default follows something simple (income, density).
 3. **The fit board's numbers and when it holds a re-solve** (her asks a-2026-12-12-30, -31).
-4. **Checks for a country with no travel survey**: settled 12-12 (the rule above). Warnings beside them: a zone
+4. **Checks for a country with no travel survey**: settled 12-12 (the rule above); for Europe the comparables are the
+   five surveyed countries, their real range with 40% slack, stored as fixed numbers (her 12-13, DECISIONS.md). Warnings beside them: a zone
    sending an implausible share of its workers to one other zone, or an average commute far outside any surveyed
    country's.
 
@@ -97,4 +98,5 @@ fit-board hold are in notes/T-6263-plan.md.
    their next solve), and go with the last country's switch (orchestrator's call 12-12, T-6298).
 3. Europe re-solved: Switzerland and Luxembourg first, then the rest of Europe together, then the check against the
    published cross-border counts (T-5549).
-4. The rest of the world, country by country as each is looked at; the US with its state lines.
+4. The rest of the world, country by country as each is looked at: China next, then the US with its state lines
+   (her 12-13: "lets do china before US actually").
