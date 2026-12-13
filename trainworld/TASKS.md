@@ -628,6 +628,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5954 [P2] {L:buses} Bus figure shift on NYC and Belgrade after this round
   - Context: One before/after (base before T-5901, head after T-5950) covering T-5901, T-5910 and T-5950: total rail and bus trips, the lines that move most, fares and profit. t5910's probe.js is ready (4-core game needed). Sonnet board worker with the core hold.
   - Goal: She sees how much this round's bus changes move NYC and Belgrade
+- T-6411 [P2] {L:buses} {waits:Anita} A bus line never runs over a planned busway
+  - Need from Anita: Your pick on a-2026-12-13-21: the bus line waits as planned, constructing it builds the busway, or its route avoids planned busways
+  - Context: Her 12-13 on D6: trains on planned track is 'an obvious bug ... we should definittely file'. A code search found one place, from T-3378's busways: map/buswayLines.ts buswaysOf hands the bus router planned busways as roads, and net/paths.rs line_constructed checks only the bus line's own built flag. So a constructed bus line runs over an unbuilt busway (Discord report).
+  - Goal: A constructed bus line never runs over a planned busway, done the way her pick on a-2026-12-13-21 says
+  - Other: notes/her-answers-2026-12-13.md
 - T-6288 [P3] {L:buses} Bus stops can be picked like stations
   - Context: Live: report 1796707055, stops on a BRT line along a busway can't be selected to rename (T-4080 added renaming); report 1796985869, Ctrl-click on a bus stop selects only other bus stops. Reach: few.
   - Goal: Any bus stop can be picked, renamed and Ctrl-click selected together with stations
@@ -757,6 +762,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that leaves legacy turnbacks at load gets the same crossover choice a fresh edit would give it
   - Other: notes/T-6333.md
 - T-6403 [P2] {L:track-rework} Store each line's band place as a function of zoom (taking, 2026-12-13, agent t6403)
+- T-6410 [P1] {L:track-rework} Lengthening a platform finds the line somewhere to turn back
+  - Context: Revisits T-6340 (landed 12-13), which refuses a lengthen with 'The line needs this crossover to turn back.' when no crossover fits past the longer platform. Her 12-13: 'there's no this crossover, theres nothig built ... we can go way past the station and add a crossover, or even use an earlier crossover ... refusals ... should be basiaclly 0.'
+  - Goal: Lengthening a platform is almost never refused for turnback room: the line turns back on a crossover further out or one it already reaches; a refusal says what is missing
+  - Other: notes/her-answers-2026-12-13.md; search further out shares T-6313's and T-6390's; code wasm/stations.rs lengthen_op, reached_turnbacks
   - Context: T-6238 plan L2 (rewritten 12-13, notes/T-6403-design2.md): knots keep every bend and take their function from the samples inside a walk; read at the zoom-15 width, nothing changes on screen. About 25-40 min left.
   - Goal: Every knot gives a line's place at any zoom, matching today's at zoom 15
   - Other: Plan: notes/T-6238-plan.md
@@ -768,6 +777,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
+- T-6412 [P2] {L:timetables} A track edit lowers train counts that no longer fit
+  - Context: Reverses T-3165 (11-11: a cap that falls after a track edit leaves the count alone until the next load), her 12-13 yes on a-2026-12-13-35: 'i think the count should change in the edit itself.' Players read the silent lowering at launch as frequencies changing by themselves (notes/T-6286-diag.md).
+  - Goal: An edit that lowers a line's cap lowers its hand-set count in that edit, shown and undone with it; a load then lowers only older saves' counts
+  - Other: notes/her-answers-2026-12-13.md; code app/src/game/capLoad.ts, TrackWorld settle_train_counts
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet

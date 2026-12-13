@@ -1,0 +1,16 @@
+# T-6400 diagnosis: t6400_load_routed_line_gets_the_edit_crossovers fails at mend_tests.rs:173
+
+Read-only, 12-13. Nothing run (the failing assertion prints no positions, so a rerun would add nothing).
+
+1. **Premise the test assumed:** a fresh edit turns line 0 back with a new crossover on the outer side of each end platform (x 500-2500 or 5500-7500, between the platform and the drawn far crossover).
+
+2. **Relay vs edit.** The relay reaches the same writer as an edit: `mend_one` -> `try_turns(.., Some((true, UntilClosed)))` -> `lay_line` -> `lay_input` -> `propose_cycle`; the edit (`run_line_turnbacks_core`, crossovers.rs:1752) calls `lay_line(id, false, UntilClosed, refuse_room, None)`. Differences: built (free) instead of blueprint, as the mend does; `ends` = the line's stored legacy ends instead of none, which the Auto-build-off case shows do not shorten line 0 (its cost equals `far`); no refusal and no old-turnback cleanup, neither relevant here. Both are gated on `turnbacks_enabled()`. So the search is the edit's.
+   **Would a fresh edit lay one, and where?** Yes, but not where the test looks. Existing track makes each end run about 1.9 km past its platform to the far crossover and back; an in-place turn saves far more than D1's 20 s (`XO_TIE_S`). The turn candidate `build_cands(turn = true)` (net/propose.rs:108-112) places the crossover "behind where it arrives": the end of the part the return leaves on, i.e. on the arrival side, between the two stations (x about 2560-5440). That is the standard turnback in this code (stubturn_tests.rs `arrival_pair`: W at 800 turns over a crossover at 1000-1150, toward E). The outer-side option, `far_cand`, lays its crossover just past the platform but then runs wrong-way to the track end at x 0 or 8000, costing about as much as the drawn far crossovers, so it never wins by 20 s. Room is no issue: about 2,880 m between the platforms.
+
+3. **Fault: the test's interval.** Not the relay, and not the fixture's track (it gives the proposer a clear 20 s win). The worker's hypothesis in its report is right by reading.
+
+4. **Next for the worker:**
+   - One temporary print in the enabled case: the x and y of every crossover single on y about ±2 after `b.load`, plus `cost(net)` and `far`. Confirm a new single lies on the arrival side near each platform (or near one, if only one end saves 20 s). Then remove the print.
+   - PLAN CHANGE: the crossover assertion compares with a fresh edit, not with a fixed interval. Build the same track with Auto-build crossovers on, add line 0 over the same stops the edit's way (`set_line_with_trains`), and assert the relayed load's crossover singles have the same end positions (within 5 m) as that edit's. This tests the plan's actual claim ("the same crossovers a fresh edit gives") and holds whichever side the proposer picks. The drawn far crossovers stay: they make line 0 close on existing track, which is the load-fill case under test.
+   - Keep `cost(net) < far`, `assert_no_more_turns`, line 1 equality and `assert_settled` as they are, then run the remaining plan checks (full suite, Korea, t6299).
+   - If the print shows no new single at all, stop and report the cost figures: the fault would then be in the relay's keep (`keeps_mend`) or the ends it passes, not the interval.

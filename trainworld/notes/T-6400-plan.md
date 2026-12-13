@@ -4,6 +4,10 @@
 
 **Mid-build call (orchestrator 9, 12-13 09:45, r-c333a8f2):** the NYC fixture is an old save (its TWG1 header has no level field, so it loads as level 0), so 109 selected lines there is expected, not a failure. The "empty on a current save" check runs on a second load: load NYC, save it in the current format, load that save again, and `load_routed` must be empty there. Go on to the relay and its pinned-stop assertions.
 
+**Mid-build call (orchestrator 9, 12-13 11:20, review claude-reviews/t6400-review.md):** with Auto-build crossovers off, the relay does only the forced existing-track write (no crossovers laid), the same as an edit with it off. The failing fixture compares against midday/afternoon counts real saves don't keep for three-row lines (encode.rs is correct): compare what a save round-trip keeps.
+
+**Mid-build call (orchestrator 9, 12-13 09:55, notes/T-6400-diag.md):** the relay is right; the test's fixed crossover interval was wrong (a fresh edit lays this fixture's crossover on the arrival side, between the stations). The crossover assertion compares against a fresh edit of the same line on the same track: crossover end positions within 5 m. That is the task's own invariant (the load gives a re-routed line the crossovers an edit gives). Other assertions stay.
+
 Written 12-13 against master 5e0759c3e (T-6333 landed as 151bb4b89). Paths are under `trainworld/sim/src/track/`.
 Nothing here was run. Rule rows: R21 (one router, the quickest full round trip, stored once), D1 (a new crossover
 must save more than 20 s), D6 (the load's mend).
