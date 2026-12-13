@@ -6851,6 +6851,86 @@
       "note": "jobs short of the staff figure near the airport: 2,021 (before, packs today: DJE 495/1575; NBE 222/1163); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
+      "id": "t4876-tn-relax",
+      "task": "T-4876",
+      "what": "Ben Gardane (xan) gets a water_points_in_water relax, under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "xan",
+        "water_points_in_water",
+        "T-4876: 12 of 13 water points in water (0.92); the dry one is a 1 ha water=basin pond beside the El Borma oilfield's industrial land in the Sahara (9.1685, 31.6474), a man-made basin often dry, like seasonal wetland"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "as t4876-ec-relax; setbuilt leaves the status and pack alone"
+    },
+    {
+      "id": "t4876-tn-gate",
+      "task": "T-4876",
+      "what": "Ben Gardane gated again on its pack (no rebuild) after its relax, so TN's join can ship it",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "xan",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4876-tn-relax"
+      ],
+      "est_min": 30,
+      "note": "as t4876-ec-gate"
+    },
+    {
+      "id": "t4876-tn-join",
+      "task": "T-4876",
+      "what": "TN's joint solve again with Ben Gardane gated, then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "TN",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "after": [
+        "t4876-tn-gate"
+      ],
+      "est_min": 60,
+      "note": "as t4876-ec-join"
+    },
+    {
       "id": "t4876-cor-ar",
       "task": "T-4876",
       "what": "Confluencia, Oberá built again on today's code so BRC, IGR get their staff figure in jobs, then the solve unit's join and a freeze",
