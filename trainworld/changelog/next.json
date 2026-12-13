@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c595",
+      "text": "Stations with many parallel tracks now move every track out for its platforms, so none are left hidden on the map.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6314",
+      "by": "trainworld orchestrator 4",
+      "at": "2026-12-13T09:53:50Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c594",
       "text": "Lines ending just before a junction get a turnback crossover past it.",
       "edited": null,
