@@ -2,6 +2,92 @@
   "world_cores": 6,
   "jobs": [
     {
+      "id": "eu-chlu",
+      "task": "T-6263",
+      "kind": "rebuild",
+      "what": "Switzerland's and Luxembourg's solve units re-solved on their merged packs with no cut, a 10 km commute reach, 0.07 open borders, work from home and the published cross-border workers (Luxembourg about 229k, the Swiss cantons 414k), then the market, drives and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
+        "zur,lum,brx,luz,gee,aag,vux,stg,vai,tci,tgu",
+        "--merged-solve",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "need_gb": 1,
+      "est_min": 60,
+      "note": "notes/T-6263-plan.md; the test small before eu-rest; ends 'fit held' until her yes on CH and LU"
+    },
+    {
+      "id": "eu-rest",
+      "task": "T-6263",
+      "kind": "rebuild",
+      "what": "the rest of Europe re-solved with no cut, each country's commute reach and 0.07 open borders: first the units holding the rebuilt airport and Erding rows (join, which ships them), then every unit of the other 18 countries (join --reseam), each with its market, drives and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "DE,GB,IT,ES,PL,RO,GR,SE,NO,CZ,HR",
+        "--merged-solve",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
+        "par,rot,bud,vie,bru,ant,lie,tou,cop,lyo,hel,sof,dub,ams,lil,mar,bor,loi,mie,ved,pas,ise,lor,ain,sei,eur,hea,gar,ill,fin,mob,coe,bsr,hat,vau,mol,ois,som,ais,loe,cte,soe,ala,reu,ret,utr,kop,twe,noe,nox,ove,get,hss,leu,tuh,zui,mis,soh,wex,mdl,bod,kla,grx,pre,kok,zil,nir,bay,boo,sza,bck,fee,gyr,bny,hee,pok,osd,saz,trc,plv,bux,vrx,vek,pln,hou,mlt,noj,vet,sty,pos,kid,vil,ria,syj,fyn,poj,aan,ins,vxx,liw,moi,nrd,wev,crr,ktj,nmu,bge,bla,sfi,pir,pim,vam,phj,clv,int,cex,pum,huv,drx,maf,mrt,dbs,tan,pyi,hup,pys,doe,crm,vee,sbk,hte,yne,htc,mdw,hju,jay,kip,kno,nro,ane,wed,vew,zul,flv,nrf,rgi,cvd,oet,tme,brj,nic,aen,atj,trs,ces,loz,phs,ksu,ete,lpp,lox,lst,vim,kuz,ute,lis,pot,cye,sud,lem,fod,bcd,bcb,kyp",
+        "--merged-solve",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "need_gb": 4,
+      "est_min": 660,
+      "after": [
+        "eu-chlu",
+        "t4876-mil-it",
+        "t4876-ath-gr",
+        "t4876-sto-se",
+        "t4876-trd-no",
+        "t4876-pra-cz",
+        "t4876-buc-ro",
+        "t4876-lon-gb",
+        "t4876-gra",
+        "t4876-mad-es",
+        "t4876-war-pl",
+        "t4876-pri-hr",
+        "t5571-de-w2"
+      ],
+      "note": "notes/T-6263-plan.md; ids: every registered pack of FR NL BE AT DK FI PT IE HU SK SI BG LT LV EE CY MT IS (registry order, 12-12); never-joined islands in the list solve nothing and keep their curve"
+    },
+    {
       "id": "t5933-move",
       "task": "T-5933",
       "what": "res-9 copies and pair files moved to data/built",
@@ -3123,7 +3209,7 @@
     },
     {
       "id": "t4659-cn",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)",
       "task": "T-4659",
       "what": "Beijing and Guangzhou built again on today's code, then one join for China and a freeze",
       "kind": "rebuild",
@@ -4122,7 +4208,7 @@
     },
     {
       "id": "t3033-cn-plan",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)",
       "task": "T-6052",
       "what": "the CHN plan edit for the split rows: Wuqing gives Jinghai County (852k) to Tianjin",
       "kind": "rebuild",
@@ -4175,11 +4261,11 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 49 (group, members); 48 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 49 (group, members); 48 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t3033-cn-w2",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)",
       "task": "T-6052",
       "what": "tia built again after the unit moves (wave 2 of 2), then the join for CHN and a freeze",
       "kind": "rebuild",
@@ -4212,7 +4298,7 @@
     },
     {
       "id": "t3033-cn-k2-w1",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)",
       "task": "T-6052",
       "what": "ksg and yrk built again under the REST_MIN_KM2 outline rule (kind 2, wave 1 of 2): they leave Akto and Peyziwat (753 and 485 km2) to pey; then the join for CHN and a freeze",
       "kind": "rebuild",
@@ -4245,7 +4331,7 @@
     },
     {
       "id": "t3033-cn-k2-w2",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)",
       "task": "T-6052",
       "what": "pey built again under the REST_MIN_KM2 outline rule (kind 2, wave 2 of 2): it fills Akto and Peyziwat left by ksg and yrk, mending its split; then the join for CHN and a freeze",
       "kind": "rebuild",
@@ -5025,7 +5111,7 @@
       "est_min": 300,
       "note": "world_run backs up CN,IN,KP,LA,MM,MN,RU,TH,TW,VN itself (1955 packs, about 7 GB, into data/work/pre-T1765/); exit 3 names restore.py",
       "need_gb": 7,
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 7, 1, 13, 1, 16, 1, 17, 1, 18, 1, 20, 1, 21, 1, 22, 1, 24, 1, 27, 1, 29, 1, 30, 1, 33, 1, 40, 1, 41, 1, 49, 1, 53, 1, 56 (group, members); 584 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 7, 1, 13, 1, 16, 1, 17, 1, 18, 1, 20, 1, 21, 1, 22, 1, 24, 1, 27, 1, 29, 1, 30, 1, 33, 1, 40, 1, 41, 1, 49, 1, 53, 1, 56 (group, members); 584 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t1375-ca-replan",
@@ -5834,7 +5920,7 @@
       "est_min": 100,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 29,316 (before, packs today: XIY 11865/38828; UYN 132/2485); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 20 (group, members); 18 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 20 (group, members); 18 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-kun-cn-yunnan",
@@ -5865,12 +5951,12 @@
       "est_min": 105,
       "need_gb": 5.8,
       "note": "jobs short of the staff figure near the airport: 26,870 (before, packs today: KMG 16708/39765; LJG 3091/6905); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 30 (group, members); 28 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 30 (group, members); 28 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-mil-it",
       "task": "T-4876",
-      "what": "Milan, Venezia built again on today's code so MXP, VCE get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Milan, Venezia built again on today's code so MXP, VCE get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -5881,6 +5967,7 @@
         "mil,ven",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -5896,7 +5983,9 @@
       "est_min": 120,
       "need_gb": 1.4,
       "note": "jobs short of the staff figure near the airport: 25,644 (before, packs today: MXP 7620/25108; VCE 1325/9480); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 56 (group, members); 54 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-yic-cn-hubei",
@@ -5927,12 +6016,12 @@
       "est_min": 105,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 21,092 (before, packs today: WUH 4565/25071; SHS 415/1001); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 27 (group, members); 25 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 27 (group, members); 25 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-ath-gr",
       "task": "T-4876",
-      "what": "Athens, Kalymnos, Karpathos, Kasos, Kos, Rodos, Irakleio built again on today's code so ATH, RHO, CHQ get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Athens, Kalymnos, Karpathos, Kasos, Kos, Rodos, Irakleio built again on today's code so ATH, RHO, CHQ get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -5943,6 +6032,7 @@
         "ath,klm,irl",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -5958,12 +6048,14 @@
       "est_min": 120,
       "need_gb": 0.9,
       "note": "jobs short of the staff figure near the airport: 20,469 (before, packs today: ATH 5310/20459; RHO 710/4434; CHQ 791/2387); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 14 (group, members); 11 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-sto-se",
       "task": "T-4876",
-      "what": "Stockholm, Västra Götalands län, Östergötlands län, Skåne län built again on today's code so ARN, GOT, NYO, MMX get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Stockholm, Västra Götalands län, Östergötlands län, Skåne län built again on today's code so ARN, GOT, NYO, MMX get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -5974,6 +6066,7 @@
         "sto,vag,osg,skn",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -5989,7 +6082,9 @@
       "est_min": 145,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 19,441 (before, packs today: ARN 6230/20514; GOT 2418/5337; NYO 452/1837; MMX 727/1580); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 11 (group, members); 7 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-tor-ca",
@@ -6082,7 +6177,7 @@
     {
       "id": "t4876-trd-no",
       "task": "T-4876",
-      "what": "Oslo built again on today's code so OSL get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Oslo built again on today's code so OSL get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -6093,6 +6188,7 @@
         "osl",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -6108,7 +6204,9 @@
       "est_min": 70,
       "need_gb": 1.4,
       "note": "jobs short of the staff figure near the airport: 13,236 (before, packs today: OSL 9638/22874); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 11 (group, members); 10 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-lan-cn-gansu",
@@ -6139,7 +6237,7 @@
       "est_min": 95,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 11,787 (before, packs today: LHW 3085/14188; DNH 345/1028); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 14 (group, members); 12 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 14 (group, members); 12 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-chc-cn-jilin",
@@ -6170,7 +6268,7 @@
       "est_min": 70,
       "need_gb": 3.7,
       "note": "jobs short of the staff figure near the airport: 11,186 (before, packs today: CGQ 3021/14207); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 13 (group, members); 12 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 13 (group, members); 12 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-ank-tr",
@@ -6310,7 +6408,7 @@
     {
       "id": "t4876-pra-cz",
       "task": "T-4876",
-      "what": "Prague built again on today's code so PRG get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Prague built again on today's code so PRG get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -6321,6 +6419,7 @@
         "pra",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -6336,7 +6435,9 @@
       "est_min": 70,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 10,533 (before, packs today: PRG 3667/14200); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 11 (group, members); 10 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-alm-kz",
@@ -6371,7 +6472,7 @@
     {
       "id": "t4876-buc-ro",
       "task": "T-4876",
-      "what": "Bucharest built again on today's code so OTP get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Bucharest built again on today's code so OTP get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -6382,6 +6483,7 @@
         "buc",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -6397,12 +6499,14 @@
       "est_min": 75,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 8,960 (before, packs today: OTP 4641/13601); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 21 (group, members); 20 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-lon-gb",
       "task": "T-4876",
-      "what": "Bristol, City of, Belfast built again on today's code so BRS, BFS get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Bristol, City of, Belfast built again on today's code so BRS, BFS get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -6413,6 +6517,7 @@
         "bry,bel",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -6428,7 +6533,9 @@
       "est_min": 120,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 8,500 (before, packs today: BRS 2013/7168; BFS 1678/5023); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 62 (group, members); 60 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-shi-cn-jingjinji",
@@ -6459,7 +6566,7 @@
       "est_min": 90,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 8,495 (before, packs today: SJW 1117/9611); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 49 (group, members); 48 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 49 (group, members); 48 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-shn-cn-guangdong",
@@ -6490,7 +6597,7 @@
       "est_min": 85,
       "need_gb": 3.1,
       "note": "jobs short of the staff figure near the airport: 7,314 (before, packs today: ZUH 3289/10602); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 44 (group, members); 43 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 44 (group, members); 43 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-nac-cn-jiangxi",
@@ -6521,7 +6628,7 @@
       "est_min": 80,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 7,179 (before, packs today: KHN 2370/9549); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 27 (group, members); 26 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 27 (group, members); 26 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-yin-cn-ningxia",
@@ -6552,7 +6659,7 @@
       "est_min": 65,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 7,144 (before, packs today: INC 745/7888); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 4 (group, members); 3 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 4 (group, members); 3 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-jin-cn-shandong",
@@ -6583,12 +6690,12 @@
       "est_min": 115,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 6,216 (before, packs today: YNT 1101/6429; DOY 153/1041); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 53 (group, members); 51 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 53 (group, members); 51 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-gra",
       "task": "T-4876",
-      "what": "Gran Canaria built again on today's code so FUE get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Gran Canaria built again on today's code so FUE get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -6599,6 +6706,7 @@
         "gra",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -6614,7 +6722,9 @@
       "est_min": 65,
       "need_gb": 0.6,
       "note": "jobs short of the staff figure near the airport: 4,393 (before, packs today: FUE 1116/5510); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 3, 2 (group, members); 1 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-mum-in-maharashtra",
@@ -6650,7 +6760,7 @@
     {
       "id": "t4876-mad-es",
       "task": "T-4876",
-      "what": "A Coruña, Asturias, Murcia built again on today's code so SCQ, OVD, RMU get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "A Coruña, Asturias, Murcia built again on today's code so SCQ, OVD, RMU get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -6661,6 +6771,7 @@
         "acr,asr,mur",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -6676,7 +6787,9 @@
       "est_min": 135,
       "need_gb": 1.2,
       "note": "jobs short of the staff figure near the airport: 3,176 (before, packs today: SCQ 807/2323; OVD 567/1641; RMU 287/873); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): every world run claims its rows under the plan lock, held by pid 8768 (world_plan.py row tor rebuilding state.pkl, hours more); lift when it ends; its unit (val-es) has every res-9 copy (Spain rebuilt 12-07), no widening"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-ec-relax",
@@ -6787,12 +6900,12 @@
       "est_min": 100,
       "need_gb": 3.7,
       "note": "jobs short of the staff figure near the airport: 2,714 (before, packs today: DSN 725/2561; XIL 71/949); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 16 (group, members); 14 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 16 (group, members); 14 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-war-pl",
       "task": "T-4876",
-      "what": "Katowice built again on today's code so KTW get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Katowice built again on today's code so KTW get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -6803,6 +6916,7 @@
         "kat",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -6818,7 +6932,9 @@
       "est_min": 85,
       "need_gb": 2,
       "note": "jobs short of the staff figure near the airport: 2,156 (before, packs today: KTW 2082/4238); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 44 (group, members); 43 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-tn-relax",
@@ -6961,40 +7077,9 @@
       "note": "jobs short of the staff figure near the airport: 1,917 (before, packs today: ANF 225/1522; IQQ 337/957); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
     },
     {
-      "id": "t4876-psh-xk",
-      "task": "T-4876",
-      "what": "Prishtinë built again on today's code so PRN get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "psh",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 65,
-      "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 1,848 (before, packs today: PRN 1418/3266); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 2 (group, members); 1 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
-    },
-    {
       "id": "t4876-pri-hr",
       "task": "T-4876",
-      "what": "Splitsko-dalmatinska županija built again on today's code so DBV get their staff figure in jobs, then the solve unit's join and a freeze",
+      "what": "Splitsko-dalmatinska županija built again on today's code so DBV get their staff figure in jobs, gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -7005,6 +7090,7 @@
         "spi",
         "--rebuild",
         "T-4876",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -7020,7 +7106,9 @@
       "est_min": 70,
       "need_gb": 0.8,
       "note": "jobs short of the staff figure near the airport: 1,653 (before, packs today: DBV 664/2317); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 6 (group, members); 5 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "after": [
+        "eu-chlu"
+      ]
     },
     {
       "id": "t4876-ahw-ir",
@@ -7161,7 +7249,7 @@
       "est_min": 85,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 973 (before, packs today: YBP 700/1673); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 40 (group, members); 39 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 40 (group, members); 39 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-uru-cn-xinjiang",
@@ -7192,7 +7280,7 @@
       "est_min": 75,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 701 (before, packs today: HMI 168/869); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 18 (group, members); 17 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 18 (group, members); 17 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t3375-ua-plan",
@@ -7265,16 +7353,16 @@
       "writes": [
         "plan"
       ],
-      "after": [],
+      "after": [
+        "eu-chlu"
+      ],
       "est_min": 2,
-      "note": "sets mun and rse planned; the rebuild job after it takes them",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit"
+      "note": "sets mun and rse planned; the rebuild job after it takes them"
     },
     {
       "id": "t5571-de-w1",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit",
       "task": "T-5571",
-      "what": "rse built again without Erding (the giver first), then the join and a freeze",
+      "what": "rse built again without Erding (the giver first), gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -7285,6 +7373,7 @@
         "rse",
         "--rebuild",
         "T-5571",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -7305,9 +7394,8 @@
     },
     {
       "id": "t5571-de-w2",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit",
       "task": "T-5571",
-      "what": "mun built again with Erding (Munich airport), then the join and a freeze",
+      "what": "mun built again with Erding (Munich airport), gated with no join (eu-rest solves it)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -7318,6 +7406,7 @@
         "mun",
         "--rebuild",
         "T-5571",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -7695,11 +7784,11 @@
       "after": [],
       "est_min": 2,
       "note": "retires fii into hef in the plan, sets hef planned",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)"
     },
     {
       "id": "t5571-cn-hfe-ret",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)",
       "task": "T-5571",
       "what": "fii unregistered and its pack files moved to data/work/pre-T5571/retired/ before hef rebuilds",
       "kind": "rebuild",
@@ -7727,7 +7816,7 @@
     },
     {
       "id": "t5571-cn-hfe-build",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)",
       "task": "T-5571",
       "kind": "rebuild",
       "min": 2,
@@ -7838,246 +7927,6 @@
       "est_min": 30,
       "note": "retired row gives nothing; exit 3 names the restore.py undo",
       "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Cambodia's unit (fold with t2107-kh into one Cambodia rebuild) before lifting (notes/T-5725-design.md, Releasing the jobs)"
-    },
-    {
-      "id": "t5548-jp-dry",
-      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
-      "task": "T-5548",
-      "what": "JP (tyo-jp, 41 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
-      "kind": "check",
-      "cmd": [
-        "cargo",
-        "run",
-        "--release",
-        "--features",
-        "demand",
-        "--bin",
-        "joint_gravity",
-        "--manifest-path",
-        "trainworld/sim/Cargo.toml",
-        "--",
-        "--root",
-        "trainworld",
-        "--threads",
-        "{cores}",
-        "--max-iters",
-        "300",
-        "--packs",
-        "tyo,spk,fuk,ngo,osa,hij,sdj,aom,iwt,akt,ygt,fks,tcg,gnm,nig,tym,isk,fki,yns,ngn,szo,shg,wky,ttr,smn,oky,ymg,tks,kgw,ehm,kch,sag,ngs,kmm,oit,mzk,kgs,oka,kmk,tkc,osh",
-        "--fixed",
-        "cno,uls,pog,jij,geo,dae,bus,sne,too",
-        "--dry",
-        "--admin1",
-        "1.0",
-        "--no-seamless",
-        "--out",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/tyo-jp.f1.joint_commutes.json",
-        "--report",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/tyo-jp.f1.joint_report.json"
-      ],
-      "cores": 3,
-      "writes": [],
-      "est_min": 14
-    },
-    {
-      "id": "t5548-fr-dry",
-      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
-      "task": "T-5548",
-      "what": "FR (par-fr, 55 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
-      "kind": "check",
-      "cmd": [
-        "cargo",
-        "run",
-        "--release",
-        "--features",
-        "demand",
-        "--bin",
-        "joint_gravity",
-        "--manifest-path",
-        "trainworld/sim/Cargo.toml",
-        "--",
-        "--root",
-        "trainworld",
-        "--threads",
-        "{cores}",
-        "--max-iters",
-        "300",
-        "--packs",
-        "par,tou,lyo,lil,mar,bor,loi,mie,ved,pas,ise,lor,ain,sei,eur,hea,gar,ill,fin,mob,coe,bsr,hat,vau,mol,ois,som,ais,loe,cte,soe,vxx,clv,int,cex,pum,huv,drx,maf,mrt,dbs,tan,pyi,hup,pys,doe,crm,vee,sbk,hte,yne,htc,nic,ces,loz",
-        "--fixed",
-        "lon,por,bar,fra,col,mil,tur,rot,bru,ant,lie,stu,zur,mah,zar,biz,gip,trr,gir,lle,nav,cax,pav,cun,veb,vao,get,hss,leu,tuh,lum,zui,dev,trb,eat,wil,vix,ess,ese,iso,brx,luz,gee,aag,osk,ins,crr,ktj,nmu,bge,vux,stg,vai,tci,tgu,bdz,myn,wer,stc,oru,frr,rut,bic,rve,heo,rst,klh,sbr,wur,gix,dad,nex,asb,bro,smr,eae,wew,bop,eak,mkx,frn,gno,pma,cmx,aez,psx,nvr,alx,lxx,ssi,nro,wed,zul,avi,hes",
-        "--dry",
-        "--admin1",
-        "1.0",
-        "--no-seamless",
-        "--out",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/par-fr.f1.joint_commutes.json",
-        "--report",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/par-fr.f1.joint_report.json"
-      ],
-      "cores": 3,
-      "writes": [],
-      "est_min": 73
-    },
-    {
-      "id": "t5548-de-dry",
-      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
-      "task": "T-5548",
-      "what": "DE (ber-de, 74 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
-      "kind": "check",
-      "cmd": [
-        "cargo",
-        "run",
-        "--release",
-        "--features",
-        "demand",
-        "--bin",
-        "joint_gravity",
-        "--manifest-path",
-        "trainworld/sim/Cargo.toml",
-        "--",
-        "--root",
-        "trainworld",
-        "--threads",
-        "{cores}",
-        "--max-iters",
-        "300",
-        "--packs",
-        "ber,dor,fra,col,ham,han,mun,stu,nur,mah,ems,obr,ing,wei,zwi,trb,vix,kle,pab,osk,reb,drd,lig,hle,ere,mde,but,lut,mcn,vop,hrz,luk,stn,bif,bun,bmx,aui,guh,sdx,hid,lne,clp,gtt,bkn,bdz,myn,wer,rge,pss,stc,eru,gex,oru,frr,rut,bic,rve,ssx,bmb,rse,heo,rst,klh,sbr,wur,gix,dad,fud,kss,oba,auu,nex,asb,dus",
-        "--fixed",
-        "bea,rot,vie,bru,ant,lie,cop,zur,pra,poz,ams,lil,bre,son,veb,trn,boz,bsr,hat,mol,ais,utr,kop,twe,noe,nox,ove,get,hss,leu,tuh,lum,zui,brx,luz,aag,kla,grx,wab,jee,str,jic,plz,krv,zio,use,osd,saz,sze,szi,vet,sty,skn,syj,fyn,ins,liw,moi,wev,crr,nmu,vux,stg,vai,tci,tgu,jio,kjv,huv,maf,mrt,dbs,udn,trv,cmx,nro,ane,wed,vew,zul,flv,nrf,msw,lsy,pil",
-        "--dry",
-        "--admin1",
-        "1.0",
-        "--no-seamless",
-        "--out",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/ber-de.f1.joint_commutes.json",
-        "--report",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/ber-de.f1.joint_report.json"
-      ],
-      "cores": 3,
-      "writes": [],
-      "est_min": 42
-    },
-    {
-      "id": "t5548-it-dry",
-      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
-      "task": "T-5548",
-      "what": "IT (mil-it, 56 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
-      "kind": "check",
-      "cmd": [
-        "cargo",
-        "run",
-        "--release",
-        "--features",
-        "demand",
-        "--bin",
-        "joint_gravity",
-        "--manifest-path",
-        "trainworld/sim/Cargo.toml",
-        "--",
-        "--root",
-        "trainworld",
-        "--threads",
-        "{cores}",
-        "--max-iters",
-        "300",
-        "--packs",
-        "mil,tur,bea,rom,nap,bre,pav,cun,mav,son,veb,vao,bai,sle,lec,cos,fog,pae,mes,tra,ver,vic,ven,mod,reg,trn,boz,frn,gno,bbp,udn,pgi,pdo,trv,rvn,pma,ltn,rgg,psc,cmx,tno,bnt,ano,aez,psx,nvr,avl,mct,cbc,alx,lxx,caw,ssi,cgr,agg,scu",
-        "--fixed",
-        "mun,zur,lyo,tir,mar,ise,lor,ain,hat,vau,soe,wei,brx,luz,gee,aag,kla,grx,pok,osd,saz,spi,pri,ker,ins,vxx,fie,drs,liw,vux,stg,vai,tci,tgu,pss,oru,frr,rut,bic,rve,rse,oba,auu,nex,huv,drx,dbs,htc,lri,gdz,ose,vaz,nic,krz",
-        "--dry",
-        "--admin1",
-        "1.0",
-        "--no-seamless",
-        "--out",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/mil-it.f1.joint_commutes.json",
-        "--report",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/mil-it.f1.joint_report.json"
-      ],
-      "cores": 3,
-      "writes": [],
-      "est_min": 35
-    },
-    {
-      "id": "t5548-gb-dry",
-      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
-      "task": "T-5548",
-      "what": "GB (lon-gb, 62 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
-      "kind": "check",
-      "cmd": [
-        "cargo",
-        "run",
-        "--release",
-        "--features",
-        "demand",
-        "--bin",
-        "joint_gravity",
-        "--manifest-path",
-        "trainworld/sim/Cargo.toml",
-        "--",
-        "--root",
-        "trainworld",
-        "--threads",
-        "{cores}",
-        "--max-iters",
-        "300",
-        "--packs",
-        "lon,man,liv,por,lee,not,she,bir,new,bel,car,dev,sta,woc,shr,cah,nor,hak,eat,wil,glo,nom,lic,lei,abe,oxf,fli,cet,miu,ess,ese,cnw,bek,cum,chy,eal,mit,iso,ceh,hih,bry,smr,clc,cie,eao,nrh,was,ead,sul,nrw,eae,wew,bop,mda,weh,eak,mkx,cea,ney,arw,bef,gla",
-        "--fixed",
-        "dub,lil,pas,sei,eur,ois,som,get,mis,wex,mdl,bod,ktj,bge,clv,mdw,wed",
-        "--dry",
-        "--admin1",
-        "1.0",
-        "--no-seamless",
-        "--out",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/lon-gb.f1.joint_commutes.json",
-        "--report",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/lon-gb.f1.joint_report.json"
-      ],
-      "cores": 3,
-      "writes": [],
-      "est_min": 35
-    },
-    {
-      "id": "t5548-nl-dry",
-      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
-      "task": "T-5548",
-      "what": "NL (rot-nl, 16 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
-      "kind": "check",
-      "cmd": [
-        "cargo",
-        "run",
-        "--release",
-        "--features",
-        "demand",
-        "--bin",
-        "joint_gravity",
-        "--manifest-path",
-        "trainworld/sim/Cargo.toml",
-        "--",
-        "--root",
-        "trainworld",
-        "--threads",
-        "{cores}",
-        "--max-iters",
-        "300",
-        "--packs",
-        "rot,ams,utr,kop,twe,noe,nox,ove,zui,nro,ane,wed,vew,zul,flv,nrf",
-        "--fixed",
-        "dor,fra,col,ham,han,bru,ant,lie,dus,lil,pas,mol,som,ais,ems,obr,get,hss,leu,tuh,lum,trb,eat,vix,kle,pab,crr,ktj,nmu,bge,reb,stn,bif,bmx,aui,guh,sdx,hid,lne,clp,bkn,bdz,myn,wer,stc,ssx,sbr,gix,fud,maf,mrt,eak",
-        "--dry",
-        "--admin1",
-        "1.0",
-        "--no-seamless",
-        "--out",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/rot-nl.f1.joint_commutes.json",
-        "--report",
-        "C:/Users/anita/projects/maps/artifacts/trainworld/scratch/border-plan/rot-nl.f1.joint_report.json"
-      ],
-      "cores": 3,
-      "writes": [],
-      "est_min": 30
     }
   ]
 }
