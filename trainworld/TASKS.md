@@ -663,7 +663,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6348 [P2] {L:track-simplify} One price for a line's round trip
+- T-6348 [P2] {L:track-simplify} One price for a line's round trip (taking, 2026-12-13, agent t6348)
   - Context: From T-6342's diagnosis (notes/T-6342-diag.md): the router charges a change_ends(false) reversal at an open line's end, while cycle_cost (cycle.rs:1212) counts that reversal as the end's own turn and charges nothing. Two prices for one move. Making cycle_cost match moves D4 prices and line figures, so the NYC figure diff decides.
   - Goal: One reversal price that the router, cycle_cost and the sim all call, so a line's round trip has one price (survey done: notes/T-6342-diag3.md, ten differences; 3 landings, about 2.5 h; after T-6342 lands)
 - T-6393 [P2] {L:track-simplify} {after:T-6348} One function prices every reversal
@@ -734,13 +734,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
   - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
   - Goal: Every track rule reads plainly, once, and still matches the code and its check
-- T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs (taking, 2026-12-13, agent t6336b)
+- T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs
   - Context: Reverted 12-12 for 0.5.0.1 (3c153c41c): its partway mend stalled a fresh Osaka real network start at 160/171 lines in the browser, though native loads take 28 s (notes/T-6336-osaka-stall.md). Re-land with a browser load of every pack it mends; Chengdu 14 and Fukuoka 6 were still failing (notes/T-6336.md)
   - Goal: Those 25 lines run on their original stops without stopping another line
 - T-6338 [P3] {L:track-rework} {after:T-6336} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
-- T-6340 [P2] {L:track-rework} Built automatic crossovers move out of a lengthened platform's way
+- T-6340 [P2] {L:track-rework} Built automatic crossovers move out of a lengthened platform's way (taking, 2026-12-13, agent t6340)
   - Context: Her 12-12 on E32: 'yeah lets move it and charge for the new crossover ... if theres no room to fit in the new crossover in its full length we can also squish it a bit'. Today E32 moves only planned automatic crossovers; a built one refuses the lengthen. Saves must know which built crossovers the game laid. Plan first.
   - Goal: Lengthening an end platform moves a built automatic crossover beyond it, charged as new, shortened when full length won't fit
 - T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
@@ -755,7 +755,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6391 [P3] {L:track-rework} {after:T-6390} A ramp beside a station leaves turnback room
   - Context: Shelved 12-13 (notes/T-6391-diag.md): today a line turns past a platform only at a track end beyond it, where master already turns, so reserved room past a station gives no turn and costs 27-35 m more ramp track. Useful only once trains can turn back past a platform on through track (T-6390). Code kept: artifacts/trainworld/shelved/t6391.patch.
   - Goal: A station next to a level change still fits a real turnback crossover on new edits
-- T-6394 [P2] {L:track-rework} Tracks leaving a station's tracks never bend back toward them
+- T-6394 [P2] {L:track-rework} Tracks leaving a station's tracks never bend back toward them (taking, 2026-12-13, agent t6394)
   - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, form 3): where a double parts into two singles, each single bends back in toward the double, then out, because the station's curve is carried onto it. Plan first (Opus planner). New track-rules row waits on her ask a-2026-12-13-19. About 75 min.
   - Goal: Singles parting off a station's tracks run outward from where they leave, with no dip toward the others
   - Other: notes/T-6304-diag.md
@@ -767,7 +767,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the branch's two ends sit on different lines of the piece, the route goes on the centre line. About 75 min. Plan first.
   - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
   - Other: notes/branch-easing-2026-12-12.md
-- T-6398 [P1] {L:track-rework} {waits:Anita} A loading game lowers over-full lines together (taking, 2026-12-13, agent bench6398)
+- T-6398 [P1] {L:track-rework} {waits:Anita} A loading game lowers over-full lines together
   - Context: T-6336 diag 3: lowering trains on over-full lines one edit at a time is 383 of 458 s of Osaka's load with T-6336, 74 of 140 s on master. Lower every over-full line in one edit per round, repeat until none is over. A few lines may end one train apart from today. About 70 min. Lands before T-6336.
   - Goal: Osaka's real network start loads faster than master, with no line left over its cap
   - Other: Plan: notes/T-6336-batch-plan.md
