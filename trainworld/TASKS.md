@@ -711,7 +711,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta, Discord 1581209920160661577: a line on built A to B with B to C only planned turns back at C once a 0.4.7 save loads. T-3422 fixed this for trains in 0.4. Also check 1581071450419499009 (buses over an unbuilt busway bridge). Reach: some.
   - Goal: After loading a 0.4 save, every line turns back at its last built end, never on planned track
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
-  - Context: Her 12-12: 'people keep complaining about how extending track near station eased track is wonky ... i notice / is annoying too. that should definitely be a task. people mention it in several forms.' Related: T-6121 (branch inside a spread refused, after 0.5), T-6234 (spreads feel long). First a read-only diagnosis collecting the player reports' forms and what each hits.
+  - Context: Her 12-12: players keep reporting that extending track near a station's curving-apart tracks is wonky. Diagnosis done (notes/T-6304-diag.md). Split into T-6394, T-6395, T-6396, T-6397; also T-6314, T-6362, T-6234, T-6121 cover its other forms.
   - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
 - T-6305 [P3] {L:track-rework} A card says what changed when a 0.4 save opens
   - Context: Fable's v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md), her 12-12: 'yeah this would be nice to have'. Shown once when a 0.4 save first opens in 0.5: how many lines got crossovers or kept a legacy turnback, with pictures. Offer its design with T-6299's.
@@ -735,7 +735,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5
   - Context: Real network starts reach more than 99% of lines running once T-6335, T-6332 and T-6336 land; re-run the probe then
   - Goal: More than 99% of the real world network starts' lines run on v0.5 (her 12-12, a beta exit condition)
-- T-6333 [P1] {L:track-rework} A crossover search that runs out retries after loading
+- T-6333 [P1] {L:track-rework} A crossover search that runs out retries after loading (taking, 2026-12-13, agent t6333)
   - Context: Korea probe (notes/T-6332-plan.md last section): a 2,000,000 cap mends 8 of group B (60 105 61 97 143 153 158 160) but nearly doubles load (178 to 342 s), so not at load. Put the bigger budget in T-6300's retry after the game shows. Lines 6 and 14 find no cycle: room cases (T-6323). Korea 61 and 97 are the two community-save lines left (T-6337). Re-run the probe after T-6299 lands first.
   - Goal: Lines whose crossover search ran out of budget get their crossover after the game shows, with no added load time
 - T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
@@ -750,10 +750,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6340 [P2] {L:track-rework} Built automatic crossovers move out of a lengthened platform's way
   - Context: Her 12-12 on E32: 'yeah lets move it and charge for the new crossover ... if theres no room to fit in the new crossover in its full length we can also squish it a bit'. Today E32 moves only planned automatic crossovers; a built one refuses the lengthen. Saves must know which built crossovers the game laid. Plan first.
   - Goal: Lengthening an end platform moves a built automatic crossover beyond it, charged as new, shortened when full length won't fit
-- T-6343 [P2] {L:track-rework} A branch leaves from the track it branches off
-  - Context: Her 12-12: players are confused that a track branched off one track of a double or quad eases toward the middle line first. The laid track does it: when the two ends sit on different lines, or the shift squeezes a lead-in, the route goes on the centre line, eased out 80 m (route_end_targets). About 150 min. Plan first.
-  - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
-  - Other: notes/branch-easing-2026-12-12.md
 - T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
   - Context: Her 12-12 on T-6349: 'we should be able to divorce the station from the track, and have a station blueprint sit above any pattern of track under it.' Today R41 lets a platform cross a joint only where pieces are built or planned alike, so T-6349 bundles the station's switch with its track. Design first.
   - Goal: A station blueprint can sit over any mix of built and planned track, and its switch no longer moves the track with it
@@ -769,6 +765,22 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6392 [P2] {L:track-rework} The line check refuses a stop neither run serves (taking, 2026-12-13, agent t6392)
   - Context: T-6361's second diagnosis (notes/T-6361-diag2.md): validate.rs:400 fills a stop missing from a run with the stop itself and ones_of (runs.rs:765) lists only stops in exactly one run, so a line with a stop in neither run passes check_line (Korea 23's 4418). First count how many lines on the held saves it would stop.
   - Goal: A line with a stop that neither direction serves is caught by the line check, never shown as running
+- T-6394 [P2] {L:track-rework} Tracks leaving a station's tracks never bend back toward them
+  - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, form 3): where a double parts into two singles, each single bends back in toward the double, then out, because the station's curve is carried onto it. Plan first (Opus planner). New track-rules row waits on her ask a-2026-12-13-19. About 75 min.
+  - Goal: Singles parting off a station's tracks run outward from where they leave, with no dip toward the others
+  - Other: notes/T-6304-diag.md
+- T-6395 [P2] {L:track-rework} Each station end stores where its tracks curve apart
+  - Context: From the T-6304 diagnosis (notes/T-6304-diag.md, forms 1, 5, 6): a core track model change, stored once and read by branching, extending and the room check. Changes what T-6121 is about. Form 5 gets its own refusal text, draft for her review: 'Too close to a station for its tracks to come back together.' Plan first. About 60 min.
+  - Goal: Branching, extending and refusals near a station agree on where its tracks curve apart
+  - Other: notes/T-6304-diag.md
+- T-6397 [P2] {L:track-rework} A squeezed branch lead-in stays on the branched track
+  - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the shift squeezes a lead-in, it is dropped to the centre line, eased out 80 m. About 75 min. Plan first.
+  - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
+  - Other: notes/branch-easing-2026-12-12.md
+- T-6396 [P2] {L:track-rework} A branch with ends on different lines leaves its track
+  - Context: Split from T-6343 (over the size limit). Her 12-12: a track branched off one track of a double or quad eases toward the middle line first. This part: when the branch's two ends sit on different lines of the piece, the route goes on the centre line. About 75 min. Plan first.
+  - Goal: A track drawn off one track of a wider piece runs from that track and never drifts toward the middle line
+  - Other: notes/branch-easing-2026-12-12.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6343 [P2] {L:track-rework} A branch leaves from the track it branches off (2026-12-13): closed without code: Split into T-6396 (ends on different lines) and T-6397 (squeezed lead-in) notes/branch-easing-2026-12-12.md.
 - T-6361 [P1] {L:track-rework} Old saves keep a stored outward run that already passes (2026-12-13): Korea line 23 runs with its 35 saved outward stops and every stop served; stopped lines otherwise unchanged from master (79, 143, 153 stop on master too); Opus review PASS. Close check (Claude Opus): done.
 - T-6351 [P2] {L:edit-speed} Blueprint cost shows at once on very long lines (2026-12-13): Quotes answer at once flagged as estimates; final quotes equal Construct's charge; retry review fix in; Opus visual PASS. Close check (Neon): done.
 - T-6284 [P2] {L:track-rework} A station clicked past a track end snaps onto it (2026-12-13): Already fixed on master by T-6315; a past-end click at z16 and z18 lands on the end; two assertions added. Close check (Neon): done.
