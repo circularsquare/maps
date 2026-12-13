@@ -22,10 +22,10 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   (1) per-zone before/after list against the last publish at each freeze, (2) player saves in a rebuilt region run
   before and after a freeze, (3) long trips and airports against known figures, (4) the hold covers only fit-board
   countries. I proposed filing 1 now and 2 before Europe ships.
-- **Queue held for orchestrator 19's 0.5.0.1 benchmarks (asked 20:50, about an hour):** rebuildq STOP and world_run
-  STOP written 20:55; t4876-ec-gate (second try) stops at its next step. When 19 says the benchmarks are done (or by
-  ~22:00 after checking with it): delete data/work/world_run/STOP, `rebuildq.py again t4876-ec-gate`, restart the
-  runner with start_hidden.ps1 (which clears rebuildq's STOP).
+- **Queue held 20:55 to ~21:50 for orchestrator 19's 0.5.0.1 benchmarks**, then restarted (cmd pid 37524 / python
+  37884). t4876-ec-gate's third try runs first (the second was stopped by the hold; its "park location coverage"
+  message was an old parked row's, lel). Freeze 20261212-140543 is kept as "v0.5.0.1" (19's publish, now held on an
+  Osaka load stall): leave its keep mark alone.
 - **T-6325 census targets raw** landed 20:57 (6537101be), closed; downloads copied to data/raw/census.
 - **T-6292 the fit board** (Astra t6292, tree t6292, started 20:59, brief
   artifacts/trainworld/scratch/orchestrator/t6292-brief.md): landing 2; also retires the old scratch targets. Then
@@ -95,6 +95,9 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-12 09:40 (orchestrator 9), feedback sort's data bugs, yours to file or fold (evidence: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md bugs 11-13): Shanghai and Nanjing real networks differ from the real ones (reports 1796716289, 1796717491; the Shanghai player offers an improved version); Macau's land sits mostly in Zhuhai's zone (1796956127); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350, 1581288029849395261; OSM has it right). Also the players' demand-number requests (same file, "For Anita to decide", Demand numbers line: long trips low, airports and tourist spots low, Luxembourg cross-border, Wroclaw car times, car speed and population) are yours to put to her; long trips and Luxembourg are now covered by T-5960 and the Europe re-solve.
 
 ## Only a person knows
+- A failed queue job's one-line reason is the log's first error-looking line, which can be an old parked row's error
+  from the plan listing at the run's end (12-12: lel's park coverage shown for guy's stopped gate). Read the batch's
+  own "STOPPED"/"parked" lines before acting.
 - A landing that changes only `pipeline/*.json` (T-6360's borders.json, 12-12) runs no pipeline tests, so a test pin
   on the old value breaks master quietly (test_crossunit_borders pinned DE 16; fixed in t6307b). After a json-only
   pipeline landing, run the pipeline suite or brief the worker to update pins.
