@@ -53,6 +53,10 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   rides the area's no-cut switch or a bigger rebuild); Tasmania, Semporna, Be'er Sheva, Bintulu dropped (841af1dd8).
   Runner restarted ~10:20; **eu-chlu running** (ends 'fit held'; then tell her it is ready to look at, with her
   question: are the five surveyed countries' lowest-to-highest values the range for the 26 unsurveyed ones).
+  **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "i'd like to not manually approve each country with no cut so
+  for the next 20 hours or so just go ahead unless something looks clearly wrong AND it needs my input to help
+  resolve it." So run fit_board.py yes <cc> for a held country myself, unless it is clearly wrong and needs her.
+  Runner restarted 13:05 after both yeses.
   eu-chlu ended 'fit held' 11:29; **her yes on CH and LU 12-13 ~12:55** ("they look o to ship to me"), fit_board yes
   run for both; restart the runner after it. Her range rule and China before the US are in DECISIONS.md; **T-6425**
   builds the range check (Astra t6425, tree t6425, started 13:00, brief
