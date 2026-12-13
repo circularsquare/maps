@@ -17,7 +17,7 @@ import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { LOT_STRIDE } from "./facilityPlace";
-import { bandBounds, bandAt, bandCount, ribbonPull } from "./bandConstants";
+import { acrossAt, bandBounds, bandAt, bandCount, ribbonPull } from "./bandConstants";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
@@ -201,12 +201,10 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     let x0 = p[0], y0 = p[1], x1 = p[2], y1 = p[3];
     const r = reach + om;
     if ((x0 > px + r && x1 > px + r) || (x0 < px - r && x1 < px - r) || (y0 > py + r && y1 > py + r) || (y0 < py - r && y1 < py - r)) continue;
-    let dx = x1 - x0, dy = y1 - y0;
+    const dx = x1 - x0, dy = y1 - y0;
     if (om) {
-      // the renderer's normal, left of the segment, in screen px with y down: (dy, -dx) for a unit direction
-      const l = Math.hypot(dx, dy) || 1;
-      x0 += (dy / l) * o0, y0 += (-dx / l) * o0, x1 += (dy / l) * o1, y1 += (-dx / l) * o1;
-      dx = x1 - x0, dy = y1 - y0;
+      const u = acrossAt(bands!, i, 0, seg, dx, dy), v = acrossAt(bands!, i, 1, seg, dx, dy);
+      x0 += u.x * o0, y0 += u.y * o0, x1 += v.x * o1, y1 += v.y * o1;
     }
     const d = segD2(px, py, x0, y0, x1, y1);
     if (!(d < Math.max(best, half * half))) continue;
@@ -215,8 +213,10 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     let near2 = d;
     const l0 = rails && lane ? lane[i * 2] / 255 : 1, l1 = rails && lane ? lane[i * 2 + 1] / 255 : 1;
     if (rails && (l0 > 0 || l1 > 0)) {
-      const nx = dy / (Math.hypot(dx, dy) || 1), ny = -dx / (Math.hypot(dx, dy) || 1), a = rails * l0, b = rails * l1;
-      near2 = Math.min(segD2(px, py, x0 + nx * a, y0 + ny * a, x1 + nx * b, y1 + ny * b), segD2(px, py, x0 - nx * a, y0 - ny * a, x1 - nx * b, y1 - ny * b));
+      const u = acrossAt(T!.band, i, 0, seg, dx, dy), v = acrossAt(T!.band, i, 1, seg, dx, dy);
+      const a = rails * l0, b = rails * l1;
+      near2 = Math.min(segD2(px, py, x0 + u.x * a, y0 + u.y * a, x1 + v.x * b, y1 + v.y * b),
+        segD2(px, py, x0 - u.x * a, y0 - u.y * a, x1 - v.x * b, y1 - v.y * b));
     }
     // the stroke drawn under the pointer, topmost first; else the nearest (the third value: under it). Bare track's
     // drawn width is not known here, so it goes by its centre line: raised track clicked on is not lost to a tunnel

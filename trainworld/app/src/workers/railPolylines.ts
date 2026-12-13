@@ -1,11 +1,12 @@
 // T-5473: the sim's drawn geometry (`TrackApi.rail_polylines`, `line_polylines`, `stop_stand_points`; the layouts in
 // notes/T-5473-s5a.md) read for the clock worker: every rail, a line's entries over single-lead crossovers, and the
 // rows the I5 invariant checks.
+import { axisAngle } from "../map/bandConstants";
 import { sameBytes } from "../same";
 import type { DrawnLineRow, LineRails } from "./protocol";
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
-export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3, LINE_PT_STRIDE = 4;
+export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3, LINE_PT_STRIDE = 6;
 /** `line_polylines` row flags (the sim's `LINE_*`): faded (no train runs it yet), blueprint, a turn leg off the spines, a
  * terminal platform past a spine's end, an alt end, on the middle of a double's two rails, and (T-6004, track-rules E19)
  * a stroke row, drawing the routed rows that name it */
@@ -138,18 +139,24 @@ export function lineRailsOf(buf: Float64Array, local: (p: Float64Array) => Float
   const rows: DrawnLineRow[] = [], strokes: DrawnLineRow[] = [];
   for (const { pts, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy } of lineEntryRows(buf)) {
     const n = pts.length / LINE_PT_STRIDE, ab = new Float64Array(n * PT_STRIDE);
+    const probe = new Float64Array(ab.length), across = new Float32Array(n);
     let lane: number | Uint8Array = 0;
     for (let i = 0; i < n; i++) {
       const j = (dir === 1 ? n - 1 - i : i) * LINE_PT_STRIDE;
       ab[i * PT_STRIDE] = pts[j];
       ab[i * PT_STRIDE + 1] = pts[j + 1];
       ab[i * PT_STRIDE + 2] = pts[j + 2];
+      probe[i * PT_STRIDE] = pts[j] + pts[j + 4];
+      probe[i * PT_STRIDE + 1] = pts[j + 1] + pts[j + 5];
+      probe[i * PT_STRIDE + 2] = pts[j + 2];
       const v = Math.round(255 * pts[j + 3]);
       if (!i) lane = v;
       else if (typeof lane === "number" && lane !== v) lane = new Uint8Array(n).fill(lane, 0, i);
       if (typeof lane !== "number") lane[i] = v;
     }
-    (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, pts: local(ab) });
+    const points = local(ab), ends = local(probe);
+    for (let i = 0, j = 0; i < n; i++, j += PT_STRIDE) across[i] = axisAngle(ends[j] - points[j], ends[j + 1] - points[j + 1]);
+    (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, pts: points });
   }
   return { key: buf, rows, strokes };
 }

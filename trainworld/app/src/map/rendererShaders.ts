@@ -7,7 +7,7 @@ import { BUSES } from "../game/buses";
 import { BUS_CAR, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
+import { ACROSS_GLSL, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
@@ -194,6 +194,7 @@ in vec2 a_lane;             // T-658: how far apart its two tracks are at its st
 in vec2 a_full;             // T-819, T-1160: in the traffic view, the line segment's mark: below 0 track at capacity, above 0 its busiest hour's load over the rated load (T-2236), 0 none; and local units along its run to its start (T-2184)
 ${BAND_GLSL}
 ${TRACK_TANGENT_GLSL}
+${ACROSS_GLSL}
 out vec3 v_color;
 out vec3 v_color_l;         // with v_split 1, the colour of the stroke's left half (across > 0), v_color its right's
 flat out float v_split;
@@ -442,14 +443,16 @@ void main() {
   // colour, so the stroke is the same whichever side trains keep to (the train shader's u_keep)
   float lv = along < 0.5 ? a_lane.x : a_lane.y;
   if (turnback) lv = 2.0 * lv - 1.0;
-  if (lm > 1) off -= nrm * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
+  vec2 axis0 = acrossAt(a_across.x, dir, nrm), axis1 = acrossAt(a_across.y, dir, nrm);
+  vec2 axis = along < 0.5 ? axis0 : axis1;
+  if (lm > 1) off -= axis * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
   // the slot in line widths from the ribbon's middle, and the middle in metres from the track, each
   // at the zoom in view (T-2132), all the way to the middle (T-6147: a ribbon holds only where its lines are in each
   // other's way); through a
   // station's box (u_cap) the bands close up as they narrow to fit
   if (bandOn > 0.0) {
     float toMid = ribbonPull(mix(band0.y, band1.y, along) * u_band_m, u_width.x);
-    off += nrm * bandOn * (tBand ? u_width.x * mix(a_wmul.y, a_wmul.z, along) + toMid
+    off += axis * bandOn * (tBand ? u_width.x * mix(a_wmul.y, a_wmul.z, along) + toMid
       : (u_width.x * mix(band0.x, band1.x, along) + toMid) * (u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0));
   }
   c.xy += off / half_vp * c.w;
@@ -462,10 +465,10 @@ void main() {
   v_unpicked = -1.0;
   if (partSel) {
     float toLocal = len > 1e-6 ? length(a_seg.zw - a_seg.xy) / len : 0.0;
-    vec2 shift = lm > 1 ? -nrm * (lm == 2 ? 1.0 : -1.0) * lane_off * toLocal : vec2(0.0);
-    shift.y = -shift.y;
+    float shift = lm > 1 ? -(lm == 2 ? 1.0 : -1.0) * lane_off * toLocal : 0.0;
+    vec2 shift0 = axis0 * vec2(shift, -shift), shift1 = axis1 * vec2(shift, -shift);
     vec2 lv2 = turnback ? 2.0 * a_lane - 1.0 : a_lane;
-    float u0 = unpickedAt(int(selE) - 2, a_seg.xy + shift * lv2.x), u1 = unpickedAt(int(selE) - 2, a_seg.zw + shift * lv2.y);
+    float u0 = unpickedAt(int(selE) - 2, a_seg.xy + shift0 * lv2.x), u1 = unpickedAt(int(selE) - 2, a_seg.zw + shift1 * lv2.y);
     v_unpicked = mix(u0, u1, len > 1e-6 ? ua / len : 0.0);
   }
   v_along =a_full.y * len / max(length(a_seg.zw - a_seg.xy), 1e-9) + ua;

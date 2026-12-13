@@ -59,9 +59,69 @@ export function widthRamp(low: number, high: number, pitch: number) {
   return LOSS * Math.max(0, Math.min(1, (pitch * CM - low) / (Math.abs(high) - low)));
 }
 
-const END = 8, SCALE = 32767, RADIX = 128;
-export const BAND_STRIDE = 2 * END;
-export const BAND_ATTRS = ["a_start", "a_start_ref", "a_end", "a_end_ref"] as const;
+export const BAND_END = 8;
+const END = BAND_END, SCALE = 32767, RADIX = 128;
+const AXES = 2 * END;
+export const BAND_STRIDE = AXES + 2;
+export const BAND_ATTRS = [
+  { name: "a_start", offset: 0 }, { name: "a_start_ref", offset: 4 },
+  { name: "a_end", offset: END }, { name: "a_end_ref", offset: END + 4 },
+  { name: "a_across", offset: AXES, normalized: true },
+];
+
+const STEP = Math.PI / SCALE, MIN_NORMAL = 0.05;
+
+export function axisAngle(x: number, y: number) {
+  return x || y ? Math.atan2(y, x) : NaN;
+}
+
+export function mixAxis(a: number, b: number, t: number) {
+  if (!Number.isFinite(a)) return b;
+  if (!Number.isFinite(b)) return a;
+  const d = b - a;
+  return a + t * (d - Math.round(d / Math.PI) * Math.PI);
+}
+
+export function writeAcross(b: Int16Array, i: number, side: number, angle: number) {
+  b[i * BAND_STRIDE + AXES + side] = Number.isFinite(angle) ? 1 + ((Math.round(angle / STEP) % SCALE + SCALE) % SCALE) : 0;
+}
+
+export function copyAcross(out: Int16Array, i: number, src: Int16Array, j: number, last = j) {
+  out[i * BAND_STRIDE + AXES] = src[j * BAND_STRIDE + AXES];
+  out[i * BAND_STRIDE + AXES + 1] = src[last * BAND_STRIDE + AXES + 1];
+}
+
+// An axis has no sign. Turn it to each segment's left so reversing swaps passes but keeps both rail points.
+// Resolve in local coordinates first, then use the same coefficients in the projected frame (both y down).
+export function acrossDirection(angle: number, dx: number, dy: number, sx = dx, sy = dy) {
+  const l = Math.hypot(sx, sy) || 1;
+  let normal = 1, along = 0;
+  if (Number.isFinite(angle)) {
+    const x = Math.cos(angle), y = Math.sin(angle), d = Math.hypot(dx, dy) || 1;
+    const n = (x * dy - y * dx) / d;
+    if (Math.abs(n) >= MIN_NORMAL) {
+      normal = Math.abs(n);
+      along = Math.sign(n) * (x * dx + y * dy) / d;
+    }
+  }
+  return { x: (sy * normal + sx * along) / l, y: (-sx * normal + sy * along) / l };
+}
+
+export function acrossAt(b: Int16Array | undefined, i: number, side: number, seg: Float32Array, sx?: number, sy?: number) {
+  const code = b?.[i * BAND_STRIDE + AXES + side], j = i * 4;
+  return acrossDirection(code ? (code - 1) * STEP : NaN, seg[j + 2] - seg[j], seg[j + 3] - seg[j + 1], sx, sy);
+}
+
+export const ACROSS_GLSL = `
+vec2 acrossAt(float code, vec2 dir, vec2 nrm) {
+  if (code == 0.0) return nrm;
+  float angle = (code * ${SCALE}.0 - 1.0) * ${STEP.toFixed(14)};
+  vec2 axis = vec2(cos(angle), sin(angle));
+  vec2 delta = a_seg.zw - a_seg.xy;
+  vec2 localDir = delta / max(length(delta), 1e-9);
+  float n = dot(axis, vec2(localDir.y, -localDir.x));
+  return abs(n) < ${MIN_NORMAL} ? nrm : abs(n) * nrm + sign(n) * dot(axis, localDir) * dir;
+}`;
 export const BEND_ROW = 2048;
 // The reference pitch varies with latitude. Zero requests the stored tangent directly.
 export const FIXED_PITCH = 0;
@@ -76,7 +136,7 @@ function setStart(b: Int16Array, o: number, start: number) {
 
 export function copyBands(out: Int16Array, at: number, src: Int16Array, first: number, count: number, offset = 0) {
   out.set(src.subarray(first * BAND_STRIDE, (first + count) * BAND_STRIDE), at * BAND_STRIDE);
-  if (offset) for (let o = at * BAND_STRIDE; o < (at + count) * BAND_STRIDE; o += END)
+  if (offset) for (let i = at; i < at + count; i++) for (let o = i * BAND_STRIDE; o < i * BAND_STRIDE + AXES; o += END)
     if (out[o + 3]) setStart(out, o, startOf(out, o) + offset);
 }
 
@@ -113,7 +173,7 @@ export function bandBounds(b: Int16Array, bends?: Float32Array): [number, number
   const had = widestShift.get(b);
   if (had && had.bends === bends) return had.bounds;
   let slot = 0, metres = 0;
-  for (let o = 0; o < b.length; o += END) {
+  for (let i = 0; i < b.length; i += BAND_STRIDE) for (let o = i; o < i + AXES; o += END) {
     let s = Math.abs(b[o] * BAND_UNIT), m = Math.abs(b[o + 1] * BAND_M_UNIT);
     if (bends && b[o + 3]) visitBends(b, o, bends, (at, delta) => {
       s += Math.abs(delta) * BAND_SHARE;
@@ -178,7 +238,7 @@ export function writeTrackTangent(b: Int16Array, segment: number, side: 0 | 1, x
 }
 
 export const TRACK_TANGENT_GLSL = `
-${BAND_ATTRS.map(name => "in ivec4 " + name + ";").join("\n")}
+${BAND_ATTRS.map(({ name, normalized }) => (normalized ? "in vec2 " : "in ivec4 ") + name + ";").join("\n")}
 vec2 trackTangent(float along) {
   return vec2(along < 0.5 ? a_start.xy : a_end.xy) / ${SCALE}.0;
 }`;
@@ -248,6 +308,7 @@ export function joinBand(out: Int16Array, segment: number, b: Int16Array, first:
   const o = segment * BAND_STRIDE, a = first * BAND_STRIDE, z = last * BAND_STRIDE + END;
   out.set(b.subarray(a, a + END), o);
   out.set(b.subarray(z, z + END), o + END);
+  copyAcross(out, segment, b, first, last);
 }
 
 function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32Array, y?: Float32Array, lod = false) {
@@ -265,8 +326,11 @@ function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32
 }
 
 export function sameBands(a: Int16Array, first: number, b: Int16Array, other: number, count: number, x?: Float32Array, y?: Float32Array) {
-  for (let k = 0; k < count * BAND_STRIDE; k += END)
-    if (!sameEnd(a, first * BAND_STRIDE + k, b, other * BAND_STRIDE + k, x, y)) return false;
+  for (let k = 0; k < count; k++) {
+    const i = (first + k) * BAND_STRIDE, j = (other + k) * BAND_STRIDE;
+    if (a[i + AXES] !== b[j + AXES] || a[i + AXES + 1] !== b[j + AXES + 1]
+      || !sameEnd(a, i, b, j, x, y) || !sameEnd(a, i + END, b, j + END, x, y)) return false;
+  }
   return true;
 }
 

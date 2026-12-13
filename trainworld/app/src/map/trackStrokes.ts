@@ -5,7 +5,7 @@
 
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
-import { BAND_STRIDE, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
+import { acrossDirection, axisAngle, writeAcross, BAND_STRIDE, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
 import { kAtY } from "./geo";
 import { levelCode } from "./levelCode";
 import { M_CROSSING, M_JUNCTION, rampMarks } from "./markData";
@@ -85,12 +85,12 @@ export class StrokeBuilder {
    * shift (line widths), `1 - width share` and metres (`Strokes.band`); `from`, if given, gets each
    * added segment's first segment of `pts` (a to b order), which differ once `minSeg` drops points; `knot`: per point of
    * `pts`, its local knot position before adding the Traffic section's base */
-  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = 255, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>, knots?: BandKnots): number {
+  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = 255, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>, knots?: BandKnots, across?: Float32Array): number {
     const n = pts.length / 3;
     let d = dist0;
     this.grow(this.count + Math.max(0, n - 1));
     // (the segments added before the first band have none, 0)
-    if (band && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
+    if ((band || across) && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
     if (stretch !== undefined && this.withStretch) this.stretch.fill(stretch, this.count, this.count + Math.max(0, n - 1));
     const write = knots ? bendWriter(this.bends, knots) : undefined;
     const base = knots?.base ?? 0;
@@ -127,6 +127,10 @@ export class StrokeBuilder {
       this.lane[c * 2] = typeof lane === "number" ? lane : lane[i];
       this.lane[c * 2 + 1] = typeof lane === "number" ? lane : lane[j];
       if (this.withStretch) (this.knot[c * 2] = knot && base >= 0 ? base + knot[i] : -1), (this.knot[c * 2 + 1] = knot && base >= 0 ? base + knot[j] : -1);
+      if (across) {
+        writeAcross(this.band, c, 0, across[i]);
+        writeAcross(this.band, c, 1, across[j]);
+      }
       if (band) {
         writeBandEnd(this.band, c, 0, band[i * 3], band[i * 3 + 1], band[i * 3 + 2], write, knot?.[i]);
         // The last short segment may replace this end. Only keep bends for points that survive.
@@ -381,7 +385,7 @@ export function setDrawParams(p: ArrayLike<number>) {
 /** An edge's points as drawn, with their `Strokes.lane` values; `src`, when points were added: per
  * segment, the edge's own segment it lies on. `more`: a piece of more than two tracks' further tracks, each its own
  * single-track points (T-3955). */
-export interface LanePoints { lpts: Float32Array; lane: number | Uint8Array; src: number[] | null; more?: { pts: Float32Array; src: number[] }[] }
+export interface LanePoints { across?: Float32Array; lpts: Float32Array; lane: number | Uint8Array; src: number[] | null; more?: { pts: Float32Array; src: number[] }[] }
 
 /** A piece's tracks (T-3955, `ClockEdge.offsets`): per track its offset and where it is drawn at the piece's a and
  * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side (more
@@ -627,12 +631,18 @@ export function railHit(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" |
     const [cx, cy, , k] = nearestPoint(p, x, y);
     const dx = p[k + 3] - p[k], dy = p[k + 4] - p[k + 1], l = Math.hypot(dx, dy) || 1;
     const f = Math.min(1, Math.hypot(cx - p[k], cy - p[k + 1]) / l), i = k / 3;
-    const lane = typeof laneOf === "number" ? laneOf : laneOf[i] + (laneOf[Math.min(i + 1, laneOf.length - 1)] - laneOf[i]) * f;
-    // (slot 0 the left track, on the stroke's left normal (dy, -dx): local y runs south)
-    const off = (lane / 255) * laneOffPx * perPx, ox = (dy / l) * off, oy = (-dx / l) * off;
+    const [a, b] = d!.rails;
+    const shift = (j: number) => {
+      const t = j * 3;
+      const axis = acrossDirection(axisAngle(a[t] - b[t], a[t + 1] - b[t + 1]), dx, dy);
+      const off = (typeof laneOf === "number" ? laneOf : laneOf[j]) / 255 * laneOffPx * perPx;
+      return { x: axis.x * off, y: axis.y * off };
+    };
+    const u = shift(i), v = shift(i + 1);
+    const ox = u.x + f * (v.x - u.x), oy = u.y + f * (v.y - u.y);
     const d0 = Math.hypot(x - cx - ox, y - cy - oy), d1 = Math.hypot(x - cx + ox, y - cy + oy), slot = d0 <= d1 ? 0 : 1;
     const s = slot === 0 ? 1 : -1;
-    return { x: cx + s * ox, y: cy + s * oy, slot, px: Math.min(d0, d1) / perPx, same: 2 * off < perPx };
+    return { x: cx + s * ox, y: cy + s * oy, slot, px: Math.min(d0, d1) / perPx, same: 2 * Math.hypot(ox, oy) < perPx };
   }
   const lines = d ? drawnLines(d) : [pts];
   let bx = 0, by = 0, bd = Infinity, slot = -1, next = -1, nextD = Infinity;

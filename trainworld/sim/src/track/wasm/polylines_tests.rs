@@ -1030,6 +1030,39 @@ fn t6004_two_way_plain_double_is_one_stroke_on_the_middle() {
     check_i5(a, "t6004-double-line");
 }
 
+#[test]
+fn paired_strokes_reach_both_rails_through_a_turn() {
+    let s = crate::track::wasm::test_util::scenes::y_junction();
+    let net = &s.a.w.net;
+    let data = s.a.line_polylines_of(&[s.branch_line]);
+    let (rows, _) = unpack(&data, LINE_STRIDE);
+    let raw = &data[1 + rows.len() * LINE_STRIDE..];
+    let mut ends = vec![];
+    for r in rows.into_iter().filter(|r| r[8] as u32 & LINE_PAIR != 0) {
+        let rails: Vec<_> = net.piece_tracks(r[3] as u32).map(|t| net.track_rail(t)).collect();
+        let mut ss = mid_chainages(&rails[0], &rails[1], r[6], r[7]);
+        if r[5] == 1.0 {
+            ss.reverse();
+        }
+        assert_eq!(ss.len(), r[16] as usize);
+        for (i, at) in ss.into_iter().enumerate() {
+            let j = (r[15] as usize + i) * LINE_PT_STRIDE;
+            let p = &raw[j..j + LINE_PT_STRIDE];
+            let k = net.k_at(p[1]);
+            let half = p[3] * TRACK_PITCH_M * k / 2.0;
+            for rail in &rails {
+                let q = rail.point(at);
+                assert!([-half, half].iter().any(|d| (p[0] + d * p[4] - q[0]).hypot(p[1] + d * p[5] - q[1]) < 1e-6 * k));
+            }
+            if (i == 0 && r[11] == s.junction as f64) || (i + 1 == r[16] as usize && r[12] == s.junction as f64) {
+                ends.push([p[4], p[5]]);
+            }
+        }
+    }
+    assert_eq!(ends.len(), 2);
+    assert!((ends[0][0] * ends[1][0] + ends[0][1] * ends[1][1]).abs() > 1.0 - 1e-12);
+}
+
 /// T-6004 (E19, Tallinn east of Madara): a double with one track two-way runs ways of its own and is drawn track by
 /// track; a line over both its tracks is still one stroke there, on their middle.
 #[test]

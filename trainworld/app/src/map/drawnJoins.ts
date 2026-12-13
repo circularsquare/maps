@@ -1,6 +1,6 @@
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, I5_JOIN_M, LINE_PAIR, type I5Break } from "../workers/railPolylines";
-import { BAND_UNIT, bandAt } from "./bandConstants";
+import { acrossAt, BAND_UNIT, bandAt } from "./bandConstants";
 import { kAtY } from "./geo";
 import { SHIFT_REACH } from "./network";
 import type { LineEntry } from "./networkLines";
@@ -16,14 +16,12 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   const seg = side ? last : first, j = seg * 4;
   const band = s.band && bandAt(s.band, seg, side);
   const x = s.seg[j + 2 * side], y = s.seg[j + 2 * side + 1];
-  // The shared stroke can run against this row. Orient its normal and signed shifts together.
   const sign = end === !!side ? 1 : -1;
-  const dx = s.seg[j + 2] - s.seg[j], dy = s.seg[j + 3] - s.seg[j + 1];
-  const scale = sign / Math.hypot(dx, dy), nx = dy * scale, ny = -dx * scale;
+  const axis = acrossAt(s.band, seg, side, s.seg), shift = (band?.metres ?? 0) * kAtY(y);
   const half = (s.lane?.[2 * seg + side] ?? 255) / 255 * HALF_GAP_M * kAtY(y);
-  const offset = (rx - x) * nx + (ry - y) * ny < 0 ? -half : half;
-  return { x, y, nx, ny, px: x + nx * offset, py: y + ny * offset,
-    slot: sign * Math.round((band?.slot ?? 0) / BAND_UNIT), shift: sign * (band?.metres ?? 0) };
+  const offset = (rx - x) * axis.x + (ry - y) * axis.y < 0 ? -half : half;
+  return { x, y, px: x + axis.x * offset, py: y + axis.y * offset,
+    bx: x + axis.x * shift, by: y + axis.y * shift, slot: sign * Math.round((band?.slot ?? 0) / BAND_UNIT) };
 }
 
 export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: ReadonlyMap<number, LineEntry>): I5Break[] {
@@ -47,9 +45,7 @@ export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: 
       const k = kAtY((a.y + b.y) / 2);
       const parted = Math.hypot(a.px - b.px, a.py - b.py) / k;
       if (!(parted <= I5_JOIN_M)) report(`${parted.toFixed(2)} m apart (parted)`); // i18n-ignore: dev only
-      const nx = a.nx + b.nx, ny = a.ny + b.ny;
-      const d = (a.shift - b.shift) / (Math.hypot(nx, ny) || 1);
-      const banded = Math.hypot((a.x - b.x) / k + d * nx, (a.y - b.y) / k + d * ny);
+      const banded = Math.hypot(a.bx - b.bx, a.by - b.by) / k;
       if (!(banded <= I5_JOIN_M) || Math.abs(a.slot - b.slot) > 1)
         report(`${banded.toFixed(2)} m apart (banded), slots ${a.slot} -> ${b.slot}`); // i18n-ignore: dev only
     }

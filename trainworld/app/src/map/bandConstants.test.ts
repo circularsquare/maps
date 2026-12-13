@@ -1,6 +1,6 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandShiftAt, bandWidth, copyBands, newBand, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd } from "./bandConstants";
-import { BAND_STRIDE, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
+import { BAND_END, acrossAt, bandDiffers, joinBand, writeAcross, BAND_STRIDE, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY } from "./geo";
 import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
@@ -14,6 +14,18 @@ function assert(cond: unknown, msg: string): asserts cond {
 const { HSR_WIDTH } = await import("./rendererParts");
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
+{
+  const b = newBand(2), merged = newBand(1), seg = Float32Array.of(0, 0, 1, 1);
+  writeAcross(b, 0, 0, 0);
+  writeAcross(b, 0, 1, -0.3);
+  writeAcross(b, 1, 0, -0.3);
+  writeAcross(b, 1, 1, -Math.PI / 2);
+  assert(b[2 * BAND_END] !== 0 && near(acrossAt(b, 0, 0, seg).x, 1), "zero angle survives");
+  assert(!bandDiffers(b, 0, 1) && !sameBands(b, 0, b, 1, 1), "only redraw depends on the axes");
+  joinBand(merged, 0, b, 0, 1);
+  assert(near(acrossAt(merged, 0, 0, seg).x, 1) && acrossAt(merged, 0, 1, seg).y < -0.99999, "merged stroke keeps outer axes");
+}
+
 // Execute the shader's own loop. JS needs GLSL's integer division and texture addressing.
 const body = /vec3 bandEnd\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
 assert(body?.includes("texelFetch"), "missing stroke bend lookup");
@@ -22,7 +34,7 @@ const shaderEnd = new Function("env", "with (env) {\n" + body!
   .replace(/base\.w \/ (\d+)/, "Math.trunc(base.w / $1)") + "\n}") as (env: object) => { x: number; y: number; z: number };
 function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: number) {
   const block = (i: number) => ({ x: b[i], y: b[i + 1], z: b[i + 2], w: b[i + 3] });
-  const start = side * BAND_STRIDE / 2;
+  const start = side * BAND_END;
   return shaderEnd({
     base: block(start), ref: block(start + 4), pitch, widthRamp, u_stroke_bends: bends, float: Number,
     vec3: (x: number, y: number, z: number) => ({ x, y, z }),
@@ -90,7 +102,7 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
   const track = newBand(1);
   writeTrackTangent(track, 0, 0, -0.6, 0.8);
   writeTrackTangent(track, 0, 1, 0.8, 0.6);
-  for (const [i, x, y] of [[0, -0.6, 0.8], [BAND_STRIDE / 2, 0.8, 0.6]]) {
+  for (const [i, x, y] of [[0, -0.6, 0.8], [BAND_END, 0.8, 0.6]]) {
     assert(Math.abs(track[i] / 32767 - x) < 1 / 32767 && Math.abs(track[i + 1] / 32767 - y) < 1 / 32767 && track[i + 3] === 0, "Direction tangent in the first two components, no bends");
   }
 }

@@ -36,7 +36,7 @@ type Drawn = { core: number; w: number; lane_off: number } | null;
 const drawnOf = new Function("env", `with (env) {\n${body}\nreturn { core, w, lane_off };\n}`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
-const LANE_SHIFT = "  if (lm > 1) off -= nrm * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;";
+const LANE_SHIFT = "  if (lm > 1) off -= axis * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;";
 assert(STROKE_VS.includes(LANE_SHIFT), "STROKE_VS no longer moves a lane by `lv * lane_off` alone");
 const acrossOf = (d: NonNullable<Drawn>, mode: number, lane: number) => (mode > 1 ? -(mode === 2 ? 1 : -1) * lane * d.lane_off : 0);
 
@@ -46,7 +46,7 @@ const glsl = { mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidt
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
-  u_band: 0, u_band_pitch: 0, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ z: 0 }),
+  u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ z: 0 }),
   a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
   striped: false, busway: false, road: false, hsr: false,

@@ -1,7 +1,7 @@
 // Traffic-view rider-width bands (T-1799 stage 2, main-thread). Split from `lineBands.ts` so the
 // main thread can compute traffic bands without importing the worker-only corridor/band builder.
 
-import { RECIPE, TRAFFIC_PICK_DIV, bandAt, bandCount, copyBands, newBand, readSlotTable, sampleOnStroke, sectionKnots, strokeWalk, writeBandEnd, type SlotTable } from "./bandConstants";
+import { RECIPE, TRAFFIC_PICK_DIV, bandAt, bandCount, copyAcross, copyBands, newBand, readSlotTable, sampleOnStroke, sectionKnots, strokeWalk, writeBandEnd, type SlotTable } from "./bandConstants";
 import type { Anchor } from "./geo";
 
 export { TRAFFIC_PICK_DIV };
@@ -156,6 +156,7 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
       const col = L.colour[i], s0 = valueAt(col, knot[i * 2]), s1 = valueAt(col, knot[i * 2 + 1]);
       out[i * 2] = s0;
       out[i * 2 + 1] = s1;
+      copyAcross(pick, i, LB, i);
       writeBandEnd(pick, i, 0, s0 / TRAFFIC_PICK_DIV, 0, bandAt(LB, i, 0).metres);
       writeBandEnd(pick, i, 1, s1 / TRAFFIC_PICK_DIV, 0, bandAt(LB, i, 1).metres);
       if (s0 || s1) any = true;

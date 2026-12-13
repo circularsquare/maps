@@ -17,7 +17,7 @@ pub(super) const LINE_STRIDE: usize = 17;
 pub(super) const STAND_STRIDE: usize = 16;
 pub(super) const PLAT_STRIDE: usize = 4;
 pub(super) const PT_STRIDE: usize = 3;
-pub(super) const LINE_PT_STRIDE: usize = 4;
+pub(super) const LINE_PT_STRIDE: usize = 6;
 /// `LINE_STRIDE` row flag bits (column 8): bits 0-1 are lead-moved ends (1 a, 2 b); bit 2 faded; bit 3 blueprint;
 /// bit 4 turn branch; bit 5 terminal platform branch; bit 6 alt terminus branch; bit 8 (T-6004, track-rules E19) a
 /// stroke row, drawing the routed rows that name it (`stroke_groups`), with bit 7 where it lies on the middle of a
@@ -49,7 +49,8 @@ impl Rail<'_> {
         for &s in &ss {
             out.extend(self.point(s));
             if STRIDE == LINE_PT_STRIDE {
-                out.push(0.0);
+                let [x, y] = self.tangent(s, 1.0);
+                out.extend([0.0, -y, x]);
             }
         }
         ss.len()
@@ -86,9 +87,12 @@ fn sample_mid(a: &Rail, b: &Rail, from: f64, to: f64, out: &mut Vec<f64>) -> usi
     for &s in &ss {
         let (p, q) = (a.point(s), b.point(s));
         let mid = [0, 1, 2].map(|k| (p[k] + q[k]) / 2.0);
-        let gap = (p[0] - q[0]).hypot(p[1] - q[1]) / a.net.k_at(mid[1]);
+        let (dx, dy) = (p[0] - q[0], p[1] - q[1]);
+        let d = dx.hypot(dy);
+        let gap = d / a.net.k_at(mid[1]);
         out.extend(mid);
         out.push((gap / TRACK_PITCH_M).clamp(0.0, 1.0));
+        out.extend(if d > 0.0 { [dx / d, dy / d] } else { [0.0; 2] });
     }
     ss.len()
 }

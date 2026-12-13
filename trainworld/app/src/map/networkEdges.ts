@@ -2,6 +2,7 @@
 // and shared network build diagnostics (`netWork`, `netLaps`). Extracted from `network.ts`.
 
 import type { ClockEdge, ClockState, EdgeRails } from "../workers/protocol";
+import { axisAngle } from "./bandConstants";
 import { kAtY } from "./geo";
 import { rampMarks } from "./markData";
 import {
@@ -176,13 +177,15 @@ export function isApart(e: Pick<ClockEdge, "tracks" | "kind" | "ways" | "planned
 
 /** Per-vertex or uniform lane width (0..255) for two paired rails, optionally filling their midpoint into `mid`; null
  * when the two rails cannot be paired as one double stroke (different vertex counts or gap wider than 4 m). */
-function pairLane(p: Float32Array, q: Float32Array, mid?: Float32Array): number | Uint8Array | null {
+function pairLane(p: Float32Array, q: Float32Array, mid?: Float32Array, across?: Float32Array): number | Uint8Array | null {
   if (p.length !== q.length) return null;
   const n = p.length / 3, lane = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const my = (p[i * 3 + 1] + q[i * 3 + 1]) / 2;
     if (mid) for (let c = 0; c < 3; c++) mid[i * 3 + c] = (p[i * 3 + c] + q[i * 3 + c]) / 2;
-    const gap = Math.hypot(p[i * 3] - q[i * 3], p[i * 3 + 1] - q[i * 3 + 1]) / kAtY(my);
+    const dx = p[i * 3] - q[i * 3], dy = p[i * 3 + 1] - q[i * 3 + 1];
+    if (across) across[i] = axisAngle(dx, dy);
+    const gap = Math.hypot(dx, dy) / kAtY(my);
     // (vertices not across from each other are on different chainages: averaging them would cut corners)
     if (gap > 2 * HALF_GAP_M + 0.05) return null;
     lane[i] = Math.round(255 * Math.max(0, Math.min(1, gap / (2 * HALF_GAP_M))));
@@ -218,10 +221,11 @@ function railPoints(given: Float32Array, tracks: Float32Array[], apart: boolean)
   const tol = 1e-3 * kAtY(given[1] ?? 0);
   if (tracks.length === 1) return near(tracks[0], given, tol) ? { lpts: given, lane: 0, src: null } : { lpts: tracks[0], lane: 0, src: segsOn(given, tracks[0]) };
   if (tracks.length === 2 && !apart && tracks[0].length === tracks[1].length) {
-    const mid = new Float32Array(tracks[0].length), lane = pairLane(tracks[0], tracks[1], mid);
+    const mid = new Float32Array(tracks[0].length), across = new Float32Array(mid.length / 3);
+    const lane = pairLane(tracks[0], tracks[1], mid, across);
     if (lane !== null) {
-      if (near(mid, given, tol) && lane === 255) return { lpts: given, lane: 255, src: null };
-      return { lpts: mid, lane, src: segsOn(given, mid) };
+      if (near(mid, given, tol) && lane === 255) return { lpts: given, lane, across, src: null };
+      return { lpts: mid, lane, across, src: segsOn(given, mid) };
     }
   }
   return { lpts: tracks[0], lane: 0, src: segsOn(given, tracks[0]), more: tracks.slice(1).map((pts) => ({ pts, src: segsOn(given, pts) ?? Array.from({ length: pts.length / 3 - 1 }, (_, k) => k) })) };
@@ -624,7 +628,7 @@ export function buildEdges(
       const flagsOf = (t: number) => baseFlags | (planned.includes(t) ? F_BLUEPRINT : 0) | railLook(t);
       const f0 = flagsOf(0);
       const b = new StrokeBuilder(false, MIN_SEG_M, true), from: number[] = [];
-      b.add(lp.lpts, TRACK, e.id, f0, false, 0, undefined, lp.lane, undefined, undefined, from);
+      b.add(lp.lpts, TRACK, e.id, f0, false, 0, undefined, lp.lane, undefined, undefined, from, undefined, undefined, lp.across);
       // per-segment flags kept whenever any rail's flags differ from rail 0's (`TrackStrokes.flags`)
       let segFlags: number[] | null = null;
       // each stroke segment's segment of the edge's given points, for its speed

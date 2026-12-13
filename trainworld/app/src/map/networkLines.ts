@@ -6,7 +6,7 @@ import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
 import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED } from "../workers/railPolylines";
-import { KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandKnots, type BandProfile } from "./bandConstants";
+import { mixAxis, KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandKnots, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
 import { ribbonSlots, type LineSlots, type SlotState, type SlotStroke } from "./ribbonSlots";
@@ -360,7 +360,7 @@ function speedPhases(id: number, r: ClockState["render"]): Float32Array {
 }
 
 /** T-4153: `bandPoints`' working arrays, grown as needed; what it returns lies in them until its next call */
-const bpScratch = { at: new Float64Array(64), pts: new Float32Array(192), lane: new Uint8Array(64), band: new Float32Array(192), ease: new Uint8Array(64), knot: new Float64Array(64), cuts: [] as number[], ms: [] as number[] };
+const bpScratch = { at: new Float64Array(64), pts: new Float32Array(192), lane: new Uint8Array(64), across: new Float32Array(64), band: new Float32Array(192), ease: new Uint8Array(64), knot: new Float64Array(64), cuts: [] as number[], ms: [] as number[] };
 
 /** T-5262, T-5473: for `bandPoints`, the centre line `centre` (`len` m) of the piece a line's points are drawn off */
 interface TrackShift { centre: Float32Array; len: number }
@@ -376,7 +376,7 @@ interface TrackShift { centre: Float32Array; len: number }
  * `base` (T-6077): the offset added to local knot positions for Traffic (-1:
  * none). (T-4153: views of `bpScratch`, read before the next call.)
  */
-function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: TrackShift, win?: readonly [number, number], base = -1): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array; knot: Float64Array; knots?: BandKnots } {
+function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: TrackShift, win?: readonly [number, number], base = -1): { pts: Float32Array; lane: number | Uint8Array; across?: Float32Array; band: Float32Array; ease: Uint8Array; knot: Float64Array; knots?: BandKnots } {
   const p = dr.lpts, n = p.length / 3, S = bpScratch;
   if (S.at.length < n) S.at = new Float64Array(n * 2);
   const at = S.at;
@@ -416,6 +416,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
   if (S.lane.length < cap) {
     S.pts = new Float32Array(cap * 6);
     S.lane = new Uint8Array(cap * 2);
+    S.across = new Float32Array(cap * 2);
     S.band = new Float32Array(cap * 6);
     S.ease = new Uint8Array(cap * 2);
     S.knot = new Float64Array(cap * 2);
@@ -426,11 +427,12 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
   let np = 0;
   const laneAt = (k: number) => (typeof dr.lane === "number" ? dr.lane : dr.lane[k]);
   const centreOff = track ? centreOffsetWalker(track.centre) : null;
-  const push = (x: number, y: number, z: number, m: number, l: number) => {
+  const push = (x: number, y: number, z: number, m: number, k: number, t = 0) => {
     out[np * 3] = x;
     out[np * 3 + 1] = y;
     out[np * 3 + 2] = z;
-    lane[np] = l;
+    lane[np] = t ? Math.round(laneAt(k) + (laneAt(k + 1) - laneAt(k)) * t) : laneAt(k);
+    if (dr.across) S.across[np] = t ? mixAxis(dr.across[k], dr.across[k + 1], t) : dr.across[k];
     ms.push(m);
     const q3 = np * 3;
     np++;
@@ -453,7 +455,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     // (left of travel)
     if (centreOff) band[q3 + 2] -= (reverse ? -1 : 1) * centreOff(fa * track!.len, x, y);
   };
-  push(p[0], p[1], p[2], 0, laneAt(0));
+  push(p[0], p[1], p[2], 0, 0);
   let ci = 0;
   for (let k = 0; k < n - 1; k++) {
     const m0 = at[k] / perM, m1 = at[k + 1] / perM;
@@ -462,9 +464,9 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     for (let qi = ci; qi < cuts.length && cuts[qi] < m1 - 1e-3; qi++) {
       const c = cuts[qi];
       const f = (c - m0) / (m1 - m0);
-      push(p[k * 3] + (p[k * 3 + 3] - p[k * 3]) * f, p[k * 3 + 1] + (p[k * 3 + 4] - p[k * 3 + 1]) * f, p[k * 3 + 2] + (p[k * 3 + 5] - p[k * 3 + 2]) * f, c, Math.round(laneAt(k) + (laneAt(k + 1) - laneAt(k)) * f));
+      push(p[k * 3] + (p[k * 3 + 3] - p[k * 3]) * f, p[k * 3 + 1] + (p[k * 3 + 4] - p[k * 3 + 1]) * f, p[k * 3 + 2] + (p[k * 3 + 5] - p[k * 3 + 2]) * f, c, k, f);
     }
-    push(p[k * 3 + 3], p[k * 3 + 4], p[k * 3 + 5], m1, laneAt(k + 1));
+    push(p[k * 3 + 3], p[k * 3 + 4], p[k * 3 + 5], m1, k + 1);
   }
   // per segment, a to b: whether it lies between two knots that differ (in either view)
   const ease = S.ease, ne = Math.max(0, np - 1);
@@ -476,7 +478,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     ease[i] = (a && z && (a.contact !== z.contact || a.bends || z.bends || a.slot !== z.slot || a.widthLoss !== z.widthLoss || a.recipe !== z.recipe || a.recipe < 0 || a.metres !== z.metres)) || (track !== undefined && Math.abs(band[i * 3 + 2] - band[(i + 1) * 3 + 2]) > 1e-3) ? 1 : 0;
   }
   const same = np * 3 === p.length;
-  return { pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne), knot: knot.subarray(0, np), knots };
+  return { across: dr.across && S.across.subarray(0, np), pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne), knot: knot.subarray(0, np), knots };
 }
 
 /** a band profile of one entry with no knots: no shift, a line's width */
@@ -500,13 +502,13 @@ export function linePoints(dr: LanePoints, reverse: boolean, prof: BandProfile |
  * along (`ClockLine.windows`): a line that ends or turns at a station placed on the piece runs only to it. As given where
  * that is all of it.
  */
-export function windowPoints(pts: Float32Array, lane: number | Uint8Array, w0: number, w1: number, band?: Float32Array, ease?: Uint8Array, knot?: ArrayLike<number>): { pts: Float32Array; lane: number | Uint8Array; band?: Float32Array; ease?: Uint8Array; knot?: ArrayLike<number> } {
+export function windowPoints(pts: Float32Array, lane: number | Uint8Array, w0: number, w1: number, band?: Float32Array, ease?: Uint8Array, knot?: ArrayLike<number>, across?: Float32Array): { pts: Float32Array; across?: Float32Array; lane: number | Uint8Array; band?: Float32Array; ease?: Uint8Array; knot?: ArrayLike<number> } {
   const n = pts.length / 3;
-  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, band, ease, knot };
+  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, band, ease, knot, across };
   const at = new Float64Array(n);
   for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
   const s0 = Math.max(0, w0) * at[n - 1], s1 = Math.max(s0, Math.min(1, w1) * at[n - 1]);
-  const out: number[] = [], ln: number[] = [], bd: number[] = [], ez: number[] = [], kn: number[] = [];
+  const out: number[] = [], ln: number[] = [], bd: number[] = [], ez: number[] = [], kn: number[] = [], axes: number[] = [];
   /** the point `f` of the way along segment `k`, ending an output segment on segment `seg` (-1: the first point) */
   const put = (k: number, f: number, seg: number) => {
     const j = k + 1;
@@ -514,6 +516,7 @@ export function windowPoints(pts: Float32Array, lane: number | Uint8Array, w0: n
     if (typeof lane !== "number") ln.push(Math.round(lane[k] + (lane[j] - lane[k]) * f));
     if (band) for (let c = 0; c < 3; c++) bd.push(band[k * 3 + c] + (band[j * 3 + c] - band[k * 3 + c]) * f);
     if (ease && seg >= 0) ez.push(ease[seg]);
+    if (across) axes.push(mixAxis(across[k], across[j], f));
     if (knot) kn.push(knot[k] < 0 ? -1 : knot[k] + (knot[j] - knot[k]) * f);
   };
   const fOn = (k: number, s: number) => (at[k + 1] > at[k] ? Math.min(1, Math.max(0, (s - at[k]) / (at[k + 1] - at[k]))) : 0);
@@ -522,7 +525,7 @@ export function windowPoints(pts: Float32Array, lane: number | Uint8Array, w0: n
   put(k, fOn(k, s0), -1);
   for (; k < n - 2 && at[k + 1] < s1; k++) put(k, 1, k);
   put(k, fOn(k, s1), k);
-  return { pts: Float32Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), band: band && Float32Array.from(bd), ease: ease && Uint8Array.from(ez), knot: knot && kn };
+  return { pts: Float32Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), band: band && Float32Array.from(bd), ease: ease && Uint8Array.from(ez), knot: knot && kn, across: across && Float32Array.from(axes) };
 }
 
 /** T-4153: per drawn points of a piece of track whose lanes change along it, the points' distances along (`laneAlong`) */
@@ -1077,12 +1080,9 @@ export function buildLines(
    * distance along */
   const addAlong = (lines: StrokeBuilder, id: number, e: number, dr: LanePoints, rev: boolean, prof: BandProfile | null, base: number, w0: number, w1: number, flags: number, at: number, stretchOf: number, whole = false): number => {
     const bp = dr.lpts.length >= 6 ? linePoints(dr, rev, prof, 0, trackShiftOf(e, dr), whole ? [w0, w1] : undefined, base) : null;
-    if (!bp) {
-      const wp = whole ? { pts: dr.lpts, lane: dr.lane } : windowPoints(dr.lpts, dr.lane, w0, w1);
-      return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane);
-    }
-    const wp = whole ? bp : windowPoints(bp.pts, bp.lane, w0, w1, bp.band, bp.ease, bp.knot);
-    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease, undefined, wp.knot, bp.knots);
+    const p: ReturnType<typeof windowPoints> = bp ?? { pts: dr.lpts, lane: dr.lane, across: dr.across };
+    const wp = whole ? p : windowPoints(p.pts, p.lane, w0, w1, p.band, p.ease, p.knot, p.across);
+    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease, undefined, wp.knot, bp?.knots, wp.across);
   };
   /** shares of a piece `len` m long `m` m from a, its ends exact */
   const shareOf = (m: number, len: number) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };
@@ -1138,7 +1138,7 @@ export function buildLines(
       const prof = sl?.prof[k] ?? null, base = sl?.base[k] ?? -1;
       // (T-3212: single track split at a station has its lanes on its piece's own points, which are its rail)
       if (ec.rails.length === 1 && typeof ec.lane !== "number") d = addAlong(lines, l.id, e, ec, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch);
-      else d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.lane, src: null }, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch, true);
+      else d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.lane, across: q.across, src: null }, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch, true);
       return at;
     };
     lr.rows.forEach((q, i) => {

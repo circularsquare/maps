@@ -486,7 +486,7 @@ export interface EdgeRails { tracks: Float32Array[]; keys: number[]; order: numb
 /** T-5854: one `line_polylines` row as the map draws it (workers/railPolylines.ts `LineEntryRow`), its points in local
  * units, x, y, height each, a to b; `drawnBy` (T-6004) the index in `LineRails.strokes` of the stroke row drawing it, -1
  * where it draws itself */
-export interface DrawnLineRow { run: number; entry: number; piece: number; key: number; dir: number; from: number; to: number; flags: number; appEntry: number; stretch: number; branch: number; drawnBy: number; lane: number | Uint8Array; pts: Float32Array }
+export interface DrawnLineRow { run: number; entry: number; piece: number; key: number; dir: number; from: number; to: number; flags: number; appEntry: number; stretch: number; branch: number; drawnBy: number; across: Float32Array; lane: number | Uint8Array; pts: Float32Array }
 /** T-5854: a rail line's drawn rows: its routed rows (`rows`, each on its own rail) and (T-6004, track-rules E19) its
  * stroke rows, one per stretch of track two or more routed rows run over; `key` the clock worker's kept buffer they were
  * read from, the same array while the line's rows are, at whatever draw anchor */

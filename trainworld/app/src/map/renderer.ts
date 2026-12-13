@@ -413,7 +413,7 @@ export class NetworkRenderer {
     this.selEdgesKey = "";
     if (this.profit) this.setProfit(this.profit);
     this.strokeProg = compile(gl, STROKE_VS, STROKE_FS);
-    for (const a of ["a_seg", "a_colour", "a_edge", "a_level", "a_flags", "a_speed", "a_lane", "a_wmul", "a_full", ...BAND_ATTRS]) this.strokeLoc[a] = gl.getAttribLocation(this.strokeProg, a);
+    for (const a of ["a_seg", "a_colour", "a_edge", "a_level", "a_flags", "a_speed", "a_lane", "a_wmul", "a_full", ...BAND_ATTRS.map(a => a.name)]) this.strokeLoc[a] = gl.getAttribLocation(this.strokeProg, a);
     this.stationProg = compile(gl, STATION_VS, STATION_FS);
     this.marks.init(gl);
     this.oneWay.init(gl);
