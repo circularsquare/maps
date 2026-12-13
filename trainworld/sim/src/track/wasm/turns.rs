@@ -518,16 +518,14 @@ impl TrackApi {
         res
     }
 
-    /// Whether the stored runs close under I1 on paths a train can run.
+    /// Whether the stored runs close under I1.
     pub(in crate::track::wasm) fn runs_join(&self, l: u32) -> bool {
         let net = &self.w.net;
         let path = net.line_path(l);
         if path.is_empty() {
             return false;
         }
-        let back = net.back_path(l).unwrap_or_default();
-        net.path_runs(path) && (back.is_empty() || net.path_runs(&back))
-            && net.line_gap(net.line_runs(l), path, &back, net.line_legacy_ends(l)).is_none()
+        net.line_gap(net.line_runs(l), path, &net.back_path(l).unwrap_or_default(), net.line_legacy_ends(l)).is_none()
     }
 
     /// Whether live line `l` closes a cycle on existing track now.

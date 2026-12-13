@@ -206,7 +206,8 @@ impl TrackApi {
                 // (before `reroute_against_ways`, so mid-run reversals at headshunts and switchbacks keep their crossovers)
                 let mut retry = vec![];
                 if level > save::OLD_CYCLES && older {
-                    retry.extend(self.rail_lines().filter(|&l| self.w.net.line_broken[l as usize]));
+                    retry.extend(self.rail_lines().filter(|&l| self.w.net.line_broken[l as usize]
+                        && self.no_return(l)));
                 }
                 if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() || !retry.is_empty() {
                     self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken, &retry);
