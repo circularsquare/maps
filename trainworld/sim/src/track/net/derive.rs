@@ -238,11 +238,38 @@ impl Network {
         moved.sort_unstable();
         moved.dedup();
         d.moved = moved;
-        // Crossings of touched edges.
+        // Spreads and linked ends can move rails without changing their centre lines.
+        let mut spread_nodes = vec![];
+        for &e in &t.spread_edges {
+            if self.edge_ok(e) {
+                fresh.push(e);
+                spread_nodes.extend([self.edge_a[e as usize], self.edge_b[e as usize]]);
+            }
+        }
+        fresh.sort_unstable();
+        fresh.dedup();
+        let mut followers = vec![];
+        for &n in nodes.iter().chain(&spread_nodes) {
+            if self.node_ok(n) {
+                for &c in self.node_ports[n as usize].ends() {
+                    let e = c >> 1;
+                    if fresh.binary_search(&e).is_err()
+                        && self.linked_rail_source(c).is_some_and(|(o, _)| fresh.binary_search(&(o >> 1)).is_ok())
+                    {
+                        followers.push(e);
+                    }
+                }
+            }
+        }
+        if !followers.is_empty() {
+            fresh.extend(followers);
+            fresh.sort_unstable();
+            fresh.dedup();
+        }
         let before = self.crossings.len();
-        let is_touched = |e: u32| edges.binary_search(&e).is_ok();
         let mut kept = Vec::with_capacity(before);
         for c in std::mem::take(&mut self.crossings) {
+            let is_touched = |e: u32| fresh.binary_search(&e).is_ok() || !self.edge_ok(e);
             if is_touched(c.e1) || is_touched(c.e2) {
                 d.crossings.push([c.x, c.y, self.crossing_trams(c.e1, c.e2) as f64]);
             } else {
@@ -407,6 +434,8 @@ impl Network {
     }
 
     pub(super) fn find_crossings(&mut self, e: u32, f: u32, changed: &mut Vec<[f64; 3]>) {
+        // The matching axis and exact mark position must be independent of which side was edited.
+        let (e, f) = (e.min(f), e.max(f));
         let (ie, i_f) = (e as usize, f as usize);
         if self.edge_sep[ie] && self.edge_sep[i_f] {
             return;
@@ -424,19 +453,19 @@ impl Network {
             .into_iter()
             .filter(|&n| e != f && (n == self.edge_a[i_f] || n == self.edge_b[i_f]))
             .collect();
-        for (s1, s2, overlap) in hits {
-            // taken on the smaller-id edge, so a crossing found again from its other edge keeps its exact place
-            // (the capacity pass keeps its resource when neither edge changed)
-            let (x, y, _) = if e <= f { geom::pos_at(self.edge_pieces(e), s1) } else { geom::pos_at(self.edge_pieces(f), s2) };
+        let (v1, v2) = (self.edge_vert(e), self.edge_vert(f));
+        let eligible = |s1, s2, x: f64, y: f64| {
             if shared.iter().any(|&n| frame::wrap_dx(self.node_x[n as usize] - x).hypot(self.node_y[n as usize] - y) < SHARED_NODE_CLEAR * self.k_at(y)) {
-                continue;
+                return None;
             }
-            let (v1, v2) = (self.edge_vert(e), self.edge_vert(f));
             let (z1, z2) = (geom::height_at(v1, s1), geom::height_at(v2, s2));
             let dz = (z1 - z2).abs();
-            if dz >= LEVEL_H - 1e-6 {
-                continue;
-            }
+            (dz < LEVEL_H - 1e-6).then_some((z1, dz))
+        };
+        let mut candidates = vec![];
+        for (s1, s2, overlap) in hits {
+            let (x, y, _) = geom::pos_at(self.edge_pieces(e), s1);
+            let Some((z1, dz)) = eligible(s1, s2, x, y) else { continue };
             let kind = if overlap {
                 CrossKind::Overlap
             } else if dz < 1e-6 && !geom::on_ramp(v1, s1 - 1.0, s1 + 1.0) && !geom::on_ramp(v2, s2 - 1.0, s2 + 1.0) {
@@ -444,10 +473,24 @@ impl Network {
             } else {
                 CrossKind::Bad
             };
-            let (e1, s1, e2, s2) = if e <= f { (e, s1, f, s2) } else { (f, s2, e, s1) };
             let x = if self.frame.scaled() { frame::canon_x(x) } else { x };
-            self.crossings.push(Crossing { e1, s1, e2, s2, x, y, kind });
-            changed.push([x, y, self.crossing_trams(e1, e2) as f64]);
+            candidates.push((Crossing { e1: e, s1, e2: f, s2, x, y, kind }, false));
+        }
+        if candidates.is_empty() {
+            return;
+        }
+        // Several rails can confirm the same crossing, but one rail hit cannot confirm two.
+        for (s, t, _, x, y) in self.rail_hits(e, f) {
+            if eligible(s, t, x, y).is_some() {
+                let distance = |c: &Crossing| (c.s1 - s).abs();
+                candidates.iter_mut().min_by(|a, b| distance(&a.0).total_cmp(&distance(&b.0))).unwrap().1 = true;
+            }
+        }
+        for (c, confirmed) in candidates {
+            if confirmed {
+                changed.push([c.x, c.y, self.crossing_trams(e, f) as f64]);
+                self.crossings.push(c);
+            }
         }
     }
 

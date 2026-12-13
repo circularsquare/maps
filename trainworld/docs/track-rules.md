@@ -84,7 +84,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
 | R9 | Tracks meet end to end at nodes, and a train may take only the moves stored at a node, such as either track at a branch. | rule | `compile.rs` `moves_from`, `move_ok`, `end_moves`; `ends.rs` `leads_at` | I1, `wasm/mend_tests.rs` `t6098_bastioni_last_stop_round_trips` |
-| R10 | Two tracks crossing on one level with no branch between them make a flat crossing, which trains run straight over. | rule | `wasm/stroke.rs` `trial_crossings` | `wasm/diamond_tests.rs` |
+| R10 | Two tracks whose drawn rails cross on one level where their pieces cross with no branch between them make a flat crossing, which trains run straight over. | rule | `net/derive.rs` `find_crossings`, `drawn.rs` `rail_hits` | `wasm/connect_tests.rs` `t6416_four_singles_between_quads_cross_nothing`, `wasm/mend_tests.rs` `t6416_her_niigata_parallel_tracks_cross_nothing` |
 | R11 | Tracks on different levels never meet unless a ramp joins them. | rule | `lv.rs` `levels`, `wasm/flyover.rs` `plan_flyover` | `wasm/flyover_tests.rs`, `wasm/ramp_tests.rs` |
 | R12 | Setting a track's direction never re-lays any track. | rule | `wasm/oneway.rs` `set_tracks_way` | `wasm/oneway_tests.rs` |
 | R69 | A branch off a wider piece joins the adjacent tracks the pointer picks, any adjacent pair, as at an end (her 12-11). | rule | `wasm/route.rs` `pair_route_ends`, `end_target_offs`; `wasm/draw.rs` `pick_window`, `branch_end`; `app/src/map/trackSnap.ts` `snap` | `wasm/conns_tests.rs` `t6188_t6189_branch_joins_picked_pair_and_copies_its_ways` |

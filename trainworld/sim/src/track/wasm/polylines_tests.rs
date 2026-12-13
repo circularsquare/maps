@@ -1,6 +1,7 @@
 //! T-5473 stage 5a: the sim's finished rail and line polylines and stand points (invariant I5: drawn equals routed).
 
 use super::*;
+use crate::track::drawn::spaced;
 use crate::track::net::conns::NodeEnd;
 use crate::track::wasm::stations::TEMPLATE_ISLAND;
 use crate::track::wasm::test_util::free;

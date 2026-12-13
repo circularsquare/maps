@@ -733,6 +733,74 @@ fn city_saves() -> [(&'static str, String); 2] {
     [("NYC", format!("{root}/T-007-real-nyc.save")), ("Tallinn", tallinn)]
 }
 
+#[test]
+#[ignore]
+fn t6416_her_niigata_parallel_tracks_cross_nothing() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6416_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6416/fetched/trainsworld-niigata-day-5.save"));
+    for (name, path) in [("Niigata", path)].into_iter().chain(city_saves()) {
+        let start = std::time::Instant::now();
+        let a = load_real(&path).unwrap_or_else(|| panic!("missing {path}"));
+        let n = &a.w.net;
+        eprintln!("{name} loaded in {:?}, {} crossings", start.elapsed(), n.crossings.len());
+        for c in &n.crossings {
+            eprintln!("{name} {} {} {} {}", c.e1, c.e2, c.x, c.y);
+        }
+        let inspect = |[e, f]: [u32; 2]| {
+            let [left, right] = [e, f].map(|edge| {
+                n.edge_recs[edge as usize].recs().iter().map(|r| {
+                    let rail = n.rail(edge, r.key);
+                    rail.chainages(0.0, rail.len()).into_iter().map(|s| {
+                        let [x, y, _] = rail.point(s);
+                        [x, y]
+                    }).collect::<Vec<_>>()
+                }).collect::<Vec<_>>()
+            });
+            let mut gap = f64::INFINITY;
+            for p in left.iter().flat_map(|r| r.windows(2)) {
+                for q in right.iter().flat_map(|r| r.windows(2)) {
+                    let d = crate::track::building::seg_gap(p[0], p[1], q[0], q[1]) / n.k_at(p[0][1]);
+                    gap = gap.min(d);
+                }
+            }
+            let ends = |edge: u32| [n.edge_a[edge as usize], n.edge_b[edge as usize]];
+            let shared: Vec<_> = ends(e).into_iter().filter(|v| ends(f).contains(v)).collect();
+            let hits = n.rail_hits(e, f);
+            eprintln!("{name} {e}/{f} closest gap {gap} m, hits {hits:?}, shared {shared:?}, heights {:?} {:?}", n.edge_vert(e), n.edge_vert(f));
+            for (s, t, _, x, y) in hits {
+                let distances: Vec<_> = shared.iter().map(|&v| (x - n.node_x[v as usize]).hypot(y - n.node_y[v as usize]) / n.k_at(y)).collect();
+                eprintln!("hit heights {} {}, distances {distances:?}", geom::height_at(n.edge_vert(e), s), geom::height_at(n.edge_vert(f), t));
+            }
+        };
+        if name == "Tallinn" {
+            inspect([430, 433]);
+            inspect([530, 533]);
+        }
+        if name != "Niigata" {
+            continue;
+        }
+        let between = |u, v| (0..n.edge_count()).filter(|&i| {
+            let ends = [n.edge_a[i], n.edge_b[i]];
+            n.edge_ok(i as u32) && (ends == [u, v] || ends == [v, u])
+        }).map(|i| i as u32).collect::<Vec<_>>();
+        let quads = between(407, 408);
+        let island = [404, 405].map(|v| between(400, v)[0]);
+        eprintln!("quad gap {quads:?}, island {island:?}");
+        assert_eq!(quads.len(), 2);
+        inspect(island);
+        for pair in [&quads[..], &island[..]] {
+            assert!(n.rail_hits(pair[0], pair[1]).is_empty(), "{pair:?}");
+            assert!(!n.crossings.iter().any(|c| pair.contains(&c.e1) && pair.contains(&c.e2)), "{pair:?}");
+        }
+        for c in &n.crossings {
+            assert!(n.rail_hits(c.e1, c.e2).iter().any(|&(s, _, _, _, _)| {
+                n.crossings.iter().filter(|other| (other.e1, other.e2) == (c.e1, c.e2))
+                    .all(|other| (c.s1 - s).abs() <= (other.s1 - s).abs())
+            }), "unconfirmed {c:?}");
+        }
+    }
+}
+
 fn assert_settled(name: &str, a: &mut TrackApi) {
     let snapshot = |a: &TrackApi, l| (a.w.net.line_data(l), a.line_broken(l), a.line_run_rows(l));
     let before: Vec<_> = (0..a.w.net.line_count() as u32).map(|l| snapshot(a, l)).collect();

@@ -6,7 +6,8 @@
 use super::*;
 use crate::track::compile::TrackId;
 use crate::track::derived::DEntry;
-use crate::track::drawn::{Lead, Rail};
+use crate::track::drawn::{spaced, Lead, Rail, SAME_S};
+use crate::track::geom::render_chainages;
 use crate::track::net::{path_dir, path_key, with_part, LoopKind, PathEntry};
 use crate::track::service::LineSvc;
 
@@ -31,34 +32,10 @@ pub(super) const LINE_STROKE: u32 = 256;
 /// `RAIL_STRIDE`'s rail kinds: a piece's track, or a single-lead link drawn along a double (`Lead`).
 pub(super) const RAIL_TRACK: f64 = 0.0;
 pub(super) const RAIL_LEAD: f64 = 1.0;
-/// Offsets closer than this, m, are the same (a grid point inside a stretch where nothing moves is left out).
-const SAME_M: f64 = 1e-6;
-/// Chainages closer than this, m, are drawn as one point.
-const SAME_S: f64 = 1e-3;
 /// Along a rail from a stand point, m, to read its tangent.
 const TANGENT_M: f64 = 1.0;
 
 impl Rail<'_> {
-    /// Chainages to draw `[a, b]` at, ascending: the centre line's (`render_chainages`) and, where the offset moves, every
-    /// `OFFSET_STEP_M` of the piece's grid (so a line's slice of a rail lands on the rail's own points).
-    pub(super) fn chainages(&self, a: f64, b: f64) -> Vec<f64> {
-        let n = self.net;
-        let mut ss = render_chainages(n.edge_pieces(self.e), n.edge_vert(self.e));
-        if !self.plain {
-            let grid: Vec<(f64, f64)> = ((a / OFFSET_STEP_M).ceil() as i64..=(b / OFFSET_STEP_M).floor() as i64)
-                .map(|j| j as f64 * OFFSET_STEP_M)
-                .map(|s| (s, self.off_at(s)))
-                .collect();
-            for (j, &(s, o)) in grid.iter().enumerate() {
-                let moves = |k: Option<usize>| k.and_then(|k| grid.get(k)).is_some_and(|q| (q.1 - o).abs() > SAME_M);
-                if moves(j.checked_sub(1)) || moves(Some(j + 1)) {
-                    ss.push(s);
-                }
-            }
-        }
-        spaced(a, b, ss)
-    }
-
     /// The rail from chainage `a` to `b` (`b < a` runs backward) onto `out`, `PT_STRIDE` numbers a point; how many.
     pub(super) fn sample(&self, a: f64, b: f64, out: &mut Vec<f64>) -> usize {
         self.sample_into::<PT_STRIDE>(a, b, out)
@@ -114,17 +91,6 @@ fn sample_mid(a: &Rail, b: &Rail, from: f64, to: f64, out: &mut Vec<f64>) -> usi
         out.push((gap / TRACK_PITCH_M).clamp(0.0, 1.0));
     }
     ss.len()
-}
-
-/// `ss` inside `[a, b]` ascending, none within `SAME_S` of another, starting at exactly `a` and ending at exactly `b`
-/// (so a polyline always has both its ends, two points at least, and meets its neighbour's).
-pub(super) fn spaced(a: f64, b: f64, mut ss: Vec<f64>) -> Vec<f64> {
-    ss.retain(|&s| s > a + SAME_S && s < b - SAME_S);
-    ss.sort_by(|p, q| p.total_cmp(q));
-    ss.dedup_by(|p, q| (*p - *q).abs() < SAME_S);
-    ss.insert(0, a);
-    ss.push(b);
-    ss
 }
 
 /// A lead's points (`Lead`): along its piece from the node over

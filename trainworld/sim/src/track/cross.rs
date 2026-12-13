@@ -176,7 +176,7 @@ pub fn intersect_alignments(p: &[Piece], q: &[Piece], same: bool, out: &mut Vec<
             for h in &hits {
                 // Offsets are plane metres; chainage is ground metres (geom.rs).
                 let (s, t) = (a.s0 + a.ground_s(h.dp), b.s0 + b.ground_s(h.dq));
-                if same && (s - t).abs() < 1.0 {
+                if same && near_diagonal(s, t) {
                     continue;
                 }
                 if !out.iter().any(|o: &(f64, f64, bool)| (o.0 - s).abs() < 0.01 && (o.1 - t).abs() < 0.01) {
@@ -185,6 +185,10 @@ pub fn intersect_alignments(p: &[Piece], q: &[Piece], same: bool, out: &mut Vec<
             }
         }
     }
+}
+
+pub(super) fn near_diagonal(s: f64, t: f64) -> bool {
+    (s - t).abs() < 1.0
 }
 
 /// Cells of the grid a piece passes through (chunked, conservative by the arc's sagitta).

@@ -3,6 +3,7 @@
 //! placement/properties in `wasm/stations.rs`.
 
 use super::*;
+use crate::track::geom::render_chainages;
 
 pub(super) use super::bridges::{flat_spans, stored_ramp, Ramp};
 pub(super) use super::route::PendingSplit;

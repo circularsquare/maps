@@ -9,6 +9,52 @@ use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_edge, path_key, PathEntry};
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, plat_of};
 
+#[test]
+fn t6416_four_singles_between_quads_cross_nothing() {
+    let mut a = api(true);
+    for x in [0.0, 2100.0] {
+        assert_eq!(a.add_route(&ends(free(x, 0.0), free(x + 1500.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    }
+    let (l, r) = (node_near(&a, 1500.0, 0.0), node_near(&a, 2100.0, 0.0));
+    let left = piece(&a, node_near(&a, 0.0, 0.0), l);
+    let right = piece(&a, r, node_near(&a, 3600.0, 0.0));
+    let targets = [0, 3, 2, 1].map(|slot: usize| {
+        [(left, a.w.net.edge_len[left as usize]), (right, 0.0)].map(|(e, s)| {
+            let key = a.w.net.edge_recs[e as usize].recs()[slot].key;
+            a.w.net.rail(e, key).point(s)
+        })
+    });
+    for [[x, y, _], [u, v, _]] in targets {
+        a.set_route_join(&[x, y, u, v]);
+        assert_eq!(a.add_route(&ends(at_node(&a, l), at_node(&a, r)), &[], 1, false), 0, "{}", a.issues());
+        a.set_route_join(&[]);
+    }
+    let n = &a.w.net;
+    assert!(n.crossings.is_empty(), "{:?}", n.crossings);
+    let mut rails = vec![];
+    for i in 0..n.edge_count() {
+        let e = i as u32;
+        if !n.edge_ok(e) || e == left || e == right {
+            continue;
+        }
+        for rec in n.edge_recs[i].recs() {
+            let rail = n.rail(e, rec.key);
+            rails.push([l, r].map(|node| rail.point(if n.edge_a[i] == node { 0.0 } else { rail.len() })));
+        }
+    }
+    assert_eq!(rails.len(), 4);
+    for pair in targets {
+        assert!(rails.iter().any(|ends| ends.iter().zip(pair).all(|(p, q)| (p[0] - q[0]).hypot(p[1] - q[1]) < 0.001)), "{pair:?} vs {rails:?}");
+    }
+    assert_eq!(a.add_route(&ends(free(1600.0, -1000.0), free(2000.0, 1000.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.w.net.crossings.len(), 2, "{:?}", a.w.net.crossings);
+    for pair in [(2, 4), (3, 4)] {
+        let c = a.w.net.crossings.iter().find(|c| (c.e1, c.e2) == pair).unwrap_or_else(|| panic!("missing crossing {pair:?}"));
+        assert!(matches!(c.kind, crate::track::net::CrossKind::Flat(_)), "{c:?}");
+        assert!((c.x - 1800.0).hypot(c.y) < 0.001, "{c:?}");
+    }
+}
+
 /// The point on track nearest (x, y), as a route end there.
 fn on_track(a: &TrackApi, x: f64, y: f64) -> [f64; 5] {
     let n = &a.w.net;

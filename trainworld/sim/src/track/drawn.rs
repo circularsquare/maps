@@ -7,9 +7,27 @@
 use std::sync::Arc;
 
 use super::compile::TrackId;
+use super::cross;
 use super::geom::{self, Pi};
 use super::lateral::{ease_sum, ease_value, taper_lens, Shape};
 use super::net::{push_at, Network, Spreads};
+use super::params::OFFSET_STEP_M;
+
+/// Offsets closer than this, m, are the same (a grid point inside a stretch where nothing moves is left out).
+const SAME_M: f64 = 1e-6;
+/// Chainages closer than this, m, are drawn as one point.
+pub(super) const SAME_S: f64 = 1e-3;
+
+/// `ss` inside `[a, b]` ascending, none within `SAME_S` of another, starting at exactly `a` and ending at exactly `b`
+/// (so a polyline always has both its ends, two points at least, and meets its neighbour's).
+pub(super) fn spaced(a: f64, b: f64, mut ss: Vec<f64>) -> Vec<f64> {
+    ss.retain(|&s| s > a + SAME_S && s < b - SAME_S);
+    ss.sort_by(|p, q| p.total_cmp(q));
+    ss.dedup_by(|p, q| (*p - *q).abs() < SAME_S);
+    ss.insert(0, a);
+    ss.push(b);
+    ss
+}
 
 /// End ramp adding `ends` (`[a, b]`, target drawn offsets) on top of `base` (the track's stored+push offsets at
 /// `[0, len]`) at chainage `s` along a piece of `n` tracks and length `len`.
@@ -48,6 +66,40 @@ pub struct Rail<'a> {
 }
 
 impl<'a> Rail<'a> {
+    /// Chainages to draw `[a, b]` at, ascending: the centre line's (`geom::render_chainages`) and, where the offset moves, every
+    /// `OFFSET_STEP_M` of the piece's grid (so a line's slice of a rail lands on the rail's own points).
+    pub(super) fn chainages(&self, a: f64, b: f64) -> Vec<f64> {
+        let n = self.net;
+        let mut ss = geom::render_chainages(n.edge_pieces(self.e), n.edge_vert(self.e));
+        if !self.plain {
+            let grid: Vec<(f64, f64)> = ((a / OFFSET_STEP_M).ceil() as i64..=(b / OFFSET_STEP_M).floor() as i64)
+                .map(|j| j as f64 * OFFSET_STEP_M)
+                .map(|s| (s, self.off_at(s)))
+                .collect();
+            for (j, &(s, o)) in grid.iter().enumerate() {
+                let moves = |k: Option<usize>| k.and_then(|k| grid.get(k)).is_some_and(|q| (q.1 - o).abs() > SAME_M);
+                if moves(j.checked_sub(1)) || moves(Some(j + 1)) {
+                    ss.push(s);
+                }
+            }
+        }
+        spaced(a, b, ss)
+    }
+
+    // The chord's ground distance is the centre-line chainage span, so hits interpolate
+    // between the same two samples even on an offset curve or a spread.
+    fn chords(&self) -> Vec<geom::Piece> {
+        let mut points = self.chainages(0.0, self.len()).into_iter().map(|s| (s, self.pos_at(s)));
+        let mut prev = points.next().unwrap();
+        points.map(|next| {
+            let (s0, (x0, y0, _)) = std::mem::replace(&mut prev, next);
+            let (s, (x, y, _)) = next;
+            let (dx, dy) = (x - x0, y - y0);
+            let (len, plen) = (s - s0, dx.hypot(dy));
+            geom::Piece { s0, len, x0, y0, th0: dy.atan2(dx), k: 0.0, plen, g: plen / len, rhumb: false, lat0: 0.0 }
+        }).collect()
+    }
+
     /// Drawn to meet `v` (m, as drawn: its pushes included) at its piece's end `k` instead, ramped in as the piece's
     /// tracks taper.
     pub(crate) fn moved_to(mut self, k: usize, v: f64) -> Self {
@@ -138,6 +190,32 @@ pub struct Lead {
 }
 
 impl Network {
+    pub(super) fn rail_hits(&self, e: u32, f: u32) -> Vec<(f64, f64, bool, f64, f64)> {
+        let rails = |p: u32| self.edge_recs[p as usize].recs().iter()
+            .map(|r| self.rail(p, r.key).chords()).collect::<Vec<_>>();
+        let left = rails(e);
+        let other = (e != f).then(|| rails(f));
+        let right = other.as_ref().unwrap_or(&left);
+        let mut out = vec![];
+        let mut hits = vec![];
+        for (i, p) in left.iter().enumerate() {
+            for (j, q) in right.iter().enumerate().skip(if e == f { i } else { 0 }) {
+                let moved = cross::same_copy(p, q);
+                cross::intersect_alignments(p, moved.as_deref().unwrap_or(q), e == f && i == j, &mut hits);
+                for (s, t, overlap) in hits.drain(..) {
+                    if e == f && cross::near_diagonal(s, t) {
+                        continue;
+                    }
+                    let (x, y, _) = geom::pos_at(p, s);
+                    // A self-crossing's centre hit always lists the earlier chainage first.
+                    let (s, t) = if e == f && s > t { (t, s) } else { (s, t) };
+                    out.push((s, t, overlap, x, y));
+                }
+            }
+        }
+        out
+    }
+
     fn new_rail(&self, e: u32, key: u8, own: f64) -> Rail<'_> {
         if !self.edge_ok(e) {
             return Rail { net: self, e, key, own: 0.0, ends: [None; 2], spreads: None, pushes: vec![], plain: true };
@@ -180,38 +258,38 @@ impl Network {
         laid_off(self, e, key, self.track_own(e, key), s)
     }
 
+    pub(super) fn linked_rail_source(&self, c: u32) -> Option<(u32, usize)> {
+        let e = c >> 1;
+        if !self.edge_ok(e) {
+            return None;
+        }
+        let [r] = self.edge_recs[e as usize].recs() else { return None };
+        if !r.join[(c & 1) as usize].is_link() {
+            return None;
+        }
+        let mut wide = self.linked_ends(c, 0).into_iter().filter(|&(o, slot)| {
+            let oe = o >> 1;
+            self.edge_ok(oe) && {
+                let recs = self.edge_recs[oe as usize].recs();
+                recs.len() >= 2 && slot < recs.len()
+            }
+        });
+        let only = wide.next()?;
+        wide.next().is_none().then_some(only)
+    }
+
     /// E16: for a 1-track piece `e`, each end (`0` a, `1` b) whose `Join::Link` reaches a single track of a wider piece
     /// (`2+` tracks), as that track's drawn offset (`Rail::stored_at`, without its own ramp) in `e`'s
     /// frame (m, left looking a to b). None on wider pieces or unlinked ends, so the lookup cannot recurse.
     pub fn linked_end_offs(&self, e: u32) -> [Option<f64>; 2] {
-        if !self.edge_ok(e) {
-            return [None; 2];
-        }
-        let [r] = self.edge_recs[e as usize].recs() else { return [None; 2] };
-        let mut out = [None; 2];
-        for w in 0..2 {
-            if !r.join[w].is_link() {
-                continue;
-            }
-            let wide: Vec<(u32, usize)> = self
-                .linked_ends(e << 1 | w as u32, 0)
-                .into_iter()
-                .filter(|&(o, slot)| {
-                    let oe = o >> 1;
-                    self.edge_ok(oe) && {
-                        let recs = self.edge_recs[oe as usize].recs();
-                        recs.len() >= 2 && slot < recs.len()
-                    }
-                })
-                .collect();
-            let [(o, slot)] = wide[..] else { continue };
+        [0, 1].map(|w| {
+            let (o, slot) = self.linked_rail_source(e << 1 | w)?;
             let (oe, ow) = (o >> 1, o & 1);
             let okey = self.edge_recs[oe as usize].recs()[slot].key;
             let os = if ow == 0 { 0.0 } else { self.edge_len[oe as usize] };
             let off = self.rail(oe, okey).stored_at(os);
-            out[w] = Some(if (ow == 1) == (w == 0) { off } else { -off });
-        }
-        out
+            Some(if (ow == 1) == (w == 0) { off } else { -off })
+        })
     }
 
     /// Compiled track `t`'s unpushed end offsets at its piece's a and b (E16 linked ends follow their target track;

@@ -1,6 +1,8 @@
 //! Stroke cutting, street tram splitting, quad/express offsets, lead-ins, tangent arcs and preview sampling.
 
 use super::*;
+use crate::track::drawn::spaced;
+use crate::track::geom::render_chainages;
 
 /// A radius the edit itself sets (`set(pi index, pi)`) that its legs have no room for is stored
 /// as the widest that fits (T-1895), as the fit draws it. Any other set radius is kept as it is: a
@@ -839,7 +841,7 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     let cap_v = kind.v_cap_on(&f.vert);
     let old = geom::ramps().old;
     // Share `Rail::chainages`'s exact-end rule (`spaced`) so the local ghost matches `preview_route_pieces`.
-    let ss = super::polylines::spaced(0.0, f.len, render_chainages(&f.pieces, &f.vert));
+    let ss = spaced(0.0, f.len, render_chainages(&f.pieces, &f.vert));
     let lims = geom::limits(&f.pieces, &f.vert, old, cap_v);
     let base_speeds: Vec<f32> = ss.windows(2).map(|pair| {
         let mid = (pair[0] + pair[1]) * 0.5;
@@ -925,28 +927,6 @@ pub(super) fn render_speeds(pieces: &[geom::Piece], vert: &[[f64; 2]], cap: f64,
         let i = lims.partition_point(|l| l.s0 <= mid).saturating_sub(1);
         (lims[i].v * 3.6) as f32
     }).collect()
-}
-
-/// Points along an alignment for drawing: x, y, height triples; arcs within 5 cm, straights
-/// every 100 m (so ramps show), ramp ends included.
-pub(super) fn render_chainages(pieces: &[geom::Piece], vert: &[[f64; 2]]) -> Vec<f64> {
-    let mut ss: Vec<f64> = vec![];
-    for p in pieces {
-        let step = if p.k == 0.0 { 100.0 } else { 50.0f64.min((8.0 * p.radius() * 0.05).sqrt()) };
-        let n = (p.len / step).ceil().max(1.0) as usize;
-        for j in 0..n {
-            ss.push(p.s0 + p.len * j as f64 / n as f64);
-        }
-    }
-    if let Some(p) = pieces.last() {
-        ss.push(p.s0 + p.len);
-    }
-    for v in vert {
-        ss.push(v[0]);
-    }
-    ss.sort_by(|a, b| a.total_cmp(b));
-    ss.dedup_by(|a, b| (*a - *b).abs() < 0.5);
-    ss
 }
 
 /// The crossings a trial edit added or removed (an accepted edit), or the ones a refusal names,
