@@ -236,13 +236,13 @@ def tree_paths(main):
             if "prunable" not in t and "/.tw-trees/" in t["worktree"].replace("\\", "/")]
 
 
-def tree_health(root, path, board, now=None):
+def tree_health(root, path, board, now=None, src=None):
     """T-5502: one tree's cumulative cost, so a task on its third pass shows: runs and agent hours on the tree or its board
     tasks (run_history), trainworld files changed against master, commits behind master."""
     name = os.path.basename(path.rstrip("/\\"))
     ids = [t.strip() for a in (board or {}).get("agents") or [] if (a.get("tree") or a.get("name") or "").lower() == name.lower()
            for t in (a.get("task") or "").split(",") if t.strip()]
-    h = run_history.history(root, ids, name, now=now)
+    h = run_history.history(root, ids, name, now=now, src=src)
     base = git(path, "merge-base", "master", "HEAD")
     files = set((git(path, "diff", "--name-only", base, "--", "trainworld") or "").split("\n")) if base else set()
     files |= set((git(path, "ls-files", "--others", "--exclude-standard", "--", "trainworld") or "").split("\n"))
@@ -254,7 +254,8 @@ def tree_health(root, path, board, now=None):
 
 def section_health(root, main, board, out, now=None):
     paths = tree_paths(main)
-    out += [f"  {tree_health(root, p, board, now)}" for p in paths] or ["  no trees"]
+    src = run_history.sources(root) if paths else None
+    out += [f"  {tree_health(root, p, board, now, src)}" for p in paths] or ["  no trees"]
 
 
 def section_trees(main, board, out, procs, *, now=None):

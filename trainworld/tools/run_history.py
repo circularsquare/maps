@@ -29,6 +29,7 @@ import subprocess
 import sys
 import re
 import time
+from bisect import bisect_left, bisect_right
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -39,6 +40,7 @@ import tree_guard  # noqa: E402
 
 LAUNCHES = os.path.join("notes", "launches.jsonl")
 LANDINGS = os.path.join("notes", "landings.jsonl")
+NAMED_LEAD = 3600
 SPAWN_GAP = 300          # seconds from tasks.py launch to its agent starting, for a run not named as its launch is
 
 
@@ -171,20 +173,16 @@ def _token_span(r):
     return _span(_token_name(r), None, r.get("task"), iso_epoch(r.get("start")), iso_epoch(r.get("at")))
 
 
-def _launch_run_dist(launch, run):
+def _launch_run_dist(launch, run, tl, named_until):
     """(not named alike, seconds apart) when the launch could be this run's, lower being likelier, else None. An
     in-session run's name is often its description, so one under another name matches if it started with the launch."""
-    tl = iso_epoch(launch.get("t"))
-    t0, t1 = run["t0"], run["t1"]
-    if tl is None or t0 is None:
-        return None
     l_tasks = {str(t).strip() for t in (launch.get("tasks") or []) if str(t).strip()}
     if run["tasks"] and l_tasks and not (run["tasks"] & l_tasks):
         return None
-    gap = abs(tl - t0)
+    gap = abs(tl - run["t0"])
     l_tree = (launch.get("tree") or "").lower()
     if ((launch.get("name") or "").lower() == run["name"] and not (run["tree"] and l_tree and l_tree != run["tree"])
-            and t0 - 3600 <= tl <= max(t1 if t1 is not None else t0 + 5, t0 + 5)):
+            and run["t0"] - NAMED_LEAD <= tl <= named_until):
         return False, gap
     return (True, gap) if gap <= SPAWN_GAP else None
 
@@ -192,10 +190,21 @@ def _launch_run_dist(launch, run):
 def _pair(launches, spans, named_only=False):
     """{span index: launch index}, one to one, likeliest pairs first: a run belongs to its own launch, so a design or
     review launch can't excuse a build run that has one."""
-    pairs = sorted((d, i, j) for i, s in enumerate(spans) for j, l in enumerate(launches)
-                   if (d := _launch_run_dist(l, s)) is not None and not (named_only and d[0]))
+    timed = sorted((t, j) for j, launch in enumerate(launches) if (t := iso_epoch(launch.get("t"))) is not None)
+    pairs = []
+    for i, s in enumerate(spans):
+        t0 = s["t0"]
+        if t0 is None:
+            continue
+        end = max(s["t1"] if s["t1"] is not None else t0, t0 + 5)
+        lo = bisect_left(timed, (t0 - max(NAMED_LEAD, SPAWN_GAP),))
+        hi = bisect_right(timed, (max(end, t0 + SPAWN_GAP), len(launches)))
+        for t, j in timed[lo:hi]:
+            d = _launch_run_dist(launches[j], s, t, end)
+            if d is not None and not (named_only and d[0]):
+                pairs.append((d, i, j))
     out, used = {}, set()
-    for _, i, j in pairs:
+    for _, i, j in sorted(pairs):
         if i not in out and j not in used:
             out[i] = j
             used.add(j)
@@ -313,12 +322,13 @@ def run_folder(root, agent):
     return (_latest_runner(agent, runner_runs(root, ALL_RUN_DIRS)) or {}).get("run", "")
 
 
-def stale_runner_agents(root, agents, alive_fn=None):
+def stale_runner_agents(root, agents, alive_fn=None, runs=None):
     """Board agent names whose matching runner state.json is non-'running' or whose runner process is gone.
     Agents with no matching runner state.json (e.g. Claude subagents or freshly-launched rows) are never stale."""
     if not agents:
         return set()
-    runs = runner_runs(root)
+    if runs is None:
+        runs = runner_runs(root)
     stale = set()
     for a in agents:
         latest = _latest_runner(a, runs)
@@ -365,8 +375,24 @@ def sources(root):
     """The files history() counts from, read once for a caller that asks about many tasks."""
     launches = jsonl(os.path.join(root, LAUNCHES))
     runners, tokens = _marked(runner_runs(root), jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")), launches)
-    return {"landings": jsonl(os.path.join(root, LANDINGS)), "runners": runners, "tokens": tokens,
-            "launches": launches, "folds": folded_ids(root)}
+    rows = {"landings": jsonl(os.path.join(root, LANDINGS)), "runners": runners, "tokens": tokens, "launches": launches}
+    by_task = {}
+    for kind, records in rows.items():
+        index = by_task[kind] = {}
+        for i, row in enumerate(records):
+            for task in _task_ids(kind, row):
+                index.setdefault(task, []).append(i)
+    # Backfill can change a run's "changed" after sources() returns.
+    paired = {r["launch"]: r for r in runners + tokens if "launch" in r}
+    return {**rows, "by_task": by_task, "paired": paired, "folds": folded_ids(root)}
+
+
+def _task_ids(kind, row):
+    if kind == "landings":
+        return landing_tasks(row)
+    if kind == "launches":
+        return row.get("tasks") or []
+    return [row.get("task")]
 
 
 def partial_landing_count(root, task):
@@ -384,13 +410,20 @@ def history(root, tasks=(), tree=None, now=None, src=None):
     tasks |= {f for t in list(tasks) for f in src["folds"].get(t, ())}
     tree = (tree or "").lower()
 
-    land = src["landings"]
+    def records(kind):
+        # Tree queries also match unassigned rows. Preserve file order for ties and count folded rows once.
+        if tree:
+            return enumerate(src[kind])
+        index = src["by_task"][kind]
+        return ((i, src[kind][i]) for i in sorted({i for task in tasks for i in index.get(task, ())}))
+
+    land = [row for _, row in records("landings")]
     task_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tasks & landing_tasks(x)], default=-1)
     tree_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tree and tree == str(x.get("tree") or "").lower()], default=-1)
 
-    def hit(row, task_ids, names, at):
+    def hit(kind, row, names, at):
         """A run of these tasks, or on this tree for these tasks (or with no task), since their last landing."""
-        row_tasks = {t for t in task_ids if t}
+        row_tasks = {t for t in _task_ids(kind, row) if t}
         by_task = bool(tasks & row_tasks) and (at or 0) > task_cut
         by_tree = (bool(tree and tree in {(n or "").lower() for n in names}) and (at or 0) > tree_cut
                    and (not tasks or not row_tasks or bool(tasks & row_tasks)))
@@ -398,10 +431,9 @@ def history(root, tasks=(), tree=None, now=None, src=None):
 
     secs, done = 0.0, 0
     stopped = []
-    no_try = {r["launch"] for r in src["runners"] + src["tokens"] if "launch" in r and not _is_try(r)}
-    for r in src["runners"]:
+    for _, r in records("runners"):
         t0 = local_epoch(r.get("started"))
-        if not _is_try(r) or not hit(r, [r.get("task")], [r.get("tree"), r.get("name")], t0):
+        if not _is_try(r) or not hit("runners", r, [r.get("tree"), r.get("name")], t0):
             continue
         if r.get("status") == "stopped":
             stopped.append(r)
@@ -409,16 +441,16 @@ def history(root, tasks=(), tree=None, now=None, src=None):
         t1 = local_epoch(r.get("ended")) or (now if r.get("status") == "running" else t0)
         done += 1
         secs += max(0.0, (t1 or 0) - (t0 or 0) - r.get("idle_s", 0)) if t0 else 0.0
-    for r in src["tokens"]:
-        if not _is_try(r) or not hit(r, [r.get("task")], [_token_name(r)], iso_epoch(r.get("start") or r.get("at"))):
+    for _, r in records("tokens"):
+        if not _is_try(r) or not hit("tokens", r, [_token_name(r)], iso_epoch(r.get("start") or r.get("at"))):
             continue
         done += 1
         secs += (r.get("minutes") or 0) * 60
     launches, readonly = {}, {}
     all_launches, first_launch, first_epoch = 0, None, None
-    for j, r in enumerate(src["launches"]):
+    for j, r in records("launches"):
         at = iso_epoch(r.get("t"))
-        if not hit(r, r.get("tasks") or [], [r.get("tree"), r.get("name")], at):
+        if not hit("launches", r, [r.get("tree"), r.get("name")], at):
             continue
         kind = readonly_kind(r)
         if kind:
@@ -427,7 +459,7 @@ def history(root, tasks=(), tree=None, now=None, src=None):
             all_launches += 1
             if at is not None and (first_epoch is None or at < first_epoch):
                 first_epoch, first_launch = at, r.get("t")
-            if j not in no_try:
+            if j not in src["paired"] or _is_try(src["paired"][j]):
                 launches[j] = r
     keys = list(launches)
     for k in _stopped_launches(list(launches.values()), stopped):

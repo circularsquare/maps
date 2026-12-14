@@ -159,31 +159,40 @@ function boardBusy() {
   return !!typing || !!clDrag.id || !!RM.drag || !!RM.timer || Object.values(CL.timers).some(Boolean) || $('#refresh').disabled;
 }
 async function rebuild() {
-  lastRebuild = Date.now();
   const btn = $('#refresh');
+  if (btn.disabled) return;
   btn.disabled = true;
-  setBuilt('Rebuilding');
-  let failed = null;
   try {
-    const r = await fetch('_run/rebuild', { method: 'POST', headers: { 'X-Maps-Run': '1' } });
-    if (r.ok) {
-      let s = await r.json();
-      const t0 = Date.now();
-      while (s.running && Date.now() - t0 < 30000) {
-        await new Promise((res) => setTimeout(res, 250));
-        s = await (await fetch('_run/rebuild', { cache: 'no-store' })).json();
-      }
-      if (s.running) failed = 'rebuild is taking long, showing the last one';
-      else if (s.code) failed = `rebuild failed: ${s.line}`;
+    setBuilt('Rebuilding');
+    if (!DATA) {
+      await Promise.all([fetchInbox(), fetchMessages()]);
+      await load('Rebuilding');
     }
-    // a 404 is a serve.py started before the rebuild action existed: show the data as it is
-  } catch (e) {
-    failed = 'server not reachable';
+    const failed = await requestRebuild();
+    await Promise.all([fetchInbox(), fetchMessages()]);
+    if (failed) {
+      setBuilt(failed, true);
+      render();
+    } else await load();
+  } finally {
+    lastRebuild = Date.now();
+    btn.disabled = false;
   }
-  await fetchInbox();
-  await fetchMessages();
-  await load(failed);
-  btn.disabled = false;
+}
+
+async function requestRebuild() {
+  try {
+    let r = await fetch('_run/rebuild', { method: 'POST', headers: { 'X-Maps-Run': '1' } });
+    while (r.ok) {
+      const s = await r.json();
+      if (!s.running) return s.code === 0 ? null : `Rebuild failed${s.line ? ' · ' + s.line : ''}`;
+      await new Promise((res) => setTimeout(res, 250));
+      r = await fetch('_run/rebuild', { cache: 'no-store' });
+    }
+    return `Rebuild unavailable (${r.status})`;
+  } catch (e) {
+    return 'Server not reachable';
+  }
 }
 
 // an older data.json still says high/low: both are the one Ready pool now
@@ -217,13 +226,20 @@ function colId(line) {
   return line.status === 'ready' && bestReadyPri(line) <= READY_SPLIT ? 'ready-p2' : line.status;
 }
 
-async function load(failed) {
+async function load(status) {
   try {
     const r = await fetch(`data.json?t=${Date.now()}`, { cache: 'no-store' });
-    DATA = await r.json();
-    legacyStatus(DATA);
+    if (!r.ok) throw new Error(r.status);
+    const next = await r.json();
+    if (!next.built) throw new Error('Missing build time');
+    if (DATA && next.built < DATA.built) {
+      setBuilt('The saved board is older', true);
+      return;
+    }
+    legacyStatus(next);
+    DATA = next;
   } catch (e) {
-    setBuilt('No board data yet', true);
+    if (!status) setBuilt('Could not load the board', true);
     return;
   }
   try {
@@ -242,7 +258,7 @@ async function load(failed) {
   const first = !hashApplied;
   if (first) { hashApplied = true; applyHash(); }
   if (panel && panel.kind === 'closed') loadArchive();
-  setBuilt(failed ? `Built ${clock(DATA.built)}, ${failed}` : `Built ${clock(DATA.built)}`, !!failed);
+  setBuilt(status);
   render();
   if (first && panel && panel.task) {
     const row = $(`#panel [data-task="${panel.task}"]`);
@@ -252,7 +268,7 @@ async function load(failed) {
 
 function setBuilt(text, bad) {
   const b = $('#built');
-  b.textContent = text;
+  b.textContent = [DATA && `Showing board built at ${clock(DATA.built)}`, text].filter(Boolean).join(' · ');
   b.classList.toggle('bad', !!bad);
 }
 

@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -234,11 +235,11 @@ def git_head():
         return None
 
 
-def filter_live_agents(agents, root=TW, alive_fn=None):
+def filter_live_agents(agents, root=TW, alive_fn=None, runs=None):
     """Drop board agents whose matching runner state.json is non-'running' or whose PID is dead."""
     if not agents:
         return []
-    stale = run_history.stale_runner_agents(str(root), agents, alive_fn=alive_fn)
+    stale = run_history.stale_runner_agents(str(root), agents, alive_fn=alive_fn, runs=runs)
     return [a for a in agents if a.get("name") not in stale]
 
 
@@ -456,7 +457,8 @@ def _agent_doing(a, tasks_by_id):
     return str(a.get("no_task") or "")
 
 
-def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_data, root=TW, alive_fn=None, procs=None):
+def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_data, root=TW, alive_fn=None, procs=None,
+                  runs=None):
     """Display-only unified list of everything being worked on across the 8 approved stages (T-6008)."""
     check_alive = alive_fn or run_history._pid_alive
     if procs is None:
@@ -495,7 +497,8 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
     # Stage 2 (Between runs): board-live.json rows that filter_live_agents dropped (launched, not released/landed)
     dropped = [a for a in (raw_agents or []) if a.get("name") not in live_names]
     if dropped:
-        runs = run_history.runner_runs(str(root))
+        if runs is None:
+            runs = run_history.runner_runs(str(root))
         for a in dropped:
             task = str(a.get("task") or "")
             tids = TASK_TOKEN_RE.findall(task)
@@ -551,29 +554,17 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
 
 def worktrees():
     """git worktrees: [{name (folder), branch, date (last commit, ISO), main}]; [] if git fails."""
-    try:
-        out = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=twpaths.maps(),
-                             capture_output=True, text=True, timeout=10, creationflags=_NO_WINDOW).stdout
-    except (OSError, subprocess.SubprocessError):
-        return []
+    maps = twpaths.maps()
+    entries = handoff._worktrees_mod().list_worktrees(maps)
+    heads = {e["HEAD"] for e in entries if e.get("HEAD") and e["HEAD"].strip("0")}
+    log = handoff.git(maps, "log", "--no-walk", "--format=%H %cI", *heads) if heads else ""
+    dates = dict(line.split() for line in (log or "").splitlines())
     res = []
-    for block in out.replace("\r", "").strip().split("\n\n"):
-        path, branch = None, None
-        for ln in block.splitlines():
-            if ln.startswith("worktree "):
-                path = ln[9:]
-            elif ln.startswith("branch "):
-                branch = ln[7:].replace("refs/heads/", "")
-            elif ln == "detached":
-                branch = "detached"
-        if not path:
-            continue
-        try:
-            date = subprocess.run(["git", "-C", path, "log", "-1", "--format=%cI"], capture_output=True,
-                                  text=True, timeout=10, creationflags=_NO_WINDOW).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            date = ""
-        res.append({"name": Path(path).name, "branch": branch or "", "date": date, "main": not res})
+    for entry in entries:
+        path = Path(entry["worktree"])
+        branch = "detached" if "detached" in entry else entry.get("branch", "").removeprefix("refs/heads/")
+        date = dates.get(entry.get("HEAD"), "") if path.is_dir() else ""
+        res.append({"name": path.name, "branch": branch, "date": date, "main": not res})
     return res
 
 
@@ -604,11 +595,12 @@ def main():
     live_path = Path(args.live).resolve()
     live_root = live_path.parents[1] if live_path.parent.name == "notes" else live_path.parent
     raw_agents = live.get("agents") or []
-    agents = filter_live_agents(raw_agents, root=live_root)
+    run_sources = run_history.sources(str(live_root))
+    agents = filter_live_agents(raw_agents, root=live_root, runs=run_sources["runners"])
     wt = worktrees()
     co = cores()
     tasks_by_id = {t["id"]: t for t in tasks}
-    running = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root)
+    running = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root, runs=run_sources["runners"])
     busy, task_stage = {}, {}
     for a in agents:
         for tid in TASK_TOKEN_RE.findall(str(a.get("task", ""))):
@@ -630,7 +622,6 @@ def main():
                 "area": "ops", "update": None, "done": None, "tasks": []}
 
     notes_index = index_notes()
-    run_sources = run_history.sources(str(live_root))
     seen, task_out = set(), {}
     for t in tasks:
         if t["id"] in seen:
@@ -819,8 +810,18 @@ def track_view(task_out, root):
 
 def write_json(path, obj):
     tmp = Path(f"{path}.{os.getpid()}.tmp")   # builds can overlap
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    os.replace(tmp, path)
+    try:
+        tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        # Windows can deny the swap while serve.py has the previous file open.
+        for delay in (0.1, 0.2, 0.4, 0.8):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                time.sleep(delay)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def jsonl(path):
