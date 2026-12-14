@@ -122,6 +122,7 @@ const pointOn = (n: Net, e: number, f: number): { p: Pt; u: Pt } => {
 };
 
 // Master 6b0f778fb (b27655ee2 for the cap and overlapping eases), default fit for each checkAll case.
+// At Bastioni's branch pins and the balloon's turnaround A, f315026cd makes the middle follow the slot's ease.
 // A splay can need extra knots at other zooms. Both drawings are linear between
 // knots, so comparing at the union of their breakpoints covers the entire stroke.
 const reference = new Map<string, number[][]>(Object.entries(fixedProfiles));
@@ -744,8 +745,11 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
         }
         const sample = Math.max(0, Math.min(count - 1, k.f * count - 0.5));
         const a = Math.floor(sample), b = Math.ceil(sample), t = sample - a;
-        // The extra cuts on a fit pack change follow the same easing as the stroke.
-        const weight = fit[a] === fit[b] ? t : t * t * (3 - 2 * t);
+        // At the very start or end of a walk ease only one pool contributes,
+        // even when the knot falls halfway between the two sample centres.
+        const source = membersOf(r.st, trafficKnot(r.out.get(id)!, k.t)[0].rib).join(",");
+        assert(source === fit[a] || source === fit[b], `Times Sq north: missing pool ${source} at ${k.f}`);
+        const weight = fit[a] === fit[b] ? t : source === fit[a] ? 0 : 1;
         const want = shifts[a] + weight * (shifts[b] - shifts[a]), got = k.m + k.v * lw;
         assert(Math.abs(got - want) <= 0.1 * lw, `Times Sq north: line ${id}, piece ${e} at ${k.f}, pitch ${pitch}: expected ${want} m, got ${got} m`);
         checked++;

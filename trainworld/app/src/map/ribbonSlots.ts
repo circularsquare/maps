@@ -811,11 +811,18 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       }
     }
   }
-  for (const w of pw) {
+  const differs = (first: Val, v: Val) => v.contact !== first.contact || Math.abs(v.m - first.m) > M_STEP ||
+    v.bends.length !== first.bends.length || v.bends.some((b, i) => b.at !== first.bends[i].at || b.delta !== first.bends[i].delta);
+  for (let i = 0; i < pw.length; i++) {
+    const w = pw[i];
     const first = w[0].value;
-    if (w.some(({ value: v }) => v.contact !== first.contact || Math.abs(v.m - first.m) > M_STEP || v.bends.length !== first.bends.length ||
-      v.bends.some((b, i) => b.at !== first.bends[i].at || b.delta !== first.bends[i].delta))) {
+    if (w.some(({ value }) => differs(first, value))) {
       for (const p of w) if (p.at > 0 && p.at < end) at.push(p.at);
+    }
+    // A flat piece can end a bend in the adjoining piece of the same run.
+    if (packed && i && !moves[i - 1]) {
+      const prev = pw[i - 1][pw[i - 1].length - 1];
+      if (differs(prev.value, first)) at.push(prev.at, w[0].at);
     }
   }
   const ms = Float64Array.from(at).sort();
