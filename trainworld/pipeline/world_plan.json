@@ -265847,7 +265847,7 @@
    "id": "gra",
    "name": "Gran Canaria",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "ESP"
@@ -265882,27 +265882,36 @@
     "unit_names": [
      "Gran Canaria",
      "Fuerteventura"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261020-003650",
+    "run_batch": "20261213-235932",
+    "built": "2026-12-14T00:49:53",
+    "shipped": "2026-10-20T05:10:00",
+    "claim": "20261213-235932",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 59.4,
-     "places": 1.4,
-     "routes": 5.7,
-     "merge": 0.5,
-     "nocar": 0.8,
-     "everyday": 0.7
+     "build": 61.5,
+     "stations": 2.3,
+     "places": 2.4,
+     "routes": 22.6,
+     "merge": 0.9,
+     "everyday": 1.0
     },
-    "built": "2026-10-20T02:11:28",
-    "reason": "joint group gra (gra laz): after the joint solve gra: other_packs_unchanged; laz: other_packs_unchanged",
-    "parked": "2026-10-20T05:06:01",
+    "built_sha": {
+     "json_sha256": "0890fba08b5fcbf3443b346ba1d7e3a8d1ef0627e6a251cfd040fc51942cb632",
+     "bin_sha256": "2c5733f431625e0b58f114f5181f5622db387049b2c4fb441537901646475436"
+    },
+    "built_on": "5635326554747229",
+    "gated": "2026-12-14T00:52:00",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.10595837865120188"
-     ]
+     "warn": []
     },
-    "shipped": "2026-10-20T05:10:00"
+    "gate_sha": {
+     "json_sha256": "0890fba08b5fcbf3443b346ba1d7e3a8d1ef0627e6a251cfd040fc51942cb632",
+     "bin_sha256": "2c5733f431625e0b58f114f5181f5622db387049b2c4fb441537901646475436"
+    }
    }
   },
   {
