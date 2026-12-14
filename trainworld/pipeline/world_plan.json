@@ -8121,7 +8121,8 @@
      ]
     },
     "parked": "2026-11-04T16:57:17"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 89,
@@ -10988,7 +10989,8 @@
     },
     "gated": "2026-11-02T21:29:33",
     "shipped": "2026-11-02T22:46:13"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 107,
@@ -12078,7 +12080,8 @@
     },
     "gated": "2026-11-02T21:29:33",
     "shipped": "2026-11-02T22:46:14"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 120,
@@ -14439,7 +14442,8 @@
     },
     "gated": "2026-11-02T21:29:33",
     "shipped": "2026-11-02T22:46:15"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 146,
@@ -17478,7 +17482,8 @@
     },
     "gated": "2026-11-02T21:29:33",
     "shipped": "2026-11-02T22:46:15"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 182,
@@ -17691,7 +17696,8 @@
     },
     "gated": "2026-11-02T21:29:48",
     "shipped": "2026-11-02T22:46:15"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 185,
@@ -18345,7 +18351,8 @@
    },
    "gate_relax": {
     "pop_vs_fua": "the row holds Tasikmalaya and Ciamis regencies whole around the FUA's 2.46M"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 193,
@@ -20547,7 +20554,8 @@
     },
     "gated": "2026-11-02T21:29:34",
     "shipped": "2026-11-02T22:46:16"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 219,
@@ -23446,7 +23454,8 @@
     },
     "gated": "2026-11-02T21:29:34",
     "shipped": "2026-11-02T22:46:16"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 255,
@@ -23777,7 +23786,8 @@
     },
     "gated": "2026-11-02T21:29:34",
     "shipped": "2026-11-02T22:46:17"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 259,
@@ -24304,7 +24314,8 @@
     },
     "gated": "2026-11-02T21:30:04",
     "shipped": "2026-11-02T22:46:17"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 266,
@@ -24648,7 +24659,8 @@
       "top_school_cell_pupils 6000.0"
      ]
     }
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 270,
@@ -25898,7 +25910,8 @@
     },
     "gated": "2026-11-02T21:29:34",
     "shipped": "2026-11-02T22:46:18"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 285,
@@ -30058,7 +30071,8 @@
     },
     "gated": "2026-11-02T21:29:49",
     "shipped": "2026-11-02T22:46:18"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 334,
@@ -37227,7 +37241,8 @@
     },
     "gated": "2026-11-02T21:29:49",
     "shipped": "2026-11-02T22:46:19"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 422,
@@ -40583,7 +40598,8 @@
     },
     "gated": "2026-11-02T21:30:16",
     "shipped": "2026-11-02T22:46:19"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 468,
@@ -42459,7 +42475,8 @@
     },
     "gated": "2026-11-02T21:30:04",
     "shipped": "2026-11-02T22:46:19"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 495,
@@ -42521,7 +42538,8 @@
     },
     "gated": "2026-11-02T21:29:49",
     "shipped": "2026-11-02T22:46:20"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 496,
@@ -42592,7 +42610,8 @@
     },
     "gated": "2026-11-02T21:29:50",
     "shipped": "2026-11-02T22:46:20"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 497,
@@ -43549,7 +43568,8 @@
     },
     "gated": "2026-11-02T21:29:50",
     "shipped": "2026-11-02T22:46:20"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 511,
@@ -43864,7 +43884,8 @@
    },
    "gate_relax": {
     "pop_vs_fua": "the FUA's urban centre runs on into Pemalang's zone along the north-coast ribbon (T-1738)"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 516,
@@ -127407,7 +127428,8 @@
     },
     "gated": "2026-11-02T21:29:35",
     "shipped": "2026-11-02T22:46:21"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3215,
@@ -127469,7 +127491,8 @@
     },
     "gated": "2026-11-02T21:29:35",
     "shipped": "2026-11-02T22:46:21"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3216,
@@ -127532,7 +127555,8 @@
     },
     "gated": "2026-11-02T21:29:35",
     "shipped": "2026-11-02T22:46:22"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3217,
@@ -127593,7 +127617,8 @@
     },
     "gated": "2026-11-02T21:29:36",
     "shipped": "2026-11-02T22:46:22"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3218,
@@ -127655,7 +127680,8 @@
     },
     "gated": "2026-11-02T21:29:36",
     "shipped": "2026-11-02T22:46:22"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3219,
@@ -127718,7 +127744,8 @@
     },
     "gated": "2026-11-02T21:29:50",
     "shipped": "2026-11-02T22:46:23"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3220,
@@ -127779,7 +127806,8 @@
     },
     "gated": "2026-11-02T21:29:36",
     "shipped": "2026-11-02T22:46:23"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3221,
@@ -127841,7 +127869,8 @@
     },
     "gated": "2026-11-02T21:29:36",
     "shipped": "2026-11-02T22:46:23"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3222,
@@ -127907,7 +127936,8 @@
     },
     "gated": "2026-11-02T21:29:50",
     "shipped": "2026-11-02T22:46:24"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3223,
@@ -127970,7 +128000,8 @@
     },
     "gated": "2026-11-02T21:29:37",
     "shipped": "2026-11-02T22:46:24"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3224,
@@ -128043,7 +128074,8 @@
     },
     "gated": "2026-11-02T21:29:51",
     "shipped": "2026-11-02T22:46:24"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3225,
@@ -128110,7 +128142,8 @@
     },
     "gated": "2026-11-02T21:29:51",
     "shipped": "2026-11-02T22:46:25"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3226,
@@ -128179,7 +128212,8 @@
     },
     "gated": "2026-11-02T21:30:16",
     "shipped": "2026-11-02T22:46:25"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3227,
@@ -128252,7 +128286,8 @@
     },
     "gated": "2026-11-02T21:29:51",
     "shipped": "2026-11-02T22:46:25"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3228,
@@ -128318,7 +128353,8 @@
     },
     "gated": "2026-11-02T21:29:37",
     "shipped": "2026-11-02T22:46:26"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3229,
@@ -128393,7 +128429,8 @@
     },
     "gated": "2026-11-02T21:30:16",
     "shipped": "2026-11-02T22:46:26"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3230,
@@ -128462,7 +128499,8 @@
     },
     "gated": "2026-11-02T21:29:51",
     "shipped": "2026-11-02T22:46:26"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3231,
@@ -128523,7 +128561,8 @@
     },
     "gated": "2026-11-02T21:30:04",
     "shipped": "2026-11-02T22:46:27"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3232,
@@ -128599,7 +128638,8 @@
    },
    "gate_relax": {
     "pop_vs_plan": "the pack holds the 2020 census by kabupaten (USCB, T-2038): 773,890, where the plan's GHSL 2025 has 1,303,090"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3233,
@@ -128664,7 +128704,8 @@
     },
     "gated": "2026-11-02T21:29:52",
     "shipped": "2026-11-02T22:46:27"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3234,
@@ -128728,7 +128769,8 @@
     },
     "gated": "2026-11-02T21:29:37",
     "shipped": "2026-11-02T22:46:28"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3235,
@@ -128793,7 +128835,8 @@
     },
     "gated": "2026-11-02T21:30:17",
     "shipped": "2026-11-02T22:46:28"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3236,
@@ -128858,7 +128901,8 @@
     },
     "gated": "2026-11-02T21:29:38",
     "shipped": "2026-11-02T22:46:28"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3237,
@@ -128922,7 +128966,8 @@
     },
     "gated": "2026-11-02T21:29:38",
     "shipped": "2026-11-02T22:46:29"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3238,
@@ -128990,7 +129035,8 @@
     },
     "gated": "2026-11-02T21:29:52",
     "shipped": "2026-11-02T22:46:29"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3239,
@@ -129057,7 +129103,8 @@
     },
     "gated": "2026-11-02T21:30:09",
     "shipped": "2026-11-02T22:46:29"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3240,
@@ -129127,7 +129174,8 @@
     },
     "gated": "2026-11-02T21:30:17",
     "shipped": "2026-11-02T22:46:30"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3241,
@@ -129197,7 +129245,8 @@
     },
     "gated": "2026-11-02T21:30:09",
     "shipped": "2026-11-02T22:46:30"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3242,
@@ -129259,7 +129308,8 @@
     },
     "gated": "2026-11-02T21:29:38",
     "shipped": "2026-11-02T22:46:30"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3243,
@@ -129326,7 +129376,8 @@
     },
     "gated": "2026-11-02T21:30:10",
     "shipped": "2026-11-02T22:46:31"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3244,
@@ -129399,7 +129450,8 @@
     },
     "gated": "2026-11-02T21:29:52",
     "shipped": "2026-11-02T22:46:31"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3245,
@@ -129463,7 +129515,8 @@
     },
     "gated": "2026-11-02T21:29:53",
     "shipped": "2026-11-02T22:46:31"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3246,
@@ -129527,7 +129580,8 @@
     },
     "gated": "2026-11-02T21:29:38",
     "shipped": "2026-11-02T22:46:32"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3247,
@@ -129594,7 +129648,8 @@
     },
     "gated": "2026-11-02T21:29:53",
     "shipped": "2026-11-02T22:46:32"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3248,
@@ -129655,7 +129710,8 @@
     },
     "gated": "2026-11-02T21:29:39",
     "shipped": "2026-11-02T22:46:33"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3249,
@@ -129720,7 +129776,8 @@
     },
     "gated": "2026-11-02T21:30:17",
     "shipped": "2026-11-02T22:46:33"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3250,
@@ -129783,7 +129840,8 @@
     },
     "gated": "2026-11-02T21:30:17",
     "shipped": "2026-11-02T22:46:33"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3251,
@@ -129845,7 +129903,8 @@
     },
     "gated": "2026-11-02T21:29:53",
     "shipped": "2026-11-02T22:46:34"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3252,
@@ -129908,7 +129967,8 @@
     },
     "gated": "2026-11-02T21:29:53",
     "shipped": "2026-11-02T22:46:34"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3253,
@@ -129973,7 +130033,8 @@
     },
     "gated": "2026-11-02T21:29:54",
     "shipped": "2026-11-02T22:46:34"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3254,
@@ -130034,7 +130095,8 @@
     },
     "gated": "2026-11-02T21:29:39",
     "shipped": "2026-11-02T22:46:35"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3255,
@@ -130095,7 +130157,8 @@
     },
     "gated": "2026-11-02T21:29:39",
     "shipped": "2026-11-02T22:46:35"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3256,
@@ -130157,7 +130220,8 @@
     },
     "gated": "2026-11-02T21:29:39",
     "shipped": "2026-11-02T22:46:35"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3257,
@@ -130219,7 +130283,8 @@
     },
     "gated": "2026-11-02T21:29:40",
     "shipped": "2026-11-02T22:46:36"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3258,
@@ -130286,7 +130351,8 @@
     },
     "gated": "2026-11-02T21:30:10",
     "shipped": "2026-11-02T22:46:36"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3259,
@@ -130347,7 +130413,8 @@
     },
     "gated": "2026-11-02T21:30:18",
     "shipped": "2026-11-02T22:46:36"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3260,
@@ -130410,7 +130477,8 @@
     },
     "gated": "2026-11-02T21:29:40",
     "shipped": "2026-11-02T22:46:37"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3261,
@@ -130474,7 +130542,8 @@
     },
     "gated": "2026-11-02T21:29:54",
     "shipped": "2026-11-02T22:46:37"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3262,
@@ -130540,7 +130609,8 @@
     },
     "gated": "2026-11-02T21:30:18",
     "shipped": "2026-11-02T22:46:37"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3263,
@@ -130605,7 +130675,8 @@
     },
     "gated": "2026-11-02T21:29:54",
     "shipped": "2026-11-02T22:46:38"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3264,
@@ -130666,7 +130737,8 @@
     },
     "gated": "2026-11-02T21:29:54",
     "shipped": "2026-11-02T22:46:38"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3265,
@@ -130740,7 +130812,8 @@
     },
     "gated": "2026-11-02T21:30:18",
     "shipped": "2026-11-02T22:46:38"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3266,
@@ -130805,7 +130878,8 @@
     },
     "gated": "2026-11-02T21:29:55",
     "shipped": "2026-11-02T22:46:39"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3267,
@@ -130882,7 +130956,8 @@
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3268,
@@ -130945,7 +131020,8 @@
     },
     "gated": "2026-11-02T21:29:55",
     "shipped": "2026-11-02T22:46:39"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3269,
@@ -131012,7 +131088,8 @@
     },
     "gated": "2026-11-02T21:29:55",
     "shipped": "2026-11-02T22:46:40"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3270,
@@ -131077,7 +131154,8 @@
     },
     "gated": "2026-11-02T21:30:10",
     "shipped": "2026-11-02T22:46:40"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3271,
@@ -131140,7 +131218,8 @@
     },
     "gated": "2026-11-02T21:29:40",
     "shipped": "2026-11-02T22:46:40"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3272,
@@ -131204,7 +131283,8 @@
     },
     "gated": "2026-11-02T21:30:05",
     "shipped": "2026-11-02T22:46:41"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3273,
@@ -131267,7 +131347,8 @@
     },
     "gated": "2026-11-02T21:29:40",
     "shipped": "2026-11-02T22:46:41"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3274,
@@ -131328,7 +131409,8 @@
     },
     "gated": "2026-11-02T21:29:41",
     "shipped": "2026-11-02T22:46:41"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3275,
@@ -131390,7 +131472,8 @@
     },
     "gated": "2026-11-02T21:29:41",
     "shipped": "2026-11-02T22:46:42"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3276,
@@ -131452,7 +131535,8 @@
     },
     "gated": "2026-11-02T21:29:41",
     "shipped": "2026-11-02T22:46:42"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3277,
@@ -131521,7 +131605,8 @@
     },
     "gated": "2026-11-02T21:30:05",
     "shipped": "2026-11-02T22:46:43"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3278,
@@ -131592,7 +131677,8 @@
     },
     "gated": "2026-11-02T21:30:18",
     "shipped": "2026-11-02T22:46:43"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3279,
@@ -131669,7 +131755,8 @@
    },
    "gate_relax": {
     "water_points_in_water": "dry points in the coastal swamps and river mouths of Aceh's west coast"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3280,
@@ -131737,7 +131824,8 @@
     },
     "gated": "2026-11-02T21:30:10",
     "shipped": "2026-11-02T22:46:44"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3281,
@@ -131798,7 +131886,8 @@
     },
     "gated": "2026-11-02T21:30:05",
     "shipped": "2026-11-02T22:46:44"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3282,
@@ -131864,7 +131953,8 @@
     },
     "gated": "2026-11-02T21:29:56",
     "shipped": "2026-11-02T22:46:44"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3283,
@@ -131933,7 +132023,8 @@
     },
     "gated": "2026-11-02T21:30:05",
     "shipped": "2026-11-02T22:46:45"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3284,
@@ -131998,7 +132089,8 @@
     },
     "gated": "2026-11-02T21:29:56",
     "shipped": "2026-11-02T22:46:45"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3285,
@@ -132065,7 +132157,8 @@
     },
     "gated": "2026-11-02T21:30:11",
     "shipped": "2026-11-02T22:46:45"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3286,
@@ -132127,7 +132220,8 @@
     },
     "gated": "2026-11-02T21:29:42",
     "shipped": "2026-11-02T22:46:46"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3287,
@@ -132188,7 +132282,8 @@
     },
     "gated": "2026-11-02T21:29:42",
     "shipped": "2026-11-02T22:46:46"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3288,
@@ -132255,7 +132350,8 @@
     },
     "gated": "2026-11-02T21:30:11",
     "shipped": "2026-11-02T22:46:46"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3289,
@@ -132327,7 +132423,8 @@
     },
     "gated": "2026-11-02T21:29:56",
     "shipped": "2026-11-02T22:46:47"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3290,
@@ -132391,7 +132488,8 @@
     },
     "gated": "2026-11-02T21:29:57",
     "shipped": "2026-11-02T22:46:47"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3291,
@@ -132456,7 +132554,8 @@
     },
     "gated": "2026-11-02T21:30:06",
     "shipped": "2026-11-02T22:46:47"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3292,
@@ -132530,7 +132629,8 @@
     },
     "gated": "2026-11-02T21:30:11",
     "shipped": "2026-11-02T22:46:48"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3293,
@@ -132593,7 +132693,8 @@
     },
     "gated": "2026-11-02T21:29:42",
     "shipped": "2026-11-02T22:46:48"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3294,
@@ -132656,7 +132757,8 @@
     },
     "gated": "2026-11-02T21:29:57",
     "shipped": "2026-11-02T22:46:48"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3295,
@@ -132721,7 +132823,8 @@
     },
     "gated": "2026-11-02T21:29:57",
     "shipped": "2026-11-02T22:46:49"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3296,
@@ -132788,7 +132891,8 @@
     },
     "gated": "2026-11-02T21:30:19",
     "shipped": "2026-11-02T22:46:49"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3297,
@@ -132853,7 +132957,8 @@
     },
     "gated": "2026-11-02T21:30:12",
     "shipped": "2026-11-02T22:46:49"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3298,
@@ -132917,7 +133022,8 @@
     },
     "gated": "2026-11-02T21:29:42",
     "shipped": "2026-11-02T22:46:50"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3299,
@@ -132979,7 +133085,8 @@
     },
     "gated": "2026-11-02T21:29:43",
     "shipped": "2026-11-02T22:46:50"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3300,
@@ -133046,7 +133153,8 @@
     },
     "gated": "2026-11-02T21:30:06",
     "shipped": "2026-11-02T22:46:50"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3301,
@@ -133109,7 +133217,8 @@
     },
     "gated": "2026-11-02T21:29:58",
     "shipped": "2026-11-02T22:46:51"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3302,
@@ -133172,7 +133281,8 @@
     },
     "gated": "2026-11-02T21:29:43",
     "shipped": "2026-11-02T22:46:51"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3303,
@@ -133235,7 +133345,8 @@
     },
     "gated": "2026-11-02T21:29:43",
     "shipped": "2026-11-02T22:46:51"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3304,
@@ -133297,7 +133408,8 @@
     },
     "gated": "2026-11-02T21:29:44",
     "shipped": "2026-11-02T22:46:52"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3305,
@@ -133359,7 +133471,8 @@
     },
     "gated": "2026-11-02T21:29:44",
     "shipped": "2026-11-02T22:46:52"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3306,
@@ -133424,7 +133537,8 @@
     },
     "gated": "2026-11-02T21:30:19",
     "shipped": "2026-11-02T22:46:52"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3307,
@@ -133489,7 +133603,8 @@
     },
     "gated": "2026-11-02T21:29:58",
     "shipped": "2026-11-02T22:46:53"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3308,
@@ -133554,7 +133669,8 @@
     },
     "gated": "2026-11-02T21:30:12",
     "shipped": "2026-11-02T22:46:53"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3309,
@@ -133622,7 +133738,8 @@
     },
     "gated": "2026-11-02T21:30:12",
     "shipped": "2026-11-02T22:46:54"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3310,
@@ -133683,7 +133800,8 @@
     },
     "gated": "2026-11-02T21:29:58",
     "shipped": "2026-11-02T22:46:54"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3311,
@@ -133746,7 +133864,8 @@
     },
     "gated": "2026-11-02T21:29:59",
     "shipped": "2026-11-02T22:46:54"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3312,
@@ -133807,7 +133926,8 @@
     },
     "gated": "2026-11-02T21:30:06",
     "shipped": "2026-11-02T22:46:54"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3313,
@@ -133869,7 +133989,8 @@
     },
     "gated": "2026-11-02T21:29:44",
     "shipped": "2026-11-02T22:46:55"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3314,
@@ -133939,7 +134060,8 @@
     },
     "gated": "2026-11-02T21:59:47",
     "shipped": "2026-11-02T22:46:55"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3315,
@@ -134003,7 +134125,8 @@
     },
     "gated": "2026-11-02T21:29:44",
     "shipped": "2026-11-02T22:46:55"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3316,
@@ -134070,7 +134193,8 @@
     },
     "gated": "2026-11-02T21:29:59",
     "shipped": "2026-11-02T22:46:56"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3317,
@@ -134134,7 +134258,8 @@
     },
     "gated": "2026-11-02T21:29:45",
     "shipped": "2026-11-02T22:46:56"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3318,
@@ -134196,7 +134321,8 @@
     },
     "gated": "2026-11-02T21:29:45",
     "shipped": "2026-11-02T22:46:57"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3319,
@@ -134261,7 +134387,8 @@
     },
     "gated": "2026-11-02T21:30:21",
     "shipped": "2026-11-02T22:46:57"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3320,
@@ -134322,7 +134449,8 @@
     },
     "gated": "2026-11-02T21:30:19",
     "shipped": "2026-11-02T22:46:57"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3321,
@@ -134386,7 +134514,8 @@
     },
     "gated": "2026-11-02T21:30:20",
     "shipped": "2026-11-02T22:46:58"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3322,
@@ -134453,7 +134582,8 @@
     },
     "gated": "2026-11-02T21:29:59",
     "shipped": "2026-11-02T22:46:58"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3323,
@@ -134526,7 +134656,8 @@
    },
    "gate_relax": {
     "top_cell_jobs_vs_size": "Kuala Tungkal's centre, the zone's one town, holds 3.4% of its jobs (T-1738)"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3324,
@@ -134594,7 +134725,8 @@
     },
     "gated": "2026-11-02T21:30:13",
     "shipped": "2026-11-02T22:46:59"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3325,
@@ -134659,7 +134791,8 @@
     },
     "gated": "2026-11-02T21:30:07",
     "shipped": "2026-11-02T22:46:59"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3326,
@@ -134726,7 +134859,8 @@
     },
     "gated": "2026-11-02T21:59:49",
     "shipped": "2026-11-02T22:46:59"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3327,
@@ -134792,7 +134926,8 @@
     },
     "gated": "2026-11-02T21:30:07",
     "shipped": "2026-11-02T22:47:00"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3328,
@@ -134854,7 +134989,8 @@
     },
     "gated": "2026-11-02T21:29:45",
     "shipped": "2026-11-02T22:47:00"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3329,
@@ -134921,7 +135057,8 @@
     },
     "gated": "2026-11-02T21:30:13",
     "shipped": "2026-11-02T22:47:00"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3330,
@@ -134986,7 +135123,8 @@
     },
     "gated": "2026-11-02T21:29:59",
     "shipped": "2026-11-02T22:47:01"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3331,
@@ -135049,7 +135187,8 @@
     },
     "gated": "2026-11-02T21:29:46",
     "shipped": "2026-11-02T22:47:01"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3332,
@@ -135112,7 +135251,8 @@
     },
     "gated": "2026-11-02T21:29:46",
     "shipped": "2026-11-02T22:47:01"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3333,
@@ -135175,7 +135315,8 @@
     },
     "gated": "2026-11-02T21:30:00",
     "shipped": "2026-11-02T22:47:02"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3334,
@@ -135238,7 +135379,8 @@
     },
     "gated": "2026-11-02T21:29:46",
     "shipped": "2026-11-02T22:47:02"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3335,
@@ -135303,7 +135445,8 @@
     },
     "gated": "2026-11-02T21:30:20",
     "shipped": "2026-11-02T22:47:02"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3336,
@@ -135364,7 +135507,8 @@
     },
     "gated": "2026-11-02T21:29:47",
     "shipped": "2026-11-02T22:47:03"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3337,
@@ -135428,7 +135572,8 @@
     },
     "gated": "2026-11-02T21:30:00",
     "shipped": "2026-11-02T22:47:03"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3338,
@@ -135491,7 +135636,8 @@
     },
     "gated": "2026-11-02T21:30:00",
     "shipped": "2026-11-02T22:47:03"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3339,
@@ -135559,7 +135705,8 @@
    },
    "gate_relax": {
     "pop_vs_plan": "the pack holds the 2020 census by kabupaten (USCB, T-2038): 320,732, where the plan's GHSL 2025 has 635,674"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3340,
@@ -135625,7 +135772,8 @@
     },
     "gated": "2026-11-02T21:29:47",
     "shipped": "2026-11-02T22:47:04"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3341,
@@ -135697,7 +135845,8 @@
    "shipped": "2026-11-02T22:51:56",
    "gate_relax": {
     "pop_vs_plan": "the pack holds the 2020 census by kabupaten (USCB, T-2038): 164,698, where the plan's GHSL 2025 has 625,448"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3342,
@@ -135765,7 +135914,8 @@
     },
     "gated": "2026-11-02T21:30:22",
     "shipped": "2026-11-02T22:47:04"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3343,
@@ -135835,7 +135985,8 @@
     },
     "gated": "2026-11-02T21:30:13",
     "shipped": "2026-11-02T22:47:05"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3344,
@@ -135898,7 +136049,8 @@
     },
     "gated": "2026-11-02T21:29:47",
     "shipped": "2026-11-02T22:47:05"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3345,
@@ -135962,7 +136114,8 @@
     },
     "gated": "2026-11-02T21:30:00",
     "shipped": "2026-11-02T22:47:05"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3346,
@@ -136030,7 +136183,8 @@
     },
     "gated": "2026-11-02T21:30:07",
     "shipped": "2026-11-02T22:47:06"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3347,
@@ -136094,7 +136248,8 @@
     },
     "gated": "2026-11-02T21:30:13",
     "shipped": "2026-11-02T22:47:06"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3348,
@@ -136158,7 +136313,8 @@
     },
     "gated": "2026-11-02T21:30:14",
     "shipped": "2026-11-02T22:47:06"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3349,
@@ -136224,7 +136380,8 @@
     },
     "gated": "2026-11-02T21:30:20",
     "shipped": "2026-11-02T22:47:07"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3350,
@@ -136290,7 +136447,8 @@
     },
     "gated": "2026-11-02T21:30:20",
     "shipped": "2026-11-02T22:47:07"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3351,
@@ -136353,7 +136511,8 @@
     },
     "gated": "2026-11-02T21:30:07",
     "shipped": "2026-11-02T22:47:08"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3352,
@@ -136426,7 +136585,8 @@
    },
    "gate_relax": {
     "drive_factor_median": "the Papuan highlands: Yahukimo and Pegunungan Bintang have almost no roads between valleys"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3353,
@@ -136489,7 +136649,8 @@
     },
     "gated": "2026-11-02T21:29:48",
     "shipped": "2026-11-02T22:47:08"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3354,
@@ -136552,7 +136713,8 @@
     },
     "gated": "2026-11-02T21:30:14",
     "shipped": "2026-11-02T22:47:09"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3355,
@@ -136628,7 +136790,8 @@
    "gate_relax": {
     "pop_vs_plan": "the pack holds the 2020 census by kabupaten (USCB, T-2038): 337,214, where the plan's GHSL 2025 has 562,557",
     "top_cell_jobs_vs_size": "Mulia, Puncak Jaya's one town: GHSL piles the kabupaten's people into its 1 km pixel (86,000) and the census factor scales the unit evenly, so its cell keeps 5.7% of the zone's jobs (T-2038)"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3356,
@@ -136695,7 +136858,8 @@
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3357,
@@ -136756,7 +136920,8 @@
     },
     "gated": "2026-11-02T21:30:01",
     "shipped": "2026-11-02T22:47:09"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3358,
@@ -136819,7 +136984,8 @@
     },
     "gated": "2026-11-02T21:30:01",
     "shipped": "2026-11-02T22:47:10"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3359,
@@ -136882,7 +137048,8 @@
     },
     "gated": "2026-11-02T21:29:48",
     "shipped": "2026-11-02T22:47:10"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3360,
@@ -136947,7 +137114,8 @@
     },
     "gated": "2026-11-02T21:30:14",
     "shipped": "2026-11-02T22:47:10"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3361,
@@ -137013,7 +137181,8 @@
     },
     "gated": "2026-11-02T21:30:01",
     "shipped": "2026-11-02T22:47:11"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3362,
@@ -137079,7 +137248,8 @@
     },
     "gated": "2026-11-02T21:30:02",
     "shipped": "2026-11-02T22:47:11"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3363,
@@ -137142,7 +137312,8 @@
     },
     "gated": "2026-11-02T21:30:02",
     "shipped": "2026-11-02T22:47:11"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3364,
@@ -137208,7 +137379,8 @@
     },
     "gated": "2026-11-02T21:30:15",
     "shipped": "2026-11-02T22:47:12"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3365,
@@ -137271,7 +137443,8 @@
     },
     "gated": "2026-11-02T21:30:08",
     "shipped": "2026-11-02T22:47:12"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3366,
@@ -137337,7 +137510,8 @@
     },
     "gated": "2026-11-02T21:30:22",
     "shipped": "2026-11-02T22:47:12"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3367,
@@ -137405,7 +137579,8 @@
     },
     "gated": "2026-11-02T21:30:23",
     "shipped": "2026-11-02T22:47:13"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3368,
@@ -137471,7 +137646,8 @@
     },
     "gated": "2026-11-02T21:30:02",
     "shipped": "2026-11-02T22:47:13"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3369,
@@ -137541,7 +137717,8 @@
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)",
     "pop_vs_plan": "the pack holds the 2020 census by kabupaten (USCB, T-2038): 233,914, where the plan's GHSL 2025 has 504,155"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3370,
@@ -137605,7 +137782,8 @@
     },
     "gated": "2026-11-02T21:30:02",
     "shipped": "2026-11-02T22:47:14"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3371,
@@ -137676,7 +137854,8 @@
    },
    "gate_relax": {
     "pop_vs_plan": "the pack holds the 2020 census by kabupaten (USCB, T-2038): 264,748, where the plan's GHSL 2025 has 493,401"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3372,
@@ -137742,7 +137921,8 @@
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3373,
@@ -137809,7 +137989,8 @@
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3374,
@@ -137871,7 +138052,8 @@
     },
     "gated": "2026-11-02T21:30:03",
     "shipped": "2026-11-02T22:47:15"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3375,
@@ -137941,7 +138123,8 @@
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)",
     "pop_vs_plan": "the pack holds the 2020 census by kabupaten (USCB, T-2038): 234,827, where the plan's GHSL 2025 has 363,869"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3376,
@@ -138004,7 +138187,8 @@
     },
     "gated": "2026-11-02T21:29:48",
     "shipped": "2026-11-02T22:47:16"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 3377,
@@ -138067,7 +138251,8 @@
     },
     "gated": "2026-11-02T21:30:15",
     "shipped": "2026-11-02T22:47:16"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3378,
@@ -138129,7 +138314,8 @@
     },
     "gated": "2026-11-02T21:30:08",
     "shipped": "2026-11-02T22:47:16"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3379,
@@ -138200,7 +138386,8 @@
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3380,
@@ -138265,7 +138452,8 @@
     },
     "gated": "2026-11-02T21:30:23",
     "shipped": "2026-11-02T22:47:17"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3381,
@@ -138334,7 +138522,8 @@
    },
    "gate_relax": {
     "top_cell_jobs_vs_size": "a zone of 0.1-0.2M with one small town, whose centre cell holds 5-9% of the jobs (T-1738)"
-   }
+   },
+   "solve_region": "borneo"
   },
   {
    "order": 3382,
@@ -138397,7 +138586,8 @@
     },
     "gated": "2026-11-03T04:44:37",
     "shipped": "2026-11-03T05:17:17"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3383,
@@ -138467,7 +138657,8 @@
    },
    "gate_relax": {
     "browser": "the line runs through Salakan; most stops are in the sea and no school is near the three on land"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3384,
@@ -138536,7 +138727,8 @@
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3385,
@@ -138598,7 +138790,8 @@
     },
     "gated": "2026-11-02T21:30:08",
     "shipped": "2026-11-02T22:47:18"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3386,
@@ -138662,7 +138855,8 @@
     },
     "gated": "2026-11-02T21:30:15",
     "shipped": "2026-11-02T22:47:19"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3387,
@@ -138730,7 +138924,8 @@
    },
    "gate_relax": {
     "top_cell_jobs_vs_size": "a zone of 0.1-0.2M with one small town, whose centre cell holds 5-9% of the jobs (T-1738)"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3388,
@@ -138799,7 +138994,8 @@
    "gate_relax": {
     "top_cell_jobs_vs_size": "a zone of 0.1-0.2M with one small town, whose centre cell holds 5-9% of the jobs (T-1738)",
     "top_zone_jobs_share": "a one-town island zone, Saumlaki"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3389,
@@ -138872,7 +139068,8 @@
     "top_cell_jobs_vs_size": "Kepulauan Aru, 0.10M, one town (Dobo) holds the jobs",
     "top_zone_jobs_share": "Kepulauan Aru, one town (Dobo)",
     "drive_factor_median": "the Aru islands, split by sea channels with few roads across"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3390,
@@ -138936,7 +139133,8 @@
     },
     "gated": "2026-11-02T21:30:15",
     "shipped": "2026-11-02T22:47:20"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3391,
@@ -138999,7 +139197,8 @@
     },
     "gated": "2026-11-02T21:30:09",
     "shipped": "2026-11-02T22:47:21"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3392,
@@ -139061,7 +139260,8 @@
     },
     "gated": "2026-11-02T21:30:03",
     "shipped": "2026-11-02T22:47:21"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3393,
@@ -139124,7 +139324,8 @@
     },
     "gated": "2026-11-02T21:30:03",
     "shipped": "2026-11-02T22:47:21"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3394,
@@ -139192,7 +139393,8 @@
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3395,
@@ -139257,7 +139459,8 @@
     },
     "gated": "2026-11-02T21:30:03",
     "shipped": "2026-11-02T22:47:22"
-   }
+   },
+   "solve_region": "sumatra"
   },
   {
    "order": 3396,
@@ -139327,7 +139530,8 @@
    },
    "gate_relax": {
     "water_points_in_water": "dry point on Babar's coastal flats"
-   }
+   },
+   "solve_region": "east"
   },
   {
    "order": 3421,
@@ -237027,7 +237231,8 @@
     },
     "gated": "2026-11-04T17:36:50",
     "shipped": "2026-11-04T18:23:59"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 4635,
@@ -237092,7 +237297,8 @@
     },
     "gated": "2026-11-04T17:36:50",
     "shipped": "2026-11-04T18:24:00"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 4636,
@@ -237160,7 +237366,8 @@
     "parked": "2026-11-04T16:57:17",
     "gated": "2026-11-04T17:36:51",
     "shipped": "2026-11-04T18:24:00"
-   }
+   },
+   "solve_region": "java"
   },
   {
    "order": 4637,
