@@ -361,9 +361,8 @@ export function StationInspector({ id }: { id: string }) {
       {!asComplex && s.built && movePlan && <MovePlanActions root={movePlan.root} />}
       {!asComplex && s.built && !movePlan && hasFacePlan && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
       {legacyTargets.length > 0 && <Actions><button class="btn text" onClick={() => void upgradeLegacy()}>{tr("stationInspector.updateLegacy")}</button></Actions>}
-      {/* T-3419: a port takes the waiting room only; in a complex view its upgrades are the complex's */}
-      {(!s.port || !asComplex) && <div class="h">{tr("stationUpgrades.group")}</div>}
-      {(!s.port || !asComplex) && <StationUpgrades s={s} members={asComplex ? members : undefined} />}
+      <div class="h">{tr("stationUpgrades.group")}</div>
+      <StationUpgrades s={s} members={asComplex ? members : undefined} />
       {/* T-3740: only while the fares have a fare area */}
       {asComplex && fareAreas().length > 0 && <ul class="rows"><FareZoneRow members={members.flatMap((m) => stationsById(w).get(m) ?? [])} /></ul>}
       {twins && <div class="h">{tr("stationInspector.platformPicture")}</div>}

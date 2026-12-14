@@ -68,7 +68,7 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
       {UPGRADE_TEXT.filter((u) => upgradeCellState(s, u.bit, ctx) !== "ineligible").map((u) => (
         <UpgradeButton s={s} u={u} price={Number.isNaN(priceOf(u.bit)) ? 0 : priceOf(u.bit)} housed={housed} passingState={u.bit === UPGRADE.passing ? passing.passingState : 0} />
       ))}
-      {!s.port && <PassageButton s={s} />}
+      <PassageButton s={s} />
       {!s.tram && !s.port && !s.brt && <BuildingButton s={s} />}
     </div>
   );

@@ -782,8 +782,10 @@ profit, average load (against 320 a boat at the rated load, so up to 150% at cru
 and Riders left at platform (a port keeps a waiting crowd, T-2919); then the round trip block. A boat's panel is a train's,
 named "boat", its On board against two cars (88 seats, 320 at the rated load, 480 at crush), "Typical
 boat this hour" (a bus's "Typical bus this hour"). A port's panel is a station's: "Port" under its
-name, no platform length and one upgrade, the Waiting room (T-3419; waits for a boat count 0.8, as at a station), its upkeep a port's (US$10k a game day), Construct port and
-Remove port. The Money tab shows boats owned, needed and spare once there are any (T-3892: a set of rows per boat size,
+name, no platform length, upkeep of US$10k a game day, Construct port and Remove port. The upgrade row
+offers Waiting room (waits for a boat count 0.8, as at a station) and Passage. Opening a complex from
+a port shows the same upgrade row as opening it from a train station. The Money tab shows boats owned,
+needed and spare once there are any (T-3892: a set of rows per boat size,
 named by size, "Small boats owned", unless Medium is the only one), and a ferry fare row per boat size in use under High
 speed, **Small ferry**, **Ferry** (Medium) and **Large ferry** (a stepper by 0.05, 1.50x, 1.00x and 1.00x by default, a button
 back to the default once set, saved with the game; a change solves demand again, T-2195). The Build tab's quote
@@ -1100,8 +1102,8 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
 
 ## Passages: linking stations
 
-[T-197, T-1281, `game/links.ts`] The passage icon in the station panel's upgrade row starts a
-passage. After a click on it the next station clicked is joined to the selected one (the pointer a
+[T-197, T-1281, `game/links.ts`] The passage icon appears in the upgrade row at every station,
+including ferry ports. After a click on it the next station clicked is joined to the selected one (the pointer a
 crosshair, a hand over a station); a click on anything else, Esc, the icon again, another
 selection or a tool stops it. Refused with a notice, still picking: the same station, one already
 in this complex, one more than 1 km away centre to centre, or a bus stop ("Bus stops can't have passages. Use Add connection in the bus stop's panel.", T-4079, T-4083). At a BRT station the icon's hover has "Saves 1 minute on transfers" under what it does. Between two constructed stations it
