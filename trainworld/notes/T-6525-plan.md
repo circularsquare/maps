@@ -1,6 +1,13 @@
 # T-6525 plan: riders weigh the fare they pay, and a limit on it
 
 **Build it with the fixes in item 5 of notes/T-6525-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins.**
+**Settled after the code review (orchestrator 13, 12-14; artifacts/trainworld/claude-reviews/t6525-code.md). These win over everything below:**
+- **A trip costs the same in both directions.** Each stretch is charged at the mean of its two stops' multiples, and the base at the mean of the first and last stops' multiples, in the choice and in income alike. This replaces "the stop it leaves". Where every stop has the same fares nothing changes. Ack filed for Anita.
+- **A network is solved again when city boundaries arrive or recover**: one hook on the zones-in event sends the last network again, unless a game is loading; an unchanged key does nothing. A result worked out on stand-in cities is never kept in the saved cache.
+- **Ferry fans weigh the starting port's base**: it is added for the starting port and taken off the onward part.
+- A stop outside every zone uses the city nearest the stop, everywhere: LineMoney and clockFares follow the same one function.
+- A network waiting on boundaries checks `gameLoadArmed()` like the two paths beside it.
+
 **Settled 12-14 (orchestrator 12):**
 - Landing 1 keeps one-place games the same to the bit on a new game (the check's factor formula). On an old save whose own multiple isn't 1, a last-digit f32 shift is fine and is not a stop.
 - Landing 1 stays one landing. If it runs long, step 1 (each stop's place in the service) lands first alone.

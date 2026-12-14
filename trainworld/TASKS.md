@@ -722,9 +722,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
   - Context: Her 12-12: players keep reporting that extending track near a station's curving-apart tracks is wonky. Diagnosis done (notes/T-6304-diag.md). Split into T-6394, T-6395, T-6396, T-6397; also T-6314, T-6362, T-6234, T-6121 cover its other forms.
   - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
-- T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks (taking, 2026-12-14, agent t6316)
-  - Context: max xiong, Anita agrees it should be added: side platforms on the 2 outer tracks only of a quad.
-  - Goal: A quad station can have side platforms on its two outer tracks only
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
   - Context: max xiong, Anita agrees, low prio, not needed in 0.5: 'we should maybe be able to snap next to and lay a high speed next to a normal track, and have that recognized as one bundle and have stations on them be joined as one station.' No fast way to lay mixed classes needed. 12-14: 'different types of stations in one bundle? like tram and different length train stations'.
   - Goal: Parallel tracks of different class and speed form one bundle, and its stations can mix kinds (tram, train) and platform lengths
@@ -800,7 +797,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Extending from a station moves no placed track and is never refused for spread room
   - Other: notes/track-warning-patterns-2026-12-14.md, 4a; replaces part of T-6304 and makes T-6479 easier
 - T-6515 [P2] {L:track-rework} A broken line shows where its track is missing
-  - Context: Her 12-14: 'there's more people complaining about not being able to tell where routes are broken'. Landing 1 of the broken routes design, about 45 min. The old dotted line never shows on a line that already has stops on both sides of the gap.
+  - Context: Her 12-14: 'there's more people complaining about not being able to tell where routes are broken'. Simulation half written in tree t6515, app half left (t6515-app-brief.md). The dotted line never shows when stops are on both sides of the gap. Also takes T-6533's rest: edit_fuzz.rs uses Add point, and add_point_middle and the helper beside it go.
   - Goal: A stopped line or a refused stop marks the gap between the two stations it names, with a Show where button; rule A of the design.
   - Other: notes/loose-ends-design-2026-12-14.md
 - T-6516 [P2] {L:track-rework} {after:T-6515} Mark the gap an automatic crossover gets around
@@ -959,6 +956,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
   - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
+- T-6541 [P2] {L:checks} The smoke test runs light only and passes good builds
+  - Context: Her 12-14: 'maybe just do a light' and 'get that out of date check fixed for net time'. smoke8800.cmd drops its dark run and smoke.mjs its SMOKE_SHADE; the start menu check counts downloads as started workers; the station and train clicks pick nothing though she can click both on 8800 (diagnosis running). About 20 min, Astra.
+  - Goal: One light run of smoke8800.cmd passes every check on a good build, and fails when clicks are really broken
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

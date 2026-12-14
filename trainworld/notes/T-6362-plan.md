@@ -1,5 +1,7 @@
 # T-6362 plan: a station sits over any mix of built and planned track
 
+**Mid-build call (orchestrator 13, 12-14):** a station on a passing loop is priced the same in the quote and in the charge while its loop's track is unbuilt: as a one-track station (`station_base_built` in net/store.rs). It fixes finding 1 of the code review (claude-reviews/t6362-code.md), where Construct all charged more than it showed. It is part of this plan.
+
 Design and plan for landing 1, written 2026-12-14 against master 1af61c2ef. Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` or `docs/`. Read from the code only: nothing was built or run. Gemini Neon, about 65 minutes, after T-6472.
 
