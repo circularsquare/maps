@@ -1,7 +1,7 @@
 # T-6515 plan: a broken line shows where its track is missing
 
 Landing 1 of 3 of `notes/loose-ends-design-2026-12-14.md` (option 2 picked; this is rule A and the shared mark). Read from
-master 887636d6f; nothing was run. Revised 12-14 with Anita's answers and `notes/T-6515-check.md`. Sim paths are under `sim/src/track/`. T-6516 and T-6517 add reasons to the list made here.
+master 887636d6f; nothing was run. Revised 12-14 with Anita's answers (the last at 11:47: the flat junction marker's size and style, gone where stations go, click to dismiss) and `notes/T-6515-check.md`. Sim paths are under `sim/src/track/`. T-6516 and T-6517 add reasons to the list made here.
 
 ## Simplest model and invariant
 **Invariant: the mark is the answer to one question, "where does this line's route fail?", asked of the track as it is now, and
@@ -65,31 +65,51 @@ Why nothing simpler works:
   - `refusedStop`: line and station of the last refused stop click, or null; dropped when `markedLine` is another line or none, and at the next stop click.
   - `routeFaults`: the rows by line. An effect asks in one query about `markedLine` if it is broken or has a refused stop, and about every broken line while
     the Issues list is open; again on each new `world.version`. It drops an answer to an older ask. Old rows stay until the new ones come, so nothing flickers.
+  - `dismissed`: the gaps the player clicked away, a set in memory keyed by the gap's two points (rounded to about 0.1 m, either order). No line in the key, so
+    the place stays unmarked for every line across it. When the track there changes, its ends move and the key no longer matches. Emptied when another game loads.
+    `showFault(fault)`, behind "Show where" and the Issues list's click, takes the gap out of the set and moves the map.
   - `faultText(fault)`: "No route between {from} and {to}", for the panel and the list.
-- **`map/gapFlash.ts` becomes `map/routeMarks.ts`** (`RouteMarks`, made in `main.ts` beside `ReversalMarks`): draws `markedLine`'s first row. The 5 s timer and
-  fade go. See "Zoom" below. A `tool-tag` box holds the text, below the lower ring so it never covers the stretch to draw; it takes no clicks.
+- **`map/gapFlash.ts` becomes `map/routeMarks.ts`** (`RouteMarks`, made in `main.ts` beside `ReversalMarks`): draws `markedLine`'s first row unless it is
+  dismissed. The 5 s timer and fade go. See "How the mark looks" and "Clicks". The text is no longer always up: it is the mark's hover tag.
 - **`map/stopMarkers.ts`**: loses `gap`, `gapAsked`, `showGap` and the `twGap` debug value. `activate` clears `refusedStop`, and
   sets it for a "cut" station in place of `showGap`.
 - **`map/lineTool.ts` `toggle`**: a refused add with no crossover offer sets `refusedStop` for its station. This is the case that shows
-  nothing today: a line with stops on both sides of the gap.
-- **`ui/locate.ts`**: the body of `locateNodes` becomes `locatePoints(points, closest)`, used by `locateNodes`, "Show where", the Issues list and a
-  refused stop whose mark is off screen (that one never zooms in closer than the player was, as today).
+  nothing today: a line with stops on both sides of the gap. `lineClick`: see "Clicks".
+- **`ui/locate.ts`**: the body of `locateNodes` becomes `locatePoints(points, closest, furthest?)`, used by `locateNodes`, `showFault` and a
+  refused stop whose mark is off screen (that one never zooms in closer than the player was, as today). For a mark, `furthest` is `STATIONS_ZOOM`: fitting a gap of
+  about 100 km or more would zoom out past where marks show, so there the map centers on the gap's first end at that zoom.
 - **`ui/inspector/LineInspector.tsx`**: where the broken alert is made (`BROKEN_TEXT`, `brokenReason`). With a row for this line the
   alert is `faultText`, whatever `brokenReason` says, with a "Show where" button (`btn text mini`) in it. With no row, today's text and no button.
 - **`ui/TroubleList.tsx`**: a broken line with a row: the hover is `faultText` and today's "Try:" line, and the click selects the line and goes to the gap
-  (`locatePoints`). With no row, both as today. Whether the list is open moves from the component to a signal in `game/ui.ts`, so the effect can read it;
+  (`showFault`). With no row, both as today. Whether the list is open moves from the component to a signal in `game/ui.ts`, so the effect can read it;
   shut, the list asks for nothing.
 
-## Zoom
-**Today** (`gapFlash.ts` `draw`): the sizes are already fixed on screen at every zoom (rings 17 px across, dots 3.5 px on a 6 px band) and there is no zoom
-limit. Three things spoil it zoomed out, and change:
-1. **Two rings on top of each other.** A 500 m gap is about 2 px at zoom 8, so the rings smear into one lopsided blob. Now: when the two centres are less than one ring's
-   width apart on screen, draw one ring at the middle and no dots. Worked out at each draw, so the rings part as the player zooms in.
-2. **Demand bubbles cover it.** Its canvas sits under the demand canvas (both `z-index` 2, demand later), except while building or editing stops. Now 3, as the
-   stop markers and reversal signs are; it stays beneath those two.
-3. **The far side of the globe.** `map.project` gives a place for a point behind the globe. Use `overlay.mercToScreen`, which gives none, and draw nothing there.
+## How the mark looks
+**The flat junction marker's badge, in red with an empty middle**, one at each end of the gap. Nothing about the badge is written twice:
+| | Built flat junction (`map/gradeMarks.ts`) | Gap mark | One source |
+|---|---|---|---|
+| Radius | `quietBadgeRadius`: 4.5 px up to zoom 12, 7.5 at 14, 9.5 from 15 | same | `stationGeometry.ts`, as the reversal signs already do |
+| Inside, ring, opacity | casing color, 1 px ring, 85% | same | `shadeColours().casing`; `QUIET_ALPHA`, now exported |
+| Ring color | the Elevation color of its level | `BAD_RED` | `game/palette.ts`; the red badges for a refused crossing and unusable one-way track use it |
+| Sign inside | a fork | none | |
+| Shown from | zoom 11 (9 while being drawn) | zoom 9 | `renderer.stationStyle.hidden`, set from `STATIONS_ZOOM` |
 
-The text shows at every zoom too. No zoom limit is added: wherever the map can be, the mark shows.
+- **Zoom limits differ**: built junction markers go at zoom 11, stations at 9. The marks use the stations' limit, as Anita asked; the reversal signs do the same. Stations don't fade, they go at once, and so do the marks.
+- **Can it be taken for a flat junction?** In the same color, yes: at 9 px across a fork is hard to make out. The smallest difference that works at every size is the red ring. Junctions take the Elevation
+  colors, whose nearest is the red-orange of level -3, so the empty middle is needed as well. The other red badges have an X or two arrows in them.
+- **The dotted line stays**, thin: 1.5 px dots on a 3 px band (today 3.5 on 6). Without it two badges a few km apart don't read as one gap. It runs from ring to ring, never under a badge.
+- **Short gaps**: when the two badges would overlap on screen, one badge at the middle and no dots, worked out at each draw.
+- **Why not the junction markers' own drawing pass**: its marks are built in the worker with the network, it has no dotted line, and it lies under trains and demand bubbles.
+  The marks keep today's small canvas, now at `z-index` 3: over the bubbles, under the stop markers and reversal signs.
+
+## Clicks
+The mark's canvas takes no pointer events, as today. The map's own click handlers ask `routeMarks.at(x, y)` (a ring, with a few px of room; the dotted line doesn't count,
+since a long one would cross half the map), so it can't block a drag or anything drawn under it.
+- **Select tool** (`selectAt` in `main.ts`, plain click): a station there wins, then the mark, then the rest. The click dismisses the gap and leaves the line selected.
+- **Editing stops** (`lineClick`): only where a click hits no waypoint, crossover or station, in place of the "click a station" hint.
+- **Every other tool, the track tool first**: never asked. A click on the loose end under a ring starts track as it does now.
+- **Hover**, in the same two cases only: the text and "Click to dismiss", with the pointer cursor. The mark joins `hoverAbove.at`, so a bubble's tag doesn't show over it. Stations come first here too.
+- **Not saved**: after a reload, or opening the game again, a dismissed mark is back when its line is selected. Saving it would need a save format change for something one click away.
 
 ## Readers, from a search
 | What | Read at | Owner after |
@@ -116,29 +136,33 @@ The text shows at every zoom too. No zoom limit is added: wherever the map can b
 
 ## What the player will see
 Select a line that has stopped because track is missing, and the map shows a dotted line with a ring at each end over the missing
-stretch, with "These tracks don't connect", or "No track here for 1.2 km" when it is over 50 m. The line panel says "No route between A and B"
+stretch, each the size of a flat junction marker, in red with nothing inside. Pointing at a ring says "These tracks don't connect", or "No track here for 1.2 km" when it is over 50 m. The line panel says "No route between A and B"
 with a "Show where" button that moves the map there. The Issues list names the same two stations when you point at the line, and a click there selects the
 line and goes to the gap. While adding stops, a click on a station the line can't get to shows the same mark, and it now also works when the line has
 stops on both sides of the gap.
 
 **The mark stays while you draw the missing track.** Picking the track tool, or any other tool, leaves it up even though the line is no longer selected.
 It goes when the gap is joined (planned track counts), when you select or edit another line, or when you are back at the Select tool with no line selected:
-leave the track tool, or click away from the line. There is no button to dismiss it. After a refused stop it also goes at your next stop click.
+leave the track tool, or click away from the line. After a refused stop it also goes at your next stop click.
 Undoing the new track brings it back while the line is still the marked one.
 
-**It shows at every zoom**, the same size on screen. Zoomed out so far that the two rings would overlap, there is one ring. Demand bubbles no longer cover it.
+**Clicking a ring dismisses it.** That gap stays unmarked, for every line, until the track there changes. The alert and the Issues list still report it, and "Show where"
+or a click in the Issues list brings the mark back. It works with the Select tool and while editing stops; with the track tool a click there starts track. A station under the ring gets the
+click first. Reloading the game also brings the mark back.
+
+**It shows wherever stations show**, and goes at the same zoom they do (flat junction markers go sooner, two zoom levels closer in). Too close together to tell apart, the two rings become one. Demand bubbles no longer cover it.
 
 If two places are broken, fixing the first shows the next. A line stopped for another reason (one-way track, no way to turn back, tram track, a missing
 crossover) looks as it does today until T-6516 and T-6517.
 
-Strings, all from the design's list, for her at landing:
-- new: "These tracks don't connect"; "No track here for {distance}"; "Show where"
+Strings, for her at landing:
+- new: "These tracks don't connect"; "No track here for {distance}"; "Show where"; "Click to dismiss" (this one is not on the design's list)
 - line panel alert and Issues list hover: "Track this line ran on is gone" or "No route between these stops" -> "No route between {from} and {to}", when a gap is found
 
 One raw changelog item, with the strings. Keys go in `en.json` and `context.json` only.
 
 ## Not asked for
-Nothing. Anita said yes to both earlier questions on 12-14 (the mark stays while drawing; the Issues list names the stations and goes to the gap), and both are in the build.
+Nothing that needs a yes. Her 12-14 answers (the mark stays while drawing; the Issues list goes to the gap; the flat junction marker's look; click to dismiss) are in the build. One look for her to check at landing: red with an empty middle, so it doesn't read as a junction.
 
 ## Edit time
 ok. Nothing runs inside an edit or a preview, and nothing on hover. After an edit, at most one query, in the clock worker's queue: for the marked line if it is broken or
@@ -147,13 +171,13 @@ has a refused stop, plus the other broken lines only while the Issues list is op
 (sent at every stop click) in the worker. If `routeFaults` is the slower, stop and report both.
 
 ## Derived state
-None. Part numbers live for one query. The app keeps only the last answer and asks again on each world version; `markedLine` and `refusedStop` are the player's choices, not saved.
+None. Part numbers live for one query. The app keeps only the last answer and asks again on each world version; `markedLine`, `refusedStop` and `dismissed` are the player's choices, not saved.
 
 ## Production files
 - Sim: `sim/src/track/wasm/gap.rs#*`, `sim/src/track/wasm/gap_tests.rs#*`, `sim/src/track/net/conns.rs#joined_at#joined_ends`,
   `sim/src/track/wasm/lines.rs#one_way_station_tracks`, `sim/src/track/wasm/route_search.rs#reach_from#reachable_from`, `sim/src/bin/edit_fuzz.rs#apply`
-- App: `app/src/game/routeFaults.ts#*`, `app/src/map/routeMarks.ts#*`, `app/src/map/gapFlash.ts#*` (renamed), `app/src/map/stopMarkers.ts#StopMarkers#activate#showGap`,
-  `app/src/map/lineTool.ts#toggle`, `app/src/main.ts#RouteMarks`, `app/src/ui/locate.ts#locateNodes#locatePoints`, `app/src/ui/inspector/LineInspector.tsx#LineInspector`,
+- App: `app/src/game/routeFaults.ts#*`, `app/src/map/routeMarks.ts#*`, `app/src/map/gapFlash.ts#*` (renamed), `app/src/map/gradeMarks.ts#QUIET_ALPHA`, `app/src/map/stopMarkers.ts#StopMarkers#activate#showGap`,
+  `app/src/map/lineTool.ts#toggle#lineClick`, `app/src/main.ts#RouteMarks#selectAt`, `app/src/ui/locate.ts#locateNodes#locatePoints`, `app/src/ui/inspector/LineInspector.tsx#LineInspector`,
   `app/src/ui/TroubleList.tsx#itemsOf#Trouble`, `app/src/game/ui.ts#troubleOpen`,
   `app/src/workers/protocolEdits.ts#ToClock`, `app/src/workers/clockQueries.ts#QUERY_HANDLERS`, `app/src/workers/clockClient.ts#STOP_READS`,
   `app/src/i18n/messages/en.json`, `app/src/i18n/context.json`
@@ -172,8 +196,9 @@ Rust, in `gap_tests.rs`, from its own `route` and `station` helpers unless named
 
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test` (not `--full`: no route or capacity changes)
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then `npm run check --prefix trainworld/app`
-- One game run through `checks/play.mjs` on the real NYC save: remove a piece between two stops, click the line in the Issues list, pick the track tool (mark still up), draw across the gap (mark
-  gone), undo (back), leave the tool (gone); then in stop editing click a station past the gap. Screenshots with demand bubbles on: close in, at zoom 8, at zoom 5. The two timings.
+- One game run through `checks/play.mjs` on the real NYC save, demand bubbles on: remove a piece between two stops; click the line in the Issues list; click a ring (mark gone, line still
+  selected, alert still there); "Show where" (back); pick the track tool (still up), start track at the ringed end and draw across the gap (gone); undo (back); leave the tool (gone); then in stop
+  editing click a station past the gap. Three screenshots: close in with a flat junction marker in view, just above the zoom where stations disappear, just below it (no mark). The two timings.
 - `node trainworld/checks/i18n.mjs`, then `node trainworld/checks/gates.mjs --change feature`
 
 ## Trees in flight (diff --stat only, against each merge base, 12-14)
@@ -192,7 +217,7 @@ No need to wait for any. The stat doesn't show which functions they touch. t5900
 so little is lost between them, and it keeps her 12-13 split (sim to Neon, app to Astra). Neon stops at green Rust tests and a built WASM; the app typecheck fails
 until Astra's part, so it is Astra's to run. One run by Neon is the fallback if a second start costs more than it saves.
 
-**About 75 min**: sim 45, app 30 (was 60: the list, the zoom changes and the rule for while drawing are new). Finished runs in `agent-tokens.jsonl`: median 28 min for "Trip figures, sim", 15 for "App logic"; T-6305 (207 lines, app) took 15.
+**About 80 min**: sim 45, app 35 (was 75: the dismissing click and its hover are new; the far-zoom work is gone). Finished runs in `agent-tokens.jsonl`: median 28 min for "Trip figures, sim", 15 for "App logic"; T-6305 (207 lines, app) took 15.
 The sim part is above its median for the new geometry and seven tests, the app part for three places that read the rows. The design guessed 45.
 
 ## The check's fixes (`notes/T-6515-check.md`), each read against the code

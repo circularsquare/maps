@@ -650,7 +650,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5954 [P2] {L:buses} Bus figure shift on NYC and Belgrade after this round
   - Context: One before/after (base before T-5901, head after T-5950) covering T-5901, T-5910 and T-5950: total rail and bus trips, the lines that move most, fares and profit. t5910's probe.js is ready (4-core game needed). Sonnet board worker with the core hold.
   - Goal: She sees how much this round's bus changes move NYC and Belgrade
-- T-6288 [P2] {L:buses} Bus stops can be picked like stations
+- T-6288 [P2] {L:buses} Bus stops can be picked like stations (taking, 2026-12-14, agent t6288)
   - Context: Her 12-14, on report 1797243276: 'i'd like this change': select a bus stop, press R, rename it. Live: report 1796707055, stops on a BRT line along a busway can't be selected to rename (T-4080 added renaming); report 1796985869, Ctrl-click on a bus stop selects only other bus stops.
   - Goal: With a bus stop picked, R opens its name box, as for a station
 - T-6411 [P2] {L:buses} {waits:Anita} A bus line never runs over a planned busway
@@ -816,6 +816,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6501-plan.md, about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station for new track. Deletes that code and the refusal text that goes with it.
   - Goal: Old saves load with the same running lines, and nothing re-lays a station for new track.
   - Other: notes/T-6501-plan.md, Landing 2
+- T-6522 [P2] {L:track-rework} {after:T-6362} Trains never stand over track that isn't built
+  - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
+  - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
+  - Other: notes/T-6362-plan.md, 'The lie'
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -928,11 +932,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6500 [P2] {L:checks} The track warning banner groups by cause (taking, 2026-12-14, agent t6500)
+- T-6500 [P2] {L:checks} The track warning banner groups by cause
   - Context: Your 12-14: 'theres a bajillion track warnings. and we've been kinda whacking the moles.' Fable's count: the banner lists one cause once per join (boblovespi's 196), counts gaps under a pixel, shows nothing new after 200, and stays quiet when a station moves placed track. 8800 only.
   - Goal: One row per cause with a count and its worst case, new breaks apart from ones at load, and a row whenever an edit moves placed track
   - Other: notes/track-warning-patterns-2026-12-14.md, 4b
-- T-6511 [P1] {L:checks} Crash reports keep the first real error (taking, 2026-12-14, agent t6511)
+- T-6511 [P1] {L:checks} Crash reports keep the first real error
   - Context: Two beta players (12-13, 12-14): the train simulation stopped after an edit. It was a real crash whose automatic repair gave up, but the report holds only a later error, so the cause is unknown. Same on master. Worth having in 0.5.0.2.
   - Goal: A report after a stopped simulation holds the first error, its place in the code and the edit before it
   - Other: notes/player-bugs-2026-12-14.md, A
@@ -948,7 +952,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The simulation half of notes/T-6500-plan.md (The sim task), about 40 min, Neon. Today the check forgives a station that moves track, and one join record switches it off for the whole edit.
   - Goal: A track edit that moves a placed rail shows on the 8800 banner and fails the test that made it.
   - Other: notes/T-6500-plan.md
-- T-6520 [P2] {L:checks} Landings test before taking the lock
+- T-6520 [P2] {L:checks} Landings test before taking the lock (taking, 2026-12-14, agent t6520)
   - Context: 12-14: T-6478 was ready at 11:04 but waited 15 minutes behind another landing's tests, hit a conflict, then waited on a world data gap. A landing holds the lock for the whole Rust suite (872 s for T-6484). agent_cargo.py already skips a suite that passed on the same sim/.
   - Goal: The full suite runs before the lock is taken, so a landing holds master still for a few minutes.
   - Other: checks/agent-tree.mjs finish
