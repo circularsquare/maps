@@ -1,5 +1,11 @@
 # T-6495 plan: lines are pushed apart on the map, never pulled together
 
+## Settled (12-14, wins over the text below)
+- **Look A.** Anita: "zoomed far out the current look is nice. so i think A." Far out (zoom 15 and out) must look like today: as many bands, as wide. She wasn't sure
+  what the options meant, so landing 2's sheet goes to her before it lands.
+- **The Traffic view** keeps one band per line.
+- **Both landings' briefs** carry the four fixes in notes/T-6495-check.md item 5 and its T-6201 notes (railOffAt goes there; restore it or read its replacement).
+
 Written 12-14 against master 34d1a55d0. No game, build or test was run. Her Seoul save
 (`C:\Users\anita\Downloads\trainsworld-seoul-day-26.save`, 12-14 09:30) was read once through the built WASM for the track figures
 below. App paths are under `trainworld/app/src/map/`.
