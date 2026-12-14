@@ -264,13 +264,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Not reproduced on NYC (related lines, Edit stops on and off); waits for the reporting player's save (ask a-2026-12-14-1). Guess: a pending stop removal leaves hidden rows with stale positions.
   - Goal: A line's stop strip and dots end at its last stop, in every stops view
   - Other: notes/stops-strip-diag-2026-12-14.md
-- T-6553 [P1] {L:small-fixes} Buttons add a waypoint or station after a waypoint
+- T-6553 [P1] {L:small-fixes} Buttons add a waypoint or station after a waypoint (taking, 2026-12-14, agent t6553)
   - Context: Her 12-14: 'we should be able to add a waypoint after a waypoint. or a station after a waypoint. we should just add those buttons.' About 40 min, Astra.
   - Goal: A waypoint's row in a line's stop list has the same add buttons as a station's row
-- T-6569 [P1] {L:small-fixes} Editing an old game never runs out of memory (taking, 2026-12-14, agent t6569)
-  - Context: bzhc's crash, and probably the Japanese player's: after an edit, trains of edited lines are taken on today's date and the others on day 10, with a table row per minute between. On day 3,684 that is 3.7 GB for one edit. About 25 min, Neon.
-  - Goal: Edits on a game thousands of days old use no more memory or time than on a new one
-  - Other: notes/bzhc-crash-2026-12-14.md
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -859,11 +855,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14 with a picture of Paulstrasse: 'passing tracks looks really bad. i think this a regression?' It is, since 0.5.0.2: with a track joint close past the platform, they are still moving over beside it, and the line's own track is pushed 2 m aside and breaks. About 60 min.
   - Goal: Passing tracks lie a full track away along the whole platform, and the line's own track stays put and keeps running
   - Other: notes/passing-tracks-shape-2026-12-14.md, part 1
-- T-6571 [P1] {L:track-rework} {after:T-6570} No new track parts from its neighbor beside a platform (taking, 2026-12-14, agent t6571)
-  - Context: Part 2 of notes/passing-tracks-shape-2026-12-14.md: where track takes 80 m to move over, the game doesn't know a platform is there. Also fixes passing loops on single track. About 45 min.
-  - Goal: Added and passing tracks move over only past the platforms, at any station
-  - Other: notes/passing-tracks-shape-2026-12-14.md
-- T-6574 [P2] {L:track-rework} {after:T-6571} Passing loops run straight along their whole platform
+- T-6574 [P2] {L:track-rework} Passing loops run straight along their whole platform
   - Context: Her 12-14, on a picture of high-speed loops: 'yes, i agree... i dont really liek the early dropoff it feels kinda hacky / inconsistent'. Loops end 20 m past the platform for every kind of track, less than some kinds need to bend: tram 21 m, rail 25, high speed 35. About 30 min, Neon.
   - Goal: A new loop ends as far past the platform as its own track needs, one rule for every kind, so its tracks are 4 m apart along the whole platform
   - Other: artifacts/trainworld/claude-reviews/t6571-code.md finding 2; picture: artifacts/trainworld/scratch/orchestrator/loopq/passing-loop-question.png
@@ -983,10 +975,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6512 [P1] {L:checks} Random track edits on real saves find crashes
-  - Context: Two beta players' simulations crashed after track edits; the cause is unknown. The edit fuzzer's last recorded run was 11-29, and since 12-14 stop and route edits answer before the train work, which may widen the risk.
-  - Goal: A fuzz run over the real saves on master, direction edits included, with each crash found fixed or filed
-  - Other: notes/player-bugs-2026-12-14.md, A; sim/src/bin/edit_fuzz.rs
 - T-6513 [P2] {L:checks} Track ghosts can't use up the crash repairs
   - Context: The simulation's automatic repair gives up at a 4th crash in a minute. Hovering track over one bad spot can cause that many, so only a reload helps (player reports 12-13 and 12-14).
   - Goal: A crash while only previewing track never stops the running simulation

@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6571 [P1] {L:track-rework} No new track parts from its neighbor beside a platform (2026-12-14): Added tracks, passing tracks and passing loops keep their full spacing along the whole platform; loops on rail end 0.4 m short and on high speed 1.5 m, since they run only 20 m past it (T-6574) Rest: T-6574. Close check (Claude Opus): done.
+- T-6512 [P1] {L:checks} Random track edits on real saves find crashes (2026-12-14): Two crash guards; 32 random edit runs on running New York found no crash. Close check (Claude Opus): done.
+- T-6569 [P1] {L:small-fixes} Editing an old game never runs out of memory (2026-12-14): One edit on the crashed player's save (day 3,684) uses 325 MB in under a second, was over 4 GB and a crash; spacing beside a just-edited line is kept at once; two older faults found beside it noted as follow-ups. Close check (Claude Opus): done.
 - T-6548 [P2] {L:cleanup} The task board rebuilds in about 10 seconds (2026-12-14): A full rebuild takes 5.6 to 5.8 s on a busy machine (12-14)
 - T-6550 [P2] {L:map-look} Lines far from where a save opens join cleanly (2026-12-14): New York to Austin and back on her North America save: no new banner rows; Neon's extra position guard declined, the banner is dev only. Close check (Neon): done.
 - T-6546 [P2] {L:cleanup} An orchestrator reads much less when it takes over (2026-12-14): orchestrator.md 18.9 KB, the rest in docs/orchestrator/ by moment; brief.py prints the whole launch line. Close check (Neon): done.

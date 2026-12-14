@@ -3,6 +3,30 @@
   "line": "update v0.5.0.2: auto stop order, more cases get auto crossovers, save fixes",
   "items": [
     {
+      "id": "c664",
+      "text": "new track no longer cuts across the ends of platforms",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6571",
+      "by": "t6571",
+      "at": "2026-12-14T23:38:23Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c663",
+      "text": "fixed edits in very old games running out of memory",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6569",
+      "by": "t6569",
+      "at": "2026-12-14T23:14:01Z",
+      "rev": 1,
+      "area": "bug",
+      "fix": true
+    },
+    {
       "id": "c662",
       "text": "fixed extending track from a station moving the track already there",
       "edited": null,

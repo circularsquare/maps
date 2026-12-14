@@ -1,5 +1,11 @@
 # T-6570 plan: passing tracks run straight beside the platforms, and the line stays joined
 
+**Calls after the second review (orchestrator, 12-14 18:27; artifacts/trainworld/claude-reviews/t6570-code2.md); these win over everything below:**
+- **1 and 2, one change that makes it simpler:** a track that loses a contest with the same push keeps its way and its curve as on master; the one push per track is decided where the pushes are written. Only a loser with a different push is cut. So equally pushed tracks meet, and `stop` never names a piece the way no longer has.
+- **3:** the parting's 80 m is wanted, never required. On each side, where it doesn't fit (another platform, a ramp, a joint under the platform), that side uses master's length, decided in one place for a side on the station's own piece and one past a joint. Nothing master lays is refused, and no new track ends under a platform.
+- **4 is its own task.**
+- Tests: an island station with passing tracks, joint 28 m out and the next platform at 58 m, rails meet within 1 mm at the joint; an old save without stored spreads where a narrower piece joins past the station, opened; a station with another platform 60 m out, accepted and same length as on master; the island with a branch at 10 and 30 m checks that its refusal is `StationCurve`.
+
 **Calls after the code review (orchestrator, 12-14 17:08; artifacts/trainworld/claude-reviews/t6570-code.md):**
 - **Findings 1, 2 and 3 are in this task**, at the place the review names: a contest is told apart by the end it enters by, a ring piece reached from both sides gets one plan with both windows, contests at or past the lane's own stop don't count, and a refresh treats a merge that another of the station's tracks wins as a joint cap, never a refusal.
 - **Finding 4, with finding 3 of T-6571's review (claude-reviews/t6571-code.md): where the stretch ends.** It ends either far enough past the last joint it crosses that its last piece holds the whole parting, or at a plain joint. It runs on as far as it needs, and where that isn't possible (a neighbor's platform, a ramp, a joint it can't cross, a last piece too short), it ends at the last plain joint at least `RUN_OUT_M` past the platform, as on master. So nothing master accepts is refused, but for the one exception in the plan.
