@@ -348,7 +348,86 @@ class AntigravityWatchdogTests(unittest.TestCase):
             fake_run.assert_not_called()
 
 
-class ClaudeWatchdogRegressionTests(unittest.TestCase):
+class WakeDryRunTests(unittest.TestCase):
+    AFTER_WAKE = (NOW + dt.timedelta(seconds=orch_watchdog.WAKE_SECONDS)).isoformat()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.fx = fx = _Fixture(tmp.name)
+        self.sid = "aaaa0001-2222-3333-4444-555555555555"
+        fx.set_handoff(f"Orchestrator: session {self.sid}, name maps-c9, account 1\n")
+        fx.set_board(agents=[{"name": "w1"}])
+        fx.write_claude_transcript(self.sid, [], mtime_ago_min=250)
+        fx.state.write_text(json.dumps({"app_last_run": _iso_before(250)}))
+        self.argv = fx.argv(dry_run=True) + ["--place", "app"]
+        for obj, name in [(orch_watchdog.inbox, "send"), (subprocess, "run"), (orch_watchdog.time, "sleep")]:
+            guard = mock.patch.object(obj, name, side_effect=AssertionError(name))
+            guard.start()
+            self.addCleanup(guard.stop)
+
+    def test_both_runs_offer_a_wake_before_replacement(self):
+        before = self.fx.state.read_bytes()
+        for extra in ([], ["--app"]):
+            stamp = orch_watchdog.main(self.argv + extra)
+            self.assertIn(f"would message {self.sid}", stamp)
+            self.assertNotIn(orch_watchdog.TAKE_OVER, stamp)
+        self.assertEqual(self.fx.state.read_bytes(), before)
+        self.assertNotIn("Stalled:", self.fx.handoff.read_text())
+
+    def test_subagent_resumes(self):
+        def resume(a):
+            folder = self.fx.claude_proj1 / "maps" / self.sid / "subagents"
+            folder.mkdir(parents=True)
+            path = folder / "worker.jsonl"
+            path.touch()
+            _set_mtime_before(path, -1)
+            a.now = self.AFTER_WAKE
+            return True
+        with mock.patch.object(orch_watchdog, "_wait_for_resume", resume):
+            self.assertIn("transcript changed", orch_watchdog.main(self.argv + ["--app"]))
+
+    def test_windows_yields_to_returning_app(self):
+        def app_returns(a):
+            self.assertFalse(Path(a.state + ".lock").exists())
+            self.fx.state.write_text(json.dumps({"app_last_run": NOW_ISO}))
+            a.now = self.AFTER_WAKE
+            return True
+        with mock.patch.object(orch_watchdog, "_wait_for_resume", app_returns):
+            self.assertIn("left to the app watchdog", orch_watchdog.main(self.argv))
+
+    def test_unchanged_session_would_be_replaced(self):
+        def still_quiet(a):
+            a.now = self.AFTER_WAKE
+            return True
+        with mock.patch.object(orch_watchdog, "_wait_for_resume", still_quiet):
+            self.assertIn("dry run: stalled", orch_watchdog.main(self.argv))
+            self.assertIn("would take over now", orch_watchdog.main(self.argv + ["--app"]))
+
+    def test_world_wake_shared_but_fresh_grace_after_restart(self):
+        fx = self.fx
+        (fx.tw / "TASKS.md").write_text("- T-1 [P1] {L:world-rebuild} A world job (taking)\n")
+        fx.set_board(agents=[{"task": "T-1"}])
+        (fx.notes / "handoff-world.md").write_text(fx.handoff.read_text())
+        fx.set_handoff("")
+        for age, status in [(1, "already messaged"), (2, "would message"), (250, "would message")]:
+            fx.state.write_text(json.dumps({"world_wake": {"sid": self.sid, "at": _iso_before(age)}}))
+            for extra in ([], ["--app"]):
+                line = orch_watchdog.main(self.argv + extra).splitlines()[-1]
+                self.assertIn("world:", line)
+                self.assertIn(status, line)
+                self.assertIn(f"recheck in {orch_watchdog.WAKE_SECONDS} seconds", line)
+
+
+class ClaudeFixtureTests(unittest.TestCase):
+    def setUp(self):
+        for obj, name, result in [(orch_watchdog.inbox, "send", None), (orch_watchdog, "_wait_for_resume", True)]:
+            patch = mock.patch.object(obj, name, return_value=result)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+
+class ClaudeWatchdogRegressionTests(ClaudeFixtureTests):
     def test_claude_limit_error_switches_account(self):
         with tempfile.TemporaryDirectory() as tmp:
             fx = _Fixture(tmp)
@@ -407,7 +486,7 @@ class ClaudeWatchdogRegressionTests(unittest.TestCase):
                                        "--place", "terminal"])
 
 
-class AppWatchdogTests(unittest.TestCase):
+class AppWatchdogTests(ClaudeFixtureTests):
     """PLACE "app" (her 12-08): the app's hourly run takes over app stalls itself; the Windows task keeps the rest."""
 
     def _run(self, fx, *extra, state=None):
@@ -547,7 +626,7 @@ class AppWatchdogTests(unittest.TestCase):
             self.assertIn(f"started a successor on account 2 for {sid}", stamp)
 
 
-class RoleTests(unittest.TestCase):
+class RoleTests(ClaudeFixtureTests):
     """T-5955: the world-data orchestrator (notes/handoff-world.md) is watched beside the main one."""
 
     WORLD_SID = "dddd0001-2222-3333-4444-555555555555"

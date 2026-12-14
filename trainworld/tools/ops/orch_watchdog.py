@@ -23,8 +23,9 @@ line of the handoff file, finds that session's transcript, and starts a successo
   Claude orchestrator (next_orchestrator.py):
     (a) its last assistant entry is an API error naming a usage or spend limit -> successor on the OTHER account;
     (b) neither its transcript nor its subagents' transcripts were written for 60 minutes while notes/board-live.json
-        lists agents -> successor on the SAME account (PLACE "app": the app's account, unless that one is out of
-        usage).
+        lists agents -> try that role's live inbox, then recheck after 90 seconds even if the pipe was absent
+        (the app may be resuming). Only unchanged sessions get a successor on the SAME account (PLACE "app":
+        the app's account, unless that one is out of usage).
   Antigravity / Gemini orchestrator (gemini-orch; next_gemini_orch.py trainworld):
     (a) its transcript ends in an unanswered/waiting tool call (e.g. hung BypassSandbox modal) for >=15 minutes;
     (b) its transcript was unwritten for >=25 minutes while agents, unread reports, or landings are active.
@@ -52,6 +53,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 MAPS = Path(__file__).resolve().parents[3]
@@ -60,6 +62,7 @@ sys.path.insert(0, str(MAPS / "trainworld" / "pipeline"))
 sys.path.insert(0, str(MAPS / "trainworld" / "tools"))
 sys.path.insert(0, str(MAPS / "trainworld" / "tools" / "ops"))
 import claude2  # noqa: E402
+import inbox  # noqa: E402
 import next_orchestrator  # noqa: E402
 from filelock import FileLock  # noqa: E402
 import recurring  # noqa: E402
@@ -67,6 +70,8 @@ import shared_lock  # noqa: E402
 import tasks  # noqa: E402
 
 QUIET_MIN = 60
+# The app reads the final verdict within a two-minute shell limit. Writes take seconds and app resume took ~30s.
+WAKE_SECONDS = 90
 AGY_QUIET_MIN = 25
 AGY_TOOL_HANG_MIN = 15
 MIN_GAP_H = 3
@@ -318,13 +323,17 @@ def unanswered_tool_call(path):
     return None
 
 
+def _read_or_empty(path):
+    try:
+        return shared_lock.read_json(path)
+    except (OSError, ValueError):
+        return {}
+
+
 def agy_active_work(board_path, reports_dir, tw_root):
     """List of active work labels (agents, unread reports, landings/builds) for the Antigravity quiet check."""
     active = []
-    try:
-        board = json.load(open(board_path, encoding="utf-8"))
-    except (OSError, ValueError):
-        board = {}
+    board = _read_or_empty(board_path)
     agents = board.get("agents") or []
     if agents:
         active.append(f"{len(agents)} {'agent' if len(agents) == 1 else 'agents'}")
@@ -376,9 +385,27 @@ def main(argv=None):
                     help="trainworld root for landing.lock / wasm-rebuild checks")
     ap.add_argument("--state", default=os.path.join(tempfile.gettempdir(), "claude-orchestrator", "watchdog.json"))
     a = ap.parse_args(argv)
-    # the app's run and the Windows task share the state file: one run at a time, and a whole-file replace
-    with FileLock(a.state + ".lock", timeout=600, stale=900):
-        return _run(a)
+    lines = {}
+    pending = {}
+    lock = FileLock(a.state + ".lock", timeout=600, stale=900)
+    with lock:
+        _run(a, lines, pending)
+    # Let a returning app publish its heartbeat before Windows decides whether to open a terminal.
+    if pending and _wait_for_resume(a):
+        with lock:
+            _run(a, lines, pending, recheck=True)
+    # The app task's prompt reads the last line for TAKE_OVER.
+    result = sorted(lines.values(), key=lambda ln: TAKE_OVER in ln)
+    for ln in result:
+        say(ln)
+    return "\n".join(result)
+
+
+def _wait_for_resume(a):
+    if a.dry_run:
+        return False
+    time.sleep(WAKE_SECONDS)
+    return True
 
 
 def account_out(n, proj_dirs, now):
@@ -396,10 +423,7 @@ def account_out(n, proj_dirs, now):
 def role_agents(board, role, tw_root):
     """The board's agents this role answers for: all of them, or for a world role those whose task is on a world line
     (a world orchestrator waiting out a long run is not stalled by the trainworld orchestrator's agents)."""
-    try:
-        agents = json.load(open(board)).get("agents") or []
-    except (OSError, ValueError):
-        return []
+    agents = _read_or_empty(board).get("agents") or []
     if not role.world:
         return agents
     try:
@@ -420,37 +444,47 @@ def handover_since(hand, sid, now):
     return since if 0 <= since < MIN_GAP_H else None
 
 
-def _run(a):
+def _run(a, lines, pending, recheck=False):
     now = parse_ts(a.now) if a.now else dt.datetime.now(UTC)
     proj_dirs = a.projects or claude2.project_dirs()
-    try:
-        state = json.load(open(a.state))
-    except (OSError, ValueError):
-        state = {}
+    state = _read_or_empty(a.state)
 
     if a.app:
         state["app_last_run"] = f"{now:%Y-%m-%dT%H:%M:%S}Z"
-    else:
+    elif not recheck:
         try:
             state["recurring"] = "; ".join(recurring.run(tasks.Root(a.tw_root), now, file=not a.dry_run))
         except (Exception, SystemExit) as e:  # a held tasks lock or a bad TASKS.md must not stop the stall check
             state["recurring"] = f"failed: {e}"
         say("recurring:", state["recurring"])
 
-    lines = []
     for role_name, role in next_orchestrator.ROLES.items():
+        if recheck and role_name not in pending:
+            continue
         path = Path(a.notes) / role.handoff
         if path.exists():
-            taken = any(TAKE_OVER in ln for ln in lines)
-            lines.append(_check(a, role_name, role, path, state, now, proj_dirs, taken))
-    # the app task's prompt reads the last line for TAKE_OVER
-    lines.sort(key=lambda ln: TAKE_OVER in ln)
-    for ln in lines:
-        say(ln)
-    return "\n".join(lines)
+            taken = any(TAKE_OVER in ln for ln in lines.values())
+            lines[role_name] = _check(a, role_name, role, path, state, now, proj_dirs, taken, pending)
+        elif recheck:
+            lines[role_name] = f"{role_name}: skipped, handoff disappeared"
 
 
-def _check(a, role_name, role, handoff, state, now, proj_dirs, taken):
+def _wake(a, role_name, state, key, sid, reason, now):
+    # Overlapping runs share a successful send, never permission to skip their own grace period.
+    wake = state.get(key, {})
+    if wake.get("sid") == sid and dt.timedelta() <= now - parse_ts(wake["at"]) < dt.timedelta(seconds=WAKE_SECONDS):
+        return "already messaged"
+    if a.dry_run:
+        return "dry run: would message"
+    message = (f"[watchdog, automatic] {reason}. Check your agents and continue orchestration "
+               "if you still own this handoff.")
+    if not inbox.send(message, tw=a.tw_root, roles=(role_name,), backlog=False):
+        return "no live inbox for"
+    state[key] = {"sid": sid, "at": now.isoformat()}
+    return "messaged"
+
+
+def _check(a, role_name, role, handoff, state, now, proj_dirs, taken, pending):
     """One role's stall check and start; returns its stamp line. The main role keeps the state file's unprefixed keys
     (a start recorded before roles existed still counts); another role's keys start with its name. `taken`: this app
     run already takes over another role (one session is one successor)."""
@@ -472,6 +506,9 @@ def _check(a, role_name, role, handoff, state, now, proj_dirs, taken):
     if not m:
         return stamp("ok: no Orchestrator line")
     sid, name = m.group(1), m.group(2) or "?"
+    prior = pending.get(role_name)
+    if prior and prior[0] != sid:
+        return stamp("ok: orchestrator changed during wakeup")
     eol = hand.find("\n", m.start())
     orch_line = hand[m.start():(eol if eol != -1 else len(hand))]
     # next_gemini_orch.py starts only the main role
@@ -497,12 +534,15 @@ def _check(a, role_name, role, handoff, state, now, proj_dirs, taken):
         path, acct = find_transcript(sid, proj_dirs)
         if not path:
             return stamp(f"ok: no transcript for {sid}")
+        written = newest_write(path)
+        if prior and prior[1] != written:
+            return stamp("ok: transcript changed during wakeup")
         le = limit_error(path)
         if le:
             reason, target = f"hit its usage limit on account {acct}", 3 - acct if acct in (1, 2) else 1
         else:
             agents = role_agents(a.board, role, a.tw_root)
-            quiet = (now - newest_write(path)).total_seconds() / 60
+            quiet = (now - written).total_seconds() / 60
             if agents and quiet >= QUIET_MIN:
                 reason = f"quiet for {int(quiet)} minutes with {len(agents)} agents listed"
                 # in the app unless the app's account is out of usage (then its runs can't happen at all)
@@ -544,6 +584,10 @@ def _check(a, role_name, role, handoff, state, now, proj_dirs, taken):
         until = account_out(target, proj_dirs, now)
         if until:
             return stamp(f"stalled ({reason}); skipped, account {target} is out until {until:%Y-%m-%d %H:%M}Z")
+        if not le and not prior:
+            pending[role_name] = (sid, written)
+            status = _wake(a, role_name, state, pre + "wake", sid, reason, now)
+            return stamp(f"{status} {sid} ({reason}); recheck in {WAKE_SECONDS} seconds")
 
     def record_start():
         state[pre + "started_count"] = state.get(pre + "started_count", 1) + 1 if same else 1
