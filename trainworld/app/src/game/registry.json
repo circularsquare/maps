@@ -41686,6 +41686,14 @@
       {
         "name": "Yeso'nbulag",
         "regionName": "Yeso'nbulag region"
+      },
+      {
+        "name": "Katowice",
+        "regionName": "Katowice region"
+      },
+      {
+        "name": "Splitsko-dalmatinska županija",
+        "regionName": "Splitsko-dalmatinska županija region"
       }
     ],
     "rule": {
@@ -44081,31 +44089,6 @@
       "localTrips": 8306072.0,
       "country": "DE",
       "realm": "germany"
-    },
-    {
-      "id": "kat",
-      "name": "Katowice",
-      "origin": {
-        "lon": 19.016,
-        "lat": 50.2584
-      },
-      "center": [
-        19.016,
-        50.2584
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        18.329,
-        49.86,
-        20.003,
-        50.873
-      ],
-      "place": 118,
-      "localTrips": 7012004.0,
-      "country": "PL",
-      "realm": "poland"
     },
     {
       "id": "vie",
@@ -52170,7 +52153,7 @@
       "place": 2565,
       "country": "PR",
       "localTrips": 22307.0,
-      "realm": "puerto-rico"
+      "realm": "caribbean"
     },
     {
       "id": "cud",
@@ -100403,7 +100386,7 @@
       "place": 5772,
       "country": "PR",
       "localTrips": 3681333.0,
-      "realm": "puerto-rico"
+      "realm": "caribbean"
     },
     {
       "id": "pnc",
@@ -100429,7 +100412,7 @@
       "place": 5773,
       "country": "PR",
       "localTrips": 2578787.0,
-      "realm": "puerto-rico"
+      "realm": "caribbean"
     },
     {
       "id": "cgs",
@@ -100455,7 +100438,7 @@
       "place": 5774,
       "country": "PR",
       "localTrips": 1495098.0,
-      "realm": "puerto-rico"
+      "realm": "caribbean"
     },
     {
       "id": "arc",
@@ -100481,7 +100464,7 @@
       "place": 5775,
       "country": "PR",
       "localTrips": 1130913.0,
-      "realm": "puerto-rico"
+      "realm": "caribbean"
     },
     {
       "id": "eaa",
@@ -123053,32 +123036,6 @@
       "localTrips": 2873435.0
     },
     {
-      "id": "spi",
-      "name": "Splitsko-dalmatinska županija",
-      "kind": "zone",
-      "origin": {
-        "lon": 16.4696,
-        "lat": 43.5161
-      },
-      "center": [
-        16.4696,
-        43.5161
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        14.541,
-        42.373,
-        18.559,
-        45.142
-      ],
-      "place": 7351,
-      "country": "HR",
-      "realm": "balkans",
-      "localTrips": 2009115.0
-    },
-    {
       "id": "bja",
       "name": "Banja Luka",
       "kind": "zone",
@@ -124531,7 +124488,7 @@
       "place": 7422,
       "country": "SG",
       "localTrips": 16913986.0,
-      "realm": "singapore"
+      "realm": "malaysia"
     },
     {
       "id": "gut",
@@ -131339,7 +131296,7 @@
       "place": 7777,
       "country": "TL",
       "localTrips": 1910871.0,
-      "realm": "timor-leste"
+      "realm": "id-east"
     },
     {
       "id": "sdq",
@@ -131365,7 +131322,7 @@
       "place": 7778,
       "country": "TL",
       "localTrips": 471626.0,
-      "realm": "timor-leste"
+      "realm": "id-east"
     },
     {
       "id": "veg",
@@ -131417,7 +131374,7 @@
       "place": 7781,
       "country": "TL",
       "localTrips": 176727.0,
-      "realm": "timor-leste"
+      "realm": "id-east"
     },
     {
       "id": "may",
@@ -131676,7 +131633,7 @@
       "place": 7792,
       "country": "TL",
       "localTrips": 614813.0,
-      "realm": "timor-leste"
+      "realm": "id-east"
     },
     {
       "id": "pko",
@@ -138086,7 +138043,7 @@
       "place": 8451,
       "country": "AZ",
       "localTrips": 3431200.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "bds",
@@ -138112,7 +138069,7 @@
       "place": 8452,
       "country": "AZ",
       "localTrips": 2082363.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "gnj",
@@ -138138,7 +138095,7 @@
       "place": 8453,
       "country": "AZ",
       "localTrips": 2145267.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "ssc",
@@ -138164,7 +138121,7 @@
       "place": 8454,
       "country": "AZ",
       "localTrips": 1790602.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "smk",
@@ -138190,7 +138147,7 @@
       "place": 8455,
       "country": "AZ",
       "localTrips": 1732475.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "qus",
@@ -138216,7 +138173,7 @@
       "place": 8456,
       "country": "AZ",
       "localTrips": 1327988.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "agh",
@@ -138242,7 +138199,7 @@
       "place": 8457,
       "country": "AZ",
       "localTrips": 1305313.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "agj",
@@ -138268,7 +138225,7 @@
       "place": 8458,
       "country": "AZ",
       "localTrips": 1192136.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "sgv",
@@ -138294,7 +138251,7 @@
       "place": 8459,
       "country": "AZ",
       "localTrips": 1075408.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "yer",
@@ -138319,7 +138276,7 @@
       "place": 8460,
       "country": "AM",
       "localTrips": 3172681.0,
-      "realm": "armenia"
+      "realm": "caucasus"
     },
     {
       "id": "akr",
@@ -138345,7 +138302,7 @@
       "place": 8461,
       "country": "AM",
       "localTrips": 1735962.0,
-      "realm": "armenia"
+      "realm": "caucasus"
     },
     {
       "id": "aat",
@@ -138371,7 +138328,7 @@
       "place": 8462,
       "country": "AM",
       "localTrips": 983134.0,
-      "realm": "armenia"
+      "realm": "caucasus"
     },
     {
       "id": "vgh",
@@ -138397,7 +138354,7 @@
       "place": 8463,
       "country": "AM",
       "localTrips": 621359.0,
-      "realm": "armenia"
+      "realm": "caucasus"
     },
     {
       "id": "tbl",
@@ -138423,7 +138380,7 @@
       "place": 8464,
       "country": "GE",
       "localTrips": 3824302.0,
-      "realm": "georgia"
+      "realm": "caucasus"
     },
     {
       "id": "tej",
@@ -138449,7 +138406,7 @@
       "place": 8465,
       "country": "GE",
       "localTrips": 2651226.0,
-      "realm": "georgia"
+      "realm": "caucasus"
     },
     {
       "id": "kev",
@@ -138475,7 +138432,7 @@
       "place": 8466,
       "country": "GE",
       "localTrips": 1220729.0,
-      "realm": "georgia"
+      "realm": "caucasus"
     },
     {
       "id": "gdb",
@@ -138501,7 +138458,7 @@
       "place": 8467,
       "country": "GE",
       "localTrips": 919660.0,
-      "realm": "georgia"
+      "realm": "caucasus"
     },
     {
       "id": "kab",
@@ -139772,7 +139729,7 @@
       "place": 8521,
       "country": "AZ",
       "localTrips": 10427544.0,
-      "realm": "azerbaijan"
+      "realm": "caucasus"
     },
     {
       "id": "gaq",
@@ -139798,7 +139755,7 @@
       "place": 8522,
       "country": "GE",
       "localTrips": 286985.0,
-      "realm": "georgia"
+      "realm": "caucasus"
     },
     {
       "id": "tel",
@@ -168987,6 +168944,55 @@
       "country": "MN",
       "localTrips": 37946.0,
       "realm": "mongolia"
+    },
+    {
+      "id": "kat",
+      "name": "Katowice",
+      "origin": {
+        "lon": 19.016,
+        "lat": 50.2584
+      },
+      "center": [
+        19.016,
+        50.2584
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        18.329,
+        49.86,
+        20.003,
+        50.873
+      ],
+      "place": 10417,
+      "country": "PL",
+      "realm": "poland"
+    },
+    {
+      "id": "spi",
+      "name": "Splitsko-dalmatinska županija",
+      "kind": "zone",
+      "origin": {
+        "lon": 16.4696,
+        "lat": 43.5161
+      },
+      "center": [
+        16.4696,
+        43.5161
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        14.541,
+        42.373,
+        18.559,
+        45.142
+      ],
+      "place": 10418,
+      "country": "HR",
+      "realm": "balkans"
     }
   ]
 }
