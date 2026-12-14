@@ -1,0 +1,28 @@
+VERDICT: simplest
+Splitting only the shared constants/functions and `frame.rs` into `sim/src/shared/` and gating `pub mod track` and `pub mod progress` on `track-api` in [lib.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/lib.rs#L8-L25) lets rustc's own dep-info exclude track files with zero hand-maintained file lists and minimal churn (avoids L2's whole-`params.rs` move, which kept 12 recent commits in the key and dragged in `boarding`/`roads` and network tests).
+
+2. edit time ok
+Move-only refactor of constants, small functions, and `frame.rs` with track re-exports; no loops, scans, caches, or edit-path behavior change.
+
+3. derived state: none
+`data/work/market_rows.inputs.json` remains the single record; no new caches or synchronized state are introduced (in fact, duplicate `SEATS_PER_CAR`/`RATED_PER_CAR`/`CRUSH_PER_CAR` literals in [api.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/api.rs#L42-L44) and the second demand path list in [agent_cargo.py](file:///C:/Users/anita/projects/maps/trainworld/tools/agent_cargo.py#L1173) are deleted).
+
+4. visible: as asked
+Internal crate layout and pipeline build tooling only; no player-visible change, text, or changelog item.
+
+4b. limits: ok
+No fixed speed/memory stop rule; no penalty, rule, or test limit removed (only the redundant `BOAT_CRUSH` assert in [api/tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/api/tests.rs#L1545-L1546), whose line directly above checks the same `2.0 * CRUSH_PER_CAR`).
+
+5. gaps: two minor fixes needed before/during build:
+- **`sim/build.rs` wasm32 check & verification:** Step 5 says to compute `TW_SIM_SRC_HASH` and watch `src` "only for a wasm32 build", but does not specify `std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32")`. Because [build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/build.rs#L29-L47) runs on the host (`x86_64`), using `cfg!(target_arch = "wasm32")` would silently emit the fixed native word into the demand WASM too, disabling `SRC_HASH` checks on `market-corridors.bin`. None of the Done checks build `wasm32`, so add an explicit `CARGO_CFG_TARGET_ARCH == "wasm32"` requirement (and verify it on a `wasm32` check or `wasm:agent:demand` build).
+- **Readers table omission:** [world_run.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/world_run.py#L974) (`simbin_mod().build(self.root, "trip_bands", ...)`) is missing from the `simbin.build` readers list (lines 92–93). It uses default features so it won't break, but should be listed. All other `crate::track` readers in `sim/src/demand/`, `sim/src/bin/`, `progress` readers (track-only), `pack_track_for_demand`/`PackedTrack` (only [exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L576-L600)), and the 9 `track-api` binaries in [Cargo.toml](file:///C:/Users/anita/projects/maps/trainworld/sim/Cargo.toml#L35-L119) (plus auto-discovered `boarding_bench` and `branch_bench`) match search.
+
+### Task-specific questions
+- **Stale pipeline results?** No, provided `build.rs` uses `CARGO_CFG_TARGET_ARCH == "wasm32"`. [simbin.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/simbin.py#L363-L414) hashes `args` (including `--no-default-features --features <features>`), rustc version, `Cargo.toml`/`Cargo.lock`/`.cargo/config.toml`, every file in `.d` (which includes `include_str!` files `countryIncome.json` at [api.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/api.rs#L63) and `longhaul.json` at [intercity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity.rs#L113)), `# env-dep:` lines, and build-script `cfgs`/`linked_libs`/`linked_paths`. Natively, `TW_SIM_SRC_HASH` is read only by [corridor_file.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/corridor_file.rs#L17) (tests only; no pipeline binary calls `corridor_file`), and `TW_SAVE_LEVEL` is read only by [save.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save.rs#L335) (outside demand).
+- **Is every item moved to `sim/src/shared` read by both models?** Almost all, with two exceptions in [upgrades.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/upgrades.rs#L35-L46):
+  - `PARK_RIDE_MIN`, `WAITING_ROOM_WAIT`, `BUILDING_CHANGE`, `PASSAGE_MPS` are read **only by demand** (track only mentions them in doc comments). Keeping them in `shared` does not hurt the demand build key, though it bends the module's stated "only what both models read" comment.
+  - `TERMINAL` and `PASSING` are read **only by track** (justified in the plan so all 6 station bit flags share one owner).
+  - Every other moved item (`frame.rs` + `EARTH_R`; `PERIOD_HOURS`, `PERIOD_ROW`, `PEAK_HOUR_FACTOR`, `BUS_CRUSH`; `PERIODS`, `SEATS_PER_CAR`, `RATED_PER_CAR`, `CRUSH_PER_CAR`, `WAIT_FOR_ROOM_S`, `Shape`, `SHAPE`, `shape_g`, `shape_cum`, `shape_strength`; `SPAN_PASS` via `span_clamped`, `SPAN_NO_BOARD`, `SPAN_NO_ALIGHT`, `stop_span`, `span_clamped`, `SAME_RIDE_S`; `CAR_TOWN_KMH`, `CAR_CITY_KMH`, `CAR_DENS50`, `CAR_FAR_KMH`, `CAR_OPEN_KMH`) is read by both models.
+- **Game WASM build:** Not byte-for-byte identical (module paths move to `shared::*`, `TW_SIM_SRC_HASH` changes with file paths, and `wasm:demand` in [package.json](file:///C:/Users/anita/projects/maps/trainworld/app/package.json#L8) stops compiling `track`/`progress`), but exports, constants, and runtime behavior stay the same—as long as `build.rs` checks `CARGO_CFG_TARGET_ARCH == "wasm32"` so `wasm:demand` still embeds a real `TW_SIM_SRC_HASH` for `tools/corridor_file.mjs`.
+
+CHECK: PASS WITH FIXES
