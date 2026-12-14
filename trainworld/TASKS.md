@@ -854,7 +854,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-13, track finding 4: which single track is a crossover, and which tracks it joins, is worked out separately in five places (compile.rs, capacity.rs, wasm/crossovers.rs, net/stations.rs, wasm/route.rs), and they have disagreed before. About 60 min, Neon. Starts after T-6452 and T-6460, which change the same files.
   - Goal: One function says what a crossover joins and everything reads it; NYC figures identical
   - Other: notes/code-health-2026-12-13-track.md
-- T-6472 [P3] {L:code-health} Station preview, quote and build agree on curving tracks
+- T-6472 [P3] {L:code-health} Station preview, quote and build agree on curving tracks (taking, 2026-12-14, agent t6472)
   - Context: Code health 12-13, track finding 7, plus two likely bugs its planner found by reading: hovering a new station beside one whose platform crosses a joint can show it too far aside, and adding an inner platform at a built station beside another curved-apart one can quote too high. One entry point for a station's spread. Plan: notes/T-6472-plan.md.
   - Goal: The hover, the Construct quote and what gets built agree on where a station's tracks curve apart and what that costs
   - Other: notes/code-health-2026-12-13-track.md
