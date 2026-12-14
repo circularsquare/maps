@@ -6,7 +6,7 @@ orchestrator is current reads it, not only the session that started the agent. R
                                                         first 30 lines, or all with --full (key: report id, T-id or agent name)
   list and show print every "Ask Anita" line of a report and of the notes/T-*.md it names as ASK ANITA (T-5502);
   show --file-asks files the report's unfiled Ask Anita lines through asks.py (already logged or open asks are skipped)
-  venv\Scripts\python.exe trainworld/tools/reports.py read <key> ... | --session <id>  --by <name> [--note "..."]
+  venv\Scripts\python.exe trainworld/tools/reports.py read <key> ... | --session <id> | --tree <name>  --by <name> [--note "..."]
                                                         mark read once acted on (refuses while a report has unfiled Ask Anita lines; tasks.py done/close does it for its T-id)
   venv\Scripts\python.exe trainworld/tools/reports.py sweep [--session <id>] [--since <ISO time>]
   venv\Scripts\python.exe trainworld/tools/reports.py hook                  the SubagentStop hook (stdin JSON)
@@ -20,10 +20,8 @@ The hook (registered in .claude/settings.json) fires when any subagent of any ma
 top-level agents of a session that orchestrates trainworld: one registered by `handoff.py status`, or named on
 notes/handoff.md's Orchestrator or Previous line. The reports are the agent's successful SubagentHandback
 messages and SendMessages to "main"; a spawned agent (one with a .meta.json) without a SubagentHandback tool reports by its last text, unless that is a compaction summary. It always
-exits 0. It prints nothing, except once per agent stop: a final-text report of more than 33 non-empty lines
-(REPORT_MAX_LINES) is answered with {"decision":"block","reason":...}, which makes the agent rewrite it in 30 or
-fewer. The second stop (stop_hook_active, or an agent already in notes/agent-reports/blocked/) always passes, so
-nothing loops. Reports delivered by SubagentHandback are already sent, so they are not measured.
+exits 0. Oversized final text gets a rewrite request. The inbox also checks every delivery, including retries.
+New reports file their own Ask Anita lines on arrival.
 
 Files: notes/agent-reports/<id>.json unread, read/<id>.json once marked; one file per report, written by temp file
 and os.replace, so agents finishing together never clash and a repeat stop writes nothing new. A hook report from a
@@ -122,20 +120,29 @@ class Box:
     def write(self, rec):
         if self.exists(rec["id"]):
             return False
+        if reason := report_refusal(rec["text"]):
+            raise ValueError(reason)
         os.makedirs(self.dir, exist_ok=True)
+        try:
+            file_asks(self.root, rec, rec.get("name") or "reports.py")
+        except (OSError, ValueError, SystemExit) as exc:
+            # Keep the only copy of a worker's reply. The read guard still requires filing.
+            print(f"{rec['id']}: could not file asks: {exc}", file=sys.stderr)
         tmp = os.path.join(self.dir, f".{rec['id']}.{os.getpid()}.{time.time_ns()}.tmp")
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             json.dump(rec, f, ensure_ascii=False, indent=1)
         os.replace(tmp, os.path.join(self.dir, rec["id"] + ".json"))
         return True
 
-    def add(self, name, text, task=None, kind="gemini", session="gemini", agent_id=None, model=None, description=""):
+    def add(self, name, text, task=None, kind="gemini", session="gemini", agent_id=None, model=None, description="", tree=None):
         """Keep a report from an agent outside Claude's hooks. Box.announce skips reports whose session is a live
         orchestrator's id, so detached runners pass "gemini" or "claude" rather than a session id."""
         agent_id = agent_id or f"{kind}-{name}"
         rid = "r-" + hashlib.sha1(f"{agent_id}\0{kind}\0{text}".encode("utf-8")).hexdigest()[:8]
         rec = {"id": rid, "at": now_iso(), "session": session, "agent_id": agent_id, "name": name, "task": task,
                "description": description, "model": model, "kind": kind, "text": text}
+        if tree:
+            rec["tree"] = tree
         self.write(rec)
         return rec
 
@@ -163,21 +170,22 @@ class Box:
             print(f"reports.Box.announce failed ({type(e).__name__}: {e})", file=sys.stderr)
             return None
 
-    def load(self, d):
+    def load(self, *dirs):
         out = []
-        for p in glob.glob(os.path.join(d, "r-*.json")):
+        paths = (p for d in dirs for p in glob.iglob(os.path.join(d, "r-*.json")))
+        for p in paths:
             try:
                 with open(p, encoding="utf-8") as f:
                     out.append(json.load(f))
             except (OSError, ValueError):
                 continue
-        return sorted(out, key=lambda r: r.get("at") or "")
+        return sorted(out, key=lambda r: parse_t(r.get("at")) or datetime.min.replace(tzinfo=timezone.utc))
 
     def unread(self):
         return self.load(self.dir)
 
     def all(self):
-        return self.load(self.dir) + self.load(self.readdir)
+        return self.load(self.dir, self.readdir)
 
     def mark_read(self, rec, by, note=""):
         src = os.path.join(self.dir, rec["id"] + ".json")
@@ -281,11 +289,19 @@ def _ask_body(l):
     return re.sub(r"^[-*\s]*", "", l)
 
 
+def _ask_title(body, rec):
+    return " ".join(ASK_PREFIX.sub("", body).strip(" :-*>`").split()[:8]) or f"{rec.get('task') or rec['id']} question"
+
+
+def report_asks(rec):
+    return [line.strip() for line in (rec.get("text") or "").splitlines() if ask_line(line)]
+
+
 def anita_asks(root, rec):
     """T-5502: the "Ask Anita" lines of a report and of the notes/T-*.md it names (and notes/<its task>.md), as
     (where, line), so a question for her is never left inside a report nobody opens."""
     text = rec.get("text") or ""
-    out = [("report", l.strip()) for l in text.splitlines() if ask_line(l)]
+    out = [("report", line) for line in report_asks(rec)]
     names = set(NOTE_LINK.findall(text)) | ({f"{rec['task']}.md"} if rec.get("task") else set())
     for n in sorted(names):
         try:
@@ -309,12 +325,19 @@ def filed_texts(root):
 
 
 def unfiled(root, rec, have=None):
-    """Report-own Ask Anita lines (not notes/T-*.md) whose body is in none of filed_texts(root)."""
-    own = [l for where, l in anita_asks(root, rec) if where == "report"]
+    """Only questions that asks.py would still accept need filing."""
+    own = report_asks(rec)
     if not own:
         return []
     have = filed_texts(root) if have is None else have
-    return [l for l in own if not any(_ask_body(l) in h for h in have)]
+    import asks
+    store = asks.Store(root)
+    missing = []
+    for line in own:
+        body = _ask_body(line)
+        if not any(body in h for h in have) and not asks.asked_before(store, _ask_title(body, rec), body):
+            missing.append(line)
+    return missing
 
 
 def unfiled_refusal(root, recs):
@@ -322,7 +345,7 @@ def unfiled_refusal(root, recs):
     have = None
     missing = []
     for rec in recs:
-        if have is None and any(where == "report" for where, _ in anita_asks(root, rec)):
+        if have is None and report_asks(rec):
             have = filed_texts(root)
         bad = unfiled(root, rec, have)
         if bad:
@@ -341,23 +364,28 @@ def unfiled_refusal(root, recs):
 
 def file_asks(root, rec, by):
     """Files each unfiled report-own Ask Anita line of rec through asks.py (skipping any already logged or open). -> ids added."""
+    own = report_asks(rec)
+    if not own:
+        return []
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     import asks
     store = asks.Store(root)
     have = filed_texts(root)
     added = []
-    for l in unfiled(root, rec, have):
+    for l in own:
         body = _ask_body(l)
         if any(body in h for h in have):
             continue
-        text = f"{body} (from {rec['id']} {rec.get('task') or rec.get('name') or ''}, report)"
-        title = " ".join(ASK_PREFIX.sub("", body).strip(" :-*>`").split()[:8]) or f"{rec.get('task') or rec['id']} question"
+        # The source task would make every later question in this report look like a repeat.
+        source = f" (from {rec['id']} {rec.get('task') or rec.get('name') or ''}, report)"
+        title = _ask_title(body, rec)
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            asks.cmd_add(store, argparse.Namespace(title=title, text=text, by=by, new=True))
+            if asks.cmd_add(store, argparse.Namespace(title=title, text=body, by=by, new=False), source):
+                continue
         added.append(buf.getvalue().split(":")[0].strip())
-        have.add(text)
+        have.add(body)
     return added
 
 
@@ -404,6 +432,13 @@ def first_prompt_text(es):
     return ""
 
 
+def delivery_kind(name, inp):
+    if name == "SubagentHandback":
+        return "handback"
+    if name == "SendMessage" and str(inp.get("to", "")).lower() == "main":
+        return "message"
+
+
 def deliveries(seg):
     """What a transcript sent to its caller: successful SubagentHandback calls (a refused repeat is not one) and
     SendMessage to main, in order. Returns [(kind, timestamp, text, tool_use_id)] and the last assistant text."""
@@ -426,10 +461,9 @@ def deliveries(seg):
                 continue
             inp = x.get("input") or {}
             res = results.get(x.get("id"), "")
-            if x.get("name") == "SubagentHandback" and '\\"success\\":true' in res.replace(" ", ""):
-                out.append(("handback", e.get("timestamp"), inp.get("message", ""), x.get("id")))
-            elif x.get("name") == "SendMessage" and str(inp.get("to", "")).lower() == "main" and res:
-                out.append(("message", e.get("timestamp"), inp.get("message", ""), x.get("id")))
+            kind = delivery_kind(x.get("name"), inp)
+            if kind and res and (kind != "handback" or '\\"success\\":true' in res.replace(" ", "")):
+                out.append((kind, e.get("timestamp"), inp.get("message", ""), x.get("id")))
     return out, last_text
 
 
@@ -496,38 +530,18 @@ def from_stop(box, data):
 
 
 # Anita 12-05 (T-5502): reports of 10-30 lines, so a pass's trend and asks survive; briefs and worker prompts say REPORT_LINES.
-REPORT_MAX_LINES = 33
+REPORT_MAX_LINES = 40
+REPORT_MAX_CHARS = 6000
 REPORT_TARGET = 30
 REPORT_LINES = f"10-{REPORT_TARGET} lines"
 SHOW_LINES = REPORT_TARGET
 
 
-def too_long(box, data):
-    """The block reason if this stop's final-text report is over the limit and the agent hasn't been blocked yet."""
-    sid = data.get("session_id") or ""
-    path = data.get("agent_transcript_path") or ""
-    if data.get("stop_hook_active") or not sid or not box.accepts(sid):
-        return None
-    meta = meta_for(path)
-    if not meta or int(meta.get("spawnDepth") or 1) > 1:
-        return None
-    text = (data.get("last_assistant_message") or "").strip()
-    if not text or is_compaction_summary(text):
-        return None
-    if deliveries(entries(path))[0] or mentions_handback(path):
-        return None                              # it reports through SubagentHandback: already sent, can't be held
-    n = sum(1 for l in text.splitlines() if l.strip())
-    if n <= REPORT_MAX_LINES:
-        return None
-    agent_id = data.get("agent_id") or os.path.basename(path)[6:-6]
-    mark = os.path.join(box.dir, "blocked", re.sub(r"[^\w.-]", "_", agent_id) + ".txt")
-    if os.path.exists(mark):
-        return None
-    os.makedirs(os.path.dirname(mark), exist_ok=True)
-    with open(mark, "w", encoding="utf-8") as f:
-        f.write(f"{now_iso()} {n} lines\n")
-    return (f"Your report is {n} lines; the orchestrator's limit is {REPORT_TARGET}. Rewrite it in {REPORT_TARGET} lines "
-            "or fewer: what changed and where, check results, strings, anything for Anita. Detail goes in your notes file.")
+def report_refusal(text):
+    lines = len(text.splitlines())
+    if len(text) > REPORT_MAX_CHARS or lines > REPORT_MAX_LINES:
+        return (f"Report refused ({len(text)} characters, {lines} lines). Maximum {REPORT_MAX_CHARS:,} characters "
+                f"and {REPORT_MAX_LINES} lines. Rewrite in {REPORT_LINES} and put detail in notes.")
 
 
 def projects_dirs():
@@ -550,7 +564,9 @@ def sweep(box, sessions, since):
                 if since and d and d < since:
                     continue
                 rec = record(box, sid, agent_id, meta, es, k, ts, t)
-                if box.write(rec):
+                if reason := report_refusal(t):
+                    print(f"{rec['id']}: {reason}", file=sys.stderr)
+                elif box.write(rec):
                     made.append(rec)
     return made
 
@@ -581,6 +597,7 @@ def main():
     s.add_argument("--by", help="who files the asks")
     r = sub.add_parser("read")
     r.add_argument("keys", nargs="*")
+    r.add_argument("--tree", help="reports belonging to this landed tree, including its board agents")
     r.add_argument("--session", help="every unread report from this session (id or its first 8 characters)")
     r.add_argument("--by", required=True)
     r.add_argument("--note", default="")
@@ -601,14 +618,16 @@ def main():
     if a.cmd == "hook":
         try:
             data = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace") or "{}")
-            reason = too_long(box, data)
-            if reason:
-                print(json.dumps({"decision": "block", "reason": reason}))
-                return 0                         # the rewrite reaches us on the next stop
             if HERE not in sys.path:
                 sys.path.insert(0, HERE)
             import builder
             for rec in from_stop(box, data):
+                if reason := report_refusal(rec["text"]):
+                    if rec["kind"] == "final-text" and not data.get("stop_hook_active"):
+                        print(json.dumps({"decision": "block", "reason": reason}))
+                        return 0
+                    print(reason, file=sys.stderr)
+                    continue
                 if box.write(rec):
                     if rec.get("agent_type") and rec["agent_type"] != builder.AGENT_TYPE:
                         if not unfiled(a.root, rec):
@@ -635,7 +654,11 @@ def main():
         return 0
     if a.cmd == "add":
         with open(a.text_file, encoding="utf-8") as f:
-            rec = box.add(a.name, f.read().strip(), task=a.task, kind=a.kind, model=a.model)
+            text = f.read().strip()
+        if reason := report_refusal(text):
+            print(reason)
+            return 1
+        rec = box.add(a.name, text, task=a.task, kind=a.kind, model=a.model)
         print("  " + line(rec))
         return 0
     if a.cmd == "list":
@@ -652,10 +675,15 @@ def main():
         return 0
     if a.cmd in ("show", "read"):
         pool = box.all() if a.cmd == "show" else box.unread()
-        hits = [rec for rec in pool if any(match(rec, k) for k in a.keys)
-                or (getattr(a, "session", None) and str(rec.get("session", "")).startswith(a.session))]
+        if getattr(a, "tree", None):
+            names = {a.tree, *box.board_agents(None, a.tree, "")}
+            hits = [rec for rec in pool if (rec["tree"] == a.tree if rec.get("tree") else
+                    rec.get("name") in names or names.intersection(rec.get("board", [])))]
+        else:
+            hits = [rec for rec in pool if any(match(rec, k) for k in a.keys)
+                    or (getattr(a, "session", None) and str(rec.get("session", "")).startswith(a.session))]
         if not hits:
-            what = ", ".join(a.keys) or f"session {getattr(a, 'session', '')}"
+            what = ", ".join(a.keys) or getattr(a, "tree", None) or f"session {getattr(a, 'session', '')}"
             print("no " + ("" if a.cmd == "show" else "unread ") + "report matches " + what)
             return 0 if a.cmd == "read" and not a.keys else 1
         if a.cmd == "read":

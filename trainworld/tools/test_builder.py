@@ -142,6 +142,13 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertIn("builder a1's", v[1])
         self.assertEqual(self.decision("Bash", command="git log"), "allow")
 
+    def test_oversized_delivery_refused(self):
+        verdict = self.call("SubagentHandback", message="x" * 6001)
+        self.assertEqual(verdict[0], "deny")
+        self.assertIn("6,000 characters and 40 lines", verdict[1])
+        self.assertEqual(self.decision("SendMessage", to="main", message="x" * 6001), "deny")
+        self.assertIsNone(self.decision("SendMessage", to="helper", message="x" * 6001))
+
     def test_report_held_while_sim_is_unchecked(self):
         with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed since its last passing check"):
             v = self.call("SubagentHandback", message="done")

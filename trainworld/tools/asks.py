@@ -97,7 +97,7 @@ def asked_before(s, title, text):
             for e in reversed(hits[-5:])]
 
 
-def cmd_add(s, a):
+def cmd_add(s, a, source=""):
     with locked(s.lock):
         asks = s.asks()
         before = asked_before(s, a.title, a.text)
@@ -106,7 +106,7 @@ def cmd_add(s, a):
             return 1
         day = date.today().isoformat()
         aid = s.next_id(asks, day)
-        entry = {"id": aid, "title": a.title.strip(), "text": a.text.strip(), "since": day, "by": a.by}
+        entry = {"id": aid, "title": a.title.strip(), "text": a.text.strip() + source, "since": day, "by": a.by}
         roles = inbox.session_roles(s.root)
         if roles:
             entry["role"] = roles[0]

@@ -104,8 +104,8 @@ def code_written_info(r, tid, tree, maps):
 
 
 def reviewers_for(builder, has_cw):
-    """For post-'Code written' checks, ask the other model than the builder (Opus for non-Claude work)."""
-    return list(reversed(REVIEWERS)) if (has_cw and builder and builder != "claude") else list(REVIEWERS)
+    """Opus reviews Neon builds. Neon reviews the rest."""
+    return list(reversed(REVIEWERS)) if has_cw and builder == "gemini" else list(REVIEWERS)
 
 
 def task_lines(r, tid):

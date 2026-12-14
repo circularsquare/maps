@@ -1547,7 +1547,10 @@ function finishRound(specs) {
         }
         line(s, 5, `tasks: ${s.tasks.join(', ')} ${dry ? 'would be archived' : 'archived'}${already.length ? ` (${already.join(', ')} already archived)` : ''}`);
       }
-      if (!s.keep && !dry) releaseBoard(s.name);
+      if (!dry) {
+        run(pythonExe(), [path.join(maps, 'trainworld', 'tools', 'reports.py'), 'read', '--tree', s.name, '--by', 'agent-tree finish'], { cwd: maps });
+        if (!s.keep) releaseBoard(s.name);
+      }
     } catch (e) { if (!failed) failAt(s, step, e); break; }
   }
   if (!dry && specs.some((s) => s.state.landed)) afterLanding();

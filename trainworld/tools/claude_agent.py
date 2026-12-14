@@ -442,7 +442,7 @@ def run(a):
             err = (run_dir / "claude-stderr.txt").read_text(encoding="utf-8", errors="replace")
             done, text, sid, cost, turns = parse_result(rc, out, err)
             cost_usd, num_turns, session_id = _plus(cost_usd, cost), _plus(num_turns, turns), sid or session_id
-            held = done and gemini_agent.report_held(tree, say)
+            held = done and (reports.report_refusal(text) or gemini_agent.report_held(tree, say))
             if not held:
                 break
             say("report held: %s" % held.splitlines()[0])
@@ -494,13 +494,14 @@ def run(a):
             _summary(tree, minutes, num_turns=num_turns, cost_usd=cost_usd),
             log_path,
         )
-        report = gemini_agent.with_rerun_notes(text, notes_before, tree, a.task, a.name) + "\n\n" + foot
+        report, status = gemini_agent.runner_report(text, status, foot, notes_before, tree, a.task, a.name)
         claude_audit.write_utf8(run_dir / "report.md", report + "\n")
         box = reports.Box(str(twpaths.main()))
         rec = box.add(
             a.name,
             report,
             task=a.task,
+            tree=a.tree,
             kind="claude",
             session="claude",
             model=a.model,

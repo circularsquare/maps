@@ -352,7 +352,7 @@ def run(a):
                 break
             raw = last_path.read_text(encoding="utf-8", errors="replace") if last_path.is_file() else ""
             done, text = parse_result(rc, raw, events_info, stderr_text)
-            held = done and gemini_agent.report_held(tree, say)
+            held = done and (reports.report_refusal(text) or gemini_agent.report_held(tree, say))
             if not held:
                 break
             say("report held: %s" % held.splitlines()[0])
@@ -438,13 +438,14 @@ def run(a):
             ),
             log_path,
         )
-        report = gemini_agent.with_rerun_notes(text, notes_before, tree, a.task, a.name) + "\n\n" + foot
+        report, status = gemini_agent.runner_report(text, status, foot, notes_before, tree, a.task, a.name)
         claude_audit.write_utf8(run_dir / "report.md", report + "\n")
         box = reports.Box(str(twpaths.main()))
         rec = box.add(
             a.name,
             report,
             task=a.task,
+            tree=a.tree,
             kind="codex",
             session="codex",
             model=a.model,

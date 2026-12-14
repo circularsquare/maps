@@ -585,6 +585,18 @@ def with_rerun_notes(text, before, tree, task, name):
     return text.strip() + "\n\nBefore its reruns (from notes/%s.md):\n\n%s" % (task or name, "\n\n".join(new))
 
 
+def runner_report(text, status, foot, before, tree, task, name):
+    """Even a timeout or exhausted retry must leave a usable run state and a bounded inbox entry."""
+    if reason := reports.report_refusal(text):
+        return f"Fate: left: {reason}", "failed"
+    # Generated context must not cost a worker a report that fits.
+    for body in (with_rerun_notes(text, before, tree, task, name), text):
+        report = body + "\n\n" + foot
+        if not reports.report_refusal(report):
+            return report, status
+    return text, status
+
+
 MAX_HOLDS = 2
 HELD_PROMPT = """Your report was not taken yet: {why}
 Carry on in this session, then reply with your report again, ending with the line {mark}."""
@@ -797,7 +809,10 @@ def deliver(run_dir, state, state_path, sess, say):
 
 def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, holds=None):
     """Deliver waiting orchestrator messages and (at a report) hold for unchecked sim/ changes (capped at MAX_HOLDS)."""
-    held = report_held(tree, say) if reported else None
+    held = None
+    if reported:
+        reply = final_reply(run_dir / "agy.log", {}, MARK)
+        held = reports.report_refusal(reply) or report_held(tree, say)
     if held:
         say("report held: %s" % held.splitlines()[0])
         if holds is not None:
@@ -1009,14 +1024,14 @@ def run(a):
                                                                  summary(sess, tree, minutes, undelivered,
                                                                          state.get("questions")),
                                                                  run_dir / "agy.log")
-        report = with_rerun_notes(text, notes_before, tree, a.task, a.name) + "\n\n" + foot
+        report, status = runner_report(text, status, foot, notes_before, tree, a.task, a.name)
         (run_dir / "report.md").write_text(report + "\n", encoding="utf-8")
         if sess:
             with open(run_dir / "steps.txt", "w", encoding="utf-8") as f:
                 for s in sess.steps:
                     f.write("%s %s %s %s\n" % (s["state"], s["name"], s["args"], s["error"]))
         box = reports.Box(str(twpaths.main()))
-        rec = box.add(a.name, report, task=a.task, kind="gemini", model=a.model,
+        rec = box.add(a.name, report, task=a.task, tree=a.tree, kind="gemini", model=a.model,
                       agent_id="gemini-%s-%s" % (a.name, (sess.conversation if sess else None) or
                                                  run_dir.name),
                       description="Gemini agent %s in tree %s%s" % (a.name, a.tree,
@@ -1170,7 +1185,7 @@ def stop_runs(runs_dir, name, kind, log_name, label, session=None):
         close_game(trees_dir() / r["tree"], r.get("game"), lambda m: print(m))
         text = "Stopped by the orchestrator before it reported. Log: %s" % (Path(r["dir"]) / log_name)
         extra = {"session": session} if session else {}
-        rec = reports.Box(str(TW)).add(name, text, task=r.get("task"), kind=kind, model=r.get("model"),
+        rec = reports.Box(str(TW)).add(name, text, task=r.get("task"), tree=r["tree"], kind=kind, model=r.get("model"),
                                        agent_id="%s-%s-%s" % (kind, name, Path(r["dir"]).name), **extra)
         r.update(status="stopped", ended=now(), report=rec["id"])
         d = r.pop("dir")

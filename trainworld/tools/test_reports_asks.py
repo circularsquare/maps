@@ -20,7 +20,7 @@ if str(TOOLS) not in sys.path:
 import asks  # noqa: E402
 import reports  # noqa: E402
 
-REPORT = "\n".join([f"line {i}" for i in range(1, 41)] + ["Ask Anita: keep the old fare table for ferries?",
+REPORT = "\n".join([f"line {i}" for i in range(1, 39)] + ["Ask Anita: keep the old fare table for ferries?",
                                                           "Detail in notes/T-7-extra.md"])
 
 
@@ -36,7 +36,9 @@ class AnitaAsks(unittest.TestCase):
         (self.root / "notes").mkdir()
         (self.root / "notes" / "T-7.md").write_text("# T-7\n- Ask Anita whether the ferry tool stays.\n", encoding="utf-8")
         (self.root / "notes" / "T-7-extra.md").write_text("ask anita: colour of the new button\nnothing\n", encoding="utf-8")
-        self.rec = reports.Box(str(self.root)).add("fix-a", REPORT, task="T-7")
+        # Legacy unread mail still needs the manual filing path.
+        with mock.patch.object(reports, "file_asks"):
+            self.rec = reports.Box(str(self.root)).add("fix-a", REPORT, task="T-7")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -57,7 +59,7 @@ class AnitaAsks(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("line 30\n", out)
         self.assertNotIn("line 31\n", out)
-        self.assertIn("12 more lines cut", out)
+        self.assertIn("10 more lines cut", out)
         self.assertEqual(out.count("ASK ANITA ("), 3)
 
     def test_list_is_loud(self):
@@ -115,10 +117,38 @@ class AnitaAsks(unittest.TestCase):
             "> **Ask Anita:** keep the ferry?\n- `Ask Anita:` colour of the icon\nAsk Anita: none.\n",
             task="T-9",
         )
-        added = reports.file_asks(str(self.root), rec, "orch")
-        self.assertEqual(len(added), 2)
+        self.assertEqual(reports.file_asks(str(self.root), rec, "orch"), [])
         titles = [a["title"] for a in asks.Store(str(self.root)).asks()]
         self.assertEqual(titles, ["keep the ferry?", "colour of the icon"])
+
+    def test_repeat_on_arrival_counts_as_settled(self):
+        box = reports.Box(str(self.root))
+        box.add("first", "Ask Anita: change station colours?")
+        rec = box.add("second", "Ask Anita: keep station colours instead?")
+        self.assertEqual(len(asks.Store(str(self.root)).asks()), 1)
+        self.assertEqual(self.cli("read", rec["id"], "--by", "orch")[0], 0)
+
+    def test_finish_reads_only_the_landed_tree(self):
+        box = reports.Box(str(self.root))
+        box.add("worker", "Ready", tree="landed")
+        box.add("landed", "Different tree", tree="other")
+        box.add("landed", "Earlier report")
+        self.assertEqual(self.cli("read", "--tree", "landed", "--by", "finish")[0], 0)
+        self.assertEqual({r["text"] for r in box.unread()}, {REPORT, "Different tree"})
+        self.assertEqual(self.cli("read", "--tree", "landed", "--by", "finish")[0], 0)
+
+    def test_report_caps(self):
+        import gemini_agent
+        box = reports.Box(str(self.root))
+        box.add("fits", "x" * 6000)
+        for text in ("x" * 6001, "\n".join(["x"] * 41)):
+            with self.assertRaisesRegex(ValueError, "6,000 characters and 40 lines"):
+                box.add("long", text)
+            body, status = gemini_agent.runner_report(text, "done", "footer", [], self.root, None, "long")
+            self.assertEqual(status, "failed")
+            self.assertIn("6,000 characters and 40 lines", body)
+            self.assertNotIn(text, body)
+        self.assertEqual(len(box.unread()), 2)
 
     def test_add_refuses_a_repeat_and_shows_her_answer(self):
         s = asks.Store(str(self.root))
@@ -166,7 +196,6 @@ class AnitaAsks(unittest.TestCase):
         with mock.patch.object(inbox, "send") as send:
             # Helper on T-1 (which has board agent b1): still goes to read/.
             run_stop("a-helper", "T-1 review", "general-purpose", "Helper findings.")
-            # Helper with an unfiled Ask Anita line stays unread and is not announced.
             run_stop("a-helper-ask", "T-1 ask review", "general-purpose", "Findings.\nAsk Anita: keep old fare?")
             # tw-builder on T-1 (matched on board) and T-2 (no board row): both stay unread.
             run_stop("a-builder", "b1: T-1 build", builder.AGENT_TYPE, "Builder report.")
@@ -176,11 +205,12 @@ class AnitaAsks(unittest.TestCase):
         unread_ids = {r["agent_id"]: r for r in box.unread()}
         self.assertIn("a-builder", unread_ids)
         self.assertIn("a-builder-unmatched", unread_ids)
-        self.assertIn("a-helper-ask", unread_ids)
+        self.assertNotIn("a-helper-ask", unread_ids)
+        self.assertEqual(asks.Store(str(self.root)).asks()[0]["title"], "keep old fare?")
         self.assertNotIn("a-helper", unread_ids)
         read_recs = {r["agent_id"]: r for r in box.load(box.readdir)}
         self.assertIn("a-helper", read_recs)
-        self.assertNotIn("a-helper-ask", read_recs)
+        self.assertIn("a-helper-ask", read_recs)
         self.assertNotIn("a-builder", read_recs)
         self.assertNotIn("a-builder-unmatched", read_recs)
         self.assertEqual(read_recs["a-helper"]["board"], ["b1"])

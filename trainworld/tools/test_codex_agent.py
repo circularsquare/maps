@@ -367,7 +367,8 @@ class CodexAgentTests(unittest.TestCase):
 
     def test_runner_kinds_and_reviewers_and_session_held(self):
         self.assertIn(("codex", "agents"), run_history.RUNNER_DIRS)
-        self.assertEqual([w for w, _ in close_check.reviewers_for("codex", True)], ["Claude Opus", "Neon"])
+        self.assertEqual([w for w, _ in close_check.reviewers_for("codex", True)], ["Neon", "Claude Opus"])
+        self.assertEqual([w for w, _ in close_check.reviewers_for("gemini", True)], ["Claude Opus", "Neon"])
         self.assertEqual([w for w, _ in close_check.reviewers_for("claude", True)], ["Neon", "Claude Opus"])
         self.assertEqual([w for w, _ in close_check.reviewers_for(None, True)], ["Neon", "Claude Opus"])
 

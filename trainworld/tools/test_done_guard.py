@@ -9,6 +9,7 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
@@ -57,6 +58,8 @@ class DoneGuard(unittest.TestCase):
 
     def test_newest_report_decides(self):
         self.report("Fate: left: y")
+        box = reports.Box(str(self.tw))
+        box.mark_read(box.unread()[0], "orch")
         self.report("**Fate:** done", name="w2")
         self.assertEqual(self.done()[0], 0)
         self.assertTrue(self.archived())
@@ -115,7 +118,8 @@ class DoneGuard(unittest.TestCase):
             self.assertEqual(tasks.cmd_left(self.r, a), 0)
 
     def test_unfiled_ask_refuses_done_dry_run_and_close_until_filed(self):
-        self.report("Changed x.\nAsk Anita: keep the old fare table?\nFate: done")
+        with mock.patch.object(reports, "file_asks"):
+            self.report("Changed x.\nAsk Anita: keep the old fare table?\nFate: done")
         for dry_run in (True, False):
             code, out = self.done(dry_run=dry_run)
             self.assertEqual(code, 1, dry_run)

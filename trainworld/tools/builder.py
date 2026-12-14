@@ -328,6 +328,10 @@ def judge(data, log):
         return None
     name = str(data.get("tool_name") or "")
     ti = data.get("tool_input") or {}
+    import reports
+    if reports.delivery_kind(name, ti):
+        if why := reports.report_refusal(ti.get("message", "")):
+            return "deny", why, None
     if name in QUIET_TOOLS:
         return None
     if name in READS:
