@@ -84,7 +84,7 @@ import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { bpPicked, clearBpPicked, clickPick, dropPicked, levelPicked, oneAsked, onlyOneKind,pickedState, pickedTrack, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind,pickedState, pickedTrack, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -331,7 +331,7 @@ const overlay = new Overlay(map, renderer, () => {
   // T-1812: a selected group draws all its lines selected, until the pointer is on one of its columns
   const groupLines = sel?.kind === "group" && hovered === null ? (lineGroups(world.peek()?.save.lines ?? []).get(sel.group) ?? []).map((l) => l.num) : undefined;
   // T-5735, T-5748: plain selecting's pick is the selected track (blueprintPick.ts): every piece of it drawn selected, one
-  // picked as one track or in parts only there (blueprintBox `refreshHighlight`)
+  // narrowed to one track where requested (blueprintBox `refreshHighlight`)
   const pick = bpPicked.peek();
   const selEdges = tool.peek() === "select" ? pick.edges : sel?.kind === "track" && !pick.edges.includes(sel.edge) ? [sel.edge] : [];
   return {
@@ -712,7 +712,7 @@ function selectAt(x: number, y: number, add: boolean, ctrl = false) {
   else {
     // a plain click drops the pick; track clicked becomes the pick again (game/blueprintPick.ts), T-3950: whole by
     // the shared rule, a second click on the whole pick narrowing it
-    const was = { edges: bpPicked.peek().edges, tracks: pickedTracks(bpPicked.peek()) ?? undefined, parts: bpPicked.peek().parts };
+    const was = { edges: bpPicked.peek().edges, tracks: pickedTracks(bpPicked.peek()) ?? undefined };
     blueprintBox.noteClick(was);
     clearBpPicked();
     const cur = selection.peek();
@@ -729,7 +729,7 @@ function selectAt(x: number, y: number, add: boolean, ctrl = false) {
       const members = complexOf(cur.station);
       if (members.length > 1 && members.includes(hit.station)) { openAlone(hit.station); live.overlay?.invalidate(); return; }
     }
-    if (hit?.kind === "track") clickPick(onlyOneKind({ ...clickTracks(was, hit.edge, overlay.screenToLocal(x, y), one), stations: [] }), overlay.screenToLocal(x, y));
+    if (hit?.kind === "track") bpPicked.value = onlyOneKind({ ...clickTracks(was, hit.edge, overlay.screenToLocal(x, y), one), stations: [] });
     // T-4341: a floor pick() left is an empty building's (pick() stays without it for the hovers, the cursor and the build tools)
     const floor = hit ? null : floorAt(overlay, x, y);
     selection.value = hit ?? (floor ? { kind: "building", id: floor.id } : null);

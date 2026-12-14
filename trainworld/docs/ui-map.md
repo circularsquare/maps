@@ -474,8 +474,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   instead of 60%; a planned line's colour and the Elevation and Speed colours are mixed 80%
   towards white (towards #383e46 in the dark theme) in place of 45%. **Picked** with the Select
   tool, blueprint or built (T-5735, T-5748: not plain selecting's pick, the selected track, which has no mark: exactly
-  the picked track is drawn selected with its lines, `selEdges`, one track of a piece or its parts between stations
-  only there (the stroke shader keeps a point picked where it is nearer the picked track than the rest of its piece,
+  the picked track is drawn selected with its lines, `selEdges`, a narrowed pick lighting only its own track
+  (the stroke shader keeps a point picked where it is nearer the picked track than the rest of its piece,
   renderer `setPickShapes`), and everything else muted as for a selected line, blueprint rails and every station not
   selected too, mixed 50% towards the casing): a selected station's look along the
   track, a 2 px map-ink outline 3 px out from the track (or its lines, whichever is wider) with the

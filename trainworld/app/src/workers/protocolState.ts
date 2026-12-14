@@ -757,7 +757,6 @@ export type FromClock =
       node?: number;
       paid?: PaidFor;
       skipped?: number;
-      picked?: number[];
       ms?: Record<string, number>;
       early?: boolean;
       /** T-1447: a pasteClip's `TrackApi.last_paste` */

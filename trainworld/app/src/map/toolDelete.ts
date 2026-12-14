@@ -3,7 +3,7 @@
 import { type MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
 import { asksOneTrack, deleteMode, tool } from "../game/ui";
-import { WHOLE_PIECE } from "../game/pickParts";
+import { WHOLE_PIECE } from "../workers/protocolEdits";
 import { t as tr } from "../i18n";
 import { describeIssues } from "../game/issues";
 import { queryClock } from "../workers/clockClient";

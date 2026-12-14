@@ -5,14 +5,12 @@
 // (T-4847).
 // Main thread, from the rows' bundle and slot (T-3949) and the drawn geometry, so a hover and a click agree.
 
-import type { PickPart } from "../game/pickParts";
 import type { TrackEdge, WorldView } from "../game/types";
 import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import { kAtY } from "./geo";
 import { live } from "./live";
 import { nearestPoint, slotLines } from "./trackStrokes";
-import { fractionAlong } from "./stationSnap";
 
 export type TrackAsk = "whole" | "piece";
 
@@ -116,38 +114,26 @@ export function trackUnder(edge: number, at: [number, number] | null): OneTrack 
 }
 
 /** A pick: its pieces, and `tracks` when it is narrowed to tracks of double track pieces, one each (one track by the
- * second click or the One track scope, a traced track or a Shift+click span; then `edges` is those pieces); T-4608: `parts`, the pieces picked
- * between stations. */
-export interface TrackPick { edges: number[]; tracks?: OneTrack[]; parts?: PickPart[] }
-
-/** T-4608: whether local point `at` is off the part `pick` holds of `edge` (another part of a piece picked between
- * stations: a click there picks that part instead). By the drawn line, which the part's ends are a fraction along. */
-export function offPart(pick: TrackPick, edge: number, at: [number, number] | null): boolean {
-  const p = pick.parts?.find((x) => x.edge === edge), pts = live.overlay?.renderer.net?.edgePts.get(edge);
-  if (!p || !at || !pts || pts.length < 6) return false;
-  const s = fractionAlong(pts, at[0], at[1]) * p.len;
-  return s < p.s0 || s > p.s1;
-}
+ * second click or the One track scope, a traced track or a Shift+click span). */
+export interface TrackPick { edges: number[]; tracks?: OneTrack[] }
 
 /** T-3957: what a double click on `edge` at `at` traces, given the pick `before` its first click: the track under the
  * pointer, where that pick was already this place's whole or tracks narrowed to there (its first click narrows, so
  * nothing waits on a timer); else null, for the run of whole track as before (T-1680). On single track it is its one
  * track (`slot` null). */
 export function traceAt(before: TrackPick, edge: number, at: [number, number] | null): OneTrack | { edge: number; slot: null } | null {
-  const here = before.tracks ? before.edges.includes(edge) : before.edges.includes(edge) && sameSet(before.edges, pickAt(edge, at)) && !offPart(before, edge, at);
+  const here = before.edges.includes(edge) && (before.tracks || sameSet(before.edges, pickAt(edge, at)));
   if (!here) return null;
   return trackUnder(edge, at) ?? { edge, slot: null };
 }
 
 /** What a plain click on `edge` at `at` picks, given the pick `current`: the whole bundle there; a click on track
  * already the whole pick narrows it to the one track under the pointer, on any count (her 11-21 call, T-3956), and a
- * click on a pick narrowed so goes back to the whole. T-4608: the bundle is then cut to the part between stations
- * under the pointer (`clickPick`); a click on another part of it picks that part, and one on the part picked narrows it
- * to one track of the piece, as one track is changed whole. T-5542: asked for `one` track, that track at once. */
+ * click on a narrowed pick goes back to the whole. One track scope picks that track at once. */
 export function clickTracks(current: TrackPick, edge: number, at: [number, number] | null, one: boolean): TrackPick {
   if (!one) {
     const whole = pickAt(edge, at);
-    if (current.tracks || !sameSet(current.edges, whole) || offPart(current, edge, at)) return { edges: whole };
+    if (current.tracks || !sameSet(current.edges, whole)) return { edges: whole };
   }
   return onePick(edge, at);
 }
@@ -160,7 +146,7 @@ export function onePick(edge: number, at: [number, number] | null): TrackPick {
 
 /** Whether a click on `edge` at `at` narrows the pick `current` (the whole there, holding more than one track). */
 export function narrowsAt(current: TrackPick, edge: number, at: [number, number] | null): boolean {
-  if (current.tracks || !current.edges.includes(edge) || !sameSet(current.edges, pickAt(edge, at)) || offPart(current, edge, at)) return false;
+  if (current.tracks || !current.edges.includes(edge) || !sameSet(current.edges, pickAt(edge, at))) return false;
   return current.edges.length > 1 || trackUnder(edge, at) !== null;
 }
 

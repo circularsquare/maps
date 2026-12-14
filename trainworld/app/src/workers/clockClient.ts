@@ -155,8 +155,6 @@ export interface EditAnswer {
   node?: number;
   /** pieces an edgesLevel left out (T-815) */
   skipped?: number;
-  /** T-4608: after an edit of picked parts, the pieces they came to */
-  picked?: number[];
   /** T-1447: a pasteClip's `TrackApi.last_paste` */
   pasted?: number[];
   /** T-1407: answered before the edit's state, which `world` does not hold yet */
@@ -1343,7 +1341,7 @@ export class ClockClient {
         // the world before and after this edit (patched click world or full state) say where its money went
         const sh = this.shares.onEdited(msg, this.orderOf(msg), this.worldBefore, world.value);
         if (sh) this.post({ kind: "chargeShares", seq: sh.seq, ...chargeShares(sh.before, sh.after, sh.line, sh.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy });
+        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy });
         break;
       }
       case "preview": {

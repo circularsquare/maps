@@ -54,16 +54,13 @@ function hsrShare(a: TrackApi, line: number): number {
   return all > 0 ? fast / all : 0;
 }
 
-export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string };
-
-/** T-4608: after an edit of picked parts, the pieces they came to (`TrackApi::last_cut_pick`), the pick after it */
-const cutPick = (a: TrackApi, r: number, parts: number[] | undefined) => (r === 0 && parts?.length ? Array.from(a.last_cut_pick()) : undefined);
+export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string };
 
 /** T-3321, T-5439: a picked blueprint change (level, type, track count) and why the pieces it left out stayed, for
  * the notice (`sayPicked` in game/blueprintPick.ts). */
-function pickChanged(a: TrackApi, r: number, parts: number[] | undefined): Applied {
+function pickChanged(a: TrackApi, r: number): Applied {
   const skipped = a.last_skipped();
-  return { r, skipped, why: r === 0 && skipped ? issues() : undefined, picked: cutPick(a, r, parts) };
+  return { r, skipped, why: r === 0 && skipped ? issues() : undefined };
 }
 
 /** T-1899: a new line's stop edit (`edit`), its trains then high-speed when more than half its
@@ -219,14 +216,14 @@ function applyInner(op: EditOp): Applied {
     case "edgeLevel":
       return { r: a.set_edge_level(op.edge, op.level) };
     case "edgesLevel":
-      return pickChanged(a, a.set_parts_level(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.level), op.parts);
+      return pickChanged(a, a.set_edges_level(new Uint32Array(op.edges), op.level));
     case "edgesKind":
-      return pickChanged(a, a.set_parts_kind(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.kind), op.parts);
+      return pickChanged(a, a.set_edges_kind(new Uint32Array(op.edges), op.kind));
     case "edgesTracks":
-      return pickChanged(a, a.set_parts_tracks(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.tracks), op.parts);
+      return pickChanged(a, a.set_edges_tracks(new Uint32Array(op.edges), op.tracks));
     case "rebuild": {
-      const r = a.rebuild_parts(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), new Uint32Array(op.stations), op.level ?? 99, op.kind, op.tracks);
-      return { r, skipped: a.last_skipped(), picked: cutPick(a, r, op.parts) };
+      const r = a.rebuild_pieces(new Uint32Array(op.edges), new Uint32Array(op.stations), op.level ?? 99, op.kind, op.tracks);
+      return { r, skipped: a.last_skipped() };
     }
     case "removeEdge":
       return { r: a.delete_edge(op.edge) };
@@ -760,35 +757,18 @@ export function buildingQuoteAnswer(id: number | null, corners: number[]): Float
   return new Float64Array([...q, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
-/** T-3321: the "rebuildQuote" query's answer: the quote's length, `TrackApi::rebuild_parts_quote`'s quote (T-4518: with
- * `parts`, its ids those after the parts are cut out), the length of the stretches those ids are (`last_cuts`, T-4608)
- * and the stretches, then the kinds of why pieces are refused as character codes, joined by newlines, then (T-3060)
- * how the changed edges would look (`rebuild_quote_looks`) and its length as the last number. */
-export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks: number, parts: number[] = []): Float64Array {
-  const q = cs.api!.rebuild_parts_quote(new Uint32Array(edges), new Uint32Array(parts), new Uint32Array(stations), level ?? 99, kind, tracks);
-  const cuts = parts.length ? cs.api!.last_cuts() : new Float64Array(0);
+/** The quote and its length prefix, refusal codes, then edge looks and their length suffix. */
+export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks: number): Float64Array {
+  const q = cs.api!.rebuild_quote(new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind, tracks);
   const kinds = cs.api!.issue_kinds();
   const looks = cs.api!.rebuild_quote_looks();
-  const out = new Float64Array(2 + q.length + cuts.length + kinds.length + looks.length + 1);
+  const out = new Float64Array(2 + q.length + kinds.length + looks.length);
   out[0] = q.length;
   out.set(q, 1);
-  out[1 + q.length] = cuts.length;
-  out.set(cuts, 2 + q.length);
-  for (let i = 0; i < kinds.length; i++) out[2 + q.length + cuts.length + i] = kinds.charCodeAt(i);
-  out.set(looks, 2 + q.length + cuts.length + kinds.length);
+  for (let i = 0; i < kinds.length; i++) out[1 + q.length + i] = kinds.charCodeAt(i);
+  out.set(looks, 1 + q.length + kinds.length);
   out[out.length - 1] = looks.length;
   return out;
-}
-
-/** T-4608: the "partsAt" query's answer: for each of `edges`, the part under pack point (`x`, `y`) (`TrackApi::part_at`)
- * and `part_marks`, as edge, part, the marks' count, then the marks (its length, then the anchors' middles, m). */
-export function partsAtAnswer(edges: number[], x: number, y: number): Float64Array {
-  const out: number[] = [];
-  for (const e of edges) {
-    const marks = cs.api!.part_marks(e);
-    out.push(e, cs.api!.part_at(e, x, y), marks.length, ...marks);
-  }
-  return new Float64Array(out);
 }
 
 /** T-4024: Add a track's preview (`TrackApi::preview_add_track`): price (US$M, -1 refused), segments taking a track,

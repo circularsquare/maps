@@ -4,7 +4,7 @@ import { packStationUpgradeCost, packUpgradeCosts } from "../game/upgrades";
 import { lineProfile, type WaterDepth } from "./lineProfile";
 import type { ToClock } from "./protocol";
 import { busQuoteLL, complexOfNodes } from "./clockDemand";
-import { addTrackAnswer, buildingQuoteAnswer, partsAtAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
+import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
 import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
 import { linesPeriods, today } from "./clockMoney";
 import { cs, packLngLat, send } from "./clockState";
@@ -73,9 +73,8 @@ const QUERY_HANDLERS: QueryHandlers = {
     ),
   // T-4870, T-5123: what the delete tool's click would remove, for its ghost (`TrackApi.removal_spans` / `track_removal_spans`)
   removalSpans: (_a, q) => removalSpansAnswer(q.edges, q.parts ?? [], q.stations, q.one, q.slots),
-  partsAt: (_a, q) => partsAtAnswer(q.edges, q.x, q.y),
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
-  rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks, q.parts),
+  rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks),
   blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_cost_items()]),
   blueprintPieces: (a) => Float64Array.from(a.blueprint_piece_costs()),
   movePlanGroups: (a) => Float64Array.from(a.move_plan_groups()),

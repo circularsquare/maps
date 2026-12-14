@@ -15,9 +15,7 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
-import { addPath, bpPicked, clickPick, dragNodes, growPick, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
-import type { Stretch } from "../game/rebuild";
-import type { PickPart } from "../game/pickParts";
+import { addPath, bpPicked, dragNodes, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
 import type { PickShape } from "./rendererParts";
 import { trimPolyline } from "./toolParts";
 import { SWITCH_PICK_KEY } from "../game/keys";
@@ -58,18 +56,6 @@ function spanOf(pts: Float32Array, s0: number, s1: number, len: number): Float32
   return trimPolyline(pts, Math.max(0, s0 / len), Math.max(0, 1 - s1 / len));
 }
 
-/** T-5748: the stretches of a piece between and beyond its picked `parts` (metres along it), none of no length */
-function gapsOf(parts: readonly PickPart[]): [number, number][] {
-  const out: [number, number][] = [];
-  let at = 0;
-  for (const x of [...parts].sort((a, b) => a.s0 - b.s0)) {
-    if (x.s0 > at) out.push([at, x.s0]);
-    at = Math.max(at, x.s1);
-  }
-  if (parts.length && at < parts[0].len) out.push([at, parts[0].len]);
-  return out;
-}
-
 /** T-5748: the stroke shader measures every point of a piece picked in part against these lines (`PickShape`), so
  * each is kept to at most this many points, its ends kept */
 const SHAPE_POINTS = 64;
@@ -84,11 +70,6 @@ function sparse(l: Float32Array): Float32Array {
   return out;
 }
 
-/** T-4608: the drawn line of quote id `id`: a stretch of a piece where parts were cut out (`cuts`), else the piece. */
-function quotedLine(edgePts: Map<number, Float32Array>, cuts: Map<number, Stretch> | undefined, id: number): Float32Array | undefined {
-  const c = cuts?.get(id), a = edgePts.get(c ? c.edge : id);
-  return a && c ? spanOf(a, c.s0, c.s1, c.len) : a;
-}
 /** T-1260: a finger held this long without moving more than HOLD_SLOP_PX draws a box (ms) */
 const HOLD_MS = 450;
 const HOLD_SLOP_PX = 8;
@@ -295,32 +276,25 @@ export class BlueprintBox {
     // piece of more than two tracks, each of its tracks
     const tracks = picked ? pickedTracks(p) : null;
     const side = new Map(tracks?.map((o) => [o.edge, o.slot]));
-    // T-4608: a piece picked between stations, that part alone (T-5748: or parts, shift-click adding more)
-    const parts = new Map<number, PickPart[]>();
-    if (picked) for (const x of p.parts ?? []) parts.set(x.edge, [...(parts.get(x.edge) ?? []), x]);
     const wv = world.peek();
-    // each picked piece's tracks as drawn, `slot` alone where one track is picked, cut to its parts
+    // A hover shows all tracks even when the pick is narrowed.
     const pickedLines = (e: number, whole = false) => {
       const a = n?.edgePts.get(e), s = whole ? undefined : side.get(e), row = wv && edgeOf(wv, e);
       if (!a) return null;
       const d = n?.edgeDraw?.get(e);
       const each = row && (s !== undefined || row.tracks === 1 || drawnEach(row, d)) ? slotLines(a, row) : null;
-      const all = each ?? [d ? midOf(d) : a], spans = whole ? [] : parts.get(e) ?? [];
+      const all = each ?? [d ? midOf(d) : a];
       const on: Float32Array[] = [], off: Float32Array[] = [];
       all.forEach((l, k) => {
-        if (s !== undefined && each && k !== s) return void off.push(l);
-        if (!spans.length) return void on.push(l);
-        for (const x of spans) on.push(spanOf(l, x.s0, x.s1, x.len));
-        for (const [s0, s1] of gapsOf(spans)) off.push(spanOf(l, s0, s1, spans[0].len));
+        (s !== undefined && each && k !== s ? off : on).push(l);
       });
       return { on, off, ones: !!each };
     };
     // T-5735, T-5748: plain selecting draws the picked track selected (main.ts `selEdges`), everything else muted as for
-    // a selected line; a piece picked in part is selected only where picked (renderer `setPickShapes`), so the map shows
-    // exactly what is picked, with no mark of its own
+    // a selected line. Only a narrowed pick needs the renderer to distinguish tracks on the same piece.
     const plain = tool.peek() === "select";
     const shapes = new Map<number, PickShape>();
-    if (plain) for (const e of new Set([...side.keys(), ...parts.keys()])) {
+    if (plain) for (const e of side.keys()) {
       const l = pickedLines(e);
       if (l?.off.length) shapes.set(e, { on: l.on.map(sparse), off: l.off.map(sparse) });
     }
@@ -337,14 +311,10 @@ export class BlueprintBox {
         if (l?.ones) ones.push(...l.on);
         else if (l) pts.push(...l.on);
       }
-      // T-3241: the track beyond the pick that the stations' ramps take, as far as it changes (T-4608: on a stretch of a
-      // piece cut out, from the cut's joint or the piece's own end)
-      const q = quote, w = world.peek();
-      if (q && w && !hover) for (const b of q.beyond) {
-        const c = q.cuts.get(b.edge), e = c ? undefined : w.edges.find((x) => x.id === b.edge);
-        const a = n.edgePts.get(c ? c.edge : b.edge);
-        if (a && c) pts.push(c.a === b.from ? spanOf(a, c.s0, Math.min(c.s1, c.s0 + b.m), c.len) : spanOf(a, Math.max(c.s0, c.s1 - b.m), c.s1, c.len));
-        else if (a && e && e.lengthM > 0) pts.push(e.a === b.from ? spanOf(a, 0, b.m, e.lengthM) : spanOf(a, e.lengthM - b.m, e.lengthM, e.lengthM));
+      // Station ramps can extend beyond the pick.
+      if (quote && wv && !hover) for (const b of quote.beyond) {
+        const e = edgeOf(wv, b.edge), a = n.edgePts.get(b.edge);
+        if (a && e && e.lengthM > 0) pts.push(e.a === b.from ? spanOf(a, 0, b.m, e.lengthM) : spanOf(a, e.lengthM - b.m, e.lengthM, e.lengthM));
       }
       this.overlay.renderer.setHighlight(strokesFromEdges([...ones, ...pts], ones.length));
     }
@@ -352,7 +322,7 @@ export class BlueprintBox {
     const refused = quote?.red ?? [];
     const rp: Float32Array[] = [];
     if (n && !bpHover.peek().length) for (const e of refused) {
-      const a = quotedLine(n.edgePts, quote?.cuts, e);
+      const a = n.edgePts.get(e);
       if (a) rp.push(a);
     }
     this.overlay.renderer.setRefused(rp.length ? strokesFromEdges(rp) : null);
@@ -556,11 +526,11 @@ export class BlueprintBox {
       const cur = bpPicked.peek();
       // T-3957: the pick before a double click's first click decides what it traces (pointer events carry no click
       // count, so the picks before the last two clicks are kept)
-      const before = { edges: cur.edges, tracks: pickedTracks(cur) ?? undefined, parts: cur.parts };
+      const before = { edges: cur.edges, tracks: pickedTracks(cur) ?? undefined };
       this.picksBefore = [this.picksBefore[1], before];
       const at = this.overlay.screenToLocal(x, y);
       if (!hit.edges.length) bpPicked.value = hit;
-      else clickPick(onlyOneKind({ ...clickTracks(before, hit.edges[0], at, oneAsked(ctrl)), stations: [] }), at);
+      else bpPicked.value = onlyOneKind({ ...clickTracks(before, hit.edges[0], at, oneAsked(ctrl)), stations: [] });
       return;
     }
     this.shiftAdd(hit, this.overlay.screenToLocal(x, y), ctrl);
@@ -586,8 +556,6 @@ export class BlueprintBox {
       else bpPicked.value = addPath(cur, [...pathTo(cur, edge), ...hit.edges.slice(1)]);
       return;
     }
-    // T-4608: on a piece picked between stations, off that part: the parts from it to there
-    if (edge !== undefined && at && growPick(cur, edge, at)) return;
     this.toggle(hit);
   }
 

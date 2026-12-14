@@ -968,7 +968,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   every tool that picks track by the pointer (the Select tool, plain selecting, the track hover's count icon) asks
   one rule: given the piece under the pointer and the point, "whole" is that piece and, for each other slot of its
   bundle (T-3949), the piece nearest the point within 15 m (the sim's "level with"), built as the clicked piece is.
-  A click picks track whole; a click on track that is already the whole pick narrows it to the one track under the
+  A click picks each piece from end to end through all its stations [T-6440]. A click on track that is already the whole pick narrows it to the one track under the
   pointer, on any count (the track of the piece drawn nearest the pointer, a piece of 15 as one of 2; T-3956, T-4847),
   and the next click picks it whole again. Under a line, plain selecting's repeat click goes line, the whole, the one
   track, then the line again.

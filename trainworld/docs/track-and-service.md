@@ -2446,8 +2446,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   split there (a ramp), or one whose level or type changes in the same rebuild stays double whole; one left with
   nothing else to change is refused with its reason (T-5439, `Issue::NoSingle` "Passing").
   Blueprint double track made single (`set_edges_tracks` 1) is free and one undoable edit; built is final.
-  **Picking between stations** (T-4518, Anita 2026-11-27: a click still picks between two stations; `windows` in
-  `rebuild.rs`, the `*_parts` exports): a station off the track (an anchor) leaves its piece whole, so a pick may name
+  **Parts between stations** (T-4518, `windows` in
+  `rebuild.rs`, the `*_parts` exports). An anchored station leaves its piece whole. The sim can still edit
   a part of a piece, the stretch between two stations on it or between one and the piece's end (`part_at`). Each edit
   above, blueprint or built, cuts the parts named out of their pieces in the same edit (`Op::Split`, free, one undo).
   A station at an end of a part goes with it when it is picked too, or when the change takes the track to another level
@@ -2459,13 +2459,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   under 10 m left between kept platforms is refused. A station on a picked piece changes with it, charged as a station
   at a picked piece's end is, and a ramp beyond keeps off the platforms of stations on that track. One way needs no
   part: a way set on single track spreads to the nearest branch points past stations, as before (`track_trace`).
-  In the app (T-4608, game/pickParts.ts) a click on track with stations on it picks the part under the pointer (each
-  piece of 4 tracks there its own) and outlines that part alone; a second click on it narrows the pick to one track of
-  the whole piece. Shift+click on another part of a picked piece adds the parts between, on the part picked takes the
-  piece out, and a way to other track runs the part on to that end of its piece. Level, track type, single or double,
-  rebuild and Remove change only the parts (Remove: T-4627, the stations at a part's ends keeping their platforms); after
-  such an edit the pick is the pieces it came to, whole. Every other action on the pick (switch off, Construct, a speed
-  limit, one way, Add a track, a drag) takes whole pieces.
+  In the app, selections and edits of a selection use whole pieces (see `ui-building.md`). Only the Delete tool names parts.
   An unused blueprint extension leaves a constructed line's endpoint stopping position, run
   time and capacity unchanged. Planned lines preview the full planned station geometry (T-108).
   **Disabled blueprint** (T-333): a blueprint edge or station can be switched off (`off` on

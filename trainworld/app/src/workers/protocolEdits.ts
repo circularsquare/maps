@@ -107,21 +107,19 @@ export type EditOp =
   | { op: "edgeLevel"; edge: EdgeId; level: Level }
   /** several blueprint stretches on one level, one undoable edit (T-815); pieces that cannot
    * change are left out, counted in the answer's `skipped` */
-  | { op: "edgesLevel"; edges: EdgeId[]; level: Level; parts?: number[] }
+  | { op: "edgesLevel"; edges: EdgeId[]; level: Level }
   /** several blueprint pieces made high-speed or regular track, one undoable edit (T-1898); single
    * track, crossovers and constructed track are left out, counted in `skipped` */
-  | { op: "edgesKind"; edges: EdgeId[]; kind: 1 | 2 | 3; parts?: number[] }
+  | { op: "edgesKind"; edges: EdgeId[]; kind: 1 | 2 | 3 }
   /** blueprint track made single (T-3321) or double (T-3296), one undoable edit; pieces that cannot are counted in
-   * `skipped`, and the answer's issues then say why. T-4518: `parts[k]`, where given, the part of `edges[k]` between the
-   * stations on it (`TrackApi::part_at`; 2^32 - 1 the whole piece), cut out of it in the same edit; `parts` on edgesLevel, edgesKind and
-   * rebuild the same */
-  | { op: "edgesTracks"; edges: EdgeId[]; tracks: number; parts?: number[] }
+   * `skipped`, and the answer's issues then say why. */
+  | { op: "edgesTracks"; edges: EdgeId[]; tracks: number }
   /** constructed track and stations changed in place to `level` (null: kept), a track type (0 kept, 1 regular,
    * 2 high speed, 3 tram: T-3088) and a track count (0 kept, 1..=16 tracks: T-5220), final and
    * paid at the full new price (T-3059); pieces the track model refuses are left as they are, counted in `skipped` */
-  | { op: "rebuild"; edges: EdgeId[]; stations: NodeId[]; level: Level | null; kind: 0 | 1 | 2 | 3; tracks: number; parts?: number[] }
-  /** remove several pieces at once (T-829): undoable when all blueprint, else final. T-4627: `parts` as on edgesTracks,
-   * only the track of those parts going */
+  | { op: "rebuild"; edges: EdgeId[]; stations: NodeId[]; level: Level | null; kind: 0 | 1 | 2 | 3; tracks: number }
+  /** remove several pieces at once (T-829): undoable when all blueprint, else final. The Delete tool can name
+   * a part between stations for each edge, with WHOLE_PIECE for any it takes in full. */
   | { op: "removePieces"; edges: EdgeId[]; stations: NodeId[]; parts?: number[] }
   /** T-1447: the clip stored under `key` (saveFile.ts `Clip`) added as blueprint, one undoable edit; answered with `pasted` */
   | { op: "pasteClip"; key: string }
@@ -624,9 +622,8 @@ export type ToClock =
         | { what: "today" }
         | { what: "removal"; edges: number[]; stations: number[]; parts?: number[]; slots?: number[]; at?: number }
         | { what: "removalSpans"; edges: number[]; stations: number[]; parts?: number[]; slots?: number[]; one: boolean }
-        | { what: "partsAt"; edges: number[]; x: number; y: number }
         | { what: "busQuote"; line: number; route: number[] }
-        | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number; parts?: number[] }
+        | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number }
         | { what: "blueprintQuote" }
         | { what: "blueprintPieces" }
         | { what: "movePlanGroups" }

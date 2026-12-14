@@ -15,7 +15,6 @@ import { edit, linesByNum, say, stationsByNum } from "./world";
 import { clickWorld } from "../map/clickMap";
 import type { WorldView } from "./types";
 import { edgeOf } from "./worldDiff";
-import { partsOp, type PickPart } from "./pickParts";
 import { leaveAtConfirm } from "./blueprintPick";
 
 /** `bus`: a bus line by its number, route and line together; `building` a station building by its id (T-2218). */
@@ -132,15 +131,10 @@ export async function confirmRemove(what: string, built: boolean, big: boolean, 
 /** What removing these does to lines (T-859), from the track model's trial of it: a row per line
  * that loses a stop, stops running, loses a waypoint, or reroutes off the removed track;
  * with `slots`, `at` is the station the tracks go through (T-5430). */
-export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[] | number[], slots?: number[], at?: number): Promise<LineEffects> {
-  const op = slots?.length
-    ? { edges, slots, ...(parts?.length ? { parts: parts as number[] } : {}), ...(at !== undefined ? { at } : {}) }
-    : parts?.length && typeof parts[0] === "number"
-      ? { edges, parts: parts as number[] }
-      : partsOp(edges, parts as PickPart[] | undefined);
+export async function lineEffects(edges: number[], stations: number[], parts?: number[], slots?: number[], at?: number): Promise<LineEffects> {
   let d: Float64Array | null;
   try {
-    d = await queryClock({ what: "removal", ...op, stations });
+    d = await queryClock({ what: "removal", edges, stations, parts, slots, at });
   } catch {
     return { ok: false, lines: [] };
   }

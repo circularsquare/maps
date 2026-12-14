@@ -306,7 +306,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `carryLoads.ts`, `openingDay.ts`: load carryover, opening day
 - `nudge.ts`, `trainMove.ts`: departure nudge and single-train move helpers
 - `vehicle.ts`, `boats.ts`, `trackKinds.ts`: vehicle and track metadata
-- `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`, `pickParts.ts`: single/one-way track, speed limits, sub-piece picks
+- `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`: single/one-way track, speed limits
 - `blueprintPick.ts`, `rebuild.ts`, `clips.ts`: Select pick, rebuild checks, copy clipboard
 - `remove.ts`, `deleteHint.ts`, `issues.ts`: item removal, hints, refusal text
 - `realGraph.ts`, `realFollow.ts`, `realNetworks.json`, `runningSide.ts`: real-network graphs, starts, running side

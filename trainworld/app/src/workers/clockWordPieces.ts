@@ -4,7 +4,7 @@
 
 import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
-import { WHOLE_PIECE, type EdgeLook, type EdgeSpan, type EditOp, type EditWord } from "./protocol";
+import { type EdgeLook, type EdgeSpan, type EditOp, type EditWord } from "./protocol";
 import { tracksLook } from "./protocolState";
 import type { Posted } from "./clockWord";
 import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
@@ -72,18 +72,14 @@ export function pieceWord(api: TrackApi, op: EditOp, _answer: Applied, posted: P
   } else if (REMOVALS.has(op.op)) {
     out = { ...removalWord(api.removal_done(), known, posted), ...(op.op === "removePieces" ? { hideStations: op.stations } : {}) };
   } else if (READS.has(op.op)) {
-    // (a piece the op names by a part is cut there: its old id, kept or gone, is not where it was drawn, so neither a hide
-    // nor a track count is drawn for it, and it stays as it was until the network)
-    const cut = new Set<number>();
-    if ("parts" in op && op.parts) op.parts.forEach((k, i) => { if (k !== WHOLE_PIECE) cut.add(op.edges[i]); });
     const edges: NonNullable<EditWord["edges"]> = [], hideEdges: number[] = [];
     for (const id of touched ?? known.keys()) {
       const b = known.get(id), a = now.get(id);
       if (!b) continue;
-      if (!a) { if (!cut.has(id)) hideEdges.push(id); continue; }
+      if (!a) { hideEdges.push(id); continue; }
       const look: { edge: number } & EdgeLook = { edge: id };
       if (a[1] > b[1]) look.built = true;
-      const tracks = cut.has(id) ? undefined : tracksLook(b[0], a[0]);
+      const tracks = tracksLook(b[0], a[0]);
       if (tracks !== undefined) look.tracks = tracks;
       if ((a[2] !== b[2] || a[3] !== b[3]) && a[2] === a[3]) look.level = [a[2], a[3]];
       if (Object.keys(look).length > 1) edges.push(look);

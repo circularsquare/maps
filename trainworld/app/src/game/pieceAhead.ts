@@ -15,7 +15,7 @@ import { LIMIT_MIN } from "./pieceLimit";
 import { TRACK_SPECS } from "./trackKinds";
 import type { TrackEdge, WorldView } from "./types";
 import { linesByNum, stationsById, world } from "./world";
-import { WHOLE_PIECE } from "./pickParts";
+import { WHOLE_PIECE } from "../workers/protocolEdits";
 
 /** T-4608: an edit's pieces named whole: a piece with a part named is cut by the edit, and the part is not its row */
 const wholeOf = (op: { edges: number[]; parts?: number[] }) => (op.parts ? op.edges.filter((_, k) => (op.parts![k] ?? WHOLE_PIECE) === WHOLE_PIECE) : op.edges);
@@ -108,17 +108,17 @@ export function pieceGuess(op: EditOp): Show | null {
     }
     case "edgesKind": {
       const b = byId(), kind = KIND_OF_OP[op.kind], edges = new Map<number, EdgeLook>();
-      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && e.tracks >= 1 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
+      for (const id of op.edges) { const e = b.get(id); if (e && !e.built && e.tracks >= 1 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
       return edges.size ? { edges } : null;
     }
     case "edgesLevel": {
       const b = byId(), edges = new Map<number, { level: [number, number] }>();
-      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built) edges.set(id, { level: [op.level, op.level] }); }
+      for (const id of op.edges) { const e = b.get(id); if (e && !e.built) edges.set(id, { level: [op.level, op.level] }); }
       return edges.size ? { edges } : null;
     }
     case "edgesTracks": {
       const b = byId(), edges = new Map<number, { tracks: number }>();
-      for (const id of wholeOf(op)) { const e = b.get(id), tracks = e && tracksLook(e.tracks, op.tracks); if (e && !e.built && tracks !== undefined) edges.set(id, { tracks }); }
+      for (const id of op.edges) { const e = b.get(id), tracks = e && tracksLook(e.tracks, op.tracks); if (e && !e.built && tracks !== undefined) edges.set(id, { tracks }); }
       return edges.size ? { edges } : null;
     }
     case "removePieces": {
