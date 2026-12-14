@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6555 [P1] {L:track-simplify} An added track follows its neighbor's real path (2026-12-14): closed without code: merged into T-6554: one landing does both (notes/T-6554-plan.md)
+- T-6552 [P1] {L:track-simplify} The guess that merges tracks at a joint goes (2026-12-14): closed without code: merged into T-6551: one landing does both (notes/T-6551-plan.md)
+- T-6549 [P2] {L:cleanup} The landing check asks Neon first on Astra's code (2026-12-14): closed without code: already done: code reviews and the close check go to Neon for Astra and Claude builds since 4aeb9b78f.
+- T-6533 [P2] {L:track-drawing} Add a point where the player clicks on track (2026-12-14): Click a track to split it there, key P; halfway splitting is gone. Rest: T-6515. Close check (Neon): done.
+- T-6541 [P2] {L:checks} The smoke test runs light only and passes good builds (2026-12-14): One light smoke run; start menu and click checks fixed. Close check (Neon): done.
 - T-914 [P4] {L:track-drawing} Snapped route Schiphol to Amsterdam Centraal refused (2026-12-14): closed without code: Track task review 12-14 (notes/track-task-review-2026-12-14.md), shown to Anita twice, none kept: merged into T-755.
 - T-666 [P4] {L:track-drawing} Automatic bridge refused near a tight turn (2026-12-14): closed without code: Track task review 12-14 (notes/track-task-review-2026-12-14.md), shown to Anita twice, none kept: merged into T-755.
 - T-248 [P4] {L:track-drawing} Construct and level a whole run (2026-12-14): closed without code: Track task review 12-14 (notes/track-task-review-2026-12-14.md), shown to Anita twice, none kept: merged into T-6172.

@@ -1,6 +1,7 @@
 # T-6491 plan: an added track connects by itself
 
 ## Settled (orchestrator 9, 12-14; wins over "Question for Anita" below)
+- **Joins only a loose end it lines up with** (Anita 12-14 16:05, after Berlin Central: "they can join a loose end they line up with and not merge into the track beside them"). This wins over the table and rule below: the row "No free track; its neighbour carries on: merges" goes, and so does curving onto a track that isn't loose. With no such end, the added track stays loose.
 - **Direction:** an added track runs the same way as the track it joins (R68, Anita 12-11).
 - **Two clicks on a double with no side chosen:** she has no preference ("whatever we currently do, we can juts keep it like that"). What two clicks give today is two tracks
   each way, so that result stays: the second track goes to the side whose direction has fewer tracks, where neither side has less room. A side the player chose always wins.

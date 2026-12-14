@@ -1,34 +1,17 @@
 [
   {
-    "id": "a-2026-12-14-43",
-    "title": "ack: loop lines lose turnaround waits and cost more (T-6537)",
-    "text": "Trains wait to turn only where they really reverse. A line's length, average speed and running cost come from the whole lap it runs. Lines that just loop get faster and cost more; Line 62's lap goes from about 9.5 to 4.5 minutes and each lap costs about 5 times as much.",
+    "id": "a-2026-12-14-66",
+    "title": "when a save opens, should the loading card",
+    "text": "Ask Anita: when a save opens, should the loading card go as soon as the city in view is ready, with the clock still paused until the whole game is calculated? I'd say yes (about 30 min more); running the clock earlier would make income wrong for minutes. (from r-cac8f8b6 Why a focused city loads slowly, report)",
     "since": "2026-12-14",
-    "by": "trainworld orchestrator 12",
-    "role": "main"
+    "by": "Why a focused city loads slowly"
   },
   {
-    "id": "a-2026-12-14-48",
-    "title": "T-6176: do two high-speed lines look too thin?",
-    "text": "Zoomed out on 8800, do two high-speed lines running side by side still look too thin to you? They are under 1 pixel narrower than a single line. If they look fine, I'd close the task.",
+    "id": "a-2026-12-14-70",
+    "title": "zoomed in, remove the light fill between a",
+    "text": "Ask Anita: zoomed in, remove the light fill between a line's two tracks in the Line view? I'd remove it; keeping it means it still stops at island platforms. (from r-95f500b7 Diagnose uneven line widths, report)",
     "since": "2026-12-14",
-    "by": "orchestrator 13",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-14-63",
-    "title": "T-6318: may a train platform push tram track aside?",
-    "text": "When you put a train platform next to a tram line, may it push the tram track a few meters aside, and may a tram stop push train track? Two train lines already do this to each other. Train next to tram is refused today with 'no room'. I'd say yes; mixed bundles need it.",
-    "since": "2026-12-14",
-    "by": "trainworld orchestrator 14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-14-64",
-    "title": "T-6318: new platforms take the length in the station bar?",
-    "text": "When you add platforms to a station on the same piece of track, should the new ones take the length set in the station bar, or the station's own length as today? I'd use the bar's: it makes mixed lengths possible, and the preview shows it.",
-    "since": "2026-12-14",
-    "by": "trainworld orchestrator 14",
+    "by": "Diagnose uneven line widths",
     "role": "main"
   }
 ]

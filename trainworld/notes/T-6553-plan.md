@@ -1,0 +1,58 @@
+# T-6553 plan: add a waypoint or station right after a waypoint
+
+**Build it with the fixes in notes/T-6553-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins: a 0-based insert slot, and one commit_order path for both lists. A crossed-out limit: the route searches may change.**
+
+Written 2026-12-14 from Astra's code reading (it stopped at the brief's route-finding limit; the limit is lifted here). Astra, about 90 minutes, one landing.
+
+Anita, 12-14: "also we should be able to add a waypoint after a waypoint. or a station after a waypoint. we should just add those buttons."
+
+## What the player will see
+1. While stops are edited, a waypoint's row has the same two add buttons as a station's row, in both stop lists (plain and exact).
+2. Click one, then click a track or a station on the map. The new waypoint or station goes in the list right after that waypoint, before the next waypoint or stop.
+3. Waypoints after it stay after it. The route changes only to pass the new item. If no route passes everything in that order, the usual refusal shows.
+4. Adding a waypoint without a row button works as today: the game picks the place.
+
+## Settled
+- One optional position ("after waypoint k of this hop") travels with the edit and is the one rule both searches and the station edit read. Without it, today's search over every position is unchanged.
+- One shared waypoint row component for both lists.
+- Labels: "Add a waypoint after this waypoint", "Add a station after this waypoint".
+
+
+In either rail list, adding after a waypoint must put the new item immediately
+before the next waypoint or stop in displayed order. For A, W1, W2, B, adding
+S after W1 must leave W1 on A–S and W2 on S–B. A cheaper order cannot substitute.
+
+## Scope boundary
+
+The smallest model is a position in the ordered waypoints of a hop, supplied
+with the edit. The current edit can identify a hop but cannot constrain its
+internal order. Stopped before adding controls under the route-finding limit.
+
+- In track/wasm/vias.rs, add_line_via_at passes the run, hop and optional
+  endpoints through put_line_via to via_slot. run_hop_cands narrows the hop.
+  Both the existing-track search and the crossover proposal search try every
+  position among held waypoints and price the resulting cycles. Both would
+  need to respect the position. Free add and move share this search.
+- In track/wasm/platforms.rs, add_exact_stop_after takes a run and stop
+  index, rejects plain lines and passes runs to commit_runs, which reads
+  the line again. Plain set_stops_data in track/wasm/lines.rs uses autofill.
+  Neither supplies a waypoint split. In track/vias.rs, hop_vias can choose
+  by distance when an old hop spans multiple new hops.
+
+## Plan if scope expands
+
+1. Carry the position through protocolEdits, clockEdits and both station
+   edit paths. Split the affected hop before routing. Constrain both via_slot
+   searches with one position rule. Check reversed plain lists, return runs
+   and a queued edit shifting the anchor.
+2. Share the waypoint row between ExactStops and RailLineInspector.afterStop
+   (including related and turned rows). Reuse the exact station button pair,
+   useRowAdd and RowAddingLine. Plain stopRow currently has removal and
+   loop controls. BusInspector shares the button and hook for ferry ports.
+3. Follow stopRowAdd through game/ui, ToolNotes, main, tools, lineTool and
+   stopMarkers. Both lineTool and stopMarkers gate row clicks on exact mode.
+   Preserve ferryDraw and the existing cancellation paths. Check both adds
+   between two waypoints in both lists.
+
+Proposed labels are “Add a waypoint after this waypoint” and “Add a station
+after this waypoint”.

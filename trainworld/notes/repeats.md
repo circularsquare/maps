@@ -85,6 +85,15 @@ meanwhile.
 - Her words: 12-03 12:00 (on `37e5638d`, `artifacts/trainworld/t5265-line-mode-thickness.png`): "in 'line' coloring mode the thickness of tracks is inconsistent. ive complained about this a lot of times. in fact, i think it was consistent earlier and then we made a change that made it inconsistent. the other modes (traffic, level, speed, profit) look fine, but 'line' looks inconsistent. earlier, it was the other way around, with 'line' looking good, but level, speed, profit looked bad." (`T-5265` stays OPEN — fix `Line` view width parity with Traffic/Level/Speed/Profit!).
 - Why Round 1 missed `Line` view (`T-5265` Round 2): `T-5130` unified dark track strokes only (`u_kind != 1`), leaving coloured `Line`-view line strokes (`u_kind == 1`) on 2+ track pieces/crossovers using the 1.24x double-track scale vs 0.71x single-track scale (`lfd = 0` for all built lines fixes it, awaiting 8800 confirmation).
 - Her words: 12-10 ~12:40 (on `a3f960d93`, `artifacts/trainworld/review/her-8800-2026-12-10/line-view-width-quad.png`, bare track in Line view): "also in line view, tracks have inconsistent width at medium zoom again. i think this is like the 5th time ive complained about this, so we should really try ot look for a more general fix. its not blocking or super urgent but yeah. you can kinda see that the single tracks that go into this quad track are thinner than" -> T-6066 (general fix: one width rule for every track in every view).
+- Her words: 12-14 ~16:40 (0.5.0.2 on 8800, Berlin): "a tram line's visual thickness juts changes a lot when i would want it to be
+  uniform. seems like it gets thinner whenever nearish an island platform." And: "visual weird drawing of high speed line: the white
+  stripe in between the green line disappears / fills in for a portion when it gets close to the purple tram line." Pictures:
+  `artifacts/trainworld/scratch/orchestrator/berlin/` (`tram-width-a.png`, `tram-width-b.png`, `hs-stripe-fills.png`).
+- Why earlier fixes didn't hold: a line on both tracks of a double is sent as one stroke, or as one per track beside platforms and on
+  quads. T-5265 (12-03) gave both forms one width; T-6143 (12-11) added the tracks' spacing to the first form only, and the test checks
+  each form alone. The stripe: T-6176's first landing (12-11) drops it wherever a line narrows at all, and any line within 20 m
+  narrows it. `notes/line-width-changes-2026-12-14.md`. Open: T-6176 (one width for both forms, stripe back); no task yet for lines on
+  other tracks narrowing each other.
 
 ## Waypoint placement silently does nothing and plays success pop sound
 
@@ -124,6 +133,17 @@ meanwhile.
   beefore i click to place blueprint, second screenshot is after. the already placed track shifts, and theres no
   continuity." Pictures and save: `artifacts/trainworld/scratch/t6478/fetched/`. Open: T-6478 [P1], designed together
   with T-6476 (the clicked track kept through every step).
+
+- Her words: 12-14 ~16:05, adding tracks at Berlin Central from the platforms view: "it looks lik theyre being added in a way that
+  actually overlaps with the existing tracks"; then "these really weird track shifts make the game pretty unplayable." Save and
+  pictures: `artifacts/trainworld/scratch/orchestrator/berlin/`.
+- Why earlier fixes didn't hold: they covered drawing and branching. Adding a track marks the whole widened piece as just laid, so
+  old tracks are bent onto guessed joins, and the station's spread is worked out again. The check that reports moved track skips
+  moves made by a station's spread. `notes/berlin-add-platform-2026-12-14.md`. No task yet beyond T-6551 (the joins).
+- Her words: 12-14 ~16:40 (0.5.0.2 on 8800, Paulstrasse): "oh also passing tracks looks really bad. i think this a regression?" Add
+  passing tracks also moves placed track: with a joint close past the platform, the station's push lands twice on the track beyond,
+  which ends about 2 m off the line, and grey links appear. New since 12-13 (T-6414, by reading); the overlap beside the platform is
+  T-6422's longer parting. `notes/passing-tracks-shape-2026-12-14.md`. No task yet.
 
 ## Track ghost bends and snakes behind the mouse
 
@@ -176,3 +196,19 @@ meanwhile.
   off on curves), T-4816 (12-01, loop terminals). T-6201 (open) is the same fault on her Tallinn line 61.
 - Why they didn't hold: being worked out in notes/T-6201-design.md (12-14), which looks for one owner of the path a whole
   train occupies. Closes when she says it's gone on 8800.
+
+## Fake crossovers and tracks stepping sideways at a joint
+
+- Her words: 12-11: every crossover mark should be one she can select and delete (R13). 12-14, Berlin: "i made a 6 track and
+  then deleted two of them. it made a diagonal fake crossover that i cant select! this is bad, we tried to get rid of these
+  and i thought we completely got rid of these." Then "this blue line ... gets forced along these fake crossovers", and
+  "ugh yeah these really weird track shifts make the game pretty unplayable."
+- 12-14, her clean case: "adding some tracks next to this station. then deleting some of the additional tracks ... it warns that itll
+  break my red, orange, and yellow lines ... which is true, they do break, though it definitely shouldnt".
+- Save and pictures: `artifacts/trainworld/scratch/orchestrator/berlin/`.
+- Claimed fixes: T-6111 (12-11, same counts), T-6146 (12-11, singles beside wider track), T-6150 (12-11, different counts).
+- Why they didn't hold: each changed how a joint's joins are guessed, and kept the guess. A joint nobody had edited stored no
+  joins, so a delete or an added track changed the count and the guess moved every track's join. T-6150's fan merged placed
+  tracks into each other, its check allowed merges, and no test deleted or added a track. Wrong joins also bend placed rails.
+- Open: T-6551 [P1] (joins stored when track is laid, old saves repaired on load; takes in T-6552). Plan:
+  notes/T-6551-plan.md. Closes when she says so on 8800.

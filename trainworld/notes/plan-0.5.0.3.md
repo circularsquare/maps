@@ -1,57 +1,35 @@
-# Plan: beta 0.5.0.3 and what comes after
+# Plan: beta 0.5.0.3, a hotfix for track faults
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-14 15:05 by orchestrator 14.
-0.5.0.2 shipped to the beta 12-14 at 15:00 (notes/plan-0.5.0.2.md, tag v0.5.0.2, freeze 20261214-114527).
+Kept by the trainworld orchestrator; rewritten in place. Last updated 2026-12-14 16:20 by orchestrator 15.
+Anita, 12-14 16:08: "yeah so i think our goal is mostly to get these fixes in as a 5.0.3 hotfix tbh." Features and speed moved to notes/plan-0.5.0.4.md.
 
-## The aim for 0.5.0.3
+## The aim
 
-Track goes where the player clicks and nothing already placed moves. Riders pay the fare they chose by. Trains stay on
-their track. And real features, not only fixes: Anita, 12-14: "this next push 0.5.0.3 can maybe include more of the actual
-features like what we discussed. and also of course the remaining bugs we have filed. maybe all of it. can be a few days
-until we publish it perhaps." So the features below hold the release; publishing waits for her yes.
+Adding or deleting a track changes only that track, lines keep running, and lines are drawn with an even width. Her Berlin game
+(artifacts/trainworld/scratch/orchestrator/berlin/) is the test.
 
-## First: speed that doesn't depend on the save's size (her 12-14, on her North America save)
-
-- **Edits, blueprints first.** "nothing that truly and finally and completely separates build response times from scaling with save
-  size. we really want like a robust solution here." Fable is designing it (notes/edit-independent-of-save-size-2026-12-14.md).
-- **Loading a focused city.** 40 s for New Haven, about 3 min for larger ones: "this shouldn't be scaling with save size". Opus is
-  finding out why (notes/city-load-scale-2026-12-14.md).
-
-## The features (from her 12-14 talks)
+## Must be in
 
 | Task | What it does for players | Where it stands |
 |---|---|---|
-| T-6542, T-6543 | Lines end on one platform or any (the A bubble) | First half building; the A bubble has her yes |
-| T-6537 | Loop lines never wait to turn, and riders stay on past the end | Planned; after T-6462 and T-6201 |
-| T-6544, T-6545 | End loops run both ways, at one or both ends; 0.4 saves get it back | Planned; after T-6543 |
-| T-6318 and its line | High-speed and ordinary track, and different kinds of stations, side by side in one bundle | Three landings planned; two questions with her (asks -63, -64); after T-6501 and T-6534 |
+| T-6569 (her: "lets definitely fix this first") | No crash when editing a game that has run for many days (bzhc, the Japanese player) | Cause found and fix measured (3.9 GB to 0.25 GB); building, Neon, since 16:20. First in line |
+| T-6501, T-6512 | Extending track never moves a station's placed track; no crash on a line with no service | Landing (orchestrator 14) |
+| T-6551 | Deleting or adding a track leaves the other tracks' joins alone; old saves repaired | Plan checked; builds when T-6501 is in |
+| T-6554 (takes in T-6555) | Adding or deleting a track never moves placed track, and an added track never overlaps its neighbor | Planned as one landing, about 115 min, after T-6551; plan check running |
+| T-6570, T-6571 | Passing tracks run straight beside the platforms, and adding them never breaks the line | Regression in 0.5.0.2, cause found (notes/passing-tracks-shape-2026-12-14.md); 60 and 45 min after T-6501; plans needed |
+| Line width | A line keeps its width, and a lone high-speed line its stripe | Cause found (notes/line-width-changes-2026-12-14.md); goes into T-6176 (lands before T-6201). T-6568 is the rest, 0.5.0.4 |
 
-## What goes in, and where each stands
+## In if ready, small and safe
 
-| Task | What it does for players | Where it stands |
-|---|---|---|
-| T-6362 | A station can sit over a mix of built and blueprint track | Landed 12-14 (63c438657) |
-| T-6316 | Side platforms on only the outer tracks of wide track | Landed 12-14 |
-| T-6420 | Older copies of a game open when the browser can't read the newest | Landed 12-14 |
-| T-6533 | Add a point where you click on the track, key P | Landing 12-14 |
-| T-6501 | Extending track never moves a station's placed track | Review fixes, Neon |
-| T-6534 | Ramps can start while a station's tracks are still spread | Written; rebases onto T-6501 |
-| T-6476, T-6481 | New track joins the track clicked | Planned; after T-6501 |
-| T-6491 | An added track connects by itself | Planned; after T-6476 |
-| T-6525, T-6531, T-6532 | Riders pay the fare they chose by, one base per trip, with a top limit | First one in review fixes |
-| T-6462 | A stop click shows its path before trains update | Finished but for one check and a benchmark |
-| T-6201 | Trains are drawn on their own track | Reviewed; New York check left |
-| T-6515 | Broken routes are easier to find on the map | Simulation half written |
-| T-6542 | Each platform of a terminal turns its own trains | Building, Neon |
-| T-6366 | Old lines over 5% longer after conversion are listed | Building, Neon |
-| T-6474 | No false "will stop at another platform" warning | Planned; after T-6501 |
-| T-6540 | Save and quit right after opening a game keeps it | Review fixes, Astra |
+T-6550 (red banner on far lines), T-6540 (Save and quit right after opening a game), T-6553 (buttons after a waypoint), T-6201 (trains on their
+own track), tools and docs (rel0502, T-6546, T-6548).
+
+## Held until the release branch is cut
+
+Finished or building work that moves figures or rules: T-6525 (fares), T-6542 (terminal platforms), T-6366, T-6462, T-6522, the speed landings.
+They keep building in their trees; they land right after the cut.
 
 ## Before publishing
 
-Cut a release branch, changelog and translations on it, new strings OK'd by her, one light smoke run, speed tests on the
-three saves, her yes. Steps: the `publish` skill; timings: notes/release-timings.md.
-
-## After 0.5.0.3
-
-The beta exit conditions (docs/orchestrator.md, Scope and track), then branches and short trips on the same plumbing.
+Cut a release branch, changelog and translations on it, new strings OK'd by her, one light smoke run, speed tests on the three saves, her
+Berlin save opened and her steps replayed, her yes. Steps: the `publish` skill.
