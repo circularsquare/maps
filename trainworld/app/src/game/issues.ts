@@ -8,6 +8,7 @@ import type { LineInput } from "./types";
 import { TRACK_SPECS } from "./trackKinds";
 import { buswayTrack, highSpeed, stationOnTram, tool, tramTrack, TRAM_PLATFORM } from "./ui";
 import { linesByNum, world } from "./world";
+import { limitWhat } from "./places";
 import { parseRoom } from "../map/stationSnap";
 
 /** T-2926: the track kind the player is working on, for the text of a limit that differs by kind */
@@ -178,6 +179,10 @@ function platformRoom(kind: string, station: boolean): string {
 }
 
 export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "train", station = false): string {
+  if (kind.startsWith("TrackFull:")) {
+    const [, resource, node, x, y] = kind.split(":").map(Number);
+    return t("schedule.limit", { full: true, what: limitWhat(resource, node, x, y, vehicle), time: "", vehicle });
+  }
   if (kind.startsWith("PlatformRoom:")) return platformRoom(kind, station);
   if (kind.startsWith("Money:")) {
     const [, need, have] = kind.split(":").map(Number);

@@ -3,6 +3,15 @@
 
 import { stationsByNum, world } from "./world";
 import { groundDist } from "./coords";
+import { fullParts } from "./capacityKinds";
+import type { Vehicle } from "./vehicle";
+
+export function limitWhat(kind: number, node: number, x: number, y: number, vehicle: Vehicle): string {
+  const w = world.value;
+  const station = node >= 0 && w ? stationsByNum(w).get(node) : undefined;
+  const name = (station ?? nearestStation(x, y))?.name ?? "";
+  return fullParts(kind, name, vehicle).head + name;
+}
 
 const COMPASS = ["east", "northeast", "north", "northwest", "west", "southwest", "south", "southeast"];
 

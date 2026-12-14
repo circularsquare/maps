@@ -11,7 +11,7 @@ pub(super) const HELD_CAP: usize = 12;
 #[wasm_bindgen]
 impl TrackApi {
     pub fn take_counts_lowered(&mut self) -> bool {
-        std::mem::take(&mut self.w.counts_lowered)
+        !std::mem::take(&mut self.w.lowered).is_empty()
     }
 
     // ---- service
@@ -569,7 +569,7 @@ impl TrackApi {
         let caps = self.w.count_caps(l, rows, most, paired);
         for (row, (_, slots)) in rows.iter().enumerate() {
             let base = row * HELD_STRIDE;
-            out[base + HELD_CAP] = caps[row].unwrap_or(0) as f64;
+            out[base + HELD_CAP] = caps[row].map_or(0, |(n, _)| n) as f64;
             if let Some(s) = slots.iter().copied().filter(|&s| most[s].1 != u32::MAX).max_by(|&a, &b| limit_s(most[a].0).total_cmp(&limit_s(most[b].0))) {
                 let (tph, r) = most[s];
                 let (kind, node, x, y) = self.limit_place(r);

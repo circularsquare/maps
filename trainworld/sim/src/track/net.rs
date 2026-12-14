@@ -916,6 +916,7 @@ pub enum Issue {
     /// T-2797: the piece is only the track a station stands on; removing it would lay it back.
     StationTrack { edge: u32 },
     NoSuchLine { line: u32 },
+    TrackFull { line: u32, kind: u8, node: u32, x: f64, y: f64 },
     EdgeLoop { edge: u32 },
     Tracks { edge: u32 },
     TooManyPorts { node: u32 },

@@ -14,7 +14,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { load_routed: vec![], #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_pick: None, net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, counts_lowered: false, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, impact: vec![], manual_xo: false, #[cfg(test)] invariants: true };
+        let mut w = TrackWorld { load_routed: vec![], #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_pick: None, net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, lowered: vec![], settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, impact: vec![], manual_xo: false, #[cfg(test)] invariants: true };
         w.reload_with(merge, true);
         w
     }
@@ -505,10 +505,11 @@ impl TrackWorld {
             let game = if line.is_none() { rows } else { net.rows_default };
             (if own == 0 { game } else { own } as usize).clamp(ROWS_MIN, ROWS_MAX)
         };
-        let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && match line {
-            None => net.line_rows[l as usize] == 0,
-            Some(id) => l == id,
-        }).collect();
+        let lines: Vec<u32> = match line {
+            None => net.game_schedule_lines().collect(),
+            Some(id) if net.line_ok(id) => vec![id],
+            Some(_) => return None,
+        };
         for l in lines {
             let (i, from) = (l as usize, net.rows(l as usize));
             let to = after(i);

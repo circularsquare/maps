@@ -570,16 +570,17 @@ impl TrackWorld {
         self.net.trains_of(l).map_or(true, |t| ROW_PLACES[self.net.rows(l) - ROWS_MIN].iter().any(|&k| t[k] <= 1))
     }
 
-    pub(crate) fn count_caps(&self, l: usize, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS]) -> Vec<Option<u32>> {
+    pub(crate) fn count_caps(&self, l: usize, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS]) -> Vec<Option<(u32, u32)>> {
         let trip = self.drawn_trip(l);
         let halves = self.svc.lines[l].paired();
         rows.iter().map(|(_, slots)| slots.iter().filter_map(|&s| {
             let (tph, r) = if paired[s].1 != u32::MAX { paired[s] } else { most[s] };
-            (r != u32::MAX).then(|| Self::limit_s(tph)).and_then(|h| train_cap(halves, trip[s], h))
+            if r == u32::MAX { return None; }
+            train_cap(halves, trip[s], Self::limit_s(tph)).map(|n| (n, r))
         }).min()).collect()
     }
 
-    fn over_cap_counts(&self) -> Vec<(usize, [u32; 5])> {
+    fn over_cap_counts(&self) -> Vec<(usize, [u32; 5], u32)> {
         let mut most = None;
         let mut paired = None;
         let mut changes = vec![];
@@ -593,10 +594,14 @@ impl TrackWorld {
             } else { &limits[l] };
             let rows = self.net.row_slots(l);
             let mut counts = old;
+            let mut resource = None;
             for ((k, _), cap) in rows.iter().zip(self.count_caps(l, &rows, &limits[l], tight)) {
-                if let Some(n) = cap { counts[*k] = counts[*k].min(n); }
+                if let Some((n, r)) = cap.filter(|(n, _)| *n < old[*k]) {
+                    counts[*k] = n;
+                    resource.get_or_insert(r);
+                }
             }
-            if counts != old { changes.push((l, counts)); }
+            if let Some(r) = resource { changes.push((l, counts, r)); }
         }
         changes
     }
@@ -604,10 +609,14 @@ impl TrackWorld {
     fn cap_counts(&mut self) -> bool {
         // All lines sharing track must read the same round's limits.
         let changes = self.over_cap_counts();
-        let lowered = !changes.is_empty();
-        for (l, counts) in changes { self.net.set_trains_of(l, Some(counts)); }
-        self.counts_lowered |= lowered;
-        lowered
+        if changes.is_empty() { return false; }
+        for (l, counts, r) in changes {
+            self.net.set_trains_of(l, Some(counts));
+            self.lowered.push((l as u32, r));
+        }
+        self.lowered.sort_by_key(|&(line, _)| line);
+        self.lowered.dedup_by_key(|e| e.0);
+        true
     }
 
     /// T-625: each headway line's counts, the fewest trains that keep its headway over the round

@@ -198,6 +198,8 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   const ctxBefore = editContext?.();
   const stamp = game ?? ctxBefore?.game;
   const a = await asRun(run, () => sink!(op, early, game));
+  // The clock can post a previous edit's follow-up after a refusal.
+  if (a.ok && refusedRaise.peek()?.need === null) refusedRaise.value = null;
   const wantFinalize = a.ok && early !== "rows" && TURNBACK_OPS.has(op.op) && "line" in op && typeof op.line === "number";
   const shouldFinalizeOutside = () => {
     if (!wantFinalize) return false;
@@ -311,22 +313,29 @@ export function trainStep(id: LineId): number {
   return st && loopHalves(st) ? 2 : 1;
 }
 
-/** T-625: a train count or headway edit refused for want of cash: the line, the levels it changed,
- * when (the panel shakes the control), and the US$M it needed. The panel paints those levels'
- * train counts red until the cash covers it or another edit to the line goes through. */
-export const refusedForCash = signal<{ id: LineId; levs: boolean[]; at: number; need: number } | null>(null);
+type RaiseRefusal = { need: number } | { need: null; tip: string };
+export const refusedRaise = signal<{
+  id: LineId; levs: boolean[]; at: number;
+} & RaiseRefusal | null>(null);
+
+function noteRefusal(id: LineId, sent: number[], had: readonly number[] | null | undefined, reason: RaiseRefusal) {
+  refusedRaise.value = { id, levs: sent.map((v, i) => v !== had?.[i]), at: performance.now(), ...reason };
+}
+
 function noteAnswer(id: LineId, a: EditAnswer, sent: number[], had: readonly number[] | null | undefined) {
   if (a.ok) {
-    if (refusedForCash.peek()?.id === id) refusedForCash.value = null;
+    if (refusedRaise.peek()?.id === id) refusedRaise.value = null;
     return;
   }
-  const m = a.issues.find((k) => k.startsWith("Money:"));
-  if (m) refusedForCash.value = { id, levs: sent.map((v, i) => v !== had?.[i]), at: performance.now(), need: Number(m.split(":")[1]) };
+  const issue = a.issues.find((k) => k.startsWith("Money:") || k.startsWith("TrackFull:"));
+  if (issue) noteRefusal(id, sent, had, issue.startsWith("Money:")
+    ? { need: Number(issue.split(":")[1]) }
+    : { need: null, tip: describeIssues([issue], "trains", lineVehicle(id)) });
 }
 
 /** Shows a line's value in `pending` at once and sends it with `send`, one edit in flight per line:
  * a value set meanwhile waits and goes when the edit lands, only the newest. `send` says whether
- * the edit was accepted; a refusal (money) drops what waited and the line goes back to the
+ * the edit was accepted; a refusal drops what waited and the line goes back to the
  * world's value. */
 function folded<V>(pending: Signal<ReadonlyMap<LineId, V>>, send: (id: LineId, v: V) => Promise<boolean>): (id: LineId, v: V) => void {
   const jobs = new Map<LineId, { busy: boolean; next: { v: V } | null }>();
@@ -522,7 +531,7 @@ function setRowCounts(id: LineId, trains: number[]) {
   const was = rowTrainsShown(id);
   const short = trainBuyCheck?.(id, trains);
   if (short) {
-    refusedForCash.value = { id, levs: trains.map((v, i) => v !== was?.[i]), at: performance.now(), need: short.need };
+    noteRefusal(id, trains, was, short);
     say(describeIssues([`Money:${short.need.toFixed(1)}:${short.have.toFixed(1)}`], "trains", lineVehicle(id)), true); // i18n-ignore
     return;
   }
@@ -575,7 +584,7 @@ function queueRowHeadway(id: LineId, secs: number[] | null) {
   if (trains) {
     const short = trainBuyCheck!(id, trains);
     if (short) {
-      refusedForCash.value = { id, levs: secs!.map((v, i) => v !== was?.[i]), at: performance.now(), need: short.need };
+      noteRefusal(id, secs!, was, short);
       say(describeIssues([`Money:${short.need.toFixed(1)}:${short.have.toFixed(1)}`], "trains", lineVehicle(id)), true); // i18n-ignore
       return;
     }

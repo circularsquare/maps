@@ -2034,8 +2034,13 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   well under the limit is not clamped: the trains past it wait at the ends and the panel warns.
   A hand-set count is held by the panel to one train (a loop's two) more than the whole trains the
   limit allows: it refuses a rise at that and clamps a typed number to it (ui-inspectors.md; T-3165),
-  so one train is held and shows as such. An edit that lowers a cap lowers any manual weekday count
-  above it in the same undo step, including on other lines sharing the track. Each row takes the
+  so one train is held and shows as such. Track edits and service reductions, including stops, can
+  lower another line's manual weekday count to its new cap in the same undo step. A schedule edit
+  (counts, headways, periods or hours) that adds trains in any of the five slots is refused if it
+  would lower a manual weekday count on a line outside the edit. A game-wide change edits the lines
+  following the game's schedule. Automatic follow-ups to line edits belong to those edits.
+  For a refused count or headway, the count turns red and the notice and hover name what is full
+  [T-6430]. Each row takes the
   lowest cap across its slots. Loading an older save applies the same rule for free. Headways and
   exact daily schedules are excluded.
   The limit the count is held to counts single track's margin even for a

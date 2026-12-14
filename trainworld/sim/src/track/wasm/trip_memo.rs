@@ -219,10 +219,10 @@ mod tests {
         check(&mut a, "first");
         assert!(a.boarding_hour_kept(epoch)[4] > 0.0, "the feeders' riders arrive in pulses");
         check(&mut a, "again");
-        assert_eq!(a.set_train_counts(x, 5, 5, 5), 0, "{}", a.issues());
+        assert_eq!(a.set_train_counts(x, 3, 3, 3), 0, "{}", a.issues());
         check(&mut a, "a count");
         a.set_edit_lead(300.0);
-        assert_eq!(a.set_train_counts(y, 4, 4, 4), 0, "{}", a.issues());
+        assert_eq!(a.set_train_counts(y, 3, 3, 3), 0, "{}", a.issues());
         check(&mut a, "a count with a lead");
         a.set_now(now + 100.0);
         check(&mut a, "time moving");

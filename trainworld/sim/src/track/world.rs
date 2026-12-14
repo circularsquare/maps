@@ -114,7 +114,49 @@ pub enum Op {
     Batch(Vec<Op>),
 }
 
+struct ScheduleBefore {
+    line: u32,
+    trains: [u32; SLOTS],
+}
+
+impl ScheduleBefore {
+    fn raised(&self, net: &Network) -> bool {
+        // Hours and periods can move service between slots without changing a row's count.
+        (0..SLOTS).any(|s| net.trains_at(self.line as usize, s) > self.trains[s])
+    }
+}
+
+impl Network {
+    fn game_schedule_lines(&self) -> impl Iterator<Item = u32> + '_ {
+        (0..self.line_count() as u32).filter(|&l| self.line_ok(l) && self.line_rows[l as usize] == 0)
+    }
+}
+
 impl Op {
+    fn schedule_lines(&self, net: &Network) -> Option<Vec<ScheduleBefore>> {
+        fn collect(op: &Op, lines: &mut Vec<u32>, game: &mut bool) -> Option<()> {
+            match op {
+                Op::TrainCounts { id, .. } | Op::AutoTrains { id, .. } | Op::Extra { id, .. }
+                | Op::Rows { line: Some(id), .. } | Op::Hours { line: Some(id), .. } => lines.push(*id),
+                Op::Rows { line: None, .. } | Op::Hours { line: None, .. } => *game = true,
+                // A period change remaps the weekend rows in the same batch.
+                Op::Weekend { .. } => {}
+                Op::Batch(ops) => ops.iter().try_for_each(|o| collect(o, lines, game))?,
+                _ => return None,
+            }
+            Some(())
+        }
+        let mut lines = vec![];
+        let mut game = false;
+        collect(self, &mut lines, &mut game)?;
+        if game { lines.extend(net.game_schedule_lines()); }
+        lines.sort_unstable();
+        lines.dedup();
+        Some(lines.into_iter().map(|line| ScheduleBefore {
+            line, trains: std::array::from_fn(|s| net.trains_at(line as usize, s)),
+        }).collect())
+    }
+
     /// T-5724: piece `id` laid as `data`, its ends marked laid.
     pub fn lay(id: u32, data: EdgeData) -> [Op; 2] {
         [Op::Edge { id, data: Some(data) }, Op::Laid(super::ends::LaidEnds::of(&[id]))]
@@ -378,7 +420,8 @@ pub struct TrackWorld {
     /// back): no fill has given them a share there, so being short on full track does not settle them
     /// in the edit's first settle (`settle_unpaced`, up to its trim). Empty outside an edit.
     settle_edited: Vec<(u32, [bool; SLOTS])>,
-    pub(crate) counts_lowered: bool,
+    /// The resource that first cut each line's manual count can change on the next settle round.
+    pub(crate) lowered: Vec<(u32, u32)>,
     /// T-3482: `settle_edited` for the weekends' settle (`settle_weekend`), by the weekend rates.
     settle_edited_rest: Vec<(u32, [bool; SLOTS])>,
     /// T-3655: the lines the edit gave other trains or another headway, sorted, with the levels where

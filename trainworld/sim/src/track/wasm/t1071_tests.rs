@@ -490,6 +490,49 @@ fn row_caps(a: &TrackApi, id: u32) -> Vec<u32> {
 }
 
 #[test]
+fn t6430_raising_a_line_never_lowers_another() {
+    let (mut a, id, _) = long_line();
+    let b = a.new_line_id();
+    assert_eq!(a.copy_line(id, b, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.drop_stop(id, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_trains(id, vec![1; 3]), 0, "{}", a.issues());
+    // The longer round trip as the track fills can leave room for another train.
+    while a.line_row_trains(b)[0] < 6 {
+        let target = row_caps(&a, b);
+        assert!(target[0] > a.line_row_trains(b)[0]);
+        assert_eq!(a.set_line_row_trains(b, target.clone()), 0, "{}", a.issues());
+        assert_eq!(a.line_row_trains(b), target);
+    }
+    assert_eq!(a.line_row_trains(b), [6; 3]);
+    assert!(row_caps(&a, id)[0] >= 2);
+    let result = a.set_line_row_trains(id, vec![2, 1, 1]);
+    assert_eq!(a.line_row_trains(b), [6; 3]);
+    assert_ne!(result, 0);
+    assert!(a.issue_kinds().starts_with("TrackFull:"), "{}", a.issues());
+    assert_eq!(a.line_row_trains(id), [1; 3]);
+    assert!(!a.take_counts_lowered());
+}
+
+#[test]
+fn t6430_a_shorter_headway_never_lowers_another() {
+    let (mut a, id, _) = long_line();
+    let b = a.new_line_id();
+    assert_eq!(a.copy_line(id, b, "B".into()), 0, "{}", a.issues());
+    let old = row_caps(&a, b);
+    assert_eq!(a.set_line_row_trains(b, old.clone()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_headways(id, vec![900; 3]), 0, "{}", a.issues());
+    let before = a.line_row_trains(id);
+    let depth = a.w.undo_depth();
+    assert_ne!(a.set_line_row_headways(id, vec![120; 3]), 0);
+    assert!(a.issue_kinds().starts_with("TrackFull:"), "{}", a.issues());
+    assert_eq!(a.line_row_trains(b), old);
+    assert_eq!(a.line_row_trains(id), before);
+    assert_eq!(a.line_row_headways(id), vec![900; 3]);
+    assert_eq!(a.w.undo_depth(), depth);
+    assert!(!a.take_counts_lowered());
+}
+
+#[test]
 fn t6412_a_cut_back_line_lowers_its_count_in_the_edit() {
     let (mut a, id, stops) = long_line();
     let old = row_caps(&a, id);

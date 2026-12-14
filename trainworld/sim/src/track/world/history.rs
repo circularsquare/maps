@@ -12,6 +12,9 @@ impl EditResult {
 }
 
 impl TrackWorld {
+    #[cfg(test)]
+    pub(crate) fn undo_depth(&self) -> usize { self.undo.len() }
+
     pub fn can_undo(&self) -> bool {
         // T-4260: not counting the steps an undo drops (`drop_done_steps`), which would leave the button on for nothing
         self.undo.iter().any(|b| b.again.is_none() && !pairs_as_set(&self.net, &b.step.0))
@@ -72,17 +75,7 @@ impl TrackWorld {
     /// `apply_paid` with the track's charge set by `price` on the edited network, not the rise in
     /// built value (T-3059: a rebuild pays the full new price).
     pub fn apply_priced(&mut self, op: Op, cash: f64, final_: bool, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>) -> Result<(EditResult, f64), ChargeError> {
-        self.settle_owed_here();
-        let phases = self.phases();
-        let (r, inv) = self.commit_priced(op, price).map_err(ChargeError::Issues)?;
-        let x = extra(self);
-        let need = r.charge + x;
-        if need > 1e-9 && need > cash + 1e-6 {
-            let _ = self.restore(inv);
-            // T-1925: and the departures as they were
-            self.set_phases(phases);
-            return Err(ChargeError::Money { need, have: cash });
-        }
+        let (r, inv, x) = self.commit_priced(op, cash, extra, price, false)?;
         if final_ {
             self.undo.clear();
         } else {
@@ -100,35 +93,46 @@ impl TrackWorld {
 
     /// `apply_off_history` with the track's charge set by `price` on the edited network (`apply_priced`'s).
     pub fn apply_off_history_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>) -> Result<(EditResult, f64), ChargeError> {
-        self.settle_owed_here();
-        let phases = self.phases();
         let again = op.clone();
-        // A game-made edit pays only for trains it adds, even with a pre-existing fleet shortfall.
-        let x0 = extra(self);
-        self.off_history = true;
-        let r = self.commit_priced(op, price);
-        self.off_history = false;
-        let (r, inv) = r.map_err(ChargeError::Issues)?;
-        let x = (extra(self) - x0).max(0.0);
-        let need = r.charge + x;
-        if need > 1e-9 && need > cash + 1e-6 {
-            let _ = self.restore(inv);
-            self.set_phases(phases);
-            return Err(ChargeError::Money { need, have: cash });
-        }
+        let (r, inv, x) = self.commit_priced(op, cash, extra, price, true)?;
         if with_edit && (!self.undo.is_empty() || !self.redo.is_empty()) {
             self.undo.push(Back { step: inv, again: Some(again) });
         }
         Ok((r, x))
     }
 
-    /// `commit`, its charge set by `price` where given, read on the edited network.
-    fn commit_priced(&mut self, op: Op, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
-        let (mut r, inv) = self.commit(op)?;
-        if let Some(p) = price {
-            r.charge = p(self, &r);
-        }
-        Ok((r, inv))
+    fn commit_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>, off_history: bool) -> Result<(EditResult, (Op, Rates), f64), ChargeError> {
+        self.settle_owed_here();
+        let phases = self.phases();
+        self.lowered.clear();
+        // Automatic follow-ups belong to the line edit and pay only for the trains they add.
+        let (schedule, prior, result) = if off_history {
+            (None, Some(extra(self)), self.commit_off_history(op))
+        } else {
+            (op.schedule_lines(&self.net), None, self.commit(op))
+        };
+        let (mut r, inv) = result.map_err(ChargeError::Issues)?;
+        let full = schedule.and_then(|lines| {
+            self.lowered.iter().find(|(l, _)| lines.binary_search_by_key(l, |s| s.line).is_err())
+                .filter(|_| lines.iter().any(|s| s.raised(&self.net)))
+        });
+        let error = if let Some(&(line, resource)) = full {
+            let cap = &self.svc.cap;
+            let res = &cap.res[resource as usize];
+            let kind = cap.wire_kind(resource as usize);
+            ChargeError::Issues(vec![Issue::TrackFull { line, kind, node: res.node, x: res.x, y: res.y }])
+        } else {
+            if let Some(p) = price { r.charge = p(self, &r); }
+            let x = extra(self);
+            let x = prior.map_or(x, |x0| (x - x0).max(0.0));
+            let need = r.charge + x;
+            if !(need > 1e-9 && need > cash + 1e-6) { return Ok((r, inv, x)); }
+            ChargeError::Money { need, have: cash }
+        };
+        let _ = self.restore(inv);
+        self.set_phases(phases);
+        self.lowered.clear();
+        Err(error)
     }
 
     /// Undo (or redo) and pay `extra` as `apply_paid` does: undoing a line's removal can need

@@ -4,7 +4,7 @@ import { LineSub } from "./ConstructButton";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { applyRowGuesses } from "../../game/stopRowGuess";
-import { nearestStation } from "../../game/places";
+import { limitWhat, nearestStation } from "../../game/places";
 import { lineSeconds } from "../../game/clock";
 import { count, distance, duration, forecast, length, money, runCostLineFactor, speed, trainCostLine, trainKind } from "../../game/format";
 import { lineRunFactor } from "../../game/regionMoney";
@@ -152,7 +152,7 @@ export function capsFrom(v: Float64Array): number[] {
 
 /** What limits a line per row (T-679, `Limit`); null where nothing does. From `TrackApi.line_row_held`. */
 export function limitsFrom(v: Float64Array, vehicle: Vehicle): (Limit | null)[] {
-  const st = stationsNow(), n = rowsIn(v);
+  const n = rowsIn(v);
   return Array.from({ length: n }, (_, lev) => {
     const o = lev * HELD_STRIDE;
     const s = v[o + HELD_COL.limitS];
@@ -161,8 +161,7 @@ export function limitsFrom(v: Float64Array, vehicle: Vehicle): (Limit | null)[] 
     const node = v[o + HELD_COL.limitNode];
     const x = v[o + HELD_COL.limitX];
     const y = v[o + HELD_COL.limitY];
-    const name = ((node >= 0 ? st.get(node) : undefined) ?? nearestStation(x, y))?.name ?? "";
-    return { s, what: fullParts(kind, name, vehicle).head + name };
+    return { s, what: limitWhat(kind, node, x, y, vehicle) };
   });
 }
 
