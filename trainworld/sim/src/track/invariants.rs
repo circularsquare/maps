@@ -4,7 +4,7 @@
 //! - I0: no read of a dead derived id: `d_window` and `d_time` answer one with nothing and note it here.
 //! - I1: every running rail line's stored cycle closes: run 0 then run 1, each step and both wraps pass `steps_on`.
 //! - I2: every stored stop is where the train stands: a path entry arrives at its node, side and place, in stop order.
-//! - I3: placed rails never move: 5 points per track of the pieces an edit may touch lie within 1 cm of a rail after it,
+//! - I3: 5 points per track of the pieces an edit may touch lie within 1 cm of their own rail or a rail on a nearby piece,
 //!   once moved by the change in station push and linked-end following there (E1, E16).
 //! - I4: preview equals edit: an edit after its own preview on the same world is refused or not alike, with the same
 //!   issue kinds.
@@ -282,21 +282,35 @@ impl Network {
         }
     }
 
-    /// I3: how far, ground m, the rail nearest point `at` lies, over the tracks of `pieces`.
-    fn rail_gap(&self, at: [f64; 2], pieces: &[u32]) -> f64 {
+    pub(crate) fn live_track(&self, e: u32, key: u8) -> Option<(u32, u8)> {
+        (self.live_piece(e) && self.edge_recs.get(e as usize)?.slot_of(key).is_some()).then_some((e, key))
+    }
+
+    /// I3: gap in ground m to the point's own rail if within tolerance, otherwise to the nearest rail on `pieces`.
+    pub(crate) fn rail_gap(&self, at: [f64; 2], own: Option<(u32, u8)>, pieces: &[u32], tolerance_m: f64) -> f64 {
         let k = self.k_at(at[1]);
-        let mut best = f64::INFINITY;
-        for &p in pieces {
-            let (s, off) = self.project(p, at[0], at[1]);
-            if off > 30.0 * k {
-                continue;
-            }
-            for r in self.edge_recs[p as usize].recs() {
-                let (x, y, _) = self.track_pos_at(p, r.key, s);
-                best = best.min((x - at[0]).hypot(y - at[1]));
+        let distance = |e, key, s| {
+            let (x, y, _) = self.track_pos_at(e, key, s);
+            (x - at[0]).hypot(y - at[1]) / k
+        };
+        if let Some((e, key)) = own {
+            let gap = distance(e, key, self.project(e, at[0], at[1]).0);
+            if !gap.is_finite() || gap <= tolerance_m {
+                return gap;
             }
         }
-        best / k
+        let mut best = f64::INFINITY;
+        for &p in pieces {
+            let (s, _) = self.project(p, at[0], at[1]);
+            for r in self.edge_recs[p as usize].recs() {
+                let gap = distance(p, r.key, s);
+                if !gap.is_finite() {
+                    return gap;
+                }
+                best = best.min(gap);
+            }
+        }
+        best
     }
 
     fn live_piece(&self, e: u32) -> bool {
@@ -504,8 +518,8 @@ impl EditProbe {
                 }
             };
             // (a track taken off a piece kept, or off the part of a split piece holding the point, took its rail with it)
-            let gone = !net.live_piece(part) || !net.edge_recs.get(part as usize).is_some_and(|t| t.recs().iter().any(|r| r.key == p.key));
-            if !kept.contains(&p.edge) || gone {
+            let own = net.live_track(part, p.key);
+            if !kept.contains(&p.edge) || own.is_none() {
                 continue;
             }
             // E1, E16: an unsplit rail may move by the change in station push or linked-end following at the point;
@@ -517,9 +531,14 @@ impl EditProbe {
                 (rail.off_at(s) - rail.laid_at(s)) - p.moved
             };
             let o = delta * net.k_at(p.at[1]);
-            let gap = net.rail_gap([p.at[0] - p.th.sin() * o, p.at[1] + p.th.cos() * o], &near);
-            if gap > RAIL_KEPT_M {
-                let detail = format!("piece {} track {} rail moved {:.1} cm at ({:.1}, {:.1}){}", p.edge, p.key, gap * 100.0, p.at[0], p.at[1], if self.trial { " (preview)" } else { "" });
+            let gap = net.rail_gap([p.at[0] - p.th.sin() * o, p.at[1] + p.th.cos() * o], own, &near, RAIL_KEPT_M);
+            if !gap.is_finite() || gap > RAIL_KEPT_M {
+                let change = if gap.is_finite() {
+                    format!("piece {} track {} rail moved {:.1} cm", p.edge, p.key, gap * 100.0)
+                } else {
+                    format!("a rail position is not finite while checking piece {} track {}", p.edge, p.key)
+                };
+                let detail = format!("{change} at ({:.1}, {:.1}){}", p.at[0], p.at[1], if self.trial { " (preview)" } else { "" });
                 note(Break { inv: "I3", line: NONE, node: net.edge_a.get(p.edge as usize).copied().unwrap_or(NONE), detail });
                 return;
             }

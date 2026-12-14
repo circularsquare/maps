@@ -91,6 +91,25 @@ fn scene_line(tracks: u8, exact: bool) -> (TrackApi, u32, Vec<u32>) {
     (t, l, st)
 }
 
+#[test]
+fn t6439_an_outer_rail_past_30_m_keeps_its_place() {
+    use super::wasm::test_util::{at_node, ends, free, node_near};
+
+    let mut a = scenes::straight(13, 2000.0, &[(1000.0, "S")]).a;
+    let e = scenes::piece_near(&a, 2000.0, 0.0);
+    let net = &a.w.net;
+    let (s, _) = net.project(e, 1000.0, 0.0);
+    assert!(net.rail(e, 0).off_at(s).abs() > 30.0);
+    let end = net.edge_len[e as usize];
+    let y = |slot: usize| net.track_pos_at(e, net.edge_recs[e as usize].recs()[slot].key, end).1;
+    let join = [2000.0, (y(6) + y(7)) / 2.0, 2600.0, 0.0];
+    let route = ends(at_node(&a, node_near(&a, 2000.0, 0.0)), free(2600.0, 0.0));
+    a.set_route_join(&join);
+    assert_eq!(a.preview_route(&route, &[], 2, false)[0], 1.0, "{}", a.issue_text());
+    a.set_route_join(&join);
+    assert_eq!(a.add_route(&route, &[], 2, false), 0, "{}", a.issue_text());
+}
+
 /// The longest live piece.
 fn longest(t: &TrackApi) -> u32 {
     let net = &t.w.net;

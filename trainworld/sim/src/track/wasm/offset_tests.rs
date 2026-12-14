@@ -1264,19 +1264,10 @@ pub(in crate::track::wasm) fn assert_rails_kept(label: &str, net: &crate::track:
     let live: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !net.edge_pieces(e).is_empty()).collect();
     let (mut worst_mm, mut worst_info) = (0.0f64, String::new());
     for (e, key, pts) in before {
+        let own = net.live_track(*e, *key);
         for &[px, py] in pts {
-            let mut best = f64::INFINITY;
-            for &p in &live {
-                let (s, off) = net.project(p, px, py);
-                if off > 30.0 * net.k_at(py) {
-                    continue;
-                }
-                for r in net.edge_recs[p as usize].recs() {
-                    let (x, y, _) = net.track_pos_at(p, r.key, s);
-                    best = best.min((x - px).hypot(y - py));
-                }
-            }
-            let mm = best / net.k_at(py) * 1000.0;
+            let mm = net.rail_gap([px, py], own, &live, max_mm / 1000.0) * 1000.0;
+            assert!(mm.is_finite(), "{label}: a rail position is not finite while checking edge {e} key {key} at ({px:.2}, {py:.2})");
             if mm > worst_mm {
                 (worst_mm, worst_info) = (mm, format!("edge {e} key {key} at ({px:.2}, {py:.2})"));
             }
