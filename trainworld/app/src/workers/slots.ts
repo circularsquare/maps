@@ -222,9 +222,8 @@ async function flushBeforeSwitch() {
     if (saves.edited) throw new Error("clockWorker.copyBeforeLeaving" satisfies MessageKey);
     return;
   }
-  // the stopped model cannot be saved; the last autosave is what stays
-  if (panicState.modelDown) return;
-  if (!await autosave()) throw new Error("clockWorker.couldNotSaveLeaving" satisfies MessageKey);
+  // A permanently stopped game can only leave on its last autosave.
+  if (!await autosave() && !panicState.modelDown) throw new Error("clockWorker.couldNotSaveLeaving" satisfies MessageKey);
 }
 
 /** T-743: New game, Open a file and a backup's restore each put the game in a slot of its own,
@@ -428,7 +427,7 @@ async function openOnAccount(ctx: CloudContext) {
   if (changed()) {
     // T-2037: changed on both sides, this game in hand stays as it is: saved over a copy the clock alone
     // moved on (T-2030), else split off as a version of its own beside the account's
-    if (saves.dirty) await autosave();
+    if (!await autosave()) { upFailed(true); return; }
     const r = editedThere(g, rec) ? await splitOff(ctx, key) : await upload(ctx, key, true);
     if (r === "ok" && saves.activeSlot === key) saves.cloudClaimed = key;
     if (saves.activeSlot === key) upFailed(r === "failed");
@@ -451,9 +450,9 @@ async function openOnAccount(ctx: CloudContext) {
       host.openFailed(err, slotName(key, stored));
       return;
     } finally { saves.switching = false; }
+    saves.dirty = saves.loadLowered;
     try { await writeFetched(ctx, key, got); } catch { saves.dirty = true; } // the game in hand is the account's: autosave writes it
     heldFrom(got.stored);
-    saves.dirty = saves.loadLowered;
     saves.savedAt = got.stored.at;
     took = true;
   });
@@ -555,9 +554,9 @@ function takeClips(): { keys: string[]; putBack: () => void } {
 
 export function autosave(): Promise<boolean> {
   if (saves.saveInFlight) return saves.saveInFlight.then(ok => saves.dirty && ok ? autosave() : ok);
+  if (!saves.dirty) return Promise.resolve(true);
   const api = host.api();
-  if (!api || !saves.dirty) return Promise.resolve(true);
-  if (saves.rebuilding || writeBlock(true)) return Promise.resolve(false);
+  if (!api || saves.rebuilding || writeBlock(true)) return Promise.resolve(false);
   // T-677: a new game whose slot was never written is not kept while its network is empty
   if (saves.unwritten === saves.activeSlot && !api.nodes_info().length && !api.lines_info().length) {
     saves.dirty = saves.edited = false;

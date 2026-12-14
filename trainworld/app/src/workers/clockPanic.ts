@@ -94,6 +94,7 @@ export function noteUnjournalled() { unjournalled = true; }
 export const panicState = {
   replayEdit: null as ((op: EditOp, at: number) => Promise<boolean>) | null,
   modelDown: false,
+  lastEdit: "",
   /** the page has been sent the stopped notice, so an edit after it is refused with nothing more said (T-4109) */
   downTold: false,
   /** `?debug=1` probes (dev server only): the next edit panics after it is applied */
@@ -121,7 +122,7 @@ export function keep(edit?: { op: EditOp; n: number; at: number }) {
     journal = [];
     copyHolds = applies;
     unjournalled = false;
-  } catch { /* the model is down; the next panic recovery says so */ }
+  } catch (err) { if (isPanic(err)) throw err; }
 }
 
 /** No edit for QUIET_MS, none waiting for its follow-up and no train work owed: no click is about to wait for whole-save work. */
@@ -130,7 +131,7 @@ export function quiet(): boolean {
 }
 /** The whole copy the journal waits for, when the worker is quiet. */
 export function keepIfDue() {
-  if ((journal.length || unjournalled) && !panicState.modelDown && quiet()) keep();
+  if ((journal.length || unjournalled) && quiet()) keep();
 }
 
 /** T-4764: a recovery's model is half made (the network in, the records not yet moved to its ids): a save made then waits for the end */
@@ -139,15 +140,25 @@ let endRebuild: () => void = () => {};
 let rebuildFailed = false;
 /** Called by what reads the model for a save or its card: waits out a rebuild in progress, and throws if it did not make a model (an empty one must not be saved) */
 export async function afterRebuild() {
-  if (!rebuilt) return;
-  await rebuilt;
-  if (rebuildFailed) throw new Error("the model was not rebuilt");
+  if (rebuilt) await rebuilt;
+  if (!cs.api || rebuildFailed) throw new Error("the model was not rebuilt");
 }
 
 const panicTimes: number[] = [];
-let panicCount = 0;
-/** when the last recovery ended; an error raised before it came from the model it replaced */
-let recoveredAt = 0;
+let repairs = 0;
+
+export function panicDetail(err: unknown, what: string) {
+  const edit = panicState.lastEdit && !what.startsWith("edit ") ? `, last edit ${panicState.lastEdit}` : ""; // i18n-ignore
+  return `Rust panic in ${what}${edit}: ${panicWhy(err).slice(0, 400)}${err instanceof Error && err.stack ? `\n${err.stack}` : ""}`; // i18n-ignore
+}
+
+/** Detach the model so even callbacks already waiting for data see no model. */
+export function stopModel(reason: string, detail: string) {
+  cs.api = null;
+  panicState.modelDown = true;
+  const [cause, ...stack] = detail.split("\n");
+  return [cause, `repairs attempted: ${repairs}, not rebuilt: ${reason.slice(0, 240)}`, ...stack].join("\n"); // i18n-ignore
+}
 
 export function isPanic(err: unknown): boolean {
   return err instanceof WebAssembly.RuntimeError || (err instanceof Error && /recursive use of an object|null pointer passed to rust/.test(err.message));
@@ -191,8 +202,8 @@ export function newModel(): TrackApi {
 }
 
 /** A new, empty model in place of one a panic left unusable. */
-function replaceModel() {
-  (cs.api as unknown as { __destroy_into_raw(): number }).__destroy_into_raw();
+function replaceModel(old = cs.api!) {
+  (old as unknown as { __destroy_into_raw(): number }).__destroy_into_raw();
   newModel();
   masksIn.clear();
   streetsIn.clear();
@@ -220,8 +231,7 @@ export function openFailReason(err: unknown, panicked: string | null, otherwise:
 
 /** Rebuild from the kept copy (or the live model's own, when it can still be read). Returns how many journalled edits
  * could not be made again; the slot is then left as it is until the next edit (the rebuilt game holds less than it). */
-async function rebuildModel(fromKept: boolean): Promise<number> {
-  const old = cs.api!;
+async function rebuildModel(old: TrackApi, fromKept: boolean): Promise<number> {
   let k = kept;
   if (!fromKept) {
     try { k = modelNow(old); } catch { /* held: use what was kept */ }
@@ -234,7 +244,7 @@ async function rebuildModel(fromKept: boolean): Promise<number> {
   rebuilt = new Promise<void>((done) => { endRebuild = done; });
   rebuildFailed = true;
   try {
-    replaceModel();
+    replaceModel(old);
     await openNetwork(k.net);
     let made = 0;
     for (const e of again) {
@@ -282,32 +292,53 @@ function reopened(k: Kept, made: number) {
   restart(gameNow(), "autosave", "rebuilt");
 }
 
-/** Rebuild the track model after a panic and tell the main thread. `at`: when the error was raised. */
-export async function recover(err: unknown, what: string, notice: string, at: number, fromKept = false) {
-  if (panicState.modelDown || at <= recoveredAt) return;
+/** Only the repair owns the poisoned model and its first error. */
+function takePanic(err: unknown, what: string) {
+  const old = cs.api;
+  if (!old) return;
+  const detail = panicDetail(err, what);
+  cs.api = null;
   dropFollowUp();
+  return { old, detail };
+}
+
+export async function recover(err: unknown, what: string, notice: string, fromKept = false) {
+  const panic = takePanic(err, what);
+  if (panic) await repair(panic, notice, fromKept);
+}
+
+async function repair({ old, detail }: { old: TrackApi; detail: string }, notice: string, fromKept = false) {
+  if (panicState.modelDown) return;
   const now = Date.now();
   panicTimes.push(now);
   while (panicTimes[0] < now - 60_000) panicTimes.shift();
-  panicCount++;
-  const detail = `Rust panic in ${what}: ${panicWhy(err)}${err instanceof Error && err.stack ? `\n${err.stack}` : ""}`; // i18n-ignore
   try {
-    if (panicTimes.length > MAX_PANICS_PER_MINUTE || panicCount > MAX_PANICS) throw new Error("too many panics");
-    const lost = await rebuildModel(fromKept);
+    if (panicTimes.length > MAX_PANICS_PER_MINUTE || repairs >= MAX_PANICS) throw new Error("too many panics");
+    repairs++;
+    const lost = await rebuildModel(old, fromKept);
     saves.dirty = !lost;
     send({ kind: "recovered", detail: lost ? `${detail}\n${lost} journalled edits not made again` : detail, notice: lost ? MODEL_RESTORED_LOST : notice }); // i18n-ignore
   } catch (e) {
-    panicState.modelDown = true;
     panicState.downTold = true;
-    send({ kind: "recovered", detail: `${detail}\nnot rebuilt: ${e}`, notice: MODEL_DOWN, down: true }); // i18n-ignore
+    const reason = isPanic(e) ? panicWhy(e) : String(e);
+    send({ kind: "recovered", detail: stopModel(reason, detail), notice: MODEL_DOWN, down: true });
   }
-  recoveredAt = performance.now();
 }
 
-/** A panic found outside a message (a timer, a save), rebuilt in turn with the messages. */
+/** A leave already queued when a timer panics cannot wait for a repair behind it.
+ * The next message takes the repair first, or the queue itself does if no message waits. */
+let pendingRepair: ReturnType<typeof takePanic>;
+export function repairPending() {
+  const panic = pendingRepair;
+  pendingRepair = undefined;
+  return panic && repair(panic, MODEL_RESTORED);
+}
+
 export function panicLater(err: unknown, what: string) {
-  const at = performance.now();
-  cs.messages = cs.messages.then(() => recover(err, what, MODEL_RESTORED, at))
+  const panic = takePanic(err, what);
+  if (!panic) return;
+  pendingRepair = panic;
+  cs.messages = cs.messages.then(repairPending)
     .catch((error) => send({ kind: "error", message: String(error) }));
 }
 /** T-3788: a load into the running game failed (the slot is untouched): the same ending as an open that failed */

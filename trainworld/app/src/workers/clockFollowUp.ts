@@ -4,7 +4,7 @@ import { TRAITS } from "./editTraits";
 import type { ClockState, EditOp, ToClock } from "./protocol";
 import { dropSupersededKept, goesAheadRule, holdCapped, holdLimitMs, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp } from "./clockFollowUpOrder";
 import { forget, game, mainState, sendRows, sendState, stateSteps } from "./clockMain";
-import { isPanic, MODEL_RESTORED, panicState, recover } from "./clockPanic";
+import { isPanic, MODEL_RESTORED, panicLater, recover } from "./clockPanic";
 import { postCfg, postDiagram, posted } from "./clockPost";
 import { cs, gameNow, lapped, send } from "./clockState";
 import { editSteps, loadsOwed, scheduleSnapshot } from "./clockDemand";
@@ -136,6 +136,12 @@ function settleOwed(f?: FollowUp): boolean {
 export function settleOwedNow(): boolean {
   return !!cs.api?.owed_left() && settleOwed(followUp ?? undefined);
 }
+function followPanic(err: unknown) {
+  if (!isPanic(err)) return false;
+  panicLater(err, "an edit's state"); // i18n-ignore
+  return true;
+}
+
 /** a follow-up's steps a task each, then its state a piece a task (T-3803), outside the message queue: a message
  * that reads the model runs what is left of it first, and an edit may come between the pieces (`standAside`) */
 export function stepThenRun(f: FollowUp) {
@@ -143,9 +149,8 @@ export function stepThenRun(f: FollowUp) {
   try {
     if (lapped("board", () => f.step?.())) { followTimer = setTimeout(() => stepThenRun(f), 0) as unknown as number; return; }
   } catch (err) {
-    // a step that throws ends the stepping, never the follow-up: its run (which meets a panic
-    // again) still answers the edit
-    if (!isPanic(err)) send({ kind: "error", message: String(err) });
+    if (followPanic(err)) return;
+    send({ kind: "error", message: String(err) });
   }
   f.step = undefined;
   f.job ??= followSteps(f);
@@ -159,10 +164,10 @@ function pump(f: FollowUp) {
   let done: boolean | undefined;
   const job = f.job;
   try { done = lapped(() => cs.piece, () => job.next().done); } catch (err) {
-    // the whole follow-up again in the message queue, which meets a panic again and recovers there
+    if (followPanic(err)) return f.fail();
     f.job = undefined;
     if (!followUp) followUp = f;
-    if (!isPanic(err)) send({ kind: "error", message: String(err) });
+    send({ kind: "error", message: String(err) });
     return queueFollowUp();
   }
   if (done) return stateWent();
@@ -216,9 +221,9 @@ export function dropKeptSuperseded(flushing: ToClock) { keptMsgs = dropSupersede
 let afterState: (() => void)[] = [];
 export function whenNoneWaits(fn: () => void) { afterState.push(fn); }
 async function guardedAfter(fn: () => void, g: number) {
-  if (g !== game || panicState.modelDown) return;
+  if (g !== game || !cs.api) return;
   try { lapped("after state", fn); } catch (err) { // i18n-ignore: diagnostics, not shown to players
-    if (isPanic(err)) await recover(err, "trips after an edit's state", MODEL_RESTORED, performance.now()); // i18n-ignore
+    if (isPanic(err)) await recover(err, "trips after an edit's state", MODEL_RESTORED); // i18n-ignore
     else send({ kind: "error", message: String(err) });
   }
 }
@@ -270,7 +275,7 @@ function queueFollowUp() {
 }
 export async function guardedFollowUp(why: string) {
   try { runFollowUp(why); } catch (err) {
-    if (isPanic(err)) await recover(err, "an edit's state", MODEL_RESTORED, performance.now()); // i18n-ignore
+    if (isPanic(err)) await recover(err, "an edit's state", MODEL_RESTORED); // i18n-ignore
     else send({ kind: "error", message: String(err) });
   }
 }
@@ -283,7 +288,10 @@ export function sendStateOutside() {
   if (f) {
     f.job = undefined;
     f.rows = undefined;
-    void guardedFollowUp("outside");
+    try { runFollowUp("outside"); } catch (err) {
+      if (followPanic(err)) return;
+      send({ kind: "error", message: String(err) });
+    }
   }
   sendState();
 }

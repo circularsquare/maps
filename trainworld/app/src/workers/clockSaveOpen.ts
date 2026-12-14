@@ -149,7 +149,6 @@ let lastSummary: { game: number; summary: SlotSummary } | null = null;
  * awaits (call it straight after saveBytes); a failure leaves the picture out, never the save. T-3869: a card that
  * finds no memory is the game's last one. */
 export async function slotSummary(): Promise<SlotSummary> {
-  await afterRebuild();
   const g = game;
   try {
     const summary = await drawSummary();
@@ -163,6 +162,7 @@ export async function slotSummary(): Promise<SlotSummary> {
 async function drawSummary(): Promise<SlotSummary> {
   // a save never waits long on them: without them a station takes the nearest centre's name
   await Promise.race([cs.outlinesRead, new Promise((go) => setTimeout(go, 3000))]);
+  await afterRebuild();
   const a = cs.api!;
   const ni = a.nodes_info();
   const byCity = new Map<string, number>();
@@ -293,6 +293,7 @@ async function drawSummary(): Promise<SlotSummary> {
  * (`unsettleAfter`). With `fresh`, the save is a real network a new game starts from (T-731): only
  * its network and fleet are kept, the rest is a new game's (fares too, T-1906). */
 export async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<LoadConverted> {
+  panicState.lastEdit = "";
   newClipBox(); // T-1447: pastes into the game before, never saved, stay waiting for it
   cs.midLoad = true;
   try {
@@ -423,6 +424,7 @@ export async function newGame(spec?: NewGameSpec) {
     await loadGame(new Uint8Array(spec.real), "new", spec);
     return;
   }
+  panicState.lastEdit = "";
   setNewGame(spec);
   cs.loan = null;
   const a = cs.api!;
@@ -484,7 +486,7 @@ export async function whole(msg: Extract<ToClock, { kind: "import" | "export" | 
       if (isPanic(err)) {
         if (msg.kind !== "import") throw err;
         // T-2820: rebuilt on the game the player had, then the reason this file did not open
-        await recover(err, msg.kind, MODEL_RESTORED, performance.now(), true);
+        await recover(err, msg.kind, MODEL_RESTORED, true);
         send({ kind: "loaded", from: "file", clock: gameNow(), frame: frameSpec(), error: SAVE_PANIC, why: panicWhy(err), game });
         return;
       }

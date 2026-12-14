@@ -87,7 +87,7 @@ async function sweepSome() {
     const ids = queue.splice(Math.max(0, queue.length - (opening ? OPEN_LINES : IDLE_LINES)));
     post(model.check_invariants_lines(Uint32Array.from(ids)));
   } catch (err) {
-    if (isPanic(err)) await recover(err, "the invariants sweep", MODEL_RESTORED, performance.now()); // i18n-ignore: diagnostics
+    if (isPanic(err)) await recover(err, "the invariants sweep", MODEL_RESTORED); // i18n-ignore: diagnostics
     else send({ kind: "error", message: String(err) });
   }
 }

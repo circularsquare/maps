@@ -31,10 +31,10 @@ export function stateReport(max = 1500): string {
   };
   return [
     `page open ${Math.round(performance.now() / 60000)} min`, // i18n-ignore
+    part("clock", clockLine),
     // T-4072: a game load still in hand: its last step, so a load that never ends says where
     part("load", loadStepNow),
     part("page error", pageErrorLine), // i18n-ignore
-    part("clock", clockLine),
     part("demand", demandDiagnosis),
   ].filter(Boolean).join("\n").slice(0, max);
 }

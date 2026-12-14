@@ -39,7 +39,7 @@ import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets,
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { edgeDrawn, forget, forgetDrawn, game, mainState, planeToLocal, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
 import { bookTrains, canSettle, gameNow, regionEntries, sendCash, sendMoney,serviceLeadS, settle, todayState } from "./clockMoney";
-import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicLater, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
+import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, patchesBuilt, patchMiss, touchedSinceRead } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
@@ -51,8 +51,13 @@ import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
 import { takeFeed } from "./clockWorked";
 
+function queueError(err: unknown, what: string) {
+  if (isPanic(err)) panicLater(err, what);
+  else send({ kind: "error", message: String(err) });
+}
+
 // T-3734: the save slot (slots.ts) and what it needs of the game in hand
-bindSlots({ api: () => cs.api, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (cs.messages = cs.messages.then(f).catch((err) => send({ kind: "error", message: String(err) }))), isPanic, panicLater, openFailed: failInPlace });
+bindSlots({ api: () => cs.api, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (cs.messages = cs.messages.then(() => cs.api ? f() : undefined).catch((err) => queueError(err, "slot"))), isPanic, panicLater, openFailed: failInPlace });
 
 addEventListener("error", (e) => {
   if (!isPanic(e.error)) return;
@@ -80,11 +85,15 @@ function viewMasks(): Promise<void> {
 let parked = 0;
 async function parkedOn<T>(p: Promise<T>): Promise<T> {
   parked++;
-  try { return await p; } finally { parked--; }
+  try {
+    const result = await p;
+    if (!cs.api) throw new Error("track model unavailable"); // i18n-ignore
+    return result;
+  } finally { parked--; }
 }
 /** the new hour's trips, out of the queue's turn */
 function tripsNow(e: number) {
-  if (!cs.api || panicState.modelDown || e === cs.epoch) return;
+  if (!cs.api || e === cs.epoch) return;
   dropKeptSuperseded({ kind: "epoch", epoch: e });
   cs.epoch = e;
   try { turnHour(); } catch (err) {
@@ -104,7 +113,7 @@ let refusedLast = -1;
 let rowsGen = 0;
 function rowsSoon() {
   const gen = ++rowsGen;
-  setTimeout(() => { cs.messages = cs.messages.then(() => { if (gen === rowsGen) rowsOwed(); }).catch((err) => send({ kind: "error", message: String(err) })); }, 0);
+  setTimeout(() => { cs.messages = cs.messages.then(() => { if (gen === rowsGen) rowsOwed(); }).catch((err) => queueError(err, "edit follow-up")); }, 0); // i18n-ignore
 }
 /** T-4442: a station name's patch for the tools' map, a task later through the queue: an edit sent meanwhile (the next
  * click, often right behind the name) goes first instead of waiting for the patch, which reads the model's sets whole; its
@@ -113,15 +122,15 @@ function rowsSoon() {
 function namePatchSoon() {
   const g = game, at = patchesBuilt();
   setTimeout(() => { cs.messages = cs.messages.then(() => {
-    if (g !== game || !cs.api || panicState.modelDown || patchesBuilt() !== at || !touchedSinceRead(cs.api)) return;
+    if (g !== game || !cs.api || patchesBuilt() !== at || !touchedSinceRead(cs.api)) return;
     lapped("name patch", () => { const patch = mapPatch(cs.api!); send({ kind: "outside", ...(patch ? { patch } : {}) }); }); // i18n-ignore: diagnostics, not shown to players
-  }).catch((err) => send({ kind: "error", message: String(err) })); }, 0);
+  }).catch((err) => queueError(err, "edit follow-up")); }, 0); // i18n-ignore
 }
 /** the rows for the edits of the follow-up still waiting for a world holding them, then their answers (none can go while
  * the drawn pieces are to move: the full state answers them) */
 function rowsOwed() {
   const f = followUp;
-  if (!cs.api || panicState.modelDown || !f?.waiting.some((w) => w.owes())) return;
+  if (!cs.api || !f?.waiting.some((w) => w.owes())) return;
   // T-4339: these rows answer edits, so they hold what answered edits owe (as `standAside`'s do)
   settleOwedNow();
   if (!sendRows()) return;
@@ -143,7 +152,7 @@ onmessage = (e: MessageEvent<ToClock>) => {
   if (msg.kind === "retryGround") return retryGroundNow();
   // T-3478: leaving never waits on a download: not on a game still opening (unless it is a picked file,
   // which would be lost), nor on an edit parked for its ground, whose network is at rest
-  if (msg.kind === "leave" && (parked > 0 || (ready && !saves.initDone && !cs.initIncoming))) return void leave(msg, !saves.initDone);
+  if (msg.kind === "leave" && ((parked > 0 && cs.api && !saves.rebuilding) || (ready && !saves.initDone && !cs.initIncoming))) return void leave(msg, !saves.initDone);
   if (msg.kind === "view") {
     mainState.view = [msg.w, msg.s, msg.e, msg.n];
     // outside the queue, so the fetch starts at once; a mask is installed between messages
@@ -221,7 +230,7 @@ function enqueue(msg: ToClock, keptGame?: number) {
     if (clicks && clicks.length > 1) return processStops(clicks);
     if (keptGame !== undefined && keptGame !== game) return failAnswer(msg, []);
     return lappedAsync(msgLap(msg), () => processMessage(msg));
-  }).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) }));
+  }).then(pumpBlocks).catch(err => queueError(err, msgLap(msg)));
 }
 async function processStops(clicks: StopClick[]) {
   const first = clicks[0], { line, autoFast } = first.op;
@@ -247,6 +256,14 @@ function applyWorkerOutlines(p: Parameters<typeof readOutlinesForPlaces>[0] | nu
   if (syncHolidays()) sendTrips();
 }
 async function processMessage(msg: ToClock) {
+  try { await dispatch(msg); } catch (err) {
+    if (isPanic(err)) await recover(err, msgLap(msg), msg.kind === "edit" ? EDIT_UNDONE : MODEL_RESTORED, msg.kind === "edit");
+    else send({ kind: "error", message: String(err) });
+    failAnswer(msg);
+  }
+}
+
+async function dispatch(msg: ToClock) {
   msgBegan = wallNow();
   if (msg.kind === "init") {
     if (msg.beta !== undefined) setBetaChannel(msg.beta);
@@ -406,17 +423,19 @@ async function processMessage(msg: ToClock) {
       letGoSlot();
       const storage = err instanceof StorageReadError;
       // T-2820: after a panic nothing more is asked of the model, and the error is the first one
-      if (isPanic(err)) panicState.modelDown = true;
-      send({ kind: "failed", error: storage ? err.message : isPanic(err) ? panicWhy(err) : String(err), storage });
+      const panic = isPanic(err);
+      const error = storage ? err.message : panic ? panicWhy(err) : String(err);
+      send({ kind: "failed", error, storage, detail: panic ? stopModel("startup", panicDetail(err, "init")) : undefined });
     });
     // T-988: the game in hand claimed on the account, the other slots settled
     void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") panicState.panicOnLoad = true; void cloudKick(); });
     addEventListener("online", () => { void cloudKick(); if (saves.cloudRetryAt) void cloudUp(saves.activeSlot); });
     setInterval(() => lapped("tick", tick), 1000);
-    setInterval(() => { if (cs.clk.rate > 0 && !clockAsked) { clockAsked = true; send({ kind: "clockAsk" }); } }, LIVE_MONEY_MS);
+    setInterval(() => { if (cs.api && cs.clk.rate > 0 && !clockAsked) { clockAsked = true; send({ kind: "clockAsk" }); } }, LIVE_MONEY_MS);
     return;
   }
   await ready;
+  if (!cs.api) await repairPending();
   // T-4214: a name its stations took when applied (or for a station refused, or another game's) has nothing left to do
   if (msg.kind === "stationName" && !nameOwed(msg.ticket, game)) return;
   // T-3803: a follow-up's first edit HOLD_MS ago: an edit neither joins it nor goes ahead of it any more, so its state
@@ -426,7 +445,7 @@ async function processMessage(msg: ToClock) {
   if (followUp && waitsFollowUp(msg, { epoch: cs.epoch })) return keepUntilState(msg);
   if (followUp && !jumpsAhead(msg) && !passesFollowUp(msg)) {
     // T-3803: an edit goes ahead of a follow-up's state still to come or between its pieces
-    if (!due && cs.api && !panicState.modelDown && goesAhead(msg, followUp)) standAside(followUp);
+    if (!due && cs.api && goesAhead(msg, followUp)) standAside(followUp);
     else {
       dropKeptSuperseded(msg);
       await guardedFollowUp(due ? "due" : msg.kind === "query" ? "query:" + msg.q.what : msg.kind);
@@ -437,16 +456,20 @@ async function processMessage(msg: ToClock) {
     return await leave(msg);
   }
   if (msg.kind === "stay") return await stay();
-  if (!cs.api) return;
   if (panicState.modelDown) {
-    const asked = msg.kind === "edit" || msg.kind === "saveSlot" || msg.kind === "import" || msg.kind === "export" || msg.kind === "newGame";
+    if (msg.kind === "import" || msg.kind === "newGame") return send({ kind: "loaded", from: "file", clock: gameNow(), frame: frameSpec(), error: MODEL_DOWN, game });
+    if (msg.kind === "saveSlot") {
+      if (msg.action === "save") send({ kind: "savedByHand", error: MODEL_DOWN });
+      if (msg.action === "delete" && msg.key === saves.activeSlot) send({ kind: "left", error: MODEL_DOWN });
+      return await publishSlots(MODEL_DOWN);
+    }
     // T-4109: the page's notice says it; a download still works, from the network kept after the last edit
     if (msg.kind === "export" && !msg.share && kept) return await whole(msg);
-    if (asked && !(msg.kind === "edit" && panicState.downTold)) { panicState.downTold = true; send({ kind: "refused", notice: MODEL_DOWN }); }
-    if (msg.kind === "edit") send({ kind: "edited", seq: msg.seq, ok: false, issues: [], charge: 0 });
-    else failAnswer(msg, []);
+    if (msg.kind === "export" || (msg.kind === "edit" && !panicState.downTold)) { panicState.downTold = true; send({ kind: "refused", notice: MODEL_DOWN }); }
+    failAnswer(msg, []);
     return;
   }
+  if (!cs.api) return failAnswer(msg, []);
   // T-3734: a message made in a game no longer in hand (a queued stop edit) is dropped here; an edit is
   // answered as refused with nothing to say, so nothing waits on it
   if ((msg.kind === "edit" || msg.kind === "demandFeed") && msg.game !== undefined && msg.game !== game) {
@@ -457,16 +480,13 @@ async function processMessage(msg: ToClock) {
   const changes = !isPreview(msg) && msg.kind !== "query";
   if (changes) todayState.todayGen++;
   try {
+    if (msg.kind === "edit") panicState.lastEdit = msg.op.op;
     if (msg.kind === "saveSlot") return await manageSlot(msg);
     if (msg.kind === "import" || msg.kind === "export" || msg.kind === "newGame") return await whole(msg);
     await handle(msg);
     // T-1407: an edit's follow-up after the previews asked so far
     // (one still stepping goes on in its own tasks)
     if (followUp && !followUp.step && !followUp.job && jumpsAhead(msg)) startNow(followUp);
-  } catch (err) {
-    if (isPanic(err)) await recover(err, msg.kind, msg.kind === "edit" ? EDIT_UNDONE : MODEL_RESTORED, performance.now(), msg.kind === "edit");
-    else send({ kind: "error", message: String(err) });
-    failAnswer(msg);
   } finally {
     // T-3803: a follow-up an edit went ahead of and no edit's took in (the edit refused, or one with no state) goes
     // on its own
@@ -485,6 +505,9 @@ const routeKey = (r: RouteAsk) => `${cs.trackVersion}|${JSON.stringify([r.from, 
 /** An answer for a message the track model could not work out, so nothing waits on it for ever. */
 function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ignore
   if (msg.kind === "edit") send({ kind: "edited", seq: msg.seq, ok: false, issues, charge: 0 }); // i18n-ignore
+  if (msg.kind === "copyTo") send({ kind: "copied", seq: msg.seq, ok: false, left: 0, why: [] });
+  if (msg.kind === "export" && msg.share) send({ kind: "exported", share: true, day: 0 });
+  if (msg.kind === "leave") send({ kind: "left", error: "clockWorker.couldNotSaveLeaving" });
   if (msg.kind === "previewStation") send({ kind: "stationCheck", seq: msg.seq, ok: false, issues, cost: 0 }); // i18n-ignore
   if (isPreview(msg)) send({ kind: "preview", seq: msg.seq, ok: false, cost: 0, lengthM: 0, mult: 0, issues, verts: new Float64Array(0), pts: new Float32Array(0) });
   if (msg.kind === "query" || msg.kind === "flipSide") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0) });
@@ -497,7 +520,7 @@ let unsavedSince = 0;
 function tick() {
   // T-4272: nor while answered edits owe their services, or the cars bought for them are off the ledger (an edit's
   // follow-up works them out and books them within a few tasks)
-  if (!cs.api || panicState.modelDown || cs.api.owed_left()) return;
+  if (!cs.api || cs.api.owed_left()) return;
   // T-4457: the crash copy and the autosave go at a quiet moment, so no click waits behind them; a game edited without a
   // pause for three autosave periods saves anyway
   keepIfDue();
@@ -515,7 +538,7 @@ const LIVE_MONEY_MS = 250;
 /** a "clockAsk" is unanswered: a page too busy to answer is not asked again meanwhile */
 let clockAsked = false;
 function liveMoney() {
-  if (!canSettle() || panicState.modelDown) return;
+  if (!canSettle()) return;
   if (settle()) sendMoney();
   else sendCash();
 }

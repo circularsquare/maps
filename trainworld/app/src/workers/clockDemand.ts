@@ -953,7 +953,7 @@ export function scheduleSnapshot(why = "edit") {
   clearTimeout(snapTimer);
   if (cs.midLoad) return;
   snapWhy.add(why);
-  snapTimer = setTimeout(() => { if (!cs.midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number; // i18n-ignore: diagnostics, not shown to players
+  snapTimer = setTimeout(() => { if (cs.api && !cs.midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number; // i18n-ignore: diagnostics, not shown to players
 }
 /** what asked for the snapshot since the last one went, and none from then on */
 export function takeSnapWhy(): string {

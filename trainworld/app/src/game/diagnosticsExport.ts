@@ -5,11 +5,13 @@
 export const CLOCK_WAIT_MS = 1500;
 const KEEP = 10;
 
-export interface ClockTrouble { at: number; kind: string; message: string; stack?: string }
+export interface ClockTrouble { at: number; kind: string; message: string; stack?: string; stopped?: true }
 const troubles: ClockTrouble[] = [];
-/** The clock worker's errors and panics as they come, newest `KEEP` kept: what a dead worker can no longer report */
-export function noteClockTrouble(kind: string, message: unknown, stack?: unknown) {
-  troubles.push({ at: Date.now(), kind, message: String(message ?? "").slice(0, 4000), ...(stack ? { stack: String(stack).slice(0, 4000) } : {}) });
+export function clearClockTroubles() { troubles.length = 0; }
+/** Freeze the bounded history at the stop. Later errors cannot explain why the model died. */
+export function noteClockTrouble(kind: string, message: unknown, stack?: unknown, stopped = false) {
+  if (troubles.at(-1)?.stopped) return;
+  troubles.push({ ...(stopped ? { stopped: true as const } : {}), at: Date.now(), kind, message: String(message ?? "").slice(0, 4000), ...(stack ? { stack: String(stack).slice(0, 4000) } : {}) });
   if (troubles.length > KEEP) troubles.splice(0, troubles.length - KEEP);
 }
 export const clockTroubles = (): readonly ClockTrouble[] => troubles;

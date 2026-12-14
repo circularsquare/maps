@@ -767,7 +767,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   cs.clk = { t, rate: cs.clk.rate, at: wallNow() };
   game++;
   cs.waitingStop = undefined;
-  saves.edited = false;
+  if (!reason) saves.edited = false;
   const lowered = cs.api!.take_counts_lowered();
   saves.loadLowered = reason !== "rebuilt" && lowered;
   saves.dirty ||= saves.loadLowered;

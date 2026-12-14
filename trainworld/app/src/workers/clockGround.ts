@@ -143,6 +143,7 @@ export async function ensureMasks(ids: Iterable<string>, streets = true): Promis
   const todo = all.filter((id) => !masksIn.has(id));
   if (!todo.length) return 0;
   const got = await Promise.all(todo.map((id) => fetchWater(id).then((r) => ({ r }), () => null)));
+  if (!cs.api) return 0;
   let added = 0;
   todo.forEach((id, k) => {
     const g = got[k];
@@ -634,8 +635,9 @@ export let masksComplete = false;
  * still come in). */
 export async function withMasks(run: () => Float64Array, points: (out: Float64Array) => number[], seq?: number): Promise<Float64Array | null> {
   masksComplete = false;
+  const model = cs.api;
   await worldWaterIntoModel();
-  for (;;) {
+  while (model && cs.api === model) {
     const out = run();
     const need = zonesOfPoints(points(out)).filter((id) => !masksIn.has(id));
     if (!need.length) {
@@ -649,8 +651,9 @@ export async function withMasks(run: () => Float64Array, points: (out: Float64Ar
       if (gone) return null;
     }
     // a mask that could not be fetched (reported) leaves the edit as it was without it
-    if (need.every((id) => !masksIn.has(id))) return run();
+    if (cs.api === model && need.every((id) => !masksIn.has(id))) return run();
   }
+  return null;
 }
 
 /** world x, y of a route or edge preview's polyline (`preview_route`'s layout) */

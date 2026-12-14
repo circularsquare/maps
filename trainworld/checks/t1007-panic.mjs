@@ -63,13 +63,26 @@ try {
   const q = await page.evaluate(() => window.tw.client.query({ what: 'lineMarks', line: 0 }).then((d) => d.length >= 0));
   check('A7 queries answer', q === true);
   // ---- the fourth panic in a minute leaves the model down, with a reload notice
-  await page.evaluate(() => window.tw.client.debugPanic('now'));
+  await page.evaluate(() => window.tw.client.debugPanic('read'));
   await settle();
   // T-4109: the stopped notice is a banner with Reload, not a toast, and an edit after it adds no toast
   const banner = await page.locator('.demand-stopped-note').allInnerTexts();
   check('B1 down notice', banner.length === 1 && /Reload the page/.test(banner[0]), JSON.stringify(banner));
   const a4 = await route(-74.0, 40.58, -73.95, 40.58);
   check('B2 edits are refused cleanly when down', !a4.ok && a4.issues.length === 0, JSON.stringify(a4));
+  const report = await page.evaluate(async () => {
+    const { stateReport } = await import('/src/game/diagnostics.ts');
+    const { clockSection, noteClockTrouble } = await import('/src/game/diagnosticsExport.ts');
+    for (let i = 0; i < 12; i++) {
+      await window.tw.client.query({ what: 'lineMarks', line: 0 });
+      noteClockTrouble('error', 'late error');
+    }
+    const { clock } = await clockSection({ dead: () => 'stopped', diagnosis: stateReport, save: async () => null });
+    return [clock.diagnosis, clock.troubles.at(-1)?.message];
+  });
+  check('B3 feedback and download keep the terminal read panic and repair limit', report.every(s =>
+    s?.includes('Rust panic in debugPanic, last edit route') && !s.includes('Rust panic in edit route') && s.includes('repairs attempted: 3') && s.includes('too many panics') &&
+    /\n\s+at /.test(s) && !s.includes('recursive use')), JSON.stringify(report));
   // ---- phase C: the real save, after a reload (own page state)
   await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });

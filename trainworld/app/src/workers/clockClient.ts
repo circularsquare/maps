@@ -5,7 +5,7 @@
 
 import { t, tDate, type MessageKey } from "../i18n";
 import { attachClockTrace, editTrace, noteSnapshotWhy, trace, tracing } from "../game/freezeTrace";
-import { noteClockTrouble } from "../game/diagnosticsExport";
+import { clearClockTroubles, clockTroubles, noteClockTrouble } from "../game/diagnosticsExport";
 import { legacyRetryGame } from "../game/legacyRetry";
 import { batch, effect, signal } from "@preact/signals";
 import type { DiagramGraph } from "../diagram/graph";
@@ -331,12 +331,13 @@ export class ClockClient {
   private sent = new Map<number, { what: string; at: number }>();
   /** T-3313: when the last hour of trips came, and the worker's last error, for a feedback report */
   private tripsAt = NaN;
-  private lastTrouble = "";
   /** T-3628: the ground downloads (masks, terrain) that failed, with their errors, at most 5 */
   private groundWhy: string[] = [];
   /** T-3313: one line for a feedback report: the oldest unanswered edit or read and its age, how many wait
    * behind it, the last trips' age, the last error (seconds) */
   diagnosis(): string {
+    const trouble = clockTroubles().at(-1);
+    if (trouble?.stopped) return `${clockWorkerStatus.peek().slice(0, 100)}; ${trouble.message.slice(0, 1100)}`;
     const now = performance.now(), first = this.sent.values().next().value;
     const ground = groundNet.peek();
     return [
@@ -348,7 +349,7 @@ export class ClockClient {
       !world.peek() && clockStepNow() ? `load step ${clockStepNow()}` : "", // i18n-ignore
       ground.pending ? `ground pending ${ground.pending}` : "", // i18n-ignore
       this.groundWhy.length ? `ground failed ${this.groundWhy.join(", ")}` : "", // i18n-ignore
-      this.lastTrouble ? `last error ${this.lastTrouble.slice(0, 200)}` : "", // i18n-ignore
+      trouble ? `last error ${trouble.message.slice(0, 200)}` : "", // i18n-ignore
     ].filter(Boolean).join("; ");
   }
   /** T-3314: performance.now() when the oldest unanswered edit or read went, or null (game/figuresStopped.ts) */
@@ -1075,13 +1076,11 @@ export class ClockClient {
         break;
       case "error":
         console.warn("clock worker:", msg.message);
-        this.lastTrouble = msg.message;
         noteClockTrouble("error", msg.message);
         break;
       case "recovered":
         console.error("clock worker:", msg.detail);
-        this.lastTrouble = msg.detail;
-        noteClockTrouble(msg.down ? "panic, model down" : "panic, rebuilt", msg.detail); // i18n-ignore
+        noteClockTrouble(msg.down ? "panic, model down" : "panic, rebuilt", msg.detail, undefined, msg.down); // i18n-ignore
         breakRun(); // T-4311: a rebuilt model may lack the node a track run goes on from
         if (msg.down) {
           clockWorkerStatus.value = "track model down after a panic"; // i18n-ignore
@@ -1094,8 +1093,8 @@ export class ClockClient {
         else say(workerText(msg.notice), true);
         break;
       case "failed":
-        console.error("clock worker:", msg.error);
-        noteClockTrouble("failed", msg.error);
+        console.error("clock worker:", msg.detail ?? msg.error);
+        noteClockTrouble("failed", msg.detail ?? msg.error, undefined, !!msg.detail);
         this.failed(msg.error, msg.storage ? "storage" : "error");
         break;
       case "state": {
@@ -1203,7 +1202,9 @@ export class ClockClient {
         this.loadedInto = msg.error ? "" : msg.slot ?? "";
         this.fitState = this.fitNext && msg.from !== "new" && !msg.error;
         this.fitNext = false;
-        const realLoad = msg.from !== "new" && !msg.error && msg.reason !== "rebuilt";
+        const opened = !msg.error && msg.reason !== "rebuilt";
+        if (opened) clearClockTroubles();
+        const realLoad = msg.from !== "new" && opened;
         this.checkLegacyState = realLoad && !msg.skipLegacyPrompt;
         legacyPromptPending.value = false;
         this.pendingChanges = realLoad ? msg.changes ?? [] : [];
