@@ -73,9 +73,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6502 [P2] {L:world-tooling} Joins redo only the zones whose shape changed (taking, 2026-12-14, agent t6502)
   - Context: Her 12-14: 'yes we can skip when no zone shapes chagned.' The seams, outlines and regions steps take about 12 min a join. A whole-step skip would fire in only 7 of 37 joins, since a rebuild cuts its own outline again; so each step keeps the work of unchanged zones.
   - Goal: A join redoes only the zones whose inputs changed in the seams and regions steps, about 9 min sooner, with the same files as working out all of them
-- T-6530 [P2] {L:world-tooling} Rebuild jobs never hold up landings (taking, 2026-12-14, agent t6530)
-  - Context: Her 12-14, on T-6478 waiting: 'is it possible to make this not hold up track tasks safely?' A job's closing fit check compiles trip_bands from the main tree's sim/ (17 min on one core on 12-14), so landings were held. Also her 12-14: a rebuild may start with 40 GB free, not 60.
-  - Goal: A landing can go in at any point of a rebuild job, and the queue starts jobs down to 40 GB free
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -180,7 +177,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update
+- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update (taking, 2026-12-14, agent t6462)
   - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
   - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
   - Other: Plan: notes/T-6460-plan.md
@@ -568,7 +565,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6201 [P2] {L:map-look} {after:T-6480} Trains are drawn on the simulation's own track path
+- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path (taking, 2026-12-14, agent t6201)
   - Context: Her 12-14, a repeat: 'trains really should not be ever drawn off track.' Trains use a rougher copy of the track's path, worked out again by the map, so they slide sideways at turns. This is the map's half (steps 3 to 6 of notes/T-6201-plan.md, Astra, about 80 min): trains use the path T-6480 gives and the map's sideways copy goes.
   - Goal: No car is drawn more than 0.5 m off the track its train runs on, at stations, turns and crossovers, on her Tallinn save, Amsterdam and NYC
   - Other: notes/line61-tallinn-diagnosis.md
@@ -579,10 +576,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6201-design.md. A train stopped at its line's end sticks out past its path, and the map guesses that part in three ways. The simulation sends the track under the whole train, and the three guesses go. Also look at the guessed slide to a Terminal's other platform.
   - Goal: A train stopped at any line end lies along its platform's track from front to back, and the map guesses no track for it
   - Other: notes/T-6201-design.md
-- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail
-  - Context: First half of T-6201, from notes/T-6201-plan.md 'T-6201a' (steps 0 to 2), Neon, about 50 min. Starts with a 10 minute look in her Tallinn save that must prove the cause, or it stops. Lands alone: nothing reads the new path until T-6201.
-  - Goal: The simulation answers, for each run, points on the rail its trains use, kept right after edits
-  - Other: Plan: notes/T-6201-plan.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -603,6 +596,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6296 [P3] {L:fares} A bus line's fare multiplier works like a train line's
   - Context: Report 1796952806 and her 12-12: a bus line's own multiplier should work the same as a train line's own multiplier; the bus mode multiplier stays as is (distance part only). Check first whether they already match; close if so. Reach: few.
   - Goal: A line's own fare multiplier scales the fare the same way for buses and trains
+- T-6525 [P2] {L:fares} Riders pay the fare they chose by
+  - Context: Her 12-14 on the impossible profit score: 'try to do that fix you mentioned, and also maybe do a cap somewhere deeper in the code ... not letting passengers ever pay more than x dollars per point.' With fares by city, riders choose by their home city's fares but pay the fares of the stops they use.
+  - Goal: No rider pays a fare different from the one their choice used, or more than a set limit, as a rule of the game
+  - Other: notes/T-6523-diag.md; notes/T-6525-plan.md
 - T-4248 [P3] {L:track-drawing} {after:0.5} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -719,7 +716,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
   - Context: Her 12-12: players keep reporting that extending track near a station's curving-apart tracks is wonky. Diagnosis done (notes/T-6304-diag.md). Split into T-6394, T-6395, T-6396, T-6397; also T-6314, T-6362, T-6234, T-6121 cover its other forms.
   - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
-- T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks (taking, 2026-12-14, agent t6316)
+- T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
   - Context: max xiong, Anita agrees it should be added: side platforms on the 2 outer tracks only of a quad.
   - Goal: A quad station can have side platforms on its two outer tracks only
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
@@ -792,7 +789,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
   - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
   - Other: net/stations.rs continues_across, Meets::Kind; notes/T-6497.md
-- T-6501 [P2] {L:track-rework} Extending track never moves a station's placed track
+- T-6501 [P2] {L:track-rework} Extending track never moves a station's placed track (taking, 2026-12-14, agent t6501)
   - Context: The biggest group of track faults, 46 fixes since 11-25: a station works out its curve again when track is extended from its end. Fable's 12-14 pattern study: only station edits write that curve; new track stores the push of the rail it joins, as T-6478 does for branches. About 105 min in two landings.
   - Goal: Extending from a station moves no placed track and is never refused for spread room
   - Other: notes/track-warning-patterns-2026-12-14.md, 4a; replaces T-6479 and part of T-6304
@@ -847,7 +844,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: mizushin, 12-13: 'the data broke and won't open'. Chrome could not read the saved game. Opening one of the browser's own older copies reads the broken save again and fails too, so only copies with a cloud icon open; 0.5 has the same fault. Five players wrote about lost or broken saves since 11-23.
   - Goal: Every older copy opens when the main save is broken, and a signed in player is given the account's copy
   - Other: notes/lost-saves-2026-12-14.md, notes/triage-2026-12-13-players.md
-- T-6523 [P3] {L:accounts-server} An impossible score tops the profit leaderboard
+- T-6523 [P3] {L:accounts-server} {after:T-6525} An impossible score tops the profit leaderboard
   - Context: Her 12-14: 'someone has an unrealistic score on profit leaderboard. maybe worth looking into and patching as an exploit of some sort', not high priority. Tokyo board: $1.19T a weekday, second place $5.83B. The page sends its own profit figure (T-3879).
   - Goal: The cause is known, and a score like it can't be posted again
   - Other: artifacts/trainworld/review/profit-leaderboard-tokyo-2026-12-14.png
@@ -922,24 +919,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6347 [P2] {L:board} {after:the tooling freeze (12-14)} Astra workers can stage files during a rebase
   - Context: Twice on 12-12 (t6335, t6332) an Astra worker resolved a rebase conflict but git add was refused: its sandbox can't write .git/worktrees/<tree>/index.lock, so the orchestrator staged and continued by hand. Add the tree's own git dir to worker_allowlist.sandbox_roots, reviewed by Opus first.
   - Goal: An Astra worker finishes its own rebase without the orchestrator
-- T-6510 [P1] {L:board} The board's changelog shows only the next beta's changes
-  - Context: Her 12-14: 'we should make the twboard changelog show the changelog for 0.5.0.2 so i can actually look at that rather than the bulk one for 0.5.' Of 299 shown items, 61 are new since changelog/v0.5.0.1.json.
-  - Goal: The changelog page opens on items new or reworded since the newest released beta, with a switch to all of 0.5
-  - Other: board/board-changelog.js, changelog/v0.5.0.1.json
 - T-6387 [P3] {L:checks} Weekly non-default settings check
   - Context: node trainworld/checks/settings-matrix.mjs (T-4426; about 5 minutes, 3 cores, its own Vite; --last says when it last ran). It runs the game under the settings the standing checks never use.
   - Goal: A passing run in notes/settings-check-ledger.jsonl, or a task for each failing scenario.
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6500 [P2] {L:checks} The track warning banner groups by cause
-  - Context: Your 12-14: 'theres a bajillion track warnings. and we've been kinda whacking the moles.' Fable's count: the banner lists one cause once per join (boblovespi's 196), counts gaps under a pixel, shows nothing new after 200, and stays quiet when a station moves placed track. 8800 only.
-  - Goal: One row per cause with a count and its worst case, new breaks apart from ones at load, and a row whenever an edit moves placed track
-  - Other: notes/track-warning-patterns-2026-12-14.md, 4b
-- T-6511 [P1] {L:checks} Crash reports keep the first real error
-  - Context: Two beta players (12-13, 12-14): the train simulation stopped after an edit. It was a real crash whose automatic repair gave up, but the report holds only a later error, so the cause is unknown. Same on master. Worth having in 0.5.0.2.
-  - Goal: A report after a stopped simulation holds the first error, its place in the code and the edit before it
-  - Other: notes/player-bugs-2026-12-14.md, A
 - T-6512 [P1] {L:checks} Random track edits on real saves find crashes
   - Context: Two beta players' simulations crashed after track edits; the cause is unknown. The edit fuzzer's last recorded run was 11-29, and since 12-14 stop and route edits answer before the train work, which may widen the risk.
   - Goal: A fuzz run over the real saves on master, direction edits included, with each crash found fixed or filed

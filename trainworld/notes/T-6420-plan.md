@@ -1,6 +1,7 @@
 # T-6420 plan: a broken save never blocks its copies
 
 **Build it with the fixes in item 5 of notes/T-6420-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins.**
+**Anita, 12-14: yes** to the first question under "Not asked for": reloading a page whose address names a broken save goes to the start menu with "X could not be opened." at the top, not the failure screen. Build it in this landing. The broken row gets no delete button.
 
 Read 2026-12-14 on master 4bc1118d9, from the code only: nothing was run and the failure was not reproduced. Paths are under
 `trainworld/app/src/` unless they start with `checks/` or `docs/`. One landing. "Broken" means the browser cannot read the

@@ -1,6 +1,6 @@
 # Plan: beta 0.5.0.2 and what comes after
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-14 11:25 by orchestrator 10.
+Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-14 12:50 by orchestrator 11.
 0.5.0.1's plan is notes/plan-0.5.0.1.md (shipped to the beta 12-13 00:38).
 
 ## The aim for 0.5.0.2
@@ -22,12 +22,15 @@ the blockers below are done. Publishing still waits for Anita's yes.
 | T-6428 | Weik's Singapore line reaches Kuala Lumpur, Padang Besar turns back | Done 12-14: checked in the game |
 | T-6429 | No directions box on a desktop click in the platform picture | Done 12-14: desktop by her, phone tap in the game |
 | T-6088 | Her Tallinn line shows one tram | Done 12-14: she sees one tram |
-| T-6478 | **Blocker, a regression.** A branch joins the track clicked and moves nothing | Finished and reviewed, landing 12-14 |
+| T-6478 | **Was the blocker, a regression.** A branch joins the track clicked and moves nothing | Landed 12-14 (4bc1118d9), on 8800; she is trying it |
 | T-6473 | Small gaps in lines where single track bends are closed | Landed 12-14 |
-| T-6460, T-6462 | A stop click shows before its trains update, and is never refused for money | Simulation half landed 12-14; map half done, two warnings on boblovespi being compared with master |
-| T-6480, T-6201 | Trains stay on their track at turns and spread stations | Simulation half in its last tests (Neon); goes in if ready |
+| T-6460, T-6462 | A stop click shows before its trains update, and is never refused for money | Simulation half landed 12-14; map half rebased, last checks and a benchmark left |
+| T-6480, T-6201 | Trains stay on their track at turns and spread stations | Simulation half landed 12-14; the map half is building (Astra); goes in if ready |
 | T-6484 | Shorter ramps where room is tight (120 m rail, 80 m trams) | Landed 12-14 |
-| T-6511 | A crash report holds the real error (two beta players' trains stopped after an edit) | Building (Astra) |
+| T-6511 | A crash report holds the real error, and leaving during a repair saves first | Landed 12-14 |
+| T-6288 | R renames a selected bus stop | Landed 12-14 |
+| T-6514 | The update dialog closes only with its buttons | Already fixed on master (a404df26b), checked 12-14 |
+| T-6512 | Random track edits on real saves, for the two beta crashes | Running 12-14 |
 | T-6472 | A station's preview, price and build agree | Landed 12-14 |
 | T-6489 | Picked single tracks stay picked after part is built | Landed 12-14 |
 | T-6310 | The beta shows its changelog on the landing page | Her board read of the changelog |
@@ -37,7 +40,7 @@ Also landed since 0.5.0.1 and going in: T-6442, T-6448, T-6440, T-6445, T-6443, 
 
 ## Before publishing
 
-- T-6478 lands, 8800 is rebuilt, and she tries a branch near Nisu again.
+- She tries a branch near Nisu on 8800 (4bc1118d9, up since 12:21).
 - The release prep step (the `publish` skill): the real network packs converted with this release's repairs (T-6338),
   the changelog for her look, and her yes.
 - A short-lived release branch cut at the tested commit (her 12-13, DECISIONS Tooling and process).
