@@ -41674,6 +41674,18 @@
       {
         "name": "Yeso'nbulag",
         "regionName": "Yeso'nbulag region"
+      },
+      {
+        "name": "Sainshand",
+        "regionName": "Sainshand region"
+      },
+      {
+        "name": "Baruun-Urt",
+        "regionName": "Baruun-Urt region"
+      },
+      {
+        "name": "Yeso'nbulag",
+        "regionName": "Yeso'nbulag region"
       }
     ],
     "rule": {
@@ -168713,7 +168725,7 @@
       ],
       "place": 10403,
       "country": "MN",
-      "localTrips": 4804945.0,
+      "localTrips": 4804732.0,
       "realm": "mongolia"
     },
     {
@@ -168739,7 +168751,7 @@
       ],
       "place": 10404,
       "country": "MN",
-      "localTrips": 566224.0,
+      "localTrips": 566219.0,
       "realm": "mongolia"
     },
     {
@@ -168765,7 +168777,7 @@
       ],
       "place": 10405,
       "country": "MN",
-      "localTrips": 469140.0,
+      "localTrips": 469139.0,
       "realm": "mongolia"
     },
     {
@@ -168791,7 +168803,7 @@
       ],
       "place": 10406,
       "country": "MN",
-      "localTrips": 423052.0,
+      "localTrips": 422554.0,
       "realm": "mongolia"
     },
     {
@@ -168817,7 +168829,7 @@
       ],
       "place": 10407,
       "country": "MN",
-      "localTrips": 378107.0,
+      "localTrips": 378118.0,
       "realm": "mongolia"
     },
     {
@@ -168843,7 +168855,7 @@
       ],
       "place": 10408,
       "country": "MN",
-      "localTrips": 432243.0,
+      "localTrips": 432188.0,
       "realm": "mongolia"
     },
     {
@@ -168869,7 +168881,7 @@
       ],
       "place": 10409,
       "country": "MN",
-      "localTrips": 246743.0,
+      "localTrips": 246384.0,
       "realm": "mongolia"
     },
     {
@@ -168895,7 +168907,85 @@
       ],
       "place": 10410,
       "country": "MN",
-      "localTrips": 181425.0,
+      "localTrips": 181351.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "sjq",
+      "name": "Sainshand",
+      "kind": "zone",
+      "origin": {
+        "lon": 110.1267,
+        "lat": 44.8918
+      },
+      "center": [
+        110.1267,
+        44.8918
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        108.362,
+        43.267,
+        114.197,
+        47.812
+      ],
+      "place": 10414,
+      "country": "MN",
+      "localTrips": 168226.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "bdy",
+      "name": "Baruun-Urt",
+      "kind": "zone",
+      "origin": {
+        "lon": 113.2788,
+        "lat": 46.6801
+      },
+      "center": [
+        113.2788,
+        46.6801
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        112.412,
+        45.357,
+        116.605,
+        47.617
+      ],
+      "place": 10415,
+      "country": "MN",
+      "localTrips": 60306.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "yeb",
+      "name": "Yeso'nbulag",
+      "kind": "zone",
+      "origin": {
+        "lon": 96.2546,
+        "lat": 46.3728
+      },
+      "center": [
+        96.2546,
+        46.3728
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        95.718,
+        45.333,
+        97.663,
+        46.474
+      ],
+      "place": 10416,
+      "country": "MN",
+      "localTrips": 37946.0,
       "realm": "mongolia"
     }
   ]
