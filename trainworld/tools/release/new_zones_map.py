@@ -4,10 +4,8 @@
 
 Run from the maps root. Writes artifacts/trainworld/review/<version>-new-zones.png (2400x1350).
 
-  --before  the outlines.json of the last published game: a file or an https URL. Default: the live game's.
-            The live data version is read from the tw-data meta of https://anita.garden/trainsworld/ (the
-            website repo's trainsworld/index.html if offline) and its outlines.json is downloaded to
-            trainworld/data/work/ (gitignored, one file per data version).
+  --channel live (default) or beta. Compare with this channel's published freeze.
+  --before  a local outlines.json to override the published freeze or supply missing outlines.
   --after   the outlines.json about to ship. Default trainworld/data/packs/outlines.json.
   --title   the heading. Default "new zones in <version>".
   --grid    four equal panels in a 2x2 grid (the biggest cluster and the next three), not one big map and insets.
@@ -26,10 +24,9 @@ import gzip
 import json
 import math
 import os
-import re
 import sys
-import urllib.request
 import warnings
+from pathlib import Path
 
 warnings.filterwarnings("ignore")
 import matplotlib
@@ -50,11 +47,10 @@ if hasattr(sys.stdout, "reconfigure"):
 HERE = os.path.dirname(os.path.abspath(__file__))
 TW = os.path.dirname(os.path.dirname(HERE))
 MAPS = os.path.dirname(TW)
-WORK = os.path.join(TW, "data", "work")
+sys.path.insert(0, os.path.join(TW, "pipeline"))
+import freeze  # noqa: E402
+
 RAW = os.path.join(TW, "data", "raw", "world_field")
-PAGE = "https://anita.garden/trainsworld/"
-DATA_ROOT = "https://data.anita.garden/trainworld/"
-SITE_INDEX = os.path.join(os.path.dirname(MAPS), "website", "trainsworld", "index.html")
 
 W, H = 2400, 1350
 BG, LAND, MUTED, NEW, EDGE, INK = "#dfe9f1", "#f3f0e8", "#a9bccf", "#ee4b2b", "#ffffff", "#3a4350"
@@ -66,49 +62,17 @@ FONTS = [os.path.expanduser("~/AppData/Local/Microsoft/Windows/Fonts/Nunito-Regu
          "C:/Windows/Fonts/Nunito-Regular.ttf"]
 
 
-def read_bytes(src):
-    if re.match(r"https?://", src):
-        req = urllib.request.Request(src, headers={"User-Agent": "trainworld-release-tools"})
-        with urllib.request.urlopen(req, timeout=120) as r:
-            b = r.read()
-    else:
-        with open(src, "rb") as f:
-            b = f.read()
-    return gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
-
-
-def live_data_url():
-    html = None
-    try:
-        html = read_bytes(PAGE).decode("utf-8", "replace")
-    except Exception as e:
-        print(f"live page unreachable ({e}); using {SITE_INDEX}")
-        with open(SITE_INDEX, encoding="utf-8") as f:
-            html = f.read()
-    m = re.search(r'name="tw-data"\s+content="([^"]+)"', html)
-    if not m:
-        raise SystemExit("no tw-data meta found on the live page")
-    return m.group(1).rstrip("/") + "/outlines.json"
-
-
-def cached_before(src):
-    """Local path of the before file; downloads a URL once into data/work/."""
-    if not re.match(r"https?://", src):
-        return src
-    os.makedirs(WORK, exist_ok=True)
-    name = "outlines-" + re.sub(r"[^0-9A-Za-z.-]+", "_", src.split("//", 1)[1].replace("/outlines.json", "")) + ".json"
-    path = os.path.join(WORK, name)
-    if not os.path.exists(path):
-        print(f"downloading {src}")
-        tmp = path + ".tmp"
-        with open(tmp, "wb") as f:
-            f.write(read_bytes(src))
-        os.replace(tmp, path)
-    return path
+def published_outlines(channel):
+    channels, _, _ = freeze.published()
+    prefix, path = channels.get(channel, ("unknown prefix", None))
+    if not path or not (path / "packs/outlines.json").is_file():
+        sys.exit(f"No published outlines for {channel} ({prefix}). Pass --before <outlines.json>.")
+    return path / "packs/outlines.json"
 
 
 def load_rings(path):
-    d = json.loads(read_bytes(path))
+    b = Path(path).read_bytes()
+    d = json.loads(gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b)
     return d["q"], d["zones"]
 
 
@@ -208,7 +172,8 @@ def frame_lonlat(crs, fr):
 def main():
     ap = argparse.ArgumentParser(description="image of the zones a release adds")
     ap.add_argument("--version", required=True, help="e.g. v0.4.0 (title and file name)")
-    ap.add_argument("--before", help="outlines.json path or URL (default: the live game's)")
+    ap.add_argument("--channel", choices=freeze.CHANNELS, default="live")
+    ap.add_argument("--before", help="local outlines.json path (default: the channel's published freeze)")
     ap.add_argument("--after", default=os.path.join(TW, "data", "packs", "outlines.json"))
     ap.add_argument("--title", help='image title (default: "new zones in <version>")')
     ap.add_argument("--grid", action="store_true", help="2x2 equal panels")
@@ -216,10 +181,9 @@ def main():
     a = ap.parse_args()
     out = a.out or os.path.join(MAPS, "artifacts", "trainworld", "review", f"{a.version}-new-zones.png")
 
-    before_src = a.before or live_data_url()
-    print(f"before: {before_src}")
-    bpath = cached_before(before_src)
-    qb, zb = load_rings(bpath)
+    before = a.before or published_outlines(a.channel)
+    print(f"before: {before}")
+    qb, zb = load_rings(before)
     qa, za = load_rings(a.after)
 
     new_ids = sorted(set(za) - set(zb))

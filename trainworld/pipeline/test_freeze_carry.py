@@ -38,8 +38,11 @@ class Root:
     """A maps-shaped git repo on master (trainworld/ in it, as snap8800 reads commits): zones a..d registered and
     committed, each with its five pack files."""
 
-    def __init__(self, tmp):
+    def __init__(self, tmp, case):
         self.p = Path(tmp) / "trainworld"
+        website = mock.patch.object(freeze, "WEBSITE", Path(tmp) / "website")
+        website.start()
+        case.addCleanup(website.stop)
         (self.p / "app/src/game").mkdir(parents=True)
         (self.p / "pipeline").mkdir()
         (self.p / "data/packs").mkdir(parents=True)
@@ -111,7 +114,7 @@ def carried_by(path):
 class FreezeBaseline(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.r = Root(self.tmp.name)
+        self.r = Root(self.tmp.name, self)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -195,7 +198,7 @@ class Scratch(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.r = Root(self.tmp.name)
+        self.r = Root(self.tmp.name, self)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -344,6 +347,34 @@ class Publishable(Scratch):
             (d / "frozen.json").write_text(json.dumps(frozen), encoding="utf-8")
         return d
 
+    def test_upload_record_failure_warns_and_returns(self):
+        deploy = self.deploy()
+        frozen = {"stamp": "20261212-230124", "freeze": str(self.r.p / "gone")}
+        for error in (PermissionError("busy"), ValueError("bad manifest")):
+            with mock.patch.object(freeze, "mark_uploaded", side_effect=error), contextlib.redirect_stdout(io.StringIO()) as out:
+                deploy.record_upload(frozen, "2026-12-13b")
+            self.assertIn(str(error), out.getvalue())
+            self.assertIn("python -I trainworld/pipeline/freeze.py uploaded 20261212-230124 2026-12-13b", out.getvalue())
+
+    def test_site_copy_leaves_freeze_paths_private(self):
+        deploy = self.deploy()
+        dist = self.dist({"freeze": "private"})
+        (dist / "build.json").write_text(json.dumps({"build": "mxmiadc0"}), encoding="utf-8")
+        (dist / "favicon.svg").write_text("<svg/>", encoding="utf-8")
+        (dist / "index.html").write_text('<meta charset="utf-8" />', encoding="utf-8")
+        dest = self.r.p / "site"
+        dest.mkdir()
+        stale = dest / "frozen.json"
+        stale.write_text("old", encoding="utf-8")
+        deploy.copy_site(dist, dest, "https://data.example/2026-12-13/", dry=True)
+        self.assertEqual(stale.read_text(encoding="utf-8"), "old")
+        self.assertFalse((dest / "favicon.svg").exists())
+        with mock.patch.object(deploy.web_wrap, "existing_front_matter", return_value=None, create=True):
+            deploy.copy_site(dist, dest, "https://data.example/2026-12-13/", False)
+        self.assertEqual((dest / "favicon.svg").read_text(encoding="utf-8"), "<svg/>")
+        self.assertFalse(stale.exists())
+        self.assertTrue((dist / "frozen.json").exists())
+
     def test_deploy_refuses_a_freeze_not_publishable(self):
         path = self.frozen(carried={"ang": {"name": "Angeles", "country": "PH", "status": "parked"}})
         d = self.dist({"freeze": str(path), "stamp": path.name, "app": str(self.r.p / "app"), "corridors": {}})
@@ -398,6 +429,7 @@ class Carry(Scratch):
     def test_carried_across_freezes_outliving_the_one_it_came_from(self):
         ino = (self.first / "packs/d.json").stat().st_ino
         second = self.frozen()
+        self.assertNotIn("d", freeze.changed_zones(self.first, second))
         since = json.loads((second / "manifest.json").read_text(encoding="utf-8"))["made"]
         last = [self.frozen() for _ in range(freeze.KEEP)][-1]
         self.assertFalse(second.exists(), "rotated out")

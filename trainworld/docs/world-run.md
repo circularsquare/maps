@@ -411,11 +411,17 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Freeze** (T-928, T-5897): a join with no market failure and no other run live ends with
   `pipeline/freeze.py`, which hard-links every file a production build copies from data/packs (the routed drives' table
   included, T-2054) and copies every `freeze.GAME` file into
-  `data/frozen/<stamp>/` (seconds, no space; the newest three kept, and the newest publishable one, and any marked kept (`freeze.py keep`, a release's), so freezes carrying zones never leave
-  nothing to publish), checks that the frozen game json fits its own packs and `market-drives.bin`
+  `data/frozen/<stamp>/` (hard links), checks that the frozen game json fits its own packs and `market-drives.bin`
   (`pack_integrity.check`, recording `pack_fit` in `manifest.json` and refusing mismatches unless `--force`), then syncs
   master's game json from that freeze (`run_commit.sync`). A publish during a later
   batch builds on it (`freeze.py build`, then `tools/deploy.py --dist`), so it never waits for one.
+  Rotation keeps the newest three, the newest publishable freeze, any marked kept (`freeze.py keep`) and the
+  published freezes shown by `freeze.py list`. After uploading data from a freeze, deploy records the prefix in its
+  manifest's `uploaded` list (`freeze.py uploaded <stamp> <prefix>` for earlier uploads). A freeze stays published
+  while the committed live or beta page in the website clone names its prefix in `tw-data`. If neither page can
+  be read, rotation keeps every freeze with a recorded upload. Dated prefixes sort newest first, including a
+  single optional lowercase letter for later uploads that day. Other prefixes sort last. Reusing data leaves the
+  upload record alone. Published freezes retain older pack files as the working packs are replaced.
   Every zone id ever shipped (`zones_shipped.json` and the newest freeze's registry with its carried zones:
   `freeze.baseline`) that the working registry lacks is followed through `zone-successors.json` (`freeze.classify`,
   T-5705): ending at a registered zone or an entry of none it is resolved; ending at a plan row being rebuilt (units,

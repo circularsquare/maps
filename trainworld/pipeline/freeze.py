@@ -2,7 +2,8 @@
 
     python -I pipeline/freeze.py [--label L] [--force] [--root DIR]   freeze the data now
     python -I pipeline/freeze.py list [--root DIR]                    the freezes, newest first, what each carries,
-                                                                      publishable or why not
+                                                                      published channels, publishable or why not
+    python -I pipeline/freeze.py uploaded <stamp> <prefix> [--root DIR] record a data upload from this freeze
     python -I pipeline/freeze.py keep <stamp> "<why>" | --off [--root DIR]
                                                                       mark a freeze kept (rotation skips it) or clear it
     python -I pipeline/freeze.py check [stamp] [--root DIR]           every frozen file still as frozen
@@ -22,7 +23,8 @@ would show a writer that did. Links need the volume data/packs is on (NTFS: no s
 
 The runner freezes at the end of every run whose join ended clean, holding the packs lock
 (`--locked`), then syncs master's game json from the freeze's copies (run_commit.py sync, T-5896), so master matches the newest freeze. By hand, a freeze takes the packs and registry locks, waits for gates under way and
-refuses while a run is live, unless --force. The newest KEEP freezes stay, and the newest publishable one, and any marked kept. A registered zone
+refuses while a run is live, unless --force. The newest KEEP freezes stay, plus the newest publishable one,
+any marked kept and those whose uploads the committed live or beta page serves. A registered zone
 missing a file stops the freeze (it would not be a good state). So does a registry lacking a zone ever shipped
 (T-5705, `classify`) whose successor chain (zone-successors.json) ends neither at a registered zone or an entry of
 none (resolved) nor at a plan row being rebuilt (pending): such a zone is lost. A pending zone is carried: the freeze
@@ -46,10 +48,12 @@ gets `frozen.json` naming the freeze and the tree; `tools/deploy.py --dist <out>
 The tree's wasm is built full first unless it is already (tools/snap_wasm.py --if-light). A build refuses a freeze whose
 registry lacks a zone the tree's HEAD ships and the tree's zone-successors.json does not name.
 """
+import contextlib
 import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -62,6 +66,9 @@ import shared_lock  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MAPS = ROOT.parent
+WEBSITE = MAPS.parent / "website"
+SITE_DIR = "trainsworld"
+CHANNELS = {"live": SITE_DIR, "beta": f"{SITE_DIR}/beta"}
 KEEP = 3
 CARRIED_GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json")
 # T-5897 (S1): one list of every app/src/game file the pipeline writes; frozen, synced to master, and overlaid on builds.
@@ -191,7 +198,7 @@ def fit_ok(path):
     """T-5897 (S1): (ok, lines) for a freeze's pack fit. Trusts manifest `pack_fit` when present (written at freeze
     time; freeze.check catches any later mutation), falling back to pack_fit() only for older manifests."""
     path = Path(path)
-    man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    man = read_manifest(path)
     if "pack_fit" in man:
         return bool(man["pack_fit"]), list(man.get("pack_mismatch") or [])
     fit = pack_fit(path)
@@ -335,7 +342,7 @@ def publishable_at(path):
     before it was made (its zones_shipped.json, registry, plan and successors) with its own registry, so a forced one
     is still caught and a zone shipped after it is not held against it."""
     path = Path(path)
-    man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    man = read_manifest(path)
     cities = json.loads((path / "game/registry.json").read_text(encoding="utf-8"))["cities"]
     if "dropped" not in man:
         root = path.parents[2]
@@ -347,7 +354,8 @@ def publishable_at(path):
 
 
 def git(repo, *args):
-    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, encoding="utf-8", errors="replace",
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
@@ -445,9 +453,11 @@ def _freeze(root, label, force, forced_live=False):
     (tmp / "manifest.json").write_text(json.dumps(man, indent=1), encoding="utf-8")
     shared_lock.publish_dir(tmp, frozen_dir(root) / stamp)
     gone = []
-    for old in rotated(freezes(root)):
-        shutil.rmtree(old)
-        gone.append(old.name)
+    # A manifest update must not race removal or recreate an already rotated directory.
+    with manifest_lock(root):
+        for old in rotated(freezes(root)):
+            shutil.rmtree(old)
+            gone.append(old.name)
     print(f"froze {len(files)} pack files and {sum(1 for k in man['files'] if k.startswith('game/'))} game files of "
           f"{man['zones']} zones as {frozen_dir(root) / stamp} in {time.time() - t0:.1f} s; {carried_line(man) or 'carried none'}"
           f"{'; not publishable: ' + '; '.join(why[:6]) if why else ''}{'; removed ' + ' '.join(gone) if gone else ''}", flush=True)
@@ -461,7 +471,7 @@ def carry(part, pending, states, fs, man):
     data/packs files meanwhile) and their game json entries in carried/entries.json; the links go into man["files"]. An
     id in no freeze was never published, so it is carried as a record only (`files` false)."""
     (part / "carried").mkdir()
-    olds = [json.loads((p / "manifest.json").read_text(encoding="utf-8")).get("carried") or {} for p in fs]
+    olds = [read_manifest(p).get("carried") or {} for p in fs]
     every = [game_entries(p) for p in fs] if pending else []
     out, entries = {}, {g: {} for g in CARRIED_GAME}
     for z in pending:
@@ -480,16 +490,107 @@ def carry(part, pending, states, fs, man):
     return out
 
 
+def served(website=None):
+    """Data prefixes from committed pages only. A staged publish still serves the previous upload."""
+    website = WEBSITE if website is None else Path(website)
+    pages = {}
+    if not os.path.isdir(website):
+        return pages
+    for channel, folder in CHANNELS.items():
+        try:
+            html = git(website, "show", f"HEAD:{folder}/index.html")
+        except OSError:
+            continue
+        meta = re.search(r'name="tw-data"\s+content="([^"]+)"', html)
+        if meta:
+            pages[channel] = meta[1].rstrip("/").rsplit("/", 1)[-1]
+    return pages
+
+
+def published(root=ROOT):
+    """Channels newest prefix first, the first with a freeze, and any warning about a missing baseline."""
+    def date_key(item):
+        prefix = item[1]
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}[a-z]?", prefix):
+            return ""
+        try:
+            datetime.date.fromisoformat(prefix[:10])
+        except ValueError:
+            return ""
+        return prefix
+
+    pages = served()
+    uploads = {}
+    if pages:
+        for path in freezes(root):
+            for prefix in read_manifest(path).get("uploaded", []):
+                uploads.setdefault(prefix, path)
+    channels = {name: (prefix, uploads.get(prefix))
+                for name, prefix in sorted(pages.items(), key=date_key, reverse=True)}
+    missing = []
+    for name, (prefix, path) in channels.items():
+        if path:
+            warning = (f"{missing[0]} has no freeze on disk; compared with {name}'s {prefix} (freeze {path.name})"
+                       if missing else "")
+            return channels, path, warning
+        missing.append(f"{name}'s {prefix}")
+    why = "no freeze uploaded " + " or ".join(missing) if missing else "no published page could be read"
+    return channels, None, f"no published freeze to compare with ({why})"
+
+
+def changed_zones(old, new):
+    """Zone ids whose five frozen file entries differ, including additions and retirements."""
+    def entries(path):
+        files = read_manifest(path)["files"]
+        return {z: [files.get(f"packs/{z}{x}", files.get(f"carried/{z}{x}")) for x in ZONE_FILES]
+                for z in game_entries(path, ("registry.json",))["registry.json"]}
+
+    before, after = entries(old), entries(new)
+    return {z for z in before.keys() | after.keys() if before.get(z) != after.get(z)}
+
+
 def rotated(fs):
-    """The freezes (newest first) to remove: all but the newest KEEP, the newest publishable one (so carrying freezes
-    never leave nothing to publish, T-5705 S3) and any marked kept: a release builds on one freeze and deploy refuses
-    it once gone (T-6255)."""
+    """Keep a publishable fallback through rebuilds, release holds through deploy and served uploads thereafter."""
     publishable = next((p for p in fs if not publishable_at(p)), None)
-    return [p for p in fs[KEEP:] if p != publishable and not read_manifest(p).get("kept")]
+    prefixes = set(served().values())
+    remove = []
+    for p in fs[KEEP:]:
+        man = read_manifest(p)
+        uploaded = man.get("uploaded", [])
+        if uploaded and (not prefixes or not prefixes.isdisjoint(uploaded)):
+            continue
+        if p != publishable and not man.get("kept"):
+            remove.append(p)
+    return remove
 
 
 def read_manifest(path):
-    return json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    return shared_lock.read_json(Path(path) / "manifest.json")
+
+
+def manifest_lock(root):
+    return shared_lock.held("freeze-manifest", "freeze.py", root=root)
+
+
+@contextlib.contextmanager
+def edit_manifest(path):
+    """Serialize changes to independent fields so a release hold cannot overwrite an upload."""
+    path = Path(path)
+    with manifest_lock(path.parents[2]):
+        man = read_manifest(path)
+        yield man
+        shared_lock.write_atomic(path / "manifest.json", json.dumps(man, indent=1))
+
+
+def mark_uploaded(path, prefix):
+    prefix = prefix.strip().strip("/")
+    if not prefix:
+        raise ValueError("uploaded needs a nonempty data prefix")
+    with edit_manifest(path) as man:
+        uploads = man.setdefault("uploaded", [])
+        if prefix not in uploads:
+            uploads.append(prefix)
+    return prefix
 
 
 def keep(root, stamp, why):
@@ -497,13 +598,11 @@ def keep(root, stamp, why):
     stored in the freeze's own manifest so it goes with the freeze; manifest.json is not in its own `files`."""
     if why is not None and not why.strip():
         sys.exit("keep needs a why: freeze.py keep <stamp> \"<why>\"")
-    p = pick(root, stamp)
-    man = read_manifest(p)
-    if why is None:
-        man.pop("kept", None)
-    else:
-        man["kept"] = {"why": why.strip(), "since": datetime.datetime.now().isoformat(timespec="seconds")}
-    shared_lock.write_atomic(p / "manifest.json", json.dumps(man, indent=1))
+    with edit_manifest(pick(root, stamp)) as man:
+        if why is None:
+            man.pop("kept", None)
+        else:
+            man["kept"] = {"why": why.strip(), "since": datetime.datetime.now().isoformat(timespec="seconds")}
     return man.get("kept")
 
 
@@ -535,7 +634,7 @@ def pick(root, stamp=None):
 
 def check(path):
     """[problems]: frozen files changed or gone since the freeze."""
-    man = json.loads((Path(path) / "manifest.json").read_text(encoding="utf-8"))
+    man = read_manifest(path)
     bad = []
     for rel, (size, mt) in man["files"].items():
         p = Path(path) / rel
@@ -613,7 +712,7 @@ def build(path, tree, out):
     bad = check(path)
     if bad:
         sys.exit(f"freeze {path.name} changed during the build: {'; '.join(bad[:5])}")
-    man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    man = read_manifest(path)
     (out / "frozen.json").write_text(json.dumps({"task": "T-928", "freeze": str(path), "stamp": man["stamp"], "label": man["label"],
                                                  "zones": man["zones"], "tree": str(tree), "app": str(app), "commit": commit,
                                                  "corridors": {"sha256": sha, "world": file_bytes[8:16].hex(), "drives": file_bytes[16:24].hex(), "src": file_bytes[24:32].hex()},
@@ -632,12 +731,23 @@ def main(argv):
     if cmd == "freeze":
         freeze(root, opt("--label", ""), "--force" in argv, "--locked" in argv)
     elif cmd == "list":
+        channels, _, _ = published(root)
         for p in freezes(root):
-            man, why, bad = json.loads((p / "manifest.json").read_text(encoding="utf-8")), publishable_at(p), check(p)
+            man, why, bad = read_manifest(p), publishable_at(p), check(p)
+            labels = [f"{name} {prefix}" for name, (prefix, path) in channels.items() if path == p]
             print(f"{p.name}  {man['label'] or '-':24} {man['zones']} zones, {len(man['files'])} files, "
                   f"{carried_line(man) + ', ' if man.get('carried') else ''}"
                   f"{'not publishable: ' + '; '.join(why[:3]) if why else 'publishable'}{'  ' + str(len(bad)) + ' changed' if bad else ''}"
-                  f"{'  kept: ' + man['kept']['why'] if man.get('kept') else ''}")
+                  f"{'  kept: ' + man['kept']['why'] if man.get('kept') else ''}"
+                  f"{'  published (' + ', '.join(labels) + ')' if labels else ''}")
+    elif cmd == "uploaded":
+        if len(pos) != 3:
+            sys.exit("freeze.py uploaded <stamp> <prefix>")
+        try:
+            prefix = mark_uploaded(pick(root, pos[1]), pos[2])
+        except ValueError as e:
+            sys.exit(str(e))
+        print(f"{pos[1]}: uploaded {prefix}")
     elif cmd == "keep":
         if len(pos) < 2 or not ("--off" in argv or len(pos) == 3):
             sys.exit('freeze.py keep <stamp> "<why>"   or   freeze.py keep <stamp> --off')

@@ -61,6 +61,7 @@ import time
 import urllib.error
 import urllib.request
 import zlib
+from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -79,7 +80,6 @@ import pack_integrity  # noqa: E402  T-5435: the zones against their packs, shar
 import freeze  # noqa: E402  on the path pack_integrity puts pipeline/ on
 
 DIST = os.path.join(MAPS, ".tw-snap", "trainworld", "app", "dist")
-WEBSITE = os.path.join(os.path.dirname(MAPS), "website")
 STAGE = os.path.join(MAPS, "artifacts", "trainworld", "publish")
 # the data keeps its trainworld/ prefix on R2: old versions stay where they are, and nobody sees it
 REMOTE = "r2:anitamaps/trainworld"
@@ -87,11 +87,9 @@ PUBLIC = "https://data.anita.garden/trainworld"
 # T-2901: the terrain blocks' fixed prefix, shared by every release; a new data version gets a new vN
 TERRAIN_PREFIX = "terrain-world/v2"
 # T-1707: the game lives at /trainsworld/; the old /trainworld/ folder keeps only redirect pages
-SITE_DIR = "trainsworld"
 OLD_DIR = "trainworld"
 CHANNEL_LIVE = "live"
 CHANNEL_BETA = "beta"
-CHANNELS = (CHANNEL_LIVE, CHANNEL_BETA)
 # T-3707: the build's stamp (app/vite.config.ts), and the site's list of published ones the account server reads
 BUILD_FILE = "build.json"
 BUILDS_FILE = "builds.json"
@@ -102,7 +100,7 @@ BUILDS_DAYS = 14
 BUILDS_MIN = 3
 BUILDS_MAX = 100
 SITE = "https://anita.garden/"
-PAGE = SITE + SITE_DIR + "/"
+PAGE = SITE + freeze.SITE_DIR + "/"
 OLD_PAGE = SITE + OLD_DIR + "/"
 
 RCLONE = ["rclone", "--s3-no-check-bucket", "--checksum", "--transfers", "32", "--stats-one-line", "--stats", "30s",
@@ -246,7 +244,7 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
         where = f"on R2 at {r2_version}" if r2_version else "in the build"
         problems.append(f"{len(missing)} files the registry needs are not {where}: {', '.join(missing[:12])}{' ...' if len(missing) > 12 else ''}")
 
-    site = [(r, os.path.getsize(p)) for r, p in files_under(dist) if not r.startswith("packs/")]
+    site = [(r, os.path.getsize(p)) for r, p in site_files(dist)]
     data = [(r, os.path.getsize(p)) for r, p in files_under(packs) if not r.startswith("terrain-world/")]
     terrain = terrain_world_files(dist)
     if not any(r == "index.bin" for r, _ in terrain):
@@ -270,7 +268,7 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
 
 
 def site_dir_for(channel):
-    return SITE_DIR if channel == CHANNEL_LIVE else f"{SITE_DIR}/beta"
+    return freeze.CHANNELS[channel]
 
 
 def page_url_for(channel):
@@ -295,7 +293,7 @@ def summary(info, channel=CHANNEL_LIVE, data_prefix="<version>"):
     print(f"   {'total':20s} {len(info['data']):5d} files {tot / MB:8.1f} MB\n")
     site_rel = site_dir_for(channel).replace("/", os.sep)
     extra = f"  (and {OLD_DIR}{os.sep} becomes redirects)" if channel == CHANNEL_LIVE else "  (live untouched)"
-    print(f"website {WEBSITE}{os.sep}{site_rel}{os.sep}{extra}")
+    print(f"website {freeze.WEBSITE}{os.sep}{site_rel}{os.sep}{extra}")
     groups = {}
     for r, s in info["site"]:
         k = r.split("/")[0]
@@ -428,6 +426,22 @@ def record_release(dist, app, dry):
     print(f"   feedback-inbox/builds.json: {stamp} = {release}" + (" (dry run)" if dry else "" if done else " (already listed)"))
 
 
+def record_upload(frozen, prefix):
+    if not frozen:
+        print(f"no freeze recorded for {prefix}: the next freezes compare with the previous publish")
+        return
+    try:
+        freeze.mark_uploaded(frozen["freeze"], prefix)
+    except (OSError, ValueError) as e:
+        print(f"warning: uploaded {prefix} but could not record its freeze ({e}). Retry with "
+              f"python -I trainworld/pipeline/freeze.py uploaded {frozen['stamp']} {prefix}")
+
+
+def site_files(dist):
+    # The freeze record contains local paths and cannot describe the served data after --skip-data.
+    return ((r, p) for r, p in files_under(dist) if not r.startswith("packs/") and r != "frozen.json")
+
+
 def copy_site(dist, dest, base, dry, channel=CHANNEL_LIVE):
     """dist minus packs/ into dest (the website's trainsworld/ or trainsworld/beta/), index.html wrapped for Jekyll,
     and builds.json (live keeps ranked builds; beta marks builds unranked and leaves live builds.json untouched)."""
@@ -449,8 +463,9 @@ def copy_site(dist, dest, base, dry, channel=CHANNEL_LIVE):
     # the ones older than that go (tools/keep_assets.py). index.html keeps its front matter.
     kept, gone = keep_assets.carry_into(dest, dist)
     print(f"   assets/ and fonts/: the previous build's {kept} files kept, {gone} older ones removed")
-    for r, p in files_under(dist):
-        if r.startswith("packs/") or r in ("index.html", BUILD_FILE) or r.split("/")[0] in keep_assets.DIRS or r == keep_assets.MANIFEST:
+    (Path(dest) / "frozen.json").unlink(missing_ok=True)
+    for r, p in site_files(dist):
+        if r in ("index.html", BUILD_FILE) or r.split("/")[0] in keep_assets.DIRS or r == keep_assets.MANIFEST:
             continue
         t = os.path.join(dest, *r.split("/"))
         os.makedirs(os.path.dirname(t), exist_ok=True)
@@ -490,7 +505,7 @@ def write_redirects(old, dry):
     """T-1707: the website's trainworld/ becomes redirect pages into trainsworld/, keeping the query and
     hash (JS; the meta refresh and the link for no-JS drop them). index.html keeps its front matter, as
     web_wrap does; the old build's files (assets/, fonts/, the favicon, anything else) go."""
-    print(f"   {old}: index.html, {', '.join(OLD_PAGES)} redirect to ../{SITE_DIR}/; everything else there removed")
+    print(f"   {old}: index.html, {', '.join(OLD_PAGES)} redirect to ../{freeze.SITE_DIR}/; everything else there removed")
     if dry:
         return
     os.makedirs(old, exist_ok=True)
@@ -502,7 +517,7 @@ def write_redirects(old, dry):
         shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
     for name in ("index.html",) + OLD_PAGES:
         page = "" if name == "index.html" else name
-        html = REDIRECT.format(fm=fm, canon=PAGE + page, rel=f"../{SITE_DIR}/{page}", new=SITE_DIR, page=page)
+        html = REDIRECT.format(fm=fm, canon=PAGE + page, rel=f"../{freeze.SITE_DIR}/{page}", new=freeze.SITE_DIR, page=page)
         open(os.path.join(old, name), "w", encoding="utf-8", newline="\n").write(html)
 
 
@@ -573,7 +588,7 @@ def verify(version, page, channel=CHANNEL_LIVE):
     ok = True
     base = f"{PUBLIC}/{version}/"
     page_url = page_url_for(channel)
-    site_path = os.path.join(WEBSITE, *site_dir_for(channel).split("/"))
+    site_path = os.path.join(freeze.WEBSITE, *site_dir_for(channel).split("/"))
     terrain = f"{PUBLIC}/{TERRAIN_PREFIX}/index.bin"
     checks = [
         ("the terrain blocks' index is on R2, immutable, with CORS", terrain, {"Origin": "https://anita.garden"},
@@ -650,7 +665,7 @@ def verify(version, page, channel=CHANNEL_LIVE):
         if channel == CHANNEL_LIVE:
             try:
                 _, _, body = fetch(OLD_PAGE, {})
-                good = f"../{SITE_DIR}/" in body.decode("utf-8", "ignore")
+                good = f"../{freeze.SITE_DIR}/" in body.decode("utf-8", "ignore")
                 print(f"   {'PASS' if good else 'FAIL'} {OLD_PAGE} redirects to {PAGE}")
                 ok &= good
             except Exception as e:  # noqa: BLE001
@@ -683,7 +698,7 @@ def main():
     env_ch = os.environ.get("TW_CHANNEL")
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--channel", choices=CHANNELS, default=env_ch if env_ch in CHANNELS else CHANNEL_LIVE, help="publish channel: live (/trainsworld/) or beta (/trainsworld/beta/)")
+    ap.add_argument("--channel", choices=freeze.CHANNELS, default=env_ch if env_ch in freeze.CHANNELS else CHANNEL_LIVE, help="publish channel: live (/trainsworld/) or beta (/trainsworld/beta/)")
     ap.add_argument("--version", default=datetime.date.today().isoformat(), help="the R2 prefix, new for every upload (default today)")
     ap.add_argument("--data-prefix", help="R2 prefix under trainworld/ to reuse or upload packs to (defaults to --version)")
     ap.add_argument("--dist", default=DIST, help="the build to publish (default the 8800 snapshot's)")
@@ -790,18 +805,20 @@ def main():
         rc = run(RCLONE + GZ + ["copy", gz, dest], a.dry_run)
         if rc:
             sys.exit(f"rclone exited {rc}")
+        if not a.dry_run:
+            record_upload(info["frozen"], data_v)
 
     print("\nwebsite")
-    copy_site(a.dist, os.path.join(WEBSITE, *site_rel.split("/")), f"{PUBLIC}/{data_v}/", a.dry_run, a.channel)
+    copy_site(a.dist, os.path.join(freeze.WEBSITE, *site_rel.split("/")), f"{PUBLIC}/{data_v}/", a.dry_run, a.channel)
     if a.channel == CHANNEL_LIVE:
-        write_redirects(os.path.join(WEBSITE, OLD_DIR), a.dry_run)
+        write_redirects(os.path.join(freeze.WEBSITE, OLD_DIR), a.dry_run)
     record_release(a.dist, info["app"], a.dry_run)
 
     if not a.dry_run and not a.skip_data:
         print("\nverifying the data")
         verify(data_v, False, a.channel)
     print("\nNOT COMMITTED. In the website repo:")
-    add_dirs = f"{SITE_DIR}/ {OLD_DIR}/" if a.channel == CHANNEL_LIVE else f"{site_rel}/"
+    add_dirs = f"{freeze.SITE_DIR}/ {OLD_DIR}/" if a.channel == CHANNEL_LIVE else f"{site_rel}/"
     print(f"   git -C ../website add {add_dirs}")
     print('   git -C ../website commit -m "anitabuilder"')
     print("   git -C ../website push")
