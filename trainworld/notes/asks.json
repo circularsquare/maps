@@ -8,30 +8,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-14-45",
-    "title": "T-6234, do you still want a setting for",
-    "text": "Ask Anita: T-6234, do you still want a setting for shorter curves beside stations? Lowering the track's speed limit already shortens them. I'd close it. (from r-4700435c Review whether open track tasks are wort, report)",
-    "since": "2026-12-14",
-    "by": "Review whether open track tasks are wort",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-14-46",
-    "title": "T-3860, do you still want a cost for",
-    "text": "Ask Anita: T-3860, do you still want a cost for demolishing buildings? I found no other request. I'd close it. (from r-4700435c Review whether open track tasks are wort, report)",
-    "since": "2026-12-14",
-    "by": "Review whether open track tasks are wort",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-14-47",
-    "title": "bzhc's live save can't be read with today's",
-    "text": "Ask Anita: bzhc's live save can't be read with today's tools. Ask them for Download diagnostics, which can include the save? I'd do that first; the alternatives are a new read-only server route (needs a deploy) or the off-site backup (needs your key). (from r-ef44fbe5 T-6512, report)",
-    "since": "2026-12-14",
-    "by": "Diagnose settle.rs crash after new line",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-14-48",
     "title": "T-6176: do two high-speed lines look too thin?",
     "text": "Zoomed out on 8800, do two high-speed lines running side by side still look too thin to you? They are under 1 pixel narrower than a single line. If they look fine, I'd close the task.",
@@ -40,41 +16,17 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-14-49",
-    "title": "Close 12 track tasks, merge 5?",
-    "text": "The track task review (notes/track-task-review-2026-12-14.md): close T-6304, T-6494, T-6493, T-5499, T-6432, T-4163, T-3036, T-1948, T-668, T-430, T-623, T-702; merge T-6139, T-6235, T-248, T-666, T-914. Any to keep?",
-    "since": "2026-12-14",
-    "by": "orchestrator 13",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-14-51",
-    "title": "ack: fares across cities cost the same both ways (T-6525)",
-    "text": "Where two cities have different fares, a trip between them costs the average of the two, the same in both directions. Was: each ride charged the fares of the stop it leaves, so a commute that looked like $10 from the cheap side cost $197 coming home. Games with one fare everywhere don't change.",
-    "since": "2026-12-14",
-    "by": "orchestrator 13",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-14-58",
-    "title": "Tell players two-way end loops run one way in 0.5 for now?",
-    "text": "On live 0.4, a line that ends in a loop (trains go around the loop and come back) can be switched to Both ways, and then a second set of trains runs the loop the other way around. In the 0.5 beta the switch still shows, but trains only go around one way. Both ways comes back later in 0.5, and 0.4 saves will get it back then. Should the beta's known issues or changelog say so now, or say nothing until it is back?",
+    "id": "a-2026-12-14-63",
+    "title": "T-6318: may a train platform push tram track aside?",
+    "text": "When you put a train platform next to a tram line, may it push the tram track a few meters aside, and may a tram stop push train track? Two train lines already do this to each other. Train next to tram is refused today with 'no room'. I'd say yes; mixed bundles need it.",
     "since": "2026-12-14",
     "by": "trainworld orchestrator 14",
     "role": "main"
   },
   {
-    "id": "a-2026-12-14-59",
-    "title": "Trim what an orchestrator reads at takeover?",
-    "text": "A takeover uses about 145,000 to 165,000 tokens on top of the 86,000 every session starts with. Proposal: one Opus helper (1) cuts docs/orchestrator.md to about half by moving quotes and history to notes/rule-history.md, every rule kept, (2) splits docs/orchestrator-ref.md into one file per moment so only the needed part is read, (3) makes brief.py print the complete launch line so plans needn't be opened. You would see the list of anything dropped or reworded before it goes in. OK to start?",
-    "since": "2026-12-14",
-    "by": "trainworld orchestrator 14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-14-60",
-    "title": "ack: exact stops on a line using every platform starts on A",
-    "text": "When you turn on exact stops for a line that uses every platform at its last station, its end will start on the new A bubble (any platform). Today it switches to one platform, which halves how many trains can turn there. The A bubble shows only at a line's end, where the platform bubbles show now, and only where using any platform gives more turning room, so not on plain double track. One bubble is lit at a time, A or a platform.",
+    "id": "a-2026-12-14-64",
+    "title": "T-6318: new platforms take the length in the station bar?",
+    "text": "When you add platforms to a station on the same piece of track, should the new ones take the length set in the station bar, or the station's own length as today? I'd use the bar's: it makes mixed lengths possible, and the preview shows it.",
     "since": "2026-12-14",
     "by": "trainworld orchestrator 14",
     "role": "main"

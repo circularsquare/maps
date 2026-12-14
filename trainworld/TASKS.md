@@ -113,10 +113,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The Uzbekistan census fix (11-28) is right; only the rebuild is left: t4647-uz-plan then t4647-uz, no longer behind Spain's rebuild, waiting for disk. Close with admin_totals.py shipped UZ UZ26 on the new packs: Tashkent's 12 districts within 0.80-1.25x.
   - Goal: Tashkent's districts at their published figures on 8800.
   - Other: notes/T-4647.md; worth a census check next: Thailand, Kyrgyzstan, Vietnam
-- T-4163 [P3] {L:track-drawing} {after:0.5} Find drawing that still trips the alignment check
-  - Context: You, 11-24: a situation where the line-up refusal shows is most likely a bug, to prevent. T-4152 cut the end-to-end join sweep's refusals from 26 of 288 to 0.
-  - Goal: Ordinary drawing (joins, junctions, node drags, trams) never shows it; any case found is fixed or filed.
-  - Other: notes/T-4152.md
 - T-4168 [P4] {L:solve-speed} Does the bus stop merge shift riders one way
   - Context: You, 11-24: "if merging directionally biases things, would it make sense to undo that bias?", then "if its mostly not one directional its fine ... p4". T-4158 saw lines move both ways (Belgrade 704 +34%, 66 -29%) but Auto bus lines lose 1.2% overall.
   - Goal: Net shift by kind of line and trip length on Detroit and Belgrade; a simple correction proposed to you only where it is clearly one way.
@@ -368,10 +364,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
   - Other: Needs a registry rebuild and upload; fold into the next data batch with T-3033. notes/T-3074.md
-- T-3036 [P3] {L:track-drawing} {after:track rework} Debug overlay for street gaps
-  - Context: A `?roadgaps=1` overlay would ring unjoined street ends, so a gap you see can be checked against the street graph.
-  - Goal: The overlay exists, and short alley links join streets.
-  - Other: About half a day. notes/T-3034.md.
 Anita's notes 2026-11-05 evening (verbatim in notes/todo-2026-11-05c.md; briefs quote it word for word):
 Anita's notes 2026-11-04 ~09:30 (verbatim in notes/todo-2026-11-04b.md; briefs quote it word for word):
 Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04i.md; briefs quote it word for word):
@@ -396,10 +388,6 @@ Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in 
   - Goal: Build it only if a real save shows the problem.
   - Other: Follow-up to T-2290.
 Her notes from testing the 11-02 landings (verbatim in notes/todo-2026-11-02c.md):
-- T-1948 [P3] {L:track-drawing} {after:track rework} Node drag lead-in capped too short
-  - Context: A 1 km straight dragged 108 m sideways gets a 4,400 m curve where about 9,000 m fits.
-  - Goal: The drag uses the whole leg when the far end is a track end.
-  - Other: Found in T-1898.
 Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "feels nice", Traffic view "looks pretty good", related lines "looks great", adding local games to the account worked.
 - T-1876 [P3] {L:jobs-places} {after:the rebuild queue} Australian jobs from the 2016 census
   - Context: Australia uses tier 0's job proxy; 2021's place of work was taken in lockdown.
@@ -513,8 +501,6 @@ Anita's TODO.md short term, filed 2026-10-27 (night).
 - T-3862 [P4] {L:real-networks} Make a custom fake city
   - Context: Your TODO.md, 11-20, from player suggestions: "make custom fake city". Design for you first.
 Anita's playtest of buses along roads, 2026-10-26 (night), Shenzhen, Bus 13.
-- T-3860 [P4] {L:track-drawing} Building demolition cost
-  - Context: Your TODO.md, 11-20, from player suggestions: "building demolition cost". Design for you first.
 Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3413 [P3] {L:community} {after:T-4332} Save lineage, original author and copies
   - Context: Stage 1 client save lineage, header, snapshot stripping, and tooltips landed after Opus re-review. Stage 2 shonei-server lineage columns wait on T-4332.
@@ -613,7 +599,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
 - T-6172 [P3] {L:track-drawing} Construct button for the selected blueprints
-  - Context: Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones.
+  - Context: Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones. Takes in T-248 (constructing a whole stretch at once).
   - Goal: With blueprints selected, one button builds only those
 - T-6187 [P3] {L:track-drawing} Ghost on a tight curve matches the track it lays
   - Context: Her 12-11 playtest: on really tight curves the ghost's band and its track lines disagree, or the band cuts across the existing line; the placed blueprint is fine. Cause unread; leads in notes/triage-2026-12-11-1630.md. Needs one reproduction; about 60-75 min.
@@ -622,9 +608,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied
   - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
   - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
-- T-6432 [P3] {L:track-drawing} Ribbon slots stay in order where a line reverses
-  - Context: Found by T-6405 on boblovespi's NYC day-511 save: AX, TX and SEPTA Wawa reverse ribbon slots on the same piece at zero distance, so the line's lane jumps sideways there. Detail: notes/T-6405.md.
-  - Goal: A line's ribbon slot stays continuous through a reversal on one piece
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
@@ -691,12 +674,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Make the v0.5 beta entry from changelog/next.json after her board read (recipe in notes/T-6310.md), marked channel beta
   - Goal: A beta player sees the 0.5 changelog on the landing page, and it stays up for the whole beta
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
-  - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md.
+  - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
 - T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6542 [P1] {L:track-simplify} Each platform of a terminal turns its own trains
+- T-6542 [P1] {L:track-simplify} Each platform of a terminal turns its own trains (taking, 2026-12-14, agent t6542)
   - Context: Landing 1 of T-5456. Three lines ending on three platforms of one terminal share one platform's 15 turns an hour, though each has its own. About 65 min, Neon.
   - Goal: Lines ending on different picked platforms of a terminal each get that platform's full turning room
   - Other: Plan: notes/T-5456-L1-plan.md
@@ -712,16 +695,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
-  - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
-  - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
-  - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
-  - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
-  - Goal: That refusal says there is no way back on one-way track
 - T-6176 [P2] {L:track-rework} Bundled high-speed lines look as heavy as a lone line
   - Context: Zoomed out (z10.5-12.3) a bundled high-speed pair is still 0.86-0.89x a lone line's width; widen the bands' slot on high-speed (notes/T-6164-weight-diagnosis.md cause 2)
   - Goal: Two bundled high-speed lines read at least as heavy as one lone high-speed line at every zoom
@@ -729,15 +705,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
-- T-6234 [P3] {L:track-rework} A station's spread can be laid for a slower speed
-  - Context: Her 12-11: spreads feel long; maybe a target track speed setting in station placement, under advanced. After the beta. Today the S is sized for the track's speed limit there and shrinks to 40 km/h only where room is short, so lowering the track's limit already tightens it. Weigh that against a new control (big design: ack).
-  - Goal: A player can get a tighter station spread without changing the whole track's speed limit
-- T-6235 [P3] {L:track-rework} An exact line's full Terminal suggests something that helps
-  - Context: From T-6200's review (finding 3): after T-6200 a Terminal at an exact line's end only lays the X and adds no turning, but the line panel's upgrade table and the Issues list still say 'build a terminal' there. One answer read by both panels, with tram wording. After the beta. About 30-45 min.
-  - Goal: At a full exact-line terminus, the line panel and the Issues list give the same advice, and it is one that helps
-- T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
-  - Context: Her 12-12: players keep reporting that extending track near a station's curving-apart tracks is wonky. Diagnosis done (notes/T-6304-diag.md). Split into T-6394, T-6395, T-6396, T-6397; also T-6314, T-6362, T-6234, T-6121 cover its other forms.
-  - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
   - Context: max xiong, Anita agrees, low prio, not needed in 0.5: 'we should maybe be able to snap next to and lay a high speed next to a normal track, and have that recognized as one bundle and have stations on them be joined as one station.' No fast way to lay mixed classes needed. 12-14: 'different types of stations in one bundle? like tram and different length train stations'.
   - Goal: Parallel tracks of different class and speed form one bundle, and its stations can mix kinds (tram, train) and platform lengths
@@ -747,7 +714,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6338 [P3] {L:track-rework} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
-- T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
+- T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged (taking, 2026-12-14, agent t6366)
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
 - T-6474 [P2] {L:track-rework} Flipping track warns of platform changes only when they happen
@@ -793,14 +760,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6362-plan.md, about 90 min, needs its own plan. Today a platform can't lie where a double parts into two singles. Her 12-12: 'have a station blueprint sit above any pattern of track under it.'
   - Goal: A station can sit where its tracks part or meet, each track followed on its own
   - Other: notes/T-6362-plan.md
-- T-6493 [P3] {L:track-rework} A passing loop lengthens onto blueprint track
-  - Context: Landing 3 of notes/T-6362-plan.md, about 30 min. A station's passing tracks can't grow over track that isn't built yet, though its platforms can once T-6362 lands.
-  - Goal: Passing tracks lengthen over blueprint track as platforms do
-  - Other: notes/T-6362-plan.md
-- T-6494 [P2] {L:track-rework} {after:T-6491} Old saves join added tracks that line up
-  - Context: Landing 2 of notes/T-6491-plan.md, about 35 min, Neon. Once per old save, ends that lie exactly on each other, are both free and run the same way are joined on load. Two real breaks in her Tallinn save, one in North America, gloomilktea's two.
-  - Goal: Loading an old save closes exact breaks left by Add a track, with no track moved and no line rerouted
-  - Other: notes/T-6491-plan.md
 - T-6497 [P2] {L:track-rework} A stop can span street tram and tram track
   - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
   - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
@@ -818,7 +777,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line that uses an automatic crossover or reverses because of a gap marks that gap (rule B); joining the spot removes the automatic crossover it made unnecessary.
   - Other: notes/loose-ends-design-2026-12-14.md
 - T-6517 [P2] {L:track-rework} {after:T-6515} A line that can't turn back names the place
-  - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there.
+  - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
 - T-6518 [P3] {L:track-rework} {after:T-6501} Old saves keep their station curves without a re-lay
@@ -876,6 +835,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-6420's review (gemini/t6420-code.md, 8): pick a file or an older copy, then Save and quit before the game's scripts have loaded, and the opened game isn't kept. The file or copy itself stays. From T-4725, on live too. The leave part of t3734-load-gap.mjs fails on it. About 30 min, Astra.
   - Goal: Leaving at any moment after picking a game keeps it in the list, and t3734-load-gap.mjs passes whole
   - Other: artifacts/trainworld/gemini/t6420-code.md
+- T-6547 [P2] {L:accounts-server} Read one player's saved game from the server for crashes
+  - Context: bzhc's crash needs their save and no tool can fetch a live game. Her 12-14: 'i'd rather not ask since we've already asked.' A read-only admin route in shonei-server gives one saved game's bytes, and restore_game.py gets list and fetch. About 40 min, Opus. The deploy waits for her yes.
+  - Goal: One command downloads a named account's chosen saved game, and nothing on the server changes
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
@@ -888,6 +850,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
+- T-6546 [P2] {L:cleanup} An orchestrator reads much less when it takes over (taking, 2026-12-14, agent t6546)
+  - Context: Her 12-14: 'yes lets please trim 1-3', with substance changes summarized for another agent to check. A takeover reads about 300,000 characters. docs/orchestrator.md loses its quotes and history, orchestrator-ref.md becomes a few files read at their moments, brief.py prints the whole launch line. About 60 min, Opus.
+  - Goal: orchestrator.md is about half as long with every rule kept, and a task starts without opening its plan
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
@@ -1336,36 +1301,10 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
 
 ### Track and trains
-- T-623 [P4] {L:station-placement} Station cut in an arc shifts the ramp
-  - Context: A station cut inside an arc still shifts the ramp.
-  - Goal: The ramp stays put.
-  - Other: notes/someday.md
-- T-666 [P4] {L:track-drawing} Automatic bridge refused near a tight turn
-  - Context: Refused near a short first arc or tight turn.
-  - Goal: The bridge is built there.
-  - Other: notes/someday.md
-- T-668 [P4] {L:track-drawing} Dragging a bridged segment over water
-  - Context: Dragging a bridged segment refuses ground over water.
-  - Goal: The drag works over water.
-- T-248 [P4] {L:track-drawing} Construct and level a whole run
-  - Context: Construct and level act on one piece, not a run between junctions.
-  - Goal: They act on the whole run.
-  - Other: notes/someday.md
 - T-1937 [P4] {L:passing-tracks} Departure spacing ignores flat crossings
   - Context: Other-route users at a flat crossing carry no place on their run, so lines meeting only there are not spread.
   - Goal: They get their crossing offset and count in spacing::place.
-- T-702 [P4] {L:station-placement} Station ghost leftovers on overlapping lines
-  - Context: On the real save's bundles of overlapping lines, 11 of 80 slides along them still make the ghost jump; the worker refuses some spots for reasons the page cannot see (T-691).
-  - Goal: Fewer than 1 in 20 slides jump.
-  - Other: notes/T-695.md (Left).
 - T-755 [P4] {L:track-drawing} No ramp room at Lake Hamana
-  - Context: The traced Tokaido Shinkansen has no room for ramps there.
+  - Context: The traced Tokaido Shinkansen has no room for ramps there. Takes in T-666 and T-914, two more bridge refusals near tight turns; check all three again with the shorter ramps.
   - Goal: The trace builds at Lake Hamana.
   - Other: notes/someday.md
-- T-914 [P4] {L:track-drawing} Snapped route Schiphol to Amsterdam Centraal refused
-  - Context: The snapped route is refused over water.
-  - Goal: The route is accepted.
-  - Other: notes/someday.md
-- T-430 [P4] {L:track-drawing} Straight-then-arc fallback for tight clicks
-  - Context: Only if wanted.
-  - Goal: Tight clicks fall back to a straight then an arc.

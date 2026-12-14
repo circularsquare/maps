@@ -3,6 +3,18 @@
 Read this before giving Anita a publish estimate (her 12-13: "deploying updates takes longer than your estimates").
 Estimate from these rows, not from each step's ideal time; add a row after every publish.
 
+## Beta 0.5.0.2 (12-14, orchestrators 13 and 14)
+
+**From her yes (about 14:33) to live (15:00): about 27 min, with nothing to change after the yes.** I had said 45.
+
+| Step | Took | Note |
+|---|---|---|
+| freeze.py build | 2 min | |
+| Dry run, and the fixed smoke test | 6 min | 13 of 13 |
+| Waiting for cores | 2 min | a landing and a worker held them |
+| deploy.py pack and upload (3 cores) | 14 min | |
+| Website push, Pages, --verify --page | 3 min | --verify's entry script line fails on its own parsing; checked by hand |
+
 ## Beta 0.5.0.1 (12-12 evening to 12-13, orchestrator 19)
 
 Her "good to go" on 8800 ~19:45 -> release prep -> her text OK and yes ~22:55 -> live on the beta page ~00:38.
