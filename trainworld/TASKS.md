@@ -14,9 +14,6 @@ tasks (except those an open task or the handoff cites) live in `notes/archive/` 
 
 ## World and countries
 Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pipeline: notes/T-535.md "Stages".
-- T-4703 [P3] {L:new-countries} {after:the rebuild queue} Mongolia's two new zones built
-  - Context: Plan change landed (reach 43,000, smallest zone 10,000); rebuild queued as t4703-mn-plan then t4703-mn. Close once both new zones ship.
-  - Goal: Both zones shipped by the queue job; close the task then
 - T-4562 [P3] {L:region-redraws} {after:the rebuild queue} Ankara takes in Sincan
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
   - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
@@ -177,10 +174,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6460 [P2] {L:edit-speed} A stop click shows its stop list before trains update (taking, 2026-12-14, agent t6460)
-  - Context: Her 12-14 yes ('oh yeah idea 1 makes sense, lets tr yit'): show the new stop list at once, as placing a station does; the panel's trains and round trip update a moment later, and a stop click is never refused for money. Train work looks like most of a click's 1.4 s on boblovespi's save (T-6454 measures).
-  - Goal: A stop click's new stop list shows before its train work finishes, on boblovespi's save
-- T-6462 [P2] {L:edit-speed} {after:T-6460} The map shows a stop click's path before trains update
+- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update
   - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
   - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
   - Other: notes/T-6460-plan.md
@@ -575,7 +569,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6201-design.md. A train stopped at its line's end sticks out past its path, and the map guesses that part in three ways. The simulation sends the track under the whole train, and the three guesses go. Also look at the guessed slide to a Terminal's other platform.
   - Goal: A train stopped at any line end lies along its platform's track from front to back, and the map guesses no track for it
   - Other: notes/T-6201-design.md
-- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail (taking, 2026-12-14, agent t6480p)
+- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail
   - Context: First half of T-6201, from notes/T-6201-plan.md 'T-6201a' (steps 0 to 2), Neon, about 50 min. Starts with a 10 minute look in her Tallinn save that must prove the cause, or it stops. Lands alone: nothing reads the new path until T-6201.
   - Goal: The simulation answers, for each run, points on the rail its trains use, kept right after edits
   - Other: Plan: notes/T-6201-plan.md
@@ -622,10 +616,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
-- T-6473 [P2] {L:track-drawing} No red alignment banner on her Tallinn save (taking, 2026-12-14, agent t6473)
-  - Context: Her 12-14: 'im getting red baner in my tallin save. downloaded it.' 20 joins on 9 lines fail the I5 check on 8800: five at 0.00 m, where a line turns back on one piece (known false alarm, T-6438-diag), and fifteen from 0.61 to 1.97 m, which may be real gaps.
-  - Goal: Her Tallinn save opens on 8800 with no banner, and any real gap it names is closed, not hidden
-  - Other: notes/T-6473.md
 - T-6475 [P2] {L:track-drawing} Cross platform transfers compared with Subway Builder
   - Context: Her 12-14: 'some of the complaints are now that it's a bit clunky to build cross platform transfers. and that it feels a bit more natural / is easier to do so in subway builder.' She asks for both processes described step by step and compared. Research only; what to change is hers.
   - Goal: She has both processes side by side, with what we might do differently, and picks what to build, if anything
@@ -761,6 +751,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, near Nisu on her Tallinn save, a repeat: 'if i branch off this single track the branch does not join up with the line ... the already placed track shifts, and theres no continuity.' The ghost starts beside the single; once placed, the single is moved and cut. Pictures and save: artifacts/trainworld/scratch/t6478/fetched/.
   - Goal: A branch off any single track starts on that track's rail, trains can take it, and no placed track moves
   - Other: notes/repeats.md
+- T-6481 [P1] {L:track-rework} {after:T-6476} Track moved off a platform stays on the track clicked
+  - Context: Second half of T-6476 (task B in its plan, Neon, about 45 min). When new track would start under or beside a platform, the game slides the start along the track, and past a joint it can end up on another track. Until this lands, a double or wider started that close can still join the wrong one.
+  - Goal: A start slid off a platform stays on the clicked track, past joints too
+  - Other: Plan: notes/T-6476-plan.md
+- T-6482 [P2] {L:track-rework} {after:T-6476} The map always says which track was clicked
+  - Context: Landing 3 of notes/T-6476-plan.md (Astra, about 40 min). When only one piece or only singles meet at a spot, the map sends the click without naming the track, and the simulation picks. It should name the track wherever two can be told apart on screen; zoomed out it keeps sending none.
+  - Goal: Every click where tracks can be told apart names the track under the pointer
+  - Other: Plan: notes/T-6476-plan.md
+- T-6483 [P3] {L:track-rework} {after:T-6481 and T-6467} Delete the leftover guesses at which track was clicked
+  - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named.
+  - Goal: One place decides which track a click means, and the old guesses are gone
+  - Other: Plan: notes/T-6476-plan.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -851,7 +853,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: findings 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up. Done: 3, 4, 7 and 10. 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
-- T-6467 [P3] {L:code-health} {after:T-6460} A crossover is recognized and walked in one place
+- T-6467 [P3] {L:code-health} A crossover is recognized and walked in one place
   - Context: Code health 12-13, track finding 4: which single track is a crossover, and which tracks it joins, is worked out separately in five places (compile.rs, capacity.rs, wasm/crossovers.rs, net/stations.rs, wasm/route.rs), and they have disagreed before. About 60 min, Neon. Starts after T-6452 and T-6460, which change the same files.
   - Goal: One function says what a crossover joins and everything reads it; NYC figures identical
   - Other: notes/code-health-2026-12-13-track.md
@@ -880,10 +882,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6471 [P2] {L:checks} A live builder runs commands in auto mode
-  - Context: The launcher is on master (12-14). Left: one live check, since the hook runs master's copy: T-6330's builder, resumed in an auto-mode session, runs its brief's commands.
-  - Goal: A Claude builder in an auto-mode session runs its brief's commands, each reviewed exactly as it runs
-  - Other: artifacts/trainworld/claude/builders/t6330-20261214-083015/guard.log
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

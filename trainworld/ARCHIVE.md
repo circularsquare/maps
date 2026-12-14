@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6460 [P2] {L:edit-speed} A stop click shows its stop list before trains update (2026-12-14): On boblovespi's save a stop click answers in about 0.25 s of simulation time instead of 3.1 s; the train work follows. The map's half is T-6462. notes/T-6460.md. Rest: T-6462. Close check (Claude Opus): done.
+- T-6473 [P2] {L:track-drawing} No red alignment banner on her Tallinn save (2026-12-14): Her Tallinn save opens with no red alignment banner: 15 real gaps closed, 5 false alarms gone. notes/T-6473.md. Close check (Neon): done.
+- T-4703 [P3] {L:new-countries} Mongolia's two new zones built (2026-12-14): Baruun-Urt and Altai are zones of their own, shipped with the other nine Mongolian rows (freeze 20261214-091814).
+- T-6471 [P2] {L:checks} A live builder runs commands in auto mode (2026-12-14): Proved live: T-6330's builder ran every command of its brief in an auto-mode session through the launcher.
 - T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster (2026-12-14): A stop click's sim work on boblovespi's save went from about 2.0 to 0.45 s: the spacing pass settles in 1 round where it took 12. A bench in the browser is still owed. Close check (Claude Opus): done.
 - T-6464 [P3] {L:code-health} Each save block is read and written side by side (2026-12-14): One table of 71 blocks replaces three hand-kept copies of the order; 37 saves and the full tests matched master byte for byte before its copy was removed. Close check (Neon): done.
 - T-6039 [P3] {L:checks} The watchdog wakes a quiet orchestrator before replacing it (2026-12-14): One wake message and a 90-second recheck for both watchdog runs; an app that comes back in that time keeps its own sessions. Checked by dry runs only. Close check (Neon): done.
