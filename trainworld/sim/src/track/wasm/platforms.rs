@@ -10,16 +10,16 @@ use crate::track::runs::{Pin, RunStop, Runs, autofill, exact_closed, matches_pla
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 const NO_PLACE: f64 = 255.0;
 
-/// Numbers per row returned by `TrackApi::platform_reach`: `[side, place, why, from, to, moves]`.
+/// Numbers returned by `TrackApi::platform_reach_at`: `[side, place, why, from, to, moves]`.
 pub(crate) const REACH_STRIDE: usize = 6;
 
 /// Numbers per row returned by `TrackApi::line_platform_visits`: `[node, side, place, run, run_idx]`.
 pub(crate) const PLAT_VISIT_STRIDE: usize = 5;
 
-/// T-5237, T-6144: what a click on one platform button would meet (`platform_reach`), so its hover and its refusal give
+/// T-5237, T-6144: what a click on one platform button would meet (`platform_reach_at`), so its hover and its refusal give
 /// the click's own reason: taken (a crossover offer counts), no route (`LinePath`, `InsertStop`), no room for the
 /// crossovers it needs between two stations (`NoRoomForCrossovers`), or only tram track joins it (`TramTrack`).
-/// Each `platform_reach` row appends `moves` (1 when unlit and `move_target` moves an existing stop, else 0).
+/// Each `platform_reach_at` row appends `moves` (1 when unlit and `move_target` moves an existing stop, else 0).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum PlatReach {
     Ok,
@@ -266,31 +266,11 @@ impl TrackApi {
         out
     }
 
-    /// T-5195, T-5237, T-5416, T-6144: what a click would meet at every platform row `line_platforms` emits at `station`,
-    /// matching `platform_stop` without mutating state: `[side, place, why, from, to, moves]` each (`REACH_STRIDE`),
-    /// `why` as `PlatReach::row`, `moves` 1 when unlit and `move_target` moves an existing stop.
-    pub fn platform_reach(&mut self, line: u32, station: u32) -> Vec<f64> {
-        let (d, rows) = {
-            let net = &self.w.net;
-            let Some(d) = net.line_data(line) else { return vec![] };
-            if d.bus.is_some() || d.ferry.is_some() {
-                return vec![];
-            }
-            let runs = crate::track::net::made(&d);
-            let mut buf = vec![];
-            station_platforms(net, &d, runs, net.line_plats(line), station, Some(&mut buf), None);
-            (d, buf)
-        };
-        let mut out = Vec::with_capacity(rows.len() / 7 * REACH_STRIDE);
-        for c in rows.chunks_exact(7) {
-            let (side, on, place) = (c[1] as u8, c[3] == 1.0, c[4] as u32);
-            let why = if on { PlatReach::Ok } else { self.can_platform_stop(line, station, side, place) };
-            let moves = if !on && move_target(&self.w.net, line, &d, station, side, place).is_some() { 1.0 } else { 0.0 };
-            out.extend([side as f64, place as f64]);
-            out.extend(why.row());
-            out.push(moves);
-        }
-        out
+    /// One button per pointer read so an edit waits for at most one dry click. Empty if the button is gone.
+    pub fn platform_reach_at(&mut self, line: u32, station: u32, side: u8, place: u32) -> Vec<f64> {
+        let Some((d, rows)) = self.reach_buttons(line, station) else { return vec![] };
+        let Some(row) = rows.chunks_exact(7).find(|r| r[1] == side as f64 && r[4] == place as f64) else { return vec![] };
+        self.reach_row(line, station, &d, row).to_vec()
     }
 
     /// T-5140: other rail lines occupying each platform direction `[node, side, place, other_line]` for an exact line
@@ -816,6 +796,31 @@ pub(super) fn runs_turn_back_past_end(net: &Network, id: u32, d: &LineData) -> b
 }
 
 impl TrackApi {
+    fn reach_buttons(&self, line: u32, station: u32) -> Option<(LineData, Vec<f64>)> {
+        let net = &self.w.net;
+        let d = net.line_data(line)?;
+        if d.bus.is_some() || d.ferry.is_some() {
+            return None;
+        }
+        let mut rows = vec![];
+        station_platforms(net, &d, crate::track::net::made(&d), net.line_plats(line), station, Some(&mut rows), None);
+        Some((d, rows))
+    }
+
+    fn reach_row(&mut self, line: u32, station: u32, d: &LineData, row: &[f64]) -> [f64; REACH_STRIDE] {
+        let (side, on, place) = (row[1] as u8, row[3] == 1.0, row[4] as u32);
+        let reach = if on { PlatReach::Ok } else { self.can_platform_stop(line, station, side, place) };
+        let [why, from, to] = reach.row();
+        let moves = !on && move_target(&self.w.net, line, d, station, side, place).is_some();
+        [row[1], row[4], why, from, to, moves as u8 as f64]
+    }
+
+    #[cfg(test)]
+    pub(crate) fn platform_reach(&mut self, line: u32, station: u32) -> Vec<f64> {
+        let Some((d, rows)) = self.reach_buttons(line, station) else { return vec![] };
+        rows.chunks_exact(7).flat_map(|row| self.reach_row(line, station, &d, row)).collect()
+    }
+
     pub(super) fn refuse_reach(&mut self, id: u32, why: PlatReach) -> u32 {
         match why {
             PlatReach::Tram => self.refuse(Issue::TramTrack { line: id }),

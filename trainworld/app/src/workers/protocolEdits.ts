@@ -581,7 +581,7 @@ export type ToClock =
         | { what: "linePlatforms"; line: number }
         | { what: "linePlatformUsers"; line: number }
         | { what: "linePlatformVisits"; line: number }
-        | { what: "platformReach"; line: number; station: number }
+        | { what: "platformReach"; line: number; station: number; side: number; place: number }
         | { what: "stopGap"; line: number; station: number }
         | { what: "passedStations"; line: number }
         | { what: "droppableCrossovers"; line: number }

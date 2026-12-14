@@ -234,8 +234,8 @@ export class StopMarkers {
    * is, the platforms asked after (`asked`), whose answer ends it */
   private platGuess = new Map<string, { on: boolean; n: number; asked: number }>();
   private platAsked = 0;
-  /** T-5195: per-platform reachability (`TrackApi::platform_reach`), keyed by `${station}/${side}/${place}`, for the
-   * current `(game, after, line)` so hover never promises an unreachable add/move. T-5237: `[why, from, to]`, why 1
+  /** T-5195: per-platform reachability (`TrackApi::platform_reach_at`), keyed by `${station}/${side}/${place}`, for the
+   * current `(game, after, line)` so hover never promises an unreachable add/move. T-5237: `[why, from, to, moves]`, why 1
    * taken, 0 no route, 2 no room for crossovers between stations `from` and `to`, 3 tram track. */
   private platReach = new Map<string, [number, number, number, number]>();
   private platReachAsked = new Set<string>();
@@ -513,36 +513,39 @@ export class StopMarkers {
     return this.platReach.get(`${id}/${side}/${place}`)?.[3] === 1;
   }
 
-  /** T-5237: why a click on a platform `platform_reach` refuses is refused, as the click itself would say it */
+  /** T-5237: a refused platform's hover gives the same reason as the click. */
   private platWhy(id: string, side: number, place: number): string {
     const r = this.platReach.get(`${id}/${side}/${place}`);
     return r?.[0] === 2 ? noRoomForCrossovers(r[1], r[2]) : r?.[0] === 3 ? t("issues.tramTrack") : t("stopMarkers.platNoRoute");
   }
 
-  /** T-5195, T-5280: ask `platformReach` for the hovered station through `pointerRead` so sweeping across
-   * platforms never queues stale queries in the clock worker. */
+  /** Give the hovered button priority and let edits through between the other buttons' dry clicks. */
   private askPlatReach(id: string) {
-    if (!this.line) return;
+    if (!this.line || this.hoverPlat?.id !== id) return;
     this.syncPlatReach();
-    if (this.platReachAsked.has(id)) return;
+    const keyOf = (p: Pick<Plat, "side" | "place">) => `${id}/${p.side}/${p.place}`;
+    const button = this.plats.get(id)?.find((p) => !this.platReachAsked.has(keyOf(p)));
+    if (!button) return;
     pointerRead.ask(() => {
-      if (!this.line) return;
+      if (!this.line || this.hoverPlat?.id !== id) return;
       const stamp = this.syncPlatReach();
-      if (this.platReachAsked.has(id)) return;
-      this.platReachAsked.add(id);
+      // An edit can clear the answers while we wait for the pointer slot.
+      const next = this.platReachAsked.has(keyOf(this.hoverPlat)) ? button : this.hoverPlat;
+      const { side, place } = next;
+      const key = keyOf(next);
+      this.platReachAsked.add(key);
       const line = this.line.num;
-      return queryClock({ what: "platformReach", line, station: Number(id) }).then((d) => {
-        if (d && this.platReachStamp === stamp && this.line?.num === line) {
-          // Stride matches TrackApi::platform_reach (REACH_STRIDE = 6)
-          for (let i = 0; i + 5 < d.length; i += 6) {
-            this.platReach.set(`${id}/${d[i]}/${d[i + 1]}`, [d[i + 2], d[i + 3], d[i + 4], d[i + 5]]);
-          }
-          this.place();
+      return queryClock({ what: "platformReach", line, station: Number(id), side, place }).then((d) => {
+        if (!d || this.line?.num !== line || this.syncPlatReach() !== stamp) return;
+        if (d.length === 6) {
+          this.platReach.set(key, [d[2], d[3], d[4], d[5]]);
+          if (d[2] !== 1) this.place();
           const hp = this.hoverPlat;
-          if (hp && hp.id === id && this.reasonFor === null) {
+          if (hp?.id === id && hp.side === side && hp.place === place && this.reasonFor === null) {
             this.showTag(this.words(hp.id, hp.side, hp.place), hp.px, hp.py);
           }
         }
+        this.askPlatReach(id);
       });
     }, "map");
   }
