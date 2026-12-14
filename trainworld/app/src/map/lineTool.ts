@@ -4,7 +4,7 @@ import { t as tr } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 import { type MapMouseEvent } from "maplibre-gl";
 import { settleNewLineColour } from "../game/lineColour";
-import { exactRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
+import { stopRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
@@ -35,12 +35,12 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
   }
   // T-5143: an exact-stops row's Add a waypoint after / Add a stop after button is waiting for this click
   const draftLine = lineDraft.peek().line;
-  const rowAdd = exactRowAdd.peek();
-  if (rowAdd && rowAdd.line === draftLine && tk.stops?.isExact()) {
+  const rowAdd = stopRowAdd.peek();
+  if (rowAdd?.mode === "rail" && rowAdd.line === draftLine && tk.stops?.isExact()) {
     if (rowAdd.kind === "waypoint") {
       const via = tk.viaTrack(e.point.x, e.point.y);
       if (via) {
-        exactRowAdd.value = null;
+        stopRowAdd.value = null;
         tk.stops.clearTag();
         tk.addVia(via, rowAdd.afterRun, rowAdd.afterHop, rowAdd.afterFrom, rowAdd.afterTo);
         return;
@@ -51,14 +51,14 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
     const hit = tk.stops.pickPlatform(e.point.x, e.point.y);
     if (hit) {
       if (tk.stops.isRefused(hit.id)) return tk.stops.activate(hit.id, e.point.x, e.point.y, false);
-      exactRowAdd.value = null;
+      stopRowAdd.value = null;
       tk.stops.clearTag();
       addExactStopAfter(tk, draftLine, rowAdd, Number(hit.id), hit.side ?? 2, hit.side !== null ? hit.place : 255);
       return;
     }
     const stIdx = tk.overlay.renderer.stationAt(e.point.x, e.point.y, (x, y) => tk.screen(x, y), 7);
     if (stIdx >= 0) {
-      exactRowAdd.value = null;
+      stopRowAdd.value = null;
       tk.stops.clearTag();
       addExactStopAfter(tk, draftLine, rowAdd, Number(n.stationIds[stIdx]), 2, 255);
       return;

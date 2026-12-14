@@ -649,7 +649,8 @@ them the route is found over the basemap's water (track-and-service.md 6.8), nev
   searched, red and straight where no water joins two ports. The tag gives the route's length and the
   price of the ports not yet constructed (US$10M each; the route is free), and how many ports; a leg
   with no route says "No water path found", and the line cannot be made until a port is taken out.
-- **Ports as handles** (T-3118, the bus tool's gestures): new ports join at the active end; a click on a port takes
+- **Ports as handles** (T-3118, the bus tool's gestures): new ports join at the active end unless the player
+  chose Add a stop after in the Ports list. A click on a port takes
   it out ("Click to delete"; on the active end, or where a loop closes, a click finishes); a right click on the active
   end, a right click on a lone port, or Backspace takes that one out. A finger held 500 ms on a port does a right
   click's work, as in the bus tool. No dragging: a port is moved by taking it out and placing another.

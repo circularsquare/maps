@@ -24,7 +24,7 @@ import { sortLines } from "../game/placeLineOrder";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
 import type { LineInput, LineVia, TrackEdge, WorldView } from "../game/types";
-import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
+import { stopRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { noRoomForCrossovers } from "../game/issues";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
@@ -1185,8 +1185,8 @@ export class StopMarkers {
     }
     // T-4929, T-5143: over a waypoint's dot, its click; Shift held over track (or a circle in exact mode), or an armed
     // exact-row waypoint button over any track, the click that adds one
-    const add = this.line && this.exact ? exactRowAdd.peek() : null;
-    const rowAdd = add && add.line === this.line?.num ? add : null;
+    const add = this.line && this.exact ? stopRowAdd.peek() : null;
+    const rowAdd = add?.mode === "rail" && add.line === this.line?.num ? add : null;
     if (rowAdd?.kind === "waypoint") {
       const overTrack = onTrack();
       this.map.getCanvas().style.cursor = overTrack ? "pointer" : "crosshair";

@@ -403,8 +403,12 @@ export const legacyPromptPending = signal(false);
 export const loadChanges = signal<number[]>([]);
 /** The selected line whose stops the map tool is editing. */
 export const lineDraft = signal<{ line: number | null; stops: number[] }>({ line: null, stops: [] });
-/** T-5143, T-5175: an exact-stops row waiting for a map click: a stop or waypoint added after row `index` (of `n` rows then), targeting `(afterRun, afterHop, afterFrom, afterTo)`. */
-export const exactRowAdd = signal<{ line: number; index: number; n: number; kind: "stop" | "waypoint"; place: number; run: number; node: number; afterRun: number; afterHop: number; afterFrom: number; afterTo: number } | null>(null);
+/** Display order can be reversed, so keep the target in running order alongside the visible row. */
+type StopRowAdd = { line: number; index: number; n: number } & (
+  | { mode: "rail"; kind: "stop" | "waypoint"; place: number; run: number; node: number; afterRun: number; afterHop: number; afterFrom: number; afterTo: number }
+  | { mode: "ferry"; kind: "stop"; port: number }
+);
+export const stopRowAdd = signal<StopRowAdd | null>(null);
 /** Stop editing is on (T-233): the line tool with a line to edit. The map then hides the demand
  * views, dims the other lines and puts a toggle marker on every station (map/stopMarkers.ts). */
 export const stopEditing = computed(() => tool.value === "line" && lineDraft.value.line !== null);
@@ -415,7 +419,7 @@ export const loopTap = signal(false);
 export const viaTap = signal(false);
 /** T-5158: why the track tool's current ghost is refused (shown in #tool-notes while the ghost is red, null otherwise). */
 export const trackGhostRefusal = signal<string | null>(null);
-effect(() => { tool.value; lineDraft.value.line; loopTap.value = false; viaTap.value = false; exactRowAdd.value = null; trackGhostRefusal.value = null; });
+effect(() => { tool.value; lineDraft.value.line; loopTap.value = false; viaTap.value = false; stopRowAdd.value = null; trackGhostRefusal.value = null; });
 /** T-1899: the line whose first stops are being picked, from New line until its stop editing ends,
  * and the train type the stops last gave it: its clicks pick high-speed or ordinary trains by the
  * track and prefer stations no trains stop at. Null once the player sets the type by hand. */

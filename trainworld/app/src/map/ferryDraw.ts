@@ -38,7 +38,7 @@ import { distance, moneyShort } from "../game/format";
 import { describeIssues } from "../game/issues";
 import { newFerryLine, nextFreeColour } from "../game/lineActions";
 import { moneyState } from "../game/money";
-import { ask, loopTap, renameLinePrompt, selection, tool } from "../game/ui";
+import { ask, loopTap, renameLinePrompt, selection, stopRowAdd, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
 import { metresBetween } from "../game/frame";
 import { FERRY_KEY, keyIsTheirs } from "../game/keys";
@@ -84,7 +84,7 @@ const noWaterPath = () => t("ferryDraw.tagPath");
 
 /** What the tool is doing, for the panels: null while it is off. `line` the line whose route is
  * redrawn (its number), null for a new line; `points` the ports placed so far. */
-export const ferryDraft = signal<{ line: number | null; points: number } | null>(null);
+export const ferryDraft = signal<{ line: number | null; points: number; ports: (Pt & { name: string })[] } | null>(null);
 
 const same = (a: Pt, b: Pt) => a.lng === b.lng && a.lat === b.lat;
 const sameLinePt = (a: LinePoint, b: LinePoint) => a.kind === b.kind && a.at[0] === b.at[0] && a.at[1] === b.at[1];
@@ -315,11 +315,23 @@ export class FerryDraw {
     this.ways.length = Math.min(this.ways.length, Math.max(0, this.ports.length - 1));
     while (this.ways.length < this.ports.length - 1) this.ways.push([]);
     if (this.ports.length < 2) this.head = false;
-    const d = ferryDraft.peek();
-    const points = this.ports.length - (this.looped() ? 1 : 0);
-    if (!d || d.line !== this.line || d.points !== points) ferryDraft.value = { line: this.line, points };
+    this.publish();
     this.reroute();
     this.place();
+  }
+
+  private publish() {
+    const d = ferryDraft.peek();
+    // Waypoint drags leave the list alone.
+    if (d?.line === this.line && d.ports.length === this.ports.length &&
+        this.ports.every((p, i) => p.name === d.ports[i].name && same(p.landing, d.ports[i]))) return;
+    const ports = this.ports.map(({ name, landing }) => ({ name, ...landing }));
+    ferryDraft.value = { line: this.line, points: ports.length - (this.looped() ? 1 : 0), ports };
+  }
+
+  private insertLeg() {
+    const add = stopRowAdd.peek();
+    return add?.mode === "ferry" && add.line === this.line && add.n === this.ports.length ? add.port : undefined;
   }
 
   private reroute() {
@@ -413,11 +425,11 @@ export class FerryDraw {
   /** T-3809: where a waypoint at `w` would go: the leg `k` and its place `j` among that leg's waypoints where it
    * adds the least straight distance between the points either side, and those two points (`b` null after the
    * last point, T-3845); null with no port. */
-  private wayPlace(w: Pt): { k: number; j: number; a: Pt; b: Pt | null } | null {
+  private wayPlace(w: Pt, leg?: number): { k: number; j: number; a: Pt; b: Pt | null } | null {
     if (!this.ports.length) return null;
-    if (this.appending()) return { k: this.ways.length, j: this.tail.length, a: this.tail[this.tail.length - 1] ?? this.ports[this.ports.length - 1].berth, b: null };
+    if (leg === undefined && this.appending()) return { k: this.ways.length, j: this.tail.length, a: this.tail[this.tail.length - 1] ?? this.ports[this.ports.length - 1].berth, b: null };
     let best = Infinity, out: { k: number; j: number; a: Pt; b: Pt | null } | null = null;
-    for (let k = 0; k + 1 < this.ports.length; k++) {
+    for (let k = leg ?? 0; k < (leg === undefined ? this.ports.length - 1 : leg + 1); k++) {
       const seq = [this.ports[k].berth, ...this.ways[k], this.ports[k + 1].berth];
       for (let j = 0; j + 1 < seq.length; j++) {
         const d = metres(seq[j], w) + metres(w, seq[j + 1]) - metres(seq[j], seq[j + 1]);
@@ -779,7 +791,7 @@ export class FerryDraw {
     const u = this.underAt(px, py, at, touch);
     if (u.kind === "handle") return this.handleClick(u.i);
     if (u.kind === "way") return this.removeWay(u.k, u.j);
-    if (this.looped()) return void say(t("ferryDraw.loopClosed"), true);
+    if (this.looped() && this.insertLeg() === undefined) return void say(t("ferryDraw.loopClosed"), true);
     if (u.kind === "port") {
       if (this.ports.some((p) => p.node === u.node)) return;
       return this.add({ node: u.node, landing: u.landing, berth: u.berth, name: u.name });
@@ -807,6 +819,7 @@ export class FerryDraw {
       const taken = () => new Set([...(world.peek()?.save.stations.map((s) => s.name) ?? []), ...this.ports.map((p) => p.name)]);
       const p: DraftPort = { node: null, landing, berth, name: "" };
       p.naming = newStationName(this.map, landing.lng, landing.lat, null, taken, false).then((n) => (p.name = n), () => (p.name = t("ferryDraw.port")));
+      void p.naming.then(() => { if (this.ports.includes(p)) this.publish(); });
       this.add(p);
     } finally {
       this.busy = false;
@@ -897,13 +910,22 @@ export class FerryDraw {
 
   private add(p: DraftPort) {
     playBuild("station"); // T-2940: a port placed sounds as a station placed does
-    if (this.ports.length) {
-      if (this.head) this.ways.unshift([]);
-      else this.ways.push(this.tail);
+    const leg = this.insertLeg();
+    if (leg !== undefined) {
+      const split = this.wayPlace(p.berth, leg)!;
+      const rest = this.ways[leg].splice(split.j);
+      this.ways.splice(leg + 1, 0, rest);
+      this.ports.splice(leg + 1, 0, p);
+      stopRowAdd.value = null;
+    } else {
+      if (this.ports.length) {
+        if (this.head) this.ways.unshift([]);
+        else this.ways.push(this.tail);
+      }
+      this.tail = [];
+      if (this.head) this.ports.unshift(p);
+      else this.ports.push(p);
     }
-    this.tail = [];
-    if (this.head) this.ports.unshift(p);
-    else this.ports.push(p);
     this.reunder();
     this.changed(true);
   }
@@ -953,7 +975,10 @@ export class FerryDraw {
   /** Keys: true if used. */
   key(e: KeyboardEvent): boolean {
     if (e.key === "Escape") {
-      if (this.line === null && this.ports.length >= 2) void this.finish();
+      if (this.insertLeg() !== undefined) {
+        stopRowAdd.value = null;
+        this.place();
+      } else if (this.line === null && this.ports.length >= 2) void this.finish();
       else if (this.line !== null || this.ports.length === 0) this.host.exit();
       else {
         this.ports = [];
@@ -1242,17 +1267,18 @@ export class FerryDraw {
     const u = this.under;
     const waying = this.waying();
     const portCheck = !waying && this.at && !touchInput.peek() && u.kind === "shore" ? this.portCheck(u.landing, u.berth) : null;
-    // T-3809: with Shift, where a waypoint would go: a dot at the pointer joined to the points either side
-    const wp = waying && this.at && this.wayWater() !== false ? this.wayPlace(this.at) : null;
-    if (wp && this.at) {
-      const a = xy(wp.a), c = xy(this.at);
-      const b = wp.b ? xy(wp.b) : null;
+    const ghost = (from: Pt, at: Pt, to?: Pt | null) => {
+      const a = xy(from), c = xy(at);
+      const b = to ? xy(to) : null;
       parts.push(`<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${c.x.toFixed(1)} ${c.y.toFixed(1)}${b ? `L${b.x.toFixed(1)} ${b.y.toFixed(1)}` : ""}" fill="none" style="stroke:var(--ferry-ghost);stroke-width:2px;stroke-opacity:.85;stroke-dasharray:4 4"/>`);
-      parts.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" style="fill:var(--ferry-ghost);stroke:var(--map-land);stroke-width:2px"/>`);
-    }
+      if (waying) parts.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" style="fill:var(--ferry-ghost);stroke:var(--map-land);stroke-width:2px"/>`);
+    };
+    const wp = waying && this.at && this.wayWater() !== false ? this.wayPlace(this.at) : null;
+    if (wp && this.at) ghost(wp.a, this.at, wp.b);
     if (!waying && end && this.at && !touchInput.peek() && ((u.kind === "shore" && portCheck?.ok !== false) || u.kind === "port")) {
-      const a = xy(this.tail[this.tail.length - 1] ?? end.berth), b = xy(u.berth);
-      parts.push(`<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}" fill="none" style="stroke:var(--ferry-ghost);stroke-width:2px;stroke-opacity:.85;stroke-dasharray:4 4"/>`);
+      const leg = this.insertLeg();
+      const gap = leg === undefined ? null : this.wayPlace(u.berth, leg);
+      ghost(gap?.a ?? this.tail[this.tail.length - 1] ?? end.berth, u.berth, gap?.b);
     }
     // where a click would put a new port (T-2468), its landing and berth as a port's, in the ghost colour
     if (!waying && this.at && !touchInput.peek() && u.kind === "shore" && portCheck?.ok !== false) {

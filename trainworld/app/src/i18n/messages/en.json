@@ -953,6 +953,7 @@
   "ferryDraw.loopClosed": "The loop is closed. Right click any port to open it.",
   "ferryDraw.rightDelete": "Right click to delete",
   "ferryDraw.stopAt": "Stop at {name}",
+  "ferryDraw.addPortHint": "Pick a port or the shore on the map",
   "ferryDraw.placePort": "Place port",
   "ferryDraw.ports": "{count, plural, one {# port} other {# ports}}",
   "ferryDraw.shiftWay": "Shift click to place waypoint",

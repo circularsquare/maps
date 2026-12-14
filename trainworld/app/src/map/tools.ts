@@ -29,7 +29,7 @@ import { buildMode } from "../game/buildMode";
 import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { metresBetween } from "../game/frame";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -629,7 +629,7 @@ export class Tools {
     if (t === "building") return this.building.key(e);
     if (e.key === "Escape") {
       dropClicks(this);
-      if (t === "line" && exactRowAdd.peek()) exactRowAdd.value = null;
+      if (t === "line" && stopRowAdd.peek()) stopRowAdd.value = null;
       else if (t === "track" && this.start) this.reset();
       else if (t === "station" && freeStarted()) {
         freeCancel(this);

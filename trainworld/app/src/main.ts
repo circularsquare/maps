@@ -23,7 +23,7 @@ import { clock, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, display, exactRowAdd, isBuildTool, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, display, stopRowAdd, isBuildTool, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { hot, onHot } from "./map/hovered";
@@ -946,7 +946,7 @@ window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     if (k === "z" && !e.shiftKey) {
       e.preventDefault();
-      exactRowAdd.value = null;
+      stopRowAdd.value = null;
       loopTap.value = false;
       viaTap.value = false;
       void undo();
@@ -954,7 +954,7 @@ window.addEventListener("keydown", (e) => {
     }
     if (k === "y" || (k === "z" && e.shiftKey)) {
       e.preventDefault();
-      exactRowAdd.value = null;
+      stopRowAdd.value = null;
       loopTap.value = false;
       viaTap.value = false;
       void redo();

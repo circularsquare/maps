@@ -768,10 +768,13 @@ track-and-service.md 6.9), each option's hover the most riders it takes and its 
 port's dot, its name and the time from the port on top (north or west end on top), the bullets met and its
 boardings today (T-2919); in the Traffic view each stretch as wide as its
 riders against the line's busiest, its hover "A to B" and the riders a day, as a rail line's (T-2274).
-With three ports or more, a click on a port's dot takes it out of the line (hover "Click to remove
+During Edit route, Ports moves under the action buttons and shows the draft names alone.
+Each row except the last has a + (Add a stop after) to insert a port between it and the next row.
+Pick a port or the shore on the map, or press Escape to cancel the pick.
+Outside Edit route, with three ports or more, a click on a port's dot takes it out of the line (hover "Click to remove
 the stop at X"; the port stays) and dragging a port's row moves it, a line between rows marking where;
 the route is searched again through the ports and saved as one undoable edit, refused with "No water
-path found between A and B." where a leg finds no water. Not while the ferry tool has the line. A
+path found between A and B." where a leg finds no water. A
 bus line's stops follow its route (its stations met and the stops between), so its list has no editing:
 the route is edited on the map. Its counts block is the bus line's
 (T-2195): riders, Changing to trains (between this boat and any rail line at its ports' complexes),

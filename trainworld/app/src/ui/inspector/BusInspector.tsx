@@ -6,6 +6,7 @@
 // the stop times, the north-up order and the round trip are the rail panel's (schedule.tsx,
 // LineTitle.tsx, LineInspector.tsx; T-2373, T-2919).
 
+import { RowAddButton, RowAddingLine, useRowAdd } from "./ExactStops";
 import { LineSub } from "./ConstructButton";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -22,7 +23,7 @@ import { tipKeys } from "../tip";
 import { useToday } from "../../game/today";
 import { DEMAND_INDEX, type LineInput, type LineStats } from "../../game/types";
 import { vehicleOf } from "../../game/vehicle";
-import { ask, display, lineDraft, selection, tool } from "../../game/ui";
+import { ask, display, lineDraft, selection, stopRowAdd, tool } from "../../game/ui";
 import { live } from "../../map/live";
 import { editBusRoute, editFerryRoute, toggleEditStops } from "../../game/lineActions";
 import { busDraft } from "../../map/busDraw";
@@ -146,17 +147,42 @@ const DRAG_PX = 4;
  * the route searched again through the ports (`FerryDraw.setPorts`); not while the ferry tool has the
  * line, nor with only two ports. A loop (T-2899) keeps its order: taking out its first or last port opens
  * it, and a ring of three with one taken out is a line of two. */
-function FerryPorts({ l, st, bus, colour, editable, flip, time }: { l: LineInput; st: LineStats; bus: ClockBus; colour: string; editable: boolean; flip: boolean; time: (i: number) => ComponentChildren }) {
+function FerryPorts({ l, st, bus, colour, draft, flip, time }: { l: LineInput; st: LineStats; bus: ClockBus; colour: string; draft?: NonNullable<typeof ferryDraft.value>["ports"]; flip: boolean; time: (i: number) => ComponentChildren }) {
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const dragged = useRef(false);
+  const active = useRowAdd(l.num, draft?.length ?? 0, !!draft);
+  if (draft) {
+    const n = draft.length;
+    const reversed = drawnReversed(draft[0], draft[n - 1]);
+    return (
+      <ul class="stops ferry-ports" style={{ "--c": colour }}>
+        {draft.map((_, index) => {
+          const i = reversed ? n - 1 - index : index;
+          const name = draft[i].name || t("busInspector.port");
+          const on = active?.index === index;
+          return (
+            <>
+              <li data-port={index}>
+                <span class="grow"><span class="stop-name">{name}</span></span>
+                {index < n - 1 && <RowAddButton kind="stop" on={on} name={name} onClick={() => {
+                  stopRowAdd.value = on ? null : { mode: "ferry", kind: "stop", line: l.num, index, n, port: reversed ? i - 1 : i };
+                }} />}
+              </li>
+              {on && <RowAddingLine text={t("ferryDraw.addPortHint")} />}
+            </>
+          );
+        })}
+      </ul>
+    );
+  }
   const ports = bus.ferry?.ports ?? [];
   const n = ports.length;
   const names = new Map((world.value?.save.stations ?? []).map((s) => [s.num, s.name]));
   const nameOf = (i: number) => names.get(ports[i]?.node ?? -1) ?? t("busInspector.port");
   const looks = display.value.trackColour === "traffic" && st.status === "running" && l.stops.length === n ? stretchLooks(l, ports.map((_, i) => nameOf(i)), []) : null;
   const loop = n >= 4 && ports[0].node === ports[n - 1].node;
-  const canEdit = editable && !busy && n > 2;
+  const canEdit = !busy && n > 2;
   const canMove = canEdit && !loop;
   const apply = async (order: number[]) => {
     const f = live.tools?.ferry;
@@ -489,6 +515,15 @@ export function BusInspector({ id }: { id: string }) {
     return from && to ? t("busInspector.streetBetween", { count: r.n, from: stopName(from), to: stopName(to) }) : t("busInspector.streetStops", { count: r.n });
   };
 
+  const portsBlock = ferry && (
+    <>
+      <div class="h divided">
+        {t("busInspector.ports")}
+        {!drawing && <span class="right muted small">{t("cityDetails.boardingsToday")}</span>}
+      </div>
+      <FerryPorts l={l} st={st} bus={bus} colour={shown} draft={drawing ? ferryDraft.value?.ports : undefined} flip={flip} time={stopTime} />
+    </>
+  );
   return (
     <>
       <LineTitle l={l} t={title} />
@@ -503,6 +538,7 @@ export function BusInspector({ id }: { id: string }) {
         <button class="btn text danger" data-tip-muted={t("common.shiftSkip")} onClick={remove}>{t("busInspector.deleteYes")}</button>
       </div>
 
+      {drawing && portsBlock}
       <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} crowd={periods} copy={<ScheduleButtons l={l} st={st} />} />
       <ul class="rows">
         {ferry && <BoatSize l={l} st={st} bus={bus} />}
@@ -513,13 +549,8 @@ export function BusInspector({ id }: { id: string }) {
 
       {st.status === "running" && <div class="line-day"><PastDay l={l} st={st} periods={periods} kind={kind} extra={<><PurposeSplit scope={[{ line: l.id }]} unit={t("lineInspector.ridersUnit")} /><ChangingToTrains l={l} bus={bus} /></>} /></div>}
 
-      {ferry ? (
-        <div class="h divided">
-          {t("busInspector.ports")}
-          <span class="right muted small">{t("cityDetails.boardingsToday")}</span>
-        </div>
-      ) : <StopsHead l={l} bus={bus} />}
-      {ferry ? <FerryPorts l={l} st={st} bus={bus} colour={shown} editable={!drawing} flip={flip} time={stopTime} /> : bus.hand ? (
+      {!ferry && <StopsHead l={l} bus={bus} />}
+      {ferry ? !drawing && portsBlock : bus.hand ? (
         <ul class={"stops bus-hand" + (loopOnce ? " loop" : "")} style={{ "--c": shown }}>
           {loopOnce && <li class="loop-end top" aria-hidden="true" />}
           {handShown.map((i) => {

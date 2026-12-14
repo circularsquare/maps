@@ -6,7 +6,7 @@ import { t as tr, tNumber } from "../../i18n";
 import { complexOf } from "../../game/complexView";
 import { shown as pendingShown } from "../../game/pending";
 import type { LineVia } from "../../game/types";
-import { exactRowAdd, selection } from "../../game/ui";
+import { stopRowAdd, selection } from "../../game/ui";
 import { setListHot } from "../../map/hovered";
 import type { EditOp } from "../../workers/protocol";
 import { Icon } from "../widgets";
@@ -24,17 +24,36 @@ export function ExactToggle({ line, on, send }: { line: number; on: boolean; sen
   );
 }
 
+export function useRowAdd(lineNum: number, n: number, editing: boolean) {
+  const adding = stopRowAdd.value;
+  const active = adding && adding.line === lineNum && adding.n === n ? adding : null;
+  useEffect(() => {
+    const cur = stopRowAdd.peek();
+    if (cur && cur.line === lineNum && (!editing || cur.n !== n)) stopRowAdd.value = null;
+  }, [lineNum, editing, n]);
+  useEffect(() => () => { if (stopRowAdd.peek()?.line === lineNum) stopRowAdd.value = null; }, [lineNum]);
+  return active;
+}
+
+export function RowAddButton({ kind, on, name, onClick }: { kind: "stop" | "waypoint"; on: boolean; name: string; onClick: () => void }) {
+  const label = tr(kind === "stop" ? "exactStops.addStop" : "exactStops.addWaypoint", { name });
+  return (
+    <button class={"btn icon mini" + (on ? " on" : "")} aria-pressed={on}
+      data-tip={on ? tr("exactStops.stopAdding") : label} aria-label={label} onClick={onClick}>
+      {kind === "stop" ? <Icon.plus /> : <Icon.waypoint />}
+    </button>
+  );
+}
+
+export function RowAddingLine({ text }: { text: string }) {
+  return <li class="adding"><span class="grow"><span class="stop-name">+ {text}</span></span></li>;
+}
+
 export function ExactStops({ line, lineNum, visits, flip = false, colour, name, editing, vias, onDropVia, onDropStop }: {
   line: string; lineNum: number; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; vias?: LineVia[]; onDropVia?: (index: number) => void; onDropStop?: (run: number, index: number) => void;
 }) {
   const rows = exactRows(visits, flip);
-  const adding = exactRowAdd.value;
-  const active = adding && adding.line === lineNum && adding.n === rows.length ? adding : null;
-  useEffect(() => {
-    const cur = exactRowAdd.peek();
-    if (cur && cur.line === lineNum && (!editing || cur.n !== rows.length)) exactRowAdd.value = null;
-  }, [lineNum, editing, rows.length]);
-  useEffect(() => () => { if (exactRowAdd.peek()?.line === lineNum) exactRowAdd.value = null; }, [lineNum]);
+  const active = useRowAdd(lineNum, rows.length, editing);
   // a stop's boardings count both ways: they go on its first row (hidden while editing exact stops, T-5143)
   const counted = new Set<number>();
   return (
@@ -47,9 +66,9 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
         const addWayOn = active?.index === k && active.kind === "waypoint";
         const addStopOn = active?.index === k && active.kind === "stop";
         const arm = (kind: "stop" | "waypoint") => {
-          exactRowAdd.value = active?.index === k && active.kind === kind
+          stopRowAdd.value = active?.index === k && active.kind === kind
             ? null
-            : { line: lineNum, index: k, n: rows.length, kind, place: r.place, run: r.run, node: r.node, afterRun: r.afterRun, afterHop: r.afterHop, afterFrom: r.afterFrom, afterTo: r.afterTo };
+            : { mode: "rail", line: lineNum, index: k, n: rows.length, kind, place: r.place, run: r.run, node: r.node, afterRun: r.afterRun, afterHop: r.afterHop, afterFrom: r.afterFrom, afterTo: r.afterTo };
         };
         return (
           <>
@@ -61,18 +80,8 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
               {!editing && (first ? <StopToday line={line} i={r.place} /> : <span class="n" />)}
               {editing && (
                 <>
-                  <button class={"btn icon mini" + (addWayOn ? " on" : "")} aria-pressed={addWayOn}
-                    data-tip={tr(addWayOn ? "exactStops.stopAdding" : "exactStops.addWaypoint", { name: label })}
-                    aria-label={tr("exactStops.addWaypoint", { name: label })}
-                    onClick={() => arm("waypoint")}>
-                    <Icon.waypoint />
-                  </button>
-                  <button class={"btn icon mini" + (addStopOn ? " on" : "")} aria-pressed={addStopOn}
-                    data-tip={tr(addStopOn ? "exactStops.stopAdding" : "exactStops.addStop", { name: label })}
-                    aria-label={tr("exactStops.addStop", { name: label })}
-                    onClick={() => arm("stop")}>
-                    <Icon.plus />
-                  </button>
+                  <RowAddButton kind="waypoint" on={addWayOn} name={label} onClick={() => arm("waypoint")} />
+                  <RowAddButton kind="stop" on={addStopOn} name={label} onClick={() => arm("stop")} />
                   {onDropStop && (
                     <button class="btn icon mini danger"
                       data-tip={tr("lineInspector.removeStop", { name: label })}
@@ -85,9 +94,7 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
               )}
             </li>
             {editing && active?.index === k && (
-              <li class="adding">
-                <span class="grow"><span class="stop-name">+ {tr(active.kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")}</span></span>
-              </li>
+              <RowAddingLine text={tr(active.kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")} />
             )}
             {(vias ?? []).filter((v) => v.run === r.afterRun && v.gap === r.afterHop).map((v) => (
               <li class="via" key={`via-${v.index}`}>
