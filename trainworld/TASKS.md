@@ -819,7 +819,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'i guess we ned to have add a track connect a new track by itself, yes ... just reverse the 11-21 calll completely.' Found in gloomilktea's Seoul save, where added express tracks lined up but weren't joined. Landing 1 of notes/T-6491-plan.md, about 75 min, Neon.
   - Goal: An added track joins whatever a single drawn by hand to that spot would join, and nothing placed moves
   - Other: notes/discord-2026-12-14-crossovers.md
-- T-6492 [P2] {L:track-rework} A platform follows each of its tracks on its own
+- T-6492 [P2] {L:track-rework} {after:T-6573} A platform follows each of its tracks on its own
   - Context: Landing 2 of notes/T-6362-plan.md, about 90 min, needs its own plan. Today a platform can't lie where a double parts into two singles. Her 12-12: 'have a station blueprint sit above any pattern of track under it.'
   - Goal: A station can sit where its tracks part or meet, each track followed on its own
   - Other: notes/T-6362-plan.md
@@ -847,7 +847,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
   - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
   - Other: notes/T-6362-plan.md, 'The lie'
-- T-6534 [P2] {L:track-rework} Ramps can start while a station's tracks are still spread
+- T-6534 [P2] {L:track-rework} {after:T-6573} Ramps can start while a station's tracks are still spread
   - Context: Her 12-14: 'i think we should probably allow ramping on tracks that ahve not come together.' The check is a leftover: room_out counts a ramp as an obstacle, so a straight stroke up is refused until about 313 m. About 40 min, Neon.
   - Goal: Track drawn up or down from a station's end, or a station placed beside a ramp, is built from 120 m of ramp on
   - Other: artifacts/trainworld/claude-reviews/ramp-near-station.md; beside T-6501
@@ -863,6 +863,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Part 2 of notes/passing-tracks-shape-2026-12-14.md: where track takes 80 m to move over, the game doesn't know a platform is there. Also fixes passing loops on single track. About 45 min.
   - Goal: Added and passing tracks move over only past the platforms, at any station
   - Other: notes/passing-tracks-shape-2026-12-14.md
+- T-6574 [P2] {L:track-rework} {after:T-6571} Passing loops run straight along their whole platform
+  - Context: Her 12-14, on a picture of high-speed loops: 'yes, i agree... i dont really liek the early dropoff it feels kinda hacky / inconsistent'. Loops end 20 m past the platform for every kind of track, less than some kinds need to bend: tram 21 m, rail 25, high speed 35. About 30 min, Neon.
+  - Goal: A new loop ends as far past the platform as its own track needs, one rule for every kind, so its tracks are 4 m apart along the whole platform
+  - Other: artifacts/trainworld/claude-reviews/t6571-code.md finding 2; picture: artifacts/trainworld/scratch/orchestrator/loopq/passing-loop-question.png
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1001,8 +1005,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: test a_rare_local_behind_a_frequent_express_settles
 - T-6573 [P1] {L:checks} {after:T-6519 and T-6554} One table of track edits runs at every track landing
   - Context: Her 12-14: 'why were these regressions not caught'. Each test covered its own change, never the neighboring action. Add, delete, undo, passing tracks and lengthen at each kind of station, plus one edit with the clock at day 4,000. About 60 min, Neon.
-  - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses memory that grows with the game's age
-  - Other: cases: notes/berlin-add-platform-2026-12-14.md
+  - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses memory that grows with the game's age; a landing that removes a refusal adds the layout it allowed
+  - Other: cases: notes/berlin-add-platform-2026-12-14.md; why refusals and bugs trade places: notes/refusals-2026-12-14.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
