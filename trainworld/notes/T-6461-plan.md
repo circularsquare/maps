@@ -1,3 +1,12 @@
+**Orchestrator calls 12-14 (world data orch 23), from the Neon check (notes/T-6461-check.md, pass with fixes; all its landing 1 gaps are to be fixed):**
+(1) The gate's program goes by a new environment name, TW_TRIP_BANDS_EXE, everywhere; TW_EVERYDAY_EXE goes. A run started on the old code then
+finds neither in the new pack_gate.py, which builds trip_bands itself, so landing beside a live run can't park its rows. (2) The gate passes the
+packs folder it judges (`--packs-dir` and full paths), never the default. (3) A pack whose CSV has no everyday rows fails the gate by name, as a panic did.
+(4) A None key recomputes, also when the stored key is None. Rust flags and profile overrides in the environment are part of the key.
+(5) `simbin.build` raises on a compile error; build_everyday and everyday_exe keep their own handling. (6) Dropping everyday_purposes and always
+requiring medical is agreed: the gate as a whole is as strict. test_pack_gate_sample's medical case changes with it, and joins the done command.
+(7) Landing 2 is its own task, filed when landing 1 is in.
+
 # T-6461 plan: rebuild jobs stop repeating the rates compile and the market rows
 
 Written 12-14 against master 105b6e7fe. Two landings. L1 is `pipeline/` and `checks/pack_gate.py` only and can land
