@@ -2,6 +2,8 @@
 
 **Her call 12-14 (replaces E36):** "i still dont really understand why e36 is necessary. can we possibly eliminate it? i feel like a branch should be fine to draw to cuz u can just arbitarily pick? and a tram street... i feel like it should just work". No E36 row and no ramp-or-shift fallback: every end aims at a track (at a junction, the one nearest the click; a tram street's track like any other; open ground copies the other end). An end that still has nothing to aim at is a stop-and-report case, not a fallback. R6's new wording is hers ("r6 looks fine").
 
+**Orchestrator call 12-14 01:45 (worker question):** the stored centre line's tilt (atan(gap/length), 1.15 deg for 12 m over 600 m) failed NodeHeading (HEADING_TOL 0.003 rad). Fix: `end_bearing` and `check_node_with` read the rails' bearing at the node, including the piece's stored Linear blend slope; HEADING_TOL and NodeHeading stay as they are for every piece. No relaxed check.
+
 **Rule rows (docs/track-rules.md), as she will read them:**
 - Old R6: "New track tapers smoothly, else shifts sideways, else is refused, blending two offsets across the whole
   piece for singles or bundles narrower than both ends."
