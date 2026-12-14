@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c651",
+      "text": "fixed the station preview showing platforms too far out next to some stations",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6472",
+      "by": "t6472",
+      "at": "2026-12-14T15:04:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c650",
+      "text": "fixed Construct showing too high a price for a new platform side next to another station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6472",
+      "by": "t6472",
+      "at": "2026-12-14T15:04:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c649",
       "text": "adding or removing a stop is never refused for money; any trains it needs are bought right after",
       "edited": null,

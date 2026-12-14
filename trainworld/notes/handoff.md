@@ -1,31 +1,34 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 38cff456-64cb-4c05-af03-c87c19595bbf, name trainworld orchestrator 9, account 1, since 2026-12-14 09:08
-Updated: 2026-12-14 09:55
+Updated: 2026-12-14 10:10
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
 **Core cap 14.** Her words, verbatim, to pass on at handover: artifacts/trainworld/scratch/orchestrator/her-words-orch22.md and artifacts/trainworld/scratch/orchestrator/her-words-orch9.md, her-words-orch10.md, her-words-orch13.md, her-words-orch19-for-orch0.md (and the files it names), plus her-words-orch15.md, her-words-orch18.md and her-words-orch21.md (orch 21 keeps it current). Her 12-13 calls are in DECISIONS. New rule 12-13: docs/orchestrator.md "Unasked visible extras wait".
 **Her track principle (DECISIONS Track 12-13):** each track behaves as if stored as a single track from its real start to its real end; "branch" only for one track becoming two; v0.4 turning only from converting a legacy save; refusals basically 0.
 **Newest of her words: artifacts/trainworld/scratch/orchestrator/her-words-orch4.md and her-words-orch9b.md** (12-14). Pass both on with the files above.
-**0.5.0.2: the plan is notes/plan-0.5.0.2.md.** 0.5.0.1 on the beta since 12-13 00:38. 8800 = eb01f4952, built 08:38 on 12-14; next rebuild after 14:38 or on her word. **Publish blockers: T-6478, T-6476, T-6481** (the clicked track).
-**Landed by orch 9 (12-14):** T-6473, T-6460, T-6428, T-6429, T-6330 (1,838 of 1,838 real network lines run, simulation only), T-6297, T-6260's measurement, T-6471, T-6475 closed. NYC figure diff 28e7f7550 to c8743c214: identical.
+**0.5.0.2: the plan is notes/plan-0.5.0.2.md.** 0.5.0.1 on the beta since 12-13 00:38. 8800 = eb01f4952, built 08:38 on 12-14; next rebuild after 14:38 or on her word. **Publish blocker: T-6478** only (a regression since 0.5.0.1). T-6476 and T-6481 are in 0.5.0.1 already, so they wait for the next one (her 12-14).
+**Her release plan, 12-14:** only regressions since 0.5.0.1 hold 0.5.0.2. T-6478 lands, 8800 is rebuilt, she tries a branch near Nisu, release checks (about 2 h, the publish skill), her changelog read (T-6310) and her yes. Small finished things may go in (T-6484, T-6489, T-6462, T-6467, T-6480 with T-6201). **Build now but land only after the release branch is cut:** T-6476, T-6481, T-6362, T-6316, T-6491, T-6495, T-6485 to T-6488.
+**Landed by orch 9 (12-14):** T-6473, T-6460, T-6428, T-6429, T-6330 (simulation only), T-6297, T-6472; T-6471 and T-6475 closed; T-6260 measured. NYC figure diff 28e7f7550 to c8743c214 identical; owed next: c8743c214 to master with T-6472 (and T-6467, T-6484) in (run23.sh takes the commit).
 **In order:**
-1. **T-6478** Neon, started 09:38 (a branch starts on the track clicked and moves nothing; its step 0 must reproduce on her save). Opus review at code written. Then **T-6476** (plan and check done, Neon, after T-6478), **T-6481**, T-6482 (Astra), T-6483.
-2. **T-6480** Neon, started 09:38 (the simulation's path per train). The cause is proved on her save (front car drawn 2.4 m from the middle, its track 12 m). Then **T-6201** (Astra; include T-6201-check.md's app gaps), then T-6477 (its check passed with fixes).
-3. **T-6462** Astra, started 09:39 (the map half of faster stop clicks). Then a Sonnet bench builder on boblovespi (edit_bench, also owed for T-6454 L3), and a fresh Astra run for game checks.
-4. **T-6472** Neon, resumed 09:44 with Opus's two money findings. On its final report: close check, land.
-5. **T-6463** Neon, done (r-4ab56ee7, unread until it lands). **Don't touch tree t6463** until world data orch 1 says its comparison passed (about 10:45), then land at once while their queue is between jobs. It holds back **T-6366** (brief t6366-brief.md; two screenshots she wants to see) and **T-6474** (brief t6474-brief.md; launch line: the plan's files without the two new functions).
-6. **T-6467** Neon, started 09:40 (crossovers recognized in one place; NYC figures must be identical).
-7. **T-6489** Astra, started 09:48 (a selection of single tracks never widens).
-8. **T-6484** shorter ramps, her numbers 12-14: 120 m rail, 80 m trams. Neon, small; start at the next free slot.
-9. **Helpers:** an Opus diagnosis of gloomilktea's crossovers and max xiong's single track comment (notes/discord-2026-12-14-crossovers.md, its top is for her); an Opus planner on T-6362, then T-6316 (may take in T-6485).
-10. **Picks as hints** (her 12-14: "we need to stop treating things as hints"): survey notes/picks-as-hints-2026-12-14.md, filed as T-6485 to T-6490. Each starts with a test that fails on master, since the survey only read code.
-11. **Benches, after T-6462:** T-6269's first map and T-6275's NYC station removal on a master build, one Sonnet builder; T-6260 again after T-6269.
-**Owed to her:** a screenshot of the conversion card (T-6366); whether Laluan Tambun's drawing warning on weik's save is gone after the next 8800 rebuild (an agent checks).
+1. **T-6478** Neon, started 09:38, writing the fix. On "Code written": an Opus review (`claude_audit.py --model opus --tree t6478`; pattern scratch/orchestrator/t6472-review-brief.md), then land. The plan's two check fixes are in its brief.
+2. **T-6480** Neon, started 09:38, at its tests. Opus review at code written, land, then **T-6201** (Astra; brief must name T-6201-check.md's app gaps: trainCull.ts, bandConstants.ts). Then T-6477.
+3. **T-6462** Astra, resumed 10:05 with Neon's findings (gemini/t6462-code.md): no build_line in reads, the edited line's return trains stay drawn, two wrong asserts dropped. When it reports: a Sonnet bench builder on boblovespi (tree and master back to back, plan step 5; also owed for T-6454 L3), then a fresh Astra run for game checks and screenshots.
+4. **T-6484** Neon, code written. Opus's review runs in orch 9's session, to claude-reviews/t6484-code.md. Then resume it to run its full tests and report; its refusal text now shows 120 and 80.
+5. **T-6489** landing (orch 9's background job, log scratch/orchestrator/land-t6489.log).
+6. **T-6467** Neon, resumed 10:03 after a passing Opus review: full tests and the comparison. It stops if an automatic turnback with its far track deleted leaves the main track in two pieces.
+7. **T-6463** Neon, done (r-4ab56ee7, unread until it lands). **Don't touch tree t6463** until world data orch 1 says its comparison passed (it waits for Katowice), then land at once while their queue is between jobs. It holds back **T-6366** (brief t6366-brief.md; she wants to see its two screenshots) and **T-6474** (brief t6474-brief.md; launch with the plan's files minus the two new functions).
+8. **T-6362** and **T-6316**: planned, checked, briefs t6362-brief.md and t6316-brief.md; T-6472 no longer blocks either. The top block of T-6316's plan has her answers (the button always shows).
+9. **T-6476** (plan and check done; after T-6478), then T-6481 (with the platform test and the 8800 check on every draw), T-6482 (Astra), T-6483. Then **T-6491** (its check's fixes go in the brief; her direction and side answers are at the top of its plan), T-6494.
+10. **T-6495** lines never pulled together (her 12-14, four pictures in scratch/t6495/fetched): an Opus helper of orch 9's session writes notes/T-6495-plan.md. **Show her the looks in plain words before building.**
+11. **Picks as hints** (her 12-14): notes/picks-as-hints-2026-12-14.md, T-6485 to T-6490. Each starts with a test that fails on master, since the survey only read code.
+12. **Benches after T-6462:** T-6269's first map and T-6275's NYC station removal on a master build, one Sonnet builder; T-6260 again after T-6269.
+**Backup:** the 04:00 backup on 12-14 was cut off by the restart; the last good one is 12-13 04:00. Run the Windows task "trainworld nightly backup" when world data's queue has a gap (agree it with world data orch 1).
+**Owed to her:** T-6366's conversion card screenshot; T-6495's looks; whether Laluan Tambun's drawing warning on weik's save is gone after the next 8800 rebuild (an agent checks).
 Screenshots and game checks: a fresh codex_agent.py run after the code is written, on the same tree with --files declared (pattern: scratch/orchestrator/t6452-shots-brief.md).
 **Claude builders (new 12-14, T-6471):** every Bash call goes through `builder.py run <run> -- '<command>'`; new prompts say so. tasks.py launch takes `--files` as one comma-separated string.
-**Waiting on her:** T-6310 her changelog read. Open ask a-2026-12-14-16 (may a station re-curve its own track when track carries straight on? not holding anything).
-**Standby:** A and B both started 12-14.
+**Waiting on her:** T-6310 her changelog read. Open asks: a-2026-12-14-16 (may a station re-curve its own track when track carries straight on; holds nothing) and the ack a-2026-12-14-20 (T-6362).
+**Standby:** one is left once the other takes over; start a new one on the next turn she begins (`next_orchestrator.py trainworld --standby`).
 **Trap (12-14):** a hosted check game can time out at 90 s on a cold page load (after a reboot, or with Windows Update busy); T-6458 now waits only for commit. A builder can't make trees (agent-tree.mjs new) and runs a benchmark only from its own tree's root as `trainworld/tools/...`: make reference trees yourself and start one builder per tree.
 **Trap (12-13, repeat of T-6413-diag):** an Astra worker's hosted game and Vite (dev-nowatch) start before it edits, so its own game checks run old code; and a resumed Astra worker has no hosted game. Do game checks and screenshots as a fresh `codex_agent.py start <name>s --tree <t> --game <save>` run after the code is written (worked for T-6438, T-6442, T-6448, T-6449). **Trap:** Agent-tool planner and diagnosis reports land in reports.py with their Ask Anita lines; `finish` refuses until they are filed, so file and answer them as soon as they arrive.
 **Owed:** Osaka real network train-count edit in the browser (T-6336 diag 3). T-6345 browser benches. T-6401 follow-up. T-6348 follow-up "Offers and the way-back check read where trains stop" (P3, not filed). Older NYC figure diffs: T-6398, T-6317, T-6283 L3, T-6276, T-6278, T-6267, T-6266. edit_bench runs owed by T-6404 and T-6412 now on boblovespi's save.
