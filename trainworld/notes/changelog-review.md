@@ -160,3 +160,16 @@ Grouped under existing collapsed bug-fix groups:
 - c316 (other bug fixes): +4 (c358, c415, c422, c485)
 
 Reworded all kept items from c318-c531 to concise lowercase prose (~10-15 words), sorted, and marked all items reviewed. Highlights unchanged (8).
+
+## 2026-12-12, 0.5 beta batch pass (T-6310, helper to the orchestrator)
+
+The 12-11 pass above left no trace in next.json (c318-c570 had no reviewedRev), so this pass covered all 253 unreviewed items c318-c570. c001-c316 and Anita's edited items were left as they were (c305, c106 untouched).
+Neon (gemini-4-neon-medium) ops: artifacts/trainworld/gemini/cl-ops.json: 85 reworded (54 moved under c311-c316), 168 hidden. Applied with `changelog.py batch`.
+Hidden: unreleased 0.5 track-rework, direction view, exact-stops and line-bundling fixes and polish; superseded or duplicate iterations (the load-bar ETA chain c539, c540, c543, c548 folded: c548 reverted most of it and v0.4.7 already had a load estimate line); reverted c414; tooltip and minor UI tweaks.
+Neon's open doubts, kept as decided: c504 (partly built lines wait for Construct) kept under c311; c448 and c512 kept as fixes, assuming the bugs were in v0.4.7.4; c343 hidden (wye leg at low speeds, may have existed in 0.4.7.4).
+Blind railfan audit (gemini_audit.py --no-tools, artifacts/trainworld/gemini/railfan-out.md): PASS WITH FIXES. Targeted reword pass (cl-ops2.json): 25 lines reworded for jargon and length, and 5 more fixes hidden as fixing bugs new in 0.5 (c558, c473, c562, c468, c358: train-count mode weekend and period fixes, one-way stop boarding options, schematic bus line alignment, Arabic layout). Not published; waits for her board sign-off.
+
+## 2026-12-14, 0.5.0.2 pass (T-6310, orchestrator 12)
+
+Neon pass 1 (artifacts/trainworld/gemini/b0502-changelog-pass1.md): 20 fixes and repeats folded or hidden, 15 small track fixes grouped under c656, c587 shown again (T-6336 landed again). 0.5.0.1's published wording copied into next.json for 17 items that still read as new.
+Blind reader (b0502-railfan-out.md), then 33 lines reworded by the orchestrator (scratch/orchestrator/cl0502-pass3.json). 47 new lines shown, 7 highlights. T-6462 and T-6201 add their own if they make it.

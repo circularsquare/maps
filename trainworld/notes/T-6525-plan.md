@@ -1,5 +1,14 @@
 # T-6525 plan: riders weigh the fare they pay, and a limit on it
 
+**Build it with the fixes in item 5 of notes/T-6525-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins.**
+**Settled 12-14 (orchestrator 12):**
+- Landing 1 keeps one-place games the same to the bit on a new game (the check's factor formula). On an old save whose own multiple isn't 1, a last-digit f32 shift is fine and is not a stop.
+- Landing 1 stays one landing. If it runs long, step 1 (each stop's place in the service) lands first alone.
+- **The limit is $500 plus $5 per km (Anita 12-14: "maybe the 40 dollars plus 2 per km is a bit restrictive. maybe like $500 plus 5 per km? this is just a sanity check not somethign that people should ever really hit. i think some poeple will want a 500 dollar base fare").** It replaces $2 a point everywhere below. It is two plain numbers of its own, no longer worked out from the points rule, so `FARE_LIMIT_PER_POINT` goes; keep them in one place. The note reads "Riders pay at most $500 plus $5 per km".
+- With this limit the arithmetic under "Is $1.19 trillion still possible?" no longer holds: landing 1 is the real fix, the limit only a sanity check.
+- Landing 3's limit is on the whole trip: a rider pays min(base + per km part, $500 + $5 per km). When the limit is lower, the base and the per km part are both scaled by limit / fare, so neither and no line's share goes below zero. The base's cut goes in `base_x`, the per km part's in `fare_x`. This replaces "the base is held first". Transfer fares stay outside.
+- Her "okay yy" 12-14 to the plan and its recommendations: no line for the limit on the fare graph; a stop outside every city zone charges the fares of its line's nearest city in place of India's. Do that in landing 1, after counting such stops on the saves.
+
 Planned 2026-12-14 against master 2a98b3ade, from reading only: nothing was run. **Three landings**, in order:
 - **T-6525**: riders choose by the stops' fares, the ones income already charges. About 90 min.
 - **New task B**: the base fares in income come from where trips start. About 35 min.
