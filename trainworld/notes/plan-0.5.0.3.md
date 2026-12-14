@@ -18,7 +18,8 @@ Adding or deleting a track changes only that track, lines keep running, and line
 | T-6554 (takes in T-6555) | Adding or deleting a track never moves placed track, and an added track never overlaps its neighbor | Planned as one landing, about 115 min, after T-6551; plan check running |
 | T-6570, T-6571 | Passing tracks run straight beside the platforms, and adding them never breaks the line | Regression in 0.5.0.2, cause found (notes/passing-tracks-shape-2026-12-14.md); 60 and 45 min after T-6501; plans needed |
 | Line width | A line keeps its width, and a lone high-speed line its stripe | Cause found (notes/line-width-changes-2026-12-14.md); goes into T-6176 (lands before T-6201). T-6568 is the rest, 0.5.0.4 |
-| T-6519, T-6573 | (checks) Any edit that moves placed track fails its test; one table of track edits at every landing | T-6519 right after T-6551 (both edit invariants.rs) |
+
+Right after these fixes, not before (Anita 12-14: "try to keep it somewhat light. we can do this afterward"): T-6519 (any edit that moves placed track fails its test) and T-6573 (one table of track edits at every landing).
 
 ## In if ready, small and safe
 

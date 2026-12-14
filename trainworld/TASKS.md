@@ -182,7 +182,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3 of 12 (Neon, about 120 min). Nothing stops an edit from growing with the save again. The guard runs the same edit at one, two and four New Yorks and lists what still grows, worst first.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
-- T-6559 [P2] {L:edit-speed} {after:T-6501 and T-6551 and T-6522} Blueprint track clicks do no train work
+- T-6559 [P2] {L:edit-speed} {after:T-6551 and T-6522} Blueprint track clicks do no train work
   - Context: Landing 4 of 12 (Neon, about 110 min), the biggest relief. Drawing blueprint track in open ground, across built track or on from a built end takes 350-400 ms on her North America save, nearly all of it train work that nothing needs.
   - Goal: A blueprint click in open ground, across built track or from a built end does no train work
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, sections 2 and 4
@@ -674,7 +674,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
-- T-6479 [P2] {L:track-drawing} {after:T-6501} Extending from a station's loose end responds at once
+- T-6479 [P2] {L:track-drawing} Extending from a station's loose end responds at once
   - Context: Her 12-14: 'the track ghost is slightly slow to respond when extending from a station loose end ... not an urgent problem but we should def try to get this faster.' Again after the 0.5.0.2 test: 'still pretty laggy'. Since T-6417 the page waits for the worker's answer there, since only the worker knows where the station's curve puts the track; elsewhere the page draws the ghost itself.
   - Goal: The ghost keeps up with the pointer from a station's loose end as it does from open track
   - Other: notes/T-6417.md, notes/T-6476-design.md
@@ -746,7 +746,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of T-5456. Her 12-14: 'one or any is fine', any being an extra bubble with an A. Needs an ack before it builds. About 100 min.
   - Goal: The player picks one platform or any at a line's end, and any uses every platform's turning room
   - Other: Plan: notes/T-5456-L2-plan.md
-- T-6544 [P2] {L:track-simplify} {after:T-6543 and T-6501 and T-6515 and T-6462 and T-6201 and T-6537} End loops run both ways again
+- T-6544 [P2] {L:track-simplify} {after:T-6543, T-6515, T-6462, T-6201 and T-6537} End loops run both ways again
   - Context: Landing 3 of T-5456. Her 12-14: 'we do def want to restore 0.4 saves.' Saves from 0.5 load as one way. About 115 min.
   - Goal: An end loop set to both ways runs trains around it in both directions, at one or both ends, and 0.4 saves that had it get it back
   - Other: Plan: notes/T-5456-L3-plan.md
@@ -781,7 +781,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6338 [P3] {L:track-rework} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
-- T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged (taking, 2026-12-14, agent t6366)
+- T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
 - T-6474 [P2] {L:track-rework} Flipping track warns of platform changes only when they happen
@@ -831,10 +831,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
   - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
   - Other: net/stations.rs continues_across, Meets::Kind; notes/T-6497.md
-- T-6501 [P2] {L:track-rework} Extending track never moves a station's placed track
-  - Context: The biggest group of track faults, 46 fixes since 11-25: a station works out its curve again when track is extended from its end. Fable's 12-14 pattern study: only station edits write that curve; new track stores the push of the rail it joins, as T-6478 does for branches. About 105 min in two landings.
-  - Goal: Extending from a station moves no placed track and is never refused for spread room
-  - Other: notes/track-warning-patterns-2026-12-14.md, 4a; replaces part of T-6304 and makes T-6479 easier
 - T-6515 [P2] {L:track-rework} A broken line shows where its track is missing
   - Context: Her 12-14: 'there's more people complaining about not being able to tell where routes are broken'. Simulation half written in tree t6515, app half left (t6515-app-brief.md). The dotted line never shows when stops are on both sides of the gap. Also takes T-6533's rest: edit_fuzz.rs uses Add point, and add_point_middle and the helper beside it go.
   - Goal: A stopped line or a refused stop marks the gap between the two stations it names, with a Show where button; rule A of the design.
@@ -847,7 +843,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
-- T-6518 [P3] {L:track-rework} {after:T-6501} Old saves keep their station curves without a re-lay
+- T-6518 [P3] {L:track-rework} Old saves keep their station curves without a re-lay
   - Context: Landing 2 of notes/T-6501-plan.md, about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station for new track. Deletes that code and the refusal text that goes with it.
   - Goal: Old saves load with the same running lines, and nothing re-lays a station for new track.
   - Other: notes/T-6501-plan.md, Landing 2
@@ -863,7 +859,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, Line 62: 'it also says it's turning at 2 stations but idk what that means, its just looping'. Its out and back make one lap, so trains wait 3 min at both ends, and distance and running cost count only the outward part twice. 8 of her 55 lines do this. Plan first.
   - Goal: Trains wait to turn only where they reverse; length, speed and running cost use the whole lap
   - Other: artifacts/trainworld/claude-reviews/line62-diag.md, parts B and C
-- T-6570 [P1] {L:track-rework} {after:T-6501} Passing tracks run straight beside the platforms
+- T-6570 [P1] {L:track-rework} Passing tracks run straight beside the platforms
   - Context: Her 12-14 with a picture of Paulstrasse: 'passing tracks looks really bad. i think this a regression?' It is, since 0.5.0.2: with a track joint close past the platform, they are still moving over beside it, and the line's own track is pushed 2 m aside and breaks. About 60 min.
   - Goal: Passing tracks lie a full track away along the whole platform, and the line's own track stays put and keeps running
   - Other: notes/passing-tracks-shape-2026-12-14.md, part 1
@@ -910,9 +906,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-6420's review (gemini/t6420-code.md, 8): pick a file or an older copy, then Save and quit before the game's scripts have loaded, and the opened game isn't kept. The file or copy itself stays. From T-4725, on live too. The leave part of t3734-load-gap.mjs fails on it. About 30 min, Astra.
   - Goal: Leaving at any moment after picking a game keeps it in the list, and t3734-load-gap.mjs passes whole
   - Other: artifacts/trainworld/gemini/t6420-code.md
-- T-6547 [P2] {L:accounts-server} Read one player's saved game from the server for crashes
-  - Context: bzhc's crash needs their save and no tool can fetch a live game. Her 12-14: 'i'd rather not ask since we've already asked.' A read-only admin route in shonei-server gives one saved game's bytes, and restore_game.py gets list and fetch. About 40 min, Opus. The deploy waits for her yes.
-  - Goal: One command downloads a named account's chosen saved game, and nothing on the server changes
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
@@ -1005,7 +998,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The simulation's automatic repair gives up at a 4th crash in a minute. Hovering track over one bad spot can cause that many, so only a reload helps (player reports 12-13 and 12-14).
   - Goal: A crash while only previewing track never stops the running simulation
   - Other: notes/player-bugs-2026-12-14.md, A
-- T-6519 [P2] {L:checks} {after:T-6501} Any edit that moves placed track is reported
+- T-6519 [P2] {L:checks} Any edit that moves placed track is reported
   - Context: The simulation half of notes/T-6500-plan.md (The sim task), about 40 min, Neon. Today the check forgives a station that moves track, and one join record switches it off for the whole edit.
   - Goal: A track edit that moves a placed rail shows on the 8800 banner and fails the test that made it.
   - Other: notes/T-6500-plan.md

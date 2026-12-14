@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6501 [P2] {L:track-rework} Extending track never moves a station's placed track (2026-12-14): Placed track stays put when extended from a station; only station edits move it. Close check (Claude Opus): done.
+- T-6547 [P2] {L:accounts-server} Read one player's saved game from the server for crashes (2026-12-14): Admin routes list and read one account's live games; restore_game.py list and fetch; deployed 12-14.
 - T-6555 [P1] {L:track-simplify} An added track follows its neighbor's real path (2026-12-14): closed without code: merged into T-6554: one landing does both (notes/T-6554-plan.md)
 - T-6552 [P1] {L:track-simplify} The guess that merges tracks at a joint goes (2026-12-14): closed without code: merged into T-6551: one landing does both (notes/T-6551-plan.md)
 - T-6549 [P2] {L:cleanup} The landing check asks Neon first on Astra's code (2026-12-14): closed without code: already done: code reviews and the close check go to Neon for Astra and Claude builds since 4aeb9b78f.

@@ -1,5 +1,7 @@
 # T-6570 plan: passing tracks run straight beside the platforms, and the line stays joined
 
+**Build it with the fixes in item 5 of notes/T-6570-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins:** a clamped outer track never makes an inner one refuse, dead ends decided like uncrossable joints only where a train would need to pass, and the quote test covers where the pushes agree.
+
 One landing, Gemini Neon, about 75 minutes. After T-6501 (same functions). **Beside T-6551 and T-6571: no shared function.**
 Anita, 12-14, with a picture of Paulstrasse: "passing tracks looks really bad. i think this a regression?" It is, since 0.5.0.2.
 Paths are under `trainworld/sim/src/track/`. Diagnosis: notes/passing-tracks-shape-2026-12-14.md, part 1. Read from T-6501's tree (70a0d0678); nothing new was built.

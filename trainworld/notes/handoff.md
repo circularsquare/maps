@@ -1,8 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 411b7768-f2a3-401c-a36e-2a51284c3286, name trainworld orchestrator 15, account 1, since 2026-12-14 15:48
-Previous: session 7793dc2b-f121-4277-9c58-1729134e2395, name trainworld orchestrator 14, handed over 2026-12-14 15:44, finishing in-flight work
-Updated: 2026-12-14 16:00
+Updated: 2026-12-14 16:32
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
 **Core cap 14.** Her words, verbatim: artifacts/trainworld/scratch/orchestrator/**her-words-orch14.md (newest, with what is owed to her at its end)**, then -orch12.md, -orch22.md, -orch9.md (and 9b), -orch10.md, -orch10c.md, -orch11.md, -orch13.md, -orch15.md, -orch18.md, -orch19-for-orch0.md, -orch21.md, -orch4.md. Read the newest two; grep the rest.

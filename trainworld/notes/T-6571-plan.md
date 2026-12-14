@@ -1,5 +1,7 @@
 # T-6571 plan: no new track changes its spacing beside a platform
 
+**Build it with the fixes in item 5 of notes/T-6571-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins:** the room order and the room cap apply only in EndsState::PushFree, and change 4 is dropped.
+
 One landing, Gemini Neon, about 60 minutes. After T-6501. **Beside T-6551 and T-6570: no shared function.** Before T-6554.
 Paths are under `trainworld/sim/src/track/`. Diagnosis: notes/passing-tracks-shape-2026-12-14.md, part 2; numbers for Add a track from notes/T-6554-plan.md. Read from T-6501's tree (70a0d0678); nothing new was built.
 
