@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6548 [P2] {L:cleanup} The task board rebuilds in about 10 seconds (2026-12-14): A full rebuild takes 5.6 to 5.8 s on a busy machine (12-14)
+- T-6550 [P2] {L:map-look} Lines far from where a save opens join cleanly (2026-12-14): New York to Austin and back on her North America save: no new banner rows; Neon's extra position guard declined, the banner is dev only. Close check (Neon): done.
+- T-6546 [P2] {L:cleanup} An orchestrator reads much less when it takes over (2026-12-14): orchestrator.md 18.9 KB, the rest in docs/orchestrator/ by moment; brief.py prints the whole launch line. Close check (Neon): done.
 - T-6501 [P2] {L:track-rework} Extending track never moves a station's placed track (2026-12-14): Placed track stays put when extended from a station; only station edits move it. Close check (Claude Opus): done.
 - T-6547 [P2] {L:accounts-server} Read one player's saved game from the server for crashes (2026-12-14): Admin routes list and read one account's live games; restore_game.py list and fetch; deployed 12-14.
 - T-6555 [P1] {L:track-simplify} An added track follows its neighbor's real path (2026-12-14): closed without code: merged into T-6554: one landing does both (notes/T-6554-plan.md)

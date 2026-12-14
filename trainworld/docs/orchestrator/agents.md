@@ -34,6 +34,7 @@ have been going faster), and tell her which.
 
 ## Starting one
 
+- **"Like it is now"** (her 12-14, after "43% like current" became 43% and made lines thinner): when Anita says something should stay like it is now, the task says "unchanged from today", never a number. Before she sees a picture, compare it with her own words.
 - **Below the target**, the board watch's idle line names the top Up next task to start. During a freeze only ready in-scope work
   counts. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot.
 - **The brief**: `venv\Scripts\python.exe trainworld/tools/brief.py` (usage at its top), with `--out <file>`; a TODO.md short-term item

@@ -599,7 +599,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path (taking, 2026-12-14, agent t6201)
+- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path
   - Context: Her 12-14, a repeat: 'trains really should not be ever drawn off track.' Trains use a rougher copy of the track's path, worked out again by the map, so they slide sideways at turns. This is the map's half (steps 3 to 6 of notes/T-6201-plan.md, Astra, about 80 min): trains use the path T-6480 gives and the map's sideways copy goes.
   - Goal: No car is drawn more than 0.5 m off the track its train runs on, at stations, turns and crossovers, on her Tallinn save, Amsterdam and NYC
   - Other: notes/line61-tallinn-diagnosis.md
@@ -614,10 +614,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-6201's check on her Tallinn save: the map keeps a trip's elapsed seconds as a float32, so after about 3 days they move in steps of 1/32 s. Trains then sit up to 0.4 m along the track from where they should be, about 1.4 px at zoom 17. About 40 min, Astra.
   - Goal: Drawn and worked out positions agree within 0.05 m however long a trip has run
   - Other: artifacts/trainworld/claude-reviews/t6201-diag.md; report r-e490ac9f
-- T-6550 [P2] {L:map-look} Lines far from where a save opens join cleanly
-  - Context: Her 12-14 North America save: a red banner with 120 drawn gaps. The map rounds a double line's direction from a point near the view, so ends 2,000 km away part by a few pixels. Since T-6405. Also the banner says 'after an edit' when only the view moved. About 30 min, Astra.
-  - Goal: Her North America save opens with no parted rails, and moving the view adds no banner rows
-  - Other: notes/na-banner-2026-12-14.md
 - T-6568 [P3] {L:map-look} {after:T-6176 and T-6201} Lines on separate tracks don't narrow each other
   - Context: On Berlin a tram and a high-speed line get thinner when a line on other tracks comes within 20 m. Her 12-14: 'that might end up having knockon consequences. i feel like we should keep this change more focused.' Not started; look at it again once T-6176's widths are live. About 2.5 hours.
   - Goal: A line keeps its full width beside lines on other tracks, at every zoom, and moves aside instead
@@ -765,9 +761,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6176 [P2] {L:track-rework} Two lines side by side are 110% of one line (taking, 2026-12-14, agent t6176)
-  - Context: Her 12-14: two high-speed lines are about 85% of a lone line, 'should be at least 100%. maybe 110%.ish', then for every bundle of 2: 'single line 100%, bundle of 2 55%, bundle of 3+ 43% like current'.
-  - Goal: Each line in a bundle of two is 55% of a lone line's width, in three or more 43%, for every kind of line
+- T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line (taking, 2026-12-14, agent t6176)
+  - Context: Her 12-14: two high-speed lines are about 85% of a lone line, 'should be at least 100%. maybe 110%.ish', for every bundle of 2, with '3+ 43% like current'. Then on the first sheet: 'i wanted three lines to look unchanged and two to look thicker!' 43% was true only of high-speed pairs.
+  - Goal: Two lines side by side are wider than one line, and one, three or more lines look exactly as they do today
   - Other: notes/T-6164-weight-diagnosis.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
@@ -847,7 +843,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6501-plan.md, about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station for new track. Deletes that code and the refusal text that goes with it.
   - Goal: Old saves load with the same running lines, and nothing re-lays a station for new track.
   - Other: notes/T-6501-plan.md, Landing 2
-- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built (taking, 2026-12-14, agent t6522)
+- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built
   - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
   - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
   - Other: notes/T-6362-plan.md, 'The lie'
@@ -859,11 +855,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, Line 62: 'it also says it's turning at 2 stations but idk what that means, its just looping'. Its out and back make one lap, so trains wait 3 min at both ends, and distance and running cost count only the outward part twice. 8 of her 55 lines do this. Plan first.
   - Goal: Trains wait to turn only where they reverse; length, speed and running cost use the whole lap
   - Other: artifacts/trainworld/claude-reviews/line62-diag.md, parts B and C
-- T-6570 [P1] {L:track-rework} Passing tracks run straight beside the platforms
+- T-6570 [P1] {L:track-rework} Passing tracks run straight beside the platforms (taking, 2026-12-14, agent t6570)
   - Context: Her 12-14 with a picture of Paulstrasse: 'passing tracks looks really bad. i think this a regression?' It is, since 0.5.0.2: with a track joint close past the platform, they are still moving over beside it, and the line's own track is pushed 2 m aside and breaks. About 60 min.
   - Goal: Passing tracks lie a full track away along the whole platform, and the line's own track stays put and keeps running
   - Other: notes/passing-tracks-shape-2026-12-14.md, part 1
-- T-6571 [P1] {L:track-rework} {after:T-6570} No new track parts from its neighbor beside a platform
+- T-6571 [P1] {L:track-rework} {after:T-6570} No new track parts from its neighbor beside a platform (taking, 2026-12-14, agent t6571)
   - Context: Part 2 of notes/passing-tracks-shape-2026-12-14.md: where track takes 80 m to move over, the game doesn't know a platform is there. Also fixes passing loops on single track. About 45 min.
   - Goal: Added and passing tracks move over only past the platforms, at any station
   - Other: notes/passing-tracks-shape-2026-12-14.md
@@ -918,13 +914,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-6546 [P2] {L:cleanup} An orchestrator reads much less when it takes over
-  - Context: Her 12-14: 'yes lets please trim 1-3', with substance changes summarized for another agent to check. A takeover reads about 300,000 characters. docs/orchestrator.md loses its quotes and history, orchestrator-ref.md becomes a few files read at their moments, brief.py prints the whole launch line. About 60 min, Opus.
-  - Goal: orchestrator.md is about half as long with every rule kept, and a task starts without opening its plan
-- T-6548 [P2] {L:cleanup} The task board rebuilds in about 10 seconds
-  - Context: Her 12-14: 'it takes a long time to rebuild. and also shows this a lot' ('rebuild is taking long'), then 'yes lets please do board improvements'. 30 of 40 seconds go on matching launches to runs, again for every task. Same sums tried faster with identical results. About 30 min, Astra.
-  - Goal: A board rebuild takes about 10 seconds with the same content, and the page never falls back to an old one by itself
-  - Other: notes/board-speed-2026-12-14.md
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
