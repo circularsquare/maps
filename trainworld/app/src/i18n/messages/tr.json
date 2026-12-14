@@ -3707,7 +3707,6 @@
   "issues.joinFar": "İstasyonlar {distance} içinde birleştirilir.",
   "issues.passageTooLong": "Bir geçit en fazla {distance} uzanır.",
   "issues.pendingMove": "Önce bekleyen taşımayı inşa et ya da iptal et.",
-  "issues.platformBuilt": "{tram, select, true {İnşa edilmiş ve taslak ray durağın ortasında buluşuyor.} other {İnşa edilmiş ve taslak ray peronun ortasında buluşuyor.}}",
   "issues.platformCount": "{tram, select, true {Ray sayısı durağın ortasında değişiyor.} other {Ray sayısı peronun ortasında değişiyor.}}",
   "movePlan.construct": "Taşımayı inşa et",
   "movePlan.constructFor": "Taşımayı {price} karşılığında inşa et",

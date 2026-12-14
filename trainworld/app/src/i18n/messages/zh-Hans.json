@@ -3707,7 +3707,6 @@
   "issues.joinFar": "车站合并距离需在{distance}以内。",
   "issues.passageTooLong": "换乘通道最长为{distance}。",
   "issues.pendingMove": "请先开工或放弃待建的移动。",
-  "issues.platformBuilt": "{tram, select, true {已建成轨道与规划轨道在停靠站中途相接。} other {已建成轨道与规划轨道在站台中途相接。}}",
   "issues.platformCount": "{tram, select, true {轨道数量在停靠站中途发生变化。} other {轨道数量在站台中途发生变化。}}",
   "movePlan.construct": "开工移动",
   "movePlan.constructFor": "花费{price}开工移动",

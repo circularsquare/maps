@@ -233,6 +233,6 @@ function mergeTwins(p: BpPart, near: (a: number, b: number) => boolean) {
 }
 
 /** Switch a row's or a part's pieces off (all of them, when any is on) or back on: one undoable edit. */
-export async function switchRow(r: Pick<BpRow, "edges" | "stations" | "on">) {
-  await edit({ op: "blueprintOff", edges: r.edges, stations: r.stations, off: r.on }, true);
+export async function switchRow(r: Pick<BpRow, "edges" | "stations" | "on"> & { kind?: BpRow["kind"] }) {
+  await edit({ op: "blueprintOff", edges: r.kind === "station" ? [] : r.edges, stations: r.stations, off: r.on }, true);
 }

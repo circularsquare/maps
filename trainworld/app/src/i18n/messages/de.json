@@ -3707,7 +3707,6 @@
   "issues.joinFar": "Stationen lassen sich innerhalb von {distance} verbinden.",
   "issues.passageTooLong": "Ein Übergang reicht höchstens {distance}.",
   "issues.pendingMove": "Baue oder verwirf zuerst die ausstehende Verschiebung.",
-  "issues.platformBuilt": "{tram, select, true {Gebautes Gleis und Entwurfsgleis treffen mitten in der Haltestelle aufeinander.} other {Gebautes Gleis und Entwurfsgleis treffen mitten am Bahnsteig aufeinander.}}",
   "issues.platformCount": "{tram, select, true {Die Gleisanzahl ändert sich mitten in der Haltestelle.} other {Die Gleisanzahl ändert sich mitten am Bahnsteig.}}",
   "movePlan.construct": "Verschiebung bauen",
   "movePlan.constructFor": "Verschiebung bauen für {price}",

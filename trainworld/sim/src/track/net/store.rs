@@ -779,12 +779,13 @@ impl Network {
             return self.station_base_price(n, wet);
         }
         // T-4520: an anchor or home-piece station on the tracks its platforms are on now (`station_tracks` prices where Construct lays them)
-        if self.home_of(n as u32).is_some() {
-            return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, self.platform_tracks_now(n as u32).max(1), true), wet());
+        if let Some((e, _)) = self.home_of(n as u32) {
+            return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, self.platform_tracks_now(n as u32).max(1), self.edge_built[e as usize]), wet());
         }
         let tracks = |e: u32| if planned(e) { self.built_tracks(e) } else { self.edge_tracks[e as usize] };
         let tracks = self.anchor_of(n as u32).map_or_else(|| ends.iter().map(|&c| tracks(c >> 1)).max().unwrap_or(2), |(e, _)| tracks(e));
-        cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, tracks, true), wet())
+        let built_here = ends.iter().any(|&c| self.edge_built[(c >> 1) as usize]);
+        cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, tracks, built_here), wet())
     }
     /// A bus route's road length, m (its drawn length, times `bus::ROAD_FACTOR` where it is straight).
     pub fn bus_road_m(&self, l: u32) -> f64 {

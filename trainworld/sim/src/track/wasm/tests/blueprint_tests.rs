@@ -1,29 +1,54 @@
 use super::*;
 
 #[test]
-fn t6349_construct_line_builds_the_track_under_its_end_platform() {
-    use crate::track::wasm::test_util::{edge_at, scenes::{station_named, straight, TEMPLATE_SIDE}};
-    let scene = |late: bool| {
-        let places = [(300.0, "W 2nd St"), (2000.0, "Av E")];
-        let mut s = straight(2, 3000.0, if late { &places[..1] } else { &places });
+fn t6362_station_over_built_and_planned_track() {
+    use crate::track::wasm::test_util::{edge_at, scenes::{piece_near, station_named, straight, TEMPLATE_ISLAND, TEMPLATE_SIDE}};
+    let scene = |template: u8| {
+        let mut s = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
         let mut a = s.a;
         for x in [1100.0, 2030.0] {
             assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
         }
-        if late {
-            assert_eq!(a.set_blueprint_off(&[edge_at(&a, 2050.0)], &[], true), 0);
-            let (x, name) = places[1];
-            assert_eq!(a.add_station_as(3, edge_at(&a, x), x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
-            s.stations.push(station_named(&a, name));
-        }
+        assert_eq!(a.add_station_as(3, edge_at(&a, 2000.0), 2000.0, 0.0, 120, "Av E".into(), template, 2, 2000.0, 0.0), 0, "{}", a.issues());
+        s.stations.push(station_named(&a, "Av E"));
         (a, s.stations)
     };
     let with_line = || {
-        let (mut a, stops) = scene(false);
+        let (mut a, stops) = scene(TEMPLATE_SIDE);
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, 30.0, 180.0, 0, 0, "Line 1".into()), 0, "{}", a.issues());
-        (a, l, stops[1])
+        (a, l, stops)
     };
+
+    // Every mix of built/planned for Av E, its home piece and the piece past the joint (Side and Island).
+    for template in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
+        for mask in 0u8..8 {
+            let (st_built, home_built, past_built) = (mask & 1 != 0, mask & 2 != 0, mask & 4 != 0);
+            let (mut a, stops) = scene(template);
+            let (av, home, past) = (stops[1], edge_at(&a, 2000.0), edge_at(&a, 2050.0));
+            let mut edges = vec![];
+            if home_built { edges.push(home); }
+            if past_built { edges.push(past); }
+            let stations = if st_built { vec![av] } else { vec![] };
+            if !edges.is_empty() || !stations.is_empty() {
+                assert_eq!(a.construct(&edges, &stations), 0, "t={template} m={mask}: {}", a.issues());
+            }
+            assert_eq!(a.w.net.station_built(av), st_built, "t={template} m={mask}");
+            assert_eq!(a.w.net.edge_built[home as usize], home_built, "t={template} m={mask}");
+            assert_eq!(a.w.net.edge_built[past as usize], past_built, "t={template} m={mask}");
+            let saved = a.save();
+            let mut b = api();
+            assert!(b.load(&saved), "t={template} m={mask}");
+            assert_eq!(b.w.net.station_built(av), st_built);
+            assert_eq!(b.w.net.edge_built[home as usize], home_built);
+            assert_eq!(b.w.net.edge_built[past as usize], past_built);
+            let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+            assert_eq!(a.construct_all(), 0, "t={template} m={mask}: {}", a.issues());
+            assert!((quote - a.last_charge()).abs() < 1e-6, "t={template} m={mask}: quote {quote} charge {}", a.last_charge());
+        }
+    }
+
+    // Line: Construct line builds the piece past the joint, charge equals quote, line runs.
     let (mut a, l, _) = with_line();
     let build = a.line_build_cost(l);
     let trains = a.line_train_cost(l);
@@ -40,66 +65,134 @@ fn t6349_construct_line_builds_the_track_under_its_end_platform() {
     assert!((quote - a.last_charge()).abs() < 1e-8);
     assert!(a.line_running(l));
 
-    let (mut a, _) = scene(false);
-    assert_eq!(a.construct(&[edge_at(&a, 2050.0)], &[]), 0, "{}", a.issues());
-    assert!(a.w.net.edge_built[edge_at(&a, 2000.0) as usize]);
+    // Construct on one piece builds and charges that piece alone.
+    let (mut a, stops) = scene(TEMPLATE_SIDE);
+    let (av, home, past) = (stops[1], edge_at(&a, 2000.0), edge_at(&a, 2050.0));
+    let past_quote = a.construct_cost(&[past], &[], &[]);
+    assert_eq!(a.construct(&[past], &[]), 0, "{}", a.issues());
+    assert!(a.w.net.edge_built[past as usize]);
+    assert!(!a.w.net.edge_built[home as usize] && !a.w.net.station_built(av));
+    assert!((past_quote - a.last_charge()).abs() < 1e-8);
 
-    let (mut a, l, av) = with_line();
-    assert_eq!(a.set_blueprint_off(&[edge_at(&a, 2050.0)], &[], true), 0);
-    assert_eq!(a.off_stations(), [av]);
-    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
-    assert!(a.w.net.station_built(av) && a.off_stations().is_empty() && a.line_running(l));
-    assert!([2000.0, 2050.0].into_iter().all(|x| a.w.net.edge_built[edge_at(&a, x) as usize]));
-
-    for late in [false, true] {
-        let (mut a, stops) = scene(late);
-        let (home, past) = (edge_at(&a, 2000.0), edge_at(&a, 2050.0));
-        let both = [home.min(past), home.max(past)];
-        if late {
-            assert_eq!(a.off_edges(), [past]);
-        } else {
-            assert_eq!(a.set_blueprint_off(&[past], &[], true), 0);
-            for (edges, stations) in [(vec![home], vec![]), (vec![], vec![stops[1]])] {
-                assert_eq!(a.off_edges(), both);
-                assert_eq!(a.off_stations(), [stops[1]]);
-                assert_eq!(a.set_blueprint_off(&edges, &stations, false), 0);
-                assert!(a.off_edges().is_empty() && a.off_stations().is_empty());
-                assert_eq!(a.undo(), 0);
-            }
-            assert_eq!(a.off_edges(), both);
-        }
-        assert_eq!(a.off_stations(), [stops[1]]);
-        let total: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
-        if late { assert_eq!(a.off_edges(), [past], "the quote must restore the mixed switches"); }
-        assert_eq!(a.construct_all(), 0, "{}", a.issues());
-        assert!((total - a.last_charge()).abs() < 1e-8);
-        assert!(a.w.net.station_built(stops[0]) && a.w.net.edge_built[edge_at(&a, 300.0) as usize]);
-        assert!(!a.w.net.station_built(stops[1]));
-        assert_eq!(a.off_stations(), [stops[1]]);
-        assert_eq!(a.off_edges(), both);
-        assert!(!a.w.net.edge_built[home as usize] && !a.w.net.edge_built[past as usize]);
-        assert_eq!(a.set_blueprint_off(&[], &[stops[1]], false), 0, "{}", a.issues());
-        assert!(a.off_edges().is_empty() && a.off_stations().is_empty());
-        assert_eq!(a.construct(&[], &[stops[1]]), 0, "{}", a.issues());
-        assert!(a.w.net.station_built(stops[1]));
-    }
-
-    let (mut a, stops) = scene(false);
-    let (home, past) = (edge_at(&a, 2000.0), edge_at(&a, 2050.0));
-    assert_eq!(a.construct(&[], &[stops[1]]), 0, "{}", a.issues());
-    assert!(a.w.net.station_built(stops[1]));
-    assert_eq!(a.set_blueprint_off(&[past], &[], true), 0);
-    assert_eq!(a.off_edges(), [home.min(past), home.max(past)]);
+    // Switches: Disable on the piece, then on the station; only the picked one changes, Construct all leaves out just that one, Undo puts back one switch.
+    let (mut a, stops) = scene(TEMPLATE_SIDE);
+    let (av, home, past) = (stops[1], edge_at(&a, 2000.0), edge_at(&a, 2050.0));
+    assert_eq!(a.set_blueprint_off(&[past], &[], true), 0, "{}", a.issues());
+    assert_eq!(a.off_edges(), [past]);
     assert!(a.off_stations().is_empty());
+    assert_eq!(a.set_blueprint_off(&[], &[av], true), 0, "{}", a.issues());
+    assert_eq!(a.off_edges(), [past]);
+    assert_eq!(a.off_stations(), [av]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.off_edges(), [past]);
+    assert!(a.off_stations().is_empty());
+    let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert!(!a.w.net.edge_built[home as usize] && !a.w.net.edge_built[past as usize]);
-
-    let (mut a, stops) = scene(true);
-    assert_eq!(a.construct(&[edge_at(&a, 300.0)], &[stops[0]]), 0, "{}", a.issues());
+    assert!((quote - a.last_charge()).abs() < 1e-8);
+    assert!(a.w.net.station_built(av) && a.w.net.edge_built[home as usize] && !a.w.net.edge_built[past as usize]);
     assert!(a.blueprint_cost_items().is_empty());
     assert_eq!(a.construct_all(), 1);
     assert_eq!(a.issue_kinds(), "NothingToConstruct");
-    assert_eq!(a.off_edges(), [edge_at(&a, 2050.0)]);
+    assert_eq!(a.off_edges(), [past]);
+
+    // Passing loop with track switched off (or station built alone): Construct all quote matches charge.
+    for station_alone in [false, true] {
+        let mut a = api();
+        a.set_cash(6000.0);
+        let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, piece_near(&a, 1500.0, 0.0), 1500.0, 0.0, 200, "Loop".into()), 0, "{}", a.issues());
+        let st = station_named(&a, "Loop");
+        let edges: Vec<u32> = a.edges_info().chunks(10).map(|c| c[0] as u32).collect();
+        if station_alone {
+            assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+        } else {
+            assert_eq!(a.set_blueprint_off(&edges, &[], true), 0, "{}", a.issues());
+        }
+        let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+        assert!(quote > 0.0);
+        assert_eq!(a.construct_all(), 0, "station_alone={station_alone}: {}", a.issues());
+        assert!((quote - a.last_charge()).abs() < 1e-6, "station_alone={station_alone}: quote {quote} charge {}", a.last_charge());
+    }
+
+    // New station over a switched-off piece starts switched on.
+    let mut a = straight(2, 3000.0, &[(300.0, "W 2nd St")]).a;
+    for x in [1100.0, 2030.0] {
+        assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
+    }
+    let past = edge_at(&a, 2050.0);
+    assert_eq!(a.set_blueprint_off(&[past], &[], true), 0);
+    assert_eq!(a.add_station_as(3, edge_at(&a, 2000.0), 2000.0, 0.0, 120, "Av E".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    assert!(a.off_stations().is_empty());
+    assert_eq!(a.off_edges(), [past]);
+
+    // Lengthening a built station over planned track is accepted, and its running line keeps running.
+    let mut s = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
+    let mut a = s.a;
+    for x in [1100.0, 2030.0] {
+        assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
+    }
+    assert_eq!(a.add_station_as(3, edge_at(&a, 1950.0), 1950.0, 0.0, 120, "Av E".into(), TEMPLATE_SIDE, 2, 1950.0, 0.0), 0, "{}", a.issues());
+    let av = station_named(&a, "Av E");
+    s.stations.push(av);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 30.0, 180.0, 0, 0, "Line 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    let past = edge_at(&a, 2050.0);
+    assert!(!a.w.net.edge_built[past as usize]);
+    assert!(a.line_running(l));
+    assert_eq!(a.set_station_props(av, 200, "Av E".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_built[past as usize]);
+    assert!(a.line_running(l));
+
+    // Line terminating at a joint station: Construct line also builds the far piece incident to that joint.
+    let mut s = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
+    let mut a = s.a;
+    assert_eq!(a.add_point(edge_at(&a, 2000.0), 2000.0, 0.0), 0, "{}", a.issues());
+    let joint = a.w.net.end_node(edge_at(&a, 1500.0), 1);
+    assert_eq!(a.add_station(1, joint, 2000.0, 0.0, 120, "Joint".into()), 0, "{}", a.issues());
+    s.stations.push(joint);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 30.0, 180.0, 0, 0, "Line J".into()), 0, "{}", a.issues());
+    let j_quote = a.line_build_cost(l) + a.line_train_cost(l);
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    assert!(a.w.net.edge_built[edge_at(&a, 2500.0) as usize]);
+    assert!((j_quote - a.last_charge()).abs() < 1e-8);
+    assert!(a.line_running(l));
+
+    // Passing tracks at a station with a mix: no line moves onto a planned track, and Construct all moves the
+    // stopping line onto the outer track once the passing tracks are built.
+    for (build_home, build_past) in [(true, false), (false, true)] {
+        let s = straight(2, 3000.0, &[(300.0, "W 2nd St"), (2700.0, "East")]);
+        let mut a = s.a;
+        for x in [1100.0, 2030.0] {
+            assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
+        }
+        assert_eq!(a.add_station_as(3, edge_at(&a, 2000.0), 2000.0, 0.0, 120, "Av E".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+        let (w2, east, av) = (s.stations[0], s.stations[1], station_named(&a, "Av E"));
+        let stop_l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(stop_l, &[w2, av, east], 4, 2, 1, 30.0, 180.0, 0, 0, "Local".into()), 0, "{}", a.issues());
+        let thru_l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(thru_l, &[w2, east], 4, 2, 1, 30.0, 180.0, 0, 0, "Express".into()), 0, "{}", a.issues());
+        let (home, past) = (edge_at(&a, 2000.0), edge_at(&a, 2050.0));
+        let mut to_build = vec![edge_at(&a, 300.0)];
+        if build_home { to_build.push(home); }
+        if build_past { to_build.push(past); }
+        assert_eq!(a.construct(&to_build, &[w2, av, east]), 0, "{}", a.issues());
+        assert_eq!(a.add_passing_tracks(&[av]), 0, "home={build_home} past={build_past}: {}", a.issues());
+        for &p in a.w.net.line_path(stop_l) {
+            let e = crate::track::net::path_edge(p);
+            if a.w.net.edge_built[e as usize] {
+                let k = crate::track::net::path_key(p);
+                let slot = a.w.net.edge_recs[e as usize].slot_of(k).unwrap() as usize;
+                assert!(!a.w.net.edge_recs[e as usize].recs()[slot].planned, "home={build_home} past={build_past}: line moved onto planned track on built piece {e}");
+            }
+        }
+        assert_eq!(a.construct_all(), 0, "home={build_home} past={build_past}: {}", a.issues());
+        let key_on = |l: u32, e: u32| a.w.net.line_path(l).iter().find(|&&p| crate::track::net::path_edge(p) == e).map(|&p| crate::track::net::path_key(p)).unwrap();
+        let home_after = edge_at(&a, 2000.0);
+        assert_ne!(key_on(stop_l, home_after), key_on(thru_l, home_after), "home={build_home} past={build_past}: stopping line moved to outer passing track");
+    }
 }
 
 #[test]
@@ -263,7 +356,7 @@ fn blueprint_switched_off_is_skipped_saved_and_undone() {
     let snapshot = a.save();
     let mut b = api();
     assert!(b.load(&snapshot));
-    assert_eq!(b.off_edges(), edges);
+    assert_eq!(b.off_edges(), edges[1..].to_vec());
     assert_eq!(b.off_stations(), vec![n0]);
     // undo puts the station back
     assert_eq!(a.undo(), 0);

@@ -223,7 +223,7 @@ impl TrackWorld {
                 }
             },
         };
-        let built_planned = !free && parts.iter().all(|&e| self.net.edge_built[e as usize]);
+        let built_planned = !free && parts.iter().any(|&e| self.net.edge_built[e as usize]);
         let more = match self.passing_parts(n, &parts, free) {
             Ok(mut more) => {
                 if !built_planned {

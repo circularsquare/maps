@@ -88,9 +88,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   neighbours with track ends where it was. The joints are not drawn and cost nothing; trains pass
   them with no speed limit or delay (a track section runs on through a plain node, 6.2). A station
   inside a piece normally stays where clicked. Its platform runs across any joint
-  where all its tracks continue in line onto one piece of the same kind and building state
+  where all its tracks continue in line onto one piece of the same kind, whether each is built or planned
   (`docs/track-rules.md` R41), and lengthening a station's platform runs on across those joints the
-  same way. A joint it cannot run on across (a different track kind, constructed beside blueprint, a
+  same way. A joint it cannot run on across (a different track kind, a
   sideways jog, a junction, or a track that ends there) stops the walk, and a platform that reaches
   one is refused with what changes there, a red dot on it, and how long a platform fits where no nearby spot fits
   this one (R42, T-6067). A click closer to a loose end than half the platform plus 1 m puts the
@@ -2479,17 +2479,16 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   In the app, selections and edits of a selection use whole pieces (see `ui-building.md`). Only the Delete tool names parts.
   An unused blueprint extension leaves a constructed line's endpoint stopping position, run
   time and capacity unchanged. Planned lines preview the full planned station geometry (T-108).
-  **Disabled blueprint** (T-333): a blueprint edge or station can be switched off (`off` on
+  **Disabled blueprint** (T-333, T-6362): a blueprint edge or station can be switched off (`off` on
   `EdgeData` and `StationData`, an undoable edit, saved as spare flag bits so an old reader
-  ignores it). Disable or Enable on a station or any blueprint piece under its platforms switches
-  them all together, including other stations sharing those pieces (T-6349). New stations on disabled
-  track start disabled. A platform added to a station takes that station's setting.
-  Construct all and its quote leave out the whole group if any part is disabled. When building
-  the rest, Construct all also disables the remaining members of that group. A junction or crossing
+  ignores it). A station and each piece of track under it keep their own built state and their own
+  on/off switch: Disable and Enable change only what is picked, a new station starts enabled even
+  over disabled track, and a platform added to a station takes that station's setting.
+  Construct all and its quote build what is switched on and leave out what is switched off. A junction or crossing
   is priced only when the included pieces complete it. Lines can still plan over disabled track
   and the player can reshape it. Construct on a line, station or piece builds the selection even
-  if disabled, clearing the switches on what it builds. Constructing track includes the rest of
-  the track under any platform on it, up to the next joint. Splitting keeps the switch on both
+  if disabled, clearing the switches on what it builds. Constructing a line also constructs the
+  track under the platforms it stops at; constructing a piece builds that piece alone. Splitting keeps the switch on both
   halves and joining only merges pieces in the same state.
 - **Removing constructed track refunds nothing**, and the game asks before doing it (T-096). Undo applies to blueprint edits, lines,
   schedules and removing constructed track or stations (T-1649: the undo puts back what was

@@ -7,7 +7,7 @@ const { orderOverlapping, firstAccepted, stationHere, fractionAlong, pointAlong,
 
 // T-6067: the room refusal kinds as the sim writes them (the same strings are pinned on its side by
 // a_room_refusal_kind_has_the_shape_the_app_reads in sim/src/track/wasm/tests/platform_tests.rs) and as the page does
-assert.deepEqual(parseRoom('PlatformRoom:Built:3:148.0'), { meets: 'Built', at: 3, room: 148 });
+assert.deepEqual(parseRoom('PlatformRoom:Kind:3:148.0'), { meets: 'Kind', at: 3, room: 148 });
 assert.deepEqual(parseRoom('PlatformRoom:End:-1:-1.0'), { meets: 'End', at: -1, room: -1 });
 assert.deepEqual(parseRoom(roomKind('Joint', 42)), { meets: 'Joint', at: 42, room: NaN });
 assert.equal(parseRoom('PlatformCrossing'), null);

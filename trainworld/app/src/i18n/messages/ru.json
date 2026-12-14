@@ -3707,7 +3707,6 @@
   "issues.joinFar": "Станции объединяются в пределах {distance}.",
   "issues.passageTooLong": "Длина перехода не превышает {distance}.",
   "issues.pendingMove": "Сначала постройте или отмените отложенный перенос.",
-  "issues.platformBuilt": "{tram, select, true {Построенный и проектный пути сходятся посередине остановки.} other {Построенный и проектный пути сходятся посередине платформы.}}",
   "issues.platformCount": "{tram, select, true {Число путей меняется посередине остановки.} other {Число путей меняется посередине платформы.}}",
   "movePlan.construct": "Построить перенос",
   "movePlan.constructFor": "Построить перенос за {price}",

@@ -1233,7 +1233,6 @@
   "issues.platformJoint": "Refusal of placing a platform whose length would cross a place where the track changes in a way not named by the other platform refusals. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformCount": "Refusal of placing a platform whose length would cross a place where the number of tracks changes. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformKind": "Refusal of placing a platform whose length would cross a place where the track type changes (for example ordinary to high-speed). tram: true for a tram stop or tram track, otherwise a train's.",
-  "issues.platformBuilt": "Refusal of placing a platform whose length would cross a place where built track meets track still in the blueprint (planned, not yet constructed). tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformShift": "Refusal of placing a platform whose length would cross a place where the tracks move sideways (the distance between the tracks changes). tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformFit": "Second sentence after a platform refusal: no spot nearby fits the chosen platform length, and this is the longest platform that would fit. length: a length such as \"140 m\". tram: true for a tram stop, otherwise a train platform.",
   "issues.platformNoRoom": "Second sentence after a platform refusal: not even the shortest platform fits here. tram: true for a tram stop, otherwise a train platform.",

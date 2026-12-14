@@ -3707,7 +3707,6 @@
   "issues.joinFar": "역은 {distance} 이내에서 통합할 수 있어요.",
   "issues.passageTooLong": "통로는 최대 {distance}까지만 연결돼요.",
   "issues.pendingMove": "먼저 보류 중인 이동을 착공하거나 취소하세요.",
-  "issues.platformBuilt": "{tram, select, true {정류장 중간에서 건설된 선로와 계획 선로가 만납니다.} other {승강장 중간에서 건설된 선로와 계획 선로가 만납니다.}}",
   "issues.platformCount": "{tram, select, true {정류장 중간에서 선로 수가 바뀝니다.} other {승강장 중간에서 선로 수가 바뀝니다.}}",
   "movePlan.construct": "이동 착공",
   "movePlan.constructFor": "{price}로 이동 착공",

@@ -5,12 +5,6 @@ use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{face_plan, face_planned, PlatformAt};
 use crate::track::upgrades;
 
-pub(super) struct HeldOff {
-    pieces: HashSet<u32>,
-    stops: HashSet<u32>,
-    pub(super) ops: Vec<Op>,
-}
-
 #[wasm_bindgen]
 impl TrackApi {
     // ---- station links (T-197): stations the player joins into one complex by a passage (T-1281)
@@ -216,7 +210,7 @@ impl TrackApi {
         for o in &ops {
             if let Op::Edge { id, .. } = *o {
                 if net.edge_recs[id as usize].any_planned() {
-                    pass_st.extend(net.stops_cut_on(id).filter(|&n| net.station_passing_state(n) == 1));
+                    pass_st.extend(net.platforms_on(id, 0.0).into_iter().map(|p| p.node).filter(|&n| net.station_passing_state(n) == 1));
                     pass_st.extend([net.edge_a[id as usize], net.edge_b[id as usize]].into_iter().filter(|&n| net.is_station(n) && net.station_passing_state(n) == 1));
                 }
             }
@@ -267,35 +261,32 @@ impl TrackApi {
         if let Some((back_stops, _)) = net.back_run(line) {
             stops.extend(back_stops);
         }
+        for &n in &stops {
+            if net.anchor_of(n).is_some() {
+                edges.extend(net.platform_cover(n).into_iter().map(|c| c.piece));
+            } else if net.platform_len(n) > 0 {
+                edges.extend(net.node_ports[n as usize].ends().iter().map(|&end| end >> 1));
+            }
+        }
         Some((edges, stops, vec![]))
     }
 
     pub(super) fn construct_ops(&self, edges: &[u32], stations: &[u32], buses: &[u32]) -> Vec<Op> {
-        self.construct_ops_with_plan(edges, stations, buses, None)
+        self.construct_ops_with_plan(edges, stations, buses, false)
     }
 
-    pub(super) fn construct_all_ops(&self, mut held: HeldOff) -> Vec<Op> {
+    pub(super) fn construct_all_ops(&self) -> Vec<Op> {
         let net = &self.w.net;
-        let (mut edges, mut stations) = (net.blueprint_edges(), net.blueprint_stations());
-        if !held.ops.is_empty() {
-            edges.retain(|e| !held.pieces.contains(e));
-            stations.retain(|n| !held.stops.contains(n));
-        }
         let mut buses = net.bus_lines();
         buses.extend(net.ferry_lines());
-        let mut ops = self.construct_ops_with_plan(&edges, &stations, &buses, Some(&held));
-        if ops.is_empty() || held.ops.is_empty() {
-            return ops;
-        }
-        held.ops.append(&mut ops);
-        held.ops
+        self.construct_ops_with_plan(&net.blueprint_edges(), &net.blueprint_stations(), &buses, true)
     }
 
-    fn construct_ops_with_plan(&self, edges: &[u32], stations: &[u32], buses: &[u32], all: Option<&HeldOff>) -> Vec<Op> {
+    fn construct_ops_with_plan(&self, edges: &[u32], stations: &[u32], buses: &[u32], all: bool) -> Vec<Op> {
         let net = &self.w.net;
         let mut ops = vec![];
         let stops = self.stop_nodes(stations);
-        let edges: HashSet<u32> = if all.is_some() { edges.iter().copied().collect() } else { net.platform_closure(edges, None).0 };
+        let edges: HashSet<u32> = edges.iter().copied().collect();
         // T-4864: include active (non-`off`) connected `MovePlan` groups atomically: all active
         // groups for Construct all, or active groups touched by `edges`/`stations` otherwise.
         let (applying, remaining) = if net.move_plan.is_empty() {
@@ -307,7 +298,7 @@ impl TrackApi {
                 .into_iter()
                 .filter(|g| {
                     !g.off
-                        && (all.is_some()
+                        && (all
                             || g.edges.iter().any(|e| edges.contains(e))
                             || g.nodes.iter().any(|n| {
                                 stops.contains(n)
@@ -340,8 +331,6 @@ impl TrackApi {
             if let Some(mut d) = net.edge_data(e) {
                 let mut changed = false;
                 if let Some((pis, kind)) = applying.edges.get(&e) {
-                    // A move in this batch must preserve the switch written before it.
-                    d.off |= all.is_some_and(|held| held.pieces.contains(&e));
                     d.pis = pis.clone();
                     d.kind = *kind;
                     d.thru.clear();
@@ -367,7 +356,6 @@ impl TrackApi {
             if let Some(mut d) = net.station_data(n) {
                 let mut changed = false;
                 if let Some(&mid) = applying.anchors.get(&n) {
-                    d.off |= all.is_some_and(|held| held.stops.contains(&n));
                     for p in d.at.all_mut() {
                         if let PlatformAt::On { along: Where::Mid(m), .. } = p {
                             *m = mid;
@@ -431,14 +419,8 @@ impl TrackApi {
 
     /// Construct the whole blueprint except what is switched off (T-333), and active `MovePlan` groups (T-4864).
     pub fn construct_all(&mut self) -> u32 {
-        let ops = self.construct_all_ops(self.held_off_ops());
+        let ops = self.construct_all_ops();
         self.construct_run_ops(ops)
-    }
-
-    pub(super) fn held_off_ops(&self) -> HeldOff {
-        let (pieces, stops) = self.w.net.held_off(&self.off_edges(), &self.off_stations());
-        let ops = self.switch_ops(&pieces, &stops, true);
-        HeldOff { pieces, stops, ops }
     }
 
     fn switch_ops(&self, edges: &HashSet<u32>, stations: &HashSet<u32>, off: bool) -> Vec<Op> {
@@ -463,9 +445,11 @@ impl TrackApi {
         ops
     }
 
-    /// One undoable switch for each picked station and the blueprint track under its platforms.
+    /// One undoable switch for each picked blueprint station and piece.
     pub fn set_blueprint_off(&mut self, edges: &[u32], stations: &[u32], off: bool) -> u32 {
-        let (pieces, stops) = self.w.net.platform_group(edges, stations);
+        let net = &self.w.net;
+        let pieces: HashSet<u32> = edges.iter().copied().filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize]).collect();
+        let stops: HashSet<u32> = self.stop_nodes(stations).into_iter().filter(|&n| net.is_station(n) && !net.station_built(n)).collect();
         let ops = self.switch_ops(&pieces, &stops, off);
         if ops.is_empty() {
             self.money_short = None;

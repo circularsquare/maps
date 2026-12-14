@@ -254,17 +254,17 @@ fn a_platform_over_a_slightly_bent_joint_runs_across_it() {
     }
 }
 
-/// T-5787: a station clicked near a joint of unlike pieces (built beside blueprint) stays refused, never jumping onto the joint.
+/// T-5787: a station clicked near a joint of unlike pieces (high-speed beside regular) stays refused, never jumping onto the joint.
 #[test]
 fn a_station_by_a_joint_of_unlike_pieces_does_not_jump_onto_it() {
     let (mut a, e) = kinked(0.0);
-    assert_eq!(a.construct(&[e[0]], &[]), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_kind(&[e[0]], 2), 0, "{}", a.issues());
     for x in [996.0, 999.0, 1001.0, 1003.0, 1030.0] {
         let on = if x < 1000.0 { e[0] } else { e[1] };
         assert_ne!(a.preview_station(2, on, x, 0.0, 200), 0, "at {x}: should refuse");
-        assert_eq!(meets_of(&a.issue_kinds()), "Built", "at {x}");
+        assert_eq!(meets_of(&a.issue_kinds()), "Kind", "at {x}");
         assert_ne!(a.add_station(2, on, x, 0.0, 200, "P".into()), 0, "at {x}: should refuse");
-        assert_eq!(meets_of(&a.issue_kinds()), "Built", "at {x}");
+        assert_eq!(meets_of(&a.issue_kinds()), "Kind", "at {x}");
     }
 }
 

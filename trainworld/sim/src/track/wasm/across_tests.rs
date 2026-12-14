@@ -35,19 +35,6 @@ fn place(a: &mut TrackApi, e: u32, py: f64, template: u8, count: u8, name: &str)
     a.add_station_as(3, e, 2000.0, 0.0, 200, name.into(), template, count, 2000.0, py)
 }
 
-#[test]
-fn t6349_new_station_inherits_disable_from_either_pair() {
-    for disabled in [0..1, 1..2, 0..2] {
-        let (mut a, local, express, k) = quad();
-        let pieces = [local, express];
-        assert_eq!(a.set_blueprint_off(&pieces[disabled], &[], true), 0);
-        assert_eq!(place(&mut a, local, 4.0 * k, TEMPLATE_SIDE, 4, "Across"), 0, "{}", a.issues());
-        let stops = anchors(&a);
-        assert_eq!(stops.len(), 2);
-        assert_eq!(a.off_stations(), stops);
-    }
-}
-
 /// One click with 4 tracks picked puts an anchor on each pair, all stops of one station, a platform on every track; one
 /// undo takes them away.
 #[test]

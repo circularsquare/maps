@@ -217,8 +217,8 @@ fn a_joint_that_cannot_be_merged_says_so() {
     // beside the single, its rails not lined up with the double's there (12-06), so double meets double out of line;
     // on the double the track count changes at the joint
     let cases: [(&str, Box<dyn Fn(&mut TrackApi, u32, u32)>, [u8; 2], [&str; 2]); 4] = [
-        ("built | blueprint", Box::new(|a, e1, _| assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues())), [2, 2], ["Built", "Built"]),
-        ("blueprint | built", Box::new(|a, _, e2| assert_eq!(a.construct(&[e2], &[]), 0, "{}", a.issues())), [2, 2], ["Built", "Built"]),
+        ("high-speed | regular", Box::new(|a, e1, _| assert_eq!(a.set_edges_kind(&[e1], 2), 0, "{}", a.issues())), [2, 2], ["Kind", "Kind"]),
+        ("regular | high-speed", Box::new(|a, _, e2| assert_eq!(a.set_edges_kind(&[e2], 2), 0, "{}", a.issues())), [2, 2], ["Kind", "Kind"]),
         ("single | double", Box::new(|_, _, _| {}), [1, 2], ["Shift", "Count"]),
         ("built single | built double", Box::new(|a, e1, e2| assert_eq!(a.construct(&[e1, e2], &[]), 0, "{}", a.issues())), [1, 2], ["Shift", "Count"]),
     ];
@@ -243,11 +243,11 @@ fn a_room_refusal_kind_has_the_shape_the_app_reads() {
     use crate::track::net::{Issue, Meets};
     let net = &api().w.net;
     let kind = |i: Issue| crate::track::wasm::issue_kind(net, &i);
-    assert_eq!(kind(Issue::PlatformRoom { node: 0, meets: Meets::Built, at: 3, room: 148.0 }), "PlatformRoom:Built:3:148.0");
+    assert_eq!(kind(Issue::PlatformRoom { node: 0, meets: Meets::Kind, at: 3, room: 148.0 }), "PlatformRoom:Kind:3:148.0");
     assert_eq!(kind(Issue::room(0, Meets::End)), "PlatformRoom:End:-1:-1.0");
 }
 
-/// T-6067: a blueprint stretch 150 m long between built track has room for no 200 m platform anywhere: the refusal
+/// T-6067: a regular stretch 150 m long between high-speed track has room for no 200 m platform anywhere: the refusal
 /// says the longest that fits between the two joints (less 1 m at each).
 #[test]
 fn a_platform_with_no_spot_that_fits_says_how_long_one_fits() {
@@ -258,11 +258,11 @@ fn a_platform_with_no_spot_that_fits_says_how_long_one_fits() {
         assert_eq!(a.add_point(e, x, 0.0), 0, "{}", a.issues());
     }
     let outer = [piece_near(&a, 1000.0, 0.0), piece_near(&a, 2000.0, 0.0)];
-    assert_eq!(a.construct(&outer, &[]), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_kind(&outer, 2), 0, "{}", a.issues());
     let e = piece_near(&a, 1475.0, 0.0);
     assert_ne!(a.add_station(2, e, 1475.0, 0.0, 200, "S".into()), 0);
     let (meets, _, room) = room_kind(&a.issue_kinds()).unwrap_or_else(|| panic!("{}", a.issue_kinds()));
-    assert_eq!((meets.as_str(), a.issue_kinds().lines().count()), ("Built", 1), "{}", a.issue_kinds());
+    assert_eq!((meets.as_str(), a.issue_kinds().lines().count()), ("Kind", 1), "{}", a.issue_kinds());
     assert!((room - 148.0).abs() <= 1.0, "room {room}");
 }
 
@@ -402,10 +402,11 @@ fn t5789_platform_continues_matches_r41_and_r42() {
     assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32));
     assert_eq!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32));
 
-    // Built | blueprint boundary: stops both ways (R42)
+    // Built | blueprint boundary: continues both ways (R41, T-6362)
     assert_eq!(a.construct(&[e0], &[]), 0, "{}", a.issues());
     let m = cont(&a);
-    assert!(m.get(&e0).is_none() && m.get(&e1).is_none(), "built|blueprint stops both ways: {m:?}");
+    assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32));
+    assert_eq!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32));
 
     // Construct e1 too: both built -> continues again (R41)
     assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());

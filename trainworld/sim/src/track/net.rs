@@ -875,7 +875,6 @@ pub enum Meets {
     Junction,
     Count,
     Kind,
-    Built,
     Shift,
     Joint,
 }

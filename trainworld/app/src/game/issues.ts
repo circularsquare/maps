@@ -158,7 +158,6 @@ const MEETS: Record<string, (tram: boolean) => string> = {
   Junction: (tram) => t("issues.platformJunction", { tram }),
   Count: (tram) => t("issues.platformCount", { tram }),
   Kind: (tram) => t("issues.platformKind", { tram }),
-  Built: (tram) => t("issues.platformBuilt", { tram }),
   Shift: (tram) => t("issues.platformShift", { tram }),
 };
 

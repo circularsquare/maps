@@ -5,7 +5,6 @@
 
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
-use std::collections::HashSet;
 
 /// Picked home piece, end, heading-flip flag and laid `Where::End` platforms for a by-axis node station.
 #[derive(Clone, Debug, PartialEq)]
@@ -1387,69 +1386,6 @@ impl Network {
         self.cover_from(e, mid, half, keys, &sides)
     }
 
-    pub(crate) fn platform_reaches_joint(&self, e: u32, mid: f64, len: u16) -> bool {
-        self.edge_ok(e) && mid.min(self.edge_len[e as usize] - mid) < Self::platform_clear(len)
-    }
-
-    fn platform_pieces(&self, n: u32) -> impl Iterator<Item = u32> {
-        let home = self.home_of(n).map(|(e, _)| e);
-        let walk = self.anchor_of(n).filter(|&(e, mid)| self.platform_reaches_joint(e, mid, self.platform_len(n))).and_then(|_| self.platform_walk(n));
-        home.into_iter().chain(walk.into_iter().flatten().flat_map(|side| side.hops).map(|hop| hop.piece))
-    }
-
-    // Only a boundary piece can carry a platform out of the set. Switching also follows interior
-    // stations and their other stops, while explicit Construct only needs the track across joints.
-    pub(crate) fn platform_closure(&self, edges: &[u32], switching: Option<&[u32]>) -> (HashSet<u32>, HashSet<u32>) {
-        let planned = |e: u32| self.edge_ok(e) && (!self.edge_built[e as usize] || self.edge_recs[e as usize].any_planned());
-        let mut pieces: HashSet<_> = edges.iter().copied().collect();
-        let mut pending: Vec<_> = pieces.iter().copied().filter(|&e| planned(e)).collect();
-        let mut stops = HashSet::new();
-        let mut stations = HashSet::new();
-        let mut todo = switching.unwrap_or_default().to_vec();
-        loop {
-            while let Some(n) = todo.pop() {
-                if !stops.insert(n) { continue; }
-                if switching.is_some() {
-                    if let Some(s) = self.station_of(n).filter(|&s| stations.insert(s)) {
-                        todo.extend(self.station_nodes(s));
-                    }
-                }
-                // A built station can still stand on blueprint track.
-                for piece in self.platform_pieces(n) {
-                    if planned(piece) && pieces.insert(piece) {
-                        pending.push(piece);
-                    }
-                }
-            }
-            let Some(e) = pending.pop() else { break };
-            if switching.is_some() {
-                todo.extend(self.stops_cut_on(e).chain(self.homed_ends(e)));
-            }
-            let boundary = [0, 1].into_iter().any(|end| {
-                self.node_ports[self.end_node(e, end) as usize].ends().iter().any(|&c| !pieces.contains(&(c >> 1)) && planned(c >> 1))
-            });
-            if boundary {
-                todo.extend(self.platforms_on(e, Self::platform_clear(0)).into_iter().map(|p| p.node));
-            }
-        }
-        (pieces, stops)
-    }
-
-    pub(crate) fn platform_group(&self, edges: &[u32], stations: &[u32]) -> (HashSet<u32>, HashSet<u32>) {
-        let (mut pieces, mut stops) = self.platform_closure(edges, Some(stations));
-        pieces.retain(|&e| self.edge_ok(e) && !self.edge_built[e as usize]);
-        stops.retain(|&n| self.is_station(n) && !self.station_built(n));
-        (pieces, stops)
-    }
-
-    // Lengthening, joining and older saves can leave a platform partly switched off.
-    pub(crate) fn held_off(&self, edges: &[u32], stations: &[u32]) -> (HashSet<u32>, HashSet<u32>) {
-        let (mut pieces, mut stops) = self.platform_group(edges, stations);
-        pieces.retain(|&e| !self.edge_off[e as usize]);
-        stops.retain(|&n| !self.station_off(n));
-        (pieces, stops)
-    }
-
     /// Every anchor whose platform stands on (or comes within `margin` m of) piece `e`, with its middle in `e`'s
     /// chainage (may lie off `e`), its track keys on `e`, its sorted anchor keys (`own`, index-aligned with `keys`),
     /// and whether `e` runs opposite to its anchor piece (`flip`).
@@ -1605,7 +1541,7 @@ impl Network {
     }
 
     /// Whether all of a platform's tracks (`cur_keys`) on `cur_e` continue 1-to-1 in line across `end_node(cur_e, which)`
-    /// onto one peer piece of the same kind and building state, with no turnout, crossover or flat crossing on them; if
+    /// onto one peer piece of the same kind, with no turnout, crossover or flat crossing on them; if
     /// not, what stops them. At a plain joint between pieces of different track counts that is the count, whichever
     /// check failed first (a double's outer track running on into a single is also out of line): it is what the player sees.
     fn anchor_continues_across(&self, cur_e: u32, which: u32, cur_keys: &[u8]) -> Result<(u32, u32, Vec<u8>), Meets> {
@@ -1640,18 +1576,12 @@ impl Network {
                 if self.edge_kind[peer_e as usize] != self.edge_kind[cur_e as usize] {
                     return Err(Meets::Kind);
                 }
-                if self.edge_built[peer_e as usize] != self.edge_built[cur_e as usize] {
-                    return Err(Meets::Built);
-                }
                 target = Some((peer_e, peer_w));
             }
             let peer_rec = self.edge_recs[peer_e as usize].recs().get(peer_slot).ok_or(Meets::Joint)?;
             let sign = f64::from(2 * i8::from(which as usize != peer_w) - 1);
             if (self.track_own(cur_e, key) - sign * self.track_own(peer_e, peer_rec.key)).abs() >= 0.05 {
                 return Err(Meets::Shift);
-            }
-            if peer_rec.planned != cur_recs.recs()[slot].planned {
-                return Err(Meets::Built);
             }
             next_keys.push(peer_rec.key);
         }

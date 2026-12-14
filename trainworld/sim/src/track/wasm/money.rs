@@ -502,20 +502,13 @@ impl TrackApi {
     pub fn blueprint_cost_items(&mut self) -> Vec<f64> {
         // (T-4272: the trains owed services need are bought first, as on the whole path, so the quote prices only its own)
         self.pay_owed();
-        let held = self.held_off_ops();
-        // Spread prices read the switches of neighbouring stations and track too.
-        let mut rows = if held.ops.is_empty() {
-            self.w.net.blueprint_cost_items()
-        } else {
-            self.w.trial_with(Op::Batch(held.ops.clone()), |w| w.net.blueprint_cost_items())
-                .map_or_else(|_| self.w.net.blueprint_cost_items(), |(_, rows)| rows)
-        };
+        let mut rows = self.w.net.blueprint_cost_items();
         let net = &self.w.net;
         let moves = if net.move_plan.is_empty() { 0 } else { net.move_plan.groups(net).iter().filter(|g| !g.off).count() };
         if rows.is_empty() && moves == 0 {
             return rows;
         }
-        let ops = self.construct_all_ops(held);
+        let ops = self.construct_all_ops();
         let Some((r, buy)) = self.construct_quote(ops) else {
             // (Construct all is refused then, charging nothing: the blueprint's own prices and the moves' own are all there is
             // to show, and a row keeps Construct pressable so the refusal reaches the player)

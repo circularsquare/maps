@@ -743,12 +743,8 @@ impl TrackApi {
         }
         let path = net.line_path(line);
         let len: f64 = path.iter().zip(net.line_windows(line, net.line_stops(line), path)).map(|(&p, w)| w.map_or_else(|| net.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum();
-        // the very ops `construct_line` runs (`links.rs` `line_parts` for a rail line, through `construct_ops`), so the
-        // stops' whole stations and the MovePlan groups the line touches count as Construct counts them
-        let mut edges: Vec<u32> = path.iter().map(|&p| path_edge(p)).collect();
-        edges.extend(net.back_only_edges(line));
-        edges.extend(self.line_crossovers(line));
-        let ops = self.construct_ops(&edges, net.line_stops(line), &[]);
+        let Some((edges, stops, buses)) = self.line_parts(line) else { return vec![] };
+        let ops = self.construct_ops(&edges, &stops, &buses);
         let crossovers = !ops.is_empty() && ops.iter().all(|o| matches!(*o, Op::Edge { id, .. } if net.is_crossover_single(id)));
         vec![len, crossovers as u8 as f64]
     }

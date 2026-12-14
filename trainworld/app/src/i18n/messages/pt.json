@@ -3707,7 +3707,6 @@
   "issues.joinFar": "Estações se unem até {distance}.",
   "issues.passageTooLong": "Um corredor alcança no máximo {distance}.",
   "issues.pendingMove": "Construa ou descarte a mudança pendente primeiro.",
-  "issues.platformBuilt": "{tram, select, true {Via construída e via em projeto se encontram no meio da parada.} other {Via construída e via em projeto se encontram no meio da plataforma.}}",
   "issues.platformCount": "{tram, select, true {O número de vias muda no meio da parada.} other {O número de vias muda no meio da plataforma.}}",
   "movePlan.construct": "Construir mudança",
   "movePlan.constructFor": "Construir mudança por {price}",

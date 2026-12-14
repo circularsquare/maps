@@ -3707,7 +3707,6 @@
   "issues.joinFar": "Las estaciones se unen hasta a {distance}.",
   "issues.passageTooLong": "Un pasillo alcanza como máximo {distance}.",
   "issues.pendingMove": "Construye o descarta primero el traslado pendiente.",
-  "issues.platformBuilt": "{tram, select, true {La vía construida y la de proyecto se unen a mitad de la parada.} other {La vía construida y la de proyecto se unen a mitad del andén.}}",
   "issues.platformCount": "{tram, select, true {El número de vías cambia a mitad de la parada.} other {El número de vías cambia a mitad del andén.}}",
   "movePlan.construct": "Construir traslado",
   "movePlan.constructFor": "Construir traslado por {price}",
