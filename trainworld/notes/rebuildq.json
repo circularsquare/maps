@@ -7040,6 +7040,38 @@
       ]
     },
     {
+      "id": "t5277-realms",
+      "task": "T-5277",
+      "asked": {
+        "on": "2026-12-14",
+        "words": "i asked a while ago about folding east timor into the eastern indonesia region, and georgia/armenia/azerbaijan merged. is that easy to do? should probably also merge singapore into malaysia."
+      },
+      "what": "three region merges (Caucasus; Timor-Leste with Eastern Indonesia; Singapore with Peninsular Malaysia), every zone's region and the regions' land worked out again, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
+        "{py}",
+        "-I",
+        "trainworld/notes/T-5277/edit_realms.py",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "realms"
+      ],
+      "cores": 1,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "backup": false,
+      "est_min": 10,
+      "note": "no zone, trip or pack changes; the runner freezes and syncs at its end"
+    },
+    {
       "id": "t4876-tn-relax",
       "task": "T-4876",
       "what": "Ben Gardane (xan) gets a water_points_in_water relax, under the plan lock",

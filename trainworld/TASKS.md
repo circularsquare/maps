@@ -1011,9 +1011,9 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
   - Context: Split from T-3033. Jinghai County (852k) moves from Wuqing to Tianjin; Akto and Peyziwat go from ksg and yrk to pey. Held until China switches to no cut (no region is rebuilt with a cut, her 12-12), then folded into one rebuild per China unit.
   - Goal: wuq, tia, ksg, yrk and pey shipped in China's unit rebuilds, no split left.
   - Other: split from T-3033 (her 12-10); plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
-- T-6053 [P2] {L:region-redraws} Kota Banjar moves to Tasikmalaya's zone
-  - Context: Split from T-3033. Indonesia's plan edit is done (Kota Banjar, 226k, from Pangandaran to Tasikmalaya). Waves t3033-id-w1 (png) and -w2 (tak) are held: the join needs every row of their solve unit in the run's rows. Kota Sabang (T-3434) follows.
-  - Goal: png and tak rebuilt and shipped, with no split row left in Indonesia.
+- T-6053 [P2] {L:region-redraws} Indonesia's split zones and Jakarta's islands
+  - Context: Held jobs t3033-id-w1 (png) then -w2 (tak), and t2869-jak, need all 144 rows of Java's solve unit in one run; fold with T-2106's census rows into one Indonesian run after Europe. Her 12-14 on Jakarta's coastal islands: 'would be nice to get those added'. Kepulauan Seribu (geoBoundaries 22746128B63742079715926) is in no zone: add it to jak.
+  - Goal: Indonesia rebuilt and shipped: no split row left, and Jakarta's port islands and Thousand Islands in its zone.
   - Other: split from T-3033 (her 12-10); plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
 - T-6054 [P2] {L:region-redraws} India's split rows rebuilt
   - Context: Split from T-3033. Basantpur (118k) moves from Baikunthpur to Maharajganj (bku, maj, held: the join needs their whole solve unit in the run's rows). Four outline-rule waves (hyd, smt and 20 more) follow T-5059's India plan edit.
@@ -1048,9 +1048,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5276 [P3] {L:world-rebuild} {after:the rebuild queue} Add central parts of Malaysia
   - Context: Anita 12-02 (low prio overall, player request): fill in the central parts of Malaysia missing from the current packs.
   - Goal: Central Malaysia zones are built and joined into the Malaysia packs.
-- T-5277 [P3] {L:world-rebuild} {after:the rebuild queue} Group Caucasus into one realm and merge East Timor
-  - Context: Anita 12-02 (low prio): combine Georgia, Armenia, and Azerbaijan into one Caucasus region/realm, and merge East Timor (Timor-Leste) into Java.
-  - Goal: Georgia, Armenia, and Azerbaijan share one Caucasus realm and Timor-Leste is merged into Java.
+- T-5277 [P3] {L:world-rebuild} {after:the rebuild queue} Caucasus one region, Timor-Leste and Singapore folded in
+  - Context: Her 12-02, and 12-14: 'folding east timor into the eastern indonesia region, and georgia/armenia/azerbaijan merged ... should probably also merge singapore into malaysia.' Queued as t5277-realms, a 10 minute job; names Caucasus, Eastern Indonesia and Timor-Leste, Malaysia and Singapore.
+  - Goal: The three merged regions are on master in a passing freeze.
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
