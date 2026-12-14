@@ -1,149 +1,170 @@
-# T-6437 plan: lengthening a platform moves the automatic crossovers in its way
+# T-6437 plan: lengthening a platform moves the crossovers in its way
 
-Written 12-13 against master 182f1b096 (T-6340 85321a532 and T-6410 f2f6a5d16 landed). Read-only: nothing was run.
-Paths are under `trainworld/sim/src/track/` unless they say otherwise.
+**Her answer 12-13 ~20:10 (ask -120):** a crossover no line uses is removed by the lengthen with no refund, not laid again: "6437: ok sure can remove it."
 
-## Cause
-- Lengthening already moves an automatic crossover in the way (E32): `lengthen_op` (wasm/stations.rs) asks
-  `reached_turnbacks` for the crossovers at the junction the longer platform reaches, drops them, re-lays the
-  affected lines (`lay_line`, the shared turnback search) and then resizes. A crossover counts only when
-  `is_auto_turnback` (wasm/crossovers.rs) finds it in `placed_turnbacks`. Anything else at that node stays a junction,
-  and `check_anchor` -> `room_issue` (net/stations.rs) refuses with "The platform would reach a junction."
-- Until T-6340 (12-13 08:30) a save marked only **unbuilt** automatic crossovers (save bit 9: `TrackApi::save` filtered
-  `is_blueprint_turnback`, and decode dropped built ones). Leaving Edit stops on built track builds them
-  (`finalize_line_crossovers`), so after any reload every built automatic crossover came back unmarked, the same as
-  one the player drew. T-6340 fixed the writer but bumped no level, so what was lost stays lost.
-- Her Niigata world started 12-12 (`trainsworld-niigata-day-1.save` 12-12 18:24; day 5 at 12-13 10:19, header level
-  93). Its turnback crossovers were built before T-6340, so they now load as player crossovers. `reached_turnbacks`
-  skips them, and where no other automatic crossover is marked `can_move_turnbacks` is false and the move is never tried.
-- Why 11 cars works: the turnback sits just over one car past the 10-car platform (turnout clearance), so +1 car still
-  fits and +2 reaches its first node. Middle stations hit it too: a line extended past its old end leaves the old
-  built turnback behind (cleanup removes only unbuilt ones, `sketch_cleanup_turnbacks`).
-- On a build without T-6340 (the published 0.5.0.1 beta), built automatic crossovers never moved at all.
-- So the brief's second guess is right in effect: her crossovers count as junctions because the game no longer knows
-  they are its own. The refusal does not come before the move step, and the reach check already lets automatic
-  crossovers through.
-- Not fully proven: I could not decode her save. Step 1 checks it before any code.
+Her answer (12-13 ~19:50) to the old-save question of the previous plan, verbatim: "yep. sorry actually lets just
+try to move all crossovers, including ones players laid. that'll be simpler and i think its not that big of an issue.
+if this reverses an earlier decision, thats fine."
+
+Rewritten 12-13 against master 2623bbc7f (T-6340 and T-6410 landed). Read-only: nothing was run.
+Paths are under `trainworld/sim/src/track/` unless they say otherwise. Suggested retitle: "Lengthening a platform
+moves the crossovers in its way".
+
+## Cause (unchanged from the previous plan, shortened)
+- `lengthen_op` (wasm/stations.rs) already drops the crossovers a longer platform reaches and re-lays each affected
+  line (`lay_line`, the shared turnback search), but only those `is_auto_turnback` finds in `placed_turnbacks`, and
+  never a Terminal's scissors (`CrossoverUsers.scissors`). Anything else at the reached joint stays a junction and
+  `room_issue` refuses: "The platform would reach a junction."
+- Her Niigata crossovers were built before T-6340, so they reload unmarked, the same as drawn ones, and stay put.
+  Middle stations hit it too: a line extended past its old end leaves the old built turnback behind.
 
 ## Simplest model and invariant
-- **Invariant:** a crossover the game laid stays automatic for its whole life, through Construct, undo and every save.
-  A save from before this landing's level lost that for built crossovers, so a load below that level counts every
-  built crossover as automatic.
-- Then E32 does the rest unchanged. A lengthen that reaches the game's crossover re-lays it with the shared turnback
-  placement. A crossover the player drew in a new save, Terminal scissors (`users.scissors`) and a real junction
-  still stop it.
-- **Why nothing simpler works:** reordering the refusal or exempting crossovers from the reach check doesn't help: the
-  check already exempts automatic ones, and what is missing is the fact itself. Storing the mark on the piece (an
-  EdgeData flag) instead of in `placed_turnbacks` would be "store once", but it recovers nothing from old saves.
-  T-6340-diag2 kept `placed_turnbacks` as the owner on purpose. Its key (piece id, end id) already survives undo and
-  redo: entries are never removed, and end ids are never reused. So no storage change.
-- **Old saves can't be told apart:** drawn and automatic crossovers have the same piece data (`crossover_single_data`,
-  same joins, same day stamp). The only rule that fixes her save is the broad one below. Its side effect, drawn
-  crossovers in old saves also moving, is the "Not asked for" question, and **this landing waits for her yes**.
+- **Invariant:** with automatic crossovers on, a lengthen never stops at a crossover. Every crossover across a track
+  bundle that the longer platform reaches is removed, whoever laid it, Terminal scissors included, and each line that
+  used it is re-laid by the shared search (its turnback, crossing or scissors past the new end). It refuses only when
+  a line that ran would no longer run (`NoRoomForCrossovers`, as now), or at a real junction, flat crossing or station.
+- "Crossover" is the network's own test, `Network::crossover_host_chain(xo).is_some()` (a single running beside a
+  host bundle between two of its tracks). Tail merges and branches are not crossovers and still refuse.
+- The game no longer needs to know who laid a crossover to lengthen past it, so there is no save level, no old-save
+  fill and no save change. `wasm/saves.rs#load` is **not touched** (tree t6305 is clear of this task).
+- **Why nothing simpler works:** the code already does the move; the only thing in the way is the filter. Removing
+  the filter is the whole fix. Keeping the automatic/player split (previous plan) needed a save level and still left
+  drawn crossovers refusing, which she has now dropped.
+- **The automatic mark stays for its other readers**, none of them about lengthening: cleanup of unused planned game
+  crossovers (`is_blueprint_turnback` in `sketch_cleanup_turnbacks`, `finalize_line_crossovers`, the edit cleanup in
+  wasm/crossovers.rs), R63's drop list (`droppable`), the save's bit 9 (`TrackApi::save` `auto_xos`), and the record
+  `drop_turnback_ops` uses to restore a game turnback's two-way stub and station pin. A drawn crossover has no record,
+  so its drop restores nothing, which is right: the game set no ways for it.
 
 ## Steps
-1. **Probe her save first (stop rule).** The orchestrator copies `C:\Users\anita\Downloads\trainsworld-niigata-day-5.save`
-   to `artifacts/trainworld/scratch/t6437/` and lists it under "Her saves" in docs/test-scenes.md. An `#[ignore]` test
-   `t6437_her_niigata_save_lengthens` loads it with `mend::mend_tests::load_real` and prints the count of live built
-   crossover singles (`Network::is_crossover_single` and `edge_built`) and how many `is_auto_turnback` finds.
-   **If any built one is already automatic, or there are none, stop and report**: the cause is something else.
-2. **save.rs:** new `AUTO_MARKS_LEVEL`, the level this landing's file makes, with `const _: () = assert!(LEVEL >= AUTO_MARKS_LEVEL)`
-   beside `LEGACY_LEVEL`'s. New file `trainworld/sim/save-levels/T-6437.level`: "T-6437: save bit 9 marks built
-   automatic crossovers too; below this level a load counts every built crossover as automatic." No new block.
-3. **wasm/saves.rs `load`:** where `placed_turnbacks` is filled from `net.auto_turnbacks`, at `level < AUTO_MARKS_LEVEL`
-   also add every live built piece that `is_crossover_single` accepts, with `reconstruct_turnback_record`, the same as
-   marked ones. One loop over the pieces, once per load.
-4. **Tests,** in wasm/tests/reach_tests.rs, built the player's way (see Fixtures):
-   - `t6437_old_save_built_crossover_moves`: `terminus_line(true)` with the End station island (`TEMPLATE_ISLAND`),
-     then `finalize_line_crossovers`. Write the network with `save::encode_with_auto(&net, &[])` (built ones unmarked,
-     as before T-6340) and load it into a fresh API with `set_load_level(AUTO_MARKS_LEVEL - 1)` and `set_fleet`, as
-     the t6340 test's `reload` does. Lengthening End from 100 to 340 succeeds, the line's crossovers are all past
-     344 m and automatic, `runs_join` holds, and the charge matches `platform_cost`. The same bytes loaded at `LEVEL`
-     still refuse with `Junction`: unmarked means drawn there.
-   - `t6437_middle_station_drops_the_old_turnback`: a double line with island stations A, B, C. The line first runs
-     A-B and is finalized (a built turnback past B), then runs A-B-C and is finalized again. Lengthening B by 2 cars
-     succeeds, the old turnback near B is gone, the line runs, and nothing is charged for a crossover nobody uses
-     (the rise plus removed value is 0, `replacement_charge`). This runs master's path for a station that isn't an end.
-5. **Docs:**
-   - docs/track-rules.md E32: add "In a save from before T-6437's level, every built crossover counts as automatic",
-     `wasm/saves.rs load` in Code, and both tests in Check.
-   - docs/track-and-service.md, the lengthening paragraph (about line 100): the same sentence.
-   - DECISIONS.md, Track: the old-save call and her answer.
+1. **Probe her save first (stop rule).** The orchestrator copies `C:\Users\anita\Downloads\trainsworld-niigata-day-26.save`
+   to `artifacts/trainworld/scratch/t6437/` and lists it under "Her saves" in docs/test-scenes.md ("plain double
+   line, island stations for 10 cars; lengthening stops at 11 cars at a crossover"). An `#[ignore]` test
+   `t6437_her_niigata_save_lengthens` loads it with `mend::mend_tests::load_real` and, for each rail station, tries
+   lengthening by 2 cars (undo or reload between tries), printing: refused at a joint holding only crossovers, refused
+   for anything else, accepted. Run it on master before any code. **If no station is refused at a crossover, stop and
+   report**: the cause is something else. After the fix, every station of the first group lengthens and every line
+   that ran still runs (`runs_join`), and the second group is unchanged from master's count in that run.
+2. **wasm/stations.rs `reached_turnbacks`** (rename `reached_crossovers`): keep a reached joint's port when
+   `crossover_host_chain` accepts it, in place of `is_auto_turnback`.
+3. **wasm/turns.rs `crossover_users`:** return the lines per crossover (a map), built in one pass over the rail
+   lines: every crossover single on either stored run, plus `line_scissors` for lines with a Terminal end (the guard
+   master has), so a line is re-laid when its scissors go. Delete `CrossoverUsers` and its `scissors` set.
+4. **wasm/stations.rs `lengthen_op`:** drop the Terminal-scissors skip; gate on `turnbacks_enabled` (delete
+   `can_move_turnbacks`, whose other half, "any automatic crossover exists", is what stopped her save from trying).
+   **`platform_cost`:** the same gate swap; it already shares `lengthen_op` and `replacement_charge`.
+5. **Tests,** in wasm/tests/reach_tests.rs (Fixtures below):
+   - `t6437_drawn_crossover_turnback_moves` (replaces `t6315_drawn_crossover_stays_put`): `terminus_track` with an
+     island End station of 10 cars (`TEMPLATE_ISLAND`, her shape) and a far station; draw a crossover just past End
+     (`draw_xo`), `construct_all`, then a line. The line turns on the drawn crossover. Lengthening End by 2 cars
+     succeeds; the drawn crossover is gone; the line's crossovers are all past the new end and it `runs_join`; the
+     charge equals `platform_cost`'s quote.
+   - `t6437_terminal_scissors_move` (replaces `t6315_terminal_scissors_stay_put`): `terminus_line(false)` with the
+     TERMINAL upgrade, lengthen End to 300: succeeds, the line still has its scissors (3+ crossovers), all past 304 m,
+     and runs.
+   - `t6437_middle_station_drops_the_old_turnback`: double line, island stations A, B, C; the line runs A-B and is
+     finalized (a built turnback past B), then A-B-C and finalized again. Lengthening B by 2 cars succeeds, the old
+     turnback is gone, the line runs.
+   - Unchanged and must still pass: `t6315_automatic_crossovers_off_keeps_the_planned_junction`, all `t6340_*` and
+     `t6410_*`, `platform_room_refusals_name_what_is_reached`.
+6. **Docs:**
+   - docs/track-rules.md **E32**, rewritten: "With automatic crossovers on, lengthening removes every crossover in its
+     way, the player's and Terminal scissors included, re-lays the lines that used them, charges full replacement
+     price and refuses, naming the affected station or stations, only when a line that ran would no longer run."
+     Code: drop `is_auto_turnback` and `wasm/saves.rs save, load`; add `compile.rs crossover_host_chain`. Check: swap
+     the two t6315 tests for the three t6437 ones.
+   - docs/track-and-service.md, lengthening paragraph: delete "Crossovers the player drew and Terminal scissors stay
+     in place."; the E32 sentence before it says "move any crossover".
+   - DECISIONS.md, Track: "2026-12-13 (Anita, on T-6437): lengthening a platform moves every crossover in its way,
+     including ones players laid and Terminal scissors, in every save ('lets just try to move all crossovers,
+     including ones players laid. that'll be simpler'). Reverses E32's exceptions and her 12-12 'build with it for
+     now and discuss later' (a-2026-12-12-97), under which built crossovers kept refusing. A crossover no line uses is
+     removed. The automatic mark stays for cleanup, R63 drops and the save." In Fares and money, the T-6340 entry's
+     "a built automatic crossover" becomes "a built crossover".
+
+## Rule rows this reverses
+- E32's scope "automatic crossovers except Terminal scissors" (and `t6315_drawn_crossover_stays_put`,
+  `t6315_terminal_scissors_stay_put`).
+- track-and-service.md "Crossovers the player drew and Terminal scissors stay in place."
+- Her 12-12 call on a-2026-12-12-97 as recorded (built crossovers keep refusing). D2 stays: a Terminal still gets its
+  scissors, laid again at the new throat. E28 and R63 are untouched (a lengthen's drop is not a player removal).
 
 ## Deletes
-- None. (The step 1 probe stays as the ignored test on her save. It is the fixture for this bug.)
+- `can_move_turnbacks` (wasm/turns.rs), `CrossoverUsers` and its `scissors` set (and the re-export in
+  wasm/crossovers.rs, the import in wasm/stations.rs), the scissors skip in `lengthen_op`, the `is_auto_turnback`
+  filters in `reached_turnbacks` and `crossover_users`.
+- Tests `t6315_drawn_crossover_stays_put` and `t6315_terminal_scissors_stay_put` (replaced, rule reversed).
+- From the previous plan, never built: `AUTO_MARKS_LEVEL`, save-levels/T-6437.level, the old-save fill in `load`.
 
 ## Readers, from a search
 - **`is_auto_turnback`** (wasm/crossovers.rs:1457), owner `TrackApi.placed_turnbacks` (wasm.rs:100):
-  wasm/crossovers.rs:1454 (`is_blueprint_turnback`), wasm/saves.rs:397 (`auto_xos`, the save writer),
-  wasm/stations.rs:1503 (`reached_turnbacks`), wasm/turns.rs:168 (`crossover_users`). Each now sees old built
-  crossovers. The save writer then marks them, so the next save is at the new level and stays right.
-- **`is_blueprint_turnback`** (built pieces excluded, so unchanged): wasm/crossovers.rs:1790, :1982, :2363, :2380;
-  wasm/turns.rs:202, :821.
+  wasm/crossovers.rs:1454 (`is_blueprint_turnback`, stays), wasm/saves.rs:397 (save bit 9, stays),
+  wasm/stations.rs:1503 (`reached_turnbacks`, changes), wasm/turns.rs:168 (`crossover_users`, changes). Tests:
+  reach_tests.rs:229, :258, :276, :296, :302 (they check re-laid crossovers are the game's; still true).
+- **`is_blueprint_turnback`** (unchanged): wasm/crossovers.rs:1790, :1982, :2363, :2380; wasm/turns.rs:202, :821.
 - **`can_move_turnbacks`** (wasm/turns.rs:159): wasm/stations.rs:1528 (`lengthen_op`), :1899 (`platform_cost`).
-- **`placed_turnbacks` writers:** wasm/crossovers.rs:1771, :2317; wasm/stations.rs:1305; wasm/upgrades.rs:75;
-  wasm/saves.rs:245-251 (the fill this changes); wasm/world_data.rs:50; wasm/edits.rs:1223, :1230 (trial
-  save and restore). Record reader: wasm/turns.rs:716 (`drop_turnback_ops`).
-- **The reach check, unchanged.** `platform_walk_from` (net/stations.rs:1245): net/stations.rs:51, :1154, :1316,
-  :1344, :1408, :1493, :1518; wasm/stations.rs:666, :884, :1001, :1493; wasm/draw.rs:1145; wasm/polylines.rs:498,
-  :682. `room_issue`: net/stations.rs:1160, wasm/stations.rs:885. `reached_turnbacks`: wasm/stations.rs:1530, :1899.
-  The loose-end junction refusal in `end_kept_op` (wasm/stations.rs:1451-1459) runs after the drops are sketched,
-  so it also sees the moved crossover.
-- **Save level:** `LEVEL` from save-levels/ (sim/build.rs; app `SAVE_LEVEL` through vite.config.ts). save/tests.rs
-  `every_written_block_is_listed_and_counted_in_the_level` checks the file (no block line).
+- **`crossover_users` / `CrossoverUsers`** (wasm/turns.rs:164, :25): wasm/stations.rs:4, :1524, :1534, :1537
+  (`users.scissors`); re-export wasm/crossovers.rs:15. Only `lengthen_op` calls it.
+- **`reached_turnbacks`** (wasm/stations.rs:1489): wasm/stations.rs:1530, :1899.
+- **`drop_turnback_ops`** (wasm/turns.rs:704; record read :716): wasm/stations.rs:1547, wasm/turns.rs:824.
+- **`crossover_host_chain`** (compile.rs:641, read only): capacity.rs:956, compile.rs:773, net/conns.rs:262,
+  net/cycle.rs:1168, net/derive.rs:422, :426, stubturn.rs:92, wasm/crossovers.rs:526, world/impact.rs:237.
 
 ## What the player will see
-In a game saved before this update, lengthening a platform up to a crossover the game built now moves the crossover
-past the new end, charged as a new one (E32), instead of stopping one car later with "The platform would reach a
-junction." Her Niigata stations lengthen. New games already behave this way since T-6340. No new text. One changelog
-item: area track, `--fix`, "Lengthening a platform in an older game moves the game's crossovers in the way instead of
-refusing" (`--note "fixes T-6340 for saves from before it"`).
+In any game, old or new, lengthening a platform up to a crossover now moves it instead of stopping with "The platform
+would reach a junction": a crossover the game laid, one you drew, or a Terminal's scissors. Each line that used it
+gets its turnback laid again past the new end, charged at full price as today. Her Niigata stations lengthen past
+11 cars. A track branching off, a flat crossing or another station still stops it, and so does a line that would lose
+its only turnback. No new text. One changelog item: area track, `--fix`, "Lengthening a platform moves any crossover
+in its way, including ones you drew and Terminal scissors, instead of refusing" (`--note "fixes T-6340 for older
+saves"`).
 
 ## Not asked for
-- **Old saves (gates this landing):** a save from before this update can't say which built crossovers the game laid
-  and which the player drew. OK to count them all as the game's, so a lengthen also moves crossovers players drew in
-  those saves (and turns a two-way stub just past one back to one way, as the game does for its own)? Without that,
-  her Niigata stations and every save from a published release keep refusing. I'd say yes.
-- Idea: let a lengthen move Terminal scissors too (E32 keeps them in place today, `t6315_terminal_scissors_stay_put`)?
-- Idea: let a lengthen move a crossover the player drew past the new end too, toward "refusals basically 0"?
-  It keeps what the crossover does. It would change the player-act row of the precedence rule.
-- Idea: when a line is extended past its old end, remove the built turnback it left there (it stays forever today,
-  `sketch_cleanup_turnbacks` takes only unbuilt ones), with or without a refund?
+- **A crossover no line uses** (drawn, or a turnback left behind by an extended line) is removed by the lengthen, with
+  no credit for it (her 12-12 pricing). The alternative is laying it again on the same two tracks past the new end,
+  which needs new placement code. OK to remove? I'd say yes and not hold the landing for it: it is the simplest
+  reading of "move", and a crossover no train uses does nothing.
+- Idea, not covered by this model: when a line is extended past its old end, remove the built turnback it left there
+  right away (today it stays until something reaches it; `sketch_cleanup_turnbacks` takes only planned ones), with or
+  without a refund?
+- Terminal scissors are covered by this model (her "all crossovers"), so that idea from the previous plan is in the
+  build. If `t6437_terminal_scissors_move` shows the scissors are not laid again, the worker stops and asks; the
+  fallback is keeping the skip and putting the question to her.
 
 ## Edit time and derived state
-- **Edit time ok.** One pass over pieces at load, only for saves below the new level, plus one
-  `reconstruct_turnback_record` per old built crossover, which a marked one already costs today. Nothing per edit,
-  preview or lengthen.
-- **Derived state:** `placed_turnbacks` stays the one owner, filled at load as now. The next save writes the new
-  level, with bit 9 on these crossovers.
+- **Edit time ok.** `crossover_users` stays one pass over the rail lines' stored runs per lengthen or quote, as on
+  master (which also walked `placed_turnbacks`). `crossover_host_chain` runs only on the few ports at a reached
+  joint. Nothing at load, nothing per stop edit.
+- **Derived state: none new.** `placed_turnbacks` keeps its owner and readers; lengthening stops reading it.
 
 ## Production files
-- trainworld/sim/save-levels/T-6437.level (new)
-- trainworld/sim/src/track/save.rs#AUTO_MARKS_LEVEL
-- trainworld/sim/src/track/wasm/saves.rs#load
-- trainworld/sim/src/track/wasm/tests/reach_tests.rs#t6437_old_save_built_crossover_moves#t6437_middle_station_drops_the_old_turnback#t6437_her_niigata_save_lengthens
-- trainworld/docs/track-rules.md (E32), trainworld/docs/track-and-service.md (lengthening paragraph), trainworld/DECISIONS.md (Track)
-- Read only: wasm/stations.rs, wasm/turns.rs, wasm/crossovers.rs, net/stations.rs, compile.rs.
+- trainworld/sim/src/track/wasm/stations.rs#reached_turnbacks#lengthen_op#platform_cost (and its `use` line)
+- trainworld/sim/src/track/wasm/turns.rs#can_move_turnbacks#crossover_users#CrossoverUsers
+- trainworld/sim/src/track/wasm/crossovers.rs#CrossoverUsers (the re-export only)
+- trainworld/sim/src/track/wasm/tests/reach_tests.rs#t6315_drawn_crossover_stays_put#t6315_terminal_scissors_stay_put#t6437_drawn_crossover_turnback_moves#t6437_terminal_scissors_move#t6437_middle_station_drops_the_old_turnback#t6437_her_niigata_save_lengthens
+- trainworld/docs/track-rules.md (E32), trainworld/docs/track-and-service.md (lengthening paragraph),
+  trainworld/DECISIONS.md (Track; Fares and money T-6340 entry), trainworld/docs/test-scenes.md (orchestrator: her save)
+- Read only: wasm/turns.rs `lay_line`, `drop_turnback_ops`, `terminal_scissors`; compile.rs `crossover_host_chain`;
+  net/stations.rs `room_issue`. Not touched: wasm/saves.rs, save.rs, sim/save-levels/.
 
 ## Done command, fixture, budget
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6437 -- --ignored --nocapture` (her save: before
-  the fix, built crossovers N and automatic 0; after it, lengthening one middle and one end station by 2 cars succeeds)
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6437_her -- --ignored --nocapture` (before code on
+  master, and after: the three counts from step 1)
 - `node trainworld/checks/gates.mjs --change fix`
-- **Fixtures:** `terminus_line` and `terminus_track` (wasm/tests/reach_tests.rs), with `TEMPLATE_ISLAND` as in
-  wasm/branch_tests.rs:537. The reload with `set_fleet` is from `t6340_built_automatic_crossover_moves_charged_as_new`.
-  `set_load_level` is used as in wasm/bus_tests.rs:764. Her save goes through `mend_tests::load_real`, as in
-  wasm/cycle_price_tests.rs:25.
-- **Budget:** "Trip figures, sim", without `--full`. Routing is untouched, so no NYC figure diff. No WASM build and no
-  game run.
+- **Fixtures:** `terminus_track`, `terminus_line`, `crossover_spots` (wasm/tests/reach_tests.rs); `draw_xo`,
+  `live` (imported as `live_edges`), `meets_of` (wasm/tests/util.rs); `TEMPLATE_ISLAND` with `add_station_as` as in
+  wasm/anchor_tests.rs:633 (`terminus_line` hardcodes `TEMPLATE_SIDE`, so the drawn test builds on `terminus_track`).
+  Her save through `mend_tests::load_real`, as in wasm/cycle_price_tests.rs:25.
+- **Budget:** "Trip figures, sim", without `--full`: nothing changes at load or in routing of an untouched line, so
+  no NYC figure diff is needed. No save level, so no WASM rebuild is forced at landing. No game run.
 
 ## Estimate
-- Similar work: T-6363 (a save level plus a load-time marking, +79/-34) and T-6340 (+157/-101).
-- This one is about 25 production lines, 90 test lines and 10 doc lines: **60-75 min, Gemini Neon**, one landing.
-- Launch after her answer on the old-save question. If she says no, close the task: new games already work since
-  T-6340, and step 4's middle-station test alone isn't worth a landing.
+- Similar: T-6410 (+2/-1 in `lengthen_op`'s neighbourhood, tests reused), T-6340 (+157/-101, which built this path).
+- About 10 lines added and 25 removed in production, 110 test lines, 10 doc lines: **40-55 min, Gemini Neon**, one
+  landing. Launch now: her answer settles the only gating question; the unused-crossover question need not hold it.
 
 VERDICT: simplest
 edit time ok
-derived state: placed_turnbacks, filled at load as now
-visible: in older saves, lengthening moves the game's crossovers instead of refusing; gated on her yes on old saves
+derived state: none new; placed_turnbacks keeps its other readers
+visible: lengthening moves any crossover in its way, drawn and Terminal scissors included, in every save
