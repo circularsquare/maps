@@ -37,7 +37,7 @@ const TRACK_COUNTS = { 1: 'Single track', 2: 'Double track', 4: '4 tracks' };
 const SNAPS = { streets: 'Snap to streets', real: 'Snap to real world network', roads: 'Snap to roads', beside: 'Snap beside track' };
 const TOOL_LABELS = { track: 'Track', station: 'Station', delete: 'Delete', select: 'Select' };
 const STATION_KINDS = { auto: 'Auto', rail: 'Train station', tram: 'Tram stop', bus: 'BRT station', port: 'Port' };
-const STATION_TEMPLATES = { side: 'Side platforms', island: 'Island platform', single: 'Single platform', draw: 'Draw platform' };
+const STATION_TEMPLATES = { side: 'Side platforms', island: 'Island platform', single: 'Single platform', outer: 'Side platforms on outer tracks', draw: 'Draw platform' };
 const SELECT_MODES = { blueprint: 'Blueprints or track', track: 'Track only', demand: 'Demand' };
 const DELETE_MODES = { all: 'All tracks', one: 'One track' };
 const TABS = { build: 'Build', lines: 'Lines', stations: 'Stations', money: 'Finances', cities: 'Cities', settings: 'Settings', saves: 'Saved games' };
@@ -190,7 +190,7 @@ export function actions(d) {
         // T-3963: the station bar's templates (`oneTrack`: Single platform or Side platforms, as before)
         const template = opts.template ?? (opts.oneTrack === undefined ? undefined : opts.oneTrack ? 'single' : 'side');
         if (template) await setSwitch(STATION_TEMPLATES[template] ?? template, true);
-        if (opts.tracks !== undefined) await stepTo('platforms the station covers', Number(opts.tracks), { within: '.station-bar', count: true });
+        if (opts.tracks !== undefined) await stepTo(template === 'outer' ? 'tracks the station covers' : 'platforms the station covers', Number(opts.tracks), { within: '.station-bar', count: true });
         if (opts.lengthSteps) {
           const btn = opts.lengthSteps > 0 ? 'More station length' : 'Less station length';
           for (let i = 0; i < Math.abs(opts.lengthSteps); i++) { await d.control({ name: btn, within: '.station-bar' }); await d.sleep(40); }

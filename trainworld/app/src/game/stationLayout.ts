@@ -5,7 +5,7 @@ import { queryClock } from "../workers/clockClient";
 import { buildPlatform, buildTramPlatform, stationChoice, stationKind, stationTemplate, stationTracks, type StationTemplate } from "./ui";
 import type { StationInput } from "./types";
 
-const TEMPLATES: StationTemplate[] = ["side", "island", "single"];
+const TEMPLATES: StationTemplate[] = ["side", "island", "single", "outer"];
 
 /** Set the station tool to station `s`'s platforms and length; false where the sim has no layout for it. */
 export async function copyStationLayout(s: StationInput): Promise<boolean> {

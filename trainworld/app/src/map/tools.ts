@@ -462,7 +462,7 @@ export class Tools {
 
   /** T-3963: the station bar's template and the pointer (sim x, y), which picks the tracks (T-3332: a single
    * platform goes on the track nearer it); T-4774: the bar's track count */
-  pickAt(): { pick?: { template: 0 | 1 | 2; count: number; x: number; y: number } } {
+  pickAt(): { pick?: { template: 0 | 1 | 2 | 3; count: number; x: number; y: number } } {
     const p = this.pointer;
     return p ? { pick: { template: TEMPLATE_CODE[stationTemplate.peek()], count: stationTracks.peek(), ...lngLatToPack(p.lng, p.lat) } } : {};
   }

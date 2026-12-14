@@ -105,7 +105,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R14 | A station sits on one or more adjacent single tracks, such as the middle two of a quad. | rule | `wasm/stations.rs` `anchor_plan`; `world/remap.rs` `TrackRemap::Home` | `wasm/trackplat_tests.rs` |
+| R14 | A station sits on one or more of the tracks side by side, such as the outer two of a quad. | rule | `wasm/stations.rs` `anchor_plan`; `world/remap.rs` `TrackRemap::Home` | `wasm/trackplat_tests.rs` |
 | R15 | A platform serves the tracks it touches. | rule | `net/stations.rs` `platform_tracks_of`, `net/stations.rs` `home_track` | `wasm/platpic_tests.rs` |
 | R16 | Choosing island, side or one-side platforms shifts the station's own tracks to make room. | rule | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
 | R17 | A platform serves one direction only when every track it touches runs one way. | rule | `net/stations.rs` `platform_one_way` | `wasm/onetrack_tests.rs` |

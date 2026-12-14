@@ -828,9 +828,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Riders change between any two stations of a complex on foot, however far apart (4.4, T-161),
   through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a BRT station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
   (below).
-- **Station templates** (T-3963, notes/T-3963.md; `TrackApi::add_station_as`, `pick_plan` in `wasm/across.rs`): the
-  station bar picks **Side platforms** (the default), **Island platform** or **Single platform** (remembered in the browser).
-  On single and double track (each pair of quad) side platforms and an island both put a platform on each track
+- **Station templates** (T-3963, T-6316, notes/T-3963.md; `TrackApi::add_station_as`, `pick_plan` in `wasm/across.rs`): the
+  station bar picks **Side platforms** (the default), **Island platform**, **Single platform** or **Side platforms on outer tracks** (remembered in the browser).
+  On single and double track (each pair of quad) side platforms, outer and an island all put a platform on each track
   (T-4517 "an island is two edges"), told apart by their faces (below); side platforms on standalone two-way single track
   lay a **passing loop** in the same edit (T-3971, notes/T-3971.md; `track/loops.rs`): the platform and `RUN_OUT_M` (20 m)
   past each end become a piece of double track split from the single track, which joins both its tracks at each end by
@@ -848,8 +848,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   laid (a cut on a ramp, or a line that ran would break), the station keeps the drawn loop: one platform track both ways,
   the single-track section cut there. An island on standalone single track (`lanes.len() == 1`, no parallel track or diverging Y leg) is refused (`IslandHere`); a single platform is the one-track station below.
   On standalone one-way single track every template places one platform (T-4675). For all track counts and parallel
-  bundles (T-4774, T-5062), `lane_window` picks `count` tracks side by side (`1` for Single, `2..=16` for Side and
-  Island), centred on the pointer and kept inside the bundle, a track still in the blueprint counting as built (T-4849:
+  bundles (T-4774, T-5062, T-6316), `lane_window` picks `count` tracks side by side (`1` for Single, `2..=16` for Side and
+  Island, `3..=16` for Outer, putting platforms on the window's first and last track only and matching Side on 1–2 tracks), centred on the pointer and kept inside the bundle, a track still in the blueprint counting as built (T-4849:
   its platform waits for Construct, is never laid onto a blueprint track by an edit, and is charged then). The pointer
   is read where it is, against the tracks as drawn there (base + end easing + smooth station spread, T-5034 / T-5168).
   Platforms are stored flat per track (T-5041) and keep their tracks through Construct, a longer platform and saves.
@@ -883,19 +883,20 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   centres > 9 m to ≤ 34 m), qualifying overlap stretch at least the minimum platform length (60 m rail, 20 m tram), and
   no other same-level track between. Hovering **Island platform** between two diverging legs of a Y auto-snaps a
   tapering wedge across both legs as one station (tighter than 5 m clear width refuses with `NoRoomToSpread`). Placing
-  a **Side** or **Single** station facing an existing non-lane station within that rule auto-joins it into one island
+  a **Side**, **Outer** or **Single** station facing an existing non-lane station within that rule auto-joins it into one island
   platform (hover tag *"Joins {name} as an island platform"*; same `StationId` for an un-upgraded blueprint, same name
   for a built/upgraded station), keeping the placed position so overhangs stay ordinary side platforms. `Join to
   station` (`join_station`) also joins facing side-platform stations into an island even past 300 m centre distance.
   Neither tracks nor diverging legs shift for a joined island, while multi-track legs still spread internally. Derived
   island stretches render as a fused tapered/curved box and inner island platform in WebGL (`station_islands` 9-tuples)
   and give 0 fixed transfer minutes while keeping physical platform walking distance (`demand_islands`).
-  **Copy layout** (T-3982, `wasm/layout.rs`; the station panel's button): a station's template and track count read back, so the bar can place another like it: one platform is Single, else Island where the leftmost covered track's platform has its edge toward the tracks beside it (across pieces too, through `lanes_around`), else Side platforms (stations from before faces included), the count the tracks with a platform. A station by its node's axis reads as Single for one platform, else Side platforms on 2.
+  **Copy layout** (T-3982, T-6316, `wasm/layout.rs`; the station panel's button): a station's template and track count read back, so the bar can place another like it: one platform is Single, two platforms with bare tracks between them both facing out are Outer with the span of tracks from one to the other, else Island where the leftmost covered track's platform has its edge toward the tracks beside it (across pieces too, through `lanes_around`), else Side platforms (stations from before faces included), the count the tracks with a platform. A station by its node's axis reads as Single for one platform, else Side platforms on 2.
 - **Platforms take room** (T-3976, notes/T-3976.md; `Network::station_spread`, `net/spread.rs`): a platform the station tool
   places has a face, the side of its track its edge is on (`PlatformAt::On`'s `face`, kept against the fixed eastward axis
   so reversing or joining the piece keeps it, and preserved on surviving tracks whenever an anchor's platforms are re-laid
   by Add a track, Remove track, rebuild or one-track switches: T-4941, `Network::keep_faces`). The template sets the faces over its whole window: Side platforms face the
   window's two outer tracks out and pair the tracks between into islands from the left (an odd one left over facing right);
+  Outer faces the window's first and last tracks out and leaves the tracks between bare (T-6316);
   Island pairs from the left, an odd last one facing out; Single faces the pointer's side of its track on 1-2 track pieces and inner tracks of 3+ track bundles, while outer tracks on 3+ track bundles face outward with zero spread (T-5254). A face between two
   tracks stands on a 6 m strip (two faces in one gap share it), and the tracks side by side there, whatever piece they are
   on, are pushed apart from the station's middle (between its outer platforms' tracks). A strip at the middle pushes

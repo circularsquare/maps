@@ -1,6 +1,6 @@
 //! T-3982: a station's layout read back as the station tool's settings (`station_layout`).
 
-use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
+use super::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::*;
 use crate::track::wasm::test_util::api_rich as api;
 
@@ -88,4 +88,31 @@ fn t3982_layout_none_or_old() {
     let a = api();
     assert_eq!(a.layout_of(0), None);
     assert!(a.station_layout(99).is_empty());
+}
+
+/// T-6316: Copy layout reads `TEMPLATE_OUTER` back with its track span on 3–6 tracks and across two parallel doubles,
+/// while Side, Island and Single read as before.
+#[test]
+fn t6316_layout_reads_back_outer() {
+    for (tracks, count) in [(3u8, 3u8), (4, 4), (5, 5), (6, 6), (6, 4)] {
+        let mut a = api();
+        let e = route(&mut a, tracks);
+        let (x, y, px, py) = beside(&a, e, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_OUTER, count, px, py), 0, "{tracks}t count {count}: {}", a.issues());
+        let m = anchors(&a)[0];
+        assert_eq!(a.layout_of(m), Some((TEMPLATE_OUTER, count)), "{tracks}t count {count}");
+    }
+    // Across two parallel doubles (old two-pair quad)
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.old_quads = true;
+    a.set_route_tangent(true);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
+    let k = a.w.net.k_at(0.0);
+    let e = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).min_by(|&p, &q| a.w.net.project(p, 2000.0, 0.0).1.total_cmp(&a.w.net.project(q, 2000.0, 0.0).1)).unwrap();
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 200, "A".into(), TEMPLATE_OUTER, 4, 2000.0, 4.0 * k), 0, "{}", a.issues());
+    for &n in &anchors(&a) {
+        assert_eq!(a.layout_of(n), Some((TEMPLATE_OUTER, 4)), "across two doubles");
+    }
 }

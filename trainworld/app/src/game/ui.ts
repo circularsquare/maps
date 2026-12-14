@@ -454,21 +454,22 @@ function savedLength(v: unknown, min: number, max: number, step: number, fallbac
  * single track a stop where trains cannot pass); remembered in the browser. */
 /** T-3963: the station tool's template (03-tools.md "The station tool"): side platforms, an island between two tracks,
  * or a single platform (T-3332's one-track station; `oneTrack` in settings saved before). */
-export type StationTemplate = "side" | "island" | "single";
+export type StationTemplate = "side" | "island" | "single" | "outer";
 const savedTemplate = saved.build?.template;
 export const stationTemplate = signal<StationTemplate>(
-  savedTemplate === "side" || savedTemplate === "island" || savedTemplate === "single"
+  savedTemplate === "side" || savedTemplate === "island" || savedTemplate === "single" || savedTemplate === "outer"
     ? savedTemplate
     : saved.build?.oneTrack === true ? "single" : "side",
 );
 /** the sim's number for a template (`TrackApi::add_station_as`) */
-export const TEMPLATE_CODE: Record<StationTemplate, 0 | 1 | 2> = { side: 0, island: 1, single: 2 };
+export const TEMPLATE_CODE: Record<StationTemplate, 0 | 1 | 2 | 3> = { side: 0, island: 1, single: 2, outer: 3 };
 export { MAX_TRACKS } from "../workers/protocol";
 import { MAX_TRACKS } from "../workers/protocol";
-/** T-4774: the tracks side platforms and an island cover on a piece of 3 or more tracks (`TrackApi::add_station_as`'s
- * count), 2 to `MAX_TRACKS`; remembered in the browser */
+/** T-4774: the tracks side platforms, outer platforms and an island cover on a piece of 3 or more tracks (`TrackApi::add_station_as`'s
+ * count), 2 to `MAX_TRACKS` (3 to `MAX_TRACKS` for outer); remembered in the browser */
 const savedTracks = saved.build?.stationTracks;
-export const stationTracks = signal<number>(Number.isInteger(savedTracks) && savedTracks! >= 2 && savedTracks! <= MAX_TRACKS ? savedTracks! : 2);
+const initialTracks = Number.isInteger(savedTracks) && savedTracks! >= 2 && savedTracks! <= MAX_TRACKS ? savedTracks! : 2;
+export const stationTracks = signal<number>(stationTemplate.peek() === "outer" && initialTracks < 3 ? 4 : initialTracks);
 /** T-3999: what the station tool places: a train station or a tram stop (on its own kind of track, or on open ground with its own
  * piece), a BRT station beside a road, or a port with no ferry line yet; remembered in the browser. */
 export type StationKind = "rail" | "tram" | "bus" | "port";

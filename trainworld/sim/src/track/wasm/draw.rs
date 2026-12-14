@@ -8,7 +8,7 @@ use crate::track::geom::render_chainages;
 pub(super) use super::bridges::{flat_spans, stored_ramp, Ramp};
 pub(super) use super::route::PendingSplit;
 pub(super) use super::stations::{
-    template_faces, Pick, TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE,
+    template_faces, Pick, TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE,
 };
 
 #[wasm_bindgen]

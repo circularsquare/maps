@@ -578,3 +578,218 @@ fn t5254_outer_single_platform_on_wider_bundles_avoids_spread() {
     assert_eq!(face & FACE_SIDES, FACE_RIGHT, "outward face on reversed parallel outer piece");
     assert!(p.w.net.station_spread(mp).unwrap().is_empty(), "no spread on outer parallel track");
 }
+
+/// T-6316: `TEMPLATE_OUTER` on 4 tracks gives the same station record as two Single clicks on slots 0 and 3,
+/// with no moved track; on 3, 5 and 6 tracks it puts platforms on the first and last covered tracks only.
+#[test]
+fn t6316_outer_template_on_wide_track() {
+    use crate::track::net::{FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+
+    // 1. Two Single clicks on slot 0 and slot 3 vs one Outer click on 4 tracks.
+    let mut two_clicks = api();
+    let e2 = route(&mut two_clicks, 4);
+    let (x, y, px_l, py_l) = beside(&two_clicks, e2, 6.0);
+    let (_, _, px_r, py_r) = beside(&two_clicks, e2, -6.0);
+    assert_eq!(two_clicks.add_station_as(3, e2, x, y, 200, "S".into(), TEMPLATE_SINGLE, 1, px_l, py_l), 0, "{}", two_clicks.issues());
+    assert_eq!(two_clicks.add_station_as(3, e2, x, y, 200, "S".into(), TEMPLATE_SINGLE, 1, px_r, py_r), 0, "{}", two_clicks.issues());
+    let m2 = anchors(&two_clicks);
+    assert_eq!(m2.len(), 1, "two Single clicks join into one station");
+    assert_eq!(slots(&two_clicks, m2[0], e2), vec![0, 3]);
+    assert!(two_clicks.w.net.station_spread(m2[0]).unwrap().is_empty(), "two Single clicks move no track");
+
+    let mut outer = api();
+    let eo = route(&mut outer, 4);
+    let (xo, yo, pxo, pyo) = beside(&outer, eo, 0.0);
+    assert_eq!(outer.add_station_as(3, eo, xo, yo, 200, "S".into(), TEMPLATE_OUTER, 4, pxo, pyo), 0, "{}", outer.issues());
+    let mo = anchors(&outer);
+    assert_eq!(mo.len(), 1);
+    assert_eq!(slots(&outer, mo[0], eo), vec![0, 3]);
+    assert_eq!(outer.w.net.station_data(mo[0]).unwrap().at, two_clicks.w.net.station_data(m2[0]).unwrap().at, "Outer matches two Single clicks");
+    assert!(outer.w.net.station_spread(mo[0]).unwrap().is_empty(), "Outer moves no track");
+
+    // 2. On 3, 5 and 6 tracks: first and last of the covered tracks, facing outward.
+    for (tracks, count, left_m, want) in [
+        (3u8, 3u8, 0.0, vec![0usize, 2]),
+        (5, 5, 0.0, vec![0, 4]),
+        (6, 6, 0.0, vec![0, 5]),
+        (6, 4, 1.2, vec![1, 4]),
+    ] {
+        let mut a = api();
+        let e = route(&mut a, tracks);
+        let (x, y, px, py) = beside(&a, e, left_m);
+        let pick = a.station_pick(e, x, y, 200, TEMPLATE_OUTER, count, px, py);
+        assert_eq!(picked(&pick), want, "{tracks}t count {count}: preview picks {want:?}");
+        assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_OUTER, count, px, py), 0, "{tracks}t count {count}: {}", a.issues());
+        let m = anchors(&a)[0];
+        assert_eq!(slots(&a, m, e), want, "{tracks}t count {count}: placed on {want:?}");
+        let faces: Vec<u16> = a.w.net.station_data(m).unwrap().at.all().map(|&PlatformAt::On { face, .. }| face & FACE_SIDES).collect();
+        assert_eq!(faces, vec![FACE_LEFT, FACE_RIGHT], "{tracks}t count {count}: outward faces");
+    }
+}
+
+/// T-6316: on 1 track (two-way or one-way), `TEMPLATE_OUTER` places exactly what `TEMPLATE_SIDE` places, ghost and price included.
+#[test]
+fn t6316_outer_on_one_track_matches_side() {
+    for one_way in [false, true] {
+        let mut side = api();
+        let es = route(&mut side, 1);
+        let mut outer = api();
+        let eo = route(&mut outer, 1);
+        if one_way {
+            assert_eq!(side.set_edge_oneway(es, 1), 0, "{}", side.issues());
+            assert_eq!(outer.set_edge_oneway(eo, 1), 0, "{}", outer.issues());
+        }
+        let (x, y, px, py) = beside(&side, es, 0.0);
+        assert_eq!(
+            outer.station_pick(eo, x, y, 200, TEMPLATE_OUTER, 4, px, py),
+            side.station_pick(es, x, y, 200, TEMPLATE_SIDE, 2, px, py),
+            "1t one_way={one_way}: ghost pick matches Side"
+        );
+        assert_eq!(side.preview_station_as(3, es, x, y, 200, TEMPLATE_SIDE, 2, px, py), 0, "{}", side.issues());
+        assert_eq!(outer.preview_station_as(3, eo, x, y, 200, TEMPLATE_OUTER, 4, px, py), 0, "{}", outer.issues());
+        assert!((outer.station_cost() - side.station_cost()).abs() < 1e-9, "1t one_way={one_way}: quote matches Side");
+        assert_eq!(side.add_station_as(3, es, x, y, 200, "M".into(), TEMPLATE_SIDE, 2, px, py), 0, "{}", side.issues());
+        assert_eq!(outer.add_station_as(3, eo, x, y, 200, "M".into(), TEMPLATE_OUTER, 4, px, py), 0, "{}", outer.issues());
+        assert_eq!(outer.w.net.station_data(anchors(&outer)[0]).unwrap().at, side.w.net.station_data(anchors(&side)[0]).unwrap().at, "1t one_way={one_way}: placed record matches Side");
+        assert!((outer.blueprint_cost() - side.blueprint_cost()).abs() < 1e-9, "1t one_way={one_way}: blueprint cost matches Side");
+    }
+}
+
+/// T-6316: on 2 tracks, `TEMPLATE_OUTER` places exactly what `TEMPLATE_SIDE` places, ghost and price included.
+#[test]
+fn t6316_outer_on_two_tracks_matches_side() {
+    let mut side = api();
+    let es = route(&mut side, 2);
+    let mut outer = api();
+    let eo = route(&mut outer, 2);
+    let (x, y, px, py) = beside(&side, es, 0.0);
+    assert_eq!(
+        outer.station_pick(eo, x, y, 200, TEMPLATE_OUTER, 4, px, py),
+        side.station_pick(es, x, y, 200, TEMPLATE_SIDE, 2, px, py),
+        "2t: ghost pick matches Side"
+    );
+    assert_eq!(side.preview_station_as(3, es, x, y, 200, TEMPLATE_SIDE, 2, px, py), 0, "{}", side.issues());
+    assert_eq!(outer.preview_station_as(3, eo, x, y, 200, TEMPLATE_OUTER, 4, px, py), 0, "{}", outer.issues());
+    assert!((outer.station_cost() - side.station_cost()).abs() < 1e-9, "2t: quote matches Side");
+    assert_eq!(side.add_station_as(3, es, x, y, 200, "M".into(), TEMPLATE_SIDE, 2, px, py), 0, "{}", side.issues());
+    assert_eq!(outer.add_station_as(3, eo, x, y, 200, "M".into(), TEMPLATE_OUTER, 4, px, py), 0, "{}", outer.issues());
+    assert_eq!(outer.w.net.station_data(anchors(&outer)[0]).unwrap().at, side.w.net.station_data(anchors(&side)[0]).unwrap().at, "2t: placed record matches Side");
+    assert!((outer.blueprint_cost() - side.blueprint_cost()).abs() < 1e-9, "2t: blueprint cost matches Side");
+}
+
+/// T-6316: `TEMPLATE_OUTER` across two parallel doubles places one station with one platform on each piece on the far
+/// tracks; across three parallel pieces, the bare middle piece gets no empty station.
+#[test]
+fn t6316_outer_across_parallel_pieces() {
+    use crate::track::net::{FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+
+    // 1. Old two-pair quad (as `t3982_layout_across_pieces`)
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.old_quads = true;
+    a.set_route_tangent(true);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
+    let k = a.w.net.k_at(0.0);
+    let e = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).min_by(|&p, &q| a.w.net.project(p, 2000.0, 0.0).1.total_cmp(&a.w.net.project(q, 2000.0, 0.0).1)).unwrap();
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 200, "A".into(), TEMPLATE_OUTER, 4, 2000.0, 4.0 * k), 0, "{}", a.issues());
+    let ms = anchors(&a);
+    assert_eq!(ms.len(), 2, "one anchor on each double");
+    assert_eq!(a.w.net.station_of(ms[0]), a.w.net.station_of(ms[1]), "one station across both pieces");
+    for &m in &ms {
+        let (pe, _) = a.w.net.anchor_of(m).unwrap();
+        let s = slots(&a, m, pe);
+        assert_eq!(s.len(), 1, "one outer platform on piece {pe}");
+        let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0];
+        let want_face = if s[0] == 0 { FACE_LEFT } else { FACE_RIGHT };
+        assert_eq!(face & FACE_SIDES, want_face, "outer platform faces outward on piece {pe}");
+    }
+
+    // 2. Three parallel single-track pieces: middle piece gets no anchor/empty station.
+    let mut b = api();
+    let e0 = route(&mut b, 1);
+    let kb = b.w.net.k_at(0.0);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 4.0 * kb, 0.0, 0.0, 0.0, 4000.0, 4.0 * kb, 0.0], &[], 1, false), 0, "{}", b.issues());
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 8.0 * kb, 0.0, 0.0, 0.0, 4000.0, 8.0 * kb, 0.0], &[], 1, false), 0, "{}", b.issues());
+    let mut live: Vec<u32> = (0..b.w.net.edge_count() as u32).filter(|&g| b.w.net.edge_ok(g)).collect();
+    live.sort();
+    let e_mid = live[1];
+    let (x, y, px, py) = beside(&b, e0, 4.0);
+    assert_eq!(b.add_station_as(3, e0, x, y, 200, "P".into(), TEMPLATE_OUTER, 3, px, py), 0, "{}", b.issues());
+    let mb = anchors(&b);
+    assert_eq!(mb.len(), 2, "only outer two pieces get anchors");
+    assert!(mb.iter().all(|&m| b.w.net.anchor_of(m).unwrap().0 != e_mid), "bare middle piece gets no empty station");
+}
+
+/// T-6316: placed over built 4-track, `TEMPLATE_OUTER` quotes and charges for two platform tracks and moves no track.
+#[test]
+fn t6316_outer_over_built_track_cost_and_no_spread() {
+    use crate::track::cost::station_cost;
+    use crate::track::lv::Lv;
+
+    let mut a = api();
+    let e = route(&mut a, 4);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (x, y, px, py) = beside(&a, e, 0.0);
+    assert_eq!(a.preview_station_as(3, e, x, y, 200, TEMPLATE_OUTER, 4, px, py), 0, "{}", a.issues());
+    let quoted = a.station_cost();
+    let two_track_price = station_cost(Lv::GROUND, 200, 2, false);
+    assert!((quoted - two_track_price).abs() < 1e-6, "quote {quoted} != two-track station price {two_track_price}");
+    let before = a.blueprint_cost();
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_OUTER, 4, px, py), 0, "{}", a.issues());
+    let charged = a.blueprint_cost() - before;
+    assert!((quoted - charged).abs() < 1e-6, "quote {quoted} != charge {charged}");
+    let m = anchors(&a)[0];
+    assert!(a.w.net.station_spread(m).unwrap().is_empty(), "no track moves");
+}
+
+/// T-6316: on `four_track()`, an Outer station at a middle stop lets a line on the outer tracks stop while Express on
+/// the inner tracks passes through.
+#[test]
+fn t6316_outer_station_lines_stop_outer_and_pass_inner() {
+    use crate::track::net::{path_edge, path_key};
+
+    let mut s = crate::track::wasm::test_util::scenes::four_track();
+    let (_, y, _, py) = beside(&s.a, s.main, 0.0);
+    // Place an Outer station between A (x=500) and B (x=2000) at x=1250
+    let k = s.a.w.net.k_at(0.0);
+    let mx = 1250.0 * k;
+    assert_eq!(s.a.add_station_as(3, s.main, mx, y, 120, "Mid".into(), TEMPLATE_OUTER, 4, mx, py), 0, "{}", s.a.issues());
+    let st_m = s.a.last_stations()[0];
+    assert_eq!(slots(&s.a, st_m, s.main), vec![0, 3]);
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(s.local, &[s.st_a, st_m, s.st_b, s.st_c], 4, 2, 1, 30.0, 180.0, 0, 0x1f77b4, "Local".into()), 0, "{}", s.a.issues());
+    // Put Express onto the inner tracks (slot 2 eastbound at C, slot 1 westbound at A) if not already on them.
+    let inner_e = s.a.w.net.edge_recs[s.main as usize].recs()[2].key;
+    let inner_w = s.a.w.net.edge_recs[s.main as usize].recs()[1].key;
+    let last_fwd = *s.a.w.net.line_path(s.express).last().unwrap();
+    if path_key(last_fwd) != inner_e {
+        let side_c = s.a.w.net.arrive_side(last_fwd).unwrap() as u32;
+        assert_eq!(s.a.platform_stop(s.express, s.st_c, side_c, inner_e as u32), 0, "{}", s.a.issues());
+    }
+    let last_back = *s.a.w.net.back_run(s.express).unwrap().1.last().unwrap();
+    if path_key(last_back) != inner_w {
+        let side_a = s.a.w.net.arrive_side(last_back).unwrap() as u32;
+        assert_eq!(s.a.platform_stop(s.express, s.st_a, side_a, inner_w as u32), 0, "{}", s.a.issues());
+    }
+    assert!(s.a.issues().is_empty(), "{}", s.a.issues());
+    // Local stops at st_m on outer tracks (0, 3); Express runs [A, C] passing st_m on inner tracks (1, 2).
+    let net = &s.a.w.net;
+    assert_eq!(net.line_stops(s.local), &[s.st_a, st_m, s.st_b, s.st_c]);
+    assert_eq!(net.line_stops(s.express), &[s.st_a, s.st_c]);
+    let recs = net.edge_recs[s.main as usize].recs();
+    let local_slots: Vec<usize> = net
+        .line_path(s.local)
+        .iter()
+        .filter(|&&p| path_edge(p) == s.main)
+        .filter_map(|&p| recs.iter().position(|rc| rc.key == path_key(p)))
+        .collect();
+    assert!(!local_slots.is_empty() && local_slots.iter().all(|&sl| sl == 0 || sl == 3), "Local uses outer tracks, got {local_slots:?}");
+    let express_slots: Vec<usize> = net
+        .line_path(s.express)
+        .iter()
+        .filter(|&&p| path_edge(p) == s.main)
+        .filter_map(|&p| recs.iter().position(|rc| rc.key == path_key(p)))
+        .collect();
+    assert!(!express_slots.is_empty() && express_slots.iter().all(|&sl| sl == 1 || sl == 2), "Express passes on inner tracks, got {express_slots:?}");
+}

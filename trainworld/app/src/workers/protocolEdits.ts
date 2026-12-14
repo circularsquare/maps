@@ -35,10 +35,10 @@ export type StationAt = (
 ) & {
   /** T-3332: a one-track station, its platform on the track nearer this point (sim x, y) */
   one?: { x: number; y: number };
-  /** T-3963: the station tool's template (`StationTemplate`: 0 Side platforms, 1 Island, 2 Single platform) and the
+  /** T-3963, T-6316: the station tool's template (`StationTemplate`: 0 Side platforms, 1 Island, 2 Single platform, 3 Outer) and the
    * pointer (sim x, y) that picks its tracks (`TrackApi::add_station_as`); `one` is not read with it. T-4774: `count`, the
-   * tracks Side platforms and an island cover on 3 or more */
-  pick?: { template: 0 | 1 | 2; count: number; x: number; y: number };
+   * tracks Side platforms, Outer and an island cover on 3 or more */
+  pick?: { template: 0 | 1 | 2 | 3; count: number; x: number; y: number };
 };
 
 /** T-4989: where a station on no track goes, for its ghost's check (`TrackApi::preview_brt_station`, `preview_port`): a BRT

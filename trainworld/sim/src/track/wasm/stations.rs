@@ -40,9 +40,9 @@ impl TrackApi {
         self.station_at(kind, id, x, y, platform, name, false, self.old_pick())
     }
 
-    /// T-3963: `add_station` with the station tool's template (`TEMPLATE_SIDE`, `TEMPLATE_ISLAND`, `TEMPLATE_SINGLE`) and
+    /// T-3963, T-6316: `add_station` with the station tool's template (`TEMPLATE_SIDE`, `TEMPLATE_ISLAND`, `TEMPLATE_SINGLE`, `TEMPLATE_OUTER`) and
     /// the pointer (px, py), which picks the tracks (`pick_plan`); `set_station_one` is not read. T-4774: `count`, the
-    /// tracks Side platforms and an island cover (2-16).
+    /// tracks Side platforms, Outer and an island cover (2-16, 3-16 for Outer).
     #[allow(clippy::too_many_arguments)]
     pub fn add_station_as(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String, template: u8, count: u8, px: f64, py: f64) -> u32 {
         self.station_at(kind, id, x, y, platform, name, false, Pick { template, count, pt: Some([px, py]), room: true })
@@ -1946,9 +1946,10 @@ pub(super) fn merge_aligned(d: f64, platform: u16, other: u16) -> bool {
 pub const TEMPLATE_SIDE: u8 = 0;
 pub const TEMPLATE_ISLAND: u8 = 1;
 pub const TEMPLATE_SINGLE: u8 = 2;
+pub const TEMPLATE_OUTER: u8 = 3;
 
 /// A station's template and the pointer that picks its tracks (sim x, y; None: the template's default tracks). T-4774:
-/// `count`, the tracks Side platforms and an island cover (2 to `MAX_TRACKS`; 0 is 2).
+/// `count`, the tracks Side platforms, Outer and an island cover (2 to `MAX_TRACKS`, 3 for Outer; 0 is 2).
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Pick {
     pub template: u8,
@@ -1959,17 +1960,19 @@ pub(super) struct Pick {
     pub room: bool,
 }
 
-/// T-3976 (notes/T-4758.md W1): the faces `template` gives the `c` tracks of its window, left to right (`FACE_LEFT` toward
-/// the first): Side the outer two facing out and those between paired into islands from the left, an odd one left over
-/// facing right; Island pairs from the left, an odd last one facing out. None on one track; the Single template's one
-/// platform faces the pointer's side (`pick_plan`).
-pub(super) fn template_faces(template: u8, c: usize) -> Vec<u16> {
+/// T-3976, T-6316 (notes/T-4758.md W1): the faces `template` gives the `c` tracks of its window, left to right (`FACE_LEFT`
+/// toward the first), or `None` for a bare track (only `TEMPLATE_OUTER` leaves middle tracks bare): Side faces the outer
+/// two out and pairs those between into islands from the left (an odd one left over facing right); Outer faces the first
+/// and last out only; Island pairs from the left (an odd last one facing out). None-faced `Some(0)` on one track; the
+/// Single template's one platform faces the pointer's side (`pick_plan`).
+pub(super) fn template_faces(template: u8, c: usize) -> Vec<Option<u16>> {
     use crate::track::net::{FACE_LEFT, FACE_RIGHT};
     let island = |j: usize| if j % 2 == 0 { FACE_RIGHT } else { FACE_LEFT };
     match template {
-        TEMPLATE_ISLAND if c >= 2 => (0..c).map(island).collect(),
-        TEMPLATE_SIDE if c >= 2 => (0..c).map(|j| if j == 0 { FACE_LEFT } else if j == c - 1 { FACE_RIGHT } else { island(j - 1) }).collect(),
-        _ => vec![0; c],
+        TEMPLATE_ISLAND if c >= 2 => (0..c).map(|j| Some(island(j))).collect(),
+        TEMPLATE_SIDE if c >= 2 => (0..c).map(|j| Some(if j == 0 { FACE_LEFT } else if j == c - 1 { FACE_RIGHT } else { island(j - 1) })).collect(),
+        TEMPLATE_OUTER if c >= 2 => (0..c).map(|j| if j == 0 { Some(FACE_LEFT) } else if j == c - 1 { Some(FACE_RIGHT) } else { None }).collect(),
+        _ => vec![Some(0); c],
     }
 }
 

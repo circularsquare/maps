@@ -317,17 +317,22 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
     ["side", t("toolBar.sidePlatforms"), Icon.sidePlatforms],
     ["island", t("toolBar.islandPlatform"), Icon.islandPlatform],
     ["single", t("toolBar.singlePlatform"), Icon.singlePlatform],
+    ["outer", t("toolBar.outerPlatforms"), Icon.outerPlatforms],
   ];
-  const n = stationTracks.value;
+  const min = on === "outer" ? 3 : 2;
+  const n = Math.max(min, stationTracks.value);
   return (
     <>
       <div class="group tb-count" role="group" aria-label={t("toolBar.platformTracks")}>
         {all.map(([k, label, I]) => (
-          <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} disabled={disabled} onClick={() => (stationTemplate.value = k)}><I /></button>
+          <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} disabled={disabled} onClick={() => {
+            stationTemplate.value = k;
+            if (k === "outer" && stationTracks.peek() < 3) stationTracks.value = 4;
+          }}><I /></button>
         ))}
       </div>
-      {wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide count label={t("toolBar.stationTracksLabel")} disabled={disabled || on === "single"} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
-        const to = Math.max(2, Math.min(MAX_TRACKS, n + s));
+      {wideTrack.value && <Stepper value={t(on === "outer" ? "toolBar.moreTracks" : "toolBar.stationTracks", { count: n })} wide count label={t(on === "outer" ? "toolBar.outerTracksLabel" : "toolBar.stationTracksLabel")} disabled={disabled || on === "single"} tipValue={t(on === "outer" ? "toolBar.outerTracksTip" : "toolBar.stationTracksTip")} onStep={(s) => {
+        const to = Math.max(min, Math.min(MAX_TRACKS, n + s));
         if (to === n) return false;
         stationTracksManual = true;
         stationTracks.value = to;

@@ -1,7 +1,7 @@
 //! T-4827, T-5062: unified single-track station picking and placement across one piece or tracks side by side on
 //! parallel pieces (an old two-pair quad's other pair, a double drawn beside a double).
 
-use super::draw::{template_faces, Pick, TEMPLATE_ISLAND, TEMPLATE_SINGLE};
+use super::draw::{template_faces, Pick, TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SINGLE};
 use super::*;
 use crate::track::net::{face_planned, spread_face_swap, Lane, PlatformAt, Push, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use crate::track::tracks::MAX_TRACKS;
@@ -245,26 +245,32 @@ impl TrackApi {
             };
             return Ok(vec![(l.piece, l.chain, vec![PlatformAt::On { piece: l.piece, key: l.key, along: Where::Mid(l.chain), face }])]);
         }
-        let want = if pick.template == TEMPLATE_SINGLE { 1 } else { (pick.count as usize).max(2) };
+        let want = match pick.template {
+            TEMPLATE_SINGLE => 1,
+            TEMPLATE_OUTER => (pick.count as usize).max(3),
+            _ => (pick.count as usize).max(2),
+        };
         let (first, c, u) = self.lane_window(e, s, lanes, want, pt);
-        let faces = if !pick.room {
-            vec![0u16; c]
-        } else if pick.template == TEMPLATE_SINGLE {
+        let faces: Vec<Option<u16>> = if pick.template == TEMPLATE_SINGLE {
             // T-5254: on 3+ track bundles, outer tracks face outward so a single platform places without spreading;
             // inner tracks and 2-track bundles keep the pointer's side.
-            let face = if lanes.len() >= 3 && first == 0 {
+            let face = if !pick.room {
+                0
+            } else if lanes.len() >= 3 && first == 0 {
                 FACE_LEFT
             } else if lanes.len() >= 3 && first + 1 == lanes.len() {
                 FACE_RIGHT
             } else {
                 single_face(first, u)
             };
-            vec![face]
+            vec![Some(face)]
         } else {
-            template_faces(pick.template, c)
+            let f = template_faces(pick.template, c);
+            if pick.room { f } else { f.into_iter().map(|o| o.map(|_| 0)).collect() }
         };
         let mut parts: Vec<PlannedPiece> = vec![];
         for (l, &f) in lanes[first..first + c].iter().zip(&faces) {
+            let Some(f) = f else { continue };
             let face = if l.turned { spread_face_swap(f) } else { f };
             let plat = PlatformAt::On { piece: l.piece, key: l.key, along: Where::Mid(l.chain), face };
             match parts.iter_mut().find(|p| p.0 == l.piece) {

@@ -3,7 +3,7 @@
 //! no live track between at that level, clear platform width strictly > 5 m up to 30 m (track centres > 9 m to 34 m),
 //! over the longest contiguous qualifying stretch >= family minimum platform length (60 m rail, 20 m tram).
 
-use super::super::draw::{Pick, TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
+use super::super::draw::{Pick, TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::super::*;
 use super::{Part, PlannedPiece};
 use crate::track::building;
@@ -533,10 +533,10 @@ impl TrackApi {
     }
 
 
-    /// T-5166: find an existing station anchor on a non-lane piece that `planned` (Side/Single template) would form a
+    /// T-5166, T-6316: find an existing station anchor on a non-lane piece that `planned` (Side/Outer/Single template) would form a
     /// joined island with. Does not snap `mid` (overhangs stay where placed).
     pub(in super::super) fn facing_island_partner(&self, planned: &[PlannedPiece], platform: u16, pick: Pick) -> Option<FacingJoin> {
-        if !pick.room || !matches!(pick.template, TEMPLATE_SIDE | TEMPLATE_SINGLE) {
+        if !pick.room || !matches!(pick.template, TEMPLATE_SIDE | TEMPLATE_SINGLE | TEMPLATE_OUTER) {
             return None;
         }
         let net = &self.w.net;

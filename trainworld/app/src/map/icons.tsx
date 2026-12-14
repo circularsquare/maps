@@ -66,6 +66,7 @@ export const Icon = {
   sidePlatforms: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M8 3v14M12 3v14" /><rect x="2.5" y="5" width="3" height="10" fill="currentColor" stroke="none" /><rect x="14.5" y="5" width="3" height="10" fill="currentColor" stroke="none" /></svg>,
   islandPlatform: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M5 3v14M15 3v14" /><rect x="8.5" y="5" width="3" height="10" fill="currentColor" stroke="none" /></svg>,
   singlePlatform: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M8 3v14" /><rect x="11.5" y="5" width="3" height="10" fill="currentColor" stroke="none" /></svg>,
+  outerPlatforms: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M5.5 3v14M8.5 3v14M11.5 3v14M14.5 3v14" /><rect x="1.5" y="5" width="2.5" height="10" fill="currentColor" stroke="none" /><rect x="16" y="5" width="2.5" height="10" fill="currentColor" stroke="none" /></svg>,
   undo: () => <svg class="rtl-flip" viewBox="0 0 16 16"><path d="M5.5 4L2.5 7l3 3M3 7h6.5a3.5 3.5 0 010 7H7" /></svg>,
   // T-2679: make a country the reference for fares
   anchor: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="3.2" r="1.6" /><path d="M8 4.8v9.7M5.2 7.2h5.6M2.7 9.6c.4 2.9 2.6 4.9 5.3 4.9s4.9-2 5.3-4.9" /></svg>,
