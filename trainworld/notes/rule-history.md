@@ -135,3 +135,129 @@ don't read it whole. Add a line when a rule is added for a reason worth remember
 - No `tail -F` on a PowerShell job's log: on 2026-11-26 the open handle made Add-Content fail and the log went silent.
 - Rust-constants trials into a notes/ patch: T-3029.
 - The last full task sweep before T-4422 was notes/task-sweep-2026-11-18.md.
+
+## docs/orchestrator.md and docs/orchestrator/, moved out 2026-12-14 (T-6546)
+
+Each entry is headed by the rule's name in those files. Quotes are hers.
+
+Current settings:
+- Agent count (12-06): "lets do 1-7 ... if we have stuff we can do in parallel thats not track related thats totally fine to do lots of".
+- Neon for sim code (12-13): "lets change our agent settings to use neon on some of the code tasks again ... i agree there and we can make
+  that change". Astra for app, UI and tooling (12-12): "astra is really fast, and pretty good"; "in general dont worry about astra usage".
+- Neon reviews Astra code (12-13): "i'd also like to switch to neon reviewer of astra code tasks, instead of opus". close_check.py's
+  `reviewers_for` followed on 12-14 (4aeb9b78f).
+- Visual review by Opus before landing: 12-12. Sessions in the desktop app, account 1: 12-08.
+
+Your own context:
+- 2.5-5 hours a session: 11-30. Reply when it fits: 12-07. Push at 50 unpushed commits: 12-09.
+- File what waits on her yes with asks.py: 12-10. No text before tool calls (11-28): "missing text is bad".
+- Chain only on success: 12-09, after a refused launch was followed by a start.
+- One-block handoff: 12-12, after orchestrator 9 spent a fifth of its context on stale blocks. Write-ups by the agent that made them: 12-12.
+
+Choosing what to start (one ordered rule: 12-08):
+- Biggest cost first: 11-23. Thinking aloud is not a start: 11-24, Fable review 12-08.
+- Core track model first (12-11): "could we maybe slightly prioritize doing the core changes like one rail model before the more superficial
+  / high level ones, where possible?"
+- Always one non-visual track task (12-11): "how are the non visual tasks going? we hshould be working on at least one of these at all times
+  ideally. no need to stop stuff if thats not the case but yeah that is the higher priority".
+- A bug the chain already fixes (12-10): "if the solution is in already filed tasks we shouldn't be looking at the bug directly, we should be
+  attributing it to this same issue and then just continuing work on this underlying issue".
+- Keep several tasks running (12-14, after one track task ran alone for 2.5 hours): "yes please try to keep running more tasks! try ot make
+  sure the next few orchestrators also keep stuff running in parallel."
+
+Her standing calls:
+- Decide (12-09, after four planned, approved tasks sat blocked all night on re-asks): "if you ... think there is one strong better option ...
+  you should just make a decision. and it's almost always reversible. you should especially feel pressured to make a decision if it's
+  highly blocking". A rule is never decided alone: 12-09.
+- Unasked visible extras wait (12-13, after a box and a side effect on other lines were built that she hadn't asked for): "by default if i dont
+  say use discretion you can wait for an answer for additional non-refactor features that i did not mention"; "we definitely prioritize
+  neatness / consistency over smallest change and large refactors are definitely valuable".
+- Questions about the future never block (12-07): "once this days-long task is done, should we do X?" is not a question for now.
+- Her asks aren't gospel (11-29): "if you think a request of mine is weird / potentially misguided i absolutely want you to let me know".
+- 8800-only and extra safety (12-08, about 21:30): "things that only affect saves on 8800, things that don't affect live, i don't care about.
+  especially things that are just like extra safety".
+- An automatic message is never her word: 12-09.
+- Explain a design exactly (12-11, after the load bars were redesigned as a countdown she hadn't understood): "when u come up with a design
+  please explain it to me as exactly as possible ... so theres no chance for future confusion".
+- Plain rule wording (12-12, on a proposed R50 line): "i dont understand r50 as worded... clarity is important for these".
+- Ack filed (12-11): "when you file an ack could you please tell me?" Settled from her words (12-11): "when you settle something from my words
+  i'd like you to say what the question was and what you settled". Say what each filed task is: 12-09. Name the model: 12-08.
+- Text through Neon first: 12-06. No blame: 12-07, blame only breeds deflection; not passing on her stress: 12-09. Process questions: 12-08.
+- A plan file for the next update (12-14): "lets make a similar file for 0.5.0.2 and make this a general practice".
+- Blocking agents every 40 minutes (12-12): "check in every 40 minutes for any agents that are liek blocking / urgent. you shouldnt rush them
+  but it is important to make sure that they aren't getting stalled on a silly reason".
+- Lean towards tidying (12-12): "in general i'd like to lean towards yes to tidying for improvement of codebase. we're not in a rush. we should
+  generally not act as if we are in a rush".
+- Simplicity first: 12-07. Diagnosis before rerun: 12-03 to 12-08. A routine step is refused: 12-10. Settings changer route: 12-09.
+- No lasting habits or her words in the handoff file: 12-10. Complexity at landing: 12-07, 12-08.
+
+Trainworld orchestrator only:
+- Up next (12-09): "we have like 40 track work tasks ... if you ever have 0 or 1, you need to be seriously reflecting".
+- Pull requests closed with a comment: 11-25. Partly fixed: 12-06. Agents check players' saves (12-14): "idk why i have to test weik's singapore
+  save. is that not smething you should do?"
+- handoff.py status again after claiming: 12-12, orchestrator 23 ran it only before claiming, and for 20 minutes every board report and watch
+  line went to world data as "yours didn't answer".
+- Demand goes to world data (12-09): "lets have world data / demand discussion just piped directly to world data orch".
+
+docs/orchestrator/agents.md:
+- Plan before launch (12-07): "the standard procedure pretty much, for any nontrivial change". Naming what a landing leaves patched, and the
+  readers list: T-5660 and T-5770 failed review on exactly these (12-07). The 10-minute run on master first: 12-12, after four test maps
+  turned out not to reproduce.
+- The plan check: one check by the other model, 12-08. Edit time: 12-08. "What the player will see": Fable, 12-08. Limits (question 5): 12-09,
+  after T-5875's guessed 100 ms halted it twice. Readers: 12-07, after T-5722 lost two runs to six disagreeing readers. Pricing an added
+  step: 12-07, after T-5603. Calls made mid-build at the plan's top: T-6064.
+- A task is one landing (12-07, 12-08: a ~1,000-minute task means ~10 runs): "a task should be a one stage thing. if it takes multiple sessions
+  to complete that just means the task was mis-sized". Larger tasks going faster: 12-10. Bridge-only stages: DECISIONS 12-07.
+- Overlap: T-5761, T-6061, T-6086, T-6087; undeclared changes allowed and docs never listed: 12-10. Shared files gone: T-5728.
+- Helpers are Agent-tool subagents: 12-09, reversing 12-08's ban, which came after a measuring helper copied 58 GB. On the board: T-6008.
+- Worker permissions: 12-07. Own repro scripts: 12-07; map unit tests: T-6097. Quick answers to a Neon worker: 12-09.
+- Parallel UI stages: 12-05. Her messenger: 11-28.
+
+docs/orchestrator/tasks.md:
+- Task-filing rules: Anita and Fable, 12-05; no catch-all tasks 12-06; split plans' stages as tasks 12-07; no speed-for-memory swaps 12-09;
+  leftovers, her principle first and planned splits 12-10. Fewer, bigger tasks (12-10): "we went overboard with filing tasks".
+- Held while its tree exists: T-6063. Wording quoted in the ask: 11-28.
+
+docs/orchestrator/landing.md:
+- Development is the default: 11-27. No long-lived branches: 11-29, DECISIONS; bridge-only slices: DECISIONS 12-07.
+- One adversarial review: 12-06, 12-08. Sim's review at "Code written", no second full one: 12-07, T-5739; its brief's wording 12-10, PLAN CHANGE
+  12-11 (four refusals that day came from unsettled review fixes).
+- Fix findings when found (11-28, refined 12-06): "to keep it simple we can just do them when we find them".
+- Retyping a taken-back rule: 12-09, after a whole-file `git checkout` dropped the other orchestrator's uncommitted line.
+- Not done stops it: T-5839. The close check: T-5851, T-5893, T-6142. Live worker guard: T-6142. Never routed around: 12-08, after T-5841 and
+  T-5845.
+
+docs/orchestrator/traps.md:
+- 60 GB free (11-24): otherwise "we will be in a perpetual state of clearing".
+
+docs/orchestrator/handover.md:
+- Two standbys (12-09): "theres no way to do auto successors from automatic event? ... lets always have 2 standbys. for each of the normal
+  orchestrator and the world data"; "if there's two standbys there's two" (no list file). Names (12-09): "its confusing which ones are standbys
+  ... which ones are active and which ones are finished". A missing one isn't gone: 12-09, two live standbys were taken for lost and replaced.
+  Taking A before B: 12-10.
+- Nothing of hers gets lost: 12-07, after six answers were missed; no writing her words down as they come: 12-09.
+- A handed-over session asks nothing (12-09): "dont ask questions once you're done as a session. then the question remains open and theres like
+  a notification icon i can't remove without answering you".
+- Successors start in the app: 12-08. Check an hour in (12-11): "chekc in with them an hour after they start and if they are stalled on some
+  workflow thing, try to help them clear it ... it might just be ... a wrong command that they're using differently from normal orchestrators";
+  "like if they're not advancing quickly, or like only running one task at a time, even that is not good, we should ideally be doing a couple
+  at a time".
+
+docs/orchestrator/track.md:
+- Beta exit conditions: 12-12. Not each update (12-12): "'beta exit condition' does not mean 'publishing more betas exit condition' ... 0.5.0.1 is
+  just another beta". Repair load (12-12): "the one time repair load should have a spearate goal i'd say, of like roughly ~5min".
+- 0.5.0.3 includes features (12-14): "this next push 0.5.0.3 can maybe include more of the actual features like what we discussed. and also of
+  course the remaining bugs we have filed". It replaced "No new v0.5 features" and "Until they hold, no new track feature starts".
+- The stable point of the rework chain was reached 12-07. The lane: 12-06; up to three structural stages: 12-07; two that move routes: 12-12.
+- A single track is the only real unit, and all of it in 0.5: 11-29. No unplanned divergences, brittle tests: 12-05.
+- Watch track workers closely (12-06): "track workers are the main priority ... watch them carefully because their failure rate is like 90%".
+- `invariant fix`: 12-03, its step 3 changed 12-07 with the scene library. Refused workers: T-5577, T-5738, T-5754.
+
+docs/orchestrator/player-reports.md:
+- Lost accounts (12-07): "what would people gain from stealing an account". Nobody drafts a reply: 11-23.
+
+docs/orchestrator/publish.md:
+- 8800 every 6 hours at most (12-10): "lets not do 8800 rebuilds unless its been at least 6 hours since the last one or i explicitly ask for
+  it". Never behind browser checks: 12-05. Trees start before the WASM rebuild: 12-07.
+- Text and translation sweep: 12-02. Release branch and publish timings: 12-13 (DECISIONS Tooling and process; deploys take longer than
+  estimated). Server deploys: 11-28. Don't ask when to publish: 11-24.

@@ -28,7 +28,7 @@ SECTION = "Code health"
 TID = re.compile(r"\bT-(\d+)\b")
 JOBS = [
     {"name": "rules-prune", "every": 7, "since": "2026-12-07", "line": "checks", "title": "Weekly rule-file prune",
-     "context": "Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff "
+     "context": "Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator/*.md and the takeover and handoff "
                 "skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix "
                 "contradictions, list rules a check could enforce. The first: "
                 "artifacts/trainworld/review/rules-prune-2026-12-07.md.",

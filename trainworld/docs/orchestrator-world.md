@@ -2,12 +2,12 @@
 
 For the world-data orchestrator (her 12-07: "ok yeah we can split off world data into its own orchestrator").
 `/takeover trainworld world` reads it after trainworld/CLAUDE.md. Your plan: notes/handoff-world.md;
-wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md", read that file. Live state:
+wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md", read that file. Live state:
 `handoff.py status`, `rebuildq.py status`.
 
 ## Which rules hold
-- `docs/orchestrator.md` and `docs/orchestrator-ref.md`, except each file's "Trainworld orchestrator only" section. In
-  "Choosing what to start" step 2, player priority (below) replaces "what she hits in play" alongside her direct asks.
+- `docs/orchestrator.md` and the files in `docs/orchestrator/` its "Before you act" table names, except the rows and
+  sections marked trainworld only. In "Choosing what to start" step 2, player priority (below) replaces "what she hits in play" alongside her direct asks.
 - Shared with the trainworld orchestrator: TASKS.md through `tasks.py`, the agent count, the core cap, the tooling
   freeze. Each lands only its own area (`agent-tree.mjs finish`, `tasks.py done`).
 
@@ -15,7 +15,7 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - `pipeline/`, `data/`, the rebuild queue (`tools/rebuildq.py`, `notes/rebuildq.json`), world runs and joins, freezes,
   `tools/country/`, the world-tooling, world-rebuild and new-countries lines (`tasks.py` WORLD_LINES), and any task
   whose files are all in those places.
-- Game json reaches master only through `run_commit.py sync` (orchestrator-ref "Commit without asking"). Neither you nor
+- Game json reaches master only through `run_commit.py sync` (docs/orchestrator/landing.md "Commits"). Neither you nor
   your workers edit `sim/` or `app/`; a world task that needs a change there is filed for the trainworld orchestrator,
   and so is a WASM rebuild. A sync alone owes no 8800 rebuild: she asks when she wants one (her 12-10).
 
@@ -32,7 +32,7 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).
 - Builders are tw-builder subagents started through builder.py (claude_agent.py is the fallback), or Gemini ones
   through gemini_agent.py (`reports.py list`); helpers are Agent-tool subagents
-  (orchestrator-ref.md "Helpers"), off the board, reporting to you.
+  (docs/orchestrator/agents.md "Helpers"), off the board, reporting to you.
 - Both talk to Anita, each about its own area.
 - **Demand discussions are the world orchestrator's** (her 12-09): it talks demand questions and acks through with her and settles them; a change to the game's code goes to the trainworld orchestrator to build and land, with the landing's figure check.
 
@@ -96,8 +96,8 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 
 ## Cycling
 At about 500k, bring notes/handoff-world.md current and SendMessage a
-`standby: world data A` or `B` session from `list_sessions`, by its session id (docs/orchestrator.md "Two standbys always"), "Please run /takeover trainworld world now (Skill takeover, args
-trainworld world).", and keep two standbys ("Two standbys always" in docs/orchestrator.md, which
+`standby: world data A` or `B` session from `list_sessions`, by its session id, "Please run /takeover trainworld world now (Skill takeover, args
+trainworld world).", and keep two standbys ("Two standbys always" in docs/orchestrator/handover.md, which
 holds for this role too: `next_orchestrator.py trainworld --role world --standby` prints the call). With none left,
 start your own successor: `next_orchestrator.py trainworld --role world --advisor fable` prints the app's
 `start_session` call (prompt `/takeover trainworld world`); make it. Never ask her to start it
@@ -105,7 +105,7 @@ start your own successor: `next_orchestrator.py trainworld --role world --adviso
 be here and you absolutely need to ensure that that happens without me here"). Wind down as `/handoff` says once the
 successor messages you. On taking over, the new orchestrator detaches itself to top level (`detach_session` self) and
 titles itself `world data orch <hour, 24 h>` (her 12-09 ~10:40). "Nothing of hers gets lost at a handover"
-(docs/orchestrator.md) holds.
+(docs/orchestrator/handover.md) holds.
 A world session that stalls, dies or runs out of usage gets its successor from the hourly watchdog
 (`tools/ops/orch_watchdog.py`; its top says when, and when it skips), in the app as for the trainworld orchestrator
 (her 12-09: "everything in app"): a Stalled: line here, then the app's watchdog session runs `/takeover trainworld

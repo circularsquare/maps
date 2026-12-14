@@ -69,8 +69,10 @@ class FiledUnderTheId(unittest.TestCase):
         for absent in ("Plan:", "Other plans", "Earlier findings", "repeat ask", "Her words", "Edit time"):
             self.assertNotIn(absent, out)
         self.assertEqual(err, "")
-        a = argparse.Namespace(task="T-100", tree="t100", model="m")
-        self.assertIn('--trivial "<why>"', brief.launch_line(str(self.root), a))
+        a = argparse.Namespace(task="T-100", tree="t100", model="m", out=None)
+        launch, _, notes = brief.launch_lines(str(self.root), a)
+        self.assertIn("--files '<files>' --trivial \"<why>\"", launch)
+        self.assertIn('no plan with a "Production files" heading', notes[0])
 
     def test_vite_line_only_for_claude_builders(self):
         for model, expect in (("opus", True), ("sonnet", True), ("gpt-6.3-astra", False), ("gemini-4-neon-medium", False)):
@@ -86,7 +88,7 @@ class FiledUnderTheId(unittest.TestCase):
 
     def test_plan_approved_only_with_a_passing_check(self):
         self.write("notes/T-100-plan.md", "plan")
-        self.assertNotIn("--trivial", brief.launch_line(str(self.root), argparse.Namespace(task="T-100", tree="t100", model="m")))
+        self.assertNotIn("--trivial", brief.launch_lines(str(self.root), argparse.Namespace(task="T-100", tree="t100", model="m", out=None))[0])
         out, err = self.brief()
         self.assertIn("Plan: trainworld/notes/T-100-plan.md is a draft plan", out)
         self.assertIn("T-100's plan has no passing check", err)
@@ -288,6 +290,25 @@ class CommittedPlan(unittest.TestCase):
         with self.assertRaises(SystemExit) as cm:
             self.build_brief()
         self.assertIn("commit trainworld/notes/T-80-plan.md first", str(cm.exception))
+
+    def test_launch_lines_are_complete_from_the_plans_production_files(self):
+        self.write("sim/src/a.rs", "type Alias = u8;\nfn one() {}\nfn two() {}\n")
+        self.git("add", "trainworld/sim")
+        self.git("commit", "-q", "-m", "code")
+        self.write("notes/T-100-plan.md", "# Plan\n\n## Production files (for --files)\nPlus wasm/a_tests.rs.\n```\n"
+                                          "trainworld/sim/src/a.rs#Alias#one#missing,trainworld/sim/src/new.rs#fresh\n"
+                                          "app/src/i18n/en.json\ntrainworld/docs/x.md, trainworld/changelog/next.json\n```\n"
+                                          "`sim/src/a.rs` is also T-9's.\n\n## Estimate\n`sim/src/other.rs#far`\n")
+        for folder in ("app", "docs", "changelog"):
+            (self.root / folder).mkdir()
+        a = argparse.Namespace(task="T-100", tree="t100", model="gemini-4-neon-medium", out="b.md")
+        launch, start, notes = brief.launch_lines(str(self.root), a)
+        self.assertTrue(launch.endswith("tasks.py launch t100 --task T-100 --tree t100 --model gemini-4-neon-medium --files "
+                                        "'trainworld/sim/src/a.rs#Alias#one,trainworld/sim/src/new.rs#*,trainworld/app/src/i18n/en.json'"), launch)
+        self.assertTrue(start.endswith(f'gemini_agent.py start t100 --brief "{os.path.abspath("b.md")}" --task T-100 --tree t100 '
+                                       "--new-tree --model gemini-4-neon-medium"), start)
+        self.assertEqual(notes, ["left out of --files, not in master's file: trainworld/sim/src/a.rs#missing",
+                                 "left out of --files, not a path from trainworld/: wasm/a_tests.rs"])
 
     def test_gitignored_artifact_plan_allowed(self):
         self.write("artifacts/trainworld/review/shared.md", "plan\nVERDICT: simplest\n", base=self.maps)

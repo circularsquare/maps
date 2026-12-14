@@ -9,7 +9,8 @@ Reads TASKS.md, LINES.md, notes, TODO.md and the board from the main tree (a wor
 Collects what is filed under the task id (T-5845), so no path has to be retyped: its plan (approved only with a passing
 check, else "draft plan" and a warning on stderr; refused if uncommitted), plans its entry names or its {after:} task has, earlier reviews and
 diagnoses in artifacts/trainworld/, its notes/repeats.md entry, and her words on it in notes/handoff.md.
-Prints the orchestrator's launch line (tasks.py launch <tree> --task <id> ...) to stderr; the brief tells the agent its task is already marked.
+Prints the orchestrator's one line to stderr: the tasks.py launch, its --files from the plan's "Production files" block (what was left out is
+named above it), then the worker's start if the launch succeeded. The brief tells the agent its task is already marked.
 --root <dir> reads another copy of trainworld/ (for testing)."""
 import argparse
 import glob
@@ -32,8 +33,11 @@ KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim
 TEST_LINE = ("Get the code compiling with python trainworld/tools/agent_cargo.py check first, then build and run tests: "
              "agent_cargo.py test for sim/, a tools/ test on its own root from testroot.make().")
 EDIT_TIME_ROWS = (KINDS["sim"], KINDS["edit"], KINDS["logic"])
-# the plan check's edit-time question in docs/orchestrator-ref.md, read so the wording has one copy
+PLAN_CHECK_DOC = "docs/orchestrator/agents.md"
+# the plan check's edit-time question in PLAN_CHECK_DOC, read so the wording has one copy
 EDIT_TIME_ASK = re.compile(r"no plan is approved that does\): (.*?)\? \"edit time ok\"")
+PLAN_BLOCK = re.compile(r"^#+ [^\n]*production files[^\n]*\n(.*?)(?=^#|\Z)", re.S | re.M | re.I)
+PLAN_PATH = re.compile(r"(?<![\w./#-])(?:[\w.-]+/)+[\w.-]+\.[A-Za-z]\w*(?:#[\w$*]+)*")
 FILED_CAP = 5   # entries per collected list, newest first: the brief stays about 15-25 lines
 FINDINGS = (("review", "*"), ("gemini", "*review*.md"), ("claude-reviews", "*"))   # under artifacts/trainworld/
 VERDICT = re.compile(r"^\W*VERDICT\b")
@@ -324,11 +328,11 @@ def her_word_lines(live, tid, explicit=None):
 def edit_time_line(root, kind):
     if kind not in EDIT_TIME_ROWS:
         return []
-    m = EDIT_TIME_ASK.search(text(os.path.join(root, "docs", "orchestrator-ref.md")))
+    m = EDIT_TIME_ASK.search(text(os.path.join(root, PLAN_CHECK_DOC)))
     if not m:
-        warn("docs/orchestrator-ref.md has no plan-check edit-time question; the brief goes without its edit-time line")
+        warn(f"{PLAN_CHECK_DOC} has no plan-check edit-time question; the brief goes without its edit-time line")
         return []
-    return [f"Edit time (her 12-08, the plan check's question 2 in trainworld/docs/orchestrator-ref.md): add none of these: {m.group(1)}."]
+    return [f"Edit time (her 12-08, the plan check's question 2 in trainworld/{PLAN_CHECK_DOC}): add none of these: {m.group(1)}."]
 
 
 def gate_line(a, kind):
@@ -401,10 +405,43 @@ def build(a, root):
     return "\n".join(L) + "\n"
 
 
-def launch_line(live, a):
-    """The orchestrator's launch line for this brief; adds --trivial when the task has no plan file."""
-    cmd = f"venv\\Scripts\\python.exe trainworld/tools/tasks.py launch {a.tree} --task {a.task} --tree {a.tree} --model {a.model}"
-    return cmd if plan_files(Root(live), a.task, task_block(live, a.task)) else cmd + ' --trivial "<why>"'
+def production_files(live, tid, plans):
+    """(--files entries from the plan's first "Production files" block, None when they can't be read; notes on what was left
+    out or is missing)."""
+    plan, blocks = next(((p, b) for p in plans if (b := PLAN_BLOCK.findall(text(p)))), (None, []))
+    if not blocks:
+        return None, [f'{tid} has no plan with a "Production files" heading: fill in --files yourself (path#fn1#fn2, or path#* for a whole file)']
+    said = [p.removeprefix("trainworld/") for p in PLAN_PATH.findall(blocks[0])]
+    # a path repeated bare in the block's prose adds nothing to its entry
+    said = [p for p in dict.fromkeys(said) if "#" in p or not any(o.startswith(p + "#") for o in said)]
+    entries = [p for p in said if os.path.isdir(os.path.join(live, p.split("/")[0]))]
+    r = subprocess.run(["node", os.path.join(HERE, "..", "checks", "overlap.mjs"), "declare", "--files", ",".join(entries),
+                        "--maps", os.path.dirname(os.path.abspath(live))], capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode:
+        return None, [f"checks/overlap.mjs declare failed, fill in --files yourself: {r.stderr.strip()}"]
+    got = json.loads(r.stdout)
+    notes = [f"left out of --files, not in master's file: {x}" for x in got["left"]]
+    notes += [f"left out of --files, not a path from trainworld/: {x}" for x in said if x not in entries]
+    if len(blocks) > 1:
+        notes.append(f'{os.path.basename(plan)} has {len(blocks)} "Production files" blocks; --files took the first')
+    return got["files"], notes
+
+
+def launch_lines(live, a):
+    """The orchestrator's two commands for this brief, the launch (with --trivial when the task has no plan file) and the
+    worker's start, and the notes on its --files."""
+    py = "venv\\Scripts\\python.exe trainworld/tools/"
+    plans = plan_files(Root(live), a.task, task_block(live, a.task))
+    files, notes = production_files(live, a.task, plans)
+    listed = "<files>" if files is None else ",".join(files)
+    launch = (f"{py}tasks.py launch {a.tree} --task {a.task} --tree {a.tree} --model {a.model}"
+              + (f" --files '{listed}'" if listed else "") + ("" if plans else ' --trivial "<why>"'))
+    tool = "builder.py new" if a.model in builder.MODELS else "gemini_agent.py start" if a.model.startswith("gemini") else "codex_agent.py start"
+    new_tree = "" if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(live)), ".tw-trees", a.tree)) else " --new-tree"
+    path = f'"{os.path.abspath(a.out)}"' if a.out else '"<brief file>"'
+    start = f"{py}{tool} {a.tree} --brief {path} --task {a.task} --tree {a.tree}{new_tree} --model {a.model}"
+    return launch, start, notes
 
 
 def main():
@@ -425,8 +462,11 @@ def main():
     ap.add_argument("--root", default=os.path.dirname(HERE))
     a = ap.parse_args()
     brief = build(a, a.root)
-    # the orchestrator's launch line, not the agent's: one call puts the agent on the board and marks its task
-    print("launch line (yours, run it when you start the agent): " + launch_line(str(twpaths.main()), a), file=sys.stderr)
+    # the orchestrator's line, not the agent's: it puts the agent on the board, marks its task and, if that worked, starts it
+    launch, start, notes = launch_lines(str(twpaths.main()), a)
+    for n in notes:
+        warn(n)
+    print(f"yours, in PowerShell:\n{launch}; if ($LASTEXITCODE -eq 0) {{ {start} }}", file=sys.stderr)
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:

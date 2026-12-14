@@ -1,0 +1,45 @@
+# Orchestrator: 8800, smoke, release prep and publishing
+
+Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server deploy. The trainworld orchestrator's only.
+
+## 8800 and WASM
+
+- **When to rebuild 8800**: only when she asks, or when the last rebuild is at least 6 hours old; after a round of landings, once, no smoke needed,
+  no prompt, and never held behind automated browser checks (real-browser playtesting runs alongside). When a big feature she should playtest
+  lands, tell her it is ready and what to try; the rebuild still waits for her word or the 6 hours. If the batch raises the save level, tell
+  her a save made there may not load if a change is reverted.
+- **How**: `venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <hash> --log <scratch>\snapbuild.log` from the maps root. By default it builds on
+  the freeze matching the commit's game json (using that freeze's own packs and `market-drives.bin`); if none matches, sync master
+  (`run_commit.py sync`), name a freeze, or pass `--live`. A load-invariants failure after a build arrives as a `[load-invariants, automatic]`
+  message (`load-invariants.mjs status`).
+- Build number = `git rev-list --count`. Restart 8800's `serve.py` any time with `tools/ops/restart_serve.py` (no prompt).
+- **A landing's commit is on master before its WASM rebuild** (landing.lock is let go then): start the trees that wait on it at once, not after
+  the rebuild. A new tree copies whatever bindings the main tree has; its worker builds its own (`agent_cargo.py wasm`) before a game run.
+- After a failed WASM rebuild, an `npm run wasm` by hand, or a sim/ commit made outside a landing (a revert): `agent-tree.mjs wasm`.
+- **A save-format change** (what no gate catches): a new header field or a new meaning of existing bytes adds `sim/save-levels/<task>.level` (a new
+  block is caught by a test).
+
+## Smoke
+
+**Only on master**: after a batch lands (fix or revert a commit that breaks master), with 1 NYC `perf_bench` or `edit_bench` run if it touched
+speed, loading or memory; and before a publish. At release, pause new agents; smoke and `perf_bench` on all three saves, 1 run each.
+`node trainworld/checks/smoke.mjs [url]` from the maps root, about 3 minutes; `$env:TW_CORES='4'` for a light run on your own Vite.
+
+## Release prep (the `publish` skill)
+
+1. One Gemini adversarial pass over everything since the last publish, split by area, given each change's Goal (not the builders' reports) and
+   `notes/release-findings.md`; one fix round; one full text and translation sweep across all locales (`i18n.mjs` + player wording); then the
+   skill's checks. Clear the list after the publish.
+2. Release fixes after the cut (wording, translations, changelog) land on a short-lived release branch at the tested commit, built on that
+   commit's freeze, merged back to master right after the deploy, so world data's syncs to master don't move it. Build it in its own worktree
+   (agent-tree style), never checked out in the main tree: run_commit.py refuses any branch but master there, so every freeze and queue job
+   would stop committing. Release fixes are code only; game json (freeze.GAME files) changes only through freezes.
+3. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
+
+## Publishing and servers
+
+- Steps: the `publish` skill. Don't ask her when to publish or for the yes: she says when it's ready. Keep its checks (smoke, perf_bench, strings)
+  current meanwhile; after a big batch of landings, run its changelog review step.
+- Ask for a server deploy only when something can't be tested without it, or right before a publish; otherwise server changes wait for the next
+  publish.
+- Slow Pages deploys: `gh run list --repo circularsquare/circularsquare.github.io`.

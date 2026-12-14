@@ -700,7 +700,7 @@ def warn_landed_in_pieces(r, ids):
         n = run_history.partial_landing_count(r.root, tid)
         if n >= PIECES_WARN:
             print(f"warning: {tid} has landed in pieces {n} times; split the rest into their own tasks "
-                  "(docs/orchestrator-ref.md Task-filing rules)")
+                  "(docs/orchestrator/tasks.md Task-filing rules)")
 
 
 def retry_gate(r, ids, tree, diagnosis, anita_ok=None):

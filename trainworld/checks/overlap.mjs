@@ -5,6 +5,7 @@
 // and folders are refused at launch; an unknown name or stored bare path counts as the whole file).
 //   node trainworld/checks/overlap.mjs [--json]                       the clashes now (board/watch.py prints them as "clash:")
 //   node trainworld/checks/overlap.mjs launch <tree> [--files a,b#f]  why a new tree may not start (tasks.py launch); exit 1 when refused
+//   node trainworld/checks/overlap.mjs declare --files a,b#f          a plan's file list as --files takes it, as JSON (brief.py's launch line)
 //   node trainworld/checks/overlap.mjs unplanned                      non-doc, non-test files/parts each declared board tree changed outside its --files, as JSON
 //   node trainworld/checks/overlap.mjs work <tree>...                 the named trees with work a landing would take, as JSON
 // agent-tree.mjs finish and land refuse up front when the main tree's dirty files meet the landing (mainBlockers).
@@ -210,11 +211,13 @@ export function partsOf(dir, file) {
 
 const unionParts = (a, b) => (a === null || b === null ? null : new Set([...a, ...b]));
 
+const masterText = (root, file) => { try { return git(root, 'show', `master:${file}`); } catch { return null; } };
+
 function masterItems(root, file, cache) {
   if (cache.has(file)) return cache.get(file);
   if (!supportsParts(file)) { cache.set(file, null); return null; }
-  let res = null;
-  try { res = fileItems(git(root, 'show', `master:${file}`), file); } catch { res = null; }
+  const text = masterText(root, file);
+  const res = text === null ? null : fileItems(text, file);
   cache.set(file, res);
   return res;
 }
@@ -225,6 +228,27 @@ function resolveDecl(fns, file, root, cache) {
   if (!known) return { parts: null, unknown: [] };
   const unknown = fns.filter((n) => n !== 'use' && !known.has(n));
   return unknown.length ? { parts: null, unknown } : { parts: new Set(fns), unknown: [] };
+}
+
+// A plan's file list as a launch's --files would take it: docs and the changelog dropped, each file once, a code file master
+// doesn't have or that names no functions held whole, and the names master's file never mentions left out: { files, left }. A name
+// it mentions but fileItems doesn't know (a const, a nested function) stays, so the launch counts the whole file.
+export function declarable(entries, root = twMaps()) {
+  const byFile = new Map();
+  const left = [];
+  for (const entry of entries) {
+    const { file, fns } = declEntry(entry);
+    if (isDoc(file) || file === CHANGELOG) continue;
+    const text = fns && masterText(root, file);
+    const words = new Set(text?.match(/[\w$]+/g));
+    const gone = text ? fns.filter((n) => n !== 'use' && !words.has(n)) : [];
+    for (const n of gone) left.push(`${file}#${n}`);
+    if (gone.length && gone.length === fns.length) continue;
+    const parts = text ? new Set(fns.filter((n) => !gone.includes(n))) : null;
+    byFile.set(file, byFile.has(file) ? unionParts(byFile.get(file), parts) : parts);
+  }
+  const files = [...byFile].map(([file, parts]) => (parts ? [file, ...parts].join('#') : supportsParts(file) ? `${file}#*` : file));
+  return { files, left };
 }
 
 function ownerPartsFor(o, file, root, cache) {
@@ -395,6 +419,10 @@ function main() {
     const why = launchRefusals(name, (files ?? '').split(',').filter((s) => s.trim()), owners(root), HOTSPOTS, root);
     for (const w of why) console.log(`launch refused: ${w}`);
     process.exit(why.length ? 1 : 0);
+  }
+  if (cmd === 'declare') {
+    console.log(JSON.stringify(declarable((files ?? '').split(',').filter((s) => s.trim()), root)));
+    return;
   }
   if (cmd === 'unplanned') {
     const found = owners(root).flatMap((o) => unplanned(o).map((u) => ({ tree: o.name, ...u })));

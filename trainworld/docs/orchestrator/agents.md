@@ -1,0 +1,117 @@
+# Orchestrator: planning, starting and running agents
+
+Read before planning, sizing, starting or briefing an agent, on its report, question or refusal, and on a quiet one. How many, and
+which model: `docs/orchestrator.md` "Current settings". Both orchestrators, except the last section.
+
+## Plan before launch
+
+- **Every writing task** launches only with a committed simplest-model plan and a passing plan check, in every area (a task of 20
+  minutes or less: `--trivial "<why>"`). Planners get `artifacts/trainworld/scratch/orchestrator/planner-brief.md`.
+- A plan has a plain paragraph "What the player will see". It names what each intermediate landing still leaves guessed or
+  patched, and goes straight to the end state when that isn't much bigger. One whose test reproduces a bug starts with a run of
+  about 10 minutes that only shows the test fails on master; the rest is built after.
+- **The plan check** is one read-only check by the other model: `gemini_audit.py` (Neon) on a Claude plan
+  (`gemini_audit.py --brief artifacts/trainworld/gemini/plan-check-generic.md --out notes/T-x-check.md "<task and plan>"`),
+  `claude_audit.py` (Opus) on a Gemini plan, `--out notes/<id>-check.md`. It asks, one verdict line each, and any finding goes back
+  to the planner before launch:
+  1. Does a simpler model exist (fewer files, store once instead of repair)? "VERDICT: simplest" (`tasks.py launch` refuses a plan without it) or "simpler exists: ...".
+  2. Does it bring edit time back (no plan is approved that does): a whole-world scan inside a loop over stops, pairs or lines; a cache or cheap gate skipped; whole-save work on every edit, trial or preview; a rare slow path made common (artifacts/trainworld/review/edit-slowdown-survey-2026-12-08.md)? "edit time ok" or "edit time risk: ...".
+  3. Does it add anything worked out from other state that must be kept in sync after edits (a cache, a table, a copy with refresh or drop points), and why is storing or recomputing it not simpler? "derived state: none" or "derived state: <what, where it must be refreshed>".
+  4. Does the player see anything her words didn't ask for? "visible: as asked" or "visible: <one sentence>": that part waits for her yes (docs/orchestrator.md "Unasked visible extras wait"); the rest of the plan builds.
+  5. Does any stop rule use a fixed speed or memory number? It must compare with master's figure in the same run instead. Does the plan remove a penalty, rule or test limit? It names what that thing was holding up. "limits: ok" or "limits: ...".
+  6. "gaps: none" or "gaps: ..." over: every reader of each thing the change moves or shares, found by a search and pasted in, and its one owner; the done command and whether this worker may run it (`tools/worker_allowlist.py "<command>"`); what breaks (tests and callers, from the readers); the fixture to copy from the scene library, or "if it doesn't reproduce in 2 runs, stop and report the shape you need"; and when the change adds a step after an edit, each place that prices or charges that edit.
+- **A call made mid-build** goes at the top of the task's plan on master; the close check reads master's plan, so the tree needs no
+  rebase.
+
+## Size
+
+**A task is one landing.** When filing it and again before launching it, estimate its minutes from similar finished tasks
+(`tools/agent_tokens.py stats`, `run_history.py`), and say the estimate in its Context. Over about 150 minutes (two 90-minute runs)
+it is filed as separate tasks before it starts, each one landing, never as stages of one task (bridge-only stages may merge when
+keeping master working after every stage slows a chain down). Structural track work gets the split from an Opus planner, as part
+of its plan. A task that still needs a second run: consider whether it was sized wrong or is fine as one bigger task (larger ones
+have been going faster), and tell her which.
+
+## Starting one
+
+- **Below the target**, the board watch's idle line names the top Up next task to start. During a freeze only ready in-scope work
+  counts. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot.
+- **The brief**: `venv\Scripts\python.exe trainworld/tools/brief.py` (usage at its top), with `--out <file>`; a TODO.md short-term item
+  goes in verbatim with `--todo`, her exact words on the task with `--her-words`. It collects what is filed under the task id (plan
+  and check, plans its entry names or its `{after:}` task has, reviews and diagnoses with the id in their file names, its repeats.md
+  entry), so file them by id instead of retyping paths.
+- **The launch**: `brief.py` prints one PowerShell line on stderr: the whole `tasks.py launch` (it only puts the agent on the board), then
+  the command that starts the worker, run only if the launch succeeded. `--files` comes from the plan's "Production files" block, and
+  what was left out of it is listed above the line. A Claude builder's command prints an Agent call to make (a
+  `tw-builder` subagent; `claude_agent.py start` is the fallback).
+- Agents don't call the advisor unless the brief says so; log each of your own advisor calls in notes/handoff-log.md (what was
+  asked, whether it changed anything).
+- **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB each).
+
+## Overlap (`checks/overlap.mjs`)
+
+- **Launch a writing tree with `--files`**, the code files it will change: `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` as `path#fn1#fn2` for functions or
+  items, `#use` for use/import lines, or `path#*` to hold the whole file on purpose. Folders and bare code files are refused; an
+  unknown function name counts as the whole file. Docs (`docs/`, `wiki/`, any `.md`) never count, so they are never listed.
+- **The launch refuses**, naming the owner and shared functions, when they meet another open tree's changed or declared parts or the main
+  tree's uncommitted files (commit those first, so the tree starts with them), and refuses an undeclared tree while another owner
+  holds a shared hotspot (the save-format files and the others in `HOTSPOTS`).
+- **A watch `clash:` line** means two owners changed the same file or function: pause one or `agent-tree.mjs hold` the other's landing,
+  and tell both agents. When a tree that shared a file by functions lands while the other is still running, tell the running tree to
+  `agent-tree.mjs rebase` itself. Changing a file or function a launch didn't declare is allowed: `gates.mjs` lists those for the
+  worker's report, and you act only on a `clash:` line.
+- **Shared files gone**: a `missing:` line (the watch every 15 minutes, a landing's output) names a shared place (`data/*`, `notes/`,
+  `TASKS.md`) and what it lost since the last listing, with sizes: tell her at once, in full, and find what deleted it (the agents
+  and jobs running since that time) before anything rebuilds there.
+
+## While it runs
+
+- **Telling a running worker something**: SendMessage for a builder, `gemini_agent.py say <name> "<text>"` for a Neon worker (it gets it
+  as soon as its current tool call ends); once ended, `resume <name> --note "..."`, whoever started it.
+- **A Neon worker's question** reaches you at once as `[question, automatic]`; your next `say` to it is its answer. It waits up to 15
+  minutes, then reports with the question: answer quickly.
+- **Stopped on a refused command**: clear the block (the permission below, or run the step and leave its output where the worker can read
+  it), then SendMessage the builder what changed, or `resume <name> [--note "what changed"]` a `claude_agent.py` or `gemini_agent.py`
+  worker: same session and tree, no new try.
+- **Worker permissions**: when you think a worker should be allowed a command, give it to them (`tools/worker_allowlist.py` and the worker
+  settings); don't route around it with helpers or stall the task. The only condition: someone else checks the new permission
+  before it goes in (a Neon or Opus review of the rule: what it allows, what it could write or delete). Tell her afterwards in one
+  line. A builder is judged by the same rules (`tools/builder.py`).
+- **Files you fetch for a worker** go in `artifacts/trainworld/scratch/<agent>/fetched/`, which workers can read; never your own
+  scratchpad, which they cannot, and not directly in `scratch/<agent>/`, where a `.py` is runnable.
+- **Workers run their own repro scripts** and map unit tests (`npm run test:ts --prefix trainworld/app -- src/map/<x>.test.ts`): read-only
+  scripts in their scratch folder, run by full path with the venv's python (whose write guard keeps them to the tree, the scratch
+  folder and the temp folder) or node. Read-only is asked, not enforced for node, and the script is not in the landed diff.
+
+## Helpers
+
+**Helpers are Agent-tool subagents** for research, diagnosis, plans and reviews, which you can message while they run (SendMessage). They
+write notes, docs and artifacts only, and the code guard refuses a helper's recursive copy; building, benchmarks and data copies are a
+builder's, in its own tree, and a builder that measures or copies data removes what it made before it reports. `claude_audit.py` and
+`gemini_audit.py` stay for the other model's checks; a Gemini orchestrator starts helpers only with those. So the board shows a
+helper: `venv\Scripts\python.exe trainworld/board/helpers.py add <name> --stage diagnosis|planning|helper [--task T-x] [--topic "..."]`
+when you start it, `helpers.py end <name>` when it reports.
+
+## Reports
+
+- They land in `notes/agent-reports/` (`reports.py`; list and show print each ASK ANITA line). Put each new one to her and file it with
+  `reports.py show <id> --file-asks --by <you>`; `reports.py read`, `tasks.py done` and `close` refuse until its Ask Anita lines are
+  filed. One she answered in chat, or that an orchestrator settles from her recorded words or world data on a demand figure, is filed
+  and answered at once (`asks.py answer <id> --note "<who settled it, from what>"`), so it is on record without sitting on her list.
+  `reports.py read` each once acted on.
+- A report from a detached worker or another session's agent arrives as a `[report, automatic]` message with its id. A builder ends with
+  the session that started it, so that session stays until its builders land. A worker with a tree stays on the board until its tree
+  is landed, removed or released.
+- TaskStop leftover background work once a report is in.
+
+## Trainworld orchestrator only
+
+- **Parallelize UI/TS stages and pre-flip fixtures**: when a UI/TS task depends on a Rust stage whose WASM signatures are already fixed in
+  design notes, `{after:<rust-task>}` is a *landing* gate, not a start blocker: launch the pure-TS stage at once. For a global sim
+  invariant flip, land non-overlapping test-fixture and helper migrations before flipping the switch when possible.
+- **UI briefs** ask the agent to judge its own screenshots (gaps above and below anything added); look at the one going to her before
+  saying it is done. A look to change with no numbers: three clearly different versions beside the current one, at map size, on one
+  sheet; land your pick, send her the sheet to swap by letter. With numbers, one version.
+- **Her messenger**: a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line
+  and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her
+  yes in this tab.

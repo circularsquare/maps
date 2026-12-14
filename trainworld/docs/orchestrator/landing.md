@@ -1,0 +1,78 @@
+# Orchestrator: code reviews, landing and commits
+
+Read on a "Code written" report, and before a review, `finish` or a commit (before the session's first landing at the latest). Both
+orchestrators.
+
+Development is the default: less review and testing while not ready to ship. Land each change on master as its own commit once its
+builder's tests (typecheck, budget row, one game run) pass. No long-lived branches: new behaviour lands on master switched off, a model
+or save-format rework lands in slices (bridge-only slices may merge when keeping master working after every slice slows a chain down;
+8800 waits until master works again), and crash rounds, the Asia edit bench and reference saves are publish checks.
+
+## Code reviews
+
+Which model reviews: `docs/orchestrator.md` "Current settings".
+
+- **Every finished App or Python code task** gets one adversarial review before landing. Exempt: UI/CSS-only changes, text-only changes
+  (a Neon text pass instead), docs and notes, and agent tooling or checks outside world data (world-data tooling writes shared data and
+  gets the review). Her must-haves: track and stations, the demand model and trip choice, saves, money and fares, pipeline data joins.
+- **Sim work** has its one full review at "Code written" (the worker stops once its change compiles), with no second full one before
+  landing as a routine step:
+  1. Review that tree's diff at once (`claude_audit.py --tree <t>`; `gemini_audit.py` has no `--tree`, so write
+     `git -C .tw-trees/<t> diff <merge-base>` to a file and name it in the brief). The brief says: "Judge the code and any tests in the
+     change. Full test runs, notes, changelog items and DECISIONS entries come later; their absence is not a finding. If a finding's fix
+     would change a rule, formula or refusal the plan specifies, or add a fallback, start that finding with PLAN CHANGE: and repeat it
+     on the VERDICT line."
+  2. Settle each PLAN CHANGE first: a mid-build call at the top of the plan, a skip in the note, or a design round.
+  3. SendMessage the builder (a Gemini one: `gemini_agent.py resume <name> --note`) "review findings: <path>; fix them, run your full tests
+     and report". At landing, the close check reads what was added after this review.
+- **The review checks the diff against the plan's readers list.** If a landed bug is ever traced to code an early review passed, tell her.
+- **Fix review findings when found**: a real finding gets a fix agent, batched by area; `notes/release-findings.md` holds only those not yet
+  handed out. On an already-green multi-stage branch, land it and file the non-blocking findings as separate `[P1]` tasks instead of
+  editing them in first (save-corruption and crash bugs still block). The fixing agent checks a finding against the code first; no
+  re-review unless the fix touches saves or money. A master bench that moves when the batch didn't touch speed is noted, not chased.
+- **Never wait on a quota-limited reviewer during development**: skip it, or fall back to the other model for a saves review.
+
+## Commits
+
+- **Commit without asking**: explicit `trainworld/` paths (and root `serve.py` for board changes), one plain sentence
+  (`git commit -m "..." -- <paths>`, `git add` new files first). Check the staged diff of shared docs right before. Push maps master a
+  couple of times a session.
+- **Game json** is never committed by hand: runs, joins and queue jobs sync master's from the newest passing freeze
+  (`pipeline/run_commit.py sync`); sync by hand (`run_commit.py sync [--freeze STAMP]`) only when a report says sync was skipped or refused.
+  `agent-tree.mjs` refuses direct edits to `freeze.GAME` files, and the next sync overwrites any stray commit.
+- **Shared files** (`notes/handoff.md`, `notes/handoff-world.md`, `TASKS.md`, `ARCHIVE.md`, `LINES.md`, `DECISIONS.md`): stage only your own lines
+  (`checks/keep_hunks.py`); the other orchestrator may have uncommitted lines there.
+- **No commits while a landing runs**: each move of master restarts its checks (4 attempts at most).
+- **Taking back a rule or doc change**: retype the lines by hand; revert a file only when it is many lines.
+
+## Land and archive a tree
+
+`node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2 --outcome "..." --change <kind>` (its header lists every
+option, the checks it runs and what it refuses; `--dry-run` first when unsure, `--coauthor` for a contributor's PR, `--and` for a round).
+
+- Quote the final changelog ids it prints; check each change has its item, with an area. A moved item that repeats or contradicts an
+  unpublished one: merge or hide it yourself (`changelog.py reword`, `hide`), tell her in one line, no question. A `WARNING overlap` names
+  another board tree that changed the same files: tell its agent.
+- **Not done stops it**: `--task` is refused before anything changes while the worker's report ends `Fate: left: ...` (older reports: a line
+  starting "Not done") or the task's notes have a "not done" heading. Land with `--left T-x "<what is left>"`, or file the rest and add
+  `--rest T-y` (the archive line names it).
+- **The close check**: each `--task` then gets `tools/close_check.py`, Neon (Opus when Neon fails) reading goal, newest report, notes and diff;
+  when the task had a "Code written" review, it runs on the other model than the builder (Opus for Neon work) and also checks what was
+  added after that review for new special cases, changed rules, or unplanned additions. `"not done: <item>"` always refuses (`--rest T-y`
+  adds T-y's Goal to the brief, as evidence for the reviewer, never bypassing a refusal), both reviewers failing refuses unless
+  `--no-close-check "<why>"`, and the answer ends the archive line. A `--task`'s notes with a `## Deletes` block are the `--deletes` file
+  without the flag.
+- **A not-done refusal is answered, never routed around**: do the rest, or file each unfinished item as its own task for `--rest`; never
+  `tasks.py close` a landed code task. Where the left step is one only you can run, run it and resume the worker to check it and report
+  `Fate: done`.
+- **Live worker guard**: `finish`, `land` and `remove` refuse while the tree's worker runs or has run since the finish began. Wait for its
+  report, then finish again.
+- The watch's `land together:` line names the finished, unread trees as one `--and` round: fill its placeholders.
+- **Merge window**: `agent-tree.mjs hold <name> "<why>"` keeps master still while a long merge is resolved (`release` ends it).
+- **What no gate catches**: a country rebuild updates `docs/data-register.md`.
+- Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.
+- **The landing's NYC figure diff** (trainworld/CLAUDE.md budget table) and `perf_bench.mjs build` are yours:
+  `agent_cargo.py figures --zones nyc --save C:/Users/anita/projects/maps/artifacts/trainworld/scratch/fd5543/nyc.net --market "" --rounds 3 --lines <csv>`,
+  from Bash (pattern: `artifacts/trainworld/scratch/fdtrack/run5.sh`). Workers are refused `perf_bench.mjs build`: build both dists yourself
+  and brief the bench worker with `compare <base dist> <tree dist>` only.
+- **Complexity**: note landings whose complexity line went up as one line in the day's summary.
