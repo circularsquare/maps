@@ -4306,7 +4306,7 @@
    "order": 37,
    "id": "buc",
    "name": "Bucharest",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "ROU"
@@ -4339,25 +4339,36 @@
    "source": {
     "fua": [
      2114
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261019-160608",
+    "run_batch": "20261213-223408",
+    "built": "2026-12-13T23:22:20",
+    "shipped": "2026-10-19T22:20:04",
+    "claim": "20261213-223408",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 12.2,
-     "places": 1.5,
-     "routes": 9.3,
+     "build": 35.7,
+     "stations": 2.9,
+     "places": 2.4,
+     "routes": 27.8,
      "merge": 0.8,
-     "nocar": 1.4,
      "everyday": 1.0
     },
-    "built": "2026-10-19T17:10:58",
-    "reason": "gate: figures None FileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\artifacts\\\\trainworld\\\\world_run\\\\20261019-215203\\\\buc.build.log'",
+    "built_sha": {
+     "json_sha256": "919034a2d91ac0db7b0b788d9e5ba4c5562fe943f8ba8b29bef1049eee95b9d4",
+     "bin_sha256": "79a258ca6da102fbe336cae81a7237ae7f312a634c5730b23e52750e554f3633"
+    },
+    "built_on": "c7dd31a569764685",
+    "gated": "2026-12-13T23:24:07",
     "gate": {
      "warn": []
     },
-    "parked": "2026-10-19T21:53:31",
-    "shipped": "2026-10-19T22:20:04"
+    "gate_sha": {
+     "json_sha256": "919034a2d91ac0db7b0b788d9e5ba4c5562fe943f8ba8b29bef1049eee95b9d4",
+     "bin_sha256": "79a258ca6da102fbe336cae81a7237ae7f312a634c5730b23e52750e554f3633"
+    }
    }
   },
   {
