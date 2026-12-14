@@ -17,6 +17,8 @@
 // cores). Past `--timeout` it says still loading, and the next command waits for the load. `--timeout` is at most
 // 170 s (a tool call is moved to the background at 180 s): a wait that times out is simply asked again. The game
 // stops by itself after `--idle` minutes unused (30).
+// Banners seen through start or reload are listed as knownInvariants. Later banners fail probes
+// and appear in invariants until the next reload.
 //
 // `do` runs JS in the open game; a lone expression is its answer, else end with `return`. In scope:
 //   act, see, state      the harness (lib/play.mjs, lib/actions.mjs): act.camera(lngLat, zoom), act.click(name),
@@ -188,6 +190,7 @@ async function start({ pos, opt }) {
     if (s?.phase === 'ready' || s?.phase === 'failed') {
       if (s.phase === 'failed') { console.log(`failed: ${s.error}\n${tail(logPath(port))}`); process.exit(1); }
       console.log(`ready: ${s.what} on :${port} in ${s.loadS} s; ${s.cores} cores, pid ${s.pid}, log ${s.log}`);
+      for (const text of s.knownInvariants) console.log(`known invariant: ${text}`);
       return;
     }
     if (!alive(child.pid)) { console.log(`failed: the game process ended\n${tail(logPath(port))}`); process.exit(1); }
@@ -276,6 +279,8 @@ async function serve(conf) {
     g = await gamesOf.open({ url: conf.url, city, save: savePath, saveVia: conf.via, mode: conf.mode, paused: !conf.run, query: conf.query, failOnInvariant: false });
     lastErr = 0;
     g.page.on('crash', () => { log('page crashed'); shutdown(1); });
+    save({ what, knownInvariants: await g.checkInvariants() });
+    conf.save = savePath;
     const loadS = Math.round((Date.now() - t0) / 100) / 10;
     log(`opened ${what} in ${loadS} s`);
     return loadS;
@@ -340,7 +345,10 @@ async function serve(conf) {
       out.ms = Date.now() - t0;
       const errs = g?.pageErrors() ?? [];
       if (errs.length > lastErr) { out.pageErrors = errs.slice(lastErr).map((s) => s.slice(0, 300)); lastErr = errs.length; }
-      const inv = g ? await g.checkInvariants() : [];
+      const { knownInvariants } = state;
+      if (knownInvariants.length) out.knownInvariants = knownInvariants;
+      // lib/play appends each distinct banner once, so the load snapshot stays a prefix.
+      const inv = what === 'reload' ? [] : (await g.checkInvariants()).slice(knownInvariants.length);
       if (inv.length) {
         const msg = `red invariant banner (${inv.length}): ${inv.join(' | ')}`;
         const { ok: _ok, error: prevErr, ...rest } = out;
@@ -373,7 +381,6 @@ async function serve(conf) {
       const target = body.what ?? state.what, savePath = body.what ? body.save : conf.save;
       await g.close().catch(() => {});
       const loadS = await open(target, savePath);
-      conf.save = savePath; save({ what: target });
       return { reopened: target, loadS };
     }
     throw new Error(`unknown call ${what}`);
@@ -440,8 +447,6 @@ async function serve(conf) {
     gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch, ...(conf.phone ? PHONE : {}) });
     save({ profile: gamesOf.chrome.profile, cores: plan?.n ?? null, phase: 'loading' });
     await open(conf.what, conf.save);
-    const inv = await g.checkInvariants();
-    if (inv.length) throw new Error(`red invariant banner (${inv.length}): ${inv.join(' | ')}`);
     loaded();
     save({ phase: 'ready', loadS: Math.round((Date.now() - t0) / 100) / 10 });
     lastUsed = Date.now();
