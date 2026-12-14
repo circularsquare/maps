@@ -628,6 +628,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Survey 12-14 (row 9): with single tracks of a wider piece selected, constructing or deleting part of the selection widens it to whole pieces, so the next Delete or Reverse hits tracks that weren't picked. blueprintPick.ts drops the tracks when it rebuilds the selection. Astra, about 20 min.
   - Goal: The selection never grows by itself
   - Other: notes/picks-as-hints-2026-12-14.md
+- T-6495 [P2] {L:track-drawing} Lines are pushed apart on the map, never pulled together
+  - Context: Her 12-14, Guro and Onsu in Seoul: at medium zoom lines bunch on fewer tracks than they run on, then spread when zoomed in. 'they should only be spread outward if too close / overlapping, never pulled inward together.' Pictures: artifacts/trainworld/scratch/t6495/fetched/. Design first.
+  - Goal: At every zoom, two lines in a bundle are drawn at least as far apart as their tracks really are
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.

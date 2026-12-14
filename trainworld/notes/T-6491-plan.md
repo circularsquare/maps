@@ -1,5 +1,10 @@
 # T-6491 plan: an added track connects by itself
 
+## Settled (orchestrator 9, 12-14; wins over "Question for Anita" below)
+- **Direction:** an added track runs the same way as the track it joins (R68, Anita 12-11).
+- **Two clicks on a double with no side chosen:** she has no preference ("whatever we currently do, we can juts keep it like that"). What two clicks give today is two tracks
+  each way, so that result stays: the second track goes to the side whose direction has fewer tracks, where neither side has less room. A side the player chose always wins.
+
 Read from master 8dc155a1a; nothing built or run. Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 **Two landings.** **1, this task** (about 75 min): Add a track connects. **2, to file** (about 35 min): saves that already have the break are joined on load.
 One answer from Anita is needed before landing 1 starts ("Question for Anita" below).
