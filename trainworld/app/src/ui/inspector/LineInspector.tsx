@@ -64,7 +64,7 @@ import { hasUpgrade, UPGRADE } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { StopChip, StopChipPop } from "./StopChip";
-import { ExactStops, ExactToggle } from "./ExactStops";
+import { ExactStops, ExactToggle, RowRemoveButton } from "./ExactStops";
 import { displayedStopCount } from "../../game/exactRows";
 import { indexOfRef, refAt, withoutStop } from "./stopEdits";
 import { TRACK_SPECS } from "../../game/trackKinds";
@@ -803,9 +803,8 @@ function RailLineInspector({ id }: { id: string }) {
           </button>
         )}
         {editingStops && (
-          <button class="btn icon mini danger" data-tip={tr(!row && st.loop && i > 0 && i === nStops - 1 ? "lineInspector.openLoop" : "lineInspector.takeOut")} aria-label={tr("lineInspector.removeStop", { name: name.get(s) ?? "" })} onClick={() => (row ? void takeOut(row) : removeStop(i))}>
-            <Icon.cross />
-          </button>
+          <RowRemoveButton name={name.get(s) ?? ""} tip={!row && st.loop && i > 0 && i === nStops - 1 ? tr("lineInspector.openLoop") : undefined}
+            onClick={() => (row ? void takeOut(row) : removeStop(i))} />
         )}
       </li>
     );

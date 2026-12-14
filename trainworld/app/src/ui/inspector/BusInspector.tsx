@@ -6,7 +6,7 @@
 // the stop times, the north-up order and the round trip are the rail panel's (schedule.tsx,
 // LineTitle.tsx, LineInspector.tsx; T-2373, T-2919).
 
-import { RowAddButton, RowAddingLine, useRowAdd } from "./ExactStops";
+import { RowAddButton, RowAddingLine, RowRemoveButton, useRowAdd } from "./ExactStops";
 import { LineSub } from "./ConstructButton";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -168,6 +168,7 @@ function FerryPorts({ l, st, bus, colour, draft, flip, time }: { l: LineInput; s
                 {index < n - 1 && <RowAddButton kind="stop" on={on} name={name} onClick={() => {
                   stopRowAdd.value = on ? null : { mode: "ferry", kind: "stop", line: l.num, index, n, port: reversed ? i - 1 : i };
                 }} />}
+                <RowRemoveButton name={name} onClick={() => live.tools?.ferry.remove(i)} />
               </li>
               {on && <RowAddingLine text={t("ferryDraw.addPortHint")} />}
             </>
@@ -569,10 +570,7 @@ export function BusInspector({ id }: { id: string }) {
                 {isStation && <StopTransfers l={l} i={i} />}
                 <StopToday line={l.id} i={i} />
                 {canRemove && (
-                  <button class="btn icon mini danger" data-tip={t("lineInspector.takeOut")} aria-label={t("lineInspector.removeStop", { name: nm })}
-                    onClick={() => void edit({ op: "busHandStop", line: l.num, x: s.x, y: s.y, on: false })}>
-                    <Icon.cross />
-                  </button>
+                  <RowRemoveButton name={nm} onClick={() => void edit({ op: "busHandStop", line: l.num, x: s.x, y: s.y, on: false })} />
                 )}
               </li>
             );

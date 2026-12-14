@@ -930,7 +930,7 @@ export class FerryDraw {
     this.changed(true);
   }
 
-  private remove(i: number) {
+  remove(i: number) {
     if (this.busy || i < 0 || i >= this.ports.length) return;
     playBuild("pop");
     // where a loop closes its port is there twice: taking it out opens the loop; a ring of three, or a loop of three

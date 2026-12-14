@@ -45,6 +45,14 @@ export function RowAddButton({ kind, on, name, onClick }: { kind: "stop" | "wayp
   );
 }
 
+export function RowRemoveButton({ name, tip = tr("lineInspector.takeOut"), onClick }: { name: string; tip?: string; onClick: () => void }) {
+  return (
+    <button class="btn icon mini danger" data-tip={tip} aria-label={tr("lineInspector.removeStop", { name })} onClick={onClick}>
+      <Icon.cross />
+    </button>
+  );
+}
+
 export function RowAddingLine({ text }: { text: string }) {
   return <li class="adding"><span class="grow"><span class="stop-name">+ {text}</span></span></li>;
 }
@@ -83,12 +91,7 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
                   <RowAddButton kind="waypoint" on={addWayOn} name={label} onClick={() => arm("waypoint")} />
                   <RowAddButton kind="stop" on={addStopOn} name={label} onClick={() => arm("stop")} />
                   {onDropStop && (
-                    <button class="btn icon mini danger"
-                      data-tip={tr("lineInspector.removeStop", { name: label })}
-                      aria-label={tr("lineInspector.removeStop", { name: label })}
-                      onClick={() => onDropStop(r.run, r.runIdx)}>
-                      <Icon.cross />
-                    </button>
+                    <RowRemoveButton name={label} tip={tr("lineInspector.removeStop", { name: label })} onClick={() => onDropStop(r.run, r.runIdx)} />
                   )}
                 </>
               )}
