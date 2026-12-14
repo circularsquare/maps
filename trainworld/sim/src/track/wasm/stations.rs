@@ -1,7 +1,7 @@
 //! Station placement, templates, previews, naming, binding, lengthening and removal exports.
 
 use super::*;
-use super::crossovers::{CrossoverUsers, Laid, MidRun};
+use super::crossovers::{Laid, MidRun};
 use crate::track::net::{PlatformAt, PlatformsAt};
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -1486,7 +1486,7 @@ impl TrackApi {
         Some((e, mid, if at_b { -change } else { change }))
     }
 
-    fn reached_turnbacks(&self, node: u32, platform: u16) -> Vec<u32> {
+    fn reached_crossovers(&self, node: u32, platform: u16) -> Vec<u32> {
         let net = &self.w.net;
         let mut found = vec![];
         let mut walk = |e: u32, mid: f64, keys: &[u8], reach: f64, shift: f64| {
@@ -1500,7 +1500,7 @@ impl TrackApi {
                 let joint = net.end_node(stop.piece, stop.end);
                 for &port in net.node_ports[joint as usize].ends() {
                     let xo = port >> 1;
-                    if self.is_auto_turnback(xo) && !found.contains(&xo) {
+                    if net.crossover_host_chain(xo).is_some() && !found.contains(&xo) {
                         found.push(xo);
                     }
                 }
@@ -1521,25 +1521,22 @@ impl TrackApi {
         found
     }
 
-    fn lengthen_op(&mut self, node: u32, mut d: StationData, users: &OnceCell<CrossoverUsers>) -> Result<(Op, Laid, f64), Issue> {
+    fn lengthen_op(&mut self, node: u32, mut d: StationData, users: &OnceCell<HashMap<u32, Vec<u32>>>) -> Result<(Op, Laid, f64), Issue> {
         let mut laid = Laid::default();
         let mut lines = BTreeMap::new();
         let mut moved = 0.0;
-        if d.platform > self.w.net.platform_len(node) && self.can_move_turnbacks() {
+        if d.platform > self.w.net.platform_len(node) && self.turnbacks_enabled() {
             loop {
-                let reached = self.reached_turnbacks(node, d.platform);
+                let reached = self.reached_crossovers(node, d.platform);
                 if reached.is_empty() {
                     break;
                 }
                 let users = users.get_or_init(|| self.crossover_users());
                 let before = laid.ops.len();
                 for xo in reached {
-                    if users.scissors.contains(&xo) {
-                        continue;
-                    }
                     let built = self.w.net.edge_built[xo as usize];
                     let value = if built { self.w.net.crossover_built_value(xo) } else { 0.0 };
-                    let affected: Vec<_> = users.lines.get(&xo).into_iter().flatten().map(|&l| {
+                    let affected: Vec<_> = users.get(&xo).into_iter().flatten().map(|&l| {
                         let (prior, joined) = lines.get(&l).copied().unwrap_or_else(|| (false, self.runs_join(l)));
                         (l, (prior || built, joined))
                     }).collect();
@@ -1896,7 +1893,7 @@ impl TrackApi {
             if old.platform >= platform {
                 continue;
             }
-            if !old.built && !(self.can_move_turnbacks() && self.reached_turnbacks(node, platform).iter().any(|&xo| self.w.net.edge_built[xo as usize])) {
+            if !old.built && !(self.turnbacks_enabled() && self.reached_crossovers(node, platform).iter().any(|&xo| self.w.net.edge_built[xo as usize])) {
                 continue;
             }
             let Ok((op, laid, moved)) = self.lengthen_op(node, StationData { platform, ..old }, &users) else { continue };

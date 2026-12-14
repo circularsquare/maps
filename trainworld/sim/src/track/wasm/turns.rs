@@ -21,12 +21,6 @@ pub(super) fn host_room(net: &Network, e: u32, w: u32, slots: [usize; 2], turn: 
     }))
 }
 
-#[derive(Default)]
-pub(in crate::track::wasm) struct CrossoverUsers {
-    pub lines: HashMap<u32, Vec<u32>>,
-    pub scissors: HashSet<u32>,
-}
-
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
 /// record, single, preview and spec.
 #[derive(Default)]
@@ -156,32 +150,28 @@ impl TrackApi {
         }
     }
 
-    pub(in crate::track::wasm) fn can_move_turnbacks(&self) -> bool {
-        self.turnbacks_enabled() && !self.placed_turnbacks.is_empty()
-    }
-
     // lines_on_edge omits the return run. Read both runs once, before any drop alters them.
-    pub(in crate::track::wasm) fn crossover_users(&self) -> CrossoverUsers {
+    pub(in crate::track::wasm) fn crossover_users(&self) -> HashMap<u32, Vec<u32>> {
         let net = &self.w.net;
-        let mut users = CrossoverUsers::default();
-        for &(xo, _) in self.placed_turnbacks.keys() {
-            if self.is_auto_turnback(xo) {
-                users.lines.insert(xo, net.lines_on_edge(xo).to_vec());
-            }
-        }
+        let mut users = HashMap::<u32, Vec<u32>>::new();
         for l in self.rail_lines() {
+            let mut record = |xo| {
+                let lines = users.entry(xo).or_default();
+                if lines.last() != Some(&l) {
+                    lines.push(l);
+                }
+            };
             let back = net.line_back[l as usize].as_ref();
-            if let Some(b) = back {
-                for &p in &b.path {
-                    if let Some(ids) = users.lines.get_mut(&path_edge(p)) {
-                        ids.push(l);
-                    }
+            for &p in net.line_path(l).iter().chain(back.into_iter().flat_map(|b| &b.path)) {
+                let xo = path_edge(p);
+                if net.is_crossover_single(xo) {
+                    record(xo);
                 }
             }
             let stops = net.line_stops(l);
             let ends = [stops.first(), stops.last(), back.and_then(|b| b.stops.last())];
             if ends.into_iter().flatten().any(|&n| net.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0) {
-                self.line_scissors(l, |xo| { users.scissors.insert(xo); });
+                self.line_scissors(l, record);
             }
         }
         users
@@ -699,7 +689,7 @@ impl TrackApi {
         }
     }
 
-    /// Sketch removal of one blueprint crossover `xo` (clearing its links, restoring any turnback track ways /
+    /// Sketch removal of one crossover `xo` (clearing its links, restoring any turnback track ways /
     /// station pin, and rejoining the three split halves into one piece where compatible), appending ops and inverses.
     pub(in crate::track::wasm) fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
         let (n1, n2, mid, rec) = {

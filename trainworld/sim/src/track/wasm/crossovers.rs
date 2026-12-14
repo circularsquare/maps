@@ -12,7 +12,7 @@ use crate::track::pair_walk::placement::{pair_on, Walk};
 use crate::track::shunt::FarTurn;
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use turns::CycleInput;
-pub(super) use turns::{propose_cands, CrossoverUsers, Laid, MidRun};
+pub(super) use turns::{propose_cands, Laid, MidRun};
 
 #[path = "detour.rs"]
 mod detour;

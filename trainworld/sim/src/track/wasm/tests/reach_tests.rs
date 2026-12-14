@@ -1,6 +1,69 @@
 use super::*;
 use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
 
+#[test]
+#[ignore]
+fn t6437_her_niigata_save_lengthens() {
+    use crate::track::wasm::mend::mend_tests::load_real;
+    let path = std::env::var("T6179_SAVE").expect("pass Niigata day 26 with --save");
+    let load = || load_real(&path).unwrap();
+    let original = load();
+    let net = &original.w.net;
+    let running: Vec<_> = original.rail_lines().filter(|&l| original.runs_join(l)).collect();
+    let (mut crossovers, mut other, mut accepted) = (vec![], vec![], vec![]);
+    for n in 0..net.node_count() as u32 {
+        if !net.node_ok(n) || net.platform_len(n) == 0 {
+            continue;
+        }
+        let mut a = load();
+        a.set_cash(1e9);
+        if a.set_station_props(n, net.platform_len(n) + 2 * CAR_LEN as u16, net.station_name(n).into()) == 0 {
+            accepted.push(n);
+            for &l in &running {
+                assert!(a.runs_join(l), "station {n} broke line {l}");
+            }
+            continue;
+        }
+        let kinds = a.issue_kinds();
+        eprintln!("station {n}: {kinds}");
+        if room_kind(&kinds).is_some_and(|(kind, at, _)| {
+            kind == "Junction" && at >= 0 && net.node_ports[at as usize].n > 2 &&
+                net.node_ports[at as usize].ends().iter().filter(|&&p| net.crossover_host_chain(p >> 1).is_none()).count() == 2
+        }) {
+            crossovers.push(n);
+        } else {
+            other.push((n, kinds));
+        }
+    }
+    eprintln!("crossovers {} {crossovers:?}, other {} {other:?}, accepted {} {accepted:?}", crossovers.len(), other.len(), accepted.len());
+    assert!(accepted.contains(&2) && crossovers.is_empty());
+    assert_eq!(accepted.len(), 65);
+    let reasons: Vec<_> = other.iter().map(|(n, kinds)| (*n, kinds.trim())).collect();
+    assert_eq!(reasons, [
+        (28, "PlatformRoom:Count:30:-1.0"),
+        (107, "PlatformLength"),
+        (135, "PlatformLength"),
+        (137, "PlatformLength"),
+        (140, "PlatformLength"),
+        (143, "PlatformLength"),
+        (146, "PlatformLength"),
+        (149, "PlatformLength\nPlatformRoom:Count:121:-1.0"),
+        (151, "PlatformLength"),
+        (154, "PlatformLength\nPlatformCrossing"),
+        (157, "PlatformLength"),
+        (160, "PlatformLength"),
+        (163, "PlatformLength\nPlatformRoom:Count:112:-1.0"),
+        (170, "PlatformRoom:Count:171:-1.0"),
+        (194, "PlatformRoom:Count:195:-1.0"),
+        (264, "PlatformRoom:Count:266:-1.0"),
+        (307, "PlatformRoom:Count:308:-1.0"),
+        (387, "PlatformRoom:Count:388:-1.0"),
+        (395, "PlatformRoom:Junction:394:-1.0\nNoRoomToSpread"),
+        (412, "PlatformRoom:Junction:411:-1.0\nNoRoomToSpread"),
+        (424, "PlatformRoom:Junction:431:-1.0\nNoRoomToSpread"),
+    ]);
+}
+
 fn terminus_track(first: f64) -> (TrackApi, Vec<u32>) {
     let mut a = api_rich();
     let mut ends = free_at(0.0, 0.0, 0);
@@ -149,25 +212,74 @@ fn t6315_automatic_crossovers_off_keeps_the_planned_junction() {
 }
 
 #[test]
-fn t6315_terminal_scissors_stay_put() {
+fn t6437_terminal_scissors_move() {
     let (mut a, n, _, l) = terminus_line(false);
     assert_eq!(a.set_station_upgrade(&[n], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let before = a.line_crossovers(l);
     assert!(before.len() >= 3, "{before:?}");
-    assert_ne!(a.set_station_props(n, 300, "End".into()), 0);
-    assert_eq!(meets_of(&a.issue_kinds()), "Junction");
-    assert_eq!(before, a.line_crossovers(l));
+    assert_eq!(a.set_station_props(n, 300, "End".into()), 0, "{}", a.issues());
+    let after = crossover_spots(&a, l);
+    assert!(after.len() >= 3 && after.iter().all(|p| p[0] > 304.0), "{after:?}");
+    assert!(a.runs_join(l));
+}
+
+fn island(a: &mut TrackApi, x: f64, name: &str) -> u32 {
+    let e = edge_under(a, x, 0.0);
+    assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), scenes::TEMPLATE_ISLAND, 2, x, 0.0), 0, "{}", a.issues());
+    a.last_stations()[0]
 }
 
 #[test]
-fn t6315_drawn_crossover_stays_put() {
-    let (mut a, drawn) = terminus_track(3000.0);
-    assert_eq!(a.add_station_as(3, drawn[0], 40.0, 0.0, 100, "End".into(), scenes::TEMPLATE_SIDE, 2, 40.0, 0.0), 0, "{}", a.issues());
-    let n = a.last_stations()[0];
+fn t6437_drawn_crossover_turnback_moves() {
+    let (mut a, _) = terminus_track(3000.0);
+    let n = island(&mut a, 40.0, "End");
+    let far = island(&mut a, 2000.0, "Far");
     let xo = draw_xo(&mut a, 240.0, 2.0, 390.0, -2.0);
-    assert_ne!(a.set_station_props(n, 300, "End".into()), 0);
-    assert_eq!(meets_of(&a.issue_kinds()), "Junction");
-    assert!(a.w.net.edge_ok(xo));
+    let span = |a: &TrackApi, e: u32| {
+        let net = &a.w.net;
+        let mut ends = [0, 1].map(|w| net.node_x[net.end_node(e, w) as usize]);
+        ends.sort_by(f64::total_cmp);
+        ends
+    };
+    let drawn = span(&a, xo);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[far, n], 4, 2, 1, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    assert!(a.runs_join(l) && a.line_crossovers(l).contains(&xo));
+    let cash = a.cash();
+    let price = a.platform_cost(&[n], 240);
+    assert_eq!(a.set_station_props(n, 240, "End".into()), 0, "{}", a.issues());
+    assert!((cash - a.cash() - price).abs() < 1e-6, "charged {} quoted {price}", cash - a.cash());
+    for e in live_edges(&a).into_iter().filter(|&e| a.w.net.is_crossover_single(e)) {
+        assert_ne!(span(&a, e), drawn, "crossover still on the drawn span");
+    }
+    let turn = a.line_turns(l).into_iter().find(|t| t.station == n).expect("turn at End");
+    let replacement = a.throat_crossover(&turn, None).expect("crossover serving End");
+    assert!(span(&a, replacement)[0] > 244.0, "{:?}", span(&a, replacement));
+    assert!(a.stored_paths(l).into_iter().flatten().any(|&p| path_edge(p) == replacement));
+    let after = crossover_spots(&a, l);
+    assert!(!after.is_empty() && after.iter().all(|p| p[0] > 244.0), "{after:?}");
+    assert!(a.runs_join(l));
+}
+
+#[test]
+fn t6437_middle_station_drops_the_old_turnback() {
+    let (mut a, _) = terminus_track(4500.0);
+    let start = island(&mut a, 500.0, "A");
+    let b = island(&mut a, 2000.0, "B");
+    let end = island(&mut a, 3500.0, "C");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[start, b], 4, 2, 1, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    a.finalize_line_crossovers(l);
+    let old = a.line_crossovers(l).into_iter().find(|&xo| a.crossover_spot(xo)[0] > 1250.0).unwrap();
+    assert!(a.w.net.edge_built[old as usize]);
+    assert_eq!(a.add_stop(l, end), 0, "{}", a.issues());
+    a.finalize_line_crossovers(l);
+    assert!(a.w.net.edge_ok(old) && !a.line_crossovers(l).contains(&old));
+    assert_eq!(a.set_station_props(b, 240, "B".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_ok(old));
+    assert!(a.runs_join(l));
 }
 
 #[test]
