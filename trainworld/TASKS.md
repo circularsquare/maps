@@ -905,10 +905,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6496 [P2] {L:checks} Game probes fail only on new track warnings (taking, 2026-12-14, agent t6496)
-  - Context: Three workers lost runs on 12-13 (T-6305, T-6405, T-6438): play.mjs fails every call when a save already shows an alignment warning at load, and drawnJoins.ts flips a sign where a line turns back on one piece, a false warning on Asahikawa.
-  - Goal: play.mjs takes warnings showing at load or reload as its baseline and fails a call only on new ones; Asahikawa's false warning is gone
-  - Other: notes/T-6438-diag.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
