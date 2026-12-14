@@ -128,6 +128,8 @@ export function collectErrors(page, errors, ignore = NOISE, ignoreUrl = null) {
 /** post the bytes of a save to the page as an import; the page's performance.now() as it posts */
 export const importSave = (page, bytes) => page.evaluate((data) => { const b = Uint8Array.from(data).buffer; const t = performance.now(); window.tw.client.post({ kind: 'import', bytes: b }, [b]); return t; }, Array.from(bytes));
 
+export const keepLegacyButton = (page) => page.locator('dialog.confirmation[open] button', { hasText: 'Keep legacy' });
+
 /**
  * Wait for load-time confirmation modals (such as the legacy stations question on a loaded save) to
  * settle and answer them with "Keep legacy" when offered (otherwise the dialog's cancel/close
@@ -149,7 +151,7 @@ export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {
     });
     if (state === 'clear') return;
     if (state === 'open') {
-      const keep = page.locator('dialog.confirmation[open] button', { hasText: 'Keep legacy' });
+      const keep = keepLegacyButton(page);
       const btn = (await keep.count()) > 0 ? keep.first() : page.locator('dialog.confirmation[open] .confirmation-actions button').first();
       await btn.click();
       await page.waitForFunction(() => !document.querySelector('dialog.confirmation[open]'), undefined, { timeout: Math.max(1000, deadline - Date.now()) });

@@ -1,6 +1,6 @@
 // The standing smoke check (T-329): run on master after a batch lands and before a publish, not in agent trees. Prints one PASS or FAIL line per check
 // and exits 1 if any failed. A few minutes.
-//   node trainworld/checks/smoke.mjs [url]       (from the maps root; SMOKE_SHADE=dark for the dark theme)
+//   node trainworld/checks/smoke.mjs [url]       (from the maps root)
 // With no url it starts its own Vite (checks/dev-nowatch.mjs, port SMOKE_PORT or 6190) and stops it
 // at the end; or pass a running one, e.g. http://localhost:8800/trainworld/ for the served build.
 // Headless Chrome with a throwaway profile (deleted afterwards; a WARN line when over 20 tw-* folders
@@ -17,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, staleTempProfiles, launchChrome, collectErrors, importSave, demandFinal, acrossLine, buildLine, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, staleTempProfiles, launchChrome, collectErrors, importSave, keepLegacyButton, demandFinal, acrossLine, buildLine, startVite } from './lib.mjs';
 import { PROFILES_PER_LINE } from './lib/profiles.mjs';
 
 const EXPECT = { lines: 109, stations: 1756, trackKm: 4510.3, kmTolerance: 1 };
@@ -118,8 +118,7 @@ async function browserChecks(BASE) {
     if (process.env.SMOKE_ONLY === 'phone') { await phoneLongLines(ctx, BASE, BASE.includes('?') ? '&' : '?', errors); report('no console errors', errors.length === 0, errors.length ? `(${errors.length}: ${errors.slice(0, 3).join(' | ').slice(0, 400)})` : ''); return; }
     const page = await ctx.newPage();
     // dayShown weekday: the demand final is a weekday's, so figures compare across runs (the default view is the average day)
-    // SMOKE_SHADE=dark runs it all in the dark theme (T-039)
-    await page.addInitScript((shade) => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade, display: { dayShown: 'weekday' }, v: 2 })); } catch {} }, process.env.SMOKE_SHADE ?? 'light');
+    await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', display: { dayShown: 'weekday' }, v: 2 })); } catch {} });
     collectErrors(page, errors, NOISE, GLYPH_404);
     // T-2631: a market pack the workers refuse is only a console warning, so a page whose registry.json and
     // market-rows.json are out of step with data/packs would run with no regional market and pass
@@ -140,7 +139,8 @@ async function browserChecks(BASE) {
     try {
       await page.goto(`${BASE}${sep}debug=1&v=${Date.now()}`, GAME_NAVIGATION);
       await page.waitForSelector('.start-menu .new-game', { timeout: 60000 });
-      const before = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /clock\.worker|demand\.worker/.test(e.name)).length);
+      // The menu preloads both worker scripts into the browser cache.
+      const before = page.workers().filter((w) => /(?:clock|demand)\.worker/.test(w.url())).length;
       // T-1441: with no saved game the menu opens on the new game sheet; a normal game in New York
       await page.click('.start-menu .new-game-cities [data-city="nyc"]');
       await page.click('.start-menu .new-game .start-new');
@@ -235,6 +235,12 @@ async function browserChecks(BASE) {
 
     await phoneLongLines(ctx, BASE, sep, errors);
 
+    // The save update can cover both click targets. The served build exposes no /src modules.
+    await page.waitForFunction(() => document.querySelector('dialog.confirmation[open]') ||
+      (!window.tw.clock.held.peek() && !document.querySelector('.loading-card')));
+    const keep = keepLegacyButton(page);
+    if (await keep.isVisible()) await keep.click();
+
     // 4. a click on a station picks it: stations with no other station within 400 m, at zoom 16
     try {
       const cands = await page.evaluate(() => {
@@ -283,13 +289,14 @@ async function browserChecks(BASE) {
         }, { k, perLine: PROFILES_PER_LINE });
         if (!target) break;
         tried++;
-        await page.evaluate((t) => { window.tw.map.jumpTo({ center: [t.lng, t.lat], zoom: 16 }); window.tw.overlay.invalidate(); }, target);
+        await page.evaluate((t) => { window.tw.selection.value = null; window.tw.map.jumpTo({ center: [t.lng, t.lat], zoom: 16 }); window.tw.overlay.invalidate(); }, target);
         await page.waitForTimeout(800);
         // the train where it is now (the clock is paused, so it has not moved)
         const xy = await page.evaluate((t) => { const r = window.tw.map.getContainer().getBoundingClientRect(), p = window.tw.map.project([t.lng, t.lat]); return [r.left + p.x, r.top + p.y]; }, target);
         await page.mouse.click(xy[0], xy[1]);
         await page.waitForTimeout(300);
         const sel = await page.evaluate(() => window.tw.selection.value);
+        // A station beneath the train can win the pick. Keep trying until a train wins.
         if (sel?.kind === 'train') got = sel.line;
       }
       report('train click', !!got, got ? `(a train of line ${got})` : `(none of ${tried} picked)`);
