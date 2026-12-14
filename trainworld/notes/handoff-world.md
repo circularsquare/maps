@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session beb01bcf-9fe9-4cae-88d7-e7e9016d1f92, name world data orch 1, account 1, since 2026-12-14 01:53
-Updated: 2026-12-14 02:50
+Updated: 2026-12-14 08:33 (Windows Update restarted the PC at 04:17)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -12,21 +12,17 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
 
 ## Running now (12-14 02:50)
 
-1. **The rebuild queue**, on 8 cores since 01:56. Mongolia (t4703-mn) is running; sjq and Baruun-Urt (bdy) parked on checks that don't fit them,
-   so t4703-sjq-relax, t4703-bdy-relax, t4703-mn-gate and t4703-mn-join are queued right behind it (close T-4703 once bdy and yeb ship; if t4703-mn
-   ends failed because of the two parks, drop its record). Then Katowice with Split, Erding's plan edit, Munich's two, eu-rest.
-2. **8 world cores until about 08:00** (her 12-14: "u can use 8 cores overnight, up frm 6. until like 8am"). Set with
-   world-tools/world_cores.py (cores.py POOLS, uncommitted on purpose, and world_cores). **A timer for 07:33 runs
-   in orch 1's session** (it goes with the session): `world_cores.py . 6 "her 12-09: world data always gets its 6 cores"`, check
-   `git diff cores.py` is empty, then restart the runner between jobs. eu-rest has its own `cores` 6.
+1. **The rebuild queue**, back on 6 cores (08:26; cores.py is clean) after the 04:17 restart. Eight Mongolian zones shipped at 03:47; sjq,
+   Baruun-Urt (bdy) and Altai (yeb) passed their gate, and their join (t4703-mn-join) was killed 7 min in with nothing written, so it runs again
+   from 08:31. Close T-4703 once bdy and yeb ship. Then Katowice with Split, Erding's plan edit, Munich's two, eu-rest (~11 h).
+2. **Her standing OK for held countries ended 09:00 on 12-14**: from then a held country waits for her look at the fit board.
 3. **T-6461 (rebuild speedup) landed 02:48, a6b8c0b29.** Look at the first job after it (Katowice, unless Mongolia's gate job comes first): its log says
    "the gate's rates program ready" (trip_bands.log, built or fresh) and the gate has school, university and every_purpose figures; its first market step
    recomputes every row once. 32 packs compared: 0 of 160 rates differ; trip_bands built in 29.5 s. **Tell her in the morning** what it saved ("wod like
-   to hear about potential speedups int he morning"). Part 2 is T-6463, the main orchestrator's. Tree t6461 was kept (orch 1's shell sits in
-   it): `agent-tree.mjs remove t6461` from any other session.
-4. **T-6386 (riders on real networks, two freezes): the tool is on master** (fe5a85b20). First real run waits for 4 world cores
-   (scratch/orchestrator/riders/run1.cmd through pool_run.py, log run1.log): Berlin and her Tallinn save, neither changed yet, so it measures the
-   noise. Then the Europe run on eu-rest's freeze. The publish skill's line is with the settings changer, waiting on her yes.
+   to hear about potential speedups int he morning"). Part 2 is T-6463, the main orchestrator's.
+4. **T-6386 (riders on real networks, two freezes): the tool is on master and its first run worked** (12-14, 9 min; Berlin and Tallinn, unchanged
+   data: totals within 0.02%). Left: the Europe run on eu-rest's freeze, and the publish skill's line (settings changer, waiting on her yes).
+   **T-6463** (the main orchestrator's, t6463) doesn't land until my two-copy comparison of market rows passes (T-6461-plan.md L2 "Done").
 5. **Chengdu (T-6434) shipped** 01:52 (old file: data/work/pre-T6434/); changelog c645; the next freeze picks it up.
 6. **Reports can miss you:** the app gives a resumed session a new pipe, so run `handoff.py status` at each wakeup and read
    `reports.py list` (T-6386's report sat 30 min; T-6435 is the fix).

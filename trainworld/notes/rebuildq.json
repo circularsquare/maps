@@ -1,5 +1,5 @@
 {
-  "world_cores": 8,
+  "world_cores": 6,
   "jobs": [
     {
       "id": "eu-chlu",
