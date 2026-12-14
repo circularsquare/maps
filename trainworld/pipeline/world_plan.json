@@ -444820,6 +444820,98 @@
     },
     "shipped": "2026-12-12T07:07:40"
    }
+  },
+  {
+   "order": 6588,
+   "id": "bdy",
+   "name": "Baruun-Urt",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 30426,
+   "origin": [
+    113.2788,
+    46.6801
+   ],
+   "tz": "Asia/Ulaanbaatar",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B37719399531213",
+     "93677404B19681848213060",
+     "93677404B60668792208012",
+     "93677404B69678463866737",
+     "93677404B22998636655266"
+    ]
+   },
+   "bbox": [
+    112.439,
+    45.376,
+    116.578,
+    47.564
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Baruun-Urt",
+     "Erdenecagaan",
+     "Su'xbaatar",
+     "Asgat",
+     "Xalzan"
+    ]
+   }
+  },
+  {
+   "order": 6589,
+   "id": "yeb",
+   "name": "Yeso'nbulag",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 18051,
+   "origin": [
+    96.2546,
+    46.3728
+   ],
+   "tz": "Asia/Ulaanbaatar",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B66011642524046",
+     "93677404B62512479236782"
+    ]
+   },
+   "bbox": [
+    95.746,
+    45.339,
+    97.637,
+    46.475
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Yeso'nbulag",
+     "Biger"
+    ]
+   }
   }
  ],
  "dropped": [
@@ -501066,33 +501158,24 @@
    }
   },
   "MNG": {
-   "built": "2026-11-29",
+   "built": "2026-12-14",
    "task": "T-3764",
-   "rule": "free units at or over 0 people a km2 (or holding 400,000) with 50,000 people within 150 km of their centre (T-1191), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's) unless both hold an urban centre of 100,000 (T-1191), never between people centres over 150 km apart, partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one cut across it and its halves regrouped; travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
-   "kept": [],
+   "rule": "free units at or over 0 people a km2 (or holding 400,000) with 43,000 people within 150 km of their centre (T-1191), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's; its people's ground detour within 0.30 of the flatter part's, T-4687) unless both hold an urban centre of 100,000 (T-1191), never between people centres over 150 km apart, partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel by gravity on GHSL people (20 km cells, within 200 km)",
+   "kept": [
+    "byn",
+    "dla",
+    "bdw",
+    "olg",
+    "dxa",
+    "mdq",
+    "zuu",
+    "sjq"
+   ],
    "dead": [
-    {
-     "unit": "93677404B56626130004498",
-     "name": "Cagaanxairxan",
-     "people": 1783,
-     "within_reach": 44273
-    },
-    {
-     "unit": "93677404B26996117801254",
-     "name": "O'ndorxangai",
-     "people": 2732,
-     "within_reach": 46886
-    },
-    {
-     "unit": "93677404B68741941608611",
-     "name": "Zu'unxangai",
-     "people": 2056,
-     "within_reach": 43260
-    },
     {
      "unit": "93677404B38037310597400",
      "name": "Altai",
-     "people": 3557,
+     "people": 3299,
      "within_reach": 40571
     },
     {
@@ -501114,22 +501197,16 @@
      "within_reach": 42853
     },
     {
-     "unit": "93677404B85882553736113",
-     "name": "Asgat",
-     "people": 1483,
-     "within_reach": 47084
-    },
-    {
      "unit": "93677404B69236363496487",
      "name": "Bayantes",
      "people": 1809,
-     "within_reach": 42047
+     "within_reach": 42421
     },
     {
      "unit": "93677404B10694461963849",
      "name": "Bayanxairxan",
      "people": 393,
-     "within_reach": 39750
+     "within_reach": 39680
     },
     {
      "unit": "93677404B97327496831925",
@@ -501159,25 +501236,7 @@
      "unit": "93677404B94463356212555",
      "name": "Songino",
      "people": 1088,
-     "within_reach": 39487
-    },
-    {
-     "unit": "93677404B51014704481804",
-     "name": "Tes",
-     "people": 2133,
-     "within_reach": 46831
-    },
-    {
-     "unit": "93677404B13111069178449",
-     "name": "Tu'devtei",
-     "people": 1311,
-     "within_reach": 49275
-    },
-    {
-     "unit": "93677404B17043071055224",
-     "name": "Uliastai",
-     "people": 15194,
-     "within_reach": 44070
+     "within_reach": 39425
     },
     {
      "unit": "93677404B48055629710437",
@@ -501198,28 +501257,10 @@
      "within_reach": 38154
     },
     {
-     "unit": "93677404B77969966506985",
-     "name": "Mandax",
-     "people": 2122,
-     "within_reach": 47667
-    },
-    {
      "unit": "93677404B21741172653366",
      "name": "Xo'vsgol",
      "people": 2302,
      "within_reach": 17783
-    },
-    {
-     "unit": "93677404B69678463866737",
-     "name": "Asgat",
-     "people": 1832,
-     "within_reach": 48187
-    },
-    {
-     "unit": "93677404B37719399531213",
-     "name": "Baruun-Urt",
-     "people": 18776,
-     "within_reach": 46501
     },
     {
      "unit": "93677404B32631495823652",
@@ -501228,34 +501269,16 @@
      "within_reach": 39741
     },
     {
-     "unit": "93677404B60668792208012",
-     "name": "Su'xbaatar",
-     "people": 1949,
-     "within_reach": 43195
-    },
-    {
-     "unit": "93677404B22998636655266",
-     "name": "Xalzan",
-     "people": 1479,
-     "within_reach": 48964
-    },
-    {
      "unit": "93677404B43539602383293",
      "name": "Altai",
      "people": 2392,
-     "within_reach": 24899
-    },
-    {
-     "unit": "93677404B62512479236782",
-     "name": "Biger",
-     "people": 1774,
-     "within_reach": 43193
+     "within_reach": 24896
     },
     {
      "unit": "93677404B31159803957076",
      "name": "Bugat",
      "people": 1978,
-     "within_reach": 16453
+     "within_reach": 16454
     },
     {
      "unit": "93677404B88307122789623",
@@ -501274,12 +501297,6 @@
      "name": "Cogt",
      "people": 2685,
      "within_reach": 32965
-    },
-    {
-     "unit": "93677404B27205660652351",
-     "name": "Darvi",
-     "people": 1559,
-     "within_reach": 46102
     },
     {
      "unit": "93677404B39886975300314",
@@ -501318,12 +501335,6 @@
      "within_reach": 28283
     },
     {
-     "unit": "93677404B66011642524046",
-     "name": "Yeso'nbulag",
-     "people": 16277,
-     "within_reach": 43388
-    },
-    {
      "unit": "93677404B33284424031377",
      "name": "Bayan-O'ndor",
      "people": 2325,
@@ -501338,7 +501349,7 @@
     {
      "unit": "93677404B31691504211016",
      "name": "Bayangovi",
-     "people": 2582,
+     "people": 2581,
      "within_reach": 27182
     },
     {
@@ -501360,15 +501371,9 @@
      "within_reach": 35716
     },
     {
-     "unit": "93677404B36872598386240",
-     "name": "Adaacag",
-     "people": 1953,
-     "within_reach": 45431
-    },
-    {
      "unit": "93677404B64983706769392",
      "name": "Delgercogt",
-     "people": 991,
+     "people": 971,
      "within_reach": 33472
     },
     {
@@ -501376,18 +501381,6 @@
      "name": "Delgerxangai",
      "people": 1558,
      "within_reach": 41325
-    },
-    {
-     "unit": "93677404B12047368339882",
-     "name": "Erdenedalai",
-     "people": 4206,
-     "within_reach": 49501
-    },
-    {
-     "unit": "93677404B69080811901950",
-     "name": "Gurvansaixan",
-     "people": 1380,
-     "within_reach": 44020
     },
     {
      "unit": "93677404B30704814862785",
@@ -501398,7 +501391,7 @@
     {
      "unit": "93677404B68241634882173",
      "name": "O'lziit",
-     "people": 1582,
+     "people": 1460,
      "within_reach": 40420
     },
     {
@@ -501417,19 +501410,19 @@
      "unit": "93677404B48845282063548",
      "name": "Gurvantes",
      "people": 6602,
-     "within_reach": 35787
+     "within_reach": 35160
     },
     {
      "unit": "93677404B4911354311054",
      "name": "Manlai",
-     "people": 3625,
+     "people": 3611,
      "within_reach": 42146
     },
     {
      "unit": "93677404B12923912473821",
      "name": "Noyon",
-     "people": 1643,
-     "within_reach": 40549
+     "people": 1843,
+     "within_reach": 37534
     },
     {
      "unit": "93677404B27006203357134",
@@ -501440,13 +501433,13 @@
     {
      "unit": "93677404B81423254419052",
      "name": "Xu'rmen",
-     "people": 3394,
+     "people": 2980,
      "within_reach": 13524
     },
     {
      "unit": "93677404B40761087888007",
      "name": "Bogd",
-     "people": 5829,
+     "people": 5266,
      "within_reach": 26929
     },
     {
@@ -501458,31 +501451,79 @@
     {
      "unit": "93677404B97246695364333",
      "name": "Cagaannuur",
-     "people": 3375,
-     "within_reach": 29687
-    },
-    {
-     "unit": "93677404B82623555846083",
-     "name": "Cecerleg",
-     "people": 4763,
-     "within_reach": 43283
+     "people": 3380,
+     "within_reach": 29165
     },
     {
      "unit": "93677404B49169879261088",
      "name": "Renchinlxu'mbe",
      "people": 3581,
-     "within_reach": 34839
+     "within_reach": 34416
     },
     {
      "unit": "93677404B34451829621413",
      "name": "Dadal",
-     "people": 2780,
-     "within_reach": 44674
+     "people": 2862,
+     "within_reach": 42059
     },
     {
-     "unit": "93677404B19681848213060",
-     "name": "Erdenecagaan",
-     "people": 6391,
+     "unit": "93677404B26996117801254",
+     "name": "O'ndorxangai",
+     "people": 2732,
+     "alone": true
+    },
+    {
+     "unit": "93677404B56626130004498",
+     "name": "Cagaanxairxan",
+     "people": 1783,
+     "alone": true
+    },
+    {
+     "unit": "93677404B68741941608611",
+     "name": "Zu'unxangai",
+     "people": 2056,
+     "alone": true
+    },
+    {
+     "unit": "93677404B51014704481804",
+     "name": "Tes",
+     "people": 2133,
+     "alone": true
+    },
+    {
+     "unit": "93677404B13111069178449",
+     "name": "Tu'devtei",
+     "people": 1311,
+     "alone": true
+    },
+    {
+     "unit": "93677404B77969966506985",
+     "name": "Mandax",
+     "people": 2120,
+     "alone": true
+    },
+    {
+     "unit": "93677404B27205660652351",
+     "name": "Darvi",
+     "people": 1559,
+     "alone": true
+    },
+    {
+     "unit": "93677404B12047368339882",
+     "name": "Erdenedalai",
+     "people": 4200,
+     "alone": true
+    },
+    {
+     "unit": "93677404B36872598386240",
+     "name": "Adaacag",
+     "people": 1938,
+     "alone": true
+    },
+    {
+     "unit": "93677404B69080811901950",
+     "name": "Gurvansaixan",
+     "people": 1378,
      "alone": true
     },
     {
@@ -501490,281 +501531,42 @@
      "name": "Xalx gol",
      "people": 1625,
      "alone": true
+    },
+    {
+     "unit": "93677404B82623555846083",
+     "name": "Cecerleg",
+     "people": 4763,
+     "alone": true
+    },
+    {
+     "unit": "93677404B85882553736113",
+     "name": "Asgat",
+     "people": 1483,
+     "alone": true
     }
    ],
    "merges": [
-    "Buyant (63) joins Jargalant (biggest partner, shared border 22 km)",
-    "Bugat (177) joins Bulgan (biggest partner, shared border 23 km)",
-    "Bayanxutag (298) joins Batnorov (biggest partner that wraps nothing, shared border 61 km)",
-    "O'rgon (315) joins Sainshand (biggest partner, shared border 52 km)",
-    "Ulaangom (393) joins Tarialan (biggest partner, shared border 37 km)",
-    "Aldarxaan (414) joins Cagaanxairxan (biggest partner, shared border 122 km)",
-    "Cagaandelger (474) joins Govi-Ugtaal (biggest partner, shared border 89 km)",
-    "Ulaanbadrax (739) joins Erdene (biggest partner that wraps nothing, shared border 245 km)",
-    "Bugat (858) joins O'lgii (biggest partner, shared border 28 km)",
-    "Javxlant (878) joins Shaamar (biggest partner that wraps nothing, shared border 14 km)",
-    "Cagaanchuluut (920) joins Cagaanxairxan (biggest partner, shared border 81 km)",
-    "Bayanjargalan (951) joins Govi-Ugtaal (biggest partner, shared border 73 km)",
-    "Gurvanzagal (1,027) joins Dashbalbar (biggest partner, shared border 80 km)",
-    "Bayantal (1,099) joins Su'mber (biggest partner, shared border 59 km)",
-    "Darxan (1,115) joins Bor-Ondor (biggest partner, shared border 50 km)",
-    "Bayanxangai (1,173) joins Lu'n (biggest partner, shared border 88 km)",
-    "O'ndorshil (1,182) joins Govi-Ugtaal (biggest partner, shared border 50 km)",
-    "Arxust (1,188) joins Erdene (biggest partner that wraps nothing, shared border 30 km)",
-    "Deren (1,193) joins Govi-Ugtaal (biggest partner, shared border 76 km)",
-    "No'mrog (1,261) joins Telmen (biggest partner, shared border 100 km)",
-    "Shilu'ustei (1,302) joins Otgon (biggest partner, shared border 110 km)",
-    "Davst (1,309) joins Tarialan (biggest partner, shared border 156 km)",
-    "Duut (1,323) joins Jargalant (biggest partner, shared border 78 km)",
-    "Delgerxaan (1,351) joins Bu'ren (biggest partner, shared border 74 km)",
-    "Bayancagaan (1,373) joins Bayan-O'njuul (biggest partner that wraps nothing, shared border 69 km)",
-    "Tu'rgen (1,386) joins Bo'xmoron (biggest partner that wraps nothing, shared border 66 km)",
-    "Bayanjargalan (1,387) joins Erdene (biggest partner that wraps nothing, shared border 28 km)",
-    "Bayantu'men (1,434) joins Herlen (biggest partner, shared border 55 km)",
-    "Bayanmo'nx (1,487) joins Bor-Ondor (biggest partner, shared border 107 km)",
-    "Bayan (1,488) joins Erdene (biggest partner, shared border 143 km)",
-    "Guchin-Us (1,549) joins To'grog (biggest partner, shared border 122 km)",
-    "Saixan-Ovoo (1,563) joins Sant (biggest partner that wraps nothing, shared border 64 km, another region)",
-    "Bayanbulag (1,566) joins Gurvanbulag (biggest partner, shared border 94 km)",
-    "Naran (1,579) joins Ongon (biggest partner, shared border 92 km)",
-    "Bayannuur (1,581) joins Dashinchilen (biggest partner, shared border 83 km)",
-    "Xo'lonbuir (1,597) joins Cagaan-Ovoo (biggest partner, shared border 106 km)",
-    "Altanshiree (1,598) joins Sainshand (biggest partner, shared border 109 km)",
-    "Zavxan (1,617) joins Xyargas (biggest partner, shared border 75 km)",
-    "Chuluunxoroot (1,621) joins Dashbalbar (biggest partner, shared border 192 km)",
+    "Tu'devtei (1,311) stays as it is: no zone beside it",
+    "Gurvansaixan (1,378) stays as it is: no zone beside it",
+    "Xalzan (1,479) joins Asgat (biggest partner, shared border 56 km)",
+    "Asgat (1,483) joins Cecerleg (biggest partner, shared border 25 km, another region)",
+    "Darvi (1,559) stays as it is: no zone beside it",
     "Xalx gol (1,625) stays as it is: no zone beside it",
-    "O'ndorshireet (1,639) joins Erdenesant (biggest partner, shared border 99 km)",
-    "Xovd (1,654) joins Jargalant (biggest partner, shared border 103 km)",
-    "Taishir (1,677) joins Delger (biggest partner, shared border 48 km)",
-    "Cenxermandal (1,688) joins O'mnodelger (biggest partner, shared border 77 km)",
-    "Ider (1,730) joins Tosoncengel (biggest partner, shared border 77 km)",
-    "Su'mber (1,739) joins Jargalant (biggest partner, shared border 49 km)",
-    "Bayandelger (1,740) joins Erdene (biggest partner, shared border 203 km)",
-    "Tu'shig (1,743) joins Su'xbaatar (biggest partner, shared border 4 km)",
-    "Bayan-Ovoo (1,743) joins Batnorov (biggest partner, shared border 113 km)",
-    "Jargalan (1,750) joins Bayan-Uul (biggest partner, shared border 105 km)",
-    "Saixandulaan (1,779) joins Sainshand (biggest partner, shared border 135 km)",
-    "Zag (1,799) joins Jargalant (biggest partner, shared border 144 km)",
-    "Jinst (1,832) joins Baacagaan (biggest partner, shared border 91 km)",
-    "Sergelen (1,851) joins Herlen (biggest partner, shared border 69 km)",
-    "Bayan-Ovoo (1,860) joins Bayanxongor (biggest partner, shared border 21 km)",
-    "O'lgii (1,958) joins O'mnogovi (biggest partner, shared border 68 km)",
-    "Jargaltxaan (1,963) joins O'mnodelger (biggest partner that wraps nothing, shared border 115 km)",
-    "Xovd (1,981) joins Tarialan (biggest partner, shared border 56 km)",
-    "O'lziit (1,994) joins Yeso'nzu'il (biggest partner, shared border 109 km)",
-    "Galshir (1,999) joins Bor-Ondor (biggest partner, shared border 36 km)",
-    "Mo'ngonmorit (2,004) joins Erdene (biggest partner, shared border 198 km)",
-    "Sagil (2,027) joins Bo'xmoron (biggest partner that wraps nothing, shared border 138 km)",
-    "Mo'nxxairxan (2,030) joins Manxan (biggest partner, shared border 83 km)",
-    "Erdenebu'ren (2,060) joins Jargalant (biggest partner, shared border 75 km)",
-    "Cagaanxairxan (2,123) joins Otgon (biggest partner, shared border 156 km)",
-    "Sant (2,148) joins Saixan (biggest partner, shared border 34 km)",
-    "Mo'ron (2,156) joins Xerlen (biggest partner, shared border 114 km)",
-    "Malchin (2,165) joins Zu'ungovi (biggest partner, shared border 68 km)",
-    "Choibalsan (2,192) joins Herlen (biggest partner, shared border 247 km)",
-    "Tu'mencogt (2,210) joins Mo'nxxaan (biggest partner, shared border 83 km)",
-    "Xu'der (2,221) joins Yero'o (biggest partner, shared border 121 km)",
-    "Batshireet (2,242) joins Binder (biggest partner, shared border 131 km)",
-    "Bu'regxangai (2,276) joins Xishig-O'ndor (biggest partner, shared border 101 km)",
-    "Baruunturuun (2,283) joins Xyargas (biggest partner, shared border 34 km)",
-    "Altanbulag (2,284) joins Su'xbaatar (biggest partner, shared border 46 km)",
-    "Caxir (2,296) joins Xangai (biggest partner, shared border 64 km)",
-    "Xanx (2,332) joins Chandmani-O'ndor (biggest partner that wraps nothing, shared border 134 km)",
-    "Ugtaalcaidam (2,366) joins Ceel (biggest partner that wraps nothing, shared border 74 km)",
-    "Bulgan (2,386) joins Erdenebulgan (biggest partner, shared border 33 km)",
-    "Xushaat (2,387) joins Saixan (biggest partner, shared border 104 km)",
-    "Altanco'gc (2,396) joins O'lgii (biggest partner, shared border 81 km)",
-    "Mogod (2,439) joins Xishig-O'ndor (biggest partner, shared border 75 km)",
-    "Bayan-Adraga (2,459) joins Binder (biggest partner, shared border 126 km)",
-    "Buyant (2,473) joins O'lgii (biggest partner, shared border 37 km)",
-    "Norovlin (2,485) joins Binder (biggest partner, shared border 55 km)",
-    "Do'rgon (2,489) joins Myangad (biggest partner that wraps nothing, shared border 49 km)",
-    "Delgerxaan (2,503) joins O'mnodelger (biggest partner, shared border 154 km)",
-    "O'giinuur (2,527) joins To'vshru'ulex (biggest partner, shared border 28 km)",
-    "Arbulag (2,528) joins Cagaan-Uul (biggest partner, shared border 87 km)",
-    "Delgerex (2,547) joins Sainshand (biggest partner, shared border 156 km)",
-    "Chandmani (2,548) joins Zereg (biggest partner that wraps nothing, shared border 42 km)",
-    "Bayandalai (2,566) joins Bulgan (biggest partner that wraps nothing, shared border 84 km)",
-    "Zu'unburen (2,611) joins Cagaannuur (biggest partner that wraps nothing, shared border 59 km)",
-    "Uulbayan (2,636) joins Tu'vshinshiree (biggest partner, shared border 114 km)",
-    "Bu'rd (2,638) joins Yeso'nzu'il (biggest partner, shared border 56 km)",
-    "Gurvanbulag (2,666) joins Dashinchilen (biggest partner, shared border 55 km)",
-    "Cogt-Ovoo (2,683) joins Mandal-Ovoo (biggest partner, shared border 64 km)",
-    "Cagaan-U'ur (2,690) joins Chandmani-O'ndor (biggest partner, shared border 232 km)",
-    "Bogd (2,716) joins Baacagaan (biggest partner, shared border 93 km)",
-    "Baruunbayan-Ulaan (2,725) joins Nariinteel (biggest partner, shared border 41 km)",
-    "Selenge (2,733) joins Xangal (biggest partner, shared border 103 km)",
-    "Bulgan (2,767) joins Herlen (biggest partner, shared border 193 km)",
-    "Xairxandulaan (2,798) joins Nariinteel (biggest partner, shared border 114 km)",
-    "Bayan-O'njuul (2,822) joins Bu'ren (biggest partner that wraps nothing, shared border 92 km)",
-    "Erdenebulgan (2,823) joins Tu'nel (biggest partner, shared border 66 km)",
-    "Bo'mbogor (2,828) joins Bayanxongor (biggest partner, shared border 30 km)",
-    "Rashaant (2,847) joins Dashinchilen (biggest partner, shared border 55 km)",
-    "Bayan agt (2,854) joins Xutag-O'ndor (biggest partner, shared border 102 km)",
-    "O'lziit (2,872) joins Bayanxongor (biggest partner, shared border 80 km)",
-    "Bayandun (2,914) joins Dashbalbar (biggest partner, shared border 177 km)",
-    "Bayancogt (2,980) joins Bayanchandmani (biggest partner, shared border 69 km)",
-    "Xashaat (2,995) joins To'vshru'ulex (biggest partner that wraps nothing, shared border 32 km)",
-    "O'lziit (2,996) joins Batcengel (biggest partner, shared border 66 km)",
-    "Shine-Ider (3,051) joins Jargalant (biggest partner, shared border 29 km)",
-    "Bayan-Ovoo (3,055) joins Xanbogd (biggest partner, shared border 175 km)",
-    "Telmen (3,060) joins Tosoncengel (biggest partner, shared border 191 km)",
-    "Teshig (3,078) joins Xangal (biggest partner that wraps nothing, shared border 88 km)",
-    "Baruunbu'ren (3,083) joins Saixan (biggest partner, shared border 103 km)",
-    "Naranbulag (3,138) joins O'mnogovi (biggest partner, shared border 121 km)",
-    "Ix xet (3,148) joins Airag (biggest partner, shared border 92 km)",
-    "Zu'unbayan-Ulaan (3,159) joins Uyanga (biggest partner, shared border 44 km)",
-    "Saixan (3,221) joins Bulgan (biggest partner, shared border 3 km)",
-    "Xongor (3,244) joins Sharyngol (biggest partner that wraps nothing, shared border 39 km)",
-    "Buucagaan (3,251) joins Bayanxongor (biggest partner, shared border 120 km)",
-    "Xairxan (3,270) joins Erdenemandal (biggest partner, shared border 96 km)",
-    "Galuut (3,348) joins Erdenecogt (biggest partner that wraps nothing, shared border 41 km)",
-    "Bayangol (3,389) joins Sant (biggest partner, shared border 145 km)",
-    "Bayan-O'ndor (3,467) joins Yeso'nzu'il (biggest partner, shared border 138 km)",
-    "Taragt (3,513) joins Arvaixeer (biggest partner, shared border 40 km)",
-    "Cecerleg (3,520) joins Jargalant (biggest partner, shared border 83 km)",
-    "Shiveegovi (3,534) joins Su'mber (biggest partner, shared border 69 km)",
-    "Chuluut (3,556) joins O'ndor-Ulaan (biggest partner, shared border 78 km)",
-    "U'yench (3,566) joins Bulgan (biggest partner, shared border 225 km)",
-    "Lu'n (3,612) joins Bayanchandmani (biggest partner, shared border 28 km)",
-    "Gurvanbulag (3,646) joins Jargalant (biggest partner, shared border 88 km)",
-    "Bayangol (3,835) joins Mandal (biggest partner, shared border 103 km)",
-    "Xotont (3,890) joins Cenxer (biggest partner that wraps nothing, shared border 27 km)",
-    "Dalanjargalan (3,908) joins Airag (biggest partner, shared border 129 km)",
-    "Tolbo (3,909) joins O'lgii (biggest partner, shared border 141 km)",
-    "Bayanzu'rx (3,918) joins Cagaan-Uul (biggest partner, shared border 150 km)",
-    "Tariat (3,919) joins Xangai (biggest partner, shared border 147 km)",
-    "Rashaant (3,927) joins Ix-Uul (biggest partner, shared border 70 km)",
-    "Ix-Uul (3,937) joins Tosoncengel (biggest partner, shared border 138 km)",
-    "Xatanbulag (3,946) joins Xanbogd (biggest partner, shared border 161 km, another region)",
-    "Altai (4,082) joins O'lgii (biggest partner, shared border 121 km)",
-    "To'grog (4,088) joins Sant (biggest partner, shared border 157 km)",
-    "Erdene (4,135) joins Zamyn U'ud (biggest partner, shared border 55 km)",
-    "Bornuur (4,140) joins Jargalant (biggest partner, shared border 64 km)",
-    "Bayan-Uul (4,150) joins Dashbalbar (biggest partner, shared border 153 km)",
-    "Xanxongor (4,200) joins Dalanzadgad (biggest partner, shared border 18 km)",
-    "Tosoncengel (4,209) joins To'morbulag (biggest partner, shared border 35 km)",
-    "Delger (4,237) joins Bayan-Uul (biggest partner, shared border 27 km)",
-    "Sagsai (4,321) joins O'lgii (biggest partner, shared border 194 km)",
-    "Orxontuul (4,326) joins Orxon (biggest partner that wraps nothing, shared border 70 km)",
-    "Zu'ungovi (4,377) joins Xyargas (biggest partner, shared border 231 km)",
-    "Bayandelger (4,609) joins Ongon (biggest partner, shared border 122 km)",
-    "Sergelen (4,653) joins Zuunmod (biggest partner, shared border 20 km)",
-    "Ulaan uul (4,743) joins Cagaan-Uul (biggest partner, shared border 150 km)",
-    "Nomgon (4,791) joins Xanbogd (biggest partner, shared border 218 km)",
-    "Bayannuur (4,792) joins O'lgii (biggest partner, shared border 100 km)",
-    "Jargalant (4,834) joins Bayan-O'ndor (biggest partner, shared border 18 km)",
-    "Govi-Ugtaal (4,861) joins Su'mber (biggest partner, shared border 202 km, another region)",
-    "Tes (4,867) joins Tarialan (biggest partner, shared border 151 km)",
-    "Ixtamir (4,925) joins Erdenebulgan (biggest partner, shared border 113 km)",
-    "Cagaan-Ovoo (4,947) joins Herlen (biggest partner, shared border 261 km)",
-    "Shaamar (5,052) joins Su'xbaatar (biggest partner, shared border 79 km)",
-    "Ceel (5,057) joins Jargalant (biggest partner, shared border 85 km)",
-    "Myangad (5,135) joins Jargalant (biggest partner, shared border 309 km)",
-    "Otgon (5,152) joins Tosoncengel (biggest partner, shared border 127 km)",
-    "Orxon (5,225) joins Bulgan (biggest partner, shared border 158 km)",
-    "Galt (5,292) joins Jargalant (biggest partner, shared border 141 km)",
-    "Alag-Erdene (5,299) joins Chandmani-O'ndor (biggest partner, shared border 201 km)",
-    "Bu'rentogtox (5,328) joins Mo'ron (biggest partner, shared border 30 km)",
-    "Zereg (5,392) joins Manxan (biggest partner, shared border 183 km)",
-    "Bulgan (5,407) joins Delu'un (biggest partner, shared border 96 km)",
-    "Mandal-Ovoo (5,499) joins Dalanzadgad (biggest partner, shared border 130 km)",
-    "Erdenesant (5,573) joins Bayanchandmani (biggest partner, shared border 80 km)",
-    "Orxon (5,644) joins Darxan (biggest partner, shared border 8 km)",
-    "Tu'vshinshiree (5,649) joins Mo'nxxaan (biggest partner, shared border 142 km)",
-    "Tarialan (5,920) joins Ix-Uul (biggest partner, shared border 88 km)",
-    "Bulgan (6,100) joins Dalanzadgad (biggest partner, shared border 264 km)",
-    "Xujirt (6,175) joins Xarxorin (biggest partner, shared border 88 km)",
-    "Bo'xmoron (6,206) joins Tarialan (biggest partner, shared border 262 km)",
-    "Zaamar (6,300) joins Jargalant (biggest partner, shared border 82 km)",
-    "Batcengel (6,323) joins Erdenebulgan (biggest partner, shared border 89 km)",
-    "Erdenecagaan (6,391) stays as it is: no zone beside it",
-    "Nogoonnuur (6,459) joins O'lgii (biggest partner, shared border 187 km)",
-    "Bat-O'lzii (6,822) joins Xarxorin (biggest partner, shared border 38 km)",
-    "Erdenecogt (6,836) joins Bayanxongor (biggest partner, shared border 278 km)",
-    "Bu'ren (6,940) joins Zuunmod (biggest partner, shared border 58 km)",
-    "Tu'nel (6,986) joins Mo'ron (biggest partner, shared border 98 km)",
-    "Xutag-O'ndor (7,181) joins Xangal (biggest partner, shared border 135 km)",
-    "Cagaannuur (7,214) joins Su'xbaatar (biggest partner, shared border 209 km)",
-    "Xishig-O'ndor (7,246) joins Bulgan (biggest partner, shared border 303 km)",
-    "Baacagaan (7,374) joins Bayanxongor (biggest partner, shared border 301 km)",
-    "Jargalant (7,662) joins Erdenemandal (biggest partner, shared border 124 km)",
-    "Bagaxangai (7,733) joins Zuunmod (biggest partner that wraps nothing, shared border 12 km, another region)",
-    "Batnorov (8,002) joins Xerlen (biggest partner, shared border 198 km)",
-    "To'vshru'ulex (8,107) joins Cenxer (biggest partner, shared border 247 km)",
-    "Ulaanxus (8,280) joins Cengel (biggest partner that wraps nothing, shared border 301 km)",
-    "Jargalant (8,318) joins Bayanxongor (biggest partner, shared border 147 km)",
-    "Bayan-Uul (8,497) joins Tosoncengel (biggest partner, shared border 354 km, another region)",
-    "To'morbulag (8,511) joins Mo'ron (biggest partner, shared border 195 km)",
-    "O'ndor-Ulaan (8,607) joins Erdenemandal (biggest partner, shared border 109 km)",
-    "O'mnogovi (8,682) joins Xyargas (biggest partner, shared border 210 km)",
-    "Orxon (9,090) joins Saixan (biggest partner, shared border 190 km)",
-    "Xangai (9,141) joins Erdenemandal (biggest partner, shared border 201 km)",
-    "Nariinteel (9,152) joins Arvaixeer (biggest partner, shared border 87 km)",
-    "Dashinchilen (9,498) joins Bulgan (biggest partner, shared border 177 km)",
-    "Yero'o (9,663) joins Su'xbaatar (biggest partner that wraps nothing, shared border 156 km)",
-    "Ongon (9,752) joins Mo'nxxaan (biggest partner, shared border 58 km)",
-    "Erdene (10,797) joins Zuunmod (biggest partner, shared border 254 km)",
-    "Yeso'nzu'il (10,896) joins Uyanga (biggest partner, shared border 97 km)",
-    "Manxan (10,974) joins Jargalant (biggest partner, shared border 285 km)",
-    "Binder (11,054) joins O'mnodelger (biggest partner, shared border 346 km)",
-    "Delu'un (12,257) joins O'lgii (biggest partner, shared border 102 km)",
-    "Bulgan (12,311) joins Jargalant (biggest partner, shared border 4 km)",
-    "Sant (12,493) joins Arvaixeer (biggest partner, shared border 239 km)",
-    "Airag (12,989) joins Sainshand (biggest partner, shared border 220 km)",
-    "Chandmani-O'ndor (13,152) joins Mo'ron (biggest partner, shared border 246 km)",
-    "Dashbalbar (13,276) joins Herlen (biggest partner, shared border 474 km)",
-    "Jargalant (13,545) joins Mo'ron (biggest partner, shared border 164 km)",
-    "Ix-Uul (14,237) joins Mo'ron (biggest partner, shared border 240 km)",
-    "Bor-Ondor (14,289) joins Xerlen (biggest partner, shared border 186 km)",
-    "Cogt-Cecii (14,725) joins Dalanzadgad (biggest partner, shared border 123 km)",
-    "Bayanchandmani (15,855) joins Jargalant (biggest partner, shared border 203 km)",
-    "Sharyngol (16,634) joins Darxan (biggest partner, shared border 45 km)",
-    "Cagaan-Uul (16,717) joins Mo'ron (biggest partner, shared border 290 km)",
-    "Cenxer (16,747) joins Erdenebulgan (biggest partner, shared border 235 km)",
-    "Xangal (17,055) joins Bulgan (biggest partner, shared border 276 km)",
-    "Cengel (17,169) joins O'lgii (biggest partner, shared border 283 km)",
-    "Xyargas (19,110) joins Tarialan (biggest partner, shared border 342 km)",
-    "Mo'nxxaan (21,568) joins Sainshand (biggest partner, shared border 227 km, another region)",
-    "Su'mber (22,740) joins Xerlen (biggest partner, shared border 82 km, another region)",
-    "O'mnodelger (22,895) joins Xerlen (biggest partner, shared border 505 km)",
-    "Saixan (23,553) joins Mandal (biggest partner that wraps nothing, shared border 44 km)",
-    "Xarxorin (24,688) joins Uyanga (biggest partner, shared border 230 km)",
-    "Zamyn U'ud (25,921) joins Sainshand (biggest partner, shared border 265 km)",
-    "Tosoncengel (28,582) joins Mo'ron (biggest partner, shared border 172 km, another region)",
-    "Xanbogd (29,607) joins Dalanzadgad (biggest partner, shared border 207 km)",
-    "Erdenemandal (33,895) joins Erdenebulgan (biggest partner, shared border 282 km)",
-    "Jargalant (38,659) joins Zuunmod (biggest partner, shared border 116 km)",
-    "Su'xbaatar (49,355) joins Mandal (biggest partner, shared border 231 km)",
-    "Uyanga (49,422) joins Arvaixeer (biggest partner, shared border 385 km)",
-    "Baganuur (49,703) joins Xerlen (biggest partner that wraps nothing, shared border 37 km, another region)",
-    "Tarialan (52,000) joins Jargalant (biggest partner that wraps nothing, shared border 263 km, another region)",
-    "Bulgan (53,741) joins Bayan-O'ndor (biggest partner, shared border 139 km, another region)",
-    "Bayanxongor (64,977) joins Arvaixeer (biggest partner, shared border 331 km, another region)",
-    "Herlen (71,222) joins Xerlen (biggest partner, shared border 213 km, another region)",
-    "Zuunmod (81,386) joins Xerlen (biggest partner, shared border 740 km, another region)",
-    "Erdenebulgan (85,032) joins Bayan-O'ndor (biggest partner, shared border 438 km, another region)",
-    "Dalanzadgad (92,342) joins Arvaixeer (biggest partner, shared border 76 km, another region)",
-    "O'lgii (95,193) joins Jargalant (biggest partner, shared border 834 km, another region)",
-    "Mandal (107,792) joins Darxan (nearest centre, partner 1.00, another region)",
-    "Darxan (218,048) stays as it is: no neighbour is a partner or makes a compact zone",
-    "ring cut 1: Xerlen wraps Ulaanbaatar, cut into Su'mber (41 units) and Baganuur (22)",
-    "ring cut 2: Su'mber wraps Ulaanbaatar, cut into Su'mber (24 units) and Su'mber (17)",
-    "Su'mber (71,252) joins Darxan (biggest partner, shared border 254 km, another region)",
-    "Su'mber (73,574) joins Baganuur (biggest partner, shared border 755 km, another region)",
-    "ring cut 3: Darxan wraps Ulaanbaatar, cut into Xu'der (11 units) and Xushaat (34)",
-    "Xushaat (108,230) stays as it is: every join would wrap",
-    "Xu'der (181,070) stays as it is: every join would wrap",
-    "ring left: Xushaat wraps Ulaanbaatar"
-   ],
-   "remnants": {
-    "ula": [
-     "93677404B1457855182850",
-     "93677404B27653771578089",
-     "93677404B9757531437385",
-     "93677404B72325521473587"
-    ]
-   }
+    "Biger (1,774) joins Yeso'nbulag (biggest partner, shared border 37 km)",
+    "Cagaanxairxan (1,783) joins O'ndorxangai (biggest partner, shared border 100 km)",
+    "Adaacag (1,938) joins Erdenedalai (biggest partner, shared border 74 km)",
+    "Su'xbaatar (1,949) joins Baruun-Urt (biggest partner, shared border 30 km)",
+    "Zu'unxangai (2,056) joins O'ndorxangai (biggest partner, shared border 99 km)",
+    "Mandax (2,120) stays as it is: no zone beside it",
+    "Tes (2,133) joins O'ndorxangai (biggest partner, shared border 53 km, another region)",
+    "Asgat (3,311) joins Baruun-Urt (biggest partner, shared border 133 km)",
+    "Erdenedalai (6,138) stays as it is: no zone beside it",
+    "Cecerleg (6,246) stays as it is: no zone beside it",
+    "Erdenecagaan (6,391) joins Baruun-Urt (biggest partner, shared border 103 km)",
+    "O'ndorxangai (8,705) stays as it is: no zone beside it",
+    "Yeso'nbulag (18,051) stays as it is: no zone beside it",
+    "Baruun-Urt (30,426) stays as it is: no zone beside it"
+   ]
   }
  }
 }
