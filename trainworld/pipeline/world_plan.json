@@ -2315,7 +2315,7 @@
    "order": 11,
    "id": "bel",
    "name": "Belfast",
-   "status": "gated",
+   "status": "shipped",
    "region": "uk",
    "countries": [
     "GBR"
@@ -2357,7 +2357,7 @@
    "run": {
     "run_batch": "20261213-204856",
     "built": "2026-12-13T22:10:15",
-    "shipped": "2026-10-17T08:39:52",
+    "shipped": "2026-12-14T17:34:59",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 76.1,
@@ -2377,8 +2377,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "c8be7b18af8fc58e73be425c4a5cfba228f92a0fbef8820bfcf393b63cb1fb9d",
-     "bin_sha256": "51c0098dd33dae092ca44d5dd70ff3dabcb5c5bf9cfd9b7a7b0eb7d3e6305bb9"
+     "json_sha256": "9aa5de5a455e3e9c37a40839f603161c6a5138c5c068285a8e223143f82d9c75",
+     "bin_sha256": "d062815a90dbafd50f24a6c13c42156cc665f0ec1ce374506e9a67e85b5326c3"
     }
    }
   },
@@ -2747,7 +2747,7 @@
    "order": 17,
    "id": "mil",
    "name": "Milan",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "ITA"
@@ -2788,7 +2788,7 @@
    "run": {
     "run_batch": "20261213-130442",
     "built": "2026-12-13T14:04:10",
-    "shipped": "2026-10-17T20:33:54",
+    "shipped": "2026-12-14T17:35:00",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 207.4,
@@ -2808,8 +2808,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "b3ff0956bf03ad47d6dac5d36dc74fddea4a8daa189a4ea9d907340b02fb3670",
-     "bin_sha256": "af9437c52145e1f4c7a35a28e7253581b477a1811f46756ba5bf3a70dee46742"
+     "json_sha256": "d598a2bfea72e8f36e552a02adad5bb325960e60a044f3641746552538612260",
+     "bin_sha256": "2d8a55260d96db7e40707f07dfa5f8fb630bc82992ff195d7513e9a5469fec98"
     }
    }
   },
@@ -2988,7 +2988,7 @@
    "order": 21,
    "id": "ath",
    "name": "Athens",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "GRC"
@@ -3032,7 +3032,7 @@
    "run": {
     "run_batch": "20261213-143151",
     "built": "2026-12-13T15:18:14",
-    "shipped": "2026-10-17T21:13:59",
+    "shipped": "2026-12-14T17:35:01",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 157.7,
@@ -3052,8 +3052,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "d13c55ce4c8a3241993cf2e99741ba8e5e8cfc2d80fa5034631d67e3a04732f8",
-     "bin_sha256": "65e5a2c66657f798e50d8f5af02722a2e6c9b64dad91b60b34b5cade8f270ed9"
+     "json_sha256": "f8139adcbffefa76bda472c0de0ca643606a5b141ab1cca7f42c053e1e063821",
+     "bin_sha256": "1f299c1103a823a15855b0a3aea93fadcc1aafef1582c57a8f346d7a2efc3783"
     }
    }
   },
@@ -3823,7 +3823,7 @@
    "order": 29,
    "id": "mun",
    "name": "Munich",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "DEU"
@@ -3872,7 +3872,7 @@
    "run": {
     "run_batch": "20261214-134953",
     "built": "2026-12-14T14:08:52",
-    "shipped": "2026-10-17T23:09:05",
+    "shipped": "2026-12-14T17:35:02",
     "steps": {
      "build": 129.2,
      "stations": 7.4,
@@ -3891,8 +3891,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "e22a09bb41dca761c82cb081a07152bacb815c4d7fbe06412820ce4a4b6408aa",
-     "bin_sha256": "d0c2fb47399e9fcf2ca126fbcba9642d1fad1c12741cd5843ae8fa796e4df65c"
+     "json_sha256": "c4ab668b02793bd41de61bfacb0671f03a04c5e926193a12e909cce9b869949f",
+     "bin_sha256": "b3db6388b84cf34a0641fe1f5ae9c4c4be4f82c420f0b95a0abbafda99a7479a"
     }
    }
   },
@@ -3900,7 +3900,7 @@
    "order": 30,
    "id": "kat",
    "name": "Katowice",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "POL"
@@ -3942,7 +3942,7 @@
    "run": {
     "run_batch": "20261214-092044",
     "built": "2026-12-14T10:12:38",
-    "shipped": "2026-10-17T23:11:21",
+    "shipped": "2026-12-14T17:35:04",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 138.7,
@@ -3962,8 +3962,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "758eb206b728db3e8cefa133db4ba3503b671f0df5a472ad281fdea980982b1d",
-     "bin_sha256": "d4e749c7f56f4b5169e1f394c9dc709688cdb13524e502f493ed4de44d4c4012"
+     "json_sha256": "b66d323e03228716897f8fd13f5adfd53e84048cb71e6124195bc6116151d594",
+     "bin_sha256": "94a74378aa8e03b0e06a2d0e074a3845c4075608d6cbf757c833326ba9cc3aeb"
     }
    }
   },
@@ -4086,7 +4086,7 @@
    "order": 33,
    "id": "sto",
    "name": "Stockholm",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "SWE"
@@ -4124,7 +4124,7 @@
    "run": {
     "run_batch": "20261213-161118",
     "built": "2026-12-13T18:02:05",
-    "shipped": "2026-10-19T22:15:56",
+    "shipped": "2026-12-14T17:35:05",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 1383.3,
@@ -4144,8 +4144,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "095f883e61ec4ca39449d899d5baf38b2ed8a2d9a5ad93aa78e19e7e88a18314",
-     "bin_sha256": "0df3c371817e387faa02a0a9d4f86a404e28ea509e4c8fe8a681255433eda391"
+     "json_sha256": "ee4299cf55c1afa627e85f0d2519ae0a80674a0d35f5073e6dade3942769975a",
+     "bin_sha256": "cebfdb26427b4fe9d1f6e3c0e2d855ba84a3bfa0118b1d881dd0060fd0ca60f4"
     }
    }
   },
@@ -4334,7 +4334,7 @@
    "order": 37,
    "id": "buc",
    "name": "Bucharest",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "ROU"
@@ -4373,7 +4373,7 @@
    "run": {
     "run_batch": "20261213-223408",
     "built": "2026-12-13T23:22:20",
-    "shipped": "2026-10-19T22:20:04",
+    "shipped": "2026-12-14T17:35:05",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 35.7,
@@ -4393,8 +4393,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "919034a2d91ac0db7b0b788d9e5ba4c5562fe943f8ba8b29bef1049eee95b9d4",
-     "bin_sha256": "79a258ca6da102fbe336cae81a7237ae7f312a634c5730b23e52750e554f3633"
+     "json_sha256": "3b1bbbfe36ec35ec6ff329372798c234922de07feec31bf320b9b3ac87547f40",
+     "bin_sha256": "1003d861e048002a73d119578ea2275e38fee1d6512baa5495aea04414b914a9"
     }
    }
   },
@@ -5215,7 +5215,7 @@
    "order": 51,
    "id": "osl",
    "name": "Oslo",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "NOR"
@@ -5255,7 +5255,7 @@
    "run": {
     "run_batch": "20261213-183238",
     "built": "2026-12-13T19:47:10",
-    "shipped": "2026-11-26T16:04:30",
+    "shipped": "2026-12-14T17:35:06",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 420.9,
@@ -5275,8 +5275,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "78f10379cf52dd56f61c97f93a3c47b544cab35aacf7f044b9ce086cea1c36f3",
-     "bin_sha256": "f99b90c91951c3dba43fae30f6a3734f0a2f1bcb34859b9e2ef934335a873c68"
+     "json_sha256": "34ef1ebe2973043f3cbc72a4991586e1f42cb38b32a37566d3d393fc9b8894f8",
+     "bin_sha256": "9756c7033f572cc6273bc6f4ac6b2a24889ddd24d8c7ea7a191b2cd7fb34067d"
     }
    }
   },
@@ -6231,7 +6231,7 @@
    "order": 63,
    "id": "pra",
    "name": "Prague",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "CZE"
@@ -6269,7 +6269,7 @@
    "run": {
     "run_batch": "20261213-195058",
     "built": "2026-12-13T20:29:20",
-    "shipped": "2026-10-19T22:45:32",
+    "shipped": "2026-12-14T17:35:07",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 66.1,
@@ -6292,8 +6292,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "a054cf2e0b52b2c2d11976854d32e1415f0807490495e2a907ca070a94df69f6",
-     "bin_sha256": "2b016deeefbf9f21cc9550d8da8fe1e90a3b016e119e61cc86c1c5b07410586a"
+     "json_sha256": "ec28fbf875bf490075ac3716aa5d339cbd7b5ff159a200a6d610a1b7b3ade052",
+     "bin_sha256": "cb4173008ab1dcc291c66f267b3d107efa16c2f92d9eea13753fba000cb5ab00"
     }
    }
   },
@@ -261853,7 +261853,7 @@
    "id": "rse",
    "name": "Rosenheim",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "DEU"
@@ -261908,7 +261908,7 @@
    "run": {
     "run_batch": "20261214-122818",
     "built": "2026-12-14T13:22:14",
-    "shipped": "2026-11-05T16:30:53",
+    "shipped": "2026-12-14T17:35:08",
     "steps": {
      "build": 182.8,
      "stations": 11.0,
@@ -261927,8 +261927,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "d9e6529f98a17447e2a16a671530c8480a09c3b2614c70ad9e4ceee34d578168",
-     "bin_sha256": "383dc1ee2e04ffe55d9602cbab62509ddb0113e3a468d87ef1112f96b10daa4a"
+     "json_sha256": "53ed7a208caa6b80f553c1a29dbd6c04416402b1cd7bf76ea5a6669c935c0ca2",
+     "bin_sha256": "5dcf3b526472ccc8a4fb1ba6aeb7f37ebecf3b1a5dc917381a708e750d06ce32"
     }
    }
   },
@@ -265412,7 +265412,7 @@
    "id": "mur",
    "name": "Murcia",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "ESP"
@@ -265451,7 +265451,7 @@
    "run": {
     "run_batch": "20261214-005440",
     "built": "2026-12-14T01:31:46",
-    "shipped": "2026-10-20T05:07:37",
+    "shipped": "2026-12-14T17:35:09",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 77.8,
@@ -265471,8 +265471,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "05a825d8fb89f2465c775f4b4ec25a97d2a9fd8095efbabf902460d5969d8323",
-     "bin_sha256": "9a02edd7be7acfc3ddfddaafc440455091013a3cfca6ab590f7e6f7e4241e988"
+     "json_sha256": "29dc5c28f4e4792a65d8bb52fe2fd4a9cc092fe21e9498d1b8f1c607a7d49d39",
+     "bin_sha256": "38a4ad1703903d2eea4800249a6641bebb2934f562aa2668073a1e732e62830f"
     }
    }
   },
@@ -265549,7 +265549,7 @@
    "id": "acr",
    "name": "A Coruña",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "ESP"
@@ -265590,7 +265590,7 @@
    "run": {
     "run_batch": "20261214-005440",
     "built": "2026-12-14T01:49:52",
-    "shipped": "2026-11-05T16:31:15",
+    "shipped": "2026-12-14T17:35:10",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 206.3,
@@ -265610,8 +265610,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "2e245b5eaa7ee8f8b323222c9cec838d1c97b3e00d55add81b1762d256d9b98a",
-     "bin_sha256": "347c7097dcd734123525adec56ae590e4d666febd87d5a59a19b5a1a90d40e53"
+     "json_sha256": "f0f86469fc17c9005a7ab29ba4aa103f8e1e4f4d666fd3000bb8bff913d8f96b",
+     "bin_sha256": "71982f8cf8fda32f8cbbf66ff790de31055821ce3f6900861b4f7b6cf0caa200"
     }
    }
   },
@@ -265989,7 +265989,7 @@
    "id": "asr",
    "name": "Asturias",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "ESP"
@@ -266028,7 +266028,7 @@
    "run": {
     "run_batch": "20261214-005440",
     "built": "2026-12-14T01:35:55",
-    "shipped": "2026-10-20T05:07:38",
+    "shipped": "2026-12-14T17:35:11",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 65.9,
@@ -266050,8 +266050,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "dc045a70454788d2eaa9453da543473cff6ee8cd7c4d0250f1c68a47b3cbca4e",
-     "bin_sha256": "1fde2645b9d8d7264eb42995bf1b5f9789c976542bab77bcd7c1849a9c369e8e"
+     "json_sha256": "20af58f94ec9dec27f5ada02503940fe3628c4305b39bc5ba3bd5f8d49b5b9f4",
+     "bin_sha256": "0c406f678586b26b7adc0e494b990d612ae0eb9aa16769c4e92cdc4e23d09575"
     }
    },
    "gate_relax": {
@@ -266134,7 +266134,7 @@
    "id": "gra",
    "name": "Gran Canaria",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "ESP"
@@ -266175,7 +266175,7 @@
    "run": {
     "run_batch": "20261213-235932",
     "built": "2026-12-14T00:49:53",
-    "shipped": "2026-10-20T05:10:00",
+    "shipped": "2026-12-14T17:35:12",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 61.5,
@@ -266195,8 +266195,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "0890fba08b5fcbf3443b346ba1d7e3a8d1ef0627e6a251cfd040fc51942cb632",
-     "bin_sha256": "2c5733f431625e0b58f114f5181f5622db387049b2c4fb441537901646475436"
+     "json_sha256": "2c5618e4cfff589796bd96a4c482d9318754ba25c792fea05ae72b0a6d827689",
+     "bin_sha256": "f316662a9bdaa824b126583a0a9f51ba5f4cc6dcbda7d42e5454e959060bd18c"
     }
    }
   },
@@ -270864,7 +270864,7 @@
    "id": "bry",
    "name": "Bristol, City of",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "uk",
    "countries": [
     "GBR"
@@ -270909,7 +270909,7 @@
    "run": {
     "run_batch": "20261213-204856",
     "built": "2026-12-13T22:18:59",
-    "shipped": "2026-11-05T16:31:32",
+    "shipped": "2026-12-14T17:35:13",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 43.0,
@@ -270929,8 +270929,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "0ceb21b8e277b96583933b4090c5f7d4e53cdd287be9f6e32bfdb56e669425b7",
-     "bin_sha256": "5270e1c50bc19b6a2ebf022153156fa5124e6fdfc1e68ced98a706100a0d7ac8"
+     "json_sha256": "c64cf2636e2b26fa0f08153be632d589f35fab5dcc5469f174dbbd8763309701",
+     "bin_sha256": "2fe9fcb760cf20217c260cef7c608b2f2f24cc55a0ccde7d2df242db61af4372"
     }
    }
   },
@@ -274166,7 +274166,7 @@
    "id": "irl",
    "name": "Irakleio",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "GRC"
@@ -274214,7 +274214,7 @@
    "run": {
     "run_batch": "20261213-143151",
     "built": "2026-12-13T15:17:21",
-    "shipped": "2026-11-05T16:31:46",
+    "shipped": "2026-12-14T17:35:14",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 137.8,
@@ -274234,8 +274234,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "4ce858bad6796c26a1b79ce099a962351320c22bda83289f86dd46041f8c3100",
-     "bin_sha256": "00462c049440df032febaf9ade68900118f192823d7f37aa6c388dcc79b8f047"
+     "json_sha256": "37c1ea528d6c6409fbc64585c661906b11d5f7d4d8b467580096d4a8e98b5d85",
+     "bin_sha256": "ed6f09339ca5433e8c8eea518d42c6e0d4cdb6e27a4cf9c6ef269eefa2c03de8"
     }
    }
   },
@@ -274567,7 +274567,7 @@
    "id": "klm",
    "name": "Kalymnos, Karpathos, Kasos, Kos, Rodos",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "GRC"
@@ -274608,7 +274608,7 @@
    "run": {
     "run_batch": "20261213-143151",
     "built": "2026-12-13T15:22:15",
-    "shipped": "2026-11-05T16:31:50",
+    "shipped": "2026-12-14T17:35:15",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 457.6,
@@ -274631,8 +274631,8 @@
     },
     "gated": "2026-12-13T16:01:43",
     "gate_sha": {
-     "json_sha256": "302139df13aa3c5bc2de8f64600a46db29c5d59421be14467f2495b9b15cb9c6",
-     "bin_sha256": "76ba6fa8afd4084db44651cef6b757a9eb4182c37ac31c3ec9f72dcdeb3b9af8"
+     "json_sha256": "e7cf5ec5051ff335a607e0a83ef48980dda40899402b4631f0d3a68949cd70e2",
+     "bin_sha256": "eed158ae13b52b5c96fb2c0265bc17048b9151846dcd2d5f9e0398b249505c55"
     }
    },
    "gate_relax": {
@@ -274967,7 +274967,7 @@
    "id": "spi",
    "name": "Splitsko-dalmatinska županija",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "HRV"
@@ -275022,7 +275022,7 @@
    "run": {
     "run_batch": "20261214-092044",
     "built": "2026-12-14T10:32:30",
-    "shipped": "2026-11-12T19:01:06",
+    "shipped": "2026-12-14T17:35:16",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 327.3,
@@ -275042,8 +275042,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "f2177ca92e5f92cac6f66a8ed96a1d0ba886021c2d6f20b1e061a337e4f060e3",
-     "bin_sha256": "8ebc5c95397da197b6ff1a0b55f838c16781f2dac52f89a9cb070a2423dedc0d"
+     "json_sha256": "e130b84fcb0d3e36887ea2c4d8087e057cbdba1b7aaef38f4901f3cdb81b5f35",
+     "bin_sha256": "87aed9f15416050e30259b74bfa31dfda1bc28501c311a0a520c27a785536581"
     }
    }
   },
@@ -277588,7 +277588,7 @@
    "id": "ven",
    "name": "Venezia",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "ITA"
@@ -277627,7 +277627,7 @@
    "run": {
     "run_batch": "20261213-130442",
     "built": "2026-12-13T14:27:52",
-    "shipped": "2026-10-20T09:00:32",
+    "shipped": "2026-12-14T17:35:17",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 89.0,
@@ -277647,8 +277647,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "423e954f2c600ceeba52eb9b44fecc4dae0178a5801cf4990a064e8bd9f72a84",
-     "bin_sha256": "3c6be44867d968137c80ef9dc0fcbaea89bf7b184c7a72719d30254b46ee57af"
+     "json_sha256": "d9ce855ab06124a1d5a6ffb3a23aef2247b3f6444221b213950a2d9d135ef1d5",
+     "bin_sha256": "074162668bc598c4c4c8df7c8016f26c74cd89b7d17a93cd909e8784671877b2"
     }
    }
   },
@@ -286367,7 +286367,7 @@
    "id": "vag",
    "name": "Västra Götalands län",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "SWE"
@@ -286408,7 +286408,7 @@
    "run": {
     "run_batch": "20261213-161118",
     "built": "2026-12-13T18:08:01",
-    "shipped": "2026-10-22T00:18:34",
+    "shipped": "2026-12-14T17:35:17",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 1552.4,
@@ -286428,8 +286428,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "069e6132d6154aca416c360e91ee1ffa06334038d1b948347d0911f83cbc5dfa",
-     "bin_sha256": "91b3cef4027f09b7bd9e8ed68e881393892c874a838dc6b4361cf1a536440fe2"
+     "json_sha256": "2ad4c8e0add02663f99b1df48dea0cba1d80b6c5789cfb7de42bb140c577165c",
+     "bin_sha256": "246fc49b5b7a4a009a81c0493487720327fe40a701fc5ea576db114e331344bd"
     }
    }
   },
@@ -286438,7 +286438,7 @@
    "id": "skn",
    "name": "Skåne län",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "SWE"
@@ -286479,7 +286479,7 @@
    "run": {
     "run_batch": "20261213-161118",
     "built": "2026-12-13T17:45:57",
-    "shipped": "2026-10-22T00:18:34",
+    "shipped": "2026-12-14T17:35:18",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 400.6,
@@ -286499,8 +286499,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "4bad442060e0f76003680812a43c01772a624b8d708c61bc29016df6208fa3c6",
-     "bin_sha256": "bbef3cb683df7cdb24f39146f133154dbd0a677afda8d2ed045bb76748b71f90"
+     "json_sha256": "a83d7f061d0beea463ca6231f906e25b05bbf883e9b517f9b1ca27cdd48e3ae6",
+     "bin_sha256": "3a03e73cc104eeff0521530da97f207855e9998ab5a2e350ddd3e45eca921af2"
     }
    }
   },
@@ -286509,7 +286509,7 @@
    "id": "osg",
    "name": "Östergötlands län",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "SWE"
@@ -286554,7 +286554,7 @@
    "run": {
     "run_batch": "20261213-161118",
     "built": "2026-12-13T17:56:59",
-    "shipped": "2026-11-05T16:32:52",
+    "shipped": "2026-12-14T17:35:20",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 880.1,
@@ -286574,8 +286574,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "828cba5627b4f8b02ca16e16f5fe8afe78b8eef4a1a0689ae4de25eb0d822495",
-     "bin_sha256": "e3232fffb90115e9e5799fa5f26763ad7df56c4d574d8cbf23a0f9c01d072d12"
+     "json_sha256": "98318a7c2346643af3aa6f38a0b13ad64e17e72af8465842c11c7a26ec12d22a",
+     "bin_sha256": "110362ce2143395d04fd91fe7680fa6fee17ede1f83794723a1bbc1d00c3ca7d"
     }
    }
   },
