@@ -7,8 +7,8 @@
 //! train enters or leaves service: a shift keeps its train's stand at each end (rule 1 of `move_range`) and the line's own
 //! trains `line_occ` apart (rule 2), counting the other trains' gap shifts.
 //!
-//! Worked out on each kind of day's reference day, from the slot's own timetable (variant 0), a day at a time: trains near
-//! midnight are not spaced against the next day's.
+//! Worked out on one fixed weekday and one fixed weekend day (`timing::DAY_REF`, plain week, no eras or calendar), from the
+//! slot's own timetable (variant 0), a day at a time: trains near midnight are not spaced against the next day's.
 
 //! T-4553: the pass is worked out per component, the lines that share a stop's track or have trains timed with each other, which
 //! no train outside can touch, and what a component's pass gave is kept (`GapCache`) under everything the component's pass reads,
@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::moves::{self, Move, Pair, Train, MAX_MOVE_S};
 use super::net::{LoopKind, ALIGHT_ONLY};
-use super::params::{DAY_ROWS, SLOTS, WEEKDAYS, WEEKEND};
+use super::params::{first_day_of_row, row_of_day, DAY_ROWS, SLOTS, WEEKDAYS, WEEKEND};
 use super::service::{Lattice, Service};
 use super::span::gaps::{shared_hops, SHARED};
 use super::params::TURN_MIN_S;
@@ -510,10 +510,10 @@ impl TrackWorld {
         t
     }
 
-    /// Everything a component's pass reads, as bits: each line's departure pattern, moves, eras, timetables and stops, the
-    /// stretches it shares, the places its trains hold, and the pairs it moves as one. Two passes that read the same
-    /// bits give the same moves. (A new input to `build_row` or what `line_trips` reads goes in here too: the check in the
-    /// tests, `check_whole`, fails where one is missing.)
+    /// Everything a component's pass reads, as bits: each line's current departure pattern, player moves, timetables and stops,
+    /// the stretches it shares, the places its trains hold, and the pairs it moves as one (never eras, shifts or the calendar).
+    /// Two passes that read the same bits give the same moves. (A new input to `build_row` or what `line_trips_plain` reads goes
+    /// in here too: the check in the tests, `check_whole`, fails where one is missing.)
     fn comp_key(&self, lines: &[u32], pairs: &[Pair], hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]]) -> Vec<u64> {
         let mut key = vec![lines.len() as u64];
         key.extend(self.net.slots().map(|s| s as u64));
@@ -539,18 +539,6 @@ impl TrackWorld {
         svc.cap_words(net, l, |w| out.push(w));
         out.extend(moves::words(&moves::player(&svc.moves_of(l))));
         out.extend(ls.end_wait.iter().flatten().map(|x| x.to_bits()));
-        for e in svc.eras_of(l) {
-            out.push(e.until.to_bits());
-            lat_words(&e.lat, out);
-            out.extend(moves::words(&e.moves));
-            out.extend(e.drawn.iter().flat_map(|d| [d.0 as u64, d.1.to_bits()]));
-            out.extend(e.vars.iter().flat_map(|v| [v.0 as u64, v.1.to_bits(), v.2 as u64]));
-            out.push(u64::MAX - 2);
-        }
-        if let Some(sh) = svc.shifts.get(l) {
-            out.extend(sh.iter().flat_map(|x| [x.0 as u64, x.1.to_bits(), x.2.to_bits()]));
-        }
-        out.push(u64::MAX - 1);
         out.extend([net.line_dwell[l].to_bits() as u64, net.line_turn[l].to_bits() as u64, ls.close_stand(net, l as u32).to_bits()]);
         out.extend(net.slots().map(|lev| net.line_tph_on(l, WEEKEND, lev).to_bits() as u64));
         out.extend(occ[l].iter().map(|x| x.to_bits()));
@@ -670,6 +658,8 @@ impl TrackWorld {
         let mut by_run: HashMap<(u32, u8), Vec<u32>> = HashMap::new();
         // the lines with trains timed to another's (weekdays only, as `retime` times them) join the model to move with them
         let paired: HashSet<u32> = if row == WEEKDAYS { pairs.iter().flat_map(|p| [p.timed.line, p.other.line]).collect() } else { HashSet::new() };
+        // one fixed day per kind of day (plain week, no eras or calendar), so moves never depend on date or edit history
+        let ref_day = first_day_of_row(super::timing::DAY_REF, row);
         for &l in lines {
             let l = l as usize;
             let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { continue };
@@ -679,12 +669,16 @@ impl TrackWorld {
                 continue;
             }
             let Some(lat) = svc.lattice(net, l) else { continue };
-            let day = (svc.ref_day_row(l, row) as f64) * DAY - lat.shift;
+            let day = (ref_day as f64) * DAY - lat.shift;
             // the day's trains are those whose pattern leaves in it, not where they are drawn (a moved train would leave or enter
             // the day with its move); trains of the days either side stay as the neighbours that bound a move
-            let (dur, hcap) = svc.reach(net, l);
+            let (dur, hcap) = svc.reach_over(net, l, &[]);
             let pad = dur + hcap + MAX_MOVE_S + 120.0;
-            let trips: Vec<_> = svc.line_trips_plain(net, l, day - pad, day + DAY + pad).into_iter().filter(|t| (t.run as usize) < 2 && lat.row_at(t.dep) == row).collect();
+            let trips: Vec<_> = svc
+                .line_trips_plain(net, l, day - pad, day + DAY + pad)
+                .into_iter()
+                .filter(|t| (t.run as usize) < 2 && row_of_day(((t.dep + lat.shift) / DAY).floor() as i64) == row)
+                .collect();
             let in_day = |t: &crate::track::service::Trip| t.dep >= day && t.dep < day + DAY;
             let stand = ls.close_stand(net, l as u32).min(TURN_MIN_S);
             let occ = [occ[l][0].max(MIN_OWN_S), occ[l][1].max(MIN_OWN_S)];
@@ -814,6 +808,24 @@ impl TrackWorld {
         let hops = lists.into_iter().map(|l| l.into_iter().map(|x| (x.0, x.1)).collect()).collect();
         Model { sig: vec![], scr: Default::default(), seen: Seen::default(), hops, trs }
     }
+
+    /// Largest `Seen::hop` bucket count across components on `row`, for testing that the fixed-day model stays within a day.
+    #[cfg(test)]
+    pub(super) fn seen_buckets(&self, row: usize) -> usize {
+        let hops = shared_hops(&self.svc);
+        let comps = components(&self.svc, &hops);
+        let occ = self.occ_table();
+        comps
+            .lines
+            .iter()
+            .zip(&comps.pairs)
+            .map(|(lines, pairs)| {
+                let m = self.build_row(row, &hops, &occ, &[], lines, pairs);
+                Seen::new(&m.hops, m.trs.len()).hop.iter().map(Vec::len).max().unwrap_or(0)
+            })
+            .max()
+            .unwrap_or(0)
+    }
 }
 
 /// What one component's pass gave, with the key it read (`TrackWorld::comp_key`).
@@ -928,8 +940,6 @@ fn lat_words(lat: &Lattice, out: &mut Vec<u64>) {
     out.extend(lat.tph.iter().chain(&lat.rest_tph).map(|x| x.to_bits() as u64));
     out.extend(lat.off.iter().chain(&lat.phase).chain(&lat.rest_off).chain(&lat.rest_phase).chain([&lat.lead, &lat.shift]).map(|x| x.to_bits()));
     out.push(lat.rest_on as u64);
-    out.push(lat.cal.day0 as u64);
-    out.extend(lat.cal.rows.chunks(8).map(|c| c.iter().fold(0u64, |a, &b| a << 8 | b as u64)));
     out.extend(lat.period_slot.iter().map(|&s| s as u64));
     out.extend(lat.hours.words());
     if let Some(d) = &lat.daily {

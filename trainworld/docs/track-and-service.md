@@ -2189,11 +2189,13 @@ Greedy on
   trains across the repeating 24-hour cycle, each departure's trip (and each deadhead's) as long as its own slot's, so the busy
   hours' longer trips count (T-6278); the more of the two kinds of day is bought (buying cars when the peak grows). Saved in a trailing `LEX1` block (after `LBO2`),
   omitted when no line uses Exact mode.
-- **The 90 s gap** (T-4552, T-4553, T-6454; `track/gap_pass.rs`, `MIN_GAP_S`): at every stop where trains of two or more rail or tram
+- **The 90 s gap** (T-4552, T-4553, T-6454, T-6569; `track/gap_pass.rs`, `MIN_GAP_S`): at every stop where trains of two or more rail or tram
   lines leave one platform for the same next one (`span::gaps::shared_hops`), departures of different lines are at least 90 s
   apart on both kinds of day, wherever a train can move that far; one 90 s for trains and trams. It runs once per
   `TrackWorld::retime` pass, after the player's moves are clamped and before `timing::retime`, per component of lines joined by shared
-  hops or trains timed together, each kept in `gap_cache` under a key of what it reads. What it reads never depends on what it moved:
+  hops or trains timed together, each kept in `gap_cache` under a key of what it reads. Each kind of day is worked out on one
+  fixed day of the plain week (`timing::DAY_REF`, day 10 for weekdays and day 13 for weekends) from current timetables alone — never
+  eras, shifts or the calendar — so moves depend only on current timetables, player moves and track. What it reads never depends on what it moved:
   each train's next departure and room come from the slot's own timetable and the player's moves (`line_trips_plain`), and the pairs
   moved as one are those timed together at the player's spacing (`timing::spaced_pairs`, cached per cluster in `Service::spaced`).
   At a pair under 90 s the train of the
@@ -2203,9 +2205,12 @@ Greedy on
   again on every edit and never saved or held. Pairs no move clears are counted (`gap_pairs_left`, in diagnostics). A player's
   step is refused when it would leave a pair under 90 s that the other train can't move aside from (`Why::Gap`, naming the
   other line and when its train leaves). `TrackWorld::gap_on` switches the pass and the real-gap waits together (on in a
-  game). **Lie**: retime's passing holds, worked out after, can bring a pair back under 90 s further down a stretch; and two trains
+  game). **Lie**: retime's passing holds, worked out after, can bring a pair back under 90 s further down a stretch; two trains
   timed together at the player's spacing move as one even where the shift costs the second its own timetable (it then runs the slot's,
-  held behind the first on screen by the train guard).
+  held behind the first on screen by the train guard); a day that is a holiday or weekend for one line and a weekday for another
+  (lines of two countries on shared track) is not paired across kinds of day; old in-flight trains finishing just after an edit are
+  not spaced against the new timetable; and each day is taken alone, so trains either side of midnight (or in different time zones)
+  are not spaced across the day boundary.
 - **Auto-space** (T-4554; `gap_pass/auto.rs`, `Network::line_autospace`, `Op::AutoSpace`, the flag in `LMV1`): a per-line option,
   off by default. In each component's pass a flagged line's trains (line id order, time order, two sweeps) go to the place within
   360 s of the pattern (`REACH_S`, 15 s steps) with the least sum of squared gaps at the hops they leave, T-4514's wait over twice

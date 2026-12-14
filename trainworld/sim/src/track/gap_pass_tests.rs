@@ -437,3 +437,174 @@ fn autospace_noop_reason_reports_why_nothing_moved() {
     auto(&mut w_solo, solo, true);
     assert_eq!(w_solo.autospace_noop_reason(solo), "noShared");
 }
+
+/// T-6569: editing one line of a shared-track group late in a game mixes an edited line (era at day 3,684) with an
+/// unedited neighbour (no eras). Reading every line on the same fixed plain-week day keeps `Seen`'s table to a day's
+/// worth of minutes and still spaces both lines to 90 s.
+#[test]
+fn mixed_era_group_late_in_game_keeps_one_day_table() {
+    let mut w = world();
+    let n = five_stops(&mut w, 0.0);
+    terminals_at_dead_ends(&mut w);
+    let a = headway_line(&mut w, &n, [6.0; 3]); // 10 min all day
+    let b = headway_line(&mut w, &n, [3600.0 / 1380.0; 3]); // 23 min all day: drifts within 90 s of 10 min
+    w.gap_on = true;
+    w.retime();
+    let now = 3684.0 * DAY + 9.0 * 3600.0;
+    let before = w.svc.before_edit(&w.net, now);
+    // move one train of b well clear of a's departures (a service edit leaves a's lattice and moves untouched)
+    let tb = w
+        .svc
+        .line_trips(&w.net, b as usize, now + 3600.0, now + 6.0 * 3600.0)
+        .into_iter()
+        .find(|t| t.run == 0 && t.moved == 0.0)
+        .expect("an unmoved train of b");
+    let op = w.move_op(b, tb.run, tb.dep, 10.0).expect("move allowed").expect("a step");
+    w.apply(op).unwrap();
+    w.svc.note_changes(&w.net, &before, now);
+    assert!(w.svc.eras_of(a as usize).is_empty(), "untouched line has no eras");
+    assert!(!w.svc.eras_of(b as usize).is_empty(), "edited line carries an era at day 3,684");
+    assert!(w.svc.ref_day_row(b as usize, 0) >= 3685 && w.svc.ref_day_row(a as usize, 0) < 20);
+    w.retime();
+    let buckets = w.seen_buckets(0);
+    assert!(buckets > 0 && buckets <= (2.0 * DAY / 60.0) as usize, "Seen table grew past a day's worth: {buckets} buckets");
+    let ref_day = w.svc.ref_day_row(b as usize, 0) as f64;
+    let mut deps = vec![];
+    for &l in &[a, b] {
+        let ls = &w.svc.lines[l as usize];
+        for t in w.svc.line_trips(&w.net, l as usize, ref_day * DAY, (ref_day + 1.0) * DAY) {
+            let prof = ls.prof_of(t.run as usize, t.level as usize, 0);
+            for k in 0..4 {
+                deps.push((k, t.run, t.draw + prof.dep[k], l));
+            }
+        }
+    }
+    deps.sort_by(|x, y| (x.0, x.1).cmp(&(y.0, y.1)).then(x.2.total_cmp(&y.2)));
+    assert!(least_gap(&deps) >= MIN_GAP_S - 1e-3, "edited and untouched lines stay 90 s apart: {}", least_gap(&deps));
+}
+
+/// Move list normalised to bits so two passes can be compared for exact equality.
+fn move_bits(w: &TrackWorld, l: u32) -> Vec<(u8, u64, u8, u32, u32, u32)> {
+    let mut v: Vec<_> = w
+        .svc
+        .moves_of(l as usize)
+        .iter()
+        .map(|m| (m.row, m.at.to_bits(), m.run, m.secs.to_bits(), m.other_line, m.other_at.to_bits()))
+        .collect();
+    v.sort();
+    v
+}
+
+/// T-6569: editing one corridor late in a game, then a second corridor ten minutes later, leaves the first corridor's
+/// unedited line with bit-identical gap moves before and after the second edit and after eras are pruned, gives it no
+/// era from the second edit, and never invalidates the gap cache when eras appear or expire.
+#[test]
+fn second_edit_late_in_game_leaves_unedited_corridor_bit_identical() {
+    let mut w = world();
+    let (na, nb) = (five_stops(&mut w, 0.0), five_stops(&mut w, 30_000.0));
+    terminals_at_dead_ends(&mut w);
+    let (a1, a2) = (headway_line(&mut w, &na, [3600.0 / 660.0; 3]), headway_line(&mut w, &na, [3600.0 / 840.0; 3]));
+    let (b1, _b2) = (headway_line(&mut w, &nb, [3600.0 / 600.0; 3]), headway_line(&mut w, &nb, [3600.0 / 780.0; 3]));
+    w.gap_on = true;
+    for _ in 0..3 {
+        w.retime();
+    }
+    let now = 3684.0 * DAY + 9.0 * 3600.0;
+    let before1 = w.svc.before_edit(&w.net, now);
+    let mut d = w.net.line_data(a1).unwrap();
+    d.dwell_s = 55.0;
+    w.apply(Op::Line { id: a1, data: Some(d) }).unwrap();
+    w.retime();
+    w.svc.note_changes(&w.net, &before1, now);
+    assert!(!w.svc.eras_of(a1 as usize).is_empty(), "first edit leaves an era on a1");
+
+    // a retime after the first edit's era appears works nothing out again
+    let miss = w.gap_cache.miss;
+    w.retime();
+    assert_eq!(w.gap_cache.miss, miss, "era appearing does not invalidate gap cache");
+
+    let a2_moves = move_bits(&w, a2);
+    assert!(!a2_moves.is_empty(), "first corridor's unedited line has gap moves");
+    let a2_eras = w.svc.eras_of(a2 as usize).len();
+
+    // second edit, ten minutes later, on the other corridor
+    let now2 = now + 600.0;
+    let before2 = w.svc.before_edit(&w.net, now2);
+    let mut d = w.net.line_data(b1).unwrap();
+    d.dwell_s = 55.0;
+    w.apply(Op::Line { id: b1, data: Some(d) }).unwrap();
+    w.retime();
+    w.svc.note_changes(&w.net, &before2, now2);
+    assert_eq!(move_bits(&w, a2), a2_moves, "a2's gap moves bit-identical after second edit");
+    assert_eq!(w.svc.eras_of(a2 as usize).len(), a2_eras, "a2 gains no era from second edit");
+
+    // prune eras and retime once more
+    w.svc.prune_eras(&w.net, now2 + DAY);
+    assert!(w.svc.eras_of(a1 as usize).is_empty() && w.svc.eras_of(b1 as usize).is_empty(), "eras pruned");
+    let miss = w.gap_cache.miss;
+    w.retime();
+    assert_eq!(w.gap_cache.miss, miss, "pruning eras does not invalidate gap cache");
+    assert_eq!(move_bits(&w, a2), a2_moves, "a2's gap moves bit-identical after eras pruned");
+}
+
+/// T-6569: the 90 s pass reads fixed plain-week days (10 and 13) with no calendar, so moves are bit-identical with no
+/// calendar, with the days after an edit all holidays, with days 10 and 13 swapped in kind, and with a Friday-Saturday
+/// weekend.
+#[test]
+fn gap_moves_do_not_depend_on_calendar() {
+    use super::net::Weekend;
+    use super::params::{WEEKDAYS, WEEKEND};
+    use super::service::Cal;
+
+    let (mut w, a, b) = eleven_and_fourteen();
+    w.apply(Op::Weekend { id: a, weekend: Weekend { share: 50, counts: None, headways: [0; 3] } }).unwrap();
+    w.gap_on = true;
+    w.retime();
+
+    let now = 3684.0 * DAY + 9.0 * 3600.0;
+    let before = w.svc.before_edit(&w.net, now);
+    let mut d = w.net.line_data(b).unwrap();
+    d.dwell_s = 55.0;
+    w.apply(Op::Line { id: b, data: Some(d) }).unwrap();
+    w.retime();
+    w.svc.note_changes(&w.net, &before, now);
+    assert!(!w.svc.eras_of(b as usize).is_empty(), "edit leaves an era late in the game");
+
+    let n = w.net.line_count();
+    w.svc.set_cal(vec![Cal::NONE; n], true);
+    w.gap_cache = Default::default();
+    w.retime();
+    let baseline = (move_bits(&w, a), move_bits(&w, b));
+    assert!(
+        w.svc.moves_of(a as usize).iter().chain(w.svc.moves_of(b as usize).iter()).any(|m| m.row == WEEKDAYS as u8),
+        "weekday moves are never empty"
+    );
+
+    let fri_sat = |start: i64| -> Cal {
+        let days: Vec<(i64, u8)> = (start..start + 12)
+            .map(|d| (d, if matches!((d - 1).rem_euclid(7), 4 | 5) { WEEKEND as u8 } else { WEEKDAYS as u8 }))
+            .collect();
+        Cal::from_days(&days)
+    };
+    let cases: Vec<(&str, Cal)> = vec![
+        ("no calendar", Cal::NONE),
+        ("all holidays after edit", Cal::from_days(&(3684..3696).map(|d| (d, WEEKEND as u8)).collect::<Vec<_>>())),
+        ("days 10 and 13 swapped", Cal::from_days(&[(10, WEEKEND as u8), (13, WEEKDAYS as u8)])),
+        ("Fri-Sat weekend (days 10..22)", fri_sat(10)),
+        ("Fri-Sat weekend (days 3684..3696)", fri_sat(3684)),
+    ];
+    for (name, cal) in cases {
+        w.svc.set_cal(vec![cal; n], true);
+        let miss = w.gap_cache.miss;
+        w.retime();
+        assert_eq!(w.gap_cache.miss, miss, "{name}: calendar change must not invalidate gap cache");
+        // also force a fresh build_row under this calendar
+        w.gap_cache = Default::default();
+        w.retime();
+        assert_eq!((move_bits(&w, a), move_bits(&w, b)), baseline, "{name}: moves must be bit-identical");
+        assert!(
+            w.svc.moves_of(a as usize).iter().chain(w.svc.moves_of(b as usize).iter()).any(|m| m.row == WEEKDAYS as u8),
+            "{name}: weekday moves are never empty"
+        );
+    }
+}

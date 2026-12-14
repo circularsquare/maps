@@ -755,11 +755,7 @@ impl Service {
     /// T-4549: `ref_day` for a kind of day.
     pub fn ref_day_row(&self, l: usize, row: usize) -> i64 {
         let after = self.eras_of(l).last().map_or(0, |e| (e.until / DAY_S).ceil() as i64 + 1);
-        let mut day = super::timing::DAY_REF.max(after);
-        while row_of_day(day) != row {
-            day += 1;
-        }
-        day
+        super::params::first_day_of_row(super::timing::DAY_REF.max(after), row)
     }
 
     /// T-4545: the slots of line `l` whose weekday departures carry a move the player made (own or with another train): the
@@ -852,6 +848,11 @@ impl Service {
     /// The longest trip a line draws (run and turnaround) and the longest it may stand at a
     /// terminal for its next departure.
     pub(crate) fn reach(&self, net: &Network, l: usize) -> (f64, f64) {
+        self.reach_over(net, l, self.eras_of(l))
+    }
+
+    /// `reach` over `eras`: the line's own, or none for its service as it stands.
+    pub(crate) fn reach_over(&self, net: &Network, l: usize, eras: &[Era]) -> (f64, f64) {
         let ls = &self.lines[l];
         if !ls.ok {
             return (0.0, 0.0);
@@ -867,7 +868,7 @@ impl Service {
         let mut hw = 0.0f64;
         // T-3521: a weekend's longer headway too
         let cur = [net.line_tph[l], std::array::from_fn(|lev| net.line_tph_on(l, WEEKEND, lev))];
-        for tph in cur.iter().chain(self.eras_of(l).iter().map(|e| &e.lat.tph)) {
+        for tph in cur.iter().chain(eras.iter().map(|e| &e.lat.tph)) {
             for &t in tph {
                 if t > 0.0 {
                     hw = hw.max(3600.0 / t as f64);
@@ -900,20 +901,24 @@ impl Service {
         self.run_deps_with(net, l, r, a, b, row, false, eras, out)
     }
 
-    /// When `plain`, uses only the player's moves and the slot's own timetable (variant 0, eras too), so the gap pass never
-    /// reads timetables that depend on its own moves.
+    /// When `plain`, uses only the player's moves, the slot's own timetable (variant 0), no shifts, and the plain week
+    /// (`Cal::NONE`), so the gap pass never reads timetables that depend on its own moves, the calendar or old edits.
     #[allow(clippy::too_many_arguments)]
     fn run_deps_with(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, plain: bool, eras: &[Era], out: &mut Vec<Trip>) {
         let Some(mut cur) = self.lattice(net, l) else { return };
         let ls0 = &self.lines[l];
         let as_row = |lat: &Lattice| -> Lattice {
             let mut x = lat.clone();
-            if let Some(row) = row { x.cal = Cal::all(((a + ls0.shift) / 86400.0).floor() as i64, row); }
+            if plain {
+                x.cal = Cal::NONE;
+            } else if let Some(row) = row {
+                x.cal = Cal::all(((a + ls0.shift) / 86400.0).floor() as i64, row);
+            }
             x
         };
         cur = as_row(&cur);
         let ls = &self.lines[l];
-        let shifts = self.shifts.get(l).map_or(&[][..], |v| &v[..]);
+        let shifts = if plain { &[][..] } else { self.shifts.get(l).map_or(&[][..], |v| &v[..]) };
         let mut seg_start = f64::NEG_INFINITY;
         let mut last: Option<f64> = None;
         let mut buf: Vec<Dep> = vec![];
@@ -1126,17 +1131,17 @@ impl Service {
         if !ls.running {
             return;
         }
+        let eras: &[Era] = if plain { &[] } else { self.eras_of(l) };
         // far enough back that every train drawn in the window is handed over as it would be
         // from any other window
-        let (dur, hcap) = self.reach(net, l);
+        let (dur, hcap) = self.reach_over(net, l, eras);
         let caps = self.fleet_caps(net, l);
         let extra = caps.as_ref().map_or(0.0, |_| self.fleet_lookback(net, l));
         let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra, t1 + dur + hcap + HANDOVER_TOL_S + 1.0);
         buf.clear();
         for r in 0..2 {
-            self.run_deps_with(net, l, r, a, b, None, plain, self.eras_of(l), buf);
+            self.run_deps_with(net, l, r, a, b, None, plain, eras, buf);
         }
-        let eras = self.eras_of(l);
         Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net, l), caps, hcap);
         // a train that had left service before a change stays gone, whatever the new profile
         // says about how long its trip would have taken

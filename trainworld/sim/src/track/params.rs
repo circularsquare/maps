@@ -795,6 +795,14 @@ pub fn row_of_day(day: i64) -> usize {
         _ => WEEKDAYS,
     }
 }
+/// The first local game day at or after `from` whose plain-week kind (`row_of_day`) is `row`.
+pub fn first_day_of_row(from: i64, row: usize) -> i64 {
+    let mut day = from;
+    while row_of_day(day) != row {
+        day += 1;
+    }
+    day
+}
 /// Kinds of day (T-260, T-262, T-264, T-1373): weekday 0, Saturday 1, Sunday 2, a superholiday's
 /// away day 3, going-out day 4 and coming-back day 5. Game day 1, a new game's first, is a Monday,
 /// so days 6 and 7 of each week are Saturday and Sunday where a line's country says nothing else
