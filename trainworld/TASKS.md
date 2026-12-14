@@ -736,11 +736,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
   - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
   - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
-- T-6433 [P2] {L:track-rework} A double drawn off a station has no sideways wobble
-  - Context: Left by T-6414: with the far end placed straight ahead, a 600 m double drawn off a quad's top two tracks still moves about 0.3 m out, then 0.46 m in, ending where it started (master: 2.5 m in). Source of the wobble not yet named. Detail: notes/T-6414.md.
-  - Goal: A track drawn straight ahead off a station keeps its lateral offset within a few centimetres over its whole length
-- T-6434 [P1] {L:track-rework} Chengdu real network line 14 fails its path check
-  - Context: Left by T-6336 (24 of 25 real-network pack failures fixed): Chengdu line 14's saved step 50 of 188 reverses on piece 161 at bare end 312, and the repair leaves it failing LinePath. Detail: notes/T-6336.md.
+- T-6434 [P1] {L:track-rework} {after:T-6451} Chengdu real network line 14 fails its path check
+  - Context: Code landed; left: rebuild and ship Chengdu (realauto build chg with the keep list, the plan's data steps 4-7) once T-6451 makes realsave lay real turnbacks.
   - Goal: Chengdu's line 14 runs on its original stops without stopping another line
 - T-6437 [P1] {L:track-rework} Lengthening a platform moves the automatic crossovers in its way
   - Context: Her 12-13 playtest: on a plain double line with island stations for 10 cars, lengthening stops at 11 cars with 'the platform would reach a junction'; the junction is the game's own automatic crossover, which doesn't move. 'extending basically doesn't work'. T-6121 and T-6410 didn't change this. Revisits E32 and her 12-12 call on ask a-2026-12-12-97.
