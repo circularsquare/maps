@@ -186,6 +186,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6460 [P2] {L:edit-speed} {after:T-6454} A stop click shows its stop list before trains update
   - Context: Her 12-14 yes ('oh yeah idea 1 makes sense, lets tr yit'): show the new stop list at once, as placing a station does; the panel's trains and round trip update a moment later, and a stop click is never refused for money. Train work looks like most of a click's 1.4 s on boblovespi's save (T-6454 measures).
   - Goal: A stop click's new stop list shows before its train work finishes, on boblovespi's save
+- T-6462 [P2] {L:edit-speed} {after:T-6460} The map shows a stop click's path before trains update
+  - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
+  - Goal: After a stop click on boblovespi's save, the new path shows on the map before the train work ends
+  - Other: notes/T-6460-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.

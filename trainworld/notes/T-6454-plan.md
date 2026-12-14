@@ -1,5 +1,140 @@
 # T-6454 plan: where a stop click's second goes on boblovespi's save, then cut the biggest part
 
+## Landing 2: split the train work
+
+Read-only planner, 12-14, master 26629e709. Nothing built or run. L1's probe (notes/T-6454.md) put a click's train
+work at 1,974-2,049 ms of 2.29-2.30 s on boblovespi's save (line 24, station 19) and 35 ms on NYC (line 1, station 38).
+L2 measures that train work by step, natively, in the same probe; no production behaviour changes. L3 is the cut L2
+names (table at the end). Paths under `trainworld/` unless they say otherwise.
+
+### What "train work" is on master (the probe's `run(Op::Line)` row)
+`edits.rs#run` -> `history.rs#apply_paid` -> `commit_priced` -> `commit_recorded` -> `commit_with`:
+reads (`total_and_built_cost` twice, `held_spreads`, `move_plan_before`, `ahead`), `apply_checked` (apply, derive,
+check), then `services_after` = `services_begin` (weekday `update_scoped` of `lines_touched`), `services_weekend`
+(`mirror_weekend` -> `update_mirrored`), `services_settle` (`sharing_closure`, `settle_train_counts`: weekday
+`settle_unpaced` + `pace_merges` rounds, `settle_weekend`; then `place_departures`, `place_weekend`), `services_time`
+(`load.rs#retime` -> `gap_and_time` -> `timing::retime`, own-end rounds; the resources loop). Then `commit_priced`'s
+`extra` (`money.rs#trains_to_buy`) and `edits.rs#settle` (`note_changes`, `cars_needed`, `done`). The four
+`services_*` pieces are the same ones `settle_owed_step` runs for an answered edit, so timers there also time
+T-6460's follow-up.
+
+### Simplest model and invariant
+**Invariant: one probe run prints, for the train-work row and the whole click on both saves, each step's ms and calls,
+and the top-level steps add up to the row within its own spread.** Nothing stored. The timers are T-4441's shape
+(`ph.rs`: a name, summed ms and calls, taken and emptied) moved into the existing test-only counter module
+`track/mod.rs#scans` (T-5813's `take`), so they are compiled out of every game build: "off" costs nothing, and there is
+one counter module, not two. T-4441's patch does not apply (world.rs has split into world/), its wasm `now()` and
+`TrackApi::take_phases` are not needed (native only), and drive.mjs drives a station click in Node: not used. Why
+nothing simpler: the row is one number; only timers inside the commit split it, and a native test is the only place
+they can sit without production code.
+
+### Changes (one Neon run)
+1. `track/mod.rs#scans`: add step timers beside the scan counts: start a stopwatch, `lap(name)` adds the time since
+   the last lap to `name` and counts a call, `count(name, n)` adds a size, `take_steps()` returns and empties them in
+   first-seen order. `&'static str` names as T-4441 (dotted: `tw.*` top level, the rest "of which"). Every call site
+   is one statement under `#[cfg(test)]`, as `scans::note` is.
+2. Top-level steps (add up to the row), in `world/history.rs`: `commit_priced` (whole, so edits.rs's part is the row
+   minus it: no timer in `edits.rs#run`, which T-6460 edits), `commit_with` (reads; apply and check; costs after),
+   `services_begin`, `services_weekend`, `services_settle` (closure, with the scope's size counted; settle; weekday
+   place; weekend place), `services_time` (retime; resources loop), `commit_priced`'s `extra`.
+3. Of which (summed over every caller, never added to the top level):
+   - `service/build.rs#update_from`: line builds, `note_moved`, capacity (`cap.update`, or `build` + `solve` on the
+     global pass, named apart), `holds_for`, profiles, shared tail; counts: calls, lines rebuilt, lines affected.
+   - `world/settle.rs#settle_train_counts`: sync update, weekday `settle_unpaced`, `pace_merges`, `settle_weekend`;
+     `#settle_counts`: calls, rounds, lines in scope, `bottlenecks`, `probe_trips`, `fill`, the round's
+     `update_scoped`, `reshare_full`; `#settle_weekend`: a count when it copies the weekdays' service afresh.
+   - `world/load.rs#retime`: `gap_and_time` rounds (count), own-end rounds (count, and their settle).
+   - `timing.rs#retime`: clusters and keys, memo, `lead_in`, `passing_waits`, `floor`, `following`, `tail_follow`, end;
+     counts: clusters, clusters redone, lines redone.
+4. `wasm/scan_tests.rs#t6454_click_split_probe`: `take_steps()` before and after each whole click and each train-work
+   run (no new loads); per row print each step's median ms over the 3 repeats, share of the row, median calls, then
+   "unnamed" = row minus the top-level sum. NYC add (its `Op::Line` is refused) gets the whole click's steps only.
+5. notes/T-6454.md: section "Train work split": the step table for boblovespi remove/add and NYC remove/add, the
+   counts, the biggest step, and the L3 row the table below picks. notes/T-4441.md's tools line points at the new
+   timers.
+
+**Stop rules (this run only):** (a) unnamed is bigger than the biggest named step: stop and report (a step is
+missing; if it is edits.rs's own part, say so: splitting it would touch `run`, T-6460's). (b) An "of which" total is
+bigger than the steps it runs inside: a timer is misplaced, stop. (c) The whole click runs `services_begin` more than
+once (`commit_order`'s fallback commit, `commit_line_in`'s retry): report it first; "train work once per click" then
+heads the cut table. (d) No fixed number is compared.
+
+### Readers, from a search (one owner each)
+| What | file:line | Owner |
+|---|---|---|
+| test counters (`take`, `note`); readers | sim/src/track/mod.rs:113; scan_tests.rs:8, :117-121, :236 | mod.rs `scans` |
+| commit path | world/history.rs:77 `apply_priced`, :104 `commit_priced`, :535 `commit_recorded`, :1030 `commit_with` | history.rs |
+| services pieces (also `settle_owed_step` :666) | world/history.rs:1138, :1151, :1270, :1277, :1284, :1367 | history.rs |
+| settle | world/settle.rs:255 `settle_train_counts`, :279 `sharing_closure`, :838 `settle_weekend`, :940 `settle_counts`, :1177 `reshare_full` | settle.rs |
+| placing, retime | world/load.rs:427 `retime`, :456 `gap_and_time`, :557, :570 | load.rs |
+| service update, capacity | service/build.rs:659 `update_scoped`, :666 `update_mirrored`, :670 `update_from`; capacity.rs:1838 `update`, :2162 `holds_for` | build.rs, capacity.rs |
+| timing | timing.rs:280 `retime` (its env-gated `check::stats` stays) | timing.rs |
+| edits.rs part (by subtraction) | wasm/edits.rs:44 `run`, :345 `settle`; wasm/money.rs:568 `cars_needed`, :614 `trains_to_buy` | edits.rs |
+| other test-only counters, left as they are | world/settle.rs:39 `SETTLE_UPDATES`; service/build.rs:595 `PROFILES_TAKEN` | as now |
+
+### Overlap with T-6460 (after T-6454; its L1 sim, L2 app)
+- Both edit `wasm/scan_tests.rs#t6454_click_split_probe` (T-6460 L1 adds an "answered" row). L2 lands first; T-6460
+  adds its row to this probe, and the step tables then split its follow-up too.
+- `world/history.rs`: same file, no shared function. L2 times `commit_priced`, `commit_with`, `services_*`; T-6460
+  adds `take_back_local` and `owed_line` and calls `services_*` unchanged.
+- `wasm/edits.rs#run` and `#take_back`, `crossovers.rs`, `platforms.rs`, `service.rs#svc_live`: T-6460 only.
+
+### Deletes
+- notes/T-4441/instrumentation.patch, drive.mjs, build.py (replaced by the in-tree timers; run-asia-1482.json stays,
+  T-4441.md's figures).
+
+### What the player will see
+Nothing: test-only timers and a test. L3's cut is what the player feels.
+
+### Not asked for
+- Idea (refactor, no question needed): fold `timing::check::stats`' calls and ns, `SETTLE_UPDATES` and
+  `PROFILES_TAKEN` into `scans`, so tests read one counter module. Later, not in L2.
+
+### Edit time and derived state
+Game builds: nothing (cfg(test)). Tests: about 40 clock reads per edit. No whole-world scan added. Derived state: none.
+
+### Production files
+- `trainworld/sim/src/track/mod.rs#scans`
+- `trainworld/sim/src/track/world/history.rs#commit_priced#commit_with#services_begin#services_weekend#services_settle#services_time`
+- `trainworld/sim/src/track/world/settle.rs#settle_train_counts#settle_counts#settle_weekend`
+- `trainworld/sim/src/track/world/load.rs#retime#gap_and_time`
+- `trainworld/sim/src/track/service/build.rs#update_from`
+- `trainworld/sim/src/track/timing.rs#retime`
+- `trainworld/sim/src/track/wasm/scan_tests.rs#t6454_click_split_probe`
+- `trainworld/notes/T-6454.md`, `trainworld/notes/T-4441.md`, notes/T-4441/ (deletes)
+
+### Done command
+`venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --lib t6454_click_split_probe --save artifacts/trainworld/scratch/t6238/fetched/trainsworld-new-york-boblovespi-day-511.save --ignored --nocapture`,
+then `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test` (the timers compile into every test) and
+`node trainworld/checks/gates.mjs --change tooling`. Fixture: L1's probe as it is. Benchmark runs: 0.
+
+### Estimate
+About 60 min, Neon. L1 (one probe, one run, a note) took about 35 min from launch to landing; L2 adds about 35
+one-line timer sites in six files (T-4441's patch had about 50) and a step table in the probe.
+
+### L3: the cut L2 names (one task, sized here)
+The worker picks the row of the biggest top-level step on boblovespi (both clicks), using the counts to choose within it.
+
+| Biggest step | Counts that decide | Cut (one invariant) | Builder, min |
+|---|---|---|---|
+| any, with (c) | `services_begin` calls > 1 | a stop click commits once: the fallback and retry take the priced line, not a second whole commit | Neon, 60 |
+| settle | closure time high, rounds low | the sharing groups stored once with the capacity (`cap.update` keeps them), read, not re-grown per edit | Neon, 60 |
+| settle | rounds x round update high | Opus plan first: the settle's rounds are its rule (figures may move: her NYC shift report) | Opus plan, then Neon 90 |
+| weekend copy or place | fresh copy count > 0, or `settle_weekend` high | a weekend settle steps only in-scope lines that run other weekend rates; the weekend service kept across an edit | Neon, 75 |
+| retime | `gap_and_time` or own-end rounds > 1 | the second round times only clusters whose key moved | Neon, 60 |
+| retime | one round, lines redone far above lines touched | Opus plan first: time a redone cluster's lines the edit can reach | Opus plan, then Neon 90 |
+| services update / capacity | lines rebuilt far above 1, or `cap.update` per call high | rebuild only lines whose runs moved; capacity re-solved only on resources they use | Neon, 75 |
+
+**L3 stop rule, against master in the same run:** the cut keeps master's path behind a test-only switch (as
+`order_table::with_order` and T-6460's `set_answer_first(false)`), and the probe prints both train-work rows and both
+step tables in one run. Stop if the cut's median is not below master's path, or the step it cut did not drop. Then the
+bench builder (Sonnet) runs edit_bench `--only stop --steps --runs 3` on the tree and master back to back in one
+session, as below; a figure shift on NYC goes to Anita (CLAUDE.md "Performance"). The switch goes when T-6454 closes.
+
+VERDICT (L2): simplest
+
+## Landing 1 (landed 12-14, notes/T-6454.md)
+
 Read-only planner, 12-14, master b72a714fe. Nothing was built or run. Figures are the per-click records of the two
 newest boblovespi edit_bench runs (12-14, same save and flags, `--only stop,burst --steps --runs 3`):
 artifacts/trainworld/editbench/splits/de5b68cb+changes@20261214051548-2924.json (master, T-6426's m side) and
