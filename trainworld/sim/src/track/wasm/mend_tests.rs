@@ -833,6 +833,33 @@ fn t6431_boblovespi_joins_meet() {
 
 #[test]
 #[ignore]
+fn t6443_her_niigata_pair_runs_straight_whole() {
+    use super::test_util::scenes::station_named;
+    let path = std::env::var("T6179_SAVE").unwrap_or_else(|_| {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        root.ancestors().map(|p| p.join("artifacts/trainworld/scratch/orchestrator/fetched/niigata-day-26.save"))
+            .find(|p| p.is_file()).expect("pass Niigata day 26 with --save").display().to_string()
+    });
+    let a = load_real(&path).unwrap_or_else(|| panic!("missing {path}"));
+    let net = &a.w.net;
+    let [left, right] = ["Kameda-suidocho 1-chome", "Sunayama 2-chome"].map(|name| {
+        let id = station_named(&a, name);
+        eprintln!("{name} {id}");
+        id
+    });
+    let piece = net.anchor_of(left).unwrap().0;
+    for (id, other, side) in [(left, right, 1), (right, left, 0)] {
+        let (_, pushes, seamed) = net.compute_station_spread_full(id, false);
+        let pushes = pushes.unwrap();
+        assert!(seamed.contains(&net.spread_node(other)), "{id}: {seamed:?}");
+        let across: Vec<_> = pushes.iter().filter(|p| p.piece == piece).collect();
+        assert_eq!(across.len(), 14, "{id}: {across:?}");
+        assert!(across.iter().all(|p| p.l[side] == 0.0), "{id}: {across:?}");
+    }
+}
+
+#[test]
+#[ignore]
 fn t6416_her_niigata_parallel_tracks_cross_nothing() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let path = std::env::var("T6416_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6416/fetched/trainsworld-niigata-day-5.save"));

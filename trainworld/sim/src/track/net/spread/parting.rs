@@ -2,6 +2,115 @@ use super::*;
 
 pub(super) const EVEN_M: f64 = 1e-3;
 
+pub(super) enum Ahead {
+    Station(u32),
+    Loose(f64),
+    Separate,
+}
+
+impl Ahead {
+    fn together(&self, next: &Self) -> bool {
+        match (self, next) {
+            (Self::Station(a), Self::Station(b)) => a == b,
+            (Self::Loose(a), Self::Loose(b)) => (a - b).abs() <= SPREAD_CLEAR_M,
+            _ => false,
+        }
+    }
+}
+
+pub(super) fn inward(shift: &[f64], positive: bool) -> impl DoubleEndedIterator<Item = usize> + Clone + '_ {
+    (0..shift.len()).filter_map(move |index| {
+        let i = if positive { index } else { shift.len() - 1 - index };
+        (if positive { shift[i] > 1e-6 } else { shift[i] < -1e-6 }).then_some(i)
+    })
+}
+
+pub(super) struct Seams<'a> {
+    shift: &'a [f64],
+    lanes: Vec<(Ahead, bool)>,
+    reach: f64,
+}
+
+impl<'a> Seams<'a> {
+    pub(super) fn new(shift: &'a [f64]) -> Self {
+        // An unmoved lane here can be moved at the other station. Both must see a break.
+        Self { shift, lanes: shift.iter().map(|_| (Ahead::Separate, false)).collect(), reach: 0.0 }
+    }
+
+    pub(super) fn record(&mut self, index: usize, ahead: (Ahead, bool), reach: f64) {
+        if ahead.1 { self.reach = self.reach.max(reach); }
+        self.lanes[index] = ahead;
+    }
+
+    pub(super) fn extend(&mut self, index: usize, reach: f64, walk: impl FnOnce(f64) -> (WayOut, Stop, (Ahead, bool))) -> Option<(WayOut, Stop)> {
+        if self.reach <= reach { return None; }
+        let (way, stop, choice) = walk(self.reach);
+        self.lanes[index] = choice;
+        Some((way, stop))
+    }
+
+    pub(super) fn decide(&mut self) {
+        let mut group_open = Vec::with_capacity(self.lanes.len());
+        let mut open = false;
+        for (i, (ahead, own)) in self.lanes.iter().enumerate() {
+            open |= own;
+            if !self.lanes.get(i + 1).is_some_and(|next| ahead.together(&next.0)) {
+                group_open.resize(i + 1, open);
+                open = false;
+            }
+        }
+        // Holding a track inside a curving neighbour would squeeze the gap between them.
+        for positive in [true, false] {
+            let mut outside_open = true;
+            for i in inward(self.shift, positive) {
+                self.lanes[i].1 |= outside_open && group_open[i];
+                outside_open = self.lanes[i].1;
+            }
+        }
+    }
+
+    pub(super) fn open(&self, index: usize) -> bool {
+        self.lanes[index].1
+    }
+}
+
+impl Network {
+    pub(super) fn spread_walk(&self, piece: u32, slot: usize, from: f64, fwd: bool, reach: f64, allowed: Option<&Covered>,
+        room: impl Fn(&Way) -> Stop) -> (WayOut, Stop, f64) {
+        let mut way = self.way_out(piece, slot, from, fwd, reach);
+        let mut stop = room(&way.main);
+        // Only the main track can stay open or seam to a neighbour. A short branch carries
+        // the push to its loose end without shortening the other tracks' curve.
+        for branch in &way.branches {
+            match room(branch) {
+                Stop::Hard(d) | Stop::Station { dist: d, .. } if d < stop.dist() => stop = Stop::Hard(d),
+                _ => {}
+            }
+        }
+        let cap = allowed.map_or(f64::INFINITY, |a| way.fork_limit(|branch| {
+            let g = branch.legs[0];
+            a.has_track(g.piece, self.edge_recs[g.piece as usize].recs()[g.slot].key)
+        }));
+        (way, stop, cap)
+    }
+
+    pub(super) fn seam_choice(&self, way: &Way, stop: Stop, dp: f64, fwd: bool, planned: bool, full: f64, least: f64) -> (Ahead, bool) {
+        match stop {
+            Stop::Station { dist, node, piece, key, span } => {
+                let d = self.station_track_shift(node, piece, key, planned);
+                let leg = way.legs.iter().find(|g| g.piece == piece).unwrap();
+                if (d - leg.signed(dp, fwd)).abs() < EVEN_M {
+                    let other = geom::s_len(d.abs(), self.spread_speed(piece, span[0], span[1]));
+                    return (Ahead::Station(self.spread_node(node)), full + other > dist);
+                }
+            }
+            Stop::Loose(end) => return (Ahead::Loose(end), (end - SPREAD_CLEAR_M).min(full) < least - 1e-9),
+            Stop::Hard(_) => {}
+        }
+        (Ahead::Separate, false)
+    }
+}
+
 // The range includes both approaches when a track is reached from both ends.
 fn even_push(ranges: impl Iterator<Item = Option<(f64, f64)>>) -> Option<f64> {
     let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);

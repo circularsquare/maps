@@ -1089,6 +1089,25 @@ impl Network {
         let reach = rel_hi.max(-rel_lo) + max_full + SPREAD_CLEAR_M;
         let own_way = std::cell::OnceCell::new();
         let mut leaving = parting::Leaving::default();
+        struct LaneWalk<F, C> {
+            i: usize,
+            d: f64,
+            vt: f64,
+            full: f64,
+            least: f64,
+            span: [f64; 2],
+            initial: [Approach; 2],
+            reach: f64,
+            walk: F,
+            choice: C,
+        }
+        struct Approach {
+            way: WayOut,
+            stop: Stop,
+            cap: f64,
+            even: Option<usize>,
+            extra: Option<(WayOut, Stop)>,
+        }
         let mut walks = Vec::new();
         let mut moved: Vec<Option<Moved>> = (0..lanes.len()).map(|_| None).collect();
         for (i, (l, spec)) in lanes.iter().zip(&specs).enumerate() {
@@ -1138,35 +1157,50 @@ impl Network {
             };
             let dp = if l.turned { -d } else { d };
             let station_reach = (full + geom::s_len(d.abs(), self.v_cap(p))).max(full + SPREAD_CLEAR_M);
-            let room = move |side: usize, legs: &[Leg], ended| self.room_out(legs, ended, &nodes, beside, k, built_only, planned, (dp, side == 1));
-            let initial = [0, 1].map(|side| {
-                let mut way = self.way_out(p, l.slot, span[side], side == 1, station_reach);
-                let mut stop = room(side, &way.main.legs, way.main.ended);
-                // Only the main track can stay open or seam to a neighbour. A short branch carries
-                // the push to its loose end without shortening the other tracks' curve.
-                for branch in &way.branches {
-                    match room(side, &branch.legs, branch.ended) {
-                        Stop::Hard(d) | Stop::Station { dist: d, .. } if d < stop.dist() => stop = Stop::Hard(d),
-                        _ => {}
-                    }
-                }
-                let cap = allowed.map_or(f64::INFINITY, |a| way.fork_limit(|branch| {
-                    let g = branch.legs[0];
-                    a.has_track(g.piece, self.edge_recs[g.piece as usize].recs()[g.slot].key)
-                }));
-                leaving.record(&way.main, stop, dp, side == 1);
-                (way, stop, cap)
+            let walk = move |side: usize, reach| self.spread_walk(p, l.slot, span[side], side == 1, reach, allowed, |way| {
+                self.room_out(&way.legs, way.ended, nodes, beside, k, built_only, planned, (dp, side == 1))
             });
-            walks.push((i, d, dp, vt, full, span, initial));
+            let least = geom::s_len(d.abs(), S_LEAST_V.min(vt));
+            let choice = move |side, way: &Way, stop| self.seam_choice(way, stop, dp, side == 1, planned, full, least);
+            let initial = [0, 1].map(|side| {
+                let (way, stop, cap) = walk(side, station_reach);
+                leaving.record(&way.main, stop, dp, side == 1);
+                Approach { way, stop, cap, even: None, extra: None }
+            });
+            walks.push(LaneWalk { i, d, vt, full, least, span, initial, reach: station_reach, walk, choice });
         }
 
-        for (i, d, dp, vt, full, span, initial) in walks {
-            let least = geom::s_len(d.abs(), S_LEAST_V.min(vt));
+        let dir = |i: usize, side| if lanes[i].turned { 1 - side } else { side };
+        let mut seams = [0, 1].map(|_| parting::Seams::new(&shift));
+        for lane in &mut walks {
+            for (side, a) in lane.initial.iter_mut().enumerate() {
+                a.even = leaving.first_even(self, &a.way.main, a.stop, lane.full);
+                let ahead = if a.even.is_some() { (parting::Ahead::Separate, false) } else { (lane.choice)(side, &a.way.main, a.stop) };
+                seams[dir(lane.i, side)].record(lane.i, ahead, lane.reach);
+            }
+        }
+        // Only a neighbour that needs to stay open can extend a short walk. Keep Leaving
+        // and the original way unchanged unless the longer walk joins an open run.
+        for lane in &mut walks {
+            for (side, a) in lane.initial.iter_mut().enumerate() {
+                if a.even.is_none() && matches!(a.stop, Stop::Hard(f64::INFINITY)) {
+                    a.extra = seams[dir(lane.i, side)].extend(lane.i, lane.reach, |limit| {
+                        let (way, stop, _) = (lane.walk)(side, limit);
+                        let ahead = (lane.choice)(side, &way.main, stop);
+                        (way, stop, ahead)
+                    });
+                }
+            }
+        }
+        for seam in &mut seams { seam.decide(); }
+
+        for LaneWalk { i, d, vt, full, least, span, initial, .. } in walks {
             let (mut ls, mut vs) = ([full; 2], [vt; 2]);
             let (mut returns, mut hold) = ([Return::Curve; 2], [0.0; 2]);
             let mut ways: [WayOut; 2] = Default::default();
-            for (side, (mut way, stop, cap)) in initial.into_iter().enumerate() {
-                let even = leaving.first_even(self, &way.main, stop, full);
+            for (side, Approach { way, stop, cap, even, extra }) in initial.into_iter().enumerate() {
+                let open = seams[dir(i, side)].open(i);
+                let (mut way, stop) = extra.filter(|_| open).unwrap_or((way, stop));
                 let fit_room = |room: f64| -> Result<(f64, f64), Issue> {
                     if room >= least - 1e-9 {
                         Ok((room, if room < full { geom::s_speed(room, d.abs()).min(vt) } else { vt }))
@@ -1192,30 +1226,18 @@ impl Network {
                 }
                 match stop {
                     Stop::Hard(dist) => (ls[side], vs[side]) = fit_room((dist - SPREAD_CLEAR_M).min(cap).min(full))?,
-                    Stop::Loose(end) => {
-                        let room = (end - SPREAD_CLEAR_M).min(full);
-                        if room >= least - 1e-9 {
-                            returns[side] = Return::Loose(end);
-                            (ls[side], vs[side]) = fit_room(room)?;
-                        } else {
-                            returns[side] = Return::Open;
-                            hold[side] = end;
-                            ls[side] = 0.0;
-                        }
+                    Stop::Loose(end) if !open => {
+                        returns[side] = Return::Loose(end);
+                        (ls[side], vs[side]) = fit_room((end - SPREAD_CLEAR_M).min(full))?;
                     }
-                    Stop::Station { dist, node: m, piece: mp, key: mk, span: m_span } => {
-                        let d_m = self.station_track_shift(m, mp, mk, planned);
-                        let g_m = way.main.legs.iter().find(|g| g.piece == mp).unwrap();
-                        let dp_m = g_m.signed(dp, side == 1);
-                        let full_m = geom::s_len(d_m.abs(), self.spread_speed(mp, m_span[0], m_span[1]));
-                        if (d_m - dp_m).abs() < parting::EVEN_M && full + full_m > dist {
-                            returns[side] = Return::Open;
-                            hold[side] = dist / 2.0;
-                            ls[side] = 0.0;
-                            seamed.push(self.spread_node(m));
-                        } else {
-                            (ls[side], vs[side]) = fit_room((dist - SPREAD_CLEAR_M).min(full))?;
-                        }
+                    Stop::Station { dist, .. } if !open => (ls[side], vs[side]) = fit_room((dist - SPREAD_CLEAR_M).min(full))?,
+                    Stop::Loose(_) | Stop::Station { .. } => {
+                        returns[side] = Return::Open;
+                        ls[side] = 0.0;
+                        hold[side] = if let Stop::Station { dist, node, .. } = stop {
+                            seamed.push(self.spread_node(node));
+                            dist / 2.0
+                        } else { stop.dist() };
                     }
                 }
                 ways[side] = way;
@@ -1224,14 +1246,9 @@ impl Network {
         }
         // T-5088: an inner track pushed the same way as an outer neighbour must return at least as soon as the outer
         // track, so a shortened S on the outer track (e.g. for another station ahead) never lets the inner track cross it
-        for dir in 0..2 {
+        for direction in 0..2 {
             for positive in [true, false] {
-                let order = (0..lanes.len()).filter_map(|index| {
-                    let i = if positive { index } else { last - index };
-                    if if positive { shift[i] <= 1e-6 } else { shift[i] >= -1e-6 } { return None; }
-                    let side = if lanes[i].turned { 1 - dir } else { dir };
-                    Some((i, side))
-                });
+                let order = parting::inward(&shift, positive).map(|i| (i, dir(i, direction)));
                 let base = |m: &Moved, i: usize, side: usize| if side == 1 { m.span[1] - lanes[i].chain } else { lanes[i].chain - m.span[0] };
                 // Closing a loose outer rail alongside a held inner rail would squeeze their gap.
                 let mut held = f64::NEG_INFINITY;

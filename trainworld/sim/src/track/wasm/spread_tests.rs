@@ -3993,14 +3993,150 @@ fn parting_double() -> (TrackApi, u32) {
 }
 
 fn draw_single(a: &mut TrackApi, e: u32, slot: usize, far: f64) -> Vec<u32> {
+    draw_single_ahead(a, e, slot, 600.0, far)
+}
+
+fn draw_single_ahead(a: &mut TrackApi, e: u32, slot: usize, ahead: f64, far: f64) -> Vec<u32> {
     let net = &a.w.net;
     let j = net.edge_b[e as usize] as usize;
     let (x, y, len) = (net.node_x[j], net.node_y[j], net.edge_len[e as usize]);
     let key = net.edge_recs[e as usize].recs()[slot].key;
     let dir = (net.track_pos_at(e, key, len).1 - y).signum();
     a.set_route_pick(&[e as f64, slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
-    assert_eq!(a.add_route(&[1.0, j as f64, x, y, 0.0, 0.0, 0.0, x + 600.0, y + dir * far, 0.0], &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1.0, j as f64, x, y, 0.0, 0.0, 0.0, x + ahead, y + dir * far, 0.0], &[], 1, false), 0, "{}", a.issues());
     a.route_pieces.to_vec()
+}
+
+fn six_island_shifts() -> [f64; 2] {
+    let mut a = api();
+    let e = route(&mut a, 6);
+    assert_eq!(place(&mut a, e, 1000.0, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+    let m = moves(&a);
+    assert_eq!(m.len(), 6);
+    assert!(m[0].1 > m[1].1 && near(m[1].1, m[2].1));
+    [m[1].1, m[0].1]
+}
+
+#[test]
+fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
+    let [inner, outer] = six_island_shifts().map(s160);
+    let mixed = inner + outer;
+    assert!(mixed > 2.0 * inner && mixed < 2.0 * outer);
+    let pair = |gap: f64, reverse: bool| {
+        let mut a = api();
+        let e = route(&mut a, 6);
+        let mut xs = [1000.0, 1200.0 + gap];
+        if reverse { xs.reverse(); }
+        for x in xs {
+            assert_eq!(place(&mut a, e, x, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+        }
+        let first = station(&a);
+        let mut ids = [first, other_anchor(&a, first)];
+        if reverse { ids.reverse(); }
+        let pushes = ids.map(|n| a.w.net.stored_spread(n).to_vec());
+        for (i, tracks) in pushes.iter().enumerate() {
+            assert_eq!(tracks.len(), 6);
+            for p in tracks {
+                let want = if gap == mixed { 0.0 } else { s160(p.d.abs()) };
+                assert!(near(p.l[1 - i], want), "gap {gap}, station {i}: {p:?}");
+                if gap == mixed {
+                    assert!(near(a.w.net.spread_push_at(e, p.key, 1100.0 + gap / 2.0, &[]), p.d), "{p:?}");
+                }
+            }
+        }
+        assert_eq!(a.remove_station(ids[1]), 0, "{}", a.issues());
+        let left = a.w.net.stored_spread(ids[0]);
+        assert_eq!(left.len(), 6);
+        assert!(left.iter().all(|p| near(p.l[1], s160(p.d.abs()))), "{left:?}");
+        pushes
+    };
+    assert_eq!(pair(mixed, false), pair(mixed, true));
+    pair(2000.0, false);
+
+    // A's second track absorbs the middle island's 3 m in the existing gap.
+    // B's first platform faces out and its second faces in, moving all six.
+    let uneven = |reverse: bool| {
+        let mut a = api();
+        let e = route(&mut a, 6);
+        let mut d = a.w.net.edge_data(e).unwrap();
+        for (r, off) in d.tracks.recs_mut().iter_mut().zip([1300, 900, 200, -200, -600, -1300]) {
+            r.off = Some(off);
+        }
+        assert!(a.w.sketch(Op::Edge { id: e, data: Some(d) }, false).is_ok());
+        let gap = s160(6.0) + s160(9.0);
+        let mut ids = [0; 2];
+        for i in if reverse { [1, 0] } else { [0, 1] } {
+            let x = [1000.0, 1200.0 + gap][i];
+            assert_eq!(place(&mut a, e, x, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+            let n = a.last_stations()[0];
+            ids[i] = n;
+            let rows = edges_of(&a, n);
+            assert_eq!(a.set_platform_edges(n, rows[3].0, 0.0, 1, 1), 0, "{}", a.issues());
+            if i == 1 {
+                assert_eq!(a.set_platform_edges(n, rows[0].0, 0.0, 1, 0), 0, "{}", a.issues());
+                assert_eq!(a.set_platform_edges(n, rows[1].0, 0.0, 0, 1), 0, "{}", a.issues());
+            }
+        }
+        let net = &a.w.net;
+        let pushes = ids.map(|n| net.stored_spread(n).to_vec());
+        assert_eq!((pushes[0].len(), pushes[1].len()), (5, 6));
+        let mid = 1100.0 + gap / 2.0;
+        for (slot, r) in net.edge_recs[e as usize].recs().iter().enumerate() {
+            let at = |s| net.spread_push_at(e, r.key, s, &[]);
+            assert!(near(at(mid - 1.0), at(mid + 1.0)), "slot {slot}: {pushes:?}");
+            if slot == 0 { assert!(near(at(mid), 0.0)); }
+            if slot == 5 { assert!(near(at(mid), -12.0)); }
+        }
+        pushes
+    };
+    assert_eq!(uneven(false), uneven(true));
+}
+
+#[test]
+fn t6443_tracks_to_loose_ends_stay_wide_all_or_none() {
+    use crate::track::params::{SPREAD_CLEAR_M, S_LEAST_V};
+    let [inner, outer] = six_island_shifts().map(|d| geom::s_len(d, S_LEAST_V));
+    let mixed = SPREAD_CLEAR_M + (inner + outer) / 2.0;
+    for (gap, split) in [(mixed, false), (1500.0, false), (mixed, true)] {
+        let mut a = api();
+        let e = route(&mut a, 6);
+        if split {
+            for slot in [1, 4] { draw_single_ahead(&mut a, e, slot, 1500.0, 60.0); }
+        }
+        assert_eq!(place(&mut a, e, 3900.0 - gap, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+        let net = &a.w.net;
+        let end = net.edge_len[e as usize];
+        let pushes = net.stored_spread(station(&a));
+        for (slot, rec) in net.edge_recs[e as usize].recs().iter().enumerate() {
+            let p = pushes.iter().find(|p| p.piece == e && p.key == rec.key).unwrap();
+            if gap == mixed && (!split || matches!(slot, 0 | 5)) {
+                assert!(near(p.s[1], end) && p.l[1] == 0.0, "slot {slot}: {p:?}");
+                assert!(near(net.spread_push_at(e, p.key, end, &[]), p.d), "{p:?}");
+            } else {
+                assert!(p.l[1] > 0.0, "slot {slot}: {p:?}");
+                if !split { assert!(near(p.l[1], s160(p.d.abs())), "{p:?}"); }
+            }
+        }
+    }
+
+    let mut a = api();
+    let e = route(&mut a, 6);
+    draw_single_ahead(&mut a, e, 0, 1500.0, 60.0);
+    assert_eq!(place(&mut a, e, 3900.0 - mixed, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let pushes = net.stored_spread(station(&a));
+    let end = net.edge_len[e as usize];
+    for (slot, rec) in net.edge_recs[e as usize].recs().iter().enumerate() {
+        let p = pushes.iter().find(|p| p.piece == e && p.key == rec.key).unwrap();
+        if slot == 0 {
+            assert!(p.s[1] > end && near(p.l[1], s160(p.d.abs())), "{p:?}");
+        } else if slot <= 2 {
+            assert!(near(p.l[1], end - p.s[1] - SPREAD_CLEAR_M), "slot {slot}: {p:?}");
+        } else {
+            assert!(near(p.s[1], end) && p.l[1] == 0.0, "slot {slot}: {p:?}");
+            assert!(near(net.spread_push_at(e, p.key, end, &[]), p.d), "{p:?}");
+        }
+    }
 }
 
 fn check_parting(net: &Network, e: u32, singles: &[Vec<u32>; 2]) {
