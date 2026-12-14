@@ -18,6 +18,7 @@ let on = false;
 let queue: number[] = [];
 let sweptGame = -1;
 let opening = false;
+let editedGame = -1;
 let queued = false;
 let drawnDirty = false;
 
@@ -30,27 +31,30 @@ export function startInvariants() {
 function post(json: string) {
   if (!json) return;
   const breaks = JSON.parse(json) as InvariantBreak[];
+  if (opening) for (const b of breaks) b.opening = true;
   if (breaks.length) send({ kind: "invariants", breaks });
 }
 
 /** T-5473 I5 (drawn equals routed) over every line's drawn polylines and stand points */
 function checkDrawn(model: NonNullable<typeof cs.api>) {
   const fresh = model.line_polylines();
-  const breaks = i5Breaks(fresh, model.stop_stand_points());
+  const breaks = i5Breaks(fresh, model.stop_stand_points(), cs.frame);
   const kept = keptLineRails(model);
   if (kept) {
     const { rails, entries } = drawnLines();
     for (const b of drawnJoinBreaks(rails, entries)) breaks.push(b);
     for (const line of linesDiffer(kept, linesById(fresh))) {
-      breaks.push({ inv: "I5", line, node: null, detail: "kept drawn rows differ from the sim's" }); // i18n-ignore: dev only
+      breaks.push({ inv: "I5", line, node: null, cause: "kept rows out of date", detail: "kept drawn rows differ from the sim's" }); // i18n-ignore: dev only
     }
   }
-  if (breaks.length) send({ kind: "invariants", breaks: breaks.map((b) => ({ ...b, name: model.line_name(b.line) })) });
+  if (breaks.length) send({ kind: "invariants", breaks: breaks.map((b) => ({ ...b, opening, name: model.line_name(b.line) })) });
 }
 
 /** after an edit's follow-up: the lines it changed, and the breaks its apply noted (I3, I4); full-map I5 waits for a quiet sweep */
 export function checkEditInvariants() {
   if (!on || !cs.api) return;
+  editedGame = game;
+  opening = false;
   post(cs.api.check_invariants_edit());
   drawnDirty = true;
 }
@@ -70,18 +74,13 @@ async function sweepSome() {
     model.set_invariants(true);
     const lines = () => Array.from(model.invariant_lines()).reverse();
     // (I5 reads every line at once, so once a lap or once quiet after an edit)
-    if (sweptGame !== game) {
+    const newLap = sweptGame !== game || !queue.length;
+    if (newLap) {
+      opening = sweptGame !== game && editedGame !== game;
       sweptGame = game;
       queue = lines();
-      opening = true;
-      drawnDirty = false;
-      checkDrawn(model);
-    } else if (!queue.length) {
-      queue = lines();
-      opening = false;
-      drawnDirty = false;
-      checkDrawn(model);
-    } else if (drawnDirty && quiet()) {
+    }
+    if (newLap || (drawnDirty && quiet())) {
       drawnDirty = false;
       checkDrawn(model);
     }

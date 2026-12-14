@@ -196,7 +196,9 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
           if (text && !seenInvariantSet.has(text)) {
             seenInvariantSet.add(text);
             seenInvariants.push(text);
-            console.error(`RED INVARIANT BANNER: ${text}`);
+            const { line, name, detail } = b.worst;
+            const where = line == null ? '' : `line ${line} ${name} `;
+            console.error(`RED INVARIANT BANNER: ${text}: ${b.count} places, worst ${where}${detail}`);
           }
         }
       } finally { invInFlight = null; }

@@ -18,7 +18,8 @@
 // 170 s (a tool call is moved to the background at 180 s): a wait that times out is simply asked again. The game
 // stops by itself after `--idle` minutes unused (30).
 // Banners seen through start or reload are listed as knownInvariants. Later banners fail probes
-// and appear in invariants until the next reload.
+// and appear in invariants until the next reload. The first new place after an edit adds a
+// banner even for a cause seen at opening. Further places for that cause only raise its count.
 //
 // `do` runs JS in the open game; a lone expression is its answer, else end with `return`. In scope:
 //   act, see, state      the harness (lib/play.mjs, lib/actions.mjs): act.camera(lngLat, zoom), act.click(name),

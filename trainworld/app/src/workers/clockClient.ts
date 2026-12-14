@@ -46,7 +46,7 @@ import { setDrawParams } from "../map/trackStrokes";
 import { anchor, anchorWanted, EARTH_C, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
 import { noteOpenFailure, openedFine } from "../game/openFailures";
 import { BETA_BUILD } from "../game/trackBuild";
-import { INVARIANTS_ON, noteInvariants } from "../game/runtimeInvariants";
+import { INVARIANTS_ON, clearInvariants, noteInvariants } from "../game/runtimeInvariants";
 import type { GuideSave, Pending } from "./saveFile";
 import type { CloudContext } from "./cloud";
 import type { FrameSpec } from "../game/frame";
@@ -1192,6 +1192,7 @@ export class ClockClient {
         for (const f of roadsListeners) f();
         break;
       case "loaded":
+        if (msg.reason !== "rebuilt") clearInvariants();
         // the game now in the worker may be in the other frame (T-125); first, before anything reads positions
         setWorldFrame(msg.frame);
         this.post({ kind: "bindNew", on: bindNewStations.peek() });

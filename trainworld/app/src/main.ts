@@ -115,7 +115,7 @@ import { FiguresStopped } from "./ui/FiguresStopped";
 import { figuresPeaks, figuresStopped, watchFigures } from "./game/figuresStopped";
 import { ModelStopped } from "./ui/ModelStopped";
 import { InvariantPill } from "./ui/InvariantPill";
-import { INVARIANTS_ON } from "./game/runtimeInvariants";
+import { INVARIANTS_ON, invariantBreaks } from "./game/runtimeInvariants";
 import { DeviceNote, deviceNoteApplies } from "./ui/DeviceNote";
 import { RetryNote } from "./ui/RetryNote";
 import { BasemapNote } from "./ui/BasemapNote";
@@ -1105,6 +1105,7 @@ if (DEBUG) {
   };
 
   (window as any).tw = {
+    invariants: () => invariantBreaks.peek().map(({ examples, ...row }) => ({ ...row, worst: examples[0] })),
     failDemand: (why = "forced by ?debug=1") => loadCannotFinish(why), // T-2657: stop demand as if a worker died
     figures: { peaks: figuresPeaks, stopped: figuresStopped }, // T-3314: the longest quiet seen, and the notice's signal
     soundLog, noticeLog, map, overlay, renderer, labels, capacity, clock, world, selection, singleStation, complexOf, display, shade, tools, client, checkPrecision, moneyState, incomeByDay, lastSaved, pick, tripAt, lineRunFactor,

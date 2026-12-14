@@ -724,7 +724,13 @@ export interface CrossoverFinalize { built: number; cost: number; unpaid: number
 export interface CrossoverOffer { line: number; count: number; price: number; verts: number[]; savedS?: number }
 
 /** T-5477: one broken runtime invariant (`Break` in sim/src/track/invariants.rs): `line`/`node` null where it has none */
-export interface InvariantBreak { inv: string; line: number | null; node: number | null; detail: string; name: string }
+export interface InvariantBreak {
+  inv: string; line: number | null; node: number | null; detail: string; name: string;
+  cause?: string;
+  size?: { value: number; unit: "m" | "px" };
+  at?: [number, number]; // longitude, latitude
+  opening?: boolean;
+}
 
 export type FromClock =
   | { kind: "ready"; initMs: number; frame: FrameSpec; drawParams?: number[] }

@@ -86,6 +86,9 @@ export const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+export const bandStrength = (linePx: number, grow: number) =>
+  smoothstep(BAND_FOLD_PX[0], BAND_FOLD_PX[1], linePx) * (1 - grow);
+
 /** The widths double track is drawn with at `zoom`, by the size of 4 m on screen at the view's anchor: the gap in CSS
  * px, the growth and parting (0-1, width ramps only: every track sits at its true offset at every zoom, track-rules
  * R38), and half the pair's drawn width in CSS px, for picking. */
