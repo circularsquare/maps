@@ -208,13 +208,14 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   its pack, `built_sha` and `built_on` (T-5931), so after a relax, threshold change or gate fix, `run --rows` re-gates
   that pack without rebuilding or downloading; it rebuilds only when its pack is missing, `built_sha` is missing, its
   build inputs changed, or `--rebuild` is given.
-- **Gate**: the rates test the gate runs (`every_pack_everyday`) is built once per `sim/` (and included-file) content
-  hash at the run's start from the sim the gate reads (`TW_SIM_DIR`, else the tree's sim/) into its cargo target dir as
-  `tw-everyday-<key>.exe` (`simbin.build_everyday`, under `sim-build-<key>`), so a change to `sim/` mid-run
-  recompiles nothing and later jobs with the same key reuse the cached binary without invoking cargo
-  (T-931, T-6175; if it does not build, each gate builds it as before). The rest are registered with their market packs (`register.py
+- **Gate**. The runner builds `trip_bands` from the frozen sim at startup, sharing Cargo's release
+  target with the other pipeline binaries. It passes the program to the gate as `TW_TRIP_BANDS_EXE`.
+  A standalone gate builds it when needed. Weekday outings per resident come from the pack alone,
+  without market trips or attractions. The gate sums each purpose across distance bands and divides
+  by two legs and by the sum of the pack's population array.
+  The rest are registered with their market packs (`register.py
   --market`; the browser check needs them; only the rows within reach of the new packs are
-  worked out again, T-929, and only the joint and everyday files with pairs from the new packs
+  worked out again when the market rule and the build inputs match, T-929, and only the joint and everyday files with pairs from the new packs
   read, T-1976), a snapshot of every registered pack taken first, and
   gated with `--browser --since --sample <batch>` on the runner's own Vite, started after the registration (it
   reads the registry once): every row's figures first, then the **browser check on a sample** (T-5884,
@@ -226,7 +227,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   place to the next row that reads. The gate log names the picks and why; every other row's browser check SKIPs "not sampled".
   Of about 690 browser results to 12-08 three failed: Sainshand twice (no school trips on its made-up line, relaxed)
   and a dead Vite. The figure checks keep the one test of the row's own that it caught pack-wide,
-  `every_purpose_trips` (social and every purpose the pack has sites of have outings in the rates test, no browser);
+  `every_purpose_trips` (social, medical and every other purpose with sites have outings, no browser);
   Sainshand's school_rate 0.21 passes it, as a purpose missing from the line alone only a solve on the line shows.
   The sampled rows split in plan order over
   three browser sessions at once (T-928, T-965; `city-browser.mjs` with `ROWS`, 8 zones a page
@@ -298,14 +299,14 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `--jobs`, with four times the step's time limit for a unit of over 100 packs, until its max column error is
   under `SETTLED`, merged again) and gated
   again on what the solve writes only (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check
-  included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `everyday_purposes`, `every_purpose_trips`: a solve rewrites
+  included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `every_purpose_trips`: a solve rewrites
   the `everyday_kept_*` arrays they read), every other pack against the snapshot taken before the
   solve (computed once for the gate: any change ends the gate with no verdict, a run fault), and each member against it too, only its gravity allowed to change (`own_pack_unchanged`). The
   checks of a pack's own build (water, stations, people, jobs, routes, schools, hospitals, OSM signals)
   are not run again: the pack is held unchanged, and they read files beside it that may be newer than
   its build (a water cache rebuilt since failed Kuala Terengganu, T-3656). The browser check is not part of it. The rates run on
-  the test binary the run built, before the solve too: a rate already outside its range then is a WARN, only a
-  rate the solve pushed out FAILs (`TW_EVERYDAY_EXE`; `join` and `join --reseam` build it before taking the packs lock, a failed build leaves
+  the program the run built, before the solve too: a rate already outside its range then is a WARN, only a
+  rate the solve pushed out FAILs (`TW_TRIP_BANDS_EXE`; `join` and `join --reseam` build it before taking the packs lock, a failed build leaves
   them SKIP with the reason, never a build per gate). A member missing from the snapshot gets the whole gate. A non-zero exit of
   `merge_cells` or `intercity` (or the snapshot or pre-solve `pack_gate rates`) is a run fault (the stage dropped, every new pack left gated). A re-gate FAIL drops
   the stage. When only new packs FAIL their own checks,
@@ -539,7 +540,7 @@ one side in `artifacts/trainworld/review/riders-<new stamp>.md`. The bench recor
 A demand change that needs no extract read and no joint solve (education, airports, the everyday kernel's
 inputs, the market's normalisers) reaches every shipped tier 0 pack through `pipeline/light_pass.py`, not a
 world run: the res-9 copies hold the joint solve's result and a merge keeps every zone's sums. From the maps
-root, overnight (its gate's rates test builds from sim/ once at its start; no sim/ landings while it starts):
+root, overnight (its gate's rates program builds from sim/ once at its start; no sim/ landings while it starts):
 
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py step light_pass run --jobs 10
 

@@ -1,4 +1,4 @@
-"""T-6175: content-keyed frozen sim/ cache and cached everyday rates test build.
+"""T-6175: content-keyed frozen sim/ cache and binary input keys.
 
     venv/Scripts/python.exe -m unittest trainworld/pipeline/test_simbin_cache.py
 """
@@ -6,7 +6,6 @@ import json
 import os
 import sys
 import tempfile
-import threading
 import time
 import unittest
 from pathlib import Path
@@ -35,24 +34,6 @@ def make_sim_tree(root):
     )
 
 
-REAL_RUN = simbin.subprocess.run
-
-
-def fake_cargo_runner(builds, suffix=".exe" if os.name == "nt" else ""):
-    def _run(cmd, env=None, stdout=None, stderr=None, **kw):
-        if cmd[0] != "cargo":
-            return REAL_RUN(cmd, env=env, stdout=stdout, stderr=stderr, **kw)
-        target = Path(env["CARGO_TARGET_DIR"])
-        builds.append((cmd, str(target)))
-        out = target / "release" / "deps" / f"sim-test-{len(builds)}{suffix}"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(f"binary-{len(builds)}".encode())
-        msg = json.dumps({"reason": "compiler-artifact", "executable": str(out), "profile": {"test": True}})
-        res = mock.Mock(returncode=0, stdout=msg + "\n", stderr="")
-        return res
-    return _run
-
-
 def _clean_cache(root):
     cache = simbin.sim_cache_dir(root)
     if cache.is_dir():
@@ -63,60 +44,24 @@ def _clean_cache(root):
 
 
 class SimbinCacheTests(unittest.TestCase):
-    def test_same_sim_builds_once_and_change_rebuilds(self):
+    def test_freeze_reuses_only_identical_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_sim_tree(root)
             self.addCleanup(_clean_cache, root)
-            builds = []
-            with mock.patch.object(simbin.shutil, "which", return_value="cargo"), \
-                    mock.patch.object(simbin.subprocess, "run", side_effect=fake_cargo_runner(builds)):
-                top1, sim1 = simbin.freeze_sim(root)
-                try:
-                    self.assertNotIn(root.resolve(), top1.resolve().parents)  # outside root and data/
-                    exe1, built1 = simbin.build_everyday(root, sim=sim1, target=top1 / "target", jobs=2)
-                finally:
-                    simbin.drop_frozen_sim(top1)
 
-                top2, sim2 = simbin.freeze_sim(root)
-                try:
-                    exe2, built2 = simbin.build_everyday(root, sim=sim2, target=top2 / "target", jobs=2)
-                finally:
-                    simbin.drop_frozen_sim(top2)
+            def freeze():
+                with simbin.frozen_sim(root) as sim:
+                    return sim
 
-                self.assertEqual(top1, top2)
-                self.assertTrue(built1)
-                self.assertFalse(built2)
-                self.assertEqual(exe1, exe2)
-                self.assertEqual(len(builds), 1)
-
-                # Changing a file in sim/ produces a new key and builds again
-                (root / "sim" / "src" / "lib.rs").write_text(
-                    'const INC: &str = include_str!("../../app/src/game/countryIncome.json");\npub fn x() -> u32 { 2 }\n',
-                    encoding="utf-8",
-                )
-                top3, sim3 = simbin.freeze_sim(root)
-                try:
-                    exe3, built3 = simbin.build_everyday(root, sim=sim3, target=top3 / "target", jobs=2)
-                finally:
-                    simbin.drop_frozen_sim(top3)
-
-                self.assertNotEqual(top3, top1)
-                self.assertTrue(built3)
-                self.assertNotEqual(exe3, exe1)
-                self.assertEqual(len(builds), 2)
-
-                # Changing an external include_str! file also invalidates the hash and rebuilds
-                (root / "app" / "src" / "game" / "countryIncome.json").write_text('{"US": 2}\n', encoding="utf-8")
-                top4, sim4 = simbin.freeze_sim(root)
-                try:
-                    exe4, built4 = simbin.build_everyday(root, sim=sim4, target=top4 / "target", jobs=2)
-                finally:
-                    simbin.drop_frozen_sim(top4)
-
-                self.assertNotEqual(top4, top3)
-                self.assertTrue(built4)
-                self.assertEqual(len(builds), 3)
+            first = freeze()
+            self.assertNotIn(root.resolve(), first.resolve().parents)
+            self.assertEqual(first, freeze())
+            (root / "app/src/game/countryIncome.json").write_text("{}")
+            second = freeze()
+            self.assertNotEqual(first, second)
+            (root / "sim/src/lib.rs").write_text("")
+            self.assertNotEqual(second, freeze())
 
     def test_prunes_old_unused_keys_but_keeps_live_lease(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -154,94 +99,7 @@ class SimbinCacheTests(unittest.TestCase):
             self.assertTrue((root / "data" / "packs" / "keep.bin").exists())
             self.assertTrue((root / "pipeline" / "longhaul.json").exists())
 
-    def test_world_run_build_everyday_reuses_cache_and_reports_compile_error(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            make_sim_tree(root)
-            self.addCleanup(_clean_cache, root)
-            builds = []
-            with mock.patch.object(simbin.shutil, "which", return_value="cargo"), \
-                    mock.patch.object(simbin.subprocess, "run", side_effect=fake_cargo_runner(builds)):
-                r1 = world_run.Run({"jobs": 2, "root": str(root)})
-                r1.scratch = False
-                r1.freeze_sim()
-                try:
-                    exe1 = r1.build_everyday()
-                finally:
-                    r1.drop_frozen_sim()
-
-                r2 = world_run.Run({"jobs": 2, "root": str(root)})
-                r2.scratch = False
-                r2.freeze_sim()
-                try:
-                    exe2 = r2.build_everyday()
-                finally:
-                    r2.drop_frozen_sim()
-
-                self.assertEqual(exe1, exe2)
-                self.assertTrue(exe1.is_file())
-                self.assertEqual(len(builds), 1)
-
-            # A compile error still raises RunFault
-            (root / "sim" / "src" / "lib.rs").write_text("pub fn broken() {\n", encoding="utf-8")
-
-            def fail_cargo(cmd, stderr=None, **kw):
-                if cmd[0] != "cargo":
-                    return REAL_RUN(cmd, stderr=stderr, **kw)
-                if stderr is not None and hasattr(stderr, "write"):
-                    stderr.write("error[E0425]: cannot find value `x` in this scope\n")
-                return mock.Mock(returncode=1, stdout="", stderr="")
-
-            with mock.patch.object(simbin.shutil, "which", return_value="cargo"), \
-                    mock.patch.object(simbin.subprocess, "run", side_effect=fail_cargo):
-                r3 = world_run.Run({"jobs": 2, "root": str(root)})
-                r3.scratch = False
-                r3.freeze_sim()
-                try:
-                    with self.assertRaises(world_run.RunFault):
-                        r3.build_everyday()
-                finally:
-                    r3.drop_frozen_sim()
-
-    def test_concurrent_build_everyday_compiles_once(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            make_sim_tree(root)
-            self.addCleanup(_clean_cache, root)
-            builds = []
-            entered = threading.Event()
-            release = threading.Event()
-            base_runner = fake_cargo_runner(builds)
-
-            def slow_cargo(cmd, **kw):
-                if cmd[0] == "cargo":
-                    entered.set()
-                    release.wait(timeout=5)
-                return base_runner(cmd, **kw)
-
-            results = []
-            with mock.patch.object(simbin.shutil, "which", return_value="cargo"), \
-                    mock.patch.object(simbin.subprocess, "run", side_effect=slow_cargo):
-                top, sim = simbin.freeze_sim(root)
-                try:
-                    t1 = threading.Thread(target=lambda: results.append(simbin.build_everyday(root, sim=sim, target=top / "target")))
-                    t2 = threading.Thread(target=lambda: results.append(simbin.build_everyday(root, sim=sim, target=top / "target")))
-                    t1.start()
-                    self.assertTrue(entered.wait(timeout=5))
-                    t2.start()
-                    time.sleep(0.05)
-                    release.set()
-                    t1.join(timeout=5)
-                    t2.join(timeout=5)
-                finally:
-                    simbin.drop_frozen_sim(top)
-
-            self.assertEqual(len(builds), 1)
-            self.assertEqual(len(results), 2)
-            self.assertEqual(results[0][0], results[1][0])
-            self.assertEqual(sorted(r[1] for r in results), [False, True])
-
-    def test_freeze_hashes_staged_copy_and_live_compile_change_is_not_cached(self):
+    def test_freeze_hashes_staged_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_sim_tree(root)
@@ -268,32 +126,110 @@ class SimbinCacheTests(unittest.TestCase):
             finally:
                 simbin.drop_frozen_sim(top)
 
-            # Live-tree build_everyday whose sim/ mutates mid-compile must not cache under the stale key
-            builds = []
-            base_runner = fake_cargo_runner(builds)
 
-            def mutate_mid_cargo(cmd, **kw):
-                res = base_runner(cmd, **kw)
-                if cmd[0] == "cargo" and len(builds) == 1:
-                    lib.write_text("pub fn mutated_mid_compile() -> u32 { 100 }\n", encoding="utf-8")
-                return res
+class BuildTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="sim build ")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        make_sim_tree(self.root)
+        self.addCleanup(_clean_cache, self.root)
+        self.sim = self.root / "sim"
+        self.src = self.sim / "src"
+        (self.sim / "Cargo.toml").write_text(
+            '[package]\nname = "sim"\nversion = "0.1.0"\nedition = "2021"\n'
+            '[features]\ndemand = []\ntrack = []\n[lib]\ncrate-type = ["cdylib", "rlib"]\n')
+        (self.sim / "Cargo.lock").write_bytes(
+            b'# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\n'
+            b'version = 4\n\n[[package]]\nname = "sim"\nversion = "0.1.0"\n')
+        (self.sim / "build.rs").write_text(
+            'fn main() { println!("cargo:rerun-if-env-changed=VALUE");\n'
+            'println!("cargo:rustc-env=RATE={}", std::env::var("VALUE").unwrap());\n'
+            'println!("cargo:rerun-if-env-changed=LABEL");\n'
+            'println!("cargo:rustc-env=LABEL={}", std::env::var("LABEL").unwrap()); }\n')
+        (self.src / "lib.rs").write_text('mod trip; mod shared; #[cfg(feature="track")] mod track;\n'
+                                         'pub fn rate() -> u32 { trip::rate() + env!("RATE").parse::<u32>().unwrap() }\n')
+        (self.src / "trip.rs").write_text('pub fn rate() -> u32 { crate::shared::N }\n')
+        for name in ("shared", "track"):
+            (self.src / f"{name}.rs").write_text("pub const N: u32 = 1;\n")
+        (self.src / "bin").mkdir()
+        (self.src / "bin/trip_bands.rs").write_text('fn main() { println!("{} {}", sim::rate(), env!("LABEL")); }\n')
+        patch = mock.patch.dict(os.environ, VALUE="1", LABEL="a", CARGO_NET_OFFLINE="true")
+        patch.start()
+        self.addCleanup(patch.stop)
+        for key in ("TW_SIM_DIR", "TW_CARGO_TARGET_DIR"):
+            os.environ.pop(key, None)
 
-            target = root / "data" / "work" / "target"
-            stale_key = simbin.sim_hash(root / "sim")
-            with mock.patch.object(simbin.shutil, "which", return_value="cargo"), \
-                    mock.patch.object(simbin.subprocess, "run", side_effect=mutate_mid_cargo):
-                exe1, built1 = simbin.build_everyday(root, sim=root / "sim", target=target)
-                self.assertTrue(built1)
-                self.assertTrue(exe1.is_file())
-                suffix = ".exe" if os.name == "nt" else ""
-                self.assertFalse((target / f"tw-everyday-{stale_key}{suffix}").exists())
-                # Next build on the now-settled live tree caches cleanly
-                exe2, built2 = simbin.build_everyday(root, sim=root / "sim", target=target)
-                exe3, built3 = simbin.build_everyday(root, sim=root / "sim", target=target)
-                self.assertTrue(built2)
-                self.assertFalse(built3)
-                self.assertEqual(exe2, exe3)
-                self.assertEqual(len(builds), 2)
+    def build(self):
+        # On Windows a fixture edit can share the build's clock tick. Backdating it would fool Cargo.
+        newest = max(p.stat().st_mtime_ns for p in self.sim.rglob("*") if p.is_file())
+        while time.time_ns() <= newest:
+            time.sleep(0.001)
+        return simbin.build(self.root, "trip_bands", jobs=1, log=self.root / "build.log")[1]
+
+    def test_key_follows_compiled_modules_and_build_script_value(self):
+        first = self.build()
+        self.assertIsNotNone(first)
+        self.assertEqual(first, self.build())
+        track = self.src / "track.rs"
+        track.write_text("pub const N: u32 = 2;")
+        self.assertEqual(first, self.build())
+        (self.src / "shared.rs").write_text("pub const N: u32 = 3;")
+        shared = self.build()
+        self.assertIsNotNone(shared)
+        self.assertNotEqual(first, shared)
+        (self.src / "trip.rs").write_text('#[path="track.rs"] mod track; pub fn rate() -> u32 { track::N }')
+        trip = self.build()
+        self.assertIsNotNone(trip)
+        self.assertNotEqual(shared, trip)
+        track.write_text("pub const N: u32 = 4;")
+        used = self.build()
+        self.assertIsNotNone(used)
+        self.assertNotEqual(trip, used)
+        os.environ["VALUE"] = "2"
+        changed = self.build()
+        self.assertIsNotNone(changed)
+        self.assertNotEqual(used, changed)
+        os.environ["LABEL"] = "b"
+        labelled = self.build()
+        self.assertIsNotNone(labelled)
+        self.assertNotEqual(changed, labelled)
+
+    def test_unknown_key_rebuilds_even_after_unknown_key(self):
+        import market_zones
+        run = simbin.subprocess.run
+
+        def edit(cmd, **kw):
+            result = run(cmd, **kw)
+            if cmd[1] == "build":
+                (self.src / "shared.rs").write_text("pub const N: u32 = 8;")
+            return result
+
+        with mock.patch.object(simbin.subprocess, "run", side_effect=edit):
+            self.assertIsNone(self.build())
+        inputs = self.root / "inputs.json"
+        reg = {"cities": [], "market": {"rule": "same"}}
+        with mock.patch.object(market_zones, "INPUTS", inputs):
+            record = market_zones.plan_rows(reg, {}, None)[2]
+            inputs.write_text(json.dumps(dict(record, zones={})))
+            self.assertEqual(market_zones.plan_rows(reg, {}, None)[:2], (None, None))
+
+    def test_world_run_builds_frozen_copy_and_faults_on_compile_error(self):
+        run = world_run.Run({"jobs": 1, "root": str(self.root)})
+        run.logs = self.root / "logs"
+        run.scratch = False
+        run.freeze_sim()
+        try:
+            (self.src / "lib.rs").write_text("pub fn broken() {")
+            self.assertTrue(run.build_everyday().is_relative_to(run.frozen_sim))
+        finally:
+            run.drop_frozen_sim()
+        run.freeze_sim()
+        try:
+            with self.assertRaises(world_run.RunFault):
+                run.build_everyday()
+        finally:
+            run.drop_frozen_sim()
 
 
 if __name__ == "__main__":

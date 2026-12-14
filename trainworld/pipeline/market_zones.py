@@ -13,7 +13,7 @@ apart, and merges them into app/src/game/registry.json (`place`, `country`, `mar
 `market.places`) and the rows into app/src/game/market-rows.json (T-776, market_rows.py). A new zone
 needs only its own file and this merge. Only the rows a changed, new or gone zone file can reach are
 worked out again (T-929, `plan_rows`; data/work/market_rows.inputs.json records what each row was made
-from); a change to the sources market_pack is built from (cargo's dep-info, simbin.source_sha) or to the
+from); a change to the sources market_pack is built from (cargo's dep-info, simbin.build) or to the
 market rule redoes them all.
 
 A zone's file holds its endpoint sites (its pack's cells in 600 m squares of its own pack frame),
@@ -696,8 +696,8 @@ def plan_rows(reg, have, code, full=False):
             w = was.get(c["id"], {})
             cur[c["id"]] = (c["place"], w["pack"] if w.get("stat") == st else _sha(shared_lock.read_bytes(p)), st)
     record = {"code": code, "rule": rule, "packs": cur}
-    why = ("--full" if full else "no inputs record" if old is None else "the sim's sources changed (T-2095)"
-           if old.get("code") != code else "the market rule changed" if old.get("rule") != rule else None)
+    why = ("--full" if full else "no inputs record" if old is None else "the build inputs changed or are unknown"
+           if code is None or old.get("code") != code else "the market rule changed" if old.get("rule") != rule else None)
     if why:
         print(f"market rows: every row, since {why}", flush=True)
         return None, None, record
@@ -988,12 +988,12 @@ def _main(args):
         for cid in ids:
             print(build_one(cid, reg, F, air), flush=True)
     rows = ROOT / "data/work/market_rows.json"
-    exe = simbin.exe(ROOT, "market_pack")
+    exe, code = simbin.build(ROOT, "market_pack")
     reg = shared_lock.read_json(REG)
     have = market_rows.load(ROOT)
     # keyed on the sim's sources, not the binary's bytes: each run's sim copy builds its own binary,
     # which redid every row (3-4 minutes) at a run's first market step (T-1976)
-    want, compose, record = plan_rows(reg, have, simbin.source_sha(ROOT, "market_pack"), full="--full" in args)
+    want, compose, record = plan_rows(reg, have, code, full="--full" in args)
     if want is None:
         subprocess.run([str(exe), "--root", str(ROOT), "--out", str(rows)], check=True)
         got = json.loads(rows.read_text(encoding="utf-8"))

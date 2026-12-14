@@ -86,7 +86,7 @@ From the maps root, one city at a time, in the background, with `CARGO_BUILD_JOB
 `build_city.py` puts `~/.cargo/bin` on PATH itself; `pack_gravity` runs from `data/work/target`.
 **The sim crate must compile**: another agent mid-edit in `sim/` stops the build at the gravity step;
 then point `TW_SIM_DIR` at a copy of the committed crate (`git archive HEAD trainworld/sim`, with
-junctions to `data` and `app` beside it for `pack_gate.py`'s rates test and the joint solve:
+junctions to `data` and `app` beside it for the joint solve:
 `mklink /J <copy>\data trainworld\data` and the same for `app`), which `build_city.py`,
 `routes.py`, `market_zones.py`, `zones.py` and `pack_gate.py` honour. Canada's adapter has
 `canada.py <id> --finish` to resume from the cached cells.
@@ -220,8 +220,7 @@ docs/zones.md 2).
 
 ## 8. Tests that list cities
 
-- `sim/src/demand/everyday.rs`, test `every_pack_everyday`, and `checks/t066-worker-check.mjs`
-  read the registry: nothing to add.
+- `checks/t066-worker-check.mjs` reads the registry: nothing to add.
 - The browser check needs no hand row: the gate (below) makes one from OSM stations and the mask.
   It requires the test line to carry work and social, and each of shopping, school and medical
   that the pack has sites for within 1.5 km of a station; a purpose with no sites there is
@@ -252,12 +251,12 @@ check SKIPs.
 
 Native and Node (`npm run wasm --prefix trainworld/app` only if Rust changed):
 
-    cargo test --release --features demand --manifest-path trainworld/sim/Cargo.toml every_pack_everyday -- --ignored --nocapture
+    python trainworld/checks/pack_gate.py <id>
     npm run check --prefix trainworld/app
     node trainworld/checks/t066-worker-check.mjs
     node trainworld/checks/t149-worker-check.mjs
 
-`every_pack_everyday` prints each city's per-resident outings: school about 0.11-0.15, university
+The gate checks weekday outings per resident with `trip_bands`: school about 0.11-0.15, university
 0.02-0.08, errands and social at New York's rates by construction; the gate fails a pack outside
 school 0.06-0.35 or university 0.001-0.08. A pack with no university sites (OSM maps none in the
 outline) opens with that purpose empty and only WARNs.

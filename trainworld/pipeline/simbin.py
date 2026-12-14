@@ -105,7 +105,7 @@ def drop_linked(top):
 
 def sim_hash(sim_dir):
     """T-6175: content hash of `sim_dir` (excluding target/ and pkg/) and any external files its .rs sources
-    include via include_str!/include_bytes!, so a frozen copy and its compiled rates test are reused across
+    include via include_str!/include_bytes!, so a frozen copy and its cargo target are reused across
     jobs until sim/ or an included file changes."""
     sim_dir = Path(sim_dir).resolve()
     h = hashlib.sha256()
@@ -178,10 +178,8 @@ def _release_lease(entry):
     return True
 
 
-def _key_in_use(cache_dir, key, root):
+def _key_in_use(cache_dir, key):
     sl = _shared_lock()
-    if sl.is_held(f"sim-build-{key}", root=root):
-        return True
     for p in Path(cache_dir).glob(f".use-{key}-*.lock"):
         try:
             fd = os.open(str(p), os.O_RDWR)
@@ -204,7 +202,7 @@ def _key_in_use(cache_dir, key, root):
     return False
 
 
-def _prune_sim_cache(cache_dir, keep_key, root, keep_old=SIM_CACHE_KEEP):
+def _prune_sim_cache(cache_dir, keep_key, keep_old=SIM_CACHE_KEEP):
     sl = _shared_lock()
     cache_dir = Path(cache_dir)
     if not cache_dir.is_dir():
@@ -228,7 +226,7 @@ def _prune_sim_cache(cache_dir, keep_key, root, keep_old=SIM_CACHE_KEEP):
         old.append((mt, d))
     old.sort(key=lambda item: item[0], reverse=True)
     for _, d in old[keep_old:]:
-        if not _key_in_use(cache_dir, d.name, root):
+        if not _key_in_use(cache_dir, d.name):
             drop_linked(d)
 
 
@@ -300,7 +298,7 @@ def freeze_sim(root, say=None, keep_old=SIM_CACHE_KEEP):
                 os.rename(stage, entry)
                 stage = None
             _acquire_lease(cache_dir, key, entry)
-            _prune_sim_cache(cache_dir, key, root, keep_old=keep_old)
+            _prune_sim_cache(cache_dir, key, keep_old=keep_old)
     except BaseException:
         if stage is not None:
             drop_linked(stage)
@@ -358,58 +356,96 @@ def env(root, jobs="2"):
 def _cargo(e):
     cargo = shutil.which("cargo", path=e["PATH"])  # Windows does not search env's PATH itself
     if not cargo:
-        sys.exit("cargo not found: install Rust (rustup) or put ~/.cargo/bin on PATH")
+        raise FileNotFoundError("cargo not found: install Rust (rustup) or put ~/.cargo/bin on PATH")
     return cargo
 
 
-def _manifest(root):
-    return os.path.join(os.environ.get("TW_SIM_DIR", os.path.join(root, "sim")), "Cargo.toml")
-
-
-def run(root, name, args, **kw):
-    """`cargo run` the binary `name` with `args`; `kw` goes to subprocess.run (check is always on)."""
-    e = env(root)
-    return subprocess.run([_cargo(e), "run", "--quiet", "--release", "--features", "demand", "--bin", name,
-                           "--manifest-path", _manifest(root), "--", *args], env=e, check=True, **kw)
-
-
-def _read_files(root, name):
-    """The files cargo's dep-info says the last build of binary `name` read (its sources, Cargo.toml and
-    Cargo.lock, build.rs, the json a source includes), as paths relative to the sim folder; None when
-    there is no dep-info (the binary was not built from this target folder)."""
-    import re
-    e = env(root)
-    dep = Path(e["CARGO_TARGET_DIR"]) / "release" / (name + ".d")
-    sim = os.path.normpath(os.path.dirname(_manifest(root)))
+def _build_key(sim, exe, messages, args, e, started):
+    # Cargo's combined dep-info gives the files, but only rustc's per-target files
+    # say which build-script environment values the code actually read.
     try:
-        first = dep.read_text(encoding="utf-8").splitlines()[0]
-        out = set()
-        # "target: dep dep ...", a space inside a path escaped with a backslash
-        for d in re.split(r"(?<!\\) ", first.split(": ", 1)[1].strip()):
-            p = os.path.normpath(d.replace("\\ ", " "))
-            if os.path.isfile(p):  # a folder entry (src) is not a file
-                out.add(os.path.relpath(p, sim).replace(os.sep, "/"))
-        return sorted(out) or None
-    except (OSError, IndexError, ValueError):
+        first = exe.with_suffix(".d").read_text(encoding="utf-8").splitlines()[0]
+        deps = re.split(r"(?<!\\) ", first.split(": ", 1)[1].strip())
+        files = {Path(os.path.normpath(d.replace("\\ ", " "))) for d in deps}
+        if not files or not all(p.is_absolute() for p in files):
+            return None
+        files.update(sim / n for n in ("Cargo.toml", "Cargo.lock", ".cargo/config.toml"))
+        flags = {k: v for k, v in e.items()
+                 if k in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS",
+                          "CARGO_BUILD_TARGET", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER")
+                 or k.startswith("CARGO_PROFILE_")
+                 or (k.startswith("CARGO_TARGET_") and k.endswith("_RUSTFLAGS"))}
+        rustc = e.get("RUSTC") or shutil.which("rustc", path=e["PATH"])
+        if not rustc:
+            return None
+        compiler = subprocess.check_output([rustc, "-vV"], env=e, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        h = hashlib.sha256(compiler)
+        scripts = [(m["cfgs"], m["linked_libs"], m["linked_paths"]) for m in messages
+                   if m["reason"] == "build-script-executed"]
+        h.update(json.dumps([args, flags, sorted(scripts)], sort_keys=True).encode())
+        info = {exe.parent / "deps" / (exe.stem.replace("-", "_") + ".d")}
+        for m in messages:
+            if m["reason"] != "compiler-artifact" or Path(m["manifest_path"]) != sim / "Cargo.toml":
+                continue
+            for filename in m["filenames"]:
+                p = Path(filename)
+                if p.suffix == ".rlib":
+                    info.add(exe.parent / "deps" / (p.stem.removeprefix("lib") + ".d"))
+        for dep in sorted(info):
+            lines = dep.read_text(encoding="utf-8").splitlines()
+            if not lines or ": " not in lines[0]:
+                return None
+            for line in lines:
+                if line.startswith("# env-dep:"):
+                    h.update(line.encode() + b"\0")
+        # Frozen copies live at different paths. A concurrent edit could otherwise
+        # associate a new source's key with an executable built from its old bytes.
+        for p in sorted(files, key=lambda p: os.path.relpath(p, sim)):
+            if p.is_dir():
+                continue
+            if p == sim / ".cargo/config.toml" and not p.exists():
+                continue
+            h.update(os.path.relpath(p, sim).encode() + b"\0")
+            h.update(hashlib.sha256(p.read_bytes()).digest())
+            if p.stat().st_mtime_ns >= started:
+                return None
+        return h.hexdigest()
+    except (OSError, IndexError, ValueError, subprocess.CalledProcessError):
         return None
 
 
-def source_sha(root, name):
-    """A sha1 of the sources binary `name` is built from, the same for every copy of the same code:
-    two builds of one source differ in their bytes (T-1976). Only the files that build read count (not
-    the other binaries, the tests, the wasm glue), found from cargo's dep-info after the build; every
-    .rs of the crate and its manifests where there is none (T-2095)."""
-    import hashlib
-    sim = Path(_manifest(root)).parent
-    names = _read_files(root, name)
-    if names is None:
-        names = sorted({p.relative_to(sim).as_posix() for p in [sim / "Cargo.toml", sim / "Cargo.lock", *(sim / "src").rglob("*.rs")]})
-    h = hashlib.sha1()
-    for n in names:
-        p = sim / n
-        if p.is_file():
-            h.update(n.encode() + b"\0" + p.read_bytes().replace(b"\r\n", b"\n") + b"\0")
-    return h.hexdigest()
+def build(root, name, *, sim=None, target=None, jobs="3", log=None):
+    """Return the executable and its input key (None forbids reuse). Build failures raise."""
+    sim = Path(sim or os.environ.get("TW_SIM_DIR") or Path(root) / "sim").resolve()
+    e = env(root, str(jobs))
+    if target:
+        e["CARGO_TARGET_DIR"] = str(target)
+    args = ["build", "--quiet", "--release", "--features", "demand", "--bin", name, "--message-format=json-render-diagnostics"]
+    with contextlib.ExitStack() as stack:
+        err = None
+        if log:
+            Path(log).parent.mkdir(parents=True, exist_ok=True)
+            err = stack.enter_context(open(log, "w", encoding="utf-8"))
+        started = time.time_ns()
+        result = subprocess.run([_cargo(e), *args, "--manifest-path", str(sim / "Cargo.toml")],
+                                env=e, stdout=subprocess.PIPE, stderr=err, check=True, text=True, encoding="utf-8",
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        messages = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
+        artifact = next(m for m in messages if m.get("executable") and m["target"]["name"] == name)
+        path = Path(artifact["executable"])
+        if err:
+            print(f"{name} {'fresh' if artifact['fresh'] else 'built'} from {sim}", file=err)
+        return path, _build_key(sim, path, messages, args, e, started)
+
+
+def exe(root, name, jobs="3"):
+    return build(root, name, jobs=jobs)[0]
+
+
+def run(root, name, args, **kw):
+    """Run the built binary with the caller's subprocess options."""
+    kw.setdefault("creationflags", getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return subprocess.run([exe(root, name, jobs="2"), *args], env=env(root), check=True, **kw)
 
 
 def vs_head(sim, tree):
@@ -481,84 +517,3 @@ def why_given(why, flag):
     if why is not None and len(why.strip()) < WHY_MIN:
         raise SystemExit(f"{flag} takes the diagnosis or T-id, {WHY_MIN} characters or more (got {len(why.strip())})")
     return why
-
-
-def exe(root, name, jobs="3"):
-    """The binary `name`'s path, built first if its code changed."""
-    e = env(root, jobs)
-    subprocess.run([_cargo(e), "build", "--quiet", "--release", "--features", "demand", "--bin", name,
-                    "--manifest-path", _manifest(root)], env=e, check=True)
-    return Path(e["CARGO_TARGET_DIR"]) / "release" / (name + (".exe" if os.name == "nt" else ""))
-
-
-def build_everyday(root, sim=None, target=None, jobs=2, log=None, say=None):
-    """T-931, T-6175: the gate's `every_pack_everyday` test binary, keyed by `sim_hash(sim)` inside `target`.
-    Returns `(path, built)` (`built` is False on a cache hit), or `(None, False)` if it could not build."""
-    root = Path(root).resolve()
-    sim = Path(sim or os.environ.get("TW_SIM_DIR") or (root / "sim")).resolve()
-    target = Path(target or os.environ.get("TW_CARGO_TARGET_DIR") or (root / "data" / "work" / "target")).resolve()
-    key = sim_hash(sim)
-    suffix = ".exe" if os.name == "nt" else ""
-    cached = target / f"tw-everyday-{key}{suffix}"
-
-    def _hit():
-        if not cached.is_file():
-            return None
-        if log is not None:
-            Path(log).parent.mkdir(parents=True, exist_ok=True)
-            Path(log).write_text(f"reused {cached}\n", encoding="utf-8")
-        return cached, False
-
-    if (res := _hit()) is not None:
-        return res
-    sl = _shared_lock()
-    with sl.held(f"sim-build-{key}", f"build everyday {key}", root=root, say=say or (lambda m: print(m, flush=True))):
-        if (res := _hit()) is not None:
-            return res
-        e = dict(os.environ, CARGO_BUILD_JOBS=str(jobs), CARGO_TARGET_DIR=str(target))
-        e["PATH"] = os.path.join(os.path.expanduser("~"), ".cargo", "bin") + os.pathsep + e.get("PATH", "")
-        cargo = shutil.which("cargo", path=e["PATH"])
-        if not cargo:
-            if log is not None:
-                Path(log).parent.mkdir(parents=True, exist_ok=True)
-                Path(log).write_text("cargo not found\n", encoding="utf-8")
-            return None, False
-        cmd = [cargo, "test", "--release", "--features", "demand", "--lib", "--no-run",
-               "--message-format", "json-render-diagnostics", "--manifest-path", str(sim / "Cargo.toml")]
-        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-        if log is not None:
-            Path(log).parent.mkdir(parents=True, exist_ok=True)
-            with open(log, "w", encoding="utf-8") as f:
-                p = subprocess.run(cmd, env=e, stdout=subprocess.PIPE, stderr=f, text=True,
-                                   encoding="utf-8", errors="replace", creationflags=flags)
-        else:
-            p = subprocess.run(cmd, env=e, capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", creationflags=flags)
-        built_exe = None
-        for ln in p.stdout.splitlines():
-            if ln.startswith("{"):
-                m = json.loads(ln)
-                if m.get("reason") == "compiler-artifact" and m.get("executable") and m.get("profile", {}).get("test"):
-                    built_exe = m["executable"]
-        if p.returncode != 0 or not built_exe:
-            return None, False
-        # Live-tree builds can change mid-compile: only cache under `key` if the sources still match it.
-        if sim_hash(sim) != key:
-            return Path(built_exe), True
-        with sl.staged(cached) as part:
-            shutil.copy2(built_exe, part)
-
-        def _mtime(q):
-            try:
-                return q.stat().st_mtime
-            except OSError:
-                return 0.0
-
-        old = sorted((q for q in target.glob(f"tw-everyday-*{suffix}") if q != cached and not q.name.endswith(".part")),
-                     key=_mtime, reverse=True)
-        for q in old[SIM_CACHE_KEEP:]:
-            try:
-                q.unlink(missing_ok=True)
-            except OSError:
-                pass
-        return cached, True

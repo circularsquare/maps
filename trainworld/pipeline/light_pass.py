@@ -181,7 +181,7 @@ class Run:
         for k in range(self.jobs):
             part = ids[k::self.jobs]
             log = open(self.logs / f"gate-{k}.log", "w", encoding="utf-8")
-            env = dict(os.environ, OMP_NUM_THREADS="1", **({"TW_EVERYDAY_EXE": str(exe)} if exe else {}))
+            env = dict(os.environ, OMP_NUM_THREADS="1", **({"TW_TRIP_BANDS_EXE": str(exe)} if exe else {}))
             procs.append((subprocess.Popen([*self.tw("pack_gate"), *part, "--no-browser", "--out", out],
                                            stdout=log, stderr=subprocess.STDOUT, cwd=str(MAPS), env=env), log))
         t = time.time()
@@ -206,10 +206,14 @@ class Run:
     def everyday_exe(self):
         import simbin
         sim = Path(os.environ.get("TW_SIM_DIR") or SIM)
-        exe, _ = simbin.build_everyday(TW, sim=sim, jobs=self.jobs, log=self.logs / "everyday-test.log")
-        if not exe:
-            print("  the rates test did not build; each gate process builds it", flush=True)
-        return exe
+        log = self.logs / "trip_bands.log"
+        try:
+            exe, _ = simbin.build(TW, "trip_bands", sim=sim, jobs=self.jobs, log=log)
+        except (OSError, subprocess.CalledProcessError):
+            print(f"  the rates program did not build ({log}), each gate process builds it", flush=True)
+            return None
+        # Other jobs can replace the shared target before this batch reaches its gate.
+        return shutil.copy2(exe, self.logs / exe.name)
 
     def load(self):
         self.step("load", [*self.tw("t2213_packs_load"), self.logs / "packs_load_after.json",
@@ -245,7 +249,7 @@ class Run:
               f"logs {self.logs}", flush=True)
         t0 = time.time()
         todo = self.steps or STEPS[STEPS.index(start):]
-        # the rates test from sim/ as it is at the start, so a sim edit meanwhile changes nothing (T-931)
+        # the rates program from sim/ as it is at the start, so a sim edit meanwhile changes nothing (T-931)
         self.exe = self.everyday_exe() if "gate" in todo else None
         try:
             with shared_lock.held("packs", f"light_pass {self.batch}"):

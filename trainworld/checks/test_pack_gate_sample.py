@@ -70,17 +70,37 @@ class Replaced(unittest.TestCase):
 
 
 class EveryPurpose(unittest.TestCase):
-    RATES = {"errands": 0.5, "social": 0.3, "school": 0.2, "university": 0.01, "medical": 0.04, "purposes": 6}
+    RATES = {"errands": 0.5, "social": 0.3, "school": 0.2, "university": 0.01, "medical": 0.04}
 
     def test_a_purpose_with_sites_and_no_outings_fails(self):
         f = {"sites": {"errands": 10.0, "school": 5.0, "medical": 0.0}, "university_enrollment": 1.0}
         ok = {c["name"]: c for c in G.rate_checks("x", f, {"x": self.RATES})}["every_purpose_trips"]
-        self.assertEqual((ok["status"], ok["value"]), ("PASS", 3))
+        self.assertEqual((ok["status"], ok["value"]), ("PASS", 4))
         bad = {c["name"]: c for c in G.rate_checks("x", f, {"x": dict(self.RATES, school=0.0)})}["every_purpose_trips"]
         self.assertEqual(bad["status"], "FAIL")
         self.assertIn("school", bad["detail"])
-        # no medical sites: no medical outings is no fault
-        self.assertEqual(G.every_purpose_trips(f, dict(self.RATES, medical=0.0))["status"], "PASS")
+        missing = G.every_purpose_trips(f, dict(self.RATES, medical=0.0))
+        self.assertEqual(missing["status"], "FAIL")
+        self.assertEqual(missing["detail"], "no outings of medical")
+
+    def test_rates_use_staged_pack_population_and_both_legs(self):
+        csv = ("pack,kind,trips,residents\nx,school,30,999\nx,school,10,999\n"
+               "x,university,2.468,999\ny,commute,6,999\ny,long,1,999\n")
+        with mock.patch.dict(G.os.environ, TW_TRIP_BANDS_EXE=""), \
+                mock.patch.object(G.simbin, "build", return_value=(__file__, None)) as build, \
+                mock.patch.object(G, "PACKS", str(Path(__file__).parent)), \
+                mock.patch.object(G, "load", return_value=({}, {"pop": G.np.array([40, 60])})), \
+                mock.patch.object(G.subprocess, "run", return_value=mock.Mock(stdout=csv, stderr="")) as run:
+            rates = G.everyday_rates(["x", "y"])
+            build.assert_called_once()
+            self.assertEqual(run.call_count, 2)
+            self.assertTrue(all(call.args[0][0] == __file__ for call in run.call_args_list))
+            cmd = run.call_args.args[0]
+            self.assertEqual(cmd[cmd.index("--packs-dir") + 1], G.PACKS)
+            self.assertEqual(cmd[-1], str(Path(G.PACKS) / "y.json"))
+            self.assertEqual(run.call_args.kwargs["env"]["TW_GAME_JSON"], G.PACKS)
+        self.assertEqual(rates["x"], {"school": 0.2, "university": 0.01234})
+        self.assertEqual(G.rate_checks("y", {}, rates)[0]["status"], "FAIL")
 
 
 if __name__ == "__main__":

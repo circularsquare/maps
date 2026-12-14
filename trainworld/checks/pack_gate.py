@@ -5,7 +5,7 @@ by numeric thresholds, so a city is built with no agent judgement.
                                [--since <snapshot.json>] [--out <dir>] [--pairs <dir of joint reports>]
     python checks/pack_gate.py <id> ... --joint --since <snapshot.json>   the re-gate after a joint solve:
                                only the checks of what the solve writes, each pack held to the snapshot (T-930)
-    python checks/pack_gate.py rates <id>,<id> --to <file>   the rates of these packs as JSON (TW_EVERYDAY_EXE), the
+    python checks/pack_gate.py rates <id>,<id> --to <file>   the rates of these packs as JSON (TW_TRIP_BANDS_EXE), the
                                baseline before a joint solve; `--joint` then takes `--rates-before <file>` (T-3682)
     python checks/pack_gate.py <id> --browser-only        the browser check alone (BASE: the Vite); exit 1 on a fail
     python checks/pack_gate.py snapshot <snapshot.json>   every pack's arrays hashed, before a build
@@ -26,6 +26,7 @@ import os
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import contextlib
+import csv
 import datetime
 import glob
 import hashlib
@@ -44,6 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 import shared_lock  # noqa: E402
+import simbin  # noqa: E402
 PACKS = os.path.join(ROOT, "data", "packs")
 WORK = os.path.join(ROOT, "data", "work")
 REGISTRY = os.path.join(ROOT, "app", "src", "game", "registry.json")
@@ -62,9 +64,8 @@ THRESHOLDS = {
     "water_points_in_water": {"fail": (0.95, None)},       # OSM water by polylabel, in an OSM mask
     "water_points_in_water_other": {"warn": (0.95, None)},  # ... in a TIGER or StatCan mask
     "stations_on_land": {"fail": (0.95, None)},            # OSM railway=station|halt, outside the mask
-    "school_rate": {"fail": (0.06, 0.35)},                 # every_pack_everyday, outings a resident
+    "school_rate": {"fail": (0.06, 0.35)},                 # weekday outings a resident
     "university_rate": {"fail": (0.001, 0.08)},
-    "everyday_purposes": {"fail": (6, 6)},
     # plausibility
     "pop_vs_plan": {"fail": (0.7, 1.5), "warn": (0.85, 1.2)},    # pack people / the plan row's GHSL people
     "pop_vs_fua": {"fail": (0.7, 1.5), "warn": (0.8, 1.3)},      # pack people / its FUAs' GHSL 2015 people
@@ -658,25 +659,24 @@ def purpose_sites(a):
 
 
 def every_purpose_trips(f, r):
-    """T-5884: social and every purpose the pack has sites of (`f["sites"]`, purpose_sites) have outings in the rates
-    test: the browser check's every-purpose test, pack-wide and with no browser. It cannot see a purpose missing
-    only from the test line (Sainshand: school 0 on its line, school_rate 0.21)."""
+    """Require social and medical everywhere, plus each other purpose with sites."""
     if f.get("sites") is None:
         return skip("every_purpose_trips", "no site figures")
-    want = ["social"] + [p for p, s in f["sites"].items() if s > 0]
+    want = ["social", "medical"]
+    want.extend(p for p, s in f["sites"].items() if s > 0 and p not in want)
     none = [p for p in want if not r.get(p, 0) > 0]
     return {"name": "every_purpose_trips", "status": "FAIL" if none else "PASS", "value": len(want) - len(none),
-            "detail": f"no outings of {', '.join(none)}, which the pack has sites of" if none else ", ".join(want)}
+            "detail": f"no outings of {', '.join(none)}" if none else ", ".join(want)}
 
 
 def rate_checks(city, f, rates, why="Rust check not run"):
-    """The rates checks of the rates test's line for `city`; `rates` None skips them with `why`."""
+    """Check weekday outings per resident. Missing program results skip the checks only for rates=None."""
     c = []
     if rates is None:
-        for n in ("school_rate", "university_rate", "everyday_purposes", "every_purpose_trips"):
+        for n in ("school_rate", "university_rate", "every_purpose_trips"):
             c.append(skip(n, why))
     elif city not in rates:
-        c.append({"name": "everyday_rates", "status": "FAIL", "value": None, "detail": "every_pack_everyday gave no line"})
+        c.append({"name": "everyday_rates", "status": "FAIL", "value": None, "detail": "trip_bands gave no everyday rows"})
     elif "error" in rates[city]:
         c.append({"name": "everyday_rates", "status": "FAIL", "value": None, "detail": "the everyday layer does not open: " + rates[city]["error"]})
     else:
@@ -687,7 +687,6 @@ def rate_checks(city, f, rates, why="Rust check not run"):
                       "detail": "no university sites in the pack, the purpose is empty"})
         else:
             c.append(judge("university_rate", r["university"]))
-        c.append(judge("everyday_purposes", r["purposes"]))
         c.append(every_purpose_trips(f, r))
     return c
 
@@ -807,7 +806,7 @@ def joint_checks_of(city, f, own, joint, rates, before=None):
          {"name": "own_pack_unchanged", "status": "FAIL" if own else "PASS", "value": len(own),
           "detail": ", ".join(own[:10]) or "only its gravity changed"},
          judge("mean_commute_km", f["mean_commute_km"])]
-    rc = rate_checks(city, f, rates, "no built rates test (TW_EVERYDAY_EXE): the solve's everyday_kept_* rates were not checked")
+    rc = rate_checks(city, f, rates, "no built rates program (TW_TRIP_BANDS_EXE): the solve's everyday_kept_* rates were not checked")
     # a rate that was already out of range before the solve is not the solve's doing (an older member against
     # today's thresholds or sim, as T-3656's water cache): a WARN, so it cannot park the group
     was = {k["name"]: k for k in rate_checks(city, f, before, "")} if before else {}
@@ -839,43 +838,59 @@ def fleet_check(c):
 
 # ---------------------------------------------------------------- the Rust and browser checks
 
-def everyday_rates(ids):
-    """`every_pack_everyday` on these packs: {id: {school, university, ..., purposes}}, or
-    {id: {"error": the panic}} for a pack whose everyday layer does not open. The test stops at
-    the first pack that panics, so the packs after it run again one at a time."""
-    rates = _everyday_rates(ids)
+def everyday_rates(ids, *, joint=False):
+    """If a pack panics before the batch prints its CSV, isolate it and recover the other packs."""
+    exe = os.environ.get("TW_TRIP_BANDS_EXE")
+    if not exe or not os.path.exists(exe):
+        if joint:
+            return None
+        if ids:
+            exe, _ = simbin.build(ROOT, "trip_bands", jobs="1")
+    if not ids:
+        return {}
+    rates = _everyday_rates(ids, exe)
     missing = [i for i in ids if i not in rates]
-    if rates and missing or len(ids) > 1 and not rates:
+    if len(ids) > 1:
         for i in missing:
-            rates.update(_everyday_rates([i]))
+            rates.update(_everyday_rates([i], exe))
     return rates
 
 
 def joint_rates(ids):
-    """T-3682: the rates after a joint solve, from the runner's built test (TW_EVERYDAY_EXE) only: the
+    """T-3682: the rates after a joint solve, from the runner's built program (TW_TRIP_BANDS_EXE) only: the
     solve rewrites `everyday_kept_*`, which they read. Without the binary None, since a build from
     sim/ takes minutes to an hour; the checks then SKIP and say why."""
-    exe = os.environ.get("TW_EVERYDAY_EXE")
-    return everyday_rates(ids) if exe and os.path.exists(exe) else None
+    return everyday_rates(ids, joint=True)
 
 
-def _everyday_rates(ids):
-    env = dict(os.environ, TW_PACKS=",".join(ids), TW_PACKS_DIR=PACKS, CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "1"))
-    env["PATH"] = os.path.join(os.path.expanduser("~"), ".cargo", "bin") + os.pathsep + env["PATH"]
-    exe = os.environ.get("TW_EVERYDAY_EXE")  # T-931: the runner's test binary, built once a run
-    if exe and os.path.exists(exe):
-        cmd = [exe, "every_pack_everyday", "--ignored", "--nocapture"]
-    else:
-        cmd = ["cargo", "test", "--release", "--features", "demand", "--lib", "--manifest-path",
-               # TW_SIM_DIR: a copy of sim/ while the tree's own is mid-edit (as routes.py)
-               os.path.join(os.environ.get("TW_SIM_DIR", os.path.join(ROOT, "sim")), "Cargo.toml"), "every_pack_everyday", "--", "--ignored", "--nocapture"]
-    p = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def _everyday_rates(ids, exe):
+    cmd = [exe, "--packs-dir", PACKS, "--no-market", "--day", "weekday", "--csv",
+           *(os.path.join(PACKS, f"{i}.json") for i in ids)]
+    # Full paths for --all and large solves can exceed the Windows command line limit.
+    if len(ids) > 1 and len(subprocess.list2cmdline(cmd)) >= 32767:
+        mid = len(ids) // 2
+        return _everyday_rates(ids[:mid], exe) | _everyday_rates(ids[mid:], exe)
+    # The gate judges the pack alone. PACKS has no game attractions.json.
+    p = subprocess.run(cmd, env=dict(os.environ, TW_GAME_JSON=PACKS), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    totals = {}
+    for row in csv.DictReader(io.StringIO(p.stdout)):
+        kind = row["kind"]
+        if kind not in ("commute", "long"):
+            trips = totals.setdefault(row["pack"], {})
+            trips[kind] = trips.get(kind, 0) + float(row["trips"])
     rates = {}
-    for ln in p.stdout.splitlines():
-        if ln.startswith("gate: "):
-            parts = ln.split()
-            kv = dict(x.split("=", 1) for x in parts[2:])
-            rates[parts[1]] = {k: (int(v) if k == "purposes" else float(v)) for k, v in kv.items()}
+    for city, trips in totals.items():
+        # The CSV counts both legs and its residents are commute weights.
+        try:
+            pop = float(load(city)[1]["pop"].sum(dtype=np.float64))
+        except (OSError, KeyError, ValueError, AssertionError) as err:
+            rates[city] = {"error": f"cannot read population: {err}"}
+            continue
+        if pop <= 0:
+            rates[city] = {"error": "no residents"}
+            continue
+        rates[city] = {k: round(v / (2 * pop), 5 if k == "university" else 4) for k, v in trips.items()}
     m = re.search(r"panicked at [^\n]*\n([^\n]+)", p.stdout + "\n" + p.stderr)
     if len(ids) == 1 and ids[0] not in rates and m:
         rates[ids[0]] = {"error": m.group(1).strip()[:300]}

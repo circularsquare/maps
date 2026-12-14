@@ -85,7 +85,7 @@ Each step runs in its own process (`world_run.py step ...`, `python -I`), with O
 CARGO_BUILD_JOBS from --jobs; TW_SIM_DIR and TW_CARGO_TARGET_DIR pass through, for a copy of sim/
 while the tree's own is mid-edit. With --root, every step's paths into data/packs, data/work,
 app/ and the world plan point into that tree instead (data/raw there should be a junction to this
-tree's, so caches are shared; sim/ a copy, for the gate's rates test), and the browser check is
+tree's, so caches are shared; sim/ a copy, for the gate's rates program), and the browser check is
 off, since Vite serves only this tree.
 """
 import ast
@@ -347,7 +347,7 @@ class Run(Rebuild):
         self.frozen = None  # the run's copy of app/ every gate serves (freeze_app, T-2298, T-5885)
         self.frozen_sim = None  # the run's copy of sim/ (freeze_sim, T-5050)
         self.code = None  # simbin.code_on at the run's start (may_start), in each park's stamp: a fix landing mid-run was not tried
-        self.everyday = None  # the gate's rates test, built once a run (build_everyday)
+        self.everyday = None  # the gate's rates program, built once a run (build_everyday)
         self.report = {"batch": self.batch, "root": str(self.root), "jobs": self.jobs, "rows": {}, "regions": []}
 
     # ---------------------------------------------------------------- files
@@ -874,7 +874,7 @@ class Run(Rebuild):
             self.report["regions"].append({"n": 0, "extracts": [], "rows": ids, "seconds": {}})
             try:
                 self.freeze_sim()
-                self.everyday = self.build_everyday()  # the re-gate's rates test (T-3682); built before the packs lock is held
+                self.everyday = self.build_everyday()  # the re-gate's rates program (T-3682); built before the packs lock is held
                 with self.packs_window("joint solve"):
                     ids = self.register_gated(ids, self.logs / "join")
                     if ids:
@@ -941,8 +941,8 @@ class Run(Rebuild):
         simbin_mod().drop_frozen_sim(top)
 
     def check_sim(self):
-        """The TW_SIM_DIR (or frozen) copy's `data` and `app` junctions beside it, which the gate's rates test and
-        the joint solve read (T-616): missing, they fail every row, so the run stops instead (T-764)."""
+        """The TW_SIM_DIR (or frozen) copy's `data` and `app` junctions beside it, which the joint solve reads
+        (T-616): missing, they fail every row, so the run stops instead (T-764)."""
         sim = self.sim_dir()
         if not sim:
             return
@@ -967,20 +967,18 @@ class Run(Rebuild):
                            " (junctions: docs/world-run.md, Running the pipeline)")
 
     def build_everyday(self):
-        """T-931, T-6175: the gate's `every_pack_everyday` test binary, built or reused from the frozen sim's
-        cache (`simbin.build_everyday`). None if it does not build: each gate then builds the test itself."""
+        """Build the gate's rates program from this run's frozen sources."""
         sim = self.sim_dir() or (self.root / "sim")
-        log = self.logs / "everyday-test.log"
-        t0 = time.time()
-        exe, built = simbin_mod().build_everyday(self.root, sim=sim, target=self.sim_target(), jobs=self.jobs, log=log)
-        if not exe:
+        log = self.logs / "trip_bands.log"
+        try:
+            exe, _ = simbin_mod().build(self.root, "trip_bands", sim=sim, target=self.sim_target(), jobs=self.jobs, log=log)
+        except (OSError, subprocess.CalledProcessError):
             err = step_compile_error(log)
             if err:
                 raise RunFault(f"sim/ did not compile ({err}; see {log})")
-            print(f"  the gate's rates test did not build ({log}); each gate builds it", flush=True)
+            print(f"  the gate's rates program did not build ({log}); each gate builds it", flush=True)
             return None
-        how = f"built from {sim} in {time.time() - t0:.0f} s" if built else f"reused from {exe}"
-        print(f"  the gate's rates test {how}", flush=True)
+        print(f"  the gate's rates program ready ({log})", flush=True)
         return exe
 
     def country_inputs(self, rows):
@@ -1404,7 +1402,7 @@ class Run(Rebuild):
             err = step_compile_error(reg_log, tail)
             why = f"sim/ did not compile ({err})" if err else str(tail)[-300:]
             raise RunFault(f"register failed ({why}); the rows stay built for the next run (see {reg_log})")
-        env = {"TW_EVERYDAY_EXE": str(self.everyday)} if self.everyday else {}
+        env = {"TW_TRIP_BANDS_EXE": str(self.everyday)} if self.everyday else {}
         # a region gate of 100+ rows can sit quiet longer than the default while others share the machine (T-1308)
         env["TW_QUIET_S"] = str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(ids)))
         args = ids + ["--since", str(snap), "--out", str(gd)] + (["--browser", "--sample", self.batch] if self.browser else [])
@@ -1423,7 +1421,7 @@ class Run(Rebuild):
                 broken = self.vite_error() if self.browser else None
             finally:
                 self.stop_vite()
-            self.check_sim()  # the junctions went during the gate (T-613): its rates test read nothing
+            self.check_sim()
             if broken:
                 raise RunFault(f"the gate's Vite: {broken}; the rows stay built for the next run (see {L}.vite.log)")
             results = {}
@@ -1776,7 +1774,7 @@ class Run(Rebuild):
             self.sim_vs_head()
             try:
                 self.freeze_sim()
-                self.everyday = self.build_everyday()  # the re-gate's rates test (T-3682); built before the packs lock is held
+                self.everyday = self.build_everyday()  # the re-gate's rates program (T-3682); built before the packs lock is held
                 with self.packs_window("seamless solves"):
                     moved = self.seams(L)
                     if moved is None:
@@ -1879,7 +1877,7 @@ class Run(Rebuild):
         # every step runs in the stage, which has no sim/ or cargo target of its own
         env = {"TW_RUN_ROOT": str(solve_stage.tree(self.root, name)), "TW_SIM_DIR": str(self.sim_dir() or self.root / "sim"),
                "TW_CARGO_TARGET_DIR": self.sim_target(),
-               "TW_QUIET_S": str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(g))), **({"TW_EVERYDAY_EXE": str(self.everyday)} if self.everyday else {})}
+               "TW_QUIET_S": str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(g))), **({"TW_TRIP_BANDS_EXE": str(self.everyday)} if self.everyday else {})}
         state = solve_stage.kept(self.root, u)
         if state:
             print(f"  joint group {name}: {state} in its stage before ({solve_stage.path(self.root, name)}), not solved again", flush=True)
@@ -1941,7 +1939,7 @@ class Run(Rebuild):
         ok, _, tail = self.step("pack_gate", g + ["--joint", "--since", str(solve_stage.snapshot(self.root, name)), "--out", str(gd),
                                                   "--rates-before", str(solve_stage.rates_before(self.root, name))],
                                 f"{tag}.gate.log", env=env)
-        self.check_sim()  # the junctions going during the re-gate leave its rates test reading nothing (T-613)
+        self.check_sim()
         none = [i for i in g if not (gd / f"{i}.json").exists()]
         if none:
             raise RunFault(f"joint group {name}: the re-gate {'crashed' if not ok else 'ended'} with no result for "
