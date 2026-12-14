@@ -1715,7 +1715,7 @@ impl TrackApi {
             .then(|| self.w.sketch(Op::Batch(pre_ops.clone()), false).map_err(|mut v| v.swap_remove(0)))
             .transpose()?;
         let is_rail = d.bus.is_none() && d.ferry.is_none();
-        let dup = kind == EditKind::Add && self.w.net.new_dup_refused(id, &d, allow_dup);
+        let dup = kind != EditKind::Removal && self.w.net.new_dup_refused(id, &d, allow_dup);
         if !dup {
             self.w.net.fit_kind(id, &mut d);
         }
@@ -1725,13 +1725,13 @@ impl TrackApi {
         if dup {
             return Err(Issue::LinePath { line: id });
         }
-        let (enabled, had_pre, removal) = (self.turnbacks_enabled() && is_rail, !pre_ops.is_empty(), kind == EditKind::Removal);
+        let (enabled, removal) = (self.turnbacks_enabled() && is_rail, kind == EditKind::Removal);
         let mut base_ops = pre_ops;
         base_ops.push(Op::Line { id, data: Some(d) });
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
         let broken = |w: &crate::track::world::TrackWorld| !removal && w.net.line_ok(id) && w.net.line_broken[id as usize];
-        let commit = |this: &mut Self, op: Op, free: bool| -> Result<u32, Issue> {
-            let r = if free { this.commit(op, EditMode::free(false)) } else { this.run(op) };
+        let commit = |this: &mut Self, op: Op| -> Result<u32, Issue> {
+            let r = if kind == EditKind::Priced { this.commit(op, EditMode::free(false)) } else { this.run_answered(op) };
             if r == 0 && broken(&this.w) {
                 this.take_back();
                 return Err(Issue::LinePath { line: id });
@@ -1744,7 +1744,7 @@ impl TrackApi {
         let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let Some(base_inv) = base_inv else {
             let base_op = if is_rail && !enabled { self.cycle_on_track(id, base_op) } else { base_op };
-            return commit(self, base_op, had_pre);
+            return commit(self, base_op);
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id).is_some();
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
@@ -1758,15 +1758,14 @@ impl TrackApi {
         }
         if sent_unrouted && still_empty {
             self.release(&laid.nodes, &laid.edges);
-            return if removal { commit(self, base_op, had_pre) } else { Err(Issue::NoWayBack { line: id }) };
+            return if removal { commit(self, base_op) } else { Err(Issue::NoWayBack { line: id }) };
         }
         if laid.ops.is_empty() {
-            return commit(self, base_op, had_pre);
+            return commit(self, base_op);
         }
         let mut all = base_ops;
         all.extend(laid.ops);
-        // (blueprint turnback splits and rejoins on constructed track are never charged, as `run_answered`)
-        match commit(self, Op::Batch(all), true) {
+        match commit(self, Op::Batch(all)) {
             Ok(0) => {
                 self.placed_turnbacks.extend(laid.placed);
                 Ok(0)
@@ -1774,7 +1773,7 @@ impl TrackApi {
             res => {
                 self.release(&laid.nodes, &laid.edges);
                 if res.is_err() { return res; }
-                commit(self, base_op, had_pre)
+                commit(self, base_op)
             }
         }
     }
@@ -1830,16 +1829,10 @@ impl TrackApi {
         let net = &self.w.net;
         let rail = net.line_bus.get(id as usize).map_or(true, |b| b.is_none())
             && net.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
-        let Some(ls) = self.drawn_run(id, 0).filter(|_| rail) else {
-            return vec![];
-        };
-        if ls.kind == crate::track::net::LoopKind::Circle {
-            return vec![];
-        }
+        let Some(ls) = self.drawn_geom(id, 0).filter(|_| rail) else { return vec![] };
+        if ls.kind == crate::track::net::LoopKind::Circle { return vec![]; }
         let balloon = ls.kind == crate::track::net::LoopKind::Balloon;
-        if !balloon && (self.drawn_run(id, 1).is_none() || ls.runs.len() < 2) {
-            return vec![];
-        }
+        if !balloon && (self.drawn_geom(id, 1).is_none() || ls.runs.len() < 2) { return vec![]; }
         let r0 = &ls.runs[0];
         let r1 = if balloon { r0 } else { &ls.runs[1] };
         if r0.segs.is_empty() || r1.segs.is_empty() {
@@ -2096,11 +2089,13 @@ fn find_piece_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<(u32, [f64
     best.map(|b| (b.1, b.2, b.3))
 }
 
-/// T-5416: whether a stop edit is adding/moving a stop or removing one. Removals always succeed.
+/// T-5416 / T-6460: whether a line edit is adding/moving stops, removing stops (always succeeds), or a
+/// priced service-setting edit (`set_line_with_trains` on a new line, `set_line_one_way`) that keeps the money check.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum EditKind {
     Add,
     Removal,
+    Priced,
 }
 
 /// Build and route `LineData` for `edit` on the current (sketched or live) network using `route_cycle` + `settle_auto`.

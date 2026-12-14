@@ -123,7 +123,7 @@ impl TrackApi {
     /// T-4299: `line_phases` into the stamp as it reads them (f32), from the profiles in place: the copy was most of a
     /// long line's stamp (276,000 floats on her Asia save)
     fn stamp_phases(&self, l: u32, h: &mut StampHash) {
-        let Some(ls) = self.svc_line(l) else { return h.add(0) };
+        let Some(ls) = self.svc_geom(l) else { return h.add(0) };
         let mut one = |p: &crate::track::profile::Profile| {
             h.add(p.phases.len() as u64);
             for x in &p.phases {

@@ -104,7 +104,8 @@ fn a_barbell_turned_at_both_ends_runs_round_both_loops_stopping_at_every_pass() 
     let mut a = api(w);
     let mut want = vec![k, x];
     want.sort_unstable();
-    let check = |a: &TrackApi, id: u32, what: &str| {
+    let check = |a: &mut TrackApi, id: u32, what: &str| {
+        a.settle_owed();
         assert_eq!((a.line_loop(id), a.line_one_way(id)), (1, true), "{what}: {:?}", a.w.net.line_stops(id));
         assert!(a.line_reversals(id).is_empty());
         for s in [a0, b, m] {
@@ -117,7 +118,7 @@ fn a_barbell_turned_at_both_ends_runs_round_both_loops_stopping_at_every_pass() 
     for order in [[x, a0, b, m, k], [k, m, b, a0, x], [k, x, a0, b, m], [b, m, k, a0, x]] {
         let id = clicked(&mut a, &order);
         turn_all(&mut a, id);
-        check(&a, id, &format!("{order:?}"));
+        check(&mut a, id, &format!("{order:?}"));
         assert_eq!(a.remove_line(id), 0);
     }
     // a loop turned while the stem is short, the stem then clicked on, the other loop turned last
@@ -128,7 +129,7 @@ fn a_barbell_turned_at_both_ends_runs_round_both_loops_stopping_at_every_pass() 
         assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
     }
     turn_all(&mut a, id);
-    check(&a, id, "east loop first");
+    check(&mut a, id, "east loop first");
 }
 
 #[test]
@@ -322,6 +323,7 @@ fn t4817_a_line_out_and_on_round_a_one_way_loop_stops_one_way_at_both_ends() {
     station(&mut w, r, 200);
     let mut a = api(w);
     let id = clicked(&mut a, &[p, r]);
+    a.settle_owed();
     assert_eq!((a.line_loop(id), a.line_one_way(id)), (0, false), "an open line run both ways");
     assert!(a.w.svc.lines[id as usize].ok);
     let ways: Vec<(u32, f64)> = a.line_stop_ways(id).chunks_exact(2).map(|c| (c[0] as u32, c[1])).collect();
@@ -331,6 +333,7 @@ fn t4817_a_line_out_and_on_round_a_one_way_loop_stops_one_way_at_both_ends() {
     let was = a.w.net.line_data(id);
     for s in [p, r] {
         assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());
+    a.settle_owed();
         assert!(a.w.net.line_data(id) == was, "a shift-click on {s} changes nothing");
     }
 }
@@ -354,6 +357,7 @@ fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
     let mut a = api(w);
     let id = clicked(&mut a, &[wn, s, c]);
     assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());
+    a.settle_owed();
     let ones = ones_at(&a.w.net,id).to_vec();
     assert!(matches!(ones[..], [(x, side)] if x == s && side < 2), "{ones:?}");
     let way = |a: &TrackApi| a.line_stop_ways(id).chunks_exact(2).find(|c| c[0] as u32 == s).map(|c| c[1]);

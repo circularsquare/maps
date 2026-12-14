@@ -54,6 +54,7 @@ fn y_line() -> (TrackApi, u32, [u32; 8]) {
     for s in [b3, b1, b2] {
         assert_eq!(a.toggle_stop(id, s), 0, "{}", a.issues());
     }
+    a.settle_owed();
     (a, id, nodes)
 }
 
@@ -62,6 +63,7 @@ fn t6320_group_is_one_step() {
     let (mut a, id, [s0, _, t, _, m, b1, b2, b3]) = y_line();
     let before = a.w.net.line_data(id).unwrap();
     assert_eq!(a.toggle_stops(id, &[s0, m, b1]), 0);
+    a.settle_owed();
     let after = a.w.net.line_data(id).unwrap();
     let mut stops = after.stops.clone();
     stops.sort_unstable();
@@ -217,6 +219,7 @@ fn branch_stops_go_in_route_order() {
     for s in [s1, s0] {
         assert_eq!(a.add_stop(copy, s), 0, "{}", a.issues());
     }
+    a.settle_owed();
     assert_eq!(a.w.net.line_stops(copy), &[m, s0, s1, t, b1, b2, b3]);
     assert_eq!(path_stations(&a, copy), (vec![m, t, s1, s0, s1, t, b1, b2, b3], vec![s0]));
     assert_eq!(a.line_reversals(copy), [1.0]);
@@ -485,6 +488,7 @@ fn t5685_click_path_is_the_commit() {
         for s in [x1, x2] {
             assert!(check_click(&mut a, id, s, &format!("detour s={s}")), "detour s={s}: non-empty hover");
         }
+        a.settle_owed();
         let stops = a.w.net.line_stops(id);
         assert_eq!(stops, &[x2, x1, sa, sb], "detour clicks take the quicker route reversing at A: {stops:?}");
         let rev_stops: Vec<u32> = a.line_reversals(id).into_iter().map(|i| a.w.svc.lines[id as usize].stops[i as usize]).collect();

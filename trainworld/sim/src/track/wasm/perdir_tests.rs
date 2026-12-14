@@ -104,6 +104,7 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             let l = a.new_line_id();
             assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
             assert_eq!(a.add_stop(l, click), 0, "right hand {right_hand}: {}", a.issues());
+            a.settle_owed();
             let net = &a.w.net;
             assert!(!net.line_broken[l as usize]);
             let stops = net.line_stops(l).to_vec();
@@ -143,6 +144,7 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert_eq!(stand_in_of(&back_in, l), &[(click, other)]);
             // shift-clicked, it is one way again (served by its own leg's run alone); again, both ways
             assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
+            a.settle_owed();
             assert!(stand_in_of(&a.w.net, l).is_empty());
             assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1, "right hand {right_hand}: served one way");
             // T-3962: the chip offers the other leg's station to the way that passes; picked, both ways again, one undo
@@ -150,6 +152,7 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             let r = (0..2).find(|&r| at[r].is_none()).expect("a way passes");
             assert_eq!((at[1 - r], &choices[r][..]), (Some(click), &[other][..]), "right hand {right_hand}");
             assert_eq!(a.set_stop_pick(l, click, th + if r == 1 { PI } else { 0.0 }, other), 0, "{}", a.issues());
+            a.settle_owed();
             assert_eq!(stand_in_of(&a.w.net, l), &[(click, other)]);
             assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)));
             assert_eq!(a.undo(), 0);
@@ -180,7 +183,9 @@ fn t4678_shift_click_on_each_split_leg_is_a_one_way_stop() {
             assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
             let clicks = if order == 0 { [n, s] } else { [s, n] };
             for click in clicks {
-                assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());            }
+                assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
+            }
+            a.settle_owed();
             let net = &a.w.net;
             let stops = net.line_stops(l).to_vec();
             let tag = format!("right hand {right_hand}, clicked {clicks:?}: stops {stops:?}");

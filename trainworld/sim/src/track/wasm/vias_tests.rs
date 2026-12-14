@@ -77,6 +77,7 @@ fn a_waypoint_moves_the_route_and_the_save_keeps_it() {
     assert_eq!(a.removal_lines(&[far], &[]), vec![l as f64, 0.0, 0.0, 1.0], "removal asks about losing the waypoint");
     let nodes: Vec<u32> = a.w.net.line_path(l).iter().map(|&p| a.w.net.path_nodes(p).1).collect();
     assert!(nodes.contains(&x1) && nodes.contains(&x2), "it passes X1 and X2");
+    a.settle_owed();
     let bytes = a.save();
     let at = bytes.windows(4).rposition(|w| w == b"LRW1").expect("LRW1 written");
     let mut b = TrackApi::new(-73.985, 40.758, true);
@@ -307,6 +308,7 @@ fn stop_twice_line_binds_waypoint_to_exact_hop_occurrence() {
     assert!(a_api.w.net.path_hits_via_in_hop(stops, path, rules, 2, target), "hop 2 detours via far");
 
     // Save/load round-trip keeps exact hop_idx = 2.
+    a_api.settle_owed();
     let bytes = a_api.save();
     let mut b_api = TrackApi::new(-73.985, 40.758, true);
     assert!(b_api.load(&bytes));
@@ -345,6 +347,7 @@ fn one_way_bypass_routes_matching_direction_only_and_never_loops() {
     assert_eq!((lv[0], lv[1], lv[3], lv[4], lv[5]), (far as f64, 0.0, 0.0, 0.0, 1.0));
 
     // Save writes `LRW2` (not `LRW1`) and reloads identically.
+    a.settle_owed();
     let bytes = a.save();
     assert!(!bytes.windows(4).any(|w| w == b"LRW1"), "no run-0 via: no LRW1");
     let at = bytes.windows(4).rposition(|w| w == b"LRW2").expect("LRW2 written");
@@ -466,6 +469,7 @@ fn lrw2_round_trips_return_via_beside_picked_station() {
     assert_eq!((before[4], before[5]), (0.0, 1.0));
 
     // Save and reload must keep the return-run waypoint intact in LRW2.
+    a.settle_owed();
     let bytes = a.save();
     assert!(bytes.windows(4).any(|x| x == b"LRW2"), "LRW2 must be written");
     let mut b = TrackApi::new(-73.985, 40.758, true);
@@ -742,6 +746,7 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
     let l_lin = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l_lin, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Lin".into()), 0, "{}", t.issues());
     assert_eq!(t.add_line_via(l_lin, pass, 0, 0.5), 0, "{}", t.issues());
+    t.settle_owed();
     assert!(on(&t, l_lin, pass) && !on(&t, l_lin, straight), "linear forward takes passaround");
     let (_, back_lin) = t.w.net.back_run(l_lin).expect("linear return");
     assert!(back_lin.iter().any(|&p| path_edge(p) == straight) && !back_lin.iter().any(|&p| path_edge(p) == pass), "linear return stays on straight track");
@@ -755,6 +760,7 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
     assert_eq!(t.set_line_with_trains(l_cw, &[a, b, c, a], 6, 4, 2, 30.0, 180.0, 0, 0, "CW".into()), 0, "{}", t.issues());
     assert!(!t.line_one_way(l_cw) && !t.line_one_way_by_track(l_cw), "starts two-way");
     assert_eq!(t.add_line_via(l_cw, pass, 0, 0.5), 0, "{}", t.issues());
+    t.settle_owed();
     assert!(!t.line_one_way(l_cw) && !t.line_one_way_by_track(l_cw), "asymmetric loop must NOT flip one-way");
     assert!(!t.w.svc.lines[l_cw as usize].one_way && t.w.svc.lines[l_cw as usize].ok);
     assert!(on(&t, l_cw, pass) && !on(&t, l_cw, straight), "loop forward takes passaround");
@@ -785,6 +791,7 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
     assert_eq!(t.set_stops(l_two, &[a, b, a]), 0, "{}", t.issues());
     assert!(!t.line_one_way(l_two));
     assert_eq!(t.add_line_via(l_two, pass, 0, 0.5), 0, "{}", t.issues());
+    t.settle_owed();
     assert!(!t.line_one_way(l_two) && !t.line_one_way_by_track(l_two), "2-stop circle stays two-way");
     let (_, back_two) = t.w.net.back_run(l_two).expect("2-stop circle return");
     assert!(back_two.iter().any(|&p| path_edge(p) == straight) && !back_two.iter().any(|&p| path_edge(p) == pass));

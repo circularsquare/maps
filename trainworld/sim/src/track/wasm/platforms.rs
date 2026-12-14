@@ -876,13 +876,8 @@ impl TrackApi {
     }
 
     pub(super) fn commit_order(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, keep_kind: bool) -> Result<u32, PlatReach> {
-        let had_pre = !pre_ops.is_empty();
         // Sketch `pre_ops` before `settle_edit` so waypoints on a rejoined piece validate against the post-`pre_ops` network.
-        let pre_inv = if had_pre {
-            self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
-        } else {
-            None
-        };
+        let pre_inv = (!pre_ops.is_empty()).then(|| self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()).flatten();
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
         let vias_ok = settle_edit(&self.w.net, id, &mut d, keep_kind);
         if kind == EditKind::Removal {
@@ -906,7 +901,7 @@ impl TrackApi {
             let mut all = pre_ops;
             all.push(Op::Line { id, data: Some(unrouted(&self.w.net, &d)) });
             let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
-            return Ok(if had_pre { self.commit(op, EditMode::free(false)) } else { self.run(op) });
+            return Ok(self.run_answered(op));
         }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
@@ -922,7 +917,7 @@ impl TrackApi {
             let mut all = pre_ops;
             all.push(Op::Line { id, data: Some(unrouted(&self.w.net, &d)) });
             let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
-            return Ok(self.run(op));
+            return Ok(if kind == EditKind::Priced { self.commit(op, EditMode::free(false)) } else { self.run_answered(op) });
         }
 
         // EditKind::Add: cheapest cycle on existing track (`route_on_track`); when none closes and turnbacks are on,
@@ -941,7 +936,7 @@ impl TrackApi {
         }
         let mut refused = None;
         if let Some(ld) = routed_existing {
-            let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, ld, pre_ops.clone(), allow_dup, EditKind::Add));
+            let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, ld, pre_ops.clone(), allow_dup, kind));
             if r == 0 {
                 return Ok(0);
             }

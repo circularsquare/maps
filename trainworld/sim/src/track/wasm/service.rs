@@ -182,7 +182,7 @@ impl TrackApi {
     }
     /// A run's path resampled every `step` m (x, y pairs), for the renderer's line texture.
     pub fn run_polyline(&self, line: u32, run: usize, step: f64) -> Vec<f64> {
-        let Some(l) = self.drawn_run(line, run) else { return vec![] };
+        let Some(l) = self.drawn_geom(line, run) else { return vec![] };
         let len = l.runs[run].len;
         let n = (len / step).ceil() as usize;
         (0..=n)
@@ -194,7 +194,7 @@ impl TrackApi {
     }
     /// T-4281: samples `k0..=k1` of `run_polyline` alone (clamped to the run's), x, y each
     pub fn run_polyline_range(&self, line: u32, run: usize, step: f64, k0: usize, k1: usize) -> Vec<f64> {
-        let Some(l) = self.drawn_run(line, run) else { return vec![] };
+        let Some(l) = self.drawn_geom(line, run) else { return vec![] };
         let len = l.runs[run].len;
         let n = (len / step).ceil() as usize;
         (k0..=k1.min(n))
@@ -206,7 +206,7 @@ impl TrackApi {
     }
     /// T-4281: `run_bends` of the intervals `k0..k1` alone, as the whole run's give them there
     pub fn run_bends_range(&self, line: u32, run: usize, step: f64, tol: f64, k0: usize, k1: usize) -> Vec<f64> {
-        let Some(l) = self.drawn_run(line, run) else { return vec![] };
+        let Some(l) = self.drawn_geom(line, run) else { return vec![] };
         let len = l.runs[run].len;
         crate::track::service::bends::bends_in(len, step, tol, k0, k1, |s| self.w.svc.position(&self.w.net, line, run, s.min(len)))
     }
@@ -214,7 +214,7 @@ impl TrackApi {
     /// `tol` ground metres: per such interval its index, its inner points' count and the points (x, y),
     /// as `service::bends::bends` gives them.
     pub fn run_bends(&self, line: u32, run: usize, step: f64, tol: f64) -> Vec<f64> {
-        let Some(l) = self.drawn_run(line, run) else { return vec![] };
+        let Some(l) = self.drawn_geom(line, run) else { return vec![] };
         let len = l.runs[run].len;
         crate::track::service::bends::bends(len, step, tol, |s| self.w.svc.position(&self.w.net, line, run, s.min(len)))
     }
@@ -322,7 +322,7 @@ impl TrackApi {
         // moves: (in port, out port) -> line directions through it
         let mut moves: Vec<((usize, usize), Vec<(u32, u8)>)> = vec![];
         for (l, ls) in svc.lines.iter().enumerate() {
-            if !self.svc_live(ls) || !ls.running {
+            if !self.svc_live(l as u32, ls) || !ls.running {
                 continue;
             }
             for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
@@ -634,7 +634,7 @@ impl TrackApi {
             (g, ((s - stop_s[g]) / (stop_s[g + 1] - stop_s[g]).max(1e-9)).clamp(0.0, 1.0))
         };
         let others = |uses: &dyn Fn(&crate::track::service::Run) -> bool| -> Vec<f64> {
-            (0..svc.lines.len()).filter(|&o| o != line as usize && self.svc_live(&svc.lines[o]) && uses(&svc.lines[o].runs[0])).map(|o| o as f64).collect()
+            (0..svc.lines.len()).filter(|&o| o != line as usize && self.svc_live(o as u32, &svc.lines[o]) && uses(&svc.lines[o].runs[0])).map(|o| o as f64).collect()
         };
         // T-3745: only where something could hold this line's trains: a junction move of its own that
         // crosses another move some line runs, a crossing with a line on its other edge
@@ -738,7 +738,7 @@ impl TrackApi {
         .collect()
     }
     fn push_phases(&self, line: usize, out: &mut Vec<f32>) {
-        let Some(l) = self.svc_line(line as u32) else { return };
+        let Some(l) = self.svc_geom(line as u32) else { return };
         for r in 0..2 {
             for k in 0..SLOTS {
                 out.extend(l.runs[r].prof[k].phases.iter().flat_map(|p| [p.t as f32, p.s as f32, p.v as f32, p.a as f32]));
@@ -829,11 +829,19 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    /// A line's service as the readers answer it: none for a line not running, nor while its runs name track an
-    /// answered edit took away (its owed services, T-4272) until they are built again: such a line reads as one not
-    /// running, and no reader looks up a piece under a dead entry.
+    /// A line's service as the readers answer it: none for a line not running, nor while it is owed by an answered
+    /// edit or its runs name track an answered edit took away (T-4272, T-6460) until rebuilt: no reader pairs new
+    /// stops with old times or looks up a piece under a dead entry.
     pub(super) fn svc_line(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        self.w.svc.lines.get(l as usize).filter(|s| self.svc_live(s))
+        self.w.svc.lines.get(l as usize).filter(|s| self.svc_live(l, s))
+    }
+
+    /// A line's old service while its track segments are still live on `net` (not stale): used by phases,
+    /// train-position sampling (`run_polyline*`/`run_bends*`), service figures (`line_rows`/`line_tph_rest`),
+    /// line structure (`line_one_way`/`line_loop`/`line_stop_ways`), and map drawing (`line_polylines_in`) so
+    /// figures, structure, drawing, phases and samples stay visible and aligned while a line's new service is owed.
+    pub(super) fn svc_geom(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
+        self.w.svc.lines.get(l as usize).filter(|s| s.ok && !(self.w.owes() && s.stale(&self.w.net)))
     }
 
     /// A line's service where run `run` is drawn: a one-way line's return run is not kept up to date (T-4116: its entries
@@ -842,9 +850,14 @@ impl TrackApi {
         self.svc_line(l).filter(|s| run < s.live_runs() && if s.is_bus() { self.w.net.route_points(l).is_some() } else { !s.runs[run].segs.is_empty() })
     }
 
+    /// `drawn_run` backed by `svc_geom`, for train-position sampling (`run_polyline*`, `run_bends*`) and `terminal_alt_ends` while a line is owed.
+    pub(super) fn drawn_geom(&self, l: u32, run: usize) -> Option<&crate::track::service::LineSvc> {
+        self.svc_geom(l).filter(|s| run < s.live_runs() && if s.is_bus() { self.w.net.route_points(l).is_some() } else { !s.runs[run].segs.is_empty() })
+    }
+
     /// `svc_line`'s test, for the readers going over every line's service.
-    pub(super) fn svc_live(&self, s: &crate::track::service::LineSvc) -> bool {
-        s.ok && !(self.w.owes() && s.stale(&self.w.net))
+    pub(super) fn svc_live(&self, l: u32, s: &crate::track::service::LineSvc) -> bool {
+        s.ok && !(self.w.owes() && (self.w.owed_line(l) || s.stale(&self.w.net)))
     }
 
     /// T-3780: shared iterator over every scheduled departure of every running line (rail, tram,

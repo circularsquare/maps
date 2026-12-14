@@ -129,17 +129,21 @@ impl TrackApi {
         out
     }
 
-    /// An undoable edit. It pays for any trains it makes the running lines need (T-028), and is
-    /// refused if the cash is short.
-    pub(crate) fn run(&mut self, op: Op) -> u32 {
-        // T-3889: a stop edit may make a line a tram line or a train line
-        let op = match op {
+    /// T-3889: a stop edit may make a line a tram line or a train line.
+    fn fit_kind_op(&self, op: Op) -> Op {
+        match op {
             Op::Line { id, data: Some(mut d) } => {
                 self.w.net.fit_kind(id, &mut d);
                 Op::Line { id, data: Some(d) }
             }
             op => op,
-        };
+        }
+    }
+
+    /// An undoable edit. It pays for any trains it makes the running lines need (T-028), and is
+    /// refused if the cash is short.
+    pub(crate) fn run(&mut self, op: Op) -> u32 {
+        let op = self.fit_kind_op(op);
         self.commit(op, EditMode::recorded())
     }
 
@@ -151,6 +155,7 @@ impl TrackApi {
     /// either way: a station on constructed track was charged the re-pricing of the pieces its split left ($0.001 to
     /// $220 on her Asia save), which made it a paid edit, answered only with its rows.
     pub(super) fn run_answered(&mut self, op: Op) -> u32 {
+        let op = self.fit_kind_op(op);
         self.crossover_offer = None;
         if self.dry.is_some() { return self.dry_commit(op); }
         if self.join {
@@ -259,6 +264,11 @@ impl TrackApi {
     /// T-4272: whether answered edits still owe their services.
     pub fn owes(&self) -> bool {
         self.w.owes()
+    }
+
+    /// T-6460: whether owed services can move a running line's trains.
+    pub fn owes_trains(&self) -> bool {
+        self.w.owes_trains()
     }
 
     /// T-4272: `owes`, or owed services already worked out whose trains bought or records touched are still for
@@ -1168,6 +1178,22 @@ impl TrackApi {
     pub fn redo(&mut self) -> u32 {
         self.step(true)
     }
+    /// Take back the edit just made without leaving it on the redo stack (tries `take_back_local` first
+    /// so an owed click is taken back without paying its train work; in dry mode, undoes the trial commit).
+    pub fn take_back(&mut self) {
+        if self.dry.is_none() {
+            if let Some(r) = self.w.take_back_local() {
+                self.crossover_offer = None;
+                if !self.w.owes() {
+                    self.owed_from = None;
+                }
+                let _ = self.done(Ok(r));
+                return;
+            }
+        }
+        let _ = self.step(false);
+        if self.dry.is_none() { self.w.clear_redo(); }
+    }
     pub(super) fn step(&mut self, redo: bool) -> u32 {
         self.crossover_offer = None;
         if let Some(d) = self.dry.as_mut() {
@@ -1271,12 +1297,6 @@ impl TrackApi {
                 n.max(1)
             }
         }
-    }
-
-    /// Take back the edit just made without leaving it on the redo stack (in dry mode, undo the trial commit).
-    pub(super) fn take_back(&mut self) {
-        let _ = self.step(false);
-        if self.dry.is_none() { self.w.clear_redo(); }
     }
 
     /// T-4272: `f` with no limit on what it may spend: a station or a track delete is never refused for money.

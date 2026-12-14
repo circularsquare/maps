@@ -132,6 +132,7 @@ fn insert_stop_infill_ends_and_reduce_to_empty() {
     assert_eq!(a.remove_line(copy2), 0);
     assert_eq!(a.clear_auto_headway(id), 0);
     assert_eq!(a.set_stops(id, &[first]), 0);
+    a.settle_owed();
     assert_eq!(a.line_stops(copy), [first, second], "copy stops independent");
     assert!(!a.w.net.line_broken[id as usize]);
     assert!(!a.w.svc.lines[id as usize].running);
@@ -169,6 +170,7 @@ fn stops_at_one_station_make_a_one_stop_line() {
     assert_eq!(a.construct_all(), 0);
     assert!(a.w.svc.lines[id as usize].running);
     assert_eq!(a.set_stops(id, &[first, first]), 0, "{}", a.issues());
+    a.settle_owed();
     assert_eq!(a.line_stops(id), [first]);
     assert!(!a.w.net.line_broken[id as usize]);
     assert!(!a.w.svc.lines[id as usize].running);

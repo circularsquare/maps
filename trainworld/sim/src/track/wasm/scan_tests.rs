@@ -161,6 +161,7 @@ fn t6454_click_split_probe() {
             let mut a = load();
             if a.line_stops(l).contains(&s) != want_present {
                 assert_eq!(a.toggle_stop(l, s), 0, "{label} prep: {}", a.issue_text());
+                a.settle_owed();
             }
             a
         };
@@ -174,6 +175,7 @@ fn t6454_click_split_probe() {
         let mut after_data = None;
         for i in 0..3 {
             let mut a = prep();
+            a.set_answer_first(false);
             let e0 = a.w.net.edge_count();
             take();
             take_steps();
@@ -193,9 +195,26 @@ fn t6454_click_split_probe() {
             }
         }
 
+        let mut answered_ms = [0.0; 3];
+        let mut follow_ms = [0.0; 3];
+        let mut follow_steps: [Vec<Step>; 3] = Default::default();
+        for i in 0..3 {
+            let mut a = prep();
+            let (code, ms) = time_ms(|| a.toggle_stop(l, s));
+            assert_eq!(code, 0, "{label} answered[{i}]: {}", a.issue_text());
+            assert!(a.owes(), "{label} answered[{i}] must owe services");
+            answered_ms[i] = ms;
+            take_steps();
+            let (settled, fms) = time_ms(|| a.settle_owed());
+            assert!(settled, "{label} answered[{i}] follow-up must settle");
+            follow_ms[i] = fms;
+            follow_steps[i] = take_steps();
+        }
+
         let mut no_order_ms = [0.0; 3];
         for i in 0..3 {
             let mut a = prep();
+            a.set_answer_first(false);
             let (code, ms) = time_ms(|| super::order_table::with_order(false, || a.toggle_stop(l, s)));
             assert_eq!(code, 0, "{label} no_order[{i}]: {}", a.issue_text());
             no_order_ms[i] = ms;
@@ -233,6 +252,8 @@ fn t6454_click_split_probe() {
         };
 
         let w = median3(whole_ms);
+        let ans = median3(answered_ms);
+        let follow = median3(follow_ms);
         let no = median3(no_order_ms);
         let reorder = w - no;
         let routing = median3(routing_ms);
@@ -240,6 +261,8 @@ fn t6454_click_split_probe() {
 
         eprintln!("=== {label} (line {l}, station {s}) ===");
         eprintln!("  whole        : {whole_ms:?} -> med {w:.2} ms (100.0%) routes={whole_routes:?} searches={whole_searches:?}");
+        eprintln!("  answered     : {answered_ms:?} -> med {ans:.2} ms ({:.1}%)", pct(ans));
+        eprintln!("  follow-up    : {follow_ms:?} -> med {follow:.2} ms ({:.1}%)", pct(follow));
         eprintln!("  without_order: {no_order_ms:?} -> med {no:.2} ms");
         eprintln!("  re-order     : med {reorder:.2} ms ({:.1}%)", pct(reorder));
         eprintln!("  routing (dry): {routing_ms:?} -> med {routing:.2} ms ({:.1}%)", pct(routing));
@@ -251,6 +274,7 @@ fn t6454_click_split_probe() {
             print_steps("train work", train, &train_steps);
         }
         print_steps("whole", w, &whole_steps);
+        print_steps("follow-up", follow, &follow_steps);
     }
 
     with_bound(Bound::On, || {

@@ -172,6 +172,7 @@ fn headway_lines_follow_their_round_trip() {
     let cash = a.cash();
     let cars = a.w.svc.lines[id as usize].cars;
     assert_eq!(a.set_stops(id, &[n0, mid, n1]), 0, "{}", a.issues());
+    a.settle_owed();
     let s = &a.w.svc.lines[id as usize];
     assert!(s.round_trip[0] > rt0);
     assert_eq!(s.trains[0], 4);

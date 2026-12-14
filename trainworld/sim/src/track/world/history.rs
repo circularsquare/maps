@@ -605,6 +605,37 @@ impl TrackWorld {
         self.owed.as_ref().is_some_and(|o| o.trains)
     }
 
+    /// T-6460: whether line `l`'s service is owed by an answered edit (`Owed.t.lines` is kept sorted).
+    pub fn owed_line(&self, l: u32) -> bool {
+        self.owed.as_ref().is_some_and(|o| o.t.lines.binary_search(&l).is_ok())
+    }
+
+    /// T-6460: take back the newest click of the owed run without running services or buying trains,
+    /// when either its train work has not begun (`o.part.is_none()`) or it joined an earlier owed click
+    /// (`o.later > 0`). Drops `self.owed` if it was the only click; otherwise decrements `o.later`
+    /// (leaving merged touches and `p.stale = true` if work had begun). Returns `None` otherwise.
+    pub fn take_back_local(&mut self) -> Option<EditResult> {
+        let o = self.owed.as_ref()?;
+        if o.part.is_some() && o.later == 0 {
+            return None;
+        }
+        if self.undo.len() != o.first + 1 + o.later as usize {
+            return None;
+        }
+        let inv = self.undo.pop()?.step.0;
+        let der = self.apply_and_derive(inv).map(|(_, _, der)| der).unwrap_or_default();
+        self.impact.clear();
+        if let Some(o) = &mut self.owed {
+            if o.later == 0 {
+                self.owed = None;
+            } else {
+                o.later -= 1;
+            }
+        }
+        let dirty = Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() };
+        Some(EditResult { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0 })
+    }
+
     /// T-4442: the run owed (`Owed::run`), 0 when nothing is.
     pub fn owed_run(&self) -> u64 {
         self.owed.as_ref().map_or(0, |o| o.run)

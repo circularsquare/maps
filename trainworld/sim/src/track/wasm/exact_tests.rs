@@ -833,6 +833,7 @@ fn t5249_remove_platform_with_stopping_lines() {
         }
         // Make M a one-way stop (click side 0 off, leaving side 1), then remove side 1's platform.
         assert_eq!(t.platform_stop(l, m, 0, 255), 0, "{}", t.issue_kinds());
+        t.settle_owed();
         let kept_side = ones_at(&t.w.net,l).iter().find(|x| x.0 == m).unwrap_or_else(|| panic!("one-way stop on M: exact={exact} ones={:?} runs={:?} path_len={}", ones_at(&t.w.net,l), t.w.net.line_runs(l), t.w.net.line_path(l).len())).1;
         let remove_heading = t.w.net.node_heading[m as usize] + if kept_side == 0 { std::f64::consts::PI } else { 0.0 };
         let before = t.save();
@@ -1071,6 +1072,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
         .expect("south leg half");
     let (mx, my, _) = crate::track::geom::pos_at(t.w.net.edge_pieces(e_back_half), t.w.net.edge_len[e_back_half as usize] * 0.5);
     assert_eq!(t.add_station_as(3, e_back_half, mx, my, 120, "MidS".into(), TEMPLATE_SIDE, 2, mx, my), 0, "anchor on back-only edge: {}", t.issues());
+    t.settle_owed();
     assert!(!t.line_broken(l), "line unbroken after placing anchor on back-only edge");
     assert!(t.line_exact_asymmetric(l));
     assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
@@ -1078,6 +1080,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
         .find(|&n| t.w.net.node_ok(n) && t.w.net.is_station(n) && t.w.net.station_name(n) == "MidS")
         .expect("MidS anchor");
     assert_eq!(t.remove_station(mid_s), 0, "removing anchor on back-only edge: {}", t.issues());
+    t.settle_owed();
     assert!(!t.line_broken(l), "line unbroken after removing anchor on back-only edge");
     assert!(t.line_exact_asymmetric(l));
     assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
@@ -2032,6 +2035,7 @@ fn t5348_return_platform_gets_its_dwell() {
     let place = net.arrive_place(d, side, net.track_of(arrival).unwrap()).unwrap();
     // A platform click can extend the line to D, where turnaround replaces dwell.
     assert_eq!(t.add_exact_stop_after(l, 1, 0, d, side.into(), place.into()), 0, "{}", t.issues());
+    t.settle_owed();
     assert_eq!(t.w.net.back_run(l).unwrap().0, [c, d, a]);
     let run = &t.w.svc.lines[l as usize].runs[1];
     assert!(!run.passes(1), "D is served on the return pass");
@@ -2706,6 +2710,7 @@ fn t6013_circle_on_turned_exact_line_picks_its_leg() {
     assert!(removed.load(&snap));
     removed.set_cash(1e9);
     assert_eq!(removed.remove_exact_stop(id, 0, 3), 0, "{}", removed.issues());
+    removed.settle_owed();
     let net = &removed.w.net;
     let line = &removed.w.svc.lines[id as usize];
     assert_eq!(line.stops, net.line_stops(id));

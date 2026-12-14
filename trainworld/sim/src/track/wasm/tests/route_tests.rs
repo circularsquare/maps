@@ -225,6 +225,7 @@ fn stop_tiers_follow_the_line_tool() {
         let guess: std::collections::BTreeSet<u32> = click[2..].iter().map(|&e| e as u32).collect();
         let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
         assert_eq!(a.add_stop(id, n), 0, "{}", a.issues());
+        a.settle_owed();
         let grown = a.line_path(id);
         // T-4147: the path read at the hover is the one the click's edit takes (excluding any new turnback pieces laid by the edit)
         assert_eq!(guess, grown.iter().chain(&a.line_back_path(id)).map(|&p| p >> 1).filter(|e| live_before.contains(e)).collect(), "station {}", a.w.net.station_name(n));
@@ -273,6 +274,7 @@ fn a_station_past_a_headshunt_reverses_at_the_track_end() {
     let click = a.click_path(id, br);
     assert_eq!((click[0], click[1]), (4.0, x as f64));
     assert_eq!(a.add_stop(id, br), 0, "{}", a.issues());
+    a.settle_owed();
     assert_eq!(a.line_stops(id), vec![m, br]);
     assert_eq!(a.line_end_turns(id), vec![x as f64]);
     assert!(a.line_reversals(id).is_empty());

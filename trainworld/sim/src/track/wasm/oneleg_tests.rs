@@ -112,7 +112,8 @@ fn pair_wide(right_hand: bool, gap: f64, xn: &[f64], xs: &[f64]) -> (TrackApi, [
 ///
 /// A run may reverse only on its turnaround run-on (T-5200 `end_back`, T-5424 Part B): out of its first stop to a
 /// track end (`ends`) and back through that stop, where the turnback laid past an end station puts it.
-fn assert_served_once(a: &TrackApi, l: u32, legs: &[u32], what: &str) -> (f64, f64) {
+fn assert_served_once(a: &mut TrackApi, l: u32, legs: &[u32], what: &str) -> (f64, f64) {
+    a.settle_owed();
     let net = &a.w.net;
     assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "{what}: the line runs, {:?}", net.check_line(l));
     let ls = &a.w.svc.lines[l as usize];
@@ -186,7 +187,7 @@ fn t3565_far_legs_each_served_one_way() {
             let what = format!("right hand {right_hand}, order {order}");
             let mid = if order == 0 { [n, s] } else { [s, n] };
             let l = new_line(&mut a, &[p, mid[0], mid[1], q]);
-            let (t0, t1) = assert_served_once(&a, l, &[n, s], &format!("{what}, set"));
+            let (t0, t1) = assert_served_once(&mut a, l, &[n, s], &format!("{what}, set"));
             let o = new_line(&mut a, &[p, q]);
             let plain = &a.w.svc.lines[o as usize];
             assert!((plain.runs[0].free.duration - t0).abs() < 120.0 && (plain.runs[1].free.duration - t1).abs() < 120.0, "{what}: {t0:.0}/{t1:.0} against P-Q's {:.0}/{:.0}", plain.runs[0].free.duration, plain.runs[1].free.duration);
@@ -194,7 +195,7 @@ fn t3565_far_legs_each_served_one_way() {
             assert_eq!(a.add_stop(c, mid[0]), 0, "{what}: {}", a.issues());
             assert_eq!(a.add_stop(c, mid[1]), 0, "{what}: {}", a.issues());
             assert_eq!(a.w.net.line_stops(c).len(), 4, "{what}: both one-way stations are stops");
-            assert_served_once(&a, c, &[n, s], &format!("{what}, clicked"));
+            assert_served_once(&mut a, c, &[n, s], &format!("{what}, clicked"));
             let before = made(&a, l);
             assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(1000.0, 3000.0)), &[], 2, false), 0, "{}", a.issues());
             assert_eq!(made(&a, l), before, "{what}: unrelated track");
@@ -228,7 +229,7 @@ fn t3605_side_by_side_stations_are_stops_of_their_own() {
                 assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)), "{what}: served both ways");
                 assert_eq!(a.add_stop(l, side[keep]), 0, "{}", a.issues());
                 assert!(stand_in_of(&a.w.net,l).is_empty(), "{what}: listed, the other side is a stop of its own");
-                assert_served_once(&a, l, &[n, s], &format!("{what}, both"));
+                assert_served_once(&mut a, l, &[n, s], &format!("{what}, both"));
                 let first = a.w.net.line_stops(l)[0];
                 if by_drop {
                     let i = a.w.net.line_stops(l).iter().position(|&x| x == side[out]).unwrap();
@@ -424,7 +425,7 @@ fn t3565_leg_end_given_first() {
         let before = cost(&a);
         assert_eq!(a.undo(), 0);
         assert_eq!(a.set_stops(l, &given), 0, "{}", a.issues());
-        assert_served_once(&a, l, &[w, e], &format!("right hand {right_hand}"));
+        assert_served_once(&mut a, l, &[w, e], &format!("right hand {right_hand}"));
         for (run, station) in a.w.net.line_runs(l).iter().zip([e, w]) {
             assert!(run.iter().any(|s| s.serves == station), "{station} on its own leg: {run:?}");
         }
@@ -455,10 +456,10 @@ fn t3565_drop_and_end_beside_a_leg() {
     for right_hand in [true, false] {
         let (mut a, [ar, lo, e12, un], ns, ss) = pair_wide(right_hand, 250.0, &[0.0], &[0.0]);
         let l = new_line(&mut a, &[ar, lo, ns[0], ss[0], e12, un]);
-        assert_served_once(&a, l, &[ns[0], ss[0]], "before");
+        assert_served_once(&mut a, l, &[ns[0], ss[0]], "before");
         let n = a.w.net.line_stops(l).len() as u32;
         assert_eq!(a.drop_stop(l, n - 1), 0, "right hand {right_hand}: {}", a.issues());
-        assert_served_once(&a, l, &[ns[0], ss[0]], &format!("right hand {right_hand}, an end off"));
+        assert_served_once(&mut a, l, &[ns[0], ss[0]], &format!("right hand {right_hand}, an end off"));
         let stops = a.w.net.line_stops(l).to_vec();
         let i = stops.iter().position(|&s| s == ns[0] || s == ss[0]).unwrap();
         assert_eq!(a.end_line_at(l, i as u32), 0, "right hand {right_hand}: {}", a.issues());
@@ -479,6 +480,7 @@ fn t4748_leg_end_served_once_by_the_arriving_run() {
             let (x, y) = if flip { (ss[0], ns[0]) } else { (ns[0], ss[0]) };
             assert_eq!(a.one_way_stop(l, x), 0, "{what}: {}", a.issues());
             assert_eq!(a.one_way_stop(l, y), 0, "{what}: {}", a.issues());
+            a.settle_owed();
             let net = &a.w.net;
             let stops = net.line_stops(l).to_vec();
             assert!(net.check_line(l).is_ok() && !net.line_broken[l as usize], "{what}: runs, {stops:?}");
@@ -594,14 +596,14 @@ fn t3651_side_platforms_beside_passing_tracks() {
                 (st[0], st[st.len() - 1]) == (t, q) || (st[0], st[st.len() - 1]) == (q, t)
             };
             assert!(ends_tq(&a, l), "{what}, set: ends T and Q, {:?}", a.w.net.line_stops(l));
-            assert_served_once(&a, l, &[n, s], &format!("{what}, set"));
+            assert_served_once(&mut a, l, &[n, s], &format!("{what}, set"));
             assert_off_centre(&a, l, &centre, &format!("{what}, set"));
             let c = new_line(&mut a, &[t, q]);
             assert_eq!(a.add_stop(c, mid[0]), 0, "{what}: {}", a.issues());
             assert_eq!(a.add_stop(c, mid[1]), 0, "{what}: {}", a.issues());
             assert_eq!(a.w.net.line_stops(c).len(), 4, "{what}: both one-way stations are stops");
             assert!(ends_tq(&a, c), "{what}, clicked: ends T and Q, {:?}", a.w.net.line_stops(c));
-            assert_served_once(&a, c, &[n, s], &format!("{what}, clicked"));
+            assert_served_once(&mut a, c, &[n, s], &format!("{what}, clicked"));
             assert_off_centre(&a, c, &centre, &format!("{what}, clicked"));
 
             // a save with the line as master made it: T, one leg's station, Q, the other's
@@ -726,18 +728,18 @@ fn t3672_side_platforms_with_a_bypass() {
             let what = format!("{rh}, order {order}");
             let mid = if order == 0 { [n, s] } else { [s, n] };
             let l = new_line(&mut a, &[p, mid[0], mid[1], q]);
-            assert_served_once(&a, l, &[n, s], &format!("{what}, set"));
+            assert_served_once(&mut a, l, &[n, s], &format!("{what}, set"));
             assert_off_centre(&a, l, &by, &format!("{what}, set"));
             let c = new_line(&mut a, &[p, q]);
             assert_eq!(a.add_stop(c, mid[0]), 0, "{what}: {}", a.issues());
             assert_eq!(a.add_stop(c, mid[1]), 0, "{what}: {}", a.issues());
             assert_eq!(a.w.net.line_stops(c).len(), 4, "{what}: both one-way stations are stops");
-            assert_served_once(&a, c, &[n, s], &format!("{what}, clicked"));
+            assert_served_once(&mut a, c, &[n, s], &format!("{what}, clicked"));
             assert_off_centre(&a, c, &by, &format!("{what}, clicked"));
         }
         // a line past both platforms takes the bypass one way and its leg the other, never turning
         let o = new_line(&mut a, &[p, q]);
-        assert_served_once(&a, o, &[], &format!("{rh}, P to Q"));
+        assert_served_once(&mut a, o, &[], &format!("{rh}, P to Q"));
         // the bypass taken out (a lone run again each leg), and the save from before it went
         let saved = a.save();
         // (as saved: the lines' turnbacks are track of the save)
@@ -882,12 +884,12 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
         assert!(zig, "{rh}: the line zigzags without it, stops {:?}", a.w.net.line_stops(l));
         assert_eq!(a.one_way_stop(l, n), 0, "{rh}: {}", a.issues());
         assert!(ones_at(&a.w.net,l).iter().any(|&(x, w)| x == n && w < 2), "{rh}: N one way, {:?}", ones_at(&a.w.net,l));
-        assert_served_once(&a, l, &[n, s], &format!("{rh}, given"));
+        assert_served_once(&mut a, l, &[n, s], &format!("{rh}, given"));
         let mut b = api(right_hand);
         assert!(b.load(&a.save()), "{rh}: loads");
         assert_eq!(ones_at(&b.w.net, l), ones_at(&a.w.net,l), "{rh}: the save keeps it");
         assert_eq!(made(&b, l), made(&a, l), "{rh}: the line loads as it was");
-        assert_served_once(&b, l, &[n, s], &format!("{rh}, loaded"));
+        assert_served_once(&mut b, l, &[n, s], &format!("{rh}, loaded"));
         assert_eq!(a.one_way_stop(l, n), 0, "{rh}: {}", a.issues());
         assert!(ones_at(&a.w.net,l).is_empty(), "{rh}: both ways again");
         assert!(a.w.net.check_line(l).is_ok(), "{rh}: runs");
@@ -898,7 +900,7 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
                 assert_eq!(a.add_stop(c, s), 0, "{what}: {}", a.issues());
                 assert_eq!(a.one_way_stop(c, n), 0, "{what}: {}", a.issues());
                 assert_eq!(a.w.net.line_stops(c).len(), 4, "{what}: {:?}", a.w.net.line_stops(c));
-                assert_served_once(&a, c, &[n, s], &what);
+                assert_served_once(&mut a, c, &[n, s], &what);
             } else {
                 // T-6029: a one-way stop stays in the run it was set in; adding `s` later never flips `n`.
                 assert_eq!(a.one_way_stop(c, n), 0, "{what}: {}", a.issues());
@@ -926,7 +928,7 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
         assert_eq!(a.add_stop(c, s), 0, "{what}: {}", a.issues());
         assert_eq!(a.one_way_stop(c, n), 0, "{what}: {}", a.issues());
         assert_eq!(a.add_stop(c, q), 0, "{what}: {}", a.issues());
-        assert_served_once(&a, c, &[n, s], &what);
+        assert_served_once(&mut a, c, &[n, s], &what);
     }
 }
 
@@ -943,7 +945,7 @@ fn t3711_one_way_stop_on_double_track() {
         let path = a.w.net.line_path(l).to_vec();
         assert_eq!(a.one_way_stop(l, m), 0, "{}", a.issues());
         assert_eq!(a.w.net.line_path(l), &path[..], "right hand {right_hand}: the route kept");
-        assert_served_once(&a, l, &[m], &format!("right hand {right_hand}"));
+        assert_served_once(&mut a, l, &[m], &format!("right hand {right_hand}"));
         let ls = &a.w.svc.lines[l as usize];
         assert!(!ls.runs[0].passes(1) && ls.runs[1].passes(1), "right hand {right_hand}: served the way the line goes");
     }
@@ -988,11 +990,13 @@ fn t4749_platform_buttons_turn_one_platform_each() {
         let l = new_line(&mut a, &[p, q]);
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(false), Some(false)), "{what}: two buttons");
         assert_eq!(a.platform_stop(l, m, 0, 255), 0, "{what}: {}", a.issues());
+        a.settle_owed();
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(true), Some(false)), "{what}: side 0 alone");
         assert_eq!(a.line_stop_ways(l).chunks(2).find(|c| c[0] as u32 == m).map(|c| c[1]), Some(a.line_platforms(l).chunks(7).find(|c| c[0] as u32 == m && c[1] == 0.0).unwrap()[2]), "{what}: drawn its way");
         assert_eq!(a.platform_stop(l, m, 1, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(true), Some(true)), "{what}: both ways");
         assert_eq!(a.platform_stop(l, m, 0, 255), 0, "{what}: {}", a.issues());
+        a.settle_owed();
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(false), Some(true)), "{what}: side 1 alone");
         assert_eq!(a.platform_stop(l, m, 1, 255), 0, "{what}: {}", a.issues());
         assert!(!a.w.net.line_stops(l).contains(&m), "{what}: gone");

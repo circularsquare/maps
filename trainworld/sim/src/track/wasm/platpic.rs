@@ -492,7 +492,7 @@ impl TrackApi {
         // leaves by
         let through = net.by_track(n) || net.node_ports[n as usize].n == 2;
         for (l, ls) in self.w.svc.lines.iter().enumerate() {
-            if !self.svc_live(ls) || !net.line_ok(l as u32) {
+            if !self.svc_live(l as u32, ls) || !net.line_ok(l as u32) {
                 continue;
             }
             let circle = ls.kind == LoopKind::Circle;

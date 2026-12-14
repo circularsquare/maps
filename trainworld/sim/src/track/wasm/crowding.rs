@@ -57,7 +57,7 @@ impl TrackApi {
         let svc = self.w.service_for(weekend);
         let cap = &svc.cap;
         let lev = net.period_slot()[period.min(4)];
-        let Some(ls) = svc.lines.get(line as usize).filter(|l| l.ok && !l.is_bus()) else { return vec![] };
+        let Some(ls) = svc.lines.get(line as usize).filter(|l| self.svc_live(line, l) && !l.is_bus()) else { return vec![] };
         let mut out = Vec::new();
         for r in 0..cap.res.len() {
             if cap.wire_kind(r) != 11 {

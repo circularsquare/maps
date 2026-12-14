@@ -2610,6 +2610,7 @@ fn t5678_a_save_holds_each_lines_stops_once() {
     assert_eq!(s2.a.one_way_stop(s2.line, s2.mid), 0, "{}", s2.a.issue_kinds());
 
     for (mut a, l) in [(a1, l1), (s2.a, s2.line)] {
+        a.settle_owed();
         let s1 = a.save();
         let dec = decode(&s1).unwrap();
         assert!(dec.load_table.lines.iter().all(|r| *r == SavedStops::default()), "no stop copies in new save");

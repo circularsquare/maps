@@ -459,3 +459,270 @@ fn take_settled_running_whole_guard_and_refused() {
     assert!(a.settle_owed());
     assert!(a.take_settled_running());
 }
+
+/// `headway_and_detour` with two intermediate stations on the main line (x=2000, x=4000) and a second running line
+/// sharing the same track, all constructed and settled.
+fn headway_with_mid_stops(cash: f64) -> (TrackApi, u32, u32, u32) {
+    let (mut a, l1) = headway_and_detour(6000.0);
+    assert_eq!(station_at(&mut a, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(station_at(&mut a, 4000.0, 0.0), 0, "{}", a.issues());
+    a.settle_owed();
+    let s1 = platform_near(&a, 2000.0, 0.0);
+    let s2 = platform_near(&a, 4000.0, 0.0);
+    let stops = a.line_stops(l1);
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &[stops[0], s1, stops[1]], 4, 2, 2, 30.0, 420.0, 0, 0x1f77b4, "Share".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    a.set_cash(cash);
+    a.set_now(8.0 * 3600.0);
+    (a, l1, s1, s2)
+}
+
+/// T-6460: adding and removing a stop on a running headway line sharing track answers before train work:
+/// `owes()` and `owes_trains()` are true, `stop_times` is empty while `lines_info`'s trains stay unchanged
+/// (and `line_phases` / `run_polyline` stay aligned with the old service), then `settle_owed` matches the
+/// whole path (`set_answer_first(false)`), as do undo and redo.
+#[test]
+fn stop_click_is_answered_and_matches_whole_path() {
+    let (mut a, l1, s1, _) = headway_with_mid_stops(6000.0);
+    let (mut b, _, _, _) = headway_with_mid_stops(6000.0);
+    b.set_answer_first(false);
+    let info_before = a.lines_info();
+    let rows_before = a.line_rows(l1);
+    let phases_before = a.line_phases(l1);
+    let poly_before = a.run_polyline(l1, 0, 100.0);
+    assert!(!phases_before.is_empty() && !poly_before.is_empty());
+
+    // Add stop s1 to l1
+    assert_eq!(a.toggle_stop(l1, s1), 0, "{}", a.issues());
+    assert_eq!(b.toggle_stop(l1, s1), 0, "{}", b.issues());
+    assert!(a.owes() && a.owes_trains(), "stop add answered before train work");
+    assert!(!b.owes());
+    assert!(a.line_stops(l1).contains(&s1), "new stop list visible immediately");
+    assert!(a.stop_times(l1, 0, 0).is_empty(), "per-stop times blank while owed");
+    assert_eq!(a.lines_info(), info_before, "lines_info trains/round trip unchanged while owed");
+    assert_eq!(a.line_rows(l1), rows_before, "line_rows figures unchanged while owed");
+    assert_eq!(a.line_phases(l1), phases_before, "phases stay aligned with profile_meta while owed");
+    assert_eq!(a.run_polyline(l1, 0, 100.0), poly_before, "run_polyline stays aligned with running trips while owed");
+    assert!(a.settle_owed());
+    assert!(!a.owes());
+    assert!(!a.stop_times(l1, 0, 0).is_empty(), "stop times back after settle");
+    assert_eq!(seen(&a), seen(&b), "add matches whole path");
+
+    // Remove stop s1 from l1
+    let info_with = a.lines_info();
+    assert_eq!(a.toggle_stop(l1, s1), 0, "{}", a.issues());
+    assert_eq!(b.toggle_stop(l1, s1), 0, "{}", b.issues());
+    assert!(a.owes() && a.owes_trains(), "stop remove answered before train work");
+    assert!(!a.line_stops(l1).contains(&s1), "new stop list visible immediately");
+    assert!(a.stop_times(l1, 0, 0).is_empty(), "per-stop times blank while owed");
+    assert_eq!(a.lines_info(), info_with, "lines_info unchanged while owed");
+    assert!(a.settle_owed());
+    assert_eq!(seen(&a), seen(&b), "remove matches whole path");
+
+    // Undo and redo match whole path
+    for _ in 0..2 {
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(b.undo(), 0, "{}", b.issues());
+        assert_eq!(seen(&a), seen(&b), "undo matches whole path");
+    }
+    for _ in 0..2 {
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert_eq!(b.redo(), 0, "{}", b.issues());
+        assert_eq!(seen(&a), seen(&b), "redo matches whole path");
+    }
+}
+
+/// T-6460: a stop click is never refused for money; with `short_fleet` and cash 1, the whole path refuses
+/// with `Money:`, while the answered click goes ahead and cash ends below zero by what the whole path with
+/// cash to spare spent.
+#[test]
+fn stop_click_is_never_refused_for_money() {
+    let (mut a, l1, s1, _) = headway_with_mid_stops(1.0);
+    let (mut b, _, _, _) = headway_with_mid_stops(1.0);
+    let (mut rich, _, _, _) = headway_with_mid_stops(6000.0);
+    b.set_answer_first(false);
+    rich.set_answer_first(false);
+    for x in [&mut a, &mut b, &mut rich] {
+        short_fleet(x);
+    }
+    let rich_before = rich.cash;
+    assert_eq!(rich.toggle_stop(l1, s1), 0, "{}", rich.issues());
+    let spent = rich_before - rich.cash;
+    assert!(spent > 1.0, "whole path with cash to spare bought trains: {spent}");
+
+    assert_ne!(b.toggle_stop(l1, s1), 0, "whole path refuses with cash 1");
+    assert!(b.issue_kinds().starts_with("Money:"), "expected Money:, got {}", b.issue_kinds());
+
+    assert_eq!(a.toggle_stop(l1, s1), 0, "answered click never refused for money: {}", a.issues());
+    assert!(a.owes());
+    assert_eq!(a.cash, 1.0, "nothing spent before settle");
+    assert!(a.settle_owed());
+    assert!(a.cash < 0.0, "cash went below zero: {}", a.cash);
+    assert!((a.cash - (1.0 - spent)).abs() < 1e-6, "cash {} vs expected {}", a.cash, 1.0 - spent);
+}
+
+/// T-6460: an add that leaves the line broken is refused with `LinePath` via `take_back_local`, leaving
+/// nothing owed and cash unchanged; and a refused second click arriving mid-settle also takes back locally
+/// without buying trains or settling click 1 (`owed_piece()` drops from 2 to 1).
+#[test]
+fn refused_stop_click_takes_back_locally() {
+    // 1. Standalone broken add refused with nothing owed and cash unchanged.
+    let (mut a, l1, s1, _) = headway_with_mid_stops(1000.0);
+    // Create and delete a blueprint edge to obtain an in-bounds dead edge id: a path referencing a dead edge
+    // passes `apply_checked` with `line_broken[l1] = true`, reaching `broken -> take_back() -> LinePath`.
+    let ends: Vec<f64> = free(0.0, 5000.0).iter().chain(free(2000.0, 5000.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let dead_e = edge_under(&a, 1000.0, 5000.0);
+    assert_eq!(a.delete_edge(dead_e), 0, "{}", a.issues());
+    a.settle_owed();
+    a.set_cash(1000.0);
+    short_fleet(&mut a);
+    let cash0 = a.cash;
+    a.auto_crossovers = false;
+    a.auto_turnbacks = false;
+    let dead_entry = crate::track::net::entry_part(dead_e, 0, 0, 0);
+    let mut bad = a.w.net.line_data(l1).unwrap();
+    bad.path.push(dead_entry);
+    assert_ne!(a.run_line_turnbacks_inner(l1, bad, vec![], false), 0, "broken add must be refused");
+    assert_eq!(a.issue_kinds(), "LinePath");
+    assert!(!a.owes(), "take_back_local dropped owed work");
+    assert_eq!(a.cash, cash0, "no trains bought for refused click");
+
+    // 2. Second click arrives mid-settle (after settle_owed_step), fails via take_back_local without settling click 1.
+    assert_eq!(a.toggle_stop(l1, s1), 0, "{}", a.issues());
+    assert!(a.owes());
+    assert!(a.settle_owed_step(), "step 0: trains noted");
+    assert!(a.settle_owed_step(), "step 1: weekdays services begun (o.part.is_some())");
+    assert_eq!(a.owed_piece(), 2, "at stage 1 before refused second click");
+    assert!(a.owes());
+    assert_eq!(a.cash, cash0, "nothing bought yet");
+    let mut bad2 = a.w.net.line_data(l1).unwrap();
+    bad2.path.push(dead_entry);
+    assert_ne!(a.run_line_turnbacks_inner(l1, bad2, vec![], false), 0, "broken second click refused");
+    assert_eq!(a.issue_kinds(), "LinePath");
+    assert_eq!(a.owed_piece(), 1, "join marked work stale before take_back_local popped click 2");
+    assert!(a.owes(), "click 1 still owed after refused click 2");
+    assert_eq!(a.cash, cash0, "take_back_local did not pay_owed or buy trains");
+    assert!(a.settle_owed(), "click 1 settles cleanly afterwards");
+    assert!(a.line_stops(l1).contains(&s1));
+}
+
+/// T-6460: two stop clicks, the second after one `settle_owed_step`, are owed together, match both-before-settle
+/// bit-for-bit, have stops equal to two whole clicks, and two undos take back one click each.
+#[test]
+fn two_stop_clicks_mid_settle_are_owed_together() {
+    let (mut a, l1, s1, s2) = headway_with_mid_stops(6000.0);
+    let (mut a0, _, _, _) = headway_with_mid_stops(6000.0);
+    let (mut b, _, _, _) = headway_with_mid_stops(6000.0);
+    b.set_answer_first(false);
+    let stops0 = a.line_stops(l1);
+
+    assert_eq!(a.toggle_stop(l1, s1), 0, "{}", a.issues());
+    assert!(a.owes());
+    assert!(a.settle_owed_step(), "trains noted, more to come");
+    assert!(a.settle_owed_step(), "weekdays services begun, more to come");
+    assert_eq!(a.toggle_stop(l1, s2), 0, "{}", a.issues());
+    assert!(a.owes(), "second click owed together with first");
+
+    assert_eq!(a0.toggle_stop(l1, s1), 0, "{}", a0.issues());
+    assert_eq!(a0.toggle_stop(l1, s2), 0, "{}", a0.issues());
+
+    assert_eq!(b.toggle_stop(l1, s1), 0, "{}", b.issues());
+    assert_eq!(b.toggle_stop(l1, s2), 0, "{}", b.issues());
+    assert_eq!(a.line_stops(l1), b.line_stops(l1), "stops match two whole clicks before settle");
+
+    assert!(a.settle_owed());
+    assert!(a0.settle_owed());
+    assert_eq!(seen(&a), seen(&a0), "mid-settle second click matches both clicks before settle");
+    assert_eq!(a.line_stops(l1), b.line_stops(l1), "stops match two whole clicks after settle");
+
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.line_stops(l1).contains(&s1) && !a.line_stops(l1).contains(&s2), "first undo takes back click 2");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.line_stops(l1), stops0, "second undo takes back click 1");
+}
+
+/// T-6460: `TrackApi::take_back` after an answered stop edit (used by `withAutoFast` when flipping train type)
+/// drops the owed work locally without paying for trains: `take_trains_bought` stays empty, `take_bought_vehicle`
+/// is 0, and cash and fleets are unchanged.
+#[test]
+fn take_back_after_answered_stop_edit_buys_no_trains() {
+    let (mut a, l1, s1, _) = headway_with_mid_stops(6000.0);
+    short_fleet(&mut a);
+    let cash0 = a.cash;
+    let fleet0 = a.fleet;
+    let stops0 = a.line_stops(l1);
+    assert_eq!(a.toggle_stop(l1, s1), 0, "{}", a.issues());
+    assert!(a.owes());
+    a.take_back();
+    assert!(!a.owes(), "owed work dropped locally");
+    assert_eq!(a.line_stops(l1), stops0, "stop edit taken back");
+    assert!(a.take_trains_bought().is_empty(), "no trains booked for taken-back edit");
+    assert_eq!(a.take_bought_vehicle(), 0, "no vehicle notice for taken-back edit");
+    assert_eq!(a.cash, cash0, "cash unchanged");
+    assert_eq!(a.fleet, fleet0, "fleets unchanged");
+}
+
+/// T-6460 (second review): at $0 cash, a new 2-station line on built track (`set_line_with_trains`) is still
+/// refused with `Money:`, while a stop click on an existing running line is answered and never refused for money.
+#[test]
+fn new_line_keeps_money_check_while_stop_click_is_unrefused() {
+    let (mut a, l1, s1, _) = headway_with_mid_stops(0.0);
+    let stops = a.line_stops(l1);
+    let fresh = a.new_line_id();
+    assert_ne!(
+        a.set_line_with_trains(fresh, &[stops[0], stops[1]], 4, 2, 2, 30.0, 420.0, 0, 0x228833, "New".into()),
+        0,
+        "new 2-station line at $0 cash must be refused"
+    );
+    assert!(a.issue_kinds().starts_with("Money:"), "expected Money:, got {}", a.issue_kinds());
+    assert!(!a.w.net.line_ok(fresh), "refused new line not created");
+
+    short_fleet(&mut a);
+    assert_eq!(a.toggle_stop(l1, s1), 0, "stop click at $0 cash must not be refused: {}", a.issues());
+    assert!(a.owes());
+    assert!(a.settle_owed());
+    assert!(a.cash < 0.0, "stop click bought trains taking cash below zero: {}", a.cash);
+}
+
+/// T-6460 (close check): a turn end (`turn_end`) at low cash is never refused for money even though it sets
+/// `loop_kind` and `one_way`.
+#[test]
+fn turn_end_at_low_cash_is_not_refused() {
+    let (mut s, b) = super::turn_tests::teardrop();
+    let id = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(id, &[s.first, b, s.mid], 4, 2, 2, 30.0, 180.0, 0, 0x228833, "Turn".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    short_fleet(&mut s.a);
+    s.a.set_cash(0.0);
+    assert_eq!(s.a.turn_end(id, s.mid), 0, "turn_end at $0 cash must not be refused: {}", s.a.issues());
+    s.a.settle_owed();
+    assert_eq!(s.a.line_loop(id), 2, "turned into a balloon");
+    assert!(s.a.cash < 0.0, "turn_end bought trains taking cash below zero: {}", s.a.cash);
+}
+
+/// T-6460 (close check): a stop edit that closes a loop (`set_stops` setting `loop_kind = Circle`) at low cash
+/// is never refused for money, while `set_line_one_way` on that closed loop still keeps the money check.
+#[test]
+fn loop_closing_stop_edit_at_low_cash_is_not_refused() {
+    let (w, [s1, s2, s3], _) = crate::track::tests::single_triangle();
+    let mut a = api();
+    a.w = w;
+    a.set_cash(6000.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[s1, s2, s3], 4, 2, 2, 30.0, 180.0, 0, 0x1f77b4, "Ring".into()), 0, "{}", a.issues());
+    short_fleet(&mut a);
+    a.set_cash(0.0);
+    assert_eq!(a.set_stops(l, &[s1, s2, s3, s1]), 0, "loop-closing stop edit at $0 cash must not be refused: {}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.line_loop(l), 1, "closed into a circle");
+    assert!(a.cash < 0.0, "loop-closing stop edit bought trains taking cash below zero: {}", a.cash);
+
+    // The loop one-way toggle on the closed loop still keeps the money check.
+    short_fleet(&mut a);
+    a.set_cash(0.0);
+    assert_ne!(a.set_line_one_way(l, true), 0, "set_line_one_way at $0 cash must be refused");
+    assert!(a.issue_kinds().starts_with("Money:"), "expected Money:, got {}", a.issue_kinds());
+}

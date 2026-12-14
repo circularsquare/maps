@@ -546,6 +546,7 @@ fn t3961_split_legs_as_anchors_as_split() {
                 let l = a.world_mut().net.alloc_line();
                 assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
                 assert_eq!(a.add_stop(l, click), 0, "{what}: {}", a.issue_text());
+                a.settle_owed();
                 let other = if click == n { s } else { n };
                 let net = &a.world().net;
                 assert_eq!(net.line_stops(l), &[p, click, q], "{what}");
@@ -558,6 +559,7 @@ fn t3961_split_legs_as_anchors_as_split() {
                 assert!(at.contains(&n) && at.contains(&s), "{what}: each run at its own leg, {at:?}");
                 // shift clicked, served one way by its own leg's run; again, both ways
                 assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issue_text());
+                a.settle_owed();
                 assert!(stand_in_of(&a.world().net, l).is_empty(), "{what}");
                 assert_eq!(a.world().svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1, "{what}: served one way");
                 assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issue_text());

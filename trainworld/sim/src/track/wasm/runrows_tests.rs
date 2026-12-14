@@ -78,6 +78,7 @@ fn t4811_a_double_line_is_a_mirror_with_a_row_per_stretch() {
     assert_eq!(a.add_station(3, piece, x, y, 200, "M".into()), 0, "{}", a.issues());
     let m = anchors(&a)[0];
     assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
+    a.settle_owed();
     let s = sent(&a, l);
     let rows: Vec<_> = s.own.iter().filter(|r| r[0] as u32 == piece).map(|r| at(r)).collect();
     assert_eq!(rows, [(piece, 0, 0, 0.0, 0.5), (piece, 0, 1, 0.5, 1.0)], "a row each side of the stop: {}", s.show());

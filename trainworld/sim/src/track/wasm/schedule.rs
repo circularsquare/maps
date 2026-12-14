@@ -88,7 +88,7 @@ impl TrackApi {
         if net.mix(l).is_none() {
             return (0..ROWS).map(|row| net.line_tph_on(l, WEEKEND, net.row_slot(l, row))).collect();
         }
-        let svc = self.svc_line(id);
+        let svc = self.svc_geom(id);
         let trip = |x: usize| svc.map_or(0.0, |s| s.round_trip[x]);
         let fleet = self.w.svc.fleet_on(net, l, WEEKEND);
         let rest_in = |x: usize, k: usize| {
@@ -444,7 +444,7 @@ impl TrackApi {
     pub fn line_rows(&self, id: u32) -> Vec<f64> {
         let (net, l) = (&self.w.net, id as usize);
         if !net.line_ok(id) { return vec![] }
-        let svc = self.svc_line(id);
+        let svc = self.svc_geom(id);
         let placed = net.trains_of(l).unwrap_or([0; 5]);
         // T-4227: a slot its hours share between rows shares a weekend rate out by the weekend's
         // trains, as its weekend departures do

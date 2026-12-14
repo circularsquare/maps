@@ -177,10 +177,12 @@ impl TrackApi {
         users
     }
 
-    /// T-6127: whether line `l` is live, unbroken, valid, and has a running service.
+    /// T-6127: whether line `l` is live, unbroken, valid, and has a running service (or a non-empty valid path while
+    /// its service is still owed).
     pub(in crate::track::wasm) fn line_running(&self, l: u32) -> bool {
         let net = &self.w.net;
-        net.line_ok(l) && !net.line_broken[l as usize] && net.check_line(l).is_ok() && self.w.svc.lines[l as usize].ok
+        let ok = if self.w.owed_line(l) { !net.line_path(l).is_empty() } else { self.w.svc.lines[l as usize].ok };
+        net.line_ok(l) && !net.line_broken[l as usize] && net.check_line(l).is_ok() && ok
     }
 
     /// T-5834: proposed blueprint auto crossovers of rail line `line` that no other rail line uses.

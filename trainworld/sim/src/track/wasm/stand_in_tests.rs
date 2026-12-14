@@ -67,7 +67,8 @@ fn on(path: &[crate::track::net::PathEntry]) -> Vec<u32> {
 }
 
 /// Verify that every reader of line `l`'s per-run stops agrees with `run_nodes` and the line is cleanly drawn and unbroken.
-fn readers_agree(a: &TrackApi, l: u32, tag: &str) {
+fn readers_agree(a: &mut TrackApi, l: u32, tag: &str) {
+    a.settle_owed();
     let n = &a.w.net;
     assert!(!n.line_broken[l as usize], "{tag}: line broken: {:?}", n.check_line(l));
     assert!(n.line_breaks(l).is_empty(), "{tag}: I1/I2 breaks: {:?}", n.line_breaks(l));
@@ -98,7 +99,7 @@ fn readers_agree(a: &TrackApi, l: u32, tag: &str) {
 fn t4909_tap_on_the_other_nodes_moves_the_forward_run() {
     let (mut a, pieces, east, west, term) = rig();
     let l = line(&mut a, &[term[0], west, term[1]]);
-    readers_agree(&a, l, "initial");
+    readers_agree(&mut a, l, "initial");
     let n = &a.w.net;
     assert_eq!(n.line_stops(l), &[term[0], west, term[1]], "listed at west");
     assert_eq!(stand_in_of(n, l), &[(west, east)], "run 0 stands at east");
@@ -116,11 +117,11 @@ fn t4909_tap_on_the_other_nodes_moves_the_forward_run() {
     // the stand-in run 0 uses is a stop of the line to the tap: it takes the stop out; one undo restores it
     assert_eq!(a.stand_in_tier(l, east), Some(0.0));
     assert_eq!(a.add_stop(l, east), 0, "{}", a.issues());
-    readers_agree(&a, l, "after tap removes stop");
+    readers_agree(&mut a, l, "after tap removes stop");
     assert_eq!(a.w.net.line_stops(l), &[term[0], term[1]]);
     assert!(stand_in_of(&a.w.net, l).is_empty());
     assert_eq!(a.undo(), 0);
-    readers_agree(&a, l, "after undo");
+    readers_agree(&mut a, l, "after undo");
     assert_eq!(a.w.net.line_stops(l), &[term[0], west, term[1]]);
     assert_eq!(stand_in_of(&a.w.net, l), &[(west, east)]);
 }
@@ -183,6 +184,7 @@ fn t4938_tap_on_sister_node_overrides_own_node_that_serves_too() {
     assert_eq!((pick_hover[0], pick_hover[1]), (-1.0, -1.0), "pick keeps bulk tier");
     // Tap on `east_only` picks it for run 1
     assert_eq!(a.add_stop(l, east_only), 0, "{}", a.issues());
+    a.settle_owed();
     let n = &a.w.net;
     let live_edges: Vec<f64> = {
         let back = n.line_back[l as usize].as_ref().map_or(&[][..], |b| b.path.as_slice());
@@ -234,16 +236,16 @@ fn t5866_tap_on_free_sister_node_swaps_stop() {
     let l = line(&mut a, &[term[0], both, term[1]]);
     let k = crate::track::net::pack_only(crate::track::net::BOARD_ONLY, crate::track::net::ALIGHT_ONLY);
     assert_eq!(a.set_stop_only(l, both, k), 0, "{}", a.issues());
-    readers_agree(&a, l, "initial");
+    readers_agree(&mut a, l, "initial");
     assert_eq!(a.stand_in_tier(l, east_only), Some(2.0));
     assert_eq!(a.add_stop(l, east_only), 0, "{}", a.issues());
-    readers_agree(&a, l, "after swap");
+    readers_agree(&mut a, l, "after swap");
     assert_eq!(a.w.net.line_stops(l), &[term[0], east_only, term[1]]);
     assert_eq!(stand_in_of(&a.w.net, l), &[(east_only, both)]);
     assert_eq!(a.line_back_stops(l), vec![term[0], both, term[1]]);
     assert_eq!(a.line_stop_only(l), vec![east_only, k as u32], "boarding-only follows swapped stop");
     assert_eq!(a.undo(), 0);
-    readers_agree(&a, l, "after undo");
+    readers_agree(&mut a, l, "after undo");
     assert_eq!(a.w.net.line_stops(l), &[term[0], both, term[1]]);
     assert!(stand_in_of(&a.w.net, l).is_empty());
     assert_eq!(a.line_stop_only(l), vec![both, k as u32]);

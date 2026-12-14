@@ -402,7 +402,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
         .collect();
     let mut pieces: Vec<u32> = spines.iter().flat_map(|(_, sp)| sp.iter().flatten().flat_map(|s| s.path.iter().map(|&p| path_edge(p)))).collect();
     for &(l, _) in &spines {
-        if let Some(ls) = api.svc_line(l) {
+        if let Some(ls) = api.svc_geom(l) {
             pieces.extend(ls.runs.iter().take(ls.live_runs()).flat_map(|r| r.segs.iter().map(|x| net.d_piece(x.edge()))));
         }
     }
@@ -412,7 +412,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     let (mut rows, mut pts) = (vec![], vec![]);
     for (l, sp) in &spines {
         let l = *l;
-        let svc = api.svc_line(l);
+        let svc = api.svc_geom(l);
         let line_running = svc.is_some_and(|ls| ls.ok && ls.running);
         let mut live_segs: Vec<DEntry> = svc
             .filter(|ls| ls.ok && ls.running)

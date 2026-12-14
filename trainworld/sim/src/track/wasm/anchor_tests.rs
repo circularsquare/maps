@@ -105,6 +105,7 @@ fn t4037_anchor_lifecycle() {
     // a stop: slides between its neighbours
     let Placed { mut a, piece, w, e, m, l, path0, .. } = placed();
     assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
+    a.settle_owed();
     let (start, path) = (bytes(&a), a.w.net.line_path(l).to_vec());
     let (x, y) = (a.w.net.node_x[m as usize], a.w.net.node_y[m as usize]);
     let mid = |a: &TrackApi| a.w.net.anchor_of(m).unwrap().1;

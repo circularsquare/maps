@@ -71,7 +71,7 @@ function pickChanged(a: TrackApi, r: number): Applied {
 function withAutoFast(a: TrackApi, line: number, edit: () => number): Applied {
   settleOwedNow();
   const was = [a.cash(), a.fleet(), a.fleet_fast()] as const;
-  const back = () => (a.undo(), a.set_cash(was[0]), a.set_fleet(was[1]), a.set_fleet_fast(was[2]));
+  const back = () => (a.take_back(), a.set_cash(was[0]), a.set_fleet(was[1]), a.set_fleet_fast(was[2]));
   const r = edit();
   if (r !== 0 || !a.line_path(line).length) return { r };
   const fast = hsrShare(a, line) > 0.5;

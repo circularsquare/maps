@@ -94,7 +94,8 @@ impl TrackApi {
         if closed(&d.stops) {
             close_way(&self.w.net, id, &mut d);
         }
-        self.commit_stop_edit(id, d, stops)
+        let kind = if self.w.net.line_ok(id) { crossovers::EditKind::Add } else { crossovers::EditKind::Priced };
+        self.commit_stop_edit(id, d, stops, kind)
     }
     /// Change a line's stops, keeping everything else; the path is found again.
     pub fn set_stops(&mut self, id: u32, stops: &[u32]) -> u32 {
@@ -102,7 +103,7 @@ impl TrackApi {
         if self.port_clash(&d, stops) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        self.commit_stop_edit(id, d, stops)
+        self.commit_stop_edit(id, d, stops, crossovers::EditKind::Add)
     }
     /// T-3889: whether a line with these stops runs trams (a tram stop among them), so a new line
     /// starts with the tram's defaults.
@@ -595,6 +596,9 @@ impl TrackApi {
     /// there is left alone; hidden twins follow their line. Refused for a bus or ferry line or a non-stop.
     pub fn set_station_only(&mut self, id: u32, station: u32, run: u8, kind: u8) -> u32 {
         use crate::track::net::{pack_only, unpack_only};
+        if self.dry.is_none() {
+            self.pay_owed();
+        }
         let net = &self.w.net;
         let Some(d) = net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if d.bus.is_some() || d.ferry.is_some() || run > 1 || kind > crate::track::net::ALIGHT_ONLY || !d.stops.contains(&station) {
@@ -882,7 +886,7 @@ impl TrackApi {
 
     /// A line's loop (T-798): 0 none, 1 a circle, 2 a balloon.
     pub fn line_loop(&self, line: u32) -> u8 {
-        match self.svc_line(line).map(|l| l.kind) {
+        match self.svc_geom(line).map(|l| l.kind) {
             Some(LoopKind::Circle) => 1,
             Some(LoopKind::Balloon) => 2,
             _ => 0,
@@ -917,7 +921,7 @@ impl TrackApi {
     }
     /// T-2981: whether a line is a loop that runs one way, round in the direction it was drawn.
     pub fn line_one_way(&self, line: u32) -> bool {
-        self.svc_line(line).is_some_and(|l| l.one_way)
+        self.svc_geom(line).is_some_and(|l| l.one_way)
     }
     /// T-3835: a loop set both ways that runs one way (now true only for a balloon set both ways; E9 until T-5723).
     pub fn line_one_way_by_track(&self, line: u32) -> bool {
@@ -939,7 +943,7 @@ impl TrackApi {
             }
             d.back = None;
             if !d.path.is_empty() {
-                match self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, true) {
+                match self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Priced, true) {
                     Ok(code) => return code,
                     Err(why) if had_ret_via => return self.refuse_reach(id, why),
                     Err(_) => {}
@@ -995,7 +999,7 @@ impl TrackApi {
     /// the map's half dots, the stop list and the hover's chevrons. A bus or ferry loop run one way
     /// answers the same way with the stop's id in place of the node (`route_stop_ways`, T-3142).
     pub fn line_stop_ways(&self, line: u32) -> Vec<f64> {
-        let Some(ls) = self.svc_line(line) else { return vec![] };
+        let Some(ls) = self.svc_geom(line) else { return vec![] };
         let net = &self.w.net;
         if !ls.one_way {
             return if ls.is_bus() { vec![] } else { two_way_stop_ways(net, ls) };
@@ -1118,8 +1122,8 @@ impl TrackApi {
         }
     }
 
-    fn commit_stop_edit(&mut self, id: u32, d: LineData, stops: &[u32]) -> u32 {
-        match self.commit_line(id, d, vec![], crossovers::EditKind::Add, false) {
+    fn commit_stop_edit(&mut self, id: u32, d: LineData, stops: &[u32], kind: crossovers::EditKind) -> u32 {
+        match self.commit_line(id, d, vec![], kind, false) {
             Ok(code) => code,
             Err(super::platforms::PlatReach::NoRoom(from, to)) => self.refuse(Issue::NoRoomForCrossovers { line: id, from, to }),
             Err(_) => self.no_route(id, stops),
