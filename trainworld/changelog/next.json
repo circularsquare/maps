@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c655",
+      "text": "R renames the selected bus stop",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6288",
+      "by": "t6288",
+      "at": "2026-12-14T17:08:39Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false
+    },
+    {
+      "id": "c654",
+      "text": "fixed a branch near a station moving the track it was drawn from",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6478",
+      "by": "agent",
+      "at": "2026-12-14T16:52:35Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c653",
       "text": "ramps can shrink to 120 m per level for rail and 80 m for trams where room is tight, slowing trains further",
       "edited": null,

@@ -73,6 +73,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6502 [P2] {L:world-tooling} Joins redo only the zones whose shape changed (taking, 2026-12-14, agent t6502)
   - Context: Her 12-14: 'yes we can skip when no zone shapes chagned.' The seams, outlines and regions steps take about 12 min a join. A whole-step skip would fire in only 7 of 37 joins, since a rebuild cuts its own outline again; so each step keeps the work of unchanged zones.
   - Goal: A join redoes only the zones whose inputs changed in the seams and regions steps, about 9 min sooner, with the same files as working out all of them
+- T-6530 [P2] {L:world-tooling} Rebuild jobs never hold up landings (taking, 2026-12-14, agent t6530)
+  - Context: Her 12-14, on T-6478 waiting: 'is it possible to make this not hold up track tasks safely?' A job's closing fit check compiles trip_bands from the main tree's sim/ (17 min on one core on 12-14), so landings were held. Also her 12-14: a rebuild may start with 40 GB free, not 60.
+  - Goal: A landing can go in at any point of a rebuild job, and the queue starts jobs down to 40 GB free
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -177,7 +180,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update (taking, 2026-12-14, agent t6462q)
+- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update
   - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
   - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
   - Other: Plan: notes/T-6460-plan.md
@@ -650,9 +653,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5954 [P2] {L:buses} Bus figure shift on NYC and Belgrade after this round
   - Context: One before/after (base before T-5901, head after T-5950) covering T-5901, T-5910 and T-5950: total rail and bus trips, the lines that move most, fares and profit. t5910's probe.js is ready (4-core game needed). Sonnet board worker with the core hold.
   - Goal: She sees how much this round's bus changes move NYC and Belgrade
-- T-6288 [P2] {L:buses} Bus stops can be picked like stations (taking, 2026-12-14, agent t6288)
-  - Context: Her 12-14, on report 1797243276: 'i'd like this change': select a bus stop, press R, rename it. Live: report 1796707055, stops on a BRT line along a busway can't be selected to rename (T-4080 added renaming); report 1796985869, Ctrl-click on a bus stop selects only other bus stops.
-  - Goal: With a bus stop picked, R opens its name box, as for a station
 - T-6411 [P2] {L:buses} {waits:Anita} A bus line never runs over a planned busway
   - Need from Anita: Your pick on a-2026-12-13-21: the bus line waits as planned, constructing it builds the busway, or its route avoids planned busways
   - Context: Her 12-13 on D6: trains on planned track is 'an obvious bug ... we should definittely file'. A code search found one place, from T-3378's busways: map/buswayLines.ts buswaysOf hands the bus router planned busways as roads, and net/paths.rs line_constructed checks only the bus line's own built flag. So a constructed bus line runs over an unbuilt busway (Discord report).
@@ -731,7 +731,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6338 [P3] {L:track-rework} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
-- T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track (taking, 2026-12-14, agent t6362)
+- T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
   - Context: Her 12-12 on T-6349: 'we should be able to divorce the station from the track, and have a station blueprint sit above any pattern of track under it.' Today R41 lets a platform cross a joint only where pieces are built or planned alike, so T-6349 bundles the station's switch with its track. Design first.
   - Goal: A station blueprint can sit over any mix of built and planned track, and its switch no longer moves the track with it
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
@@ -740,13 +740,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6474 [P2] {L:track-rework} Flipping track warns of platform changes only when they happen
   - Context: Her 12-14: when flipping track 'it sometimes says line will stop at another platform here but it actually doesn't', for instance when changing a one-way track that lines run on to two-way. The question row is oneWay.platform (T-4878, T-4751, PlatformMove).
   - Goal: The flip's question names a line and station only when that line really stops at another platform after the flip
-- T-6476 [P1] {L:track-rework} {after:T-6478} Drawing from a track always extends the track clicked
+- T-6476 [P1] {L:track-rework} Drawing from a track always extends the track clicked
   - Context: Her 12-14, a repeat: 'if i try to extend this eastern single track loose end with a double track, it instead extends the west track! ... it should respect the track that is actually clicked on. what is the mechanism by which we keep switching / using a different one?' Station Nisu on her Tallinn save. Fable design running.
   - Goal: Track drawn from or to existing track starts and ends on the single track that was clicked, in every case
-  - Other: notes/repeats.md
-- T-6478 [P1] {L:track-rework} A branch off a single joins it and moves nothing
-  - Context: Her 12-14, near Nisu on her Tallinn save, a repeat: 'if i branch off this single track the branch does not join up with the line ... the already placed track shifts, and theres no continuity.' The ghost starts beside the single; once placed, the single is moved and cut. Pictures and save: artifacts/trainworld/scratch/t6478/fetched/.
-  - Goal: A branch off any single track starts on that track's rail, trains can take it, and no placed track moves
   - Other: notes/repeats.md
 - T-6481 [P1] {L:track-rework} {after:T-6476} Track moved off a platform stays on the track clicked
   - Context: Second half of T-6476 (task B in its plan, Neon, about 45 min). When new track would start under or beside a platform, the game slides the start along the track, and past a joint it can end up on another track. Until this lands, a double or wider started that close can still join the wrong one.
@@ -796,11 +792,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
   - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
   - Other: net/stations.rs continues_across, Meets::Kind; notes/T-6497.md
-- T-6501 [P2] {L:track-rework} {after:T-6478} Extending track never moves a station's placed track
+- T-6501 [P2] {L:track-rework} Extending track never moves a station's placed track
   - Context: The biggest group of track faults, 46 fixes since 11-25: a station works out its curve again when track is extended from its end. Fable's 12-14 pattern study: only station edits write that curve; new track stores the push of the rail it joins, as T-6478 does for branches. About 105 min in two landings.
   - Goal: Extending from a station moves no placed track and is never refused for spread room
   - Other: notes/track-warning-patterns-2026-12-14.md, 4a; replaces T-6479 and part of T-6304
-- T-6515 [P2] {L:track-rework} A broken line shows where its track is missing
+- T-6515 [P2] {L:track-rework} A broken line shows where its track is missing (taking, 2026-12-14, agent t6515)
   - Context: Her 12-14: 'there's more people complaining about not being able to tell where routes are broken'. Landing 1 of the broken routes design, about 45 min. The old dotted line never shows on a line that already has stops on both sides of the gap.
   - Goal: A stopped line or a refused stop marks the gap between the two stations it names, with a Show where button; rule A of the design.
   - Other: notes/loose-ends-design-2026-12-14.md
@@ -851,6 +847,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: mizushin, 12-13: 'the data broke and won't open'. Chrome could not read the saved game. Opening one of the browser's own older copies reads the broken save again and fails too, so only copies with a cloud icon open; 0.5 has the same fault. Five players wrote about lost or broken saves since 11-23.
   - Goal: Every older copy opens when the main save is broken, and a signed in player is given the account's copy
   - Other: notes/lost-saves-2026-12-14.md, notes/triage-2026-12-13-players.md
+- T-6523 [P3] {L:accounts-server} An impossible score tops the profit leaderboard
+  - Context: Her 12-14: 'someone has an unrealistic score on profit leaderboard. maybe worth looking into and patching as an exploit of some sort', not high priority. Tokyo board: $1.19T a weekday, second place $5.83B. The page sends its own profit figure (T-3879).
+  - Goal: The cause is known, and a score like it can't be posted again
+  - Other: artifacts/trainworld/review/profit-leaderboard-tokyo-2026-12-14.png
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
@@ -952,14 +952,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The simulation half of notes/T-6500-plan.md (The sim task), about 40 min, Neon. Today the check forgives a station that moves track, and one join record switches it off for the whole edit.
   - Goal: A track edit that moves a placed rail shows on the 8800 banner and fails the test that made it.
   - Other: notes/T-6500-plan.md
-- T-6520 [P2] {L:checks} Landings test before taking the lock (taking, 2026-12-14, agent t6520)
-  - Context: 12-14: T-6478 was ready at 11:04 but waited 15 minutes behind another landing's tests, hit a conflict, then waited on a world data gap. A landing holds the lock for the whole Rust suite (872 s for T-6484). agent_cargo.py already skips a suite that passed on the same sim/.
-  - Goal: The full suite runs before the lock is taken, so a landing holds master still for a few minutes.
-  - Other: checks/agent-tree.mjs finish
 - T-6521 [P2] {L:checks} Rust test builds finish faster
   - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
   - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
+- T-6524 [P2] {L:checks} Landings stop waiting on the start-up browser check
+  - Context: 12-14: T-6288, a four-file change, held the landing lock over 3 minutes for the headless start-up check (196 s on a busy machine). The check only prints a report, and every failure it ever found at a landing was the machine's. The smoke check before a publish covers the same ground.
+  - Goal: A landing with no sim/ change holds the lock for under a minute.
+  - Other: checks/agent-tree.mjs, boot-smoke
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -1099,9 +1099,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5276 [P3] {L:world-rebuild} {after:the rebuild queue} Add central parts of Malaysia
   - Context: Anita 12-02 (low prio overall, player request): fill in the central parts of Malaysia missing from the current packs.
   - Goal: Central Malaysia zones are built and joined into the Malaysia packs.
-- T-5277 [P3] {L:world-rebuild} {after:the rebuild queue} Four region merges
-  - Context: Her 12-02 and 12-14, queued as t5277-realms (10 minutes): Georgia, Armenia and Azerbaijan as Caucasus; Timor-Leste with Eastern Indonesia; Singapore with Peninsular Malaysia; Puerto Rico with the Caribbean ('we should put puerto rico in with caribbean i think').
-  - Goal: The four merged regions are on master in a passing freeze.
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.

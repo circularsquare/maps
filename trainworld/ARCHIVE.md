@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6520 [P2] {L:checks} Landings test before taking the lock (2026-12-14): finish and land rebase and test first; under the lock the suite runs again only if master's sim/ changed meanwhile. T-6478 by hand the same way held the lock about 2 minutes. Close check (Neon): done.
+- T-6288 [P2] {L:buses} Bus stops can be picked like stations (2026-12-14): R opens a picked bus stop's name box; checked in a Hong Kong game. Ctrl-click together with stations was left out: her words name only R. Close check (Neon): done.
+- T-6478 [P1] {L:track-rework} A branch off a single joins it and moves nothing (2026-12-14): Branches carry the station's stored pushes instead of re-laying the station, so Nisu's branch no longer moves track 3 m. Full suite passes; Anita tries it on 8800. Close check (Claude Opus): done.
+- T-5277 [P3] {L:world-rebuild} Four region merges (2026-12-14): Four region merges shipped in freeze 20261214-114527: Caucasus, Eastern Indonesia and Timor-Leste, Malaysia and Singapore, Puerto Rico with the Caribbean; 88 regions, 31 zones moved, outline files split again.
 - T-6514 [P1] {L:small-fixes} The v0.5 update dialog closes only with its button (2026-12-14): Already fixed on master by a404df26b (12-13): checked in the game on the old NYC save, a click outside and Escape leave the dialog open. Goes out in 0.5.0.2.
 - T-6498 [P2] {L:world-rebuild} Indonesia's commuting solved by island group (2026-12-14): Indonesia's 207 zones carry their island group (java 65, sumatra 61, borneo 17, east 64), so a rebuild solves only its own group. Neon review passed. First used by Jakarta's rebuild (T-6053).
 - T-6484 [P2] {L:track-rework} Shorter ramps where room is tight (2026-12-14): 160 m and 100 m stay the least length aimed for; 120 and 80 m are the last try, after every aimed speed for flyovers; refusals name the new numbers. Close check (Claude Opus): done.
