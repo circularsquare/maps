@@ -29,19 +29,19 @@ import hashlib
 import math
 import multiprocessing as mp
 import os
-import pickle
 import shutil
 import tempfile
 import time
 from pathlib import Path
 
 import numpy as np
-import scipy
 import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Polygon, box
 
+import geom
 from geom import clip, overlay, unite
+import kept
 import osm_water
 import shared_lock
 
@@ -152,13 +152,6 @@ def run_tasks(fn, tasks, jobs, state=None, chunk=1):
         yield from ex.map(fn, tasks, chunksize=chunk)
 
 
-def code_version():
-    """What a cached result must have been made by: this file's text and the libraries' versions."""
-    h = hashlib.sha1(Path(__file__).read_bytes())
-    h.update(f"|{shapely.__version__}|{shapely.geos_version}|{np.__version__}|{scipy.__version__}".encode())
-    return h.hexdigest()[:12]
-
-
 def tile_version():
     """What a cached sea tile must have been made by: the code that cuts it and the libraries'."""
     import inspect
@@ -174,22 +167,6 @@ def zone_hash(z, rings, lat):
         h.update(np.asarray(r, dtype=np.int64).tobytes())
         h.update(b"|")
     return h.hexdigest()[:20]
-
-
-def dump(path, obj):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
-    with open(tmp, "wb") as f:
-        pickle.dump(obj, f, protocol=4)
-    shared_lock.replace_atomic(tmp, path)
-
-
-def undump(path):
-    try:
-        with open(path, "rb") as f:
-            return pickle.load(f)
-    except Exception:
-        return None
 
 
 # ------------------------------------------------------------------ sea tiles
@@ -365,15 +342,14 @@ def add_water(rings, lat_of, jobs=1, cache=None, prune=False):
 
 
 def _add_water(rings, lat_of, jobs, cache, prune, t0):
-    ver = code_version()
+    ver = kept.code_version(__file__, geom.__file__)
     fgb = osm_water.sea_fgb()
-    st = os.stat(fgb)
-    sea_fp = f"{st.st_size}-{st.st_mtime_ns}"
+    sea_fp = kept.file_stamp(fgb)
     tdir = cache / f"sea-{sea_fp}-{tile_version()}"
 
     # the zones' polygons, kept by the hash of their rings
     hz = {z: zone_hash(z, rs, lat_of[z]) for z, rs in rings.items()}
-    store = undump(cache / "zones.pkl") if (cache / "zones.pkl").exists() else None
+    store = kept.undump(cache / "zones.pkl")
     store = store["zones"] if store and store.get("ver") == ver else {}
     todo = [z for z in rings if hz[z] not in store]
     for z, res in zip(todo, run_tasks(_poly_task, [(z, rings[z]) for z in todo], jobs, chunk=4)):
@@ -419,7 +395,7 @@ def _add_water(rings, lat_of, jobs, cache, prune, t0):
     result = {}
     miss = []
     for w in windows:
-        r = undump(wdir / f"{wkey[w]}.pkl") if (wdir / f"{wkey[w]}.pkl").exists() else None
+        r = kept.undump(wdir / f"{wkey[w]}.pkl")
         if r is None:
             miss.append(w)
         else:
@@ -435,7 +411,7 @@ def _add_water(rings, lat_of, jobs, cache, prune, t0):
                    fgb, tdir, jobs)
         miss.sort(key=lambda w: (-wsize[w], w))  # the busiest windows first, so none is left for last
         for i, (w, r) in enumerate(zip(miss, run_tasks(_window_task, miss, jobs, state))):
-            dump(wdir / f"{wkey[w]}.pkl", r)
+            kept.dump(wdir / f"{wkey[w]}.pkl", r)
             result[w] = r
             if (i + 1) % 25 == 0:
                 log(f"  {i + 1} of {len(miss)} windows, {time.time() - t0:.0f} s")
@@ -461,7 +437,7 @@ def _add_water(rings, lat_of, jobs, cache, prune, t0):
         for i in np.nonzero(m)[0]:
             h.update(hz[zid[i]].encode())
         fkey[z] = h.hexdigest()[:24]
-    fin = undump(cache / "finals.pkl") if (cache / "finals.pkl").exists() else None
+    fin = kept.undump(cache / "finals.pkl")
     fin = fin["finals"] if fin and fin.get("ver") == ver else {}
     todo = [z for z in order if fkey[z] not in fin]
     for z, r in zip(todo, run_tasks(_finish_task, [(zi[z], pieces[z]) for z in todo], jobs, state, chunk=2)):
@@ -484,8 +460,8 @@ def _add_water(rings, lat_of, jobs, cache, prune, t0):
         store = {h: v for h, v in store.items() if h in keep}
         used_f = set(fkey.values())
         fin = {h: v for h, v in fin.items() if h in used_f}
-    dump(cache / "zones.pkl", {"ver": ver, "zones": store})
-    dump(cache / "finals.pkl", {"ver": ver, "finals": fin})
+    kept.dump(cache / "zones.pkl", {"ver": ver, "zones": store})
+    kept.dump(cache / "finals.pkl", {"ver": ver, "finals": fin})
     return grown, water
 
 

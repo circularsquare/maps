@@ -583,6 +583,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `campus_outlines.py`, `campus_pools.py`, `ca_campuses.csv`, `wikidata_prefill.py`, `light_pass.py`: light-pass university/Wikidata enrichment
 - `overpass.py`, `arcgis.py`, `geofabrik.py`, `osm_features.py`, `osm_units.py`: cached Overpass, ArcGIS, Geofabrik readers
 - `osm_water.py`, `water.py`, `world_water.py`, `zone_water.py`: pack and global water masks
+- `kept.py` supplies input stamps and atomic cache files for zone water, seamless pairs and realm land.
 - `terrain_fine.py`, `world_terrain.py`, `zone_terrain.py`: fine terrain intermediate and degree-block terrain classes
 - `places.py`, `place_index.py`: per-zone OSM place lists and sharded world name index
 - `attractions_json.py`, `attractions_osm.py`: world attractions JSON (Wikidata + OSM)

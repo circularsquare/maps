@@ -72,7 +72,7 @@ SOURCES = (
     Source("freeze", "freeze", "freeze", excludes=("/packs/place-index/**", *COMMON_EXCLUDES)),
     Source("data/built", "data/built", "data/built", excludes=("/solve/**", *COMMON_EXCLUDES), lock="packs"),
     Source("data/work", "data/work", "data/work",
-           excludes=("/pre-T*/**", "/target/**", "/zone_outlines_cache/**", "/world_run/locks/**", *COMMON_EXCLUDES)),
+           excludes=("/pre-T*/**", "/target/**", "/zone_outlines_cache/**", "/shape_cache/**", "/world_run/locks/**", *COMMON_EXCLUDES)),
     Source("pipeline", "pipeline", "pipeline", includes=_PIPELINE_FILES),
     Source("data/raw", "data/raw", "data/raw", excludes=("/osm/**", "/osmdata/**", *COMMON_EXCLUDES), disk=False),
     Source("data/sources", "data/sources", "data/sources", excludes=COMMON_EXCLUDES, disk=False),

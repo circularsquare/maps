@@ -1,11 +1,14 @@
 """Seam record tolerance/taper checks, seams.py multi-region pairs, US exclusion, river-gap closing, and 5-10 km ramp."""
+import contextlib
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
+import shapely
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -253,6 +256,123 @@ class SeamsKmRamp(unittest.TestCase):
         got = seams.pairs_from_seams({(0, 1): {"km": 7.5, "side": 125_000.0}}, self.META, self.BORDERS)
         self.assertEqual(len(got), 1)
         self.assertEqual(got[0]["factor"], 0.625)
+
+
+class Grid:
+    X0, Y0, PIX, W = 0, 8, 1, 100
+    version = 1
+
+    def __init__(self):
+        self.calls = []
+
+    def people_stamp(self):
+        return self.version
+
+    def pixels(self, bounds):
+        self.calls.append(bounds)
+        x, y = np.meshgrid(np.arange(4) + 0.5, np.arange(8) + 0.5)
+        return x.ravel(), y.ravel(), np.full(x.size, 10000, np.float32)
+
+
+class SeamPixels(unittest.TestCase):
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        self.cache = root / "pixels.pkl"
+        self.borders = root / "borders.json"
+        self.borders.write_text('{"pack_line_default":0.5}')
+        stack.enter_context(mock.patch.multiple(seams, PIXELS=self.cache, BORDERS=self.borders))
+        stack.enter_context(mock.patch.multiple(seams.wp, PACKS=root, to_moll=lambda g: g))
+        self.reg = [{"id": z} for z in "abc"]
+        for i, z in enumerate("abc"):
+            (root / f"{z}.json").write_text('{"country":"CA","regions":{"ids":["00"]}}')
+            self.box(z, i, i + 1)
+        self.pop = Grid()
+
+    def box(self, zone, left, right):
+        path = seams.wp.PACKS / f"{zone}.boundary.geojson"
+        path.write_text(shapely.to_geojson(shapely.box(left, 0, right, 8)))
+
+    def pairs(self, calls, dry=False):
+        self.pop.calls.clear()
+        pairs, _ = seams.find_pairs(self.reg, self.pop, dry)
+        self.assertEqual(len(self.pop.calls), calls)
+        return pairs
+
+    def test_boundary_order_and_membership(self):
+        first = self.pairs(3)
+        self.assertEqual(len(first), 2)
+        self.assertEqual(self.pairs(0), first)
+        self.box("c", 2, 4)
+        self.pairs(1)
+        self.assertEqual(self.pop.calls, [(2, 0, 4, 8)])
+        self.box("c", 2, 3)
+        self.assertEqual(self.pairs(1), first)
+        a = self.reg.pop(0)
+        self.assertEqual(len(self.pairs(0)), 1)
+        self.reg.insert(0, a)
+        self.assertEqual(self.pairs(1), first)
+        self.box("a", 0, 2)
+        self.assertEqual(self.pairs(1)[0]["b"], "c")
+        self.reg.reverse()
+        self.assertEqual(self.pairs(0), first)
+
+    def test_rules_and_headers_are_live(self):
+        first = self.pairs(3)
+        self.borders.write_text('{"commute_reach_km":{"CA":20}}')
+        self.assertNotEqual(self.pairs(0)[0]["factor"], first[0]["factor"])
+        (seams.wp.PACKS / "a.json").write_text('{"country":"US"}')
+        self.assertEqual(len(self.pairs(0)), 1)
+        self.borders.write_text('{"domestic_taper_off":["CA"]}')
+        self.assertEqual(self.pairs(0), [])
+
+    def test_population_dry_and_broken_cache(self):
+        first = self.pairs(3)
+        before = self.cache.read_bytes()
+        self.pop.version += 1
+        self.assertEqual(self.pairs(3, dry=True), first)
+        self.assertEqual(self.cache.read_bytes(), before)
+        self.assertEqual(self.pairs(3), first)
+        self.cache.write_bytes(b"broken")
+        self.assertEqual(self.pairs(3), first)
+
+    def test_wrong_shape_recomputes_pixels(self):
+        first = self.pairs(3)
+        stamp = seams.kept.undump(self.cache)["stamp"]
+        for bad in (["old"], {"zones": {}}, {"stamp": stamp}, {"stamp": stamp, "zones": []}):
+            with self.subTest(cache=bad):
+                seams.kept.dump(self.cache, bad)
+                self.assertEqual(self.pairs(3), first)
+
+    def test_people_stamp(self):
+        import admin_totals
+        import plan_sources as ps
+        pop = ps.Pop.__new__(ps.Pop)
+        pop.census = True
+        pop.tif = self.borders
+        totals = self.borders.with_name("totals.csv")
+        totals.write_text("1")
+        cfg = {"totals": totals, "polygons": self.borders, "parent": "a"}
+        replacements = {"ABC": self.borders}
+        with mock.patch.multiple(ps, NE=self.borders, NE_REPLACE=replacements, census_isos=lambda: {"CAN": "CA"}), \
+                mock.patch.multiple(admin_totals, CONFIGS={"CA": cfg}, source_path=lambda p: p):
+            first = pop.people_stamp()
+            cfg["jobs"] = "other"
+            self.assertEqual(pop.people_stamp(), first)
+            cfg["parent"] = "b"
+            self.assertNotEqual(pop.people_stamp(), first)
+            cfg["parent"] = "a"
+            replacements["DEF"] = replacements.pop("ABC")
+            self.assertNotEqual(pop.people_stamp(), first)
+            replacements["ABC"] = replacements.pop("DEF")
+            totals.write_text("123")
+            self.assertNotEqual(pop.people_stamp(), first)
+            pop.census = False
+            raw = pop.people_stamp()
+            self.assertNotEqual(raw, first)
+            totals.unlink()
+            self.assertEqual(pop.people_stamp(), raw)
 
 
 if __name__ == "__main__":

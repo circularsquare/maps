@@ -32,7 +32,7 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   in `data/work` stay, and a failed job keeps its backup); one made by hand or by a run goes by this rule.
 - World data is backed up nightly at 04:00 (`tools/ops/nightly_backup.py`, task `trainworld nightly backup`) to
   `%USERPROFILE%\backups\trainworld\current\` and `gdrive:trainworld-backup/current/` (newest freeze minus
-  `packs/place-index`, `data/built` minus `solve/`, `data/work` minus `pre-T*`, `target`, `zone_outlines_cache`, and
+  `packs/place-index`, `data/built` minus `solve/`, `data/work` minus `pre-T*`, `target`, `zone_outlines_cache`, `shape_cache`, and
   `world_run/locks`, and `run_commit.PIPELINE_OUTPUTS`; plus `data/raw` minus `osm/` and `osmdata/`, `data/sources`,
   `data/terrain`, and `data/terrain-world-v2` to Drive only), moving replaced/deleted files into `old/<stamp>/` (keep
   7). Restore from the maps root (packs from `current\freeze\packs` to `trainworld\data\packs` with no run live):
@@ -328,11 +328,14 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   corridors out themselves until a demand WASM build makes it. A new zone needs no terrain step: track is priced from the world's terrain blocks
   (`data/terrain-world-v2/`, T-2901), which hold all land. Then a check that every file `vite.config.ts` copies into a
   production build exists for each shipped pack (it copies the registry's packs, so nothing more
-  needs listing). Last, `zone_outlines.py` rewrites `data/packs/outlines.json`, the coarse outline of
-  every registered zone with the sea off its coast (T-800, T-1145; over the run's `--jobs`, with its sea work kept in `data/work/zone_outlines_cache`, T-1977: about 4.5 minutes at 4 jobs from an empty cache, under a minute when a few zones changed; a failure only prints a warning and leaves the old file, so
-  the new zones have no outline until their pack loads; a boundary is written without hairline spikes, `boundary_spikes.py`, T-4722: `scan` lists any left), then `realms.py` writes each zone's realm
-  and `data/packs/realms.geojson` (T-975, about 1.5 minutes; a failure leaves both as they were, and
-  a zone without a realm always shows), then `zone_aliases.py` rewrites
+  needs listing). Then `realms.py` assigns each zone's realm and writes `data/packs/realms.geojson` (T-975).
+  It reuses land in `data/work/shape_cache/realm_land.pkl` until the realm list, land sources or code change
+  (T-6502, estimated 35 seconds with land kept, about two minutes from scratch). A zone without a realm always shows.
+  Next `zone_outlines.py` writes `data/packs/outlines.json`, the coarse outline of every registered zone with the sea
+  off its coast, and splits it by the newly assigned realms (T-800, T-1145). It uses the run's `--jobs` and keeps
+  sea work in `data/work/zone_outlines_cache` (T-1977, under a minute when a few zones changed).
+  Both steps warn on failure. A new zone without an outline waits for its pack to load.
+  For hairline spikes in boundaries run `boundary_spikes.py scan` (T-4722). Then `zone_aliases.py` rewrites
   `app/src/game/zone-aliases.json`, the search aliases of every zone (T-836, seconds; the same
   warning-only failure, so the new zones are found by their own name only until it is rerun), then
   `place_index.py` rewrites `data/packs/place-index/`, the world name index the search box finds far
@@ -361,6 +364,10 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   join). Batch small fixes in a big country with its next rebuild.
 - **Seamless pairs** (T-2112): every join runs `seams.py` first, so a solve reads the seamless list (zone lines
   through one continuous city, `borders.json`) that the registered packs make now. A failed `seams.py` only warns.
+  It keeps each boundary's urban pixels in `data/work/shape_cache/seam_pixels.pkl` before resolving overlaps in
+  registry order (T-6502, estimated one minute with few changes, about nine from scratch). Population sources,
+  census rules or code changes invalidate all zones. Headers and border rules are read every time.
+  Delete `data/work/shape_cache` to rebuild both pixels and realm land. Neither step updates its cache under `--dry`.
   A pair in a country listed in `commute_reach_km` takes factor 1 even partway up the ramp.
   The list records only seamless pairs, so a reach change alone requires explicitly selecting the affected units.
   A pair whose factor moved with neither pack in a unit the join solved is named in the report's notes: its

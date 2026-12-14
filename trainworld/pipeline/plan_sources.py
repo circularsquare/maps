@@ -5,6 +5,7 @@ its centre falls; distances that rules name (gaps across water, reach, borders i
 ground (T-2094).
 """
 import collections
+import hashlib
 import json
 import math
 import os
@@ -247,7 +248,8 @@ class Pop:
     def __init__(self, census=True):
         """`census` False: GHSL's own people everywhere (the gate's `pop_vs_ghsl`), no plan_people."""
         import tifffile
-        self.tf = tifffile.TiffFile(unzip(POP[0], POP[1], ".tif"))
+        self.tif = unzip(POP[0], POP[1], ".tif")
+        self.tf = tifffile.TiffFile(self.tif)
         self.pg = self.tf.pages[0]
         self.th, self.tw = self.pg.tilelength, self.pg.tilewidth
         self.H, self.W = self.pg.imagelength, self.pg.imagewidth
@@ -271,6 +273,24 @@ class Pop:
         if len(self.cache) > 600:
             self.cache.popitem(last=False)
         return a
+
+    def people_stamp(self):
+        """All zones share this stamp because a tile can touch several countries."""
+        import kept
+        stamp = (self.census, kept.file_stamp(self.tif))
+        if not self.census:
+            return stamp
+        import admin_totals
+        import geom
+        sources = []
+        for a3, a2 in census_isos().items():
+            cfg = {k: v for k, v in admin_totals.CONFIGS[a2].items() if k != "jobs"}
+            files = [kept.file_stamp(admin_totals.source_path(cfg[k])) for k in ("totals", "polygons")]
+            sources.append((a3, a2, cfg, files))
+        replacements = [(iso, kept.file_stamp(path)) for iso, path in NE_REPLACE.items()]
+        inputs = (stamp, kept.code_version(__file__, admin_totals.__file__, geom.__file__),
+                  kept.file_stamp(NE), replacements, NE_FIX, NE_PART, NE_INSIDE, sources)
+        return hashlib.sha256(repr(inputs).encode()).digest()
 
     def plan_people(self, ty, tx, a):
         """The pixels of a country with census totals (census_isos) scaled in place by their unit's factor

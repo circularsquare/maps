@@ -8,15 +8,16 @@ Every join runs it first (world_run.py, T-2112). It prints the pairs whose facto
 naming them.
 A pair of registered packs of one country is seamless when more than `KM_FLOOR` km of the line
 between them runs through city: pairs of edge-neighbouring (or 1-pixel river-gap bridged) GHS-POP
-2025 1 km pixels, one in each pack, both of `URBAN` people or more and in one urban centre (pixels
+2025 1 km pixels (scaled to census totals where configured), one in each pack, both of `URBAN` people or more and in one urban centre (pixels
 of `URBAN`+ joined edge to edge or across 1-pixel non-urban gaps, clusters of `CENTRE_MIN`+); each
 pixel pair is about 1 km of line. The factor eases from the country's ordinary line factor
 up to 1 by the product of two linear ramps: line length
 from `KM_FLOOR` to `KM_FULL` km, and the smaller side's people of the shared centre from
 `SIDE_FLOOR` to `SIDE_FULL`. National lines and countries in `domestic_taper_off` (US always off)
-are left out. Read-only on data; about 3 minutes on one core.
+are left out. Only the pixels inside each boundary are kept between joins.
 """
 import collections
+import hashlib
 import json
 import os
 import sys
@@ -32,10 +33,12 @@ from scipy.sparse.csgraph import connected_components  # noqa: E402
 
 from borders import line_factor  # noqa: E402
 from geom import unite  # noqa: E402
+import kept  # noqa: E402
 import shared_lock  # noqa: E402
 import world_plan as wp  # noqa: E402
 
 BORDERS = wp.ROOT / "pipeline/borders.json"
+PIXELS = wp.ROOT / "data/work/shape_cache/seam_pixels.pkl"
 URBAN = 1500.0          # people a km2 (GHSL's urban centre)
 CENTRE_MIN = 50000.0    # people of an urban centre
 KM_FLOOR = 5.0          # km of line through one urban centre where the lift starts
@@ -44,34 +47,61 @@ SIDE_FLOOR = 50000.0    # the smaller side's people of that centre where the lif
 SIDE_FULL = 200000.0    # ... and where the population ramp reaches 1
 
 
-def boundary(pid):
-    gj = shared_lock.read_json(wp.PACKS / f"{pid}.boundary.geojson")
+def boundary(data):
+    gj = json.loads(data)
     feats = gj["features"] if gj.get("type") == "FeatureCollection" else [gj]
     parts = [shapely.make_valid(shapely.geometry.shape(f.get("geometry", f))) for f in feats]
     parts = [q for g in parts for q in shapely.get_parts(g) if q.geom_type in ("Polygon", "MultiPolygon")]
     return wp.to_moll(unite(parts) if len(parts) > 1 else parts[0])
 
 
-def urban_pixels(reg, pop):
+def zone_pixels(data, pop):
+    g = boundary(data)
+    x, y, p = pop.pixels(g.bounds)
+    m = p >= URBAN
+    x, y, p = x[m], y[m], p[m]
+    shapely.prepare(g)
+    m = shapely.contains_xy(g, x, y)
+    col = np.round((x[m] - pop.X0) / pop.PIX - 0.5).astype(np.int64)
+    row = np.round((pop.Y0 - y[m]) / pop.PIX - 0.5).astype(np.int64)
+    return row * pop.W + col, p[m]
+
+
+def urban_pixels(reg, pop, dry=False):
     """(pixel key, people, pack index) of every URBAN+ pixel inside a pack, the first pack winning."""
+    stamp = (kept.code_version(__file__), pop.people_stamp())
+    old = kept.load_stamped(PIXELS, stamp, "zones")
+    if old is None:
+        wp.log("seam pixel cache missing, unreadable or stale")
+        old = {}
+    zones = {}
+    made = 0
     keys, ppl, pk, meta = [], [], [], []
     for c in reg:
         pid = c["id"]
-        if not (wp.PACKS / f"{pid}.boundary.geojson").exists():
+        path = wp.PACKS / f"{pid}.boundary.geojson"
+        if not path.exists():
             continue
         h = shared_lock.read_json(wp.PACKS / f"{pid}.json")
-        g = boundary(pid)
-        x, y, p = pop.pixels(g.bounds)
-        m = p >= URBAN
-        x, y, p = x[m], y[m], p[m]
-        shapely.prepare(g)
-        m = shapely.contains_xy(g, x, y)
-        col = np.round((x[m] - pop.X0) / pop.PIX - 0.5).astype(np.int64)
-        row = np.round((pop.Y0 - y[m]) / pop.PIX - 0.5).astype(np.int64)
-        keys.append(row * pop.W + col)
-        ppl.append(p[m])
-        pk.append(np.full(int(m.sum()), len(meta), np.int32))
+        data = shared_lock.read_bytes(path)
+        digest = hashlib.sha256(data).digest()
+        if pid in old and old[pid][0] == digest:
+            zones[pid] = old[pid]
+        else:
+            zones[pid] = (digest, *zone_pixels(data, pop))
+            made += 1
+        _, k, p = zones[pid]
+        keys.append(k)
+        ppl.append(p)
+        pk.append(np.full(len(k), len(meta), np.int32))
         meta.append({"id": pid, "country": h.get("country") or c.get("country"), "regions": (h.get("regions") or {}).get("ids", [])})
+    if old and made and made == len(meta):
+        wp.log("all registered boundaries are new or changed")
+    wp.log(f"seam pixels: {made} zones worked out, {len(meta) - made} kept")
+    if not dry and (made or zones.keys() != old.keys()):
+        kept.dump(PIXELS, {"stamp": stamp, "zones": zones})
+    if not any(map(len, keys)):
+        return np.empty(0, np.int64), np.empty(0, np.float32), np.empty(0, np.int32), meta
     key, ppl, pk = np.concatenate(keys), np.concatenate(ppl), np.concatenate(pk)
     o = np.argsort(key, kind="stable")
     key, ppl, pk = key[o], ppl[o], pk[o]
@@ -154,10 +184,12 @@ def pairs_from_seams(seam_map, meta, borders):
     return pairs
 
 
-def find_pairs(reg, pop, borders):
-    key, ppl, pk, meta = urban_pixels(reg, pop)
+def find_pairs(reg, pop, dry=False):
+    key, ppl, pk, meta = urban_pixels(reg, pop, dry)
     wp.log(f"{len(key):,} urban pixels in {len(meta):,} packs")
-    return pairs_from_seams(seams(key, ppl, pk, pop.W), meta, borders)
+    seam_map = seams(key, ppl, pk, pop.W)
+    borders = shared_lock.read_json(BORDERS)
+    return pairs_from_seams(seam_map, meta, borders), borders
 
 
 def factor_changes(old, new):
@@ -169,9 +201,8 @@ def factor_changes(old, new):
 
 def main():
     dry = "--dry" in sys.argv
-    borders = json.loads(BORDERS.read_text(encoding="utf-8"))
     reg = json.loads(wp.REGISTRY.read_text(encoding="utf-8"))["cities"]
-    pairs = find_pairs(reg, wp.Pop(), borders)
+    pairs, borders = find_pairs(reg, wp.Pop(), dry)
     for p in pairs:
         wp.log(f"  {p['a']}-{p['b']}: {p['km']} km of line through city, {p['side'] / 1e6:.2f}M on the smaller side, factor {p['factor']}")
     wp.log(f"{len(pairs)} seamless pairs, {sum(p['factor'] == 1 for p in pairs)} at 1")

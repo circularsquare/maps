@@ -16,8 +16,9 @@ or lon/lat boxes (France's and the Netherlands' Caribbean parts) for split ones;
 parts farther than KEEP_KM from every one of the realm's zones left out (France's overseas
 departments), rings simplified to TOL_M with borders between realms simplified once
 (zone_outlines' shared runs), and a label point, the point deepest inside the largest part.
-Run by world_run.py's join after the market step (which sets `country`); seconds.
+Run after the market step sets country. Only the land before zone placement is kept between joins.
 """
+import hashlib
 import json
 import math
 import sys
@@ -26,12 +27,15 @@ from pathlib import Path
 
 # a script run as `python -I` has no script folder on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import geom  # noqa: E402
 from geom import overlay, unite  # noqa: E402
+import kept  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "app/src/game/realms.json"
 REG = ROOT / "app/src/game/registry.json"
 OUT = ROOT / "data/packs/realms.geojson"
+LAND = ROOT / "data/work/shape_cache/realm_land.pkl"
 NE = ROOT / "data/raw/world_field/ne_10m_admin_0_countries.zip"
 GB = ROOT / "data/raw/worldplan/geoboundaries"
 US_STATES = ROOT / "data/raw/cb_2020_us_state_500k.zip"
@@ -68,8 +72,8 @@ def matches(name, unit):
     return n == u or n.startswith(u + " ") or n.startswith(u + "-")
 
 
-def load_list(path=LIST):
-    realms = json.loads(Path(path).read_text(encoding="utf-8"))["realms"]
+def load_list(data):
+    realms = json.loads(data)["realms"]
     ids, owner = set(), {}
     for r in realms:
         if r["id"] in ids:
@@ -259,10 +263,14 @@ def feature(rid, g, zones):
             "geometry": {"type": "MultiPolygon", "coordinates": coords}}
 
 
-def build(reg_path=REG, out=OUT, dry=False, tol=TOL_M):
+def realm_land(data, realms, owner, split, dry):
+    files = [(cc, kept.file_stamp(UNITS[cc][0])) for cc in sorted(split) if not isinstance(UNITS[cc], list)]
+    stamp = (hashlib.sha256(data).digest(), kept.file_stamp(NE), files, kept.code_version(__file__, geom.__file__))
+    raw = kept.load_stamped(LAND, stamp, "land")
+    if raw is not None:
+        log("  kept realm land")
+        return raw
     t0 = time.time()
-    realms, owner, split = load_list()
-    reg = json.loads(Path(reg_path).read_text(encoding="utf-8"))
     land = countries_ne(sorted(set(owner) | split))
     log(f"  countries read, {time.time() - t0:.0f} s")
     raw = split_land(realms, split, land)
@@ -272,20 +280,31 @@ def build(reg_path=REG, out=OUT, dry=False, tol=TOL_M):
         if whole:
             g = unite(whole + ([raw[r["id"]]] if r["id"] in raw else []))
             raw[r["id"]] = g
+    if not dry:
+        kept.dump(LAND, {"stamp": stamp, "land": raw})
+    return raw
+
+
+def build(reg_path=REG, out=OUT, dry=False, tol=TOL_M):
+    t0 = time.time()
+    data = LIST.read_bytes()
+    realms, owner, split = load_list(data)
+    reg = json.loads(Path(reg_path).read_text(encoding="utf-8"))
+    raw = realm_land(data, realms, owner, split, dry)
     zr = zone_realms(reg, realms, owner, split, raw)
     count = {}
     for rid in zr.values():
         if rid:
             count[rid] = count.get(rid, 0) + 1
     # each realm holding a zone, its parts near its zones only
-    kept = {}
+    nearby = {}
     for rid, n in count.items():
         if rid not in raw:
             log(f"  warning: realm {rid} has {n} zones and no land; the map always shows them")
             continue
-        kept[rid] = near_parts(raw[rid], [c["center"] for c in reg["cities"] if zr[c["id"]] == rid])
+        nearby[rid] = near_parts(raw[rid], [c["center"] for c in reg["cities"] if zr[c["id"]] == rid])
     log(f"  zones placed, {time.time() - t0:.0f} s")
-    shapes = simplified(kept, tol)
+    shapes = simplified(nearby, tol)
     order = [r["id"] for r in realms if r["id"] in shapes]
     doc = {"type": "FeatureCollection", "tol": tol, "features": [feature(rid, shapes[rid], count[rid]) for rid in order]}
     text = json.dumps(doc, separators=(",", ":"))

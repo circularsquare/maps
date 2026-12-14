@@ -76,6 +76,7 @@ class NightlyBackupTest(unittest.TestCase):
         _write(self.root / "data/work/pre-T1/old.bin", b"ROLLBACK")
         _write(self.root / "data/work/target/debug.rlib", b"RUST")
         _write(self.root / "data/work/zone_outlines_cache/nyc.json", "{}")
+        _write(self.root / "data/work/shape_cache/seam_pixels.pkl", b"PIXELS")
         _write(self.root / "data/work/world_run/locks/packs.lock", "")
         _write(self.root / "data/work/tmp.part", b"PARTIAL")
 

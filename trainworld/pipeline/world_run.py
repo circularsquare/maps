@@ -1625,10 +1625,10 @@ class Run(Rebuild):
             self.drop_handoffs(i)
             print(f"  {i}: SHIPPED", flush=True)
         solve_stage.drop(self.root, joined)
-        # the coarse zone outlines (T-800), realms (T-975), search aliases (T-836) and the far-town name index (T-4004):
-        # a failure only leaves the old file and warns
-        for name, args, tag, what in (("zone_outlines", ["--jobs", str(self.jobs)], "outlines", "coarse zone outlines"),
-                                      ("realms", [], "realms", "realms"), ("zone_aliases", [], "aliases", "zone search aliases"),
+        # Rebuilt rows need their realm before outlines are split into per-realm files.
+        for name, args, tag, what in (("realms", [], "realms", "realms"),
+                                      ("zone_outlines", ["--jobs", str(self.jobs)], "outlines", "coarse zone outlines"),
+                                      ("zone_aliases", [], "aliases", "zone search aliases"),
                                       ("place_index", [], "placeindex", "place name index")):
             try:
                 ok, _, tail = self.step(name, args, f"{L}.{tag}.log")
