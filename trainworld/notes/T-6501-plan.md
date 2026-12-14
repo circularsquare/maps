@@ -1,5 +1,10 @@
 # T-6501 plan: extending track never moves a station's placed track
 
+**Mid-build calls (orchestrator, 12-14, after the code review, artifacts/trainworld/claude-reviews/t6501-code.md): both PLAN CHANGE findings are taken. Where they differ from the text below, they win.**
+1. Hold or close is decided once per stroke, for all its tracks: hold to the middle only when every track's push matches; if any track has a far push that doesn't, all of them close over the same available length. Both ends sum the pushes on a rail the same way. `even_stop` uses one shared stop for tracks leaving together.
+2. `even_stop` ignores a push that already runs where its walk starts, and stops only at one that begins ahead (R85, "through later stations").
+No rule changes: both keep R85 and R86 true.
+
 **Build it with the two fixes in item 5 of notes/T-6501-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins.**
 
 On top of T-6478 as it stands in `.tw-trees/t6478` (work commit e6d9a22c9 on master a9f1ea019, not landed). Line numbers are that tree's. Paths are under
