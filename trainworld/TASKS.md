@@ -131,7 +131,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6260 [P2] {L:loading} NYC's load calculates trips as fast as v0.4.7.2
+- T-6260 [P2] {L:loading} NYC's load calculates trips as fast as v0.4.7.2 (taking, 2026-12-14, agent t6260)
   - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
   - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
 - T-6269 [P2] {L:loading} Find where NYC's line slots spend 2.3 s at load
@@ -575,10 +575,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6201-design.md. A train stopped at its line's end sticks out past its path, and the map guesses that part in three ways. The simulation sends the track under the whole train, and the three guesses go. Also look at the guessed slide to a Terminal's other platform.
   - Goal: A train stopped at any line end lies along its platform's track from front to back, and the map guesses no track for it
   - Other: notes/T-6201-design.md
-- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail
+- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail (taking, 2026-12-14, agent t6480p)
   - Context: First half of T-6201, from notes/T-6201-plan.md 'T-6201a' (steps 0 to 2), Neon, about 50 min. Starts with a 10 minute look in her Tallinn save that must prove the cause, or it stops. Lands alone: nothing reads the new path until T-6201.
   - Goal: The simulation answers, for each run, points on the rail its trains use, kept right after edits
-  - Other: notes/T-6201-plan.md
+  - Other: Plan: notes/T-6201-plan.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -729,7 +729,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
   - Context: max xiong, Anita agrees, low prio, not needed in 0.5: 'we should maybe be able to snap next to and lay a high speed next to a normal track, and have that recognized as one bundle and have stations on them be joined as one station.' No fast way to lay mixed classes needed.
   - Goal: Parallel tracks of different class and speed form one bundle with one joint station
-- T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5 (taking, 2026-12-14, agent t6330)
+- T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5
   - Context: Real network starts reach more than 99% of lines running once T-6335, T-6332 and T-6336 land; re-run the probe then
   - Goal: More than 99% of the real world network starts' lines run on v0.5 (her 12-12, a beta exit condition)
 - T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
@@ -744,10 +744,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur (taking, 2026-12-14, agent t6428)
+- T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur
   - Context: Check both of weik's symptoms in the browser on the rebuilt 8800 (Cawangan Melaka extended to Kuala Lumpur, Padang Besar turnback); notes/T-6428.md
   - Goal: On weik's save, Cawangan Melaka runs to Kuala Lumpur and Padang Besar gets a turnback, or the cause is named
-- T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture (taking, 2026-12-14, agent t6428)
+- T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
   - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
   - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
 - T-6474 [P2] {L:track-rework} Flipping track warns of platform changes only when they happen
@@ -865,7 +865,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6272 [P2] {L:board} Astra workers run the Korea load test themselves
   - Context: The proof: an Astra worker runs t6179_day324_loads_in_time with --save --secs on its own tree (needs this change on master first)
   - Goal: An Astra worker runs t6179_day324_loads_in_time with --save on its own tree
-- T-6297 [P2] {L:board} {after:the tooling freeze (12-14)} Beta builds show as v0.5 beta in the feedback inbox
+- T-6297 [P2] {L:board} {after:the tooling freeze (12-14)} Beta builds show as v0.5 beta in the feedback inbox (taking, 2026-12-14, agent t6297)
   - Context: Her 12-12: beta players' reports showed v0.4.7.2. deploy.py record_release labels a build with the newest version in its updates.ts, and the beta's newest was 0.4.7.2, so build mxjzd832 was recorded as v0.4.7.2 (fixed by hand in builds.json 12-12). A beta deploy should record the beta's own label.
   - Goal: Every beta deploy records its build as the beta version in feedback-inbox/builds.json
 - T-6312 [P3] {L:board} {after:the tooling freeze (12-14)} The board rebuilds faster
