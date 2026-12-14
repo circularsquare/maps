@@ -1221,7 +1221,8 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     while (db > self + 1 && gp[db - 1] !== gp[self]) db--;
     const s = code & 1 ? -1 : 1, off = new Float64Array(db - da), own = mid[self];
     for (let k = da; k < db; k++) off[k - da] = s * (mid[k] - own);
-    return { edges: depPool.flat.a.subarray(da, db), at: depPool.at.a.subarray(da, db), off };
+    // A walk can split into several ribbons. Each group starts at its own pool index.
+    return { walk: da, edges: depPool.flat.a.subarray(da, db), at: depPool.at.a.subarray(da, db), off };
   };
   return { order, rule, ribbon: { samples, pack, place, at: (e, i) => (on.has(e) ? ribbonAt(e, i) : -1), ids: (sh) => view(shPool.ids, sh), edges: (sh) => view(shPool.edges, sh), changed: mmKept ? changedEdges : null } };
 }

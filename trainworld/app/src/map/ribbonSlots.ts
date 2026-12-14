@@ -30,7 +30,7 @@ export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; s
 
 /** The tracks of a ribbon at one place, as the walk that set it there found them (T-6147: the one record its middle is
  * read from): each track, its sample there, and its metres left of the asking track's a to b from it */
-export interface RibbonPlace { edges: ArrayLike<number>; at: ArrayLike<number>; off: ArrayLike<number> }
+export interface RibbonPlace { walk?: number; edges: ArrayLike<number>; at: ArrayLike<number>; off: ArrayLike<number> }
 
 /** The bands' ribbon at each place (lineBands.ts `bands`): the tracks side by side and their lines in the network's order */
 export interface RibbonRead {
@@ -285,6 +285,34 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
   };
   /** `Place.walk`: the members' ids in order, numbered within this call */
   const walks = new Map<string, number>();
+  const members = (ids: ArrayLike<number>, tr: RibbonPlace, e: number, f: number) => {
+    const mem: number[] = [], ss: number[][] = [], tracks: number[][] = [];
+    let root = tr.edges[0];
+    for (let t = 1; t < tr.edges.length; t++) root = Math.min(root, tr.edges[t]);
+    // (the pitch in metres at the walk's lowest numbered track, the same from whichever track asks)
+    const scale = 1 / kAtY(pts.get(root)?.[1] ?? 0);
+    // (a line on two tracks of the ribbon, out on one and back on the other, is in its shape once per track: it takes one
+    // slot, its first, with its stretches' keys on all of them, and its place is the mean of those tracks)
+    for (let q = 0; q < ids.length; q++) {
+      if (mem.includes(ids[q])) continue;
+      const st: number[] = [];
+      const on: number[] = [];
+      for (let t = 0; t < tr.edges.length; t++) {
+        const g = tr.edges[t], share = g === e ? f : (tr.at[t] + 0.5) / (read.samples.get(g)?.n ?? 1);
+        if (covers(ids[q], g, share, st)) on.push(t);
+      }
+      if (!on.length) continue;
+      mem.push(ids[q]), ss.push(st.sort((a, b) => a - b)), tracks.push(on);
+    }
+    let walk = -1;
+    if (mem.length) {
+      const k = mem.join(",");
+      walk = walks.get(k) ?? walks.size;
+      walks.set(k, walk);
+    }
+    return { mem, ss, tracks, scale, walk, recipes: [] as number[] };
+  };
+  const groups = new Map<number, ReturnType<typeof members>>();
   /** Adjacent pools touch at twice the gap between means divided by their combined size.
    * Taking the earliest contact first gives every pitch in one pass through the merges.
    * Each side gains half the other side's size in slope, in opposite directions. */
@@ -293,40 +321,27 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     if (cache) { const p = places.get(key); if (p) return p; }
     const code = read.at(e, i);
     if (code < 0) return { mem: [], values: [] };
-    const ids = read.ids(code >> 1), tr = read.place(e, i), s = (code & 1) === 1 ? -1 : 1;
-    const mem: number[] = [], ss: number[][] = [];
+    const tr = read.place(e, i), s = (code & 1) === 1 ? -1 : 1;
+    const group = cache ? tr.walk : undefined;
+    let data = group === undefined ? undefined : groups.get(group);
+    if (!data) {
+      data = members(read.ids(code >> 1), tr, e, f);
+      if (group !== undefined) groups.set(group, data);
+    }
+    const { mem, ss, tracks, scale, walk, recipes } = data, pitch = FIT_UNITS * scale;
     type Pool = { a: number; b: number; sum: number };
     const pools: Pool[] = [];
-    let root = tr.edges[0];
-    for (let t = 1; t < tr.edges.length; t++) root = Math.min(root, tr.edges[t]);
-    // (the pitch in metres at the walk's lowest numbered track, the same from whichever track asks)
-    const scale = 1 / kAtY(pts.get(root)?.[1] ?? 0), pitch = FIT_UNITS * scale;
-    // (a line on two tracks of the ribbon, out on one and back on the other, is in its shape once per track: it takes one
-    // slot, its first, with its stretches' keys on all of them, and its place is the mean of those tracks)
-    for (let q = 0; q < ids.length; q++) {
-      if (mem.includes(ids[q])) continue;
-      const st: number[] = [];
-      let at = 0, on = 0;
-      for (let t = 0; t < tr.edges.length; t++) {
-        const g = tr.edges[t], share = g === e ? f : (tr.at[t] + 0.5) / (read.samples.get(g)?.n ?? 1);
-        if (covers(ids[q], g, share, st)) (at += tr.off[t]), on++;
-      }
-      if (!on) continue;
-      const x = s * (at / on), j = mem.length;
-      mem.push(ids[q]), ss.push(st.sort((a, b) => a - b));
-      pools.push({ a: j, b: j + 1, sum: x });
-    }
-    let walk = -1;
-    if (mem.length) {
-      const k = mem.join(",");
-      walk = walks.get(k) ?? walks.size;
-      walks.set(k, walk);
+    for (let j = 0; j < mem.length; j++) {
+      let at = 0;
+      for (const t of tracks[j]) at += tr.off[t];
+      pools.push({ a: j, b: j + 1, sum: s * (at / tracks[j].length) });
     }
     const contacts = new Float64Array(mem.length).fill(SOLO_CONTACT);
     const values: Val[] = [], bends: Bend[][] = mem.map(() => []);
     const snapshot = () => {
       for (const { a, b, sum } of pools) {
-        const K = b - a, rib = ribOf(mem.slice(a, b), ss.slice(a, b));
+        const K = b - a, slice = a * mem.length + b;
+        const rib = recipes[slice] ??= ribOf(mem.slice(a, b), ss.slice(a, b));
         for (let j = a; j < b; j++) values.push({
           K: read.pack ? mem.length : K, rib, slot: j - a, walk, scale, contact: 0, bends: bends[j], s: K > 1 ? s : 1,
           v: s * slotShift(K, j - a), m: K > 1 ? s * sum / K : 0, q: K > 1 ? 1 - BAND_SHARE : 0,
@@ -560,10 +575,11 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       return L0;
     };
     const P = pcs.length, sc = new Float64Array(Math.max(0, P - 1)), sL = new Float64Array(sc.length);
-    const legacy = c.read.pack ? undefined : { mc: new Float64Array(sc.length), mL: new Float64Array(sc.length) };
     // Stretch keys can split one walk into many Traffic pieces. Their windows
     // must all read the same samples at the current distance along the chain.
-    const runs: Sample[][] = [pcs[0].ms.slice()];
+    const middle: Middle = c.read.pack
+      ? { runs: [pcs[0].ms.slice()], weights: new Map() }
+      : { mc: new Float64Array(sc.length), mL: new Float64Array(sc.length) };
     for (let i = 0; i + 1 < P; i++) {
       const A = pcs[i], B = pcs[i + 1], g = (A.b + B.a) / 2;
       sc[i] = g;
@@ -573,11 +589,14 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       const packMove = sameWalk && !sameLines;
       // A pack move inside a longer ease needs its own ordered step weight.
       // Sharing a run there would ease that step a second time.
-      if (sameLines && A.slot === B.slot && A.s === B.s) {
-        const run = runs[i];
-        for (const sample of B.ms) run.push(sample);
-        runs.push(run);
-      } else runs.push(B.ms.slice());
+      if ("runs" in middle) {
+        const { runs } = middle;
+        if (sameLines && A.slot === B.slot && A.s === B.s) {
+          const run = runs[i];
+          for (const sample of B.ms) run.push(sample);
+          runs.push(run);
+        } else runs.push(B.ms.slice());
+      }
       if (packMove) {
         const a = A.ms[A.ms.length - 1].at, b = B.ms[0].at;
         sc[i] = (a + b) / 2;
@@ -585,8 +604,8 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
         continue;
       }
       // Only fitGroups still moves the middle over a separate, fixed-length window.
-      if (legacy) {
-        const { mc, mL } = legacy;
+      if ("mc" in middle) {
+        const { mc, mL } = middle;
         if (sameLines) {
           // (the same lines both sides, only a stretch between them, as at a stop: one ribbon, so its middle runs straight on,
           // each piece's metres carried on to the other's first or last place; no window)
@@ -612,7 +631,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const prc = Int32Array.from(pcs, (p) => recOf(p.rib, p.slot, p.s));
     const N = links.length;
     const o: SweepOut = { km: [], curves: [], kq: [], ko: [], kn: [], kf: [], ke: [], nodes: [], nq: new Float64Array(N + 1), no: new Int32Array(N + 1), nn: new Int32Array(N + 1), ne: new Uint8Array(N + 1) };
-    sweepKnots({ start, pv, pw, runs, pq, prc, sc, sL, legacy }, o);
+    sweepKnots({ start, pv, pw, middle, pq, prc, sc, sL }, o);
     if (closed) for (const a of [o.nodes, o.nq, o.no, o.nn, o.ne]) a[t1] = a[t0];
     // each stroke's knots, in its own travel: its two ends' values and the knots between
     let q = 0;
@@ -690,7 +709,8 @@ const turned = (x: Val): Val => ({ ...x, v: -x.v, m: -x.m, s: -x.s, bends: x.ben
 /** What a chain's knots are swept from: its links' starts (m along it), its pieces' values (shift, the ribbon's middle as
  * `Piece.ms`, Traffic width) and recipes, its steps' middles and lengths (one step between each two pieces), and the
  * middles and lengths of the windows its ribbon's middle moves over at each step */
-interface SweepIn { start: Float64Array; pv: Float64Array; pw: Sample[][]; runs: Sample[][]; pq: Float64Array; prc: Int32Array; sc: Float64Array; sL: Float64Array; legacy?: { mc: Float64Array; mL: Float64Array } }
+type Middle = { runs: Sample[][]; weights: Map<Sample[], number> } | { mc: Float64Array; mL: Float64Array };
+interface SweepIn { start: Float64Array; pv: Float64Array; pw: Sample[][]; middle: Middle; pq: Float64Array; prc: Int32Array; sc: Float64Array; sL: Float64Array }
 /** a sweep's knots (place, shift, ribbon's middle, Traffic width, recipe pairs in kf from ko, kn of them, and whether inside
  * an ease `ke`) and its value at each link's start (nodes, nq, recipes from no, nn, eased `ne`) */
 interface SweepOut { km: number[]; curves: Curve[]; kq: number[]; ko: number[]; kn: number[]; kf: number[]; ke: number[]; nodes: Curve[]; nq: Float64Array; no: Int32Array; nn: Int32Array; ne: Uint8Array }
@@ -734,13 +754,14 @@ function offset(c: Curve, pitch: number) {
  * is fitted between the ordered moving steps so every piece's weight stays in 0..1. T-2059: in flat arrays, each list kept
  * in the order a Map or Set would keep it, so the sums are added in one order. */
 function sweepKnots(s: SweepIn, o: SweepOut): void {
-  const { start, pv, pw, runs, pq, prc, sc, sL, legacy } = s, { km, curves, kq, ko, kn, kf, ke, nodes, nq, no, nn, ne } = o;
+  const { start, pv, pw, middle, pq, prc, sc, sL } = s, { km, curves, kq, ko, kn, kf, ke, nodes, nq, no, nn, ne } = o;
+  const packed = "runs" in middle;
   const N = start.length - 1, end = start[N], ns = sc.length, P = pv.length;
   const lo = new Float64Array(ns), hi = new Float64Array(ns), moves = new Uint8Array(ns);
   for (let k = 0; k < ns; k++) {
     lo[k] = sc[k] - sL[k] / 2;
     hi[k] = sc[k] + sL[k] / 2;
-    if (legacy ? Math.abs(pv[k] - pv[k + 1]) >= 1e-9 || Math.abs(pq[k] - pq[k + 1]) >= 1e-9 : runs[k] !== runs[k + 1]) moves[k] = 1;
+    if (packed ? middle.runs[k] !== middle.runs[k + 1] : Math.abs(pv[k] - pv[k + 1]) >= 1e-9 || Math.abs(pq[k] - pq[k + 1]) >= 1e-9) moves[k] = 1;
   }
   let rLo = -Infinity, rHi = Infinity;
   for (let k = 0; k < ns; k++) if (moves[k]) { if (lo[k] < rLo) lo[k] = rLo; rLo = lo[k]; }
@@ -765,9 +786,9 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       if (m > 0 && m < end) at.push(m);
     }
   }
-  const mLo = new Float64Array(legacy ? ns : 0), mHi = new Float64Array(mLo.length);
-  if (legacy) {
-    const { mc, mL } = legacy;
+  const mLo = new Float64Array(packed ? 0 : ns), mHi = new Float64Array(mLo.length);
+  if (!packed) {
+    const { mc, mL } = middle;
     // (and along each window the middle moves over, and where a piece's metres bend: its spans' centres; each a knot that
     // may go again once the sweep is done)
     // (a step that does not move it switches at its window's middle, where both pieces' metres agree; then every window's
@@ -823,7 +844,6 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
     W[p] += w;
   };
   let curve: Curve, q = 0, done = 0;
-  const weights = new Map<Sample[], number>();
   /** the mix at m into curve, q, its recipes' weights onto kf: where they start */
   const mix = (m: number) => {
     touched.length = 0;
@@ -834,7 +854,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       touch(k, -t);
     }
     curve = { contact: 0, v: 0, m: 0, scale: 0, sources: [] };
-    weights.clear();
+    if (packed) middle.weights.clear();
     q = 0;
     const o = kf.length;
     for (const p of touched) {
@@ -842,7 +862,10 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       W[p] = 0;
       mark[p] = 0;
       if (Math.abs(w) < 1e-9) continue;
-      weights.set(runs[p], (weights.get(runs[p]) ?? 0) + w);
+      if (packed) {
+        const run = middle.runs[p];
+        middle.weights.set(run, (middle.weights.get(run) ?? 0) + w);
+      }
       curve.v += w * pv[p];
       q += w * pq[p];
       // its recipe's weight, summed over the pieces sharing it
@@ -855,8 +878,9 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
     for (let i = o; i < kf.length; i += 2) if (Math.abs(kf[i + 1]) > 1e-6) (kf[e] = kf[i]), (kf[e + 1] = kf[i + 1]), (e += 2);
     kf.length = e;
     if (e === o) kf.push(prc[0], 1);
-    for (const [run, weight] of weights) curve.m += weight * sampleAt(run, m, curve, weight);
-    if (legacy) {
+    if (packed) {
+      for (const [run, weight] of middle.weights) curve.m += weight * sampleAt(run, m, curve, weight);
+    } else {
       while (done < ns && m >= mHi[done]) done++;
       curve.m = sampleAt(pw[done], m);
       for (let k = done; k < ns && m >= mLo[k]; k++) {
@@ -934,6 +958,8 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       const c = curves[x], t = (km[x] - m0) / dm;
       if (Math.abs(a.contact + t * (b.contact - a.contact) - c.contact) > 0.01) return false;
       if (Math.abs(a.m + t * (b.m - a.m) - c.m) > M_STEP) return false;
+      // With matching slots and no bends, pitch cancels and the metres test is tighter.
+      if (!a.sources.length && !b.sources.length && !c.sources.length) return true;
       return thinPitches.every((units) => {
         const pitch = units * c.scale, left = offset(a, pitch);
         return Math.abs(left + t * (offset(b, pitch) - left) - offset(c, pitch)) <= 0.1;
