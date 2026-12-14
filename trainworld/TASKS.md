@@ -778,9 +778,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Survey 12-14 (rows 4 and 8): a waypoint counts as passed when trains use the other track of the pair, and can move to another part of the line after a stop edit. Her 11-30 and later reports are in notes/repeats.md (T-5158, T-5203, T-6022).
   - Goal: Trains run on the track the waypoint was clicked on, or the line says it can't
   - Other: notes/picks-as-hints-2026-12-14.md
-- T-6491 [P2] {L:track-rework} An added track joins the track it lines up with
-  - Context: gloomilktea's Seoul save 12-14: express tracks made with Add a track stop exactly at another track's end but aren't joined, with nothing showing it, so the game laid four crossovers to get trains around the break. Added tracks leave their ends loose on purpose (her 11-21). About 60 min, Neon.
-  - Goal: An added track whose end lands exactly on an unconnected track joins it; every other end stays manual
+- T-6491 [P2] {L:track-rework} {after:T-6476 and T-6467} An added track connects by itself
+  - Context: Her 12-14: 'i guess we ned to have add a track connect a new track by itself, yes ... just reverse the 11-21 calll completely.' Found in gloomilktea's Seoul save, where added express tracks lined up but weren't joined. Landing 1 of notes/T-6491-plan.md, about 75 min, Neon.
+  - Goal: An added track joins whatever a single drawn by hand to that spot would join, and nothing placed moves
   - Other: notes/discord-2026-12-14-crossovers.md
 - T-6492 [P2] {L:track-rework} {after:T-6362} A platform follows each of its tracks on its own
   - Context: Landing 2 of notes/T-6362-plan.md, about 90 min, needs its own plan. Today a platform can't lie where a double parts into two singles. Her 12-12: 'have a station blueprint sit above any pattern of track under it.'
@@ -790,6 +790,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of notes/T-6362-plan.md, about 30 min. A station's passing tracks can't grow over track that isn't built yet, though its platforms can once T-6362 lands.
   - Goal: Passing tracks lengthen over blueprint track as platforms do
   - Other: notes/T-6362-plan.md
+- T-6494 [P2] {L:track-rework} {after:T-6491} Old saves join added tracks that line up
+  - Context: Landing 2 of notes/T-6491-plan.md, about 35 min, Neon. Once per old save, ends that lie exactly on each other, are both free and run the same way are joined on load. Two real breaks in her Tallinn save, one in North America, gloomilktea's two.
+  - Goal: Loading an old save closes exact breaks left by Add a track, with no track moved and no line rerouted
+  - Other: notes/T-6491-plan.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
