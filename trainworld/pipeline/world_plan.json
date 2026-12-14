@@ -261842,7 +261842,7 @@
    "id": "rse",
    "name": "Rosenheim",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "DEU"
@@ -261891,25 +261891,35 @@
     "hand_edit": {
      "task": "T-5571",
      "why": "Munich airport lies in Landkreis Erding, which sat in Rosenheim's zone (rse); Erding is in Munich's commuter belt and borders Freising and Ebersberg, both already Munich's."
-    }
+    },
+    "rebuilt_for": "T-5571"
    },
    "run": {
-    "run_batch": "20261105-001625",
+    "run_batch": "20261214-122818",
+    "built": "2026-12-14T13:22:14",
+    "shipped": "2026-11-05T16:30:53",
+    "claim": "20261214-122818",
     "steps": {
-     "build": 81.9,
-     "stations": 1.1,
-     "places": 5.4,
-     "routes": 69.5,
-     "merge": 1.0,
-     "nocar": 1.5,
-     "everyday": 0.8
+     "build": 182.8,
+     "stations": 11.0,
+     "places": 8.3,
+     "routes": 761.3,
+     "merge": 2.6,
+     "everyday": 2.0
     },
-    "built": "2026-11-05T01:54:59",
+    "built_sha": {
+     "json_sha256": "d9e6529f98a17447e2a16a671530c8480a09c3b2614c70ad9e4ceee34d578168",
+     "bin_sha256": "383dc1ee2e04ffe55d9602cbab62509ddb0113e3a468d87ef1112f96b10daa4a"
+    },
+    "built_on": "1c2634c051e82ead",
+    "gated": "2026-12-14T13:34:41",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-05T09:32:38",
-    "shipped": "2026-11-05T16:30:53"
+    "gate_sha": {
+     "json_sha256": "d9e6529f98a17447e2a16a671530c8480a09c3b2614c70ad9e4ceee34d578168",
+     "bin_sha256": "383dc1ee2e04ffe55d9602cbab62509ddb0113e3a468d87ef1112f96b10daa4a"
+    }
    }
   },
   {
