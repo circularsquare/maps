@@ -15,6 +15,6 @@ test('the debug rows carry the count and worst separately from the banner identi
   row.count++;
   row.worst.detail = '4 px';
   assert.equal(formatInvariant(SEE.invariants()[0]), key);
-  assert.equal(formatInvariant({ ...row, opening: false }), 'I5 drawn gap, after an edit');
-  assert.equal(formatInvariant({ inv: 'I3' }), 'I3, after an edit');
+  assert.equal(formatInvariant({ ...row, opening: false }), 'I5 drawn gap, found later');
+  assert.equal(formatInvariant({ inv: 'I3' }), 'I3, found later');
 });

@@ -25,7 +25,7 @@ export function InvariantPill() {
         const { size, at, line, name, node, detail } = examples[0];
         const where = [line != null ? `line ${line}${name ? ` "${name}"` : ""}` : "", node != null ? `node ${node}` : ""].filter(Boolean).join(", "); // i18n-ignore: dev only
         const worst = [size && `${size.value.toFixed(2)} ${size.unit}`, where || detail].filter(Boolean).join(", ");
-        const label = <><b>{inv}</b>{cause && " " + cause}, {opening ? "since opening" : "after an edit"}: {count} {count === 1 ? "place" : "places"}, worst {worst}</>; // i18n-ignore: dev only
+        const label = <><b>{inv}</b>{cause && " " + cause}, {opening ? "since opening" : "found later"}: {count} {count === 1 ? "place" : "places"}, worst {worst}</>; // i18n-ignore: dev only
         return at ? <button style={{ ...WHERE, cursor: "pointer" }} title={detail} onClick={() => locateStation(...at)}>{label}</button>
           : <div style={WHERE} title={detail}>{label}</div>;
       })}

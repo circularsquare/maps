@@ -22,6 +22,9 @@ const seen = new Set<string>();
 export const invariantBreaks = signal<readonly Row[]>([]);
 
 function place(b: InvariantBreak) {
+  // drawnJoinBreaks reports the join in detail. Its Float32 position can move when the anchor changes.
+  const join = b.detail.match(/pieces \d+ -> \d+, run \d+/);
+  if (join) return join[0];
   if (!b.at) return b.node == null ? b.detail : "n" + b.node;
   const [lng, lat] = b.at, rad = Math.PI / 180;
   const y = Math.round(lat * rad * EARTH_R);

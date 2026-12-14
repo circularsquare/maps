@@ -141,23 +141,21 @@ export function lineRailsOf(buf: Float64Array, local: (p: Float64Array) => Float
   const rows: DrawnLineRow[] = [], strokes: DrawnLineRow[] = [];
   for (const { pts, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy } of lineEntryRows(buf)) {
     const n = pts.length / LINE_PT_STRIDE, ab = new Float64Array(n * PT_STRIDE);
-    const probe = new Float64Array(ab.length), across = new Float32Array(n);
+    const across = new Float32Array(n);
     let lane: number | Uint8Array = 0;
     for (let i = 0; i < n; i++) {
       const j = (dir === 1 ? n - 1 - i : i) * LINE_PT_STRIDE;
       ab[i * PT_STRIDE] = pts[j];
       ab[i * PT_STRIDE + 1] = pts[j + 1];
       ab[i * PT_STRIDE + 2] = pts[j + 2];
-      probe[i * PT_STRIDE] = pts[j] + pts[j + 4];
-      probe[i * PT_STRIDE + 1] = pts[j + 1] + pts[j + 5];
-      probe[i * PT_STRIDE + 2] = pts[j + 2];
+      // Local Mercator flips y. Subtracting local Float32 positions loses the normal far from the anchor.
+      across[i] = axisAngle(pts[j + 4], -pts[j + 5]);
       const v = Math.round(255 * pts[j + 3]);
       if (!i) lane = v;
       else if (typeof lane === "number" && lane !== v) lane = new Uint8Array(n).fill(lane, 0, i);
       if (typeof lane !== "number") lane[i] = v;
     }
-    const points = local(ab), ends = local(probe);
-    for (let i = 0, j = 0; i < n; i++, j += PT_STRIDE) across[i] = axisAngle(ends[j] - points[j], ends[j + 1] - points[j + 1]);
+    const points = local(ab);
     (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, pts: points });
   }
   return { key: buf, rows, strokes };

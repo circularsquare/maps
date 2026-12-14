@@ -245,7 +245,7 @@ export const SEE = {
 };
 
 export function formatInvariant(b) {
-  return [b.inv, b.cause].filter(Boolean).join(' ') + (b.opening ? ', since opening' : ', after an edit');
+  return [b.inv, b.cause].filter(Boolean).join(' ') + (b.opening ? ', since opening' : ', found later');
 }
 
 export const STATE = {
