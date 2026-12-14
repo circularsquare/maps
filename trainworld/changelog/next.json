@@ -1,6 +1,6 @@
 {
   "release": "next",
-  "line": "update v0.5.0.2: auto stop order, cheaper quad track, faster edits, save fixes",
+  "line": "update v0.5.0.2: auto stop order, more cases get auto crossovers, save fixes",
   "items": [
     {
       "id": "c656",
@@ -50,16 +50,16 @@
     {
       "id": "c653",
       "text": "ramps can shrink to 120 m per level for rail and 80 m for trams where room is tight, slowing trains further",
-      "edited": null,
+      "edited": "minimum ramp height reduced to 120 m per level (80 m for trams), slows down trains",
       "hidden": false,
       "task": "T-6484",
       "by": "t6484",
       "at": "2026-12-14T16:19:11Z",
-      "rev": 4,
+      "rev": 12,
       "area": "track",
       "fix": false,
       "reworded": "ramps can be as short as 120 m per level (80 m for trams) where room is tight, and trains go slower on them",
-      "changed": "2026-12-14T18:03:27Z",
+      "changed": "2026-12-14T18:13:17Z",
       "reviewedRev": 4,
       "highlight": true
     },
@@ -138,22 +138,6 @@
       "changed": "2026-12-14T18:00:11Z",
       "reviewedRev": 3,
       "reworded": "fixed gaps and steps where line colors meet at bends, corners and double-to-single track joins"
-    },
-    {
-      "id": "c647",
-      "text": "Adding or removing a stop on lines that share track shows up faster.",
-      "edited": null,
-      "hidden": false,
-      "task": "T-6454",
-      "by": "t6454c",
-      "at": "2026-12-14T13:59:19Z",
-      "rev": 4,
-      "area": "performance",
-      "fix": false,
-      "reworded": "adding or removing stops shows up faster on lines that share track",
-      "changed": "2026-12-14T18:03:27Z",
-      "reviewedRev": 4,
-      "highlight": true
     },
     {
       "id": "c646",
@@ -305,11 +289,11 @@
       "task": "T-6445",
       "by": "t6445",
       "at": "2026-12-14T03:21:32Z",
-      "rev": 3,
+      "rev": 4,
       "area": "track",
       "fix": false,
       "reworded": "Edit route lists a ferry's ports at the top, with buttons to add or remove them",
-      "changed": "2026-12-14T18:03:27Z",
+      "changed": "2026-12-14T18:14:21Z",
       "reviewedRev": 3
     },
     {
@@ -569,16 +553,16 @@
     {
       "id": "c619",
       "text": "A line ending where no turnback fits before the station turns back past it.",
-      "edited": null,
+      "edited": "automatic turnback crossovers can go after a station or junction when there's no room before it",
       "hidden": false,
       "task": "T-6390",
       "by": "agent",
       "at": "2026-12-13T20:09:20Z",
-      "rev": 4,
+      "rev": 5,
       "area": "track",
       "fix": true,
       "reworded": "automatic turnback crossovers can go past a station or junction when there's no room before it",
-      "changed": "2026-12-14T18:03:27Z",
+      "changed": "2026-12-14T18:12:55Z",
       "reviewedRev": 4,
       "highlight": true
     },
@@ -781,16 +765,16 @@
     {
       "id": "c605",
       "text": "Games with many over-full lines load faster.",
-      "edited": null,
-      "hidden": false,
+      "edited": "saves with many lines running more trover their train limit load much faster",
+      "hidden": true,
       "task": "T-6398",
       "by": "trainworld orchestrator 9",
       "at": "2026-12-13T14:33:57Z",
-      "rev": 5,
+      "rev": 9,
       "area": "performance",
       "fix": false,
       "reworded": "saves with many lines over their train limit load much faster",
-      "changed": "2026-12-14T18:03:27Z",
+      "changed": "2026-12-14T18:13:49Z",
       "reviewedRev": 5
     },
     {
@@ -1562,6 +1546,22 @@
       "changed": "2026-12-02T23:16:36Z",
       "reviewedRev": 3,
       "parent": "c311"
+    },
+    {
+      "id": "c647",
+      "text": "Adding or removing a stop on lines that share track shows up faster.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6454",
+      "by": "t6454c",
+      "at": "2026-12-14T13:59:19Z",
+      "rev": 4,
+      "area": "performance",
+      "fix": false,
+      "reworded": "adding or removing stops shows up faster on lines that share track",
+      "changed": "2026-12-14T18:03:27Z",
+      "reviewedRev": 4,
+      "highlight": true
     },
     {
       "id": "c311",
