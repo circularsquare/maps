@@ -7060,7 +7060,14 @@
         "-I",
         "trainworld/pipeline/world_run.py",
         "step",
-        "realms"
+        "realms",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "zone_outlines",
+        "--split"
       ],
       "cores": 1,
       "writes": [

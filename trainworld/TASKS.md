@@ -70,6 +70,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Split from T-6461 (its plan, L2): the main orchestrator's, since it moves sim/ files. Today any track edit makes each rebuild job recount trips for all 4,904 places, 6 min, in 16 of the last 23 jobs. Splits demand's shared pieces out of track so the build has no track model.
   - Goal: A rebuild job after a track-only change skips the recount, about 6 minutes, and never keeps a stale one
   - Other: notes/T-6461-plan.md
+- T-6502 [P2] {L:world-tooling} Joins redo only the zones whose shape changed
+  - Context: Her 12-14: 'yes we can skip when no zone shapes chagned.' The seams, outlines and regions steps take about 12 min a join. A whole-step skip would fire in only 7 of 37 joins, since a rebuild cuts its own outline again; so each step keeps the work of unchanged zones.
+  - Goal: A join redoes only the zones whose inputs changed in the seams and regions steps, about 9 min sooner, with the same files as working out all of them
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.

@@ -17,10 +17,9 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    restart cut off. Trainworld orchestrator 10 runs it once you tell it the region job has ended; when it says done, lift the hold
    (world-tools/set_hold.py ... --off). Then Erding's plan edit, Munich's two, eu-rest (~11 h; wants to start this afternoon).
 2. **Her standing OK for held countries ended 09:00 on 12-14**: a held country now waits for her look at http://localhost:8800/twfit/.
-3. **T-6498, Indonesia's commuting split by island group** (her idea 12-14: java with Bali, sumatra, borneo, the rest). Astra, tree and agent t6498, started
-   10:39. When it reports: check that every one of the 207 rows gets a region and nothing else changes, a Neon review, land, run its script with
-   --go, then T-6053: png first, then tak and jak, with --merged-solve (no other row is rebuilt), and Kepulauan Seribu added to jak's units. Her "ok
-   shore" to running it after Europe (I told her 2-3 h). Tell her if the split shifts any trips much. Lift the holds on t3033-id-w1 and t2869-jak then.
+3. **T-6498 (Indonesia solved by island group) is done**: landed 887636d6f, every row marked in world_plan.json. After eu-rest, T-6053: png first, then tak
+   and jak, with --merged-solve (no other row is rebuilt), and Kepulauan Seribu added to jak's units; lift the holds on t3033-id-w1 and t2869-jak then.
+   Told her 2-3 h, after Europe ("ok shore"). Tell her when the islands are in, and if the split shifts any trips much.
 4. **T-6463 (second half of the rebuild speedup) passed my comparison at 10:54** (keys and every market row identical); trainworld orchestrator 10
    lands it and messages you. The first rebuild job after it recounts every row once. First half measured on Katowice: the rates step 4.8 min against
    11.3, so 6.5 min off a 75 min job, probably about 10 (told her).
