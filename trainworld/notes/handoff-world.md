@@ -1,41 +1,41 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session beb01bcf-9fe9-4cae-88d7-e7e9016d1f92, name world data orch 1, account 1, since 2026-12-14 01:53
-Updated: 2026-12-14 09:25 (Windows Update restarted the PC at 04:17)
+Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
+Updated: 2026-12-14 11:00
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
-you), `tools/rebuildq.py status`. Main orchestrator: the session that was "standby: trainworld A" (local_8eab1075...),
+you), `tools/rebuildq.py status`. Main orchestrator:
 see notes/handoff.md's Orchestrator line. The plan of record for the commuter cut is `notes/no-cut-plan.md`.
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-14 09:25)
+## Running now (12-14 11:00)
 
-1. **The rebuild queue**, on 6 cores since the 04:17 restart. All 11 Mongolian rows shipped at 09:18 (freeze 20261214-091814, publishable; T-4703
-   closed). Next Katowice with Split, Erding's plan edit, Munich's two, eu-rest (~11 h).
-2. **Her standing OK for held countries ended 09:00 on 12-14**: from then a held country waits for her look at the fit board.
-3. **T-6461 (rebuild speedup) landed 02:48, a6b8c0b29.** Look at the first job after it (Katowice, unless Mongolia's gate job comes first): its log says
-   "the gate's rates program ready" (trip_bands.log, built or fresh) and the gate has school, university and every_purpose figures; its first market step
-   recomputes every row once. 32 packs compared: 0 of 160 rates differ; trip_bands built in 29.5 s. **Tell her in the morning** what it saved ("wod like
-   to hear about potential speedups int he morning"). Part 2 is T-6463, the main orchestrator's.
-4. **T-6386 (riders on real networks, two freezes): the tool is on master and its first run worked** (12-14, 9 min; Berlin and Tallinn, unchanged
-   data: totals within 0.02%). Left: the Europe run on eu-rest's freeze, (the publish skill's line is in, her yes 12-14).
-   **T-6463** (the main orchestrator's, t6463) doesn't land until my two-copy comparison of market rows passes (T-6461-plan.md L2 "Done").
-5. **Chengdu (T-6434) shipped** 01:52 (old file: data/work/pre-T6434/); changelog c645; the next freeze picks it up.
-6. **Reports can miss you:** the app gives a resumed session a new pipe, so run `handoff.py status` at each wakeup and read
-   `reports.py list` (T-6386's report sat 30 min; T-6435 is the fix).
-7. Edits under .claude: the settings changer, session local_d759d2b7-072a-409d-a8c1-4f4b897130a9 (by id; its name only works
-   while loaded); it asks Anita for a yes in its own tab.
-8. Disk 85 GB free; 11 old rebuild backups deleted 12-14 on her yes. world-tools: sizes.py, drop_backups.py, drop_osm.py,
-   pool_run.py (a hand job inside the world pool), set_hold.py, widen_rows.py.
-
-She went to bed ~01:30: "in general can just keep proceeding as planned."
+1. **The rebuild queue**, 6 cores. Katowice and Split gated at 10:34. Next is t5277-realms (four region merges, 10 min, writes a freeze and syncs; then
+   `tasks.py done T-5277`; check realms.json has 88 regions). **Then a gap on purpose:** t5571-de-plan is held for the nightly backup the 04:17
+   restart cut off. Trainworld orchestrator 10 runs it once you tell it the region job has ended; when it says done, lift the hold
+   (world-tools/set_hold.py ... --off). Then Erding's plan edit, Munich's two, eu-rest (~11 h; wants to start this afternoon).
+2. **Her standing OK for held countries ended 09:00 on 12-14**: a held country now waits for her look at http://localhost:8800/twfit/.
+3. **T-6498, Indonesia's commuting split by island group** (her idea 12-14: java with Bali, sumatra, borneo, the rest). Astra, tree and agent t6498, started
+   10:39. When it reports: check that every one of the 207 rows gets a region and nothing else changes, a Neon review, land, run its script with
+   --go, then T-6053: png first, then tak and jak, with --merged-solve (no other row is rebuilt), and Kepulauan Seribu added to jak's units. Her "ok
+   shore" to running it after Europe (I told her 2-3 h). Tell her if the split shifts any trips much. Lift the holds on t3033-id-w1 and t2869-jak then.
+4. **T-6463 (second half of the rebuild speedup) passed my comparison at 10:54** (keys and every market row identical); trainworld orchestrator 10
+   lands it and messages you. The first rebuild job after it recounts every row once. First half measured on Katowice: the rates step 4.8 min against
+   11.3, so 6.5 min off a 75 min job, probably about 10 (told her).
+5. **T-6386 (riders on real networks, two freezes)**: the tool works (9 min for two saves; unchanged data moves totals by 0.02%). Left: the Europe run
+   on eu-rest's freeze, its report to her before anything ships. If the time differs much from 45 min, tell the settings changer the new wording.
+6. **T-6502, joins skip the seams, outlines and regions steps when their inputs haven't changed** (her yes 12-14). Opus planner t6502p writes
+   notes/T-6502-plan.md; then a Neon plan check, then Astra builds. Windows updates are paused until 01-18.
+7. Reports can miss you after the app resumes a session: run `handoff.py status` at each wakeup and read `reports.py list` (T-6435 is the fix).
+8. Edits under .claude: the settings changer, session local_d759d2b7-072a-409d-a8c1-4f4b897130a9 (by id); it asks Anita for a yes in its own tab.
+9. Disk 70 GB free (12-14 08:35). world-tools: sizes.py, drop_backups.py, drop_osm.py, pool_run.py (a hand job inside the world pool), set_hold.py,
+   drop_jobs.py, widen_rows.py.
 
 ## Next
 
-1. **Europe's no-cut re-solve (T-6263), in the queue.** Left before eu-rest: northern Spain (mad-es),
-   Katowice, Split, then Erding's plan edit and Munich's two rebuilds (each --no-join, gated, 35-60 min). Done and
+1. **Europe's no-cut re-solve (T-6263), in the queue.** Left before eu-rest: Erding's plan edit and Munich's two rebuilds (each --no-join, gated, 35-60 min). Done and
    gated: Milan/Venice, Athens/Irakleio/Kalymnos (pond relax), Stockholm, Oslo, Prague, Bristol/Belfast. Then eu-rest
    (~11 h: DE GB IT ES PL RO GR SE NO CZ HR join, then the other 18 countries' --reseam, each with a freeze).
    - **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "for the next 20 hours or so just go ahead unless something
@@ -55,7 +55,8 @@ She went to bed ~01:30: "in general can just keep proceeding as planned."
 4. **China next, then the US** (her 12-13). T-6293: more countries' reach (India census 2011 B-28, South Africa NHTS
    2020 from her, artifacts/trainworld/scratch/t6293/; US only averages, don't chase nhts.ornl.gov). The US loses its
    state lines too (show her NYC before and after).
-5. **Res-9 widening (daytime planning):** t2869-jak (png before tak), t3375-kyi, t5571-in-w1, -in-vns-w1, -bo-w1,
+5. **Res-9 widening, probably not needed:** `--merged-solve` gave the same trips to the person in the Morocco trial (notes/T-6177.md), so add it
+   to these jobs' commands instead of widening --rows. After eu-rest, Bolivia (t5571-bo-w1, 30 min) first as the small test, then: t3375-kyi, t5571-in-w1, -in-vns-w1, -bo-w1,
    -pk-w1, t5571-kh-ret + -kh-build (fold with t2107-kh), Seoul, Riyadh (fold with t3033-sa). Method:
    artifacts/trainworld/scratch/resgap/.
 6. **Smaller:** T-5865 (maybe delete); T-2108 close after `admin_totals.py jobs NZ`; T-6056 (PH census on new ids);
@@ -77,6 +78,8 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-12 09:40 (orchestrator 9), feedback sort's data bugs, yours to file or fold (evidence: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md bugs 11-13): Shanghai and Nanjing real networks differ from the real ones (reports 1796716289, 1796717491; the Shanghai player offers an improved version); Macau's land sits mostly in Zhuhai's zone (1796956127); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350, 1581288029849395261; OSM has it right).
 
 ## Only a person knows
+- Never run a pipeline script with --help: realms.py has none and started a real run (12-14, stopped before it wrote).
+- A shell `cd` into a tree moves the app session's folder there for good; use `git -C` and full paths (12-14).
 - start_hidden.ps1 clears STOP only when it starts a new runner; over a live runner the new one exits and STOP stays
   (12-13: lost 20:55-22:22). Always read the runner log's last line after a restart.
 - An Astra (codex) agent's report sends no message: watch `reports.py list` while one is out. The app resumes this

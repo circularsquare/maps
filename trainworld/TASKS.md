@@ -1048,9 +1048,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5276 [P3] {L:world-rebuild} {after:the rebuild queue} Add central parts of Malaysia
   - Context: Anita 12-02 (low prio overall, player request): fill in the central parts of Malaysia missing from the current packs.
   - Goal: Central Malaysia zones are built and joined into the Malaysia packs.
-- T-5277 [P3] {L:world-rebuild} {after:the rebuild queue} Caucasus one region, Timor-Leste and Singapore folded in
-  - Context: Her 12-02, and 12-14: 'folding east timor into the eastern indonesia region, and georgia/armenia/azerbaijan merged ... should probably also merge singapore into malaysia.' Queued as t5277-realms, a 10 minute job; names Caucasus, Eastern Indonesia and Timor-Leste, Malaysia and Singapore.
-  - Goal: The three merged regions are on master in a passing freeze.
+- T-5277 [P3] {L:world-rebuild} {after:the rebuild queue} Four region merges
+  - Context: Her 12-02 and 12-14, queued as t5277-realms (10 minutes): Georgia, Armenia and Azerbaijan as Caucasus; Timor-Leste with Eastern Indonesia; Singapore with Peninsular Malaysia; Puerto Rico with the Caribbean ('we should put puerto rico in with caribbean i think').
+  - Goal: The four merged regions are on master in a passing freeze.
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.

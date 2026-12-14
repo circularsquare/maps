@@ -7044,9 +7044,9 @@
       "task": "T-5277",
       "asked": {
         "on": "2026-12-14",
-        "words": "i asked a while ago about folding east timor into the eastern indonesia region, and georgia/armenia/azerbaijan merged. is that easy to do? should probably also merge singapore into malaysia."
+        "words": "i asked a while ago about folding east timor into the eastern indonesia region, and georgia/armenia/azerbaijan merged. is that easy to do? should probably also merge singapore into malaysia. / oh also for region merges we should put puerto rico in with \"caribbean\" i think."
       },
-      "what": "three region merges (Caucasus; Timor-Leste with Eastern Indonesia; Singapore with Peninsular Malaysia), every zone's region and the regions' land worked out again, then a freeze",
+      "what": "four region merges (Caucasus; Timor-Leste with Eastern Indonesia; Singapore with Peninsular Malaysia; Puerto Rico with the Caribbean), every zone's region and the regions' land worked out again, then a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -7493,7 +7493,8 @@
         "eu-chlu"
       ],
       "est_min": 2,
-      "note": "sets mun and rse planned; the rebuild job after it takes them"
+      "note": "sets mun and rse planned; the rebuild job after it takes them",
+      "hold": "12-14 11:00: an hour's gap for the missed nightly backup (trainworld orchestrator 10 runs it after t5277-realms ends and says when it is done); then lift"
     },
     {
       "id": "t5571-de-w1",
