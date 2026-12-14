@@ -1,5 +1,13 @@
 # T-6201 plan: trains are drawn on the simulation's own track path
 
+## Settled during the build (12-14, orchestrator 10; wins over the text below; reasons in notes/T-6480-diag.md)
+- **T-6480: a train that reverses past a platform on a plain double stays on its own rail.** An entry whose neighbour in the same run is its own track
+  run the other way has no partner: own rail, side 0 (`line_entry_pair`). Without it the side flips sign at the turn and the page's blend leaves the track by up to 2 m.
+- **T-6480's rail test** compares the exact point the simulation holds (`SamplePt.own`) with the run's live rail, 0.1 m in every scene. A second test copies the
+  page's reader every metre, at most 0.5 m off. Scenes and asserts: the note's part 4.
+- **T-6201:** (a) at a Terminal, run 0 already starts on the arrival track, so "side times `acrossAt`" would draw trains on the wrong platform:
+  compare with the row's own first track. (b) `trainCarAt` uses each car end's own side, not the centre's. (c) app files the check added: trainCull.ts, bandConstants.ts.
+
 Landing 1 of notes/T-6201-design.md, checked against master debade1d7 on 12-14. Read only, nothing was run.
 Sim paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`.
 
