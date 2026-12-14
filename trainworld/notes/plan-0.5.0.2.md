@@ -1,6 +1,6 @@
 # Plan: beta 0.5.0.2 and what comes after
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-14 10:15 by orchestrator 9.
+Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-14 10:20 by orchestrator 10.
 0.5.0.1's plan is notes/plan-0.5.0.1.md (shipped to the beta 12-13 00:38).
 
 ## The aim for 0.5.0.2
@@ -26,9 +26,9 @@ the blockers below are done. Publishing still waits for Anita's yes.
 | T-6473 | Small gaps in lines where single track bends are closed | Landed 12-14 |
 | T-6460, T-6462 | A stop click shows before its trains update, and is never refused for money | Simulation half landed 12-14; map half building (Astra) |
 | T-6480, T-6201 | Trains stay on their track at turns and spread stations | Simulation half building (Neon); goes in if ready |
-| T-6484 | Shorter ramps where room is tight (120 m rail, 80 m trams) | Built, report in; goes in |
-| T-6472 | A station's preview, price and build agree | Landing 12-14 |
-| T-6489 | Picked single tracks stay picked after part is built | Built and reviewed; goes in |
+| T-6484 | Shorter ramps where room is tight (120 m rail, 80 m trams) | Built; fixing a review finding (ramps with room must keep their length) |
+| T-6472 | A station's preview, price and build agree | Landed 12-14 |
+| T-6489 | Picked single tracks stay picked after part is built | Landed 12-14 |
 | T-6310 | The beta shows its changelog on the landing page | Her board read of the changelog |
 
 Also landed since 0.5.0.1 and going in: T-6442, T-6448, T-6440, T-6445, T-6443, T-6444, T-6446, T-6447, T-6453

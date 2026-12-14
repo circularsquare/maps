@@ -624,10 +624,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'the track ghost is slightly slow to respond when extending from a station loose end ... not an urgent problem but we should def try to get this faster.' Since T-6417 the page waits for the worker's answer there, since only the worker knows where the station's curve puts the track; elsewhere the page draws the ghost itself.
   - Goal: The ghost keeps up with the pointer from a station's loose end as it does from open track
   - Other: notes/T-6417.md, notes/T-6476-design.md
-- T-6489 [P2] {L:track-drawing} Picked single tracks stay picked after part is built (taking, 2026-12-14, agent t6489)
-  - Context: Survey 12-14 (row 9): with single tracks of a wider piece selected, constructing or deleting part of the selection widens it to whole pieces, so the next Delete or Reverse hits tracks that weren't picked. blueprintPick.ts drops the tracks when it rebuilds the selection. Astra, about 20 min.
-  - Goal: The selection never grows by itself
-  - Other: notes/picks-as-hints-2026-12-14.md
 - T-6495 [P2] {L:track-drawing} Lines are pushed apart on the map, never pulled together
   - Context: Her 12-14, Guro and Onsu in Seoul: at medium zoom lines bunch on fewer tracks than they run on, then spread when zoomed in. 'they should only be spread outward if too close / overlapping, never pulled inward together.' Pictures: artifacts/trainworld/scratch/t6495/fetched/. Design first.
   - Goal: At every zoom, two lines in a bundle are drawn at least as far apart as their tracks really are
@@ -891,10 +887,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-13, track finding 4: which single track is a crossover, and which tracks it joins, is worked out separately in five places (compile.rs, capacity.rs, wasm/crossovers.rs, net/stations.rs, wasm/route.rs), and they have disagreed before. About 60 min, Neon. Starts after T-6452 and T-6460, which change the same files.
   - Goal: One function says what a crossover joins and everything reads it; NYC figures identical
   - Other: notes/code-health-2026-12-13-track.md
-- T-6472 [P3] {L:code-health} Station preview, quote and build agree on curving tracks (taking, 2026-12-14, agent t6472)
-  - Context: Code health 12-13, track finding 7, plus two likely bugs its planner found by reading: hovering a new station beside one whose platform crosses a joint can show it too far aside, and adding an inner platform at a built station beside another curved-apart one can quote too high. One entry point for a station's spread. Plan: notes/T-6472-plan.md.
-  - Goal: The hover, the Construct quote and what gets built agree on where a station's tracks curve apart and what that costs
-  - Other: notes/code-health-2026-12-13-track.md
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on
@@ -913,6 +905,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
+- T-6496 [P2] {L:checks} Game probes fail only on new track warnings (taking, 2026-12-14, agent t6496)
+  - Context: Three workers lost runs on 12-13 (T-6305, T-6405, T-6438): play.mjs fails every call when a save already shows an alignment warning at load, and drawnJoins.ts flips a sign where a line turns back on one piece, a false warning on Asahikawa.
+  - Goal: play.mjs takes warnings showing at load or reload as its baseline and fails a call only on new ones; Asahikawa's false warning is gone
+  - Other: notes/T-6438-diag.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

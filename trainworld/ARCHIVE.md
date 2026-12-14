@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6489 [P2] {L:track-drawing} Picked single tracks stay picked after part is built (2026-12-14): Shown in a New York game: building one piece kept the single track picked on the other, and Delete removed only that. Neon's review passed. notes/T-6489.md. Close check (Neon): done.
+- T-6472 [P3] {L:code-health} Station preview, quote and build agree on curving tracks (2026-12-14): Hover, quote, charge and build agree; a preview 1 m off and a quote over twice the charge are fixed. Opus review's two money findings fixed. notes/T-6472.md. Close check (Claude Opus): done.
 - T-6297 [P2] {L:board} Beta builds show as v0.5 beta in the feedback inbox (2026-12-14): Beta builds are recorded as v0.5 beta, live builds as before; shown on a copy of builds.json. Close check (Neon): done.
 - T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5 (2026-12-14): 1,838 of 1,838 lines on the 41 real network starts run as they load in the simulation; not opened in the browser. Close check (Neon): done.
 - T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture (2026-12-14): Checked in the game 12-14: Cawangan Melaka runs to Kuala Lumpur, Padang Besar turns back, a phone tap opens the directions box; Anita checked the desktop click. Close check (Neon): done.
