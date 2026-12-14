@@ -507,7 +507,7 @@ levels:
    rounds), so the rounds alone leave an overloaded line far over what its trains carry, whatever
    the wait or the crowding curve (notes/T-1070.md). So once a period's last round is in, its
    final loads (every population's, as the rounds read them) are held to the riders who would wait
-   for a train with room no longer than 30 minutes (`WAIT_FOR_ROOM_S`, track/boarding.rs).
+   for a train with room no longer than 30 minutes (`WAIT_FOR_ROOM_S`, `sim/src/shared/mod.rs`).
    Riders come to each platform by the boarding account's shape over the period: the free-flow
    pass's boardings there (those who would ride if the trains had room), at least the rounds'
    (the worker keeps each population's free-flow boardings and sends both, `come`, as a fourth

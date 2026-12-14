@@ -841,7 +841,7 @@ def table(rows):
 def cmd_build(ids, jobs):
     sys.path.insert(0, HERE)
     import simbin
-    exe = os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave")
+    exe = os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave", features="demand,track-api")
     need = [i for i in ids if not os.path.exists(os.path.join(OUT, f"osm_{i}.json"))]
     if need:
         cmd_extract(need)

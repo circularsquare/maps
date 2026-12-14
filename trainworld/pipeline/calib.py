@@ -4,7 +4,7 @@
     python pipeline/calib.py run nyc [--tag t] [--set k=v,..] [--params p.json] [--rounds 3] [--pack p.json] [--levels l.json]
     python pipeline/calib.py score <run.json> [--city nyc] [--top 15]
 
-`run` runs the `calib` bin (sim/src/bin/calib.rs; built with `cargo build --release --features
+`run` runs the `calib` bin (sim/src/bin/calib.rs; built with `cargo build --release --no-default-features --features
 demand --bin calib`, target dir data/work/target) on the city's real network (realnet.py net
 <city>) with the parameter set, then scores it: data/work/calib/<city>/run_<tag>.json and
 score_<tag>.json. One run is a full weekday, commutes and everyday purposes, 3 crowding rounds.

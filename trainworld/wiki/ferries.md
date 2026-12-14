@@ -4,9 +4,9 @@ A ferry line runs boats on water between ports. The route across the water is fr
 
 **Three sizes of boat.** You pick one on the line's panel, where a train line picks its train type. Switching buys the boats the line needs beyond the spare ones of that size, and the old boats wait in the depot for another line.
 
-- **Small**: {{sim/src/track/boarding.rs:RATED_PER_CAR|0}} riders, up to {{sim/src/track/ferry.rs:SMALL_TOP*3.6|0}} km/h. US${{sim/src/track/params.rs:SMALL_BOAT_PRICE|0}}M a boat, US${{sim/src/track/params.rs:SMALL_RUN_COST_BOAT_KM|0}} a km to run. Fares are {{app/src/game/fareCurve.ts:FERRY_FARES[0]}} times the usual to start, since fast boats charge more.
-- **Medium**: {{sim/src/track/boarding.rs:2*RATED_PER_CAR|0}} riders, up to {{sim/src/track/ferry.rs:BOAT_TOP*3.6|0}} km/h. US${{sim/src/track/params.rs:BOAT_PRICE|0}}M a boat, US${{sim/src/track/params.rs:RUN_COST_BOAT_KM|0}} a km.
-- **Large**: {{sim/src/track/boarding.rs:8*RATED_PER_CAR|0}} riders, up to {{sim/src/track/ferry.rs:BOAT_TOP*3.6|0}} km/h. US${{sim/src/track/params.rs:LARGE_BOAT_PRICE|0}}M a boat, US${{sim/src/track/params.rs:LARGE_RUN_COST_BOAT_KM|0}} a km. It stands longer at each port and at the ends, so it needs more boats for the same headway.
+- **Small**: {{sim/src/shared/mod.rs:RATED_PER_CAR|0}} riders, up to {{sim/src/track/ferry.rs:SMALL_TOP*3.6|0}} km/h. US${{sim/src/track/params.rs:SMALL_BOAT_PRICE|0}}M a boat, US${{sim/src/track/params.rs:SMALL_RUN_COST_BOAT_KM|0}} a km to run. Fares are {{app/src/game/fareCurve.ts:FERRY_FARES[0]}} times the usual to start, since fast boats charge more.
+- **Medium**: {{sim/src/shared/mod.rs:2*RATED_PER_CAR|0}} riders, up to {{sim/src/track/ferry.rs:BOAT_TOP*3.6|0}} km/h. US${{sim/src/track/params.rs:BOAT_PRICE|0}}M a boat, US${{sim/src/track/params.rs:RUN_COST_BOAT_KM|0}} a km.
+- **Large**: {{sim/src/shared/mod.rs:8*RATED_PER_CAR|0}} riders, up to {{sim/src/track/ferry.rs:BOAT_TOP*3.6|0}} km/h. US${{sim/src/track/params.rs:LARGE_BOAT_PRICE|0}}M a boat, US${{sim/src/track/params.rs:LARGE_RUN_COST_BOAT_KM|0}} a km. It stands longer at each port and at the ends, so it needs more boats for the same headway.
 
 A boat never goes faster than the water allows: slow in a narrow channel, full speed only well away from land.
 

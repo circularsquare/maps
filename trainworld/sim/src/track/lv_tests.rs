@@ -35,7 +35,6 @@ fn a_fraction_on_the_street_and_over_water() {
     assert_eq!((geom::low_over_water(&ramp, 150.0), geom::low_over_water(&ramp, 250.0)), (true, false));
 }
 
-#[cfg(feature = "track-api")]
 #[test]
 fn a_route_between_fractions_keeps_them_through_a_save() {
     use super::wasm::TrackApi;

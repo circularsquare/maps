@@ -15,9 +15,7 @@ use crate::track::service::{lattice_deps_local, Dep, lattice_deps_local_moved, C
 
 use super::{DAY, PERIODS};
 
-/// Rides to the next stop within this of the shortest are one stretch, seconds (the track side's one pattern,
-/// `capacity::FOLLOW_TIMED_MIN_S`; demand's `EVEN_RIDE_MIN` is this).
-pub const SAME_RIDE_S: f64 = 30.0;
+pub use crate::shared::SAME_RIDE_S;
 /// A shared stretch's wait that moved by more than this since demand's network calculates trips again (Anita 11-27),
 /// seconds: a row's Offset or a re-spacing changes no run time or rate.
 pub const MOVE_S: f64 = 5.0;

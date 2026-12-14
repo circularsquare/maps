@@ -12,7 +12,7 @@ use super::*;
 use crate::demand::everyday::EverydayApi;
 use crate::demand::network::route_nodes;
 use crate::demand::pack;
-use crate::track::frame::Frame;
+use crate::shared::frame::Frame;
 
 fn open(id: &str) -> (String, Vec<u8>) {
     pack::load_raw(&format!("{}/../data/packs/{id}.json", env!("CARGO_MANIFEST_DIR"))).unwrap()

@@ -61,7 +61,7 @@ pub mod derived;
 pub mod drawn;
 pub mod ends;
 pub mod ferry;
-pub mod frame;
+pub use crate::shared::frame;
 pub mod gap_pass;
 pub mod geom;
 pub mod invariants;
@@ -102,8 +102,7 @@ pub mod tracks;
 pub mod upgrades;
 pub mod vias;
 pub mod ways;
-/// The clock worker's API; left out of the demand workers' module (feature `track-api`, T-051).
-#[cfg(feature = "track-api")]
+/// The clock worker's API (T-051).
 pub mod wasm;
 pub mod world;
 

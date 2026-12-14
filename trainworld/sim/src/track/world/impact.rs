@@ -383,6 +383,6 @@ impl TrackWorld {
     }
 }
 
-#[cfg(all(test, feature = "track-api"))]
+#[cfg(test)]
 #[path = "impact_tests.rs"]
 mod tests;

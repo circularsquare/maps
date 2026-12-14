@@ -26,7 +26,7 @@ use super::lod::{self, Lod};
 use super::network::{Network, PERIODS, TRAM_CARS};
 use super::pack::{self, City};
 use super::purpose::WORK;
-use crate::track::params::{PERIOD_HOURS, PERIOD_ROW};
+use crate::shared::{PERIOD_HOURS, PERIOD_ROW};
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
 
@@ -34,14 +34,14 @@ use wasm_bindgen::prelude::*;
 pub const TO_WORK: [f32; PERIODS] = super::purpose::WORK_ROW.out;
 pub const TO_HOME: [f32; PERIODS] = super::purpose::WORK_ROW.ret;
 /// Busiest hour of a period against its mean hour (crowding is judged at the busiest hour).
-pub const PEAK_HOUR_FACTOR: [f32; PERIODS] = crate::track::params::PEAK_HOUR_FACTOR;
+pub const PEAK_HOUR_FACTOR: [f32; PERIODS] = crate::shared::PEAK_HOUR_FACTOR;
 /// A 20 m car (T-2186, notes/T-2147.md): its seats; its rated load, 100%, which crowding is
 /// counted against (a New York car at its planning guideline, Japan's 定員); and its crush load,
 /// 150% of rated, the most it takes (the queue, the wait for room, the boarding account). A Standard bus
 /// is 7/24 of a car in all three (`network::BUS_CARS`, T-2919, T-5950).
-pub const SEATS_PER_CAR: f32 = 44.0;
-pub const RATED_PER_CAR: f32 = 160.0;
-pub const CRUSH_PER_CAR: f32 = 240.0;
+pub const SEATS_PER_CAR: f32 = crate::shared::SEATS_PER_CAR as f32;
+pub const RATED_PER_CAR: f32 = crate::shared::RATED_PER_CAR as f32;
+pub const CRUSH_PER_CAR: f32 = crate::shared::CRUSH_PER_CAR as f32;
 /// The rail propensity (docs/demand.md 4.3), one worldwide value fitted on six cities' real
 /// networks (T-509), 0 since T-636 (the rail share comes from time and money alone); the everyday
 /// layer adds `Params::everyday_asc_rail`, 0 as well.

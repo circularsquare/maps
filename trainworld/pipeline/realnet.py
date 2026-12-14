@@ -1473,7 +1473,7 @@ def cmd_resave():
     import tempfile
     import shared_lock
     import simbin
-    exe =os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave")
+    exe = os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave", features="demand,track-api")
     src = os.path.join(ROOT, "data", "packs", "real")
     os.makedirs(OUT, exist_ok=True)
     for city in sys.argv[2:] or SHIPPED:

@@ -36,7 +36,7 @@ pub struct LeftStats {
 /// the period's opening rate, so they reach the later stops with a load. `board` and `alight`
 /// are the period's riders per route node, every population together.
 pub fn left_behind(g: &Graph, net: &Network, p: &Params, board: &[f32], alight: &[f32]) -> (Vec<f32>, LeftStats) {
-    use crate::track::boarding::{shape_cum, shape_g, shape_strength, SHAPE};
+    use crate::shared::{shape_cum, shape_g, shape_strength, SHAPE};
     let nr = g.rn_line.len();
     let mut out = vec![0.0f32; nr];
     let mut stats = LeftStats::default();
@@ -198,7 +198,7 @@ pub struct Fit {
 /// the queue takes, so riders the rounds put there stay while the platform has room for them. None
 /// if `total` has another length.
 pub fn capacity_fit(g: &Graph, net: &Network, p: &Params, total: &[f32]) -> Option<Fit> {
-    use crate::track::boarding::{shape_cum, shape_g, shape_strength, SHAPE, WAIT_FOR_ROOM_S};
+    use crate::shared::{shape_cum, shape_g, shape_strength, SHAPE, WAIT_FOR_ROOM_S};
     let nr = g.rn_line.len();
     if (total.len() != 3 * nr && total.len() != 4 * nr) || p.period_hours <= 0.0 {
         return None;

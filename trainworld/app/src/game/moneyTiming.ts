@@ -2,7 +2,7 @@
 // game hour of each period and kind of day, and the timetable a running cost per hour of each
 // demand level; this turns those period tables into each clock hour's amount:
 // - fares, rides and points follow the boarding account's arrivals over the period (the in-period
-//   shapes of sim/src/track/boarding.rs, copied here: `SHAPE`, `shape_cum`, `shape_strength`);
+//   shapes of sim/src/shared/mod.rs, copied here: `SHAPE`, `shape_cum`, `shape_strength`);
 // - fares and points land when the ride ends, and running costs as the trains run: a trailing
 //   window as long as a typical one-way run, so a timetable or day change ramps over it.
 // A period's total and the money over any run of whole days stay what the tables give. Plain

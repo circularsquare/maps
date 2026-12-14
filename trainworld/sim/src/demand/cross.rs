@@ -18,7 +18,7 @@ use super::{
     pack,
     purpose::{count_crossing, ev, kinds_crossing, Cross, ERRANDS, KINDS, MEDICAL, SCHOOL, SOCIAL, UNIVERSITY},
 };
-use crate::track::frame::Frame;
+use crate::shared::frame::Frame;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 

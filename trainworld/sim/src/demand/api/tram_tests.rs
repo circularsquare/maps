@@ -168,7 +168,7 @@ fn everyday_trips_see_the_tram_lines_as_commutes_do() {
 #[test]
 fn a_brt_station_takes_a_tram_stops_slot_and_a_waiting_rooms_wait() {
     use crate::demand::kernel::wait_factor;
-    use crate::track::upgrades::{BRT_STATION, WAITING_ROOM_WAIT};
+    use crate::shared::{BRT_STATION, WAITING_ROOM_WAIT};
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 2.0);
     let n = xy.len() / 2;
     // the new line's five stops are BRT stations

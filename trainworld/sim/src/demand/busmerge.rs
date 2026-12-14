@@ -143,7 +143,7 @@ pub(crate) fn places_ok(st_map: &[u32], n: usize, off: &[u32], stops: &[u32], bu
     if bus.len() != n {
         return vec![false; n];
     }
-    let brt = |p: usize| ups.get(p).is_some_and(|&u| u & crate::track::upgrades::BRT_STATION != 0);
+    let brt = |p: usize| ups.get(p).is_some_and(|&u| u & crate::shared::BRT_STATION != 0);
     let mut ok: Vec<bool> = (0..n).map(|p| bus[p] && !tram.get(p).copied().unwrap_or(false) && !brt(p)).collect();
     let ns = stops.len();
     let nr = 2 * ns;

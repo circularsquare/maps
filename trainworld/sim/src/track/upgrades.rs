@@ -5,26 +5,11 @@
 use super::lv::Lv;
 use super::params::{at_level, level_mult, TrackKind, BASE_COST_PER_KM, WATER_COST};
 
-/// Turnback sidings past the platform: a line turning here holds its platforms only for the dwell.
-pub const TERMINAL: u8 = 1;
-/// Car park, bus bays and bike racks: a ride to the station costs `PARK_RIDE_MIN` perceived minutes less.
-pub const PARK_RIDE: u8 = 2;
-/// Waits at the station count at `WAITING_ROOM_WAIT` of their minutes in mode choice.
-pub const WAITING_ROOM: u8 = 4;
-/// Passing tracks (T-2231): the station panel's button for them. T-3972: they are real track now (`track::passing`), so no
-/// station carries the bit: it is read only from saves before, as bit 7 of the node flags, and laid as track on load
-/// (`TrackWorld::lay_old_passing`).
-pub const PASSING: u8 = 8;
+pub use crate::shared::{
+    BRT_STATION, BUILDING_CHANGE, IN_BUILDING, PARK_RIDE, PARK_RIDE_MIN, PASSAGE_MPS, PASSING, TERMINAL, WAITING_ROOM,
+    WAITING_ROOM_WAIT,
+};
 pub const ALL: u8 = TERMINAL | PARK_RIDE | WAITING_ROOM | PASSING;
-/// In a station building (T-2220): set in demand's snapshot on a building's members (the clock
-/// worker, game/buildings.ts), never bought or saved, so not in `ALL`. A change there counts
-/// `BUILDING_CHANGE` of its fixed minutes (the walk whole), and a wait there counts as in a
-/// waiting room (T-2276).
-pub const IN_BUILDING: u8 = 16;
-/// A BRT station (T-3378): set in demand's snapshot alone (the clock worker), never bought or saved. A wait
-/// there counts as in a waiting room (T-4012: built in, so none is sold there), and it takes a tram stop's slot among
-/// a cell's nearest stations (`access::TRAM_SLOTS`).
-pub const BRT_STATION: u8 = 32;
 
 /// The terminal's price: this much double track at the station's level.
 pub const TERMINAL_KM: f64 = 1.0;
@@ -32,10 +17,6 @@ pub const PARK_RIDE_COST: f64 = 20.0;
 /// A tram stop's park and ride is a smaller lot (about 300 spaces; Anita 2026-11-25, to stop spamming them), so US$10k a game day of upkeep.
 pub const TRAM_PARK_RIDE_COST: f64 = 5.0;
 pub const WAITING_ROOM_COST: f64 = 5.0;
-pub const PARK_RIDE_MIN: f32 = 10.0;
-pub const WAITING_ROOM_WAIT: f32 = 0.8;
-/// A change's fixed 2 minutes count 1 (T-2276).
-pub const BUILDING_CHANGE: f32 = 0.5;
 
 /// A passage between two stations (the player's link, T-197): a base price plus this a km of the
 /// straight line between them, at most `PASSAGE_MAX_M` long; changing through it walks that line
@@ -43,7 +24,6 @@ pub const BUILDING_CHANGE: f32 = 0.5;
 pub const PASSAGE_BASE: f64 = 10.0;
 pub const PASSAGE_PER_KM: f64 = 90.0;
 pub const PASSAGE_MAX_M: f64 = 1000.0;
-pub const PASSAGE_MPS: f32 = 2.0;
 
 /// A passage's price, US$M, for its straight line of `m` metres.
 pub fn passage_price(m: f64) -> f64 {

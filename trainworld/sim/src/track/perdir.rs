@@ -13,7 +13,6 @@ use super::net::{match_stops, path_dir, path_edge, Network, RoutedBack, StopRule
 
 /// Riders change on foot between stations up to this far apart (demand `Params::xfer_walk_m`),
 /// ground m (`wasm/joins.rs` reach limit for joining stations).
-#[cfg(feature = "track-api")]
 pub(crate) const WAY_WALK_M: f64 = 300.0;
 /// A station runs a run's way when its track there is within 60 degrees of the run's heading.
 const WAY_COS: f64 = 0.5;

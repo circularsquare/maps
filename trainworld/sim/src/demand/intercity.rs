@@ -24,9 +24,9 @@ use super::{
     pack::City,
     purpose::{count_crossing, everyday as everyday_purpose, kinds_crossing, Cross, LONGER, OUTWARD, RETURN, WORK},
 };
-use crate::track::{
-    frame::Frame,
-    params::{EARTH_R, PERIOD_HOURS},
+use crate::shared::{
+    frame::{Frame, EARTH_R},
+    PERIOD_HOURS,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};

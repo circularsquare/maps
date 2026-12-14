@@ -12,7 +12,7 @@ use super::{
     purpose::{ev, everyday, Draw, AIRPORT, ATTRACTION, KINDS, OUTWARD, RETURN, SCHOOL, UNIVERSITY},
     trip::ATTRACTION_REACH_M,
 };
-use crate::track::params::PERIOD_HOURS;
+use crate::shared::PERIOD_HOURS;
 use wasm_bindgen::prelude::*;
 
 const NONE: u32 = u32::MAX;
@@ -76,7 +76,7 @@ fn air_sites(header: &str) -> Result<Vec<(f32, f32, f64)>, String> {
     let h: serde_json::Value = serde_json::from_str(header).map_err(|e| e.to_string())?;
     let Some(sites) = h["airport"]["sites"].as_array() else { return Ok(vec![]) };
     let (Some(lon0), Some(lat0)) = (h["origin"]["lon"].as_f64(), h["origin"]["lat"].as_f64()) else { return Ok(vec![]) };
-    let fr = crate::track::frame::Frame::equirect(lon0, lat0);
+    let fr = crate::shared::frame::Frame::equirect(lon0, lat0);
     Ok(sites
         .iter()
         .filter_map(|s| {

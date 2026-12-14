@@ -204,7 +204,7 @@ It works out again only the rows of zones whose market pack changed, came or wen
 place within 250 km of one (T-929: a row reads only its own pack and those of places under
 `near_km`, so the result is the same to the bit as every row worked out again;
 `data/work/market_rows.inputs.json` records what each row was made from, and a changed
-`market_pack` binary or market rule redoes them all). `--rows --full` redoes every row.
+`market_pack` binary (built without `track-api`, so track-only changes leave its key alone) or market rule redoes them all). `--rows --full` redoes every row.
 
 A pack whose outline comes within 50 km of another registered pack's is in a joint gravity group
 with it, so existing packs change here too: record the commuters between packs the solve prints

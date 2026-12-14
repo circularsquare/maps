@@ -443,7 +443,7 @@ export class DemandClientSolve {
       // T-173: worker 0 has warmed the everyday code up; the held city packs may go
       if (i === 0) { this.h.packs.worker0Ready = true; this.h.packs.releaseHeld(); }
       if (!periodsMatch(msg.periods, PERIOD_STRIDE))
-        console.error("demand: game/periods.ts disagrees with sim/src/track/params.rs PERIOD_HOURS / PERIOD_ROW", msg.periods);
+        console.error("demand: game/periods.ts disagrees with sim/src/shared/mod.rs PERIOD_HOURS / PERIOD_ROW", msg.periods);
       if (!this.periodTable.length && i < this.h.computeN) this.periodTable = msg.periods;
       if (!this.dayTable.length && i < this.h.computeN) this.dayTable = msg.days;
       if (!this.airportVisitors && i < this.h.computeN) this.airportVisitors = msg.airportVisitors;

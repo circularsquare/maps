@@ -1235,6 +1235,6 @@ impl Network {
     }
 }
 
-#[cfg(all(test, feature = "track-api"))]
+#[cfg(test)]
 #[path = "runs_tests.rs"]
 pub(crate) mod tests;

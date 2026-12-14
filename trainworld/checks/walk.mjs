@@ -25,7 +25,7 @@ const STATE = join(HOME, 'state.json');
 const SNAP = join(MAPS, '.tw-snap');
 const SAVES_DIR = join(MAPS, 'artifacts', 'trainworld');
 const SAVES = { tallinn: 'tallinn-repro.save', nyc: 'perfbench/saves/T-007-real-nyc-converted.save', tokyo: 'perfbench/saves/t3939-standin-13zones-converted.save' };
-const WATCH = ['trainworld/sim/src/track', 'trainworld/app/src/map', 'trainworld/app/src/ui'];
+const WATCH = ['trainworld/sim/src/track', 'trainworld/sim/src/shared', 'trainworld/app/src/map', 'trainworld/app/src/ui'];
 const EVERY_MS = 3600e3;
 /** a shot differs when more than this share of its pixels moved by more than 24 in a channel */
 const CHANGED_SHARE = 0.001;

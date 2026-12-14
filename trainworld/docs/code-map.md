@@ -8,11 +8,16 @@ For the big picture, read `docs/code-tour.md`.
 WASM: `npm run wasm --prefix app` (in a tree: `python trainworld/tools/agent_cargo.py wasm`).
 Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in a tree, the tests of the modules it changed; `--full` and the landing run them all). Tests sit beside their module (`*_tests.rs`, `tests.rs`, `wasm/tests/*_tests.rs`); ready-made track scenes for them: `docs/test-scenes.md`.
 
-- `src/lib.rs`: crate root and features (`demand`, `diagram`)
+- `src/lib.rs`: crate root and features (`track-api`, `demand`, `diagram`)
 - `src/heap.rs`: wasm32 dlmalloc allocator
 - `src/clock.rs`: monotonic ms (native or wasm)
 - `src/progress.rs`: a load's inner steps, posted to the page's `twLoadStep` while `TrackApi::load` runs (a log natively); a counted step carries its unit and shows the converting card
 - `src/diagram.rs`: WASM multigrid carry solver for the diagram
+
+### src/shared/
+
+- `mod.rs`: constants and small functions read by demand and shared with track (periods, car/bus crush, arrival shapes, span marks, station upgrade bits and demand figures, car street speeds)
+- `frame.rs`: local tangent frames, Mercator transforms and `EARTH_R`
 
 ### src/track/
 
@@ -31,7 +36,6 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `derived.rs`: derived run edges cut at station anchors
 - `drawn.rs`: `Rail`, where each track is drawn, and single-lead links
 - `ferry.rs`: ferry ports, routes, boat speed profiles
-- `frame.rs`: local tangent frames and Mercator transforms
 - `gap_pass.rs`, `gap_pass/auto.rs`: 90 s shared-stop gaps and auto-space
 - `geom.rs`: alignment geometry, arcs, straights, ramps
 - `legacy.rs`: load-only conversions for older saves

@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { UPGRADE } from "./upgradeRules";
-// Station upgrades (T-1281, notes/T-1281.md): the bits are `sim/src/track/upgrades.rs`'s.
+// Station upgrades (T-1281, notes/T-1281.md): the bits are `sim/src/shared/mod.rs`'s.
 
 export {
   hasUpgrade,

@@ -180,7 +180,6 @@ impl Network {
 
     /// Validate only the named edges, nodes and lines, without `anchors_near` fan-out (for checking whether a refused
     /// sketch's specific issues were already present).
-    #[cfg(feature = "track-api")]
     pub(crate) fn validate_only(&self, edges: &[u32], nodes: &[u32], lines: &[u32]) -> Vec<Issue> {
         let mut out = vec![];
         for &e in edges {

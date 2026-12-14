@@ -32,7 +32,7 @@ SKIP_SUFFIX = (".d.ts", ".min.js")
 # Area name -> path prefixes under trainworld/, first match wins. Hand-kept: the one place that says what an area is.
 AREAS = [
     ("demand", ("sim/src/demand/", "app/src/workers/demand", "app/src/workers/clockDemand")),
-    ("track", ("sim/src/track/", "sim/src/bin/", "sim/src/clock.rs", "sim/src/heap.rs", "sim/src/lib.rs")),
+    ("track", ("sim/src/track/", "sim/src/shared/", "sim/src/bin/", "sim/src/clock.rs", "sim/src/heap.rs", "sim/src/lib.rs")),
     ("drawing", ("app/src/map/", "app/src/diagram/", "app/src/ferry/", "sim/src/diagram.rs")),
     ("workers", ("app/src/workers/", "app/src/game/")),
     ("ui", ("app/src/",)),

@@ -668,7 +668,7 @@ fn another_station_never_makes_rail_dearer() {
 /// its plane.
 #[test]
 fn zone_distances_are_on_the_ground_when_the_pack_names_its_frame() {
-    use crate::track::frame::great_circle;
+    use crate::shared::frame::great_circle;
     let (lon0, lat0) = (-73.985, 40.758);
     let eq = Frame::equirect(lon0, lat0);
     let places = [(-73.985, 40.758), (-75.1636, 39.9526), (-71.0589, 42.3601), (-77.0369, 38.9072)];

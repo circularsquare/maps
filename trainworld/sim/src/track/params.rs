@@ -292,8 +292,8 @@ pub const BRT_STATION_PLATFORM: u16 = 40;
 pub const BRT_STATION_STOP_S: f64 = 18.0;
 /// Street tram track's upkeep over double track's (its `TrackSpec::upkeep`).
 pub const STREET_TRAM_UPKEEP: f64 = 0.6;
-/// A Standard bus's riders at crush: 7/24 of a train car (T-5950, Anita 12-09; demand's `BUS_CARS`), 47 at the rated load.
-pub const BUS_CRUSH: f64 = 70.0;
+pub use crate::shared::frame::EARTH_R;
+pub use crate::shared::{BUS_CRUSH, PEAK_HOUR_FACTOR, PERIOD_HOURS, PERIOD_ROW};
 /// T-5565: an Articulated bus's price, US$M, and running cost per bus-km, real US$ (Anita 12-06; `bus::BusSize`).
 pub const ART_BUS_PRICE: f64 = 0.9;
 pub const ART_RUN_COST_BUS_KM: f64 = 8.0;
@@ -316,7 +316,7 @@ pub const RUN_COST_BOAT_KM: f64 = 30.0;
 pub const SMALL_RUN_COST_BOAT_KM: f64 = 30.0;
 pub const LARGE_RUN_COST_BOAT_KM: f64 = 75.0;
 /// A Medium boat's riders at crush: two train cars (T-2195), 320 at the rated load; `ferry::Boat::cars`.
-pub const BOAT_CRUSH: f64 = 2.0 * super::boarding::CRUSH_PER_CAR;
+pub const BOAT_CRUSH: f64 = 2.0 * crate::shared::CRUSH_PER_CAR;
 
 pub fn level_mult(level: i8) -> f64 {
     at_level(&LEVEL_MULT, level)
@@ -649,12 +649,6 @@ pub const ROWS: usize = 3;
 /// read, so a game of 3-row lines costs what three levels did. The app's copy is
 /// app/src/map/profiles.ts `SLOTS` (a trip's profile is `(line * 2 + run) * SLOTS + slot`).
 pub const SLOTS: usize = 5;
-/// The five periods of SPEC 4.2 in the demand kernel's order (morning peak, midday, evening
-/// peak, evening, night): start and end hour, and which row schedules them. High runs 6-20,
-/// medium 20-24, low 0-6 (Anita, 2026-10-27, T-1536). A row is a set of whole periods: demand
-/// solves each period on its own row's trains.
-pub const PERIOD_HOURS: [(f64, f64); 5] = [(6.0, 10.0), (10.0, 16.0), (16.0, 20.0), (20.0, 24.0), (0.0, 6.0)];
-pub const PERIOD_ROW: [usize; 5] = [0, 0, 0, 1, 2];
 /// The slot that serves each period when every line sets three rows: its row's first period's.
 pub const PERIOD_SLOT_3: [usize; 5] = if SLOTS == 5 { [0, 0, 0, 3, 4] } else { [0, 0, 0, 1, 2] };
 /// The slot each row is kept in (its first period's), for a line of three rows.
@@ -801,9 +795,6 @@ pub fn row_of_day(day: i64) -> usize {
         _ => WEEKDAYS,
     }
 }
-/// Each period's busiest hour against its mean hour (T-087): how riders arrive over it (the
-/// boarding account's shape, demand's crowding).
-pub const PEAK_HOUR_FACTOR: [f32; 5] = [1.4, 1.15, 1.4, 1.3, 1.5];
 /// Kinds of day (T-260, T-262, T-264, T-1373): weekday 0, Saturday 1, Sunday 2, a superholiday's
 /// away day 3, going-out day 4 and coming-back day 5. Game day 1, a new game's first, is a Monday,
 /// so days 6 and 7 of each week are Saturday and Sunday where a line's country says nothing else
@@ -819,8 +810,6 @@ pub fn day_kind_at(t: f64) -> usize {
         _ => 0,
     }
 }
-
-pub const EARTH_R: f64 = 6371008.8;
 
 /// Round to the placement grid (1 mm).
 pub fn quant(v: f64) -> f64 {

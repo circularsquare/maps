@@ -112,7 +112,6 @@ impl TrackWorld {
     /// constructed or both blueprint (switched alike), with the same track count (T-624) and type
     /// (high speed or not, T-817) and speed limit (T-3405, so a limit is never lost or spread); a built piece's cost is derived from its shape, so the joined
     /// edge costs what the two did. A piece whose joining would move a ramp is left as it is (T-1917). None if no joint is that near.
-    #[cfg(feature = "track-api")]
     pub(crate) fn unjoin_near(&self, e: u32, s: f64, reach: f64) -> Option<(Vec<Op>, f64)> {
         self.unjoin_near_after(e, s, reach, &[])
     }
@@ -121,7 +120,6 @@ impl TrackWorld {
     /// station stands on). The network does not hold what `prior` does yet, so a piece `prior` writes or deletes is
     /// neither joined nor joined onto, and every line `prior` sets is rewritten from what `prior` leaves it: joins
     /// computed one after another compose in one batch.
-    #[cfg(feature = "track-api")]
     pub(crate) fn unjoin_near_after(&self, e: u32, s: f64, reach: f64, prior: &[Op]) -> Option<(Vec<Op>, f64)> {
         let (ops, before) = self.join_within(e, [s, self.net.edge_len[e as usize] - s], reach, prior)?;
         Some((ops, s + before))

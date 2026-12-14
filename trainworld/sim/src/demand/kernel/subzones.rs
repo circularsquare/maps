@@ -110,13 +110,13 @@ pub enum End {
 /// A ride's fixed cost to or from station `s` (`p_ride`), less `PARK_RIDE_MIN` where it has a park
 /// and ride (T-1281).
 pub fn ride_fixed(p: &Params, net: &Network, s: usize) -> f32 {
-    if net.ups(s) & upgrades::PARK_RIDE != 0 { (p.p_ride - upgrades::PARK_RIDE_MIN).max(0.0) } else { p.p_ride }
+    if net.ups(s) & crate::shared::PARK_RIDE != 0 { (p.p_ride - crate::shared::PARK_RIDE_MIN).max(0.0) } else { p.p_ride }
 }
 
 /// How much of its minutes a wait at station `s` counts in mode choice (T-1281): less in a
 /// waiting room, which a station building is for its members (T-2276) and a BRT station for its riders (T-3378).
 pub fn wait_factor(net: &Network, s: usize) -> f32 {
-    if net.ups(s) & (upgrades::WAITING_ROOM | upgrades::IN_BUILDING | upgrades::BRT_STATION) != 0 { upgrades::WAITING_ROOM_WAIT } else { 1.0 }
+    if net.ups(s) & (crate::shared::WAITING_ROOM | crate::shared::IN_BUILDING | crate::shared::BRT_STATION) != 0 { crate::shared::WAITING_ROOM_WAIT } else { 1.0 }
 }
 
 /// Past the `ride_lines` cheapest, a place's rides take up to this many more: the cheapest station

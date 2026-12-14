@@ -117,16 +117,16 @@ impl Graph {
 /// swung the parallel line's riders 83% (T-2220, DECISIONS 2026-11-03).
 #[inline]
 pub(super) fn change_f_of(st_bld: &[bool], v: usize) -> f32 {
-    if st_bld.get(v).copied().unwrap_or(false) { upgrades::BUILDING_CHANGE } else { 1.0 }
+    if st_bld.get(v).copied().unwrap_or(false) { crate::shared::BUILDING_CHANGE } else { 1.0 }
 }
 
 /// Whether each station is in a station building; empty when none is (T-2220).
 pub(super) fn in_buildings(net: &Network) -> Vec<bool> {
     let s = net.n_stations();
-    if !(0..s).any(|v| net.ups(v) & upgrades::IN_BUILDING != 0) {
+    if !(0..s).any(|v| net.ups(v) & crate::shared::IN_BUILDING != 0) {
         return vec![];
     }
-    (0..s).map(|v| net.ups(v) & upgrades::IN_BUILDING != 0).collect()
+    (0..s).map(|v| net.ups(v) & crate::shared::IN_BUILDING != 0).collect()
 }
 
 /// The player's fare curve (T-883, T-1143): knots of trip km and perceived minutes, joined by
@@ -244,7 +244,7 @@ pub fn planned_board_cost(headway_min: f32, wait_f: f32, change_f: f32, p: &Para
 
 /// T-4050: how much two lines' rides to the next stop may differ and still be one service there:
 /// the track side's "one pattern" (`track::span::gaps::SAME_RIDE_S`, 30 s, its shared stretches' too).
-pub const EVEN_RIDE_MIN: f32 = (crate::track::span::gaps::SAME_RIDE_S / 60.0) as f32;
+pub const EVEN_RIDE_MIN: f32 = (crate::shared::SAME_RIDE_S / 60.0) as f32;
 
 /// T-4050 (Anita 11-22: "lines like the 4 and 5 trains that are on the same track and same stops,
 /// no passing rails ... assumed as evenly spaced. but the 4 and 6 should be independent"): departures
@@ -427,7 +427,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     }
     // a passage (T-1281) walks the straight line, on moving walkways
     let passage = |a: u32, b: u32| !net.st_passage.is_empty() && net.st_passage.binary_search(&[a.min(b), a.max(b)]).is_ok();
-    let walk_min = |a: u32, b: u32, d: f32| if passage(a, b) { d / upgrades::PASSAGE_MPS / 60.0 } else { p.xfer_min(d) + net.connection_min(a as usize, b as usize) };
+    let walk_min = |a: u32, b: u32, d: f32| if passage(a, b) { d / crate::shared::PASSAGE_MPS / 60.0 } else { p.xfer_min(d) + net.connection_min(a as usize, b as usize) };
     let (mut st_walk_off, mut st_walk_to, mut st_walk_min) = (vec![0u32], vec![], vec![]);
     for (a, list) in near.iter().enumerate() {
         for &b in list {

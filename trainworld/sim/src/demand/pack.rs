@@ -515,7 +515,7 @@ pub fn parse_attractions(json: &str) -> Result<Vec<[f64; 3]>, String> {
 /// skipping rows outside `max_m` on either axis when `max_m.is_finite()`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn project_attractions(rows: &[[f64; 3]], lon0: f64, lat0: f64, max_m: f64) -> Vec<f32> {
-    let f = crate::track::frame::Frame::equirect(lon0, lat0);
+    let f = crate::shared::frame::Frame::equirect(lon0, lat0);
     let mut out = Vec::new();
     for &[lon, lat, visits] in rows {
         let (x, y) = f.from_lonlat(lon, lat);

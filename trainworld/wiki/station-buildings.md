@@ -6,8 +6,8 @@ The stations join into one complex, so people can change between any two of them
 
 **What riders feel:**
 
-- A wait counts {{sim/src/track/upgrades.rs:WAITING_ROOM_WAIT}} of its minutes, the same as a [[waiting-and-changing|waiting room]]. A waiting room on top adds nothing.
-- The fixed bother of changing trains counts {{sim/src/track/upgrades.rs:BUILDING_CHANGE*100|0}}%.
+- A wait counts {{sim/src/shared/mod.rs:WAITING_ROOM_WAIT}} of its minutes, the same as a [[waiting-and-changing|waiting room]]. A waiting room on top adds nothing.
+- The fixed bother of changing trains counts {{sim/src/shared/mod.rs:BUILDING_CHANGE*100|0}}%.
 - The walk between platforms still counts in full. So does a transfer fare.
 
 Nothing changes for the walk from home to the platform: that's [[walking-to-stations]].

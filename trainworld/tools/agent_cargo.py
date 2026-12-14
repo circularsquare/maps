@@ -84,8 +84,10 @@ SEED_EMERGENCY_FREE_GB = 15.0
 LOCK_STALE_SEC = 45 * 60
 READER_STALE_SEC = 30 * 60
 # What `check` compiles: the track module's features with every target (lib, tests, bins), then the demand module's, then the
-# demand features with every target (the suites' second run, and the pipeline's bins).
-CHECKS = (["--all-targets"], ["--all-targets", "--features", "demand"], ["--lib", "--no-default-features", "--features", "demand"])
+# demand-only build (lib and pipeline bins, proving no pipeline binary reaches into track).
+CHECKS = (["--all-targets"], ["--all-targets", "--features", "demand"], ["--lib", "--bins", "--no-default-features", "--features", "demand"])
+# Paths whose edits affect demand tests and the demand WASM build (single source of truth).
+DEMAND_PATHS = ("trainworld/sim/src/demand", "trainworld/sim/src/shared", "trainworld/sim/Cargo.toml")
 # A check is mostly one crate's front end, seconds long: unclaimed, it shares the CPU rather than queueing behind full builds.
 CHECK_JOBS = 2
 TESTED, CHECKED = "tw-sim-tested", "tw-sim-checked"   # stamps: the sim/ hash the last passing full test / check ran on
@@ -756,16 +758,12 @@ def sim_changed_files(tree=None, base_ref="master"):
 
 
 def demand_files_touched(paths):
-    """True when any changed path touches sim/src/demand or sim/Cargo.toml (or when paths is None, fail-safe)."""
+    """True when any changed path touches DEMAND_PATHS (or when paths is None, fail-safe)."""
     if paths is None:
         return True
     for raw in paths:
         p = raw.strip().replace("\\", "/").lstrip("./")
-        if (
-            p == "trainworld/sim/Cargo.toml"
-            or p == "trainworld/sim/src/demand"
-            or p.startswith("trainworld/sim/src/demand/")
-        ):
+        if any(p == d or p.startswith(d + "/") for d in DEMAND_PATHS):
             return True
     return False
 
@@ -830,7 +828,7 @@ def changed_test_filters(paths, modules=None):
         if modules is None:
             modules = sim_modules()
         rel = p[len("trainworld/sim/src/"):]
-        if not modules.get(rel):
+        if rel.startswith("shared/") or not modules.get(rel):
             return None
         tests = posixpath.basename(rel)[:-3] + "_tests.rs"
         out.add(modules[rel] + "::")
@@ -960,7 +958,7 @@ def test_suites(force_demand, changed_files):
         return (([], ["--features", "demand", "--lib"]), None)
     return (
         ([],),
-        "skipping --features demand tests (sim/src/demand and sim/Cargo.toml untouched; use --demand to run demand tests)",
+        "skipping --features demand tests (sim/src/demand, sim/src/shared and sim/Cargo.toml untouched; use --demand to run demand tests)",
     )
 
 
@@ -1170,7 +1168,7 @@ def demand_wasm_fresh(tree=None, app_dir=None, base_ref="master"):
         if not base:
             return False
         ts_out = subprocess.run(
-            ["git", "-C", root, "log", "-1", "--format=%ct", base, "--", "trainworld/sim/src/demand", "trainworld/sim/Cargo.toml"],
+            ["git", "-C", root, "log", "-1", "--format=%ct", base, "--", *DEMAND_PATHS],
             check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
         ).stdout.strip()
         if not ts_out:
@@ -1186,7 +1184,7 @@ def wasm_script(force_demand, changed_files, demand_fresh):
         return ("wasm:agent", None)
     return (
         "wasm:agent:track",
-        "skipping demand WASM build (sim/src/demand and sim/Cargo.toml untouched; use --demand to build both)",
+        "skipping demand WASM build (sim/src/demand, sim/src/shared and sim/Cargo.toml untouched; use --demand to build both)",
     )
 
 

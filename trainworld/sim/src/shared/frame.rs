@@ -23,8 +23,9 @@
 //!   its ground length (geom.rs), and metre figures are scaled by `k` where they enter the plane.
 //!   So lengths, radii and costs are true anywhere between 85 S and 85 N.
 
-use super::params::EARTH_R;
 use std::f64::consts::PI;
+
+pub const EARTH_R: f64 = 6371008.8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameKind {

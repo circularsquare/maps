@@ -248,37 +248,7 @@ pub fn stop_mask(deps: &[f64]) -> Mask {
     mask
 }
 
-/// Demand's marks in a `line_span` beside a share in 0..1: a stop the run passes on the other track,
-/// where nobody boards or gets off (T-3332); one where riders only get off (T-4013); and one where
-/// they only board, stored as this plus the share (T-4013).
-pub const SPAN_PASS: f32 = -1.0;
-pub const SPAN_NO_BOARD: f32 = -2.0;
-pub const SPAN_NO_ALIGHT: f32 = 2.0;
-
-/// A `line_span` value read: the share of riders with a train due within their tolerance, whether
-/// riders may board there, and whether they may get off.
-#[inline]
-pub fn stop_span(v: f32) -> (f32, bool, bool) {
-    if v <= -1.5 {
-        (0.0, false, true)
-    } else if v < 0.0 {
-        (0.0, false, false)
-    } else if v >= 1.5 {
-        (v - SPAN_NO_ALIGHT, true, false)
-    } else {
-        (v, true, true)
-    }
-}
-
-/// A `line_span` value with its share held to 0..1 and its marks kept.
-pub fn span_clamped(v: f32) -> f32 {
-    match stop_span(v) {
-        (_, false, true) => SPAN_NO_BOARD,
-        (_, false, false) => SPAN_PASS,
-        (phi, true, false) => SPAN_NO_ALIGHT + phi.clamp(0.0, 1.0),
-        (phi, true, true) => phi.clamp(0.0, 1.0),
-    }
-}
+pub use crate::shared::{span_clamped, stop_span, SPAN_NO_ALIGHT, SPAN_NO_BOARD, SPAN_PASS};
 
 /// `phi` per period for one stop (`stop_mask`), rounded to hundredths so a share that does not
 /// move compares equal to the bit.

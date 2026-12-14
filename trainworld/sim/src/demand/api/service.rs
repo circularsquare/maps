@@ -540,7 +540,7 @@ pub(crate) fn demand_back(st_map: &[u32], stops: &[u32], back: &[u32]) -> Vec<u3
 /// BRT station. T-3378: a stop at a BRT station (`upgrades::BRT_STATION` in `ups`, per snapshot station) counts
 /// as a tram line's, so a station of BRT stations alone takes a tram stop's slot.
 pub(crate) fn tram_stops(st_map: &[u32], n: usize, stops: &[u32], line_off: &[u32], tram_line: &[bool], ups: &[u8]) -> Vec<bool> {
-    let brt = |s: u32| ups.get(s as usize).is_some_and(|&u| u & crate::track::upgrades::BRT_STATION != 0);
+    let brt = |s: u32| ups.get(s as usize).is_some_and(|&u| u & crate::shared::BRT_STATION != 0);
     let nl = line_off.len().saturating_sub(1);
     if !tram_line.iter().any(|&t| t) && !stops.iter().any(|&s| brt(s)) {
         return vec![];

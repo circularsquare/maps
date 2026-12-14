@@ -56,7 +56,7 @@ use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use trainworld_sim::demand::{border_slice, clock::now_ms, cross, kernel, pack};
-use trainworld_sim::track::frame::Frame;
+use trainworld_sim::shared::frame::Frame;
 
 /// T-1000 (docs/zones.md 4): the share of every zone's workers who commute to jobs between
 /// `LONG_KM` km from home, shared by jobs times the home pack's curve and not balanced

@@ -814,7 +814,7 @@ fn only_net(at_1: f32) -> Network {
 #[test]
 fn a_boarding_only_stop_lets_nobody_off() {
     let p = common_test_params();
-    let net = only_net(crate::track::span::SPAN_NO_ALIGHT + 1.0);
+    let net = only_net(crate::shared::SPAN_NO_ALIGHT + 1.0);
     let g = build_graph(&net, &p);
     let s = g.n_st;
     let sk = skims(&g, &p);
@@ -833,7 +833,7 @@ fn a_boarding_only_stop_lets_nobody_off() {
 #[test]
 fn a_getting_off_only_stop_boards_nobody() {
     let p = common_test_params();
-    let net = only_net(crate::track::span::SPAN_NO_BOARD);
+    let net = only_net(crate::shared::SPAN_NO_BOARD);
     let g = build_graph(&net, &p);
     let s = g.n_st;
     let sk = skims(&g, &p);
@@ -1271,13 +1271,13 @@ fn a_waiting_room_shortens_perceived_waits_and_a_park_and_ride_rides() {
     let mut net = common_test_net(&[&[0, 1, 2], &[1, 3]], &[6.0, 6.0], &[2.0, 2.0]);
     let plain = skims(&build_graph(&net, &p), &p);
     assert!((plain.r[1] - 7.0).abs() < 1e-5);
-    net.st_ups = vec![upgrades::WAITING_ROOM, upgrades::WAITING_ROOM, 0, 0];
+    net.st_ups = vec![crate::shared::WAITING_ROOM, crate::shared::WAITING_ROOM, 0, 0];
     let room = skims(&build_graph(&net, &p), &p);
     assert!((room.r[1] - 6.0).abs() < 1e-5, "{}", room.r[1]);
     assert!((plain.r[3] - room.r[3] - 2.0).abs() < 1e-4, "both 5-minute waits a minute shorter: {} {}", plain.r[3], room.r[3]);
     assert_eq!(room.r[2 * 4], plain.r[2 * 4], "a wait elsewhere is as it was");
     assert_eq!(ride_fixed(&p, &net, 0), p.p_ride);
-    net.st_ups[2] = upgrades::PARK_RIDE;
+    net.st_ups[2] = crate::shared::PARK_RIDE;
     assert_eq!(ride_fixed(&p, &net, 2), p.p_ride - 10.0);
 }
 
@@ -1380,7 +1380,7 @@ fn a_bus_stops_walks_are_shorter_and_slower_without_a_passage() {
         let mut net = common_test_net(&[&[0, 2]], &[6.0], &[2.0]);
         net.st_x[1] = d;
         if bus { net.st_bus = vec![false, true, false, false] }
-        if brt { net.st_ups = vec![upgrades::BRT_STATION, 0, 0, 0] }
+        if brt { net.st_ups = vec![crate::shared::BRT_STATION, 0, 0, 0] }
         if passage { net.st_passage = vec![[0, 1]] }
         let g = build_graph(&net, &p);
         let rn = g.rn_station.iter().position(|&s| s == 0).unwrap() + g.n_st;
@@ -1645,7 +1645,7 @@ fn a_line_bent_back_near_itself_is_changed_onto_across_the_bend() {
     net.st_group = vec![0, 1, 2, 3, 4, 1, 6];
     net.st_passage = vec![[1, 5]];
     let sk = skims(&build_graph(&net, &p), &p);
-    let across = 2.5 + 3.0 + 600.0 / upgrades::PASSAGE_MPS / 60.0 * p.w_xfer + 2.5 + p.transfer_min + 3.0;
+    let across = 2.5 + 3.0 + 600.0 / crate::shared::PASSAGE_MPS / 60.0 * p.w_xfer + 2.5 + p.transfer_min + 3.0;
     assert!((sk.r[6] - across).abs() < 1e-3, "{} against {across}", sk.r[6]);
 }
 
@@ -1940,12 +1940,12 @@ fn a_change_in_a_station_building_counts_less() {
     assert!((plain.r[2] - (2.5 + 2.0 + 2.0 + walk + 2.5 + 2.0)).abs() < 1e-4, "{}", plain.r[2]);
     // a building round the first station only: the first boarding pays no change, and the
     // building is that station's waiting room (T-2276)
-    net.st_ups = vec![upgrades::IN_BUILDING, 0, 0, 0];
+    net.st_ups = vec![crate::shared::IN_BUILDING, 0, 0, 0];
     let first = skims(&build_graph(&net, &p), &p);
-    net.st_ups = vec![upgrades::WAITING_ROOM, 0, 0, 0];
+    net.st_ups = vec![crate::shared::WAITING_ROOM, 0, 0, 0];
     let room = skims(&build_graph(&net, &p), &p);
     assert!(first.r.iter().zip(&room.r).all(|(a, b)| a == b || (a - b).abs() < 1e-4), "a building where nobody changes is a waiting room");
-    net.st_ups = vec![0, upgrades::IN_BUILDING, 0, 0];
+    net.st_ups = vec![0, crate::shared::IN_BUILDING, 0, 0];
     let g = build_graph(&net, &p);
     assert_eq!((g.change_f(1), g.change_f(0)), (0.5, 1.0));
     let sk = skims(&g, &p);
@@ -1974,7 +1974,7 @@ fn a_walk_between_building_stations_is_whole() {
     net.st_group = vec![0, 1, 1, 3];
     let walk_edge = |g: &Graph, r: usize, to: u32| (g.adj_off[g.n_st + r] as usize..g.adj_off[g.n_st + r + 1] as usize).find(|&e| g.adj_to[e] == to).map(|e| g.adj_cost[e]).unwrap();
     let plain = skims(&build_graph(&net, &p), &p);
-    net.st_ups = vec![0, upgrades::IN_BUILDING, upgrades::IN_BUILDING, 0];
+    net.st_ups = vec![0, crate::shared::IN_BUILDING, crate::shared::IN_BUILDING, 0];
     let g = build_graph(&net, &p);
     // route nodes: line 0 run 0 = 0, 1 (stations 0, 1); line 1 run 0 = 4, 5 (2, 3)
     assert_eq!(walk_edge(&g, 1, 2), p.xfer_min(2000.0) * p.w_xfer);
@@ -2029,7 +2029,7 @@ fn island_change_counts_zero_minutes() {
     assert!((dsk.r[2] - side.r[2]).abs() < 1e-4, "different islands: {}", dsk.r[2]);
     // Inside a station building: side pays 1 min, island pays 0 min (saves the remaining 1 min)
     let mut bld_side = common_test_net(&[&[0, 1], &[1, 2]], &[12.0, 12.0], &[2.0, 2.0]);
-    bld_side.st_ups = vec![0, upgrades::IN_BUILDING, 0, 0];
+    bld_side.st_ups = vec![0, crate::shared::IN_BUILDING, 0, 0];
     let mut bld_isl = bld_side.clone();
     bld_isl.rn_island = vec![0, 1, 1, 0, 1, 0, 0, 1];
     let bs = skims(&build_graph(&bld_side, &p), &p);

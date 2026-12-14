@@ -414,13 +414,16 @@ def _build_key(sim, exe, messages, args, e, started):
         return None
 
 
-def build(root, name, *, sim=None, target=None, jobs="3", log=None):
+def build(root, name, *, sim=None, target=None, jobs="3", log=None, features="demand"):
     """Return the executable and its input key (None forbids reuse). Build failures raise."""
     sim = Path(sim or os.environ.get("TW_SIM_DIR") or Path(root) / "sim").resolve()
     e = env(root, str(jobs))
     if target:
         e["CARGO_TARGET_DIR"] = str(target)
-    args = ["build", "--quiet", "--release", "--features", "demand", "--bin", name, "--message-format=json-render-diagnostics"]
+    if "track-api" in {f.strip() for f in features.split(",")}:
+        # Track and demand-only builds emit the library under one file name; keep them in separate target dirs.
+        e["CARGO_TARGET_DIR"] = os.path.join(e["CARGO_TARGET_DIR"], "track")
+    args = ["build", "--quiet", "--release", "--no-default-features", "--features", features, "--bin", name, "--message-format=json-render-diagnostics"]
     with contextlib.ExitStack() as stack:
         err = None
         if log:
@@ -438,8 +441,8 @@ def build(root, name, *, sim=None, target=None, jobs="3", log=None):
         return path, _build_key(sim, path, messages, args, e, started)
 
 
-def exe(root, name, jobs="3"):
-    return build(root, name, jobs=jobs)[0]
+def exe(root, name, jobs="3", features="demand"):
+    return build(root, name, jobs=jobs, features=features)[0]
 
 
 def run(root, name, args, **kw):

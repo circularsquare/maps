@@ -35,21 +35,35 @@ required-features = ["demand"]
 [[bin]]
 name = "track_bench"
 path = "src/bin/track_bench.rs"
+required-features = ["track-api"]
 
 # T-1283: service edits timed on a real save.
 [[bin]]
 name = "edit_bench"
 path = "src/bin/edit_bench.rs"
+required-features = ["track-api"]
 
 # T-4116: random edits, undos and previews on a real save, each panic kept to replay and shrink.
 [[bin]]
 name = "edit_fuzz"
 path = "src/bin/edit_fuzz.rs"
+required-features = ["track-api"]
 
 # T-3137: what the lanes and move tables decide, fingerprinted to compare two builds.
 [[bin]]
 name = "lanes_parity"
 path = "src/bin/lanes_parity.rs"
+required-features = ["track-api"]
+
+[[bin]]
+name = "boarding_bench"
+path = "src/bin/boarding_bench.rs"
+required-features = ["track-api"]
+
+[[bin]]
+name = "branch_bench"
+path = "src/bin/branch_bench.rs"
+required-features = ["track-api"]
 
 # T-019: the pipeline's gravity step (pipeline/build_city.py runs it).
 [[bin]]
@@ -73,7 +87,7 @@ required-features = ["demand"]
 [[bin]]
 name = "realsave"
 path = "src/bin/realsave.rs"
-required-features = ["demand"]
+required-features = ["demand", "track-api"]
 
 # T-276: one commute gravity over every zone pack (pipeline/intercity.py runs it).
 [[bin]]
@@ -97,7 +111,7 @@ required-features = ["demand"]
 [[bin]]
 name = "demand_mem"
 path = "src/bin/demand_mem.rs"
-required-features = ["demand"]
+required-features = ["demand", "track-api"]
 
 # T-509: one calibration run, a weekday on a city's real network with a parameter set.
 [[bin]]
@@ -115,7 +129,7 @@ required-features = ["demand"]
 [[bin]]
 name = "frontier"
 path = "src/bin/frontier.rs"
-required-features = ["demand"]
+required-features = ["demand", "track-api"]
 
 # T-5849: a pack's trips per resident per day by straight-line distance band and trip kind.
 [[bin]]

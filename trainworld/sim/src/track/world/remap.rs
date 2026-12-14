@@ -49,9 +49,7 @@ impl JoinPart {
 #[derive(Clone, Debug)]
 pub(crate) enum TrackRemap {
     Split { edge: u32, new_edge: u32, len1: f64, c: u32 },
-    #[cfg_attr(not(any(test, feature = "track-api")), allow(dead_code))]
     Cut { edge: u32, k: u32 },
-    #[cfg_attr(not(any(test, feature = "track-api")), allow(dead_code))]
     Uncut { edge: u32, k: u32 },
     Join { onto: u32, parts: Vec<JoinPart> },
     /// T-5914: station at `node` handed from deleted home piece `from` (`End(end)`) to `to` (if any), with `flip`

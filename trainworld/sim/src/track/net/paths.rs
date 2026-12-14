@@ -224,7 +224,6 @@ impl Network {
 
     /// Stop places `(pos, end_of)` along `path` as path indices for line `l` run `r` (`0` forward, `1` return),
     /// using `match_run` with run `r`'s stop rules.
-    #[cfg(feature = "track-api")]
     pub(crate) fn stop_places(&self, l: u32, r: u8, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<usize>, Vec<usize>)> {
         let rules = if r == 0 { self.line_rules(l) } else { self.line_rules(l).for_run(1) };
         let sn = self.stop_nodes_for(path, stops);

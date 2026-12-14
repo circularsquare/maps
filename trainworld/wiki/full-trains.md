@@ -1,12 +1,12 @@
 # Full trains
 
-A car holds {{sim/src/demand/api.rs:RATED_PER_CAR|0}} people at its rated load and {{sim/src/demand/api.rs:CRUSH_PER_CAR|0}} when it's as packed as it gets.
+A car holds {{sim/src/shared/mod.rs:RATED_PER_CAR|0}} people at its rated load and {{sim/src/shared/mod.rs:CRUSH_PER_CAR|0}} when it's as packed as it gets.
 
 A ride counts one minute a minute until the train is {{sim/src/demand/kernel.rs:Params.crowd_start*100|0}}% of the way to its rated load. After that each minute feels longer. At the rated load a minute counts {{sim/src/demand/kernel.rs:1+Params.crowd_alpha}}, and at crush it counts far more than that. The extra is a curve that bends upward: take how far along the stretch from the start to the rated load the train is, multiply it by one plus itself, halve it, and scale it. It keeps climbing past the rated load and never flattens. So a crowded line pushes people to other lines, or back to the car.
 
 **Waiting for room.** If the train arriving has no space, the wait for one with room counts too, up to {{sim/src/demand/kernel/stalls.rs:LEFT_WAIT_CAP_MIN|0}} minutes.
 
-**No more riders than the trains can take.** People come to the platform and stay only if the trains due in the next {{sim/src/track/boarding.rs:WAIT_FOR_ROOM_S/60|0}} minutes have room for them. Everyone else goes by car or on foot and pays no fare. A line short of trains has full platforms and full trains all through the peak.
+**No more riders than the trains can take.** People come to the platform and stay only if the trains due in the next {{sim/src/shared/mod.rs:WAIT_FOR_ROOM_S/60|0}} minutes have room for them. Everyone else goes by car or on foot and pays no fare. A line short of trains has full platforms and full trains all through the peak.
 
 People already on board keep their places, so the squeeze falls on the stops down the line.
 
@@ -17,4 +17,4 @@ People already on board keep their places, so the squeeze falls on the stops dow
 How busy it gets depends on the hour: see [[rush-hours]]. This all feeds into [[perceived-minutes]].
 
 Exact rule: `docs/demand-kernel.md` "Loading and crowding"; how many wait, `docs/track-and-service.md` "6.6 Boarding: each train's load, each platform's crowd". These are train cars. A bus or a boat holds its own number.
-In the code: **main** `sim/src/demand/kernel/assign.rs` `crowd_factors`; also `sim/src/demand/kernel/stalls.rs` `left_behind`, `capacity_fit` `sim/src/demand/api.rs` `RATED_PER_CAR`, `CRUSH_PER_CAR` `sim/src/track/service.rs` `waiting_cap`
+In the code: **main** `sim/src/demand/kernel/assign.rs` `crowd_factors`; also `sim/src/demand/kernel/stalls.rs` `left_behind`, `capacity_fit` `sim/src/shared/mod.rs` `RATED_PER_CAR`, `CRUSH_PER_CAR`, `WAIT_FOR_ROOM_S` `sim/src/track/service.rs` `waiting_cap`

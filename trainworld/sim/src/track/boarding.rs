@@ -28,13 +28,11 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Seats, riders at the rated load (100%) and at crush (150%, T-2186) per 20 m car: the demand
-/// kernel's `SEATS_PER_CAR`, `RATED_PER_CAR` and `CRUSH_PER_CAR` (sim/src/demand/api.rs).
-pub const SEATS_PER_CAR: f64 = 44.0;
-pub const RATED_PER_CAR: f64 = 160.0;
-pub const CRUSH_PER_CAR: f64 = 240.0;
+pub use crate::shared::{
+    shape_cum, shape_g, shape_strength, Shape, CRUSH_PER_CAR, PERIODS, RATED_PER_CAR, SEATS_PER_CAR, SHAPE,
+    WAIT_FOR_ROOM_S,
+};
 pub const DAY: f64 = 86400.0;
-pub const PERIODS: usize = PERIOD_HOURS.len();
 /// T-1067: a rider whom full trains have kept this long past the first train they came for goes
 /// another way (DECISIONS 2026-10-23).
 pub const GIVE_UP_S: f64 = 5400.0;
@@ -48,56 +46,6 @@ pub const WAITING_CAP: f64 = 5000.0;
 pub const BUS_STOP_WAITING: f64 = super::bus::BUS_LEN_M * 5.0 / 0.3;
 /// T-4052: the same at a BRT station, along its platform (`BRT_STATION_PLATFORM`), about 667.
 pub const BRT_STATION_WAITING: f64 = BRT_STATION_PLATFORM as f64 * 5.0 / 0.3;
-/// T-1255: a rider comes and waits for a train with room only when the riders ahead all get on
-/// within this long (DECISIONS 2026-10-25); demand's cap (`kernel::capacity_fit`) is the same queue.
-pub const WAIT_FOR_ROOM_S: f64 = 1800.0;
-
-/// How each period's boardings spread over it: the peaks and midday rise to the middle and fall
-/// away (a tent), the evening falls from its start, the night is busiest at its two ends. Scaled so
-/// the busiest hour has the demand model's busiest-hour factor (T-087) times the period's mean.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Shape {
-    Tent,
-    Falling,
-    Valley,
-}
-pub const SHAPE: [Shape; PERIODS] = [Shape::Tent, Shape::Tent, Shape::Tent, Shape::Falling, Shape::Valley];
-
-/// The shape's deviation from flat, `g(x)` on [0, 1), mean 0, between -1 and 1.
-pub fn shape_g(s: Shape, x: f64) -> f64 {
-    let tent = 1.0 - (2.0 * x - 1.0).abs(); // 0 at the ends, 1 in the middle
-    match s {
-        Shape::Tent => 2.0 * tent - 1.0,
-        Shape::Falling => 1.0 - 2.0 * x,
-        Shape::Valley => 1.0 - 2.0 * tent,
-    }
-}
-
-/// `x + c * integral of g from 0 to x`: the share of a period's arrivals by fraction `x` of it.
-pub fn shape_cum(s: Shape, c: f64, x: f64) -> f64 {
-    let tent = if x <= 0.5 { 2.0 * x * x - x } else { 3.0 * x - 2.0 * x * x - 1.0 };
-    let g = match s {
-        Shape::Tent => tent,
-        Shape::Falling => x - x * x,
-        Shape::Valley => -tent,
-    };
-    x + c * g
-}
-
-/// How strongly a period's shape is applied: `c` such that the busiest clock hour is `factor`
-/// times the mean hour, at most 1 (no negative rates). `busiest` is the mean of `g` over that
-/// hour: a tent's middle hour (beside the middle on an even number of hours), the falling shape's
-/// first, the valley's first or last.
-pub fn shape_strength(s: Shape, hours: f64, factor: f64) -> f64 {
-    let even = (hours.round() as i64) % 2 == 0;
-    let busiest = match s {
-        Shape::Tent if even => 1.0 - 2.0 / hours,
-        Shape::Tent | Shape::Falling => 1.0 - 1.0 / hours,
-        Shape::Valley => 1.0 - 2.0 / hours,
-    };
-    if busiest <= 0.0 { 0.0 } else { ((factor - 1.0) / busiest).clamp(0.0, 1.0) }
-}
-
 /// The period at game time `t`.
 pub fn period_at(t: f64) -> usize {
     let h = (t / 3600.0).floor().rem_euclid(24.0);

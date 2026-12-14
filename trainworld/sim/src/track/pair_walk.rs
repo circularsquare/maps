@@ -7,7 +7,6 @@ pub(super) fn turn_step_clear(net: &Network, e: u32, w: u32, slot: usize, (o, wh
     !ports.ends().iter().any(|&c| net.edge_tracks[(c >> 1) as usize] == 1 && net.linked_ends(c, 0).iter().any(|x| ours.contains(x)))
 }
 
-#[cfg(feature = "track-api")]
 pub(super) mod placement {
     use super::{turn_step_clear, Network};
     use crate::track::net::{path_edge, path_key, PathEntry};

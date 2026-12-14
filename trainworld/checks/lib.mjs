@@ -347,7 +347,7 @@ const LINES = {
   bos: [[-71.0552, 42.3523], [-71.0752, 42.3474], [-71.1001, 42.3480], [-71.1210, 42.3510]],
   phl: [[-75.1817, 39.9557], [-75.1636, 39.9526], [-75.1530, 39.9510], [-75.1340, 39.9690]],
 };
-// a period's row of a line's three (high, medium, low): sim params.rs PERIOD_ROW, game/periods.ts ROWS_OF[3]
+// a period's row of a line's three (high, medium, low): sim shared/mod.rs PERIOD_ROW, game/periods.ts ROWS_OF[3]
 const PERIOD_ROW = [0, 0, 0, 1, 2], NP = PERIOD_ROW.length;
 /** a line's run times (`hops`, seconds, one per hop) and trains an hour (`rows`: high, medium, low) as the demand
  * worker takes them, per period (game/periods.ts TIMES_PER_STOP a stop, a value a period) */

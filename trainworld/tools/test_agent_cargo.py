@@ -37,8 +37,12 @@ class DemandTouchedTests(unittest.TestCase):
     def test_demand_dir_and_cargo_toml(self):
         self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/src/demand/api.rs"]))
         self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/src/demand/sub/new.rs"]))
+        self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/src/shared/mod.rs"]))
+        self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/src/shared/frame.rs"]))
         self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/Cargo.toml"]))
         self.assertTrue(agent_cargo.demand_files_touched([r"trainworld\sim\src\demand\api.rs"]))
+        self.assertTrue(agent_cargo.demand_files_touched([r"trainworld\sim\src\shared\mod.rs"]))
+        self.assertEqual(agent_cargo.wasm_script(False, ["trainworld/sim/src/shared/mod.rs"], True), ("wasm:agent", None))
 
 
 class TestPlanTests(unittest.TestCase):
@@ -108,6 +112,7 @@ class TestPlanTests(unittest.TestCase):
     def test_check_still_compiles_all_targets(self):
         self.assertIn(["--all-targets"], agent_cargo.CHECKS)
         self.assertIn(["--all-targets", "--features", "demand"], agent_cargo.CHECKS)
+        self.assertIn(["--lib", "--bins", "--no-default-features", "--features", "demand"], agent_cargo.CHECKS)
 
     def _run_main(self, argv, changed=(), stamped=False, checks=1):
         testroot.make(self)   # the run record goes under the maps root's artifacts/ when git is mocked
@@ -187,7 +192,9 @@ class TestPlanTests(unittest.TestCase):
         """T-5781: files map to the modules rustc gives them (#[path] from the declaring file's folder), plus the
         module of each <name>_tests.rs wherever it is declared."""
         files = {
-            "lib.rs": "pub mod track;\n",
+            "lib.rs": "pub mod shared;\npub mod track;\n",
+            "shared/mod.rs": "pub mod frame;\n",
+            "shared/frame.rs": "",
             "track/mod.rs": "#[cfg(test)]\nmod frame_tests;\npub mod wasm;\n#[path = \"derived_tests.rs\"] mod tests;\n",
             "track/frame_tests.rs": "",
             "track/derived_tests.rs": "#[path = \"derived_route_tests.rs\"]\nmod route;\n",
@@ -210,6 +217,7 @@ class TestPlanTests(unittest.TestCase):
                          ["track::tests::route::", "track::wasm::across::", "track::wasm::tests::across_tests::"])
         self.assertEqual(f(["trainworld/sim/src/bin/demand_mem.rs"]), [])
         for whole in (None, ["trainworld/sim/src/lib.rs"], ["trainworld/sim/build.rs"],
+                      ["trainworld/sim/src/shared/mod.rs"], ["trainworld/sim/src/shared/frame.rs"],
                       ["trainworld/sim/src/track/fixture.json"], ["trainworld/sim/src/track/gone.rs"]):
             with self.subTest(whole=whole):
                 self.assertIsNone(f(whole))
@@ -369,8 +377,10 @@ class GitHelperTests(unittest.TestCase):
                 agent_cargo.subprocess,
                 "run",
                 side_effect=[mock.Mock(stdout="abc123\n"), mock.Mock(stdout="900\n")],
-            ):
+            ) as run_mock:
                 self.assertTrue(agent_cargo.demand_wasm_fresh(tree=tmp, app_dir=str(app_dir)))
+                log_cmd = run_mock.call_args_list[1][0][0]
+                self.assertIn("trainworld/sim/src/shared", log_cmd)
 
             with mock.patch.object(
                 agent_cargo.subprocess,

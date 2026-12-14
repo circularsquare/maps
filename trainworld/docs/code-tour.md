@@ -36,7 +36,9 @@ A **pack** is one zone's data: a small JSON header and binary arrays, plus its o
 
 ### 3. The simulation (Rust, `sim/`)
 
-One Rust codebase, about 93,000 lines, of which about 29,000 are in test files. It has three halves:
+One Rust codebase, about 93,000 lines, of which about 29,000 are in test files. It has four parts:
+
+**Shared constants and frames** (`sim/src/shared`). The small set of constants, arrival-shape helpers and world frames that demand reads, kept out of `sim/src/track` so demand's pipeline programs compile without the track model.
 
 **The track model** (`sim/src/track`, about 54,000 lines). Everything about the player's network: the shape of track (curves, ramps, bridges, tunnels, crossings), what it costs, stations and buildings, lines and their stops, timetables, how fast trains run along each line, how many trains fit on shared track and how much junctions delay them, buses and ferries, how full each train and platform is through the day, and the save format. Edits go through it with undo. It runs inside the **clock worker** in the browser.
 
@@ -134,7 +136,7 @@ Things that look silly, doubled, oversized or tangled. None of these were change
 2. **The same job written twice, kept in step by hand or by a test.**
    - The schematic's carry solve is in Rust (`sim/src/diagram.rs`) and also in JavaScript (`app/src/diagram/sheetLines.ts`), meant to give the same result to the last bit; the JavaScript one is kept as the fallback. It stays because three Node checks run it directly (t2580-sheet-water, t3358-river-banks, t3364-off-sheet-water).
    - The real-rail route finder is in the game (`workers/realRoute.worker.ts`) and copied into the pipeline (`pipeline/realroute.py`), which says it follows the same rules. The copy stays because it is Python, rail only, and runs offline in the pipeline.
-   - Car speeds on streets used to be written twice in Rust; they are now one copy (`track/streets.rs`), which demand's `Params` defaults read.
+   - Car speeds on streets used to be written twice in Rust; they are now one copy (`sim/src/shared/mod.rs`), which demand's `Params` defaults and `track/streets.rs` both read.
 3. **A legacy pipeline helper (`pipeline/nocar.py`).** Demand stopped reading its `nocar` pack layer in T-854 and `world_run.py` no longer runs it as a build step; the module stays only because `everyday_rates.py` and `netget.py` still import `country_of` / `worldbank` from it.
 4. **Checks named after tasks.** Most of the standing checks are named after the task that made them (`t3137-single-join.mjs`, and so on). At about 50,000 lines they are bigger than the pipeline, and it is hard to tell which ones still guard something.
 5. **Docs longer than the code they describe.** `docs/` is about 280,000 words. The code map alone is long, with sentences full of task numbers, which makes it slow to scan for "where does X live".

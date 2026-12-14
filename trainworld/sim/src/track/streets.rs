@@ -12,16 +12,7 @@ use std::sync::Arc;
 
 use super::frame::Frame;
 
-/// The car's speed on local streets in open country, km/h (`Params::road_town_kmh`).
-pub const CAR_TOWN_KMH: f64 = 44.0;
-/// And where homes and jobs are dense (`Params::road_city_kmh`), on local streets and main roads alike.
-pub const CAR_CITY_KMH: f64 = 16.5;
-/// Homes and jobs a km² of land at which it is half way between them (`Params::road_dens50`).
-pub const CAR_DENS50: f64 = 5000.0;
-/// The car's speed on main roads in open country, km/h (`Params::road_far_kmh`).
-pub const CAR_FAR_KMH: f64 = 88.0;
-/// And on open highway, past each end's main roads (`Params::road_open_kmh`).
-pub const CAR_OPEN_KMH: f64 = 110.0;
+pub use crate::shared::{CAR_CITY_KMH, CAR_DENS50, CAR_FAR_KMH, CAR_OPEN_KMH, CAR_TOWN_KMH};
 /// Road metres of local streets at each end of a car's trip, at most half of it (`Params::road_local_km`).
 pub const CAR_LOCAL_M: f64 = 2000.0;
 /// Road metres of main roads after them at each end, at most half the rest (`Params::road_end_km`).

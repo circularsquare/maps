@@ -1543,7 +1543,6 @@ fn a_boat_is_two_cars_and_no_bus() {
     api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     assert_eq!((net.line_seats[1], net.line_rated[1], net.line_crush[1]), (2.0 * SEATS_PER_CAR, 2.0 * RATED_PER_CAR, 2.0 * CRUSH_PER_CAR));
-    assert_eq!(net.line_crush[1] as f64, crate::track::params::BOAT_CRUSH);
     assert!(!net.bus_line(1));
 }
 
