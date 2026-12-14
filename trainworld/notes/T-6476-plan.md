@@ -1,5 +1,7 @@
 # T-6476 plan: new track always joins the track clicked
 
+**Amended (orchestrator, 12-14): T-6501 lands first.** "A plain extension must store exactly what it does now" means what T-6501 stores; the `StationThroatRoom` row goes; "a repeated end counts as a fan" goes into `even_hold`'s one rule.
+
 For master with T-6478 landed. Checked against master 1eb05dedf and her save; revised after notes/T-6476-check.md. Paths are under
 `trainworld/sim/src/track/` unless they start with `app/`. No build or test was run. Gemini Neon.
 **Two tasks, since together they take about 115 minutes:** **A, this task** (about 70): new track joins the clicked track at a joint or a loose end. That fixes her report.

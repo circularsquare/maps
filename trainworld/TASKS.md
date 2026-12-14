@@ -558,7 +558,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path (taking, 2026-12-14, agent t6201)
+- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path
   - Context: Her 12-14, a repeat: 'trains really should not be ever drawn off track.' Trains use a rougher copy of the track's path, worked out again by the map, so they slide sideways at turns. This is the map's half (steps 3 to 6 of notes/T-6201-plan.md, Astra, about 80 min): trains use the path T-6480 gives and the map's sideways copy goes.
   - Goal: No car is drawn more than 0.5 m off the track its train runs on, at stations, turns and crossovers, on her Tallinn save, Amsterdam and NYC
   - Other: notes/line61-tallinn-diagnosis.md
@@ -635,7 +635,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6495 [P2] {L:track-drawing} Lines are pushed apart on the map, never pulled together
   - Context: Her 12-14, Guro and Onsu in Seoul: at medium zoom lines bunch on fewer tracks than they run on, then spread when zoomed in. 'they should only be spread outward if too close / overlapping, never pulled inward together.' Pictures: artifacts/trainworld/scratch/t6495/fetched/. Design first.
   - Goal: At every zoom, two lines in a bundle are drawn at least as far apart as their tracks really are
-- T-6533 [P2] {L:track-drawing} Add a point where the player clicks on track (taking, 2026-12-14, agent t6533)
+- T-6533 [P2] {L:track-drawing} Add a point where the player clicks on track
   - Context: Her 12-14, from player requests: replace the 'add a point halfway along' button with an 'add a point' button 'where you have to click somewhere on the track to decide where to split'. Blueprint and selected track alike. Not a double click, and no quick halfway.
   - Goal: The button asks for a click on the track and puts the point there; the halfway split is gone
   - Other: docs/track-and-service.md 'Adding a point' (T-2951); docs/ui-building.md
@@ -687,7 +687,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6258 [P3] {L:releases} The loading card drops its v0.5 beta label
   - Context: Her 12-12: 'i dont think we need v0.5 beta in the loading card lol ... can just remove it for later.' T-6236 put beta.version on the start menu and the loading card; keep the start menu's. Trivial, after the beta.
   - Goal: The beta's loading card shows no version label; the start menu keeps v0.5 beta
-- T-6310 [P1] {L:releases} The beta shows its changelog on the landing page (taking, 2026-12-14, agent rel0502)
+- T-6310 [P1] {L:releases} The beta shows its changelog on the landing page
   - Context: Make the v0.5 beta entry from changelog/next.json after her board read (recipe in notes/T-6310.md), marked channel beta
   - Goal: A beta player sees the 0.5 changelog on the landing page, and it stays up for the whole beta
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
@@ -696,6 +696,22 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
+- T-6542 [P1] {L:track-simplify} Each platform of a terminal turns its own trains
+  - Context: Landing 1 of T-5456. Three lines ending on three platforms of one terminal share one platform's 15 turns an hour, though each has its own. About 65 min, Neon.
+  - Goal: Lines ending on different picked platforms of a terminal each get that platform's full turning room
+  - Other: Plan: notes/T-5456-L1-plan.md
+- T-6543 [P2] {L:track-simplify} {after:T-6542 and T-6515 and T-6533} A line's end uses one platform or any
+  - Context: Landing 2 of T-5456. Her 12-14: 'one or any is fine', any being an extra bubble with an A. Needs an ack before it builds. About 100 min.
+  - Goal: The player picks one platform or any at a line's end, and any uses every platform's turning room
+  - Other: Plan: notes/T-5456-L2-plan.md
+- T-6544 [P2] {L:track-simplify} {after:T-6543 and T-6501 and T-6515 and T-6462 and T-6201 and T-6537} End loops run both ways again
+  - Context: Landing 3 of T-5456. Her 12-14: 'we do def want to restore 0.4 saves.' Saves from 0.5 load as one way. About 115 min.
+  - Goal: An end loop set to both ways runs trains around it in both directions, at one or both ends, and 0.4 saves that had it get it back
+  - Other: Plan: notes/T-5456-L3-plan.md
+- T-6545 [P2] {L:track-simplify} {after:T-6544} Two-way end loops space trains evenly
+  - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
+  - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
+  - Other: Plan: notes/T-5456-L3b-plan.md
 - T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
@@ -731,9 +747,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6338 [P3] {L:track-rework} Ship real network starts already repaired
   - Context: Her 12-12: real network starts repair on load for now (T-6335). Her yes 12-12 evening: the conversion becomes a release prep step, run before each publish (about 2 min plus the pack upload), so shipped packs carry that release's repairs. Osaka and London starts lose about 20 s of repair.
   - Goal: A scripted release prep step converts the 41 real network packs, so new real network games load already repaired
-- T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
-  - Context: Her 12-12 on T-6349: 'we should be able to divorce the station from the track, and have a station blueprint sit above any pattern of track under it.' Today R41 lets a platform cross a joint only where pieces are built or planned alike, so T-6349 bundles the station's switch with its track. Design first.
-  - Goal: A station blueprint can sit over any mix of built and planned track, and its switch no longer moves the track with it
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
@@ -756,7 +769,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named.
   - Goal: One place decides which track a click means, and the old guesses are gone
   - Other: Plan: notes/T-6476-plan.md
-- T-6485 [P2] {L:track-rework} {after:T-6362} A station at a joint keeps its template and tracks
+- T-6485 [P2] {L:track-rework} A station at a joint keeps its template and tracks
   - Context: Survey 12-14 (rows 1, 6, 10, 11), her 'we need to stop treating things as hints': a station clicked where two pieces join, or near a loose end, drops the template, track count or side picked. Read from code; the first test must show it. T-6362's plan has the planner's corrections to the survey.
   - Goal: A station placed at a joint or loose end has the template, tracks and side that were picked
   - Other: notes/picks-as-hints-2026-12-14.md
@@ -776,11 +789,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'i guess we ned to have add a track connect a new track by itself, yes ... just reverse the 11-21 calll completely.' Found in gloomilktea's Seoul save, where added express tracks lined up but weren't joined. Landing 1 of notes/T-6491-plan.md, about 75 min, Neon.
   - Goal: An added track joins whatever a single drawn by hand to that spot would join, and nothing placed moves
   - Other: notes/discord-2026-12-14-crossovers.md
-- T-6492 [P2] {L:track-rework} {after:T-6362} A platform follows each of its tracks on its own
+- T-6492 [P2] {L:track-rework} A platform follows each of its tracks on its own
   - Context: Landing 2 of notes/T-6362-plan.md, about 90 min, needs its own plan. Today a platform can't lie where a double parts into two singles. Her 12-12: 'have a station blueprint sit above any pattern of track under it.'
   - Goal: A station can sit where its tracks part or meet, each track followed on its own
   - Other: notes/T-6362-plan.md
-- T-6493 [P3] {L:track-rework} {after:T-6362} A passing loop lengthens onto blueprint track
+- T-6493 [P3] {L:track-rework} A passing loop lengthens onto blueprint track
   - Context: Landing 3 of notes/T-6362-plan.md, about 30 min. A station's passing tracks can't grow over track that isn't built yet, though its platforms can once T-6362 lands.
   - Goal: Passing tracks lengthen over blueprint track as platforms do
   - Other: notes/T-6362-plan.md
@@ -788,7 +801,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6491-plan.md, about 35 min, Neon. Once per old save, ends that lie exactly on each other, are both free and run the same way are joined on load. Two real breaks in her Tallinn save, one in North America, gloomilktea's two.
   - Goal: Loading an old save closes exact breaks left by Add a track, with no track moved and no line rerouted
   - Other: notes/T-6491-plan.md
-- T-6497 [P2] {L:track-rework} {after:T-6362} A stop can span street tram and tram track
+- T-6497 [P2] {L:track-rework} A stop can span street tram and tram track
   - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
   - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
   - Other: net/stations.rs continues_across, Meets::Kind; notes/T-6497.md
@@ -812,11 +825,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6501-plan.md, about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station for new track. Deletes that code and the refusal text that goes with it.
   - Goal: Old saves load with the same running lines, and nothing re-lays a station for new track.
   - Other: notes/T-6501-plan.md, Landing 2
-- T-6522 [P2] {L:track-rework} {after:T-6362} Trains never stand over track that isn't built
+- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built
   - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
   - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
   - Other: notes/T-6362-plan.md, 'The lie'
-- T-6534 [P2] {L:track-rework} Ramps can start while a station's tracks are still spread (taking, 2026-12-14, agent t6534)
+- T-6534 [P2] {L:track-rework} Ramps can start while a station's tracks are still spread
   - Context: Her 12-14: 'i think we should probably allow ramping on tracks that ahve not come together.' The check is a leftover: room_out counts a ramp as an obstacle, so a straight stroke up is refused until about 313 m. About 40 min, Neon.
   - Goal: Track drawn up or down from a station's end, or a station placed beside a ramp, is built from 120 m of ramp on
   - Other: artifacts/trainworld/claude-reviews/ramp-near-station.md; beside T-6501
@@ -859,7 +872,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
   - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
   - Other: artifacts/trainworld/gemini/b0502-saves-review.md
-- T-6540 [P2] {L:accounts-server} Save and quit right after opening a game keeps it
+- T-6540 [P2] {L:accounts-server} Save and quit right after opening a game keeps it (taking, 2026-12-14, agent t6540)
   - Context: Found by T-6420's review (gemini/t6420-code.md, 8): pick a file or an older copy, then Save and quit before the game's scripts have loaded, and the opened game isn't kept. The file or copy itself stays. From T-4725, on live too. The leave part of t3734-load-gap.mjs fails on it. About 30 min, Astra.
   - Goal: Leaving at any moment after picking a game keeps it in the list, and t3734-load-gap.mjs passes whole
   - Other: artifacts/trainworld/gemini/t6420-code.md
@@ -940,7 +953,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6512 [P1] {L:checks} Random track edits on real saves find crashes
+- T-6512 [P1] {L:checks} Random track edits on real saves find crashes (taking, 2026-12-14, agent t6512)
   - Context: Two beta players' simulations crashed after track edits; the cause is unknown. The edit fuzzer's last recorded run was 11-29, and since 12-14 stop and route edits answer before the train work, which may widen the risk.
   - Goal: A fuzz run over the real saves on master, direction edits included, with each crash found fixed or filed
   - Other: notes/player-bugs-2026-12-14.md, A; sim/src/bin/edit_fuzz.rs

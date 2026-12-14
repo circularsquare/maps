@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track (2026-12-14): Stations sit over mixed built and planned track, each with its own switch. Close check (Claude Opus): done.
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks (2026-12-14): Side platforms on outer tracks: a fourth station button, three or more tracks, copied back by Copy layout. Close check (Claude Opus): done.
 - T-6420 [P2] {L:accounts-server} A broken save never blocks its copies (2026-12-14): Copies open from their own record; a broken save shows as damaged and is never written over. Rest: T-6540. Close check (Neon): done.
 - T-6539 [P1] {L:releases} 0.5.0.2 text translated into every language (2026-12-14): 58 keys in 15 languages on the release branch (f2c471673); nothing missing or stale.

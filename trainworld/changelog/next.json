@@ -3,6 +3,19 @@
   "line": "update v0.5.0.2: auto stop order, more cases get auto crossovers, save fixes",
   "items": [
     {
+      "id": "c660",
+      "text": "Stations can sit over a mix of built and blueprint track, and are enabled and disabled separately from the track under them",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6362",
+      "by": "t6362",
+      "at": "2026-12-14T19:53:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "supersedes T-6349's one switch per platform"
+    },
+    {
       "id": "c659",
       "text": "Stations can have side platforms on only the outer tracks of wide track",
       "edited": null,

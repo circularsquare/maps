@@ -3,7 +3,10 @@
 **Mid-build calls (orchestrator, 12-14, after the code review, artifacts/trainworld/claude-reviews/t6501-code.md): both PLAN CHANGE findings are taken. Where they differ from the text below, they win.**
 1. Hold or close is decided once per stroke, for all its tracks: hold to the middle only when every track's push matches; if any track has a far push that doesn't, all of them close over the same available length. Both ends sum the pushes on a rail the same way. `even_stop` uses one shared stop for tracks leaving together.
 2. `even_stop` ignores a push that already runs where its walk starts, and stops only at one that begins ahead (R85, "through later stations").
-No rule changes: both keep R85 and R86 true.
+3. (Second code review, 14:40, t6501-code2.md finding 2, taken.) A push ahead that leaves no room for a full curve never refuses a station placement and never forces a short, slow curve: the hold carries on past it, as master does. Her principle: refusals basically 0.
+4. (Same review, finding 1.) When a station's stored pushes are rewritten, every station whose zero-length end met its old pushes is refreshed too, with the test `spread_affected_by` already has. Placed rails may move here: it is a station edit.
+5. (Same review, finding 3.) A push found past the reach (R85's four full curves) doesn't stop or extend the hold, on one long piece or several.
+No rule changes: all keep R85 and R86 true.
 
 **Build it with the two fixes in item 5 of notes/T-6501-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins.**
 

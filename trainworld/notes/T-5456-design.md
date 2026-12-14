@@ -13,8 +13,8 @@ Old 0.4 games that had an end loop on Both ways get it back. Games saved in 0.5 
 game can't tell which ones you chose. Both ways sends half the trains each way around; it doesn't fit more trains on the line.
 About 4 hours.
 
-**Terminals.** Every stop says which platforms its trains may use. For 0.5 that's one, or every platform at that end. About
-4 hours. The file T-5456-platforms.md explains it, with how middle stations would follow.
+**Terminals.** Every stop says which platforms its trains may use. For 0.5 that's one, or any platform at that end, picked
+with an extra bubble marked A. About 3 hours. The file T-5456-platforms.md explains it, with how middle stations would follow.
 
 **The trade.** This gets 0.5 both things in about half the work. Part of the terminal work isn't reused for branches, so all
 four things together cost about 3 hours more than starting with variants. I'd still do it this way.
@@ -124,13 +124,13 @@ An exact end loop lists lap 1's stops in run 1 as an exact circle does (`made`, 
 - **Round trips differ by seconds** between platforms: counts then give headways a little apart, and the gap drifts within a period. Small at one station; at branches the player sets
   headways.
 - **P needs nothing:** one line, one headway. **L needs a fix:** a loop's two runs leave the first stop at the same moment (read: `service/lattice.rs`, offset 0 for loops). On a circle they
-  part at once; on an end loop both go up the same stem together, on live too. Rule (S2): at the first place both laps run the same way on the same track, lap 1 comes half a headway after lap 0; with no such place, together as now. It covers circles, end loops and a loop at each end, and exact daily trains (`service/lattice.rs:572`) too. `span/gaps.rs` and `even_classes` say one line's two runs
+  part at once; on an end loop both go up the same stem together, on live too. Rule (L3b): at the first place both laps run the same way on the same track, lap 1 comes half a headway after lap 0; with no such place, together as now. It covers circles, end loops and a loop at each end, and exact daily trains (`service/lattice.rs:572`) too. `span/gaps.rs` and `even_classes` say one line's two runs
   "are not spaced against each other"; compare line and run instead of line, so riders on the stem get the halved wait.
 - **Timetables (T-3346):** each variant is a line to it, so rows, weekends and later stages work per variant with the panel writing to all. Exact daily trains: leave them off for a line with
   variants until T-3346 decides.
 
 ## 5. How the player gets there
-**Several platforms, starting from today.** The same clicks for V and P as first designed. For 0.5 the "Any platform" toggle in notes/T-5456-platforms.md takes their place:
+**Several platforms, starting from today.** The same clicks for V and P as first designed. For 0.5 the A bubble in notes/T-5456-platforms.md section 3 takes their place:
 1. Click the line, **Edit stops**.
 2. Turn on **Use exact stops**, or **Pick platforms** at the bottom left.
 3. Zoom in on the last station until each platform has its circle (from zoom 14.5).
@@ -151,13 +151,13 @@ elsewhere (today's text). Draft text for her review: "Try: pick another platform
 ## 6. What the player will see
 1. **End loops.** Pick an end loop line, click Both ways: half the trains go around each way and take turns on the shared stretch. The train stepper moves by 2, as on a circle. Riders at
   loop stations can board in either direction.
-2. **Terminals.** On an exact line, the last stop's row has "Any platform": on, every platform there is lit and trains take a free one. The line list, color, name, riders, profit and schedule
+2. **Terminals.** A line's last station has one more bubble on the map, with an A: click it and trains take any free platform there. The line list, color, name, riders, profit and schedule
   still show one line.
-3. **Capacity.** At a Terminal on double track, "Any platform" turns 30 trains an hour where one platform turns 15. Both ways on an end loop adds no capacity on the shared stretch or at the first stop. Two different lines on two picked platforms also get 30 between them; today they get 15.
+3. **Capacity.** At a Terminal on double track, A turns 30 trains an hour where one platform turns 15. Both ways on an end loop adds no capacity on the shared stretch or at the first stop. Two different lines on two picked platforms also get 30 between them; today they get 15.
 4. **Alerts.** When one picked platform is full, the advice is to allow any platform, where today it says to build a terminal.
 
 **Not asked for**
-- End loops saved in 0.5 load as One way, and new end loops start One way, however they were closed. Fine?
+- New end loops start One way, however they were closed. Fine? (Saves are settled, Anita 12-14: 0.4 saves get their two-way end loops back, 0.5 saves needn't.)
 - Two separate lines on two picked platforms at a Terminal also turn more trains. Fine?
 - Variants only: is it fine that trains go up by 2 on a line with 2 platforms?
 
@@ -173,7 +173,7 @@ elsewhere (today's text). Draft text for her review: "Try: pick another platform
 - **Saves from before 0.5** (by save level): an end loop keeps its setting. Both ways runs both ways again, trains split as then.
 - **Saves written by 0.5:** end loops load as One way. Closing the stop list in 0.5 sets the loop kind and never the way (`net/cycle.rs:186-203`; only the turn tool sets One way), so the flag can't say who
   chose it. A 0.4 game already saved again in 0.5 loses its setting too. From the new save level on, the flag counts, and every new end loop starts One way.
-- **Loop track that only goes around one way:** One way on load, as circles are (R76). Without it lap 1 fails the whole line (`net/cycle.rs:1127`), so this step is part of S2.
+- **Loop track that only goes around one way:** One way on load, as circles are (R76). Without it lap 1 fails the whole line (`net/cycle.rs:1127`), so this step is part of L3.
 - **Settled rates** of these lines are dropped on load, so trains settle for two laps. Parallel-track saves (`LTW1`, `LTW2`) keep loading as one plain line.
 
 ## 9. Landings
@@ -183,13 +183,12 @@ Minutes are one agent's, guessed from similar work (T-5001, adding shares up in 
 
 | # | Landing | Files | Test | Min | Starts |
 |---|---|---|---|---|---|
-| S1 | Turning counted by set of platforms; partway halving fixed | `capacity.rs`, `service.rs`; rules E7, E30 | two exact lines on two platforms of a Terminal get 30; one gets 15; plain double 15 | 75 | after T-6537 |
-| S2 | End loops run both laps, half a headway apart; switch; load rule | section 3's list, `service/lattice.rs`, `LineInspector.tsx`; E9 | flip `t5667_both_ways_balloon...`; one-way loop track; a 0.4.7 and a 0.5 save; a loop at each end both ways | 150 | after S1, T-6501 |
-| S3 | Riders on the stem wait for either lap | `span/gaps.rs`, `demand/kernel/search.rs`; check `span.rs` and boarding queues | wait halves on the stem; circles to the bit | 45 | after S2 |
-| P1, P2 | Platform choice at ends, one or every | notes/T-5456-platforms.md | there | 145 | after S1, T-6501, T-6515 |
+| L1 | Turning counted by platform; partway halving fixed | notes/T-5456-L1-plan.md | | 65 | now, beside everything running |
+| L2 | One or any at ends, the A bubble | notes/T-5456-L2-plan.md | | 100 | after L1, T-6515, T-6462, T-6533 |
+| L3 | End loops run both laps; load rule | notes/T-5456-L3-plan.md | | 115 | after L2, T-6501, T-6201, T-6537 |
+| L3b | Laps half a headway apart; riders on the stem wait for either | notes/T-5456-L3b-plan.md | | 70 | after L3 |
 
-415 minutes, about 480 (8 hours) with review: loops 195 (S2, S3), terminals 220 (S1, P1, P2). P1 can run beside S2 if one writer holds `runs.rs` at a time. The first version's S4 to S6 (picked lists by real
-routes, 225 minutes) were too light; the platforms file sizes them again.
+350 minutes, about 400 with review. The plans replace S1 to S3, P1 and P2 of the first version.
 
 **Variants**
 
@@ -204,11 +203,11 @@ routes, 225 minutes) were too light; the platforms file sizes them again.
 | V7 | The click at an end; stop edits on every variant | `wasm/platforms.rs`, `wasm/lines.rs` | 90 | V2, V6 |
 | V8 | Panel, schedule, advice, docs, wiki | `LineInspector.tsx`, `schedule.tsx`, `capacityKinds.ts` | 70 | V7 |
 
-V1 to V8 is 645 minutes. With S1 and the loops (S2, S3): 915, about 1,050 with review, 17 and a half hours; the check thinks that is light. V1 to V6 show the player nothing. **I think that is too big for 0.5**
-with the beta out and these files this busy. If branches come after the small way, V1 to V6 (485 minutes) stand as written, and V7 becomes the branch editor, not designed here. Not reused then: P1 and P2, 145.
+V1 to V8 is 645 minutes. With L1 and the loops (L3, L3b): about 895, about 1,050 with review, 17 and a half hours; the check thinks that is light. V1 to V6 show the player nothing. **I think that is too big for 0.5**
+with the beta out and these files this busy. If branches come after the small way, V1 to V6 (485 minutes) stand as written, and V7 becomes the branch editor, not designed here. Not reused then: L2, 145.
 **Clashes.** T-6537: `capacity.rs`, `service.rs`, `service/build.rs`, `lines_info`, `balloon_tests.rs`, and all length and cost readers; land it first. T-6201: `networkLines.ts`,
-`clockMain.ts`, `wasm/polylines.rs`, `rendererTrains.ts`; before V6. T-6477 (after T-6201) wants the guessed slide to a Terminal's second platform gone: the platforms file's ways do that, later. T-6515: `wasm/lines.rs`, `stopMarkers.ts`, `LineInspector.tsx`, `clockClient.ts`, `en.json`; before P2. T-6501: `world/reroute.rs`, `world/load.rs`, `wasm/mend.rs`,
-`wasm/copy.rs`; before S2, V1. T-6533: `clockEdits.ts`, `protocolEdits.ts`, `en.json`, small.
+`clockMain.ts`, `wasm/polylines.rs`, `rendererTrains.ts`; before V6. T-6477 (after T-6201) wants the guessed slide to a Terminal's second platform gone: the platforms file's ways do that, later. T-6515: `wasm/lines.rs`, `stopMarkers.ts`, `LineInspector.tsx`, `clockClient.ts`, `en.json`; before L2. T-6501: `world/reroute.rs`, `world/load.rs`, `wasm/mend.rs`,
+`wasm/copy.rs`; before L3, V1. T-6533: `clockEdits.ts`, `protocolEdits.ts`, `en.json`, small.
 
 ## 10. Risks, calls, doubts
 **For Anita**
@@ -216,9 +215,9 @@ with the beta out and these files this busy. If branches come after the small wa
 2. Is "one platform or every platform" enough at a line's last station for 0.5, with picking exactly which ones later? *Yes.* If not, see form (b) in the platforms file.
 **Decided here, to tell her:** end loops are not variants; 0.4 Both ways settings take effect again, 0.5 ones don't (section 8). An end loop keeps two sets of trains, as on live; one set alternating laps would be trips in turn, which she turned down.
 **Risks**
-- S1 lets some full stations turn more trains, so figures move where two lines have picked platforms at one station.
+- L1 lets some full stations turn more trains, so figures move where two lines have picked platforms at one station.
 - V: a missed reader shows half a line's riders or trains, and nothing fails. The old fold's file list (7bea119fc) is the checklist.
 - L: more one-run places may exist than the check and I found.
 **Least sure of**
-- S2's size, and whether `span.rs` and the boarding queues need a change for two laps on the stem (suspected by the check, not traced).
+- L3's size, and whether `span.rs` and the boarding queues need a change for two laps on the stem (suspected by the check, not traced).
 - The schematic with two laps on one stem: no change expected, not traced.
