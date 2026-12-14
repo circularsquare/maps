@@ -2315,7 +2315,7 @@
    "order": 11,
    "id": "bel",
    "name": "Belfast",
-   "status": "shipped",
+   "status": "gated",
    "region": "uk",
    "countries": [
     "GBR"
@@ -2351,23 +2351,36 @@
    "source": {
     "fua": [
      242
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261017-082936",
-    "built": "2026-10-17T08:38:19",
+    "run_batch": "20261213-204856",
+    "built": "2026-12-13T22:10:15",
+    "shipped": "2026-10-17T08:39:52",
+    "claim": "20261213-204856",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 17.1,
-     "places": 1.8,
-     "routes": 16.0,
-     "merge": 0.6,
-     "nocar": 1.8,
-     "everyday": 0.8
+     "build": 76.1,
+     "stations": 6.4,
+     "places": 3.2,
+     "routes": 72.0,
+     "merge": 1.7,
+     "everyday": 3.2
     },
+    "built_sha": {
+     "json_sha256": "c8be7b18af8fc58e73be425c4a5cfba228f92a0fbef8820bfcf393b63cb1fb9d",
+     "bin_sha256": "51c0098dd33dae092ca44d5dd70ff3dabcb5c5bf9cfd9b7a7b0eb7d3e6305bb9"
+    },
+    "built_on": "b70bcc2596a1f37a",
+    "gated": "2026-12-13T22:12:57",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-17T08:39:52"
+    "gate_sha": {
+     "json_sha256": "c8be7b18af8fc58e73be425c4a5cfba228f92a0fbef8820bfcf393b63cb1fb9d",
+     "bin_sha256": "51c0098dd33dae092ca44d5dd70ff3dabcb5c5bf9cfd9b7a7b0eb7d3e6305bb9"
+    }
    }
   },
   {
@@ -270547,7 +270560,7 @@
    "id": "bry",
    "name": "Bristol, City of",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "uk",
    "countries": [
     "GBR"
@@ -270586,25 +270599,36 @@
      "Bristol, City of",
      "Bath & North East Somerset and South Gloucestershire",
      "North Somerset"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261105-004822",
+    "run_batch": "20261213-204856",
+    "built": "2026-12-13T22:18:59",
+    "shipped": "2026-11-05T16:31:32",
+    "claim": "20261213-204856",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 56.2,
-     "stations": 1.2,
-     "places": 3.8,
-     "routes": 34.3,
-     "merge": 2.0,
-     "nocar": 2.7,
-     "everyday": 1.7
+     "build": 43.0,
+     "stations": 6.9,
+     "places": 5.1,
+     "routes": 25.0,
+     "merge": 2.8,
+     "everyday": 1.5
     },
-    "built": "2026-11-05T02:27:58",
+    "built_sha": {
+     "json_sha256": "0ceb21b8e277b96583933b4090c5f7d4e53cdd287be9f6e32bfdb56e669425b7",
+     "bin_sha256": "5270e1c50bc19b6a2ebf022153156fa5124e6fdfc1e68ced98a706100a0d7ac8"
+    },
+    "built_on": "a5d0f0da5e02cd03",
+    "gated": "2026-12-13T22:20:57",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-05T09:33:01",
-    "shipped": "2026-11-05T16:31:32"
+    "gate_sha": {
+     "json_sha256": "0ceb21b8e277b96583933b4090c5f7d4e53cdd287be9f6e32bfdb56e669425b7",
+     "bin_sha256": "5270e1c50bc19b6a2ebf022153156fa5124e6fdfc1e68ced98a706100a0d7ac8"
+    }
    }
   },
   {
