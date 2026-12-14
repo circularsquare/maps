@@ -1,5 +1,5 @@
 VERDICT: simplest
-Deleting the five-line ramp loop in [spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1422-L1426) removes the leftover obstacle directly; nothing simpler exists.
+Deleting the five-line ramp loop in [spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1422-L1426) removes the leftover obstacle directly; nothing simpler would do.
 
 2. edit time ok
 [room_out](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1396-L1472) does strictly less work per leg (drops the `edge_vert` windows loop). No new scans, caches skipped, or whole-save work.
