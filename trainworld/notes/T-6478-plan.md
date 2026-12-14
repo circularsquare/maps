@@ -1,5 +1,15 @@
 # T-6478 plan: a branch starts on the rail and moves nothing
 
+## Settled during the build (12-14, orchestrator 10; wins over the text below; from Opus's review, claude-reviews/t6478-code.md)
+- **A branch copies every push the station stores on the track it leaves**, in the branch's own distances, as `slice_lateral` does for a split. Only the
+  outgoing side changes, and only where the track is held, the stroke is too short, or the branch heads back to the platform. One `profile` function, shared
+  with `spread_group`; no second walk beside `even_stop`.
+- **One-to-one ends keep master's `even_hold` condition.** `held_push` is for branches and splits.
+- **`opened_spreads` returns both lists whole.** The move of a branched station's other ends happens in `reroute.rs`.
+- **The test scene is one long double with one track deleted past the station**, so the joint is one to one as at Nisu, and the double-to-single joint is
+  asserted closed. The old scene (two doubles, both tracks into one single) stays as a 1-track branch test for pushes of both signs.
+- **Left for later, on master too:** in that old scene the double-to-single joint is open by about 1.6 m after the lengthening.
+
 Landing 1 of notes/T-6476-design2.md, checked against master e5f8eb722 and against her save. Paths are under
 `trainworld/sim/src/track/` unless they say otherwise. No build or test was run. Her save was decoded with a read-only
 script, so the figures marked **read** are from the file. One landing, Gemini Neon, about 50 minutes.
