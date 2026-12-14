@@ -63,9 +63,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
-- T-6385 [P1] {L:world-tooling} Each freeze lists zones that moved against the last publish (taking, 2026-12-14, agent t6385b)
-  - Context: Landing 1 is in: each freeze's manifest records the data versions uploaded from it, and freezes a published page serves stay on disk. Left: landing 2 of notes/T-6385-plan.md, the comparison (about 75 minutes). Her 12-12 yes (gap 1): the gate only checks figures sit in wide ranges, so a zone can move 30% unseen.
-  - Goal: Before a publish she can skim which zones' people, jobs or trips moved more than 20%
 - T-6435 [P2] {L:world-tooling} An orchestrator's inbox is recorded again when its session resumes
   - Context: The desktop app resumes a session per message with a new messaging pipe; inbox.py records the pipe only at handoff.py status, so queue lines fall back to the main orchestrator, which relays them (four times 12-13). Fix: the SessionStart hook calls inbox.record on resume (.claude, through the settings changer). After the 12-14 tooling freeze.
   - Goal: Queue and board lines reach the world-data orchestrator directly after every resume, with no relays
@@ -179,7 +176,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster
+- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster (taking, 2026-12-14, agent t6454)
   - Context: Her 12-13: 'should just try to get realistic saves (boblovespi) faster ... if we can't get it faster after like trying a bunch of things, we can give up.' Ongoing, not tied to 0.5.0.2. One stop click takes 1.2-1.9 s to apply there; leads in notes/T-6320-plan.md (hop table dropped per click, whole-line routes per commit).
   - Goal: A stop click on boblovespi's save applies clearly faster than 1.2-1.9 s, or the leads tried are written up
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -643,9 +640,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13 on D6: trains on planned track is 'an obvious bug ... we should definittely file'. A code search found one place, from T-3378's busways: map/buswayLines.ts buswaysOf hands the bus router planned busways as roads, and net/paths.rs line_constructed checks only the bus line's own built flag. So a constructed bus line runs over an unbuilt busway (Discord report).
   - Goal: A constructed bus line never runs over a planned busway, done the way her pick on a-2026-12-13-21 says
   - Other: notes/her-answers-2026-12-13.md
-- T-6453 [P3] {L:buses} Ferry route editing gets an x on each port row
-  - Context: Her 12-13 on ask 143 (T-6445 follow-up): 'uh sure though it doesnt matter much cuz we can jsut click it on the map'. Take a port out of the route from the ports list while editing.
-  - Goal: While editing a ferry route, each port row has an x that takes the port out
 - T-3377 [P3] {L:open-source} {after:her OK on the design} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -734,14 +728,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
   - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
   - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
-- T-6434 [P1] {L:track-rework} {after:T-6451} Chengdu real network line 14 fails its path check
+- T-6434 [P1] {L:track-rework} Chengdu real network line 14 fails its path check
   - Context: Code landed; left: rebuild and ship Chengdu (realauto build chg with the keep list, the plan's data steps 4-7) once T-6451 makes realsave lay real turnbacks.
   - Goal: Chengdu's line 14 runs on its original stops without stopping another line
-- T-6451 [P1] {L:track-rework} Real network packs built today run their lines (taking, 2026-12-13, agent t6451)
-  - Context: World data 12-13: realsave on master sets all 23 Chengdu lines, then none runs. Likely cause (notes/realsave-not-running-diag.md): since 12-06/12-08 a two-way line needs a stored return, and realsave lays no turnback crossovers, so none keeps one. Shipped 11-29 packs load through the old-save mend; any rebuilt pack would run nothing. Blocks T-6434's ship.
-  - Goal: A real network pack built from master runs its lines, turning back on real crossovers, with no v0.4 turning
-  - Other: notes/realsave-not-running-diag.md
-- T-6452 [P3] {L:track-rework} Track drawn off a bundle starts in line, no sideways move
+- T-6452 [P3] {L:track-rework} Track drawn off a bundle has no sideways jump (taking, 2026-12-14, agent t6452)
   - Context: T-6422 (12-13) already made the far-end jog a long smooth S. Left: the new piece still starts on the midpoint of the bundle's two lowest tracks, 12 m off the track it joins (wasm/route.rs route_end_targets). Her 12-13: 'i feel like we should not be having sideways jumps at all.' Look on 8800 first. notes/T-6452-history.md.
   - Goal: Track drawn off a bundle to existing track starts in line with it, with no sideways move
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
@@ -834,11 +824,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
-- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon
+- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon (taking, 2026-12-14, agent ch-track)
   - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 2 and 3; the shared-terminal throat check following skips is a behaviour question to file on its own.
   - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
-- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
-  - Context: Code health, drawing area: the remaining findings in notes/code-health-2026-12-13-drawing.md after finding 7.
+- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon (taking, 2026-12-14, agent ch-drawing)
+  - Context: Code health, drawing area: the remaining findings in notes/code-health-2026-12-13-drawing.md after findings 7, 4 and 10.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
@@ -923,7 +913,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6293 [P2] {L:borders} More countries' commute reach, and the default for the rest
   - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
   - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
-- T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
+- T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first (taking, 2026-12-14, agent t6386)
   - Context: Her 12-12 yes (gap 2), for Europe's re-solve. Run the real world network starts of each rebuilt European city, plus her Tallinn save, on the last published freeze and on the new one; list total riders and the lines that move most. Saves picked by the orchestrator. After the tooling freeze ends 12-14.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
 Also T-1344's Paris and London items if those metros are rebuilt.

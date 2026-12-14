@@ -24,14 +24,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-14-6",
-    "title": "delete old rebuild backups (54 GB)",
-    "text": "Disk is at 61 GB free and the rebuild queue stops starting jobs under 60. OK to delete the zone data backups made before 11 finished rebuilds (Sakhalin, New Zealand, Cumilla, Japan's resort towns, Thailand/Kyrgyzstan/Vietnam's census check, Australia and the Philippines, the mountain gate, Dagestan, the 12-07 wipe repair, the census hooks, Cairns and Mackay)? They are about 54 GB in C:\\Users\\anita\\projects\\maps\\trainworld\\data\\work\\pre-T2108, T3033, T4656, T4686, T4687, T4823, T5657, T5725, T6048, T6050, T6105. All 11 shipped between 11-28 and 12-12. It can't be undone; what's lost is going back to the zones as they were before those rebuilds. The current data and the beta's copy stay, and so do the backups for Europe's switch and the airport rebuilds.",
-    "since": "2026-12-14",
-    "by": "world data orch 23",
-    "role": "world"
-  },
-  {
     "id": "a-2026-12-14-7",
     "title": "T-6454: two ideas for faster stop clicks, worth doing?",
     "text": "From the T-6454 planner (not part of its plan; each would change what a player sees). 1. A stop click shows its new stop list at once, before the trains are reworked, as placing a station already does: the trains and round trip in the panel update a moment later, and a click is never refused for money. 2. The high-speed type check waits until you leave Edit stops, instead of re-running a click 2-3 times when it flips the type. Most of a click's 1.4 s on boblovespi's save looks like the train work (55-80%, inferred); T-6454's first landing measures that before any cut.",
