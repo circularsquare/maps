@@ -16,7 +16,7 @@ use std::collections::{HashMap, HashSet};
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::drawn::Lead;
 use super::geom;
-use super::lateral::{fits, old_ramp, ramp_lens, Shape, TrackEase};
+use super::lateral::{fits, min_ramp_len, old_ramp, ramp_lens, Shape, TrackEase};
 use super::net::{EndsState, Join, Network};
 use super::params::TRACK_PITCH_M;
 
@@ -204,6 +204,32 @@ impl Network {
         }
     }
 
+    /// Distance from each end of piece `e` to the first platform on `e` (including platforms running on from an
+    /// adjacent piece and stations standing on either end node), and whether any platform stands on `e`. Returns
+    /// `([len, len], false)` when none.
+    pub(crate) fn end_room(&self, e: u32) -> ([f64; 2], bool) {
+        let len = self.edge_len[e as usize];
+        let mut room = [len, len];
+        let mut has_plat = false;
+        for p in self.platforms_on(e, 0.0) {
+            has_plat = true;
+            let half = self.platform_len(p.node) as f64 / 2.0;
+            room[0] = room[0].min((p.mid - half).clamp(0.0, len));
+            room[1] = room[1].min((len - (p.mid + half)).clamp(0.0, len));
+        }
+        for w in 0..2u32 {
+            let m = self.end_node(e, w);
+            if !self.node_ok(m) || self.platform_len(m) == 0 {
+                continue;
+            }
+            has_plat = true;
+            let reach = self.platform_reach(m);
+            room[w as usize] = 0.0;
+            room[1 - w as usize] = room[1 - w as usize].min((len - reach).clamp(0.0, len));
+        }
+        (room, has_plat)
+    }
+
     /// Of the pieces `laid` names, those whose stored records change, each with its whole new list: every laid end
     /// eased onto the track it meets (`end_target`, in `frame`), each track's two ends in one record laid by
     /// `ramp_lens`. An end eased again, and a joint where kept track took in laid track, has the ramps that sat there
@@ -214,17 +240,30 @@ impl Network {
         let mut nodes: Vec<u32> = ends.iter().map(|&c| self.end_node(c >> 1, c & 1)).filter(|&n| self.node_ok(n) && self.node_ports[n as usize].n >= 2).collect();
         nodes.sort_unstable();
         nodes.dedup();
+        let push_free = self.ends_state == EndsState::PushFree;
+        let mut rooms: HashMap<u32, ([f64; 2], bool)> = HashMap::new();
+        let mut room_of = |e: u32| -> ([f64; 2], bool) { *rooms.entry(e).or_insert_with(|| self.end_room(e)) };
         let mut owed = Owed::new();
         for n in nodes {
             let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
             let pairs = self.node_at(n);
             let single = |x: usize| self.edge_tracks[(p.end[nt.ends[x].port as usize] >> 1) as usize] == 1;
-            let order = (0..nt.ends.len()).filter(|&x| single(x)).chain((0..nt.ends.len()).filter(|&x| !single(x)));
-            for x in order.collect::<Vec<_>>() {
+            let mut order: Vec<usize> = (0..nt.ends.len()).filter(|&x| ends.contains(&p.end[nt.ends[x].port as usize])).collect();
+            if push_free {
+                order.sort_by(|&a, &b| {
+                    (!single(a)).cmp(&(!single(b))).then_with(|| {
+                        let ca = p.end[nt.ends[a].port as usize];
+                        let cb = p.end[nt.ends[b].port as usize];
+                        let ra = room_of(ca >> 1).0[(ca & 1) as usize];
+                        let rb = room_of(cb >> 1).0[(cb & 1) as usize];
+                        rb.total_cmp(&ra)
+                    })
+                });
+            } else {
+                order.sort_by_key(|&x| !single(x));
+            }
+            for x in order {
                 let j = nt.ends[x].port as usize;
-                if !ends.contains(&p.end[j]) {
-                    continue;
-                }
                 let Some(v) = self.end_target(n, x, &pairs, &ends, &owed, frame) else { continue };
                 let (t, w) = (nt.ends[x].track, (p.end[j] & 1) as usize);
                 let by = self.port_sign(n, j) * v - self.end_off(t, w, &owed, frame);
@@ -281,9 +320,17 @@ impl Network {
                 let at = |slot: usize, w: usize| tracks.slot_off_m(slot) + delta[tracks.recs()[slot].key as usize][w];
                 (1..n).all(|s| (0..2).all(|w| at(s - 1, w) - at(s, w) > pitch))
             };
-            let shared = ramp_lens(jump, len, || n == 1 || wider_ends());
+            let (room, has_plat) = if push_free { room_of(e) } else { ([len, len], false) };
+            let mut shared = ramp_lens(jump, len, || !has_plat && (n == 1 || wider_ends()));
+            if push_free && has_plat {
+                let r_min = self.edge_kind[e as usize].spec().min_radius;
+                for k in 0..2 {
+                    let floor = min_ramp_len(jump[k], r_min);
+                    shared[k] = shared[k].min(room[k].max(floor));
+                }
+            }
             for (key, d) in keys {
-                let (shape, rlen) = if self.ends_state == EndsState::PushFree { (Shape::Smooth, shared) } else { old_ramp(n, d, len) };
+                let (shape, rlen) = if push_free { (Shape::Smooth, shared) } else { old_ramp(n, d, len) };
                 if d.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&r| r > 1e-6) {
                     recs.push(TrackEase::from_m(key, d, [0.0, len], rlen, shape));
                 }

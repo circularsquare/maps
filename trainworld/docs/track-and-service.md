@@ -315,7 +315,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   there (a passing loop's end); where it carries on, the single meets one track. Single track with a base
   offset is drawn at it all along, and where it meets single track on another line across a node, meets it at the
   node's point. Ends are drawn at the node's point: a track end's place across the node (rank spacing included) is for
-  crossing tests only.
+  crossing tests only. New track's stored end bends (`ends.rs#end_eases`, `end_room`, R89) are capped to the room
+  before the first platform on the piece (platforms running on from adjacent pieces and stations on either end node
+  included) down to `lateral.rs#min_ramp_len` for the track kind's smallest radius, never blending whole-piece across a
+  platform; where both ends at a joint are new, the end with more room bends (single track still first).
 - **The way single track runs** (T-3094, T-3137): every single-track piece runs both ways or one way
   (`Network::edge_way`: 0, 1 a to b, 2 b to a). The player's `EdgeData.oneway` decides where set (1 a to
   b, 2 b to a, 3 both ways; saves hold it in edge flag bits 11-12, older saves read 0 = not set; never
@@ -836,7 +839,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   past each end become a piece of double track split from the single track, which joins both its tracks at each end by
   explicit track end ids and saved node pairs (T-4932, notes/T-4932.md; laid by `loop_link_ops`, and on load for old
   saves and pre-T-4932 loops still on `Auto`, and on double-to-single rebuild cuts), so
-  the station is an ordinary one with a platform each way (several close together share one stretch of double). On
+  the station is an ordinary one with a platform each way (several close together share one stretch of double). Each
+  loop end bends within that 20 m run-out down to `min_ramp_len` (R89), keeping 4 m along tram platforms and dipping
+  slightly at the platform ends on rail and high-speed track where their smallest radius needs more than 20 m. On
   constructed track the second track waits in the blueprint beside the first, which runs both ways with both platforms
   until Construct (as Add a track, T-4520); the edit is priced as that track and a one-track station (a station on a loop, `loops::on_loop`, costs and pays upkeep as on one track; Anita 2026-11-30). A loop is a piece of
   double track no longer than the longest windows of its stations (`PLATFORM_MAX`), with single track beyond at least one

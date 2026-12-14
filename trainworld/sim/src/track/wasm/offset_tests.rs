@@ -2416,11 +2416,11 @@ fn t5596_lengthened_loop_meets_at_its_new_ends_and_runs_on_unbroken() {
         let len = net.edge_len[e as usize];
         assert!(net.edge_tracks[e as usize] == 2 && len > was + 10.0, "{platform} m: the loop's double took in the doubled single ({was} -> {len} m)");
         meets(&s.a, &format!("the loop lengthened to {platform} m"));
-        // (a ramp moves a rail at most 1.5 m per 10 m: a jump is a step of more than that over 0.5 m)
-        let offs: Vec<Vec<f64>> = (0..=(len * 2.0) as usize).map(|i| net.slot_offs_at(e, (i as f64 / 2.0).min(len))).collect();
+        // (a min-radius smoothstep moves a rail at most ~0.25 m per m: sample every 0.25 m so a step over 0.1 m is a jump)
+        let offs: Vec<Vec<f64>> = (0..=(len * 4.0) as usize).map(|i| net.slot_offs_at(e, (i as f64 / 4.0).min(len))).collect();
         for (i, w) in offs.windows(2).enumerate() {
             for (k, (x, y)) in w[0].iter().zip(&w[1]).enumerate() {
-                assert!((x - y).abs() <= 0.1, "{platform} m: slot {k} jumps {x:.2} -> {y:.2} m at {:.1} of {len:.1} m: {:?}", i as f64 / 2.0, net.edge_recs[e as usize].eases());
+                assert!((x - y).abs() <= 0.1, "{platform} m: slot {k} jumps {x:.2} -> {y:.2} m at {:.2} of {len:.1} m: {:?}", i as f64 / 4.0, net.edge_recs[e as usize].eases());
             }
         }
     }
@@ -2732,4 +2732,235 @@ fn t6114_a_refused_turnout_ghost_starts_on_a_drawn_rail() {
     let from_centre_m = (p0[0] - bx).hypot(p0[1] - by) / k_by;
     assert!(min_drawn_cm <= 1.5, "refused ghost started {min_drawn_cm:.2} cm off drawn rails (p0={p0:?}, drawn={drawn_pts:?})");
     assert!(from_centre_m > 1.0, "refused ghost started only {from_centre_m:.2} m from centre line (p0={p0:?}, centre=({bx}, {by}))");
+}
+
+/// T-6571: Add a track at a side-platform station (2, 4, 6 tracks, each side) with a plain joint 30 m past the
+/// platforms keeps its spacing along the whole platform, bends past the joint, and meets across it.
+#[test]
+fn t6571_add_track_beside_side_platform_bends_past_joint() {
+    for tracks in [2u8, 4, 6] {
+        for side in [-1i32, 1] {
+            let mut a = api_rich();
+            assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1130.0, 0.0, 0.0], &[], tracks, false), 0, "{tracks}t side {side}: {}", a.issues());
+            let e1 = a.route_pieces[0];
+            let nj = a.w.net.edge_b[e1 as usize];
+            let (jx, jy) = (a.w.net.node_x[nj as usize], a.w.net.node_y[nj as usize]);
+            assert_eq!(a.add_route(&[1.0, nj as f64, jx, jy, 0.0, 0.0, 0.0, jx + 1000.0, jy, 0.0], &[], tracks, false), 0, "{tracks}t side {side}: {}", a.issues());
+            let e2 = a.route_pieces[0];
+            let st_x = a.w.net.edge_len[e1 as usize] - 130.0;
+            let (sx, sy, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e1), st_x);
+            assert_eq!(
+                a.add_station_as(3, e1, sx, sy, 200, "S".into(), super::stations::TEMPLATE_SIDE, tracks, sx, sy),
+                0,
+                "{tracks}t side {side}: {}",
+                a.issues()
+            );
+            let old_k1: Vec<u8> = a.w.net.edge_recs[e1 as usize].recs().iter().map(|r| r.key).collect();
+            let old_k2: Vec<u8> = a.w.net.edge_recs[e2 as usize].recs().iter().map(|r| r.key).collect();
+            assert_eq!(a.add_track(&[e1, e2], side), 0, "{tracks}t side {side}: {}", a.issues());
+            let new_k1 = a.w.net.edge_recs[e1 as usize].recs().iter().map(|r| r.key).find(|k| !old_k1.contains(k)).unwrap();
+            let new_k2 = a.w.net.edge_recs[e2 as usize].recs().iter().map(|r| r.key).find(|k| !old_k2.contains(k)).unwrap();
+            let slot1 = a.w.net.edge_recs[e1 as usize].slot_of(new_k1).unwrap() as usize;
+            let own1 = a.w.net.edge_recs[e1 as usize].slot_off_m(slot1);
+            let len1 = a.w.net.edge_len[e1 as usize];
+            let (p_lo, p_hi) = (st_x - 100.0, st_x + 100.0);
+            for i in 0..=20 {
+                let s = p_lo + (p_hi - p_lo) * (i as f64 / 20.0);
+                let laid = a.w.net.track_laid_at(e1, new_k1, s);
+                assert!(
+                    (laid - own1).abs() <= 1e-3,
+                    "{tracks}t side {side}: new track bent beside platform at s={s:.1}: laid={laid:.3} own={own1:.3}"
+                );
+                if tracks == 2 {
+                    let adj_slot = if slot1 == 0 { 1 } else { slot1 - 1 };
+                    let adj_k = a.w.net.edge_recs[e1 as usize].recs()[adj_slot].key;
+                    let gap = (a.w.net.track_off_at(e1, new_k1, s) - a.w.net.track_off_at(e1, adj_k, s)).abs();
+                    assert!((gap - 10.0).abs() <= 1e-2, "{tracks}t side {side}: 2t gap beside platform at s={s:.1} is {gap:.3} m, want 10.0 m");
+                }
+            }
+            let end1 = a.w.net.track_off_at(e1, new_k1, len1);
+            let end2 = a.w.net.track_off_at(e2, new_k2, 0.0);
+            assert!((end1 - end2).abs() <= 1e-3, "{tracks}t side {side}: ends do not meet at joint: {end1:.4} vs {end2:.4}");
+            assert!(
+                a.w.net.edge_recs[e2 as usize].eases().iter().any(|r| r.key == new_k2),
+                "{tracks}t side {side}: new track should bend past the joint on e2"
+            );
+            let cap = a.w.net.edge_kind[e1 as usize].v_cap();
+            let lim1 = a.w.net.track_limits(e1, new_k1, cap);
+            let lim2 = a.w.net.track_limits(e2, new_k2, cap);
+            let min_kmh = |lims: &[crate::track::geom::Limit], lo: f64, hi: f64| {
+                lims.iter()
+                    .filter(|l| l.s1 > lo && l.s0 < hi)
+                    .map(|l| l.v * 3.6)
+                    .fold(f64::INFINITY, f64::min)
+            };
+            let ease_kmh = a.w.net.edge_recs[e2 as usize]
+                .eases()
+                .iter()
+                .filter(|r| r.key == new_k2)
+                .flat_map(|r| {
+                    let (dm, lm) = (r.d_m(), r.len_m());
+                    (0..2).filter_map(move |w| {
+                        (dm[w].abs() > 1e-4 && lm[w] > 1e-6).then(|| {
+                            let rad = lm[w] * lm[w] / (6.0 * dm[w].abs());
+                            crate::track::geom::curve_speed(rad).min(cap) * 3.6
+                        })
+                    })
+                })
+                .fold(cap * 3.6, f64::min);
+            eprintln!(
+                "T-6571 add_track {tracks}t side {side}: track_limits beside={:.1} past={:.1} km/h, ease_curve={ease_kmh:.1} km/h",
+                min_kmh(&lim1, p_lo, p_hi),
+                min_kmh(&lim2, 0.0, 200.0)
+            );
+        }
+    }
+}
+
+/// T-6571: passing tracks blocked by a branch 30 or 50 m past the platform keep full spacing along the whole platform
+/// (10 m at side platforms, 4 m at island platforms).
+#[test]
+fn t6571_passing_tracks_with_branch_keep_spacing_along_platform() {
+    let cases = [
+        (super::stations::TEMPLATE_SIDE, 30.0_f64, 10.0_f64, "side 30m"),
+        (super::stations::TEMPLATE_SIDE, 50.0_f64, 10.0_f64, "side 50m"),
+    ];
+    for (tmpl, dist, want_gap, label) in cases {
+        let mut a = api_rich();
+        let jx_m = 1600.0 + dist;
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, jx_m, 0.0, 0.0], &[], 2, false), 0, "{label}: {}", a.issues());
+        let e1 = a.route_pieces[0];
+        let nj = a.w.net.edge_b[e1 as usize];
+        let (jx, jy) = (a.w.net.node_x[nj as usize], a.w.net.node_y[nj as usize]);
+        assert_eq!(a.add_route(&[1.0, nj as f64, jx, jy, 0.0, 0.0, 0.0, jx + 1200.0, jy, 0.0], &[], 2, false), 0, "{label}: {}", a.issues());
+        assert_eq!(a.add_route(&[1.0, nj as f64, jx, jy, 0.0, 0.0, 0.0, jx + 600.0, jy + 300.0, 0.0], &[], 2, false), 0, "{label}: {}", a.issues());
+        let st_s = a.w.net.edge_len[e1 as usize] - (100.0 + dist);
+        let (sx, sy, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e1), st_s);
+        assert_eq!(
+            a.add_station_as(3, e1, sx, sy, 200, "S".into(), tmpl, 2, sx, sy),
+            0,
+            "{label}: {}",
+            a.issues()
+        );
+        let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) == 200).unwrap();
+        assert_eq!(a.add_passing_tracks(&[st]), 0, "{label}: {}", a.issues());
+        let (pe, mid) = a.w.net.anchor_of(st).unwrap();
+        assert_eq!(a.w.net.edge_recs[pe as usize].n(), 4, "{label}: 4 tracks at station");
+        let keys: Vec<u8> = a.w.net.edge_recs[pe as usize].recs().iter().map(|r| r.key).collect();
+        let (lo, hi) = (mid - 100.0, mid + 100.0);
+        for i in 0..=20 {
+            let s = lo + (hi - lo) * (i as f64 / 20.0);
+            let gap_l = (a.w.net.track_off_at(pe, keys[0], s) - a.w.net.track_off_at(pe, keys[1], s)).abs();
+            let gap_r = (a.w.net.track_off_at(pe, keys[2], s) - a.w.net.track_off_at(pe, keys[3], s)).abs();
+            assert!((gap_l - want_gap).abs() <= 1e-2, "{label} s={s:.1}: left passing gap {gap_l:.3} m != {want_gap} m");
+            assert!((gap_r - want_gap).abs() <= 1e-2, "{label} s={s:.1}: right passing gap {gap_r:.3} m != {want_gap} m");
+        }
+    }
+}
+
+/// T-6571: two stations with platform ends 60 m apart bend only in the room between/outside platforms, never beside one.
+#[test]
+fn t6571_two_stations_close_together_bend_between_platforms() {
+    // 1. Two stations on one piece (platform ends 60 m apart), meeting wider track at both ends: each end bends in
+    //    its own room before its platform, with no whole-piece blend.
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 500.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let n1 = a.w.net.edge_b[a.route_pieces[0] as usize];
+    let (x1, y1) = (a.w.net.node_x[n1 as usize], a.w.net.node_y[n1 as usize]);
+    assert_eq!(a.add_route(&[1.0, n1 as f64, x1, y1, 0.0, 0.0, 0.0, x1 + 320.0, y1, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let mid_e = a.route_pieces[0];
+    let n2 = a.w.net.edge_b[mid_e as usize];
+    let (x2, y2) = (a.w.net.node_x[n2 as usize], a.w.net.node_y[n2 as usize]);
+    assert_eq!(a.add_route(&[1.0, n2 as f64, x2, y2, 0.0, 0.0, 0.0, x2 + 500.0, y2, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let len = a.w.net.edge_len[mid_e as usize];
+    let (s1, s2) = (80.0, len - 80.0);
+    // Platforms [30, 130] and [len-130, len-30]: ends are len - 260 ~= 60 m apart.
+    assert!((s2 - s1 - 100.0 - 60.0).abs() < 3.0, "platform gap ~= 60 m (len={len:.1})");
+    let (ax, ay, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(mid_e), s1);
+    let (bx, by, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(mid_e), s2);
+    assert_eq!(a.add_station_as(3, mid_e, ax, ay, 100, "A".into(), super::stations::TEMPLATE_SIDE, 2, ax, ay), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, mid_e, bx, by, 100, "B".into(), super::stations::TEMPLATE_SIDE, 2, bx, by), 0, "{}", a.issues());
+    assert_eq!(a.add_track(&[mid_e], 1), 0, "{}", a.issues());
+    let new_k = a.w.net.edge_recs[mid_e as usize].recs()[0].key;
+    let own = a.w.net.edge_recs[mid_e as usize].slot_off_m(0);
+    for (p_lo, p_hi) in [(s1 - 50.0, s1 + 50.0), (s2 - 50.0, s2 + 50.0)] {
+        for i in 0..=10 {
+            let s = p_lo + (p_hi - p_lo) * (i as f64 / 10.0);
+            let laid = a.w.net.track_laid_at(mid_e, new_k, s);
+            assert!((laid - own).abs() <= 1e-3, "bent beside platform at s={s:.1}: laid={laid:.3} own={own:.3}");
+        }
+    }
+
+    // 2. Two passing-loop stations on single track with platform ends 60 m apart: both inner bends sit in the 60 m
+    //    between them, neither beside a platform.
+    let mut b = api_rich();
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 1, false), 0, "{}", b.issues());
+    let e0 = b.route_pieces[0];
+    let (p1x, p1y, _) = crate::track::geom::pos_at(b.w.net.edge_pieces(e0), 1000.0);
+    assert_eq!(b.add_station(2, e0, p1x, p1y, 100, "L1".into()), 0, "{}", b.issues());
+    let (p2x, p2y) = (p1x + 160.0 * b.w.net.k_at(p1y), p1y);
+    let e_right = (0..b.w.net.edge_count() as u32)
+        .filter(|&e| b.w.net.edge_ok(e))
+        .min_by(|&p, &q| b.w.net.project(p, p2x, p2y).1.total_cmp(&b.w.net.project(q, p2x, p2y).1))
+        .unwrap();
+    assert_eq!(b.add_station(2, e_right, p2x, p2y, 100, "L2".into()), 0, "{}", b.issues());
+    for name in ["L1", "L2"] {
+        let m = (0..b.w.net.node_count() as u32).find(|&n| b.w.net.node_ok(n) && b.w.net.station_name(n) == name).unwrap();
+        let (e, mid) = b.w.net.anchor_of(m).unwrap();
+        let recs = b.w.net.edge_recs[e as usize].recs();
+        assert_eq!(recs.len(), 2, "{name} is a loop");
+        let (k0, k1) = (recs[0].key, recs[1].key);
+        for i in 0..=10 {
+            let s = mid - 50.0 + 100.0 * (i as f64 / 10.0);
+            let gap = (b.w.net.track_off_at(e, k0, s) - b.w.net.track_off_at(e, k1, s)).abs();
+            assert!(gap >= 3.6, "{name} s={s:.1}: gap {gap:.3} m < 3.6 m");
+        }
+    }
+}
+
+/// T-6571: on pieces with no platform (and joints with one new side), stored eases match `ramp_lens` byte for byte.
+#[test]
+fn t6571_no_platform_keeps_exact_stored_eases() {
+    use crate::track::lateral::{ramp_lens, Shape, TrackEase};
+
+    // Double into four, four into double: new piece has no platform, stored eases equal `ramp_lens` exactly.
+    for (first, second, label) in [(2u8, 4u8, "double_into_four"), (4u8, 2u8, "four_into_double")] {
+        let mut a = api_rich();
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 500.0, 0.0, 0.0], &[], first, false), 0, "{label}: {}", a.issues());
+        let j = a.w.net.edge_b[a.route_pieces[0] as usize];
+        let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+        assert_eq!(a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 500.0, jy, 0.0], &[], second, false), 0, "{label}: {}", a.issues());
+        let e = a.route_pieces[0];
+        let len = a.w.net.edge_len[e as usize];
+        assert_eq!(a.w.net.end_room(e), ([len, len], false), "{label}: no platform");
+        let eases = a.w.net.edge_recs[e as usize].eases();
+        let jump = eases.iter().fold([0.0_f64; 2], |acc, r| [acc[0].max(r.d_m()[0].abs()), acc[1].max(r.d_m()[1].abs())]);
+        let want_rlen = ramp_lens(jump, len, || false);
+        for r in eases {
+            let expected = TrackEase::from_m(r.key, r.d_m(), [0.0, len], want_rlen, Shape::Smooth);
+            assert_eq!(*r, expected, "{label}: stored ease differs from master ramp_lens");
+        }
+    }
+
+    // Passing loop scene: single-track pieces without platforms keep exact `ramp_lens` stored eases (none on straight).
+    let s = crate::track::wasm::test_util::scenes::single_loop();
+    for e in 0..s.a.w.net.edge_count() as u32 {
+        if !s.a.w.net.edge_ok(e) {
+            continue;
+        }
+        let (room, has_plat) = s.a.w.net.end_room(e);
+        if has_plat {
+            continue;
+        }
+        let len = s.a.w.net.edge_len[e as usize];
+        assert_eq!(room, [len, len]);
+        let eases = s.a.w.net.edge_recs[e as usize].eases();
+        let jump = eases.iter().fold([0.0_f64; 2], |acc, r| [acc[0].max(r.d_m()[0].abs()), acc[1].max(r.d_m()[1].abs())]);
+        let n = s.a.w.net.edge_tracks[e as usize] as usize;
+        let want_rlen = ramp_lens(jump, len, || n == 1);
+        for r in eases {
+            let expected = TrackEase::from_m(r.key, r.d_m(), [0.0, len], want_rlen, Shape::Smooth);
+            assert_eq!(*r, expected, "single_loop piece {e}: stored ease differs from master ramp_lens");
+        }
+    }
 }

@@ -102,6 +102,12 @@ pub fn ramp_lens(jump: [f64; 2], len: f64, blend: impl FnOnce() -> bool) -> [f64
     }
 }
 
+/// Shortest `Shape::Smooth` ramp that moves `jump` m sideways without dipping below `min_radius` m
+/// (smoothstep's peak curvature is `6 * |jump| / len^2` at its ends).
+pub fn min_ramp_len(jump: f64, min_radius: f64) -> f64 {
+    (6.0 * jump.abs() * min_radius.max(0.0)).sqrt()
+}
+
 /// Save conversion and drawn leads must agree with the original count-dependent ramps.
 pub fn old_ramp(n: usize, d: [f64; 2], len: f64) -> (Shape, [f64; 2]) {
     let (shape, base) = if n == 1 { (Shape::Smooth, EASE_M) } else { (Shape::Linear, TAPER_M) };
