@@ -6181,7 +6181,7 @@
    "order": 63,
    "id": "pra",
    "name": "Prague",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "CZE"
@@ -6213,28 +6213,39 @@
    "source": {
     "fua": [
      535
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261019-160608",
+    "run_batch": "20261213-195058",
+    "built": "2026-12-13T20:29:20",
+    "shipped": "2026-10-19T22:45:32",
+    "claim": "20261213-195058",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 52.5,
-     "places": 2.3,
-     "routes": 4.4,
-     "merge": 0.4,
-     "nocar": 0.8,
-     "everyday": 0.6
+     "build": 66.1,
+     "stations": 3.3,
+     "places": 3.8,
+     "routes": 26.1,
+     "merge": 0.9,
+     "everyday": 1.5
     },
-    "built": "2026-10-19T21:14:00",
-    "reason": "gate: figures None FileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\artifacts\\\\trainworld\\\\world_run\\\\20261019-215203\\\\pra.build.log'",
+    "built_sha": {
+     "json_sha256": "a054cf2e0b52b2c2d11976854d32e1415f0807490495e2a907ca070a94df69f6",
+     "bin_sha256": "2b016deeefbf9f21cc9550d8da8fe1e90a3b016e119e61cc86c1c5b07410586a"
+    },
+    "built_on": "cb21e299247755da",
+    "gated": "2026-12-13T20:31:37",
     "gate": {
      "warn": [
-      "pop_vs_fua 0.711318079386339",
+      "pop_vs_fua 0.7112936804123418",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-10-19T22:11:47",
-    "shipped": "2026-10-19T22:45:32"
+    "gate_sha": {
+     "json_sha256": "a054cf2e0b52b2c2d11976854d32e1415f0807490495e2a907ca070a94df69f6",
+     "bin_sha256": "2b016deeefbf9f21cc9550d8da8fe1e90a3b016e119e61cc86c1c5b07410586a"
+    }
    }
   },
   {
