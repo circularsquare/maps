@@ -1,9 +1,36 @@
 # T-6460 plan: a stop click shows its stop list before its train work
 
+## Review calls 12-14 (from Opus code review of L1)
+1. **Export `TrackApi::take_back` & use in `withAutoFast`:** `take_back` (which tries `take_back_local` first) is exported to WASM and used by `back()` in `app/src/workers/clockEdits.ts#withAutoFast`, so an auto-fast flip never pays the owed train work of the click it takes back (leaving `trains_bought` and `bought_fleets` untouched). `settleOwedNow()` at `clockEdits.ts:72` stays for L2 (T-6462).
+2. **PLAN CHANGE (figures, structure, drawing stay visible while owed):** per Anita's yes ("the panel's trains and round trip update a moment later"), only readers that pair the new stop list with per-stop times/indices stay hidden on `svc_line`. Figures (`lines_info`, `line_rows`, `line_tph_rest`), structure (`line_one_way`, `line_loop`, `line_stop_ways`), and map drawing (`line_polylines_in`) read the non-stale old service through `svc_geom`.
+3. **`set_station_only`:** calls `pay_owed()` before reading the service to build the edit.
+4. **`line_follow_segments` (`crowding.rs`):** gated through `svc_live` because its stretch indices belong to the old stop list.
+5. **Test strengthening:** `refused_stop_click_takes_back_locally` asserts `owed_piece()` drops from 2 to 1 after the refused second click; add a Rust test that `take_back()` after an answered stop edit leaves `take_trains_bought` empty and cash/fleets unchanged.
+6. **Second review (1) & close check — only new lines and loop one-way toggles keep money check:** callers state the edit kind via `EditKind::Priced` (`set_line_with_trains` when `!line_ok(id)` and `set_line_one_way`), which commits via `commit(op, EditMode::free(false))` with the money check intact. Every other stop or route edit (`EditKind::Add` / `EditKind::Removal`, including `turn_end`, loop-closing stop edits, platform picks, one-way stops, waypoints, and kind-changing stop edits) commits via `run_answered` and is never refused for money (matching master's plan and Anita's 12-14 "6460: sure").
+7. **Second review (2) — `terminal_alt_ends`:** `crossovers.rs#terminal_alt_ends` reads `drawn_geom` instead of `drawn_run` so alternate-platform rows stay drawn while a line is owed.
+
 Read-only planner, 12-14, master 7693867b1. Nothing was built or run. Paths are under `trainworld/` unless they say
 otherwise. Her yes (12-14, T-6454-plan.md "Not asked for", idea 1): "oh yeah idea 1 makes sense, lets tr yit".
 Measured (T-6454's native probe, tree t6454, boblovespi line 24, station 19): a click's apply 2.29-2.30 s, train
 work 1.97-2.05 s of it (86-90%), re-order 0.10-0.25 s, routing 0.03-0.05 s.
+
+## Check fixes and master updates (folded from T-6460-check.md & T-6455)
+- **T-6455 (`EditMode`):** `TrackApi::commit(op, EditMode)` replaced `run_free`; L1 builds on `EditMode` (`run_answered`
+  calls `fit_kind_op` first and uses `EditMode::free(false)` when `!self.answer_first` or `Local::Whole`).
+- **Gap 1 (`meta` vs `phases` and `lineMerc` vs `run_polyline`):** `push_phases`, `stamp_phases` (`phase_stamp`), and
+  `run_polyline`/`run_polyline_range`/`run_bends`/`run_bends_range` read the old service through `svc_geom` / `drawn_geom`
+  (`s.ok && !(self.w.owes() && s.stale(&self.w.net))`) so phases and train-position samples match `profile_meta()` and
+  running trips while a line is owed; `svc_live`/`svc_line`/`drawn_run` gate stop-indexed and service-figure readers on
+  `owed_line`.
+- **Gap 2 (`take_back_local` mid-settle):** `take_back_local` handles both `o.part.is_none()` and `o.later > 0` (pop
+  the newest click, `apply_and_derive`, `o.later -= 1`, leaving `p.stale = true`), so a refused second click arriving
+  mid-settle does not fall through to `step` and `pay_owed()`.
+- **Gap 3 (missed callers/readers):** `turns.rs#drop_auto_crossover` calls `commit_line` -> `!self.line_running(line)` ->
+  `take_back()`; `line_running` checks `!net.line_path(l).is_empty()` when `owed_line(l)` instead of stale `svc.lines[l].ok`.
+  For L2 (T-6462): `LineInspector.tsx:751-755` should render blank instead of `0` ("0 min") on a turned loop when `times`
+  is empty. Note: `editTraits.ts` is under `app/src/workers/`, and `t6454_click_split_probe` is already in master.
+- **Notice (her 11-25):** a stop click that buys trains shows the short money notice "More trains bought for $X." like
+  placing a station.
 
 ## What station placing does, and what it lacks for a stop click
 - **The deferred path is one already** (T-4272, T-4442): `edits.rs#run_answered` -> `history.rs#commit_local` applies and
@@ -69,6 +96,7 @@ work, so only moving it out of the click helps; the stand-in path drawing is alr
    Station clicks that move running trains take the same order (one rule).
 3. `workers/clockMain.ts#buildState`'s `?patch=check` error narrowed to a state with trips built while owed.
 4. `checks/t4153-net.mjs`: some rows and no-trip states before `settle()` (the new rule), as the worker now sends.
+4b. **From second L1 review (for T-6462):** because `line_stop_ways`, `line_loop`, and `line_one_way` read the old service via `svc_geom` while owed, the half dot of a stop just made one-way and a just-closed loop's loop/one-way flags read the old value until the train work ends — that is the click's own feedback, so L2 should show the new value for those two (or say why it can't) and assert the value before settle on purpose.
 5. Stop rule (same session): the bench builder (Sonnet) runs `bench_hold.ps1 -Cores 4 -Run "node
    trainworld/tools/edit_bench.mjs --save C:/Users/anita/Downloads/trainsworld-new-york-boblovespi-day-511.save
    --only stop --steps --runs 3"` on the tree and master back to back. Stop if the tree's single remove or add
