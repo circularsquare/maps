@@ -1,5 +1,7 @@
 # T-6452 plan: track drawn between two tracks runs from one to the other, no sideways jump
 
+**Her call 12-14 (replaces E36):** "i still dont really understand why e36 is necessary. can we possibly eliminate it? i feel like a branch should be fine to draw to cuz u can just arbitarily pick? and a tram street... i feel like it should just work". No E36 row and no ramp-or-shift fallback: every end aims at a track (at a junction, the one nearest the click; a tram street's track like any other; open ground copies the other end). An end that still has nothing to aim at is a stop-and-report case, not a fallback. R6's new wording is hers ("r6 looks fine").
+
 **Rule rows (docs/track-rules.md), as she will read them:**
 - Old R6: "New track tapers smoothly, else shifts sideways, else is refused, blending two offsets across the whole
   piece for singles or bundles narrower than both ends."

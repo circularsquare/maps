@@ -179,6 +179,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster (taking, 2026-12-14, agent t6454)
   - Context: Her 12-13: 'should just try to get realistic saves (boblovespi) faster ... if we can't get it faster after like trying a bunch of things, we can give up.' Ongoing, not tied to 0.5.0.2. One stop click takes 1.2-1.9 s to apply there; leads in notes/T-6320-plan.md (hop table dropped per click, whole-line routes per commit).
   - Goal: A stop click on boblovespi's save applies clearly faster than 1.2-1.9 s, or the leads tried are written up
+- T-6460 [P2] {L:edit-speed} {after:T-6454} A stop click shows its stop list before trains update
+  - Context: Her 12-14 yes ('oh yeah idea 1 makes sense, lets tr yit'): show the new stop list at once, as placing a station does; the panel's trains and round trip update a moment later, and a stop click is never refused for money. Train work looks like most of a click's 1.4 s on boblovespi's save (T-6454 measures).
+  - Goal: A stop click's new stop list shows before its train work finishes, on boblovespi's save
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -728,7 +731,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
   - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
   - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
-- T-6434 [P1] {L:track-rework} Chengdu real network line 14 fails its path check
+- T-6434 [P1] {L:track-rework} Chengdu real network line 14 fails its path check (taking, 2026-12-14, agent t6434r)
   - Context: Code landed; left: rebuild and ship Chengdu (realauto build chg with the keep list, the plan's data steps 4-7) once T-6451 makes realsave lay real turnbacks.
   - Goal: Chengdu's line 14 runs on its original stops without stopping another line
 - T-6452 [P3] {L:track-rework} Track drawn off a bundle has no sideways jump (taking, 2026-12-14, agent t6452)
