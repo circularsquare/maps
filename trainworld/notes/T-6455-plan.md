@@ -1,3 +1,67 @@
+# T-6455 plan (landing 2): one follow-fitting and retry loop in timing.rs (Finding 3)
+
+Written against master `de5b68cba`. Paths are under `trainworld/sim/src/track/`. Nothing here was run.
+
+## Named problem, simplest model, and invariant
+- **Named problem:** `lead_in`, `following`, and `tail_follow` in `timing.rs` each carry their own copy of the follow-resource grouping, per-train follow-and-cap fit, `starts` bucketing + clustering, and hold-building retry loop. Past fixes (e.g. T-4546 lost-stand accounting) had to be made in all three copies, and they have drifted (`lead_in` checks shared-terminal `throat` for `Slow.3`, retries 8 times, and enforces T-5527's `want` target; `following` and `tail_follow` set `Slow.3 = f64::INFINITY`, retry 4 times, and omit `want`).
+- **Simplest model:** four private follow helpers in `timing.rs` own the shared pipeline; each of the three passes supplies only its own plan gathering, `xs` / `slow` construction, pass-specific skips, and retry config:
+  - `follow_by_owner`: groups `cap.is_follow(r)` resources by `(owner.line, owner.run)`.
+  - `fit_one`: given `(xs, e, at, d, slow, spacing, room)`, finds the slower train ahead with `slow_ahead(slow, at, d)`, runs `follow_one`, and caps `(stand, delay)` to `room` (shrinking `delay` first, then `stand`). **Gap (a):** `fit_one` never returns early on `room <= 0.0` (so `lead_in` and `following` still run `follow_one` and pick `x0` as before); `tail_follow` keeps its own `if room <= 0.0` early return outside `fit_one`. The 3-line map over `deps` stays inline in `lead_in` and `following`.
+  - `cluster_follow`: folds `starts` sorting/deduping, key encoding (`[step(st), -pos(x0), step(dl), step(lost), v0]`), `cluster` with `k[3..]` preserved on merge, and representative decoding back into `(stand_s, x0, delay_s, lost_s, v0)` plus `which`.
+  - `fit_variant`: runs the hold-building retry loop using `FollowRetry<'a>` (**Gap (b):** carries `base_sh`, `base_holds`, `stand_at`, `span_end`, `base_dur`, `max_tries`, `want_at`; chosen per variant by `v0` in `tail_follow`, and **Gap (c):** `following`'s `base_dur` is `frun.prof[lev].duration`, not its local `e0.duration`). Skips `reach(&prof, ...)` when `want_at` is `None`.
+- **Invariant:** every pass computes the exact same floating-point holds, variants, pairs, and patterns as master (zero behaviour change; NYC figure diff identical).
+- **Why nothing simpler works:** the three passes genuinely differ in how they collect plans (`FOLLOW_PASSING` first passing station vs `FOLLOW_TIMED` single stretch vs `FOLLOW_PASSING` last passing station to end), whether they emit a `Timed` when all trains have zero loss (`following` must, to drop `d_mean`), whether they call `note_follow`, and their retry caps (`max_tries` 8 + `want_at` vs 4 without). Parameterising those differences keeps the shared loop in one place without changing any rule.
+- **Note on the `slow_ahead` vs `partition_point` drift:** `following` already builds `Vec<Slow>` with `Slow.3 = f64::INFINITY` and already passes it to `note_follow` (which calls `slow_ahead`). When every `Slow.3` is `f64::INFINITY`, `slow_ahead(slow, at, d)` is bit-for-bit identical to `slow.partition_point(|s| s.0 <= at)`. The real drift is that `following` never checks shared-terminal `throat` when populating `Slow.3` (unlike `lead_in`); keeping `f64::INFINITY` preserves identical figures and flags whether `following` should also check `throat` as a separate behaviour question.
+
+## Places that change
+- **`timing.rs`**
+  - Add private helpers `follow_by_owner`, `fit_one`, and `fit_variant` (with `FollowRetry<'a>` carrying `base_sh`, `base_holds`, `stand_at`, `span_end`, `base_dur`, `max_tries`, `want_at`).
+  - Fold `starts` bucketing and key encode/decode into `cluster_follow` so all three passes pass `(st, x0, dl, lost, v0)` and receive decoded `(stand_s, x0, delay_s, lost_s, v0)` representatives.
+  - `lead_in`: use `follow_by_owner`, inline map calling `fit_one`, `cluster_follow`, and `fit_variant` (`base_holds = &frun.holds[lev]`, `base_sh = &frun.stop_holds[lev]`, `base_dur = e0.duration`, `max_tries = 8`, `want_at = Some((p1_fat, reach(e0, p1_fat)))`); keep slot-level `room <= 0` skip and post-`note_follow` all-zero skip.
+  - `following`: use `follow_by_owner`, inline map calling `fit_one`, `cluster_follow`, and `fit_variant` (`base_holds = &holds`, `base_sh = &frun.stop_holds[lev]`, `base_dur = frun.prof[lev].duration`, `max_tries = 4`, `want_at = None`).
+  - `tail_follow`: use `follow_by_owner` (then retain `!has_waits`), keep `slow.is_empty()` skip and per-departure `room <= 0` early return outside `fit_one`, store `Slow` (with `f64::INFINITY` in slot 3), call `fit_one`, `cluster_follow`, and `fit_variant` (choosing `base_holds` / `base_sh` per variant by `v0`, `base_dur = e_base.duration`, `max_tries = 4`, `want_at = None`).
+
+## Readers, from a search
+All modified items are private to `timing.rs` (owner: `timing.rs`):
+- `lead_in`: `timing.rs:336` (`time`)
+- `following`: `timing.rs:342` (`time`)
+- `tail_follow`: `timing.rs:346` (`time`)
+- `follow_one`: `timing.rs:1053` (`lead_in`), `timing.rs:1231` (`following`), `timing.rs:1416` (`tail_follow`) -> after: `fit_one` only
+- `slow_ahead`: `timing.rs:1049` (`lead_in`), `timing.rs:1504` (`note_follow`) -> after: `fit_one` and `note_follow`
+- `cluster_follow`: `timing.rs:1073` (`lead_in`), `timing.rs:1249` (`following`) -> after: `lead_in`, `following`, and `tail_follow`
+- `note_follow`: `timing.rs:1062` (`lead_in`), `timing.rs:1240` (`following`) (unchanged)
+
+## Deletes
+- `timing.rs`: three inline copies of the follow-resource grouping loop, three inline copies of the follow-and-cap fit, three inline copies of `starts` bucketing, `tail_follow`'s separate `cluster` call, and three inline copies of the hold-building retry loop.
+- Net production delta: about -100 to -125 lines in `timing.rs`.
+
+## What the player will see
+Nothing. This is a pure internal refactor of `timing.rs` with identical outputs and identical NYC trip figures. No new player text and no changelog item.
+
+## Edit time and derived state
+- **Edit time:** unchanged (exact same loops, profile builds, and memo lookups).
+- **Derived state:** none added or changed.
+
+## Production files and overlap
+- `trainworld/sim/src/track/timing.rs#lead_in#following#tail_follow#cluster_follow#follow_by_owner#fit_one#fit_variant`
+- **Overlap with open tasks:** none. T-6441 (`links.rs`, `oneway.rs`, delete paths), T-6447 (`net/spread.rs`, `tracks.rs`, `params.rs`), and T-6451 (`bin/realsave.rs`, `wasm/mend.rs`) do not touch `timing.rs`.
+
+## Done command, fixture, budget
+- **Done commands:**
+  - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py check` (Code written stop point for review)
+  - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (covers all 20+ tests in `timing/tests.rs` — including `every_local_waits_for_its_express`, `an_express_with_nowhere_to_pass_follows_its_local`, `t4858_single_passing_station_times_express_after_it`, `t4858_different_destinations_two_locals_on_trunk_timed_cleanly`, `a_moved_morning_hour_is_timed_too` — plus the full sim suite)
+  - `node trainworld/checks/gates.mjs --change refactor`
+- **Stop rule:** all tests pass with zero new warnings; NYC figure diff run by the orchestrator at landing is identical.
+- **Budget:** "Trip figures, sim" (`agent_cargo.py test --full`; no figure diff in the tree).
+
+## Estimate
+- **Similar work:** Finding 2 took ~25 min of agent time; `timing.rs` is a single-file refactor with tighter floating-point fidelity checks.
+- **Estimate:** **40-50 min**, builder: **Gemini Neon**.
+
+VERDICT: simplest
+
+---
+
 # T-6455 plan: one owner for whole reads in boarding and kept checks (Finding 2)
 
 Written against master `13489b6d8`. Paths are under `trainworld/sim/src/track/` unless they start with `app/`. Nothing here was run.

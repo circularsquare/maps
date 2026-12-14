@@ -947,12 +947,7 @@ fn passing_waits(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: 
 /// The rest run the slot's timetable. A run with none to time is left alone.
 fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut Built, res: &[usize]) -> Vec<Timed> {
     let cap = &svc.cap;
-    let mut by: BTreeMap<(u32, u8), Vec<usize>> = BTreeMap::new();
-    for &r in res.iter().filter(|&&r| cap.is_follow(r)) {
-        if let Some(o) = cap.users_of(r).iter().find(|u| u.owner) {
-            by.entry((o.line, o.run)).or_default().push(r);
-        }
-    }
+    let by = follow_by_owner(cap, res);
     let mut out = vec![];
     for (&(f, fr), rs) in &by {
         let fl = &svc.lines[f as usize];
@@ -1046,67 +1041,19 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
                 .enumerate()
                 .map(|(n, &(d, _, _))| {
                     let e: Vec<f64> = e_at.iter().map(|t| d + t).collect();
-                    let i = slow_ahead(&slow, e[0], d);
-                    if i == 0 {
-                        return (0.0, a, 0.0);
-                    }
-                    let (st, x0, dl) = follow_one(&xs, &e, &slow[i - 1].1, spacing);
-                    let over = st + dl - (room - step(lost_at(&lost, lev, n)) as f64 * STEP_S).max(0.0);
-                    if over <= 0.0 {
-                        return (st, x0, dl);
-                    }
-                    let d2 = (dl - over).max(0.0);
-                    ((st - (over - (dl - d2))).max(0.0), x0, d2)
+                    let cap_room = (room - step(lost_at(&lost, lev, n)) as f64 * STEP_S).max(0.0);
+                    fit_one(&xs, &e, e[0], d, &slow, spacing, cap_room)
                 })
                 .collect();
             note_follow(&mut built.pairs, (f, fr, lev as u8), &deps, &each, e_at[0], &slow);
             if each.iter().all(|x| step(x.0) == 0 && step(x.2) == 0) {
                 continue;
             }
-            let starts: Vec<f64> = {
-                let mut v: Vec<f64> = each.iter().map(|x| x.1).collect();
-                v.sort_by(f64::total_cmp);
-                v.dedup();
-                v
-            };
-            let keys: Vec<Vec<i64>> = each.iter().enumerate().map(|(n, &(st, x0, d))| vec![step(st), starts.iter().position(|&s| s == x0).unwrap() as i64, step(d), step(lost_at(&lost, lev, n))]).collect();
-            let (reps, which) = cluster_follow(&keys);
-            let vars = reps
-                .iter()
-                .map(|k| {
-                    let (mut stand, x0, mut d) = (k[0] as f64 * STEP_S, starts[k[1] as usize], k[2] as f64 * STEP_S);
-                    let slack = (slack - k[3] as f64 * STEP_S).max(0.0);
-                    let mut tries = 0;
-                    // T-5527: what the train must have lost by `p1`. The spread hold is timed over the whole hop, so a train
-                    // slowed to `p1` and gaining speed again after it loses part of `d` past `p1`; that part stands at `a`.
-                    let mut want = stand + d;
-                    loop {
-                        let mut h = frun.holds[lev].clone();
-                        if stand > 0.0 {
-                            h.push(Hold { s: a, delay: stand, span: 0.0 });
-                        }
-                        if d > 0.0 {
-                            h.push(Hold { s: x0, delay: d, span: (p1_fat - x0).max(0.0) });
-                        }
-                        h.sort_by(|x, y| x.s.total_cmp(&y.s).then(x.delay.total_cmp(&y.delay)));
-                        let prof = built.prof(net, f, fr as usize, frun, &frun.stop_holds[lev], &h);
-                        let over = prof.duration - e0.duration - slack + 1.0;
-                        let short = want - (reach(&prof, p1_fat) - reach(e0, p1_fat));
-                        tries += 1;
-                        if short > 0.5 && -over > 0.5 && tries <= 8 {
-                            stand += short.min(-over);
-                            continue;
-                        }
-                        if over <= 0.0 || tries > 8 || stand + d <= 0.0 {
-                            break Variant { stop_holds: frun.stop_holds[lev].clone(), holds: h, prof };
-                        }
-                        let d2 = (d - over).max(0.0);
-                        stand = (stand - (over - (d - d2))).max(0.0);
-                        d = d2;
-                        want = want.min(stand + d);
-                    }
-                })
-                .collect();
+            let items: Vec<_> = each.iter().enumerate().map(|(n, &(st, x0, dl))| (st, x0, dl, lost_at(&lost, lev, n), 0)).collect();
+            let (reps, which) = cluster_follow(&items);
+            // T-5527: enforce the target loss by `p1` so spread holds don't bleed past `p1`
+            let retry = FollowRetry { base_sh: &frun.stop_holds[lev], base_holds: &frun.holds[lev], stand_at: a, span_end: p1_fat, base_dur: e0.duration, max_tries: 8, want_at: Some((p1_fat, reach(e0, p1_fat))) };
+            let vars = reps.iter().map(|&(stand, x0, d, lost_s, _)| fit_variant(net, built, f, fr as usize, frun, &retry, stand, x0, d, (slack - lost_s).max(0.0))).collect();
             out.push(Timed { line: f, run: fr as usize, lev, vars, pattern: pattern_of(&deps, &which) });
         }
     }
@@ -1141,12 +1088,7 @@ fn follow_one(xs: &[f64], e: &[f64], s: &[f64], spacing: f64) -> (f64, f64, f64)
 fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut Built, res: &[usize]) -> Vec<Timed> {
     let cap = &svc.cap;
     // per faster run, its following losses: only a run with one, behind one slower run, is timed
-    let mut by: BTreeMap<(u32, u8), Vec<usize>> = BTreeMap::new();
-    for &r in res.iter().filter(|&&r| cap.is_follow(r)) {
-        if let Some(o) = cap.users_of(r).iter().find(|u| u.owner) {
-            by.entry((o.line, o.run)).or_default().push(r);
-        }
-    }
+    let by = follow_by_owner(cap, res);
     let mut out = vec![];
     for (&(f, fr), rs) in &by {
         let [rr] = rs[..] else { continue };
@@ -1224,58 +1166,17 @@ fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut
                 .enumerate()
                 .map(|(n, &(d, _, _))| {
                     let e: Vec<f64> = e_at.iter().map(|t| d + t).collect();
-                    let i = slow.partition_point(|s| s.0 <= e[0]);
-                    if i == 0 {
-                        return (0.0, a, 0.0);
-                    }
-                    let (st, x0, d) = follow_one(&xs, &e, &slow[i - 1].1, spacing);
-                    let over = st + d - (room - step(lost_at(&lost, lev, n)) as f64 * STEP_S).max(0.0);
-                    if over <= 0.0 {
-                        return (st, x0, d);
-                    }
-                    let d2 = (d - over).max(0.0);
-                    ((st - (over - (d - d2))).max(0.0), x0, d2)
+                    let cap_room = (room - step(lost_at(&lost, lev, n)) as f64 * STEP_S).max(0.0);
+                    fit_one(&xs, &e, e[0], d, &slow, spacing, cap_room)
                 })
                 .collect();
             note_follow(&mut built.pairs, (f, fr, lev as u8), &deps, &each, e_at[0], &slow);
             // told apart by stand and loss, each in whole steps, and where the loss starts
-            let starts: Vec<f64> = {
-                let mut v: Vec<f64> = each.iter().map(|x| x.1).collect();
-                v.sort_by(f64::total_cmp);
-                v.dedup();
-                v
-            };
-            let keys: Vec<Vec<i64>> = each.iter().enumerate().map(|(n, &(st, x0, d))| vec![step(st), starts.iter().position(|&s| s == x0).unwrap() as i64, step(d), step(lost_at(&lost, lev, n))]).collect();
-            let (reps, which) = cluster_follow(&keys);
-            let vars = reps
-                .iter()
-                .map(|k| {
-                    let (mut stand, x0, mut d) = (k[0] as f64 * STEP_S, starts[k[1] as usize], k[2] as f64 * STEP_S);
-                    let slack = (slack - k[3] as f64 * STEP_S).max(0.0);
-                    // (a loss spread over a stretch can cost a little more than itself: the cap is
-                    // held on the built profile)
-                    let mut tries = 0;
-                    loop {
-                        let mut h = holds.clone();
-                        if stand > 0.0 {
-                            h.push(Hold { s: a, delay: stand, span: 0.0 });
-                        }
-                        if d > 0.0 {
-                            h.push(Hold { s: x0, delay: d, span: (b - x0).max(0.0) });
-                        }
-                        h.sort_by(|x, y| x.s.total_cmp(&y.s).then(x.delay.total_cmp(&y.delay)));
-                        let prof = built.prof(net, f, fr as usize, frun, &frun.stop_holds[lev], &h);
-                        let over = prof.duration - frun.prof[lev].duration - slack + 1.0;
-                        tries += 1;
-                        if over <= 0.0 || tries > 4 || stand + d <= 0.0 {
-                            break Variant { stop_holds: frun.stop_holds[lev].clone(), holds: h, prof };
-                        }
-                        let d2 = (d - over).max(0.0);
-                        stand = (stand - (over - (d - d2))).max(0.0);
-                        d = d2;
-                    }
-                })
-                .collect();
+            let items: Vec<_> = each.iter().enumerate().map(|(n, &(st, x0, dl))| (st, x0, dl, lost_at(&lost, lev, n), 0)).collect();
+            let (reps, which) = cluster_follow(&items);
+            // base_dur is the slot's averaged profile (`frun.prof[lev]`), not `e0` (which removed `d_mean`)
+            let retry = FollowRetry { base_sh: &frun.stop_holds[lev], base_holds: &holds, stand_at: a, span_end: b, base_dur: frun.prof[lev].duration, max_tries: 4, want_at: None };
+            let vars = reps.iter().map(|&(stand, x0, d, lost_s, _)| fit_variant(net, built, f, fr as usize, frun, &retry, stand, x0, d, (slack - lost_s).max(0.0))).collect();
             out.push(Timed { line: f, run: fr as usize, lev, vars, pattern: pattern_of(&deps, &which) });
         }
     }
@@ -1297,14 +1198,8 @@ fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &m
             }
         }
     }
-    let mut by: BTreeMap<(u32, u8), Vec<usize>> = BTreeMap::new();
-    for &r in res.iter().filter(|&&r| cap.is_follow(r)) {
-        if let Some(o) = cap.users_of(r).iter().find(|u| u.owner) {
-            if !has_waits.contains(&(o.line, o.run)) {
-                by.entry((o.line, o.run)).or_default().push(r);
-            }
-        }
-    }
+    let mut by = follow_by_owner(cap, res);
+    by.retain(|k, _| !has_waits.contains(k));
     let mut out = vec![];
     for (&(f, fr), rs) in &by {
         let fl = &svc.lines[f as usize];
@@ -1360,7 +1255,7 @@ fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &m
             let slack = loss_slack(net, svc, f as usize, fr as usize, lev);
             let e_base = &frun.prof[lev];
             let (lo, hi) = window(&deps, e_base.duration);
-            let mut slow: Vec<(f64, Vec<f64>, Train)> = vec![];
+            let mut slow: Vec<Slow> = vec![];
             for (&(su, plan, lp), slow_deps) in items.iter().zip(&slow_deps_all) {
                 let slat = lats[su.line as usize].as_ref().unwrap();
                 if slat.tph[lev] <= 0.0 {
@@ -1388,91 +1283,47 @@ fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &m
                     let s_dep = d + leave(p, p_last_at);
                     let mut t: Vec<f64> = s_off.iter().map(|&sx| d + leave(p, sx)).collect();
                     t[0] = f64::NEG_INFINITY;
-                    slow.push((s_dep, t, Train { line: su.line, run: su.run, lev: slev, place }));
+                    slow.push((s_dep, t, Train { line: su.line, run: su.run, lev: slev, place }, f64::INFINITY));
                 }
             }
             slow.sort_by(|x, y| x.0.total_cmp(&y.0));
             if slow.is_empty() {
                 continue;
             }
-            let each: Vec<(u8, f64, f64, f64)> = deps
+            let each: Vec<(f64, f64, f64, f64, u8)> = deps
                 .iter()
                 .enumerate()
                 .map(|(n, &(d, _, place))| {
                     let v0 = frun.var_at(lev, place);
                     let e0 = fl.prof_of(fr as usize, lev, v0);
                     let used = (e0.duration - e_base.duration).max(0.0);
-                    let room = (slack - used - 2.0 * STEP_S - step(lost_at(&lost, lev, n)) as f64 * STEP_S).max(0.0);
+                    let lost_v = lost_at(&lost, lev, n);
+                    let room = (slack - used - 2.0 * STEP_S - step(lost_v) as f64 * STEP_S).max(0.0);
                     if room <= 0.0 {
-                        return (v0, 0.0, p_last_fat, 0.0);
+                        return (0.0, p_last_fat, 0.0, lost_v, v0);
                     }
                     let e: Vec<f64> = xs.iter().map(|&x| d + reach(e0, x)).collect();
                     // Slower train ahead after `p_last`: the last slower train that left `p_last` before `f` passes `p_last`
                     let f_pass = d + leave(e0, p_last_fat);
-                    let i = slow.partition_point(|s| s.0 <= f_pass);
-                    if i == 0 {
-                        return (v0, 0.0, p_last_fat, 0.0);
-                    }
-                    let (st, x0, dl) = follow_one(&xs, &e, &slow[i - 1].1, spacing);
-                    let over = st + dl - room;
-                    if over <= 0.0 {
-                        return (v0, st, x0, dl);
-                    }
-                    let d2 = (dl - over).max(0.0);
-                    (v0, (st - (over - (dl - d2))).max(0.0), x0, d2)
+                    let (st, x0, dl) = fit_one(&xs, &e, f_pass, d, &slow, spacing, room);
+                    (st, x0, dl, lost_v, v0)
                 })
                 .collect();
-            if each.iter().all(|x| step(x.1) == 0 && step(x.3) == 0) {
+            if each.iter().all(|x| step(x.0) == 0 && step(x.2) == 0) {
                 continue;
             }
-            let starts: Vec<f64> = {
-                let mut v: Vec<f64> = each.iter().map(|x| x.2).collect();
-                v.sort_by(f64::total_cmp);
-                v.dedup();
-                v
-            };
             // Keep existing `lead_in` variant `v0` separate when clustering so lead-in holds are preserved
-            let keys: Vec<Vec<i64>> = each
-                .iter()
-                .enumerate()
-                .map(|(n, &(v0, st, x0, d))| vec![step(st), -(starts.iter().position(|&s| s == x0).unwrap() as i64), step(d), step(lost_at(&lost, lev, n)), v0 as i64])
-                .collect();
-            let (reps, which) = cluster(&keys, |m, is| is.iter().all(|&i| keys[i][3] == m[3] && keys[i][4] == m[4]));
+            let (reps, which) = cluster_follow(&each);
             let vars = reps
                 .iter()
-                .map(|k| {
-                    let (mut stand, x0, mut d, v0) = (k[0] as f64 * STEP_S, starts[(-k[1]) as usize], k[2] as f64 * STEP_S, k[4] as u8);
-                    let base_holds = if v0 == 0 {
-                        &frun.holds[lev]
+                .map(|&(stand, x0, d, lost_s, v0)| {
+                    let (base_holds, base_sh) = if v0 == 0 {
+                        (&frun.holds[lev], &frun.stop_holds[lev])
                     } else {
-                        &frun.vars[lev][v0 as usize - 1].holds
+                        (&frun.vars[lev][v0 as usize - 1].holds, &frun.vars[lev][v0 as usize - 1].stop_holds)
                     };
-                    let base_sh = if v0 == 0 {
-                        &frun.stop_holds[lev]
-                    } else {
-                        &frun.vars[lev][v0 as usize - 1].stop_holds
-                    };
-                    let slack = (slack - k[3] as f64 * STEP_S).max(0.0);
-                    let mut tries = 0;
-                    loop {
-                        let mut h = base_holds.clone();
-                        if stand > 0.0 {
-                            h.push(Hold { s: p_last_fat, delay: stand, span: 0.0 });
-                        }
-                        if d > 0.0 {
-                            h.push(Hold { s: x0, delay: d, span: (end_fat - x0).max(0.0) });
-                        }
-                        h.sort_by(|x, y| x.s.total_cmp(&y.s).then(x.delay.total_cmp(&y.delay)));
-                        let prof = built.prof(net, f, fr as usize, frun, base_sh, &h);
-                        let over = prof.duration - e_base.duration - slack + 1.0;
-                        tries += 1;
-                        if over <= 0.0 || tries > 4 || stand + d <= 0.0 {
-                            break Variant { stop_holds: base_sh.clone(), holds: h, prof };
-                        }
-                        let d2 = (d - over).max(0.0);
-                        stand = (stand - (over - (d - d2))).max(0.0);
-                        d = d2;
-                    }
+                    let retry = FollowRetry { base_sh, base_holds, stand_at: p_last_fat, span_end: end_fat, base_dur: e_base.duration, max_tries: 4, want_at: None };
+                    fit_variant(net, built, f, fr as usize, frun, &retry, stand, x0, d, (slack - lost_s).max(0.0))
                 })
                 .collect();
             out.push(Timed { line: f, run: fr as usize, lev, vars, pattern: pattern_of(&deps, &which) });
@@ -1526,15 +1377,103 @@ fn note_waits(out: &mut Vec<(u32, Pair)>, (l, r, lev): (u32, u8, u8), deps: &[(f
     }
 }
 
-/// `cluster` for following keys (stand, where the loss starts, loss): alike ones merge to the
-/// larger stand and loss and the earlier start, so each train still keeps its spacing.
-fn cluster_follow(each: &[Vec<i64>]) -> (Vec<Vec<i64>>, Vec<usize>) {
+/// Group `is_follow` resources by their owning faster `(line, run)`.
+fn follow_by_owner(cap: &super::capacity::Capacity, res: &[usize]) -> BTreeMap<(u32, u8), Vec<usize>> {
+    let mut by: BTreeMap<(u32, u8), Vec<usize>> = BTreeMap::new();
+    for &r in res.iter().filter(|&&r| cap.is_follow(r)) {
+        if let Some(o) = cap.users_of(r).iter().find(|u| u.owner) {
+            by.entry((o.line, o.run)).or_default().push(r);
+        }
+    }
+    by
+}
+
+/// Fit one faster train behind the slower train ahead (`slow_ahead` + `follow_one`), capped to `room`.
+/// Does not short-circuit on `room <= 0`: `lead_in` and `following` still pick `x0` from `follow_one`.
+fn fit_one(xs: &[f64], e: &[f64], at: f64, d: f64, slow: &[Slow], spacing: f64, room: f64) -> (f64, f64, f64) {
+    let i = slow_ahead(slow, at, d);
+    if i == 0 {
+        return (0.0, xs[0], 0.0);
+    }
+    let (st, x0, dl) = follow_one(xs, e, &slow[i - 1].1, spacing);
+    let over = st + dl - room;
+    if over <= 0.0 {
+        return (st, x0, dl);
+    }
+    let d2 = (dl - over).max(0.0);
+    ((st - (over - (dl - d2))).max(0.0), x0, d2)
+}
+
+/// Retry parameters for building a follow-timed variant (`lead_in`, `following`, `tail_follow`).
+struct FollowRetry<'a> {
+    base_sh: &'a [f64],
+    base_holds: &'a [Hold],
+    stand_at: f64,
+    span_end: f64,
+    base_dur: f64,
+    max_tries: u8,
+    want_at: Option<(f64, f64)>,
+}
+
+/// Build one follow-timed variant, shortening delay then stand until its profile fits `slack`
+/// (and, when `want_at` is set, keeping the T-5527 target loss at that offset).
+fn fit_variant(
+    net: &Network,
+    built: &mut Built,
+    f: u32,
+    fr: usize,
+    frun: &Run,
+    cfg: &FollowRetry<'_>,
+    mut stand: f64,
+    x0: f64,
+    mut d: f64,
+    slack: f64,
+) -> Variant {
+    let mut tries = 0u8;
+    let mut want = stand + d;
+    loop {
+        let mut h = cfg.base_holds.to_vec();
+        if stand > 0.0 {
+            h.push(Hold { s: cfg.stand_at, delay: stand, span: 0.0 });
+        }
+        if d > 0.0 {
+            h.push(Hold { s: x0, delay: d, span: (cfg.span_end - x0).max(0.0) });
+        }
+        h.sort_by(|x, y| x.s.total_cmp(&y.s).then(x.delay.total_cmp(&y.delay)));
+        let prof = built.prof(net, f, fr, frun, cfg.base_sh, &h);
+        let over = prof.duration - cfg.base_dur - slack + 1.0;
+        tries += 1;
+        if let Some((at, base_reach)) = cfg.want_at {
+            let short = want - (reach(&prof, at) - base_reach);
+            if short > 0.5 && -over > 0.5 && tries <= cfg.max_tries {
+                stand += short.min(-over);
+                continue;
+            }
+        }
+        if over <= 0.0 || tries > cfg.max_tries || stand + d <= 0.0 {
+            break Variant { stop_holds: cfg.base_sh.to_vec(), holds: h, prof };
+        }
+        let d2 = (d - over).max(0.0);
+        stand = (stand - (over - (d - d2))).max(0.0);
+        d = d2;
+        want = want.min(stand + d);
+    }
+}
+
+/// `cluster` for following keys `(stand, x0, delay, lost, v0)`: alike ones merge to the larger stand
+/// and delay and the earlier start, keeping unlike `(lost, v0)` apart as a last resort.
+fn cluster_follow(items: &[(f64, f64, f64, f64, u8)]) -> (Vec<(f64, f64, f64, f64, u8)>, Vec<usize>) {
+    let mut starts: Vec<f64> = items.iter().map(|x| x.1).collect();
+    starts.sort_by(f64::total_cmp);
+    starts.dedup();
     // an earlier start is the larger key's part, as `cluster` merges by the larger part
-    // the fourth part, a moved train's lost stand (T-4546), is the room its variant is built with: a merge
-    // of unlike ones is the last resort
-    let flip: Vec<Vec<i64>> = each.iter().map(|k| vec![k[0], -k[1], k[2], k[3]]).collect();
-    let (reps, which) = cluster(&flip, |m, is| is.iter().all(|&i| each[i][3] == m[3]));
-    (reps.into_iter().map(|k| vec![k[0], -k[1], k[2], k[3]]).collect(), which)
+    let keys: Vec<Vec<i64>> = items
+        .iter()
+        .map(|&(st, x0, dl, lost, v0)| vec![step(st), -(starts.iter().position(|&s| s == x0).unwrap() as i64), step(dl), step(lost), v0 as i64])
+        .collect();
+    let (reps, which) = cluster(&keys, |m, is| is.iter().all(|&i| keys[i][3] == m[3] && keys[i][4] == m[4]));
+    let out = reps.into_iter().map(|k| (k[0] as f64 * STEP_S, starts[(-k[1]) as usize], k[2] as f64 * STEP_S, k[3] as f64 * STEP_S, k[4] as u8)).collect();
+    (out, which)
 }
 
 pub mod check;
