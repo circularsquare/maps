@@ -79,6 +79,13 @@ class Level8(unittest.TestCase):
             _, edges, got = self.read(body(level, [[(3, b""), (3, b"")]]))
             self.assertEqual((got, edges[0]["tracks"]), (level, 2))
 
+    def test_stored_ways_and_openings_leave_track_end_ids_in_step(self):
+        for level, joins in [(13, [1 << 10, 0]), (14, [0, 1 << 10, 0]), (15, [3 << 11, 0])]:
+            with self.subTest(level=level):
+                tracks = [(1, u(j | 1 << readsave.CONNS_ID_BIT) + u(k)) for k, j in enumerate(joins, 1)]
+                _, edges, got = self.read(body(level, [tracks, [(3, u(0))]], joined=True))
+                self.assertEqual((got, [e["tracks"] for e in edges]), (level, [len(joins), 1]))
+
     def test_a_newer_body_level_is_refused(self):
         with self.assertRaises(AssertionError):
             self.read(body(readsave.MAX_BODY_LEVEL + 1, [[(3, b"")]]))

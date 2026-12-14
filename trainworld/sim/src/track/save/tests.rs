@@ -7,6 +7,16 @@ use super::*;
 use crate::track::wasm::test_util::{older_save, strip_lrs1};
 
 #[test]
+fn pipeline_readsave_supports_the_written_body_level() {
+    let reader = include_str!("../../../../pipeline/readsave.py");
+    let value = |name: &str| {
+        let prefix = format!("{name} = ");
+        reader.lines().find_map(|line| line.strip_prefix(&prefix)).unwrap().split_whitespace().next().unwrap()
+    };
+    assert_eq!(value(value("MAX_BODY_LEVEL")), BODY_LEVEL.to_string(), "review pipeline/readsave.py for layout changes");
+}
+
+#[test]
 fn t6392_a_saved_stop_in_neither_run_loads_in_run_1() {
     let mut s = crate::track::wasm::test_util::scenes::double_line();
     let i = s.line as usize;

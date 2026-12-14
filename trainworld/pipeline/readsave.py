@@ -11,9 +11,10 @@ QUANT = 0.001
 FIFTHS_BODY = 10  # T-4754: the body level of levels in fifths, its own number for a renumbering at landing
 SET_BODY_LEVEL = 11  # T-4775: a track's set way is bit 10 of its joins (save.rs SET_BIT); it carries no bytes, so it is read past
 OFFSET_BODY_LEVEL = 12  # T-4727: single track's base offset in its offset profile (save.rs OFFSET_BODY_LEVEL), read past
-MAX_BODY_LEVEL = OFFSET_BODY_LEVEL
-# the body levels of track end ids and node pairs (T-4826; save.rs CONNS_BODY_LEVEL, CONNS_ID_BIT) and of track purposes
-# (T-3973; save.rs PURPOSE_BODY_LEVEL): a renumbering changes these, SET_BODY_LEVEL, OFFSET_BODY_LEVEL and MAX_BODY_LEVEL
+WAYS_BODY_LEVEL = 13  # doubles also use SET_BIT in the existing joins
+LAID_BODY_LEVEL = 14  # 3+ tracks keep their stored ways without changing the layout
+OPEN_BODY_LEVEL = 15  # both opening bits fit in the joins, so no extra fields follow
+MAX_BODY_LEVEL = OPEN_BODY_LEVEL
 CONNS_BODY_LEVEL = 8
 CONNS_ID_BIT = 8
 PURPOSE_BODY_LEVEL = 9
