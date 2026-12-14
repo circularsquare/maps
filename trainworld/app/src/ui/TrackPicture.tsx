@@ -51,6 +51,12 @@ export function directionRow(key: string, bound: Bound | "both", num: number | n
   };
 }
 
+export function pickPictureTrack(edge: number, slot: number | null, whole?: number[]) {
+  bpPicked.value = onlyOneKind(whole ? { edges: whole, stations: [] }
+    : { edges: [edge], stations: [], ...(slot !== null ? { tracks: [{ edge, slot }] } : {}) });
+  if (tool.peek() === "select") selectPicked();
+}
+
 export function TrackPicture() {
   const p = bpPicked.value, w = world.value;
   const place = w ? pickPlace(p) : null;
@@ -66,8 +72,7 @@ export function TrackPicture() {
   if (!w || !place || tracks.length < 1) return null;
   const pickTrack = (tr: PlaceTrack) => {
     const again = !!picked && picked.length === 1 && isPicked(tr, picked, []);
-    bpPicked.value = onlyOneKind(again ? { edges: place, stations: [] } : { edges: [tr.edge], stations: [], ...(tr.slot !== null ? { tracks: [{ edge: tr.edge, slot: tr.slot }] } : {}) });
-    if (tool.peek() === "select") selectPicked();
+    pickPictureTrack(tr.edge, tr.slot, again ? place : undefined);
   };
   const targetsFor = (tr: PlaceTrack): DirectionTarget => {
     if (tr.slot === null) {

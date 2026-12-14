@@ -19,7 +19,8 @@ import type { LineInput, StationInput } from "../../game/types";
 import { clearBadNotice, edit, say, world } from "../../game/world";
 import { refreshBlueprintQuote } from "../../game/quotes";
 import type { EditOp } from "../../workers/protocol";
-import { directionRow, useAddTrack } from "../TrackPicture";
+import { touchInput } from "../../map/touch";
+import { directionRow, pickPictureTrack, useAddTrack } from "../TrackPicture";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
 import { useRef, useState } from "preact/hooks";
@@ -318,12 +319,16 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
         </div>
       );
     };
+    const pick = (r: Row) => edge && !touchInput.value
+      ? () => pickPictureTrack(r.piece, edge.tracks === 1 ? null : r.slot) : undefined;
     // A held track can still run both ways until Construct. The controls edit its planned direction.
     const arrows = !edge || looped(g) ? null : g.rows.map((r, i) => {
       const dir = trackDir(edge, r.slot);
       const target: DirectionTarget = edge.tracks === 1
         ? { single: [edge] } : { multi: [{ edge: r.piece, slot: r.slot }] };
-      return directionRow(`${r.piece}:${r.slot}`, dir === null ? "both" : boundOf(w, edge, dir), n >= 2 ? i + 1 : null, target);
+      const row = directionRow(`${r.piece}:${r.slot}`, dir === null ? "both" : boundOf(w, edge, dir), n >= 2 ? i + 1 : null, target);
+      row.pick = pick(r);
+      return row;
     });
     g.rows.forEach((r, i) => {
       if (i === 0 || slots[i][0]) out.push(slotEl(slots[i][0], `${g.station}:${i}:up`, i, false, i === 0 && separable), <span key={`${g.station}:${i}:upx`} />);
@@ -344,10 +349,12 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
           </svg>
         </>
       );
+      const loopPick = arrows ? undefined : pick(r);
+      const Stroke = loopPick ? "button" : "div";
       out.push(
         arrows
           ? <DirectionToggle key={`${g.station}:${i}`} class="pp-track" rows={arrows} label={arrows[i].label} mouse={arrows[i]}>{stroke}</DirectionToggle>
-          : <div key={`${g.station}:${i}`} class="pp-track" data-tip={t("trackInspector.oneTrack", { bound: r.way === 3 ? "both" : compass(headingOf(r.way)) })}>{stroke}</div>,
+          : <Stroke key={`${g.station}:${i}`} class="pp-track" onClick={loopPick} data-tip={t("trackInspector.oneTrack", { bound: r.way === 3 ? "both" : compass(headingOf(r.way)) })}>{stroke}</Stroke>,
         <span key={`${g.station}:${i}:l`} class="bullets pp-lines">
           {lines.slice(0, CHIPS).map((l) => <span class="pp-chip" onClick={() => (selection.value = { kind: "line", line: l.id })}><Chip line={l} size="sm" /></span>)}
           {lines.length > CHIPS && <span class="stop-more" data-tip={lines.slice(CHIPS).map((l) => l.name).join("\n")}>+</span>}
