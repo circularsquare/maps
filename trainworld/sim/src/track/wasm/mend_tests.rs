@@ -778,6 +778,15 @@ fn city_saves() -> [(&'static str, String); 2] {
 
 #[test]
 #[ignore]
+fn t6431_boblovespi_joins_meet() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6431_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6238/fetched/trainsworld-new-york-boblovespi-day-511.save"));
+    let a = load_real(&path).unwrap_or_else(|| panic!("missing {path}"));
+    super::polylines::polylines_tests::check_drawn_joins(&a, &[(1, 1, 4108, 4109), (21, 0, 4128, 2589), (21, 1, 2589, 4128), (21, 0, 4127, 2578), (21, 1, 2578, 4127)]);
+}
+
+#[test]
+#[ignore]
 fn t6416_her_niigata_parallel_tracks_cross_nothing() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let path = std::env::var("T6416_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6416/fetched/trainsworld-niigata-day-5.save"));

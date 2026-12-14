@@ -77,11 +77,8 @@ pub(super) fn mid_chainages(a: &Rail, b: &Rail, lo: f64, hi: f64) -> Vec<f64> {
     spaced(lo, hi, ss)
 }
 
-/// The middle of rails `a` and `b` of one piece from chainage `from` to `to` (`to < from` runs backward), each rail
-/// weighing the same, at both rails' chainages, onto `out`; how many points.
-fn sample_mid(a: &Rail, b: &Rail, from: f64, to: f64, out: &mut Vec<f64>) -> usize {
-    let mut ss = mid_chainages(a, b, from.min(to), from.max(to));
-    if to < from {
+fn sample_mid(a: &Rail, b: &Rail, mut ss: Vec<f64>, backward: bool, out: &mut Vec<f64>) -> usize {
+    if backward {
         ss.reverse();
     }
     for &s in &ss {
@@ -335,24 +332,49 @@ impl LineRow<'_> {
     }
 }
 
-/// T-6004 (track-rules E19): a line's routed rows grouped by the stretch of track they are drawn over, each group's
-/// members in row order: rows over one window (within `SAME_S`) of a piece, on one track, or on either track of a double
-/// whose rows share a stroke (`Network::shares_line_stroke`), whatever their run, leg, branch or faded bit.
-fn stroke_groups(net: &Network, rows: &[LineRow]) -> Vec<Vec<usize>> {
-    let mut at: HashMap<(u32, i32), Vec<usize>> = HashMap::new();
-    let mut groups: Vec<Vec<usize>> = vec![];
-    for (i, q) in rows.iter().enumerate() {
-        let e = q.rail.e;
-        let track = if net.shares_line_stroke(e) { -1 } else { q.rail.key as i32 };
-        let bucket = at.entry((e, track)).or_default();
-        let same = |g: &usize| (0..2).all(|k| (rows[groups[*g][0]].window[k] - q.window[k]).abs() < SAME_S);
-        match bucket.iter().find(|g| same(g)) {
-            Some(&g) => groups[g].push(i),
-            None => {
-                bucket.push(groups.len());
-                groups.push(vec![i]);
+const PAIR_LIMIT_M: f64 = TRACK_PITCH_M + SAME_S;
+
+struct StrokeGroup {
+    members: Vec<usize>,
+    /// The first member and this row define the two rails at the accepted chainages.
+    pair: Option<(usize, Vec<f64>)>,
+}
+
+/// E19: leads can move two runs on the same track to different ends. Only identical shapes share a
+/// half, and only the first shape on each track of a double can share the middle of a window.
+fn stroke_groups(net: &Network, rows: &[LineRow]) -> Vec<StrokeGroup> {
+    let mut shapes: HashMap<u32, Vec<(usize, usize)>> = HashMap::new();
+    let mut groups: Vec<StrokeGroup> = vec![];
+    'rows: for (i, q) in rows.iter().enumerate() {
+        let bucket = shapes.entry(q.rail.e).or_default();
+        let mut first = None;
+        let mut first_on_track = true;
+        for &(j, g) in bucket.iter() {
+            let p = &rows[j];
+            if (0..2).any(|k| (p.window[k] - q.window[k]).abs() >= SAME_S) {
+                continue;
+            }
+            first.get_or_insert((j, g));
+            if p.rail.key == q.rail.key {
+                first_on_track = false;
+                if (0..2).all(|k| (p.rail.off_at(p.window[k]) - q.rail.off_at(q.window[k])).abs() < SAME_S) {
+                    groups[g].members.push(i);
+                    continue 'rows;
+                }
             }
         }
+        if let Some((j, g)) = first.filter(|_| first_on_track && net.shares_line_stroke(q.rail.e)) {
+            let p = &rows[j];
+            let ss = mid_chainages(&p.rail, &q.rail, p.window[0], p.window[1]);
+            if ss.iter().all(|&s| (p.rail.off_at(s) - q.rail.off_at(s)).abs() <= PAIR_LIMIT_M) {
+                groups[g].pair = Some((i, ss));
+                groups[g].members.push(i);
+                bucket.push((i, g));
+                continue;
+            }
+        }
+        bucket.push((i, groups.len()));
+        groups.push(StrokeGroup { members: vec![i], pair: None });
     }
     groups
 }
@@ -568,12 +590,10 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                 next_branch += 1;
             }
         }
-        // T-6004 (track-rules E19): each routed row on its own rail; then per stretch of track two or more of them run
-        // over, one stroke row the map draws them with, in its lead's columns
-        let groups: Vec<Vec<usize>> = stroke_groups(net, &routed).into_iter().filter(|g| g.len() > 1).collect();
+        let groups: Vec<_> = stroke_groups(net, &routed).into_iter().filter(|g| g.members.len() > 1).collect();
         let mut drawn_by = vec![-1; routed.len()];
         for (s, g) in groups.iter().enumerate() {
-            for &i in g {
+            for &i in &g.members {
                 drawn_by[i] = s as i32;
             }
         }
@@ -583,17 +603,19 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
             let count = q.rail.sample_into::<LINE_PT_STRIDE>(from, to, &mut pts);
             q.put(l, q.flags, by, first, count, &mut rows);
         }
-        for g in &groups {
-            let q = &routed[stroke_lead(&routed, g)];
-            let other = g.iter().map(|&i| &routed[i]).find(|m| m.rail.key != q.rail.key);
+        for g in groups {
+            let q = &routed[stroke_lead(&routed, &g.members)];
             let first = pts.len() / LINE_PT_STRIDE;
             let (from, to) = q.ends();
-            let count = match other {
-                Some(m) => sample_mid(&q.rail, &m.rail, from, to, &mut pts),
-                None => q.rail.sample_into::<LINE_PT_STRIDE>(from, to, &mut pts),
+            let (count, flags) = match g.pair {
+                Some((j, ss)) => {
+                    let (a, b) = (&routed[g.members[0]].rail, &routed[j].rail);
+                    let (a, b) = if q.rail.key == a.key { (a, b) } else { (b, a) };
+                    (sample_mid(a, b, ss, to < from, &mut pts), LINE_PAIR)
+                }
+                None => (q.rail.sample_into::<LINE_PT_STRIDE>(from, to, &mut pts), 0),
             };
-            // (the lead is faded only where every row is)
-            q.put(l, q.flags | LINE_STROKE | if other.is_some() { LINE_PAIR } else { 0 }, -1, first, count, &mut rows);
+            q.put(l, q.flags | LINE_STROKE | flags, -1, first, count, &mut rows);
         }
     }
     packed(rows, LINE_STRIDE, pts)

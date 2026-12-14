@@ -196,36 +196,97 @@ pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
     (joins, out)
 }
 
-/// T-6004 (track-rules E19) over `line_polylines` rows `all`: each routed row of a line is drawn by one stroke, a stroke
-/// row it names (`drawn_by`, its index among the line's stroke rows, over the row's piece and window) or itself; each
-/// stroke row draws two rows or more; and no stretch of track (a piece's window, on one track or on either track of a
-/// double that shares a stroke) has two strokes of one line.
-fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], label: &str) {
+fn stroke_points<'a>(raw: &'a [f64], s: &[f64]) -> std::slice::ChunksExact<'a, f64> {
+    let start = s[15] as usize * LINE_PT_STRIDE;
+    raw[start..start + s[16] as usize * LINE_PT_STRIDE].chunks_exact(LINE_PT_STRIDE)
+}
+
+fn nearest_half(net: &Network, p: &[f64], [x, y]: [f64; 2]) -> [f64; 2] {
+    let half = p[3] * TRACK_PITCH_M * net.k_at(p[1]) / 2.0;
+    let d = half.copysign((x - p[0]) * p[4] + (y - p[1]) * p[5]);
+    [p[0] + d * p[4], p[1] + d * p[5]]
+}
+
+pub(crate) fn check_drawn_joins(a: &TrackApi, joins: &[(u32, u32, u32, u32)]) {
+    let net = &a.w.net;
+    let lv = a.line_polylines();
+    let (all, pts) = unpack(&lv, LINE_STRIDE);
+    let raw = &lv[1 + all.len() * LINE_STRIDE..];
+    let rows = routed(&all);
+    let end = |r: &[f64], last: bool| {
+        let s = if r[14] < 0.0 { r } else {
+            all.iter().copied().filter(|s| s[0] == r[0] && s[8] as u32 & LINE_STROKE != 0).nth(r[14] as usize).unwrap()
+        };
+        let mut samples = stroke_points(raw, s);
+        let p = if last == (r[5] == s[5]) { samples.next_back() } else { samples.next() }.unwrap();
+        let rail = row_pts(r, &pts);
+        nearest_half(net, p, rail[if last { rail.len() - 1 } else { 0 }])
+    };
+    let mut gaps = vec![];
+    for &(l, run, from, to) in joins {
+        let pair = rows.windows(2).find(|w| {
+            w.iter().all(|r| r[0] == l as f64 && r[1] == run as f64 && r[13] < 0.0) && w[0][3] == from as f64 && w[1][3] == to as f64
+        }).expect("consecutive spine rows");
+        let ([x, y], [u, v]) = (end(pair[0], true), end(pair[1], false));
+        gaps.push((from, to, (x - u).hypot(y - v) / net.k_at((y + v) / 2.0)));
+    }
+    eprintln!("drawn gaps in metres {gaps:?}");
+    assert!(gaps.iter().all(|g| g.2 <= JOIN_M));
+}
+
+/// E19: every routed shape lies on exactly one stroke, including its moved ends.
+fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], label: &str) {
     let mut lines: Vec<f64> = all.iter().map(|r| r[0]).collect();
     lines.dedup();
     for l in lines {
         let mine: Vec<&[f64]> = all.iter().copied().filter(|r| r[0] == l).collect();
         let strokes: Vec<&[f64]> = mine.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE != 0).collect();
         let mut draws = vec![0; strokes.len()];
-        let mut drawn: Vec<&[f64]> = strokes.clone();
-        for r in routed(&mine) {
+        let rows = routed(&mine);
+        for (i, &r) in rows.iter().enumerate() {
+            let ends = |q: &[f64]| {
+                let p = row_pts(q, pts);
+                [p[0], p[p.len() - 1]]
+            };
+            let mut prior = rows[..i].iter().copied().filter(|q| q[3] == r[3] && (0..2).all(|k| (q[6 + k] - r[6 + k]).abs() < SAME_S));
+            let same_track = prior.clone().filter(|q| q[4] == r[4]);
+            if same_track.clone().next().is_none() && net.shares_line_stroke(r[3] as u32) {
+                if let Some(q) = prior.next() {
+                    // Opposite rails may have different sample counts where just one follows a lead.
+                    let fits = |a: &[f64], b: &[f64]| row_pts(a, pts).iter().all(|&p| dist_to(p, row_pts(b, pts)) <= PAIR_LIMIT_M * net.k_at(p[1]));
+                    if fits(r, q) && fits(q, r) {
+                        assert!(
+                            r[14] >= 0.0 && r[14] == q[14] && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0,
+                            "{label}: missing pair stroke for {r:?} and {q:?}"
+                        );
+                    }
+                }
+            }
+            for q in same_track {
+                let mut other = ends(q);
+                if q[5] != r[5] {
+                    other.reverse();
+                }
+                if ends(r).into_iter().zip(other).all(|([x, y], [u, v])| (x - u).hypot(y - v) <= SAME_S * net.k_at(y)) {
+                    assert!(r[14] >= 0.0 && r[14] == q[14], "{label}: two strokes for one shape: {r:?} and {q:?}");
+                }
+            }
             if r[14] < 0.0 {
-                drawn.push(r);
                 continue;
             }
             let s = strokes.get(r[14] as usize).unwrap_or_else(|| panic!("{label}: line {l}: row {r:?} names no stroke"));
             assert!(s[3] == r[3] && (0..2).all(|k| (s[6 + k] - r[6 + k]).abs() < 2e-3), "{label}: line {l}: row {r:?} drawn by stroke {s:?} off its stretch");
+            for &[x, y] in row_pts(r, pts) {
+                let gap = stroke_points(raw, s).map(|p| {
+                    let [u, v] = nearest_half(net, p, [x, y]);
+                    (x - u).hypot(y - v) / net.k_at(y)
+                }).fold(f64::INFINITY, f64::min);
+                assert!(gap <= SAME_S, "{label}: {r:?} misses {s:?} by {gap} m");
+            }
             draws[r[14] as usize] += 1;
         }
         for (s, &n) in strokes.iter().zip(&draws) {
             assert!(n >= 2 && s[14] == -1.0 && row_pts(s, pts).len() >= 2, "{label}: line {l}: stroke {s:?} draws {n} rows");
-        }
-        let stretch = |r: &[f64]| (r[3] as u32, if net.shares_line_stroke(r[3] as u32) { -1 } else { r[4] as i32 });
-        for (i, p) in drawn.iter().enumerate() {
-            for q in &drawn[i + 1..] {
-                let same = stretch(p) == stretch(q) && (0..2).all(|k| (p[6 + k] - q[6 + k]).abs() < 2e-3);
-                assert!(!same, "{label}: line {l}: two strokes over one stretch: {p:?} and {q:?}");
-            }
         }
     }
 }
@@ -256,7 +317,7 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
     let lv = a.line_polylines();
     let (all, pts) = unpack(&lv, LINE_STRIDE);
     let rows = routed(&all);
-    check_strokes(net, &all, &pts, label);
+    check_strokes(net, &all, &pts, &lv[1 + all.len() * LINE_STRIDE..], label);
     let sv = a.stop_stand_points();
     let stands: Vec<&[f64]> = sv.chunks(STAND_STRIDE).collect();
     let all_rails: Vec<&[[f64; 2]]> = rails.iter().map(|r| row_pts(r, &rpts)).collect();
@@ -958,6 +1019,28 @@ fn both_track_strokes(a: &TrackApi, l: u32, e: u32) -> (usize, usize) {
     let both = (0..strokes.len()).filter(|&s| strokes[s][3] == e as f64 && members[s].iter().any(|m| m[4] != members[s][0][4])).count();
     let pair = strokes.iter().filter(|s| s[3] == e as f64 && s[8] as u32 & LINE_PAIR != 0).count();
     (both, pair)
+}
+
+#[test]
+fn t6431_strokes_follow_moved_ends_within_one_pitch() {
+    let scene = crate::track::wasm::test_util::scenes::double_line();
+    let net = &scene.a.w.net;
+    let e = scene.main;
+    let [a, b] = [0, 1].map(|i| net.piece_tracks(e).nth(i).unwrap());
+    let row = |t, end| LineRow {
+        rail: net.track_rail(t).moved_to(0, end),
+        window: [0.0, net.edge_len[e as usize]],
+        nodes: (net.edge_a[e as usize], net.edge_b[e as usize]),
+        run: 0, entry: 0, dir: 0, flags: 1, app_entry: 0, stretch: 0, branch: -1,
+    };
+    let sign = net.track_rail(a).off_at(0.0).signum();
+    for (half, paired) in [(2.0, true), (2.01, false), (6.0, false)] {
+        let rows = [row(a, sign * half), row(b, -sign * half), row(a, sign * half), row(a, sign * (half + 1.5))];
+        let groups = stroke_groups(net, &rows);
+        assert_eq!(groups[0].pair.is_some(), paired, "gap {} m", 2.0 * half);
+        assert!(groups[0].members.contains(&2));
+        assert_eq!(groups.last().unwrap().members, [3]);
+    }
 }
 
 #[test]
