@@ -1120,10 +1120,11 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   is there now.", Keep or Rebuild) comes before anything is spent. The edit is final and clears undo, like
   Construct, and waits for terrain, water and road tiles as Construct does. The notice says how many
   pieces were rebuilt ("9 of 12 pieces rebuilt to level +1. 3 could not change.").
-- **Remove** [T-829; `TrackApi.delete_pieces`]: everything picked goes in one edit, with the nodes
-  left bare. Blueprint goes at once (one undo) unless it is big (above);
-  constructed asks first, as for one piece ("Remove 3.1 km of built track and 2 built stations?
-  Nothing is refunded."), and one undo brings it back.
+- **Remove** [T-829, T-6441; `TrackApi.delete_pick`]: everything picked goes in one edit, along with
+  any stations (or platforms on the removed tracks, and BRT stops beside selected busways) standing
+  on the selected track, and the nodes left bare. Blueprint goes at once (one undo) unless it is big
+  (above) or takes a built station; constructed asks first, as for one piece ("Remove 3.1 km of
+  built track and 2 built stations? Nothing is refunded."), and one undo brings blueprint back.
 - **Copy** [T-1447, Anita's design; `game/clips.ts`, `TrackApi::clip` and `paste` in `sim/src/track/wasm/copy.rs`;
   notes/T-1447.md]: an icon and word before Remove, for either kind (hover "Copy selection into another save as a
   blueprint"), opens the saved games panel as Copy to another game ([ui-panels.md](ui-panels.md) "Card actions"). The
@@ -1212,7 +1213,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   holds it, the inspector listing only the lines on any of its pieces under "Lines here", each opening its line, no
   **+** [T-5693; `PickedTracksInspector`]. A Shift press on track or a station then is a click, so MapLibre's Shift+drag zoom starts only off them.
   A plain click on anything drops the pick (track clicked becomes the new one); Esc and the bar's Clear drop it and
-  close the panel; Delete removes a pick of more than one as the bar's Remove does (one piece goes as before). The
+  close the panel; Delete removes selected track as the bar's Remove does. The
   pick carries over when the Select tool is picked or left, either way (one track piece then opens its inspector, more
   their lines); any building tool clears it. A finger has no Shift: a tap selects one piece as before.
 - **The junction inspector** [T-031, T-080] draws the junction as a small diagram with its moves,

@@ -17,11 +17,17 @@ pub struct Busways {
     grid: HashMap<(i64, i64), Vec<u32>>,
     /// the grid's square, frame units
     cell: f64,
+    /// ground metres within which a point matches a busway
+    match_m: f64,
 }
 
 impl Busways {
     pub fn build(net: &Network) -> Busways {
-        let mut out = Busways::default();
+        Self::build_within(net, BUSWAY_MATCH_M)
+    }
+
+    pub fn build_within(net: &Network, match_m: f64) -> Busways {
+        let mut out = Busways { match_m, ..Busways::default() };
         for (e, built) in net.live_busways() {
             let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
             if pcs.is_empty() || len <= 0.0 {
@@ -44,7 +50,7 @@ impl Busways {
             }
         }
         for (j, (s, _, _)) in out.segs.iter().enumerate() {
-            let pad = BUSWAY_MATCH_M * net.k_at(0.5 * (s[0][1] + s[1][1])) * 1.05;
+            let pad = out.match_m * net.k_at(0.5 * (s[0][1] + s[1][1])) * 1.05;
             let (x0, x1) = (s[0][0].min(s[1][0]) - pad, s[0][0].max(s[1][0]) + pad);
             let (y0, y1) = (s[0][1].min(s[1][1]) - pad, s[0][1].max(s[1][1]) + pad);
             let c = out.cell;
@@ -80,7 +86,7 @@ impl Busways {
         let cand = self.grid.get(&((x / self.cell).floor() as i64, (y / self.cell).floor() as i64));
         let d = dx.hypot(dy);
         let cos = BUSWAY_MATCH_DEG.to_radians().cos();
-        let tol = BUSWAY_MATCH_M * k;
+        let tol = self.match_m * k;
         cand.into_iter().flatten().filter_map(move |&j| {
             let (s, edge, built) = self.segs[j as usize];
             let (ex, ey) = (s[1][0] - s[0][0], s[1][1] - s[0][1]);

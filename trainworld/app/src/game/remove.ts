@@ -131,10 +131,10 @@ export async function confirmRemove(what: string, built: boolean, big: boolean, 
 /** What removing these does to lines (T-859), from the track model's trial of it: a row per line
  * that loses a stop, stops running, loses a waypoint, or reroutes off the removed track;
  * with `slots`, `at` is the station the tracks go through (T-5430). */
-export async function lineEffects(edges: number[], stations: number[], parts?: number[], slots?: number[], at?: number): Promise<LineEffects> {
+export async function lineEffects(edges: number[], stations: number[], parts?: number[], slots?: number[], at?: number, take?: boolean): Promise<LineEffects> {
   let d: Float64Array | null;
   try {
-    d = await queryClock({ what: "removal", edges, stations, parts, slots, at });
+    d = await queryClock(take ? { what: "removal", edges, stations, slots, take: true } : { what: "removal", edges, stations, parts, slots, at });
   } catch {
     return { ok: false, lines: [] };
   }

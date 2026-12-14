@@ -69,8 +69,15 @@ const QUERY_HANDLERS: QueryHandlers = {
   stationWait: (a, q) => a.station_wait(q.line, q.node, q.q),
   removal: (a, q) =>
     new Float64Array(
-      a.removal_report(new Uint32Array(q.edges), new Uint8Array(q.slots ?? []), new Uint32Array(q.parts ?? []), new Uint32Array(q.stations), q.at ?? 0xffffffff),
+      q.take
+        ? a.pick_removal_report(new Uint32Array(q.edges), new Uint8Array(q.slots ?? []), new Uint32Array(q.stations))
+        : a.removal_report(new Uint32Array(q.edges), new Uint8Array(q.slots ?? []), new Uint32Array(q.parts ?? []), new Uint32Array(q.stations), q.at ?? 0xffffffff),
     ),
+  pickStations: (a, q) => {
+    const e = new Uint32Array(q.edges), s = new Uint8Array(q.slots ?? []);
+    const gone = a.pick_stations(e, s), partial = a.pick_partial_stations(e, s);
+    return new Float64Array([gone.length, ...gone, ...partial]);
+  },
   // T-4870, T-5123: what the delete tool's click would remove, for its ghost (`TrackApi.removal_spans` / `track_removal_spans`)
   removalSpans: (_a, q) => removalSpansAnswer(q.edges, q.parts ?? [], q.stations, q.one, q.slots),
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),

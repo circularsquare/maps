@@ -198,6 +198,8 @@ mod station_sweep_tests;
 /// T-1898: drags keep the design speed; a selection's track type.
 #[path = "t1898_tests.rs"]
 mod t1898_tests;
+#[path = "pick_removal_tests.rs"]
+mod pick_removal_tests;
 #[path = "rebuild_tests.rs"]
 mod rebuild_tests;
 #[path = "double_tests.rs"]

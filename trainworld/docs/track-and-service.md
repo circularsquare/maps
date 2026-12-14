@@ -804,6 +804,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`STATION_TRIM_MARGIN_M`), while any track without a platform goes straight through (matching
   cross-node track count across a staying `by_track` node station). A removal is refused with
   `StationTrack` only when nothing would be removed; removing the station too takes all of it.
+  Removing a selection (`TrackApi::delete_pick`, T-6441) also removes every platform standing on the
+  removed track (and any station left with no platform, plus BRT stops beside selected busways), in
+  the same edit; the delete tool still stops at stations.
   The map draws it there, at its true length and bent as the track is, from
   zoom 14 ([ui-map.md](ui-map.md) "Stations"). Platform length caps train length (20 m cars).
   Platform tracks = the route's tracks, unless the station is a one-track station (below). Riders change between stations up to 300 m apart on foot,

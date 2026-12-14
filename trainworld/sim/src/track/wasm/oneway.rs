@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{PlatformAt, StationData};
+use crate::track::net::PlatformAt;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -128,18 +128,12 @@ impl TrackApi {
     /// the tracks go through that station too (`through_station`).
     pub fn delete_station_track(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> u32 {
         self.removal_done.clear();
-        match self.track_plan(edges, slots, parts, at) {
-            Ok((pre, plan)) => {
-                let r = self.run_answered(Op::Batch([pre, plan.ops].concat()));
-                if r == 0 {
-                    self.removal_done = plan.took;
-                } else {
-                    self.release(&plan.fresh.0, &plan.fresh.1);
-                }
-                r
-            }
-            Err(i) => self.refuse(i),
-        }
+        let mut targets = match self.track_remove_targets(edges, slots, parts) {
+            Ok(t) => t,
+            Err(i) => return self.refuse(i),
+        };
+        let pre = self.through_station(&mut targets, at);
+        self.apply_removal(pre, &targets, &[])
     }
 
     /// T-5430: the track `delete_station_track` would remove, as `track_removal_spans`.
@@ -168,13 +162,8 @@ impl TrackApi {
     fn track_plan(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Result<(Vec<Op>, super::links::RemovalPlan), Issue> {
         let mut targets = self.track_remove_targets(edges, slots, parts)?;
         let pre = self.through_station(&mut targets, at);
-        if pre.is_empty() {
-            return Ok((pre, self.plan_removal(&targets, &[], false, false)?));
-        }
-        let inv = self.w.sketch(Op::Batch(pre.clone()), false).map_err(|mut v| v.swap_remove(0))?;
-        let plan = self.plan_removal(&targets, &[], false, false);
-        self.w.unsketch(inv);
-        Ok((pre, plan?))
+        let plan = self.plan_with_pre(&pre, &targets, &[], false)?;
+        Ok((pre, plan))
     }
 
     /// T-5430: a track removed at station `at` goes through it, as any track without a platform there does
@@ -194,20 +183,19 @@ impl TrackApi {
             }
             None
         };
-        let mut left = old.at.clone();
+        let mut gone: Vec<PlatformAt> = vec![];
         for t in targets.iter() {
             for q in t.slots.iter().filter_map(|&s| place(t.edge, s)) {
-                left.retain(|x| *x != q);
+                if !gone.contains(&q) {
+                    gone.push(q);
+                }
             }
         }
-        let drop = left.len() < old.at.len() && !left.is_empty();
-        if !drop {
-            left = old.at.clone();
-        }
+        let drop = !gone.is_empty() && old.at.iter().any(|x| !gone.contains(x));
         // a track keeping its platform keeps its stretch here (`plan_removal`), so nothing runs through for it
         for t in targets.iter_mut() {
             let e = t.edge;
-            if anchor != Some(e) || !t.slots.iter().all(|&s| place(e, s).map_or(true, |q| !left.contains(&q))) {
+            if anchor != Some(e) || !t.slots.iter().all(|&s| place(e, s).map_or(true, |q| drop && gone.contains(&q))) {
                 continue;
             }
             let i = net.anchors_by_record(e).iter().position(|x| x.0 == at).unwrap_or(0) as u32;
@@ -220,7 +208,7 @@ impl TrackApi {
         if !drop {
             return vec![];
         }
-        vec![Op::Station { node: at, data: Some(StationData { at: left, one: 0, ..old }) }]
+        vec![super::links::without_platforms(at, old, &gone)]
     }
 }
 

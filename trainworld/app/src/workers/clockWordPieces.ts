@@ -70,7 +70,8 @@ export function pieceWord(api: TrackApi, op: EditOp, _answer: Applied, posted: P
     const edges = op.edges.filter((id) => (now.get(id) ?? known.get(id))?.[1] === 0).map((edge) => ({ edge, off: op.off }));
     out = { edges };
   } else if (REMOVALS.has(op.op)) {
-    out = { ...removalWord(api.removal_done(), known, posted), ...(op.op === "removePieces" ? { hideStations: op.stations } : {}) };
+    const hideStations = op.op === "removePieces" ? { hideStations: op.stations } : op.op === "deleteTracks" && op.take && op.stations?.length ? { hideStations: op.stations } : {};
+    out = { ...removalWord(api.removal_done(), known, posted), ...hideStations };
   } else if (READS.has(op.op)) {
     const edges: NonNullable<EditWord["edges"]> = [], hideEdges: number[] = [];
     for (const id of touched ?? known.keys()) {

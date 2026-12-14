@@ -228,7 +228,11 @@ function applyInner(op: EditOp): Applied {
     case "removeEdge":
       return { r: a.delete_edge(op.edge) };
     case "removePieces":
-      return { r: a.delete_parts(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), new Uint32Array(op.stations)) };
+      return {
+        r: op.take
+          ? a.delete_pick(new Uint32Array(op.edges), new Uint8Array(0), new Uint32Array(op.stations))
+          : a.delete_parts(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), new Uint32Array(op.stations)),
+      };
     case "flying":
       return { r: a.set_flying(op.node, op.flying) };
     case "stationUpgrade":
@@ -254,7 +258,11 @@ function applyInner(op: EditOp): Applied {
     case "oneWays":
       return { r: a.set_edges_oneway(new Uint32Array(op.edges), new Uint8Array(op.dirs)) };
     case "deleteTracks":
-      return { r: a.delete_station_track(new Uint32Array(op.edges), new Uint8Array(op.slots), new Uint32Array(op.parts ?? []), op.at ?? 0xffffffff) };
+      return {
+        r: op.take
+          ? a.delete_pick(new Uint32Array(op.edges), new Uint8Array(op.slots), new Uint32Array(0))
+          : a.delete_station_track(new Uint32Array(op.edges), new Uint8Array(op.slots), new Uint32Array(op.parts ?? []), op.at ?? 0xffffffff),
+      };
     case "trackWays":
       return { r: a.set_tracks_way(new Uint32Array(op.edges), new Uint8Array(op.slots), new Uint8Array(op.ways)) };
     case "pieceLimit":

@@ -84,7 +84,7 @@ import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind,pickedState, pickedTrack, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedState, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -916,22 +916,15 @@ window.addEventListener("keydown", (e) => {
   // Remove button; with nothing selected, Delete picks the delete tool
   if ((e.key === "Delete" || e.key === "Backspace") && tool.peek() === "select" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !ask.peek()) {
     const s = selection.peek();
-    // T-3950: 4 tracks picked whole go as by the selection bar's Remove, as the panel shows them; T-3956: so does one
-    // track picked
-    if (s?.kind === "track" && (bpPicked.peek().edges.length > 1 || pickedTrack(bpPicked.peek()))) {
+    // T-6441: any selected track or pick goes as by the selection bar's Remove
+    if (s?.kind === "track" || (!s && hasPick())) {
       e.preventDefault();
       void removePicked();
       return;
     }
-    if (s?.kind === "track" || (s?.kind === "station" && !inComplexView(s.station))) {
+    if (s?.kind === "station" && !inComplexView(s.station)) {
       e.preventDefault();
-      void removeThing(s.kind === "track" ? { kind: "track", edge: s.edge } : { kind: "station", node: Number(s.station) });
-      return;
-    }
-    // T-3746: a pick of more than one piece (nothing selected) goes as by the selection bar's Remove
-    if (!s && hasPick()) {
-      e.preventDefault();
-      void removePicked();
+      void removeThing({ kind: "station", node: Number(s.station) });
       return;
     }
     if (!s && e.key === "Delete") {

@@ -570,33 +570,57 @@ export async function tracksPicked(tracks: number) {
   sayPicked(a, p.edges.length, tracksToLabel(tracks));
 }
 
+async function pickStations(edges: number[], slots?: number[]): Promise<{ gone: number[]; partial: number[] }> {
+  if (!edges.length) return { gone: [], partial: [] };
+  try {
+    const d = await queryClock({ what: "pickStations", edges, ...(slots?.length ? { slots } : {}) });
+    if (!d || !d.length) return { gone: [], partial: [] };
+    const n = d[0] | 0;
+    return { gone: [...d.subarray(1, 1 + n)], partial: [...d.subarray(1 + n)] };
+  } catch {
+    return { gone: [], partial: [] };
+  }
+}
+
 /** T-829: remove every picked piece in one edit: blueprint at once (one undo), constructed or
  * changing a line after a yes, as for one piece (game/remove.ts); `now` (Shift+click) skips the yes (T-4068). */
 export async function removePicked(now = false) {
   const p = bpPicked.peek();
-  if (!p.edges.length && !p.stations.length) return;
+  if (!p.edges.length && !p.stations.length) {
+    const sel = selection.peek();
+    if (sel?.kind !== "track") return;
+    const cw = clickWorld();
+    const e = cw ? edgeOf(cw, sel.edge) : undefined;
+    return removePieces([sel.edge], [], !!e?.built, now, undefined, undefined, true);
+  }
   const tracks = pickedTracks(p);
-  if (tracks) return removeTracks(tracks, !!p.built, now);
-  return removePieces(p.edges, p.stations, !!p.built, now);
+  if (tracks) return removeTracks(tracks, !!p.built, now, true, undefined, undefined, undefined, true);
+  return removePieces(p.edges, p.stations, !!p.built, now, undefined, undefined, true);
 }
 
 /** Remove these pieces and stations in one edit (the pick's Remove, and the Delete tool on more than one piece,
  * T-3956): blueprint at once, constructed or changing a line after a yes; `now` skips the yes (T-4068). T-4627: of a
- * piece in `parts`, only that part's track goes, and the piece leaves the pick. */
-export async function removePieces(edges: number[], stations: number[], built: boolean, now = false, parts?: number[], goneM?: number) {
+ * piece in `parts`, only that part's track goes, and the piece leaves the pick. T-6441: with `take`, stations standing
+ * on the removed track go with it. */
+export async function removePieces(edges: number[], stations: number[], built: boolean, now = false, parts?: number[], goneM?: number, take = false) {
   const cw = clickWorld();
+  const picked = take ? await pickStations(edges) : { gone: [], partial: [] };
+  const allStations = picked.gone.length ? [...new Set([...stations, ...picked.gone])] : stations;
+  const stByNum = cw ? stationsByNum(cw) : null;
+  const stationsBuilt = built || picked.gone.some((n) => !!stByNum?.get(n)?.built);
+  const anyBuilt = stationsBuilt || picked.partial.some((n) => !!stByNum?.get(n)?.built);
   // (T-4870: the delete tool's hover's length, as the track model plans the removal)
   const lengthM = goneM ?? [...new Set(edges)].reduce((m, id) => {
     const e = cw ? edgeOf(cw, id) : undefined;
     return m + (e?.lengthM ?? 0);
   }, 0);
   const big = isBigDelete(lengthM);
-  const what = tList([edges.length ? t("blueprintPick.trackOf", { length: (big ? bigDistance : distance)(lengthM), built }) : "", stations.length ? t("blueprintPick.stationsPicked", { n: stations.length, built }) : ""].filter(Boolean));
+  const what = tList([edges.length ? t("blueprintPick.trackOf", { length: (big ? bigDistance : distance)(lengthM), built }) : "", allStations.length ? t("blueprintPick.stationsPicked", { n: allStations.length, built: stationsBuilt }) : ""].filter(Boolean));
   const go = async () => {
     ask.value = null;
     // (a piece a part was taken out of stays, as the track either side, and leaves the pick all the same)
-    const back = leaveAtConfirm(edges, stations);
-    const a = await edit({ op: "removePieces", edges, parts, stations }, false, false, "click");
+    const back = leaveAtConfirm(edges, allStations);
+    const a = await edit(take ? { op: "removePieces", edges, stations: allStations, take: true } : { op: "removePieces", edges, parts, stations: allStations }, false, false, "click");
     if (a.ok) say(t("remove.done", { what }));
     else {
       back();
@@ -604,14 +628,15 @@ export async function removePieces(edges: number[], stations: number[], built: b
     }
   };
   if (now) return void go();
-  const checked = await lineEffects(edges, stations, parts);
-  return confirmRemove(what, built, big, checked, go);
+  const checked = await lineEffects(edges, allStations, parts, undefined, undefined, take);
+  return confirmRemove(what, anyBuilt, big, checked, go);
 }
 
 /** T-3956, T-3957, T-4797, T-5123, T-5164: the picked tracks removed (one, or a traced track's, in one edit), of any
  * count; with `parts`, only those segments between stations; `at`, the station clicked at, which they go through
- * (T-5430). Reads `clickWorld()` so newly split pieces are found. */
-export async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false, repick = true, parts?: number[], goneM?: number, at?: number) {
+ * (T-5430). Reads `clickWorld()` so newly split pieces are found. T-6441: with `take`, platforms on the removed track
+ * go with it, and any station left with no platform goes too. */
+export async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false, repick = true, parts?: number[], goneM?: number, at?: number, take = false) {
   const cw = clickWorld();
   const ways = tracks
     .map((o, i) => ({ o, e: cw ? edgeOf(cw, o.edge) : undefined, i }))
@@ -623,25 +648,41 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
     opSlots.push(x.o.slot);
     if (parts?.length) opParts.push(parts[x.i] ?? WHOLE_PIECE);
   }
+  const picked = take ? await pickStations(opEdges, opSlots) : { gone: [], partial: [] };
+  const taken = picked.gone;
+  const stByNum = cw ? stationsByNum(cw) : null;
+  const stationsBuilt = built || taken.some((n) => !!stByNum?.get(n)?.built);
+  const anyBuilt = stationsBuilt || picked.partial.some((n) => !!stByNum?.get(n)?.built);
   const seen = new Set<number>();
   const lengthM = goneM ?? ways.reduce((m, x) => {
     if (seen.has(x.o.edge)) return m;
     seen.add(x.o.edge);
     return m + x.e.lengthM;
   }, 0);
-  const what = t("blueprintPick.trackOf", { length: (isBigDelete(lengthM) ? bigDistance : distance)(lengthM), built });
+  const big = isBigDelete(lengthM);
+  const what = tList([t("blueprintPick.trackOf", { length: (big ? bigDistance : distance)(lengthM), built }), taken.length ? t("blueprintPick.stationsPicked", { n: taken.length, built: stationsBuilt }) : ""].filter(Boolean));
   const go = async () => {
     ask.value = null;
-    const a = await edit({ op: "deleteTracks", edges: opEdges, slots: opSlots, ...(opParts.length ? { parts: opParts } : {}), ...(at !== undefined ? { at } : {}) }, false, false, "click");
+    const back = taken.length ? leaveAtConfirm([], taken) : null;
+    const a = await edit(
+      take
+        ? { op: "deleteTracks", edges: opEdges, slots: opSlots, take: true, ...(taken.length ? { stations: taken } : {}) }
+        : { op: "deleteTracks", edges: opEdges, slots: opSlots, ...(opParts.length ? { parts: opParts } : {}), ...(at !== undefined ? { at } : {}) },
+      false,
+      false,
+      "click",
+    );
     if (a.ok) {
       say(t("remove.done", { what }));
       if (repick) bpPicked.value = onlyOneKind({ edges: [...new Set(opEdges)], stations: [] });
-    } else if (!a.issues.length) say(t("remove.failed"), true);
+    } else {
+      back?.();
+      if (!a.issues.length) say(t("remove.failed"), true);
+    }
   };
   if (now) return void go();
-  const big = isBigDelete(lengthM);
-  const checked = await lineEffects(opEdges, [], opParts.length ? opParts : undefined, opSlots, at);
-  return confirmRemove(what, built, big, checked, go);
+  const checked = await lineEffects(opEdges, [], opParts.length ? opParts : undefined, opSlots, at, take);
+  return confirmRemove(what, anyBuilt, big, checked, go);
 }
 
 // Pieces removed, or no longer of the pick's kind (blueprint constructed), drop out of the pick. T-3746: a piece
