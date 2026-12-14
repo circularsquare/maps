@@ -180,8 +180,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster (taking, 2026-12-14, agent t6454)
-  - Context: Her 12-13: 'should just try to get realistic saves (boblovespi) faster ... if we can't get it faster after like trying a bunch of things, we can give up.' Ongoing, not tied to 0.5.0.2. One stop click takes 1.2-1.9 s to apply there; leads in notes/T-6320-plan.md (hop table dropped per click, whole-line routes per commit).
+- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster
+  - Context: Split the train work with T-4441-style timers (notes/T-4441/instrumentation.patch) to find its largest step (weekend copy, retime cluster or capacity updates), then cut it; compare edit_bench against master in one session. T-6460 (stop list before train work) runs alongside.
   - Goal: A stop click on boblovespi's save applies clearly faster than 1.2-1.9 s, or the leads tried are written up
 - T-6460 [P2] {L:edit-speed} {after:T-6454} A stop click shows its stop list before trains update
   - Context: Her 12-14 yes ('oh yeah idea 1 makes sense, lets tr yit'): show the new stop list at once, as placing a station does; the panel's trains and round trip update a moment later, and a stop click is never refused for money. Train work looks like most of a click's 1.4 s on boblovespi's save (T-6454 measures).
@@ -917,8 +917,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6293 [P2] {L:borders} More countries' commute reach, and the default for the rest
   - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
   - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
-- T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first (taking, 2026-12-14, agent t6386)
-  - Context: Her 12-12 yes (gap 2), for Europe's re-solve. Run the real world network starts of each rebuilt European city, plus her Tallinn save, on the last published freeze and on the new one; list total riders and the lines that move most. Saves picked by the orchestrator. After the tooling freeze ends 12-14.
+- T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first (taking, 2026-12-14, agent t6386b)
+  - Context: Landing 2 of notes/T-6386-plan.md: tools/release/riders_check.py, which runs Europe's real world starts and her Tallinn save on the published freeze and the new one and writes the report. Also: a check build that fails after Vite must stay undeployable (review note, freeze.py).
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
 Also T-1344's Paris and London items if those metros are rebuilt.
 
