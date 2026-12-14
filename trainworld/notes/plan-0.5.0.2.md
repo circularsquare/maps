@@ -18,7 +18,7 @@ the blockers below are done. Publishing still waits for Anita's yes.
 | T-6330 | More than 99% of real world network starts' lines run | Probe re-run on current master owed (not started) |
 | T-6441 | Removing selected track also removes the stations on it | Landed 12-14 |
 | T-6426 | Quick stop clicks on a big save show up much sooner | Landed 12-14 (measured: 42-63% sooner on boblovespi's save) |
-| T-6452 | Track drawn off a bundle has no sideways jump (her R6 wording; E36 dropped) | Built, full tests pass; Neon is fixing three review findings |
+| T-6452 | Track drawn off a bundle has no sideways jump (her R6 wording; E36 dropped) | Landed 12-14 (bb8904853) |
 | T-6428 | Weik's Singapore line reaches Kuala Lumpur, Padang Besar turns back | Her check on 8800 after a rebuild |
 | T-6429 | No directions box on a desktop click in the platform picture | Her check on 8800 after a rebuild |
 | T-6088 | Her Tallinn line shows one tram | Her check on 8800 after a rebuild |
