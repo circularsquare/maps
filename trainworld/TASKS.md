@@ -63,8 +63,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
-- T-6385 [P1] {L:world-tooling} Each freeze lists zones that moved against the last publish
-  - Context: Her 12-12 yes (gap 1): the gate only checks figures sit in wide ranges, so a zone can move 30% unseen. At each freeze, each zone's people, jobs and trips a day against the last published freeze; moves over 20% flagged, in the freeze line and publish prep. After the tooling freeze ends 12-14.
+- T-6385 [P1] {L:world-tooling} Each freeze lists zones that moved against the last publish (taking, 2026-12-14, agent t6385b)
+  - Context: Landing 1 is in: each freeze's manifest records the data versions uploaded from it, and freezes a published page serves stay on disk. Left: landing 2 of notes/T-6385-plan.md, the comparison (about 75 minutes). Her 12-12 yes (gap 1): the gate only checks figures sit in wide ranges, so a zone can move 30% unseen.
   - Goal: Before a publish she can skim which zones' people, jobs or trips moved more than 20%
 - T-6435 [P2] {L:world-tooling} An orchestrator's inbox is recorded again when its session resumes
   - Context: The desktop app resumes a session per message with a new messaging pipe; inbox.py records the pipe only at handoff.py status, so queue lines fall back to the main orchestrator, which relays them (four times 12-13). Fix: the SessionStart hook calls inbox.record on resume (.claude, through the settings changer). After the 12-14 tooling freeze.
@@ -179,9 +179,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6426 [P1] {L:edit-speed} The app groups quick stop clicks on one line
-  - Context: Measure quick stop clicks on boblovespi's save beside master (edit_bench, Sonnet bench builder)
-  - Goal: Quick stop clicks on boblovespi's save show up in about two single clicks' time, beside master in the same run
 - T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster
   - Context: Her 12-13: 'should just try to get realistic saves (boblovespi) faster ... if we can't get it faster after like trying a bunch of things, we can give up.' Ongoing, not tied to 0.5.0.2. One stop click takes 1.2-1.9 s to apply there; leads in notes/T-6320-plan.md (hop table dropped per click, whole-line routes per commit).
   - Goal: A stop click on boblovespi's save applies clearly faster than 1.2-1.9 s, or the leads tried are written up
@@ -227,6 +224,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6291 [P3] {L:small-fixes} A Madrid sandbox save loads
   - Context: Live, Discord 1579565548491243651 (12-07): a day-73 world sandbox save of Madrid (60 KB, attached on Discord, not downloaded) fails to load. Needs the file; check it on the beta first. Reach: few.
   - Goal: The player's Madrid save loads on the beta
+- T-6457 [P2] {L:small-fixes} Line panel's stop strip ends at the last stop
+  - Context: Not reproduced on NYC (related lines, Edit stops on and off); waits for the reporting player's save (ask a-2026-12-14-1). Guess: a pending stop removal leaves hidden rows with stale positions.
+  - Goal: A line's stop strip and dots end at its last stop, in every stops view
+  - Other: notes/stops-strip-diag-2026-12-14.md
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -736,9 +737,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6434 [P1] {L:track-rework} {after:T-6451} Chengdu real network line 14 fails its path check
   - Context: Code landed; left: rebuild and ship Chengdu (realauto build chg with the keep list, the plan's data steps 4-7) once T-6451 makes realsave lay real turnbacks.
   - Goal: Chengdu's line 14 runs on its original stops without stopping another line
-- T-6441 [P1] {L:track-rework} Deleting track deletes the stations on it (taking, 2026-12-13, agent t6441)
-  - Context: Players on Discord and her 12-13: double-click selecting track and removing it leaves the stations behind. 'if we delete the track that stations are on, we should delete the stations and the track under them as well.' The delete tool, which stops at a station's start so the station stays, keeps working as now.
-  - Goal: Removing selected track also removes the stations on it and their platform track; the delete tool still stops at a station
 - T-6451 [P1] {L:track-rework} Real network packs built today run their lines (taking, 2026-12-13, agent t6451)
   - Context: World data 12-13: realsave on master sets all 23 Chengdu lines, then none runs. Likely cause (notes/realsave-not-running-diag.md): since 12-06/12-08 a two-way line needs a stored return, and realsave lays no turnback crossovers, so none keeps one. Shipped 11-29 packs load through the old-save mend; any rebuilt pack would run nothing. Blocks T-6434's ship.
   - Goal: A real network pack built from master runs its lines, turning back on real crossovers, with no v0.4 turning
@@ -837,10 +835,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
 - T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon
-  - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md, next finding 3 (one per-train fitting loop in timing.rs).
+  - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 2 and 3; the shared-terminal throat check following skips is a behaviour question to file on its own.
   - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
-- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon (taking, 2026-12-13, agent ch-drawing)
-  - Context: Her 12-13: one Neon agent per area finds and fixes (docs/code-health.md 'A code health run'). Starting map: notes/code-health-2026-12-13-drawing.md (Opus, 9 findings). Findings 1, 2 and 8 wait for the schematic freeze; finding 3 waits for T-6446 (busDraw.ts).
+- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
+  - Context: Code health, drawing area: the remaining findings in notes/code-health-2026-12-13-drawing.md after finding 7.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
@@ -866,6 +864,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6387 [P3] {L:checks} Weekly non-default settings check
   - Context: node trainworld/checks/settings-matrix.mjs (T-4426; about 5 minutes, 3 cores, its own Vite; --last says when it last ran). It runs the game under the settings the standing checks never use.
   - Goal: A passing run in notes/settings-check-ledger.jsonl, or a task for each failing scenario.
+- T-6459 [P3] {L:checks} Weekly rule-file prune
+  - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
+  - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

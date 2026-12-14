@@ -1,5 +1,7 @@
 # T-6441 plan: removing selected track removes the stations on it
 
+**Orchestrator call 12-14 (from the Opus Code written review, finding 5):** a removal that drops only some platforms of a built station also counts as removing something built, so the existing remove question ("Nothing is refunded") asks first (pick_partial_stations, anyBuilt). Same rule as removing any built piece; no new wording.
+
 **Her 12-13 answers (build to these):** a selected busway's bus rapid transit stops go with it too ("busway with bus
 stops: yeah they can go too"). No red outline of stations a Remove would take, and no "loses 2 platforms" wording
 ("we already highlight the track ... no need to say when a station loses only some platforms"). Builds on T-6440

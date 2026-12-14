@@ -1,18 +1,26 @@
 [
   {
-    "id": "a-2026-12-12-26",
-    "title": "ack: passing tracks get room for a turnback",
-    "text": "Ack (work doesn't wait): to give the nine Korea lines and beta players' old saves their automatic crossovers back (T-6276), stations with passing tracks will run their four-track section about 21 m further past each platform end (today it stops 20 m past, too short for a turnback crossover, which needs about 41 m). Players will see passing tracks a little longer and slightly dearer, and a few stations spaced very close together may be refused passing tracks. Single-track loops are unchanged.",
-    "since": "2026-12-12",
-    "by": "trainworld orchestrator 9",
+    "id": "a-2026-12-14-1",
+    "title": "Can we get the reporting player's save and",
+    "text": "Ask Anita: Can we get the reporting player's save and the edit sequence that produced the overrun? (from r-c3fb6516 T-6457, report)",
+    "since": "2026-12-14",
+    "by": "trainworld orchestrator 22",
     "role": "main"
   },
   {
-    "id": "a-2026-12-12-76",
-    "title": "ack: old saves' lines turn back without a crossover (T-6299, T-6300)",
-    "text": "The built design for her 12-12 yes (a-2026-12-12-27): where no crossover fits at a line's end, the line runs and its trains turn at the last stop as in v0.4; the line panel shows a grey row naming the station with a Build crossover button; an old save shows one notice listing those lines. Plans: notes/T-6299-plan.md, notes/T-6300-plan.md.",
-    "since": "2026-12-12",
-    "by": "trainworld orchestrator 10",
+    "id": "a-2026-12-14-3",
+    "title": "idea: when the pointer is between two pairs",
+    "text": "Ask Anita: idea: when the pointer is between two pairs of a bundle, offer the pair in line with the far track first, so no sideways move is needed at all. Worth a task? (from r-c663e226 T-6452, report)",
+    "since": "2026-12-14",
+    "by": "trainworld orchestrator 22",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-14-4",
+    "title": "T-6452: OK the new R6 and E36 track rule wording?",
+    "text": "T-6452 (no sideways moves when drawing off a bundle) changes two track rules. Old R6: 'New track tapers smoothly, else shifts sideways, else is refused, blending two offsets across the whole piece for singles or bundles narrower than both ends.' New R6: 'Track you draw from one track to another starts on the track you picked, ends on the track you reach, and follows the line you drew between them.' New E36 (an exception to R6): 'When an end can't follow your line onto its track (a junction of three ways, a tram street), the track bends onto it smoothly, else moves over, else isn't built.' Plan: notes/T-6452-plan.md (Opus plan, Neon check simplest). Builds on Neon once you OK the wording.",
+    "since": "2026-12-14",
+    "by": "trainworld orchestrator 22",
     "role": "main"
   }
 ]
