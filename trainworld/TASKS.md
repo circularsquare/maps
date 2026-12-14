@@ -179,15 +179,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6399 [P1] {L:edit-speed} A stop click shows up before the re-order finishes
-  - Context: Add-stop first frame is 20% over b922922ef (195 vs 162 ms) and burst first frames 33-55% over; the network wait dominates the bursts
-  - Goal: A stop click's first visible change is within 20% of master just before T-6283 L3 (b922922ef), on NYC (diag: notes/T-6399-diag.md; the 71/44 ms figures predate T-6075's 12-10 change)
 - T-6426 [P1] {L:edit-speed} The app groups quick stop clicks on one line
   - Context: Measure quick stop clicks on boblovespi's save beside master (edit_bench, Sonnet bench builder)
   - Goal: Quick stop clicks on boblovespi's save show up in about two single clicks' time, beside master in the same run
-- T-6438 [P1] {L:edit-speed} Moving an exact stop across a 14-platform station is slow
-  - Context: Her 12-13 playtest: a station with 14 platforms beside a 2-platform one; moving an exact stop from the northernmost to the southernmost platform takes over 5 s, other lines' stop edits are instant. Same on her Niigata save (artifacts/trainworld/scratch/orchestrator/fetched/niigata-day-26.save, the 14-track bundle). Her guess: big bundles or the automatic crossovers make the work grow.
-  - Goal: Moving an exact stop between platforms of a big station shows up about as fast as other stop edits
+- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster
+  - Context: Her 12-13: 'should just try to get realistic saves (boblovespi) faster ... if we can't get it faster after like trying a bunch of things, we can give up.' Ongoing, not tied to 0.5.0.2. One stop click takes 1.2-1.9 s to apply there; leads in notes/T-6320-plan.md (hop table dropped per click, whole-line routes per commit).
+  - Goal: A stop click on boblovespi's save applies clearly faster than 1.2-1.9 s, or the leads tried are written up
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -611,12 +608,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied
   - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
   - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
-- T-6431 [P2] {L:track-drawing} Line 4 and Newark Heights lines part at joins (taking, 2026-12-13, agent t6431)
-  - Context: Found by T-6405 on boblovespi's NYC day-511 save, same on master: line 4's centre lines part by 1.50 m at a join, and LIRR Newark Heights parts by 4.01 m four times where a pair meets a single. Detail: notes/T-6405.md.
-  - Goal: On boblovespi's day-511 save all five joins meet within 0.5 m
 - T-6432 [P3] {L:track-drawing} Ribbon slots stay in order where a line reverses
   - Context: Found by T-6405 on boblovespi's NYC day-511 save: AX, TX and SEPTA Wawa reverse ribbon slots on the same piece at zero distance, so the line's lane jumps sideways there. Detail: notes/T-6405.md.
   - Goal: A line's ribbon slot stays continuous through a reversal on one piece
+- T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
+  - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
+  - Goal: Placing a station or track, the player can type its platform or track count
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -645,6 +642,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13 on D6: trains on planned track is 'an obvious bug ... we should definittely file'. A code search found one place, from T-3378's busways: map/buswayLines.ts buswaysOf hands the bus router planned busways as roads, and net/paths.rs line_constructed checks only the bus line's own built flag. So a constructed bus line runs over an unbuilt busway (Discord report).
   - Goal: A constructed bus line never runs over a planned busway, done the way her pick on a-2026-12-13-21 says
   - Other: notes/her-answers-2026-12-13.md
+- T-6446 [P3] {L:buses} Find why two bus lines can't share an ending stop
+  - Context: Her 12-13: players keep asking for 'busses not sharing the same stop'; pugl: 'why are busses not allowed to share the same ending spot? its so annoying and ugly'. No earlier report found in notes or the feedback inbox.
+  - Goal: Know what stops two bus lines ending at one stop, and allow it or say why not.
+- T-6453 [P3] {L:buses} Ferry route editing gets an x on each port row
+  - Context: Her 12-13 on ask 143 (T-6445 follow-up): 'uh sure though it doesnt matter much cuz we can jsut click it on the map'. Take a port out of the route from the ports list while editing.
+  - Goal: While editing a ferry route, each port row has an x that takes the port out
 - T-3377 [P3] {L:open-source} {after:her OK on the design} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -706,9 +709,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
   - Context: Her 12-12: players keep reporting that extending track near a station's curving-apart tracks is wonky. Diagnosis done (notes/T-6304-diag.md). Split into T-6394, T-6395, T-6396, T-6397; also T-6314, T-6362, T-6234, T-6121 cover its other forms.
   - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
-- T-6305 [P3] {L:track-rework} A card says what changed when a 0.4 save opens (taking, 2026-12-13, agent t6305)
-  - Context: Fable's v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md), her 12-12: 'yeah this would be nice to have'. Shown once when a 0.4 save first opens in 0.5: how many lines got crossovers or kept a legacy turnback, with pictures. Offer its design with T-6299's.
-  - Goal: A player opening a 0.4 save in 0.5 sees once what the game changed on their lines
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
   - Context: max xiong, Anita agrees it should be added: side platforms on the 2 outer tracks only of a quad.
   - Goal: A quad station can have side platforms on its two outer tracks only
@@ -727,7 +727,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6362 [P2] {L:track-rework} A station blueprint sits over any built and planned track
   - Context: Her 12-12 on T-6349: 'we should be able to divorce the station from the track, and have a station blueprint sit above any pattern of track under it.' Today R41 lets a platform cross a joint only where pieces are built or planned alike, so T-6349 bundles the station's switch with its track. Design first.
   - Goal: A station blueprint can sit over any mix of built and planned track, and its switch no longer moves the track with it
-- T-6366 [P2] {L:track-rework} {after:T-6305} Old lines over 5% longer after conversion are flagged
+- T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
 - T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur
@@ -739,24 +739,19 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6434 [P1] {L:track-rework} {after:T-6451} Chengdu real network line 14 fails its path check
   - Context: Code landed; left: rebuild and ship Chengdu (realauto build chg with the keep list, the plan's data steps 4-7) once T-6451 makes realsave lay real turnbacks.
   - Goal: Chengdu's line 14 runs on its original stops without stopping another line
-- T-6437 [P1] {L:track-rework} Lengthening a platform moves the automatic crossovers in its way
-  - Context: Her 12-13 playtest: on a plain double line with island stations for 10 cars, lengthening stops at 11 cars with 'the platform would reach a junction'; the junction is the game's own automatic crossover, which doesn't move. 'extending basically doesn't work'. T-6121 and T-6410 didn't change this. Revisits E32 and her 12-12 call on ask a-2026-12-12-97.
-  - Goal: Lengthening a platform moves or re-lays the automatic crossovers in its way, so a plain double line's stations lengthen freely
-- T-6439 [P1] {L:track-rework} Extending off a big bundle reports an infinite rail move
-  - Context: Her 12-13 playtest on 8800 (ebd40a6b1): extending a double from the two middle tracks of a 13-track bundle with platforms shows the red banner I3, 'piece 346 track 0 rail moved inf cm' (preview), node 431. Save: artifacts/trainworld/scratch/orchestrator/fetched/niigata-day-26.save. Red banners show often; check on master first (T-6414 landed after that build).
-  - Goal: Extending track off any bundle never reports an infinite or non-finite rail move
-- T-6440 [P2] {L:track-rework} Selecting a bundle runs through stations instead of breaking there
-  - Context: Her 12-13 playtest: selecting bundles of track now breaks at station midpoints. 'that feels pretty weird. why do station midpoints break track, at least from the perspective of track selection?' Her principle: each track behaves as one track from its real start to its real end.
-  - Goal: Selecting a track or bundle runs through a station's platforms to the track's real ends
-- T-6441 [P1] {L:track-rework} Deleting track deletes the stations on it
+- T-6441 [P1] {L:track-rework} Deleting track deletes the stations on it (taking, 2026-12-13, agent t6441)
   - Context: Players on Discord and her 12-13: double-click selecting track and removing it leaves the stations behind. 'if we delete the track that stations are on, we should delete the stations and the track under them as well.' The delete tool, which stops at a station's start so the station stays, keeps working as now.
   - Goal: Removing selected track also removes the stations on it and their platform track; the delete tool still stops at a station
-- T-6442 [P2] {L:track-rework} Platform arrows show at the same zoom for big stations
-  - Context: Her 12-13 playtest: picking an exact platform needs much more zoom on a 14-platform station than a 2-platform one. 'we should show them at the same zoom level as for a 2 platform station, and use a sort of fixed threshold. if they dont fit, just spread them apart', like the yellow arrows for which bundle track to extend from.
-  - Goal: Platform arrow buttons appear at one fixed zoom whatever the platform count, spread apart when they don't fit
-- T-6443 [P3] {L:track-rework} Tracks between two big stations curve in all or none
-  - Context: Her 12-13 playtest, Niigata: between two 14-platform stations the middle 4 tracks curve in and the rest run straight. 'it'd be nice if the decision to curve in between happened all or nothing, rather than individually per single track. again, if its annoying / introduces complexity just lemme know'. Size unknown until a planner looks. Screenshot: artifacts/trainworld/review/T-6443-her.png
-  - Goal: Between two stations, a bundle's tracks either all curve in or all run straight
+- T-6447 [P2] {L:track-rework} A station's spread never runs into wider-spaced neighbour track (taking, 2026-12-13, agent t6447)
+  - Context: Her 12-13: 'the stations pushing track apart running into neighboring track we should prob fix.' T-6439's plan found spread_clear (net/spread.rs) sizes neighbours at the default 4 m spacing, so wider-spaced track can be missed.
+  - Goal: A station's spread never pushes its tracks into neighbouring track, whatever that track's spacing.
+- T-6451 [P1] {L:track-rework} Real network packs built today run their lines
+  - Context: World data 12-13: realsave on master sets all 23 Chengdu lines, then none runs. Likely cause (notes/realsave-not-running-diag.md): since 12-06/12-08 a two-way line needs a stored return, and realsave lays no turnback crossovers, so none keeps one. Shipped 11-29 packs load through the old-save mend; any rebuilt pack would run nothing. Blocks T-6434's ship.
+  - Goal: A real network pack built from master runs its lines, turning back on real crossovers, with no v0.4 turning
+  - Other: notes/realsave-not-running-diag.md
+- T-6452 [P3] {L:track-rework} Track drawn off a bundle starts in line, no sideways move
+  - Context: T-6422 (12-13) already made the far-end jog a long smooth S. Left: the new piece still starts on the midpoint of the bundle's two lowest tracks, 12 m off the track it joins (wasm/route.rs route_end_targets). Her 12-13: 'i feel like we should not be having sideways jumps at all.' Look on 8800 first. notes/T-6452-history.md.
+  - Goal: Track drawn off a bundle to existing track starts in line with it, with no sideways move
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -847,6 +842,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
+- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon (taking, 2026-12-13, agent ch-track)
+  - Context: Her 12-13: one Neon agent per area finds and fixes (docs/code-health.md 'A code health run'). Starting map: notes/code-health-2026-12-13-track.md (Opus, 9 findings). Each landing removes one named problem; lines must not grow; no behaviour change. Findings 1 and 7 wait for T-6441 and T-6447.
+  - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
+- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon (taking, 2026-12-13, agent ch-drawing)
+  - Context: Her 12-13: one Neon agent per area finds and fixes (docs/code-health.md 'A code health run'). Starting map: notes/code-health-2026-12-13-drawing.md (Opus, 9 findings). Findings 1, 2 and 8 wait for the schematic freeze; finding 3 waits for T-6446 (busDraw.ts).
+  - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on

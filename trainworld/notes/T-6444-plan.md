@@ -1,4 +1,4 @@
-**Orchestrator calls 12-13 (orch 21), from the Neon check (notes/T-6444-check.md):** (1) "Not asked for 1" waits on her yes: in complex view opened from a port, show only the Passage button, not the port's own Waiting room, until she says otherwise. (2) The game run's last step must open the port in complex view (click the port after its first passage), not station view. (3) "Not asked for 2" (park and ride in a complex with a port) is not part of this task.
+**Orchestrator calls 12-13 (orch 21), from the Neon check (notes/T-6444-check.md):** (1) "Not asked for 1", her answer 12-13: "idk just treat it the same way as a train station": in complex view opened from a port, show the port's upgrade row as a station's complex view does, Waiting room included (no extra condition). (2) The game run's last step must open the port in complex view (click the port after its first passage), not station view. (3) "Not asked for 2" (park and ride in a complex with a port) is not part of this task.
 
 # T-6444 plan: ferry ports offer the passage
 
