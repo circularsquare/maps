@@ -31,6 +31,7 @@ Also landed since 0.5.0.1 and going in: T-6442, T-6448, T-6440, T-6445, T-6443, 
 
 - 8800 rebuilt from master so she can do T-6428, T-6429 and T-6088 (8800 is at ebd40a6b, about 70 commits behind).
 - T-6330's probe re-run on master.
+  Both start about 06:00 on 12-14 (her 12-14: "sure can start those at like 6am ish").
 - The release prep step (the `publish` skill): the real network packs converted with this release's repairs (T-6338),
   the changelog for her look, and her yes.
 - A short-lived release branch cut at the tested commit (her 12-13, DECISIONS Tooling and process).
