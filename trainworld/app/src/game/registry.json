@@ -41554,6 +41554,126 @@
       {
         "name": "Damavand",
         "regionName": "Damavand region"
+      },
+      {
+        "name": "Milan",
+        "regionName": "Milan region"
+      },
+      {
+        "name": "Venezia",
+        "regionName": "Venezia region"
+      },
+      {
+        "name": "Athens",
+        "regionName": "Athens region"
+      },
+      {
+        "name": "Irakleio",
+        "regionName": "Irakleio region"
+      },
+      {
+        "name": "Kalymnos, Karpathos, Kasos, Kos, Rodos",
+        "regionName": "Kalymnos, Karpathos, Kasos, Kos, Rodos region"
+      },
+      {
+        "name": "Kalymnos, Karpathos, Kasos, Kos, Rodos",
+        "regionName": "Kalymnos, Karpathos, Kasos, Kos, Rodos region"
+      },
+      {
+        "name": "Stockholm",
+        "regionName": "Stockholm region"
+      },
+      {
+        "name": "Västra Götalands län",
+        "regionName": "Västra Götalands län region"
+      },
+      {
+        "name": "Skåne län",
+        "regionName": "Skåne län region"
+      },
+      {
+        "name": "Östergötlands län",
+        "regionName": "Östergötlands län region"
+      },
+      {
+        "name": "Oslo",
+        "regionName": "Oslo region"
+      },
+      {
+        "name": "Prague",
+        "regionName": "Prague region"
+      },
+      {
+        "name": "Belfast",
+        "regionName": "Belfast region"
+      },
+      {
+        "name": "Bristol, City of",
+        "regionName": "Bristol, City of region"
+      },
+      {
+        "name": "Bucharest",
+        "regionName": "Bucharest region"
+      },
+      {
+        "name": "Gran Canaria",
+        "regionName": "Gran Canaria region"
+      },
+      {
+        "name": "Murcia",
+        "regionName": "Murcia region"
+      },
+      {
+        "name": "Asturias",
+        "regionName": "Asturias region"
+      },
+      {
+        "name": "A Coruña",
+        "regionName": "A Coruña region"
+      },
+      {
+        "name": "Ulaanbaatar",
+        "regionName": "Ulaanbaatar region"
+      },
+      {
+        "name": "Bayan-O'ndor",
+        "regionName": "Bayan-O'ndor region"
+      },
+      {
+        "name": "Dalanzadgad",
+        "regionName": "Dalanzadgad region"
+      },
+      {
+        "name": "Baganuur",
+        "regionName": "Baganuur region"
+      },
+      {
+        "name": "O'lgii",
+        "regionName": "O'lgii region"
+      },
+      {
+        "name": "Darxan",
+        "regionName": "Darxan region"
+      },
+      {
+        "name": "Mo'ron",
+        "regionName": "Mo'ron region"
+      },
+      {
+        "name": "Zuunmod",
+        "regionName": "Zuunmod region"
+      },
+      {
+        "name": "Sainshand",
+        "regionName": "Sainshand region"
+      },
+      {
+        "name": "Baruun-Urt",
+        "regionName": "Baruun-Urt region"
+      },
+      {
+        "name": "Yeso'nbulag",
+        "regionName": "Yeso'nbulag region"
       }
     ],
     "rule": {
@@ -43501,31 +43621,6 @@
       "realm": "uk-ie"
     },
     {
-      "id": "bel",
-      "name": "Belfast",
-      "origin": {
-        "lon": -5.9035,
-        "lat": 54.5917
-      },
-      "center": [
-        -5.9035,
-        54.5917
-      ],
-      "zoom": 11.2,
-      "utcOffset": 0,
-      "market": -1,
-      "box": [
-        -6.91,
-        54.161,
-        -5.656,
-        55.075
-      ],
-      "place": 82,
-      "localTrips": 2785903.0,
-      "country": "GB",
-      "realm": "uk-ie"
-    },
-    {
       "id": "car",
       "name": "Cardiff",
       "origin": {
@@ -43701,31 +43796,6 @@
       "realm": "germany"
     },
     {
-      "id": "mil",
-      "name": "Milan",
-      "origin": {
-        "lon": 9.152,
-        "lat": 45.4547
-      },
-      "center": [
-        9.152,
-        45.4547
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        8.526,
-        45.034,
-        9.927,
-        46.141
-      ],
-      "place": 98,
-      "localTrips": 12614415.0,
-      "country": "IT",
-      "realm": "italy"
-    },
-    {
       "id": "tur",
       "name": "Turin",
       "origin": {
@@ -43849,31 +43919,6 @@
       "localTrips": 10375600.0,
       "country": "NL",
       "realm": "benelux"
-    },
-    {
-      "id": "ath",
-      "name": "Athens",
-      "origin": {
-        "lon": 23.7635,
-        "lat": 37.981
-      },
-      "center": [
-        23.7635,
-        37.981
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        22.868,
-        35.804,
-        24.109,
-        38.36
-      ],
-      "place": 104,
-      "localTrips": 9946770.0,
-      "country": "GR",
-      "realm": "gr-cy"
     },
     {
       "id": "the",
@@ -44201,31 +44246,6 @@
       "realm": "france"
     },
     {
-      "id": "sto",
-      "name": "Stockholm",
-      "origin": {
-        "lon": 18.0356,
-        "lat": 59.3402
-      },
-      "center": [
-        18.0356,
-        59.3402
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        17.208,
-        58.718,
-        19.551,
-        60.241
-      ],
-      "place": 179,
-      "localTrips": 6901512.0,
-      "country": "SE",
-      "realm": "nordic"
-    },
-    {
       "id": "val",
       "name": "Valencia",
       "origin": {
@@ -44249,31 +44269,6 @@
       "localTrips": 6414672.0,
       "country": "ES",
       "realm": "iberia"
-    },
-    {
-      "id": "buc",
-      "name": "Bucharest",
-      "origin": {
-        "lon": 26.0183,
-        "lat": 44.4319
-      },
-      "center": [
-        26.10268,
-        44.43614
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        25.799,
-        44.216,
-        26.484,
-        44.788
-      ],
-      "place": 182,
-      "localTrips": 5990226.0,
-      "country": "RO",
-      "realm": "ro-md"
     },
     {
       "id": "cop",
@@ -44474,31 +44469,6 @@
       "localTrips": 3959379.0,
       "country": "DE",
       "realm": "germany"
-    },
-    {
-      "id": "pra",
-      "name": "Prague",
-      "origin": {
-        "lon": 14.4433,
-        "lat": 50.0767
-      },
-      "center": [
-        14.4433,
-        50.0767
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        14.196,
-        49.923,
-        14.736,
-        50.196
-      ],
-      "place": 200,
-      "localTrips": 3584965.0,
-      "country": "CZ",
-      "realm": "central-europe"
     },
     {
       "id": "poz",
@@ -44906,32 +44876,6 @@
       "realm": "iberia"
     },
     {
-      "id": "mur",
-      "name": "Murcia",
-      "kind": "zone",
-      "origin": {
-        "lon": -1.1278,
-        "lat": 37.9899
-      },
-      "center": [
-        -1.1278,
-        37.9899
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -2.368,
-        37.355,
-        -0.665,
-        38.774
-      ],
-      "place": 260,
-      "localTrips": 3843413.0,
-      "country": "ES",
-      "realm": "iberia"
-    },
-    {
       "id": "cad",
       "name": "Cádiz",
       "kind": "zone",
@@ -45162,32 +45106,6 @@
       ],
       "place": 269,
       "localTrips": 1493935.0,
-      "country": "ES",
-      "realm": "iberia"
-    },
-    {
-      "id": "asr",
-      "name": "Asturias",
-      "kind": "zone",
-      "origin": {
-        "lon": -5.8582,
-        "lat": 43.361
-      },
-      "center": [
-        -5.8582,
-        43.361
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -7.209,
-        42.864,
-        -4.485,
-        43.678
-      ],
-      "place": 271,
-      "localTrips": 2526500.0,
       "country": "ES",
       "realm": "iberia"
     },
@@ -45500,32 +45418,6 @@
       ],
       "place": 292,
       "localTrips": 722545.0,
-      "country": "ES",
-      "realm": "iberia"
-    },
-    {
-      "id": "gra",
-      "name": "Gran Canaria",
-      "kind": "zone",
-      "origin": {
-        "lon": -15.4268,
-        "lat": 28.1156
-      },
-      "center": [
-        -15.4268,
-        28.1156
-      ],
-      "zoom": 10.5,
-      "utcOffset": 0,
-      "market": -1,
-      "box": [
-        -15.856,
-        27.716,
-        -13.79,
-        28.785
-      ],
-      "place": 295,
-      "localTrips": 2467311.0,
       "country": "ES",
       "realm": "iberia"
     },
@@ -45995,32 +45887,6 @@
       "place": 467,
       "country": "IT",
       "localTrips": 2023494.0,
-      "realm": "italy"
-    },
-    {
-      "id": "ven",
-      "name": "Venezia",
-      "kind": "zone",
-      "origin": {
-        "lon": 12.2566,
-        "lat": 45.5009
-      },
-      "center": [
-        12.2566,
-        45.5009
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        11.936,
-        45.037,
-        13.128,
-        45.873
-      ],
-      "place": 468,
-      "country": "IT",
-      "localTrips": 1836951.0,
       "realm": "italy"
     },
     {
@@ -50208,58 +50074,6 @@
       "country": "LT",
       "localTrips": 2307523.0,
       "realm": "baltic"
-    },
-    {
-      "id": "vag",
-      "name": "Västra Götalands län",
-      "kind": "zone",
-      "origin": {
-        "lon": 11.9328,
-        "lat": 57.6916
-      },
-      "center": [
-        11.9328,
-        57.6916
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        10.931,
-        56.305,
-        14.813,
-        59.282
-      ],
-      "place": 1207,
-      "country": "SE",
-      "localTrips": 5419222.0,
-      "realm": "nordic"
-    },
-    {
-      "id": "skn",
-      "name": "Skåne län",
-      "kind": "zone",
-      "origin": {
-        "lon": 13.0149,
-        "lat": 55.5883
-      },
-      "center": [
-        13.0149,
-        55.5883
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        12.413,
-        55.318,
-        16.093,
-        56.552
-      ],
-      "place": 1208,
-      "country": "SE",
-      "localTrips": 4166900.0,
-      "realm": "nordic"
     },
     {
       "id": "jok",
@@ -107518,32 +107332,6 @@
       "realm": "iberia"
     },
     {
-      "id": "acr",
-      "name": "A Coruña",
-      "kind": "zone",
-      "origin": {
-        "lon": -8.4132,
-        "lat": 43.361
-      },
-      "center": [
-        -8.4132,
-        43.361
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -9.325,
-        42.307,
-        -6.789,
-        43.809
-      ],
-      "place": 6088,
-      "country": "ES",
-      "localTrips": 3147500.0,
-      "realm": "iberia"
-    },
-    {
       "id": "pne",
       "name": "Pontevedra",
       "kind": "zone",
@@ -108220,32 +108008,6 @@
       "realm": "france"
     },
     {
-      "id": "bry",
-      "name": "Bristol, City of",
-      "kind": "zone",
-      "origin": {
-        "lon": -2.6072,
-        "lat": 51.4407
-      },
-      "center": [
-        -2.6072,
-        51.4407
-      ],
-      "zoom": 10.5,
-      "utcOffset": 0,
-      "market": -1,
-      "box": [
-        -3.145,
-        51.254,
-        -2.223,
-        51.696
-      ],
-      "place": 6115,
-      "country": "GB",
-      "localTrips": 3248554.0,
-      "realm": "uk-ie"
-    },
-    {
       "id": "smr",
       "name": "Somerset",
       "kind": "zone",
@@ -108792,32 +108554,6 @@
       "realm": "gr-cy"
     },
     {
-      "id": "irl",
-      "name": "Irakleio",
-      "kind": "zone",
-      "origin": {
-        "lon": 25.1381,
-        "lat": 35.3342
-      },
-      "center": [
-        25.1381,
-        35.3342
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        23.492,
-        34.782,
-        26.342,
-        35.714
-      ],
-      "place": 6139,
-      "country": "GR",
-      "localTrips": 1546310.0,
-      "realm": "gr-cy"
-    },
-    {
       "id": "grv",
       "name": "Grevena, Kozani",
       "kind": "zone",
@@ -108945,32 +108681,6 @@
       "place": 6144,
       "country": "GR",
       "localTrips": 1034624.0,
-      "realm": "gr-cy"
-    },
-    {
-      "id": "klm",
-      "name": "Kalymnos, Karpathos, Kasos, Kos, Rodos",
-      "kind": "zone",
-      "origin": {
-        "lon": 28.224,
-        "lat": 36.438
-      },
-      "center": [
-        28.224,
-        36.438
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        24.077,
-        35.321,
-        29.668,
-        38.018
-      ],
-      "place": 6145,
-      "country": "GR",
-      "localTrips": 712827.0,
       "realm": "gr-cy"
     },
     {
@@ -111312,32 +111022,6 @@
       "country": "SK",
       "localTrips": 2996065.0,
       "realm": "central-europe"
-    },
-    {
-      "id": "osg",
-      "name": "Östergötlands län",
-      "kind": "zone",
-      "origin": {
-        "lon": 15.6187,
-        "lat": 58.4094
-      },
-      "center": [
-        15.6187,
-        58.4094
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        14.25,
-        57.681,
-        17.743,
-        60.214
-      ],
-      "place": 6238,
-      "country": "SE",
-      "localTrips": 3424032.0,
-      "realm": "nordic"
     },
     {
       "id": "upp",
@@ -140335,31 +140019,6 @@
       "realm": "mexico"
     },
     {
-      "id": "osl",
-      "name": "Oslo",
-      "origin": {
-        "lon": 10.7234,
-        "lat": 59.924
-      },
-      "center": [
-        10.7234,
-        59.924
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        7.402,
-        59.389,
-        11.983,
-        61.11
-      ],
-      "place": 8532,
-      "country": "NO",
-      "localTrips": 4512249.0,
-      "realm": "nordic"
-    },
-    {
       "id": "tlk",
       "name": "Telemark",
       "kind": "zone",
@@ -141259,187 +140918,6 @@
       "realm": "central-asia"
     },
     {
-      "id": "ula",
-      "name": "Ulaanbaatar",
-      "origin": {
-        "lon": 106.8637,
-        "lat": 47.9346
-      },
-      "center": [
-        106.8637,
-        47.9346
-      ],
-      "zoom": 11.2,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        105.465,
-        47.041,
-        107.649,
-        48.637
-      ],
-      "place": 8683,
-      "country": "MN",
-      "localTrips": 4806417.0,
-      "realm": "mongolia"
-    },
-    {
-      "id": "byn",
-      "name": "Bayan-O'ndor",
-      "kind": "zone",
-      "origin": {
-        "lon": 104.0431,
-        "lat": 49.0298
-      },
-      "center": [
-        104.0431,
-        49.0298
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        98.145,
-        46.805,
-        104.789,
-        50.429
-      ],
-      "place": 8684,
-      "country": "MN",
-      "localTrips": 566203.0,
-      "realm": "mongolia"
-    },
-    {
-      "id": "dla",
-      "name": "Dalanzadgad",
-      "kind": "zone",
-      "origin": {
-        "lon": 104.428,
-        "lat": 43.5709
-      },
-      "center": [
-        104.428,
-        43.5709
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        97.607,
-        41.561,
-        110.504,
-        47.74
-      ],
-      "place": 8685,
-      "country": "MN",
-      "localTrips": 465906.0,
-      "realm": "mongolia"
-    },
-    {
-      "id": "bdw",
-      "name": "Baganuur",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.369,
-        "lat": 47.7842
-      },
-      "center": [
-        108.369,
-        47.7842
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        107.055,
-        45.989,
-        116.741,
-        50.304
-      ],
-      "place": 8686,
-      "country": "MN",
-      "localTrips": 420491.0,
-      "realm": "mongolia"
-    },
-    {
-      "id": "olg",
-      "name": "O'lgii",
-      "kind": "zone",
-      "origin": {
-        "lon": 89.9584,
-        "lat": 48.9635
-      },
-      "center": [
-        89.9584,
-        48.9635
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        87.707,
-        45.043,
-        95.534,
-        50.903
-      ],
-      "place": 8687,
-      "country": "MN",
-      "localTrips": 379349.0,
-      "realm": "mongolia"
-    },
-    {
-      "id": "dxa",
-      "name": "Darxan",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.9436,
-        "lat": 49.4856
-      },
-      "center": [
-        105.9436,
-        49.4856
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        105.497,
-        48.498,
-        108.601,
-        50.364
-      ],
-      "place": 8688,
-      "country": "MN",
-      "localTrips": 430310.0,
-      "realm": "mongolia"
-    },
-    {
-      "id": "zuu",
-      "name": "Zuunmod",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.9556,
-        "lat": 47.6997
-      },
-      "center": [
-        106.9556,
-        47.6997
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        104.041,
-        44.848,
-        108.774,
-        50.498
-      ],
-      "place": 8690,
-      "country": "MN",
-      "localTrips": 181487.0,
-      "realm": "mongolia"
-    },
-    {
       "id": "blz",
       "name": "Boldumsaz",
       "kind": "zone",
@@ -141723,58 +141201,6 @@
       "country": "TM",
       "localTrips": 252066.0,
       "realm": "central-asia"
-    },
-    {
-      "id": "mdq",
-      "name": "Mo'ron",
-      "kind": "zone",
-      "origin": {
-        "lon": 100.1723,
-        "lat": 49.6379
-      },
-      "center": [
-        100.1723,
-        49.6379
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        94.126,
-        45.686,
-        102.813,
-        51.769
-      ],
-      "place": 8711,
-      "country": "MN",
-      "localTrips": 246737.0,
-      "realm": "mongolia"
-    },
-    {
-      "id": "sjq",
-      "name": "Sainshand",
-      "kind": "zone",
-      "origin": {
-        "lon": 110.1267,
-        "lat": 44.8918
-      },
-      "center": [
-        110.1267,
-        44.8918
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        108.362,
-        43.288,
-        114.197,
-        47.812
-      ],
-      "place": 8712,
-      "country": "MN",
-      "localTrips": 168192.0,
-      "realm": "mongolia"
     },
     {
       "id": "tij",
@@ -168803,6 +168229,674 @@
       "country": "IR",
       "localTrips": 755719.0,
       "realm": "iran"
+    },
+    {
+      "id": "mil",
+      "name": "Milan",
+      "origin": {
+        "lon": 9.152,
+        "lat": 45.4547
+      },
+      "center": [
+        9.152,
+        45.4547
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        8.526,
+        45.034,
+        9.927,
+        46.141
+      ],
+      "place": 10384,
+      "country": "IT",
+      "localTrips": 13159424.0,
+      "realm": "italy"
+    },
+    {
+      "id": "ven",
+      "name": "Venezia",
+      "kind": "zone",
+      "origin": {
+        "lon": 12.2566,
+        "lat": 45.5009
+      },
+      "center": [
+        12.2566,
+        45.5009
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        11.936,
+        45.037,
+        13.128,
+        45.873
+      ],
+      "place": 10385,
+      "country": "IT",
+      "localTrips": 2057160.0,
+      "realm": "italy"
+    },
+    {
+      "id": "ath",
+      "name": "Athens",
+      "origin": {
+        "lon": 23.7635,
+        "lat": 37.981
+      },
+      "center": [
+        23.7635,
+        37.981
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        22.868,
+        35.804,
+        24.109,
+        38.36
+      ],
+      "place": 10386,
+      "country": "GR",
+      "localTrips": 9978081.0,
+      "realm": "gr-cy"
+    },
+    {
+      "id": "irl",
+      "name": "Irakleio",
+      "kind": "zone",
+      "origin": {
+        "lon": 25.1381,
+        "lat": 35.3342
+      },
+      "center": [
+        25.1381,
+        35.3342
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        23.492,
+        34.782,
+        26.342,
+        35.714
+      ],
+      "place": 10387,
+      "country": "GR",
+      "localTrips": 1554116.0,
+      "realm": "gr-cy"
+    },
+    {
+      "id": "klm",
+      "name": "Kalymnos, Karpathos, Kasos, Kos, Rodos",
+      "kind": "zone",
+      "origin": {
+        "lon": 28.224,
+        "lat": 36.438
+      },
+      "center": [
+        28.224,
+        36.438
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        24.077,
+        35.321,
+        29.668,
+        38.018
+      ],
+      "place": 10389,
+      "country": "GR",
+      "localTrips": 729820.0,
+      "realm": "gr-cy"
+    },
+    {
+      "id": "sto",
+      "name": "Stockholm",
+      "origin": {
+        "lon": 18.0356,
+        "lat": 59.3402
+      },
+      "center": [
+        18.0356,
+        59.3402
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        17.208,
+        58.718,
+        19.551,
+        60.241
+      ],
+      "place": 10390,
+      "country": "SE",
+      "localTrips": 6672441.0,
+      "realm": "nordic"
+    },
+    {
+      "id": "vag",
+      "name": "Västra Götalands län",
+      "kind": "zone",
+      "origin": {
+        "lon": 11.9328,
+        "lat": 57.6916
+      },
+      "center": [
+        11.9328,
+        57.6916
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        10.931,
+        56.305,
+        14.813,
+        59.282
+      ],
+      "place": 10391,
+      "country": "SE",
+      "localTrips": 5194718.0,
+      "realm": "nordic"
+    },
+    {
+      "id": "skn",
+      "name": "Skåne län",
+      "kind": "zone",
+      "origin": {
+        "lon": 13.0149,
+        "lat": 55.5883
+      },
+      "center": [
+        13.0149,
+        55.5883
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        12.413,
+        55.318,
+        16.093,
+        56.552
+      ],
+      "place": 10392,
+      "country": "SE",
+      "localTrips": 4012458.0,
+      "realm": "nordic"
+    },
+    {
+      "id": "osg",
+      "name": "Östergötlands län",
+      "kind": "zone",
+      "origin": {
+        "lon": 15.6187,
+        "lat": 58.4094
+      },
+      "center": [
+        15.6187,
+        58.4094
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        14.25,
+        57.681,
+        17.743,
+        60.214
+      ],
+      "place": 10393,
+      "country": "SE",
+      "localTrips": 3291863.0,
+      "realm": "nordic"
+    },
+    {
+      "id": "osl",
+      "name": "Oslo",
+      "origin": {
+        "lon": 10.7234,
+        "lat": 59.924
+      },
+      "center": [
+        10.7234,
+        59.924
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        7.402,
+        59.389,
+        11.983,
+        61.11
+      ],
+      "place": 10394,
+      "country": "NO",
+      "localTrips": 4419961.0,
+      "realm": "nordic"
+    },
+    {
+      "id": "pra",
+      "name": "Prague",
+      "origin": {
+        "lon": 14.4433,
+        "lat": 50.0767
+      },
+      "center": [
+        14.4433,
+        50.0767
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        14.196,
+        49.923,
+        14.736,
+        50.196
+      ],
+      "place": 10395,
+      "country": "CZ",
+      "localTrips": 3702785.0,
+      "realm": "central-europe"
+    },
+    {
+      "id": "bel",
+      "name": "Belfast",
+      "origin": {
+        "lon": -5.9035,
+        "lat": 54.5917
+      },
+      "center": [
+        -5.9035,
+        54.5917
+      ],
+      "zoom": 11.2,
+      "utcOffset": 0,
+      "market": -1,
+      "box": [
+        -6.91,
+        54.161,
+        -5.656,
+        55.075
+      ],
+      "place": 10396,
+      "country": "GB",
+      "localTrips": 2697052.0,
+      "realm": "uk-ie"
+    },
+    {
+      "id": "bry",
+      "name": "Bristol, City of",
+      "kind": "zone",
+      "origin": {
+        "lon": -2.6072,
+        "lat": 51.4407
+      },
+      "center": [
+        -2.6072,
+        51.4407
+      ],
+      "zoom": 10.5,
+      "utcOffset": 0,
+      "market": -1,
+      "box": [
+        -3.145,
+        51.254,
+        -2.223,
+        51.696
+      ],
+      "place": 10397,
+      "country": "GB",
+      "localTrips": 3153428.0,
+      "realm": "uk-ie"
+    },
+    {
+      "id": "buc",
+      "name": "Bucharest",
+      "origin": {
+        "lon": 26.0183,
+        "lat": 44.4319
+      },
+      "center": [
+        26.0183,
+        44.4319
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        25.799,
+        44.216,
+        26.484,
+        44.788
+      ],
+      "place": 10398,
+      "country": "RO",
+      "localTrips": 6098630.0,
+      "realm": "ro-md"
+    },
+    {
+      "id": "gra",
+      "name": "Gran Canaria",
+      "kind": "zone",
+      "origin": {
+        "lon": -15.4268,
+        "lat": 28.1156
+      },
+      "center": [
+        -15.4268,
+        28.1156
+      ],
+      "zoom": 10.5,
+      "utcOffset": 0,
+      "market": -1,
+      "box": [
+        -15.856,
+        27.716,
+        -13.79,
+        28.785
+      ],
+      "place": 10399,
+      "country": "ES",
+      "localTrips": 2438597.0,
+      "realm": "iberia"
+    },
+    {
+      "id": "mur",
+      "name": "Murcia",
+      "kind": "zone",
+      "origin": {
+        "lon": -1.1278,
+        "lat": 37.9899
+      },
+      "center": [
+        -1.1278,
+        37.9899
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -2.368,
+        37.355,
+        -0.665,
+        38.774
+      ],
+      "place": 10400,
+      "country": "ES",
+      "localTrips": 3845135.0,
+      "realm": "iberia"
+    },
+    {
+      "id": "asr",
+      "name": "Asturias",
+      "kind": "zone",
+      "origin": {
+        "lon": -5.8582,
+        "lat": 43.361
+      },
+      "center": [
+        -5.8582,
+        43.361
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -7.209,
+        42.864,
+        -4.485,
+        43.678
+      ],
+      "place": 10401,
+      "country": "ES",
+      "localTrips": 2490312.0,
+      "realm": "iberia"
+    },
+    {
+      "id": "acr",
+      "name": "A Coruña",
+      "kind": "zone",
+      "origin": {
+        "lon": -8.4132,
+        "lat": 43.361
+      },
+      "center": [
+        -8.4132,
+        43.361
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -9.325,
+        42.307,
+        -6.789,
+        43.809
+      ],
+      "place": 10402,
+      "country": "ES",
+      "localTrips": 3171612.0,
+      "realm": "iberia"
+    },
+    {
+      "id": "ula",
+      "name": "Ulaanbaatar",
+      "origin": {
+        "lon": 106.8637,
+        "lat": 47.9346
+      },
+      "center": [
+        106.8637,
+        47.9346
+      ],
+      "zoom": 11.2,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        105.465,
+        47.041,
+        107.649,
+        48.637
+      ],
+      "place": 10403,
+      "country": "MN",
+      "localTrips": 4804945.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "byn",
+      "name": "Bayan-O'ndor",
+      "kind": "zone",
+      "origin": {
+        "lon": 104.0431,
+        "lat": 49.0298
+      },
+      "center": [
+        104.0431,
+        49.0298
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        98.145,
+        46.805,
+        104.789,
+        50.429
+      ],
+      "place": 10404,
+      "country": "MN",
+      "localTrips": 566224.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "dla",
+      "name": "Dalanzadgad",
+      "kind": "zone",
+      "origin": {
+        "lon": 104.428,
+        "lat": 43.5709
+      },
+      "center": [
+        104.428,
+        43.5709
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        97.607,
+        41.561,
+        110.504,
+        47.74
+      ],
+      "place": 10405,
+      "country": "MN",
+      "localTrips": 469140.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "bdw",
+      "name": "Baganuur",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.369,
+        "lat": 47.7842
+      },
+      "center": [
+        108.369,
+        47.7842
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        107.055,
+        45.989,
+        116.741,
+        50.304
+      ],
+      "place": 10406,
+      "country": "MN",
+      "localTrips": 423052.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "olg",
+      "name": "O'lgii",
+      "kind": "zone",
+      "origin": {
+        "lon": 89.9584,
+        "lat": 48.9635
+      },
+      "center": [
+        89.9584,
+        48.9635
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        87.707,
+        45.043,
+        95.534,
+        50.903
+      ],
+      "place": 10407,
+      "country": "MN",
+      "localTrips": 378107.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "dxa",
+      "name": "Darxan",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.9436,
+        "lat": 49.4856
+      },
+      "center": [
+        105.9436,
+        49.4856
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        105.497,
+        48.498,
+        108.601,
+        50.364
+      ],
+      "place": 10408,
+      "country": "MN",
+      "localTrips": 432243.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "mdq",
+      "name": "Mo'ron",
+      "kind": "zone",
+      "origin": {
+        "lon": 100.1723,
+        "lat": 49.6379
+      },
+      "center": [
+        100.1723,
+        49.6379
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        94.126,
+        45.686,
+        102.813,
+        51.77
+      ],
+      "place": 10409,
+      "country": "MN",
+      "localTrips": 246743.0,
+      "realm": "mongolia"
+    },
+    {
+      "id": "zuu",
+      "name": "Zuunmod",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.9556,
+        "lat": 47.6997
+      },
+      "center": [
+        106.9556,
+        47.6997
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        104.041,
+        44.841,
+        108.774,
+        50.498
+      ],
+      "place": 10410,
+      "country": "MN",
+      "localTrips": 181425.0,
+      "realm": "mongolia"
     }
   ]
 }
