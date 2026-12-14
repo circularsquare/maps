@@ -529,15 +529,17 @@ export const STATE = {
     return { version: v?.version ?? null, final: !!v?.final, newest: s?.version ?? null, waiting: !!d?.client?.waiting, lines: v?.lines?.size ?? 0 };
   },
   /** the demand view's totals: trips and rail trips a day, its round, version and whether final, lines with riders;
-   * `byLine` adds each line's riders a day by name */
-  trips: ({ byLine = false } = {}) => {
+   * `byId` keeps lines with the same name distinct across runs */
+  trips: ({ byLine = false, byId = false } = {}) => {
     const v = window.twDemand?.view?.();
     if (!v) return null;
     const r = (x) => (typeof x === 'number' ? Math.round(x) : null);
     const out = { version: v.version ?? null, final: !!v.final, round: v.round ?? null, tripsPerDay: r(v.tripsPerDay), railTripsPerDay: r(v.railTripsPerDay), lines: v.lines?.size ?? 0 };
-    if (byLine) {
+    if (byLine || byId) {
       const names = new Map(window.tw.world.value.save.lines.map((l) => [String(l.id), l.name]));
-      out.byLine = Object.fromEntries([...(v.lines ?? new Map())].map(([id, l]) => [names.get(String(id)) ?? String(id), r(l.ridersPerDay)]));
+      const lines = Array.from(v.lines ?? [], ([id, l]) => [String(id), names.get(String(id)) ?? String(id), r(l.ridersPerDay)]);
+      if (byLine) out.byLine = Object.fromEntries(lines.map(([, name, riders]) => [name, riders]));
+      if (byId) out.byId = Object.fromEntries(lines.map(([id, name, riders]) => [id, [name, riders]]));
     }
     return out;
   },

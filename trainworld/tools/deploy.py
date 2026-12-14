@@ -164,9 +164,11 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
     if not os.path.isfile(os.path.join(dist, "index.html")) or not os.path.isdir(packs):
         return [f"no build at {dist} (index.html and packs/)"], [], {}
     # T-928: a build on a freeze (pipeline/freeze.py build) names its freeze and the app it built
-    fz = os.path.join(dist, "frozen.json")
-    frozen = json.load(open(fz, encoding="utf-8")) if os.path.isfile(fz) else None
+    fz = Path(dist) / "frozen.json"
+    frozen = json.loads(fz.read_text(encoding="utf-8")) if fz.is_file() else None
     if frozen:
+        if frozen.get("check"):
+            return ["cannot deploy a check build. Rebuild with freeze.py build without --check"], warnings, {}
         app = app or frozen["app"]
         if not os.path.isdir(frozen["freeze"]):  # its registry is the one checked against the packs below
             return [f"freeze {frozen['stamp']} is gone (newer freezes rotated it out), so neither its registry nor whether it is "

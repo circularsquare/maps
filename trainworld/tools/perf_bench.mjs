@@ -15,7 +15,9 @@
 // stamped NOISY (n) in the output and its ledger line: report its numbers as noisy and stop.
 //   node trainworld/tools/perf_bench.mjs compare <base dist> <head dist> [--saves ...] [--runs 2]
 //                                                     base and head interleaved on the same cores: the only fair wall-clock
-//        (--saves also takes any <name> of artifacts/trainworld/perfbench/saves/<name>.save)
+//   For run and compare, --saves also takes names in perfbench/saves/<name>.save or key=path items
+//   (unique keys of lowercase letters, digits and hyphens, excluding bench names). Full run records include riders
+//   by line id before the fixed edit. The ledger keeps only the summary.
 //   node trainworld/tools/perf_bench.mjs prune [--days 3]                           remove dists not used for that long (a build does it too; a new dist shares its unchanged files with the others by hard link)
 //   node trainworld/tools/perf_bench.mjs check [--label L]                          flags of the ledger's lines for L (default the last)
 //   node trainworld/tools/perf_bench.mjs published <label> <vX.Y.Z>                 after a publish: its lines become the reference
@@ -36,6 +38,7 @@ import { join, resolve, basename, delimiter } from 'node:path';
 import { HERE, TREE, MAPS, TREE_NAME, refuseReferenceInTree,noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
 import { serveStatic } from '../checks/static-serve.mjs';
 import { PANS, PLACES, points } from '../checks/lib/memory.mjs';
+import { STATE } from '../checks/lib/reads.mjs';
 
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'perfbench');
 const LEDGER = join(MAPS, 'trainworld', 'notes', 'perf-ledger.jsonl');
@@ -434,7 +437,7 @@ const COUNTS = (t0) => {
     solves: mine.length, focusSolves: mine.filter((x) => d.client.fversions?.has(x.version)).length,
     periodsSolved: solved ? sum(solved) : null, periodsBusiest: solved?.length ? Math.max(...solved) : null, clustersSolved: s?.clusters?.[1] ?? null,
     periodMs: s?.periodMs ? Math.round(sum(s.periodMs.flat())) : null, setupMs: s?.setupMs ? Math.round(sum(s.setupMs)) : null,
-    rows: v.lines?.size ?? null, railTripsPerDay: Math.round(v.railTripsPerDay ?? 0),
+    rows: v.lines?.size ?? null,
   };
 };
 
@@ -496,6 +499,9 @@ async function runOnce(save, base, srv, log) {
     rec.marks = await page.evaluate(() => window.__b.marks);
     rec.bytes = { all: srv.st.bytes, packs: srv.st.packs, requests: srv.st.requests };
     rec.counts = await page.evaluate(COUNTS, t0);
+    const { tripsPerDay, railTripsPerDay, byId } = await page.evaluate(STATE.trips, { byId: true });
+    rec.counts.railTripsPerDay = railTripsPerDay ?? 0;
+    rec.riders = { tripsPerDay, railTripsPerDay, byId };
     // T-4182: where the load went, ms from the import: each pack's request, download and open, and each solve's sending
     rec.timeline = await page.evaluate((t0) => { const d = window.twDemand, r = (x) => (x == null ? null : Math.round(x - t0));
       return { loads: (d.start?.loads ?? []).map((l) => ({ item: l.item, bare: !!l.bare, asked: r(l.requestedAt), got: r(l.downloadedAt), open: r(l.openedAt) })),
@@ -648,9 +654,18 @@ function trend() {
 
 // ---------------------------------------------------------------------------------------------- commands
 
-function fetchSaves(names) {
+function fetchSaves(items) {
   mkdirSync(join(HOME, 'saves'), { recursive: true });
-  for (const n of names) {
+  const names = new Set();
+  for (const item of items) {
+    const eq = item.indexOf('=');
+    const n = eq < 0 ? item : item.slice(0, eq);
+    if (names.has(n)) throw new Error('duplicate save key: ' + n);
+    names.add(n);
+    if (eq >= 0) {
+      if (!/^[a-z0-9-]+$/.test(n) || n in SAVES) throw new Error('invalid or reserved save key: ' + n);
+      SAVES[n] = { file: item.slice(eq + 1) };
+    }
     // any other save kept in HOME/saves by its name (a task's own, not in the ledger's bench)
     const own = join(HOME, 'saves', n + '.save');
     if (!SAVES[n] && existsSync(own)) SAVES[n] = { file: own, what: 'saves/' + n + '.save' };
@@ -661,6 +676,7 @@ function fetchSaves(names) {
     if (s.url) { const r = spawnSync('curl', ['-s', '-f', '-m', '120', '-o', s.file, s.url], { windowsHide: true }); if (r.status === 0) continue; }
     throw new Error('the ' + n + ' save is missing: ' + s.file);
   }
+  return [...names];
 }
 
 function buildInfo(dist) {
@@ -701,8 +717,7 @@ async function main() {
     return;
   }
   EDIT_TRIPS = !!opt('edit-trips', false);
-  const names = String(opt('saves', TREE_NAME ? 'nyc' : 'nyc,tokyo,belgrade')).split(',');
-  fetchSaves(names);
+  const names = fetchSaves(String(opt('saves', TREE_NAME ? 'nyc' : 'nyc,tokyo,belgrade')).split(','));
   if (cmd === 'run') {
     const dist = pos[0];
     if (!dist || !existsSync(join(dist, 'index.html'))) throw new Error('run <dist folder with index.html> --label L');

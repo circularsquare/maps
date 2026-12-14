@@ -8,7 +8,7 @@
                                                                       mark a freeze kept (rotation skips it) or clear it
     python -I pipeline/freeze.py check [stamp] [--root DIR]           every frozen file still as frozen
     python -I pipeline/freeze.py moved [stamp] [--root DIR]           refresh the comparison with the latest publish
-    python -I pipeline/freeze.py build [stamp] [--tree DIR] [--out DIR] [--root DIR]
+    python -I pipeline/freeze.py build [stamp] [--check] [--tree DIR] [--out DIR] [--root DIR]
                                                                       the tree's app built on the freeze
     python -I pipeline/freeze.py shipped [--root DIR]                 ids once shipped the registry lacks: pending, lost (json)
     python -I pipeline/freeze.py seed-shipped [--root DIR]            (re)write pipeline/zones_shipped.json from HEAD and
@@ -33,12 +33,12 @@ stays the working state, and `carried/` holds the zone's five files (hard links 
 its `packs/` or `carried/`) and `carried/entries.json` its game json entries, the manifest `carried` {id: name, country, status, since,
 files}; nothing carried enters a build. Ever shipped (`baseline`) is pipeline/zones_shipped.json (in git, written by
 every run commit) with HEAD's registry and the newest freeze's, its carried zones included. `--force` freezes past
-lost zones or missing files; `build` has no override.
+lost zones or missing files; a publish build has no override.
 
 A freeze is publishable (manifest `publishable`, `publishable_at()` the rule, T-5705 A1) only when, judged against the
 world as it was when it was made, it lacks no zone once shipped (its manifest records `carried`, `dropped` by --force and
 `unchecked`; a freeze made before that record gets it from classify as of the last commit before it), lacks no file the
-build copies, has no fit hold and holds the intercity drive table (market-drives.bin): `build` and tools/deploy.py refuse any other,
+build copies, has no fit hold and holds the intercity drive table (market-drives.bin): publish builds and tools/deploy.py refuse any other,
 naming the zones. `list` shows which are.
 
 `build`: in the tree (default maps/.tw-snap, the snapshot of a commit) the freeze's four game files
@@ -46,8 +46,10 @@ are laid over the tree's for the build only (`git checkout` puts the tree's back
 corridor file made for them and the freeze's drives (T-4199, the tree's own put back after), then Vite builds
 with TW_PACKS=<freeze>/packs into --out (default artifacts/trainworld/publish/<stamp>/dist), which
 gets `frozen.json` naming the freeze and the tree; `tools/deploy.py --dist <out>` publishes that.
-The tree's wasm is built full first unless it is already (tools/snap_wasm.py --if-light). A build refuses a freeze whose
+The tree's wasm is built full first unless it is already (tools/snap_wasm.py --if-light). A publish build refuses a freeze whose
 registry lacks a zone the tree's HEAD ships and the tree's zone-successors.json does not name.
+`build --check` skips both publish gates, links packs under artifacts/trainworld/riders/<stamp>/dist by default
+and marks frozen.json so deploy refuses the result.
 """
 import contextlib
 import datetime
@@ -813,22 +815,26 @@ def check(path):
     return bad
 
 
-def build(path, tree, out):
+def build(path, tree, out, *, for_check=False):
     """The tree's app built on the freeze's data, into `out`."""
     path, tree, out = Path(path), Path(tree), Path(out)
     app = tree / "trainworld/app"
     bad = check(path)
     if bad:
         sys.exit(f"freeze {path.name} is not as frozen: {'; '.join(bad[:5])}")
-    why = publishable_at(path)
-    if why:
-        sys.exit(f"no build: freeze {path.name} is not publishable: {'; '.join(why[:12])}. Build the newest publishable "
-                 f"one (freeze.py list)")
-    frozen_reg = json.loads((path / "game/registry.json").read_text(encoding="utf-8"))
-    problem = lacks_message(unshipped({c["id"] for c in frozen_reg["cities"]}, tree / "trainworld"),
-                            f"freeze {path.name}'s registry", "the tree's HEAD")
-    if problem:
-        sys.exit(f"no build: {problem}")
+    env = dict(os.environ, TW_PACKS=str(path / "packs"))
+    if for_check:
+        env["TW_LINK_PACKS"] = "1"
+    else:
+        why = publishable_at(path)
+        if why:
+            sys.exit(f"no build: freeze {path.name} is not publishable: {'; '.join(why[:12])}. Build the newest publishable "
+                     f"one (freeze.py list)")
+        frozen_reg = json.loads((path / "game/registry.json").read_text(encoding="utf-8"))
+        problem = lacks_message(unshipped({c["id"] for c in frozen_reg["cities"]}, tree / "trainworld"),
+                                f"freeze {path.name}'s registry", "the tree's HEAD")
+        if problem:
+            sys.exit(f"no build: {problem}")
     rels = [f"trainworld/app/src/game/{g}" for g in GAME if (path / "game" / g).exists()]
     dirty = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--", *rels], capture_output=True, text=True).stdout.strip()
     if dirty:
@@ -863,7 +869,7 @@ def build(path, tree, out):
             sys.exit(f"corridor_file.mjs failed ({made.returncode}); no build on a file browsers would refuse")
         file_bytes = corridors.read_bytes()
         p = subprocess.run(["node", str(vite), "build", "--outDir", str(out), "--emptyOutDir"], cwd=str(app),
-                           env=dict(os.environ, TW_PACKS=str(path / "packs")))
+                           env=env)
     finally:
         subprocess.run(["git", "-C", str(tree), "checkout", "--", *rels], check=True)
         if own is None:
@@ -880,6 +886,7 @@ def build(path, tree, out):
         sys.exit(f"freeze {path.name} changed during the build: {'; '.join(bad[:5])}")
     man = read_manifest(path)
     (out / "frozen.json").write_text(json.dumps({"task": "T-928", "freeze": str(path), "stamp": man["stamp"], "label": man["label"],
+                                                 **({"check": True} if for_check else {}),
                                                  "zones": man["zones"], "tree": str(tree), "app": str(app), "commit": commit,
                                                  "corridors": {"sha256": sha, "world": file_bytes[8:16].hex(), "drives": file_bytes[16:24].hex(), "src": file_bytes[24:32].hex()},
                                                  "built": datetime.datetime.now().isoformat(timespec="seconds")}, indent=1), encoding="utf-8")
@@ -943,7 +950,10 @@ def main(argv):
         print(json.dumps([f"trainworld/app/src/game/{g}" for g in GAME]))
     elif cmd == "build":
         p = pick(root, pos[1] if len(pos) > 1 else None)
-        build(p, Path(opt("--tree", MAPS / ".tw-snap")), Path(opt("--out", MAPS / "artifacts/trainworld/publish" / p.name / "dist")))
+        for_check = "--check" in argv
+        folder = "riders" if for_check else "publish"
+        out = Path(opt("--out", MAPS / "artifacts/trainworld" / folder / p.name / "dist"))
+        build(p, Path(opt("--tree", MAPS / ".tw-snap")), out, for_check=for_check)
     else:
         raise SystemExit(__doc__)
 

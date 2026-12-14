@@ -444,16 +444,19 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   alias entries; the manifest's `carried` names them (name, country, status, `since` first carried, `files` false for
   an id in no freeze before, kept as a record only). Nothing carried enters a build. The freeze line and `freeze.py
   list` say "carried N (oldest D days)"; `freeze.py shipped` lists pending and lost ids.
-  A build on a freeze and `snap8800` with a named freeze refuse a freeze registry that lacks a zone the commit's registry
+  A publish build and `snap8800` with a named freeze refuse a freeze registry that lacks a zone the commit's registry
   ships and its `zone-successors.json` does not name (T-4767). `freeze.py --force` freezes past lost ids and missing
-  files; a build has no override.
+  files. A publish build has no override.
   Only a publishable freeze ships (T-5705 A1: manifest `publishable`, `freeze.publishable_at`): judged as of when it was
   made, one lacking no zone once shipped (its manifest records `carried`, `dropped` by `--force` and `unchecked`; a freeze
   older than that record is classified against the last commit before it), lacking no file and holding the drives
-  table. A zone shipped after a freeze is not held against it. `freeze.py build` and `tools/deploy.py` preflight refuse any other,
+  table. A zone shipped after a freeze is not held against it. Publish builds and `tools/deploy.py` preflight refuse any other,
   naming its zones ("Tashkent and 35 more in UZ are being rebuilt"); deploy also refuses a build on live data/packs
   whose registry lacks a pending or lost zone, a build whose freeze has rotated out, and with `--skip-data` an R2
   version without market-drives.bin. `freeze.py list` shows which freezes are publishable.
+  For local comparisons, `freeze.py build <stamp> --check` skips the publishability and missing-zone checks.
+  It still verifies the freeze and builds corridors, links packs into `artifacts/trainworld/riders/<stamp>/dist`
+  by default and marks `frozen.json` with `"check": true`. Deploy refuses every such build.
 - **Clean up** (T-5888): a run's downloads stay until its rows are done, so a run stopped or faulted, and the next
   run, read them again instead of downloading (Russia's extracts take about 25 minutes). At the end of
   a run or a `join`, the `.osm.pbf` files and the OSM caches runs made (`made.json`) of each extract whose rows asked

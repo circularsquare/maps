@@ -1,5 +1,5 @@
 """T-5705 S1: zones ever shipped are remembered in git (pipeline/zones_shipped.json); a commit or freeze refuses only a
-lost zone. S2: only a publishable freeze is built or deployed. S3: a freeze carries a pending zone's last frozen files.
+lost zone. S2: only a publishable freeze ships. S3: a freeze carries a pending zone's last frozen files.
 On a scratch git root: python -I trainworld/pipeline/test_freeze_carry.py"""
 import contextlib
 import io
@@ -225,7 +225,7 @@ class Scratch(unittest.TestCase):
 
 
 class Publishable(Scratch):
-    """S2 (A1): only a freeze carrying nothing, lacking nothing and holding the drives table is built or deployed."""
+    """S2 (A1): only a freeze carrying nothing, lacking nothing and holding the drives table ships."""
 
     def test_complete_freeze_is_publishable(self):
         path = self.frozen()
@@ -374,6 +374,13 @@ class Publishable(Scratch):
         self.assertEqual((dest / "favicon.svg").read_text(encoding="utf-8"), "<svg/>")
         self.assertFalse(stale.exists())
         self.assertTrue((dist / "frozen.json").exists())
+
+    def test_deploy_refuses_a_check_build_even_on_a_publishable_freeze(self):
+        path = self.frozen()
+        self.assertFalse(freeze.publishable_at(path))
+        d = self.dist({"check": True, "freeze": str(path), "stamp": path.name, "app": str(self.r.p / "app")})
+        problems = self.deploy().preflight(str(d), allow_dirty=True)[0]
+        self.assertIn("cannot deploy a check build", problems[0])
 
     def test_deploy_refuses_a_freeze_not_publishable(self):
         path = self.frozen(carried={"ang": {"name": "Angeles", "country": "PH", "status": "parked"}})
