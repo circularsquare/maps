@@ -1,5 +1,12 @@
 # T-6570 plan: passing tracks run straight beside the platforms, and the line stays joined
 
+**Calls after the code review (orchestrator, 12-14 17:08; artifacts/trainworld/claude-reviews/t6570-code.md):**
+- **Findings 1, 2 and 3 are in this task**, at the place the review names: a contest is told apart by the end it enters by, a ring piece reached from both sides gets one plan with both windows, contests at or past the lane's own stop don't count, and a refresh treats a merge that another of the station's tracks wins as a joint cap, never a refusal.
+- **Finding 4, with finding 3 of T-6571's review (claude-reviews/t6571-code.md): where the stretch ends.** It ends either far enough past the last joint it crosses that its last piece holds the whole parting, or at a plain joint. It runs on as far as it needs, and where that isn't possible (a neighbor's platform, a ramp, a joint it can't cross, a last piece too short), it ends at the last plain joint at least `RUN_OUT_M` past the platform, as on master. So nothing master accepts is refused, but for the one exception in the plan.
+- **Finding 5 stays:** with platforms on both sides and a joint very close, the line's own track gets a tighter curve. Rails meet. Name it in the notes with its speeds.
+- **Finding 6 is in this task:** the room is measured on the curve before any joint clamp.
+- **Finding 7:** the plan's tests, plus a ring with a second station, two close stations before a merge, and a refresh after a short clamp.
+
 **Build it with the fixes in item 5 of notes/T-6570-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins:** a clamped outer track never makes an inner one refuse, dead ends decided like uncrossable joints only where a train would need to pass, and the quote test covers where the pushes agree.
 
 One landing, Gemini Neon, about 75 minutes. After T-6501 (same functions). **Beside T-6551 and T-6571: no shared function.**

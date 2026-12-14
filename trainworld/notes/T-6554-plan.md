@@ -1,5 +1,11 @@
 # T-6554 + T-6555 plan: adding or deleting a track changes only that track
 
+**Calls after the code review (orchestrator, 12-14 17:20; artifacts/trainworld/claude-reviews/t6554-code.md):**
+- **Finding 1, a change to this plan:** a new track keeps the spacing of the piece it is added to (its own `pitch_m()`, 4 to 20 m), and at least 10 m beside an outward platform. "4 m" below means that spacing. `beside` says whether it widened; nobody guesses it from the gap.
+- **Findings 2 to 6 are in this task:** one shared function carries the 10 m along a stretch, for Add a track and the panel; deletes at a station are tested with `delete_station_track`; the passing test checks the rails; the passing quote counts the pushes its new tracks copy (the charge is right), from the same function the edit uses; the Berlin test finds its save.
+- **`PendingTrackDrop` stays** for now; whether a delete can skip its own station edit is a later question.
+- **The rebase** onto T-6551, T-6571 and T-6570 merges the five shared functions as the review's "Merged functions, decided once" says.
+
 **Build it with the gaps in item 5 of notes/T-6554-check.md fixed (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins:** spread_covers_member reads the same way as the walk, the panel's widening marks only new tracks, all five lists leave out a station that only lost deleted tracks, and `marked` carries the new field.
 
 **One landing for both tasks**, Gemini Neon, about 115 minutes. After T-6501, T-6551, T-6570 and T-6571 (the last two build beside T-6551), before T-6491.

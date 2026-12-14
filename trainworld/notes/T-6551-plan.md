@@ -1,5 +1,11 @@
 # T-6551 plan: a joint keeps the joins it was laid with (takes in T-6552)
 
+**Calls after the code review (orchestrator, 12-14 17:20; artifacts/trainworld/claude-reviews/t6551-code.md):**
+- **Finding 1 is in this task.** When two rails of one piece meet each other at the joint and lead into the same track, `settle_old_joins` keeps both joins, and I6 accepts them. A save repair never cuts a line or a passing track off. Rails that lie a spacing apart (her Berlin links) are settled as planned. Test: a station with passing tracks as 0.5.0.2 laid them, island and side, opened as an old save: every line that ran still runs on its own track.
+- **Finding 2 is in this task.** The stored join is the one truth, so `track_trace`, `way_conns`, `joint_slot` and `corridor_step` read it, and `way_conns` adds no pair between two pieces of 2+ tracks. Test: shift a joint (delete on opposite sides), then reverse a track; the same with a station on the joint.
+- **Finding 3 is in this task:** at a fresh cut made for passing tracks, the line's own tracks join themselves, paired by track key as `split_conns` does. Adding passing tracks never shifts the line.
+- **Findings 4 and 5 are not:** 4 becomes its own task (as on master today), 5 can't be reached by a player.
+
 **Build it with the fixes in item 5 of notes/T-6551-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins:** a new track from Add a track or the panel never merges into a track already joined across, but Add passing tracks still joins the line at both ends (else they are dead ends; notes/passing-tracks-shape-2026-12-14.md), with a test; two new tracks of one edit that follow the same neighbour across a joint join each other whatever their spacing (10 m out beside a side platform, 4 m past it; test: two track side platform station, plain joint 30 m past it, one track added, one track through the joint); `1 -> 2+` widening still clears the single's old ends; `split_conns` stays (or all-new joints pair aligned rails, never the fan); the three ignored real-save tests are updated.
 
 Anita, 12-14 16:05, the rule for added tracks: "they can join a loose end they line up with and not merge into the track beside them."

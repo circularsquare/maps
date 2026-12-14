@@ -2,6 +2,13 @@
 
 **Build it with the fixes in item 5 of notes/T-6571-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins:** the room order and the room cap apply only in EndsState::PushFree, and change 4 is dropped.
 
+**Calls after the code review (orchestrator, 12-14 17:05; artifacts/trainworld/claude-reviews/t6571-code.md):**
+- **Finding 1 is in this task:** a station standing on a piece's end node (a terminus, a plain joint) counts as a platform there, as `hit_end` in passing.rs already reads it. Test: a passing loop at a terminus.
+- **Loop run-out stays 20 m** (finding 2). On rail and high speed the least radius needs a little more, so the last metres beside the platform may be short of 4 m: about 0.4 m on rail, 1.5 m on high speed. The loop test expects at least 3.6 m on rail and the full 4 m within 0.05 m on tram. Longer loops cost more, so they are Anita's call.
+- **Finding 3 belongs to T-6570**, which lands after this.
+- **Finding 4 stays as it is:** pieces too short for two bends. Name it in the notes.
+- **Finding 5, keep the code:** where both ends at a joint are new, the one with more room bends, platform or not. "The same stored bends as master" holds for joints with one new side.
+
 One landing, Gemini Neon, about 60 minutes. After T-6501. **Beside T-6551 and T-6570: no shared function.** Before T-6554.
 Paths are under `trainworld/sim/src/track/`. Diagnosis: notes/passing-tracks-shape-2026-12-14.md, part 2; numbers for Add a track from notes/T-6554-plan.md. Read from T-6501's tree (70a0d0678); nothing new was built.
 
