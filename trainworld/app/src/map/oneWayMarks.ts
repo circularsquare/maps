@@ -10,10 +10,8 @@ import type { Strokes } from "./networkTypes";
 import { kAtY } from "./geo";
 import { BAND_GLSL, BAND_WIDTH_GLSL, bandAt, curveRefs, RIBBON_PULL_GLSL } from "./bandConstants";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
-import { SPEED_STOPS } from "../game/palette";
 import { LEVEL_MAX } from "../game/types";
-import { PROFIT_GLSL, rampBlend } from "./rendererShaders";
-import { DIRECTION_GLSL } from "./directionColour";
+import { setTrackPaint, TRACK_PAINT_GLSL, TRACK_PAINT_UNIFORMS, type TrackPaint } from "./rendererShaders";
 
 /** A run of one-way track whose marks all sit nearer a stop than this, ground metres, gets one mark that ignores stop clearance. */
 const LONE_CLEAR_M = 100;
@@ -384,8 +382,6 @@ function edgeMarkAt(e: OneWayEdge, travel: number, _m: number, stops: StopGrid, 
   out.push(x, y, ux, uy, 1e9, 1e9, 0, bpVal, -1, keep ? 1e9 : near / k, 0, chevronLook(e.way, set), 0, 0);
 }
 
-const SPEED_BLEND_CHEV = rampBlend(SPEED_STOPS, "a_more.z");
-
 const VS = `#version 300 es
 precision highp float;
 ${PROJECT_GLSL}
@@ -399,7 +395,7 @@ uniform float u_min;         // device px a line must be wide to carry one
 uniform float u_dpr;
 uniform int u_sel;           // the line kept at full strength while others are muted, -1 none
 uniform vec3 u_rgb;          // loop chevrons' colour
-uniform int u_mode;          // track colour mode: 0 bare/blueprint, 1 level, 2 speed, 3 profit, 4 direction
+uniform int u_paint;         // track colour mode: 0 bare/blueprint, 1 level, 2 speed, 3 profit, 4 direction
 uniform vec3 u_level_colours[${2 * LEVEL_MAX + 1}];
 uniform vec3 u_casing_rgb;
 uniform highp sampler2D u_profit;
@@ -425,15 +421,14 @@ flat out float v_both;
 ${RIBBON_PULL_GLSL}
 ${BAND_GLSL}
 ${BAND_WIDTH_GLSL}
-${DIRECTION_GLSL}
-${PROFIT_GLSL}
+${TRACK_PAINT_GLSL}
 void main() {
   bool lone = a_band.w < -0.5;
   int look = int(a_more.w + 0.5);
   bool both = lone && (look & 3) == 3;
   float w, h, t;
   if (lone) {
-    if (both && u_mode != 4) {
+    if (both && u_paint != 4) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
     if (((u_level_hide >> (clamp(int(round(a_band.z)), -${LEVEL_MAX}, ${LEVEL_MAX}) + ${LEVEL_MAX})) & 1) != 0) {
@@ -482,24 +477,14 @@ void main() {
     bool bp = bpCode >= 1;
     bool swOff = bpCode == 2;
     vec3 col;
-    if (u_mode == 4) {
-      col = directionRgb(look, a_mark.zw, u_casing_rgb);
-      if (bp) col = swOff ? mix(col, u_bp_off_fade, 0.8) : mix(col, vec3(1.0), 0.45);
-    } else if (u_mode == 1) {
-      float lh = clamp(${LEVEL_MAX.toFixed(1)} - a_band.z, 0.0, ${(2 * LEVEL_MAX).toFixed(1)});
-      int lo = int(floor(lh));
-      col = mix(u_level_colours[lo], u_level_colours[min(lo + 1, ${2 * LEVEL_MAX})], lh - float(lo));
-      if (bp) col = swOff ? mix(col, u_bp_off_fade, 0.8) : mix(col, vec3(1.0), 0.45);
-    } else if (u_mode == 2) {
-      vec3 v_color;
-      ${SPEED_BLEND_CHEV}
-      col = v_color;
-      if (bp) col = swOff ? mix(col, u_bp_off_fade, 0.8) : mix(col, vec3(1.0), 0.45);
-    } else if (u_mode == 3) {
-      col = profitRgb(profitAt(int(floor(a_more.x + 0.5)), a_along));
-      if (bp) col = swOff ? mix(col, u_bp_off_fade, 0.8) : mix(col, vec3(1.0), 0.45);
-    } else {
+    if (u_paint == 0) {
       col = swOff ? u_bp_off_rail : bp ? u_bp_rgb : u_track;
+    } else {
+      if (u_paint == 4) col = directionRgb(look, a_mark.zw, u_casing_rgb);
+      else if (u_paint == 1) col = levelRgb(a_band.z);
+      else if (u_paint == 2) col = speedRgb(a_more.z);
+      else col = profitRgb(profitAt(int(floor(a_more.x + 0.5)), a_along));
+      if (bp) col = bpFadeRgb(col, swOff);
     }
     v_rgb = u_darken >= 0.0 ? mix(col, vec3(0.0), u_darken) : mix(col, vec3(1.0), -u_darken);
     v_alpha = 1.0;
@@ -538,22 +523,12 @@ void main() {
 }`;
 
 export interface TrackChevronStyle {
-  /** 0 bare/blueprint, 1 byLevel, 2 bySpeed, 3 byProfit, 4 direction */
-  mode: 0 | 1 | 2 | 3 | 4;
-  levelColours: Float32Array;
-  headingColours: Float32Array;
-  casingRgb: Float32List;
-  profitTex: WebGLTexture | null;
-  profitN: number;
-  trackRgb: Float32List;
+  paint: TrackPaint;
   bpRgb: Float32List;
-  bpOffRail: Float32List;
-  bpOffFade: Float32List;
   /** chevron contrast factor: >0 darkens toward black (light theme), <0 lightens toward white (dark theme) */
   darken: number;
   /** min device px between parallel bundle tracks before showing bundle chevrons */
   apartPx: number;
-  levelHide: number;
 }
 
 export interface ChevronStyle {
@@ -590,7 +565,7 @@ export class OneWayChevrons {
     if (!this.prog) return;
     this.u = uniforms(gl, this.prog, [
       ...PROJECT_UNIFORMS, "u_viewport", "u_line", "u_band", "u_band_pitch", "u_stroke_bends", "u_band_m", "u_every", "u_clear", "u_min", "u_dpr", "u_sel", "u_rgb",
-      "u_mode", "u_level_colours", "u_heading", "u_casing_rgb", "u_profit", "u_profit_n", "u_track", "u_bp_rgb", "u_bp_off_rail", "u_bp_off_fade", "u_darken", "u_apart", "u_level_hide",
+      ...TRACK_PAINT_UNIFORMS, "u_bp_rgb", "u_darken", "u_apart",
     ]);
     this.vao = gl.createVertexArray();
     this.buf = null;
@@ -665,24 +640,13 @@ export class OneWayChevrons {
     gl.uniform1i(u.u_sel, s.sel);
     gl.uniform3fv(u.u_rgb, s.rgb ?? [1, 1, 1]);
     const tr = s.track;
-    gl.uniform1i(u.u_mode, tr ? (tr.mode === 3 && !tr.profitTex ? 0 : tr.mode) : 0);
     if (tr) {
-      gl.uniform3fv(u.u_level_colours, tr.levelColours);
-      gl.uniform3fv(u.u_heading, tr.headingColours);
-      gl.uniform3fv(u.u_casing_rgb, tr.casingRgb);
-      gl.uniform1i(u.u_profit_n, tr.profitTex ? tr.profitN : 0);
-      gl.activeTexture(gl.TEXTURE12);
-      gl.bindTexture(gl.TEXTURE_2D, tr.profitTex);
-      gl.uniform1i(u.u_profit, 12);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.uniform3fv(u.u_track, tr.trackRgb);
+      setTrackPaint(gl, u, tr.paint);
       gl.uniform3fv(u.u_bp_rgb, tr.bpRgb);
-      gl.uniform3fv(u.u_bp_off_rail, tr.bpOffRail);
-      gl.uniform3fv(u.u_bp_off_fade, tr.bpOffFade);
       gl.uniform1f(u.u_darken, tr.darken);
       gl.uniform1f(u.u_apart, tr.apartPx);
-      gl.uniform1i(u.u_level_hide, tr.levelHide);
     } else {
+      gl.uniform1i(u.u_paint, 0);
       gl.uniform1i(u.u_profit_n, 0);
       gl.uniform1f(u.u_darken, 0);
       gl.uniform1f(u.u_apart, 0);

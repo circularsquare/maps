@@ -67,18 +67,27 @@ const SEL_RING_GAP_PX = 6;
  * likewise, `HOT_STATIONS` of a complex at most. */
 const HOT_LINE_MIX = "0.3";
 /** A ramp's colour of `v` as GLSL, into `out`: `stops` blended in order, so the shader cannot drift from the tags' colours. */
-export const rampBlend = (s: [number, string][], v: string, out = "v_color") => {
+const rampBlend = (s: [number, string][], v: string, out = "v_color") => {
   const v3 = (hex: string) => `vec3(${rgb(hex).map((c) => (c / 255).toFixed(4)).join(", ")})`;
   return [`${out} = ${v3(s[0][1])};`, ...s.slice(1).map(([at, hex], i) =>
     `${out} = mix(${out}, ${v3(hex)}, clamp((${v} - ${s[i][0].toFixed(4)}) / ${(at - s[i][0]).toFixed(4)}, 0.0, 1.0));`)].join("\n    ");
 };
-/** The Max speed colour (T-843). */
-const SPEED_BLEND = rampBlend(SPEED_STOPS, "a_speed");
+/** Level colour blended between adjacent whole levels (no uniform decl; sits after `u_level_colours`). */
+export const LEVEL_RGB_GLSL = `vec3 levelRgb(float lv) {
+  float lh = clamp(${LEVEL_MAX.toFixed(1)} - lv, 0.0, ${(2 * LEVEL_MAX).toFixed(1)});
+  int lo = int(floor(lh));
+  return mix(u_level_colours[lo], u_level_colours[min(lo + 1, ${2 * LEVEL_MAX})], lh - float(lo));
+}`;
+const SPEED_RGB_GLSL = `vec3 speedRgb(float v) {
+  vec3 c;
+  ${rampBlend(SPEED_STOPS, "v", "c")}
+  return c;
+}`;
 /** T-2420: the Profit view's colour, by the edge's stretch's fares over costs (`u_profit`, `u_profit_n` edge ids, and
  * `u_track` where there is no figure), for every shader drawing track. T-6169: an edge holding more than one stretch (a
  * station inside it, `stretchMoney`'s `ratio`) holds minus where its parts follow: how many, where each later one starts
  * (local units along the drawn piece from its end a, renderer `setProfit`), then each one's figure. */
-export const PROFIT_GLSL = `float profitTexel(int k) { return texelFetch(u_profit, ivec2(k % ${TEX_W}, k / ${TEX_W}), 0).x; }
+const PROFIT_GLSL = `float profitTexel(int k) { return texelFetch(u_profit, ivec2(k % ${TEX_W}, k / ${TEX_W}), 0).x; }
 // edge \`ei\`'s figure \`along\` local units from its end a (a stroke with no edge yet, all ones read as -1, has none)
 float profitAt(int ei, float along) {
   float pv = ei >= 0 && ei < u_profit_n ? profitTexel(ei) : 1e30;
@@ -94,9 +103,39 @@ vec3 profitRgb(float pv) {
   ${rampBlend(PROFIT_STOPS, "pv", "c")}
   return c;
 }`;
+export const BP_FADE_GLSL = `vec3 bpFadeRgb(vec3 c, bool swOff) { return swOff ? mix(c, u_bp_off_fade, 0.8) : mix(c, vec3(1.0), 0.45); }`;
+export const TRACK_PAINT_GLSL = `${LEVEL_RGB_GLSL}\n${SPEED_RGB_GLSL}\n${DIRECTION_GLSL}\n${PROFIT_GLSL}\n${BP_FADE_GLSL}`;
+export const TRACK_PAINT_UNIFORMS = ["u_paint", "u_level_colours", "u_heading", "u_casing_rgb", "u_profit", "u_profit_n", "u_track", "u_bp_off_rail", "u_bp_off_fade", "u_level_hide"] as const;
+export interface TrackPaint {
+  mode: 0 | 1 | 2 | 3 | 4;
+  levelColours: Float32Array;
+  headingColours: Float32Array;
+  casingRgb: Float32List;
+  profitTex: WebGLTexture | null;
+  profitN: number;
+  trackRgb: Float32List;
+  bpOffRail: Float32List;
+  bpOffFade: Float32List;
+  levelHide: number;
+}
+export function setTrackPaint(gl: WebGL2RenderingContext, u: Record<string, WebGLUniformLocation | null>, p: TrackPaint) {
+  gl.uniform1i(u.u_paint, p.mode === 3 && !p.profitTex ? 0 : p.mode);
+  gl.uniform3fv(u.u_level_colours, p.levelColours);
+  gl.uniform3fv(u.u_heading, p.headingColours);
+  gl.uniform3fv(u.u_casing_rgb, p.casingRgb);
+  gl.uniform1i(u.u_profit_n, p.profitTex ? p.profitN : 0);
+  gl.activeTexture(gl.TEXTURE12);
+  gl.bindTexture(gl.TEXTURE_2D, p.profitTex);
+  gl.uniform1i(u.u_profit, 12);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform3fv(u.u_track, p.trackRgb);
+  gl.uniform3fv(u.u_bp_off_rail, p.bpOffRail);
+  gl.uniform3fv(u.u_bp_off_fade, p.bpOffFade);
+  gl.uniform1i(u.u_level_hide, p.levelHide);
+}
 /** a stroke's colour's last touches: blueprint lighter (T-311), hovered lighter (T-730), muted toward the casing (T-2058) */
 const TOUCHED_GLSL = `vec3 touchedRgb(vec3 c, bool lighter, bool swOff, bool hot, bool muted) {
-  if (lighter) c = swOff ? mix(c, u_bp_off_fade, 0.8) : mix(c, vec3(1.0), 0.45);
+  if (lighter) c = bpFadeRgb(c, swOff);
   if (hot) c = mix(c, vec3(1.0), ${HOT_LINE_MIX});
   if (muted) c = mix(c, u_casing_rgb, u_mute.y);
   return c;
@@ -240,9 +279,8 @@ ${LEVEL_SHOWN_GLSL}
 ${BAND_WIDTH_GLSL}
 ${RIBBON_PULL_GLSL}
 ${PAIR_LOOK_GLSL}
-${DIRECTION_GLSL}
+${TRACK_PAINT_GLSL}
 ${TOUCHED_GLSL}
-${PROFIT_GLSL}
 void main() {
   v_inner = vec4(0.0);
   v_aa = 0.0;
@@ -478,9 +516,7 @@ void main() {
   bool bp = blueprint && !placement;
   v_alpha = (!placement && !bp && (flags & 2) != 0 ? 0.55 : 1.0) * faint * (u_kind == 1 && !sel ? u_dim : 1.0) * (along < 0.5 ? shown0 : shown1);
   // the height at this end (map/levelCode.ts), its colour blended between the whole levels either side
-  float lh = clamp(${LEVEL_MAX.toFixed(1)} - (along < 0.5 ? ${LEVEL_OF_GLSL("a_level", 0)} : ${LEVEL_OF_GLSL("a_level", 1)}), 0.0, ${(2 * LEVEL_MAX).toFixed(1)}); // i18n-ignore: GLSL
-  int lo = int(floor(lh));
-  vec3 lc = mix(u_level_colours[lo], u_level_colours[min(lo + 1, ${2 * LEVEL_MAX})], lh - float(lo));
+  vec3 lc = levelRgb(along < 0.5 ? ${LEVEL_OF_GLSL("a_level", 0)} : ${LEVEL_OF_GLSL("a_level", 1)}); // i18n-ignore: GLSL
   bool bpMid = false;
   // T-6137: a stroke's Direction-view look is its own track's (R, the right, also a one-track stroke's), the left's in
   // lane mode 3 and both tracks' shared look for the band between. Anita 12-11 (ask a-23): a double drawn as one stroke
@@ -498,9 +534,7 @@ void main() {
   else if (u_casing > 0.0) v_color = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : placement && !ghost ? u_sel : fullOut ? u_casing_rgb : full ? mix(u_casing_rgb, u_full_rgb, fs) : u_casing_rgb;
   else if ((flags & 16) != 0) v_color = u_bad;
   else if ((u_kind == 2 && !placement) || u_paint == 1) v_color = lc;
-  else if (u_paint == 2) {
-    ${SPEED_BLEND}
-  }
+  else if (u_paint == 2) v_color = speedRgb(a_speed);
   // T-3130: a ghost has no profit. T-6169: track of more than one stretch takes its colour per fragment (\`v_profit\`),
   // along its piece from \`a_full.x\` (\`fullAttr\`)
   else if (u_paint == 3 && !placement) {
@@ -597,6 +631,7 @@ uniform vec3 u_track;
 uniform vec3 u_bp_off_fade;
 uniform vec2 u_mute;
 out vec4 o;
+${BP_FADE_GLSL}
 ${TOUCHED_GLSL}
 ${PROFIT_GLSL}
 void main() {

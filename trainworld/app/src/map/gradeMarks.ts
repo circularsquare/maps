@@ -24,6 +24,7 @@ import { shadeColours } from "../game/shades";
 import { display, tool } from "../game/ui";
 import { LEVEL_MAX } from "../game/types";
 import { compileOptional, interp, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
+import { LEVEL_RGB_GLSL } from "./rendererShaders";
 import type { Overlay } from "./overlay";
 import { crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
 import { quietBadgeRadius } from "./stationGeometry";
@@ -120,6 +121,7 @@ flat in vec4 v_m;
 flat in vec2 v_s;
 flat in float v_r;
 out vec4 o;
+${LEVEL_RGB_GLSL}
 float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
 float seg(vec2 p, vec2 a, vec2 b) {
   vec2 pa = p - a, ba = b - a;
@@ -150,9 +152,7 @@ void mark() {
     vec2 q = vec2(dot(v_p, dir), dot(v_p, vec2(-dir.y, dir.x)));
     vec2 e = abs(q) - vec2(0.5 * u_thick, 0.5625 * r);
     float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0);
-    float lh = clamp(${LEVEL_MAX.toFixed(1)} - v_s.y, 0.0, ${(2 * LEVEL_MAX).toFixed(1)});
-    int lo = int(floor(lh));
-    vec3 lc = mix(u_level_colours[lo], u_level_colours[min(lo + 1, ${2 * LEVEL_MAX})], lh - float(lo));
+    vec3 lc = levelRgb(v_s.y);
     float a = cov(d) * ${RAMPEND_ALPHA.toFixed(2)};
     vec3 col = mix(lc, u_ink, ${RAMPEND_DARK.toFixed(2)});
     o = vec4(col * a, a);

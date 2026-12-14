@@ -17,7 +17,7 @@ import { FIXED_PITCH, bandGapPx, pitchAt, BAND_SHARE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
-import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, TRAM_WIDTH } from "./rendererShaders";
+import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, setTrackPaint, TRAM_WIDTH, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
 import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
@@ -140,17 +140,25 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform1i(u.u_ahead_edges, 15);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(u.u_ahead, 0);
-  gl.uniform1i(u.u_level_hide, vis.levels);
   gl.uniform1i(u.u_mode_hide, vis.modes);
   // T-2058: the other lines thinner, faded and solid
   const mute = MUTE && (opt.dimOthers ?? 1) < 1 ? MUTE : null;
   gl.uniform1f(u.u_dim, mute ? 1 : opt.dimOthers ?? 1);
   gl.uniform2f(u.u_mute, mute?.[0] ?? 0, mute?.[1] ?? 0);
-  gl.uniform1i(u.u_paint, c.paintCode === 3 && !rnd.profitTex ? 0 : c.paintCode);
-  gl.uniform1i(u.u_profit_n, rnd.profitTex ? rnd.profitN : 0);
-  gl.activeTexture(gl.TEXTURE12);
-  gl.bindTexture(gl.TEXTURE_2D, rnd.profitTex);
-  gl.uniform1i(u.u_profit, 12);
+  const shades = shadeColours();
+  const paint: TrackPaint = {
+    mode: c.paintCode,
+    levelColours: rnd.levelColours,
+    headingColours: headingTable(shades),
+    casingRgb: rgbf(shades.casing),
+    profitTex: rnd.profitTex,
+    profitN: rnd.profitN,
+    trackRgb: TRACK_RGB,
+    bpOffRail: rgbf(shades.offRail),
+    bpOffFade: rgbf(shades.offFade),
+    levelHide: vis.levels,
+  };
+  setTrackPaint(gl, u, paint);
   // Lines sharing track are drawn over each other, the last on top (T-190); picking knows the
   // line width, and that no line strokes are drawn when the track is coloured by height, speed, profit or direction.
   rnd.slotPx = opt.paint ? 0 : wLine / dpr;
@@ -170,13 +178,8 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
   gl.uniform1i(u.u_band_traffic, rnd.trafficWidths ? 1 : 0);
   gl.uniform1f(u.u_band_gap, BAND_GAP ? bandGapPx(BAND_SHARE * wLine / dpr) * dpr : 0);
-  gl.uniform3fv(u.u_level_colours, rnd.levelColours);
-  gl.uniform3fv(u.u_track, TRACK_RGB);
   gl.uniform3fv(u.u_bad, BAD_RGB);
-  const shades = shadeColours();
-  gl.uniform3fv(u.u_heading, headingTable(shades));
   gl.uniform3fv(u.u_sel, rgbf(shades.mapInk));
-  gl.uniform3fv(u.u_casing_rgb, rgbf(shades.casing));
   // T-819, T-1284, T-1549, T-1663: red dashes either side, outside the casing, of a line on full
   // track (this base, plus a share of the line's width in the shader), 0.5 px of casing colour round
   // them; the base scaled down with zoom, so far out they stay a hairline
@@ -199,8 +202,6 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform3fv(u.u_bp_mid, BP_MID_RGB);
   gl.uniform3fv(u.u_bp_rail, BP_RAIL_RGB);
   gl.uniform3fv(u.u_bp_off_mid, rgbf(shades.offMid));
-  gl.uniform3fv(u.u_bp_off_rail, rgbf(shades.offRail));
-  gl.uniform3fv(u.u_bp_off_fade, rgbf(shades.offFade));
   gl.activeTexture(gl.TEXTURE2);
   gl.bindTexture(gl.TEXTURE_2D, rnd.tex.colours);
   gl.uniform1i(u.u_line_colours, 2);
@@ -214,7 +215,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
-  return { u, mute, lanes, bandOn, shades, fullPass, bpMid, bpRail, G, bareApart, singlePx };
+  return { u, mute, lanes, bandOn, shades, paint, fullPass, bpMid, bpRail, G, bareApart, singlePx };
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
@@ -390,7 +391,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
     rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1 });
   // T-5264, T-6069: track chevrons, shown in the Direction view and while placing track/stations, editing stops, or deleting
   if (opt.showOneWayTrack) {
-    rnd.oneWayTrack.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, lanes.share * G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(rnd, c, c.paintCode) });
+    rnd.oneWayTrack.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, lanes.share * G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, c.paintCode) });
   }
   }
   if (cache) {
@@ -440,26 +441,17 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
   }
   gl.uniform1i(u.u_ghost, 0);
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, opt.flatMarks === false ? 0 : opt.allFlatMarks ? 2 : 1, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "drawing");
-  if (rnd.preview) rnd.oneWayGhost.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, c.lanes.share * c.G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(rnd, c, 0) });
+  if (rnd.preview) rnd.oneWayGhost.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, c.lanes.share * c.G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, 0) });
 }
 
-function trackChevronStyle(rnd: NetworkRenderer, c: Ctx3, mode: 0 | 1 | 2 | 3 | 4) {
+function trackChevronStyle(c: Ctx3, mode: 0 | 1 | 2 | 3 | 4) {
   const isLight = c.shades === SHADES.light;
   return {
-    mode,
-    levelColours: rnd.levelColours,
-    headingColours: headingTable(c.shades),
-    casingRgb: rgbf(c.shades.casing),
-    profitTex: rnd.profitTex,
-    profitN: rnd.profitN,
-    trackRgb: TRACK_RGB,
+    paint: mode === c.paint.mode ? c.paint : { ...c.paint, mode },
     bpRgb: isLight ? BP_RAIL_RGB : rgbf(c.shades.markBlueprint),
-    bpOffRail: rgbf(c.shades.offRail),
-    bpOffFade: rgbf(c.shades.offFade),
     darken: isLight ? 0.25 : mode === 4 ? -0.35 : 0,
     // (a track's own chevrons show once its neighbour is drawn apart from it, `bareApart`)
     apartPx: c.singlePx,
-    levelHide: vis.levels,
   };
 }
 
