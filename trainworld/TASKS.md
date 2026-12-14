@@ -794,9 +794,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Loading an old save closes exact breaks left by Add a track, with no track moved and no line rerouted
   - Other: notes/T-6491-plan.md
 - T-6497 [P2] {L:track-rework} {after:T-6362} A stop can span street tram and tram track
-  - Context: Her 12-14, on 'The track type changes partway along the stop': 'i think we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Regular meeting high-speed track under a platform is the same check (her 12-12 'any pattern of track').
-  - Goal: A stop or platform across two kinds of track is built and priced as the dearer kind, and the refusal and its text are gone
-  - Other: net/stations.rs continues_across, Meets::Kind
+  - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
+  - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
+  - Other: net/stations.rs continues_across, Meets::Kind; notes/T-6497.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

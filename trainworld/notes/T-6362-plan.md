@@ -131,7 +131,7 @@ Nothing.
 1. **This one.** Useful alone.
 2. **"A platform follows each of its tracks on its own"** (P2, needs its own plan, about 90 minutes, Neon, after T-6467 and T-6476). Today all the tracks must carry on
    into one piece, so a station on a double that becomes two singles is refused. Each track would be walked alone, as if stored as a single from its real start to its
-   real end, and a joint between regular and high-speed track would stop mattering. Her "any pattern of track" covers this. It touches every `platform_walk_from` reader above.
+   real end. A joint between regular and high-speed track stays refused (Anita 12-14, T-6497). Her "any pattern of track" covers this. It touches every `platform_walk_from` reader above.
 3. **"A passing loop lengthens onto blueprint track"** (P3, about 30 minutes, Neon). `resize_op` stops a loop's second track where the next piece has another built or
    switch state, so the longer platform is refused for the track count. New track there is planned on a built piece, as Add a track does.
 
