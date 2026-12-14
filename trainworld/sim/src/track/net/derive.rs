@@ -419,16 +419,16 @@ impl Network {
     /// T-5121 / T-5261: true when `(e, f)` is a crossover or tail-merge single against one of its host pieces,
     /// or two such singles sharing a host piece, so centreline overlaps between them are skipped.
     fn crossover_pair_exempt(&self, e: u32, f: u32) -> bool {
-        let ce = self.crossover_host_chain(e).or_else(|| self.tail_merge_host_chain(e));
-        if ce.as_ref().is_some_and(|ch| ch.contains(&f)) {
+        let ce = self.host_run(e);
+        if ce.as_ref().is_some_and(|r| r.chain.iter().any(|&(x, _)| x == f)) {
             return true;
         }
-        let cf = self.crossover_host_chain(f).or_else(|| self.tail_merge_host_chain(f));
-        if cf.as_ref().is_some_and(|ch| ch.contains(&e)) {
+        let cf = self.host_run(f);
+        if cf.as_ref().is_some_and(|r| r.chain.iter().any(|&(x, _)| x == e)) {
             return true;
         }
         match (ce, cf) {
-            (Some(ch_e), Some(ch_f)) => ch_e.iter().any(|x| ch_f.contains(x)),
+            (Some(re), Some(rf)) => re.chain.iter().any(|&(x, _)| rf.chain.iter().any(|&(y, _)| x == y)),
             _ => false,
         }
     }

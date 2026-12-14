@@ -747,8 +747,7 @@ impl TrackApi {
                     if !net.edge_ok(e_tail_0)
                         || net.edge_recs[e_tail_0 as usize].n() != 1
                         || net.edge_kind[e_tail_0 as usize].spec().family != want_fam
-                        || net.is_crossover_single(e_tail_0)
-                        || net.tail_merge_host_chain(e_tail_0).is_some()
+                        || net.host_run(e_tail_0).is_some()
                     {
                         continue;
                     }
@@ -828,10 +827,7 @@ impl TrackApi {
                             Self::carry_pick_across(net, pk, e_host, n_bundle)
                         }
                     });
-                    let tail_host_slot = net
-                        .linked_ends(e_tail_0 << 1 | w_tail_0 as u32, 0)
-                        .into_iter()
-                        .find_map(|(o, sl)| ((o >> 1) == e_host && (o & 1) as usize == w_host).then_some(sl));
+                    let tail_host_slot = net.linked_slot(e_tail_0 << 1 | w_tail_0 as u32, 0, e_host << 1 | w_host as u32);
                     let slot_src = match picked_slot {
                         Some(s) => s,
                         None if net.edge_recs[e_host as usize].n() == 2 => match tail_host_slot {

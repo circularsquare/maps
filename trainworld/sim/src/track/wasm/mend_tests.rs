@@ -1395,7 +1395,7 @@ fn t6141_her_tallinn_badges() {
         let mut unused = vec![];
         for (k, x) in nt.ends.iter().enumerate() {
             let e = p.end[x.port as usize] >> 1;
-            if net.crossover_host_chain(e).is_some() {
+            if net.crossover(e).is_some() {
                 crossover_nodes.push((n, e));
             }
             if net.end_unusable(n, k) != 0 {

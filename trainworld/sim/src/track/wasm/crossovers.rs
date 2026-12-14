@@ -403,18 +403,6 @@ fn free_spans_ex(net: &Network, e: u32, slots: Option<[usize; 2]>, aggressive: b
     out
 }
 
-/// Whether piece `e` is the split middle host piece of an existing crossover single spanning its two endpoints.
-fn is_crossover_host(net: &Network, e: u32) -> bool {
-    if !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 {
-        return false;
-    }
-    let (n1, n2) = (net.edge_a[e as usize], net.edge_b[e as usize]);
-    net.node_ports[n1 as usize].ends().iter().any(|&c| {
-        let s = c >> 1;
-        s != e && net.edge_tracks[s as usize] == 1 && net.end_node(s, 1 - (c & 1)) == n2 && net.is_crossover_single(s)
-    })
-}
-
 /// T-5181 / T-5462: whether existing crossover host `mid_e` can host another crossover single between `slots` on the
 /// same `(n1, n2)` nodes: a parallel one (4+ tracks) overlapping or sharing no track with the singles there, or, where
 /// `from_hi` gives its diagonal (`n1` on `slots[1]` where true, else on `slots[0]`), the opposing leg of an X scissors
@@ -426,7 +414,7 @@ fn parallel_host_slot_free(
     aggressive: bool,
     from_hi: Option<bool>,
 ) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
-    if !net.edge_ok(mid_e) || !is_crossover_host(net, mid_e) {
+    if !net.is_crossover_host(mid_e) {
         return None;
     }
     let recs = &net.edge_recs[mid_e as usize];
@@ -470,28 +458,8 @@ fn parallel_host_slot_free(
     let (nlo, nhi) = (slots[0].min(slots[1]), slots[0].max(slots[1]));
     let x_n1 = from_hi.map(|hi| slots[hi as usize]);
     let mut x_mate = false;
-    let map_to_mid = |s: u32, sw: u32, mid_w: u32| -> Option<usize> {
-        let mid_c = mid_e << 1 | mid_w;
-        for (ce, oslot) in net.linked_ends(s << 1 | sw, 0) {
-            for (mc, mslot) in net.linked_ends(ce, oslot) {
-                if mc == mid_c {
-                    return Some(mslot);
-                }
-            }
-        }
-        None
-    };
-    for &c in net.node_ports[n1 as usize].ends() {
-        let s = c >> 1;
-        if s == mid_e || !net.is_crossover_single(s) {
-            continue;
-        }
-        let sw = c & 1;
-        if net.end_node(s, 1 - sw) != n2 {
-            continue;
-        }
-        let ma = map_to_mid(s, sw, 0)?;
-        let mb = map_to_mid(s, 1 - sw, 1)?;
+    for c in net.crossovers_on(mid_e) {
+        let [ma, mb] = net.crossed_slots(c, mid_e)?;
         let (elo, ehi) = (ma.min(mb), ma.max(mb));
         if nhi < elo || nlo > ehi {
             continue;
@@ -509,8 +477,8 @@ fn parallel_host_slot_free(
 }
 
 /// Whether node `m` (reached at end `w` of piece `e`) has an existing crossover single joining `slots[0]` and `slots[1]`
-/// of `e` across its host, however many pieces inline nodes split that into (`crossover_host_chain`, T-5415 section
-/// 4.3), returning `(single, host piece at its far node, that piece's far end, its slots there, is_facing)`.
+/// of `e` across its host, however many pieces inline nodes split that into (`crossover`), returning
+/// `(single, host piece at its far node, that piece's far end, its slots there, is_facing)`.
 /// When `facing` is `None`, prefers trailing (`is_facing = false`) over facing at the same node.
 fn crossover_at_node_info(net: &Network, e: u32, w: u32, slots: [usize; 2], facing: Option<bool>) -> Option<(u32, u32, u32, [usize; 2], bool)> {
     let m = net.end_node(e, w);
@@ -523,11 +491,11 @@ fn crossover_at_node_info(net: &Network, e: u32, w: u32, slots: [usize; 2], faci
     let mut facing_hit: Option<(u32, u32, u32, [usize; 2], bool)> = None;
     for &c in net.node_ports[m as usize].ends() {
         let (s, sw) = (c >> 1, c & 1);
-        let Some(chain) = net.crossover_host_chain(s) else { continue };
+        let Some(run) = net.crossover(s) else { continue };
         let m2 = net.end_node(s, 1 - sw);
         // the pair walked along the host to the single's far node
         let (mut mid_e, mut mid_w, mut mid_slots) = first;
-        for _ in 1..chain.len() {
+        for _ in 1..run.chain.len() {
             match pair_on(net, mid_e, 1 - mid_w, mid_slots) {
                 Some(next) if net.end_node(mid_e, 1 - mid_w) != m2 => (mid_e, mid_w, mid_slots) = next,
                 _ => break,
@@ -594,7 +562,7 @@ fn crossover_on_side_info_net(
             return None;
         }
         dist += if fwd { net.edge_len[edge as usize] - start_s } else { start_s };
-        if dist > THROAT_MAX_M + 1e-6 && !is_crossover_host(net, edge) {
+        if dist > THROAT_MAX_M + 1e-6 && !net.is_crossover_host(edge) {
             return None;
         }
         let w = fwd as u32;
@@ -1252,7 +1220,7 @@ impl TrackApi {
         aggressive: bool,
     ) -> Option<[f64; 2]> {
         let net = &self.w.net;
-        if !net.edge_ok(e) || is_crossover_host(net, e) {
+        if !net.edge_ok(e) || net.is_crossover_host(e) {
             return None;
         }
         let n = net.edge_recs[e as usize].n() as usize;
@@ -1408,7 +1376,7 @@ impl TrackApi {
         for _ in 0..WALK_LEGS {
             let len = net.edge_len[edge as usize];
             let obs = anchor_obstacle_ex(net, edge, start_s, fwd, station, Some(slots), aggressive);
-            let host = is_crossover_host(net, edge);
+            let host = net.is_crossover_host(edge);
             if !host {
                 let window = if fwd { (start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), start_s) };
                 let remain = (reach - dist).max(0.0);
@@ -1479,17 +1447,7 @@ impl TrackApi {
     pub(super) fn reconstruct_turnback_record(&self, xo: u32) -> TurnbackRecord {
         let net = &self.w.net;
         let mut rec = TurnbackRecord::default();
-        if !net.edge_ok(xo) || net.edge_tracks[xo as usize] != 1 {
-            return rec;
-        }
-        let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
-        let Some(mid) = net.node_ports[n1 as usize].ends().iter().map(|&c| c >> 1).find(|&q| {
-            q != xo
-                && net.edge_ok(q)
-                && net.edge_tracks[q as usize] >= 2
-                && ((net.edge_a[q as usize] == n1 && net.edge_b[q as usize] == n2)
-                    || (net.edge_a[q as usize] == n2 && net.edge_b[q as usize] == n1))
-        }) else {
+        let Some(mid) = net.crossover(xo).and_then(|r| r.only_host()).or_else(|| net.orphan_host(xo)) else {
             return rec;
         };
         let n = net.edge_recs[mid as usize].n() as usize;
@@ -1512,12 +1470,7 @@ impl TrackApi {
                 }
                 // Match the slot on `mid` across `sw_node`: if `mid` was already two-way there, `plan_turnback_ops`
                 // skipped setting it, so cleanup must not revert it to one-way.
-                let mid_slot = net
-                    .linked_ends(outer << 1 | outer_w, slot)
-                    .into_iter()
-                    .find(|&(me, _)| (me >> 1) == mid)
-                    .map(|(_, ms)| ms)
-                    .unwrap_or(slot);
+                let mid_slot = net.linked_slot(outer << 1 | outer_w, slot, mid << 1 | mid_w).unwrap_or(slot);
                 if mid_slot >= n || mid_ways[mid_slot] == 3 {
                     continue;
                 }
@@ -2055,7 +2008,7 @@ pub(super) enum PlacerOutcome {
 fn find_piece_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<(u32, [f64; 2], [usize; 2])> {
     let mut best: Option<(f64, u32, [f64; 2], [usize; 2])> = None;
     for e in 0..net.edge_count() as u32 {
-        if !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 || is_crossover_host(net, e) {
+        if !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 || net.is_crossover_host(e) {
             continue;
         }
         let recs = &net.edge_recs[e as usize];
@@ -2312,22 +2265,6 @@ impl TrackApi {
         self.placed_turnbacks.extend(laid.placed);
         Ok(0)
     }
-
-    /// Host piece (the split middle 2+ track piece alongside crossover `xo`), if any.
-    pub(super) fn crossover_host_piece(&self, xo: u32) -> Option<u32> {
-        let net = &self.w.net;
-        if !net.edge_ok(xo) {
-            return None;
-        }
-        let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
-        net.node_ports[n1 as usize].ends().iter().map(|&c| c >> 1).find(|&q| {
-            q != xo
-                && net.edge_ok(q)
-                && net.edge_tracks[q as usize] >= 2
-                && ((net.edge_a[q as usize] == n1 && net.edge_b[q as usize] == n2)
-                    || (net.edge_a[q as usize] == n2 && net.edge_b[q as usize] == n1))
-        })
-    }
 }
 
 #[wasm_bindgen]
@@ -2375,7 +2312,7 @@ impl TrackApi {
             if !self.is_blueprint_turnback(xo) {
                 continue;
             }
-            let host_built = self.crossover_host_piece(xo).is_some_and(|h| self.w.net.edge_built[h as usize]);
+            let host_built = self.w.net.crossover(xo).and_then(|r| r.only_host()).is_some_and(|h| self.w.net.edge_built[h as usize]);
             if host_built {
                 let end0 = self.w.net.edge_recs[xo as usize].recs()[0].end[0];
                 to_build.push((xo, end0));

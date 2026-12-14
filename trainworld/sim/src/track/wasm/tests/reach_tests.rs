@@ -28,7 +28,7 @@ fn t6437_her_niigata_save_lengthens() {
         eprintln!("station {n}: {kinds}");
         if room_kind(&kinds).is_some_and(|(kind, at, _)| {
             kind == "Junction" && at >= 0 && net.node_ports[at as usize].n > 2 &&
-                net.node_ports[at as usize].ends().iter().filter(|&&p| net.crossover_host_chain(p >> 1).is_none()).count() == 2
+                net.node_ports[at as usize].ends().iter().filter(|&&p| net.crossover(p >> 1).is_none()).count() == 2
         }) {
             crossovers.push(n);
         } else {

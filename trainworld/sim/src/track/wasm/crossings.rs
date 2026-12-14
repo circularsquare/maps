@@ -416,8 +416,7 @@ impl TrackApi {
                 || net.end_node(p, 1 - w0 as u32) != n1
                 || net.edge_kind[p as usize] != want_kind
                 || !net.platforms_on(p, 0.0).is_empty()
-                || net.is_crossover_single(p)
-                || net.tail_merge_host_chain(p).is_some()
+                || net.host_run(p).is_some()
                 || (net.edge_tracks[p as usize] as usize) >= MAX_TRACKS
             {
                 continue;

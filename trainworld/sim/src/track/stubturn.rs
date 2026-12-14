@@ -89,7 +89,7 @@ impl Network {
             if !self.edge_ok(s) || self.edge_tracks[s as usize] != 1 {
                 continue;
             }
-            let xo = self.crossover_host_chain(s).is_some();
+            let xo = self.crossover(s).is_some();
             for w in 0..2 {
                 let ends = self.linked_ends(s << 1 | w, 0);
                 let y = !xo && ends.len() >= 2 && ends.iter().all(|&(c, _)| c >> 1 == ends[0].0 >> 1);

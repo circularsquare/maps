@@ -234,7 +234,7 @@ impl TrackWorld {
         // may turn on); `rederive_ops` moves it only onto a cycle >= 1 s faster
         let pairs: Vec<_> = if !manual_xo { vec![] } else {
             info.new_edges.iter().copied()
-                .filter(|&s| net.edge_ok(s) && net.edge_tracks[s as usize] == 1 && net.crossover_host_chain(s).is_some())
+                .filter(|&s| net.edge_ok(s) && net.edge_tracks[s as usize] == 1 && net.crossover(s).is_some())
                 .filter_map(|s| Some((corridor_slots(net, net.linked_ends(s << 1, 0).first()?.0 >> 1, net.linked_ends(s << 1, 0).first()?.1), corridor_slots(net, net.linked_ends(s << 1 | 1, 0).first()?.0 >> 1, net.linked_ends(s << 1 | 1, 0).first()?.1))))
                 .collect()
         };

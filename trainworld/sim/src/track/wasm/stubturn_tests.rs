@@ -181,7 +181,7 @@ fn t5415_split_host_stub() {
     }
     let net = &a.w.net;
     let xo = (0..net.edge_count() as u32).find(|&e| net.is_crossover_single(e) && (net.node_x[net.edge_a[e as usize] as usize] - 2600.0).abs() < 200.0).expect("E's crossover");
-    assert!(net.crossover_host_chain(xo).is_some_and(|c| c.len() >= 2), "its host is split: {:?}", net.crossover_host_chain(xo));
+    assert!(net.crossover(xo).is_some_and(|r| r.chain.len() >= 2), "its host is split: {:?}", net.crossover(xo));
     let cy = cycle(&a, &[w, es]).expect("the stub through inline nodes");
     assert!(cy.runs[1].iter().filter(|&&p| wrong_way(net, p)).count() >= 2, "W's legs cross the split: {cy:?}");
 }

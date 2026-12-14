@@ -103,7 +103,7 @@ impl Network {
             if !self.edge_ok(q) {
                 return None;
             }
-            if self.is_crossover_single(q) || self.tail_merge_host_chain(q).is_some() {
+            if self.host_run(q).is_some() {
                 continue;
             }
             let qn = self.edge_recs[q as usize].n();

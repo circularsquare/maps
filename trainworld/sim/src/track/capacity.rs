@@ -946,47 +946,19 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
 
     let mut xovers: Vec<Xover> = vec![];
     for e in 0..net.edge_count() as u32 {
-        if !net.edge_ok(e) {
-            continue;
-        }
-        let [r] = net.edge_recs[e as usize].recs() else { continue };
-        if !r.join[0].is_link() || !r.join[1].is_link() {
-            continue;
-        }
-        let Some(chain) = net.crossover_host_chain(e) else { continue };
+        let Some(run) = net.crossover(e) else { continue };
         let Some(track) = net.piece_tracks(e).next() else { continue };
-        let mut off = [0.0; 2];
-        let mut ok = true;
-        for w in 0..2u32 {
-            let Some(&(o, slot)) = net.linked_ends(e << 1 | w, 0).first() else { ok = false; break };
-            let oe = o >> 1;
-            let left = net.edge_recs[oe as usize].slot_off_m(slot);
-            off[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
-        }
-        if !ok {
-            continue;
-        }
-        let mut cur = net.edge_a[e as usize];
         let mut cum = 0.0;
-        let mut spans = Vec::with_capacity(chain.len());
-        for m in chain {
-            let same_dir = if net.edge_a[m as usize] == cur {
-                true
-            } else if net.edge_b[m as usize] == cur {
-                false
-            } else {
-                ok = false;
-                break;
-            };
+        let mut spans = Vec::with_capacity(run.chain.len());
+        for (m, same_dir) in run.chain {
             let ml = net.edge_len[m as usize];
             spans.push(Span { m, same_dir, s0: cum, s1: cum + ml });
             cum += ml;
-            cur = if same_dir { net.edge_b[m as usize] } else { net.edge_a[m as usize] };
         }
-        if !ok || cum <= 0.0 || net.edge_len[e as usize] <= 0.0 {
+        if cum <= 0.0 || net.edge_len[e as usize] <= 0.0 {
             continue;
         }
-        xovers.push(Xover { e, track, e_len: net.edge_len[e as usize], off_a: off[0], off_b: off[1], chain_len: cum, spans });
+        xovers.push(Xover { e, track, e_len: net.edge_len[e as usize], off_a: run.offs[0], off_b: run.offs[1], chain_len: cum, spans });
     }
     if xovers.is_empty() {
         return vec![];

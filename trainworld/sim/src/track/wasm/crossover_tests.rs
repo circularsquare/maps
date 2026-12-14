@@ -1191,7 +1191,7 @@ fn t5121_multi_piece_manual_crossovers_and_node_ends() {
     assert_eq!(a.add_route(&[on(e0, 1400.0, 6.0), on(e1, 1600.0, -2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
     let xo = singles(&a)[0];
     assert!(a.w.net.is_crossover_single(xo), "multi-piece is_crossover_single");
-    assert_eq!(a.w.net.crossover_host_chain(xo).map(|c| c.len()), Some(2), "2-piece host chain");
+    assert_eq!(a.w.net.crossover(xo).map(|r| r.chain.len()), Some(2), "2-piece host chain");
     assert_eq!(a.w.net.edge_recs[xo as usize].recs()[0].off, Some(200), "midpoint +2 m");
     assert_eq!(overlap_count(&a), 0, "zero overlaps");
     assert!((a.w.net.edge_len[xo as usize] - 200.0).abs() < 0.5);
@@ -1329,8 +1329,8 @@ fn t5121_scissors_manual_crossovers_shared_and_overlapping() {
     assert_eq!(xs.len(), 2);
     let s2 = xs.into_iter().find(|&s| s != s1).unwrap();
     assert!(a.w.net.is_crossover_single(s1) && a.w.net.is_crossover_single(s2), "both overlapping crossovers valid");
-    assert_eq!(a.w.net.crossover_host_chain(s1).map(|c| c.len()), Some(2), "s1 host split into 2 pieces");
-    assert_eq!(a.w.net.crossover_host_chain(s2).map(|c| c.len()), Some(2), "s2 spans 2 host pieces");
+    assert_eq!(a.w.net.crossover(s1).map(|r| r.chain.len()), Some(2), "s1 host split into 2 pieces");
+    assert_eq!(a.w.net.crossover(s2).map(|r| r.chain.len()), Some(2), "s2 spans 2 host pieces");
     assert_eq!(overlap_count(&a), 0, "zero overlaps");
     let mut b = api();
     assert!(b.load(&a.save()));
@@ -1682,7 +1682,7 @@ fn t5228_third_track_bay_turnback_at_through_station() {
     // Every crossover single must still have an intact single host piece between its endpoints (none split!).
     for xo in singles(&b) {
         assert!(b.w.net.edge_built[xo as usize], "crossover {xo} must be built after finalize");
-        assert!(b.crossover_host_piece(xo).is_some(), "crossover {xo} must not have its host split");
+        assert!(b.w.net.crossover(xo).and_then(|r| r.only_host()).is_some(), "crossover {xo} must not have its host split");
     }
     let xo_after_n = singles(&b).len();
 
@@ -1740,7 +1740,7 @@ fn t5228_third_track_bay_turnback_at_through_station() {
     assert!(c.w.net.turn_ok(*cn_fwd.last().unwrap(), cn_back[0]), "N turns in-place on Way B middle bay");
     for xo in singles(&c) {
         assert!(c.w.net.edge_built[xo as usize], "Way B crossover {xo} must be built after finalize");
-        assert!(c.crossover_host_piece(xo).is_some(), "Way B crossover {xo} must not have its host split");
+        assert!(c.w.net.crossover(xo).and_then(|r| r.only_host()).is_some(), "Way B crossover {xo} must not have its host split");
     }
     let xo_after_cn = singles(&c).len();
     let cn2 = c.new_line_id();
@@ -1782,7 +1782,7 @@ fn t5294_no_cross_corridor_auto_xo_and_multi_line_terminus_paired_track() {
     assert_eq!(xos.len(), 2, "two adjacent turnback crossovers on [1, 2]: {xos:?}");
     for &xo in &xos {
         assert!(a.w.net.edge_len[xo as usize] < 250.0, "adjacent crossover should not be a 0.36 km diagonal: {} m", a.w.net.edge_len[xo as usize]);
-        let host = a.crossover_host_piece(xo).expect("crossover has host");
+        let host = a.w.net.crossover(xo).and_then(|r| r.only_host()).expect("crossover has host");
         // Outer tracks 0 and 3 remain one-way and untouched; inner pair [1, 2] carries the line.
         assert_eq!(a.w.net.slot_ways(host), vec![2, 2, 1, 1], "host piece ways stay W,W,E,E");
     }
@@ -1791,7 +1791,7 @@ fn t5294_no_cross_corridor_auto_xo_and_multi_line_terminus_paired_track() {
     assert!(matches!(last_slot, Some(1) | Some(2)), "Local should run on adjacent inner pair [1, 2], got {last_slot:?}");
 
     // Placing a station on top of a crossover host piece whose single touches its platform slot must be refused.
-    let host0 = a.crossover_host_piece(xos[0]).unwrap();
+    let host0 = a.w.net.crossover(xos[0]).and_then(|r| r.only_host()).unwrap();
     let mid_s = a.w.net.edge_len[host0 as usize] * 0.5;
     let (mx, my, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(host0), mid_s);
     assert_ne!(a.add_station_as(3, host0, mx, my, 120, "OnXo".into(), TEMPLATE_ISLAND, 4, mx, my), 0, "station on crossover host must be refused");
@@ -2273,6 +2273,140 @@ fn t5455_outer_track_auto_crossovers_on_aabb() {
         if let Some((il, inner_xos)) = inner {
             assert!(!a.line_broken(il), "inner line stays intact");
             assert!(inner_xos.iter().all(|xo| a.w.net.edge_ok(*xo)), "inner line's crossovers stay");
+        }
+    }
+}
+
+/// T-6467: `host_run` reports a split host's pieces in order with directions (including an opposite-running piece) and
+/// end offsets, `only_host` is `None` for a split host, and `crossed_slots` names the clicked tracks on an unsplit host.
+#[test]
+fn t6467_host_run_split_and_unsplit() {
+    let mut a = api();
+    a.set_cash(1e9);
+    // e0 runs east (0 -> 1500), e1 runs west (3000 -> 1500) meeting at plain joint J at x=1500.
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(1500.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e0 = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q)).unwrap();
+    let j = node_near(&a, 1500.0);
+    assert_eq!(a.construct(&[e0], &[]), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[free(3000.0, 0.0), node_end(j, 1500.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e1 = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q) && q != e0).unwrap();
+
+    // Split-host crossover across J from slot 0 (+6 m) on e0 to -2 m on e1.
+    a.set_route_join(&[1400.0, 6.0, 1600.0, -2.0]);
+    assert_eq!(a.add_route(&[on(e0, 1400.0, 6.0), on(e1, 1600.0, -2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let xo_split = singles(&a)[0];
+    let net = &a.w.net;
+    let run = net.host_run(xo_split).expect("split host_run");
+    assert!(!run.tail, "crossover, not tail merge");
+    assert_eq!(run.only_host(), None, "split host has no only_host");
+    assert_eq!(run.chain.len(), 2, "two host pieces in order: {:?}", run.chain);
+    let [(h0, d0), (h1, d1)] = [run.chain[0], run.chain[1]];
+    assert!(d0 && !d1, "first host runs with xo, second opposite: {:?}", run.chain);
+    assert_eq!(net.end_node(h0, 1), j, "h0 meets J at its b end");
+    assert_eq!(net.end_node(h1, 1), j, "h1 meets J at its b end");
+    assert!((run.offs[0] - 6.0).abs() < 0.05 && (run.offs[1] + 2.0).abs() < 0.05, "end offsets {:?}", run.offs);
+
+    // Unsplit-host crossover on e0 (west of 1400) from +6 m (slot 0) to -2 m (slot 2).
+    let west = (0..a.w.net.edge_count() as u32)
+        .find(|&q| a.w.net.edge_ok(q) && a.w.net.edge_tracks[q as usize] == 4 && a.w.net.node_x[a.w.net.edge_a[q as usize] as usize] < 10.0)
+        .expect("west 4-track piece");
+    a.set_route_join(&[500.0, 6.0, 700.0, -2.0]);
+    assert_eq!(a.add_route(&[on(west, 500.0, 6.0), on(west, 700.0, -2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let xo_one = singles(&a).into_iter().find(|&s| s != xo_split).expect("unsplit crossover");
+    let net = &a.w.net;
+    let run_one = net.crossover(xo_one).expect("unsplit crossover");
+    let host = run_one.only_host().expect("unsplit host");
+    assert!(net.is_crossover_host(host));
+    let cs: Vec<u32> = net.crossovers_on(host).collect();
+    assert_eq!(cs.len(), 1);
+    assert_eq!(cs[0] >> 1, xo_one);
+    assert_eq!(net.crossed_slots(cs[0], host), Some([0, 2]), "slots +6 m and -2 m on 4-track eastbound host");
+}
+
+/// T-6467: deleting the track beyond a planned automatic turnback leaves the crossover orphaned with one loose end;
+/// line cleanup still finds its host via `orphan_host`, rejoins the main track into one piece, restores its track ways,
+/// and undo restores everything — both directly and after a save/load between the delete and the cleanup.
+#[test]
+fn t6467_orphan_turnback_cleanup_rejoins_and_restores() {
+    for tracks in [2u8, 3u8] {
+        for reload in [false, true] {
+            let mut a = api();
+            a.set_cash(1e9);
+            a.set_auto_crossovers(true);
+            assert_eq!(a.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], tracks, false), 0, "{}", a.issues());
+            let e = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q)).unwrap();
+            let ways_before = a.w.net.slot_ways(e);
+            assert_eq!(a.add_station(3, e, 600.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+            assert_eq!(a.add_station(3, e, 740.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+            let (w, es) = (node_near(&a, 600.0), node_near(&a, 740.0));
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            assert!(!a.line_broken(l), "tracks={tracks} reload={reload}: line runs before delete");
+            let xo_e = singles(&a)
+                .into_iter()
+                .find(|&s| {
+                    let net = &a.w.net;
+                    0.5 * (net.node_x[net.edge_a[s as usize] as usize] + net.node_x[net.edge_b[s as usize] as usize]) > 740.0
+                })
+                .expect("planned turnback east of E");
+            let before_delete = a.save();
+
+            // Delete the track piece beyond E's planned automatic turnback (eastmost piece reaching x=2400).
+            let east = (0..a.w.net.edge_count() as u32)
+                .find(|&q| {
+                    a.w.net.edge_ok(q)
+                        && a.w.net.edge_tracks[q as usize] == tracks
+                        && (a.w.net.node_x[a.w.net.edge_a[q as usize] as usize] > 2390.0
+                            || a.w.net.node_x[a.w.net.edge_b[q as usize] as usize] > 2390.0)
+                })
+                .expect("track beyond turnback");
+            assert_eq!(a.delete_edge(east), 0, "tracks={tracks} reload={reload}: delete east: {}", a.issues());
+            assert!(a.w.net.edge_ok(xo_e), "tracks={tracks} reload={reload}: orphan xo stays until cleanup");
+            assert!(a.w.net.crossover(xo_e).is_none(), "tracks={tracks} reload={reload}: loose end has no crossover()");
+            let mid_e = a.w.net.orphan_host(xo_e).expect("orphan_host finds its host");
+            let main_e_before = a.w.net.anchor_of(es).unwrap().0;
+            let want_len = a.w.net.edge_len[main_e_before as usize] + a.w.net.edge_len[mid_e as usize];
+
+            let after_delete = a.save();
+            let mut cur = if reload {
+                let mut b = api();
+                b.set_cash(1e9);
+                b.set_auto_crossovers(true);
+                assert!(b.load(&after_delete), "tracks={tracks}: reload with orphan");
+                b
+            } else {
+                a
+            };
+
+            let es_cur = node_near(&cur, 740.0);
+            let xo_cur = (0..cur.w.net.edge_count() as u32)
+                .find(|&s| {
+                    let net = &cur.w.net;
+                    net.edge_ok(s)
+                        && net.edge_tracks[s as usize] == 1
+                        && 0.5 * (net.node_x[net.edge_a[s as usize] as usize] + net.node_x[net.edge_b[s as usize] as usize]) > 740.0
+                })
+                .expect("orphan xo in cur");
+            let fin = cur.finalize_line_crossovers(l);
+            assert!(fin.len() == 6 && fin[5] >= 1.0, "tracks={tracks} reload={reload}: cleanup ran: {fin:?}");
+            assert!(!cur.w.net.edge_ok(xo_cur), "tracks={tracks} reload={reload}: orphan xo removed");
+            let main_e = cur.w.net.anchor_of(es_cur).unwrap().0;
+            assert!(
+                (cur.w.net.edge_len[main_e as usize] - want_len).abs() < 0.5,
+                "tracks={tracks} reload={reload}: main track rejoined as one piece ({} vs {want_len})",
+                cur.w.net.edge_len[main_e as usize]
+            );
+            let (na, nb) = (cur.w.net.edge_a[main_e as usize], cur.w.net.edge_b[main_e as usize]);
+            let east_end = if cur.w.net.node_x[nb as usize] > cur.w.net.node_x[na as usize] { nb } else { na };
+            assert_eq!(cur.w.net.node_ports[east_end as usize].n, 1, "tracks={tracks} reload={reload}: no extra joint at east end");
+            assert_eq!(cur.w.net.slot_ways(main_e), ways_before, "tracks={tracks} reload={reload}: ways restored");
+
+            assert_eq!(cur.undo(), 0, "tracks={tracks} reload={reload}: undo cleanup: {}", cur.issues());
+            assert_eq!(cur.save(), after_delete, "tracks={tracks} reload={reload}: undo cleanup matches after_delete");
+            if !reload {
+                assert_eq!(cur.undo(), 0, "tracks={tracks}: undo delete: {}", cur.issues());
+                assert_eq!(cur.save(), before_delete, "tracks={tracks}: undo delete restores everything");
+            }
         }
     }
 }

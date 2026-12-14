@@ -1500,7 +1500,7 @@ impl TrackApi {
                 let joint = net.end_node(stop.piece, stop.end);
                 for &port in net.node_ports[joint as usize].ends() {
                     let xo = port >> 1;
-                    if net.crossover_host_chain(xo).is_some() && !found.contains(&xo) {
+                    if net.crossover(xo).is_some() && !found.contains(&xo) {
                         found.push(xo);
                     }
                 }

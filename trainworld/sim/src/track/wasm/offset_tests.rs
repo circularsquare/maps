@@ -1004,7 +1004,7 @@ fn t5261_single_track_tail_merge_without_teleporting_blueprint() {
         }
 
         // 6. Merge piece is a full-length smooth S from left rail to right rail with S-curve speed cap and no false crossing.
-        assert!(a.w.net.tail_merge_host_chain(merge_e).is_some(), "reverse={reverse}: tail_merge_host_chain");
+        assert!(a.w.net.host_run(merge_e).is_some_and(|r| r.tail), "reverse={reverse}: tail merge host_run");
         assert!(a.w.net.s_cap(merge_e).is_some(), "reverse={reverse}: s_cap present");
         assert!(!crate::track::capacity::junction_crosses(&a.w.net, n1), "reverse={reverse}: no false crossing at N1");
         let merge_tr = track_of(&a, merge_e);

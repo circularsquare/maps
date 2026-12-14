@@ -104,14 +104,13 @@ impl Network {
         if !r.join.iter().all(|j| j.is_link()) {
             return None;
         }
-        let tail_merge = self.tail_merge_host_chain(e).is_some();
         let mut off = [0.0; 2];
         for w in 0..2u32 {
             let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
-            if !tail_merge && self.edge_recs[(o >> 1) as usize].n() < 2 {
+            let oe = o >> 1;
+            if self.edge_recs[oe as usize].n() < 2 && !self.host_run(e).is_some_and(|r| r.tail) {
                 return None;
             }
-            let oe = o >> 1;
             let key = self.edge_recs[oe as usize].recs()[slot].key;
             let t = self.piece_tracks(oe).find(|&t| self.track(t).key == key)?;
             let s_end = if o & 1 == 0 { 0.0 } else { self.edge_len[oe as usize] };

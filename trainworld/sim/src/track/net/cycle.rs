@@ -1163,9 +1163,11 @@ impl Network {
     pub(in crate::track) fn mirror_of(&self, lap: &[PathEntry]) -> Vec<(u32, u32)> {
         let pairs: Vec<(u32, u32)> = lap.iter().map(|&p| self.path_nodes(p)).collect();
         let mut shared: Vec<u32> = vec![];
-        for e in lap.iter().map(|&p| path_edge(p)).filter(|&e| self.is_crossover_single(e)) {
-            shared.push(e);
-            shared.extend(self.crossover_host_chain(e).unwrap_or_default());
+        for e in lap.iter().map(|&p| path_edge(p)) {
+            if let Some(run) = self.crossover(e) {
+                shared.push(e);
+                shared.extend(run.chain.into_iter().map(|(h, _)| h));
+            }
         }
         let mut out: Vec<(u32, u32)> =
             lap.iter().zip(&pairs).filter(|(&p, &(u, v))| !shared.contains(&path_edge(p)) && !pairs.contains(&(v, u))).map(|(_, &x)| x).collect();

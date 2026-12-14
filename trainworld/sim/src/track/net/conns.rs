@@ -259,7 +259,7 @@ impl Network {
         let (ew, en) = (p.end[pw] >> 1, p.end[pn] >> 1);
         let is_xo_single = ranks.port_count[pn] == 1
             && ends.iter().any(|x| x.port as usize == pn && x.linked)
-            && (self.crossover_host_chain(en).is_some() || self.tail_merge_host_chain(en).is_some());
+            && self.host_run(en).is_some();
         let carries_on = if is_xo_single {
             None
         } else {

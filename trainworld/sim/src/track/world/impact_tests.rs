@@ -259,7 +259,7 @@ fn t5417_manual_xo_scoped() {
     assert_eq!(on_kept(&a.w, &was, &route(&a.w, l4)), on_kept(&a.w, &was, &before));
     // (iv)
     let net = &a.w.net;
-    let xo = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.crossover_host_chain(e).is_some()).expect("the crossover");
+    let xo = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.crossover(e).is_some()).expect("the crossover");
     let d = net.edge_data(xo).unwrap();
     a.w.manual_xo = true;
     assert_eq!(a.run(Op::Edge { id: xo, data: Some(d) }), 0, "{}", a.issue_text());

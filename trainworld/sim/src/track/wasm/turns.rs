@@ -340,9 +340,7 @@ impl TrackApi {
         let net = &self.w.net;
         let mate = crossover_on_side_info_net(net, need.station, e, s, fwd, slots, Some(!facing));
         let x_host = mate.filter(|&(x, mid_e, w, pair)| {
-            let ends = |q: u32| [net.edge_a[q as usize], net.edge_b[q as usize]];
-            let [p, q] = ends(x);
-            (ends(mid_e) == [p, q] || ends(mid_e) == [q, p]) && host_room(net, mid_e, w, pair, turn)
+            net.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && host_room(net, mid_e, w, pair, turn)
         });
         if let Some((_, mid_e, mid_far_w, mid_slots)) = x_host {
             // (as tight as its mate, which may have been fitted down to `min_radius`)
@@ -697,13 +695,7 @@ impl TrackApi {
         let (n1, n2, mid, rec) = {
             let net = &self.w.net;
             let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
-            let mid = net.node_ports[n1 as usize].ends().iter().map(|&c| c >> 1).find(|&q| {
-                q != xo
-                    && net.edge_ok(q)
-                    && net.edge_tracks[q as usize] >= 2
-                    && ((net.edge_a[q as usize] == n1 && net.edge_b[q as usize] == n2)
-                        || (net.edge_a[q as usize] == n2 && net.edge_b[q as usize] == n1))
-            });
+            let mid = net.crossover(xo).and_then(|r| r.only_host()).or_else(|| net.orphan_host(xo));
             let end0 = net.edge_recs[xo as usize].recs()[0].end[0];
             let rec = self.placed_turnbacks.get(&(xo, end0)).cloned();
             (n1, n2, mid, rec)

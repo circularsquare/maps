@@ -283,7 +283,7 @@ fn t6323_a_line_turns_back_past_short_passing_tracks() {
     assert_eq!(xs.len(), 1, "cut {cut}, crossover centres {:?}", centres());
     assert!(singles_in(&a, cut, west.max(east)).is_empty());
     let x = xs[0];
-    assert!(net.crossover_host_chain(x).unwrap().iter().all(|&h| net.edge_tracks[h as usize] == 2));
+    assert!(net.crossover(x).unwrap().chain.iter().all(|&(h, _)| net.edge_tracks[h as usize] == 2));
     assert!(moves().any(|(p, q)| (path_edge(p) == x || path_edge(q) == x) && net.stub_w(p, q).is_some_and(|w| w.r == b)));
     let (p, q) = moves().find(|&(p, q)| {
         net.node_x[net.path_nodes(p).1 as usize] == cut && net.stub_moves().contains(&(p, q))
@@ -344,7 +344,7 @@ fn t5415_terminal_scissors_with_tail() {
     let arrival = singles_in(&a, 3200.0 - crate::track::throat::THROAT_MAX_M, 3200.0);
     assert_eq!(arrival.len(), 2, "both scissors legs on E's arrival side: {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
     let n = &a.w.net;
-    let first_on = |s: u32| n.edge_recs[n.crossover_host_chain(s).unwrap()[0] as usize].n();
+    let first_on = |s: u32| n.edge_recs[n.crossover(s).unwrap().chain[0].0 as usize].n();
     assert!(arrival.iter().all(|&s| n.is_crossover_single(s) && first_on(s) == 2), "each a crossover of the double");
 }
 
@@ -391,7 +391,7 @@ fn t5415_terminal_ports() {
     assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
     let drawn = singles(&a).into_iter().filter(|&s| mid_x(&a, s) > 2500.0).collect::<Vec<_>>();
     assert_eq!(drawn.len(), 2, "a scissors drawn across the split");
-    assert!(drawn.iter().all(|&s| a.w.net.crossover_host_chain(s).is_some_and(|c| c.len() >= 3)), "each host split in 3");
+    assert!(drawn.iter().all(|&s| a.w.net.crossover(s).is_some_and(|r| r.chain.len() >= 3)), "each host split in 3");
     // (after the scissors, so the line turns over it at E rather than laying a turnback of its own there)
     add_line(&mut a, 0, w, es);    a.set_auto_crossovers(true);
     let before = singles(&a).len();
