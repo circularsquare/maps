@@ -5,6 +5,8 @@
   run the other way has no partner: own rail, side 0 (`line_entry_pair`). Without it the side flips sign at the turn and the page's blend leaves the track by up to 2 m.
 - **T-6480's rail test** compares the exact point the simulation holds (`SamplePt.own`) with the run's live rail, 0.1 m in every scene. A second test copies the
   page's reader every metre, at most 0.5 m off. Scenes and asserts: the note's part 4.
+- **T-6480: a piece that is only cut again (a station placed on it) is in `Derived::rails` but adds no neighbours**, since cutting moves no rail or lead (Opus review, finding 3). Lines that are
+  only on `rails` are marked through `note_moved` and not rebuilt (finding 2, the second option in T-6201-check item 5).
 - **T-6201:** (a) at a Terminal, run 0 already starts on the arrival track, so "side times `acrossAt`" would draw trains on the wrong platform:
   compare with the row's own first track. (b) `trainCarAt` uses each car end's own side, not the centre's. (c) app files the check added: trainCull.ts, bandConstants.ts.
 
