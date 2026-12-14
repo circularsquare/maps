@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 83738d23-e0d0-44d7-b4ad-bce94ea06f8e, name world data orch 23, account 1, since 2026-12-14 00:00
-Updated: 2026-12-14 01:20 (taken over from world data orch 11, session 73468b2d, after her reboot; nothing of theirs was in flight)
+Updated: 2026-12-14 01:55 (orch 23 past 500k tokens, handing over)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,40 +10,46 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-14 01:20)
+## Running now (12-14 01:55)
 
-1. **The rebuild queue**, runner restarted 12-13 23:59: northern Spain now, then Mongolia. Start it again with `powershell -NoProfile
-   -ExecutionPolicy Bypass -File trainworld\tools\country\start_hidden.ps1
+1. **The rebuild queue.** Northern Spain is running (started 00:54; A Coruna, Asturias, Murcia). A STOP file is there on purpose
+   (01:25): **when it ends, restart the runner**, so it reads the 8-core limit: `powershell -NoProfile -ExecutionPolicy Bypass
+   -File trainworld\tools\country\start_hidden.ps1
    C:\Users\anita\projects\maps\artifacts\trainworld\scratch\orchestrator\rebuildq-run-bd-1212.cmd`, then read
-   data/work/rebuildq/runner-stdout.log's last line.
-2. **Chengdu (T-6434):** T-6451 is on master (105b6e7fe). The new save is checked (scratch/t6434/new/chg.save, built by
-   phase b: same 23 lines and stops, line 7 a closed ring, loads in the browser). The ship gate can't read it until
-   readsave.py takes body level 15 (Astra, tree t6434r, started 01:24). Then: copy data/packs/real/chg.save to
-   data/work/pre-T6434/, `REALNET_OUT=<scratch>/t6451/b realauto.py ship chg`, changelog fix item, done.
-3. **T-6386 landing 1** on Astra (agent and tree t6386, started 01:10): when it reports, a Neon review (pattern:
-   artifacts/trainworld/gemini/t6385/review-l2-brief.md), land with --left, then landing 2.
-4. **T-6385 is done.** For edits under .claude: the settings changer, session local_d759d2b7-072a-409d-a8c1-4f4b897130a9 (by
-   id; its name only works while loaded); it asks Anita for a yes in its own tab.
-5. **Mongolia (T-4703):** the build covers all 11 zones (the two new ones touch shipped ones with no res-9 copies). Close
-   the task once bdy and yeb ship.
-6. **8 world cores until about 08:00** (her 12-14: "u can use 8 cores overnight, up frm 6. until like 8am"). Set with
-   world-tools/world_cores.py (cores.py POOLS, uncommitted on purpose, and world_cores). Back to 6 at 07:33 by a timer in
-   this session; if this session is gone, run `world_cores.py . 6 "her 12-09: world data always gets its 6 cores"`. The
-   runner reads the limit only at its start, so STOP was written 01:25: restart it when northern Spain ends (line 1).
-   eu-rest has its own `cores` 6, since it runs into the day. Split is folded into Katowice's run.
-7. **Disk:** 11 finished rebuilds' backups deleted 12-14 on her yes (world-tools/drop_backups.py). sizes.py measures folders;
-   drop_osm.py frees gated European rows' downloads.
+   data/work/rebuildq/runner-stdout.log's last line. Order after it: Mongolia (all 11 zones; close T-4703 once bdy and yeb
+   ship), Katowice with Split, Erding's plan edit, Munich's two, eu-rest.
+2. **8 world cores until about 08:00** (her 12-14: "u can use 8 cores overnight, up frm 6. until like 8am"). Set with
+   world-tools/world_cores.py (cores.py POOLS, uncommitted on purpose, and world_cores). **Set your own timer for about
+   07:33** (orch 23's goes with its session): `world_cores.py . 6 "her 12-09: world data always gets its 6 cores"`, check
+   `git diff cores.py` is empty, then restart the runner between jobs. eu-rest has its own `cores` 6.
+3. **Chengdu (T-6434), ready to ship:** T-6451 and the save reader are on master (105b6e7fe, ce4dec4ac). The new save is
+   checked (scratch/t6434/new/chg.save: same 23 lines and stops, line 7 a closed ring, loads in the browser). Left: copy
+   data/packs/real/chg.save to data/work/pre-T6434/; from the maps root with
+   REALNET_OUT=C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t6451/b run `venv\Scripts\python.exe
+   trainworld/pipeline/realauto.py ship chg` (no -I: it imports its siblings); changelog fix item ("Chengdu's real world
+   network: line 7 runs as a ring again", `--fix`, `--note "T-6434"`); `tasks.py done T-6434`; tell the main orchestrator.
+4. **T-6386 landing 1, ready to land** (tree t6386, reviewed: artifacts/trainworld/gemini/t6386/review.md, VERDICT land, one
+   note that can go into landing 2). `agent-tree.mjs finish t6386 "..." --left T-6386 "..." --change tooling`, then landing 2
+   on Astra (its done run needs `--against` when the newest freeze is the published one).
+5. **T-6461 landing 1 (rebuild speedup)** on Astra (agent and tree t6461, started 01:45). Plan and Neon's check are committed
+   with the settled calls on top. Her OK: "if 6461 seems clear you can feel free to start that tonight and try out using
+   it", then "actually probably doesnt need a safety test. but yeah can do it overnight". When it reports: the 32-pack comparison
+   if its sandbox refused it (scratch/t6461-plan/cmp_rates.py), a Neon review, land with --left, and look at the first queue job after.
+   Then file landing 2 (sim/, skips the 6 min trip recount) as its own task for the main orchestrator.
+   **Tell her in the morning** what it does and saves ("wod like to hear about potential speedups int he morning"): landing 1
+   takes 11-16 min off most jobs, about 28% of Gran Canaria's 53; landing 2 about 6 min more.
+6. **Reports can miss you:** the app gives a resumed session a new pipe, so run `handoff.py status` at each wakeup and read
+   `reports.py list` (T-6386's report sat 30 min; T-6435 is the fix).
+7. Edits under .claude: the settings changer, session local_d759d2b7-072a-409d-a8c1-4f4b897130a9 (by id; its name only works
+   while loaded); it asks Anita for a yes in its own tab.
+8. Disk 85 GB free; 11 old rebuild backups deleted 12-14 on her yes. world-tools: sizes.py, drop_backups.py, drop_osm.py,
+   pool_run.py (a hand job inside the world pool), set_hold.py, widen_rows.py.
 
-8. **T-6461 (rebuild speedup, her ask 12-14):** an Opus helper is writing notes/T-6461-plan.md. Her OK ~01:35: "if 6461
-   seems clear you can feel free to start that tonight and try out using it. just like try to safety test it maybe before
-   unleashing it". Then: "actually probably doesnt need a safety test. but yeah can do it overnight". So: Neon plan check,
-   build, review, one comparison of kept rows against a full recompute in the done step, land, use it. Plan not clear: wait
-   and give her the choices. Either way tell her in
-   the morning what it does and saves. She went to bed ~01:30: "in general can just keep proceeding as planned."
+She went to bed ~01:30: "in general can just keep proceeding as planned."
 
 ## Next
 
-1. **Europe's no-cut re-solve (T-6263), in the queue.** Left before eu-rest: Gran Canaria, northern Spain (mad-es),
+1. **Europe's no-cut re-solve (T-6263), in the queue.** Left before eu-rest: northern Spain (mad-es),
    Katowice, Split, then Erding's plan edit and Munich's two rebuilds (each --no-join, gated, 35-60 min). Done and
    gated: Milan/Venice, Athens/Irakleio/Kalymnos (pond relax), Stockholm, Oslo, Prague, Bristol/Belfast. Then eu-rest
    (~11 h: DE GB IT ES PL RO GR SE NO CZ HR join, then the other 18 countries' --reseam, each with a freeze).
@@ -58,17 +64,9 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    - After eu-rest: T-5549 (Luxembourg and Swiss cross-border vs published), T-5960's values with the world light
      pass (notes/T-5960-plan.md), T-6294 Italy's reading, T-6307's changelog item and Europe's (draft in
      notes/T-6263-plan.md). Check the BA data licence (Germany's census) before Europe publishes.
-2. **Tooling freeze over:** T-6385, then T-6386 (above). Then T-6435 (re-record the inbox on resume; .claude hook, through the settings changer) and T-6436.
-3. **T-6434 (Chengdu line 7 ring, P1):** code landed (b730bce21); waits for the main orch's T-6451 (realsave lays no
-   turnbacks, so any real pack rebuilt now loads with 0 lines running; shipped 11-29 packs are fine). T-6451 needs two
-   Chengdu builds from us. **Phase a is ready, run it first thing after the reboot and send the main orch the result:**
-   exe C:/Users/anita/projects/maps/.tw-trees/t6451/trainworld/sim/target/agent/realsave.exe (its not-running lines
-   now print check_line / way-back / constructed state):
-   `artifacts\trainworld\scratch\orchestrator\t6451-chg.cmd a <exe>` (expect 0 of 23 running, NoWayBack), later
-   `... b <exe>` (pass: at least 22 running, nothing mended, no legacy ends); run via start_hidden.ps1, read the first
-   "== realsave" section of scratch/t6451/<a|b>/auto_chg.log. After T-6451 lands: the plan's data steps
-   (notes/T-6434-plan.md, -check.md; t6434-data.cmd needs its `cd` changed to the main tree and --nori dropped), back
-   up chg.save to data/work/pre-T6434/, `REALNET_OUT=<out> realauto.py ship chg`, changelog fix item, done.
+2. Tooling after T-6386 and T-6461: T-6435 (re-record the inbox on resume; a .claude hook, through the settings changer), T-6436.
+3. Commuting checks once Europe ships: Luxembourg's trips to other zones rose 465% and Geneva's 205% against the beta
+   (`freeze.py moved`); T-5549 compares them with published cross-border figures.
 4. **China next, then the US** (her 12-13). T-6293: more countries' reach (India census 2011 B-28, South Africa NHTS
    2020 from her, artifacts/trainworld/scratch/t6293/; US only averages, don't chase nhts.ornl.gov). The US loses its
    state lines too (show her NYC before and after).
