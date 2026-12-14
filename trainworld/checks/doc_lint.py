@@ -294,7 +294,7 @@ def const_str(src, name):
 
 
 code_keys = {}  # action word -> key
-for name, action in (("BUS_KEY", "bus"), ("FERRY_KEY", "ferry"), ("DEMAND_KEY", "demand"), ("TRIP_KEY", "trip")):
+for name, action in (("BUS_KEY", "bus"), ("FERRY_KEY", "ferry"), ("DEMAND_KEY", "demand"), ("TRIP_KEY", "trip"), ("POINT_KEY", "add point")):
     k = const_str(tk, name)
     if k:
         code_keys[action] = k

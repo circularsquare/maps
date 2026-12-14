@@ -99,8 +99,8 @@ export type EditOp =
   | { op: "edgePis"; edge: EdgeId; pis: PiInput[]; design?: number; hsr?: boolean }
   /** move a blueprint node (T-093) to pack metres x, y; the blueprint track there follows */
   | { op: "moveNode"; node: NodeId; x: number; y: number; design?: number; hsr?: boolean }
-  /** a plain node halfway along blueprint track (T-2951); the shape is unchanged */
-  | { op: "addPoint"; edge: EdgeId }
+  /** The spot in pack metres projects onto the planned alignment when a move is pending. */
+  | { op: "addPoint"; edge: EdgeId; x: number; y: number }
   /** move several blueprint nodes together by dx, dy pack metres (T-475) */
   | { op: "moveNodes"; nodes: NodeId[]; dx: number; dy: number; design?: number; hsr?: boolean }
   /** a whole blueprint stretch on one level, shape kept */

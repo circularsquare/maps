@@ -348,6 +348,7 @@ export const CLICK_MODE_COLOURS = {
   station: "#8d71b1",
   delete: "#d63f73",
   blueprint: "#9c7b31",
+  point: "#9c7b31",
   bus: "#a09e2d",
   ferry: "#16716f",
   line: "#d777ed",

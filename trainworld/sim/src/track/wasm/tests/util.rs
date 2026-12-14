@@ -7,6 +7,12 @@ use crate::track::runs::ones_of;
 #[path = "scenes.rs"]
 pub(crate) mod scenes;
 
+pub(crate) fn mid_of(a: &TrackApi, e: u32) -> (f64, f64) {
+    let len = a.w.net.edge_len[e as usize];
+    let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), len / 2.0);
+    (x, y)
+}
+
 /// The api at the tests' place, with a new game's money.
 pub(crate) fn api_bare() -> TrackApi {
     TrackApi::new(-73.985, 40.758, true)

@@ -388,6 +388,8 @@ fn t5121_splitting_crossover_single_is_refused() {
     let xo = a.route_pieces[0];
     assert!(a.w.net.is_crossover_single(xo));
     // Trying to branch off the middle of the crossover single is refused
+    assert_ne!(a.add_point(xo, 1300.0, 0.0), 0);
+    assert!(a.issue_kinds().contains("PointOnCrossover"), "{}", a.issue_kinds());
     assert_ne!(
         a.add_route(&ends([2.0, xo as f64, 1300.0, 0.0, 0.0], free(2000.0, 500.0)), &[], 1, false),
         0

@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, mid_of, scenes};
 
 #[test]
 #[ignore]
@@ -544,7 +544,8 @@ fn a_nudged_point_in_a_fast_curve_keeps_its_speed() {
     let ends: Vec<f64> = [1.0, joint as f64, 0.0, 0.0, 0.0].iter().chain(to.iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let curve = a.w.net.edge_count() as u32 - 1;
-    assert_eq!(a.add_point_middle(curve), 0, "{}", a.issues());
+    let (px, py) = mid_of(&a, curve);
+    assert_eq!(a.add_point(curve, px, py), 0, "{}", a.issues());
     let at = a.nodes_info().chunks(10).find(|c| c[4] == 2.0 && c[1] > 3100.0).expect("the point").to_vec();
     let (n, x0, y0) = (at[0] as u32, at[1], at[2]);
     // the slowest curve in a preview, km/h
@@ -665,10 +666,13 @@ fn a_nudged_point_with_neighbours_in_a_fast_curve_keeps_its_speed() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let curve = a.w.net.edge_count() as u32 - 1;
     // halfway, then halfway along each half: points at a quarter, half and three quarters
-    assert_eq!(a.add_point_middle(curve), 0, "{}", a.issues());
+    let (px, py) = mid_of(&a, curve);
+    assert_eq!(a.add_point(curve, px, py), 0, "{}", a.issues());
     let second = a.w.net.edge_count() as u32 - 1;
-    assert_eq!(a.add_point_middle(curve), 0, "{}", a.issues());
-    assert_eq!(a.add_point_middle(second), 0, "{}", a.issues());
+    let (px, py) = mid_of(&a, curve);
+    assert_eq!(a.add_point(curve, px, py), 0, "{}", a.issues());
+    let (px, py) = mid_of(&a, second);
+    assert_eq!(a.add_point(second, px, py), 0, "{}", a.issues());
     let mut pts: Vec<(u32, f64, f64)> = a.nodes_info().chunks(10).filter(|c| c[4] == 2.0 && c[1] > 3100.0).map(|c| (c[0] as u32, c[1], c[2])).collect();
     pts.sort_by(|p, q| p.1.total_cmp(&q.1));
     assert_eq!(pts.len(), 3);

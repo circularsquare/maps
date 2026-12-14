@@ -362,7 +362,7 @@ effect(() => setBubbleShade(mapShade.value));
 
 /** What a click on the map does: select (pick), draw track, place a station, add stops to a line,
  * remove what is clicked (T-096), pick a trip's two ends (T-195), give stations a fare zone (T-3740). */
-export type Tool = "select" | "track" | "station" | "line" | "delete" | "trip" | "blueprint" | "bus" | "ferry" | "building" | "fares";
+export type Tool = "select" | "track" | "station" | "line" | "delete" | "point" | "trip" | "blueprint" | "bus" | "ferry" | "building" | "fares";
 export const tool = signal<Tool>("select");
 /** T-4214: a tool switch the player makes while map clicks wait for the map goes after them, in order (map/toolWait.ts) */
 let switchGate: ((f: () => void) => boolean) | null = null;

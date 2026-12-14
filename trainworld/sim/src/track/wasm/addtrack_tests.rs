@@ -6,7 +6,7 @@
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{entry, path_edge, path_key, PlatformAt};
-use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, mid_of, node_near};
 
 fn piece(a: &TrackApi, m: u32, n: u32, tracks: u8) -> u32 {
     let net = &a.w.net;
@@ -820,7 +820,8 @@ fn t5591_split_turning_station_round_keeps_its_platforms() {
     let before = keys(&a);
     assert!(before.len() >= 2, "{before:?}");
     let start = a.save();
-    assert_eq!(a.add_point_middle(xm), 0, "{}", a.issues());
+    let (px, py) = mid_of(&a, xm);
+    assert_eq!(a.add_point(xm, px, py), 0, "{}", a.issues());
     assert_eq!(side(my << 1, &a.w.net.node_ports[m as usize]), my_side, "cutting X - M, M's lowest end, does not turn M round (T-5600)");
     assert_eq!(keys(&a), before, "M's platforms stay beside their tracks");
     assert!(a.w.net.line_breaks(l).is_empty(), "{:?}", a.w.net.line_breaks(l));

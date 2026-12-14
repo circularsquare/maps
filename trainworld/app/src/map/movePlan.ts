@@ -206,7 +206,7 @@ export function nodeHandleLocal(
 }
 
 /** Convert a pack-metres `(x, y, z)` polyline into local units `(lx, ly, z)`. */
-function packPtsToLocal(pts: Float64Array): Float32Array {
+export function packPtsToLocal(pts: Float64Array): Float32Array {
   const out = new Float32Array(pts.length);
   for (let i = 0; i + 2 < pts.length; i += 3) {
     const [lx, ly] = toLocal(...packToLngLat(pts[i], pts[i + 1]));

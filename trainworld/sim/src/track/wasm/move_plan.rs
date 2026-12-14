@@ -271,17 +271,14 @@ impl TrackApi {
 
     /// Insert a PI into a built edge that is already in `MovePlan` (instead of splitting the laid
     /// edge, avoiding topology drift between laid and planned states).
-    pub(super) fn add_point_move_plan(&mut self, id: u32, pos: Option<(f64, f64)>) -> u32 {
+    pub(super) fn add_point_move_plan(&mut self, id: u32, x: f64, y: f64) -> u32 {
         let flat = self.try_with_planned_view(true, |this| {
             let net = &this.w.net;
             let Some(mut d) = this.editable(id) else {
                 return Err(Issue::NoSuchEdge { edge: id });
             };
             let len = net.edge_len[id as usize];
-            let s = match pos {
-                Some((x, y)) => net.project(id, x, y).0,
-                None => len / 2.0,
-            };
+            let s = net.project(id, x, y).0;
             if s <= SPLIT_ROOM || s >= len - SPLIT_ROOM {
                 return Err(Issue::SplitPoint { edge: id });
             }

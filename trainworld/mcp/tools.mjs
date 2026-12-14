@@ -258,13 +258,11 @@ export const TOOLS = [
   },
   {
     name: 'split_track',
-    description: 'Split a track piece by double-clicking at [lng, lat] or clicking "Add point" in the selection bar.',
+    description: 'Add a point to track by pressing P and clicking at [lng, lat].',
     inputSchema: {
       type: 'object',
-      properties: {
-        point: LNG_LAT_SCHEMA,
-        viaButton: { type: 'boolean', description: 'Use the selection bar Add point button instead of double-clicking.' },
-      },
+      properties: { point: LNG_LAT_SCHEMA },
+      required: ['point'],
       additionalProperties: false,
     },
     run: (s, a) => s.splitTrack(a),

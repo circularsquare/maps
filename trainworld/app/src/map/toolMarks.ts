@@ -110,6 +110,7 @@ export function placeMarks(tk: Tools) {
   const t = tool.peek();
   const start = t === "track" ? tk.ghostStart : null;
   const w = clickWorld(), n = tk.pickNet;
+  if (t === "point" && tk.pointSpot) put(el(tk, k++, "pi-mark"), tk.pointSpot.lx, tk.pointSpot.ly);
   const hTrack = t === "track" ? tk.hover : null;
   const slotTargets =
     hTrack?.kind === "node" &&
@@ -178,6 +179,10 @@ export function placeMarks(tk: Tools) {
   if (draw) {
     tk.ring.style.display = "none";
     draw.place();
+    return;
+  }
+  if (t === "point") {
+    tk.ring.style.display = tk.tag.style.display = "none";
     return;
   }
   // the delete tool: a ring on the station or flyover, and what a click removes by the cursor

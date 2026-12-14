@@ -1158,11 +1158,11 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   junction with a fork badge (flat junction marks on) has no square, the badge is its handle [T-663].
   A drag previews the new shape, each track drawn where the edit lays it, with each curve's speed (or why not); letting go is one
   undoable edit, Escape puts it back.
-- **Adding a point** [T-2951; the selection bar's Add point, `TrackApi.add_point_middle`]: puts a new
-  point halfway along a picked blueprint piece, a plain node like a drawn segment's end, which then
-  drags as any node does: the track bends through it, keeping its heading (a drag of the point between
-  two drawn segments works the same way). The shape does not change until it is dragged; the piece is
-  now two. One undo step, and the drag is another. A double click on track only picks, with the select
+- **Adding a point** [T-6533, `TrackApi.add_point`]. Press P with or without a selection, or use Add point
+  in the selection bar. Click at the white square on blueprint or built track, or tap once. A selected
+  piece under the pointer takes priority. A missed or refused click leaves the tool on. Esc or the cross
+  restores the pick. Success returns to plain selecting with the piece picked. The new point can be
+  dragged immediately. One undo takes back the drag and another removes the point. A double click on track only picks, with the select
   and Select tools alike, and never edits [T-5541]; with a mouse it never zooms the map (a finger's
   double tap still zooms with the select tool). The track tool's double click ends a run.
 - **Platform ends** [T-1869; `map/dragHandles.ts`, `map/nodeDrag.ts`]: with the select or track
@@ -1203,9 +1203,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   direction actions apply to the picked single-track pieces. Each spreads along the track to the nearest
   junctions (T-3957, [track-and-service.md](track-and-service.md) 6.1). When it went
   past the pieces picked the notice says how far: "Set one way for 1.7 km, out to the junctions." ("Reversed 1.7 km
-  of track, ...", "Set both ways for ...", "Set the automatic way for ..."). A pick of one blueprint piece adds **Add point** [T-2951] (an icon of track with a square on it and a plus,
-  a point halfway along the piece; hover "Add a point halfway
-  along") and **Construct for $X** (the piece, built alone at its own price).
+  of track, ...", "Set both ways for ...", "Set the automatic way for ..."). Any pick containing track adds **Add point**
+  (hover "Add a point to split a track segment (P)"). One blueprint piece also gets **Construct for $X** (the piece, built alone at its own price).
 - **Shift+click while plain selecting** [T-3746; `selectAt` in `main.ts`, `BlueprintBox.shiftClick`]: with anything
   picked, Shift+click adds to the pick by the Select tool's own rule (the track between, a station, a picked piece
   taken out; [below](#the-select-tool) "Runs"), a line on the track or not; a Shift+click on nothing pickable keeps

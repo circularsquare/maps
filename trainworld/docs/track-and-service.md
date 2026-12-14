@@ -149,11 +149,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   still widens when the Build tab speed asks for more. At 160 nothing is set and corners stay auto.
   Committing a reshape or node move whose quantised corners or nodes match the current ones is a
   no-op (returns 0, runs no op, and stages no move plan).
-  **Adding a point** (T-2951, `add_point`): a blueprint edge is split halfway along, as a
-  station or a branch splits it (`split_plan`: the shape unchanged, a split inside a curve gives
-  each half a PI at the curve's radius), leaving a plain node that drags by the rules above. It is
-  refused on constructed track (as a reshape is), within 5 m of either end, on a
-  ramp, and where a platform would then reach the new joint. Either end of a blueprint platform
+  **Adding a point** (T-6533, `add_point`) splits blueprint or built track at the clicked spot,
+  preserving the shape and curve radius. A platform may span the new joint. The split is free and
+  lines keep running. With a move pending the point goes into the planned alignment and the laid
+  piece stays intact. Crossovers are refused. The usual split rules exclude ramps and spots within
+  5 m of either end. Either end of a blueprint platform
   drags the station node by the pointer's move (T-1869).
 
 #### Placing stations, curve speed and levels

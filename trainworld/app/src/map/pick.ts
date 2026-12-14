@@ -305,13 +305,13 @@ function blueprintOf(s: { flags: Float32Array; count: number }): Int32Array {
 /** The track pieces within the slop of a screen point, in the order a click takes them: the move plan's, then
  * blueprint, then built (as they are drawn over each other), each `topSeg`'s order; at most `max`. `over`: how many lead
  * the list from the move plan and blueprint, drawn over built track and its lines. */
-function tracksNear(ov: Overlay, px: number, py: number, max: number): { edges: number[]; over: number } {
+function tracksNear(ov: Overlay, px: number, py: number, max: number, preferred?: ReadonlySet<number>): { edges: number[]; over: number } {
   const n = ov.renderer.net, edges: number[] = [];
   if (!n || !ov.camMatrix) return { edges, over: 0 };
   const reach = Math.max(SLOP_PX, ov.renderer.laneReachPx), slop = reach * reach + 1;
   const take = (s: { seg: Float32Array; count: number; edge: Uint32Array | Int32Array | Float32Array | number[] }, only?: Int32Array) => {
     while (edges.length < max) {
-      const [i] = topSeg(ov, s.seg, s.count, px, py, slop, undefined, 0, (j) => !edges.includes(s.edge[j]), null, 0, only);
+      const [i] = topSeg(ov, s.seg, s.count, px, py, slop, undefined, 0, (j) => (!preferred || preferred.has(s.edge[j])) && !edges.includes(s.edge[j]), null, 0, only);
       if (i < 0) return;
       edges.push(s.edge[i]);
     }
@@ -322,6 +322,11 @@ function tracksNear(ov: Overlay, px: number, py: number, max: number): { edges: 
   const over = edges.length;
   take(n.track);
   return { edges, over };
+}
+
+export function preferredTrackAt(ov: Overlay, px: number, py: number, preferred: ReadonlySet<number>): number {
+  const hit = preferred.size ? tracksNear(ov, px, py, 1, preferred).edges[0] : undefined;
+  return hit ?? trackAt(ov, px, py);
 }
 
 /** The place (local) of the last click that took track, and the piece it took (T-5823). */

@@ -613,6 +613,7 @@ with Ctrl, Meta or Alt held]. Each button's or tab's hover shows its key.
 | U, O | start a new bus line, a new ferry line (`BUS_KEY`, `FERRY_KEY`; active only while the mode is shown by the Build tab's mode gear, T-4481) | any tab |
 | M | swap the map for the network diagram, and back (`DIAGRAM_KEY`, `diagram/view.ts`) | any tab |
 | T | explore a trip; the tab stays | any tab |
+| P | add a point to track; the tab stays | any tab |
 | D | demand bubbles: None, Homes, Destinations, Total and then None again, once the view's demand is ready (`DEMAND_KEY`, T-2338); each of the four buttons' hovers names it | any tab |
 | N, S, G, C | new line, edit the selected line's stops, add every station the selected line passes, construct blueprints (`ACTION_KEYS`) | any tab |
 | E, Delete | E enables the picked blueprints when any is off and disables them when all are on (`SWITCH_PICK_KEY`, T-2338; the Enable hover, and the Disable hover while all are on, name it); Delete removes them | select tool |
@@ -642,8 +643,8 @@ only when its default does not already fix the problem, Anita). New questions ar
 
 **The controls** then list only those no button shows: turning the map (right drag or Ctrl drag, T-2031), the bubble
 gestures (Shift+drag box, hold then drag, Shift+click, Shift+drag over far bubbles), building
-modifiers (Shift+click, double click or Enter, Backspace, Caps Lock, right drag, E and Delete in the blueprint tool; a bus point's right click and drag, and a click on a bus route's end, T-1514), the keys (1 to 7, the tab and tool letters, T, D, N, S, G, C, U, O, Space, Ctrl+Z/Y, `/` and Ctrl+K, Esc,
-the letters read from `TAB_KEYS`, `TOOL_KEYS`, `ACTION_KEYS`, `TRIP_KEY`, `DEMAND_KEY` and `MODES` in `game/modes.ts`; F2 hides the interface, below; F1 itself) and panel gestures (double click
+modifiers (Shift+click, double click or Enter, Backspace, Caps Lock, right drag, E and Delete in the blueprint tool; a bus point's right click and drag, and a click on a bus route's end, T-1514), the keys (1 to 7, the tab and tool letters, T, P, D, N, S, G, C, U, O, Space, Ctrl+Z/Y, `/` and Ctrl+K, Esc,
+the letters read from `TAB_KEYS`, `TOOL_KEYS`, `ACTION_KEYS`, `TRIP_KEY`, `POINT_KEY`, `DEMAND_KEY` and `MODES` in `game/modes.ts`; F2 hides the interface, below; F1 itself) and panel gestures (double click
 a fare node, a name, a list row; Shift or Ctrl on the train stepper). Mode-specific building rows (ferry waypoints, route-point gestures, and the bus wording in Stop drawing / Undo) and route-mode key rows (U, O) follow the Build tab's mode gear (`modeShown`, T-4482), and a heading left with no rows (such as Building on a phone with Bus and Ferry hidden) is omitted. Esc (before the game's own
 Esc, so the selection stays), a press outside, F1 or the button again closes it. A control added or
 changed that a button does not show gets its row here.

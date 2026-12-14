@@ -432,16 +432,11 @@ export function actions(d) {
       return { ok: true, bar: await see('blueprintBar'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
     },
 
-    /** T-5151: Split a track piece by adding a node: double-click at `p` ([lng, lat] or { edge, frac }), or via `.blueprint-bar`'s Add point button */
-    async splitTrack(p = null, { viaButton = false, timeout = 8000 } = {}) {
+    async splitTrack(p, { timeout = 8000 } = {}) {
       const b0 = await state('bonks');
       const before = await state('counts');
-      if (viaButton || !p) {
-        await d.control({ name: 'Add point', within: '.blueprint-bar' });
-      } else {
-        if ((await see('toolbar')).tool) await d.key('Escape');
-        await pressAt(p, { double: true });
-      }
+      await d.key('p');
+      await pressAt(p);
       const ok = await until(d, () => state('counts'), (c) => c.nodes > before.nodes, { timeout, what: 'the track to split' }).then(() => true, () => false);
       return {
         ok,

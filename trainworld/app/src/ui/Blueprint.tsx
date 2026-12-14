@@ -22,7 +22,7 @@ import { redo, undo } from "../game/fareUndo";
 import { Icon, LevelButtons, Stepper, TrackCountButtons } from "./widgets";
 import { usePieceLimit } from "./inspector/PieceLimit";
 import { withShown } from "../game/pieceAhead";
-import { SWITCH_PICK_KEY } from "./toolKeys";
+import { pickTool, POINT_KEY, SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
 import { kindLevelMult, stationLevelPart, TRACK_SPECS } from "../game/trackKinds";
 import { BASE_M_PER_KM, HSR_TRACK_COST, SINGLE_STATION_COST, SINGLE_TRACK_COST, STATION_FIXED_M, WATER_COST } from "./trackPrice";
@@ -213,24 +213,15 @@ export function BlueprintPick() {
   );
 }
 
-/** T-3746, T-4864: Add point for a pick of one piece (blueprint or built), plus Construct for a blueprint piece. */
-function PickOnePiece() {
+function ConstructPiece() {
   const p = bpPicked.value, w = world.value;
   const e = p.edges.length === 1 && !p.stations.length ? w?.edges.find((x) => x.id === p.edges[0]) : undefined;
-  if (!w || !e) return null;
-  const cost = e.cost;
+  if (!e || e.built) return null;
   const construct = async () => {
     const a = await edit({ op: "construct", edges: [e.id], stations: [] }, false, false, "click");
     if (a.ok) say(t("trackInspector.constructed", { price: money(a.charge * 1e6) }));
   };
-  return (
-    <>
-      <button class="btn icon" data-tip={t("trackInspector.addPointTip")} aria-label={t("trackInspector.addPoint")} onClick={() => void edit({ op: "addPoint", edge: e.id })}>
-        <Icon.addPoint />
-      </button>
-      {!e.built && <button class="btn text" onClick={() => void construct()}>{t("trackInspector.construct", { price: money(cost) })}</button>}
-    </>
-  );
+  return <button class="btn text" onClick={() => void construct()}>{t("trackInspector.construct", { price: money(e.cost) })}</button>;
 }
 
 /** T-3525: the speed limit for every picked piece but a crossover, one edit and one undo; T-3746: while plain
@@ -323,7 +314,12 @@ export function BlueprintBar() {
       {s.built && (
         <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
       )}
-      <PickOnePiece />
+      {bpPicked.value.edges.length > 0 && (
+        <button class="btn icon" data-tip={t("dock.tabTip", { name: t("trackInspector.addPointTip"), key: POINT_KEY.toUpperCase() })} aria-label={t("trackInspector.addPoint")} onClick={() => pickTool("point")}>
+          <Icon.addPoint />
+        </button>
+      )}
+      <ConstructPiece />
       {!s.built && (
         <div class="group">
           <button class="btn text" data-tip={tipKeys(t("blueprint.disableTip", { keyed: keys && !s.off, key: switchKey }))} disabled={!s.on} onClick={() => void switchPicked(true)}><Icon.switchOff /><span class="bp-label">{t("blueprint.disable")}</span></button>

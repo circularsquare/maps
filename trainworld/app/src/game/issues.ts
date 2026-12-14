@@ -60,6 +60,7 @@ const TEXT: Record<string, () => string> = {
   ViaRoute: () => t("issues.viaRoute"),
   LineSchedule: () => t("issues.lineSchedule"),
   StationCurveTight: () => t("issues.stationCurveTight"),
+  PointOnCrossover: () => t("issues.pointOnCrossover"),
   SplitPoint: () => t("issues.splitPoint"),
   NoRoomForCrossover: () => t("issues.noRoomForCrossover"),
   CrossoverOnPlatform: () => t("issues.crossoverOnPlatform"),

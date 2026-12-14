@@ -541,9 +541,8 @@ export class McpPlaySession {
     return { ok: res.ok, bar: res.bar, feedback: res.feedback, knock: (res.bonks?.knocks ?? 0) > 0 };
   }
 
-  async splitTrack({ point = null, viaButton = false } = {}) {
-    const p = point ? assertLngLat(point, 'point') : null;
-    const res = await this.g.act.splitTrack(p, { viaButton: !!viaButton });
+  async splitTrack({ point }) {
+    const res = await this.g.act.splitTrack(assertLngLat(point, 'point'));
     return { ok: res.ok, feedback: res.feedback, knock: (res.bonks?.knocks ?? 0) > 0 };
   }
 

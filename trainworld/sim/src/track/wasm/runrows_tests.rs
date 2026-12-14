@@ -2,7 +2,7 @@
 
 use super::runrows::{MIRROR, ROW, RUNS_ON_0, RUNS_ON_1};
 use super::*;
-use crate::track::wasm::test_util::api_rich as api;
+use crate::track::wasm::test_util::{api_rich as api, mid_of};
 
 /// A line's rows as `line_run_rows` sends them: flags, then each block's rows.
 struct Sent {
@@ -36,11 +36,6 @@ impl Sent {
 /// A row's piece, direction, stretch and window.
 fn at(r: &[f64]) -> (u32, u32, u32, f64, f64) {
     (r[0] as u32, r[4] as u32, r[5] as u32, (r[2] * 100.0).round() / 100.0, (r[3] * 100.0).round() / 100.0)
-}
-fn mid_of(a: &TrackApi, e: u32) -> (f64, f64) {
-    let len = a.w.net.edge_len[e as usize];
-    let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), len / 2.0);
-    (x, y)
 }
 fn anchors(a: &TrackApi) -> Vec<u32> {
     let n = &a.w.net;

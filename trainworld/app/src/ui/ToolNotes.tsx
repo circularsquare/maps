@@ -146,7 +146,8 @@ function Notice() {
   // T-2284: what a click does now, first, by the mode's colour; the simple modes' words and a cross to leave
   const mode = clickMode.value;
   const linkFrom = linking.value;
-  const simple = mode === "passage" ? (fromBusStop(linkFrom) ? t("toolNotes.connection", { name: (world.value && stationNames(world.value).get(linkFrom.stop)) || t("world.busStop") })
+  const simple = mode === "point" ? t("toolNotes.addPoint", { touch })
+    : mode === "passage" ? (fromBusStop(linkFrom) ? t("toolNotes.connection", { name: (world.value && stationNames(world.value).get(linkFrom.stop)) || t("world.busStop") })
     : joining(linkFrom) ? t("toolNotes.joining", { station: (world.value && stationsById(world.value).get(linkFrom.join)?.name) || t("toolNotes.aStation") })
     : t("toolNotes.passage", { name: (linkFrom !== null && world.value && stationsById(world.value).get(linkFrom)?.name) || t("toolNotes.aStation") })) : SIMPLE.has(mode) ? t("toolNotes.simple", { mode }) : mode === "fares" ? t("toolNotes.fareZones") : undefined;
   if (!show && !ghostBad && !hint && !bus && !ferry && !building && !simple) return null;

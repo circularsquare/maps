@@ -28,7 +28,7 @@ import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { hot, onHot } from "./map/hovered";
 import { cancelLink, linkHolds, linkPicked, linkTarget, linking } from "./game/links";
-import { ACTION_KEYS, DEMAND_KEY, levelBumpOfKeyCode, levelOfKeyCode, pickTool, TAB_KEYS, TOOL_KEYS, TRIP_KEY } from "./ui/toolKeys";
+import { ACTION_KEYS, DEMAND_KEY, levelBumpOfKeyCode, levelOfKeyCode, pickTool, TAB_KEYS, TOOL_KEYS, MAP_KEYS } from "./ui/toolKeys";
 import { addAllPassedSelected, constructBlueprints, newLineKey, toggleEditStopsSelected } from "./game/lineActions";
 import { hideUiKey } from "./ui/hideUi";
 import { helpKey } from "./ui/HelpPanel";
@@ -843,12 +843,12 @@ window.addEventListener("keydown", (e) => {
   }
   // 1, 2, 3, 4: draw track, place stations, delete, select (TOOL_KEYS), from any tab (T-096); the Build tab opens. The
   // key of the tool already on does nothing (Esc is the way out), so a half-drawn route survives.
-  // T: the trip explorer (T-195, T-444), from any tab; the tab stays (the inspector shows the trip)
-  if (e.key.toLowerCase() === TRIP_KEY &&!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+  const mapTool = MAP_KEYS[e.key.toLowerCase()];
+  if (mapTool && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
     e.preventDefault();
     nodeDrag.cancel();
     edgeEditor.cancel();
-    if (tool.peek() !== "trip") pickTool("trip");
+    if (tool.peek() !== mapTool) pickTool(mapTool);
     return;
   }
   // N new line, S edit stops of the selected line, C construct blueprints (T-670); not under a question

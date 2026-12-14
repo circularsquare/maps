@@ -241,10 +241,10 @@ fn add_point_to_blueprint() {
     assert_eq!(a.undo(), 0);
     assert_eq!((count(&a), nodes(&a)), (e0, n0), "one undo takes the point away");
 
-    // the inspector's button: halfway
-    assert_eq!(a.add_point_middle(e), 0, "{}", a.issues());
-    assert!(a.nodes_info().chunks(10).any(|c| (c[1] - 3000.0).abs() < 0.01 && c[2].abs() < 0.01));
+    assert_eq!(a.add_point(e, 4000.0, 0.0), 0, "{}", a.issues());
+    assert!(a.nodes_info().chunks(10).any(|c| (c[1] - 4000.0).abs() < 0.01 && c[2].abs() < 0.01));
     assert_eq!(a.undo(), 0);
+    assert_eq!((count(&a), nodes(&a)), (e0, n0));
 
     // too near an end: refused, nothing changes
     assert_ne!(a.add_point(e, 2.0, 0.0), 0);

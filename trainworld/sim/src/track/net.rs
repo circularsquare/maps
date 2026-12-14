@@ -992,6 +992,7 @@ pub enum Issue {
     LineSchedule { line: u32 },
     /// A split point on a ramp, too near a node, or outside the edge.
     SplitPoint { edge: u32 },
+    PointOnCrossover { edge: u32 },
     /// T-3974: a crossover on piece `edge` that would be shorter than the S of 40 km/h or would lie on a station's platform.
     NoRoomForCrossover { edge: u32 },
     /// T-3975: line `line` cannot reach a stop or platform without crossovers; the placer has planned them as a pending offer.

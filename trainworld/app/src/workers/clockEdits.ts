@@ -207,7 +207,7 @@ function applyInner(op: EditOp): Applied {
       return { r, noop: r === 0 && a.last_noop() };
     }
     case "addPoint":
-      return { r: a.add_point_middle(op.edge) };
+      return { r: a.add_point(op.edge, op.x, op.y) };
     case "moveNodes": {
       reshapeFor(a, op);
       const r = a.move_nodes(new Uint32Array(op.nodes), op.dx, op.dy);

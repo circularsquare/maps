@@ -588,7 +588,8 @@ export function dropRun(tk: Tools) {
  * zoom about the pointer leaves that spot but not what is within the snap's pixel reach, so it is found again too. */
 export function cameraMoved(tk: Tools) {
   const p = tk.pointer, t = tool.peek();
-  if (!p || touchInput.peek() || (t !== "track" && t !== "station") || (!tk.hover && !tk.hoverBeside)) return;
+  if (!p || touchInput.peek()) return;
+  if (t !== "point" && ((t !== "track" && t !== "station") || (!tk.hover && !tk.hoverBeside))) return;
   tk.move({ point: { x: p.px, y: p.py }, lngLat: tk.map.unproject([p.px, p.py]) } as MapMouseEvent);
 }
 

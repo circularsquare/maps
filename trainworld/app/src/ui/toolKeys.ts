@@ -33,6 +33,8 @@ export const TOOL_KEYS: Record<string, Tool> = Object.fromEntries(TOOLS.map(([id
 /** The trip explorer's key (T-195, a letter since T-444); unlike the build tools it leaves the tab as
  * it is. Compared lowercase, so Caps Lock does not matter. */
 export const TRIP_KEY = "t";
+export const POINT_KEY = "p";
+export const MAP_KEYS: Record<string, Tool> = { [TRIP_KEY]: "trip", [POINT_KEY]: "point" };
 /** T-2338: cycles the demand bubbles None, Homes, Destinations, Total, from any tab. */
 export const DEMAND_KEY = "d";
 /** T-1491: hides the interface for screenshots (ui/hideUi.ts). */

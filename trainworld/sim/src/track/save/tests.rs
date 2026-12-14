@@ -4,7 +4,7 @@ use super::super::geom::{Lv, Pi};
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{path_edge, EdgeData, LineData, NodeData, SavedStops, StationData, ALIGHT_ONLY, BOARD_ONLY};
 use super::*;
-use crate::track::wasm::test_util::{older_save, strip_lrs1};
+use crate::track::wasm::test_util::{older_save, mid_of, strip_lrs1};
 
 #[test]
 fn pipeline_readsave_supports_the_written_body_level() {
@@ -2117,7 +2117,8 @@ fn t5600_cutting_pieces_at_a_node_station_never_turns_it() {
     assert!(at_start.0, "Mid points east");
     let start = a.save();
     for e in [s.xm, s.my] {
-        assert_eq!(a.add_point_middle(e), 0, "{}", a.issue_text());
+        let (px, py) = mid_of(&a, e);
+        assert_eq!(a.add_point(e, px, py), 0, "{}", a.issue_text());
         assert_eq!(seen(&a), at_start, "cut {e}");
         assert!(!a.line_broken(s.line) && a.w.net.check_line(s.line).is_ok(), "L runs");
     }
@@ -2644,7 +2645,7 @@ fn t5481_home_station_carried_by_split_join_and_relay() {
 
     let s = crate::track::wasm::test_util::scenes::node_station();
     let (mut a, east, l) = (s.a, s.east, s.line);
-    // Lengthen East's piece past the crossover so add_point_middle stays clear of East's platform.
+    // Lengthen East's piece past the crossover so the midpoint stays clear of East's platform.
     assert_eq!((a.move_node(east, 9000.0, 0.0), a.construct_all()), (0, 0), "{}", a.issue_text());
     let into = |a: &crate::track::wasm::TrackApi| a.w.net.node_ports[east as usize].end[0] >> 1;
     let e0 = into(&a);
@@ -2667,7 +2668,8 @@ fn t5481_home_station_carried_by_split_join_and_relay() {
     let before_bytes = a.save();
 
     // 1. Split East's home piece: platforms move to the new piece as End(1), on the same tracks, L running, no impact.
-    assert_eq!(a.add_point_middle(e0), 0, "{}", a.issue_text());
+    let (px, py) = mid_of(&a, e0);
+    assert_eq!(a.add_point(e0, px, py), 0, "{}", a.issue_text());
     let e1 = into(&a);
     assert_ne!(e1, e0, "split creates a new piece ending at East");
     assert_eq!(a.w.net.home_of(east), Some((e1, Where::End(1))));

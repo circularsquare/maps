@@ -4,7 +4,7 @@
 // 1. Anita's case: two segments drawn with the track tool, the middle dragged with the select tool:
 //    every square drawn sits on the track, none round.
 // 2. A double click on blueprint track picks: no point, no alert, no zoom (T-5541).
-// 3. The selection bar's Add point (a clicked blueprint piece, T-3746) puts one halfway along; dragging
+// 3. The selection bar's Add point (a clicked blueprint piece, T-3746) asks where to split; dragging
 //    it bends the track through it; one undo for the drag, one for the point.
 // Screenshots to artifacts/trainworld/trackvertex/. One PASS or FAIL line each.
 import { mkdir } from 'node:fs/promises';
@@ -60,19 +60,19 @@ try {
     }
     return out;
   });
-  // the drawn piece's point halfway along it on screen, page px
-  const halfway = (edge) => page.evaluate(([e, r]) => {
+  // the drawn piece's point at a fraction of its length on screen, page px
+  const along = (edge, fraction) => page.evaluate(([e, r, f]) => {
     const ov = window.tw.overlay, pts = ov.renderer.net.edgePts.get(e), s = [];
     for (let k = 0; k + 1 < pts.length; k += 3) s.push(ov.toScreen(pts[k], pts[k + 1]));
     let total = 0;
     for (let i = 1; i < s.length; i++) total += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
     for (let i = 1, run = 0; i < s.length; i++) {
       const l = Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
-      if (run + l >= total / 2) { const u = (total / 2 - run) / l; return { x: Math.round(s[i - 1][0] + u * (s[i][0] - s[i - 1][0]) + r.left), y: Math.round(s[i - 1][1] + u * (s[i][1] - s[i - 1][1]) + r.top) }; }
+      if (run + l >= total * f) { const u = (total * f - run) / l; return { x: Math.round(s[i - 1][0] + u * (s[i][0] - s[i - 1][0]) + r.left), y: Math.round(s[i - 1][1] + u * (s[i][1] - s[i - 1][1]) + r.top) }; }
       run += l;
     }
     return null;
-  }, [edge, rect]);
+  }, [edge, rect, fraction]);
   const nodeScreen = (id) => page.evaluate(([id, r]) => { const n = window.tw.world.value.nodes.get(id), p = window.tw.map.project([n.lng, n.lat]); return { x: p.x + r.left, y: p.y + r.top }; }, [id, rect]);
 
   // 1: her case
@@ -102,7 +102,7 @@ try {
 
   // 2: a double click on blueprint track picks and edits nothing, near a piece's end too (T-5541)
   const c0 = await counts(), z0 = await zoom();
-  const near = await nodeScreen(drawn[1].b), on = await halfway(drawn[1].id);
+  const near = await nodeScreen(drawn[1].b), on = await along(drawn[1].id, 0.5);
   const away = Math.hypot(on.x - near.x, on.y - near.y);
   const end = { x: near.x + ((on.x - near.x) * 12) / away, y: near.y + ((on.y - near.y) * 12) / away };
   for (const p of [end, on]) {
@@ -129,11 +129,16 @@ try {
     const lengthOf = () => page.evaluate((e) => window.tw.world.value.edges.find((x) => x.id === e).lengthM, drawn[0].id);
     const len0 = await lengthOf();
     await btn.click();
+    const spot = await along(drawn[0].id, 1 / 3);
+    await page.mouse.move(spot.x, spot.y);
+    await page.waitForTimeout(300);
+    report((await counts()).edges === c0.edges && (await marks()).some((m) => Math.hypot(m.x - spot.x, m.y - spot.y) < 3), 'Add point waits for a click with a square at the chosen spot');
+    await page.mouse.click(spot.x, spot.y);
     await page.waitForTimeout(1500);
     await page.mouse.move(5, 5);
     await page.screenshot({ path: `${OUT}3-point-added.png` });
     const len1 = await lengthOf(), c1 = await counts();
-    report(c1.edges === c0.edges + 1 && Math.abs(len1 - len0 / 2) < 3, 'Add point splits the piece halfway', `${len0.toFixed(0)} m -> ${len1.toFixed(0)} m`);
+    report(c1.edges === c0.edges + 1 && Math.abs(len1 - len0 / 3) < 3, 'Add point splits at the clicked third', `${len0.toFixed(0)} m -> ${len1.toFixed(0)} m`);
     const added = await page.evaluate((before) => [...window.tw.world.value.nodes.values()].find((n) => !n.bus && !n.port && !before.includes(n.id))?.id ?? -1, drawn.flatMap((e) => [e.a, e.b]));
     const pAdd = await nodeScreen(added);
     await drag(pAdd.x, pAdd.y, 20, 60);

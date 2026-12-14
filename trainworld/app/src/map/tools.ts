@@ -70,6 +70,7 @@ import { clearXoHover, hasXoHover, xoHover, xoHoverVersion } from "./xoDrop";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
 import { besideFor, joinPoint, pxPerMetre, snap, trackEndPts, tramSpot } from "./trackSnap";
+import { pointClick, pointHover } from "./toolPoint";
 import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, realReq, requestPreview, schedulePaint, segmentClick, showPreview, standIn, straight, streetMove, streetReq, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
 import { addVia, autoFast, dropVia, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggle, toggleStop, viaTrack } from "./lineTool";
 
@@ -97,6 +98,7 @@ export class Tools {
   hover: Snap | null = null;
   /** the track the pointer is beside, while drawing from beside track (T-1685) */
   hoverBeside: { edge: number; lx: number; ly: number } | null = null;
+  pointSpot: ReturnType<typeof pointHover> = null;
   /** the delete tool: what a click would remove, and the pointer (map px) */
   delHover: (Removable & { lx: number; ly: number }) | null = null;
   delAt: [number, number] = [0, 0];
@@ -197,9 +199,11 @@ export class Tools {
     // T-1777: a pointer gone off the map leaves no ghost, ring or tag where it was; T-3130: a segment being
     // drawn keeps its ghost, and so its tag with the price or why it can't be built
     map.getContainer().addEventListener("mouseleave", () => {
-      if (touchInput.peek() || (!this.hover && !this.hoverBeside && !this.delHover && !hasXoHover())) return;
+      if (touchInput.peek() || (!this.hover && !this.hoverBeside && !this.delHover && tool.peek() !== "point" && !hasXoHover())) return;
       if (tool.peek() === "track" && this.start) return;
       this.hover = this.hoverBeside = null;
+      this.pointSpot = null;
+      if (tool.peek() === "point") this.pointer = null;
       clearDelHover(this);
       clearXoHover(this);
       this.place();
@@ -304,6 +308,7 @@ export class Tools {
       this.touchAt = null;
       this.ghostSpent = false;
       if (tool.value !== "delete") clearDelHover(this);
+      if (tool.value !== "point" || touchInput.peek()) this.pointSpot = null;
       if (tool.value !== "line") clearXoHover(this);
       this.place();
     });
@@ -523,6 +528,10 @@ export class Tools {
     this.streetSwitch();
     this.ghostSpent = false;
     this.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };
+    if (t === "point") {
+      this.pointSpot = pointHover(this, e.point.x, e.point.y);
+      return schedulePaint(this, false);
+    }
     const picked = t === "station" ? this.autoPick() : null;
     this.hover = t === "line" ? null : picked ?? this.snap(e.point.x, e.point.y, e.lngLat);
     if (t === "track" && this.hover) this.hover = this.straight(this.hover);
@@ -562,6 +571,7 @@ export class Tools {
       this.carrying(stationClick(this, e));
     }
     else if (t === "line") lineClick(this, e);
+    else if (t === "point") this.carrying(pointClick(this, e));
     else if (t === "delete") this.carrying(deleteClick(this, e));
     else this.drawTool(t)?.click(e);
   }
@@ -577,7 +587,7 @@ export class Tools {
 
   tapNow(e: MapMouseEvent) {
     const t = tool.peek();
-    if (t === "line") return this.clickNow(e);
+    if (t === "line" || t === "point") return this.clickNow(e);
     const d = this.drawTool(t);
     if (d) return d.tap(e);
     if (this.touchAt && nearTouch(this, e.point.x, e.point.y)) return this.carrying(touchConfirm(this));
@@ -679,6 +689,8 @@ export class Tools {
     this.clicked = null;
     this.chain = [];
     this.delHover = null;
+    this.pointSpot = null;
+    if (tool.peek() === "point") this.pointer = null;
     this.lastPreview = null;
     this.previewKey = this.wantKey = "";
     this.real.reset();

@@ -144,7 +144,8 @@ fn t4864_add_point_on_built_track_unmoved_and_planned() {
 
     // 1. Unmoved built edge: splits cleanly via Op::Split (zero cost, line stays running, undoable)
     let cash0 = a.cash();
-    assert_eq!(a.add_point(e, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_point(e, 1500.0, 0.0), 0, "{}", a.issues());
+    assert!(a.nodes_info().chunks(10).any(|c| (c[1] - 1500.0).abs() < 0.01 && c[2].abs() < 0.01));
     assert!(!a.has_move_plan());
     assert_eq!((0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).count(), edge_count_before + 1);
     assert!((a.cash() - cash0).abs() < 1e-9, "splitting unmoved built track is free");
@@ -152,14 +153,15 @@ fn t4864_add_point_on_built_track_unmoved_and_planned() {
     assert_eq!(a.undo(), 0);
     assert_eq!((0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).count(), edge_count_before);
 
-    // Stage a reshape on the built edge so it enters MovePlan (PI off-center so midpoint lies on a straight leg)
     assert_eq!(a.set_edge_pis(e, &[1200.0, 200.0, 0.0, 0.0]), 0, "{}", a.issues());
     assert!(a.has_move_plan());
     assert_eq!(a.w.net.move_plan.edges[&e].0.len(), 1);
 
     // 2. Built edge ALREADY in MovePlan: add_point inserts a PI into MovePlan.edges[e] without splitting laid edge
     let pis_before = a.w.net.move_plan.edges[&e].0.len();
-    assert_eq!(a.add_point_middle(e), 0, "{}", a.issues());
+    assert_eq!(a.add_point(e, 2600.0, 100.0), 0, "{}", a.issues());
+    let pi = &a.w.net.move_plan.edges[&e].0[1];
+    assert!((pi.x - 2600.0).abs() < 0.1 && (pi.y - 100.0).abs() < 0.1);
     let edge_count_after = (0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).count();
     assert_eq!(edge_count_after, edge_count_before, "must not split laid edge while in MovePlan");
     assert_eq!(a.w.net.move_plan.edges[&e].0.len(), pis_before + 1, "inserted a PI into MovePlan.edges[e]");

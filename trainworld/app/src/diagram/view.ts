@@ -59,7 +59,7 @@ import { factRow, lineBullet } from "../map/trackTagRows";
 import { sortLines } from "../game/placeLineOrder";
 import { TAG_OFFSET_PX, tagLines } from "../map/labelLayout";
 import { MODE_BY_KEY, modeShown, ROUTE_MODE_KEYS } from "../game/modes";
-import { ACTION_KEYS, TOOL_KEYS, TRIP_KEY } from "../ui/toolKeys";
+import { ACTION_KEYS, TOOL_KEYS, MAP_KEYS } from "../ui/toolKeys";
 import { hiddenLines, hiddenModes } from "../game/lineVisibility";
 import { hidden } from "../map/visibility";
 import type { ThinIn } from "./thin";
@@ -129,7 +129,7 @@ const CLICK_PX = 4;
 const PICTURE_PITCH_PX = 10, PICTURE_MAX_SIDE = 16000, PICTURE_MAX_AREA = 120e6, PICTURE_MARGIN_PX = 24;
 
 /** keys that build, so go back to the map first (TOOL_KEYS, ACTION_KEYS, the route-mode keys and the trip key) */
-const BUILD_KEYS = new Set([...Object.keys(TOOL_KEYS), ...Object.keys(ACTION_KEYS), ...ROUTE_MODE_KEYS, TRIP_KEY]);
+const BUILD_KEYS = new Set([...Object.keys(TOOL_KEYS), ...Object.keys(ACTION_KEYS), ...ROUTE_MODE_KEYS, ...Object.keys(MAP_KEYS)]);
 
 let saver: (() => void) | null = null;
 /** the whole diagram as a PNG, "<game name> diagram.png" */

@@ -754,10 +754,10 @@ effect(() => {
   const tl = tool.value, sel = selection.value;
   const from = lastTool;
   lastTool = tl;
-  if (tl === "blueprint") return;
+  if (tl === "blueprint" || tl === "point") return;
   if (tl !== "select") return clearBpPicked();
   const p = bpPicked.peek();
-  if (from === "blueprint" && (p.edges.length || p.stations.length)) return selectPicked();
+  if ((from === "blueprint" || from === "point") && (p.edges.length || p.stations.length)) return selectPicked();
   if (sel === null) return void (onePlace(p) !== null && clearBpPicked());
   const e = sel.kind === "track" ? world.peek()?.edges.find((x) => x.id === sel.edge) : undefined;
   if (!e) return clearBpPicked();
