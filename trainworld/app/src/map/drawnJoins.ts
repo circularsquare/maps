@@ -16,12 +16,11 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   const seg = side ? last : first, j = seg * 4;
   const band = s.band && bandAt(s.band, seg, side);
   const x = s.seg[j + 2 * side], y = s.seg[j + 2 * side + 1];
-  const sign = end === !!side ? 1 : -1;
   const axis = acrossAt(s.band, seg, side, s.seg), shift = (band?.metres ?? 0) * kAtY(y);
   const half = (s.lane?.[2 * seg + side] ?? 255) / 255 * HALF_GAP_M * kAtY(y);
   const offset = (rx - x) * axis.x + (ry - y) * axis.y < 0 ? -half : half;
   return { x, y, px: x + axis.x * offset, py: y + axis.y * offset,
-    bx: x + axis.x * shift, by: y + axis.y * shift, slot: sign * Math.round((band?.slot ?? 0) / BAND_UNIT) };
+    bx: x + axis.x * shift, by: y + axis.y * shift, axis, slot: Math.round((band?.slot ?? 0) / BAND_UNIT) };
 }
 
 export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: ReadonlyMap<number, LineEntry>): I5Break[] {
@@ -46,8 +45,10 @@ export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: 
       const parted = Math.hypot(a.px - b.px, a.py - b.py) / k;
       if (!(parted <= I5_JOIN_M)) report(`${parted.toFixed(2)} m apart (parted)`); // i18n-ignore: dev only
       const banded = Math.hypot(a.bx - b.bx, a.by - b.by) / k;
-      if (!(banded <= I5_JOIN_M) || Math.abs(a.slot - b.slot) > 1)
-        report(`${banded.toFixed(2)} m apart (banded), slots ${a.slot} -> ${b.slot}`); // i18n-ignore: dev only
+      // Slots are signed along the shader's axes. Reversing travel on one stroke keeps the same axis.
+      const slot = a.axis.x * b.axis.x + a.axis.y * b.axis.y < 0 ? -b.slot : b.slot;
+      if (!(banded <= I5_JOIN_M) || Math.abs(a.slot - slot) > 1)
+        report(`${banded.toFixed(2)} m apart (banded), slots ${a.slot} -> ${slot}`); // i18n-ignore: dev only
     }
   }
   return out;

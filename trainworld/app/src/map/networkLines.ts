@@ -5,8 +5,8 @@ import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
-import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED } from "../workers/railPolylines";
-import { mixAxis, KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandKnots, type BandProfile } from "./bandConstants";
+import { consecutiveRows, LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR } from "../workers/railPolylines";
+import { mixAxis, writeAcross, KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandKnots, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
 import { ribbonSlots, type LineSlots, type SlotState, type SlotStroke } from "./ribbonSlots";
@@ -553,6 +553,35 @@ function laneAlong(dr: LanePoints, f: number): number {
   const k = lo, s = Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]);
   const u = s > 0 ? Math.max(0, Math.min(1, (want - at[k - 1]) / s)) : 0;
   return (dr.lane[k - 1] + (dr.lane[k] - dr.lane[k - 1]) * u) / 255;
+}
+
+// At a corner the two one-sided normals would pull the ribbon apart. A shared stroke can
+// meet several others, so average each distinct end once, including on the return run.
+// A pair's axis is fixed by the two rails it must draw.
+function joinLineAxes({ rows, strokes }: LineRails, rowSegs: Int32Array, band: Int16Array) {
+  type Joint = { angle: number; ends: number[] };
+  const joints = new Map<number, Joint>();
+  function joint(i: number, end: boolean) {
+    const row = rows[i], stroke = strokes[row.drawnBy] ?? row;
+    const first = rowSegs[2 * i], limit = rowSegs[2 * i + 1];
+    if (first < 0 || limit <= first || (stroke.flags & LINE_PAIR)) return;
+    const key = end === (row.dir === stroke.dir) ? 2 * limit - 1 : 2 * first;
+    const angle = stroke.across[end === (row.dir === 0) ? stroke.across.length - 1 : 0];
+    return joints.get(key) ?? { angle, ends: [key] };
+  }
+  for (let i = 1; i < rows.length; i++) {
+    if (!consecutiveRows(rows[i - 1], rows[i])) continue;
+    let a = joint(i - 1, true), b = joint(i, false);
+    if (!a || !b || a === b || a.ends[0] === b.ends[0]) continue;
+    if (a.ends.length < b.ends.length) [a, b] = [b, a];
+    a.angle = mixAxis(a.angle, b.angle, b.ends.length / (a.ends.length + b.ends.length));
+    joints.set(a.ends[0], a);
+    for (const key of b.ends) {
+      a.ends.push(key);
+      joints.set(key, a);
+    }
+  }
+  for (const [key, joint] of joints) writeAcross(band, key >> 1, key & 1, joint.angle);
 }
 
 export interface LineEntry {
@@ -1154,6 +1183,7 @@ export function buildLines(
     lr.rows.forEach((q, i) => {
       if (shared[q.drawnBy]) rowSegs.set(shared[q.drawnBy], 2 * i);
     });
+    joinLineAxes(lr, rowSegs, lines.band);
     /** a spine entry's rows: its window of its piece, its first row's track, the stroke of each row and where each after the
      * first begins, as shares of the window along it */
     const entryOf = (v: number[] | undefined) => {
