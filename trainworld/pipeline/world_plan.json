@@ -5165,7 +5165,7 @@
    "order": 51,
    "id": "osl",
    "name": "Oslo",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "NOR"
@@ -5199,24 +5199,36 @@
    "source": {
     "fua": [
      596
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261126-143617",
-    "built": "2026-11-26T14:47:55",
+    "run_batch": "20261213-183238",
+    "built": "2026-12-13T19:47:10",
     "shipped": "2026-11-26T16:04:30",
+    "claim": "20261213-183238",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 330.9,
-     "stations": 0.7,
-     "places": 4.1,
-     "routes": 64.6,
-     "merge": 1.1,
-     "everyday": 0.7
+     "build": 420.9,
+     "stations": 55.6,
+     "places": 6.5,
+     "routes": 121.0,
+     "merge": 1.8,
+     "everyday": 1.2
     },
+    "built_sha": {
+     "json_sha256": "78f10379cf52dd56f61c97f93a3c47b544cab35aacf7f044b9ce086cea1c36f3",
+     "bin_sha256": "f99b90c91951c3dba43fae30f6a3734f0a2f1bcb34859b9e2ef934335a873c68"
+    },
+    "built_on": "6dd4e8d168ab9454",
+    "gated": "2026-12-13T19:49:51",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-26T15:21:51"
+    "gate_sha": {
+     "json_sha256": "78f10379cf52dd56f61c97f93a3c47b544cab35aacf7f044b9ce086cea1c36f3",
+     "bin_sha256": "f99b90c91951c3dba43fae30f6a3734f0a2f1bcb34859b9e2ef934335a873c68"
+    }
    }
   },
   {
