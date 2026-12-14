@@ -32,11 +32,14 @@ says yes to that action. Commands run from the maps root.
    not exact ones ("make a bus line and add buses", "paint a fare zone, save and reload"), grouped by area, the
    riskiest first, on 8800. An update once went out too hastily without one. Only at this point, not throughout.
 7. **New zones image** (T-3614): if the publish adds or grows zones, run
-   `venv\Scripts\python.exe trainworld/tools/release/new_zones_map.py --version vX.Y.Z` (about 12 s; it compares the
-   live game's zones with data/packs) and give her `artifacts/trainworld/review/<version>-new-zones.png`. Nothing
-   new, no image.
-8. `checks/smoke8800.cmd` (light then dark; logs `artifacts/trainworld/smoke8800-*.log`).
-9. **The bench, all three saves** (T-4025, about 40 minutes with the build): `node trainworld/tools/perf_bench.mjs build
+   `venv\Scripts\python.exe trainworld/tools/release/new_zones_map.py --version vX.Y.Z --after trainworld/data/frozen/<stamp>/packs/outlines.json`
+   (add `--channel beta` for a beta). It compares that channel's published freeze with the freeze being built. Give
+   her `artifacts/trainworld/review/<version>-new-zones.png`. Nothing new, no image.
+8. **Zones that moved** (T-6385): `venv\Scripts\python.exe -I trainworld/pipeline/freeze.py moved <stamp>` (seconds) on
+   the freeze being built; give her its line (with any warning) and the full path of moved.md, or one line saying
+   nothing moved.
+9. `checks/smoke8800.cmd` (light then dark; logs `artifacts/trainworld/smoke8800-*.log`).
+10. **The bench, all three saves** (T-4025, about 40 minutes with the build): `node trainworld/tools/perf_bench.mjs build
    <hash> --label <version>`, then `run artifacts/trainworld/perfbench/dist/<version> --label <version>`. Anything it
    flags (more than 10% worse than the last publish on CPU, memory, bytes or solver time) goes to her as a trade-off
    with the numbers, before the yes. After the publish: `perf_bench.mjs published <version> <version>`.
