@@ -66,7 +66,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6463 [P2] {L:world-tooling} Rebuild jobs keep trip recounts when only track code changed (taking, 2026-12-14, agent t6463)
+- T-6463 [P2] {L:world-tooling} Rebuild jobs keep trip recounts when only track code changed
   - Context: Split from T-6461 (its plan, L2): the main orchestrator's, since it moves sim/ files. Today any track edit makes each rebuild job recount trips for all 4,904 places, 6 min, in 16 of the last 23 jobs. Splits demand's shared pieces out of track so the build has no track model.
   - Goal: A rebuild job after a track-only change skips the recount, about 6 minutes, and never keeps a stale one
   - Other: notes/T-6461-plan.md
@@ -491,8 +491,8 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: 1 game run: a 3-station line with a waypoint, cabins running, riders boarding.
   - Other: notes/T-4334.md
 - T-6490 [P3] {L:other-modes} A bus stop stays at the station clicked
-  - Context: Survey 12-14 (row 5): a hand-placed bus stop moves to a newer station if one is built closer, and a click within 50 m of another stop does nothing without saying why.
-  - Goal: A placed bus stop stays where it was put, and a click that can't work says why
+  - Context: Survey 12-14 (row 5). A street stop joining a station built near it later is wanted (her 12-14: 'the existing stop can just use the brt station'), and stays. Left: a stop clicked onto one station moves to another built closer, and a click within 50 m of another stop does nothing without saying why.
+  - Goal: A bus stop clicked onto a station stays at that station, and a click that can't work says why
   - Other: notes/picks-as-hints-2026-12-14.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
@@ -758,12 +758,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named.
   - Goal: One place decides which track a click means, and the old guesses are gone
   - Other: Plan: notes/T-6476-plan.md
-- T-6484 [P2] {L:track-rework} Shorter ramps where room is tight
-  - Context: Her 12-14: 'we could maybe lower the ramp distance slightly. as it is a frequent complaint. we would keep the same speed / ramp distance function so itd slow down trains more.' Rail ramps stop at 160 m a level today (128 km/h, 5%); trams at 100 m. Her 12-14: 'we can drop trains to 120m and trams to 80m' (96 and 64 km/h).
+- T-6484 [P2] {L:track-rework} Shorter ramps where room is tight (taking, 2026-12-14, agent t6484)
+  - Context: Her 12-14: 'we would keep the same speed / ramp distance function so itd slow down trains more.' Rail ramps stop at 160 m a level today (128 km/h, 5%); trams at 100 m. Her 12-14: 'we can drop trains to 120m and trams to 80m' (96 and 64 km/h).
   - Goal: Where room is tight a ramp shrinks to 120 m a level for rail and 80 m for trams, slowing trains by today's rule
   - Other: params.rs RAMP_FLOOR; notes/T-6475.md
-- T-6485 [P2] {L:track-rework} A station at a joint keeps its template and tracks
-  - Context: Survey 12-14 (rows 1, 6, 10, 11), her 'we need to stop treating things as hints': a station clicked where two pieces join, or near a loose end, drops the template, track count or platform side picked and lays plain platforms over every track. Read from code; the first test must show it. Goes with T-6362's design.
+- T-6485 [P2] {L:track-rework} {after:T-6362} A station at a joint keeps its template and tracks
+  - Context: Survey 12-14 (rows 1, 6, 10, 11), her 'we need to stop treating things as hints': a station clicked where two pieces join, or near a loose end, drops the template, track count or side picked. Read from code; the first test must show it. T-6362's plan has the planner's corrections to the survey.
   - Goal: A station placed at a joint or loose end has the template, tracks and side that were picked
   - Other: notes/picks-as-hints-2026-12-14.md
 - T-6486 [P2] {L:track-rework} Picked platforms survive closing or opening a loop
@@ -778,6 +778,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Survey 12-14 (rows 4 and 8): a waypoint counts as passed when trains use the other track of the pair, and can move to another part of the line after a stop edit. Her 11-30 and later reports are in notes/repeats.md (T-5158, T-5203, T-6022).
   - Goal: Trains run on the track the waypoint was clicked on, or the line says it can't
   - Other: notes/picks-as-hints-2026-12-14.md
+- T-6491 [P2] {L:track-rework} An added track joins the track it lines up with
+  - Context: gloomilktea's Seoul save 12-14: express tracks made with Add a track stop exactly at another track's end but aren't joined, with nothing showing it, so the game laid four crossovers to get trains around the break. Added tracks leave their ends loose on purpose (her 11-21). About 60 min, Neon.
+  - Goal: An added track whose end lands exactly on an unconnected track joins it; every other end stays manual
+  - Other: notes/discord-2026-12-14-crossovers.md
+- T-6492 [P2] {L:track-rework} {after:T-6362} A platform follows each of its tracks on its own
+  - Context: Landing 2 of notes/T-6362-plan.md, about 90 min, needs its own plan. Today a platform can't lie where a double parts into two singles. Her 12-12: 'have a station blueprint sit above any pattern of track under it.'
+  - Goal: A station can sit where its tracks part or meet, each track followed on its own
+  - Other: notes/T-6362-plan.md
+- T-6493 [P3] {L:track-rework} {after:T-6362} A passing loop lengthens onto blueprint track
+  - Context: Landing 3 of notes/T-6362-plan.md, about 30 min. A station's passing tracks can't grow over track that isn't built yet, though its platforms can once T-6362 lands.
+  - Goal: Passing tracks lengthen over blueprint track as platforms do
+  - Other: notes/T-6362-plan.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
