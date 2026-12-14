@@ -77,6 +77,8 @@ Only these hold a task back: the track lane and agent count ("Current settings")
 
 ## Her standing calls
 
+- **A plan file for the next update** (her 12-14: "lets make a similar file for 0.5.0.2 and make this a general practice"): the next release always has `notes/plan-<version>.md` (pattern: notes/plan-0.5.0.2.md): its aim, a table of what goes in and where each stands, what must happen before publishing, and what comes after. Rewrite it in place as things land; when a version publishes, start the next one's file. Read it at takeover, and answer "what's the plan for the next update" from it.
+
 - **Keep several tasks running at once** (her 12-14, after one track task ran alone for 2.5 hours: "yes please try to keep running more tasks! try ot make sure the next few orchestrators also keep stuff running in parallel."): a task waiting on world data, a review or her is not a reason to leave slots empty; at each report and sweep, start what the lane and file rules allow (two localized track tasks may run together when they share no function), and plan the next ones while those run.
 
 - **Check in on blocking agents every 40 minutes** (her 12-12: "check in every 40 minutes for any agents that are liek blocking / urgent. you shouldnt rush them but it is important to make sure that they aren't getting stalled on a silly reason"): for each running agent that other work or a release waits on, ask about every 40 minutes for a few lines of where it is (SendMessage a builder or helper; read a Codex or Gemini worker's log tail), without telling it to hurry; clear what holds it if it's stuck on something small.
