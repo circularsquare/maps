@@ -1,3 +1,5 @@
+**Her answer 12-13 (ask a-2026-12-13-137):** "refuse for now". Build the refusal version; closing the push up before wider-spaced track is not part of this task.
+
 # T-6447 plan: a station's spread checks neighbours at their real width
 
 Written 12-13 against master 28801bcdf (T-6433 5a962230a and T-6439 c1890639d landed). Paths are under
