@@ -98,7 +98,7 @@ impl TrackApi {
     /// where there is no room (the ghost shows the refusal itself).
     pub(super) fn pick_pushes(&self, joined: Option<u32>, new: &[PlatformAt], platform: u16) -> (Vec<Push>, Vec<u32>) {
         let (nodes, plats, plen) = self.pick_spread_inputs(joined, new, platform);
-        match self.w.net.spread_of_with_nodes(u32::MAX, &nodes, &plats, plen) {
+        match self.w.net.spread_of_with_nodes(&nodes, &plats, plen) {
             (cluster_nodes, Ok(pushes)) => (pushes, cluster_nodes),
             (_, Err(_)) => (vec![], nodes),
         }

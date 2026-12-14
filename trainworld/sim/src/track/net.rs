@@ -1674,7 +1674,7 @@ pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candid
 #[cfg(test)]
 pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;
-pub(crate) use spread::Covered;
+pub(crate) use spread::{Covered, Room, SpreadAsk};
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 
 mod keeps;

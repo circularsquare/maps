@@ -298,11 +298,7 @@ impl TrackWorld {
         } else {
             self.net.total_and_built_cost()
         };
-        let refund: f64 = held
-            .iter()
-            .filter(|&&(n, _)| mp_before.as_ref().map_or(true, |b| !b.stations.iter().any(|s| s.node == n)))
-            .map(|&(n, b)| (b - self.net.spread_split(n).1).max(0.0))
-            .sum();
+        let refund = self.held_refund(&held, mp_before.as_ref());
         let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
         let value = inspect(self);
         let _ = self.apply_and_derive_trial(inv);
@@ -898,11 +894,10 @@ impl TrackWorld {
         }
     }
 
-    /// T-4829: the constructed stations with sides held until Construct that `op` sets (a Station edit at any depth of
-    /// Batches: Construct with a held way nests one, `plan_ops`), each once at the stop node its spread is counted at
-    /// (`spread_node`; the edit may set only another), with the built price of its spread now (`spread_split`'s `built`);
-    /// empty unless one has held sides, so most edits cost nothing here.
-    fn held_spreads(&self, op: &Op) -> Vec<(u32, f64)> {
+    /// T-4829: the held spread groups that `op` sets (a Station edit at any depth of Batches: Construct with a held
+    /// way nests one, `plan_ops`), each group recorded once as its active members with each member's laid spread price
+    /// now; empty unless a built station has held sides, so most edits cost nothing here.
+    fn held_spreads(&self, op: &Op) -> Vec<Vec<(u32, f64)>> {
         fn walk(net: &Network, op: &Op, out: &mut Vec<u32>) {
             match op {
                 Op::Batch(v) => v.iter().for_each(|o| walk(net, o, out)),
@@ -917,7 +912,29 @@ impl TrackWorld {
         }
         let mut nodes = vec![];
         walk(&self.net, op, &mut nodes);
-        nodes.into_iter().map(|n| (n, self.net.spread_split(n).1)).collect()
+        let mut seen: Vec<u32> = vec![];
+        let mut groups = vec![];
+        for n in nodes {
+            if seen.contains(&n) {
+                continue;
+            }
+            let members = self.net.held_members(n, None).0;
+            seen.extend(&members);
+            groups.push(members.into_iter().map(|m| (m, self.net.spread_split(m).1)).collect());
+        }
+        groups
+    }
+
+    fn held_refund(&self, held: &[Vec<(u32, f64)>], mp_before: Option<&MovePlanBefore>) -> f64 {
+        held.iter()
+            .map(|group| {
+                let (laid, after) = group
+                    .iter()
+                    .filter(|&&(n, _)| mp_before.is_none_or(|b| !b.stations.iter().any(|s| s.node == n)))
+                    .fold((0.0, 0.0), |(l, a), &(n, b)| (l + b, a + self.net.spread_split(n).1));
+                (laid - after).max(0.0)
+            })
+            .sum()
     }
 
     /// T-4864: when `op` applies items from `net.move_plan` (Construct or its quote), capture the pre-edit built
@@ -1088,11 +1105,7 @@ impl TrackWorld {
         let mut t_step = crate::track::scans::start();
         let (cost_after, built_after) = self.net.total_and_built_cost();
         // T-4829: a spread a held change takes away (an island taken back to side platforms) refunds nothing against the rest of the batch
-        let refund: f64 = held
-            .iter()
-            .filter(|&&(n, _)| mp_before.as_ref().map_or(true, |b| !b.stations.iter().any(|s| s.node == n)))
-            .map(|&(n, b)| (b - self.net.spread_split(n).1).max(0.0))
-            .sum();
+        let refund = self.held_refund(&held, mp_before.as_ref());
         let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
         let rise = built_after - built_before + refund + mp_add;
         let charge = construction_charge(rise);

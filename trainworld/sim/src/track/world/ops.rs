@@ -257,7 +257,14 @@ impl TrackWorld {
             }
         };
 
-        let process_full = |net: &Network, nodes: &[u32], strict: bool, skip_clear: &[u32], done: &mut std::collections::HashSet<u32>, ops: &mut Vec<Op>, seamed_out: &mut Vec<u32>, issues: &mut Vec<Issue>| {
+        let process = |net: &Network,
+                       nodes: &[u32],
+                       strict: bool,
+                       done: &mut std::collections::HashSet<u32>,
+                       ops: &mut Vec<Op>,
+                       seamed_out: &mut Vec<u32>,
+                       issues: &mut Vec<Issue>,
+                       fit: &dyn Fn(&Network, u32) -> (Vec<u32>, Result<Vec<super::net::Push>, Issue>, Vec<u32>)| {
             let mut roots: Vec<u32> = nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| net.spread_node(n)).collect();
             roots.sort_unstable();
             roots.dedup();
@@ -272,32 +279,15 @@ impl TrackWorld {
                     done.insert(sn);
                     continue;
                 }
-                let (cluster, res, seamed) = net.compute_station_spread_excluding(sn, false, skip_clear);
+                let (cluster, res, seamed) = fit(net, sn);
                 record_result(net, sn, cluster, res, seamed, strict, done, ops, seamed_out, issues);
             }
         };
+        let fit_s_only = |net: &Network, sn: u32| net.refresh_stored_spread_s(sn, false);
 
-        let process_s_only = |net: &Network, nodes: &[u32], strict: bool, done: &mut std::collections::HashSet<u32>, ops: &mut Vec<Op>, seamed_out: &mut Vec<u32>, issues: &mut Vec<Issue>| {
-            let mut roots: Vec<u32> = nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| net.spread_node(n)).collect();
-            roots.sort_unstable();
-            roots.dedup();
-            for sn in roots {
-                if done.contains(&sn) || !net.node_ok(sn) {
-                    continue;
-                }
-                if !net.station_faced(sn) {
-                    if !net.stored_spread(sn).is_empty() {
-                        ops.push(Op::Spread { node: sn, pushes: vec![] });
-                    }
-                    done.insert(sn);
-                    continue;
-                }
-                let (cluster, res, seamed) = net.refresh_stored_spread_s(sn, &[]);
-                record_result(net, sn, cluster, res, seamed, strict, done, ops, seamed_out, issues);
-            }
-        };
-
-        process_full(&self.net, &plan.laid_validate, validate, &hit_others, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
+        process(&self.net, &plan.laid_validate, validate, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues, &|net, sn| {
+            net.compute_station_spread(sn, super::net::SpreadAsk { room: super::net::Room::Others(&hit_others), ..Default::default() })
+        });
         for (owner, extra) in &plan.opened {
             if !self.net.node_ok(*owner) {
                 continue;
@@ -308,14 +298,16 @@ impl TrackWorld {
             }
             let (owner, members) = self.net.stored_spread_group(sn);
             let allowed = self.net.covered(&self.net.live_stored_spread(owner), &members, extra, false);
-            let (cluster, res, seamed) = self.net.compute_station_spread_in(sn, &allowed, &[]);
+            let (cluster, res, seamed) = self.net.compute_station_spread(sn, super::net::SpreadAsk { allowed: Some(&allowed), ..Default::default() });
             let res = res.map_err(|issue| match issue {
                 Issue::NoRoomToSpread { node } if validate => Issue::StationThroatRoom { node },
                 other => other,
             });
             record_result(&self.net, sn, cluster, res, seamed, validate, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
         }
-        process_full(&self.net, &soft, false, &[], &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
+        process(&self.net, &soft, false, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues, &|net, sn| {
+            net.compute_station_spread_full(sn, false)
+        });
 
         if !spread_ops.is_empty() {
             if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(spread_ops), true, note) {
@@ -336,7 +328,7 @@ impl TrackWorld {
             let mut adj_ops = vec![];
             let mut extra_seamed = vec![];
             if !hit_others.is_empty() {
-                process_s_only(&self.net, &hit_others, validate, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
+                process(&self.net, &hit_others, validate, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues, &fit_s_only);
             }
             if spread_issues.is_empty() {
                 for (m, covered) in &plan.old_partners {
@@ -347,14 +339,14 @@ impl TrackWorld {
                     if done.contains(&sm) || !self.net.station_faced(sm) {
                         continue;
                     }
-                    let (cluster, res, seamed) = self.net.compute_station_spread_in(sm, covered, &[]);
+                    let (cluster, res, seamed) = self.net.compute_station_spread(sm, super::net::SpreadAsk { allowed: Some(covered), ..Default::default() });
                     record_result(&self.net, sm, cluster, res, seamed, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
                 }
                 if !plan.s_refresh.is_empty() {
-                    process_s_only(&self.net, &plan.s_refresh, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
+                    process(&self.net, &plan.s_refresh, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues, &fit_s_only);
                 }
                 if !resized_refresh.is_empty() {
-                    process_s_only(&self.net, &resized_refresh, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
+                    process(&self.net, &resized_refresh, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues, &fit_s_only);
                 }
                 seamed_neighbors.extend(extra_seamed);
             }
@@ -369,7 +361,7 @@ impl TrackWorld {
                 seamed_neighbors.dedup();
                 let wave = std::mem::take(&mut seamed_neighbors);
                 let mut wave_ops = vec![];
-                process_s_only(&self.net, &wave, false, &mut done, &mut wave_ops, &mut seamed_neighbors, &mut spread_issues);
+                process(&self.net, &wave, false, &mut done, &mut wave_ops, &mut seamed_neighbors, &mut spread_issues, &fit_s_only);
                 if !wave_ops.is_empty() && spread_issues.is_empty() {
                     if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(wave_ops), true, note) {
                         merge_derived(t, der, t2, der2);
@@ -456,7 +448,7 @@ impl TrackWorld {
                     skip.sort_unstable();
                     skip.dedup();
                     for o in self.spread_zone_hits(&[*sn], &skip, true) {
-                        if let Err(i) = self.net.refresh_stored_spread_s_with(o, &[], true).1 {
+                        if let Err(i) = self.net.refresh_stored_spread_s(o, true).1 {
                             spread_issues.push(i);
                             break;
                         }

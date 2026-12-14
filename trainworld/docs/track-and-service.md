@@ -944,7 +944,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Construct (her 11-29: "click construct to finalize and shift the tracks"): the face keeps the sides laid now, which trains run
   past and the map draws, and holds the new sides in bits 6 and 7 (save level 59). The edit is undoable and costs nothing;
   setting the sides back as laid drops it. The station is in the blueprint meanwhile (Construct All, its own Construct button
-  and the quote reach it), priced at the dearer of the held spread and the built price of the one laid (whose tracks still in
+  and the quote reach it), priced once per side-by-side group (`held_group`, with the first built held station carrying what
+  the group adds over its partners' stored prices and never below its own laid price, whose tracks still in
   the blueprint, beside it, Construct no longer spreads), so Construct charges the spread it adds and taking a spread away
   charges and refunds nothing, whatever else the same Construct builds. The room check reads both. On a station still in the blueprint a change is made at once.
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's

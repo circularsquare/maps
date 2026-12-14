@@ -1691,7 +1691,7 @@ fn island_across_joint() -> (TrackApi, u32, u32, u32) {
 fn assert_refresh_matches(a: &TrackApi, st: u32, width: u8, tracks: u8) {
     let net = &a.w.net;
     let mut stored = net.station_spread(st).unwrap();
-    let mut refreshed = net.refresh_stored_spread_s(st, &[]).1.unwrap();
+    let mut refreshed = net.refresh_stored_spread_s(st, false).1.unwrap();
     for list in [&mut stored, &mut refreshed] {
         list.sort_by_key(|p| (p.piece, p.key));
     }
@@ -3961,7 +3961,7 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     assert_eq!(nr_a.add_route(&[1.0, j2 as f64, j2x, j2y, 0.0, 0.0, 0.0, j2x + 400.0, j2y + 120.0, 0.0], &[], 2, false), 0, "{}", nr_a.issues());
     make_old("no-room", &mut nr_a, ne, nnb, nse, next_e, npre);
     let covered = nr_a.w.net.covered(&nr_a.w.net.live_stored_spread(nse), &[nse], &[next_e], false);
-    assert!(nr_a.w.net.compute_station_spread_in(nse, &covered, &[]).1.is_err(), "recompute must fail with no room");
+    assert!(nr_a.w.net.compute_station_spread(nse, crate::track::net::SpreadAsk { allowed: Some(&covered), ..Default::default() }).1.is_err(), "recompute must fail with no room");
     let nr_eases = all_eases(&nr_a.w.net);
     let nr_spreads = all_spreads(&nr_a.w.net);
     let nr_bytes = encode(&nr_a.w.net);
@@ -4772,4 +4772,276 @@ fn t6197_fewer_tracks_carry_on_off_a_station_end_either_way() {
     let pick = TrackPick { piece: q, key: 2, key2: Some(3), chainage: 3997.0 };
     let result = draw::branch_end(&a.w.net, click, (4600.0, -60.0), Some(pick), 2);
     assert!(matches!(result, Ok((End::Node(j), None)) if j == n));
+}
+
+#[test]
+fn t6472_ghost_matches_built_beside_joint_crossing_station() {
+    let mut a = api();
+    let k = a.w.net.k_at(0.0);
+    let e1 = route(&mut a, 2);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, -12.0 * k, 0.0, 0.0, 0.0, 2050.0, -12.0 * k, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e2a = a.route_pieces[0];
+    let j = a.w.net.edge_b[e2a as usize];
+    let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+    assert_eq!(a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, 4000.0, jy, 0.0], &[], 2, false), 0, "{}", a.issues());
+    // Side station on the split double whose platform [1900..2100] crosses the joint at 2050.
+    assert_eq!(a.add_station_as(3, e2a, 2000.0, jy, 200, "S2".into(), TEMPLATE_SIDE, 2, 2000.0, jy), 0, "{}", a.issues());
+
+    // Hover a Side station on e1, 30 m along so it doesn't join S2 (aim at e1's current drawn centre).
+    let recs1 = a.w.net.edge_recs[e1 as usize].recs();
+    let shift1: f64 = recs1.iter().map(|r| a.pushed_at(e1, r.key, 2030.0)).sum::<f64>() / recs1.len() as f64;
+    let py = shift1 * k;
+    let pick = a.preview_station_pick(e1, 2030.0, 0.0, 200, TEMPLATE_SIDE, 2, 2030.0, py);
+    assert!(!pick.is_empty() && pick[0] == 1.0, "preview failed: {} (pick {pick:?})", a.issues());
+    let nrows = pick[2] as usize;
+    assert_eq!(nrows, 2, "two tracks on e1");
+    let hover_offs: Vec<f64> = (0..nrows).map(|i| pick[1 + super::stations::STATION_PICK_HEADER + i * super::stations::STATION_PICK_STRIDE + 6]).collect();
+
+    assert_eq!(a.add_station_as(3, e1, 2030.0, 0.0, 200, "S1".into(), TEMPLATE_SIDE, 2, 2030.0, py), 0, "{}", a.issues());
+    let built_offs: Vec<f64> = a.w.net.edge_recs[e1 as usize]
+        .recs()
+        .iter()
+        .map(|r| a.w.net.rail(e1, r.key).unpushed_at(2030.0) + a.pushed_at(e1, r.key, 2030.0))
+        .collect();
+    for (i, (&h, &b)) in hover_offs.iter().zip(&built_offs).enumerate() {
+        assert!((h - b).abs() < 1e-4, "row {i}: hover offset {h} != built offset {b} (hover {hover_offs:?}, built {built_offs:?})");
+    }
+
+    // Reverse: S1 on unsplit e1, hover a Side station on the split double's far piece past the joint.
+    let mut b = api();
+    let k = b.w.net.k_at(0.0);
+    let be1 = route(&mut b, 2);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, -12.0 * k, 0.0, 0.0, 0.0, 2000.0, -12.0 * k, 0.0], &[], 2, false), 0, "{}", b.issues());
+    let be2a = b.route_pieces[0];
+    let bj = b.w.net.edge_b[be2a as usize];
+    let (bjx, bjy) = (b.w.net.node_x[bj as usize], b.w.net.node_y[bj as usize]);
+    assert_eq!(b.add_route(&[1.0, bj as f64, bjx, bjy, 0.0, 0.0, 0.0, 4000.0, bjy, 0.0], &[], 2, false), 0, "{}", b.issues());
+    let be2b = b.route_pieces[0];
+    assert_eq!(b.add_station_as(3, be1, 2000.0, 0.0, 200, "S1".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", b.issues());
+    let recs2 = b.w.net.edge_recs[be2b as usize].recs();
+    let shift2: f64 = recs2.iter().map(|r| b.pushed_at(be2b, r.key, 30.0)).sum::<f64>() / recs2.len() as f64;
+    let py2 = bjy + shift2 * k;
+    let pick2 = b.preview_station_pick(be2b, 2030.0, bjy, 200, TEMPLATE_SIDE, 2, 2030.0, py2);
+    assert!(!pick2.is_empty() && pick2[0] == 1.0, "reverse preview failed: {} (pick {pick2:?})", b.issues());
+    let nrows2 = pick2[2] as usize;
+    assert_eq!(nrows2, 2, "two tracks on be2b");
+    let hover2: Vec<f64> = (0..nrows2).map(|i| pick2[1 + super::stations::STATION_PICK_HEADER + i * super::stations::STATION_PICK_STRIDE + 6]).collect();
+    assert_eq!(b.add_station_as(3, be2b, 2030.0, bjy, 200, "S2".into(), TEMPLATE_SIDE, 2, 2030.0, py2), 0, "{}", b.issues());
+    let built2: Vec<f64> = b.w.net.edge_recs[be2b as usize]
+        .recs()
+        .iter()
+        .map(|r| b.w.net.rail(be2b, r.key).unpushed_at(30.0) + b.pushed_at(be2b, r.key, 30.0))
+        .collect();
+    for (i, (&h, &bt)) in hover2.iter().zip(&built2).enumerate() {
+        assert!((h - bt).abs() < 1e-4, "reverse row {i}: hover offset {h} != built offset {bt} (hover {hover2:?}, built {built2:?})");
+    }
+}
+
+#[test]
+fn t6472_held_edge_add_hover_quote_charge_agree() {
+    let mut a = api();
+    let (q1, q2) = quad(&mut a);
+    let (e1, e2) = if a.w.net.node_y[a.w.net.edge_a[q1 as usize] as usize] >= a.w.net.node_y[a.w.net.edge_a[q2 as usize] as usize] {
+        (q1, q2)
+    } else {
+        (q2, q1)
+    };
+    let y1 = a.w.net.node_y[a.w.net.edge_a[e1 as usize] as usize];
+    let y2 = a.w.net.node_y[a.w.net.edge_a[e2 as usize] as usize];
+    let k = a.w.net.k_at(y2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+    // P: built Side station on e1 (spreads e1 and e2).
+    assert_eq!(a.add_station_as(3, e1, 2000.0, y1, 200, "P".into(), TEMPLATE_SIDE, 2, 2000.0, y1), 0, "{}", a.issues());
+    let p = station_on(&a, e1);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+    // Q: built Single on e2's outer (south) track, facing out, 30 m along so separate from P.
+    let outer_key = a.w.net.edge_recs[e2 as usize].recs()[1].key;
+    let outer_y = y2 + (a.w.net.rail(e2, outer_key).off_at(2030.0) + a.pushed_at(e2, outer_key, 2030.0)) * k;
+    assert_eq!(a.add_station_as(3, e2, 2030.0, y2, 200, "Q".into(), TEMPLATE_SINGLE, 1, 2030.0, outer_y - 2.0 * k), 0, "{}", a.issues());
+    let q = station_on(&a, e2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_ne!(a.w.net.station_of(p), a.w.net.station_of(q), "P and Q are separate stations");
+    assert!(a.w.net.station_spread(q).unwrap().is_empty(), "Q has no spread yet");
+    assert!(!a.w.net.stored_spread_group(p).1.contains(&q), "Q is not in P's stored group");
+
+    let rows = picture_rows(&a, q, |r| (r[3] as u32, r[8] as u8, r[9]));
+    let &(tk, cur_face, hover) = rows.iter().find(|r| r.1 != 0).expect("Q has a faced platform");
+    assert!(hover > 0.0, "adding Q's inner edge should cost > 0, got {hover}");
+    assert_ne!(cur_face, 3, "Q starts with one face");
+
+    // Add Q's inner edge (both sides = 3).
+    assert_eq!(a.set_platform_edges(q, tk, 0.0, 3, 0), 0, "{}", a.issues());
+    let (quote, charge) = paid(&mut a);
+    assert!((hover - quote).abs() < 1e-6, "hover {hover} != quote {quote} (charge {charge})");
+    assert!((quote - charge).abs() < 1e-6, "quote {quote} != charge {charge} (hover {hover})");
+
+    // Case 2: P still in the blueprint, Q built with held inner edge -> quote == Construct All charge.
+    let mut b = api();
+    let (bq1, bq2) = quad(&mut b);
+    let (be1, be2) = if b.w.net.node_y[b.w.net.edge_a[bq1 as usize] as usize] >= b.w.net.node_y[b.w.net.edge_a[bq2 as usize] as usize] {
+        (bq1, bq2)
+    } else {
+        (bq2, bq1)
+    };
+    let (by1, by2) = (b.w.net.node_y[b.w.net.edge_a[be1 as usize] as usize], b.w.net.node_y[b.w.net.edge_a[be2 as usize] as usize]);
+    let bk = b.w.net.k_at(by2);
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let b_outer = b.w.net.edge_recs[be2 as usize].recs()[1].key;
+    let b_oy = by2 + b.w.net.rail(be2, b_outer).off_at(2030.0) * bk;
+    assert_eq!(b.add_station_as(3, be2, 2030.0, by2, 200, "Q".into(), TEMPLATE_SINGLE, 1, 2030.0, b_oy - 2.0 * bk), 0, "{}", b.issues());
+    let bq = station_on(&b, be2);
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    assert_eq!(b.add_station_as(3, be1, 2000.0, by1, 200, "P".into(), TEMPLATE_SIDE, 2, 2000.0, by1), 0, "{}", b.issues());
+    let b_rows = picture_rows(&b, bq, |r| (r[3] as u32, r[8] as u8, r[9]));
+    let &(btk, _, b_hover) = b_rows.iter().find(|r| r.1 != 0).unwrap();
+    let quote_before = b.blueprint_cost();
+    assert_eq!(b.set_platform_edges(bq, btk, 0.0, 3, 0), 0, "{}", b.issues());
+    let quote_rise = b.blueprint_cost() - quote_before;
+    assert!((b_hover - quote_rise).abs() < 1e-6, "blueprint P: hover {b_hover} != quote rise {quote_rise}");
+    let (q_bp, c_bp) = paid(&mut b);
+    assert!((q_bp - c_bp).abs() < 1e-6, "blueprint P: quote {q_bp} != charge {c_bp}");
+
+    // Case 3: P built with its spread curve running onto blueprint track, Q built with held inner edge.
+    let mut c = api();
+    let ck = c.w.net.k_at(0.0);
+    // ce1 built [0..4000]; ce2 in two pieces: [0..2150] (built) and [2150..4000] (blueprint, inside P's S-curve).
+    let ce1 = route(&mut c, 2);
+    assert_eq!(c.add_route(&[0.0, 0.0, 0.0, -8.0 * ck, 0.0, 0.0, 0.0, 2150.0, -8.0 * ck, 0.0], &[], 2, false), 0, "{}", c.issues());
+    let ce2a = c.route_pieces[0];
+    let cj = c.w.net.edge_b[ce2a as usize];
+    assert_eq!(c.construct_all(), 0, "{}", c.issues());
+    // Extend ce2a with blueprint track ce2b so P's S-curve on ce2 runs onto blueprint track.
+    assert_eq!(c.add_route(&[1.0, cj as f64, 2150.0, -8.0 * ck, 0.0, 0.0, 0.0, 4000.0, -8.0 * ck, 0.0], &[], 2, false), 0, "{}", c.issues());
+    let ce2b = c.route_pieces[0];
+    assert!(!c.w.net.edge_built[ce2b as usize]);
+    assert_eq!(c.add_station_as(3, ce1, 2000.0, 0.0, 200, "P".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", c.issues());
+    let cp = station_on(&c, ce1);
+    let c_outer = c.w.net.edge_recs[ce2a as usize].recs()[1].key;
+    let c_oy = -8.0 * ck + (c.w.net.rail(ce2a, c_outer).off_at(2030.0) + c.pushed_at(ce2a, c_outer, 2030.0)) * ck;
+    assert_eq!(c.add_station_as(3, ce2a, 2030.0, -8.0 * ck, 200, "Q".into(), TEMPLATE_SINGLE, 1, 2030.0, c_oy - 2.0 * ck), 0, "{}", c.issues());
+    let cq = station_on(&c, ce2a);
+    // Construct P and Q only, leaving ce2b in blueprint.
+    assert_eq!(c.construct(&[], &[cp, cq]), 0, "{}", c.issues());
+    assert!(!c.w.net.edge_built[ce2b as usize], "ce2b stays blueprint");
+    let (cp_all, cp_built) = c.w.net.spread_split(cp);
+    assert!(cp_all > cp_built + 1e-6, "P's spread runs onto blueprint track: {cp_all} vs {cp_built}");
+    let c_rows = picture_rows(&c, cq, |r| (r[3] as u32, r[8] as u8, r[9]));
+    let &(ctk, _, _) = c_rows.iter().find(|r| r.1 != 0).unwrap();
+    assert_eq!(c.set_platform_edges(cq, ctk, 0.0, 3, 0), 0, "{}", c.issues());
+    let (q_unbuilt, c_unbuilt) = paid(&mut c);
+    assert!((q_unbuilt - c_unbuilt).abs() < 1e-6, "P curve on blueprint: quote {q_unbuilt} != charge {c_unbuilt}");
+
+    // Case 4: both P and Q built with held sides, once with P placed first and once with Q placed first.
+    for p_first in [true, false] {
+        let mut d = api();
+        let (dq1, dq2) = quad(&mut d);
+        let (de1, de2) = if d.w.net.node_y[d.w.net.edge_a[dq1 as usize] as usize] >= d.w.net.node_y[d.w.net.edge_a[dq2 as usize] as usize] {
+            (dq1, dq2)
+        } else {
+            (dq2, dq1)
+        };
+        let (dy1, dy2) = (d.w.net.node_y[d.w.net.edge_a[de1 as usize] as usize], d.w.net.node_y[d.w.net.edge_a[de2 as usize] as usize]);
+        let dk = d.w.net.k_at(dy2);
+        assert_eq!(d.construct_all(), 0, "{}", d.issues());
+        let place_p = |d: &mut TrackApi| {
+            let k0 = d.w.net.edge_recs[de1 as usize].recs()[0].key;
+            let oy = dy1 + (d.w.net.rail(de1, k0).off_at(2000.0) + d.pushed_at(de1, k0, 2000.0)) * dk;
+            assert_eq!(d.add_station_as(3, de1, 2000.0, dy1, 200, "P".into(), TEMPLATE_SINGLE, 1, 2000.0, oy + 2.0 * dk), 0, "{}", d.issues());
+        };
+        let place_q = |d: &mut TrackApi| {
+            let k1 = d.w.net.edge_recs[de2 as usize].recs()[1].key;
+            let oy = dy2 + (d.w.net.rail(de2, k1).off_at(2030.0) + d.pushed_at(de2, k1, 2030.0)) * dk;
+            assert_eq!(d.add_station_as(3, de2, 2030.0, dy2, 200, "Q".into(), TEMPLATE_SINGLE, 1, 2030.0, oy - 2.0 * dk), 0, "{}", d.issues());
+        };
+        if p_first {
+            place_p(&mut d);
+            place_q(&mut d);
+        } else {
+            place_q(&mut d);
+            place_p(&mut d);
+        }
+        assert_eq!(d.construct_all(), 0, "{}", d.issues());
+        let (dp, dq) = (station_on(&d, de1), station_on(&d, de2));
+        for st in [dp, dq] {
+            let rows = picture_rows(&d, st, |r| (r[3] as u32, r[8] as u8));
+            let &(tk, _) = rows.iter().find(|r| r.1 != 0).unwrap();
+            assert_eq!(d.set_platform_edges(st, tk, 0.0, 3, 0), 0, "{}", d.issues());
+        }
+        let (q_both, c_both) = paid(&mut d);
+        assert!((q_both - c_both).abs() < 1e-6, "both held (p_first={p_first}): quote {q_both} != charge {c_both}");
+    }
+
+    // Case 5: switched-off blueprint partner P at 2000 beside built Q at 2030 -> hover == quote == charge.
+    let mut e = api();
+    let (eq1, eq2) = quad(&mut e);
+    let (ee1, ee2) = if e.w.net.node_y[e.w.net.edge_a[eq1 as usize] as usize] >= e.w.net.node_y[e.w.net.edge_a[eq2 as usize] as usize] {
+        (eq1, eq2)
+    } else {
+        (eq2, eq1)
+    };
+    let (ey1, ey2) = (e.w.net.node_y[e.w.net.edge_a[ee1 as usize] as usize], e.w.net.node_y[e.w.net.edge_a[ee2 as usize] as usize]);
+    let ek = e.w.net.k_at(ey2);
+    assert_eq!(e.construct_all(), 0, "{}", e.issues());
+    let e_outer = e.w.net.edge_recs[ee2 as usize].recs()[1].key;
+    let e_oy = ey2 + e.w.net.rail(ee2, e_outer).off_at(2030.0) * ek;
+    assert_eq!(e.add_station_as(3, ee2, 2030.0, ey2, 200, "Q".into(), TEMPLATE_SINGLE, 1, 2030.0, e_oy - 2.0 * ek), 0, "{}", e.issues());
+    let eq = station_on(&e, ee2);
+    assert_eq!(e.construct_all(), 0, "{}", e.issues());
+    assert_eq!(e.add_station_as(3, ee1, 2000.0, ey1, 200, "P".into(), TEMPLATE_SIDE, 2, 2000.0, ey1), 0, "{}", e.issues());
+    let ep = station_on(&e, ee1);
+    assert_eq!(e.set_blueprint_off(&[], &[ep], true), 0, "{}", e.issues());
+    let e_rows = picture_rows(&e, eq, |r| (r[3] as u32, r[8] as u8, r[9]));
+    let &(etk, _, e_hover) = e_rows.iter().find(|r| r.1 != 0).unwrap();
+    assert!(e_hover > 0.0, "switched-off partner: hover should be > 0");
+    assert_eq!(e.set_platform_edges(eq, etk, 0.0, 3, 0), 0, "{}", e.issues());
+    let q_off: f64 = e.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    let cash_before = e.cash();
+    assert_eq!(e.construct_all(), 0, "{}", e.issues());
+    let c_off = cash_before - e.cash();
+    assert!((e_hover - q_off).abs() < 1e-6, "switched-off partner: hover {e_hover} != quote {q_off} (charge {c_off})");
+    assert!((q_off - c_off).abs() < 1e-6, "switched-off partner: quote {q_off} != charge {c_off} (hover {e_hover})");
+
+    // Case 6: one member of a held group in a move plan while the other removes a held side -> lost spread is not refunded.
+    let run_move_case = |shrink_a: bool| -> f64 {
+        let mut f = api();
+        let (fq1, fq2) = quad(&mut f);
+        let (fe1, fe2) = if f.w.net.node_y[f.w.net.edge_a[fq1 as usize] as usize] >= f.w.net.node_y[f.w.net.edge_a[fq2 as usize] as usize] {
+            (fq1, fq2)
+        } else {
+            (fq2, fq1)
+        };
+        let (fy1, fy2) = (f.w.net.node_y[f.w.net.edge_a[fe1 as usize] as usize], f.w.net.node_y[f.w.net.edge_a[fe2 as usize] as usize]);
+        let fk = f.w.net.k_at(fy2);
+        assert_eq!(f.construct_all(), 0, "{}", f.issues());
+        // A (Island on fe1) owns the laid spread; B (Side on fe2) is in A's stored group.
+        assert_eq!(f.add_station_as(3, fe1, 2000.0, fy1, 200, "A".into(), TEMPLATE_ISLAND, 2, 2000.0, fy1), 0, "{}", f.issues());
+        let fa = station_on(&f, fe1);
+        let recs2 = f.w.net.edge_recs[fe2 as usize].recs();
+        let shift2: f64 = recs2.iter().map(|r| f.pushed_at(fe2, r.key, 2030.0)).sum::<f64>() / recs2.len() as f64;
+        assert_eq!(f.add_station_as(3, fe2, 2030.0, fy2, 200, "B".into(), TEMPLATE_SIDE, 2, 2030.0, fy2 + shift2 * fk), 0, "{}", f.issues());
+        let fb = station_on(&f, fe2);
+        assert_eq!(f.construct_all(), 0, "{}", f.issues());
+        assert!(f.w.net.stored_spread_group(fa).1.contains(&fb), "A and B share a stored group");
+        assert!(f.w.net.spread_split(fa).1 > 0.0 && f.w.net.spread_split(fb).1 == 0.0, "A owns the laid spread");
+        if shrink_a {
+            // Shrink A from Island to Side (held removal of inner edges, reducing A's spread).
+            for (tk, face) in picture_rows(&f, fa, |r| (r[3] as u32, r[8] as u8)) {
+                let outer = if face == 1 { 2 } else { 1 };
+                assert_eq!(f.set_platform_edges(fa, tk, 0.0, outer, 0), 0, "{}", f.issues());
+            }
+        }
+        // Stage a move plan on B (slide B 300 m east along fe2).
+        assert_eq!(f.move_node(fb, 2330.0, fy2), 0, "{}", f.issues());
+        let cash_before = f.cash();
+        assert_eq!(f.construct_all(), 0, "{}", f.issues());
+        cash_before - f.cash()
+    };
+    let move_only = run_move_case(false);
+    let move_and_shrink = run_move_case(true);
+    assert!(
+        move_and_shrink + 1e-6 >= move_only,
+        "held side removal on A must not refund off B's move: shrink+move {move_and_shrink} < move_only {move_only}"
+    );
 }
