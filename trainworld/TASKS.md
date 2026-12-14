@@ -69,7 +69,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6463 [P2] {L:world-tooling} Rebuild jobs keep trip recounts when only track code changed
+- T-6463 [P2] {L:world-tooling} Rebuild jobs keep trip recounts when only track code changed (taking, 2026-12-14, agent t6463)
   - Context: Split from T-6461 (its plan, L2): the main orchestrator's, since it moves sim/ files. Today any track edit makes each rebuild job recount trips for all 4,904 places, 6 min, in 16 of the last 23 jobs. Splits demand's shared pieces out of track so the build has no track model.
   - Goal: A rebuild job after a track-only change skips the recount, about 6 minutes, and never keeps a stale one
   - Other: notes/T-6461-plan.md
@@ -135,7 +135,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
   - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
 - T-6269 [P2] {L:loading} Find where NYC's line slots spend 2.3 s at load
-  - Context: L2 landed: binary search in ribbonSlots, same output, Tokyo lines.slots 1440 to 1247 ms, NYC unchanged (2298 to 2395 ms, within its 290 ms spread). NYC's slot step still takes about 2.3 s; the profile in notes/T-6269.md is the start.
+  - Context: Landing 3 took NYC's slot step from 2.8 to 1.8 s and Tokyo's from 1.35 to 1.24 s. Left: the first-map time in the browser against v0.4.7.2 (about 25 min, 4 cores), then the next cut: Tokyo's largest call is run_bends at 0.5 s, NYC's is the corridors pass.
   - Goal: NYC's map loads as fast as on v0.4.7.2
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
@@ -174,9 +174,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6311 [P1] {L:edit-speed} Stop edits show up faster
   - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' Beta exit condition: edits within 20% of 0.4.7. Survey: notes/T-6311-survey.md. Its parts: T-6320 (measure the players' 10-20 s wait first), T-6321 (panel stop edits send rows before the network), T-6322 (bounded slot search, needs her OK).
   - Goal: Adding, removing or moving a stop shows up within 20% of 0.4.7 on the three test saves
-- T-6324 [P2] {L:edit-speed} A load doesn't search again for lines saved broken (taking, 2026-12-14, agent t6324)
-  - Context: T-6282's diagnosis (notes/T-6282-diagnosis.md): each load's fill searches the cycle of every open line again, including the ~100 lines day-324 saved broken. First a cheap read: does a re-saved day-324 still fill about 100 lines? If so, store that verdict once. Bigger load steps there: passing tracks 28 s (48%), the mend 19.7 s (34%). Lead (Korea probe 12-12): an existing-track search that can't get past a turn spends its whole 200,000-state cap each load.
-  - Goal: A re-saved game skips the searches whose answer it already saved
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
@@ -739,9 +736,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
   - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
   - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
-- T-6452 [P3] {L:track-rework} Track drawn off a bundle has no sideways jump (taking, 2026-12-14, agent t6452)
-  - Context: T-6422 (12-13) already made the far-end jog a long smooth S. Left: the new piece still starts on the midpoint of the bundle's two lowest tracks, 12 m off the track it joins (wasm/route.rs route_end_targets). Her 12-13: 'i feel like we should not be having sideways jumps at all.' Look on 8800 first. notes/T-6452-history.md.
-  - Goal: Track drawn off a bundle to existing track starts in line with it, with no sideways move
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -836,16 +830,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 1, 2 and 3; two behaviour questions to file on their own: following skips lead_in's shared-terminal throat check, and the no_purchase fleet restore on Off.
   - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
-  - Context: Code health, drawing area: findings 4, 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up (7 is T-6465; 1, 2 and 8 wait for the schematic freeze). t3149-clicks fails on master too (bus and ferry right-click, rail loops).
+  - Context: Code health, drawing area: findings 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up. Done: 3, 4, 7 and 10. 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
-- T-6464 [P3] {L:code-health} Each save block is read and written side by side
+- T-6464 [P3] {L:code-health} Each save block is read and written side by side (taking, 2026-12-14, agent t6464)
   - Context: Code health 12-13, track finding 5: the save's reader and writer are the track code's two longest functions, about 70 blocks each read far from where it is written; every save change reads both. About 60 min, Neon. No format change.
   - Goal: The save reader and writer are short ordered lists of per-block calls; saves are byte-identical
   - Other: notes/code-health-2026-12-13-track.md
-- T-6465 [P3] {L:code-health} Track colour by display mode is written once (taking, 2026-12-14, agent t6465)
-  - Context: Code health 12-13, drawing finding 7: the colour a track takes in the Level, Speed, Profit and Direction displays is worked out in rendererShaders.ts and again in oneWayMarks.ts, its settings uploaded twice. About 45 min, Astra.
-  - Goal: One shader function and one setter give track and its chevrons their colour; same picture
-  - Other: notes/code-health-2026-12-13-drawing.md
+- T-6467 [P3] {L:code-health} {after:T-6460} A crossover is recognized and walked in one place
+  - Context: Code health 12-13, track finding 4: which single track is a crossover, and which tracks it joins, is worked out separately in five places (compile.rs, capacity.rs, wasm/crossovers.rs, net/stations.rs, wasm/route.rs), and they have disagreed before. About 60 min, Neon. Starts after T-6452 and T-6460, which change the same files.
+  - Goal: One function says what a crossover joins and everything reads it; NYC figures identical
+  - Other: notes/code-health-2026-12-13-track.md
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on
@@ -873,9 +867,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6466 [P3] {L:checks} The t3149-clicks check passes on master again
-  - Context: It failed on master 12-14 (runs r-3bc66822, r-7f7b935a): right-click on empty ground took back no bus or ferry point, and a rail loop was refused with 'No track leads around from here to close a loop'. First read: is the check out of date, or is a player's right-click broken? The player case goes first.
-  - Goal: Right-click takes back the last bus or ferry point in the game, and the check proves it
+- T-6470 [P3] {L:checks} The line-slot drawing test passes on master again (taking, 2026-12-14, agent t6470)
+  - Context: ribbonSlots.test.ts fails on master since 12-13 (f315026cd, bundled lines keep their width and joins at every zoom): line Bastioni/1/1 sits 0.38 m off its recorded place at zoom 15. First read whether that commit meant to move it (then record the new places) or bent a line by mistake (then fix the drawing).
+  - Goal: The test passes, and Bastioni's line is drawn where it should be at zoom 15
+  - Other: notes/T-6269.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -933,7 +928,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
   - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
-  - Context: The tool is on master (tools/release/riders_check.py). Left: its first real run on Berlin and her Tallinn save (about 15 min on 4 cores, after the Mongolia rebuild), then the Europe run on eu-rest's freeze, and the publish skill's line.
+  - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
 Also T-1344's Paris and London items if those metros are rebuilt.
 
