@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-14 13:50
+Updated: 2026-12-14 18:15
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,21 +10,28 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-14 13:50)
+## Running now (12-14 18:15)
 
-1. **The rebuild queue runs** (6 cores, 40 GB disk limit, her 12-14). Rosenheim gated 13:35; Munich (t5571-de-w2) since 13:49, 35-60 min; then eu-rest
-   (~11 h, less what T-6502 saves). Before eu-rest: ask the trainworld orchestrator to leave cores free (a waiting claim of theirs holds the queue
-   back), and check the disk (45 GB free at 13:50; their trees are the big part). Landings need no gaps any more.
-   Freeze 20261214-114527 is kept for release 0.5.0.2 (`freeze.py keep`); nothing from eu-rest ships before her look at the riders report.
-2. **Her standing OK for held countries ended 09:00 on 12-14**: a held country now waits for her look at http://localhost:8800/twfit/.
+1. **Nothing runs: Europe is paused halfway for Anita's hotfixes.** First half of eu-rest (DE GB IT ES PL RO GR SE NO CZ HR) finished 12-14 17:54 in
+   3.5 h: 12 groups passed, 22 rows shipped, freeze 20261214-175242, 127 zones moved over 20% (nearly all more trips to other zones; its moved.md).
+   The job `eu-rest` now holds only the second half (18 countries' --reseam) and is on hold until trainworld orchestrator 16
+   (local_95778490-af01-4489-86e9-beb27eec659b) says T-6569 T-6551 T-6570 T-6571 T-6554 have landed. Then: disk at 44 GB or more (35 at 18:00; their
+   trees are the big part, asked 18:02), ask it to leave cores, `set_hold.py ... eu-rest --off`, start the runner
+   (`powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/country/start_hidden.ps1 artifacts/trainworld/scratch/orchestrator/rebuildq-run.cmd`),
+   look after 5 min and 2 h. The 18:00 "faulted" message was me ending its second step while it only read packs.
+   **A STOP file does not stop a join** (world_run reads it once, at start): to split a chain, end the @groups step before any join.group-* log exists.
+   Nothing from either half ships before her look at the riders report. Freeze 20261214-114527 (live in beta 0.5.0.2) is kept (`freeze.py keep`)
+   as that report's before side; release it after she has seen it.
+2. **Her standing OK for held countries ended 09:00 on 12-14.** Held since the first half, asked her 12-14 18:15 (http://localhost:8800/twfit/), all on
+   commuters to another zone per 100 people: Italy 3.7 (census 1.9, accepted 2.75; its plan expected about 1.9x), Sweden 0.78 (accepted 0.60) and
+   Norway 1.11 (accepted 0.73), both below Europe's 1.9-11.1 but closer than before. On her yes: `fit_board.py yes IT`, NO, SE.
 3. **T-6498 (Indonesia solved by island group) is done**: landed 887636d6f, every row marked in world_plan.json. After eu-rest, T-6053: png first, then tak
    and jak, with --merged-solve (no other row is rebuilt), and Kepulauan Seribu added to jak's units; lift the holds on t3033-id-w1 and t2869-jak then.
    Told her 2-3 h, after Europe ("ok shore"). Tell her when the islands are in, and if the split shifts any trips much.
 4. **T-6463 is on master** (575a7abd6): the first rebuild after it recounts every row once, then track changes cause no recount.
 5. **T-6386 (riders on real networks, two freezes)**: the tool works (9 min for two saves; unchanged data moves totals by 0.02%). Left: the Europe run
    on eu-rest's freeze, its report to her before anything ships. If the time differs much from 45 min, tell the settings changer the new wording.
-6. **T-6502 is on master** (92a865872): warm seams 9 s against 626 s, regions 34 s against 150 s. The first join after it refills; check the second
-   join's step times in eu-rest's log and tell her the real saving.
+6. **T-6502 is on master** (92a865872): in eu-rest seams took 642 s the first time (refill), then 8 s; regions 132 s. Told her 12-14.
    The world before 12-09 is kept for good (her 12-14): `%USERPROFILE%\backups\trainworld\keep\` and gdrive:trainworld-backup/keep/. Windows updates are paused until 01-18.
 7. Reports can miss you after the app resumes a session: run `handoff.py status` at each wakeup and read `reports.py list` (T-6435 is the fix).
 8. Edits under .claude: the settings changer, session local_d759d2b7-072a-409d-a8c1-4f4b897130a9 (by id); it asks Anita for a yes in its own tab.
@@ -33,9 +40,7 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
 
 ## Next
 
-1. **Europe's no-cut re-solve (T-6263), in the queue.** Left before eu-rest: Erding's plan edit and Munich's two rebuilds (each --no-join, gated, 35-60 min). Done and
-   gated: Milan/Venice, Athens/Irakleio/Kalymnos (pond relax), Stockholm, Oslo, Prague, Bristol/Belfast. Then eu-rest
-   (~11 h: DE GB IT ES PL RO GR SE NO CZ HR join, then the other 18 countries' --reseam, each with a freeze).
+1. **Europe's no-cut re-solve (T-6263)**: the second half, as above (about 7 h at most: the first half took 3.5 h against 11 planned for both).
    - **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "for the next 20 hours or so just go ahead unless something
      looks clearly wrong AND it needs my input to help resolve it": run `fit_board.py yes <cc>` for a held country
      yourself. After 09:00 a held country waits for her look at http://localhost:8800/twfit/.

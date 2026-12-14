@@ -33,23 +33,8 @@
       "id": "eu-rest",
       "task": "T-6263",
       "kind": "rebuild",
-      "what": "the rest of Europe re-solved with no cut, each country's commute reach and 0.07 open borders: first the units holding the rebuilt airport and Erding rows (join, which ships them), then every unit of the other 18 countries (join --reseam), each with its market, drives and a freeze",
+      "what": "the second half of Europe re-solved with no cut, each country's commute reach and 0.07 open borders: every unit of the 18 countries FR NL BE AT DK FI PT IE HU SK SI BG LT LV EE CY MT IS (join --reseam), with the market, drives and a freeze; the first half (DE GB IT ES PL RO GR SE NO CZ HR) finished 12-14 17:54, freeze 20261214-175242",
       "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/tools/chain.py",
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "join",
-        "--countries",
-        "DE,GB,IT,ES,PL,RO,GR,SE,NO,CZ,HR",
-        "--merged-solve",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393",
-        "--then",
         "{py}",
         "-I",
         "trainworld/pipeline/world_run.py",
@@ -69,7 +54,7 @@
       "locks": "own",
       "backup": false,
       "need_gb": 4,
-      "est_min": 660,
+      "est_min": 420,
       "after": [
         "eu-chlu",
         "t4876-mil-it",
@@ -86,7 +71,8 @@
         "t5571-de-w2"
       ],
       "note": "notes/T-6263-plan.md; ids: every registered pack of FR NL BE AT DK FI PT IE HU SK SI BG LT LV EE CY MT IS (registry order, 12-12); never-joined islands in the list solve nothing and keep their curve",
-      "cores": 6
+      "cores": 6,
+      "hold": "world data orch 10 12-14: waits for trainworld orchestrator 16 to say the hotfixes T-6569 T-6551 T-6570 T-6571 T-6554 have landed (the cores are Anita's hotfixes')"
     },
     {
       "id": "t5933-move",
