@@ -16,13 +16,14 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    -ExecutionPolicy Bypass -File trainworld\tools\country\start_hidden.ps1
    C:\Users\anita\projects\maps\artifacts\trainworld\scratch\orchestrator\rebuildq-run-bd-1212.cmd`, then read
    data/work/rebuildq/runner-stdout.log's last line.
-2. **T-6451:** phase b passed 01:12 (23 of 23 lines run); the main orchestrator has it. If it sends a new realsave.exe,
-   run t6451-chg-b-run.cmd again through pool_run.py (move scratch/t6451/b away first). Once T-6451 lands: T-6434 below.
+2. **Chengdu (T-6434):** T-6451 is on master (105b6e7fe). The new save is checked (scratch/t6434/new/chg.save, built by
+   phase b: same 23 lines and stops, line 7 a closed ring, loads in the browser). The ship gate can't read it until
+   readsave.py takes body level 15 (Astra, tree t6434r, started 01:24). Then: copy data/packs/real/chg.save to
+   data/work/pre-T6434/, `REALNET_OUT=<scratch>/t6451/b realauto.py ship chg`, changelog fix item, done.
 3. **T-6386 landing 1** on Astra (agent and tree t6386, started 01:10): when it reports, a Neon review (pattern:
    artifacts/trainworld/gemini/t6385/review-l2-brief.md), land with --left, then landing 2.
-4. **T-6385's code is on master** (b72a714fe; `freeze.py moved` gives the list). Left: two wording edits in the publish
-   skill, with the settings changer (session local_d759d2b7-072a-409d-a8c1-4f4b897130a9; message it by that id, its
-   name only works while loaded), which asks Anita for the yes in its own tab. Then `tasks.py done T-6385`.
+4. **T-6385 is done.** For edits under .claude: the settings changer, session local_d759d2b7-072a-409d-a8c1-4f4b897130a9 (by
+   id; its name only works while loaded); it asks Anita for a yes in its own tab.
 5. **Mongolia (T-4703):** the build covers all 11 zones (the two new ones touch shipped ones with no res-9 copies). Close
    the task once bdy and yeb ship.
 6. **8 world cores until about 08:00** (her 12-14: "u can use 8 cores overnight, up frm 6. until like 8am"). Set with
@@ -32,6 +33,10 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    eu-rest has its own `cores` 6, since it runs into the day. Split is folded into Katowice's run.
 7. **Disk:** 11 finished rebuilds' backups deleted 12-14 on her yes (world-tools/drop_backups.py). sizes.py measures folders;
    drop_osm.py frees gated European rows' downloads.
+
+8. **T-6461 (rebuild speedup, her ask 12-14):** an Opus helper is writing notes/T-6461-plan.md. Neon check it, then give her
+   the choices in the morning ("wod like to hear about potential speedups int he morning"); don't build before that.
+   She went to bed ~01:30: "in general can just keep proceeding as planned."
 
 ## Next
 
