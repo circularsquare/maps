@@ -180,10 +180,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster
+- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster (taking, 2026-12-14, agent t6454)
   - Context: Split the train work with T-4441-style timers (notes/T-4441/instrumentation.patch) to find its largest step (weekend copy, retime cluster or capacity updates), then cut it; compare edit_bench against master in one session. T-6460 (stop list before train work) runs alongside.
   - Goal: A stop click on boblovespi's save applies clearly faster than 1.2-1.9 s, or the leads tried are written up
-- T-6460 [P2] {L:edit-speed} {after:T-6454} A stop click shows its stop list before trains update
+- T-6460 [P2] {L:edit-speed} {after:T-6454} A stop click shows its stop list before trains update (taking, 2026-12-14, agent t6460)
   - Context: Her 12-14 yes ('oh yeah idea 1 makes sense, lets tr yit'): show the new stop list at once, as placing a station does; the panel's trains and round trip update a moment later, and a stop click is never refused for money. Train work looks like most of a click's 1.4 s on boblovespi's save (T-6454 measures).
   - Goal: A stop click's new stop list shows before its train work finishes, on boblovespi's save
 - T-6462 [P2] {L:edit-speed} {after:T-6460} The map shows a stop click's path before trains update
@@ -832,8 +832,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
-- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon (taking, 2026-12-14, agent ch-track)
-  - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 2 and 3; the shared-terminal throat check following skips is a behaviour question to file on its own.
+- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon
+  - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 1, 2 and 3; two behaviour questions to file on their own: following skips lead_in's shared-terminal throat check, and the no_purchase fleet restore on Off.
   - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon (taking, 2026-12-14, agent ch-drawing)
   - Context: Code health, drawing area: the remaining findings in notes/code-health-2026-12-13-drawing.md after findings 7, 4 and 10.
