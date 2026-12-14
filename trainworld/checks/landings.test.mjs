@@ -9,6 +9,44 @@ import { fileURLToPath } from 'node:url';
 import { workerRefusal } from './agent-tree.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
 
+test('all trees prepare before the first lock, and a conflict stops the whole round', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-round-'));
+  const previous = process.env.TW_TEST_ROOT;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TW_TEST_ROOT;
+    else process.env.TW_TEST_ROOT = previous;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const init = spawnSync('git', ['init', '-q'], { cwd: root, windowsHide: true, encoding: 'utf8' });
+  assert.equal(init.status, 0, init.stderr);
+  process.env.TW_TEST_ROOT = root;
+  const { runLandingRound } = await import('./agent-tree.mjs?landing-round');
+  const lock = path.join(root, 'trainworld/data/work/landing.lock');
+  const names = ['app', 'sim1', 'sim2'];
+  const round = (dry, conflict) => {
+    const events = [];
+    runLandingRound(names, {
+      names, dry,
+      prepare(name) {
+        assert.equal(fs.existsSync(lock), false);
+        events.push('prepare ' + name);
+        if (name === conflict) return { stop: true };
+      },
+      onTree(name, { acquireLanding }) {
+        acquireLanding(false, name);
+        assert.equal(JSON.parse(fs.readFileSync(lock, 'utf8')).pid, process.pid);
+        events.push('land ' + name);
+      },
+    });
+    assert.equal(fs.existsSync(lock), false);
+    return events;
+  };
+  const prepared = names.map((n) => 'prepare ' + n);
+  assert.deepEqual(round(false), [...prepared, ...names.map((n) => 'land ' + n)]);
+  assert.deepEqual(round(false, 'sim1'), prepared.slice(0, 2));
+  assert.deepEqual(round(true), prepared);
+});
+
 test('dayLine sums only the given day, by kind, gross and net', () => {
   const rows = [
     { t: '2026-12-05T09:00:00Z', change: 'fix', lines: { added: 40, removed: 10 } },
