@@ -642,9 +642,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13 on D6: trains on planned track is 'an obvious bug ... we should definittely file'. A code search found one place, from T-3378's busways: map/buswayLines.ts buswaysOf hands the bus router planned busways as roads, and net/paths.rs line_constructed checks only the bus line's own built flag. So a constructed bus line runs over an unbuilt busway (Discord report).
   - Goal: A constructed bus line never runs over a planned busway, done the way her pick on a-2026-12-13-21 says
   - Other: notes/her-answers-2026-12-13.md
-- T-6446 [P3] {L:buses} Find why two bus lines can't share an ending stop
-  - Context: Her 12-13: players keep asking for 'busses not sharing the same stop'; pugl: 'why are busses not allowed to share the same ending spot? its so annoying and ugly'. No earlier report found in notes or the feedback inbox.
-  - Goal: Know what stops two bus lines ending at one stop, and allow it or say why not.
 - T-6453 [P3] {L:buses} Ferry route editing gets an x on each port row
   - Context: Her 12-13 on ask 143 (T-6445 follow-up): 'uh sure though it doesnt matter much cuz we can jsut click it on the map'. Take a port out of the route from the ports list while editing.
   - Goal: While editing a ferry route, each port row has an x that takes the port out
@@ -742,10 +739,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6441 [P1] {L:track-rework} Deleting track deletes the stations on it (taking, 2026-12-13, agent t6441)
   - Context: Players on Discord and her 12-13: double-click selecting track and removing it leaves the stations behind. 'if we delete the track that stations are on, we should delete the stations and the track under them as well.' The delete tool, which stops at a station's start so the station stays, keeps working as now.
   - Goal: Removing selected track also removes the stations on it and their platform track; the delete tool still stops at a station
-- T-6447 [P2] {L:track-rework} A station's spread never runs into wider-spaced neighbour track (taking, 2026-12-13, agent t6447)
-  - Context: Her 12-13: 'the stations pushing track apart running into neighboring track we should prob fix.' T-6439's plan found spread_clear (net/spread.rs) sizes neighbours at the default 4 m spacing, so wider-spaced track can be missed.
-  - Goal: A station's spread never pushes its tracks into neighbouring track, whatever that track's spacing.
-- T-6451 [P1] {L:track-rework} Real network packs built today run their lines
+- T-6451 [P1] {L:track-rework} Real network packs built today run their lines (taking, 2026-12-13, agent t6451)
   - Context: World data 12-13: realsave on master sets all 23 Chengdu lines, then none runs. Likely cause (notes/realsave-not-running-diag.md): since 12-06/12-08 a two-way line needs a stored return, and realsave lays no turnback crossovers, so none keeps one. Shipped 11-29 packs load through the old-save mend; any rebuilt pack would run nothing. Blocks T-6434's ship.
   - Goal: A real network pack built from master runs its lines, turning back on real crossovers, with no v0.4 turning
   - Other: notes/realsave-not-running-diag.md
@@ -842,8 +836,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
-- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon (taking, 2026-12-13, agent ch-track)
-  - Context: Her 12-13: one Neon agent per area finds and fixes (docs/code-health.md 'A code health run'). Starting map: notes/code-health-2026-12-13-track.md (Opus, 9 findings). Each landing removes one named problem; lines must not grow; no behaviour change. Findings 1 and 7 wait for T-6441 and T-6447.
+- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon
+  - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md, next finding 3 (one per-train fitting loop in timing.rs).
   - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon (taking, 2026-12-13, agent ch-drawing)
   - Context: Her 12-13: one Neon agent per area finds and fixes (docs/code-health.md 'A code health run'). Starting map: notes/code-health-2026-12-13-drawing.md (Opus, 9 findings). Findings 1, 2 and 8 wait for the schematic freeze; finding 3 waits for T-6446 (busDraw.ts).

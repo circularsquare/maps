@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6446 [P3] {L:buses} Find why two bus lines can't share an ending stop (2026-12-13): busDraw.ts uses one placement helper for click, drag, tap and preview that looks up a nearby stop; Neon code review and Opus visual review passed. Close check (Neon): done.
+- T-6447 [P2] {L:track-rework} A station's spread never runs into wider-spaced neighbour track (2026-12-13): Spread clearance uses each neighbour's stored reach (Tracks::reach_m); platform-gathering loops folded into one helper to keep spread.rs under 2,000 lines; full Rust tests pass. Close check (Claude Opus): done.
 - T-6444 [P2] {L:buses} Ferry ports offer a passageway like train stations (2026-12-13): NYC: E River Esplanade showed Waiting room and Passage; after a 0.50 km passage to Wall Street the port's complex view showed Parking lot, Waiting room, Passage, Station building; Opus visual PASS. Close check (Neon): done.
 - T-6443 [P3] {L:track-rework} Tracks between two big stations curve in all or none (2026-12-13): Niigata: all 14 tracks straight between stations 454 and 455; full Rust suite 1,946 passed; station (e) and loose-end (d) tests pass. Close check (Claude Opus): done.
 - T-6445 [P2] {L:buses} Ferry route editing gets top stops list, add stop after (2026-12-13): NYC: Seaport added after Whitehall from the list, saved between Red Hook and Whitehall; Opus visual PASS, Neon code and text PASS. Close check (Neon): done.

@@ -1,5 +1,7 @@
 **Her answer 12-13 (ask a-2026-12-13-137):** "refuse for now". Build the refusal version; closing the push up before wider-spaced track is not part of this task.
 
+**Orchestrator call 12-13 (after the rebase onto T-6443):** spread.rs went over the 2,000-line limit, so the builder folded the platform-gathering loops and their sorting into one helper, `gather_members`, keeping each caller's behaviour. Part of this task; Neon reviewed the fold (artifacts/trainworld/review/t6447-review2.md, PASS).
+
 # T-6447 plan: a station's spread checks neighbours at their real width
 
 Written 12-13 against master 28801bcdf (T-6433 5a962230a and T-6439 c1890639d landed). Paths are under
