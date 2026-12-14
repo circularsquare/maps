@@ -1,0 +1,31 @@
+VERDICT: simplest
+- `LineSvc::carries_on: [bool; 2]` written once in [build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L403-L590) (`build_line`, `build_bus`, `build_ferry` — the only places `LineSvc` is built besides `LineSvc::default()`) and `LineSvc::lap_m` over live runs is the simplest model. Storing as a loop at edit time breaks open-line UI/Line 36 and misses one-ended carry-on lines; saving it duplicates path state; recomputing per `close_stand` call repeats the `TurnState` walk on hot paths.
+
+edit time ok
+- `build_line` already runs `end_turns_on` over both runs ([build.rs:218](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L218), [validate.rs:730-773](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L730-L773)); recording whether `Turn::RunEnd` fired and checking `runs_on` + `lent` is O(1) per rebuilt line. `lines_info` adds 2 floats per line (22 -> 24). No whole-world scan, skipped cache, or extra preview work.
+
+derived state: `LineSvc::carries_on` in [service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service.rs#L195-L245), written only in [build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L403-L590) (`build_line`, `build_bus`, `build_ferry`), not saved, rebuilt with the service on every path change (same lifecycle as `Run::turn` and `Run::ends`).
+
+visible: as asked
+- Removes the false turning badge and 3-min turnaround waits where trains carry on without reversing, and updates shown length, average speed, and running cost to count the full lap (including fixing the one-way loop 2x running cost bug in [profitEstimate.ts:59](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/profitEstimate.ts#L59)). Ordinary there-and-back lines, terminals, tail tracks (`Turn::RunEnd`), lent turns (`Turn::Lent`), balloon loops, circle loops, buses, and ferries keep their turnarounds, round trips, and turning capacity; their length/cost moves only where `runs[0].len != runs[1].len`.
+
+limits: ok
+- No fixed speed or memory numbers; compares master vs tree WASM in the same run on the Helsinki save. No penalty, rule, or test limit removed in Landing 1 (router pricing / T-5233 is deferred to Landing 2 pending Anita's answer).
+
+gaps:
+1. **Missed `LINE_INFO_STRIDE` (22 -> 24) readers and `ClockLine` test literal** (will break compiles/benches/tests):
+   - Five sim binaries hardcode `22`: [boarding_bench.rs:97-98](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/boarding_bench.rs#L97-L98), [edit_bench.rs:17,110,134](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/edit_bench.rs#L17), [edit_fuzz.rs:102,482](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/edit_fuzz.rs#L102), [frontier.rs:276,395](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/frontier.rs#L276), [lanes_parity.rs:260](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/lanes_parity.rs#L260).
+   - Two Rust tests hardcode `22`: [bus_tests.rs:56](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bus_tests.rs#L56) (`lines_info()[22 + 9]`), [fleet_tests.rs:301-302](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/fleet_tests.rs#L301-L302) (`chunks(22)`).
+   - One TS test builds a `ClockLine` literal and will fail typecheck when `lapM`/`turnEnds` are added: [clockPatchLines.test.ts:43-50](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockPatchLines.test.ts#L43-L50).
+2. **`RoundTrip` in [LineInspector.tsx:220-228](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/LineInspector.tsx#L220-L228)**:
+   - Two-way loops divide `roundTrip` by `halves = 2` to show one lap, so `turn` must use `(st.turnEnds / halves) * st.turnaroundS` (otherwise a two-way balloon loop with `turnEnds == 2` double-counts turning).
+   - Rail lines call `RoundTrip` without `standing` ([LineInspector.tsx:968](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/LineInspector.tsx#L968)), so line 225 (`dwell`) still adds only `(st.loop === "circle" ? st.dwellS : 0)` and must also add `(runs - st.turnEnds / halves) * st.dwellS` so carry-on ends' dwell moves into "Dwell at stops" as stated.
+3. **Old saves — weekend count lines**:
+   - Routes stay unchanged, and **weekday** count lines already re-settle on load (`resettle` calls `settle_unpaced(false)` -> `settle_counts(false)`, [load.rs:159,164](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L159-L164), [settle.rs:1028](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/settle.rs#L1028), which steps lines whose `short >= SETTLED`).
+   - **Weekend** count lines will stay stale on load: `weekend_as_saved` skips `settle_weekend(false)` ([load.rs:154](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L154), [settle.rs:860](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/settle.rs#L860)), and `stale_weekend_lines` ([settle.rs:831](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/settle.rs#L831)) only checks `rate * trip / 3600.0 > count + near.max(wide)` (too fast), missing the under-fleet side when `round_trip` drops by 150–300 s. Add the `< count - ...` check (when not held) or include `settle.rs#stale_weekend_lines` in the file list.
+4. **Per-run `close_stand` call-site details** (all files already listed, easy to slip):
+   - [move_train.rs:107,116,124](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/move_train.rs#L107-L128): line 116 needs `run` and line 124 needs `prev.run` (different stands on a one-ended carry-on line).
+   - [boarding/hour.rs:98](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/boarding/hour.rs#L98) (`share_key`) and [gap_pass.rs:554](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/gap_pass.rs#L554) (`line_words`) must hash both runs' stands, not just one.
+   - Minor: [boarding/day.rs:139](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/boarding/day.rs#L139) splits `(round_trip - dur0 - dur1) / 2.0` evenly across both runs (slight approximation on one-ended carry-on lines).
+
+CHECK: PASS WITH FIXES
