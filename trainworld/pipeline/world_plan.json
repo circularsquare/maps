@@ -3823,13 +3823,13 @@
    "order": 29,
    "id": "mun",
    "name": "Munich",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "DEU"
    ],
    "iso2": "DE",
-   "people": 2829057,
+   "people": 2964078,
    "origin": [
     11.5757,
     48.1417
@@ -3849,19 +3849,24 @@
      "DE21B",
      "DE21C",
      "DE21H",
-     "DE21L"
+     "DE21L",
+     "DE21A"
     ]
    },
    "bbox": [
     10.998,
     47.821,
-    12.097,
+    12.253,
     48.617
    ],
    "source": {
     "fua": [
      4736
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Munich airport lies in Landkreis Erding, which sat in Rosenheim's zone (rse); Erding is in Munich's commuter belt and borders Freising and Ebersberg, both already Munich's."
+    }
    },
    "run": {
     "run_batch": "20261017-224522",
@@ -261837,13 +261842,13 @@
    "id": "rse",
    "name": "Rosenheim",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "DEU"
    ],
    "iso2": "DE",
-   "people": 1054175,
+   "people": 919154,
    "origin": [
     12.0591,
     47.85
@@ -261859,7 +261864,6 @@
     "DEU": [
      "DE21K",
      "DE21M",
-     "DE21A",
      "DE21G",
      "DE214",
      "DE215",
@@ -261871,20 +261875,23 @@
     11.603,
     47.469,
     13.096,
-    48.453
+    48.43
    ],
    "source": {
     "zone": "T-723",
     "unit_names": [
      "Rosenheim, Landkreis",
      "Traunstein",
-     "Erding",
      "Mühldorf a. Inn",
      "Altötting",
      "Berchtesgadener Land",
      "Miesbach",
      "Rosenheim, Kreisfreie Stadt"
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Munich airport lies in Landkreis Erding, which sat in Rosenheim's zone (rse); Erding is in Munich's commuter belt and borders Freising and Ebersberg, both already Munich's."
+    }
    },
    "run": {
     "run_batch": "20261105-001625",
