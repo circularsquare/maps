@@ -1853,6 +1853,7 @@ fn t6121_a_branch_starts_where_clicked_on_a_station_curve() {
             let (a, e, _, st) = island_across_joint();
             (a, e, st, 1060.0)
         };
+        let snap = super::tests::offset_tests::snapshot_rails(&a.w.net, 2.0);
         let branch = [2.0, e as f64, x, 0.0, 0.0, 0.0, 0.0, x + 400.0, 120.0, 0.0];
         let pick = |a: &mut TrackApi| {
             if width == 4 {
@@ -1876,7 +1877,16 @@ fn t6121_a_branch_starts_where_clicked_on_a_station_curve() {
             }
         }
         assert_branch_joined(&a, br);
-        assert_refresh_matches(&a, st, width, tracks);
+        if width == 4 {
+            super::tests::offset_tests::assert_rails_kept("(4, 2)", &a.w.net, &snap, 1.0);
+            let bytes = a.save();
+            let mut b = api();
+            assert!(b.load(&bytes), "(4, 2) reload");
+            super::tests::offset_tests::assert_rails_kept("(4, 2) reload", &b.w.net, &snap, 1.0);
+            assert_branch_joined(&b, br);
+        } else {
+            assert_refresh_matches(&a, st, width, tracks);
+        }
         for length in [220, 180] {
             assert_eq!(a.set_station_props(st, length, "Mid".into()), 0, "{}", a.issues());
             assert_branch_joined(&a, br);
@@ -5044,4 +5054,202 @@ fn t6472_held_edge_add_hover_quote_charge_agree() {
         move_and_shrink + 1e-6 >= move_only,
         "held side removal on A must not refund off B's move: shrink+move {move_and_shrink} < move_only {move_only}"
     );
+}
+
+fn assert_branch_end_joined(a: &TrackApi, br: u32, w: usize) {
+    let net = &a.w.net;
+    let n = net.end_node(br, w as u32);
+    let pairs = net.node_at(n);
+    let s_br = if w == 0 { 0.0 } else { net.edge_len[br as usize] };
+    for (slot, r) in net.edge_recs[br as usize].recs().iter().enumerate() {
+        let i = pairs.ends.iter().position(|x| x.edge == br && x.slot == slot && x.w == w).unwrap();
+        assert_eq!(pairs.conn[i].len(), 1, "branch {br} end {w} slot {slot}");
+        let x = pairs.ends[pairs.conn[i][0]];
+        let key = net.edge_recs[x.edge as usize].recs()[x.slot].key;
+        let (mx, my, _) = net.track_pos_at(x.edge, key, net.edge_len[x.edge as usize] * x.w as f64);
+        let (bx, by, _) = net.track_pos_at(br, r.key, s_br);
+        let gap = (mx - bx).hypot(my - by) / net.k_at(my);
+        assert!(gap < 1e-3, "branch {br} end {w} slot {slot} gap {gap} m");
+    }
+}
+
+#[test]
+fn t6478_branch_off_single_past_closed_curve_keeps_placed_rails() {
+    use super::tests::offset_tests::{assert_rails_kept, assert_rails_unchanged, snapshot_rails};
+    // One long double with one track deleted past the station, so the double-to-single joint is one to one as at Nisu.
+    let setup = || {
+        let mut a = api();
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2080.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        assert_eq!(a.delete_track_parts(&[e], &[0], &[1]), 0, "delete one track past station: {}", a.issues());
+        let far = (0..a.w.net.edge_count() as u32)
+            .find(|&p| a.w.net.edge_ok(p) && a.w.net.edge_tracks[p as usize] == 1)
+            .expect("single piece past station");
+        let far_len = a.w.net.edge_len[far as usize];
+        let key = a.w.net.edge_recs[far as usize].recs()[0].key;
+        let stored = a.w.net.stored_spread(st).to_vec();
+        let p = stored.iter().find(|p| p.piece == far && p.key == key).expect("stored push on remaining single");
+        let curve_end = p.s[1] + p.l[1];
+        assert!(p.l[1] > 1.0 && curve_end > 20.0 && curve_end < far_len - 50.0,
+            "stored curve must close on remaining single: {p:?}, len={far_len}");
+        assert!(a.w.net.spread_push_at(far, key, curve_end + 1.0, &[]).abs() < 1e-6);
+        assert_branch_joined(&a, far);
+        (a, far, st, curve_end)
+    };
+
+    let (_, _, _, curve_end) = setup();
+    let spots = [
+        ("mid-curve", curve_end * 0.5),
+        ("just-before-close", curve_end - 5.0),
+        ("within-20m-past-close", curve_end + 10.0),
+        ("beyond", curve_end + 40.0),
+    ];
+
+    for (name, dist) in spots {
+        for tracks in [1u8, 2u8] {
+            let (mut a, far, st, _) = setup();
+            let j = a.w.net.edge_a[far as usize];
+            let x = a.w.net.node_x[j as usize] + dist;
+            let snap = snapshot_rails(&a.w.net, 2.0);
+            let before_pushes = a.w.net.stored_spread(st).to_vec();
+            let label = format!("{name} {tracks}-track");
+            let branch = [2.0, far as f64, x, 0.0, 0.0, 0.0, 0.0, x + 300.0, 100.0, 0.0];
+
+            let _ = a.preview_route(&branch, &[], tracks, false);
+            assert!(a.issues().is_empty(), "{label} preview: {}", a.issues());
+            assert_rails_unchanged(&format!("{label} preview"), &a.w.net, &snap, 1.0);
+
+            assert_eq!(a.add_route(&branch, &[], tracks, false), 0, "{label} edit: {}", a.issues());
+            let br = a.route_pieces[0];
+            let st_half = a.w.net.node_ports[j as usize].ends().iter().map(|&c| c >> 1)
+                .find(|&p| a.w.net.edge_tracks[p as usize] == 1).unwrap();
+            assert_branch_joined(&a, st_half);
+            assert_branch_joined(&a, br);
+            assert_rails_kept(&label, &a.w.net, &snap, 1.0);
+
+            // Stored pushes on placed track (all pieces other than the new branch) must be unchanged
+            // aside from the split of `far` which preserves push_at everywhere.
+            let after_pushes = a.w.net.stored_spread(st);
+            for p in &before_pushes {
+                if p.piece != far {
+                    assert!(after_pushes.contains(p), "{label} changed push on placed piece {}: before={p:?} after={after_pushes:?}", p.piece);
+                }
+            }
+
+            // Shorten, lengthen, remove, undo: both the double-to-single joint and the branch stay joined.
+            assert_eq!(a.set_station_props(st, 180, "Mid".into()), 0, "{label} shorten: {}", a.issues());
+            assert_branch_joined(&a, st_half);
+            assert_branch_joined(&a, br);
+            assert_eq!(a.set_station_props(st, 200, "Mid".into()), 0, "{label} lengthen: {}", a.issues());
+            assert_branch_joined(&a, st_half);
+            assert_branch_joined(&a, br);
+            assert_eq!(a.remove_station(st), 0, "{label} remove: {}", a.issues());
+            assert_branch_joined(&a, st_half);
+            assert_branch_joined(&a, br);
+            assert_eq!(a.undo(), 0, "{label} undo remove: {}", a.issues());
+            assert_branch_joined(&a, st_half);
+            assert_branch_joined(&a, br);
+            assert_eq!(a.undo(), 0, "{label} undo lengthen: {}", a.issues());
+            assert_branch_joined(&a, st_half);
+            assert_branch_joined(&a, br);
+            assert_eq!(a.undo(), 0, "{label} undo shorten: {}", a.issues());
+            assert_branch_joined(&a, st_half);
+            assert_branch_joined(&a, br);
+        }
+    }
+
+    // Two doubles with both tracks merging into one single carries cancelling +3/-3 pushes:
+    // a 1-track branch must carry both pushes so it stays joined on the unpushed rail.
+    let (mut a, e1, j, st) = island_across_joint();
+    let far = a.w.net.node_ports[j as usize].ends().iter().map(|&c| c >> 1).find(|&p| p != e1).unwrap();
+    assert_eq!(a.delete_tracks(&[far], &[0]), 0, "{}", a.issues());
+    assert_eq!(a.set_station_props(st, 200, "Mid".into()), 0, "{}", a.issues());
+    let x = a.w.net.node_x[j as usize] + 30.0;
+    let snap = snapshot_rails(&a.w.net, 2.0);
+    let branch = [2.0, far as f64, x, 0.0, 0.0, 0.0, 0.0, x + 300.0, 100.0, 0.0];
+    assert_eq!(a.add_route(&branch, &[], 1, false), 0, "cancelling pushes branch: {}", a.issues());
+    let br = a.route_pieces[0];
+    assert_branch_joined(&a, br);
+    assert_rails_kept("cancelling pushes branch", &a.w.net, &snap, 1.0);
+}
+
+#[test]
+fn t6478_branch_off_held_single_loose_and_onto_track() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    let setup = || {
+        let mut a = api();
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 400.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e1 = a.route_pieces[0];
+        let j = a.w.net.edge_b[e1 as usize];
+        let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+        let k0 = a.w.net.edge_recs[e1 as usize].recs()[0].key;
+        let e1_len = a.w.net.edge_len[e1 as usize];
+        a.set_route_pick(&[e1 as f64, k0 as f64, e1_len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 300.0, jy, 0.0], &[], 1, false), 0, "{}", a.issues());
+        let single = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e1, 280.0, 0.0, 200, "St".into(), TEMPLATE_ISLAND, 2, 280.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        let skey = a.w.net.edge_recs[single as usize].recs()[0].key;
+        let slen = a.w.net.edge_len[single as usize];
+        assert!(a.w.net.spread_push_at(single, skey, slen, &[]).abs() > 1.0, "single must be held to its loose end");
+        (a, single, st)
+    };
+
+    // 1. Branch 1 and 2 tracks to open ground: ends within 1 cm of the click.
+    for tracks in [1u8, 2u8] {
+        let (mut a, single, st) = setup();
+        let snap = snapshot_rails(&a.w.net, 2.0);
+        let (tx, ty) = (850.0, 100.0);
+        let branch = [2.0, single as f64, 520.0, 0.0, 0.0, 0.0, 0.0, tx, ty, 0.0];
+        assert_eq!(a.add_route(&branch, &[], tracks, false), 0, "held open {tracks}-track: {}", a.issues());
+        let br = a.route_pieces[0];
+        assert_branch_joined(&a, br);
+        assert_rails_kept(&format!("held open {tracks}-track"), &a.w.net, &snap, 1.0);
+        let br_len = a.w.net.edge_len[br as usize];
+        let recs = a.w.net.edge_recs[br as usize].recs();
+        let (mut sx, mut sy) = (0.0, 0.0);
+        for r in recs {
+            let (rx, ry, _) = a.w.net.track_pos_at(br, r.key, br_len);
+            sx += rx;
+            sy += ry;
+        }
+        let n = recs.len() as f64;
+        let err = (sx / n - tx).hypot(sy / n - ty) / a.w.net.k_at(ty);
+        assert!(err < 0.01, "held open {tracks}-track end err {err:.4} m from click");
+
+        assert_eq!(a.set_station_props(st, 220, "St".into()), 0, "{}", a.issues());
+        assert_branch_joined(&a, br);
+        assert_eq!(a.remove_station(st), 0, "{}", a.issues());
+        assert_branch_joined(&a, br);
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_branch_joined(&a, br);
+    }
+
+    // 2. Branch onto a placed single 40 m aside (including one short enough that the curve can't finish).
+    for (label, dx) in [("normal-onto-track", 140.0), ("short-onto-track", 50.0)] {
+        let (mut a, single, st) = setup();
+        let k = a.w.net.k_at(0.0);
+        let target_y = 40.0 * k;
+        assert_eq!(a.add_route(&[0.0, 0.0, 400.0, target_y, 0.0, 0.0, 0.0, 1000.0, target_y, 0.0], &[], 1, false), 0, "{}", a.issues());
+        let target = a.route_pieces[0];
+        let snap = snapshot_rails(&a.w.net, 2.0);
+        let branch = [2.0, single as f64, 520.0, 0.0, 0.0, 2.0, target as f64, 520.0 + dx, target_y, 0.0];
+        assert_eq!(a.add_route(&branch, &[], 1, false), 0, "{label}: {}", a.issues());
+        let br = a.route_pieces[0];
+        assert_branch_end_joined(&a, br, 0);
+        assert_branch_end_joined(&a, br, 1);
+        assert_rails_kept(label, &a.w.net, &snap, 1.0);
+
+        assert_eq!(a.set_station_props(st, 220, "St".into()), 0, "{label} lengthen: {}", a.issues());
+        assert_branch_end_joined(&a, br, 0);
+        assert_branch_end_joined(&a, br, 1);
+        assert_eq!(a.remove_station(st), 0, "{label} remove: {}", a.issues());
+        assert_branch_end_joined(&a, br, 0);
+        assert_branch_end_joined(&a, br, 1);
+        assert_eq!(a.undo(), 0, "{label} undo: {}", a.issues());
+        assert_branch_end_joined(&a, br, 0);
+        assert_branch_end_joined(&a, br, 1);
+    }
 }

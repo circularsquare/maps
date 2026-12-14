@@ -267,7 +267,7 @@ impl TrackWorld {
         check_ends.sort_unstable();
         check_ends.dedup();
         let (mut opened, branched, mut refused) = self.net.opened_spreads(&LaidEnds { ends: check_ends.clone(), ..Default::default() });
-        refused.extend(branched.into_iter().map(|(node, _, _)| node));
+        refused.extend(branched.into_iter().map(|b| b.node));
         if !refused.is_empty() {
             let refused_set: HashSet<u32> = refused.into_iter().collect();
             let unrefused = LaidEnds {

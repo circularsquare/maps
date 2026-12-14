@@ -907,7 +907,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   platforms, with an S at each end laid for its track's speed there (two equal curves, `geom::s_len`: about 147 m for
   3 m at 160 km/h). An S runs on through a plain joint where its track carries on slot to slot (T-4940, notes/T-4940.md:
   a drawn route is a piece per segment, so a curve is several pieces). At a branch the S continues onto the first
-  stretch of each connected track. A short branch stays pushed out to its loose end. The S keeps 20 m from
+  stretch of each connected track: laying a branch carries the rest of the placed track's curve onto the branch
+  without changing any stored push on already-placed track, and a later station edit moves its first stretch with
+  its own tracks (R59). A short branch stays pushed out to its loose end, or closes over the length there is when
+  ending on track. The S keeps 20 m from
   a station or a loose end on the main track, another station's platform on any connected track, a ramp,
   or where a piece beside parts from the track it ran beside. Where tracks part or continue as a narrower bundle
   before the full S and its margin fit, a bundle pushed evenly stays pushed to the joint and eases back over

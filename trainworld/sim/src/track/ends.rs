@@ -63,6 +63,17 @@ impl LaidEnds {
     }
 }
 
+/// A newly laid track end branching off a placed track that carries a station's push at `node`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct BranchedSpread {
+    pub(crate) node: u32,
+    pub(crate) owner: u32,
+    /// Placed track end `(edge, end, slot)` being branched from.
+    pub(crate) from: (u32, usize, usize),
+    /// Newly laid track end `(edge, end, slot)` leaving `node`.
+    pub(crate) to: (u32, usize, usize),
+}
+
 impl Network {
     /// Track `t`'s offset at its piece's end `w` in `frame`, plus `owed`.
     fn end_off(&self, t: TrackId, w: usize, owed: &Owed, frame: EndFrame) -> f64 {
@@ -308,14 +319,14 @@ impl Network {
     }
 
     /// A single laid rail can follow one pushed track. Only a one-to-one continuation is
-    /// safe to re-spread on old saves, so keep branches (node, owner, piece) separate.
-    pub(crate) fn opened_spreads(&self, laid: &LaidEnds) -> (std::collections::BTreeMap<u32, Vec<u32>>, Vec<(u32, u32, u32)>, Vec<u32>) {
+    /// safe to re-spread on old saves, so keep branches separate.
+    pub(crate) fn opened_spreads(&self, laid: &LaidEnds) -> (std::collections::BTreeMap<u32, Vec<u32>>, Vec<BranchedSpread>, Vec<u32>) {
         let spreads = self.spread_all();
         if spreads.pieces.is_empty() {
             return Default::default();
         }
         let mut opened = std::collections::BTreeMap::<u32, Vec<u32>>::new();
-        let mut branched = vec![];
+        let mut branched: Vec<BranchedSpread> = vec![];
         let mut refused = vec![];
         for &c in &laid.ends {
             let (e, w) = (c >> 1, (c & 1) as usize);
@@ -333,39 +344,67 @@ impl Network {
             }
             let pairs = self.node_at(n);
             let spreads = &spreads;
-            let pushed = |edge: u32, end: usize, slot: usize| {
+            let pushed = |edge: u32, end: usize, slot: usize, loose_reach: bool| {
                 let len = self.edge_len[edge as usize];
                 let s = if end == 0 { 0.0 } else { len };
                 let key = self.edge_recs[edge as usize].recs()[slot].key;
                 spreads.on(edge).iter().filter_map(move |&i| {
                     let (owner, push) = &spreads.pushes[i];
                     (push.key == key && (super::net::push_at(push, s, len).abs() > 1e-6
-                        || self.within_full_spread(push, end, s))).then_some(*owner)
+                        || (loose_reach && self.within_full_spread(push, end, s)))).then_some(*owner)
                 })
             };
             for (i, x) in pairs.ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == j) {
-                let mut connected = pairs.conn[i].iter().filter_map(|&k| {
+                let mut real_connected = pairs.conn[i].iter().filter_map(|&k| {
                     let y = pairs.ends[k];
                     if y.edge == e || !spreads.pieces.contains(&y.edge) {
                         return None;
                     }
-                    let mut owners = pushed(y.edge, y.w, y.slot).peekable();
+                    let mut owners = pushed(y.edge, y.w, y.slot, false).peekable();
                     owners.peek()?;
                     Some((y, owners))
                 });
-                let Some((y, owners)) = connected.next() else { continue };
-                if connected.next().is_some() {
-                    refused.push(n);
-                    continue;
-                }
-                for owner in owners {
-                    if pushed(e, w, x.slot).any(|o| o == owner) {
+                if let Some((y, owners)) = real_connected.next() {
+                    if real_connected.next().is_some() {
+                        refused.push(n);
                         continue;
                     }
-                    if self.track_partner(y.edge, y.w, y.slot) == Some((e, w, x.slot)) {
-                        opened.entry(owner).or_default().push(e);
+                    let one_to_one = self.track_partner(y.edge, y.w, y.slot) == Some((e, w, x.slot));
+                    if one_to_one {
+                        for owner in pushed(y.edge, y.w, y.slot, true) {
+                            if pushed(e, w, x.slot, true).any(|o| o == owner) {
+                                continue;
+                            }
+                            opened.entry(owner).or_default().push(e);
+                        }
                     } else {
-                        branched.push((n, owner, e));
+                        for owner in owners {
+                            if pushed(e, w, x.slot, false).any(|o| o == owner) {
+                                continue;
+                            }
+                            branched.push(BranchedSpread {
+                                node: n,
+                                owner,
+                                from: (y.edge, y.w, y.slot),
+                                to: (e, w, x.slot),
+                            });
+                        }
+                    }
+                } else {
+                    for &k in &pairs.conn[i] {
+                        let y = pairs.ends[k];
+                        if y.edge == e || !spreads.pieces.contains(&y.edge) {
+                            continue;
+                        }
+                        if self.track_partner(y.edge, y.w, y.slot) != Some((e, w, x.slot)) {
+                            continue;
+                        }
+                        for owner in pushed(y.edge, y.w, y.slot, true) {
+                            if pushed(e, w, x.slot, true).any(|o| o == owner) {
+                                continue;
+                            }
+                            opened.entry(owner).or_default().push(e);
+                        }
                     }
                 }
             }

@@ -1714,7 +1714,7 @@ impl TrackApi {
         let k = tracks as usize;
         let end_s = |e: u32, w: usize| if w == 0 { 0.0 } else { net.edge_len[e as usize] };
         let sign = |w: usize| if w == 1 { 1.0 } else { -1.0 };
-        let single = |e, w, slot, split| free.then(|| net.even_hold(std::iter::once((e, w, slot)), split)).flatten().unwrap_or_default();
+        let single = |e, w, slot, split: Option<f64>| free.then(|| net.even_hold(std::iter::once((e, w, slot)), split, split.is_none())).flatten().unwrap_or_default();
         if k == 1 {
             if let Some((c, slot)) = link_pick(net, r_eff, out, pick) {
                 let (e, w) = (c >> 1, (c & 1) as usize);
@@ -1736,7 +1736,7 @@ impl TrackApi {
                     let offs: Vec<f64> = p.slots.iter().map(|e| e.place - sign(e.w) * net.rail(e.edge, net.edge_recs[e.edge as usize].recs()[e.slot].key).push_at(end_s(e.edge, e.w))).collect();
                     let multi = p.slots.iter().any(|e| e.edge != p.slots[0].edge);
                     return (!multi || offs.windows(2).all(|w| w[0] > w[1] + 1e-3)).then(|| {
-                        let push = free.then(|| net.even_hold(p.slots.iter().map(|e| (e.edge, e.w, e.slot)), None)).flatten();
+                        let push = free.then(|| net.even_hold(p.slots.iter().map(|e| (e.edge, e.w, e.slot)), None, true)).flatten();
                         ((offs[0] + offs[k - 1]) * 0.5, push.unwrap_or_default())
                     });
                 }
@@ -1794,20 +1794,18 @@ impl TrackApi {
                 });
                 Some((e, s, h, w))
             }).flatten());
-        if let Some((e, s, h, slots)) = across_slots {
+        let across = across_slots.map(|(e, s, h, slots)| (e, s, h, slots, split.is_none())).or_else(|| {
+            // A narrower piece still supplies a midpoint, even when it lies on the centre line.
+            ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] < tracks).max_by(|a, b| a.3.total_cmp(&b.3))
+                .map(|&(e, s, h, _)| (e, s, h, (0..net.edge_recs[e as usize].recs().len()).collect(), false))
+        });
+        if let Some((e, s, h, slots, one_to_one)) = across {
             let recs = net.edge_recs[e as usize].recs();
             let offs: Vec<f64> = slots.iter().filter_map(|&sl| recs.get(sl).map(|r| net.rail(e, r.key).unpushed_at(s))).collect();
-            if offs.len() == k {
-                let dir = (th - h).cos();
-                let push = free.then(|| net.even_hold(slots.iter().map(|&slot| (e, (dir > 0.0) as usize, slot)), split.map(|_| s))).flatten();
-                return Some(((offs[0] + offs[k - 1]) * 0.5 * dir.signum(), push.unwrap_or_default()));
-            }
-        }
-        // A narrower piece still supplies a midpoint, even when it lies on the centre line.
-        if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] < tracks).max_by(|a, b| a.3.total_cmp(&b.3)) {
-            let offs: Vec<f64> = net.edge_recs[e as usize].recs().iter().map(|r| net.rail(e, r.key).unpushed_at(s)).collect();
             if let (Some(&lo), Some(&hi)) = (offs.iter().min_by(|a, b| a.total_cmp(b)), offs.iter().max_by(|a, b| a.total_cmp(b))) {
-                return Some(((lo + hi) * 0.5 * (th - h).cos().signum(), 0.0));
+                let dir = (th - h).cos();
+                let push = free.then(|| net.even_hold(slots.iter().map(|&slot| (e, (dir > 0.0) as usize, slot)), split.map(|_| s), one_to_one)).flatten();
+                return Some(((lo + hi) * 0.5 * dir.signum(), push.unwrap_or_default()));
             }
         }
         None

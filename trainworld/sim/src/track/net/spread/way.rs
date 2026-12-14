@@ -89,23 +89,22 @@ impl Leg {
 }
 
 impl Network {
-    // A station or fork added on held track must not pull the rails back to the centre.
-    // A fresh station has no stored coverage, so it only claims the normal parting reach.
-    pub(super) fn even_stop(&self, out: &mut WayOut, first: usize, allowed: Option<&Covered>, full: f64,
-        profile: impl Fn(f64, Stop) -> Result<(f64, f64, f64), Issue>) -> Result<Stop, Issue> {
-        out.main.legs.truncate(first + 1);
-        out.branches.clear();
-        let reach = out.main.legs[first].at + 4.0 * full + SPREAD_CLEAR_M;
-        let mut seen: std::collections::HashSet<_> = out.main.legs.iter().map(|g| (g.piece, g.slot)).collect();
-        let mut pending = Vec::new();
-        let mut walk = |way: &mut Way, pending: &mut Vec<Leg>| loop {
+    fn walk_legs(
+        &self,
+        way: &mut Way,
+        allow: impl Fn(u32, usize) -> bool,
+        reach: f64,
+        seen: &mut std::collections::HashSet<(u32, usize)>,
+        mut pending: Option<&mut Vec<Leg>>,
+    ) -> Stop {
+        loop {
             let g = *way.legs.last().unwrap();
             let at = g.at + g.len;
-            if allowed.is_none() && at >= reach { return Stop::Hard(reach); }
+            if at >= reach { return Stop::Hard(reach); }
             let mut next = self.joined_ends(g.piece, g.fwd as usize, g.slot);
             next.retain(|&(piece, _, _)| !self.is_crossover_single(piece));
             let loose = next.is_empty();
-            next.retain(|&(piece, _, slot)| allowed.is_none_or(|a| a.has_track(piece, self.edge_recs[piece as usize].recs()[slot].key)));
+            next.retain(|&(piece, _, slot)| allow(piece, slot));
             if next.is_empty() {
                 return if loose { Stop::Loose(at) } else { Stop::Hard(at) };
             }
@@ -116,15 +115,30 @@ impl Network {
                 Leg { piece, slot, fwd: which == 0, from: if which == 0 { 0.0 } else { len }, at, len, leaves: false }
             });
             if fork || legs.len() == 0 {
-                pending.extend(legs);
-                return Stop::Loose(at);
+                if let Some(p) = pending.as_mut() {
+                    p.extend(legs);
+                    return Stop::Loose(at);
+                }
+                return Stop::Hard(at);
             }
             way.legs.extend(legs);
-        };
-        let stop = walk(&mut out.main, &mut pending);
+        }
+    }
+
+    // A station or fork added on held track must not pull the rails back to the centre.
+    // A fresh station has no stored coverage, so it only claims the normal parting reach.
+    pub(super) fn even_stop(&self, out: &mut WayOut, first: usize, allowed: Option<&Covered>, full: f64,
+        profile: impl Fn(f64, Stop) -> Result<(f64, f64, f64), Issue>) -> Result<Stop, Issue> {
+        out.main.legs.truncate(first + 1);
+        out.branches.clear();
+        let reach = if allowed.is_none() { out.main.legs[first].at + 4.0 * full + SPREAD_CLEAR_M } else { f64::INFINITY };
+        let mut seen: std::collections::HashSet<_> = out.main.legs.iter().map(|g| (g.piece, g.slot)).collect();
+        let mut pending = Vec::new();
+        let allow = |piece: u32, slot: usize| allowed.is_none_or(|a| a.has_track(piece, self.edge_recs[piece as usize].recs()[slot].key));
+        let stop = self.walk_legs(&mut out.main, allow, reach, &mut seen, Some(&mut pending));
         while let Some(g) = pending.pop() {
             let mut arm = Way { legs: vec![g], admitted: true, ..Way::default() };
-            let end = walk(&mut arm, &mut pending);
+            let end = self.walk_legs(&mut arm, allow, reach, &mut seen, Some(&mut pending));
             arm.profile = Some(profile(g.at, end)?);
             out.branches.push(arm);
         }
@@ -192,6 +206,131 @@ impl Network {
             let Some(right) = arms.get(&f) else { return false };
             left.iter().any(|(n, a)| right.iter().any(|(m, b)| n == m && a != b))
         }
+    }
+
+    /// Carry every push `owner` stores on each branched track's placed rail along its laid stroke,
+    /// leaving placed track's stored pushes untouched.
+    pub(crate) fn carried_pushes(&self, owner: u32, entries: &[crate::track::ends::BranchedSpread], runs: &[Vec<u32>]) -> Vec<Push> {
+        let spreads = self.spread_all();
+        let held_sum = |fe: u32, fw: usize, fslot: usize| -> Option<f64> {
+            let len = self.edge_len[fe as usize];
+            let s = if fw == 0 { 0.0 } else { len };
+            let key = self.edge_recs[fe as usize].recs()[fslot].key;
+            let (mut any, mut sum) = (false, 0.0);
+            for &i in spreads.on(fe) {
+                let (o, p) = &spreads.pushes[i];
+                if *o == owner && p.key == key && parting::is_held(p, fw, s) {
+                    any = true;
+                    sum += if fw == 0 { -p.d } else { p.d };
+                }
+            }
+            any.then_some(sum)
+        };
+        // A stroke end holds evenly iff every track on that piece end holds the same push from `owner`.
+        let mut even_ends = std::collections::HashSet::new();
+        for entry in entries {
+            let (te, tw, _) = entry.to;
+            if even_ends.contains(&(te, tw)) {
+                continue;
+            }
+            let n_tracks = self.edge_recs[te as usize].recs().len();
+            let mut slot_d = vec![None; n_tracks];
+            for e in entries.iter().filter(|e| e.to.0 == te && e.to.1 == tw) {
+                slot_d[e.to.2] = held_sum(e.from.0, e.from.1, e.from.2);
+            }
+            if let Some(first) = slot_d[0] {
+                if slot_d.iter().all(|d| d.is_some_and(|v| (v - first).abs() < parting::EVEN_M)) {
+                    even_ends.insert((te, tw));
+                }
+            }
+        }
+        let mut out = vec![];
+        for entry in entries {
+            let (fe, fw, fslot) = entry.from;
+            let (te, tw, tslot) = entry.to;
+            let fe_len = self.edge_len[fe as usize];
+            let s_from = if fw == 0 { 0.0 } else { fe_len };
+            let fkey = self.edge_recs[fe as usize].recs()[fslot].key;
+            let pushes: Vec<&Push> = spreads.on(fe).iter().map(|&i| &spreads.pushes[i])
+                .filter(|&&(o, ref p)| o == owner && p.key == fkey && push_at(p, s_from, fe_len).abs() > 1e-6)
+                .map(|(_, p)| p)
+                .collect();
+            if pushes.is_empty() {
+                continue;
+            }
+            let stroke: &[u32] = runs.iter().find(|r| r.contains(&te)).map_or(std::slice::from_ref(&te), |r| r.as_slice());
+            let te_len = self.edge_len[te as usize];
+            let fwd = tw == 0;
+            let mut arm = Way {
+                legs: vec![Leg { piece: te, slot: tslot, from: if fwd { 0.0 } else { te_len }, fwd, at: 0.0, len: te_len, leaves: false }],
+                ..Way::default()
+            };
+            let mut seen = std::collections::HashSet::from([(te, tslot)]);
+            let stop = self.walk_legs(&mut arm, |p, _| stroke.contains(&p), f64::INFINITY, &mut seen, None);
+            let total_len = stop.dist();
+            let loose = matches!(stop, Stop::Loose(_));
+            let dir = if fw == 1 { 1.0 } else { -1.0 };
+
+            for &p in &pushes {
+                let mut q = *p;
+                let vt = if q.v[fw] > 0.0 { q.v[fw] } else { self.v_cap(te) };
+                let full = geom::s_len(q.d.abs(), vt);
+                let least = geom::s_len(q.d.abs(), S_LEAST_V.min(vt));
+
+                let reach = if parting::is_held(&q, fw, s_from) {
+                    if even_ends.contains(&(te, tw)) {
+                        let (hold, length, speed) = parting::even_profile(0.0, stop, q.d, vt, full, least, true).unwrap();
+                        q.s[fw] = s_from + dir * hold;
+                        q.l[fw] = length;
+                        q.v[fw] = speed;
+                        hold + length
+                    } else {
+                        let length = if !loose && total_len < full { total_len } else { full };
+                        let speed = if length < full && length > 0.0 { geom::s_speed(length, q.d.abs()).min(vt) } else { vt };
+                        q.s[fw] = s_from;
+                        q.l[fw] = length;
+                        q.v[fw] = speed;
+                        length
+                    }
+                } else if (fw == 1 && s_from >= q.s[1] - 1e-6 && q.l[1] > 0.0)
+                    || (fw == 0 && s_from <= q.s[0] + 1e-6 && q.l[0] > 0.0)
+                {
+                    let rem = (dir * (q.s[fw] - s_from) + q.l[fw]).max(0.0);
+                    if rem <= 1e-6 {
+                        continue;
+                    }
+                    if !loose && total_len < rem {
+                        let cur_d = push_at(p, s_from, fe_len);
+                        let speed = geom::s_speed(total_len, cur_d.abs()).min(q.v[fw]);
+                        q.s = [s_from, s_from];
+                        q.d = cur_d;
+                        q.l = [0.0, 0.0];
+                        q.l[fw] = total_len;
+                        q.v[fw] = speed;
+                        total_len
+                    } else {
+                        rem
+                    }
+                } else {
+                    // Branch heads back toward the platform from a point on the opposite S-curve.
+                    let cur_d = push_at(p, s_from, fe_len);
+                    let cur_full = geom::s_len(cur_d.abs(), vt);
+                    let length = if !loose && total_len < cur_full { total_len } else { cur_full };
+                    let speed = if length < cur_full && length > 0.0 { geom::s_speed(length, cur_d.abs()).min(vt) } else { vt };
+                    q.s = [s_from, s_from];
+                    q.d = cur_d;
+                    q.l = [0.0, 0.0];
+                    q.l[fw] = length;
+                    q.v = [vt, vt];
+                    q.v[fw] = speed;
+                    length
+                };
+                for g in self.pushed_legs(&arm.legs, reach, 0) {
+                    out.push(self.on_leg(q, g, fw, s_from));
+                }
+            }
+        }
+        out
     }
 
     /// T-4940 / T-5169: the way out along track `slot` of piece `e` from chainage `s`, toward its b end (`fwd`) or its

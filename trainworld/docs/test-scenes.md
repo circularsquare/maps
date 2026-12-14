@@ -57,6 +57,7 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 
 | Save | What it shows | Tasks |
 |---|---|---|
+| `scratch/t6478/fetched/trainsworld-helsinki-day-121-branch.save` | Her 12-14, Tallinn near Nisu: a branch off a single past Nisu (`1062` at node `1218`), its two halves `1061` and `1057` 3 m apart | T-6478 |
 | `scratch/t6416/fetched/trainsworld-niigata-day-5.save` | Her 12-13, near Nakanoyama 2-chome: four parallel singles between two quads (nodes 407-408, stored as two 2-track pieces `e331`, `e332`) marked with two flat junctions and a flat crossing; and the island station just west of node 400 (likely Higashinakanoyama 1-chome) whose two tracks (`e327`, `e328` off node 400) come close past the platform, marked with a flat crossing though they never cross (notes/T-6416.md) | T-6416, T-6414 |
 | `feedback/discord/bug-reports/1581374730730999848-1-trainsworld-melbourne-sandbox-day-336.save` | Community save (noyaxae, Discord 12-12): a 0.4 Melbourne sandbox already converted and re-saved by the beta (level 90), so a load converts nothing; all 9 lines run. Player double track drawn as parallel singles, 233 pairs both two-way (Frankston at Caulfield, North Melbourne: double read as single); City Loop stations on one-way track; no one-way stop marks, no loop lines (notes/noyaxae-melbourne-2026-12-12.md) | T-6337, T-6419 |
 | `scratch/t6364/fetched/trainsworld-niigata-day-1.save` | Niigata line 0, including pieces 74 and 75. The line color broke at 24 merges between passing loops and single track. | T-6364 |

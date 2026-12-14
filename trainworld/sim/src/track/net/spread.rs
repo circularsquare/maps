@@ -1155,23 +1155,9 @@ impl Network {
             for (side, Approach { way, stop, cap, even, extra }) in initial.into_iter().enumerate() {
                 let open = seams[dir(i, side)].open(i);
                 let (mut way, stop) = extra.filter(|_| open).unwrap_or((way, stop));
-                let fit_room = |room: f64| -> Result<(f64, f64), Issue> {
-                    if room >= least - 1e-9 {
-                        Ok((room, if room < full { geom::s_speed(room, d.abs()).min(vt) } else { vt }))
-                    } else if clamp_room {
-                        let c = room.clamp(0.0, full);
-                        Ok((c, if c > 0.0 { geom::s_speed(c, d.abs()).min(vt) } else { vt }))
-                    } else {
-                        Err(none.clone())
-                    }
-                };
+                let fit_room = |room: f64| parting::fit_room(room, d, vt, full, least, clamp_room).ok_or_else(|| none.clone());
                 if let Some(first) = even {
-                    let profile = |start: f64, stop: Stop| {
-                        if let Stop::Loose(end) = stop { return Ok((end, 0.0, vt)); }
-                        let room = stop.dist() - SPREAD_CLEAR_M;
-                        let (length, speed) = fit_room((room - start).min(full))?;
-                        Ok((room - length, length, speed))
-                    };
+                    let profile = |start: f64, stop: Stop| parting::even_profile(start, stop, d, vt, full, least, clamp_room).ok_or_else(|| none.clone());
                     let end = self.even_stop(&mut way, first, allowed, full, profile)?;
                     (hold[side], ls[side], vs[side]) = profile(0.0, end)?;
                     if matches!(end, Stop::Loose(_)) { returns[side] = Return::Open; }

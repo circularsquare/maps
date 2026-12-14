@@ -125,13 +125,53 @@ fn even_push(ranges: impl Iterator<Item = Option<(f64, f64)>>) -> Option<f64> {
     first
 }
 
+pub(super) fn fit_room(room: f64, d: f64, vt: f64, full: f64, least: f64, clamp_room: bool) -> Option<(f64, f64)> {
+    if room >= least - 1e-9 {
+        Some((room, if room < full { geom::s_speed(room, d.abs()).min(vt) } else { vt }))
+    } else if clamp_room {
+        let c = room.clamp(0.0, full);
+        Some((c, if c > 0.0 { geom::s_speed(c, d.abs()).min(vt) } else { vt }))
+    } else {
+        None
+    }
+}
+
+pub(super) fn even_profile(start: f64, stop: Stop, d: f64, vt: f64, full: f64, least: f64, clamp_room: bool) -> Option<(f64, f64, f64)> {
+    if let Stop::Loose(end) = stop {
+        return Some((end, 0.0, vt));
+    }
+    let room = stop.dist() - SPREAD_CLEAR_M;
+    if let Some((length, speed)) = fit_room((room - start).min(full), d, vt, full, least, false) {
+        return Some((room - length, length, speed));
+    }
+    if !clamp_room {
+        return None;
+    }
+    let avail = (stop.dist() - start).clamp(0.0, full);
+    let speed = if avail > 0.0 { geom::s_speed(avail, d.abs()).min(vt) } else { vt };
+    Some((start, avail, speed))
+}
+
+pub(super) fn is_held(p: &Push, end: usize, s: f64) -> bool {
+    p.d.abs() > 1e-6
+        && (p.s[0] - 1e-6..=p.s[1] + 1e-6).contains(&s)
+        && if end == 0 { s > p.s[0] + 1e-6 || p.l[0] <= 0.0 } else { s < p.s[1] - 1e-6 || p.l[1] <= 0.0 }
+}
+
 impl Network {
     pub(super) fn leaves_bundle(&self, piece: u32, end: usize, count: usize) -> bool {
         count < self.edge_recs[piece as usize].recs().len() || self.parts_at(piece, end)
     }
 
+    /// The push a track holds at `s` looking out of `end` (0 toward a, 1 toward b) where the curve back has not begun.
+    pub(super) fn held_push<'a>(&self, spreads: &'a Spreads, piece: u32, end: usize, key: u8, s: f64) -> Option<(u32, &'a Push)> {
+        spreads.on(piece).iter().map(|&i| &spreads.pushes[i])
+            .find(|(_, p)| p.key == key && is_held(p, end, s))
+            .map(|(owner, p)| (*owner, p))
+    }
+
     /// A loose continuation can carry one station's common shift, measured looking out of the joint.
-    pub(crate) fn even_hold(&self, tracks: impl ExactSizeIterator<Item = (u32, usize, usize)>, split: Option<f64>) -> Option<f64> {
+    pub(crate) fn even_hold(&self, tracks: impl ExactSizeIterator<Item = (u32, usize, usize)>, split: Option<f64>, one_to_one: bool) -> Option<f64> {
         let spreads = self.spread_all();
         let count = tracks.len();
         let mut station = None;
@@ -139,13 +179,18 @@ impl Network {
             let len = self.edge_len[e as usize];
             let s = split.unwrap_or(if end == 0 { 0.0 } else { len });
             let key = self.edge_recs[e as usize].recs()[slot].key;
-            // A branch or extension on an already held leg inherits the departure upstream.
-            let (owner, push) = spreads.on(e).iter().map(|&i| &spreads.pushes[i])
-                .find(|(_, p)| p.key == key && (
-                    ((split.is_some() || p.s[0] < 0.0 || p.s[1] > len) && (p.s[0]..=p.s[1]).contains(&s))
-                    || (split.is_none() && self.within_full_spread(p, end, s) && self.unconnected_end(e, end, slot) && self.leaves_bundle(e, end, count))
-                ))?;
-            if station.get_or_insert(*owner) != owner { return None; }
+            // One-to-one extensions keep the re-lay's hold condition; branches and splits read `held_push`.
+            let (owner, push) = if one_to_one && split.is_none() && self.unconnected_end(e, end, slot) {
+                spreads.on(e).iter().map(|&i| &spreads.pushes[i])
+                    .find(|(_, p)| p.key == key && (
+                        ((p.s[0] < 0.0 || p.s[1] > len) && (p.s[0]..=p.s[1]).contains(&s))
+                        || (self.within_full_spread(p, end, s) && self.leaves_bundle(e, end, count))
+                    ))
+                    .map(|(owner, p)| (*owner, p))?
+            } else {
+                self.held_push(&spreads, e, end, key, s)?
+            };
+            if *station.get_or_insert(owner) != owner { return None; }
             let d = if end == 0 { -push.d } else { push.d };
             Some((d, d))
         }))
