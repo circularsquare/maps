@@ -55,26 +55,42 @@ fn a_short_ramp_is_steeper_and_slower_down_to_the_floor() {
     assert!((slowest_preview(&a) - 200.0).abs() < 0.5, "{}", slowest_preview(&a));
     assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
     assert!((built(&a).0 - 200.0).abs() < 1e-6);
-    // 130 m is under rail's 160 m floor: refused as before
+    // 110 m is under rail's 120 m floor: refused naming 120
     let mut a = api();
     a.set_design_speed(320.0);
     a.set_route_hsr(true);
-    let e = ends(&a, 0.0, 130.0, 0, 1);
+    let e = ends(&a, 0.0, RAMP_FLOOR - 10.0, 0, 1);
     assert_eq!(a.preview_route(&e, &[], 2, false)[0], 0.0);
-    assert!(a.issue_kinds().contains("RampTooShort"), "{}", a.issue_kinds());
-    // 170 m on ordinary track: 136 km/h, where 200 m ramps were refused
+    assert!(a.issue_kinds().contains("Geom:RampTooShort:120"), "{}", a.issue_kinds());
+    // 120 m on ordinary track (rail's floor): builds at 96 km/h
     let mut a = api();
-    let e = ends(&a, 0.0, 170.0, 0, 1);
+    let e = ends(&a, 0.0, RAMP_FLOOR, 0, 1);
     assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
-    assert!((built(&a).0 - 136.0).abs() < 1e-6, "{}", built(&a).0);
-    // tram track: 100 m a level, 80 km/h by the ramp rule, held to the 75 cap
+    assert!((built(&a).0 - RAMP_FLOOR * RAMP_KMH_PER_M).abs() < 1e-6, "{}", built(&a).0);
+    // 130 m on ordinary track: 104 km/h
+    let mut a = api();
+    let e = ends(&a, 0.0, 130.0, 0, 1);
+    assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+    assert!((built(&a).0 - 104.0).abs() < 1e-6, "{}", built(&a).0);
+    // tram track with room: keeps 100 m a level (aimed floor), held to the 75 cap
     let mut a = api();
     a.set_route_kind(3);
     let e = ends(&a, 0.0, 600.0, 0, 1);
     assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
     let (slow, ramps) = built(&a);
-    assert_eq!(ramps, vec![100]);
+    assert_eq!(ramps, vec![TRAM_RAMP_AIM_FLOOR as u16]);
     assert!((slow - 75.0).abs() < 1e-6);
+    // tram track where room is tight: shrinks to 80 m (64 km/h); 75 m is refused naming 80
+    let mut a = api();
+    a.set_route_kind(3);
+    let e = ends(&a, 0.0, TRAM_RAMP_FLOOR, 0, 1);
+    assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+    assert!((built(&a).0 - TRAM_RAMP_FLOOR * RAMP_KMH_PER_M).abs() < 1e-6, "{}", built(&a).0);
+    let mut a = api();
+    a.set_route_kind(3);
+    let e = ends(&a, 0.0, TRAM_RAMP_FLOOR - 5.0, 0, 1);
+    assert_eq!(a.preview_route(&e, &[], 2, false)[0], 0.0);
+    assert!(a.issue_kinds().contains("Geom:RampTooShort:80"), "{}", a.issue_kinds());
 }
 
 #[test]

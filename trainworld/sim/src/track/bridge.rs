@@ -235,6 +235,7 @@ fn one_ramp(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], up: bool, c: f6
     let cap = c.min(f.len - c);
     // Vertices the alignment has already are the nearest to use for one end of the ramp.
     let mut spans: Vec<f64> = HALF_SPANS.to_vec();
+    spans.push(ramp() / 2.0 + 0.01);
     spans.push(cap);
     spans.extend(verts.iter().enumerate().skip(1).take(verts.len() - 2).map(|(i, _)| (f.vert_s[i] - c).abs()));
     spans.sort_by(f64::total_cmp);

@@ -594,17 +594,15 @@ mod polylines;
 
 fn issue_kind(_net: &Network, i: &Issue) -> String {
     match i {
-        Issue::Geom { issue, .. } => format!(
-            "Geom:{}",
-            match issue {
-                GeomIssue::ZeroLeg(_) => "ZeroLeg",
-                GeomIssue::Reversal(_) => "Reversal",
-                GeomIssue::RadiusTooSmall(_) => "RadiusTooSmall",
-                GeomIssue::RampTooShort(_) => "RampTooShort",
-                GeomIssue::LevelRange(_) => "LevelRange",
-            }
-        ),
+        Issue::Geom { issue, .. } => match issue {
+            GeomIssue::ZeroLeg(_) => "Geom:ZeroLeg".into(),
+            GeomIssue::Reversal(_) => "Geom:Reversal".into(),
+            GeomIssue::RadiusTooSmall(_) => "Geom:RadiusTooSmall".into(),
+            GeomIssue::RampTooShort(_, m) => format!("Geom:RampTooShort:{m}"),
+            GeomIssue::LevelRange(_) => "Geom:LevelRange".into(),
+        },
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
+        Issue::Crossing { overlap: false, ramp, .. } => format!("Crossing:{ramp}"),
         Issue::TrackFull { kind, node, x, y, .. } => format!("TrackFull:{kind}:{}:{x}:{y}", if *node == u32::MAX { -1 } else { *node as i64 }),
         Issue::OneWayNoWay { line } => format!("OneWayNoWay:{line}"),
         Issue::NeedCrossovers { line } => format!("NeedCrossovers:{line}"),

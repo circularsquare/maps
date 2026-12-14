@@ -570,3 +570,46 @@ fn t5835_spot_filter_skips_branch_ramp_and_viaduct() {
     let j3_x = js.iter().map(|&j| net.node_x[j as usize]).fold(f64::MIN, f64::max);
     assert!(j3_x > 2050.0, "expected J3 past branch ramp/viaduct (x > 2050), got {j3_x:.1}");
 }
+
+/// T-6484: where 160 m ramps do not fit a short branch, the automatic flyover falls back to 120 m
+/// (`RAMP_FLOOR`) instead of going flat.
+#[test]
+fn t6484_flyover_falls_back_to_floor_where_room_is_tight() {
+    let mut a = api();
+    a.set_design_speed(60.0);
+    a.set_flyover_speed(FLYOVER_KMH);
+    let th = 30.0f64.to_radians();
+    // 380 m branch at 30 degrees (limit 330 m -> J3 at (286, 165), ~180 m from crossing at 214.5):
+    // under 194.5 m (160 m ramp_room), over 154.5 m (120 m ramp_room)
+    assert_eq!(flyover_y(&mut a, 0.0, 1.0, (1000.0 + 380.0 * th.cos(), 380.0 * th.sin())), 0, "{}", a.issues());
+    assert_eq!(a.route_flyovers_flat(), 0, "expected flyover at 120 m floor instead of flat");
+    let js = junctions(&a);
+    assert_eq!(js.len(), 2, "expected J and J3: {js:?}");
+    let net = &a.w.net;
+    let leg = alive(&a)
+        .into_iter()
+        .find(|&e| net.edge_tracks[e as usize] == 1 && net.edge_vert(e).iter().any(|v| v[1] >= LEVEL_H - 0.01))
+        .expect("expected a ramped crossing leg");
+    assert_eq!(net.edge_ramp[leg as usize], RAMP_FLOOR as u16, "tight flyover should store RAMP_FLOOR (120 m) ramps");
+}
+
+/// T-6484: when 160 m ramps fit at a lower aimed speed, the flyover keeps 160 m ramps rather than
+/// shrinking to 120 m at the higher aimed speed.
+#[test]
+fn t6484_flyover_keeps_aim_ramp_when_lower_speed_fits() {
+    let mut a = api();
+    a.set_design_speed(160.0);
+    a.set_flyover_speed(FLYOVER_KMH);
+    let th = 30.0f64.to_radians();
+    // 500 m branch at 30 degrees: too short for 80 km/h at 160 m, fits a lower aimed speed at 160 m
+    assert_eq!(flyover_y(&mut a, 0.0, 1.0, (1000.0 + 500.0 * th.cos(), 500.0 * th.sin())), 0, "{}", a.issues());
+    assert_eq!(a.route_flyovers_flat(), 0, "expected a flyover");
+    assert_eq!(junctions(&a).len(), 2);
+    assert!(tightest_leg(&a) < design_radius(FLYOVER_KMH) * 0.98, "expected lower aimed speed, got r={}", tightest_leg(&a));
+    let net = &a.w.net;
+    let leg = alive(&a)
+        .into_iter()
+        .find(|&e| net.edge_tracks[e as usize] == 1 && net.edge_vert(e).iter().any(|v| v[1] >= LEVEL_H - 0.01))
+        .expect("expected a ramped crossing leg");
+    assert_eq!(net.edge_ramp[leg as usize], RAMP_AIM_FLOOR as u16, "flyover should keep 160 m ramp at lower aimed speed");
+}

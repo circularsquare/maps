@@ -464,7 +464,7 @@ impl TrackApi {
                         return Some(Err(Issue::EdgeLoop { edge: e }));
                     }
                     let (mx, my, _) = geom::pos_at(net.edge_pieces(e), (lo + hi) * 0.5);
-                    return Some(Err(Issue::Crossing { e1: e, e2: e, x: mx, y: my, overlap: true }));
+                    return Some(Err(Issue::Crossing { e1: e, e2: e, x: mx, y: my, overlap: true, ramp: 0 }));
                 }
                 return None;
             }
@@ -661,7 +661,7 @@ impl TrackApi {
                     let e0 = cand.segs[0].edge;
                     let mid = (cand.segs[0].s0 + cand.segs[0].s1) * 0.5;
                     let (mx, my, _) = geom::pos_at(net.edge_pieces(e0), mid);
-                    return Some(Err(Issue::Crossing { e1: e0, e2: cand.segs.last().unwrap().edge, x: mx, y: my, overlap: true }));
+                    return Some(Err(Issue::Crossing { e1: e0, e2: cand.segs.last().unwrap().edge, x: mx, y: my, overlap: true, ramp: 0 }));
                 }
             }
             return None;
@@ -839,7 +839,7 @@ impl TrackApi {
                     if tail_host_slot == Some(slot_src) {
                         let last = segs.last().unwrap();
                         let (mx, my, _) = geom::pos_at(net.edge_pieces(last.edge), (last.s0 + last.s1) * 0.5);
-                        return Some(Err(Issue::Crossing { e1: e_host, e2: last.edge, x: mx, y: my, overlap: true }));
+                        return Some(Err(Issue::Crossing { e1: e_host, e2: last.edge, x: mx, y: my, overlap: true, ramp: 0 }));
                     }
                     let s_host = if w_host == 0 { 0.0 } else { net.edge_len[e_host as usize] };
                     let key_src = net.edge_recs[e_host as usize].recs()[slot_src].key;

@@ -147,10 +147,15 @@ fn cases() -> Vec<(String, Result<(), String>)> {
         water(&mut a, &[(2000.0 + d, 2200.0 + d)]);
         let n = node_near(&a, 2000.0, 0.0);
         let t = free(&a, 4000.0, 0.0);
-        out.push((format!("F station {d} m short of the water"), route(&mut a, node_end(n), t)));
+        let r = route(&mut a, node_end(n), t);
+        if d == 180.0 {
+            assert!(r.is_ok(), "F 180 m: {r:?}");
+            assert!(alive(&a).into_iter().any(|e| a.w.net.edge_ramp[e as usize] == RAMP_AIM_FLOOR as u16), "F 180 m should keep 160 m ramp");
+        }
+        out.push((format!("F station {d} m short of the water"), r));
     }
     // G: a branch off the middle of track short of the water
-    for &d in &[20.0, 300.0] {
+    for &d in &[5.0, 300.0] {
         let mut a = api();
         let (f, t) = (free(&a, 1000.0 - d, -1500.0), free(&a, 1000.0 - d, 1500.0));
         route(&mut a, f, t).unwrap();
@@ -187,10 +192,10 @@ fn close_crossings_islands_and_banks_build() {
     println!("T-2414 sweep: {} of {} refused", refused.len(), res.len());
     for (name, r) in &res {
         let short = |d: f64| ["F", "G", "H"].iter().any(|p| name.starts_with(p)) && name.contains(&format!(" {d} m short"));
-        // T-3027: 180 m short now builds, its ramp steeper (160 m, the floor)
+        // T-3027, T-6484: 180 m short builds at the 160 m aimed floor; 120 m short still lacks room for 120 m + shore
         let want = if [60.0, 120.0].iter().any(|&d| short(d)) {
             Some("BridgeNoRoomStation")
-        } else if short(20.0) {
+        } else if short(5.0) {
             Some("BridgeNoRoomJunction")
         } else if short(80.0) {
             Some("BridgeNoRoomBuilt")

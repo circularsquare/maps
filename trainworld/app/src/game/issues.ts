@@ -20,7 +20,6 @@ const TEXT: Record<string, () => string> = {
   "Geom:ZeroLeg": () => t("issues.zeroLeg"),
   "Geom:Reversal": () => t("issues.reversal"),
   "Geom:RadiusTooSmall": () => t("issues.radiusTooSmall", { radius: length(TRACK_SPECS[onBusway() ? "busway" : onTram() ? "tram" : onHsr() ? "highSpeed" : "regular"].minRadius) }),
-  "Geom:RampTooShort": () => t("issues.rampTooShort", { ramp: length(onTram() ? 100 : 160) }), // T-3027: the floor, params.rs RAMP_FLOOR
   "Geom:LevelRange": () => t("issues.levelRange"),
   NodeLevel: () => t("issues.levelRange"),
   GroundOverWater: () => t("issues.groundOverWater"),
@@ -29,7 +28,6 @@ const TEXT: Record<string, () => string> = {
   BridgeNoRoomJunction: () => t("issues.bridgeNoRoomJunction"),
   BridgeNoRoomBuilt: () => t("issues.bridgeNoRoomBuilt"),
   WaterTooLong: () => t("issues.waterTooLong", { distance: roughDistance(30000) }),
-  Crossing: () => t("issues.crossing", { ramp: length(onTram() ? 100 : 160) }), // T-3027: the floor, as RampTooShort
   CrossingOverlap: () => t("issues.crossingOverlap"),
   FlatCrossing: () => t("issues.flatCrossing"), // T-5439: `plan_edges` in sim/src/track/wasm/rebuild.rs
   BesideNoRoom: () => t("issues.besideNoRoom"), // T-1916
@@ -200,6 +198,8 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
     const [, , fromId, toId] = kind.split(":").map(Number);
     return noRoomForCrossovers(fromId, toId);
   }
+  if (kind.startsWith("Geom:RampTooShort:")) return t("issues.rampTooShort", { ramp: length(Number(kind.split(":")[2])) });
+  if (kind.startsWith("Crossing:")) return t("issues.crossing", { ramp: length(Number(kind.split(":")[1])) });
   // T-3964: the sim names the line; outside the station panel the stop's own text
   if (kind.startsWith("OneTrackStop:")) return t("issues.oneTrackStop");
   const text = TEXT[kind];

@@ -16,7 +16,7 @@ So stations close together mean slow lines, because the train spends its time sp
 
 **Joins.** The whole train has to be under a limit before it may speed up again, so a train brakes before the joint where fast track meets slower track, just as it does before a bend.
 
-**Ramps.** A ramp from one level to the next is good for 0.8 km/h for every metre of it. A 200 m ramp holds trains to 160 km/h, and one twice as long to twice that. The track tool makes ramps long enough for the target max speed where there's room, and shorter, slower ones where there isn't, down to 160 m (100 m on tram track). Ramps on track from older saves don't slow trains. The ground itself doesn't count, only the ramps you build.
+**Ramps.** A ramp from one level to the next is good for 0.8 km/h for every metre of it. A 200 m ramp holds trains to 160 km/h, and one twice as long to twice that. The track tool makes ramps long enough for the target max speed where there's room, and shorter, slower ones where there isn't, down to 120 m (80 m on tram track). Ramps on track from older saves don't slow trains. The ground itself doesn't count, only the ramps you build.
 
 The line panel's hover on a stop's time says what limited the speed on that stretch. How long a trip takes feeds into the cost of a ride in [perceived minutes](perceived-minutes.md).
 

@@ -354,7 +354,7 @@ impl Near {
             .issues
             .iter()
             .filter(|g| {
-                let (ZeroLeg(j) | Reversal(j) | RadiusTooSmall(j) | RampTooShort(j) | LevelRange(j)) = **g;
+                let (ZeroLeg(j) | Reversal(j) | RadiusTooSmall(j) | RampTooShort(j, _) | LevelRange(j)) = **g;
                 (self.lo..=self.hi).contains(&(self.a + j)) && pick(g)
             })
             .count()

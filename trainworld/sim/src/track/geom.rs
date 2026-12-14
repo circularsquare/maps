@@ -236,8 +236,8 @@ pub enum GeomIssue {
     Reversal(usize),
     /// The arc at this vertex is under the minimum radius.
     RadiusTooSmall(usize),
-    /// The ramp on this leg is longer than the leg.
-    RampTooShort(usize),
+    /// The ramp on this leg is longer than the leg (leg index, shortest ramp per level in m).
+    RampTooShort(usize, u16),
     /// A vertex level outside -3..+3.
     LevelRange(usize),
 }
@@ -704,7 +704,7 @@ fn vertical(v: &[Pi], vs: &[f64], issues: &mut Vec<GeomIssue>) -> Vec<[f64; 2]> 
             } else if w1 - w0 >= rs.floor * dl - 1e-6 {
                 (a, b) = (w0, w1);
             } else {
-                issues.push(GeomIssue::RampTooShort(k));
+                issues.push(GeomIssue::RampTooShort(k, rs.floor.round() as u16));
                 a = a.max(vs[k]);
                 b = b.min(vs[k + 1]).max(a);
             }
@@ -999,7 +999,7 @@ mod tests {
         assert!((height_at(&r.vert, 1000.0 - 500.0) + 8.0).abs() < 1e-9);
         // 0 -> +3 needs 600 m.
         let f = fit(&[Pi::new(0.0, 0.0, 0.0, Lv::of(0)), Pi::new(500.0, 0.0, 0.0, Lv::of(3))]);
-        assert!(f.issues.contains(&GeomIssue::RampTooShort(0)));
+        assert!(f.issues.contains(&GeomIssue::RampTooShort(0, RAMP_PER_LEVEL as u16)));
         // T-1895: a 100 m leg from 0 to +1 between legs at those levels: the ramp spreads into them
         // about the leg's middle (450 to 650 m)
         let p = |x: f64, l: i8| Pi::new(x, 0.0, 0.0, Lv::of(l));
@@ -1013,7 +1013,7 @@ mod tests {
         assert_eq!((height_at(&f.vert, 0.0), height_at(&f.vert, 200.0)), (0.0, 8.0));
         // runs too short either side together are still too short
         let f = fit(&[p(0.0, 0), p(40.0, 0), p(140.0, 1), p(180.0, 1)]);
-        assert!(f.issues.contains(&GeomIssue::RampTooShort(1)));
+        assert!(f.issues.contains(&GeomIssue::RampTooShort(1, RAMP_PER_LEVEL as u16)));
     }
 
     /// T-3027: a ramp's length per level sets its speed (200 m 160 km/h, 400 m 320); where its legs
@@ -1035,14 +1035,17 @@ mod tests {
         assert!((kmh(&f, false, 320.0) - 200.0).abs() < 1e-9);
         let lims = limits(&f.pieces, &f.vert, false, 320.0 / 3.6);
         assert!(lims.len() == 1 && lims[0].ramp);
-        // 130 m is under rail's 160 m floor; tram track's 100 m floor takes it at 104 km/h, capped at its 80
-        let f = with_ramps(hsr, || fit(&[p(0.0, 0), p(130.0, 1)]));
-        assert!(f.issues.contains(&GeomIssue::RampTooShort(0)));
-        let f = with_ramps(Ramps::of(100, TrackKind::Tram), || fit(&[p(0.0, 0), p(130.0, 1)]));
+        // 119 m is under rail's 120 m floor; 120 m fits at 96 km/h; tram track's 80 m floor takes 80 m at 64 km/h and refuses 79 m
+        let f = with_ramps(hsr, || fit(&[p(0.0, 0), p(RAMP_FLOOR - 1.0, 1)]));
+        assert!(f.issues.contains(&GeomIssue::RampTooShort(0, RAMP_FLOOR as u16)));
+        let f = with_ramps(hsr, || fit(&[p(0.0, 0), p(RAMP_FLOOR, 1)]));
         assert!(f.issues.is_empty());
-        assert!((kmh(&f, false, 80.0) - 80.0).abs() < 1e-9);
-        let f = with_ramps(Ramps::of(100, TrackKind::Tram), || fit(&[p(0.0, 0), p(99.0, 1)]));
-        assert!(f.issues.contains(&GeomIssue::RampTooShort(0)));
+        assert!((kmh(&f, false, 320.0) - RAMP_FLOOR * RAMP_KMH_PER_M).abs() < 1e-9);
+        let f = with_ramps(Ramps::of(TRAM_RAMP_FLOOR as u16, TrackKind::Tram), || fit(&[p(0.0, 0), p(TRAM_RAMP_FLOOR, 1)]));
+        assert!(f.issues.is_empty());
+        assert!((kmh(&f, false, 75.0) - TRAM_RAMP_FLOOR * RAMP_KMH_PER_M).abs() < 1e-9);
+        let f = with_ramps(Ramps::of(TRAM_RAMP_FLOOR as u16, TrackKind::Tram), || fit(&[p(0.0, 0), p(TRAM_RAMP_FLOOR - 1.0, 1)]));
+        assert!(f.issues.contains(&GeomIssue::RampTooShort(0, TRAM_RAMP_FLOOR as u16)));
         // a 200 m ramp holds trains at 160 on new track and not at all on old
         let f = fit(&[p(0.0, 0), p(1000.0, 1)]);
         assert!((kmh(&f, false, 320.0) - 160.0).abs() < 1e-9);
@@ -1061,10 +1064,10 @@ mod tests {
         assert_eq!(lims.iter().map(|l| (l.s0, l.s1, l.ramp)).collect::<Vec<_>>(), vec![(0.0, 400.0, false), (400.0, 600.0, true), (600.0, 1000.0, false)]);
         let t = run_time(&f.pieces, &f.vert, false, 320.0 / 3.6);
         assert!((t - (800.0 / (320.0 / 3.6) + 200.0 / (160.0 / 3.6))).abs() < 1e-9);
-        assert_eq!(ramp_for(320.0, RAMP_FLOOR), 400);
-        assert_eq!(ramp_for(160.0, RAMP_FLOOR), 200);
-        assert_eq!(ramp_for(120.0, RAMP_FLOOR), 160);
-        assert_eq!(ramp_for(80.0, TRAM_RAMP_FLOOR), 100);
+        assert_eq!(ramp_for(320.0, RAMP_AIM_FLOOR), 400);
+        assert_eq!(ramp_for(160.0, RAMP_AIM_FLOOR), 200);
+        assert_eq!(ramp_for(120.0, RAMP_AIM_FLOOR), RAMP_AIM_FLOOR as u16);
+        assert_eq!(ramp_for(75.0, TRAM_RAMP_AIM_FLOOR), TRAM_RAMP_AIM_FLOOR as u16);
     }
 
     /// T-4349: a ramp is the limit only where it is the lowest. Under a tighter curve it holds no

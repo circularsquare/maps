@@ -283,13 +283,14 @@ pub(super) fn set_node_level(ops: &mut [Op], node: u32, level: Lv) {
     }
 }
 
-/// T-3027: the ramp lengths per level `route_op` tries, m: the target's (up to the kind's top speed),
-/// then 200 m and the kind's floor where shorter.
+/// T-3027, T-6484: the ramp lengths per level a tool tries, m: the target's (up to the kind's top
+/// speed, at least `ramp_aim_floor`), then 200 m, `ramp_aim_floor`, and `ramp_floor` where shorter.
 pub(super) fn ramp_tries(kmh: f64, kind: TrackKind) -> Vec<u16> {
+    let aim = kind.ramp_aim_floor();
     let floor = kind.ramp_floor();
-    let want = ramp_for(kmh.min(kind.spec().v_cap_kmh), floor);
+    let want = ramp_for(kmh.min(kind.spec().v_cap_kmh), aim);
     let mut out = vec![want];
-    for l in [RAMP_PER_LEVEL as u16, floor as u16] {
+    for l in [RAMP_PER_LEVEL as u16, aim as u16, floor as u16] {
         if l < *out.last().unwrap() {
             out.push(l);
         }

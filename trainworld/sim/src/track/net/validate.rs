@@ -110,6 +110,24 @@ impl TurnState {
 }
 
 impl Network {
+    fn crossing_issue(&self, c: &Crossing, edges: &[u32]) -> Issue {
+        let overlap = c.kind == CrossKind::Overlap;
+        let ramp = if overlap {
+            0
+        } else {
+            let r1 = geom::on_ramp(self.edge_vert(c.e1), c.s1, c.s1);
+            let r2 = geom::on_ramp(self.edge_vert(c.e2), c.s2, c.s2);
+            let e = match (r1, r2) {
+                (true, false) => c.e1,
+                (false, true) => c.e2,
+                _ if edges.binary_search(&c.e2).is_ok() && edges.binary_search(&c.e1).is_err() => c.e2,
+                _ => c.e1,
+            };
+            self.edge_kind[e as usize].ramp_floor().round() as u16
+        };
+        Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap, ramp }
+    }
+
     /// Problems with the given edges, nodes (with their stations) and lines, and the crossings of
     /// those edges. Empty = valid.
     pub fn validate(&self, edges: &[u32], nodes: &[u32], lines: &[u32]) -> Vec<Issue> {
@@ -121,7 +139,7 @@ impl Network {
         }
         for c in &self.crossings {
             if !matches!(c.kind, CrossKind::Flat(_)) && (edges.binary_search(&c.e1).is_ok() || edges.binary_search(&c.e2).is_ok()) {
-                out.push(Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap: c.kind == CrossKind::Overlap });
+                out.push(self.crossing_issue(c, edges));
             }
         }
         // T-4035 / T-5722: build one platform-cover index for anchors in reach so `check_anchor` checks overlaps from
@@ -172,7 +190,7 @@ impl Network {
         }
         for c in &self.crossings {
             if !matches!(c.kind, CrossKind::Flat(_)) && (edges.binary_search(&c.e1).is_ok() || edges.binary_search(&c.e2).is_ok()) {
-                out.push(Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap: c.kind == CrossKind::Overlap });
+                out.push(self.crossing_issue(c, edges));
             }
         }
         for &n in nodes {

@@ -161,7 +161,7 @@ fn ramp_in_at(net: &Network, e: u32, p: u32, l: Lv, reach: f64, reach_m: f64) ->
             (a.max(0.0), b.min(len))
         })
         .collect();
-    let bad = |g: &geom::Fit| g.issues.len() > f0.issues.len() || g.issues.iter().any(|i| matches!(i, GeomIssue::RampTooShort(_) | GeomIssue::LevelRange(_)));
+    let bad = |g: &geom::Fit| g.issues.len() > f0.issues.len() || g.issues.iter().any(|i| matches!(i, GeomIssue::RampTooShort(..) | GeomIssue::LevelRange(_)));
     let judge = |v: &[Pi], moved: bool| -> Option<f64> {
         let g = net.fit(v);
         if bad(&g) || (g.len - f0.len).abs() > 0.05 {
@@ -1362,12 +1362,12 @@ impl TrackApi {
             if let Some((_, is)) = why.iter().rev().find(|x| x.0 == n) {
                 last_issues = is.clone();
             } else if let Some(&(_, e)) = no_room.iter().find(|x| x.0 == n) {
-                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0) }];
+                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0, self.w.net.edge_kind[e as usize].ramp_floor() as u16) }];
             }
         } else if last_issues.is_empty() && !refused.is_empty() {
             // a piece with no corners refused at a station that could not move has no problem of its own
             if let Some(&(_, e)) = no_room.iter().find(|x| !moved_node(x.0)) {
-                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0) }];
+                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0, self.w.net.edge_kind[e as usize].ramp_floor() as u16) }];
             }
         }
         // T-3321, T-5439: what keeps a piece from its new count or type is named beside the track model's problems

@@ -858,7 +858,7 @@ impl TrackApi {
                 if at_a.contains(&target_a) && at_b.contains(&target_b) {
                     let mid_s = net.edge_len[e_first as usize] * 0.5;
                     let (mx, my, _) = geom::pos_at(net.edge_pieces(e_first), mid_s);
-                    return Err(Issue::Crossing { e1: s, e2: e_first, x: mx, y: my, overlap: true });
+                    return Err(Issue::Crossing { e1: s, e2: e_first, x: mx, y: my, overlap: true, ramp: 0 });
                 }
             }
         }

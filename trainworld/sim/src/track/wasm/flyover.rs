@@ -533,14 +533,21 @@ impl TrackApi {
         let v_aim = (A_LAT * self.flyover_r.min(self.route_cap)).sqrt() * 3.6;
         let mut aims: Vec<(f64, f64)> = (0..).map(|s| v_aim - AIM_STEP * s as f64).take_while(|&v| v >= 2.0 * AIM_STEP).map(|v| (v, design_radius(v))).filter(|&(_, r)| r > leg_min).collect();
         aims.push(((A_LAT * leg_min).sqrt() * 3.6, leg_min));
-        let mut tries = 0;
         let mut alloc: Option<(u32, u32, u32)> = None;
-        for (aim_kmh, r_aim) in aims {
-            if tries >= RAMP_TRIES {
-                break;
-            }
-            let ramp_m = ramp_for(aim_kmh.min(kind.spec().v_cap_kmh), kind.ramp_floor());
-            let stored = super::draw::stored_ramp(ramp_m, kind);
+        // T-6484: try all aimed speeds at `ramp_aim_floor` (160 m) first; only if nothing fits,
+        // retry the aimed speeds at `ramp_floor` (120 m) with a fresh `RAMP_TRIES` budget.
+        for tight in [false, true] {
+            let mut tries = 0;
+            for &(aim_kmh, r_aim) in &aims {
+                if tries >= RAMP_TRIES {
+                    break;
+                }
+                let ramp_m = if tight {
+                    kind.ramp_floor() as u16
+                } else {
+                    ramp_for(aim_kmh.min(kind.spec().v_cap_kmh), kind.ramp_aim_floor())
+                };
+                let stored = super::draw::stored_ramp(ramp_m, kind);
             let ramps = geom::Ramps::of(stored, kind);
             let room_j3 = ramp_room(ramp_m);
             // Keep the crossing past `derive_node`'s rank sample so J ranks the leg on the main's far side.
@@ -759,6 +766,7 @@ impl TrackApi {
                         break 'search;
                     }
                 }
+            }
             }
         }
         if let Some((j3, e3b, leg_e)) = alloc {

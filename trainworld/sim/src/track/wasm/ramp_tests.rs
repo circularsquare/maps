@@ -144,16 +144,16 @@ fn any_level() {
 #[test]
 fn without_room_for_a_ramp() {
     // T-2414: a new start with no room for the ramp up stays up and goes over
-    let ((lo, hi), n, _, _) = cross(0, true, 1350.0, 2);
+    let ((lo, hi), n, _, _) = cross(0, true, 1390.0, 2);
     assert_eq!((lo, hi, n), (0.0, LEVEL_H, 0));
     // from a track end there, it crosses flat
     let mut a = api();
     assert_eq!(a.add_route(&ends(&a, (1500.0, -1500.0), (1500.0, 1500.0), 0), &[], 2, false), 0);
-    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (1350.0, 0.0), 0), &[], 2, false), 0);
+    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (1390.0, 0.0), 0), &[], 2, false), 0);
     let before = alive(&a);
     a.set_route_ramp(true);
     let (bx, by) = base(&a);
-    let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - bx - 1350.0).abs() < 1.0).unwrap();
+    let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - bx - 1390.0).abs() < 1.0).unwrap();
     assert_eq!(a.add_route(&[1.0, n as f64, 0.0, 0.0, 0.0, 0.0, 0.0, bx + 3000.0, by, 0.0], &[], 2, false), 0, "{}", a.issue_kinds());
     assert_eq!((span(&a, &before), flats(&a)), ((0.0, 0.0), 1));
 }
@@ -183,7 +183,7 @@ fn rising(xs: [f64; 3], levels: [i8; 3]) -> (TrackApi, [u32; 2]) {
 
 #[test]
 fn pieces_join_only_where_no_ramp_moves() {
-    // a 160 m leg up one level (the least a ramp takes) is all ramp; joined to flat track beyond, the
+    // a 160 m leg up one level (shorter than 200 m) is all ramp; joined to flat track beyond, the
     // ramp would have the room for its 200 m and move
     let (a, e) = rising([0.0, 160.0, 1160.0], [0, 1, 1]);
     let h = |a: &TrackApi, e: u32, s: f64| height_at(a.w.net.edge_vert(e), s);

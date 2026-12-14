@@ -250,17 +250,19 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   target max speed's (`ramp_for`: 200 m at 160, 400 m at 320 on high-speed track; ordinary track at
   most its 160's 200 m, tram track 100 m), stored as 0 where it is 200 m off high-speed track.
   Automatic flyovers follow the same rule (`ramp_for` at each aimed speed, capped at the track's
-  speed cap, down to the 160 m / 5% floor); other tools keep the piece's own (a rebuild's, a split's,
+  speed cap, down to the 160 m / 5% aimed floor; only if nothing fits at any aimed speed do they
+  retry at the 120 m / 6.7% floor); other tools keep the piece's own (a rebuild's, a split's,
   a bridge laid again). Level is set per PI, at the level selected when it was clicked; a ramp is centred
   between vertices of different levels. A ramp longer than its leg spreads into the legs either
   side at its two levels, as near its centre as they allow, so it starts sooner and a corner
   inside it is part way up (T-1895). Where those legs together are too short it takes all they
-  have, steeper and slower, down to the **floor: 160 m a level on rail (5%, 128 km/h), 100 m on
-  tram track (8%, 80)** (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`); shorter is refused ("Not enough room to
-  change level. Each level up or down needs at least 160 m of ramp."). A route with a level change
+  have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 80 m on
+  tram track (10%, 64)** (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`); shorter is refused ("Not enough room to
+  change level. Each level up or down needs at least 120 m of ramp."). A route with a level change
   that its ramps' length gets refused (a platform or crossing on a long ramp, no room for a bridge's
-  or an over-track ramp) is laid again with 200 m ramps, then the floor, before it is refused or a
-  ramp over track gives way to a flat crossing (`draw.rs` `route_op`, `ramp_tries`). The preview
+  or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m), then
+  the floor (120 m / 80 m), before it is refused or a ramp over track gives way to a flat crossing
+  (`draw.rs` `route_op`, `ramp_tries`). The preview
   colours the ramp by its speed and labels, as a curve is, each stretch of 10 m or more where a ramp
   is the lowest limit (`geom::ramp_stretches`; none under a tighter curve); a curve's label takes a
   slower ramp's limit at its middle (T-4349). A piece is never cut where a ramp is. Nodes and platforms sit at any fifth of a level (T-4754), so a climb can pass junctions in 0.2 steps. Tracks cross freely
@@ -644,10 +646,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   between the main and the plain leg to J3. Into J3 it runs along the route, 12 m from the plain leg
   before it, in an S of two equal curves (T-3117, T-3120). On a high-speed route both legs are
   one-way single high-speed track, the only single high-speed track there is (T-3170). Its two
-  ramps follow the track tool's grade rule (`ramp_for` at the aimed speed, capped at the track's
-  speed cap, down to 160 m / 5% at 128 km/h and below) and set the least length: each needs the
-  ramp plus 14.5 m level each side of the main and 20 m for the ramp to clear a curve
-  (`ramp_room`, 194.5 m at 5%; 234.5 m at 160 km/h), and the J end also clears `RANK_D + shore`
+  ramps follow the track tool's grade rule (`ramp_for` at each aimed speed, capped at the track's
+  speed cap, down to 160 m / 5% at 128 km/h and below; only if no aimed speed fits does it retry
+  at 120 m / 6.7%) and set the least length:
+  each needs the ramp plus 14.5 m level each side of the main and 20 m for the ramp to clear a curve
+  (`ramp_room`, 194.5 m at 160 m, 154.5 m at the 120 m floor; 234.5 m at 160 km/h), and the J end also clears `RANK_D + shore`
   (214.5 m) so `derive_node` ranks the leg on the main's far side. **Flyover target max speed** (the track bar's
   Advanced row, 80 km/h by default; T-3169): every curve of the leg, the jog and the S at J3 too, is
   at least the radius for that speed, or for the target max speed where that is lower (the route's

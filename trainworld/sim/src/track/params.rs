@@ -120,10 +120,14 @@ pub const RAMP_PER_LEVEL: f64 = LEVEL_H / MAX_GRADE;
 /// level is 160 and 400 m is 320. The lie: real ramps this short would need vertical curves good
 /// for about 65 km/h at 200 m (DECISIONS.md).
 pub const RAMP_KMH_PER_M: f64 = 0.8;
-/// T-3027: the shortest ramp per level where there is no room for a longer one, m: 5% on rail
-/// (128 km/h), 8% on tram track (80, over its 75 cap).
-pub const RAMP_FLOOR: f64 = 160.0;
-pub const TRAM_RAMP_FLOOR: f64 = 100.0;
+/// T-3027, T-6484: the shortest ramp per level where there is no room for a longer one, m: 120 m
+/// on rail (6.67%, 96 km/h), 80 m on tram and busway track (10%, 64 km/h).
+pub const RAMP_FLOOR: f64 = 120.0;
+pub const TRAM_RAMP_FLOOR: f64 = 80.0;
+/// T-6484: the least ramp length per level tools and automatic flyovers aim for where there is
+/// room, m: 5% on rail (128 km/h), 8% on tram and busway track (80 km/h).
+pub const RAMP_AIM_FLOOR: f64 = 160.0;
+pub const TRAM_RAMP_AIM_FLOOR: f64 = 100.0;
 
 /// T-3027: the ramp per level the drawing tool aims for at a target of `kmh`, m: the length whose
 /// speed limit is that target (400 m at 320), never under `floor`.
@@ -565,9 +569,14 @@ impl TrackKind {
         self.spec().family == 1
     }
 
-    /// T-3027: the shortest ramp per level this kind takes where room is short, m.
+    /// T-3027, T-6484: the shortest ramp per level this kind takes where room is tight, m.
     pub fn ramp_floor(self) -> f64 {
         if self.spec().family != 0 { TRAM_RAMP_FLOOR } else { RAMP_FLOOR }
+    }
+
+    /// T-6484: the least ramp length per level this kind aims for where there is room, m.
+    pub fn ramp_aim_floor(self) -> f64 {
+        if self.spec().family != 0 { TRAM_RAMP_AIM_FLOOR } else { RAMP_AIM_FLOOR }
     }
 
     /// The kind a high-speed flag stands for.
