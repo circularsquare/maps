@@ -40,6 +40,7 @@ textarea { display: block; width: 100%; padding: 8px; min-height: 80px; resize: 
 .row .first { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
 .row.closed .first { color: var(--dim); }
 .dot.wait { background: #8fd0f5; margin-left: -2px; }
+.dot.unknown { background: none; border: 1px solid #8fd0f5; margin-left: -2px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--unread); flex: none; align-self: center; }
 .tag { font-size: 12px; color: var(--dim); border: 1px solid var(--line); padding: 0 5px; white-space: nowrap; }
 #thread { min-width: 0; }
@@ -157,6 +158,7 @@ const BASE = (asked && LOCAL_SERVER.test(asked) ? asked : "https://market.anita.
 const KEY_STORE = "twfeedback.adminKey";
 const TAGS = { language: "Language", error: "Error", feature: "Feature request", feedback: "Feedback" };
 const MAX_ROWS = 300;
+const LIST = "trainworld/inbox/threads?full=1"; // every row with its thread; a server from before T-6547 sends the rows alone
 const $ = (id) => document.getElementById(id);
 
 function storedKey() { try { return localStorage.getItem(KEY_STORE) || ""; } catch { return ""; } }
@@ -182,7 +184,7 @@ async function api(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (r.status === 401) { showUnlock(key ? "That key was refused." : ""); throw new Error("key refused"); }
-  if (r.status === 404 && path === "trainworld/inbox/threads") { showUnlock(""); throw new Error("the inbox is off on this server (no admin key set)"); }
+  if (r.status === 404 && path === LIST) { showUnlock(""); throw new Error("the inbox is off on this server (no admin key set)"); }
   if (!r.ok) {
     let msg = "HTTP " + r.status;
     try { msg = (await r.json()).error || msg; } catch { /* not JSON */ }
@@ -238,33 +240,16 @@ function renderTags() {
     el("button", { type: "button", class: k === tag ? "on" : "", text: label, onclick: () => { tag = k; renderTags(); renderList(); } })));
 }
 
-// The list rows do not say who wrote last, so each open thread is read once per change (GET only) and
-// the author of its last message is kept by id and updated time.
-const lastFrom = new Map();
-const lastFromQueue = [];
-let lastFromBusy = 0;
-function waiting(r) {
-  if (r.broken || r.status === "closed") return false;
-  const c = lastFrom.get(r.id);
-  if (!c || c.updated !== r.updated) {
-    if (!lastFromQueue.includes(r)) lastFromQueue.push(r);
-    pumpLastFrom();
-    return false;
-  }
-  return c.from !== "anita";
+// Who wrote last: "player", "anita", or null when the row came without its thread. A lone message is the player's.
+function lastFrom(r) {
+  if (r.thread) return r.thread.messages.at(-1)?.from ?? null;
+  return r.messages === 1 ? "player" : null;
 }
-function pumpLastFrom() {
-  while (lastFromBusy < 4 && lastFromQueue.length) {
-    const r = lastFromQueue.shift();
-    lastFromBusy++;
-    api("GET", `trainworld/inbox/thread/${r.id}`).then((x) => x.json()).then((t) => {
-      const m = t.messages || [];
-      lastFrom.set(r.id, { updated: r.updated, from: m.length ? m[m.length - 1].from : "anita" });
-    }).catch(() => { lastFrom.set(r.id, { updated: r.updated, from: "anita" }); }).finally(() => {
-      lastFromBusy--;
-      if (lastFromQueue.length) pumpLastFrom(); else if (!lastFromBusy) renderList();
-    });
-  }
+function answerDot(r) {
+  if (r.broken || r.status === "closed") return null;
+  const from = lastFrom(r);
+  if (from === "anita") return null;
+  return from ? el("span", { class: "dot wait", title: "Not answered" }) : el("span", { class: "dot unknown", title: "May not be answered" });
 }
 
 function renderList() {
@@ -277,7 +262,7 @@ function renderList() {
       el("span", { class: "tag", text: TAGS[r.kind] || r.kind }),
       el("span", { class: "who", text: whoOf(r) }),
       el("span", { class: "age", text: ago(r.updated) }),
-      waiting(r) ? el("span", { class: "dot wait", title: "Not answered" }) : null);
+      answerDot(r));
     const first = el("div", { class: "first", text: r.broken ? "(this thread's file cannot be read)" : r.first || "(empty)" });
     return el("button", { type: "button", class: "row" + (r.id === selected ? " sel" : "") + (r.status === "closed" ? " closed" : ""), onclick: () => open(r.id) }, top, first);
   }));
@@ -286,7 +271,7 @@ function renderList() {
 
 async function loadList() {
   try {
-    const r = await api("GET", "trainworld/inbox/threads");
+    const r = await api("GET", LIST);
     rows = (await r.json()).threads;
     $("app").hidden = false; $("unlock").hidden = true;
     $("err").textContent = "";
@@ -460,13 +445,14 @@ async function open(id) {
     return;
   }
   try {
-    const r = await api("GET", `trainworld/inbox/thread/${id}`);
-    current = await r.json();
+    const t = row?.thread || await (await api("GET", `trainworld/inbox/thread/${id}`)).json();
+    if (selected !== id) return;
+    current = t;
     renderThread();
-    if (current.unread) {
-      await api("POST", `trainworld/inbox/thread/${id}/read`);
+    if (t.unread) {
+      await api("POST", `trainworld/inbox/thread/${id}/read?seen=${t.messages.length}`);
       if (row) row.unread = 0;
-      current.unread = 0;
+      t.unread = 0;
       renderList();
     }
   } catch (e) { fail(e); }

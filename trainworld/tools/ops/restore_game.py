@@ -1,7 +1,9 @@
-"""Put a deleted or lost game back into a player's account under a new game id (T-3789; shonei-server
-trainworld_restore.go). Create-only: nothing on the account is written over or deleted, the old id stays
-deleted, and the player's browsers show the game back as a card of its own at their next start menu.
+"""Read an account's live games (T-6547), or put a deleted or lost game back into it under a new game id (T-3789;
+shonei-server trainworld_restore.go). A restore is create-only: nothing on the account is written over or deleted,
+the old id stays deleted, and the player's browsers show the game back as a card of its own at their next start menu.
 
+    venv\\Scripts\\python.exe trainworld/tools/ops/restore_game.py list <account>
+    venv\\Scripts\\python.exe trainworld/tools/ops/restore_game.py fetch <account> <game id> --out <file>
     venv\\Scripts\\python.exe trainworld/tools/ops/restore_game.py list-deleted <account>
     venv\\Scripts\\python.exe trainworld/tools/ops/restore_game.py undelete <account> <old game id> [--rev N] [--yes]
     venv\\Scripts\\python.exe trainworld/tools/ops/restore_game.py put <account> <save file> [--name NAME]
@@ -11,6 +13,11 @@ Every write is a dry run unless --yes is given: the server runs the same checks 
 50 games and 64 MB) and says what it would do, writing nothing. Each run with --yes needs Anita's yes. A game that
 does not fit is refused "full"; a restore never erases a held deleted game to make room.
 
+list           the account's live games, newest save first: id, when saved, size, rev, the save level of the build
+               that sent it (- when the server kept none), the server's check, and the player's name for it.
+fetch          one live game's current save, its bytes exactly as stored, into --out (never over an existing file).
+               Both only read. The file is the player's: keep it under artifacts/trainworld/ (not in git) and
+               delete it when the diagnosis is done.
 list-deleted   the account's deleted games still held (7 days after the delete): old id, when deleted and
                erased, day, stations, lines, and each stored rev (the current one, its backups, its pinned
                copy) with the server's check.
@@ -66,24 +73,29 @@ def key():
     return KEY_FILE.read_text(encoding="utf-8").strip()
 
 
-def call(method, path, body=None, ctype=None):
+def send(method, path, body=None, ctype=None):
+    """The answer's bytes and headers; exits with the reason on a refusal."""
     headers = {"Authorization": "Bearer " + key(), "User-Agent": "trainworld-ops/1"}
     if ctype:
         headers["Content-Type"] = ctype
     req = urllib.request.Request(URL + path, method=method, data=body, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
-            return json.loads(r.read())
+            return r.read(), r.headers
     except urllib.error.HTTPError as e:
         try:
             out = json.loads(e.read())
         except ValueError:
             out = {}
         if e.code == 404 and not out.get("code") and out.get("error") == "not found":
-            sys.exit("404: the server has no restore route (T-3789 not deployed), or SHONEI_GAMES_ADMIN_KEY is unset there.")
+            sys.exit("404: the server does not have this route yet (a deploy is needed), or SHONEI_GAMES_ADMIN_KEY is unset there.")
         if e.code == 401:
             sys.exit("401: the server refused the key")
         sys.exit(f"the server answered {e.code}: {json.dumps(out)}")
+
+
+def call(method, path, body=None, ctype=None):
+    return json.loads(send(method, path, body, ctype)[0])
 
 
 def when(t):
@@ -143,10 +155,27 @@ def main(argv):
     name = flag(argv, "--name")
     stations = flag(argv, "--stations", int)
     lines = flag(argv, "--lines", int)
-    if len(argv) < 2 or argv[0] not in ("list-deleted", "undelete", "put"):
+    out_file = flag(argv, "--out")
+    if len(argv) < 2 or argv[0] not in ("list", "fetch", "list-deleted", "undelete", "put"):
         sys.exit(__doc__)
     cmd, acct = argv[0], argv[1]
-    if cmd == "list-deleted":
+    if cmd == "list":
+        rows = call("GET", f"{acct}/live")["games"]
+        for g in rows:
+            print(f"{g['id']}  saved {when(g['savedAt'])}  {g['bytes']:>9} B  rev {g['rev']:<5} level {g['level'] or '-':<4} "
+                  f"{g.get('check') or 'unchecked':<10}  {g['name']}")
+        print(f"{len(rows)} live games")
+    elif cmd == "fetch":
+        if len(argv) != 3 or not out_file:
+            sys.exit(__doc__)
+        path = Path(out_file)
+        if path.exists():
+            sys.exit(f"{path} exists; nothing fetched")
+        data, headers = send("GET", f"{acct}/live/{argv[2]}")
+        with path.open("xb") as f:
+            f.write(data)
+        print(f"{path.resolve()}: {len(data)} bytes, rev {headers['X-Rev']}, saved {when(int(headers['X-Saved-At']))}")
+    elif cmd == "list-deleted":
         out = call("GET", f"{acct}/deleted")
         rows = out["deleted"]
         for g in rows:

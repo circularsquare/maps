@@ -13,11 +13,12 @@ Adding or deleting a track changes only that track, lines keep running, and line
 | Task | What it does for players | Where it stands |
 |---|---|---|
 | T-6569 (her: "lets definitely fix this first") | No crash when editing a game that has run for many days (bzhc, the Japanese player) | Cause found and fix measured (3.9 GB to 0.25 GB); building, Neon, since 16:20. First in line |
-| T-6501, T-6512 | Extending track never moves a station's placed track; no crash on a line with no service | Landing (orchestrator 14) |
-| T-6551 | Deleting or adding a track leaves the other tracks' joins alone; old saves repaired | Plan checked; builds when T-6501 is in |
+| T-6501, T-6512 | Extending track never moves a station's placed track; no crash on a line that no longer exists | T-6501 landed 12-14 (3fd43c4c4). T-6512 waits for cores: rerun its landing |
+| T-6551 | Deleting or adding a track leaves the other tracks' joins alone; old saves repaired | Building, Neon, since 16:28 |
 | T-6554 (takes in T-6555) | Adding or deleting a track never moves placed track, and an added track never overlaps its neighbor | Planned as one landing, about 115 min, after T-6551; plan check running |
 | T-6570, T-6571 | Passing tracks run straight beside the platforms, and adding them never breaks the line | Regression in 0.5.0.2, cause found (notes/passing-tracks-shape-2026-12-14.md); 60 and 45 min after T-6501; plans needed |
 | Line width | A line keeps its width, and a lone high-speed line its stripe | Cause found (notes/line-width-changes-2026-12-14.md); goes into T-6176 (lands before T-6201). T-6568 is the rest, 0.5.0.4 |
+| T-6519, T-6573 | (checks) Any edit that moves placed track fails its test; one table of track edits at every landing | T-6519 right after T-6551 (both edit invariants.rs) |
 
 ## In if ready, small and safe
 

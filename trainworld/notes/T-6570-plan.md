@@ -1,0 +1,89 @@
+# T-6570 plan: passing tracks run straight beside the platforms, and the line stays joined
+
+One landing, Gemini Neon, about 75 minutes. After T-6501 (same functions). **Beside T-6551 and T-6571: no shared function.**
+Anita, 12-14, with a picture of Paulstrasse: "passing tracks looks really bad. i think this a regression?" It is, since 0.5.0.2.
+Paths are under `trainworld/sim/src/track/`. Diagnosis: notes/passing-tracks-shape-2026-12-14.md, part 1. Read from T-6501's tree (70a0d0678); nothing new was built.
+Probes: `artifacts/trainworld/scratch/passinglook/` (`placed`, `shape`), `artifacts/trainworld/scratch/t6554plan/merge.mjs`.
+
+## One rule for this and T-6554?
+**For Add passing tracks, yes, and it lives in T-6554:** an add works no station out again, so the line's own track can't be pushed by it, once or twice.
+**It doesn't remove the fault here.** `spread_group` (net/spread.rs) pushes a track past a joint once for each station track leading into it, whoever asks. Two ways to it without adding track:
+- A station with passing tracks made longer. From 200 to 400 m: the line's rails end 1.7 m apart at the joints.
+- An island placed on two tracks that run into one, 30 or 60 m past it: the one track gets two pushes.
+So this landing mends `spread_group` itself and the room, and puts her station right without waiting for T-6554.
+
+## Model and invariant
+**A station writes at most one push on a track past a joint: the push of the track that carries straight on into it. And passing tracks part from the line only in the room past the platforms, which runs on over plain joints as if they weren't there.**
+
+Why not simpler: the longer room alone closes the curve before the joint for a new pair, but a longer platform uses that room up again. One push alone keeps the rails together, but the passing tracks still overlap beside the platform.
+
+## Changes
+1. **net/spread.rs `spread_group`.** Before the curves are sized, find the tracks past a joint that two or more of the station's tracks lead into, tracks with no push included.
+   - The one that carries straight on is the one whose own place is nearest that track's own place. It alone goes on past the joint.
+   - The others end at the joint. With the same push they simply meet there. With another push they close up to it in the room there is, as short as needed.
+   - **Never a refusal for this.** Where the curve can't close, the extra track keeps today's short link. The line's own rails always meet.
+2. **net/spread/parting.rs `Leaving`.** It counts the tracks that stay put too, so a bundle is "even" only if all its tracks are pushed alike. Today a side platform's passing track passes its 6 m on to the line's track.
+3. **passing.rs `passing_windows`.** The stretch goes on over plain joints (`passing_joint`) until it has its room: the most of turnback, the station's curve plus 21 m, and the parting (`ramp_lens`'s own length for 4 m, 80 m; read from it, no second copy).
+   At a joint it can't cross it ends there, as today. With under 20 m left past the platform (`RUN_OUT_M`): refused with today's message, as in 0.5.0.1.
+4. **net/stations.rs `anchor_stretch`.** It takes how far to walk. Today it stops at the last joint the platform itself reaches. Its two callers in loops.rs and the "crowded" check keep today's reach.
+5. **Docs.** track-rules.md: a row for the invariant. track-and-service.md: the passing tracks paragraph (the stretch runs on over plain joints).
+
+## Deletes
+The note in passing.rs's head that only pieces the platforms run on onto are cut.
+
+## Readers (from a search; tests left out)
+```
+spread_group      net/spread.rs:1012 (only caller, spread_groups)
+spread_groups     net/spread.rs:574 601 962 1003 1697
+Leaving           net/spread/parting.rs:216 (owner)  net/spread.rs:1073 1149 1159 (spread_group)
+pushed_legs       net/spread/way.rs:225 456  net/spread.rs:1267
+anchor_stretch    net/stations.rs:1515 (owner)  loops.rs:162 200  passing.rs:47 69
+passing_windows   passing.rs:31 (owner)  182 (quote)  202 (the edit)  259 (spread_room)
+ramp_lens         lateral.rs:90 (owner)  ends.rs:284  wasm/crossings.rs:495
+```
+
+## Tests (wasm/spread_tests.rs; passing in overtake/tests.rs)
+- **First, failing today: the rebuilt station** (`placed.mjs`, `shape.mjs`): two tracks, tram and rail, side and island, plain joints 28 and 45 m past the platforms; also 60/60 and 100/100. Expected: every old rail past the joints within 1 mm, joined rails meet, at most one push a track, no links, gap 4 m (10 m at side platforms) along the whole platform. Undo to the byte.
+- **Then made longer:** platforms 200 to 240, 280, 320, 400 m with passing tracks there: the line's rails meet at every joint.
+- **Without passing tracks:** 4 tracks into 2, 2 into 1, 6 into 4, 3 into 2, side and island, joint 30, 60, 200 m: the track that carries straight on meets its partner, one push a track, **and no case refused that master accepts**.
+- **A joint it can't cross** (a branch) 10, 30 and 100 m past the platform: refused, laid, laid.
+- **Quote equals charge** for a stretch over a joint.
+- **Her save:** the 16 stations that take passing tracks. Expected: joined rails meet at all, no track has two pushes (3 stations today), and none of the 16 becomes refused unless change 3 says so; list them. Placed track may still move a little here: that is T-6554's.
+- **Stop rule:** an existing test that fails and states another rule (t6414, t6433 and t5722 are the near ones). Report it, old and new line.
+
+## What the player will see
+Passing tracks lie a full track away along the whole platform and join the line further out, past a plain joint if one is in the way. The line's own tracks stay joined, with no thin links, also when the station is made longer later.
+Where a branch lies within 20 m of the platform, Add passing tracks says it can't, as it did before 0.5.0.2.
+Some stretches get longer, so passing tracks cost a little more there.
+Changelog (track, fix): "passing tracks no longer overlap the line beside the platforms". No new in-game text.
+**Saves:** nothing moves on load. A station already broken this way is put right by undoing, or by changing its platforms (its length, say).
+
+## Not asked for
+Nothing.
+
+## Edit time and derived state
+A few joints of one station per edit. No world scan. Derived state: none.
+
+## Order
+**After T-6501. Beside T-6551 and T-6571.** T-6554 comes later and changes `passing_windows` again (parting for 10 m) and other functions of net/spread.rs.
+**For T-6551's builder:** "a new track never merges into a track already joined across" must leave out Add passing tracks. They join the line at both ends, or they are dead ends.
+
+## Done command
+`venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, `node trainworld/checks/gates.mjs --change fix`, then `agent_cargo.py wasm` and one game run: the rebuilt station, Add passing tracks, a picture beside `passinglook/today-and-proposed.png`.
+
+## Production files
+```
+trainworld/sim/src/track/net/spread.rs#spread_group
+trainworld/sim/src/track/net/spread/parting.rs#Leaving
+trainworld/sim/src/track/net/stations.rs#anchor_stretch
+trainworld/sim/src/track/passing.rs#passing_windows
+trainworld/sim/src/track/loops.rs#anchors_reaching#station_pieces
+trainworld/docs/track-rules.md
+trainworld/docs/track-and-service.md
+```
+Plus wasm/spread_tests.rs and overtake/tests.rs.
+
+## Estimate
+About 75 minutes, a guess (the diagnosis says 60; stations that join into fewer tracks add to it): first tests 15, one push 25, the room 15, full suite 20.
+
+VERDICT: simplest

@@ -754,7 +754,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6551 [P1] {L:track-simplify} Joints store which track joins which
+- T-6551 [P1] {L:track-simplify} Joints store which track joins which (taking, 2026-12-14, agent t6551)
   - Context: Her 12-14, with her Berlin save: 'it made a diagonal fake crossover that i cant select!', then a line 'gets forced along these fake crossovers'. Track drawn on from a loose end stores no joins; the game guesses again at each edit. About 60 min.
   - Goal: Deleting or adding tracks changes no join of a track that stays, so lines run straight on through her Berlin spot
   - Other: notes/fake-crossover-2026-12-14.md, landing 1
@@ -1017,6 +1017,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A timetable test allows 5 s of real time and took 6.8 s on a full machine, which refused T-6512's landing on 12-14 after 31 minutes of tests. It should count steps of work, as should any other test with a fixed time limit. About 20 min, Neon.
   - Goal: A landing's tests give the same answer on a full machine as on a quiet one
   - Other: test a_rare_local_behind_a_frequent_express_settles
+- T-6573 [P1] {L:checks} {after:T-6519 and T-6554} One table of track edits runs at every track landing
+  - Context: Her 12-14: 'why were these regressions not caught'. Each test covered its own change, never the neighboring action. Add, delete, undo, passing tracks and lengthen at each kind of station, plus one edit with the clock at day 4,000. About 60 min, Neon.
+  - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses memory that grows with the game's age
+  - Other: cases: notes/berlin-add-platform-2026-12-14.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
