@@ -5,7 +5,7 @@
 // artifacts/trainworld/t2991-*.png. From the maps root, on a Vite of your own:
 //   node trainworld/checks/t2991-arrows.mjs [dev url]
 // About a minute (no demand solve).
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 import { join } from 'node:path';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6480/';
@@ -33,7 +33,7 @@ const shot = async (file, c, zoom, clip) => {
 const CLIP = { x: 300, y: 150, width: 800, height: 600 };
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}${process.env.TW_EXTRA ?? ""}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}${process.env.TW_EXTRA ?? ""}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools?.bus, undefined, { timeout: 180000 });
 
   const ring = await page.evaluate(async ([c, h]) => {

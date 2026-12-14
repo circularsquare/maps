@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchChrome, importSave, startVite, bundleDemandWorker, workerPack, marketPacks } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, startVite, bundleDemandWorker, workerPack, marketPacks } from './lib.mjs';
 
 const OUT = fileURLToPath(new URL('../../artifacts/trainworld/t756/', import.meta.url));
 mkdirSync(OUT, { recursive: true });
@@ -56,7 +56,7 @@ async function capture(save, label) {
         return orig.call(this, m, t);
       };
     });
-    await page.goto(`${base}?debug=1&new=1&opened=all&demandWorkers=2&v=${Date.now()}`);
+    await page.goto(`${base}?debug=1&new=1&opened=all&demandWorkers=2&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
     await page.waitForTimeout(3000);
     const bytes = readFileSync(save);

@@ -3,7 +3,7 @@
 // built again: the graph's places must be the same bit for bit.
 //   node trainworld/checks/t2261-graph-anchor.mjs [url]      (about 1 minute; needs a dev server)
 import { readFile } from 'node:fs/promises';
-import { REAL_SAVE, NOISE, launchChrome, collectErrors, importSave } from './lib.mjs';
+import { GAME_NAVIGATION, REAL_SAVE, NOISE, launchChrome, collectErrors, importSave } from './lib.mjs';
 
 const base = process.argv[2] ?? 'http://localhost:6146/';
 const errors = [];
@@ -15,7 +15,7 @@ try {
     try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', v: 2 })); } catch {}
   });
   collectErrors(page, errors, NOISE);
-  await page.goto(`${base}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${base}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await importSave(page, await readFile(REAL_SAVE));
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 180000 });

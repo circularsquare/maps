@@ -8,7 +8,7 @@
 // it. Prints counts per zoom (moved, refused where it fits, where it does not fit: moved or refused)
 // and writes artifacts/trainworld/t1870/<label>-sweep.json and screenshots of the worst moves.
 import { mkdir, writeFile } from 'node:fs/promises';
-import { launchChrome, GL, ARTIFACTS } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, GL, ARTIFACTS } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6170/';
 const LABEL = process.argv[3] ?? 'run';
@@ -21,7 +21,7 @@ let failed = false;
 try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.tools, undefined, { timeout: 180000 });
   await page.waitForTimeout(2000);
   const made = await page.evaluate(async () => {

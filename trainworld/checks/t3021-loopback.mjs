@@ -8,7 +8,7 @@
 // From the maps root, on a Vite of your own:
 //   node trainworld/checks/t3021-loopback.mjs [dev url]
 // About a minute.
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -26,7 +26,7 @@ const edit = (op) => page.evaluate((op) => window.tw.client.edit(op), op);
 const out = { when: new Date().toISOString() };
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
   const built = await page.evaluate(async (c) => {
     const tw = window.tw, cl = tw.client, o = tw.lngLatToPack(c[0], c[1]);

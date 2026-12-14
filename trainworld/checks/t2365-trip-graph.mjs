@@ -16,7 +16,7 @@
 // Uses the Vite on the url (dev-nowatch.mjs); 2 demand workers, claim 4 cores. About 3 minutes.
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, collectErrors, demandFinal, importSave, launchChrome, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, importSave, launchChrome, REAL_SAVE } from './lib.mjs';
 
 const OUT = join(ARTIFACTS, 'tripui');
 const SHOT2 = join(ARTIFACTS, 'tripkinds');
@@ -175,7 +175,7 @@ await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSO
 const errors = [];
 collectErrors(page, errors);
 try {
-  await page.goto(`${BASE}?debug=1&new=1&city=${ZONE}&demandWorkers=2&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&city=${ZONE}&demandWorkers=2&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.addStyleTag({ content: '#debug, .save-notice { display: none !important; }' });
   await demandFinal(page, { strict: false });

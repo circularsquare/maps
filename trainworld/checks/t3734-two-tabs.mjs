@@ -14,7 +14,7 @@
 //   node trainworld/checks/t3734-two-tabs.mjs [url]     (from the maps root; default localhost:6177)
 // Prints PASS / FAIL lines and exits 1 on a FAIL. About 75 s on three cores.
 import { createHash } from 'node:crypto';
-import { launchChrome, collectErrors, ANGLE, acrossLine } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, ANGLE, acrossLine } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6177/';
 let failed = false;
@@ -62,7 +62,7 @@ try {
         }
       };
     });
-    await page.goto(`${BASE}?debug=1&paused=1&lang=en&v=${Date.now()}`);
+    await page.goto(`${BASE}?debug=1&paused=1&lang=en&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
     await page.waitForTimeout(1500);
     return page;

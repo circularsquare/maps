@@ -17,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, staleTempProfiles, launchChrome, collectErrors, importSave, demandFinal, acrossLine, buildLine, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, staleTempProfiles, launchChrome, collectErrors, importSave, demandFinal, acrossLine, buildLine, startVite } from './lib.mjs';
 import { PROFILES_PER_LINE } from './lib/profiles.mjs';
 
 const EXPECT = { lines: 109, stations: 1756, trackKm: 4510.3, kmTolerance: 1 };
@@ -87,7 +87,7 @@ async function phoneLongLines(ctx, BASE, sep, errors) {
     try {
       const t = Date.now();
       await phone.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', display: { dayShown: 'weekday', intercityTrips: false, cores: 1 }, v: 2 })); } catch {} });
-      await phone.goto(`${BASE}${sep}debug=1&new=1&city=nyc&mode=sandbox&paused=1&v=${Date.now()}`);
+      await phone.goto(`${BASE}${sep}debug=1&new=1&city=nyc&mode=sandbox&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
       await phone.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
       const set = await phone.evaluate(() => ({ off: !window.tw.display.value.intercityTrips, cores: window.tw.display.value.cores }));
       if (!set.off || set.cores !== 1) throw new Error(`phone settings not applied (${JSON.stringify(set)})`);
@@ -138,7 +138,7 @@ async function browserChecks(BASE) {
 
     // 0. the start menu (T-677): a plain load waits on it with no worker started; New game starts one
     try {
-      await page.goto(`${BASE}${sep}debug=1&v=${Date.now()}`);
+      await page.goto(`${BASE}${sep}debug=1&v=${Date.now()}`, GAME_NAVIGATION);
       await page.waitForSelector('.start-menu .new-game', { timeout: 60000 });
       const before = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /clock\.worker|demand\.worker/.test(e.name)).length);
       // T-1441: with no saved game the menu opens on the new game sheet; a normal game in New York
@@ -154,7 +154,7 @@ async function browserChecks(BASE) {
 
     // 1. a new game
     try {
-      await page.goto(`${BASE}${sep}debug=1&new=1&paused=1&v=${Date.now()}`);
+      await page.goto(`${BASE}${sep}debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
       await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
       await page.waitForTimeout(2000);
       const n = await page.evaluate(() => ({ lines: window.tw.world.value.save.lines.length, stations: window.tw.world.value.save.stations.length }));
@@ -173,7 +173,7 @@ async function browserChecks(BASE) {
     const far = await ctx.newPage();
     collectErrors(far, errors, NOISE, GLYPH_404);
     try {
-      await far.goto(`${BASE}${sep}debug=1&new=1&paused=1&v=${Date.now()}`);
+      await far.goto(`${BASE}${sep}debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
       await far.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
       const got = [];
       for (const [name, at] of [['dead space', [-98.0, 38.5]], ['Tokyo', [139.70, 35.69]]]) {

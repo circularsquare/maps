@@ -8,7 +8,7 @@
 //    it bends the track through it; one undo for the drag, one for the point.
 // Screenshots to artifacts/trainworld/trackvertex/. One PASS or FAIL line each.
 import { mkdir } from 'node:fs/promises';
-import { launchChrome, GL, ARTIFACTS } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, GL, ARTIFACTS } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6310/';
 const OUT = `${ARTIFACTS}trackvertex/`;
@@ -22,7 +22,7 @@ const report = (ok, what, detail = '') => {
 try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.tools, undefined, { timeout: 180000 });
   await page.waitForTimeout(2000);
   await page.evaluate(() => window.tw.map.jumpTo({ center: [-73.97, 40.775], zoom: 15 }));

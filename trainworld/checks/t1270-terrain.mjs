@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6184/';
 const sep = BASE.includes('?') ? '&' : '?';
@@ -78,7 +78,7 @@ try {
       localStorage.setItem('trainworld-ui', JSON.stringify(s));
     } catch { /* private window */ }
   });
-  await page.goto(`${BASE}${sep}debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}${sep}debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
 
   /** Build a straight blueprint segment between two lon, lat points at `level`; wait for its price

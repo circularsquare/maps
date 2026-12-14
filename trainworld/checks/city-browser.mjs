@@ -23,7 +23,7 @@
 import { writeFile, readFile, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome } from './lib.mjs';
 
 // name: as the top bar shows it; water: two points either side of a river or bay; line: [station, lon, lat]
 const CITIES = {
@@ -278,7 +278,7 @@ async function openPage() {
   page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(NET_ERROR.test(m.text()) ? `${m.text()} (${m.location().url})` : m.text()); });
   const url = `${BASE}/?debug=1&new=1${multi ? '&mode=sandbox' : ''}&opened=all&paused=1&demandWorkers=${WORKERS}&v=${Date.now()}`;
   const load = async () => {
-    await page.goto(url, { timeout: 0 });
+    await page.goto(url, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world.value && window.twDemand?.client && window.twDemand.view()?.round >= 0, undefined, { timeout: 0 });
   };
   try {

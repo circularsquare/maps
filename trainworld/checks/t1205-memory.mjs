@@ -14,7 +14,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { MAPS, ARTIFACTS, NOISE, launchChrome, collectErrors, importSave, acrossLine } from './lib.mjs';
+import { GAME_NAVIGATION, MAPS, ARTIFACTS, NOISE, launchChrome, collectErrors, importSave, acrossLine } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6125/';
 const SAVE = process.argv[3] ?? join(MAPS, 't1156-all-china.save');
@@ -43,7 +43,7 @@ try {
   collectErrors(page, errors, NOISE, /glyphs/);
   page.on('console', (m) => { if (/restarted to give back memory|solving workers to|panicked/.test(m.text())) { infos.push(`${secs()} s ${m.text()}`); console.log(`      ${secs()} s: ${m.text().slice(0, 240)}`); } });
   const qs = (/perfOff=/.test(QS) ? QS.replace(/perfOff=([^&]*)/, 'perfOff=$1,keepSlack') : `${QS}&perfOff=keepSlack`) + '&awayMs=0';
-  await page.goto(`${BASE}${BASE.includes('?') ? '&' : '?'}debug=1&new=1&paused=1${qs}&v=${Date.now()}`);
+  await page.goto(`${BASE}${BASE.includes('?') ? '&' : '?'}debug=1&new=1&paused=1${qs}&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   // a planned restart that begins while the solve in hand has not published its final, or one waits
   await page.evaluate(() => {

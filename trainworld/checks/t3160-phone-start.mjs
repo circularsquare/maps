@@ -9,7 +9,7 @@
 // (TW_CORES_WANT, 2 by default). Writes ../artifacts/trainworld/t3160/<label>.json.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, GL, launchChrome, collectErrors, importSave, demandFinal } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, GL, launchChrome, collectErrors, importSave, demandFinal } from './lib.mjs';
 import { chromeMemory, contexts, rawCdp } from './lib/memory.mjs';
 import { STATE } from './lib/reads.mjs';
 
@@ -59,7 +59,7 @@ try {
     console.log('    used+buffers+wasm', r.ctx.map(([n, u, b, w]) => `${n} ${u}+${b}+${w}`).join(', '));
     console.log('    demand workers', JSON.stringify(demand));
   };
-  await page.goto(`${BASE}?debug=1&new=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(STATE.ready, undefined, { timeout: 300000 });
   const device = await page.evaluate(() => ({ ua: navigator.userAgent.slice(0, 40), deviceMemory: navigator.deviceMemory ?? null, dpr: devicePixelRatio, touch: navigator.maxTouchPoints, workers: new URLSearchParams(location.search).get('demandWorkers') }));
   console.log('device', JSON.stringify(device));

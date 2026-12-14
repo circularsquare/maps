@@ -4,7 +4,7 @@
 // and a refused title shows its error.
 //   node trainworld/checks/t3144-community.mjs [url]          (needs a Vite: dev-nowatch.mjs <port>; TW_CORES=2)
 import { readFileSync } from 'node:fs';
-import { launchChrome, collectErrors, importSave, REAL_SAVE, ARTIFACTS } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, REAL_SAVE, ARTIFACTS } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6195/';
 const SERVER = 'http://127.0.0.1:8083';
@@ -54,7 +54,7 @@ try {
     if (/^\/trainworld\/community\/\w+\/\d+$/.test(path)) return route.fulfill(json({ error: 'none' }, 404));
     return route.fulfill(json({}));
   });
-  await page.goto(`${BASE}?debug=1&paused=1&acct=local&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&paused=1&acct=local&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.waitForFunction(async () => (await import('/src/game/account.ts')).accountState.value === 'on', undefined, { timeout: 30000 });
 

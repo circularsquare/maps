@@ -21,7 +21,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchChrome, REAL_SAVE, ANGLE, ARTIFACTS, MAPS, NOISE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, REAL_SAVE, ANGLE, ARTIFACTS, MAPS, NOISE } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const OWN_SERVER = !args.includes('--server');
@@ -85,7 +85,7 @@ async function open(d, query = '') {
     p.on('pageerror', (e) => errors.push(`${d.name}: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error' && !NOISE.test(m.text()) && !/127\.0\.0\.1:8083|Failed to load resource/.test(m.text())) errors.push(`${d.name}: ${m.text()}`); });
   }
-  await p.goto(`${APP}?${Q}${query}&v=${Date.now()}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await p.goto(`${APP}?${Q}${query}&v=${Date.now()}`, GAME_NAVIGATION);
   return p;
 }
 const inGame = (p) => p.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });

@@ -9,7 +9,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchChrome, importSave, REAL_SAVE, ANGLE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, REAL_SAVE, ANGLE } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6130/';
 const MAXPAIRS = Number(process.argv[3] ?? 40);
@@ -22,7 +22,7 @@ let failed = false;
 try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
-  await page.goto(`${BASE}?debug=1&new=1&opened=all&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&opened=all&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   const bytes = await readFile(REAL_SAVE);
   await importSave(page, bytes);

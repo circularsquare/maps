@@ -11,7 +11,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchChrome, ANGLE, ARTIFACTS, MAPS, NOISE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, ANGLE, ARTIFACTS, MAPS, NOISE } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const OWN_SERVER = !args.includes('--server');
@@ -52,8 +52,8 @@ const d = await launchChrome({ prefix: 'tw-t1832-', size: [1300, 900], args: ANG
 const p = await d.ctx.newPage();
 p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => { if (m.type() === 'error' && !NOISE.test(m.text()) && !/127\.0\.0\.1:8083|Failed to load resource/.test(m.text())) errors.push(m.text()); });
-const go = (query) => p.goto(`${APP}?${Q}${query}&v=${Date.now()}`);
-const goOff = (query) => p.goto(`${APP}?debug=1&acct=off&keepMs=3000${query}&v=${Date.now()}`);
+const go = (query) => p.goto(`${APP}?${Q}${query}&v=${Date.now()}`, GAME_NAVIGATION);
+const goOff = (query) => p.goto(`${APP}?debug=1&acct=off&keepMs=3000${query}&v=${Date.now()}`, GAME_NAVIGATION);
 const inGame = async () => {
   await p.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await p.addStyleTag({ content: '#debug-root { display: none !important; }' }); // the debug panel covers the map's corner

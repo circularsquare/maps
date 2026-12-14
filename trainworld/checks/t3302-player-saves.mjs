@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { launchChrome, importSave, demandFinal, collectErrors } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, demandFinal, collectErrors } from './lib.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:6159';
 const FIX = (f) => fileURLToPath(new URL(`./fixtures/${f}`, import.meta.url));
@@ -21,7 +21,7 @@ try {
     const page = await ctx.newPage();
     collectErrors(page, errors);
     try {
-      await page.goto(`${url}/?debug=1&new=1&paused=1&v=${Date.now()}`);
+      await page.goto(`${url}/?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
       await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client && window.twDemand?.view?.(), undefined, { timeout: 180000 });
       const before = await page.evaluate(() => { window.tw.client.lastLoad = null; return window.twDemand.view().version; });
       const t0 = Date.now();

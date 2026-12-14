@@ -8,7 +8,7 @@
 // while another zone's line solves. About 2 minutes; name `city` or `market` to run one of the two.
 // With no url it starts its own Vite (checks/dev-nowatch.mjs, port PACKS_PORT or 6191). A pack being
 // rewritten while the check reads it can fail spuriously: rerun that zone alone.
-import { launchChrome, collectErrors, acrossLine, startVite, registry } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, acrossLine, startVite, registry } from './lib.mjs';
 
 async function checkZone(ctx, base, city) {
   const page = await ctx.newPage();
@@ -17,7 +17,7 @@ async function checkZone(ctx, base, city) {
   const failed = () => page.evaluate(() => (String(window.twDemand?.client?.status ?? '').startsWith('failed') ? window.twDemand.client.status : null));
   try {
     const sep = base.includes('?') ? '&' : '?';
-    await page.goto(`${base}${sep}debug=1&new=1&opened=all&paused=1&v=${Date.now()}`);
+    await page.goto(`${base}${sep}debug=1&new=1&opened=all&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 120000 });
     await page.evaluate(([c, z]) => void window.tw.map.jumpTo({ center: c, zoom: z }), [city.center, Math.max(city.zoom, 11)]);
     await page.waitForFunction((id) => window.twDemand.activeCity.peek() === id, city.id, { timeout: 60000, polling: 100 });
@@ -77,7 +77,7 @@ async function checkBroken(ctx, base, kind, bad, good) {
   const tag = () => page.evaluate(() => { const t = document.querySelector('.status-tag'); return t ? { text: t.textContent, tip: t.getAttribute('data-tip') } : null; });
   const state = () => page.evaluate((item) => { const c = window.twDemand.client; return { fails: c.packs.openFails.get(item) ?? 0, out: c.packs.broken.has(item), status: String(c.status) }; }, item);
   try {
-    await page.goto(`${base}${base.includes('?') ? '&' : '?'}debug=1&new=1&opened=all&paused=1&v=${Date.now()}`);
+    await page.goto(`${base}${base.includes('?') ? '&' : '?'}debug=1&new=1&opened=all&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 120000 });
     await jump(bad);
     await page.waitForFunction((item) => window.twDemand.client.packs.openFails.get(item) >= 1, item, { timeout: 90000, polling: 250 });

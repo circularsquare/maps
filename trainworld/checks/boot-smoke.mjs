@@ -4,7 +4,7 @@
 // Without a URL or --port, starts its own dev-nowatch.mjs on a free port in 6100-6199 and stops it on exit.
 // Exit 1: the app failed to boot. Exit MACHINE_EXIT: no cores, browser or dev server, or a timeout with no app error.
 import { MACHINE_EXIT } from './cores.mjs';
-import { collectErrors, launchChrome, pickFreePort, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, collectErrors, launchChrome, pickFreePort, startVite } from './lib.mjs';
 import { STATE } from './lib/reads.mjs';
 
 function parseArgs(argv) {
@@ -55,7 +55,7 @@ try {
   const url = `${baseUrl}${sep}debug=1&lang=en&paused=1&new=1&city=${encodeURIComponent(opt.city)}&demandWorkers=1&v=${Date.now()}`;
   await Promise.race([
     (async () => {
-      await page.goto(url, { timeout: timeoutMs });
+      await page.goto(url, GAME_NAVIGATION);
       await page.waitForFunction(STATE.ready, undefined, { timeout: timeoutMs });
     })(),
     bootFail,

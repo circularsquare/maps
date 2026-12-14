@@ -448,7 +448,7 @@ const PICK = () => {
 };
 
 async function runOnce(save, base, srv, log) {
-  const { launchChrome, collectErrors, GL } = await import('../checks/lib.mjs');
+  const { GAME_NAVIGATION, launchChrome, collectErrors, GL } = await import('../checks/lib.mjs');
   const port = 9300 + Math.floor(Math.random() * 600);
   const chrome = await launchChrome({ prefix: 'tw-perf-', size: [1400, 900], args: [...GL, '--remote-debugging-port=' + port, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
   const procs = procWatch(chrome.profile);
@@ -464,7 +464,7 @@ async function runOnce(save, base, srv, log) {
     collectErrors(page, errors, /favicon|openfreemap|AJAXError|ERR_NAME_NOT_RESOLVED|Failed to load resource/);
     srv.st.bytes = 0; srv.st.packs = 0; srv.st.requests = 0;
     // PERF_QUERY: extra page flags for a one-off run (`lod=coarse`), never for a ledger line
-    await page.goto(base + '?debug=1&new=1&demandWorkers=' + WORKERS + (process.env.PERF_QUERY ? '&' + process.env.PERF_QUERY : '') + '&v=' + Date.now());
+    await page.goto(base + '?debug=1&new=1&demandWorkers=' + WORKERS + (process.env.PERF_QUERY ? '&' + process.env.PERF_QUERY : '') + '&v=' + Date.now(), GAME_NAVIGATION);
     await page.waitForFunction(() => { const d = window.twDemand, v = d?.view?.(); return window.tw?.world?.value && v?.final && !d.client.waiting && window.tw.clock?.held?.peek() === false; }, undefined, { timeout: 240000, polling: 100 });
     rec.boot = await page.evaluate(() => Math.round(performance.now()));
     rec.bootBytes = srv.st.bytes;

@@ -7,7 +7,7 @@
 // margin, a quote and a new line must be answered after it, and the trains' hour must follow the clock at
 // speed while Construct waits.
 //   node trainworld/checks/t3196-download-stall.mjs [url] [estimate.png]
-import { collectErrors, launchChrome, acrossLine } from './lib.mjs';
+import { GAME_NAVIGATION, collectErrors, launchChrome, acrossLine } from './lib.mjs';
 
 const URL = process.argv[2] ?? 'http://localhost:6119/?new=1&debug=1&acct=off&notrack';
 /** clock.worker.ts GROUND_WAIT_MS, and the time allowed past it */
@@ -28,7 +28,7 @@ try {
   const page = ctx.pages()[0] ?? await ctx.newPage();
   const errors = [];
   collectErrors(page, errors);
-  await page.goto(URL);
+  await page.goto(URL, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.client && window.tw.world?.value, null, { timeout: 120000 });
   await page.waitForTimeout(3000);
   const line = await acrossLine(page, [-73.98, 40.75]);

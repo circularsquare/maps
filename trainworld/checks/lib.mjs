@@ -12,6 +12,9 @@ import { Worker } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { corePlan, chromeAffinity, watchChrome, workersInit } from './cores.mjs';
 
+// Let the game's ready wait cover cold Vite module loads.
+export const GAME_NAVIGATION = { waitUntil: 'commit', timeout: 90000 };
+
 export const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const MAPS = fileURLToPath(new URL('../../', import.meta.url));
 /** where checks write screenshots and outputs */

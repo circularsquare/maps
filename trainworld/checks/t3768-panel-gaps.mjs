@@ -16,7 +16,7 @@
 // --gaps prints the gap above each row of the settings tab, to compare a layout change against; --panels <dir> saves
 // each panel and a crop around each pair found.
 import { join } from 'node:path';
-import { buildLine } from './lib.mjs';
+import { GAME_NAVIGATION, buildLine } from './lib.mjs';
 import { openGame } from './lib/play.mjs';
 
 const args = process.argv.slice(2);
@@ -280,7 +280,7 @@ for (const s of SIZES) {
 
     // the start menu's settings, before any game
     const menu = await g.chrome.ctx.newPage();
-    await menu.goto(`${BASE}?debug=1&lang=en&v=${Date.now()}`);
+    await menu.goto(`${BASE}?debug=1&lang=en&v=${Date.now()}`, GAME_NAVIGATION);
     await menu.locator('.start-gear').first().click({ timeout: 120000 });
     await menu.waitForSelector('.start-settings', { timeout: 10000 });
     await menu.waitForTimeout(300);

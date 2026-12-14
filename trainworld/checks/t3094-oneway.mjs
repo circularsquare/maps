@@ -5,7 +5,7 @@
 // light and dark, and of the inspector, in artifacts/trainworld/t3094-*.png.
 // From the maps root, on a Vite of your own (node trainworld/checks/dev-nowatch.mjs 6178):
 //   node trainworld/checks/t3094-oneway.mjs [dev url]
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 import { join } from 'node:path';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6178/';
@@ -24,7 +24,7 @@ const line = (num) => page.evaluate((num) => { const w = window.tw.world.value, 
 const flag = (id) => page.evaluate((id) => window.tw.world.value.edges.find((e) => e.id === id)?.oneWay ?? 0, id);
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
 
   const ring = await page.evaluate(async ([c, h]) => {

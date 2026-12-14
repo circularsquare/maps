@@ -11,7 +11,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6491/';
 const sep = BASE.includes('?') ? '&' : '?';
@@ -71,7 +71,7 @@ try {
   const page = await ctx.newPage();
   const errors = [];
   collectErrors(page, errors, /favicon|openfreemap|AJAXError|ERR_INTERNET_DISCONNECTED|Failed to load resource/);
-  await page.goto(`${BASE}${sep}debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}${sep}debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.addStyleTag({ content: '#debug-root { display: none !important; }' });
   const tag = () => page.evaluate(() => {

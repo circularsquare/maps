@@ -10,7 +10,7 @@
 //   PLAYWRIGHT_MODULE=file:///.../playwright/index.mjs URL=http://127.0.0.1:6101/ LABEL=before RUNS=5 OUT=<scratch> node trainworld/checks/startup-timing.mjs
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { launchChrome, collectErrors, importSave, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, REAL_SAVE } from './lib.mjs';
 const base = process.env.URL ?? 'http://127.0.0.1:6101/';
 const label = process.env.LABEL ?? 'run';
 const runs = Number(process.env.RUNS ?? 5);
@@ -57,13 +57,13 @@ const read = async () => {
 const result = { label, base, menu: MENU, newGame: [], nycSave: [], errors };
 try {
   for (let i = 0; i < runs; i++) {
-    await page.goto(`${base}?debug=1${MENU ? '' : '&new=1'}&v=${Date.now()}`);
+    await page.goto(`${base}?debug=1${MENU ? '' : '&new=1'}&v=${Date.now()}`, GAME_NAVIGATION);
     if (MENU) await pick('new');
     await waitDone();
     result.newGame.push(await read());
   }
   // the real save, imported into a game that owns the original slot
-  await page.goto(`${base}?debug=1&continue=1&v=${Date.now()}`);
+  await page.goto(`${base}?debug=1&continue=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.lastSaved, undefined, { timeout: 120000 });
   const bytes = await readFile(REAL_SAVE);
   const before = await page.evaluate(() => window.tw.lastSaved.peek() ?? 0);
@@ -72,7 +72,7 @@ try {
   await page.evaluate(() => window.tw.client.post({ kind: 'flush' }));
   await page.waitForFunction((b) => (window.tw.lastSaved.peek() ?? 0) > b, before, { timeout: 60000 });
   for (let i = 0; i < runs; i++) {
-    await page.goto(`${base}?debug=1${MENU ? '' : '&continue=1'}&v=${Date.now()}`);
+    await page.goto(`${base}?debug=1${MENU ? '' : '&continue=1'}&v=${Date.now()}`, GAME_NAVIGATION);
     if (MENU) await pick('save');
     await waitDone();
     result.nycSave.push(await read());

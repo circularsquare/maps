@@ -16,7 +16,7 @@
 //   node trainworld/checks/t2980-terminus.mjs [url] [before]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, launchChrome, collectErrors } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, launchChrome, collectErrors } from './lib.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:6410/';
 const BEFORE = process.argv[3] === 'before';
@@ -36,7 +36,7 @@ try {
   const page = await chrome.ctx.newPage();
   await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', v: 2 })); } catch {} });
   collectErrors(page, errors);
-  await page.goto(`${url}?debug=1&new=1&paused=1&demandWorkers=1${BEFORE ? '&perfOff=bays' : ''}`);
+  await page.goto(`${url}?debug=1&new=1&paused=1&demandWorkers=1${BEFORE ? '&perfOff=bays' : ''}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
   await page.evaluate(() => window.tw.client.post({ kind: 'sandbox' }));
   await page.waitForTimeout(1000);

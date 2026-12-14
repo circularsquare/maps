@@ -8,7 +8,7 @@
 // From the maps root, on a Vite of your own:
 //   node trainworld/checks/t2981-oneway.mjs [dev url]
 // About 6 minutes (four demand solves).
-import { ARTIFACTS, collectErrors, importSave, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, importSave, launchChrome } from './lib.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -102,7 +102,7 @@ const panelShot = async (file) => {
 const out = { when: new Date().toISOString() };
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client && window.tw.tools?.bus, undefined, { timeout: 180000 });
 
   // ---------------------------------------------------------------- the train ring and the bus loop

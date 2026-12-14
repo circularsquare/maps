@@ -6,7 +6,7 @@
 // From the maps root, on a Vite of your own:
 //   node trainworld/checks/t2899-loops.mjs [dev url]
 // About 4 minutes.
-import { ARTIFACTS, collectErrors, importSave, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, importSave, launchChrome } from './lib.mjs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -70,7 +70,7 @@ const turns = (c, n, step) => page.evaluate(([c, n, step]) => {
 }, [c, n, step]);
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools?.bus && window.tw.tools?.ferry, undefined, { timeout: 180000 });
 
   // ---------------------------------------------------------------- the bus loop

@@ -17,7 +17,7 @@
 // url (dev-nowatch.mjs, port 6196 by default); 2 demand workers, claim 3 cores. About 7 minutes.
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, buildLine, collectErrors, demandFinal, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, buildLine, collectErrors, demandFinal, launchChrome } from './lib.mjs';
 
 const OUT = join(ARTIFACTS, 't2215');
 await mkdir(OUT, { recursive: true });
@@ -132,7 +132,7 @@ for (const isl of ISLANDS) {
   const errors = [];
   collectErrors(page, errors);
   try {
-    await page.goto(`${BASE}?debug=1&new=1&city=${isl.zone}&demandWorkers=2&paused=1&v=${Date.now()}`);
+    await page.goto(`${BASE}?debug=1&new=1&city=${isl.zone}&demandWorkers=2&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction((z) => window.twDemand?.cities?.()?.get(z) && window.tw?.tools?.ferry, isl.zone, { timeout: 300000, polling: 1000 });
     await page.evaluate(([c, z]) => window.tw.map.jumpTo({ center: c, zoom: z }), [isl.view, isl.zoom]);
     // the screenshots without the debug readout and the test page's autosave notice

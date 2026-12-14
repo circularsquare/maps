@@ -7,7 +7,7 @@
 // day, the riders a day in the demand view, and the fare income posted to the clock. Prints per edit the lines that fell
 // by more than half against the smaller of their figure before the edit and after the final.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { launchChrome, importSave, ANGLE, ARTIFACTS } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, ANGLE, ARTIFACTS } from './lib.mjs';
 
 const SAVE = process.argv[2];
 const BASE = process.argv[3] ?? 'http://localhost:6103/';
@@ -26,7 +26,7 @@ try {
   // TW_DURINGLOAD=1: the first edit is made while the load's own estimates are shown
   const CACHED = !!process.env.TW_CACHED, DURING_LOAD = !!process.env.TW_DURINGLOAD;
   const QUERY = `?debug=1&${CACHED ? 'continue=1' : 'new=1'}&demandWorkers=${WORKERS}${process.env.TW_PERFOFF ? `&perfOff=${process.env.TW_PERFOFF}` : ''}`;
-  await page.goto(`${BASE}${QUERY}&v=${Date.now()}`);
+  await page.goto(`${BASE}${QUERY}&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   const install = () => page.evaluate(async () => {
     // the recorder: everything is sampled in the page, in plain arrays
@@ -310,7 +310,7 @@ try {
     // the save was imported into the slot: flush, open it again, and edit as soon as the cached figures are shown
     await page.evaluate(() => { window.tw.client.post({ kind: 'flush' }); });
     await page.waitForTimeout(5000);
-    await page.goto(`${BASE}${QUERY}&v=${Date.now()}`);
+    await page.goto(`${BASE}${QUERY}&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
     await install();
     await page.waitForFunction(() => window.tw.clock.held.peek() === false && window.twDemand?.view?.()?.version === 0 && window.__rec.td.today.value.size > 5, undefined, { timeout: 300000, polling: 100 }).catch((e) => console.log('no cached view:', e.message.slice(0, 200)));

@@ -9,7 +9,7 @@ import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { ARTIFACTS, GL, launchChrome, collectErrors, playwright } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, GL, launchChrome, collectErrors, playwright } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6133/';
 const LABEL = process.env.LABEL ?? 'run', QS = process.env.QS ?? '', DESKTOP = !!process.env.DESKTOP;
@@ -108,7 +108,7 @@ try {
     console.log('   ', r.workers.join(' '));
     console.log('   ', JSON.stringify(r.tiles), JSON.stringify(r.canvases), 'ratio', r.pixelRatio);
   };
-  await page.goto(`${BASE}?debug=1&demandWorkers=1${QS}&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&demandWorkers=1${QS}&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForSelector('.start-menu .new-game', { timeout: 180000 });
   await page.waitForTimeout(3000);
   await measure('menu');

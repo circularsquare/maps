@@ -16,7 +16,7 @@
 // SHOTS=n: pictures of each scene's n longest events into artifacts/trainworld/t3264/ (default 1).
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, REAL_SAVE, launchChrome, collectErrors, importSave } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, REAL_SAVE, launchChrome, collectErrors, importSave } from './lib.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:6131/';
 const WHICH = process.argv[3] ?? 'both';
@@ -268,7 +268,7 @@ try {
   const scene = runScene;
 
   const load = async (save) => {
-    await page.goto(`${url}?debug=1&new=1&paused=1`);
+    await page.goto(`${url}?debug=1&new=1&paused=1`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
     await importSave(page, await readFile(save));
     await page.waitForFunction(() => (window.tw.world.value?.save?.lines?.length ?? 0) > 0 && window.tw.renderer.tripCount > 0, undefined, { timeout: 240000 });
@@ -288,7 +288,7 @@ try {
   }
 
   if (WHICH !== 'real') {
-    await page.goto(`${url}?debug=1&new=1&paused=1`);
+    await page.goto(`${url}?debug=1&new=1&paused=1`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
     await page.evaluate(() => window.tw.client.post({ kind: 'sandbox' }));
     await page.waitForTimeout(1000);

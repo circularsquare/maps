@@ -8,7 +8,7 @@
 //   TW_CORES=2 node trainworld/checks/t2682-editnote.mjs [url]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, NOISE, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, NOISE, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6174/';
 const OUT = join(ARTIFACTS, 't2682');
@@ -86,7 +86,7 @@ try {
   const page = await ctx.newPage();
   collectErrors(page, errors, NOISE, /\/fonts\/[^/]+\/\d+-\d+\.pbf$/);
   await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', display: { dayShown: 'weekday', coarseDemand: true }, v: 2 })); } catch {} });
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.evaluate(() => void window.tw.map.jumpTo({ center: [-73.982, 40.752], zoom: 12.5 }));
   await startTrace(page);

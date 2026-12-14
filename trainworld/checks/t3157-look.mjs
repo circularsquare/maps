@@ -8,7 +8,7 @@
 //   node trainworld/checks/t3157-look.mjs [dev url]
 // About 1 minute. Pictures in artifacts/trainworld/t3157-check-*.png.
 import { join } from 'node:path';
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6201/';
 let fail = 0;
@@ -23,7 +23,7 @@ collectErrors(page, errors);
 const settle = async (ms = 800) => { await page.waitForFunction(() => window.tw.map.loaded() && !window.tw.map.isMoving(), undefined, { timeout: 60000 }); await page.waitForTimeout(ms); };
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
   // a double main, a station on it, a branch from there with the ramp switch on (two single legs and ramps), a line on each
   const junctions = await page.evaluate(async ([c]) => {

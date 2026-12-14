@@ -11,7 +11,7 @@
 // One PASS or FAIL line per save, view and check; figures in artifacts/trainworld/t2222/sweep.json.
 import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { ARTIFACTS, REAL_SAVE, launchChrome, importSave, collectErrors, demandFinal, GL } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, REAL_SAVE, launchChrome, importSave, collectErrors, demandFinal, GL } from './lib.mjs';
 
 const URL = process.argv.find((a, i) => i > 1 && !a.startsWith('--')) ?? 'http://localhost:6189/';
 const LINE_ONLY = process.argv.includes('--line');
@@ -99,7 +99,7 @@ const page = ctx.pages()[0] ?? await ctx.newPage();
 const errors = [];
 collectErrors(page, errors);
 try {
-  await page.goto(`${URL}?debug=1&new=1&paused=1&demandWorkers=1`);
+  await page.goto(`${URL}?debug=1&new=1&paused=1&demandWorkers=1`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   for (const [name, file] of SAVES) {
     await page.evaluate(() => { window.tw.client.lastLoad = null; window.twPrev = [window.tw.renderer.net, window.tw.client.lastLines]; window.tw.client.fitNextGame(); });

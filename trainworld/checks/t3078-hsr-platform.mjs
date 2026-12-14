@@ -5,7 +5,7 @@
 // placed on high-speed and regular track; on tram track a long stop is refused (the sim keeps 20-80 m) and a
 // 40 m one placed. From the maps root:
 //   node trainworld/checks/t3078-hsr-platform.mjs [url]
-import { launchChrome, collectErrors } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors } from './lib.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:6196/';
 let fail = 0;
@@ -18,7 +18,7 @@ const errors = [];
 try {
   const page = await chrome.ctx.newPage();
   collectErrors(page, errors);
-  await page.goto(`${url}?debug=1&new=1&paused=1&demandWorkers=1`);
+  await page.goto(`${url}?debug=1&new=1&paused=1&demandWorkers=1`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
   await page.evaluate(() => window.tw.client.post({ kind: 'sandbox' }));
   await page.waitForTimeout(1000);

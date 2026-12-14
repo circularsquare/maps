@@ -13,7 +13,7 @@
 //   node trainworld/checks/t3239-hsr-market-route.mjs [url]   (from the maps root; default localhost:6132; about 2 minutes)
 // Prints PASS or FAIL lines and exits 1 on a failure.
 import { readFileSync } from 'node:fs';
-import { collectErrors, demandFinal, launchChrome, loadApp } from './lib.mjs';
+import { GAME_NAVIGATION, collectErrors, demandFinal, launchChrome, loadApp } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6132/';
 const results = [];
@@ -41,7 +41,7 @@ const errors = [];
 try {
   const page = await ctx.newPage();
   collectErrors(page, errors);
-  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=2&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=2&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.tools && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.waitForTimeout(1500);
   await page.evaluate((c) => void window.tw.map.jumpTo({ center: c, zoom: 10 }), TOKYO);

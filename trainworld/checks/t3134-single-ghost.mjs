@@ -6,7 +6,7 @@
 //   node trainworld/checks/t3134-single-ghost.mjs [dev url]
 // About 1 minute. Pictures in artifacts/trainworld/t3134-check-*.png.
 import { join } from 'node:path';
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6191/';
 let fail = 0;
@@ -22,7 +22,7 @@ collectErrors(page, errors);
 const shot = (name) => page.screenshot({ path: join(ARTIFACTS, `t3134-check-${name}.png`) });
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
   const box = await (await page.$('#map')).boundingBox();
   await page.evaluate(([c]) => window.tw.map.jumpTo({ center: c, zoom: 16 }), [RC]);

@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { ARTIFACTS, REAL_SAVE, NOISE, launchChrome, collectErrors, importSave } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, REAL_SAVE, NOISE, launchChrome, collectErrors, importSave } from './lib.mjs';
 
 const OUT = `${ARTIFACTS}diagram-game/`;
 const FILES = { nyc: REAL_SAVE, tyo: fileURLToPath(new URL('../data/packs/real/tyo.save', import.meta.url)), l8: fileURLToPath(new URL('../../artifacts/trainworld/t2290/line8.save', import.meta.url)), xp: fileURLToPath(new URL('../../artifacts/trainworld/t2405/express.save', import.meta.url)) };
@@ -79,7 +79,7 @@ async function capture(base, city) {
     collectErrors(page, errors, NOISE);
     const sep = base.includes('?') ? '&' : '?';
     // the page lays the graph out on the rubber sheet; the checks lay it out themselves, on the engine alone
-    await page.goto(`${base}${sep}debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+    await page.goto(`${base}${sep}debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
     await importSave(page, await readFile(FILES[city]));
     await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 180000 });

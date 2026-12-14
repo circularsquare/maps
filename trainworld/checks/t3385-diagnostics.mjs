@@ -3,7 +3,7 @@
 // node trainworld/checks/t3385-diagnostics.mjs http://localhost:6117/
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { ARTIFACTS, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, launchChrome } from './lib.mjs';
 
 const base = process.argv[2] ?? 'http://localhost:6117/';
 const chrome = await launchChrome({ prefix: 'tw-t3385-' });
@@ -98,7 +98,7 @@ try {
   await open('');
   assert.equal(await page.getByRole('button', { name: 'Download diagnostics' }).count(), 0, 'stop persists');
   if (process.argv.includes('--game')) {
-    await page.goto(`${base}?new=1&debug=1&diagnostics=1&paused=1&demandWorkers=1`);
+    await page.goto(`${base}?new=1&debug=1&diagnostics=1&paused=1&demandWorkers=1`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client?.running, undefined, { timeout: 180000 });
     await page.evaluate(async () => {
       const client = window.tw.client;

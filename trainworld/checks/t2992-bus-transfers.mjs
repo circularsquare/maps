@@ -4,7 +4,7 @@
 // each), and the connectors drawn between them (T-3890). From the maps root, on a Vite of your own:
 //   node trainworld/checks/t2992-bus-transfers.mjs [dev url]
 // About 6 minutes (a demand solve per placing).
-import { ARTIFACTS, collectErrors, demandFinal, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, launchChrome } from './lib.mjs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -38,7 +38,7 @@ const near = (a, b) => page.evaluate(([a, b, C]) => {
 const out = { when: new Date().toISOString(), runs: [] };
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client && window.tw.tools?.bus, undefined, { timeout: 180000 });
   await demandFinal(page, { timeout: 400000 });
   const made = await page.evaluate(async ([C, H]) => {

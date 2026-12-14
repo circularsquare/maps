@@ -8,7 +8,7 @@
 // --shots: the panel, in artifacts/trainworld/linemoney/. Uses the Vite on the url (dev-nowatch.mjs).
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, collectErrors, demandFinal, importSave, launchChrome, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, importSave, launchChrome, REAL_SAVE } from './lib.mjs';
 
 const OUT = join(ARTIFACTS, 'linemoney');
 const SHOTS = process.argv.includes('--shots');
@@ -23,7 +23,7 @@ await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSO
 const errors = [];
 collectErrors(page, errors);
 try {
-  await page.goto(`${BASE}?debug=1&new=1&city=nyc&demandWorkers=2&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&city=nyc&demandWorkers=2&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.addStyleTag({ content: '#debug, .save-notice { display: none !important; }' });
   await importSave(page, await readFile(REAL_SAVE));

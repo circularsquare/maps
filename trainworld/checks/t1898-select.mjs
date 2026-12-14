@@ -15,7 +15,7 @@
 //    the joint keeps both pieces at 300 or more.
 // Screenshots to artifacts/trainworld/t1898/. One PASS or FAIL line each.
 import { mkdir, readFile } from 'node:fs/promises';
-import { launchChrome, GL, ARTIFACTS, REAL_SAVE, importSave, dismissLoadDialogs } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, GL, ARTIFACTS, REAL_SAVE, importSave, dismissLoadDialogs } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6190/';
 const OUT = `${ARTIFACTS}t1898/`;
@@ -29,7 +29,7 @@ const report = (ok, what, detail = '') => {
 try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
   await page.waitForTimeout(1500);
   await importSave(page, await readFile(REAL_SAVE));

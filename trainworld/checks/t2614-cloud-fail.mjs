@@ -13,7 +13,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchChrome, ANGLE, ARTIFACTS, MAPS, NOISE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, ANGLE, ARTIFACTS, MAPS, NOISE } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const OWN_SERVER = !args.includes('--server');
@@ -63,7 +63,7 @@ await d.ctx.addInitScript((s) => { if (!localStorage.getItem('noritetsu.auth.v1'
 const p = await d.ctx.newPage();
 p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => { if (m.type() === 'error' && !NOISE.test(m.text()) && !/127\.0\.0\.1:8083|Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(m.text()); });
-const go = (query) => p.goto(`${APP}?${Q}${query}&v=${Date.now()}`);
+const go = (query) => p.goto(`${APP}?${Q}${query}&v=${Date.now()}`, GAME_NAVIGATION);
 const inGame = async () => {
   await p.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await p.addStyleTag({ content: '#debug-root { display: none !important; }' });

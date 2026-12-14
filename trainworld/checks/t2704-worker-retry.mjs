@@ -7,7 +7,7 @@
 // 3. T-2710: the same for the clock worker (clockClient.ts `spawnWorker`): cut once, the game starts;
 //    cut on every try, the failure screen.
 import assert from 'node:assert/strict';
-import { launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome } from './lib.mjs';
 
 const url = (process.argv[2] ?? 'http://localhost:6171/').replace(/\/?$/, '/');
 const { ctx, close } = await launchChrome({ prefix: 'tw-workerretry-', size: [1200, 800] });
@@ -32,7 +32,7 @@ try {
   });
   const warned = [];
   page.on('console', (m) => { if (m.text().includes('did not download; trying again')) warned.push(m.text()); });
-  await page.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   const status = await outcome(page);
   assert.equal(cut, 1, 'one script download cut');
   assert.equal(status, 'ready', `demand after its worker's script was cut: ${status}`);
@@ -56,7 +56,7 @@ try {
   await p3.route(CLOCK, (route) => { if (cut3) return route.continue(); cut3++; return route.abort('connectionreset'); });
   const warned3 = [];
   p3.on('console', (m) => { if (m.text().startsWith('clock worker: its script did not download')) warned3.push(m.text()); });
-  await p3.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await p3.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   const s3 = await outcome(p3);
   const world = await p3.waitForFunction(() => !!window.tw?.world?.value || !!document.querySelector('.loading-screen'), undefined, { timeout: 120000, polling: 250 })
     .then(() => p3.evaluate(() => !!window.tw?.world?.value));

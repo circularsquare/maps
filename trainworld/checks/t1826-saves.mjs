@@ -6,7 +6,7 @@
 // a save without a level opens as before. (3) Closing a normal tab does not ask.
 //   node trainworld/checks/t1826-saves.mjs [url]     (from the maps root; default localhost:6189)
 // Prints PASS or FAIL lines and exits 1 on a failure. About three minutes.
-import { launchChrome, collectErrors, importSave, acrossLine, ANGLE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, acrossLine, ANGLE } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6189/';
 const NEWER = 'This game was saved on a newer game version. Reload the page to update.';
@@ -21,7 +21,7 @@ try {
   const open = async (extra = '') => {
     const page = await ctx.newPage();
     collectErrors(page, errors);
-    await page.goto(`${BASE}?debug=1&paused=1&backupMs=50${extra}&v=${Date.now()}`);
+    await page.goto(`${BASE}?debug=1&paused=1&backupMs=50${extra}&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
     await page.waitForTimeout(1500);
     return page;

@@ -9,7 +9,7 @@
 // SAVE=<file> CENTER=lng,lat ZOOM=z TAG=name: a save instead, the trains in that view counted.
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, launchChrome, collectErrors, importSave } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, launchChrome, collectErrors, importSave } from './lib.mjs';
 
 const OUT = join(ARTIFACTS, 't1965');
 await mkdir(OUT, { recursive: true });
@@ -29,7 +29,7 @@ try {
   const page = await chrome.ctx.newPage();
   await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', v: 2 })); } catch {} });
   collectErrors(page, errors);
-  await page.goto(`${url}?debug=1&new=1&paused=1&demandWorkers=1`);
+  await page.goto(`${url}?debug=1&new=1&paused=1&demandWorkers=1`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
   if (SAVE) {
     await importSave(page, await readFile(SAVE));

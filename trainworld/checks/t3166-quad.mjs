@@ -12,7 +12,7 @@
 // From the maps root, on a Vite of your own (node trainworld/checks/dev-nowatch.mjs 6120):
 //   node trainworld/checks/t3166-quad.mjs [dev url]
 import { join } from 'node:path';
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6120/';
 const SHADES = process.argv.includes('--dark') ? ['dark'] : ['light', 'dark'];
@@ -36,7 +36,7 @@ const edges = () => page.evaluate(() => window.tw.world.value.edges.map((e) => (
 const ui = (fn) => page.evaluate(fn);
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
   await page.evaluate(async () => { window.__m = await import('/src/game/ui.ts'); });
   await page.evaluate(([c]) => {

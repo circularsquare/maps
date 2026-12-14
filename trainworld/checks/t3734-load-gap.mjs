@@ -17,7 +17,7 @@
 // The share's own sandbox mark (account.ts `gameForShare`) is not covered here.
 //   node trainworld/checks/t3734-load-gap.mjs [url]     (from the maps root; default localhost:6177; ONLY=score, leave or retry)
 // Prints PASS / FAIL lines and exits 1 on a FAIL. About three minutes (each part about one): eleven page loads.
-import { launchChrome, collectErrors, ANGLE, acrossLine } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, ANGLE, acrossLine } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6177/';
 const ACCT = 'acct-t3734';
@@ -128,7 +128,7 @@ try {
     // the slot a plain page opens is the last one opened (a viewed copy would ask before Open could leave it)
     if (was.active !== A) {
       await page.evaluate((A) => localStorage.setItem('anitabuilder-save-slot', A), A);
-      await page.goto(`${BASE}?${q}&v=${Date.now()}`);
+      await page.goto(`${BASE}?${q}&v=${Date.now()}`, GAME_NAVIGATION);
       await up();
     }
     await page.waitForFunction((A) => { const s = window.__cc.saveSlotsState.peek(); return s.active === A && s.writable; }, A, { timeout: 60000 }).catch(async (e) => { throw new Error('not back in A: ' + JSON.stringify(await slotsNow())); });
@@ -141,11 +141,11 @@ try {
   };
 
   // ---- set-up: SB (a sandbox with a line) and A (a normal game), each in a slot
-  await page.goto(`${BASE}?new=1&city=nyc&mode=sandbox&${q}&v=${Date.now()}`);
+  await page.goto(`${BASE}?new=1&city=nyc&mode=sandbox&${q}&v=${Date.now()}`, GAME_NAVIGATION);
   await up();
   if (await acrossLine(page, [-73.985, 40.758], 2) === null) throw new Error('set-up: no line in SB');
   const SB = await keep('SB');
-  await page.goto(`${BASE}?new=1&city=nyc&${q}&v=${Date.now()}`);
+  await page.goto(`${BASE}?new=1&city=nyc&${q}&v=${Date.now()}`, GAME_NAVIGATION);
   await up();
   const A = await keep('A');
   // a backup of SB to restore (written as autosave writes one)
@@ -201,7 +201,7 @@ try {
     await page.evaluate((A) => { localStorage.removeItem('t3734-old'); localStorage.setItem('anitabuilder-save-slot', A); }, A);
     // the switch keeps the address's other switches, so the incoming open fails quietly in 10 s
     const errorsFrom = errors.length;
-    await page.goto(`${BASE}?${q}&quietMs=10000&maskWaitMs=600000&v=${Date.now()}`);
+    await page.goto(`${BASE}?${q}&quietMs=10000&maskWaitMs=600000&v=${Date.now()}`, GAME_NAVIGATION);
     await up();
     await page.waitForFunction((A) => window.__cc.saveSlotsState.peek().active === A, A, { timeout: 60000 });
     const before = (await slotsNow()).keys;

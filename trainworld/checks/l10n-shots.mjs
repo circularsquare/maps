@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { launchChrome, importSave, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, REAL_SAVE } from './lib.mjs';
 
 const [url, out] = process.argv.slice(2);
 const opt = (n, d) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : d);
@@ -31,7 +31,7 @@ try {
   for (const lang of langs) {
     const page = await ctx.newPage();
     const sep = url.includes('?') ? '&' : '?';
-    await page.goto(`${url}${sep}debug=1&new=1&paused=1&demandWorkers=1&lang=${lang}&v=${Date.now()}`);
+    await page.goto(`${url}${sep}debug=1&new=1&paused=1&demandWorkers=1&lang=${lang}&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value, undefined, { timeout: 180000 });
     await page.waitForFunction((l) => l === 'pseudo' || document.documentElement.lang === l || l === 'en', lang, { timeout: 30000 });
     await page.evaluate(() => document.fonts.ready);

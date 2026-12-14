@@ -6,7 +6,7 @@
 // Lake) refused with "No water path found". Screenshots at zoom 12 and 15, light and dark, to
 // artifacts/trainworld/t2194/. Uses the Vite already on the url (dev-nowatch.mjs). From the maps root:
 //   node trainworld/checks/t2194-ferry-tool.mjs [url]
-import { ARTIFACTS, collectErrors, importSave, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, importSave, launchChrome } from './lib.mjs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -25,7 +25,7 @@ try {
   const page = await chrome.ctx.newPage();
   await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', display: { dayShown: 'weekday' }, v: 2 })); } catch {} });
   collectErrors(page, errors);
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools?.ferry, undefined, { timeout: 180000 });
   const box = await (await page.$('#map')).boundingBox();
   const at = async (p) => { const [x, y] = await page.evaluate(([a, b]) => { const q = window.tw.map.project([a, b]); return [q.x, q.y]; }, p); return { x: Math.round(box.x + x), y: Math.round(box.y + y) }; };

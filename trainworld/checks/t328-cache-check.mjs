@@ -22,7 +22,7 @@
 // Outputs OUT/t328-<MODE>-<LABEL>.json. Playwright from PLAYWRIGHT_MODULE, else the npx cache.
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { launchChrome, collectErrors, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
 
 const OUT = process.env.OUT ?? '.';
 const BASE = process.env.BASE ?? 'http://localhost:6151/';
@@ -171,7 +171,7 @@ async function dump() {
 }
 /** one page load: events, the first final view's signature, the fresh final's */
 async function reload() {
-  await page.goto(`${BASE}?debug=1&continue=1&v=${Date.now()}${QUERY}`);
+  await page.goto(`${BASE}?debug=1&continue=1&v=${Date.now()}${QUERY}`, GAME_NAVIGATION);
   await page.waitForFunction(() => !!window.twDemand, undefined, { timeout: 60000 });
   if (process.env.NOWRITE) await page.evaluate(() => { window.twDemand.client.cacheWrites = false; });
   await waitSolved();
@@ -200,7 +200,7 @@ const out = { mode: MODE, label: LABEL, base: BASE, runs: [], errors };
 let ok = true;
 try {
   if (MODE === 'prepare') {
-    await page.goto(`${BASE}?debug=1&continue=1&v=${Date.now()}${QUERY}`);
+    await page.goto(`${BASE}?debug=1&continue=1&v=${Date.now()}${QUERY}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 120000 });
     const bytes = await readFile(process.env.SAVE ?? REAL_SAVE); // (SAVE: another save of over 100 lines)
     const before = await page.evaluate(() => window.tw.lastSaved.peek());
@@ -250,7 +250,7 @@ try {
     let r = await reload();
     if (!summary(r).cached) r = await reload(); // (the real save's first reload misses: T-2552's fare rounding)
     if (process.env.STANDIN) await tamper('standin');
-    await page.goto(`${BASE}?debug=1&continue=1&v=${Date.now()}${QUERY}`);
+    await page.goto(`${BASE}?debug=1&continue=1&v=${Date.now()}${QUERY}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.clock?.held && window.tw.clock.held.peek() === false && window.twDemand?.view?.()?.version === 0, undefined, { timeout: 120000, polling: 50 });
     const pre = await page.evaluate(() => { const c = window.twDemand.client; return { published: c.cur?.published ?? null, waiting: !!c.waiting, cacheSolve: !!c.cacheSolve, standIn: c.cacheLog?.standIn ?? null }; });
     const solving = pre.waiting || (pre.published ?? -1) < 3;
@@ -268,7 +268,7 @@ try {
     const edited = await page.evaluate(() => ({ sig: window.__sig(), views: window.__ev.filter((e) => e[1] === 'view').map((e) => e[2]) }));
     await page.evaluate(() => window.tw.client.post({ kind: 'flush' }));
     await page.waitForFunction((b) => window.tw.lastSaved.peek() > b, pick.saved, { timeout: 60000 }).catch(() => {});
-    await page.goto(`${BASE}?debug=1&continue=1&perfOff=nocache&v=${Date.now()}${QUERY}`);
+    await page.goto(`${BASE}?debug=1&continue=1&perfOff=nocache&v=${Date.now()}${QUERY}`, GAME_NAVIGATION);
     await page.waitForFunction(() => !!window.twDemand, undefined, { timeout: 60000 });
     await waitSolved();
     const cold = await page.evaluate(() => ({ sig: window.__sig(), cached: window.__ev.some((e) => e[1] === 'view' && /^0:/.test(e[2])) }));

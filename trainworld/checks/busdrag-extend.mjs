@@ -2,7 +2,7 @@
 // extend mode (the leg follows, clicks add points); Escape goes back to plain editing, still in Edit route;
 // a point drags in plain editing. Pictures: artifacts/trainworld/busdrag-{plain,extend}.png.
 //   node trainworld/checks/busdrag-extend.mjs [dev url]
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 import { join } from 'node:path';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6199/';
@@ -26,7 +26,7 @@ const wander = async (x, y) => { await page.mouse.move(x, y, { steps: 4 }); awai
 
 try {
   await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', display: { dayShown: 'weekday' }, v: 2 })); } catch {} });
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools?.bus, undefined, { timeout: 180000 });
   await page.evaluate(() => window.tw.map.fitBounds([[-73.998, 40.725], [-73.972, 40.755]], { padding: 100, duration: 0 }));
   await settle();

@@ -12,7 +12,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { ARTIFACTS, GL, MAPS, REAL_SAVE, collectErrors, demandFinal, importSave, launchChrome, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, GL, MAPS, REAL_SAVE, collectErrors, demandFinal, importSave, launchChrome, startVite } from './lib.mjs';
 import { PANS, PLACES, chromeMemory, graphics, heaps, mb, memoryDump, points, rawCdp } from './lib/memory.mjs';
 import { summarise, takeSnapshot } from './lib/heapsnap.mjs';
 
@@ -142,7 +142,7 @@ async function run(args) {
     collectErrors(page, errors, /favicon|openfreemap|AJAXError/, /maplibre-gl/);
     const q = new URLSearchParams('debug=1&new=1&paused=0&demandWorkers=auto');
     for (const [k, v] of new URLSearchParams(opt.qs)) q.set(k, v);
-    await page.goto(`${vite.url}?${q}`);
+    await page.goto(`${vite.url}?${q}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 240000 });
     await demandFinal(page, { timeout: 300000, strict: false });
     await measure('new game', !file);

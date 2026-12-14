@@ -2,7 +2,7 @@
 // is undone, an idle or read panic keeps the state, the fourth in a minute leaves the model down.
 //   BASE=http://localhost:6132/ node trainworld/checks/t1007-panic.mjs   (about 2 minutes)
 import { readFile } from 'node:fs/promises';
-import { launchChrome, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
 const BASE = process.env.BASE ?? 'http://localhost:6132/';
 const { ctx, close } = await launchChrome({ prefix: 'tw-t1007-' });
 const page = await ctx.newPage();
@@ -19,7 +19,7 @@ const fp = () => page.evaluate(() => {
 const edit = (op) => page.evaluate((op) => window.tw.client.edit(op), op);
 const settle = (ms = 2500) => page.waitForTimeout(ms);
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await settle(1500);
   // ---- phase A: a new game, track placed by edits
@@ -71,7 +71,7 @@ try {
   const a4 = await route(-74.0, 40.58, -73.95, 40.58);
   check('B2 edits are refused cleanly when down', !a4.ok && a4.issues.length === 0, JSON.stringify(a4));
   // ---- phase C: the real save, after a reload (own page state)
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await settle(1500);
   const bytes = await readFile(REAL_SAVE);

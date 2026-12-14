@@ -27,7 +27,7 @@
 import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MAPS, ARTIFACTS, launchChrome, importSave, demandFinal, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, MAPS, ARTIFACTS, launchChrome, importSave, demandFinal, startVite } from './lib.mjs';
 
 const UNLINKED_PER_ENTRY = 1.5;
 const BAND = [0.5, 2];
@@ -164,7 +164,7 @@ async function readGame(base, id, log, opt = {}) {
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|openfreemap|AJAXError|^\w{1,3}$/.test(m.text())) errors.push(m.text().slice(0, 200)); });
     // the weekday: the shown day is the average day unless told (smoke does the same)
     await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', display: { dayShown: 'weekday' }, v: 2 })); } catch { /* none */ } });
-    await page.goto(pageUrl(base));
+    await page.goto(pageUrl(base), GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
     await importSave(page, await readFile(join(MAPS, opt.save ?? `trainworld/data/packs/real/${id}.save`)));
     await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 900000 });

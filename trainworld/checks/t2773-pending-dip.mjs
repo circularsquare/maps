@@ -16,7 +16,7 @@
 // final, or ends more than 80% below its figure before, or the edit's final does not land (still pending or solving at the
 // time limit, or the final shown not of a network made since the edit).
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { launchChrome, importSave, ANGLE, ARTIFACTS, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, ANGLE, ARTIFACTS, REAL_SAVE } from './lib.mjs';
 
 const SAVE = process.argv[2] || REAL_SAVE;
 const BASE = process.argv[3] ?? 'http://localhost:6206/';
@@ -33,7 +33,7 @@ try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
   page.on('console', (m) => { if (m.type() === 'error') console.log('console.error', m.text().slice(0, 300)); });
-  await page.goto(`${BASE}?debug=1&new=1${process.env.TW_PERFOFF ? `&perfOff=${process.env.TW_PERFOFF}` : ''}&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1${process.env.TW_PERFOFF ? `&perfOff=${process.env.TW_PERFOFF}` : ''}&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.evaluate(async () => {
     const [td, lf, ui, wd, dm] = await Promise.all(['today', 'lineFigures', 'ui', 'world', 'demand'].map((m) => import(`/src/game/${m}.ts`)));

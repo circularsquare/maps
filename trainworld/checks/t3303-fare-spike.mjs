@@ -5,7 +5,7 @@
 // twice the old income over the game hours passed, and riders end under 1% of before.
 //   node trainworld/checks/t3303-fare-spike.mjs [url]
 // from the maps root, on your own Vite (port 6161 by default); about 2 minutes.
-import { acrossLine, collectErrors, demandFinal, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, acrossLine, collectErrors, demandFinal, launchChrome } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6161/';
 const MUL = 1e9;
@@ -16,7 +16,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok 
 try {
   const page = await b.ctx.newPage();
   collectErrors(page, errors);
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.waitForTimeout(3000);
   await acrossLine(page, [-73.985, 40.758], 2);

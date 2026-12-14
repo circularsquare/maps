@@ -7,7 +7,7 @@
 // and a shot of the sheet (sheet.png) and of each city once playable (<city>.png).
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, launchChrome, collectErrors } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, launchChrome, collectErrors } from './lib.mjs';
 
 const OUT = join(ARTIFACTS, 't3225', process.env.T3225_OUT ?? '');
 const until = process.env.T3225_UNTIL ?? 'playable';
@@ -25,7 +25,7 @@ for (const city of cities) {
   try {
     page = await chrome.ctx.newPage();
     collectErrors(page, errors);
-    await page.goto(`${url}?debug=1&v=${Date.now()}`);
+    await page.goto(`${url}?debug=1&v=${Date.now()}`, GAME_NAVIGATION);
     // a fresh profile opens on the new game sheet (t2850-main-menu.mjs)
     await page.waitForSelector('.start-menu .new-game-mode', { timeout: 120000 });
     await page.click('.start-menu .new-game-mode [data-mode="sandbox"]');

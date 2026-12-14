@@ -13,7 +13,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, MAPS, REAL_SAVE, GL, launchChrome, collectErrors, importSave, acrossLine } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, MAPS, REAL_SAVE, GL, launchChrome, collectErrors, importSave, acrossLine } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6168/';
 const OUT = process.argv[3] ?? ARTIFACTS;
@@ -28,7 +28,7 @@ try {
   const page = await chrome.ctx.newPage();
   await page.addInitScript(() => { try { if (!sessionStorage.getItem('t3521')) { sessionStorage.setItem('t3521', '1'); localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', v: 15 })); } } catch {} });
   collectErrors(page, errors);
-  await page.goto(`${BASE}?debug=1&new=1&opened=all&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&opened=all&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
 
   // a fresh game: a line built in Manhattan, its panel's icon opens the schedule panel (no `?timetables`)

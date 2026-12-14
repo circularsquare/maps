@@ -9,7 +9,7 @@
 // From the maps root, on a Vite of your own:
 //   node trainworld/checks/t3241-rebuild-stations.mjs [dev url]
 // About a minute.
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -80,7 +80,7 @@ const lngAt = (dx) => C[0] + dx / (111320 * Math.cos((C[1] * Math.PI) / 180));
 const latAt = (dy) => C[1] + dy / 110540;
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
   await page.evaluate(async () => { (await import('/src/game/ui.ts')).tool.value = 'blueprint'; });
 

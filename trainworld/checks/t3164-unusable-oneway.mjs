@@ -5,7 +5,7 @@
 //   node trainworld/checks/t3164-unusable-oneway.mjs [dev url]
 // About a minute.
 import { join } from 'node:path';
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6114/';
 let fail = 0;
@@ -23,7 +23,7 @@ collectErrors(page, errors);
 const shot = (name) => page.screenshot({ path: join(ARTIFACTS, `t3164-${name}.png`) });
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
   await page.evaluate(([c]) => {
     const tw = window.tw, o = tw.lngLatToPack(c[0], c[1]);

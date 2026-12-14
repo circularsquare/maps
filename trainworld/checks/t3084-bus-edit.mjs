@@ -4,7 +4,7 @@
 // route; Cancel (Escape) throws a drag away. Pictures light and dark in artifacts/trainworld/t3084-*.png.
 // From the maps root, on a Vite of your own:
 //   node trainworld/checks/t3084-bus-edit.mjs [dev url]
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 import { join } from 'node:path';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6174/';
@@ -39,7 +39,7 @@ async function keepName() {
 
 async function run(shade) {
   await page.addInitScript((shade) => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade, display: { dayShown: 'weekday' }, v: 2 })); } catch {} }, shade);
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools?.bus, undefined, { timeout: 180000 });
   await page.evaluate(([pts]) => window.tw.map.fitBounds([[-73.998, 40.725], [-73.972, 40.755]], { padding: 100, duration: 0 }), [ROUTE]);
   await settle();

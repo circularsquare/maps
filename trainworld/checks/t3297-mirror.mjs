@@ -21,7 +21,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { ARTIFACTS, HERE, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, HERE, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6169/';
 const SIM_ONLY = process.argv.includes('--sim-only');
@@ -92,7 +92,7 @@ if (!SIM_ONLY) {
 
   // one game: `side` its running side, `sx` -1 for the layout mirrored about RC's meridian
   const game = async (side, sx) => {
-    await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&side=${side}&v=${Date.now()}`);
+    await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&side=${side}&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
     return page.evaluate(async ([c, sx]) => {
       const tw = window.tw, cl = tw.client, o = tw.lngLatToPack(c[0], c[1]);

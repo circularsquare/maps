@@ -3,7 +3,7 @@
 // On a fresh game, a 90-degree corner is placed with a set radius of 27 m (accepted, with the slowest
 // speed on its track), 20 m (refused as too tight), and as high-speed track 40 m (refused) and 50 m
 // (accepted). One PASS or FAIL line each.
-import { launchChrome, GL } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, GL } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6172/';
 const { ctx, close } = await launchChrome({ prefix: 'tw-t3082-', size: [1200, 800], args: GL });
@@ -15,7 +15,7 @@ const report = (ok, what, detail = '') => {
 try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.tools, undefined, { timeout: 180000 });
   await page.waitForTimeout(2000);
   const corner = (dy, radius, hsr) => page.evaluate(async ([dy, radius, hsr]) => {

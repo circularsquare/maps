@@ -9,7 +9,7 @@
 // stages; NOGC=1 forces no collection anywhere (the natural figures, with a lazy collector's leftovers). Writes ../artifacts/trainworld/t2802/LABEL.json.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, GL, launchChrome, collectErrors, playwright } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, GL, launchChrome, collectErrors, playwright } from './lib.mjs';
 import { chromeMemory, contexts, graphics, MB, memoryDump, rawCdp } from './lib/memory.mjs';
 
 const BASE = process.argv[2] ?? 'http://127.0.0.1:6211/';
@@ -62,7 +62,7 @@ try {
     if (gfx) console.log('    canvases', gfx.canvases.join(', '), '| tiles in view/cached/max', gfx.tiles.map((t) => t.join(' ')).join(', '));
     if (process.env.DUMP && !NOGC) dumps[where] = await memoryDump(cdp, where);
   };
-  await page.goto(`${BASE}?debug=1&demandWorkers=${DW}${QS}&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&demandWorkers=${DW}${QS}&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForSelector('.start-menu .new-game', { timeout: 180000 });
   await page.waitForTimeout(3000);
   await measure('menu');

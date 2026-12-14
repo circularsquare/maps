@@ -8,7 +8,7 @@
 // From the maps root, on a Vite of your own:
 //   node trainworld/checks/t3109-loopclick.mjs [dev url]
 // About two minutes.
-import { ARTIFACTS, collectErrors, demandFinal, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, launchChrome } from './lib.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -54,7 +54,7 @@ const tagText = () => page.evaluate(() => { const t = document.querySelector('.s
 const undo = () => page.evaluate(() => window.tw.client.edit({ op: 'undo' }));
 
 try {
-  await page.goto(`${BASE}?debug=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await ready();
   const bytes = await readFile(SAVE);
   await page.evaluate(async (data) => { const m = await import('/src/workers/clockClient.ts'); await m.importGame(new File([Uint8Array.from(data)], 'game.save')); }, Array.from(bytes));

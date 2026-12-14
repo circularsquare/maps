@@ -2,7 +2,7 @@
 // (a slot, not ?new=1) with a line built: the button is there, a click lands on the start menu, and the autosave
 // holds the line (the start menu's card for the game counts 1 line).
 //   TW_CORES=2 node trainworld/checks/t2850-main-menu.mjs http://localhost:6177/
-import { GL, launchChrome, acrossLine, demandFinal } from './lib.mjs';
+import { GAME_NAVIGATION, GL, launchChrome, acrossLine, demandFinal } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6177/';
 let fail = 0;
@@ -10,7 +10,7 @@ const check = (ok, what) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`); if
 const chrome = await launchChrome({ prefix: 'tw-t2850-', args: GL, size: [1400, 900] });
 try {
   const page = await chrome.ctx.newPage();
-  await page.goto(`${BASE}?debug=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForSelector('.start-menu .new-game', { timeout: 120000 });
   await page.click('.start-menu .new-game-cities [data-city="nyc"]');
   await page.click('.start-menu .new-game .start-new');

@@ -5,7 +5,7 @@
 // with the limit, and that turning Limit off restores the first round trip. Screenshots of the panel light and dark
 // in artifacts/trainworld/t2987-*.png. From the maps root, on a Vite of your own:
 //   node trainworld/checks/t2987-top-speed.mjs [dev url]
-import { ARTIFACTS, collectErrors, importSave, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, importSave, launchChrome } from './lib.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -59,7 +59,7 @@ const waitStats = async (num, pred, what) => {
 };
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   const built = await page.evaluate(async ([c, h]) => {
     const tw = window.tw, cl = tw.client, o = tw.lngLatToPack(c[0], c[1]);

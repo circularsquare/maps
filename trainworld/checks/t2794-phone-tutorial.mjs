@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
-import { ARTIFACTS, GL, launchChrome, collectErrors, playwright } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, GL, launchChrome, collectErrors, playwright } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6133/';
 const OUT = join(ARTIFACTS, 't2794');
@@ -30,7 +30,7 @@ try {
   let crashed = false;
   page.on('crash', () => { crashed = true; });
   collectErrors(page, errors, /favicon|openfreemap|AJAXError|noritetsu/, /maplibre-gl/);
-  await page.goto(`${BASE}?debug=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForSelector('.start-menu .new-game', { timeout: 180000 });
   await page.tap('.start-menu .new-game .start-new');
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client && !document.querySelector('.start-menu') && document.querySelector('.guide'), undefined, { timeout: 240000 });

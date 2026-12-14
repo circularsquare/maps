@@ -15,7 +15,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { pipeline } from 'node:stream';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectErrors, GL, launchChrome } from '../checks/lib.mjs';
+import { GAME_NAVIGATION, collectErrors, GL, launchChrome } from '../checks/lib.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const TREE = resolve(HERE, '../..');
@@ -334,7 +334,7 @@ async function main() {
     const page = await chrome.ctx.newPage();
     collectErrors(page, errors, /favicon|openfreemap|AJAXError|ERR_NAME_NOT_RESOLVED|Failed to load resource/);
 
-    await page.goto(`${srv.url}?debug=1&new=1&demandWorkers=${cfg.workers}&v=${Date.now()}`);
+    await page.goto(`${srv.url}?debug=1&new=1&demandWorkers=${cfg.workers}&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(
       () => {
         const d = window.twDemand;

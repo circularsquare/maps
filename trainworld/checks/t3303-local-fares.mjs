@@ -9,7 +9,7 @@
 // `perfOff=fareHold` (the second argument) turns the fix off: it should FAIL.
 //   node trainworld/checks/t3303-local-fares.mjs [url] [extra query]
 // from the maps root, on your own Vite (port 6168 by default); about 2 minutes.
-import { acrossLine, collectErrors, demandFinal, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, acrossLine, collectErrors, demandFinal, launchChrome } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6168/';
 const EXTRA = process.argv[3] ? `&${process.argv[3]}` : '';
@@ -21,7 +21,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok 
 try {
   const page = await b.ctx.newPage();
   collectErrors(page, errors);
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2${EXTRA}&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=2${EXTRA}&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.waitForTimeout(3000);
   await acrossLine(page, [-73.985, 40.758], 2);

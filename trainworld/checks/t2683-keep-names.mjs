@@ -4,7 +4,7 @@
 // the most lines; the first keeps its name and the complex still shows it (`complexTitle` of the
 // complex's lead, what the Stations tab row and the diagram show, T-3759).
 // From the maps root:   node trainworld/checks/t2683-keep-names.mjs [url]
-import { launchChrome, collectErrors } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors } from './lib.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:6178/';
 const LAT = 40.652, LNG0 = -73.985;
@@ -20,7 +20,7 @@ try {
   collectErrors(page, errors);
   // stations bound to their complex's name, an existing player's setting (a new player's is off, T-3814)
   await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ display: { bindNew: true } })); } catch {} });
-  await page.goto(`${url}?debug=1&new=1&demandWorkers=1`);
+  await page.goto(`${url}?debug=1&new=1&demandWorkers=1`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
   const r = await page.evaluate(async ([R0, R1, R2]) => {
     const tw = window.tw, c = tw.client, pause = (ms) => new Promise((d) => setTimeout(d, ms));

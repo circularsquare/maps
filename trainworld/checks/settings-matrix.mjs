@@ -14,7 +14,7 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchChrome, collectErrors, demandFinal, acrossLine, startVite, NOISE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, demandFinal, acrossLine, startVite, NOISE } from './lib.mjs';
 
 const TREE = fileURLToPath(new URL('../../', import.meta.url));
 const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+[\\/]?$/, '/');
@@ -79,7 +79,7 @@ async function runScenario(sc, BASE) {
     collectErrors(page, errors, NOISE, GLYPH_404);
     page.on('requestfailed', (r) => failed.push(r.url().slice(0, 120)));
     const q = sc.query ? '&' + sc.query : '';
-    await page.goto(`${BASE}?debug=1&new=1&city=nyc&mode=sandbox&paused=1${q}&v=${Date.now()}`);
+    await page.goto(`${BASE}?debug=1&new=1&city=nyc&mode=sandbox&paused=1${q}&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
     const info = await page.evaluate(() => {
       const d = window.twDemand, s = window.tw.display.value;

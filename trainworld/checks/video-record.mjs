@@ -7,7 +7,7 @@
 //   --save <file> --endzoom <z> --endlng/--endlat --dry (no recording: camera pass only) --nowarm
 // The recorded view is set up from outside the app (tw.display, tw.map, CSS, the layers of map/cityBoundaries.ts hidden); the
 // logo is app/src/videoLogo.tsx, loaded through the dev server. Nothing here changes how the game plays.
-import { launchChrome, importSave, demandFinal, GL } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, demandFinal, GL } from './lib.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -33,7 +33,7 @@ const chunks = [];
 await page.exposeFunction('twSaveChunk', (b64) => { chunks.push(Buffer.from(b64, 'base64')); });
 
 try {
-  await page.goto(`http://localhost:${PORT}/?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`http://localhost:${PORT}/?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.map, null, { timeout: 120000 });
   await importSave(page, await readFile(SAVE));
   const t0 = Date.now();

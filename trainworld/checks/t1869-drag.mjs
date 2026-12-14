@@ -8,7 +8,7 @@
 //    moves the squares with it and shows the curves' speed labels.
 // Screenshots (before and during each) to artifacts/trainworld/t1869/. One PASS or FAIL line each.
 import { mkdir } from 'node:fs/promises';
-import { launchChrome, GL, ARTIFACTS } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, GL, ARTIFACTS } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6169/';
 const OUT = `${ARTIFACTS}t1869/`;
@@ -22,7 +22,7 @@ const report = (ok, what, detail = '') => {
 try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.tools, undefined, { timeout: 180000 });
   await page.waitForTimeout(2000);
   // a curve turning 60 degrees between two 400 m legs, and a straight piece with a station on it

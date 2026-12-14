@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { launchChrome, importSave, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, REAL_SAVE } from './lib.mjs';
 
 const APP = fileURLToPath(new URL('../app', import.meta.url)).replace(/\\/g, '/');
 const port = Number(process.argv[2] ?? 6153);
@@ -56,7 +56,7 @@ let failed = false;
 try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`http://localhost:${port}/?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`http://localhost:${port}/?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
   const exported = async () => {
     const dl = page.waitForEvent('download', { timeout: 60000 });

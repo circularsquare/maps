@@ -11,7 +11,7 @@
 // From the maps root, on a Vite of your own:
 //   node trainworld/checks/t3059-rebuild.mjs [dev url]
 // About two minutes.
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 import { join } from 'node:path';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6182/';
@@ -47,7 +47,7 @@ const quote = (edges, stations, level, kind) => page.evaluate(async ([edges, sta
 const rebuild = (op) => page.evaluate((op) => window.tw.client.edit({ op: 'rebuild', ...op }), op);
 
 try {
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
   const built = await page.evaluate(async (c) => {
     const tw = window.tw, cl = tw.client, o = tw.lngLatToPack(c[0], c[1]);

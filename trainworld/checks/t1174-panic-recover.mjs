@@ -7,7 +7,7 @@
 // Usage (maps root): node trainworld/checks/t1174-panic-recover.mjs [dev server url]. About 4 minutes.
 // Dev server only: `debugPanic` is compiled out of a production build.
 import { readFile } from 'node:fs/promises';
-import { REAL_SAVE, NOISE, launchChrome, collectErrors, importSave, demandFinal } from './lib.mjs';
+import { GAME_NAVIGATION, REAL_SAVE, NOISE, launchChrome, collectErrors, importSave, demandFinal } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6174/';
 let failed = 0;
@@ -20,7 +20,7 @@ try {
   await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', display: { dayShown: 'weekday' }, v: 2 })); } catch {} });
   collectErrors(page, errors, NOISE, /glyphs/);
   page.on('console', (m) => { if (m.type() === 'warning' && /panicked/.test(m.text())) warnings.push(m.text()); });
-  await page.goto(`${BASE}${BASE.includes('?') ? '&' : '?'}debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}${BASE.includes('?') ? '&' : '?'}debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await importSave(page, await readFile(REAL_SAVE));
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 120000 });

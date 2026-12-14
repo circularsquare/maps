@@ -121,7 +121,7 @@ console.log('t5382-aux-invariants (unit): ok');
 
 // --- 4. Optional quick game run (--game [--port 6112]) ---
 if (process.argv.includes('--game')) {
-  const { acrossLine, collectErrors, demandFinal, launchChrome, startVite } = await import('./lib.mjs');
+  const { GAME_NAVIGATION, acrossLine, collectErrors, demandFinal, launchChrome, startVite } = await import('./lib.mjs');
   const { STATE } = await import('./lib/reads.mjs');
   const portIdx = process.argv.indexOf('--port');
   const port = portIdx >= 0 ? Number(process.argv[portIdx + 1]) : 6112;
@@ -138,7 +138,7 @@ if (process.argv.includes('--game')) {
     const page = await chrome.ctx.newPage();
     collectErrors(page, errors);
 
-    await page.goto(`${vite.url}?debug=1&split=1&demandWorkers=2&lang=en&paused=1&new=1&city=bos&v=${Date.now()}`, { timeout: 60_000 });
+    await page.goto(`${vite.url}?debug=1&split=1&demandWorkers=2&lang=en&paused=1&new=1&city=bos&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(STATE.ready, undefined, { timeout: 60_000 });
     await demandFinal(page, { timeout: 60_000, strict: false });
 

@@ -6,7 +6,7 @@
 // 2. a load that cannot finish (`?quietMs=1`, the watchdog at once) shows its reason under the
 //    failure sentence (`.load-why`) and logs it to the console.
 import assert from 'node:assert/strict';
-import { launchChrome, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, startVite } from './lib.mjs';
 
 const port = Number(process.argv[2] ?? 6191);
 const { child, url } = await startVite(port);
@@ -24,7 +24,7 @@ try {
   });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`);
+  await page.goto(`${url}?debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
   const status = await page.waitForFunction(() => {
     const s = String(window.twDemand?.client?.status ?? '');

@@ -14,7 +14,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchChrome, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6148/';
 const OUT = fileURLToPath(new URL('../../artifacts/trainworld/t1071/', import.meta.url));
@@ -106,7 +106,7 @@ page.on('console', (m) => { if (m.type() === 'error' && !/openfreemap|AJAXError|
 const out = { base: BASE, speed: SPEED, op: OP, errors };
 let failed = false;
 try {
-  await page.goto(`${BASE}?debug=1&new=1&opened=all&paused=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&opened=all&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await page.waitForTimeout(1000);
   const bytes = await readFile(REAL_SAVE);

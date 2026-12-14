@@ -8,7 +8,7 @@
 // about 5 minutes. Income is game US$ (the economy's 100x) per game hour, weekday, 24-hour mean.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { ARTIFACTS, REAL_SAVE, collectErrors, demandFinal, importSave, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, REAL_SAVE, collectErrors, demandFinal, importSave, launchChrome } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6172/';
 const SAVE = process.argv[3] ?? REAL_SAVE;
@@ -23,7 +23,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok 
 try {
   const page = await b.ctx.newPage();
   collectErrors(page, errors);
-  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=${WORKERS}&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&paused=1&demandWorkers=${WORKERS}&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
   await importSave(page, await readFile(SAVE));
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 120000 });

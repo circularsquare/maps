@@ -5,7 +5,7 @@
 //   node trainworld/checks/t1799-bands.mjs [url] [more query]     (default http://localhost:6197/)
 // One PASS or FAIL line per check; figures in artifacts/trainworld/t1799/check.json.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { ARTIFACTS, REAL_SAVE, launchChrome, importSave, collectErrors, GL } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, REAL_SAVE, launchChrome, importSave, collectErrors, GL } from './lib.mjs';
 
 const URL = process.argv[2] ?? 'http://localhost:6197/';
 /** more of the page's query, e.g. `perfOff=bandGap` */
@@ -19,7 +19,7 @@ const { ctx, close } = await launchChrome({ prefix: 'tw-t1799c-', size: [1400, 9
 const page = ctx.pages()[0] ?? await ctx.newPage();
 const errors = [];
 collectErrors(page, errors);
-await page.goto(`${URL}?debug=1&new=1&paused=1&demandWorkers=1${MORE}`);
+await page.goto(`${URL}?debug=1&new=1&paused=1&demandWorkers=1${MORE}`, GAME_NAVIGATION);
 await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
 for (const [name, file] of SAVES) {
   // (the network and lines of this save, not the last one's: a build can land after the load does)

@@ -34,7 +34,7 @@
 // the Chrome and its profile go at close() or when the process exits. Several games in one Chrome: launchGames().
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { ARTIFACTS, collectErrors, demandFinal, importSave, launchChrome } from '../lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, importSave, launchChrome } from '../lib.mjs';
 import { actions } from './actions.mjs';
 import { SEE, STATE, formatInvariant } from './reads.mjs';
 
@@ -138,7 +138,7 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
   if (!save || saveVia === 'panel' || saveVia === 'post') { q.set('new', '1'); if (city) q.set('city', city); }
   if (mode) q.set('mode', mode);
   q.set('v', String(Date.now()));
-  await page.goto(`${url}${url.includes('?') ? '&' : '?'}${q}`, { timeout: Math.min(READY_MS, 90000) }).catch((e) => {
+  await page.goto(`${url}${url.includes('?') ? '&' : '?'}${q}`, GAME_NAVIGATION).catch((e) => {
     const fatal = errors.find((x) => /^pageerror:|^load failed:/i.test(x));
     throw fatal ? new Error(`startup failed: ${fatal}`) : e;
   });

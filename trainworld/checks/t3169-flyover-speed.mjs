@@ -10,7 +10,7 @@
 // From the maps root, on a Vite of your own (node trainworld/checks/dev-nowatch.mjs 6111):
 //   node trainworld/checks/t3169-flyover-speed.mjs [dev url]
 import { join } from 'node:path';
-import { ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, launchChrome } from './lib.mjs';
 
 const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6111/';
 let fail = 0;
@@ -25,7 +25,7 @@ const open = async (size, ui) => {
   if (size) await page.setViewportSize({ width: size[0], height: size[1] });
   await page.addInitScript((ui) => { try { if (!sessionStorage.getItem('t3169')) { localStorage.setItem('trainworld-ui', JSON.stringify(ui)); sessionStorage.setItem('t3169', '1'); } } catch {} }, ui);
   collectErrors(page, errors);
-  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&v=${Date.now()}`);
+  await page.goto(`${BASE}?debug=1&new=1&mode=sandbox&paused=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
   return page;
 };

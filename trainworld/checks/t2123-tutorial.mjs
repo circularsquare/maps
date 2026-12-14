@@ -11,7 +11,7 @@
 //   node trainworld/checks/t2123-tutorial.mjs [url]     (about 4 minutes)
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ARTIFACTS, GL, NOISE, launchChrome, collectErrors } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, GL, NOISE, launchChrome, collectErrors } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6161/';
 const OUT = join(ARTIFACTS, 't2123');
@@ -60,7 +60,7 @@ const startGame = async (page) => {
   try {
     const page = await chrome.ctx.newPage();
     collectErrors(page, errors, NOISE);
-    await page.goto(`${BASE}?debug=1&demandWorkers=1&v=${Date.now()}`);
+    await page.goto(`${BASE}?debug=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForSelector('.start-menu .new-game', { timeout: 180000 });
     const label = await page.textContent('.start-menu .new-game .start-new');
     check(label === 'Start in New York', `the start button reads "${label}"`);
@@ -258,7 +258,7 @@ const startGame = async (page) => {
   try {
     const page = await chrome.ctx.newPage();
     collectErrors(page, errors, NOISE);
-    await page.goto(`${BASE}?debug=1&demandWorkers=1&v=${Date.now()}`);
+    await page.goto(`${BASE}?debug=1&demandWorkers=1&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForSelector('.start-menu .new-game', { timeout: 180000 });
     await page.click('.new-game-map');
     check((await page.textContent('.start-menu .new-game .start-new')) === 'Start', 'Choose on map: the button reads Start');
