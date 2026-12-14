@@ -22,6 +22,8 @@ pub(super) struct Way {
     pub(super) legs: Vec<Leg>,
     pub(super) ended: bool,
     pub(super) admitted: bool,
+    // Beyond a held fork each arm has its own return, independent of its siblings.
+    pub(super) profile: Option<(f64, f64, f64)>,
     // Index in main followed by branches, so a nested fork can cap its own incoming way.
     parent: usize,
 }
@@ -87,6 +89,48 @@ impl Leg {
 }
 
 impl Network {
+    // A station or fork added on held track must not pull the rails back to the centre.
+    // A fresh station has no stored coverage, so it only claims the normal parting reach.
+    pub(super) fn even_stop(&self, out: &mut WayOut, first: usize, allowed: Option<&Covered>, full: f64,
+        profile: impl Fn(f64, Stop) -> Result<(f64, f64, f64), Issue>) -> Result<Stop, Issue> {
+        out.main.legs.truncate(first + 1);
+        out.branches.clear();
+        let reach = out.main.legs[first].at + 4.0 * full + SPREAD_CLEAR_M;
+        let mut seen: std::collections::HashSet<_> = out.main.legs.iter().map(|g| (g.piece, g.slot)).collect();
+        let mut pending = Vec::new();
+        let mut walk = |way: &mut Way, pending: &mut Vec<Leg>| loop {
+            let g = *way.legs.last().unwrap();
+            let at = g.at + g.len;
+            if allowed.is_none() && at >= reach { return Stop::Hard(reach); }
+            let mut next = self.joined_ends(g.piece, g.fwd as usize, g.slot);
+            next.retain(|&(piece, _, _)| !self.is_crossover_single(piece));
+            let loose = next.is_empty();
+            next.retain(|&(piece, _, slot)| allowed.is_none_or(|a| a.has_track(piece, self.edge_recs[piece as usize].recs()[slot].key)));
+            if next.is_empty() {
+                return if loose { Stop::Loose(at) } else { Stop::Hard(at) };
+            }
+            let fork = next.len() > 1;
+            next.retain(|&(piece, _, slot)| seen.insert((piece, slot)));
+            let legs = next.into_iter().map(|(piece, which, slot)| {
+                let len = self.edge_len[piece as usize];
+                Leg { piece, slot, fwd: which == 0, from: if which == 0 { 0.0 } else { len }, at, len, leaves: false }
+            });
+            if fork || legs.len() == 0 {
+                pending.extend(legs);
+                return Stop::Loose(at);
+            }
+            way.legs.extend(legs);
+        };
+        let stop = walk(&mut out.main, &mut pending);
+        while let Some(g) = pending.pop() {
+            let mut arm = Way { legs: vec![g], admitted: true, ..Way::default() };
+            let end = walk(&mut arm, &mut pending);
+            arm.profile = Some(profile(g.at, end)?);
+            out.branches.push(arm);
+        }
+        Ok(stop)
+    }
+
     /// The legs after any already emitted that a push moving its track `reach` m beyond the platforms' end runs on
     /// into: each whose piece the moved stretch enters, so one the platforms themselves run onto (entered before the
     /// way starts, across an inline node) even with no S beyond (T-5418).
@@ -171,7 +215,7 @@ impl Network {
             if at < reach {
                 let end = fwd as usize;
                 if let Some((o, which, s)) = self.track_step(p, end, slot, through).filter(|&(o, _, t)| visited.insert((o, t))) {
-                    leaves = self.parts_at(p, end) || self.edge_recs[o as usize].recs().len() < self.edge_recs[p as usize].recs().len();
+                    leaves = self.leaves_bundle(p, end, self.edge_recs[o as usize].recs().len());
                     // Platforms can extend across an inline joint into the next piece.
                     let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
                     (p, slot, fwd) = (o, s, which == 0);

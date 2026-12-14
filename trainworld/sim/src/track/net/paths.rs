@@ -533,7 +533,8 @@ impl Network {
         let v = self.edge_vertices(e);
         let f = self.fit(&v);
         let mut s = s;
-        if s < SPLIT_ROOM || s > f.len - SPLIT_ROOM {
+        let room = SPLIT_ROOM..=f.len - SPLIT_ROOM;
+        if !room.contains(&s) {
             return Err(Issue::SplitPoint { edge: e });
         }
         // Snap to a piece boundary within 2 m, so new PIs are never a hair from the node.
@@ -572,7 +573,7 @@ impl Network {
             // different angle than the arc did, and at the arc's radius its curve would overrun
             // the leg to the node ("does not fit", T-258). Each takes the radius that ends its
             // curve at the node; that is the arc's to well under 1% unless the PI is within a few
-            // metres of the node, and then the split goes to the arc's end instead.
+            // metres of the node. Prefer the arc's end then, provided it is a legal cut.
             // the radius at `p` (between `a` and `b`) whose tangent is `leg` long
             let fits = |a: (f64, f64), p: &Pi, b: (f64, f64), leg: f64| -> f64 {
                 let half = geom::wrap((b.1 - p.y).atan2(b.0 - p.x) - (p.y - a.1).atan2(p.x - a.0)).abs() / 2.0;
@@ -581,8 +582,8 @@ impl Network {
             let to_node = |p: &Pi| (node.x - p.x).hypot(node.y - p.y);
             let r1 = fits((v[m - 1].x, v[m - 1].y), &pi1, (node.x, node.y), to_node(&pi1));
             let r2 = fits((node.x, node.y), &pi2, (v[m + 1].x, v[m + 1].y), to_node(&pi2));
-            if r1.min(r2) < 0.99 * rt {
-                let end = if s - piece.s0 < piece.s0 + piece.len - s { piece.s0 } else { piece.s0 + piece.len };
+            let end = if s - piece.s0 < piece.s0 + piece.len - s { piece.s0 } else { piece.s0 + piece.len };
+            if r1.min(r2) < 0.99 * rt && room.contains(&end) {
                 return self.split_plan(e, end);
             }
             let radius = |fit: f64, a, b| floor_mm(rt.min(fit) / piece.scale_mid(a, b, scaled));

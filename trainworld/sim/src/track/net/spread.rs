@@ -439,7 +439,9 @@ impl Network {
                 }
             }
             cands.sort_unstable();
-            cands.into_iter().find(|&o| self.spread_covers_member(&self.live_stored_spread(o), m))
+            // A held push can span a distant station. Only overlapping platforms form a cluster.
+            cands.into_iter().find(|&o| self.spread_covers_member(&self.live_stored_spread(o), m)
+                && self.spread_cluster(o, false).contains(&m))
         };
 
         let (owner, owner_pushes) = if !own.is_empty() {
@@ -856,13 +858,13 @@ impl Network {
     /// station at that node and no connected track across it.
     fn is_loose_end(&self, piece: u32, end: usize, slot: usize) -> bool {
         let n = self.end_node(piece, end as u32);
-        if !self.node_ok(n) || self.platform_len(n) > 0 {
-            return false;
-        }
-        if self.node_ports[n as usize].n <= 1 {
-            return true;
-        }
-        !self.has_track_partner(piece, end, slot)
+        self.unconnected_end(piece, end, slot) && self.platform_len(n) == 0
+    }
+
+    // The route picks the original station end before end_station_shift moves the platform back.
+    fn unconnected_end(&self, piece: u32, end: usize, slot: usize) -> bool {
+        let n = self.end_node(piece, end as u32);
+        self.node_ok(n) && (self.node_ports[n as usize].n <= 1 || !self.has_track_partner(piece, end, slot))
     }
 
     /// T-4991: `station_spread` for the platforms `plats` (`(piece, key, mid, faces as that piece's own left and right)`)
@@ -1136,15 +1138,14 @@ impl Network {
             };
             let dp = if l.turned { -d } else { d };
             let station_reach = (full + geom::s_len(d.abs(), self.v_cap(p))).max(full + SPREAD_CLEAR_M);
-            let walk = move |side: usize, reach| {
-                let fwd = side == 1;
-                let mut way = self.way_out(p, l.slot, span[side], fwd, reach);
-                let room = |w: &Way| self.room_out(&w.legs, w.ended, &nodes, beside, k, built_only, planned, (dp, fwd));
-                let mut stop = room(&way.main);
+            let room = move |side: usize, legs: &[Leg], ended| self.room_out(legs, ended, &nodes, beside, k, built_only, planned, (dp, side == 1));
+            let initial = [0, 1].map(|side| {
+                let mut way = self.way_out(p, l.slot, span[side], side == 1, station_reach);
+                let mut stop = room(side, &way.main.legs, way.main.ended);
                 // Only the main track can stay open or seam to a neighbour. A short branch carries
                 // the push to its loose end without shortening the other tracks' curve.
                 for branch in &way.branches {
-                    match room(branch) {
+                    match room(side, &branch.legs, branch.ended) {
                         Stop::Hard(d) | Stop::Station { dist: d, .. } if d < stop.dist() => stop = Stop::Hard(d),
                         _ => {}
                     }
@@ -1153,26 +1154,19 @@ impl Network {
                     let g = branch.legs[0];
                     a.has_track(g.piece, self.edge_recs[g.piece as usize].recs()[g.slot].key)
                 }));
-                (way, stop, cap)
-            };
-            let initial = [0, 1].map(|side| {
-                let (way, stop, cap) = walk(side, station_reach);
                 leaving.record(&way.main, stop, dp, side == 1);
                 (way, stop, cap)
             });
-            walks.push((i, d, dp, vt, full, span, walk, initial));
+            walks.push((i, d, dp, vt, full, span, initial));
         }
 
-        for (i, d, dp, vt, full, span, walk, initial) in walks {
+        for (i, d, dp, vt, full, span, initial) in walks {
             let least = geom::s_len(d.abs(), S_LEAST_V.min(vt));
             let (mut ls, mut vs) = ([full; 2], [vt; 2]);
             let (mut returns, mut hold) = ([Return::Curve; 2], [0.0; 2]);
             let mut ways: [WayOut; 2] = Default::default();
-            for (side, (way, stop, cap)) in initial.into_iter().enumerate() {
-                let (at, max, (way, stop, cap)) = match leaving.first_even(self, &way.main, stop, full) {
-                    Some(at) => (at, 4.0 * full, walk(side, at + 4.0 * full + SPREAD_CLEAR_M)),
-                    None => (0.0, full, (way, stop, cap)),
-                };
+            for (side, (mut way, stop, cap)) in initial.into_iter().enumerate() {
+                let even = leaving.first_even(self, &way.main, stop, full);
                 let fit_room = |room: f64| -> Result<(f64, f64), Issue> {
                     if room >= least - 1e-9 {
                         Ok((room, if room < full { geom::s_speed(room, d.abs()).min(vt) } else { vt }))
@@ -1183,21 +1177,25 @@ impl Network {
                         Err(none.clone())
                     }
                 };
+                if let Some(first) = even {
+                    let profile = |start: f64, stop: Stop| {
+                        if let Stop::Loose(end) = stop { return Ok((end, 0.0, vt)); }
+                        let room = stop.dist() - SPREAD_CLEAR_M;
+                        let (length, speed) = fit_room((room - start).min(full))?;
+                        Ok((room - length, length, speed))
+                    };
+                    let end = self.even_stop(&mut way, first, allowed, full, profile)?;
+                    (hold[side], ls[side], vs[side]) = profile(0.0, end)?;
+                    if matches!(end, Stop::Loose(_)) { returns[side] = Return::Open; }
+                    ways[side] = way;
+                    continue;
+                }
                 match stop {
-                    Stop::Hard(dist) => {
-                        let room = (dist - SPREAD_CLEAR_M).min(cap);
-                        if room - at >= full {
-                            hold[side] = at;
-                            ls[side] = (room - at).min(max);
-                        } else {
-                            (ls[side], vs[side]) = fit_room(room.min(full))?;
-                        }
-                    }
+                    Stop::Hard(dist) => (ls[side], vs[side]) = fit_room((dist - SPREAD_CLEAR_M).min(cap).min(full))?,
                     Stop::Loose(end) => {
-                        let room = (end - at - SPREAD_CLEAR_M).min(max);
+                        let room = (end - SPREAD_CLEAR_M).min(full);
                         if room >= least - 1e-9 {
                             returns[side] = Return::Loose(end);
-                            hold[side] = at;
                             (ls[side], vs[side]) = fit_room(room)?;
                         } else {
                             returns[side] = Return::Open;
@@ -1210,7 +1208,7 @@ impl Network {
                         let g_m = way.main.legs.iter().find(|g| g.piece == mp).unwrap();
                         let dp_m = g_m.signed(dp, side == 1);
                         let full_m = geom::s_len(d_m.abs(), self.spread_speed(mp, m_span[0], m_span[1]));
-                        if (d_m - dp_m).abs() < 1e-3 && full + full_m > dist {
+                        if (d_m - dp_m).abs() < parting::EVEN_M && full + full_m > dist {
                             returns[side] = Return::Open;
                             hold[side] = dist / 2.0;
                             ls[side] = 0.0;
@@ -1274,10 +1272,15 @@ impl Network {
             let push = Push { piece: l.piece, key: l.key, s, d, l: m.ls, v: m.vs };
             out.push(push);
             for (side, way) in m.ways.iter().enumerate() {
-                let reach = m.hold[side] + m.ls[side];
-                let branches = way.branches.iter().filter(|b| b.admitted).flat_map(|b| self.pushed_legs(&b.legs, reach, 0));
-                for g in self.pushed_legs(&way.main.legs, reach, 1).chain(branches) {
-                    out.push(self.on_leg(push, g, side, m.span[side]));
+                for (arm, skip) in std::iter::once((&way.main, 1)).chain(way.branches.iter().filter(|b| b.admitted).map(|b| (b, 0))) {
+                    let mut p = push;
+                    let (hold, length, speed) = arm.profile.unwrap_or((m.hold[side], m.ls[side], m.vs[side]));
+                    p.s[side] = m.span[side] + if side == 1 { hold } else { -hold };
+                    p.l[side] = length;
+                    p.v[side] = speed;
+                    for g in self.pushed_legs(&arm.legs, hold + length, skip) {
+                        out.push(self.on_leg(p, g, side, m.span[side]));
+                    }
                 }
             }
         }
@@ -1465,7 +1468,7 @@ impl Network {
                 });
                 let (owner, dp_g) = (self.spread_node(po.node), g.signed(shift.0, shift.1));
                 let has_push = spreads.pieces.contains(&g.piece)
-                    && spreads.on(g.piece).iter().any(|&i| spreads.pushes[i].0 == owner && spreads.pushes[i].1.key == key && (spreads.pushes[i].1.d - dp_g).abs() < 1e-3);
+                    && spreads.on(g.piece).iter().any(|&i| spreads.pushes[i].0 == owner && spreads.pushes[i].1.key == key && (spreads.pushes[i].1.d - dp_g).abs() < parting::EVEN_M);
                 if has_plat || has_push {
                     let d_st = first(po.mid - h, po.mid + h);
                     if d_st < soft.dist() {

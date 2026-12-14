@@ -107,6 +107,12 @@ impl TrackWorld {
                 for (_, owner, piece) in branched {
                     opened.entry(owner).or_default().push(piece);
                 }
+                // Internal joints of a continuation or branch are not meetings with existing track.
+                for pieces in opened.values_mut() {
+                    for run in &laid.runs {
+                        if run.len() > 1 && run.iter().any(|e| pieces.contains(e)) { pieces.extend_from_slice(run); }
+                    }
+                }
                 plan.opened = opened.into_iter().collect();
                 plan.refused = refused;
             }
