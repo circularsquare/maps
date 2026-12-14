@@ -432561,7 +432561,7 @@
    "id": "sjq",
    "name": "Sainshand",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "MNG"
@@ -432649,20 +432649,21 @@
      "bin_sha256": "8cabbd264e0139a59c5f2e530bb8bb4fb6e442b65e2be357ad86240e4351645e"
     },
     "built_on": "5b76792e325e8118",
-    "reason": "gate: water_points_in_water 0.9487179487179487 39 points; dry: [[112.56826, 47.79037, 42], [109.30242, 45.8066, 44]]",
     "gate": {
-     "fail": [
-      "water_points_in_water 0.9487179487179487 39 points; dry: [[112.56826, 47.79037, 42], [109.30242, 45.8066, 44]]"
-     ],
      "warn": [
+      "water_points_in_water 0.9487179487179487",
       "university_rate 0.0",
       "area_km2 106965.55839864678",
       "road_snap_median_m 685.1",
       "fleet_range 3"
      ]
     },
-    "parked": "2026-12-14T02:45:11",
-    "ran_on": "afa31add72866740"
+    "claim": "20261214-035206",
+    "gated": "2026-12-14T04:09:04",
+    "gate_sha": {
+     "json_sha256": "f6eb6d8d5b0730e29552e6da5d5b6bfd41f6d81089ff9ad66e27c305834fc26c",
+     "bin_sha256": "8cabbd264e0139a59c5f2e530bb8bb4fb6e442b65e2be357ad86240e4351645e"
+    }
    },
    "gate_relax": {
     "browser": "the Gate line runs through Sainshand town (sjq-line.png); no school trips on it in the test, school_rate 0.21 passes; the zone's biggest school cell is elsewhere",
@@ -444948,7 +444949,7 @@
    "id": "bdy",
    "name": "Baruun-Urt",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "MNG"
@@ -445008,20 +445009,21 @@
      "bin_sha256": "d5ffcdb7a553077c56be009422930de13a821955d2a9c264adfe461ba862d07f"
     },
     "built_on": "43a51fe7216e7802",
-    "reason": "gate: top_zone_jobs_share 0.5693333512003814 at [113.2865, 46.6839]",
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.5693333512003814 at [113.2865, 46.6839]"
-     ],
      "warn": [
       "university_rate 0.0",
       "area_km2 40622.55673763036",
+      "top_zone_jobs_share 0.5693333512003814",
       "road_snap_median_m 354.8",
       "fleet_range 3"
      ]
     },
-    "parked": "2026-12-14T02:45:12",
-    "ran_on": "5d479daefde9ee51"
+    "claim": "20261214-035206",
+    "gated": "2026-12-14T04:09:04",
+    "gate_sha": {
+     "json_sha256": "8b7dedb63f5ad8ecbd41174b3961c4e6033fde1acac8430fce507040fd82fa33",
+     "bin_sha256": "d5ffcdb7a553077c56be009422930de13a821955d2a9c264adfe461ba862d07f"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-4703: Baruun-Urt is a lone steppe town and the top zone (113.2865,46.6839) is its centre, which holds its jobs"
@@ -445032,7 +445034,7 @@
    "id": "yeb",
    "name": "Yeso'nbulag",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "MNG"
@@ -445086,17 +445088,18 @@
      "bin_sha256": "cc68c6f177e268fa95b8d9dfaa2242043409d621121d712d75a85a69d3011fa9"
     },
     "built_on": "3a8bd296e6d92a98",
-    "reason": "gate: top_zone_jobs_share 0.7862909438154023 at [96.2573, 46.3688]",
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.7862909438154023 at [96.2573, 46.3688]"
-     ],
      "warn": [
+      "top_zone_jobs_share 0.7862909438154023",
       "fleet_range 3"
      ]
     },
-    "parked": "2026-12-14T02:50:28",
-    "ran_on": "7e814454c007e145"
+    "claim": "20261214-035206",
+    "gated": "2026-12-14T04:09:04",
+    "gate_sha": {
+     "json_sha256": "6e47910d02a6e1909626e8e1848616f23cc96e6fced9844bc18691280fe9fdb0",
+     "bin_sha256": "cc68c6f177e268fa95b8d9dfaa2242043409d621121d712d75a85a69d3011fa9"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-4703: Altai is a lone town in the Gobi-Altai and the top zone (96.2573,46.3688) is its centre, which holds its jobs"
