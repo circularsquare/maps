@@ -36,8 +36,9 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
 
 8. **T-6461 (rebuild speedup, her ask 12-14):** an Opus helper is writing notes/T-6461-plan.md. Her OK ~01:35: "if 6461
    seems clear you can feel free to start that tonight and try out using it. just like try to safety test it maybe before
-   unleashing it". So: Neon plan check, build, review, then the plan's safety test on real data (kept results against a
-   full recompute) before any queue job uses it; not clear or not safe: wait and give her the choices. Either way tell her in
+   unleashing it". Then: "actually probably doesnt need a safety test. but yeah can do it overnight". So: Neon plan check,
+   build, review, one comparison of kept rows against a full recompute in the done step, land, use it. Plan not clear: wait
+   and give her the choices. Either way tell her in
    the morning what it does and saves. She went to bed ~01:30: "in general can just keep proceeding as planned."
 
 ## Next
