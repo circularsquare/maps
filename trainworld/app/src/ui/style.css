@@ -849,6 +849,7 @@ body.resizing, body.resizing * { user-select: none; }
 .btn.danger { color: var(--bad); }
 .confirmation { width: min(380px, calc(100vw - 40px)); box-sizing: border-box; padding: 20px;
   border: 1px solid var(--rule); background: var(--bg); color: var(--text); font: inherit; }
+.confirmation[open]:has(.confirmation-rows) { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); }
 /* T-3814: room for three buttons on one row */
 .confirmation.three { width: min(460px, calc(100vw - 40px)); }
 .confirmation::backdrop { background: rgb(0 0 0 / 28%); }
@@ -857,5 +858,12 @@ body.resizing, body.resizing * { user-select: none; }
 .confirmation-lines { list-style: none; margin: -6px 0 18px; padding: 0; display: grid; gap: 8px; }
 .confirmation-lines li { display: flex; align-items: baseline; gap: 8px; }
 .confirmation-lines .chip { flex: none; }
+.confirmation-rows { overflow-y: auto; min-height: 0; margin-bottom: 18px; border-block: 1px solid var(--rule); }
+.confirmation-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.confirmation-rows .confirmation-row { padding-block: 10px; }
+.confirmation-row > svg { width: 16px; height: 16px; margin-top: 2px; }
+#confirmation-redraw { margin-bottom: 18px; }
+.confirmation-rows > .stopped > svg { color: var(--bad); }
+.confirmation-rows .confirmation-lines { margin: 6px 0 0; gap: 4px; }
 .confirmation-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 

@@ -407,6 +407,15 @@ the button is gone.
   (`accountVersion`), not on the panels' refresh (up to four times a second, and no sooner than twice the last
   answer's time after it, so about once a second on the largest games) [T-3793].
 
+## Save update card
+
+When a v0.4 save opens, one confirmation lists previously running lines that stopped, lines using v0.4 turning, loops made
+one way and lines given free crossovers, in that order. Each group lists every affected line with
+its chip and name. A line can appear in more than one group. Only the line lists scroll. The redraw
+question and its Keep legacy and Redraw all buttons stay visible below them. Without a redraw offer,
+the button is Close. Only the buttons dismiss the card. Opening a v0.5 save skips the card, even
+when an update retries broken lines or the game lays crossovers while restoring routes.
+
 ## Tutorial card
 
 [T-1822, T-2123, T-2263; `ui/Guide.tsx`, `game/guide.ts`; the step words are `WORDS` and the notes
@@ -788,7 +797,7 @@ and closes the list; under the row "3 places to fix after the switch" (or "Nothi
 with Show list, until another game opens. In a normal game a
 row "Tutorial" with a Start again button (restarts the [tutorial card](#tutorial-card))
 sits under the mode [T-1822, T-1835]. In a game with legacy stations, a "Redraw legacy stations" button comes next
-[T-6239]: the same free, one-undo redraw as the question a saved game is asked once on load (never in a Community
+[T-6239]: the same free, one-undo redraw offered once on loading a v0.4 save (never in a Community
 view), with the same notice after; it goes once no legacy station is left. Then "Name new stations after their complex" [T-3759], off for a new player
 (on for one who had settings stored before T-3814) and remembered in the browser, shown before a game is loaded too ([ui-inspectors.md](ui-inspectors.md) "Renaming"). Last in the section, "Buses obey one-way streets" [T-3480; moved here from Show, T-3579; follows the Build tab's mode gear, T-4482], off by default and remembered
 in the browser: a bus route runs a one-way street only its way, with arrows on those streets in the bus tool. It shows before a game is loaded too (while Bus is shown).

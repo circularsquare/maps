@@ -26,6 +26,7 @@ import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, panicNow, p
 import { city, copyOf, cs, dayPinned, dayShift, frameSpec, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { isOlderRelease, runningRelease } from "../game/release";
+import { LEGACY_04_LEVEL } from "./cloud";
 
 /** `m`: the network and counts kept after the last edit, for a model that has stopped (a download still works) */
 function header(m: typeof kept = null): SaveHeader {
@@ -381,7 +382,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   cs.loan = mode === "sandbox" ? null : loanFromSave(h);
   cs.opened = h.opened;
   mainState.convertedOnLoad = !!converted;
-  restart(h.clock, from);
+  restart(h.clock, from, !fresh && (decoded.header.level ?? 0) <= LEGACY_04_LEVEL ? "v0.4" : undefined);
   return converted;
 }
 

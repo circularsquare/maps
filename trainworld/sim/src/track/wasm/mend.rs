@@ -11,8 +11,10 @@ use crate::track::runs::RunStop;
 pub(crate) struct MendOut {
     /// The lines mended, in id order.
     pub mended: Vec<u32>,
-    /// The lines it could not mend, which stop, and why.
-    pub stopped: Vec<(u32, Issue)>,
+    pub laid: Vec<u32>,
+    pub one_way: Vec<u32>,
+    pub legacy: Vec<u32>,
+    pub stopped: Vec<(u32, Option<Issue>)>,
     /// T-6111: lines broken by dropping old cross-track links that could not be mended with crossovers, which stop.
     pub stopped_links: Vec<u32>,
     pub retries: std::collections::BTreeSet<u32>,
@@ -60,6 +62,59 @@ impl TrackApi {
         matches!(self.w.net.check_line(l), Err(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }))
     }
 
+    // The first derive already applies today's middle-of-run step rules and requires a stored return.
+    // An old train could reverse onto the partner track, but still had to reach its saved stops.
+    fn ran_under_saved_rules(&self, l: u32) -> bool {
+        let net = &self.w.net;
+        let stops = net.line_stops(l);
+        let [out, back] = self.stored_paths(l);
+        if stops.len() < 2 || out.is_empty() || !stops.iter().all(|&s| net.node_ok(s) && net.station_built(s)) {
+            return false;
+        }
+        let mut old_move = net.cycle_lenient && self.no_return(l);
+        for path in [out, back] {
+            if !path.iter().all(|&p| net.edge_ok(path_edge(p)) && net.entry_d(p).is_some() && net.entry_built(p))
+            {
+                return false;
+            }
+            for k in (1..path.len()).filter(|&k| !net.steps_on_at(path, k)) {
+                let turn = net.cycle_lenient && net.turn_point(path[k - 1]) && net.partner_entry(path[k - 1]) == Some(path[k]);
+                if !turn && !(net.conns_old && super::saves::has_auto_off_track_step(net, &path[k - 1..=k])) {
+                    return false;
+                }
+                old_move = true;
+            }
+        }
+        let reaches = |path: &[PathEntry], stops: &[u32]| {
+            let Some(&first) = path.first() else { return false };
+            let nodes: Vec<_> = std::iter::once(net.path_nodes(first).0).chain(path.iter().map(|&p| net.path_nodes(p).1)).collect();
+            crate::track::net::match_stops(&nodes, stops, &[]).is_some()
+        };
+        old_move && net.path_nodes(out[0]).0 == stops[0] && net.path_nodes(out[out.len() - 1]).1 == stops[stops.len() - 1]
+            && reaches(out, &crate::track::runs::run_nodes(net.line_runs(l), stops, 0))
+            && net.line_back[l as usize].as_ref().is_none_or(|b| reaches(back, &b.stops))
+    }
+
+    pub(super) fn running_before_repairs(&self) -> Vec<u32> {
+        let net = &self.w.net;
+        self.w.svc.lines.iter().enumerate().filter_map(|(i, line)| {
+            let l = i as u32;
+            (line.running || ((net.cycle_lenient || net.conns_old) && net.line_ok(l) && net.line_broken[i]
+                && !net.is_bus(l) && !net.is_ferry(l) && self.ran_under_saved_rules(l))).then_some(l)
+        }).collect()
+    }
+
+    pub(super) fn record_stopped(&mut self, ran: Vec<u32>, link_broken: &[u32]) {
+        for l in ran {
+            if !self.w.svc.lines[l as usize].running {
+                self.mend.stopped.push((l, self.w.net.check_line(l).err()));
+                if link_broken.binary_search(&l).is_ok() {
+                    self.mend.stopped_links.push(l);
+                }
+            }
+        }
+    }
+
     /// Close the lenient window first so a missing cycle counts as a failure too.
     pub(super) fn mend_old_cycles(&mut self, mend_loops: bool, link_broken: &[u32], retry: &[u32]) {
         let net = &mut self.w.net;
@@ -67,7 +122,7 @@ impl TrackApi {
         let net = &self.w.net;
         let open_lap = |l: u32| mend_loops && crate::track::net::stops_closed(net.line_stops(l))
             && self.no_return(l) && !self.runs_join(l);
-        // A wider repair attempt must not switch a ring to One way or raise a new stopped-line alert.
+        // A wider repair attempt must not switch a ring to One way.
         let mut old = Vec::new();
         let mut m = Vec::new();
         let mut partway = Vec::new();
@@ -91,19 +146,13 @@ impl TrackApi {
         let fleet = SavedFleet::of(net);
         self.mend.mended = self.mend_cycles(&m, &partway);
         // Try One way only after the mend has had its chance to save both laps.
-        let rings = self.one_way_old_rings(&old);
-        self.mend.mended.extend(rings);
+        self.mend.one_way = self.one_way_old_rings(&old);
+        self.mend.mended.extend_from_slice(&self.mend.one_way);
         self.mend.mended.sort_unstable();
         fleet.restore(&mut self.w.net);
         self.reload_as_saved(&m);
         let net = &self.w.net;
-        self.mend.stopped_links = link_broken.iter().copied().filter(|&l| net.line_broken[l as usize]).collect();
-        self.mend.stopped = old
-            .iter()
-            .copied()
-            .filter(|&l| !link_broken.contains(&l) && net.line_broken[l as usize])
-            .filter_map(|l| Some((l, net.check_line(l).err()?)))
-            .collect();
+        self.mend.legacy = self.mend.mended.iter().copied().filter(|&l| !net.line_legacy_ends(l).is_empty()).collect();
     }
 
     fn one_way_old_rings(&mut self, lines: &[u32]) -> Vec<u32> {
@@ -150,9 +199,12 @@ impl TrackApi {
             .filter(|&(k, l)| {
                 crate::progress::step_of("mending old lines", crate::progress::Unit::Lines, k, lines.len());
                 let mid = if partway.binary_search(&l).is_ok() { MidRun::OwnTrack } else { MidRun::Never };
-                let keep = self.mend_one(l, &ok, mid, self.legacy_trials(l));
-                ok[l as usize] = keep;
-                keep
+                let added = self.mend_one(l, &ok, mid, self.legacy_trials(l));
+                if added.is_some_and(|n| n > 0) {
+                    self.mend.laid.push(l);
+                }
+                ok[l as usize] = added.is_some();
+                added.is_some()
             })
             .map(|(_, l)| l)
             .collect()
@@ -175,7 +227,7 @@ impl TrackApi {
                 crate::progress::step_of("line repairs", crate::progress::Unit::Lines, k, lines.len());
                 let sets = vec![self.line_legacy_ends(l)];
                 let keep = if enabled {
-                    self.mend_one(l, &ok, MidRun::UntilClosed, Some(sets))
+                    self.mend_one(l, &ok, MidRun::UntilClosed, Some(sets)).is_some()
                 } else {
                     self.mend_on_track(l, &sets, &ok)
                 };
@@ -204,7 +256,8 @@ impl TrackApi {
             && (laid.edges.is_empty() || self.rail_lines().filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok()))
     }
 
-    fn mend_one(&mut self, l: u32, ok: &[bool], mid: MidRun, trials: Option<Vec<Vec<u32>>>) -> bool {
+    /// A kept mend can add zero pieces when a new route works on existing track.
+    fn mend_one(&mut self, l: u32, ok: &[bool], mid: MidRun, trials: Option<Vec<Vec<u32>>>) -> Option<usize> {
         let mut laid = Laid::default();
         let mark = laid.mark();
         let mut sketched = false;
@@ -248,7 +301,7 @@ impl TrackApi {
                 }
             }
         }
-        keep
+        keep.then_some(laid.edges.len())
     }
 
     /// Each line's data and strict standing before the load's repairs (`reroute_against_ways`,

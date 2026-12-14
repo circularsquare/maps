@@ -760,7 +760,8 @@ export function sendHome() {
 }
 
 /** After a load or a new game: the clock, fresh state, a new snapshot for demand. */
-export function restart(t: number, from: "autosave" | "file" | "new", reason?: "rebuilt") {
+export function restart(t: number, from: "autosave" | "file" | "new", source?: "rebuilt" | "v0.4") {
+  const reason = source === "rebuilt" ? source : undefined;
   cs.midLoad = false;
   forgetKeeps();
   cs.clk = { t, rate: cs.clk.rate, at: wallNow() };
@@ -788,14 +789,13 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
   send({ kind: "hiddenLines", lines: [...cs.hiddenLines] });
   send({ kind: "diagramCities", cities: cs.diagramCities });
   send({ kind: "newHeadway", seconds: cs.newLineHeadway });
-  // T-5325: a network viewed from Community (`intoView` loads into no slot, "") is offered the redraw once saved and opened again
-  const isView = saves.loadingInto === "";
-  const skipLegacy = cs.legacyAsked || isView;
-  const load = reason !== "rebuilt" && !isView ? cs.api : null;
-  const stoppedTurnback = load ? [...load.load_stopped()] : [];
-  const stoppedLinks = load ? [...load.load_stopped_links()] : [];
+  // Community views load into no slot. Update retries can run on current saves without a conversion card.
+  const load = reason !== "rebuilt" && saves.loadingInto !== "" ? cs.api : null;
+  const conversion = source === "v0.4" ? load : null;
+  const skipLegacy = cs.legacyAsked || !conversion;
+  const changes = conversion ? [...conversion.load_changes()] : [];
   const retryLegacy = load ? [...load.load_retries()] : [];
-  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), stoppedTurnback, stoppedLinks, retryLegacy });
+  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes, retryLegacy });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   mainState.convertedOnLoad = false;

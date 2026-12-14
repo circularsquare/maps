@@ -448,6 +448,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   The save records these stations in `LLT1`. On the first load in a newer update, or when the save has no release
   in its header, every broken rail line gets one more free repair attempt off the undo history, even if the player deleted track.
   The same update rule allows another crossover attempt at a legacy turnback.
+  The [save update card](ui-panels.md#save-update-card) shows the results of the load's repairs once.
 - **Crossovers** (`docs/track-rules.md` R13, D1, D2): manual crossovers are ordinary single tracks laid wherever
   they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one
   makes the cycle more than 20 s faster, D1) and as arrival-side scissors for Terminal stations, on the arrival track and its partner (D2).

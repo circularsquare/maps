@@ -2,6 +2,7 @@
 // none of it is in the save. Settings and theme are remembered per browser (localStorage), which
 // may be unavailable (private window), so every read and write is guarded.
 
+import type { Icon } from "../map/icons";
 import { t } from "../i18n";
 import { batch, computed, effect, signal } from "@preact/signals";
 import { AVERAGE_DAY, AWAY_DAY, awayNear, BACK_DAY, DEMAND_DAY_ON, DEMAND_DAY_PHRASE, OUT_DAY, rushRun, whenAway, whenBack, whenOut, type DemandDay } from "./days";
@@ -381,18 +382,25 @@ const NETWORK_VIEWS = new Set(["line", "group", "busStop", "station", "track", "
 export function closeNetworkView() {
   if (NETWORK_VIEWS.has(selection.peek()?.kind ?? "")) selection.value = null;
 }
+export type AskRow = { icon: keyof typeof Icon; text: string; tip?: string; lines: number[] };
 /** A question waiting in a centered modal (T-096/T-113: removing something
  * constructed): `run` on the yes button, `stay` (if any) on the no button or Esc. `lines`: a row each
  * under the text, after the line's bullet (T-859: what a removal does to lines). */
-type AskBase = { text: string; no: string; stay?: () => void; alt?: { label: string; run: () => void }; plain?: boolean; safe?: boolean; lines?: { line: number; text: string }[] };
+type AskBase = {
+  text: string;
+  no: string;
+  stay?: () => void;
+  alt?: { label: string; run: () => void };
+  plain?: boolean;
+  safe?: boolean;
+  lines?: { line: number; text: string }[];
+  update?: { rows: AskRow[]; redraw?: string };
+};
 export type AskPrompt = AskBase & ({ yes: string; run: () => void } | { yes?: undefined; run?: undefined });
 export const ask = signal<AskPrompt | null>(null);
 /** T-5226: a loaded save has legacy unfaced anchor stations; once the game is ready, offer to update them for free. */
 export const legacyPromptPending = signal(false);
-/** T-5414: pre-v0.5 save loaded with lines that could not turn back on existing track; once ready, show a one-time notice. */
-export const turnbackNoticePending = signal<number[]>([]);
-/** T-6111: older save loaded with lines that changed track without a crossover and could not be given one; once ready, show a one-time notice. */
-export const linkNoticePending = signal<number[]>([]);
+export const loadChanges = signal<number[]>([]);
 /** The selected line whose stops the map tool is editing. */
 export const lineDraft = signal<{ line: number | null; stops: number[] }>({ line: null, stops: [] });
 /** T-5143, T-5175: an exact-stops row waiting for a map click: a stop or waypoint added after row `index` (of `n` rows then), targeting `(afterRun, afterHop, afterFrom, afterTo)`. */

@@ -833,7 +833,7 @@ window.addEventListener("keydown", (e) => {
   // node or corner being dragged goes back (T-093, T-064); a half-drawn route is dropped, and the
   // next Esc leaves the tool (tools.key); with no tool on, the selection clears, then the diagram closes (below).
   if (e.key === "Escape" && ask.peek()) {
-    ask.value = null;
+    if (!ask.peek()?.update) ask.value = null;
     e.preventDefault();
     return;
   }

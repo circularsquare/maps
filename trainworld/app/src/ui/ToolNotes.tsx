@@ -1,7 +1,7 @@
 // Tool hints/messages at the map's bottom left; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, exactRowAdd, legacyPromptPending, lineDraft, linkNoticePending, loopTap, platformButtons, selection, tool, trackGhostRefusal, turnbackNoticePending, viaTap, VIDEO } from "../game/ui";
+import { ask, type AskRow, exactRowAdd, legacyPromptPending, lineDraft, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
 import { edit, linesByNum, notice, say, stationNames, stationsById, world } from "../game/world";
 import { choosing, startup } from "../game/loading";
 import { savesOpen } from "./SavesPanel";
@@ -28,9 +28,24 @@ const KEY_ESC = "Esc", KEY_ENTER = "Enter";   // i18n-ignore (key names)
 const SIMPLE = new Set<ClickMode>(["track", "station", "delete", "blueprint", "trip"]);
 
 /** T-1649: a removal that breaks dozens of lines lists the first few and counts the rest. */
-const MAX_LINE_ROWS = 5;
+const MAX_REMOVAL_LINES = 5;
 
-/** Native modal keeps map input blocked and traps/restores focus; Escape answers no. */
+function ConfirmationLines({ lines, limit = lines.length }: { lines: (number | { line: number; text: string })[]; limit?: number }) {
+  const byNum = world.value && linesByNum(world.value);
+  const shown = lines.length > limit ? lines.slice(0, limit) : lines;
+  return (
+    <ul class="confirmation-lines">
+      {shown.map((r) => {
+        const id = typeof r === "number" ? r : r.line;
+        const l = byNum?.get(id);
+        return <li key={id}>{l && <Chip line={l} size="sm" plain />}<span>{typeof r === "number" ? l?.name : r.text}</span></li>;
+      })}
+      {lines.length > limit && <li key="more"><span>{t("toolNotes.moreLines", { count: lines.length - limit })}</span></li>}
+    </ul>
+  );
+}
+
+/** Native modal keeps map input blocked and traps/restores focus. */
 function Ask() {
   const q = ask.value;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -41,10 +56,12 @@ function Ask() {
   const outsideClose = useOutsideClose(dismiss);
   if (!q) return null;
   return (
-    <dialog class={q.alt ? "confirmation three" : "confirmation"} ref={dialog} aria-labelledby={q.plain ? "confirmation-text" : "confirmation-title"} aria-describedby={q.plain ? undefined : "confirmation-text"} onCancel={dismiss} {...outsideClose} onKeyDown={e => {
+    <dialog class={q.alt ? "confirmation three" : "confirmation"} ref={dialog} aria-labelledby={q.plain ? "confirmation-text" : "confirmation-title"} aria-describedby={q.update?.redraw ? "confirmation-redraw" : q.plain ? undefined : "confirmation-text"} onCancel={e => q.update ? e.preventDefault() : dismiss()} {...(q.update ? {} : outsideClose)} onKeyDown={e => {
       e.stopPropagation();
+      // Chrome can make a repeated Escape's cancel event non-cancelable.
+      if (e.key === "Escape" && q.update) e.preventDefault();
       if (e.key !== "Tab") return;
-      const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+      const buttons = [...e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), [tabindex='0']")];
       const first = buttons[0], last = buttons[buttons.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
@@ -52,17 +69,22 @@ function Ask() {
       {/* T-3814: a question that offers its own choices goes without the heading (`plain`) */}
       {!q.plain && <h2 id="confirmation-title">{t("toolNotes.confirm")}</h2>}
       <p id="confirmation-text">{q.text}</p>
-      {q.lines?.length ? (
-        <ul class="confirmation-lines">
-          {q.lines.slice(0, MAX_LINE_ROWS).map((r) => {
-            const l = world.value && linesByNum(world.value).get(r.line);
-            return <li key={r.line}>{l && <Chip line={l} size="sm" plain />}<span>{r.text}</span></li>;
-          })}
-          {q.lines.length > MAX_LINE_ROWS && <li key="more"><span>{t("toolNotes.moreLines", { count: q.lines.length - MAX_LINE_ROWS })}</span></li>}
-        </ul>
-      ) : null}
+      {q.lines?.length ? <ConfirmationLines lines={q.lines} limit={MAX_REMOVAL_LINES} /> : null}
+      {!!q.update?.rows.length && <div class="confirmation-rows" tabIndex={0}>
+        {q.update.rows.map(({ icon, text, tip, lines }) => {
+          const Glyph = Icon[icon];
+          return <div key={icon} class={"confirmation-row" + (icon === "alert" ? " stopped" : "")}>
+            <Glyph />
+            <div>
+              <strong data-tip={tip}>{text}</strong>
+              <ConfirmationLines lines={lines} />
+            </div>
+          </div>;
+        })}
+      </div>}
+      {q.update?.redraw && <div id="confirmation-redraw" class="confirmation-row"><Icon.station /><strong>{q.update.redraw}</strong></div>}
       <div class="confirmation-actions">
-        <button class="btn text" ref={cancel} onClick={() => { ask.value = null; q.stay?.(); }}>
+        <button class="btn text" ref={cancel} onClick={dismiss}>
           {q.no}
         </button>
         {q.alt && (
@@ -214,48 +236,48 @@ export function redrawLegacyStations() {
   });
 }
 
+function changeRows(changes: number[]): AskRow[] {
+  const groups = new Map<number, number[]>();
+  for (let i = 0; i < changes.length; i += 3) {
+    const kind = changes[i];
+    if (!groups.has(kind)) groups.set(kind, []);
+    groups.get(kind)!.push(changes[i + 1]);
+  }
+  const rows: AskRow[] = [];
+  for (const [kind, lines] of groups) {
+    const count = lines.length;
+    switch (kind) {
+      case 0: rows.push({ icon: "alert", text: t("toolNotes.changesStopped", { count }), lines }); break;
+      case 2: rows.push({ icon: "uturn", text: t("toolNotes.changesTurning", { count }), tip: t("lineInspector.legacyTurnTip"), lines }); break;
+      case 3: rows.push({ icon: "chevron", text: t("toolNotes.changesOneWay", { count }), tip: t("issues.noLapBack"), lines }); break;
+      case 4: rows.push({ icon: "crossover", text: t("toolNotes.changesCrossovers", { count }), lines }); break;
+    }
+  }
+  return rows;
+}
+
 export function ToolNotes() {
   const pending = legacyPromptPending.value;
-  const stopped = turnbackNoticePending.value;
-  const stoppedLinks = linkNoticePending.value;
+  const changes = loadChanges.value;
   const ready = startup.value === "ready" && !choosing.value && !savesOpen.value && !ask.value;
   const w = world.value;
   useEffect(() => {
-    if (VIDEO || !ready || !w) return;
-    if (stopped.length) {
-      const byNum = linesByNum(w);
-      const laps: number[] = [], turns: number[] = [];
-      for (const id of stopped) {
-        const l = byNum.get(id);
-        if (l) (w.lineStats[l.id]?.issue === "NoLapBack" ? laps : turns).push(id);
-      }
-      const lapNotice = laps.length > 0;
-      turnbackNoticePending.value = lapNotice ? turns : [];
-      const lines = (lapNotice ? laps : turns).map((id) => ({ line: id, text: byNum.get(id)!.name }));
-      if (lines.length) ask.value = { text: lapNotice ? t("issues.noLapBack") : t("toolNotes.turnbackLoadNotice"), no: t("modal.close"), plain: true, lines };
-      return;
-    }
-    if (stoppedLinks.length) {
-      linkNoticePending.value = [];
-      const byNum = linesByNum(w);
-      const lines = stoppedLinks.map((id) => byNum.get(id)).filter((l): l is NonNullable<typeof l> => !!l).map((l) => ({ line: l.num, text: l.name }));
-      if (lines.length) ask.value = { text: t("toolNotes.linkLoadNotice"), no: t("modal.close"), plain: true, lines };
-      return;
-    }
-    if (!pending) return;
+    if (VIDEO || !ready || !w || (!pending && !changes.length)) return;
+    const count = pending ? w.save.stations.filter((s) => s.legacy).length : 0;
     legacyPromptPending.value = false;
-    const count = w.save.stations.filter((s) => s.legacy).length;
-    if (count === 0) return;
-    markLegacyAsked();
+    loadChanges.value = [];
+    if (!count && !changes.length) return;
+    const rows = changeRows(changes);
+    const stationText = count ? t("stationInspector.legacyLoadAsk", { count }) : "";
     ask.value = {
-      text: t("stationInspector.legacyLoadAsk", { count }),
-      yes: t("stationInspector.legacyLoadYes"),
-      no: t("stationInspector.legacyLoadNo"),
+      text: rows.length ? t("toolNotes.changesLead") : stationText,
+      update: { rows, redraw: rows.length ? stationText : undefined },
       plain: true,
-      safe: true,
-      run: redrawLegacyStations,
+      ...(count
+        ? { no: t("stationInspector.legacyLoadNo"), yes: t("stationInspector.legacyLoadYes"), safe: true, stay: markLegacyAsked, run: redrawLegacyStations }
+        : { no: t("modal.close") }),
     };
-  }, [pending, stopped, ready, w]);
+  }, [pending, changes, ready, w]);
   return (
     <div id="tools">
       <AchievementToasts />

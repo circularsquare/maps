@@ -24,6 +24,10 @@ fn t6299_old_save_end_without_room_runs() {
             let a = load_real_bytes(&path, level, &bytes);
             assert!(a.load_mended().contains(&l) && !a.line_broken(l));
             assert!(a.line_legacy_ends(l).is_empty(), "line 24 legacy ends {:?}", a.line_legacy_ends(l));
+            let changes = a.load_changes();
+            for line in a.load_mended() {
+                assert_eq!(changes.chunks_exact(3).any(|row| row == [2, line, 0]), !a.line_legacy_ends(line).is_empty());
+            }
             let net = &a.w.net;
             let back = net.back_path(l).unwrap();
             let cycle: Vec<_> = net.line_path(l).iter().chain(back.iter()).copied().collect();
@@ -89,13 +93,38 @@ fn old_save() -> (Vec<u8>, TrackApi) {
     (a.save(), a)
 }
 
-#[test]
-fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
+fn old_partway_turn() -> TrackApi {
     let (_, mut a) = old_save();
     let mut d = a.w.net.line_data(0).unwrap();
     let from_end = crate::track::net::with_part(d.path[0], 0);
     d.path.splice(..0, [a.w.net.partner_entry(from_end).unwrap(), from_end]);
     a.w.net.set_line(0, Some(d)).unwrap();
+    a
+}
+
+#[test]
+fn t6305_partway_turn_that_loses_service_is_reported() {
+    let mut a = old_partway_turn();
+    let mut b = api();
+    b.w = load_fill(&a.save(), OLD_CYCLES);
+    assert!(matches!(b.w.net.check_line(0), Err(Issue::LinePath { .. })));
+    let ran = b.running_before_repairs();
+    assert!(ran.contains(&0), "the saved turn reached both stops under the old rules");
+
+    // Lose access to the second stop during conversion so the partway repair cannot succeed.
+    let mut d = a.w.net.line_data(0).unwrap();
+    d.stops[1] = a.w.net.line_stops(1)[1];
+    a.w.net.set_line(0, Some(d)).unwrap();
+    b.w = load_fill(&a.save(), OLD_CYCLES);
+    b.mend_old_cycles(true, &[], &[]);
+    b.record_stopped(ran, &[]);
+    assert!(b.line_broken(0) && b.load_mended().is_empty());
+    assert_eq!(b.load_changes(), [0, 0, 0]);
+}
+
+#[test]
+fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
+    let mut a = old_partway_turn();
     let bytes = a.save();
 
     let mut current = api();
@@ -130,6 +159,10 @@ fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
     assert!(b.line_broken(0) && b.load_mended().is_empty());
     assert!(b.mend.stopped.is_empty());
     assert!(b.load_stopped().is_empty());
+    assert!(b.load_changes().is_empty(), "the disconnected line was already broken");
+    b.set_load_older_update(true);
+    assert!(b.load(&a.save()));
+    assert!(b.line_broken(0) && b.load_changes().is_empty(), "a failed update retry is silent");
 }
 
 // Inspect the fill before TrackApi takes its list for the relay.
@@ -201,6 +234,7 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     b.set_load_level(OLD_CYCLES);
     assert!(b.load(&bytes));
     assert!(b.load_mended().is_empty());
+    assert!(b.load_changes().is_empty(), "the relay is not an old-save mend");
     let net = &b.w.net;
     assert!(!b.line_broken(0) && net.check_line(0).is_ok());
     assert_eq!(pins(&net.line_data(0).unwrap()), pinned);
@@ -343,6 +377,18 @@ fn t6332_old_line_without_return_is_mended() {
     let net = &b.w.net;
     let new: Vec<_> = (0..net.edge_count()).filter(|&e| net.edge_ok(e as u32) && net.edge_tracks[e] == 1).collect();
     assert!(!new.is_empty() && new.iter().all(|&e| net.edge_built[e]));
+}
+
+#[test]
+fn t6305_load_changes_name_what_the_mend_did() {
+    let (bytes, _) = old_save();
+    let mut first = api();
+    first.set_load_level(OLD_CYCLES);
+    assert!(first.load(&bytes));
+    assert_eq!(first.load_changes(), [4, 0, 0]);
+    let mut again = api();
+    assert!(again.load(&first.save()));
+    assert!(again.load_changes().is_empty());
 }
 
 /// Test 1: at `OLD_CYCLES`, the line with no full cycle is mended free with built crossovers and keeps the trains that fit; the

@@ -136,11 +136,11 @@ export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {
     const state = await page.evaluate(async () => {
       if (document.querySelector('dialog.confirmation[open]')) return 'open';
       try {
-        const [{ legacyPromptPending, turnbackNoticePending }, { startup }] = await Promise.all([
+        const [{ legacyPromptPending, loadChanges }, { startup }] = await Promise.all([
           import('/src/game/ui.ts'),
           import('/src/game/loading.ts'),
         ]);
-        if (startup.value !== 'ready' || legacyPromptPending.value || turnbackNoticePending.value.length > 0) return 'pending';
+        if (startup.value !== 'ready' || legacyPromptPending.value || loadChanges.value.length > 0) return 'pending';
       } catch { /* built bundle: no /src modules */ }
       return 'clear';
     });
