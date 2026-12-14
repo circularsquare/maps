@@ -42,7 +42,9 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    freezes. Then T-6435 (re-record the inbox on resume; .claude hook, through the settings changer) and T-6436.
 3. **T-6434 (Chengdu line 7 ring, P1):** code landed (b730bce21); waits for the main orch's T-6451 (realsave lays no
    turnbacks, so any real pack rebuilt now loads with 0 lines running; shipped 11-29 packs are fine). T-6451 needs two
-   Chengdu builds from us when the main orch sends the worker's exe path:
+   Chengdu builds from us. **Phase a is ready, run it first thing after the reboot and send the main orch the result:**
+   exe C:/Users/anita/projects/maps/.tw-trees/t6451/trainworld/sim/target/agent/realsave.exe (its not-running lines
+   now print check_line / way-back / constructed state):
    `artifacts\trainworld\scratch\orchestrator\t6451-chg.cmd a <exe>` (expect 0 of 23 running, NoWayBack), later
    `... b <exe>` (pass: at least 22 running, nothing mended, no legacy ends); run via start_hidden.ps1, read the first
    "== realsave" section of scratch/t6451/<a|b>/auto_chg.log. After T-6451 lands: the plan's data steps
