@@ -177,10 +177,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster (taking, 2026-12-14, agent t6454c)
-  - Context: Landing 3: on boblovespi's save retime is 92% of a click's 1.5 s train work, because its gap rounds hit their cap (12 rounds against NYC's 1). Plan: notes/T-6454-L3-plan.md. T-6460 runs alongside (stop list before train work).
-  - Goal: A stop click on boblovespi's save applies clearly faster than 1.2-1.9 s, or the leads tried are written up
-- T-6460 [P2] {L:edit-speed} {after:T-6454} A stop click shows its stop list before trains update (taking, 2026-12-14, agent t6460)
+- T-6460 [P2] {L:edit-speed} A stop click shows its stop list before trains update (taking, 2026-12-14, agent t6460)
   - Context: Her 12-14 yes ('oh yeah idea 1 makes sense, lets tr yit'): show the new stop list at once, as placing a station does; the panel's trains and round trip update a moment later, and a stop click is never refused for money. Train work looks like most of a click's 1.4 s on boblovespi's save (T-6454 measures).
   - Goal: A stop click's new stop list shows before its train work finishes, on boblovespi's save
 - T-6462 [P2] {L:edit-speed} {after:T-6460} The map shows a stop click's path before trains update
@@ -567,8 +564,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path
-  - Context: Her 12-14, a repeat: 'trains really should not be ever drawn off track.' Trains use a rougher copy of the track's path, worked out again by the map, so they slide sideways at turns. Landing 1 of notes/T-6201-design.md: the simulation sends the train's own track, the map's sideways copy goes, and the on-track check skips nothing.
+- T-6201 [P2] {L:map-look} {after:T-6480} Trains are drawn on the simulation's own track path
+  - Context: Her 12-14, a repeat: 'trains really should not be ever drawn off track.' Trains use a rougher copy of the track's path, worked out again by the map, so they slide sideways at turns. This is the map's half (steps 3 to 6 of notes/T-6201-plan.md, Astra, about 80 min): trains use the path T-6480 gives and the map's sideways copy goes.
   - Goal: No car is drawn more than 0.5 m off the track its train runs on, at stations, turns and crossovers, on her Tallinn save, Amsterdam and NYC
   - Other: notes/line61-tallinn-diagnosis.md
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
@@ -578,6 +575,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6201-design.md. A train stopped at its line's end sticks out past its path, and the map guesses that part in three ways. The simulation sends the track under the whole train, and the three guesses go. Also look at the guessed slide to a Terminal's other platform.
   - Goal: A train stopped at any line end lies along its platform's track from front to back, and the map guesses no track for it
   - Other: notes/T-6201-design.md
+- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail
+  - Context: First half of T-6201, from notes/T-6201-plan.md 'T-6201a' (steps 0 to 2), Neon, about 50 min. Starts with a 10 minute look in her Tallinn save that must prove the cause, or it stops. Lands alone: nothing reads the new path until T-6201.
+  - Goal: The simulation answers, for each run, points on the rail its trains use, kept right after edits
+  - Other: notes/T-6201-plan.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network

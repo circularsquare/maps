@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session f0eb758e-1315-4e46-b6b1-0ecc4e1a3412, name trainworld orchestrator 4, account 1, since 2026-12-14 04:10
-Updated: 2026-12-14 09:05
+Orchestrator: session 38cff456-64cb-4c05-af03-c87c19595bbf, name trainworld orchestrator 9, account 1, since 2026-12-14 09:08
+Updated: 2026-12-14 09:08
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
 **Core cap 14.** Her words, verbatim, to pass on at handover: artifacts/trainworld/scratch/orchestrator/her-words-orch22.md and artifacts/trainworld/scratch/orchestrator/her-words-orch9.md, her-words-orch10.md, her-words-orch13.md, her-words-orch19-for-orch0.md (and the files it names), plus her-words-orch15.md, her-words-orch18.md and her-words-orch21.md (orch 21 keeps it current). Her 12-13 calls are in DECISIONS. New rule 12-13: docs/orchestrator.md "Unasked visible extras wait".

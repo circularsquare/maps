@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster (2026-12-14): A stop click's sim work on boblovespi's save went from about 2.0 to 0.45 s: the spacing pass settles in 1 round where it took 12. A bench in the browser is still owed. Close check (Claude Opus): done.
 - T-6464 [P3] {L:code-health} Each save block is read and written side by side (2026-12-14): One table of 71 blocks replaces three hand-kept copies of the order; 37 saves and the full tests matched master byte for byte before its copy was removed. Close check (Neon): done.
 - T-6039 [P3] {L:checks} The watchdog wakes a quiet orchestrator before replacing it (2026-12-14): One wake message and a 90-second recheck for both watchdog runs; an app that comes back in that time keeps its own sessions. Checked by dry runs only. Close check (Neon): done.
 - T-6088 [P1] {L:map-look} Her Tallinn line shows one tram on 8800 (2026-12-14): Her 12-14 on 8800: 'yep i only see one tram.'.

@@ -1,5 +1,15 @@
 # T-6474 plan: the flip's question names a platform change only when a stop changes platform
 
+## Settled after the check (orchestrator 9, 2026-12-14; these win over the text below)
+Neon's check (notes/T-6474-check.md) passed the model and found two places where a real move could go unsaid.
+1. **A platform edit that moves a line itself** (`run_station_platform_edit`, wasm/onetrack.rs, sends `Op::Station` with `Op::Line`
+   ops whose runs change platform). `follows` keeps such a line out of `info.lines`, so `hold` would copy runs that have already
+   moved. `Frozen::capture` therefore copies the runs, before the edit, of every line an `Op::Line` in the edit names, except a pure
+   `carry_lines` rename. Test: a platform edit that moves a line's stop still reports `StopMoved`.
+2. **A plain swap stays quiet on purpose, at any number of tracks.** When a two-way line's two directions trade platforms, the
+   line stops at the same platforms as before, and the question already says it "takes another way". Keep the "set is
+   different" half. Test: a swap on `four_track()` gives the "takes another way" row and no platform row.
+
 Written 2026-12-14 against master 017a1cd8f. Paths are under `trainworld/sim/src/track/` unless they start with `app/`, `docs/` or `notes/`. Read from the code only: nothing was built or run, so the cases below are traced, not reproduced.
 
 ## Cause
