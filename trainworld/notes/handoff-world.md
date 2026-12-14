@@ -137,6 +137,9 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-12 09:40 (orchestrator 9), feedback sort's data bugs, yours to file or fold (evidence: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md bugs 11-13): Shanghai and Nanjing real networks differ from the real ones (reports 1796716289, 1796717491; the Shanghai player offers an improved version); Macau's land sits mostly in Zhuhai's zone (1796956127); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350, 1581288029849395261; OSM has it right). Also the players' demand-number requests (same file, "For Anita to decide", Demand numbers line: long trips low, airports and tourist spots low, Luxembourg cross-border, Wroclaw car times, car speed and population) are yours to put to her; long trips and Luxembourg are now covered by T-5960 and the Europe re-solve.
 
 ## Only a person knows
+- start_hidden.ps1 clears rebuildq's STOP only when it starts a new runner; if the old runner is still alive (finishing
+  a job), the new one exits and STOP stays. After any restart, read data/work/rebuildq/runner-stdout.log's last line,
+  and delete STOP by hand if it says "waits: STOP file" (12-13: lost 20:55-22:22).
 - An Astra (codex) agent's report sends no message: it only lands in `reports.py list`. While one is out, run that
   list on every queue message (12-13: t6326's fix report sat unread until morning). After this session is resumed,
   run `handoff.py status` once so the board records its inbox again (12-13: t6425's report went to the main orch).
