@@ -1,5 +1,15 @@
 # T-6467 plan: a crossover is recognized and walked in one place
 
+## Settled during the build (12-14, orchestrator 10; wins over the text below)
+- **Deleting the far track beyond a planned automatic turnback** cuts the crossover's far link, so `host_run` rightly answers none (row 5).
+  The cleanup still has to rejoin the main track, so it must not ask after the link is gone. The list of old crossovers that
+  `sketch_cleanup_turnbacks` gets is made before the edit: it carries each one's host piece, read there by `crossover(xo)`, and `drop_turnback_ops`
+  uses today's answer, or that one where the link is gone. No node-pair search comes back.
+- `reconstruct_turnback_record` keeps returning an empty record for a crossover whose link is gone: it runs at load, and the cleanup
+  happens inside the edit that cut the link, so a save holds none. If a save can hold one, stop and say how.
+- **Test:** double track (and once triple) with a planned automatic turnback, delete the track beyond it: the main track is one piece, its ways as
+  before the turnback, and undo brings everything back.
+
 Written against master e3f9b24ea, from finding 4 of notes/code-health-2026-12-13-track.md. Nothing was run. Paths are
 under `trainworld/sim/src/track/`. One landing, after T-6452 and T-6460.
 
