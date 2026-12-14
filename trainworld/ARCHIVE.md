@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6434 [P1] {L:track-rework} Chengdu real network line 14 fails its path check (2026-12-14): Chengdu's real world network rebuilt and shipped to data/packs/real (line 7 a closed ring, same 23 lines and stops); the old file is in data/work/pre-T6434.
 - T-6451 [P1] {L:track-rework} Real network packs built today run their lines (2026-12-14): realsave calls cycle_line per live line, resizes its node tables, reloads and logs active/mended/legacy counts; Chengdu 0/23 running before, 23/23 after, 0 mended, 0 legacy ends; Opus review PASS; full Rust tests 1,958 pass. Close check (Claude Opus): done.
 - T-6385 [P1] {L:world-tooling} Publish prep shows her the zones that moved (2026-12-14): Each freeze compares every zone's people, jobs and trips with the last published freeze (the one a live or beta page still serves, recorded by deploy and kept on disk) and lists moves over 20%, with zones added and retired, in moved.md; publish prep shows her the list. First real run: 31 zones against the beta.
 - T-6453 [P3] {L:buses} Ferry route editing gets an x on each port row (2026-12-14): BusInspector rows get the shared RowRemoveButton (now also used by ExactStops and LineInspector) calling FerryDraw.remove; NYC screenshot shows x beside Whitehall and Saint George; Neon code and Opus visual PASS. Close check (Neon): done.

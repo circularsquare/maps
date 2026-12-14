@@ -69,6 +69,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
+- T-6461 [P2] {L:world-tooling} Rebuild jobs stop redoing work when trip code is unchanged (taking, 2026-12-14, agent t6461)
+  - Context: Her 12-14: 'do we need dto do those compilings and rereadings? are there speedups we can do?' Any change in sim/ makes each job compile the rates test (11-16 min) and redo market rows for all 4,904 places (6 min plus a compile). Since 12-07, 290 commits changed sim/, 26 the trip code.
+  - Goal: A small rebuild job (Gran Canaria, 53 min) loses about 25 min of repeated work, and never keeps a stale result
+  - Other: notes/T-6461.md
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -731,9 +735,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
   - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
   - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
-- T-6434 [P1] {L:track-rework} Chengdu real network line 14 fails its path check (taking, 2026-12-14, agent t6434r)
-  - Context: Code landed; left: rebuild and ship Chengdu (realauto build chg with the keep list, the plan's data steps 4-7) once T-6451 makes realsave lay real turnbacks.
-  - Goal: Chengdu's line 14 runs on its original stops without stopping another line
 - T-6452 [P3] {L:track-rework} Track drawn off a bundle has no sideways jump (taking, 2026-12-14, agent t6452)
   - Context: T-6422 (12-13) already made the far-end jog a long smooth S. Left: the new piece still starts on the midpoint of the bundle's two lowest tracks, 12 m off the track it joins (wasm/route.rs route_end_targets). Her 12-13: 'i feel like we should not be having sideways jumps at all.' Look on 8800 first. notes/T-6452-history.md.
   - Goal: Track drawn off a bundle to existing track starts in line with it, with no sideways move

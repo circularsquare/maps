@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 83738d23-e0d0-44d7-b4ad-bce94ea06f8e, name world data orch 23, account 1, since 2026-12-14 00:00
-Updated: 2026-12-14 01:55 (orch 23 past 500k tokens, handing over)
+Orchestrator: session beb01bcf-9fe9-4cae-88d7-e7e9016d1f92, name world data orch 1, account 1, since 2026-12-14 01:53
+Updated: 2026-12-14 01:56
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -19,15 +19,11 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    data/work/rebuildq/runner-stdout.log's last line. Order after it: Mongolia (all 11 zones; close T-4703 once bdy and yeb
    ship), Katowice with Split, Erding's plan edit, Munich's two, eu-rest.
 2. **8 world cores until about 08:00** (her 12-14: "u can use 8 cores overnight, up frm 6. until like 8am"). Set with
-   world-tools/world_cores.py (cores.py POOLS, uncommitted on purpose, and world_cores). **Set your own timer for about
-   07:33** (orch 23's goes with its session): `world_cores.py . 6 "her 12-09: world data always gets its 6 cores"`, check
+   world-tools/world_cores.py (cores.py POOLS, uncommitted on purpose, and world_cores). **A timer for 07:33 runs
+   in orch 1's session** (it goes with the session): `world_cores.py . 6 "her 12-09: world data always gets its 6 cores"`, check
    `git diff cores.py` is empty, then restart the runner between jobs. eu-rest has its own `cores` 6.
-3. **Chengdu (T-6434), ready to ship:** T-6451 and the save reader are on master (105b6e7fe, ce4dec4ac). The new save is
-   checked (scratch/t6434/new/chg.save: same 23 lines and stops, line 7 a closed ring, loads in the browser). Left: copy
-   data/packs/real/chg.save to data/work/pre-T6434/; from the maps root with
-   REALNET_OUT=C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t6451/b run `venv\Scripts\python.exe
-   trainworld/pipeline/realauto.py ship chg` (no -I: it imports its siblings); changelog fix item ("Chengdu's real world
-   network: line 7 runs as a ring again", `--fix`, `--note "T-6434"`); `tasks.py done T-6434`; tell the main orchestrator.
+3. **Chengdu (T-6434) shipped 12-14 01:52** to data/packs/real (the old file: data/work/pre-T6434/); changelog c645; task archived.
+   The next freeze picks it up.
 4. **T-6386 landing 1, ready to land** (tree t6386, reviewed: artifacts/trainworld/gemini/t6386/review.md, VERDICT land, one
    note that can go into landing 2). `agent-tree.mjs finish t6386 "..." --left T-6386 "..." --change tooling`, then landing 2
    on Astra (its done run needs `--against` when the newest freeze is the published one).
