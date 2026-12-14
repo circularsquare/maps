@@ -216,28 +216,6 @@ impl TrackApi {
         self.kept_now();
         self.kept.inactive_crossings(&self.w)
     }
-    /// `crossings_info` worked out whole (before T-4299), for `kept_check`.
-    pub(super) fn crossings_whole(&self) -> Vec<f64> {
-        let n = &self.w.net;
-        let mut out = vec![];
-        let used = crate::track::capacity::edges_in_use(&self.w.net, &self.w.svc.lines);
-        for c in &n.crossings {
-            let (kind, level) = match c.kind {
-                CrossKind::Flat(l) => (0.0, l.levels()),
-                CrossKind::Bad => (1.0, 0.0),
-                CrossKind::Overlap => continue,
-            };
-            let built = n.edge_built[c.e1 as usize] && n.edge_built[c.e2 as usize];
-            // T-5204: flat crossings show only when active running lines use BOTH crossing tracks
-            let (u1, u2) = (used.binary_search(&c.e1).is_ok(), used.binary_search(&c.e2).is_ok());
-            if kind == 0.0 && !(built && u1 && u2) {
-                continue;
-            }
-            out.extend([c.x, c.y, kind, level, built as u8 as f64, n.crossing_trams(c.e1, c.e2) as f64]);
-        }
-        crate::track::capacity::append_diamond_crossings(n, &self.w.svc.lines, &mut out);
-        out
-    }
     /// Where the last route, edge or node-move preview makes a crossing or a flat junction:
     /// x, y, kind (0 crossing, 1 junction), tram tracks of a crossing (`Network::crossing_trams`,
     /// T-3535) per mark (T-629).

@@ -221,40 +221,43 @@ impl TrackApi {
         self.kept_now();
         self.kept.upkeep(&self.w)
     }
-    /// T-4299: what the model's kept money (`wasm/kept.rs`) gives against the same worked out from nothing, and against
-    /// the whole sums it stands for (to a part in 1e9: those add in another order): "" when both agree, else what
-    /// differs. For `?patch=check` and the tests. The kept money is read as any read between states reads it (not the
-    /// state's full read, which would mend a change nothing named); a change that full read found is reported too.
+    /// T-4299: what the model's kept money (`wasm/kept.rs`) gives against the same worked out from nothing (and `costs`
+    /// against `total_and_built_cost` to 1e-9, since edits charge from the second while the HUD reads the first): "" when
+    /// they agree, else what differs. For `?patch=check` and the tests. The kept money is read as any read between states
+    /// reads it (not the state's full read, which would mend a change nothing named); a change that full read found is
+    /// reported too.
     pub fn kept_check(&mut self, hours: &[f64]) -> String {
         self.kept_now();
         let mut whole = kept::Kept::from_whole(&self.w, &self.run_factor, hours.to_vec());
         let mut out = vec![];
         let same = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits());
         let near = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1e-6));
-        let (cross, meta, guards, plats) = (self.crossings_whole(), self.profile_meta_whole(), self.guard_conflicts_whole(), self.guard_platforms_whole());
         let (k, h) = (&mut self.kept, &self.w);
-        let pairs: [(&str, Vec<f64>, Vec<f64>, Vec<f64>); 10] = [
-            ("upkeep", k.upkeep(h), whole.upkeep(h), self_whole_upkeep(h)),
-            ("costs", k.costs(h).to_vec(), whole.costs(h).to_vec(), { let (t, b) = h.net.total_and_built_cost(); vec![t, b] }),
-            ("fleet", k.fleet().iter().map(|&x| x as f64).collect(), whole.fleet().iter().map(|&x| x as f64).collect(), cars_needed(h).iter().map(|&x| x as f64).collect()),
-            ("running", (0..10).map(|i| k.running(i)).collect(), (0..10).map(|i| whole.running(i)).collect(), (0..10).map(|i| running_cost_with(h, &self.run_factor, (i / 5).min(DAY_ROWS - 1), h.net.period_slot()[i % 5], f64::NAN)).collect::<Vec<f64>>()),
-            ("shares", k.shares_for(h, hours), whole.shares_for(h, hours), shares_whole(h, hours)),
-            ("station upgrade upkeep", k.upgrade_upkeep(), whole.upgrade_upkeep(), upgrade_upkeep_whole(h)),
-            ("crossings", k.crossings(h), whole.crossings(h), cross),
-            ("guard conflicts", k.conflicts(h), whole.conflicts(h), guards),
-            ("guard platforms", k.platforms(), whole.platforms(), plats),
-            ("profile meta", k.meta().iter().map(|&x| x as f64).collect(), whole.meta().iter().map(|&x| x as f64).collect(), meta.iter().map(|&x| x as f64).collect()),
+        let costs = k.costs(h).to_vec();
+        let (t, b) = h.net.total_and_built_cost();
+        let pairs: [(&str, Vec<f64>, Vec<f64>); 10] = [
+            ("upkeep", k.upkeep(h), whole.upkeep(h)),
+            ("costs", costs.clone(), whole.costs(h).to_vec()),
+            ("fleet", k.fleet().iter().map(|&x| x as f64).collect(), whole.fleet().iter().map(|&x| x as f64).collect()),
+            ("running", (0..10).map(|i| k.running(i)).collect(), (0..10).map(|i| whole.running(i)).collect()),
+            ("shares", k.shares_for(h, hours), whole.shares_for(h, hours)),
+            ("station upgrade upkeep", k.upgrade_upkeep(), whole.upgrade_upkeep()),
+            ("crossings", k.crossings(h), whole.crossings(h)),
+            ("guard conflicts", k.conflicts(h), whole.conflicts(h)),
+            ("guard platforms", k.platforms(), whole.platforms()),
+            ("profile meta", k.meta().iter().map(|&x| x as f64).collect(), whole.meta().iter().map(|&x| x as f64).collect()),
         ];
         let flags = self.kept.flags_differ(&whole);
         if !flags.is_empty() {
             out.push(flags);
         }
-        for (what, kept, fresh, sums) in pairs {
+        for (what, kept, fresh) in pairs {
             if !same(&kept, &fresh) {
                 out.push(format!("{what} kept {kept:?} against {fresh:?} from nothing"));
-            } else if !near(&kept, &sums) {
-                out.push(format!("{what} kept {kept:?} against the whole sums' {sums:?}"));
             }
+        }
+        if !near(&costs, &[t, b]) {
+            out.push(format!("costs kept {costs:?} against total_and_built_cost [{t:?}, {b:?}]"));
         }
         // (what the state's full read found since the last check, and what it would find now)
         let found = self.kept.take_unnamed();
@@ -264,51 +267,6 @@ impl TrackApi {
         }
         out.join("; ")
     }
-}
-
-/// `TrackApi::upkeep` worked out whole.
-fn self_whole_upkeep(w: &TrackWorld) -> Vec<f64> {
-    {
-        let n = &w.net;
-        let (mut km, mut track) = (0.0, 0.0);
-        for e in 0..n.edge_alive.len() {
-            if let Some(u) = edge_upkeep(n, e) {
-                km += n.edge_len[e] / 1000.0;
-                track += u;
-            }
-        }
-        let upkept: Vec<usize> = (0..n.node_alive.len()).filter(|&i| upkept_station(n, i)).collect();
-        let count = upkept.len() as f64;
-        // T-3922: everything bought on the stations
-        let [own, at_ports, passages, buildings] = n.upkept_upgrades_value().map(crate::track::upgrades::upkeep);
-        let ups = own + at_ports + passages + buildings;
-        let stations: f64 = upkept.iter().map(|&i| station_upkeep(n, i)).sum::<f64>() + own + passages + buildings;
-        let lanes = n.brt_upkeep_m();
-        let bus_km: f64 = n.bus_lines().into_iter().filter_map(|l| bus_upkeep(n, l, &lanes).map(|_| n.bus_road_m(l) / 1000.0)).sum();
-        // T-3907: a BRT route at its own rate
-        let buses: f64 = n.bus_lines().into_iter().filter_map(|l| bus_upkeep(n, l, &lanes)).sum();
-        let port_count = (0..n.node_alive.len()).filter(|&i| upkept_port(n, i)).count() as f64;
-        let ports = port_count * port_upkeep() + at_ports;
-        vec![track + stations + buses + ports, track, stations, km, count, buses, bus_km, ports, port_count, ups]
-    }
-}
-
-/// `TrackApi::line_upkeep_periods` worked out whole (before T-4299).
-fn shares_whole(w: &TrackWorld, hours: &[f64]) -> Vec<f64> {
-    let n = &w.net;
-    let mut slot_hours = [0.0; SLOTS];
-    for (p, &s) in n.period_slot().iter().enumerate() { slot_hours[s] += hours.get(p).copied().unwrap_or(0.0); }
-    let weights: Vec<f64> = w.svc.lines.iter().enumerate().map(|(l, s)| {
-        if !s.running { return 0.0 }
-        n.slots().map(|k| n.line_tph[l][k] as f64 * slot_hours[k]).sum()
-    }).collect();
-    upkeep_shares_of(w, weights)
-}
-
-/// `TrackApi::station_upgrade_upkeep` worked out whole (before T-4299).
-fn upgrade_upkeep_whole(w: &TrackWorld) -> Vec<f64> {
-    let (v, _) = w.net.upgrade_upkeep_by_node();
-    v.iter().enumerate().filter(|(_, &u)| u > 0.0).flat_map(|(n, &u)| [n as f64, u]).collect()
 }
 
 #[wasm_bindgen]

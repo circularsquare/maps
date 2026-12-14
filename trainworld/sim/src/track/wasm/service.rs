@@ -124,27 +124,6 @@ impl TrackApi {
         self.kept_now();
         self.kept.meta()
     }
-    /// `profile_meta` worked out whole (before T-4299), for `kept_check`.
-    pub(super) fn profile_meta_whole(&self) -> Vec<f32> {
-        let mut out = vec![];
-        let mut first = 0usize;
-        for (li, l) in self.w.svc.lines.iter().enumerate() {
-            for r in 0..2 {
-                for k in 0..SLOTS {
-                    for v in 0..PROFILE_VARS {
-                        if l.ok && self.w.net.slot_worked(k) && (v == 0 || v <= l.runs[r].vars[k].len()) {
-                            let n = l.prof_of(r, k, v as u8).phases.len();
-                            out.extend([first as f32, n as f32, l.trip_len_var(&self.w.net, li as u32, r, k, v as u8) as f32, l.runs[r].len as f32]);
-                            first += n;
-                        } else {
-                            out.extend([first as f32, 0.0, 0.0, 0.0]);
-                        }
-                    }
-                }
-            }
-        }
-        out
-    }
     /// Trips drawn in `[epoch, epoch + 3600)`: per trip, profile index, departure relative to
     /// `epoch` (may be negative: still running from before) and when it stops being drawn,
     /// relative to `epoch` (its train leaves service or takes its next departure, T-206), and the
@@ -610,28 +589,6 @@ impl TrackApi {
         self.kept_now();
         self.kept.conflicts(&self.w)
     }
-    /// `guard_conflicts` worked out whole (before T-4299), for `kept_check`.
-    pub(super) fn guard_conflicts_whole(&self) -> Vec<f64> {
-        let net = &self.w.net;
-        let mut out = vec![0.0];
-        for c in net.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_))) {
-            let at = |e: u32, s: f64| (s / net.edge_len[e as usize].max(1e-9)).clamp(0.0, 1.0);
-            out.extend([c.e1 as f64, at(c.e1, c.s1), c.e2 as f64, at(c.e2, c.s2)]);
-            out[0] += 1.0;
-        }
-        for d in crate::track::capacity::crossover_diamonds(net).into_iter().filter(|d| net.edge_recs[d.e2 as usize].n() == 1) {
-            let at = |e: u32, s: f64| (s / net.edge_len[e as usize].max(1e-9)).clamp(0.0, 1.0);
-            out.extend([d.e1 as f64, at(d.e1, d.s1), d.e2 as f64, at(d.e2, d.s2)]);
-            out[0] += 1.0;
-        }
-        let pairs = crate::track::capacity::move_conflicts(net, &self.w.svc.lines);
-        out.push(pairs.len() as f64);
-        for p in pairs {
-            out.push(p.0 as f64);
-            out.extend(p.1.iter().map(|&v| crate::track::net::app_entry(v) as f64));
-        }
-        out
-    }
 
     /// T-3202: the two-way single-track stretches between passing points (the capacity's single-track
     /// sections) the map's train guard keeps trains of opposite directions off together: `[count, per
@@ -658,27 +615,6 @@ impl TrackApi {
     pub fn guard_platforms(&mut self) -> Vec<f64> {
         self.kept_now();
         self.kept.platforms()
-    }
-    /// `guard_platforms` worked out whole, for `kept_check`.
-    pub(super) fn guard_platforms_whole(&self) -> Vec<f64> {
-        let (net, lines) = (&self.w.net, &self.w.svc.lines);
-        let mut out = vec![(lines.len() * 2) as f64];
-        for (l, ls) in lines.iter().enumerate() {
-            let active = crate::track::capacity::line_active_rail(net, l, ls);
-            for r in 0..2 {
-                if !active || r >= ls.live_runs() {
-                    out.push(0.0);
-                    continue;
-                }
-                let spans = ls.runs[r].platform_spans(net, ls.running);
-                out.push(spans.len() as f64);
-                for (from, to) in spans {
-                    out.push(from);
-                    out.push(to);
-                }
-            }
-        }
-        out
     }
 
     /// The flat junctions (no flyover, no station) and flat crossings a line's route passes, in

@@ -1,5 +1,5 @@
-//! T-4299: the model's kept money (`wasm/kept.rs`) against the same worked out from nothing and against the whole sums it
-//! stands for, after each kind of edit that moves it.
+//! T-4299: the model's kept money (`wasm/kept.rs`) against the same worked out from nothing (and `costs` against
+//! `total_and_built_cost`), after each kind of edit that moves it.
 
 use super::*;
 use crate::track::upgrades;

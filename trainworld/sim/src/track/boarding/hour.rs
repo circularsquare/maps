@@ -2,7 +2,7 @@
 //! platforms' queues, events and pulses, its crowded stretches) is worked out again only when what it reads changed: its
 //! trips (`trips_key`, as a number per line from the trip memo), its account, the line's stops and where they stand, and
 //! the lines that feed its platforms. The whole array is then put together from the shares, with the offsets into the
-//! loads, events and pulses counted again. `hour_whole` is the array worked out in one walk, for checks.
+//! loads, events and pulses counted again. `hour_whole` builds the same shares with nothing kept, for checks.
 
 use super::*;
 
@@ -264,6 +264,38 @@ impl Boarding {
         (queues, events, arrive, pulses)
     }
 
+    /// The hour from the accounts as they are, with no line's share kept: what `hour_blocks` must equal to the bit
+    /// (the check, the fuzz and the tests compare them).
+    pub fn hour_whole(&self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip]) -> Vec<f32> {
+        let nb = self.accounts.iter().map(|a| a.len()).max().unwrap_or(0).max(svc.lines.len());
+        let mut count = vec![0usize; nb];
+        for t in trips {
+            count[t.line as usize] += 1;
+        }
+        let mut fresh: Vec<Option<LineHour>> = (0..nb)
+            .map(|l| {
+                let mut b = self.line_hour(net, svc, epoch, l);
+                b.trips = count[l];
+                b.tr.reserve(count[l]);
+                Some(b)
+            })
+            .collect();
+        self.fill_trip_loads(svc, epoch, trips, &mut fresh);
+        Self::assemble(trips, &fresh)
+    }
+
+    fn fill_trip_loads(&self, svc: &Service, epoch: f64, trips: &[Trip], fresh: &mut [Option<LineHour>]) {
+        let shift = |l: usize| svc.lines.get(l).map_or(0.0, |ls| ls.shift);
+        for t in trips {
+            let l = t.line as usize;
+            let Some(b) = fresh[l].as_mut() else { continue };
+            let day = self.kind_at(epoch + shift(l), l);
+            let from = b.loads.len();
+            let off = self.trip_loads(t, day, &mut b.loads);
+            b.tr.push((if off < 0.0 { -1 } else { from as i32 }, (b.loads.len() - from) as u32, svc.lines[l].prof_of(t.run as usize, t.level as usize, t.var).duration as f32));
+        }
+    }
+
     /// `hour_as_is` from the lines' shares, those kept (`vers`: each line's trips number, from the trip memo; None keeps nothing)
     /// and those worked out again. The layout is `hour`'s.
     pub(super) fn hour_blocks(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: Option<&[u32]>) -> Vec<f32> {
@@ -307,15 +339,7 @@ impl Boarding {
         }
         // the loads of the trips of the lines worked out again, in the hour's order
         if fresh_n > 0 {
-            let shift = |l: usize| svc.lines.get(l).map_or(0.0, |ls| ls.shift);
-            for t in trips {
-                let l = t.line as usize;
-                let Some(b) = fresh[l].as_mut() else { continue };
-                let day = self.kind_at(epoch + shift(l), l);
-                let from = b.loads.len();
-                let off = self.trip_loads(t, day, &mut b.loads);
-                b.tr.push((if off < 0.0 { -1 } else { from as i32 }, (b.loads.len() - from) as u32, svc.lines[l].prof_of(t.run as usize, t.level as usize, t.var).duration as f32));
-            }
+            self.fill_trip_loads(svc, epoch, trips, &mut fresh);
         }
         let t2 = now_ms();
         let lines: &Vec<Option<LineHour>> = match at {
