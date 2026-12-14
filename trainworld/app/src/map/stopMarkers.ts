@@ -731,14 +731,15 @@ export class StopMarkers {
     }
     const w = world.peek();
     if (w && this.edgesOf?.w !== w) this.edgesOf = { w, by: new Map(w.edges.map((e) => [e.id, e])) };
-    const size = Math.round(sizeAt(this.map.getZoom()));
+    const zoom = this.map.getZoom();
+    const size = Math.round(sizeAt(zoom));
     if (size !== this.size) {
       this.size = size;
       this.box.style.setProperty("--ms", size + "px");
     }
     const pad = size;
     // metres a pixel here, as stationGeometry.ts reckons (3.6 at zoom 14 in New York)
-    const mPerPx = (78271.517 * Math.cos((this.map.getCenter().lat * Math.PI) / 180)) / 2 ** this.map.getZoom();
+    const mPerPx = (78271.517 * Math.cos((this.map.getCenter().lat * Math.PI) / 180)) / 2 ** zoom;
     const lit = new Set(hot().stations);
     const platD = this.exact ? Math.max(12, size) : Math.max(9, size * NEAR_SCALE);
 
@@ -761,14 +762,13 @@ export class StopMarkers {
         on = x > -pad && y > -pad && x < this.overlay.cssW + pad && y < this.overlay.cssH + pad;
       }
       const all = on ? this.buttonsFor(id, tier) : null;
-      const lengthM = i !== undefined ? n.stationLength?.[i] ?? 200 : 200;
-      const ref = all && all.length ? (all.find((p) => p.side === 0) ?? all[0]) : null;
-      const refDeg = ref && i !== undefined ? headingOnScreen(this.overlay, n, id, ref.heading, this.index) : null;
-      const axisRad = ref && refDeg !== null ? ((ref.side === 1 ? refDeg - 180 : refDeg) * Math.PI) / 180 : undefined;
-      const anchors = all && i !== undefined && axisRad !== undefined ? this.platAnchors(n, id, i, all) : undefined;
-      const plats = all && i !== undefined && axisRad !== undefined && platsFit(all.length, lengthM, mPerPx, platD, this.exact, all, axisRad, x, y, anchors) ? all : null;
-
-      if (plats && plats.length && axisRad !== undefined) {
+      const plats = all?.length && platsFit(all.length, this.exact, zoom) ? all : null;
+      const ref = plats && (plats.find((p) => p.side === 0) ?? plats[0]);
+      const refDeg = ref && headingOnScreen(this.overlay, n, id, ref.heading, this.index);
+      if (plats && ref && refDeg !== null && i !== undefined) {
+        const axisRad = ((ref.side === 1 ? refDeg - 180 : refDeg) * Math.PI) / 180;
+        const anchors = this.platAnchors(n, id, i, plats);
+        const lengthM = n.stationLength?.[i] ?? 200;
         const lv = this.levels.get(id) ?? 0;
         const items = stationCircles(id, lv, plats, x, y, axisRad, lengthM, mPerPx, platD, anchors, this.stationTracks(id));
         for (let k = 0; k < items.length; k++) {
@@ -873,7 +873,7 @@ export class StopMarkers {
       pm.el.style.zIndex = String(isHot ? 999 : baseZ + (isOn ? 1 : 0));
       pm.el.style.setProperty("--pd", item.d.toFixed(1) + "px");
       pm.el.style.setProperty("--lv", levelColour(item.level));
-      pm.el.style.transform = `translate(${Math.round(item.x)}px, ${Math.round(item.y)}px)`;
+      pm.el.style.transform = `translate(${item.x}px, ${item.y}px)`;
       this.setNum(pm, label);
       this.setPlatHint(pm, sameUsers, heading);
       if (label) {

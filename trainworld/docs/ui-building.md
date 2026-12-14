@@ -1249,9 +1249,16 @@ each simple terminus counting as one stop (the far turnaround and return to the 
 goes by left out; a stop's boardings (both ways') on its first row when not editing; no related lines, flat junction marks, or times.
 While editing exact stops (T-5143), **Boardings today** and per-row boarding counts are hidden to make room for two per-row buttons: **Add a waypoint after {name}** (next click on track places a waypoint) and **Add a stop after {name}** (next click on a station or platform circle inserts that stop after the row via `addExactStopAfter`); Escape or clicking the active button again cancels. While editing an exact line's stops (open or loop), the map shows a circle per
 stop point automatically (clicking one on a loop adds the stop inside the lap arriving that way, or grows a balloon's stem past its end) — on `by_track` multi-track stations, unassigned tracks stay flexible with `2n` direction circles (both directions per served track, paired outward `< >` along the track; clicking an unassigned opposite-direction circle flips that track along its traced stretch when unoccupied and another track carries the opposite way, or upgrades it to two-way otherwise, in one undoable edit; a Spanish station's two platform edges on one track share one pair). Platforms used by another rail line show small gray line symbols and a direction arrow (`line_platform_users`), while the opposite-direction circle is grayed out (allowed but discouraged, hover "Used in the opposite direction"). Circles are anchored
-on their tracks, pushed apart along the platform within its length (and across stacked or crossing stations), tinted by
-track level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first; chosen circles show the visit number(s) of the stops that light them (`line_platform_visits`) in the line's colour (`inkOn`) with a visible outside one-way direction chevron in the line's colour (a stop with no side set yet numbers the first platform each way), and merge into a numbered station circle when
-zoomed out past `n * (d + 2) <= lengthM / mPerPx + d + 2`. Hovering a circle names its canonical track number (1, 2,
+on their tracks and appear from zoom 14.5 at every station, regardless of platform length or track count.
+Below that zoom they merge into a numbered station circle. A single circle stays visible at every zoom.
+Each track's pair alternates between two columns along the platform. The first pair sits toward the end
+opposite side 0's direction (west at Niigata station 455). A lone track's buttons sit in the middle.
+Across the station, each pair sits at least half a step beyond the previous pair. One step is the circle
+diameter plus 4 px. The same spacing rule as the track tool's extend arrows spreads pairs only as far as
+needed. Circles at stacked or crossing stations can also slide along the platform to avoid each other.
+Circles are tinted by track level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first.
+Chosen circles show the visit number(s) of the stops that light them (`line_platform_visits`) in the line's colour (`inkOn`) with a visible outside one-way direction chevron in the line's colour (a stop with no side set yet numbers the first platform each way).
+Hovering a circle names its canonical track number (1, 2,
 3...), direction and level ("Track 1, Eastbound, Level -1") and lights its station; Shift+click on a circle or
 track places a waypoint. Switching back keeps the order until the next stop addition or removal (`set_line_exact`).
 
@@ -1320,9 +1327,10 @@ running line's trains stop at then wins over one they do; then the nearest.
   several platforms a way has a button for each, laid across in the order the tracks lie (the first to the left looking
   along side 0's way, whose `across` grows to the right) and arrowed by way; a track both ways has two side by side
   along it. The one the line stops at is in its colour; a click on another moves the line there, except where the line's
-  stored route already passes that platform that way without stopping, where the click adds a stop at that pass (R67). They show where the row
-  fits the platform on screen (n x (d + 2) at most its length plus d + 2, so 4 tracks from about zoom 15, 6 from 16;
-  two always), else the plain marker. Its tag reads "Add a
+  stored route already passes that platform that way without stopping, where the click adds a stop at that pass (R67).
+  Buttons appear from zoom 14.5 at every station in the same two staggered columns as exact stops.
+  Below that zoom, one or two buttons stay visible. Stations with more buttons show the plain marker instead.
+  Its tag reads "Add a
   stop at this platform", "Move the stop to this platform" (where `TrackApi::platform_reach_at` says the click moves), "Remove the stop at this platform", or, where the click
   would be refused (dimmed as each answer arrives and refused on click with the same words, T-5237), the click's
   own reason: no room for the crossovers it needs (as a stop click's refusal names the stations), "Trains can't run on

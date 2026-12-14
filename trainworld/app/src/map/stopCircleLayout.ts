@@ -1,12 +1,14 @@
-// T-3981: per-track stop circle layout (pushed apart along each platform within its length, across
-// stacked/crossing stations too) and mapping of exact-mode visit numbers onto each station's circles.
+// T-6442: Platform pairs alternate columns so a half-step across leaves a full step between pairs in the same column.
 
+import { spreadApart } from "./trackButtonRow";
 import { compass } from "../game/oneTrack";
 import type { Visit } from "../game/exactRows";
 
 /** Fallback centre-to-centre track spacing in metres (`2 * HALF_GAP_M`) when an anchor piece's drawn slot lines are unavailable. */
 const TRACK_PITCH_M = 4;
 const GAP_PX = 4;
+// Match the old threshold for four exact buttons on a 200 m station in Niigata.
+const PLAT_BUTTON_ZOOM = 14.5;
 const PASSES = 8;
 
 export interface CirclePlat {
@@ -34,7 +36,7 @@ export interface CircleItem {
   acrossPx: number;
   /** current slide along the platform axis, CSS px */
   along: number;
-  /** maximum |along| so the circle's centre stays within its platform's length, CSS px */
+  /** Maximum slide allows for the outer buttons even on short platforms. */
   limit: number;
   /** circle diameter, CSS px */
   d: number;
@@ -47,61 +49,10 @@ export interface CircleItem {
   place: number;
 }
 
-/** Minimum screen separation across the station between adjacent distinct tracks, or Infinity when all share one track. */
-function distinctTracksClear(
-  plats: readonly CirclePlat[],
-  mPerPx: number,
-  step: number,
-  axisRad?: number,
-  sx?: number,
-  sy?: number,
-  anchors?: ReadonlyMap<CirclePlat, readonly [number, number]>,
-): boolean {
-  const byAcross = new Map<number, number>();
-  const useAnc = anchors !== undefined && axisRad !== undefined && sx !== undefined && sy !== undefined;
-  const nx = useAnc ? -Math.sin(axisRad) : 0;
-  const ny = useAnc ? Math.cos(axisRad) : 0;
-  for (const p of plats) {
-    if (byAcross.has(p.across)) continue;
-    const anc = useAnc ? anchors.get(p) : undefined;
-    byAcross.set(p.across, anc && sx !== undefined && sy !== undefined ? (anc[0] - sx) * nx + (anc[1] - sy) * ny : p.across * (TRACK_PITCH_M / mPerPx));
-  }
-  const pos = [...byAcross.values()].sort((a, b) => a - b);
-  for (let i = 1; i < pos.length; i++) {
-    if (pos[i] - pos[i - 1] < step) return false;
-  }
-  return true;
+export function platsFit(count: number, exact: boolean, zoom: number): boolean {
+  return count <= (exact ? 1 : 2) || zoom >= PLAT_BUTTON_ZOOM;
 }
 
-/** Whether a station's platform circles fit along its platform on screen (notes/T-3444-design/04-stops.md):
- * a row of n fits when n * (d + GAP_PX) <= lengthM / mPerPx + d + GAP_PX. T-5140: when distinct tracks clear each
- * other across the platform (`plats`), only the max circles per track (at most 2) need to fit along its length. */
-export function platsFit(
-  count: number,
-  lengthM: number,
-  mPerPx: number,
-  d: number,
-  exact: boolean,
-  plats?: readonly CirclePlat[],
-  axisRad?: number,
-  sx?: number,
-  sy?: number,
-  anchors?: ReadonlyMap<CirclePlat, readonly [number, number]>,
-): boolean {
-  if (count <= (exact ? 1 : 2)) return true;
-  const step = d + GAP_PX;
-  let alongCount = count;
-  if (plats && plats.length === count) {
-    const byAcross = new Map<number, number>();
-    for (const p of plats) byAcross.set(p.across, (byAcross.get(p.across) ?? 0) + 1);
-    if (byAcross.size > 1 && distinctTracksClear(plats, mPerPx, step, axisRad, sx, sy, anchors)) {
-      alongCount = Math.max(...byAcross.values());
-    }
-  }
-  return alongCount * step <= lengthM / mPerPx + step;
-}
-
-/** Anchor a station's circles on their drawn tracks and push overlapping ones apart along the platform axis. */
 export function stationCircles(
   station: string,
   level: number,
@@ -125,76 +76,37 @@ export function stationCircles(
 
   // T-5140: on the same track, place side 1 (-axis) before side 0 (+axis) so paired direction chevrons point outward (< >)
   const sorted = [...plats].sort((a, b) => a.across - b.across || b.side - a.side || a.place - b.place);
-  const bases: [number, number][] = [];
-  const items: CircleItem[] = sorted.map((p) => {
-    const anc = anchors?.get(p);
-    const acrossPx = anc ? (anc[0] - sx) * nx + (anc[1] - sy) * ny : (p.across - mid) * (TRACK_PITCH_M / mPerPx);
-    const bx = anc ? anc[0] : sx + nx * acrossPx;
-    const by = anc ? anc[1] : sy + ny * acrossPx;
-    bases.push([bx, by]);
-    return {
-      key: `${station}/${p.side}/${p.place}`,
-      station,
-      level,
-      sx,
-      sy,
-      ax,
-      ay,
-      acrossPx,
-      along: 0,
-      limit: halfLen,
-      d,
-      x: bx,
-      y: by,
-      across: p.across,
-      side: p.side,
-      place: p.place,
-    };
-  });
-
-  if (items.length > 1) {
-    // Check if distinct tracks clear each other across the station (high zoom): if so, each track lays its own 1-2 buttons along it
-    const tracksClear = distinctTracksClear(sorted, mPerPx, step, axisRad, sx, sy, anchors);
-    if (tracksClear) {
-      let i = 0;
-      while (i < items.length) {
-        let j = i + 1;
-        while (j < items.length && items[j].across === items[i].across) j++;
-        const m = j - i;
-        if (m > 1) {
-          const effLimit = Math.max(halfLen, ((m - 1) / 2) * step);
-          for (let k = 0; k < m; k++) {
-            const raw = (k - (m - 1) / 2) * step;
-            const along = Math.max(-effLimit, Math.min(effLimit, raw));
-            const [bx, by] = bases[i + k];
-            items[i + k].limit = effLimit;
-            items[i + k].along = along;
-            items[i + k].x = bx + ax * along;
-            items[i + k].y = by + ay * along;
-          }
-        }
-        i = j;
-      }
-    } else {
-      const n = items.length;
-      const effLimit = Math.max(halfLen, ((n - 1) / 2) * step);
-      for (let i = 0; i < n; i++) {
-        const raw = (i - (n - 1) / 2) * step;
-        const along = Math.max(-effLimit, Math.min(effLimit, raw));
-        const [bx, by] = bases[i];
-        items[i].limit = effLimit;
-        items[i].along = along;
-        items[i].x = bx + ax * along;
-        items[i].y = by + ay * along;
-      }
-    }
+  const tracks: CirclePlat[][] = [];
+  for (const p of sorted) {
+    const last = tracks[tracks.length - 1];
+    if (last && last[0].across === p.across) last.push(p);
+    else tracks.push([p]);
   }
-
-  return items;
+  // spreadApart expects decreasing projections, while across grows toward the right.
+  const positions = tracks.map(([p]) => {
+    const anc = anchors?.get(p);
+    return anc ? (sx - anc[0]) * nx + (sy - anc[1]) * ny : (mid - p.across) * (TRACK_PITCH_M / mPerPx);
+  });
+  const spread = spreadApart(positions, step / 2);
+  const limit = Math.max(halfLen, 1.5 * step);
+  return tracks.flatMap((track, i) => {
+    const acrossPx = -spread[i];
+    const centre = tracks.length === 1 ? 0 : i % 2 ? step : -step;
+    return track.map((p, j) => {
+      const along = centre + (j - (track.length - 1) / 2) * step;
+      return {
+        key: `${station}/${p.side}/${p.place}`,
+        station, level, sx, sy, ax, ay, acrossPx, along, limit, d,
+        x: sx + nx * acrossPx + ax * along,
+        y: sy + ny * acrossPx + ay * along,
+        across: p.across, side: p.side, place: p.place,
+      };
+    });
+  });
 }
 
 /** Push overlapping circles from different stations (complexes, stacked levels, crossing lines) apart along
- * their own platform axes, keeping each centre within its platform's length. */
+ * their own platform axes, allowing for the width of the staggered columns. */
 export function resolveOverlaps(items: CircleItem[]): void {
   const n = items.length;
   if (n < 2) return;

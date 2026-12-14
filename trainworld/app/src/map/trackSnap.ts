@@ -10,6 +10,7 @@ import { edgeOff, hidden, nodeOff } from "./visibility";
 import { world } from "../game/world";
 import { type RouteTrackPick } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
+import { spreadApart } from "./trackButtonRow";
 import { LANE_PART_PX } from "./rendererParts";
 import { type TrackEdge } from "../game/types";
 import { isFullS, nearestPoint, railHit, slotLines } from "./trackStrokes";
@@ -749,21 +750,6 @@ export function slotTargetsAt(
     };
   }).filter((s) => !onStartTrack(startSlots, s.pick));
   return slots.length ? { node, edge, nx, ny, slots } : null;
-}
-
-/** T-5231: positions along a node normal for track ends ordered left first (`proj` where each is drawn): as near
- * those as can be (least squares) with each at least `gap` left of the next. Pool-adjacent-violators on
- * `proj[i] + i * gap`, which the gap rule makes non-increasing. */
-function spreadApart(proj: number[], gap: number): number[] {
-  const sums: number[] = [], counts: number[] = [];
-  for (let i = 0; i < proj.length; i++) {
-    let s = proj[i] + i * gap, c = 1;
-    while (sums.length && sums[sums.length - 1] / counts[counts.length - 1] < s / c) (s += sums.pop()!), (c += counts.pop()!);
-    sums.push(s), counts.push(c);
-  }
-  const out: number[] = [];
-  for (let b = 0; b < sums.length; b++) for (let j = 0; j < counts[b]; j++) out.push(sums[b] / counts[b] - out.length * gap);
-  return out;
 }
 
 /** T-5185: travel direction of the single-track segment being drawn (`tk.start`) relative to its target node:
