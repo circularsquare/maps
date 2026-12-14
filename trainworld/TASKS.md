@@ -264,7 +264,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Not reproduced on NYC (related lines, Edit stops on and off); waits for the reporting player's save (ask a-2026-12-14-1). Guess: a pending stop removal leaves hidden rows with stale positions.
   - Goal: A line's stop strip and dots end at its last stop, in every stops view
   - Other: notes/stops-strip-diag-2026-12-14.md
-- T-6553 [P1] {L:small-fixes} Buttons add a waypoint or station after a waypoint (taking, 2026-12-14, agent t6553)
+- T-6553 [P1] {L:small-fixes} Buttons add a waypoint or station after a waypoint
   - Context: Her 12-14: 'we should be able to add a waypoint after a waypoint. or a station after a waypoint. we should just add those buttons.' About 40 min, Astra.
   - Goal: A waypoint's row in a line's stop list has the same add buttons as a station's row
 - T-6569 [P1] {L:small-fixes} Editing an old game never runs out of memory (taking, 2026-12-14, agent t6569)
@@ -754,14 +754,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, with her Berlin save: 'it made a diagonal fake crossover that i cant select!', then a line 'gets forced along these fake crossovers'. Track drawn on from a loose end stores no joins; the game guesses again at each edit. About 60 min.
   - Goal: Deleting or adding tracks changes no join of a track that stays, so lines run straight on through her Berlin spot
   - Other: notes/fake-crossover-2026-12-14.md, landing 1
-- T-6554 [P1] {L:track-simplify} {after:T-6551} Adding or deleting a track moves no placed track
+- T-6554 [P1] {L:track-simplify} {after:T-6551} Adding or deleting a track moves no placed track (taking, 2026-12-14, agent t6554)
   - Context: Her 12-14 at Berlin Central: 'these really weird track shifts make the game pretty unplayable.' Adding a first-row track at side platform stations moved old tracks 3-6 m in 10 of 10 tries, and a save keeps it: the station's curve is worked out again. About 60 min.
   - Goal: Adding or deleting a track in the platforms view changes only that track, at any station
   - Other: notes/berlin-add-platform-2026-12-14.md
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line (taking, 2026-12-14, agent t6176)
+- T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line
   - Context: Her 12-14: two high-speed lines are about 85% of a lone line, 'should be at least 100%. maybe 110%.ish', for every bundle of 2, with '3+ 43% like current'. Then on the first sheet: 'i wanted three lines to look unchanged and two to look thicker!' 43% was true only of high-speed pairs.
   - Goal: Two lines side by side are wider than one line, and one, three or more lines look exactly as they do today
   - Other: notes/T-6164-weight-diagnosis.md
