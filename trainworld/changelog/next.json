@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c646",
+      "text": "Track drawn from one track to another starts and ends in line with them, with no sideways move at either end.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6452",
+      "by": "orch2",
+      "at": "2026-12-14T08:25:15Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "supersedes T-6422's item (same release)"
+    },
+    {
       "id": "c645",
       "text": "Chengdu's real world network: line 7 runs as a ring again",
       "edited": null,
@@ -336,13 +349,14 @@
       "id": "c618",
       "text": "new double and wider tracks curve smoothly into the tracks they meet at the far end",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-6422",
       "by": "t6422",
       "at": "2026-12-13T19:21:11Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": true
+      "fix": true,
+      "changed": "2026-12-14T08:25:23Z"
     },
     {
       "id": "c617",
