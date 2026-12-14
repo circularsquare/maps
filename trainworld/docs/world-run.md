@@ -519,6 +519,21 @@ A freeze refreshes other stale measures and records every hold in `fit_held`. A 
 during a live run uses the board as it stands. A held freeze allows commits and local previews
 but can never be published.
 
+### Riders on real networks
+
+Before publishing a re-solve, compare the newest freeze with the published one from the main maps tree.
+Allow about 45 minutes on four cores.
+
+```
+venv\Scripts\python.exe -I trainworld/tools/release/riders_check.py [<new stamp>] [--against <old stamp>] [--saves ber,tallinn=<path>] [--max 6] [--keep-dists]
+```
+
+The check imports the old freeze's largest real starts in countries with changed zones, plus any named
+saves, into two builds of the same .tw-snap commit with three demand workers. Use `--max 0` for named
+saves alone. Read daily rail trips, the ten biggest line changes per save and lines with riders on only
+one side in `artifacts/trainworld/review/riders-<new stamp>.md`. The bench records stay in
+`artifacts/trainworld/perfbench/runs/`. Both builds are removed unless you pass `--keep-dists`.
+
 ### The light pass (T-3244)
 
 A demand change that needs no extract read and no joint solve (education, airports, the everyday kernel's

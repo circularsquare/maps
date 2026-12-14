@@ -852,6 +852,8 @@ def build(path, tree, out, *, for_check=False):
     t0 = time.time()
     corridors = app / "src/game/market-corridors.bin"
     own = corridors.read_bytes() if corridors.is_file() else None
+    marker = {"check": True} if for_check else {}
+    metadata = out / "frozen.json"
     try:
         for g in GAME:
             if (path / "game" / g).exists():
@@ -870,6 +872,9 @@ def build(path, tree, out, *, for_check=False):
         file_bytes = corridors.read_bytes()
         p = subprocess.run(["node", str(vite), "build", "--outDir", str(out), "--emptyOutDir"], cwd=str(app),
                            env=env)
+        # Vite empties outDir. Even a failed validation must leave a check dist undeployable.
+        if marker and out.is_dir():
+            metadata.write_text(json.dumps(marker), encoding="utf-8")
     finally:
         subprocess.run(["git", "-C", str(tree), "checkout", "--", *rels], check=True)
         if own is None:
@@ -885,11 +890,12 @@ def build(path, tree, out, *, for_check=False):
     if bad:
         sys.exit(f"freeze {path.name} changed during the build: {'; '.join(bad[:5])}")
     man = read_manifest(path)
-    (out / "frozen.json").write_text(json.dumps({"task": "T-928", "freeze": str(path), "stamp": man["stamp"], "label": man["label"],
-                                                 **({"check": True} if for_check else {}),
-                                                 "zones": man["zones"], "tree": str(tree), "app": str(app), "commit": commit,
-                                                 "corridors": {"sha256": sha, "world": file_bytes[8:16].hex(), "drives": file_bytes[16:24].hex(), "src": file_bytes[24:32].hex()},
-                                                 "built": datetime.datetime.now().isoformat(timespec="seconds")}, indent=1), encoding="utf-8")
+    metadata.write_text(json.dumps({
+        "task": "T-928", "freeze": str(path), "stamp": man["stamp"], "label": man["label"], **marker,
+        "zones": man["zones"], "tree": str(tree), "app": str(app), "commit": commit,
+        "corridors": {"sha256": sha, "world": file_bytes[8:16].hex(), "drives": file_bytes[16:24].hex(), "src": file_bytes[24:32].hex()},
+        "built": datetime.datetime.now().isoformat(timespec="seconds"),
+    }, indent=1), encoding="utf-8")
     print(f"built {commit} of {tree} on freeze {man['stamp']} ({man['label'] or 'no label'}, {man['zones']} zones) into {out} "
           f"in {time.time() - t0:.0f} s", flush=True)
 

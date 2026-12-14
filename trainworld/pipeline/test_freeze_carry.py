@@ -382,6 +382,24 @@ class Publishable(Scratch):
         problems = self.deploy().preflight(str(d), allow_dirty=True)[0]
         self.assertIn("cannot deploy a check build", problems[0])
 
+    def test_missing_corridor_asset_leaves_check_build_undeployable(self):
+        path, out = self.frozen(), self.dist()
+        app = self.r.p / "app"
+        vite = app / "node_modules/vite/bin/vite.js"
+        vite.parent.mkdir(parents=True)
+        vite.touch()
+
+        def run(args, **kwargs):
+            if "node" == args[0] and "--need-drives" in args:
+                corridor = app / "src/game/market-corridors.bin"
+                corridor.write_bytes(b"corridor")
+                os.utime(corridor, (2_000_000_000, 2_000_000_000))
+            return subprocess.CompletedProcess(args, 0, stdout="")
+
+        with mock.patch.object(subprocess, "run", run), self.assertRaisesRegex(SystemExit, "no copy of the corridor"):
+            freeze.build(path, self.r.p.parent, out, for_check=True)
+        self.assertIn("cannot deploy a check build", self.deploy().preflight(str(out), allow_dirty=True)[0][0])
+
     def test_deploy_refuses_a_freeze_not_publishable(self):
         path = self.frozen(carried={"ang": {"name": "Angeles", "country": "PH", "status": "parked"}})
         d = self.dist({"freeze": str(path), "stamp": path.name, "app": str(self.r.p / "app"), "corridors": {}})

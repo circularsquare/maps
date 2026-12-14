@@ -496,6 +496,7 @@ Network diagram (docs/ui-diagram.md).
 - `npm run wasm --prefix app`: rebuild shipped WASM (agents use `agent_cargo.py wasm`; a landing `npm run wasm:agent`)
 - `npm run build --prefix app`: wasm-pack twice (`+simd128`), typecheck, bundle to `app/dist/` with packs (`vite.config.ts`)
 - Production: `pipeline/freeze.py build` (`TW_PACKS`), then `tools/deploy.py --dist` (R2 `packs/` via `tools/packzip.py` + website dist; `--terrain-world` uploads degree blocks)
+- `tools/release/riders_check.py` compares [riders on real networks](world-run.md#riders-on-real-networks) across freezes using `tools/perf_bench.mjs`.
 - `app/public/`: `preview.png` (1200x630), `manifest.webmanifest` + icons (installable web app, no service worker), `fonts/`
 
 ## checks/: standing checks

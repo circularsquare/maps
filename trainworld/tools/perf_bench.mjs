@@ -19,6 +19,7 @@
 //   (unique keys of lowercase letters, digits and hyphens, excluding bench names). Full run records include riders
 //   by line id before the fixed edit. The ledger keeps only the summary.
 //   node trainworld/tools/perf_bench.mjs prune [--days 3]                           remove dists not used for that long (a build does it too; a new dist shares its unchanged files with the others by hard link)
+//   node trainworld/tools/perf_bench.mjs check-keys <key> ...                      validate custom save keys before building
 //   node trainworld/tools/perf_bench.mjs check [--label L]                          flags of the ledger's lines for L (default the last)
 //   node trainworld/tools/perf_bench.mjs published <label> <vX.Y.Z>                 after a publish: its lines become the reference
 //   node trainworld/tools/perf_bench.mjs trend [--save nyc] [--last 12]              T-5452: the ledger as a table by release: load, edit,
@@ -654,6 +655,10 @@ function trend() {
 
 // ---------------------------------------------------------------------------------------------- commands
 
+function checkSaveKey(n) {
+  if (!/^[a-z0-9-]+$/.test(n) || n in SAVES) throw new Error('invalid or reserved save key: ' + n);
+}
+
 function fetchSaves(items) {
   mkdirSync(join(HOME, 'saves'), { recursive: true });
   const names = new Set();
@@ -663,7 +668,7 @@ function fetchSaves(items) {
     if (names.has(n)) throw new Error('duplicate save key: ' + n);
     names.add(n);
     if (eq >= 0) {
-      if (!/^[a-z0-9-]+$/.test(n) || n in SAVES) throw new Error('invalid or reserved save key: ' + n);
+      checkSaveKey(n);
       SAVES[n] = { file: item.slice(eq + 1) };
     }
     // any other save kept in HOME/saves by its name (a task's own, not in the ledger's bench)
@@ -708,6 +713,7 @@ async function measure(dist, names, runs, name) {
 }
 
 async function main() {
+  if (cmd === 'check-keys') { args.slice(1).forEach(checkSaveKey); return; }
   refuseReferenceInTree((opt('baseline', false) && '--baseline') || ((cmd === 'published' || opt('published', false)) && 'published'));
   if (cmd === 'trend' || args.includes('--trend')) { trend(); return; }
   if (cmd === 'prune') { pruneDists(Number(opt('days', DIST_KEEP_DAYS))); return; }
