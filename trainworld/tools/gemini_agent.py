@@ -358,14 +358,14 @@ def _resolve_game(tree, what):
 
 def open_game(tree, what, timeout_min, run_dir, say):
     """T-4261: agy's job object ends everything a tool call starts, so the harness (outside that job) starts the agent's Vite
-    and its play.mjs game, and close_game stops them. Returns {port, vite_pid, vite_born}."""
+    and its play.mjs game, and close_game stops them. Returns the cleanup record and worker instructions."""
     target = _resolve_game(tree, what)
     port = free_port()
     vite_log = run_dir / "vite.log"
-    log = open(vite_log, "w", encoding="utf-8")
-    vite = subprocess.Popen(["node", str(tree / "trainworld" / "checks" / "dev-nowatch.mjs"), str(port)], cwd=str(tree),
-                            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, close_fds=True,
-                            creationflags=0x08000000 | 0x200)   # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP
+    with open(vite_log, "w", encoding="utf-8") as log:
+        vite = subprocess.Popen(["node", str(tree / "trainworld" / "checks" / "dev-nowatch.mjs"), str(port)], cwd=str(tree),
+                                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, close_fds=True,
+                                creationflags=0x08000000 | 0x200)   # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP
     game = {"port": port, "vite_pid": vite.pid, "vite_born": run_history.born(vite.pid)}
     say("vite pid %d on :%d" % (vite.pid, port))
     try:
@@ -382,14 +382,18 @@ def open_game(tree, what, timeout_min, run_dir, say):
                 time.sleep(1)
         code, out = sh(["node", "trainworld/checks/play.mjs", "start", target, "--port", str(port), "--cores", "1",
                         "--idle", str(timeout_min), "--timeout", "150"], cwd=tree, timeout=240)
-        summary_out = out.strip().splitlines()[0][:240] if out.strip() else "(no output)"
+        summary_out = out.partition("\n")[0].strip()[:240] or "(no output)"
         say("play.mjs start: exit %d %s" % (code, summary_out))
-        if code != 0 or not out.strip().startswith("ready:"):
+        loading = re.match(r"still loading after \d+ s\b", summary_out)
+        if code != 0 or not (summary_out.startswith("ready:") or loading):
             raise RuntimeError("play.mjs start: " + _play_error(out, vite_log))
     except Exception:
         close_game(tree, game, say)
         raise
-    return game
+    instructions = GAME_TEXT.format(what=what, port=port)
+    if loading:
+        instructions += "\n  The game is still loading. Your first play.mjs do or reload call waits for it."
+    return game, instructions
 
 
 def close_game(tree, game, say):
@@ -452,10 +456,8 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     game_text = GAME_NONE
     if a.game:
         try:
-            game = open_game(tree, a.game, a.timeout, run_dir, say)
-            state["game"] = {"port": game["port"], "vite_pid": game["vite_pid"], "vite_born": game.get("vite_born")}
+            state["game"], game_text = open_game(tree, a.game, a.timeout, run_dir, say)
             save_json(state_path, state)
-            game_text = GAME_TEXT.format(what=a.game, port=game["port"])
         except Exception as ex:   # the run goes on without a game, and the agent is told
             say("game: %s: %s" % (type(ex).__name__, ex))
             game_text = GAME_FAILED.format(err=str(ex)[-400:])

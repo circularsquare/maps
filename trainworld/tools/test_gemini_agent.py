@@ -225,6 +225,38 @@ class DeliveryTests(unittest.TestCase):
             sess.log.close()
 
 
+class HostedGameTests(unittest.TestCase):
+    def test_start_keeps_ready_and_slow_games_only_on_success(self):
+        tree = testroot.make(self)
+        slow = "still loading after 150 s (pid 42, phase waiting-core); the next play command waits for it"
+        vite = mock.Mock(pid=123)
+        vite.poll.return_value = None
+        with (
+            mock.patch.object(gemini_agent, "free_port", return_value=6150),
+            mock.patch.object(gemini_agent.subprocess, "Popen", return_value=vite),
+            mock.patch.object(gemini_agent.run_history, "born", return_value=1),
+            mock.patch.object(gemini_agent.urllib.request, "urlopen"),
+            mock.patch.object(gemini_agent, "sh") as start,
+            mock.patch.object(gemini_agent, "close_game") as close,
+        ):
+            def launch(code, output):
+                start.return_value = code, output
+                return gemini_agent.open_game(tree, "nyc", 30, tree, lambda _m: None)
+
+            game, prompt = launch(0, slow)
+            self.assertEqual(game["port"], 6150)
+            self.assertIn("still loading", prompt)
+            self.assertIn("first play.mjs do or reload call waits", prompt)
+            ready, prompt = launch(0, "ready: nyc")
+            self.assertEqual(ready, game)
+            self.assertNotIn("still loading", prompt)
+            close.assert_not_called()
+            for code, output in [(1, slow), (1, "ready: nyc"), (0, "unexpected\n" + slow)]:
+                with self.subTest(code=code, output=output), self.assertRaises(RuntimeError):
+                    launch(code, output)
+            self.assertEqual(close.call_count, 3)
+
+
 class PrepareRunTreeTests(unittest.TestCase):
     def setUp(self):
         self.root = testroot.make(self)

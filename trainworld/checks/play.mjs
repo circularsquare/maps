@@ -188,7 +188,11 @@ async function start({ pos, opt }) {
   for (;;) {
     const s = readState(port);
     if (s?.phase === 'ready' || s?.phase === 'failed') {
-      if (s.phase === 'failed') { console.log(`failed: ${s.error}\n${tail(logPath(port))}`); process.exit(1); }
+      if (s.phase === 'failed') {
+        console.log(`failed: ${s.error}\n${tail(logPath(port))}`);
+        await call(s, 'stop', {}, 20);
+        process.exit(1);
+      }
       console.log(`ready: ${s.what} on :${port} in ${s.loadS} s; ${s.cores} cores, pid ${s.pid}, log ${s.log}`);
       for (const text of s.knownInvariants) console.log(`known invariant: ${text}`);
       return;
@@ -286,12 +290,13 @@ async function serve(conf) {
     return loadS;
   }
 
-  let stopping = false;
+  let stopping = false, closing;
+  const closeBrowser = () => closing ??= gamesOf?.close().catch((e) => log('close:', e.message));
   async function shutdown(code = 0) {
     if (stopping) return;
     stopping = true;
     log('stopping');
-    try { await gamesOf?.close(); } catch (e) { log('close:', e.message); }
+    await closeBrowser();
     rmSync(statePath(conf.port), { force: true });
     process.exit(code);
   }
@@ -310,6 +315,7 @@ async function serve(conf) {
       if (what === 'stop') { reply({ ok: true }); setTimeout(() => shutdown(0), 50); return; }
       const t0 = Date.now(), deadline = t0 + (body.timeout ?? 60) * 1000;
       try { await Promise.race([ready, timeoutAt(deadline, 'the game to load')]); } catch (e) { return reply({ ok: false, ms: Date.now() - t0, error: e.message }); }
+      if (state.phase === 'failed') return reply({ ok: false, ms: Date.now() - t0, error: state.error });
       // one call at a time: a later one waits for the earlier to end
       while (busy) {
         if (Date.now() > deadline) return reply({ ok: false, ms: Date.now() - t0, error: `busy: a ${busy.what} call started ${Math.round((Date.now() - busy.at) / 1000)} s ago is still running` });
@@ -447,16 +453,19 @@ async function serve(conf) {
     gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch, ...(conf.phone ? PHONE : {}) });
     save({ profile: gamesOf.chrome.profile, cores: plan?.n ?? null, phase: 'loading' });
     await open(conf.what, conf.save);
-    loaded();
     save({ phase: 'ready', loadS: Math.round((Date.now() - t0) / 100) / 10 });
+    loaded();
     lastUsed = Date.now();
     if (lease) setInterval(tick, 2000).unref();
   } catch (e) {
     log('failed:', e.message);
-    for (const p of gamesOf?.chrome?.ctx?.pages?.() ?? []) log('page', p.url(), JSON.stringify(await p.evaluate(() => ({ tw: !!window.tw, world: !!window.tw?.world?.value, tools: !!window.tw?.tools, demand: !!window.twDemand?.client, lastLoad: window.tw?.client?.lastLoad ?? null, lines: window.tw?.world?.value?.save?.lines?.length })).catch((x) => x.message)));
+    // After start times out, the worker may only connect after the failure. Keep the control
+    // port available until stop or idle expiry, without holding Chrome or a core.
     save({ phase: 'failed', error: e.message.split('\n')[0] });
-    await gamesOf?.close().catch(() => {});
-    setTimeout(() => process.exit(1), 300);
+    loaded();
+    for (const p of gamesOf?.chrome?.ctx?.pages?.() ?? []) log('page', p.url(), JSON.stringify(await p.evaluate(() => ({ tw: !!window.tw, world: !!window.tw?.world?.value, tools: !!window.tw?.tools, demand: !!window.twDemand?.client, lastLoad: window.tw?.client?.lastLoad ?? null, lines: window.tw?.world?.value?.save?.lines?.length })).catch((x) => x.message)));
+    await closeBrowser();
+    lease?.drop();
   }
 }
 
