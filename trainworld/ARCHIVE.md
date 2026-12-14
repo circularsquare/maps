@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6420 [P2] {L:accounts-server} A broken save never blocks its copies (2026-12-14): Copies open from their own record; a broken save shows as damaged and is never written over. Rest: T-6540. Close check (Neon): done.
+- T-6539 [P1] {L:releases} 0.5.0.2 text translated into every language (2026-12-14): 58 keys in 15 languages on the release branch (f2c471673); nothing missing or stale.
 - T-5723 [P3] {L:track-rework} One balloon line runs both ways around its loop (2026-12-14): closed without code: Folded into T-5456 (line variants), her 12-14: 'postpone loop at end of line and do these all at once post v0.5'.
 - T-6502 [P2] {L:world-tooling} Joins redo only the zones whose shape changed (2026-12-14): seams.py keeps each zone's urban pixels and realms.py the regions' land under a hash of their inputs; both still write whole outputs. On real data cold, warm and changed runs match master byte for byte; warm seams 9 s against 626 s, realms 34 s against 150 s. Neon review's one finding (a cache file of the wrong shape) fixed with tests. Close check (Neon): done.
 - T-6536 [P2] {L:track-rework} The same track twice warning compares parts of a track (2026-12-14): Repeat needs overlapping parts of the same track in the same direction; Line 62's false warning is gone. Close check (Neon): done.

@@ -3,6 +3,18 @@
   "line": "update v0.5.0.2: auto stop order, more cases get auto crossovers, save fixes",
   "items": [
     {
+      "id": "c658",
+      "text": "fixed older copies of a saved game not opening when the browser can no longer read the newest save",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6420",
+      "by": "t6420",
+      "at": "2026-12-14T18:56:56Z",
+      "rev": 1,
+      "area": "community",
+      "fix": true
+    },
+    {
       "id": "c657",
       "text": "Fixed a false warning that a line runs the same track twice when it uses separate segments or parallel tracks",
       "edited": null,
@@ -62,7 +74,7 @@
     {
       "id": "c653",
       "text": "ramps can shrink to 120 m per level for rail and 80 m for trams where room is tight, slowing trains further",
-      "edited": "minimum ramp height reduced to 120 m per level (80 m for trams), slows down trains",
+      "edited": "minimum ramp length reduced to 120 m per level (80 m for trams), slows down trains",
       "hidden": false,
       "task": "T-6484",
       "by": "t6484",

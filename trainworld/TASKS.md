@@ -690,12 +690,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6310 [P1] {L:releases} The beta shows its changelog on the landing page (taking, 2026-12-14, agent rel0502)
   - Context: Make the v0.5 beta entry from changelog/next.json after her board read (recipe in notes/T-6310.md), marked channel beta
   - Goal: A beta player sees the 0.5 changelog on the landing page, and it stays up for the whole beta
-- T-6539 [P1] {L:releases} 0.5.0.2 text translated into every language (taking, 2026-12-14, agent rel0502)
-  - Context: Publish step for beta 0.5.0.2, on the release branch (tree rel0502): the updates.v0502 changelog keys, 9 new interface keys and 2 stale ones, in all 15 languages. As T-6370 did for 0.5.0.1. Neon, about 40 min.
-  - Goal: node trainworld/checks/i18n.mjs --stale lists nothing missing or stale on the release branch
-- T-5456 [P3] {L:track-simplify} {after:v0.5} Line variants, several real lines shown as one
-  - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' Covers terminals with several platforms, branches, short trips and end loops run both ways (was T-5723), 'all at once post v0.5'. Not trips taken in turn, which forces one to one. Design first; see notes/T-5456.md.
-  - Goal: A player can give a line variants, each with its own stops and trains, and the map, panel and riders see one line
+- T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
+  - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md.
+  - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
 - T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
@@ -725,7 +722,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
   - Context: Her 12-12: players keep reporting that extending track near a station's curving-apart tracks is wonky. Diagnosis done (notes/T-6304-diag.md). Split into T-6394, T-6395, T-6396, T-6397; also T-6314, T-6362, T-6234, T-6121 cover its other forms.
   - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
-- T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
+- T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks (taking, 2026-12-14, agent t6316)
   - Context: max xiong, Anita agrees it should be added: side platforms on the 2 outer tracks only of a quad.
   - Goal: A quad station can have side platforms on its two outer tracks only
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
@@ -857,10 +854,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5868 [P3] {L:accounts-server} Shared saves use the same outer-shape check
   - Context: T-5840 (12-08) made the server check only a save's outer shape; twCheckSharedSave (shonei-server trainworld_community.go:478) still keeps its own copy of the rule.
   - Goal: One function checks uploaded and shared saves
-- T-6420 [P2] {L:accounts-server} A broken save never blocks its copies
-  - Context: mizushin, 12-13: 'the data broke and won't open'. Chrome could not read the saved game. Opening one of the browser's own older copies reads the broken save again and fails too, so only copies with a cloud icon open; 0.5 has the same fault. Five players wrote about lost or broken saves since 11-23.
-  - Goal: Every older copy opens when the main save is broken, and a signed in player is given the account's copy
-  - Other: notes/lost-saves-2026-12-14.md, notes/triage-2026-12-13-players.md
 - T-6523 [P3] {L:accounts-server} {after:T-6525} An impossible score tops the profit leaderboard
   - Context: Her 12-14: 'someone has an unrealistic score on profit leaderboard. maybe worth looking into and patching as an exploit of some sort', not high priority. Tokyo board: $1.19T a weekday, second place $5.83B. The page sends its own profit figure (T-3879).
   - Goal: The cause is known, and a score like it can't be posted again
@@ -869,6 +862,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
   - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
   - Other: artifacts/trainworld/gemini/b0502-saves-review.md
+- T-6540 [P2] {L:accounts-server} Save and quit right after opening a game keeps it
+  - Context: Found by T-6420's review (gemini/t6420-code.md, 8): pick a file or an older copy, then Save and quit before the game's scripts have loaded, and the opened game isn't kept. The file or copy itself stays. From T-4725, on live too. The leave part of t3734-load-gap.mjs fails on it. About 30 min, Astra.
+  - Goal: Leaving at any moment after picking a game keeps it in the list, and t3734-load-gap.mjs passes whole
+  - Other: artifacts/trainworld/gemini/t6420-code.md
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
