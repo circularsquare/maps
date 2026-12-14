@@ -66,6 +66,7 @@ fn belgrade_stop_probe() {
 fn t6454_click_split_probe() {
     use crate::track::gap_pass;
     use crate::track::net::{with_bound, Bound};
+    use crate::track::scans::{take_steps, Step};
     use crate::track::world::Op;
     use std::sync::atomic::Ordering;
 
@@ -82,10 +83,69 @@ fn t6454_click_split_probe() {
         xs[1]
     }
 
+    fn median3_u64(mut xs: [u64; 3]) -> u64 {
+        xs.sort_unstable();
+        xs[1]
+    }
+
     fn time_ms<T>(f: impl FnOnce() -> T) -> (T, f64) {
         let t = std::time::Instant::now();
         let r = f();
         (r, t.elapsed().as_secs_f64() * 1000.0)
+    }
+
+    fn print_steps(title: &str, row_ms: f64, runs: &[Vec<Step>; 3]) {
+        let mut names: Vec<&'static str> = vec![];
+        for r in runs {
+            for s in r {
+                if !names.contains(&s.name) {
+                    names.push(s.name);
+                }
+            }
+        }
+        let stats = |name: &'static str| -> (f64, u64, u64) {
+            let mut ms = [0.0; 3];
+            let mut calls = [0u64; 3];
+            let mut count = [0u64; 3];
+            for (i, r) in runs.iter().enumerate() {
+                if let Some(s) = r.iter().find(|s| s.name == name) {
+                    ms[i] = s.ms;
+                    calls[i] = s.calls;
+                    count[i] = s.count;
+                }
+            }
+            (median3(ms), median3_u64(calls), median3_u64(count))
+        };
+        let pct = |x: f64| if row_ms > 0.0 { 100.0 * x / row_ms } else { 0.0 };
+        eprintln!("  -- {title} steps (row med {row_ms:.2} ms) --");
+        let mut tw_sum = 0.0;
+        for &name in names.iter().filter(|n| n.starts_with("tw.")) {
+            let (ms, calls, count) = stats(name);
+            tw_sum += ms;
+            if count > 0 {
+                eprintln!("    {name:<22} {ms:8.2} ms ({:5.1}%) calls={calls} count={count}", pct(ms));
+            } else {
+                eprintln!("    {name:<22} {ms:8.2} ms ({:5.1}%) calls={calls}", pct(ms));
+            }
+        }
+        let (ce_ms, ce_calls, _) = stats("commit_edit");
+        let edits_ms = row_ms - ce_ms;
+        let unnamed_ms = row_ms - tw_sum;
+        eprintln!("    {:<22} {tw_sum:8.2} ms ({:5.1}%)", "tw.* sum", pct(tw_sum));
+        eprintln!("    {:<22} {ce_ms:8.2} ms ({:5.1}%) calls={ce_calls}", "commit_edit (whole)", pct(ce_ms));
+        eprintln!("    {:<22} {edits_ms:8.2} ms ({:5.1}%)", "edits.rs (row-commit)", pct(edits_ms));
+        eprintln!("    {:<22} {unnamed_ms:8.2} ms ({:5.1}%)", "unnamed (row-tw.sum)", pct(unnamed_ms));
+        eprintln!("    of which:");
+        for &name in names.iter().filter(|n| !n.starts_with("tw.") && **n != "commit_edit") {
+            let (ms, calls, count) = stats(name);
+            if calls == 0 {
+                eprintln!("      {name:<20} count={count}");
+            } else if count > 0 {
+                eprintln!("      {name:<20} {ms:8.2} ms ({:5.1}%) calls={calls} count={count}", pct(ms));
+            } else {
+                eprintln!("      {name:<20} {ms:8.2} ms ({:5.1}%) calls={calls}", pct(ms));
+            }
+        }
     }
 
     fn probe_click(label: &str, path: &str, l: u32, s: u32, want_present: bool) {
@@ -108,6 +168,7 @@ fn t6454_click_split_probe() {
         let mut whole_ms = [0.0; 3];
         let mut whole_routes = [0u32; 3];
         let mut whole_searches = [None; 3];
+        let mut whole_steps: [Vec<Step>; 3] = Default::default();
         let mut edges_same = true;
         let mut edges_diff = (0usize, 0usize);
         let mut after_data = None;
@@ -115,10 +176,12 @@ fn t6454_click_split_probe() {
             let mut a = prep();
             let e0 = a.w.net.edge_count();
             take();
+            take_steps();
             let (code, ms) = time_ms(|| a.toggle_stop(l, s));
             assert_eq!(code, 0, "{label} whole[{i}]: {}", a.issue_text());
             whole_ms[i] = ms;
             whole_routes[i] = take()[Scan::RouteCycle as usize];
+            whole_steps[i] = take_steps();
             whole_searches[i] = a.w.order_table.as_ref().map(|t| t.searches);
             let e1 = a.w.net.edge_count();
             if e1 != e0 {
@@ -146,12 +209,14 @@ fn t6454_click_split_probe() {
             routing_ms[i] = ms;
         }
 
+        let mut train_steps: [Vec<Step>; 3] = Default::default();
         let train_ms = if edges_same {
             let after = after_data.expect("line_data after whole");
             let mut ts = [0.0; 3];
             let mut ok = true;
             for i in 0..3 {
                 let mut a = prep();
+                take_steps();
                 let (code, ms) = time_ms(|| a.run(Op::Line { id: l, data: Some(after.clone()) }));
                 if code != 0 {
                     eprintln!("{label}: Op::Line alone refused ({}), skipping train work row (click changed track/conns)", a.issue_text());
@@ -159,6 +224,7 @@ fn t6454_click_split_probe() {
                     break;
                 }
                 ts[i] = ms;
+                train_steps[i] = take_steps();
             }
             ok.then_some(ts)
         } else {
@@ -182,7 +248,9 @@ fn t6454_click_split_probe() {
             let rest = w - reorder - routing - train;
             eprintln!("  train work   : {ts:?} -> med {train:.2} ms ({:.1}%)", pct(train));
             eprintln!("  rest         : med {rest:.2} ms ({:.1}%)", pct(rest));
+            print_steps("train work", train, &train_steps);
         }
+        print_steps("whole", w, &whole_steps);
     }
 
     with_bound(Bound::On, || {

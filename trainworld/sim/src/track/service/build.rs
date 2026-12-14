@@ -671,6 +671,8 @@ impl Service {
         if !capacity && rebuilt.is_empty() && rescheduled.is_empty() {
             return ServiceDirty::default();
         }
+        #[cfg(test)]
+        let mut t = crate::track::scans::start();
         let sorted = |v: &[u32]| {
             let mut v = v.to_vec();
             v.sort_unstable();
@@ -678,6 +680,8 @@ impl Service {
             v
         };
         let (rebuilt, rescheduled) = (&sorted(rebuilt)[..], &sorted(rescheduled)[..]);
+        #[cfg(test)]
+        crate::track::scans::count("svc.rebuilt", rebuilt.len());
         let mut d = ServiceDirty { rebuilt: rebuilt.to_vec(), ..Default::default() };
         self.lines.resize(net.line_count(), LineSvc::default());
         // T-4149: what places each rebuilt line's runs on the track, to tell the lines that run anywhere new
@@ -741,14 +745,22 @@ impl Service {
                 demand.push(l);
             }
         }
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t, "svc.build_lines");
         self.note_moved(net, rebuilt, &old_geo, touched.map(|t| t.0));
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t, "svc.note_moved");
         // Lines whose holds may have changed: all of them after the global pass; after the
         // incremental one, the owners of resources rebuilt or re-solved, plus every rebuilt or
         // rescheduled line.
         let affected: Vec<bool> = match touched {
             None => {
                 self.cap = capacity::build(net, &self.lines);
+                #[cfg(test)]
+                crate::track::scans::lap(&mut t, "svc.cap_build");
                 capacity::solve(&mut self.cap, net);
+                #[cfg(test)]
+                crate::track::scans::lap(&mut t, "svc.cap_solve");
                 vec![true; self.lines.len()]
             }
             Some((edges, nodes)) => {
@@ -767,10 +779,16 @@ impl Service {
                         *x = true;
                     }
                 }
+                #[cfg(test)]
+                crate::track::scans::lap(&mut t, "svc.cap_update");
                 a
             }
         };
+        #[cfg(test)]
+        crate::track::scans::count("svc.affected", affected.iter().filter(|&&b| b).count());
         let holds = capacity::holds_for(&self.cap, &self.lines, touched.map(|_| &affected[..]));
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t, "svc.holds_for");
         for (l, ls) in self.lines.iter_mut().enumerate() {
             if !ls.ok || !affected[l] {
                 continue;
@@ -837,6 +855,8 @@ impl Service {
                 }
             }
         }
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t, "svc.profiles");
         // One step: lines sharing a resource with a line that changed.
         for r in self.cap.resources_of_lines(rebuilt.iter().chain(rescheduled).copied(), false) {
             d.shared.extend(self.cap.users_of(r as usize).iter().map(|u| u.line));
@@ -848,6 +868,8 @@ impl Service {
         d.demand = demand;
         self.note_changed(rebuilt);
         self.note_changed(rescheduled);
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t, "svc.shared_tail");
         self.note_changed(&d.recomputed);
         d
     }

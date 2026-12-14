@@ -253,22 +253,36 @@ impl TrackWorld {
     /// otherwise (an edit) only the lines off their fleet are (T-1787). Then count lines meeting at
     /// a merge are put in step (T-2973) and settled again, until they hold.
     pub(super) fn settle_train_counts(&mut self, full: bool) -> Vec<u32> {
+        #[cfg(test)]
+        let mut t = crate::track::scans::start();
         let mut affected = self.sync_daily_rates();
         if !affected.is_empty() {
             self.svc.update_scoped(&self.net, &[], &affected, true, Some((&[], &[])));
             // refresh ls.trains after update_scoped recomputed profiles
             self.sync_daily_rates();
         }
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t, "stc.sync");
         affected.extend(self.settle_unpaced(full));
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t, "stc.unpaced");
         for _ in 0..PACE_ROUNDS {
             if !self.pace_merges(false) {
+                #[cfg(test)]
+                crate::track::scans::lap(&mut t, "stc.pace_merges");
                 break;
             }
+            #[cfg(test)]
+            crate::track::scans::lap(&mut t, "stc.pace_merges");
             affected.extend(self.settle_unpaced(full));
+            #[cfg(test)]
+            crate::track::scans::lap(&mut t, "stc.unpaced");
         }
         self.pace_in.iter_mut().flatten().for_each(|p| p.fresh = false);
         affected.extend(self.settle_weekend(full));
         self.sync_daily_rates();
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t, "stc.weekend");
         affected.sort_unstable();
         affected.dedup();
         affected
@@ -861,6 +875,10 @@ impl TrackWorld {
             // (or after a load) the weekdays' worked out again on the weekend rates below
             let kept = self.svc_rest.take().filter(|_| before.1);
             let fresh = kept.is_none();
+            #[cfg(test)]
+            if fresh {
+                crate::track::scans::count("stc.weekend_fresh", 1);
+            }
             let mut service = kept.unwrap_or_else(|| Box::new(self.svc.clone()));
             std::mem::swap(&mut self.svc, &mut service);
             self.svc_week = Some(service);
@@ -943,6 +961,11 @@ impl TrackWorld {
         if all.is_empty() { return vec![]; }
         // T-4785: only the lines in scope are stepped, probed, filled and rescheduled; the rest hold still
         let ids: Vec<u32> = all.iter().copied().filter(|&l| self.in_scope(l as usize)).collect();
+        #[cfg(test)]
+        {
+            crate::track::scans::count("sc.calls", 1);
+            crate::track::scans::count("sc.scope", ids.len());
+        }
         for &id in &all {
             if self.svc.lines[id as usize].paired() {
                 if let Some(c) = self.net.line_trains[id as usize].as_mut() {
@@ -953,8 +976,12 @@ impl TrackWorld {
         let before = self.net.line_tph.clone();
         let mut affected = vec![];
         if !self.settle_reshare.is_empty() {
+            #[cfg(test)]
+            let mut t_rs = crate::track::scans::start();
             let seeds = std::mem::take(&mut self.settle_reshare);
             self.reshare_full(&ids, &seeds, &mut affected);
+            #[cfg(test)]
+            crate::track::scans::lap(&mut t_rs, "sc.reshare_full");
         }
         // T-1283, T-4239: per line and level, how its shortfall has turned
         let mut swings: Vec<[Swing; SLOTS]> = vec![[Swing::default(); SLOTS]; ids.len()];
@@ -966,6 +993,8 @@ impl TrackWorld {
         let mut stop_at: Option<(usize, usize)> = None;
         let mut last_rates: Option<Vec<[f32; SLOTS]>> = None;
         for round in 0..SETTLE_ROUNDS {
+            #[cfg(test)]
+            crate::track::scans::count("sc.rounds", 1);
             let trips: Vec<[f64; SLOTS]> = ids.iter().map(|&id| self.drawn_trip(id as usize)).collect();
             let rates: Vec<[f32; SLOTS]> = ids.iter().map(|&id| self.net.line_tph[id as usize]).collect();
             match stop_at {
@@ -986,7 +1015,11 @@ impl TrackWorld {
             let mut off = vec![[false; SLOTS]; ids.len()];
             let keep = &mut kept_now;
             keep.iter_mut().for_each(|k| *k = [false; SLOTS]);
+            #[cfg(test)]
+            let mut tr = crate::track::scans::start();
             let worst = self.svc.cap.bottlenecks(self.net.line_count());
+            #[cfg(test)]
+            crate::track::scans::lap(&mut tr, "sc.bottlenecks");
             // per line and level: its shortfall, its sign, and whether full track holds it
             let mut at = vec![[(0.0f64, 0i8, false); SLOTS]; ids.len()];
             // T-4239: the lines whose wider circles came back this round: index, level, share of its trains
@@ -1050,6 +1083,8 @@ impl TrackWorld {
             }
             if !active.contains(&true) { break; }
             let mut solved = rates.clone();
+            #[cfg(test)]
+            let mut tr = crate::track::scans::start();
             // Weekend rates cannot change the drawn trip, so its rise is already zero.
             let probed = if self.svc_week.is_none() {
                 // A common 1% upward probe bounds the congestion response near saturation.
@@ -1070,6 +1105,8 @@ impl TrackWorld {
             } else {
                 None
             };
+            #[cfg(test)]
+            crate::track::scans::lap(&mut tr, "sc.probe_trips");
             for (j, &id) in ids.iter().enumerate() {
                 let i = id as usize;
                 for lev in (0..SLOTS).filter(|&lev| active[lev]) {
@@ -1093,14 +1130,20 @@ impl TrackWorld {
                 }
             }
             // T-517: no track carries more trains than its capacity; a fleet's surplus waits at the ends
+            #[cfg(test)]
+            let mut tr = crate::track::scans::start();
             for lev in (0..SLOTS).filter(|&lev| active[lev]) {
                 let want: Vec<(u32, f64)> = ids.iter().map(|&id| (id, self.net.line_tph[id as usize][lev] as f64)).collect();
                 for (&id, got) in ids.iter().zip(self.svc.cap.fill(&self.net, &want, lev)) {
                     self.net.line_tph[id as usize][lev] = got as f32;
                 }
             }
+            #[cfg(test)]
+            crate::track::scans::lap(&mut tr, "sc.fill");
             let stale: Vec<u32> = ids.iter().zip(&solved).filter(|(&id, s)| self.net.line_tph[id as usize] != **s).map(|x| *x.0).collect();
             let d = self.svc.update_scoped(&self.net, &[], &stale, true, Some((&[], &[])));
+            #[cfg(test)]
+            crate::track::scans::lap(&mut tr, "sc.update_scoped");
             affected.extend(d.recomputed);
             SETTLE_UPDATES.with(|c| c.set(c.get() + 1));
             // T-747: a round that ends where it began repeats itself to the cap, ~12 ms a round on

@@ -281,6 +281,8 @@ pub fn retime(net: &Network, svc: &mut Service) {
     if svc.timing_held.is_some() {
         return;
     }
+    #[cfg(test)]
+    let mut t_step = crate::track::scans::start();
     #[cfg(not(target_arch = "wasm32"))]
     let t0 = std::time::Instant::now();
     let n = svc.lines.len();
@@ -315,6 +317,13 @@ pub fn retime(net: &Network, svc: &mut Service) {
     let redone: Vec<u32> = (0..n as u32).filter(|&l| redo[l as usize]).collect();
     let before: Vec<Vec<Vec<Variant>>> = redone.iter().map(|&l| svc.lines[l as usize].runs.iter().flat_map(|r| r.vars.iter().cloned()).collect()).collect();
     clear(svc, &redo);
+    #[cfg(test)]
+    {
+        crate::track::scans::count("tm.clusters", cl.len());
+        crate::track::scans::count("tm.clusters_redone", stood.iter().filter(|s| !**s).count());
+        crate::track::scans::count("tm.lines_redone", redone.len());
+        crate::track::scans::lap(&mut t_step, "tm.clusters_keys");
+    }
     // the profiles built last time for the lines worked out again, to take again; the rest stay
     let mut memo = std::mem::take(&mut svc.timing_memo);
     let mut old = HashMap::new();
@@ -329,22 +338,34 @@ pub fn retime(net: &Network, svc: &mut Service) {
         false
     });
     let mut built = Built { old, new: HashMap::new(), moves: svc.moves.clone(), around: HashMap::new(), pairs: vec![], days: HashMap::new(), lost: HashMap::new(), plans: HashMap::new(), plan_memos: HashMap::new() };
+    #[cfg(test)]
+    crate::track::scans::lap(&mut t_step, "tm.memo");
     // the waits and following losses of the clusters worked out again, each cluster's in its key's order
     let res: Vec<usize> = cl.iter().zip(&stood).filter(|x| !*x.1).flat_map(|x| x.0.res.iter().copied()).collect();
     if !res.is_empty() {
         // (before the waits: a slower train waits for the faster ones as they run)
         let lead = lead_in(net, svc, &lats, &mut built, &res);
         install(svc, lead, &lats);
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tm.lead_in");
         let passing = passing_waits(net, svc, &lats, &mut built, &res);
         install(svc, passing, &lats);
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tm.passing_waits");
         // (before the following: a faster line timed behind a slower one reads its trains as they run)
         floor(net, svc, &redo, &lats, &mut built);
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tm.floor");
         let follow = following(net, svc, &lats, &mut built, &res);
         install(svc, follow, &lats);
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tm.following");
         // T-4858: faster trains catching a slower train past the last passing station (after the slower
         // trains' actual passing waits and any floor are known)
         let tail = tail_follow(net, svc, &lats, &mut built, &res);
         install(svc, tail, &lats);
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tm.tail_follow");
     }
     for (l, mut p) in std::mem::take(&mut built.pairs) {
         p.alike = svc.game_secs(net, p.timed) == svc.game_secs(net, p.other);
@@ -366,6 +387,8 @@ pub fn retime(net: &Network, svc: &mut Service) {
     svc.timing_keys = cl.iter().zip(keys).zip(states).map(|((c, k), s)| (c.lines[0], (k, s))).collect();
     let moved: Vec<u32> = redone.iter().zip(&before).filter(|(&l, b)| svc.lines[l as usize].runs.iter().flat_map(|r| r.vars.iter()).ne(b.iter())).map(|x| *x.0).collect();
     svc.note_changed(&moved);
+    #[cfg(test)]
+    crate::track::scans::lap(&mut t_step, "tm.end");
     #[cfg(not(target_arch = "wasm32"))]
     {
         let has = |l: &u32| svc.lines[*l as usize].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty()));

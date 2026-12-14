@@ -111,14 +111,24 @@ pub mod world;
 /// that does not grow with stops, pairs or lines (thread-local: cargo runs tests side by side).
 #[cfg(test)]
 pub(crate) mod scans {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
+    use std::time::Instant;
 
     #[derive(Clone, Copy, Debug)]
     pub(crate) enum Scan { Complexes, AnyOneWay, SpreadAll, TotalCost, RouteCycle }
     pub(crate) const ALL: [Scan; 5] = [Scan::Complexes, Scan::AnyOneWay, Scan::SpreadAll, Scan::TotalCost, Scan::RouteCycle];
 
+    #[derive(Clone, Copy, Debug, Default)]
+    pub(crate) struct Step {
+        pub(crate) name: &'static str,
+        pub(crate) ms: f64,
+        pub(crate) calls: u64,
+        pub(crate) count: u64,
+    }
+
     thread_local! {
         static COUNTS: [Cell<u32>; ALL.len()] = const { [const { Cell::new(0) }; ALL.len()] };
+        static STEPS: RefCell<Vec<Step>> = const { RefCell::new(Vec::new()) };
     }
 
     pub(crate) fn note(s: Scan) {
@@ -128,6 +138,61 @@ pub(crate) mod scans {
     /// The counts since the last `take`, by `Scan as usize`, and zeroed.
     pub(crate) fn take() -> [u32; ALL.len()] {
         COUNTS.with(|c| std::array::from_fn(|i| c[i].replace(0)))
+    }
+
+    pub(crate) fn start() -> Instant {
+        Instant::now()
+    }
+
+    fn slot<'a>(steps: &'a mut Vec<Step>, name: &'static str) -> &'a mut Step {
+        if let Some(i) = steps.iter().position(|s| s.name == name) {
+            return &mut steps[i];
+        }
+        steps.push(Step { name, ms: 0.0, calls: 0, count: 0 });
+        steps.last_mut().unwrap()
+    }
+
+    pub(crate) fn lap(t: &mut Instant, name: &'static str) {
+        let now = Instant::now();
+        let ms = now.duration_since(*t).as_secs_f64() * 1000.0;
+        *t = now;
+        STEPS.with(|v| {
+            let mut v = v.borrow_mut();
+            let s = slot(&mut v, name);
+            s.ms += ms;
+            s.calls += 1;
+        });
+    }
+
+    pub(crate) fn count(name: &'static str, n: usize) {
+        STEPS.with(|v| {
+            let mut v = v.borrow_mut();
+            let s = slot(&mut v, name);
+            s.count += n as u64;
+        });
+    }
+
+    pub(crate) struct Scope(&'static str, Instant);
+
+    impl Drop for Scope {
+        fn drop(&mut self) {
+            let ms = self.1.elapsed().as_secs_f64() * 1000.0;
+            STEPS.with(|v| {
+                let mut v = v.borrow_mut();
+                let s = slot(&mut v, self.0);
+                s.ms += ms;
+                s.calls += 1;
+            });
+        }
+    }
+
+    pub(crate) fn scope(name: &'static str) -> Scope {
+        Scope(name, Instant::now())
+    }
+
+    /// The timed steps since the last `take_steps`, in first-seen order, and emptied.
+    pub(crate) fn take_steps() -> Vec<Step> {
+        STEPS.with(|v| std::mem::take(&mut *v.borrow_mut()))
     }
 }
 

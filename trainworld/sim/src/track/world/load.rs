@@ -441,10 +441,16 @@ impl TrackWorld {
             if moved.is_empty() {
                 break;
             }
+            #[cfg(test)]
+            crate::track::scans::count("rt.own_end_rounds", 1);
+            #[cfg(test)]
+            let mut to = crate::track::scans::start();
             let outer = self.settle_scope.replace(self.sharing_closure(&moved));
             self.settle_unpaced(false);
             self.settle_scope = outer;
             self.svc.note_changed(&moved);
+            #[cfg(test)]
+            crate::track::scans::lap(&mut to, "rt.own_end_settle");
             self.gap_and_time();
         }
     }
@@ -455,9 +461,17 @@ impl TrackWorld {
     /// would not (T-4820). Settled, a pass costs nothing more: the pairs are the same.
     fn gap_and_time(&mut self) {
         for _ in 0..=GAP_ROUNDS {
+            #[cfg(test)]
+            crate::track::scans::count("rt.gap_rounds", 1);
+            #[cfg(test)]
+            let mut tg = crate::track::scans::start();
             self.clamp_moves();
             self.gap_left = self.gap_moves();
+            #[cfg(test)]
+            crate::track::scans::lap(&mut tg, "rt.gap_moves");
             super::timing::retime(&self.net, &mut self.svc);
+            #[cfg(test)]
+            crate::track::scans::lap(&mut tg, "rt.timing_retime");
             if !self.gap_pairs_changed() {
                 break;
             }

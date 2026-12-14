@@ -86,6 +86,8 @@ impl TrackWorld {
         extra: &dyn Fn(&TrackWorld) -> f64,
         price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>,
     ) -> Result<(EditResult, f64), ChargeError> {
+        #[cfg(test)]
+        let _ce = crate::track::scans::scope("commit_edit");
         let off_history = matches!(mode, HistoryMode::Off { .. });
         let again = matches!(mode, HistoryMode::Off { with_edit: true }).then(|| op.clone());
         self.settle_owed_here();
@@ -109,7 +111,11 @@ impl TrackWorld {
             ChargeError::Issues(vec![Issue::TrackFull { line, kind, node: res.node, x: res.x, y: res.y }])
         } else {
             if let Some(p) = price { r.charge = p(self, &r); }
+            #[cfg(test)]
+            let mut t_extra = crate::track::scans::start();
             let x = extra(self);
+            #[cfg(test)]
+            crate::track::scans::lap(&mut t_extra, "tw.extra");
             let x = prior.map_or(x, |x0| (x - x0).max(0.0));
             let need = r.charge + x;
             if !(need > 1e-9 && need > cash + 1e-6) {
@@ -1030,17 +1036,25 @@ impl TrackWorld {
     }
 
     fn commit_with(&mut self, op: Op, checked: bool) -> Result<(EditResult, Op), Vec<Issue>> {
+        #[cfg(test)]
+        let mut t_step = crate::track::scans::start();
         let (cost_before, built_before) = self.net.total_and_built_cost();
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
         let ahead = self.ahead(Some(&op));
         let pairs = mp_before.as_ref().map(|b| b.old_crossings_built.keys().copied().collect::<Vec<_>>());
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tw.reads");
         let (inv, t, der, rows) = self.apply_checked(op, checked)?;
         let crossings = flat_crossings_of(&self.net, pairs.as_deref());
         self.impact = if checked { rows } else { vec![] };
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tw.apply_check");
         let dirty = self.services_after(&t, der, &ahead);
         #[cfg(test)]
         self.test_lines_clean(&dirty);
+        #[cfg(test)]
+        let mut t_step = crate::track::scans::start();
         let (cost_after, built_after) = self.net.total_and_built_cost();
         // T-4829: a spread a held change takes away (an island taken back to side platforms) refunds nothing against the rest of the batch
         let refund: f64 = held
@@ -1051,6 +1065,8 @@ impl TrackWorld {
         let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
         let rise = built_after - built_before + refund + mp_add;
         let charge = construction_charge(rise);
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tw.costs_after");
         Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge }, inv))
     }
 
@@ -1140,6 +1156,8 @@ impl TrackWorld {
     /// was worked out again (the slots or the game's hours moved). T-4442: `prev`, what it worked out before clicks owed
     /// together since (`settle_owed_step`), whose services it rebuilt, what they shared and what demand saw before them.
     fn services_begin(&mut self, t: &super::net::Touch, der: &super::net::Derived, a: &Ahead, prev: Option<Begun>) -> Result<Begun, Dirty> {
+        #[cfg(test)]
+        let _sb = crate::track::scans::scope("tw.services_begin");
         // T-3542: rows that split or join the slots work every line out again, as a load does
         let old_slots = self.net.period_slot();
         let reslotted = self.net.refresh_slots();
@@ -1259,6 +1277,8 @@ impl TrackWorld {
 
     /// `services_after`'s weekend copy of what `services_begin` rebuilt (`mirror_weekend`), which sets no rate either.
     fn services_weekend(&mut self, b: &Begun, der: &super::net::Derived) {
+        #[cfg(test)]
+        let _sw = crate::track::scans::scope("tw.services_weekend");
         if b.settles {
             self.mirror_weekend(&b.lines, &b.schedules, b.cap_dirty, &der.edges, &b.cap_nodes);
         }
@@ -1273,6 +1293,8 @@ impl TrackWorld {
     /// `services_end` up to the timing: the settle and the departures placed. T-4442: it sets rates, so a click owed
     /// together after it begins the train work again with them put back (`put_back_run`).
     fn services_settle(&mut self, b: &mut Begun, t: &super::net::Touch, a: &Ahead) {
+        #[cfg(test)]
+        let mut t_step = crate::track::scans::start();
         let Begun { lines, changed, was_sharing, schedules, before, restored, svc, .. } = b;
         let (lines, changed, was_sharing, schedules) = (&*lines, &*changed, &*was_sharing, &*schedules);
         if let Some(before) = before {
@@ -1283,6 +1305,11 @@ impl TrackWorld {
             let mut seeds = lines.clone();
             seeds.extend(svc.rebuilt.iter().chain(&svc.recomputed).chain(&svc.shared).chain(&t.weekend).chain(schedules).chain(was_sharing).copied());
             self.settle_scope = Some(self.sharing_closure(&seeds));
+            #[cfg(test)]
+            {
+                crate::track::scans::count("tw.closure", self.settle_scope.as_ref().map_or(0, |s| s.iter().filter(|&&b| b).count()));
+                crate::track::scans::lap(&mut t_step, "tw.closure");
+            }
             // the levels a line ran no trains at, or every level of a line the edit made (or brought back)
             self.settle_edited = a.none_at(&changed, 0);
             self.settle_edited_rest = a.none_at(&changed, 1);
@@ -1330,12 +1357,16 @@ impl TrackWorld {
             }
             svc.demand.sort_unstable(); svc.demand.dedup();
             svc.recomputed.sort_unstable(); svc.recomputed.dedup();
+            #[cfg(test)]
+            crate::track::scans::lap(&mut t_step, "tw.settle");
         } else if !t.weekend.is_empty() {
             // T-3521: an edit of weekends alone settles only them, the weekdays left to the bit
             self.settle_edited_rest = a.none_at(&t.weekend, 1);
             svc.recomputed.extend(self.settle_weekend_for(&t.weekend));
             self.settle_edited_rest.clear();
             svc.recomputed.sort_unstable(); svc.recomputed.dedup();
+            #[cfg(test)]
+            crate::track::scans::lap(&mut t_step, "tw.settle");
         }
         let mut direct = lines.clone();
         direct.extend_from_slice(&t.schedules);
@@ -1343,6 +1374,8 @@ impl TrackWorld {
         direct.dedup();
         // T-1925: the lines the edit changed take departure slots among the others
         self.place_departures(&direct);
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tw.place_week");
         // T-3735: and on weekends, with the lines whose weekends alone the edit changed
         let mut weekend = direct.clone();
         weekend.extend_from_slice(&t.weekend);
@@ -1352,16 +1385,22 @@ impl TrackWorld {
         if let Some((set, _)) = &restored {
             self.put_phases(set);
         }
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tw.place_weekend");
     }
 
     /// The rest of `services_end`: the timing, and what the edit touched.
     fn services_time(&mut self, b: Begun, t: &super::net::Touch, der: super::net::Derived, a: &Ahead) -> Dirty {
+        #[cfg(test)]
+        let mut t_step = crate::track::scans::start();
         let mut direct = b.lines;
         direct.extend_from_slice(&t.schedules);
         direct.sort_unstable();
         direct.dedup();
         let svc = b.svc;
         self.retime();
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tw.retime");
         let mut resources = vec![];
         for (r, res) in self.svc.cap.res.iter().enumerate() {
             let on_track = (res.edge != u32::MAX && der.edges.binary_search(&res.edge).is_ok())
@@ -1378,6 +1417,8 @@ impl TrackWorld {
             lines.sort_unstable();
             lines.dedup();
         }
+        #[cfg(test)]
+        crate::track::scans::lap(&mut t_step, "tw.resources");
         Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, resources, lines, service: svc }
     }
 
