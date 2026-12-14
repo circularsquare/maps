@@ -130,5 +130,6 @@ It marks a place only when a line has trouble there, which is when players ask, 
    So: a crossover the route needs is built and charged as today, the gap is marked as well, and once the marked spot is joined the crossover it made unnecessary goes. The earlier pick (hold it until "Construct required crossovers") is dropped.
    Tasks: T-6515 (landing 1), T-6516 (landing 2, with the crossover that goes), T-6517 (landing 3).
 
-## For Anita
-2. E2: offer the fix ("Add crossover and set both ways"), or only say what is missing? Pick: offer it, since it changes a track's direction and needs a yes (D5).
+2. E2 (12-14 11:33): "offer both": one offer adds the crossover and sets the stretch both ways (T-6517).
+3. Zoom (12-14 11:36): "these marks should be visible when zoomed out. they shouldn't just be visible zoomed in." For every mark of T-6515 to T-6517.
+4. The mark stays while the player draws the missing track, even with the line deselected ("i think so yeah"). The Issues list names the two stations and its click goes to the gap ("uh sure"). Both in T-6515.

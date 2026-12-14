@@ -70,7 +70,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Split from T-6461 (its plan, L2): the main orchestrator's, since it moves sim/ files. Today any track edit makes each rebuild job recount trips for all 4,904 places, 6 min, in 16 of the last 23 jobs. Splits demand's shared pieces out of track so the build has no track model.
   - Goal: A rebuild job after a track-only change skips the recount, about 6 minutes, and never keeps a stale one
   - Other: notes/T-6461-plan.md
-- T-6502 [P2] {L:world-tooling} Joins redo only the zones whose shape changed
+- T-6502 [P2] {L:world-tooling} Joins redo only the zones whose shape changed (taking, 2026-12-14, agent t6502)
   - Context: Her 12-14: 'yes we can skip when no zone shapes chagned.' The seams, outlines and regions steps take about 12 min a join. A whole-step skip would fire in only 7 of 37 joins, since a rebuild cuts its own outline again; so each step keeps the work of unchanged zones.
   - Goal: A join redoes only the zones whose inputs changed in the seams and regions steps, about 9 min sooner, with the same files as working out all of them
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
@@ -177,7 +177,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update
+- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update (taking, 2026-12-14, agent t6462q)
   - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
   - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
   - Other: Plan: notes/T-6460-plan.md
@@ -227,10 +227,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Not reproduced on NYC (related lines, Edit stops on and off); waits for the reporting player's save (ask a-2026-12-14-1). Guess: a pending stop removal leaves hidden rows with stale positions.
   - Goal: A line's stop strip and dots end at its last stop, in every stops view
   - Other: notes/stops-strip-diag-2026-12-14.md
-- T-6514 [P1] {L:small-fixes} The v0.5 update dialog closes only with its button (taking, 2026-12-14, agent t6514)
-  - Context: Her 12-14, on player report 1797250696: 'it disappears if you accidentally click elsewhere; it should only close when the OK button is pressed. i'd like this change.' The dialog an old save opens with in v0.5.
-  - Goal: Clicking outside the dialog or pressing Escape leaves it open; only its own buttons close it
-  - Other: app/src/i18n: 'Your save was updated for v0.5'
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -580,7 +576,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6201-design.md. A train stopped at its line's end sticks out past its path, and the map guesses that part in three ways. The simulation sends the track under the whole train, and the three guesses go. Also look at the guessed slide to a Terminal's other platform.
   - Goal: A train stopped at any line end lies along its platform's track from front to back, and the map guesses no track for it
   - Other: notes/T-6201-design.md
-- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail (taking, 2026-12-14, agent t6480)
+- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail
   - Context: First half of T-6201, from notes/T-6201-plan.md 'T-6201a' (steps 0 to 2), Neon, about 50 min. Starts with a 10 minute look in her Tallinn save that must prove the cause, or it stops. Lands alone: nothing reads the new path until T-6201.
   - Goal: The simulation answers, for each run, points on the rail its trains use, kept right after edits
   - Other: Plan: notes/T-6201-plan.md
@@ -656,7 +652,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: She sees how much this round's bus changes move NYC and Belgrade
 - T-6288 [P2] {L:buses} Bus stops can be picked like stations
   - Context: Her 12-14, on report 1797243276: 'i'd like this change': select a bus stop, press R, rename it. Live: report 1796707055, stops on a BRT line along a busway can't be selected to rename (T-4080 added renaming); report 1796985869, Ctrl-click on a bus stop selects only other bus stops.
-  - Goal: Any bus stop can be picked, renamed with R and Ctrl-click selected together with stations
+  - Goal: With a bus stop picked, R opens its name box, as for a station
 - T-6411 [P2] {L:buses} {waits:Anita} A bus line never runs over a planned busway
   - Need from Anita: Your pick on a-2026-12-13-21: the bus line waits as planned, constructing it builds the busway, or its route avoids planned busways
   - Context: Her 12-13 on D6: trains on planned track is 'an obvious bug ... we should definittely file'. A code search found one place, from T-3378's busways: map/buswayLines.ts buswaysOf hands the bus router planned busways as roads, and net/paths.rs line_constructed checks only the bus line's own built flag. So a constructed bus line runs over an unbuilt busway (Discord report).
@@ -922,7 +918,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6347 [P2] {L:board} {after:the tooling freeze (12-14)} Astra workers can stage files during a rebase
   - Context: Twice on 12-12 (t6335, t6332) an Astra worker resolved a rebase conflict but git add was refused: its sandbox can't write .git/worktrees/<tree>/index.lock, so the orchestrator staged and continued by hand. Add the tree's own git dir to worker_allowlist.sandbox_roots, reviewed by Opus first.
   - Goal: An Astra worker finishes its own rebase without the orchestrator
-- T-6510 [P1] {L:board} The board's changelog shows only the next beta's changes (taking, 2026-12-14, agent t6510)
+- T-6510 [P1] {L:board} The board's changelog shows only the next beta's changes
   - Context: Her 12-14: 'we should make the twboard changelog show the changelog for 0.5.0.2 so i can actually look at that rather than the bulk one for 0.5.' Of 299 shown items, 61 are new since changelog/v0.5.0.1.json.
   - Goal: The changelog page opens on items new or reworded since the newest released beta, with a switch to all of 0.5
   - Other: board/board-changelog.js, changelog/v0.5.0.1.json
@@ -932,7 +928,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6500 [P2] {L:checks} The track warning banner groups by cause
+- T-6500 [P2] {L:checks} The track warning banner groups by cause (taking, 2026-12-14, agent t6500)
   - Context: Your 12-14: 'theres a bajillion track warnings. and we've been kinda whacking the moles.' Fable's count: the banner lists one cause once per join (boblovespi's 196), counts gaps under a pixel, shows nothing new after 200, and stays quiet when a station moves placed track. 8800 only.
   - Goal: One row per cause with a count and its worst case, new breaks apart from ones at load, and a row whenever an edit moves placed track
   - Other: notes/track-warning-patterns-2026-12-14.md, 4b
@@ -952,6 +948,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The simulation half of notes/T-6500-plan.md (The sim task), about 40 min, Neon. Today the check forgives a station that moves track, and one join record switches it off for the whole edit.
   - Goal: A track edit that moves a placed rail shows on the 8800 banner and fails the test that made it.
   - Other: notes/T-6500-plan.md
+- T-6520 [P2] {L:checks} Landings test before taking the lock
+  - Context: 12-14: T-6478 was ready at 11:04 but waited 15 minutes behind another landing's tests, hit a conflict, then waited on a world data gap. A landing holds the lock for the whole Rust suite (872 s for T-6484). agent_cargo.py already skips a suite that passed on the same sim/.
+  - Goal: The full suite runs before the lock is taken, so a landing holds master still for a few minutes.
+  - Other: checks/agent-tree.mjs finish
+- T-6521 [P2] {L:checks} Rust test builds finish faster
+  - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
+  - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
+  - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

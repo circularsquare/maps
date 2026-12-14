@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6514 [P1] {L:small-fixes} The v0.5 update dialog closes only with its button (2026-12-14): Already fixed on master by a404df26b (12-13): checked in the game on the old NYC save, a click outside and Escape leave the dialog open. Goes out in 0.5.0.2.
 - T-6498 [P2] {L:world-rebuild} Indonesia's commuting solved by island group (2026-12-14): Indonesia's 207 zones carry their island group (java 65, sumatra 61, borneo 17, east 64), so a rebuild solves only its own group. Neon review passed. First used by Jakarta's rebuild (T-6053).
 - T-6484 [P2] {L:track-rework} Shorter ramps where room is tight (2026-12-14): 160 m and 100 m stay the least length aimed for; 120 and 80 m are the last try, after every aimed speed for flyovers; refusals name the new numbers. Close check (Claude Opus): done.
 - T-6467 [P3] {L:code-health} A crossover is recognized and walked in one place (2026-12-14): One shared reader replaces five; 0 differences across 1,968 tests and the real saves; an automatic turnback left with one loose end still rejoins the main track, after a reload too. Close check (Claude Opus): done.
