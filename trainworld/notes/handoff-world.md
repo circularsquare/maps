@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 73468b2d-f611-44a3-8b3d-30c4db7b0914, name world data orch 11, account 1, since 2026-12-12 11:25
-Updated: 2026-12-13 22:55 (winding down for her reboot; a new world data orchestrator takes over after it)
+Orchestrator: session 83738d23-e0d0-44d7-b4ad-bce94ea06f8e, name world data orch 23, account 1, since 2026-12-14 00:00
+Updated: 2026-12-14 00:00 (taken over from world data orch 11, session 73468b2d, after her reboot; nothing of theirs was in flight)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,15 +10,18 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## At takeover, after the reboot
+## Running now (12-14 00:05)
 
-1. The queue runner is stopped: STOP written 22:46 (data/work/rebuildq/STOP), so it exits after t4876-buc-ro
-   (Bucharest, running since ~22:30). If buc-ro shows running or failed after the reboot, it was cut off: `rebuildq.py
-   again t4876-buc-ro --why "cut off by her 12-13 reboot, nothing else changed"`.
-2. Restart: `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld\tools\country\start_hidden.ps1
-   C:\Users\anita\projects\maps\artifacts\trainworld\scratch\orchestrator\rebuildq-run-bd-1212.cmd`. Then read
-   data/work/rebuildq/runner-stdout.log's last line; if it says "waits: STOP file", delete STOP by hand.
-3. Nothing else of mine runs: no Astra or builder agents, no core claims, no scripts.
+1. **The rebuild queue**, runner restarted 12-13 23:59: Gran Canaria first. Start it again with `powershell -NoProfile
+   -ExecutionPolicy Bypass -File trainworld\tools\country\start_hidden.ps1
+   C:\Users\anita\projects\maps\artifacts\trainworld\scratch\orchestrator\rebuildq-run-bd-1212.cmd`, then read
+   data/work/rebuildq/runner-stdout.log's last line.
+2. **T-6451 phase a (Chengdu)** waits for the world cores behind Gran Canaria, as claim t6451-chg-a (world-tools/pool_run.py,
+   a background command of this session: it dies with the session). Result goes to the main orchestrator.
+3. **T-6385 landing 1** on Astra (agent and tree t6385, started 00:02). After it lands: the bootstrap in its plan
+   (settled 4), then landing 2, and T-6386 landing 1 needs it too.
+4. **Mongolia (T-4703, her 12-09 yes):** its rule landed long ago, so the planning job's hold is lifted. t4703-mn is held for
+   one check, written in its hold.
 
 ## Next
 

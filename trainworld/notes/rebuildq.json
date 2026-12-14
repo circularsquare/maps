@@ -5674,7 +5674,6 @@
       "writes": [
         "plan"
       ],
-      "hold": "lands with T-4703: the MNG rule and ALONE_MIN in world_plan.py, and yeb's name in zone-names.json, must be in the main tree first",
       "est_min": 10,
       "note": "dry run 11-29 (notes/T-4703.md): 2 new rows, bdy Baruun-Urt 30,426 (5 soums, origin 113.2788,46.6801) and yeb Yeso'nbulag 18,051 (2 soums, origin 96.2546,46.3728; zone-names.json names it Altai); check the log names those two ids, else move yeb's zone-names entry to the new id"
     },
@@ -5712,7 +5711,8 @@
       "asked": {
         "on": "2026-12-09",
         "words": "okotoks is fine. jakarta is fine. mongolia is fine."
-      }
+      },
+      "hold": "world data orch 23 12-14: after t4703-mn-plan, check whether bdy or yeb share a solve unit with Mongolia's 9 shipped zones (none has a res-9 copy, so the join would fault); if so run all 11 rows with --rebuild T-4703, else lift as is"
     },
     {
       "id": "t4366-origins",
