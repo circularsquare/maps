@@ -463,10 +463,10 @@ tag over a point states what these do there. Loops are described under each tool
 | Left click, a middle or the first point or stop | Delete it (a bus Edit route not yet extending: the first point extends, below) | Remove it | Remove it |
 | Left click, the last point | Save the route (the tag says so) | Remove it | none |
 | Left click, a lone point | Nothing | Remove it | none |
-| Right click, the last point | Delete it | Nothing | Nothing |
+| Right click, the last point | Delete it | Same as the first stop | Nothing |
 | Right click, a lone point | Delete it | none | none |
-| Right click, a middle point | Loop back to it and save | Turn the line around a loop of track if it offers one, else "Only the first or last stop closes a loop" | Nothing |
-| Right click, the first point | Close the loop and save | Close into a circle if it offers one, else "Trains would have to reverse to close a loop" | Nothing |
+| Right click, a middle point | Loop back to it and save | Turn the line around a loop of track if it offers one, else "Right click the first or last stop to close a loop" | Nothing |
+| Right click, the first point | Close the loop and save | Close into a circle if it offers one, else "No track leads around from here to close a loop" | Nothing |
 | Right click, a point of a ring | Open the ring there | Open the ring there | none |
 | Right click, a point of a route that loops back | Stop looping back | Stop looping back (a turned line) | none |
 | Right click, empty ground | Take back the last point | Nothing | Nothing |
@@ -1343,9 +1343,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   plain marker; the right click works on a button as on the marker.
   A **right click** (or a finger held 500 ms on the marker, moving up to 8 px; the lift adds nothing) closes, opens
   or turns a loop where the marker offers one (the loop items below); anywhere else it changes nothing and the tag
-  says why for four seconds: "Trains would have to reverse to close a loop" ("Trams" on a tram line) on the first
-  or last stop of an open line whose track does not lead round from its last stop to its first, "Only the first or
-  last stop closes a loop" on another station of an open line, "Can't loop back here" otherwise. It reads the
+  says why for four seconds. At either end of an open line whose track does not lead round from its last stop to
+  its first, it says "No track leads around from here to close a loop". At another station of an open line it says
+  "Right click the first or last stop to close a loop". Otherwise it says "Can't loop back here". It reads the
   worker's tiers for the line's stops as they are: one made before those are in (just after a stop click or an
   undo) waits for `loopTiers` (T-4223). The strip at the bottom says "Click a circle to add or remove a
   stop. Right click one to loop back there." ("Tap ... Hold one to loop back there." by touch). On touch it also has

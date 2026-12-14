@@ -118,6 +118,7 @@ async function hoverTag(kind, i) {
 const press = (loc) => loc.evaluate((e) => e.click());
 const has = (s, re) => re.test(s);
 const lacks = (s, re) => !re.test(s);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 async function routeTool(kind) {
   const T = TOOLS[kind], W = T.word;
@@ -171,11 +172,14 @@ async function routeTool(kind) {
   n = await until(T.count, (c) => c === 4);
   check(n === 4 && (await lines()) === base + 1, `${kind}: right click on the last ${W} deletes it`, `${n} ${W}s`);
 
-  // right click on empty ground takes back the last point
-  const box = await page.evaluate(() => { const r = window.tw.map.getContainer().getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
-  await page.mouse.click(box.x + box.w / 2 + 300, box.y + box.h / 2 - 300, { button: 'right' });
+  // The deleted point leaves clear ground. Target the canvas so a covering control fails at the click.
+  const prefix = () => Promise.all([0, 1, 2].map(T.where));
+  const kept = await prefix();
+  const canvas = page.locator('#map canvas.maplibregl-canvas');
+  const box = await canvas.boundingBox();
+  await canvas.click({ button: 'right', position: { x: x - box.x, y: y - box.y } });
   n = await until(T.count, (c) => c === 3);
-  check(n === 3, `${kind}: right click on empty ground takes back the last ${W}`, `${n} ${W}s`);
+  check(n === 3 && same(await prefix(), kept) && (await lines()) === base + 1, `${kind}: right click on empty ground takes back the last ${W}`, `${n} ${W}s`);
 
   // right click on a middle point loops back and saves
   await fresh(kind, 5);
@@ -317,7 +321,6 @@ async function railStops() {
     tw.map.jumpTo({ center: tw.packToLngLat ? tw.packToLngLat(n.x, n.y) : [n.lng, n.lat], zoom });
   }, [name, zoom]);
   const undo = () => page.evaluate(() => window.tw.client.edit({ op: 'undo' }));
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   const l = await info('Line 1a');
   console.log('Line 1a', JSON.stringify(l.stops), l.loop);
@@ -325,6 +328,7 @@ async function railStops() {
   await wait(2500);
   const first = l.stops[0], last = l.stops.at(-1), mid = l.stops[Math.floor(l.stops.length / 2)];
   const stopsOf = async () => (await info('Line 1a')).stops;
+  const refusedAtEnd = async (s) => s.includes('No track leads around from here to close a loop') && same(await stopsOf(), l.stops);
   for (const [what, name] of [['the last', last], ['a middle', mid], ['the first', first]]) {
     await goTo(name);
     await wait(2500);
@@ -348,14 +352,14 @@ async function railStops() {
   await page.mouse.click(m.x, m.y, { button: 'right' });
   await wait(1200);
   let s = await tag();
-  check(/would have to reverse to close a loop/.test(s) && same(await stopsOf(), l.stops), 'rail: right click on the last stop changes nothing and says why', s);
+  check(await refusedAtEnd(s), 'rail: right click on the last stop changes nothing and says why', s);
   // a finger held does the same as a right click
   await page.mouse.move(5, 5);
   await wait(2500);
   await hold(m.x, m.y);
   await wait(800);
   s = await tag();
-  check(/would have to reverse to close a loop/.test(s) && same(await stopsOf(), l.stops), 'rail: a finger held on the last stop does the same as a right click', s);
+  check(await refusedAtEnd(s), 'rail: a finger held on the last stop does the same as a right click', s);
   // double click on a stop: it goes and comes back, or the reverse: the line is as it was
   await wait(2500);
   m = await markerOf(mid);
@@ -377,7 +381,7 @@ async function railStops() {
   await page.mouse.click(m.x, m.y);
   await wait(1200);
   s = await tag();
-  check(/would have to reverse to close a loop/.test(s) && same(await stopsOf(), l.stops), 'rail: Loop, then a tap on the last stop says it cannot loop', s);
+  check(await refusedAtEnd(s), 'rail: Loop, then a tap on the last stop says it cannot loop', s);
   await touch(false);
   // a tier that does something: the first stop of Line 1 closes or opens its loop (t3109 walks the rest)
   const l1 = await info('Line 1');
