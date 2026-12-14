@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 83738d23-e0d0-44d7-b4ad-bce94ea06f8e, name world data orch 23, account 1, since 2026-12-14 00:00
-Updated: 2026-12-14 00:35 (taken over from world data orch 11, session 73468b2d, after her reboot; nothing of theirs was in flight)
+Updated: 2026-12-14 01:20 (taken over from world data orch 11, session 73468b2d, after her reboot; nothing of theirs was in flight)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,22 +10,23 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-14 00:35)
+## Running now (12-14 01:20)
 
-1. **The rebuild queue**, runner restarted 12-13 23:59: Gran Canaria first. Start it again with `powershell -NoProfile
+1. **The rebuild queue**, runner restarted 12-13 23:59: northern Spain now, then Mongolia. Start it again with `powershell -NoProfile
    -ExecutionPolicy Bypass -File trainworld\tools\country\start_hidden.ps1
    C:\Users\anita\projects\maps\artifacts\trainworld\scratch\orchestrator\rebuildq-run-bd-1212.cmd`, then read
    data/work/rebuildq/runner-stdout.log's last line.
-2. **T-6451 phase a (Chengdu)** waits for the world cores behind Gran Canaria, as claim t6451-chg-a (world-tools/pool_run.py,
-   a background command of this session: it dies with the session). Result goes to the main orchestrator.
-3. **T-6385:** landing 1 is on master (670b5fcaa), the beta's freeze recorded and its hand keep cleared. Landing 2 on
-   Astra (agent and tree t6385b, started 00:31): when it reports, a Neon review (the brief's pattern:
-   artifacts/trainworld/gemini/t6385/review-brief.md), then land with --task. **Then T-6386 landing 1** (it changes
-   freeze.py's main too, so not beside it).
-   The publish skill's new wording waits for the settings changer (.claude): item 7's is in report r-a105532e, landing
-   2's comes in its report.
-4. **Mongolia (T-4703, her 12-09 yes):** its rule landed long ago, so the planning job's hold is lifted. t4703-mn is held for
-   one check, written in its hold.
+2. **T-6451:** phase b passed 01:12 (23 of 23 lines run); the main orchestrator has it. If it sends a new realsave.exe,
+   run t6451-chg-b-run.cmd again through pool_run.py (move scratch/t6451/b away first). Once T-6451 lands: T-6434 below.
+3. **T-6386 landing 1** on Astra (agent and tree t6386, started 01:10): when it reports, a Neon review (pattern:
+   artifacts/trainworld/gemini/t6385/review-l2-brief.md), land with --left, then landing 2.
+4. **T-6385's code is on master** (b72a714fe; `freeze.py moved` gives the list). Left: two wording edits in the publish
+   skill, with the settings changer (session local_d759d2b7-072a-409d-a8c1-4f4b897130a9; message it by that id, its
+   name only works while loaded), which asks Anita for the yes in its own tab. Then `tasks.py done T-6385`.
+5. **Mongolia (T-4703):** the build covers all 11 zones (the two new ones touch shipped ones with no res-9 copies). Close
+   the task once bdy and yeb ship.
+6. **Disk:** 61 GB free; the queue starts nothing under 60. Ask a-2026-12-14-6 (delete 11 finished rebuilds' backups,
+   54 GB) waits for her. world-tools/sizes.py measures folders; drop_osm.py frees gated European rows' downloads.
 
 ## Next
 
