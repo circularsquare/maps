@@ -804,7 +804,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Astra reviews diffs Opus or Neon review anyway, then 2-3 builds outside track, over a few days on her 20 dollar ChatGPT plan.
   - Goal: A short write-up for her: what Astra found or built, minutes, how far the allowance went; she places it in the model split.
   - Other: notes/T-6230.md
-- T-6262 [P3] {L:checks} {after:the tooling freeze (12-14)} perf_bench reads trips and worker memory right again
+- T-6262 [P3] {L:checks} {after:the tooling freeze (12-14)} perf_bench reads trips and worker memory right again (taking, 2026-12-14, agent t6262)
   - Context: Release bench 12-12 (notes/T-6192-bench-read.md): PROBE takes the near-empty first solve (since ~12-04) as trips final, so trips equals map load on Tokyo and Belgrade (real figure: playable); the demand workers' memory reports stopped after 12-06 (T-5895 moved the demand client's state), so solving memory lands in native. Base builds open no markets on today's packs.
   - Goal: perf_bench's trips and per-worker memory match what the player waits for and uses
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
@@ -849,10 +849,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6297 [P2] {L:board} {after:the tooling freeze (12-14)} Beta builds show as v0.5 beta in the feedback inbox
   - Context: Her 12-12: beta players' reports showed v0.4.7.2. deploy.py record_release labels a build with the newest version in its updates.ts, and the beta's newest was 0.4.7.2, so build mxjzd832 was recorded as v0.4.7.2 (fixed by hand in builds.json 12-12). A beta deploy should record the beta's own label.
   - Goal: Every beta deploy records its build as the beta version in feedback-inbox/builds.json
-- T-6302 [P2] {L:board} {after:the tooling freeze (12-14)} Agent reports over the length cap are refused
+- T-6302 [P2] {L:board} {after:the tooling freeze (12-14)} Agent reports over the length cap are refused (taking, 2026-12-14, agent t6303)
   - Context: Her 12-12: reports to the orchestrator have a hard cap of 30 lines and anything above 40 is refused (CLAUDE.md says 10-30; reports ran 30-60 on 12-12). Her yes: counted in characters, 30 lines is about 4,000, refuse over 6,000. The report paths: SubagentHandback hook, codex/gemini/claude runners, reports.py.
   - Goal: A report over the cap is refused with a message naming the cap, before it reaches the orchestrator
-- T-6303 [P2] {L:board} {after:the tooling freeze (12-14)} Report questions filed on arrival, landed reports marked read
+- T-6303 [P2] {L:board} {after:the tooling freeze (12-14)} Report questions filed on arrival, landed reports marked read (taking, 2026-12-14, agent t6303)
   - Context: Her 12-12: 'is there workflow change we should do to handle this in a less annoying way?' A takeover found 46 unread reports, nearly all acted on; 24 held Ask Anita lines never filed, so reports.py read refused. Fix: reports.py add files each Ask Anita line as an ask on arrival; agent-tree.mjs finish marks the landed tree's reports read.
   - Goal: A new orchestrator's status lists only reports nobody has acted on, and their questions are already on her asks list
 - T-6312 [P3] {L:board} {after:the tooling freeze (12-14)} The board rebuilds faster
