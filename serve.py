@@ -529,6 +529,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_error(400, str(e))
             except RuntimeError:
                 return self.send_error(503, "changelog is locked")
+            changelog.mark_changes([item], path)
             return self.send_json(200, item)
         if isinstance(obj, dict) and obj.get("op") == "move" and isinstance(obj.get("id"), str):
             pass
@@ -555,6 +556,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_error(503, "changelog is locked")
         if code in (400, 404):
             return self.send_error(code)
+        changelog.mark_changes([item], path)
         self.send_json(code, item)
 
     def do_PUT(self):
