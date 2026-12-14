@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "この路線網を開き直せませんでした。",
   "clockClient.saved": "{time}に保存しました",
   "clockClient.startTimeout": "ゲームのファイルのダウンロードが終わりませんでした。接続を確認して、もう一度お試しください。",
-  "clockClient.storageUnreadable": "ブラウザのストレージからセーブデータを読み込めませんでした（{why}）。上書きはしていません。",
   "clockClient.trainsBought": "{vehicle, select, tram {トラムを追加で購入しました（{price}）。} bus {バスを追加で購入しました（{price}）。} boat {船を追加で購入しました（{price}）。} other {列車を追加で購入しました（{price}）。}}",
   "clockClient.updating": "路線網を更新中",
   "clockWorker.browserCouldNotSave": "ブラウザがこのゲームを保存できませんでした。変更を残すには、ファイルとしてダウンロードしてください。",

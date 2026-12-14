@@ -1295,6 +1295,11 @@ This is separate from the refusal [T-1197], which judges a save by its zones and
   versions start open, the first row "Last undamaged copy · Saved Nov 14 at 15:31 · Day 26 · 164
   stations" with "Open a copy" (a new slot, as a backup opens); with none, a muted line under the
   card's foot, "No undamaged copy of this game is left".
+- **A save the browser cannot read** [T-6420; architecture.md, the same name]: signed out, or never on the account, its
+  card is "Saved game" (its name was only in that record) with "This save is damaged." and its copies in this browser
+  listed open. Signed in with the game on the account, the card is the account's copy, and the broken save is the list's
+  last row, "This save is damaged." with no Open and no bin (the bin would take the copies kept under it). The list
+  starts open when a copy in this browser has a later change than the card's version.
 - **A game that failed to open** [T-3773; architecture.md "No slot is written over"]: the page is back on the
   start menu, whose grey line says "Cut short could not be opened." once (a file, a
   backup or a viewed network: the reason alone), and the card's red line gives the reason until the game opens:
@@ -1956,9 +1961,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   whose report carries the failure's text, T-3630) and Play without demand, and takes every key until one is
   pressed (the feedback form's typing excepted). If the game itself never started (the
   clock worker failed to start, or the page's setup threw before its end), it has Try again and Submit feedback
-  alone [T-950]. A saved game that browser storage cannot read (four tries over about two seconds) is such a
-  failure: the reason line says the save could not be read and nothing was written over it, and the game
-  never opens as the Original game or a new one in its place [T-2703]. The box is centred, 400 px wide, the sentence balanced over its lines; unless
+  alone [T-950]. A saved game that browser storage cannot read (four tries over about two seconds) ends on the start
+  menu as any game that failed to open ("Saved games"), and never opens as the Original game or a new one in its
+  place [T-2703, T-6420]. The box is centred, 400 px wide, the sentence balanced over its lines; unless
   Try again would open the start menu itself, a Back to start button sits beside it (it opens the address
   without its game switches, so the start menu) [T-6180]. The small muted line under the sentence (`.load-why`) is the
   slot for the failure's reason text. The screen gives no reason, only "Ran out of memory. This game works best on a computer." when

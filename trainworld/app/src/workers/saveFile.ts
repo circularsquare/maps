@@ -753,6 +753,9 @@ export interface SyncRecord {
   refused?: number;
   /** T-3788: the account rev that failed to load in place: not fetched again until the account has a newer one */
   badRev?: number;
+  /** T-6420: the game's origin, kept here only for a slot the browser cannot read whose tie was given up (cloud.ts
+   * `settleSlot`), so it stays on its game's card; a record that reads has its own */
+  origin?: string;
 }
 export const ORIGINAL_SLOT = "autosave";
 export const ORIGINAL_NAME = "Original game"; // i18n-ignore: a slot's saved name
@@ -1116,7 +1119,7 @@ export async function listSlots(): Promise<SaveSlot[]> {
     if (!s) return [];
     // T-3610: a record the browser cannot read (its value's file is gone) is that one game, damaged; its
     // backups and account copy are still offered, and `at` 0 puts it last
-    if (s === UNREADABLE) return [{ key, name: slotName(key), at: 0, day: 0, damaged: true, unreadable: true, cloud: syncs[i] }];
+    if (s === UNREADABLE) return [{ key, name: slotName(key), at: 0, day: 0, damaged: true, unreadable: true, cloud: syncs[i], origin: syncs[i]?.origin }];
     if (syncs[i]) seeSync(key, syncs[i]);
     return [slotOf(key, s, syncs[i])];
   }).sort((a, b) => b.at - a.at);
@@ -1614,9 +1617,10 @@ export async function writeDemandAhead<T extends { save: string }>(slot: string,
  * worker reads this from storage as it starts, and the page drops it once the game no longer lives only there (T-6180:
  * clockSaves.ts `opening`), so a Try again before then opens it again. */
 export type PendingLoad =
-  | { kind: "import"; bytes: Uint8Array; name: string; from: string; /** T-2037: an account backup's game */ origin?: string; edit?: number;
+  | { kind: "import"; bytes: Uint8Array; name: string; /** T-2037: an account backup's game */ origin?: string; edit?: number;
     /** T-3257: a network viewed from Community, held in no slot until saved under `name` */ view?: boolean }
-  | { kind: "restore"; key: string; from: string }
+  /** `name`, `origin` (T-6420): the game's as its card has them, so nothing but the backup is read to open it */
+  | { kind: "restore"; key: string; name: string; origin: string }
   | { kind: "new"; spec: NewGameSpec; name?: string };
 /** T-6180: a pending load and the id it is stored under, which the reloaded page's address carries (`?p=`), so a tab
  * reads, drops and opens again only its own */

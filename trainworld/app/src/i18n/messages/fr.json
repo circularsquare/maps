@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "Ce réseau n’a pas pu être rouvert.",
   "clockClient.saved": "Sauvegardé à {time}",
   "clockClient.startTimeout": "Les fichiers du jeu n’ont pas fini de se télécharger. Vérifiez votre connexion et réessayez.",
-  "clockClient.storageUnreadable": "Impossible de lire votre partie sauvegardée dans le stockage du navigateur ({why}). Rien n’a été écrasé.",
   "clockClient.trainsBought": "{vehicle, select, tram {Plus de tramways achetés pour {price}.} bus {Plus de bus achetés pour {price}.} boat {Plus de bateaux achetés pour {price}.} other {Plus de trains achetés pour {price}.}}",
   "clockClient.updating": "Mise à jour du réseau",
   "clockWorker.browserCouldNotSave": "Le navigateur n’a pas pu sauvegarder cette partie. Téléchargez-la en fichier pour garder vos changements.",

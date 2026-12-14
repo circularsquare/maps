@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "No s’ha pogut tornar a obrir aquesta xarxa.",
   "clockClient.saved": "Partida desada: {time}",
   "clockClient.startTimeout": "Els fitxers del joc no han acabat de baixar. Comprova la connexió i torna-ho a provar.",
-  "clockClient.storageUnreadable": "No s’ha pogut llegir la partida desada a l’emmagatzematge del navegador ({why}). No s’hi ha sobreescrit res.",
   "clockClient.trainsBought": "{vehicle, select, tram {S’han comprat més tramvies per {price}.} bus {S’han comprat més autobusos per {price}.} boat {S’han comprat més vaixells per {price}.} other {S’han comprat més trens per {price}.}}",
   "clockClient.updating": "Actualitzant la xarxa",
   "clockWorker.browserCouldNotSave": "El navegador no ha pogut desar aquesta partida. Baixa-la com a fitxer per conservar els canvis.",

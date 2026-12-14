@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "Bu ağ yeniden açılamadı.",
   "clockClient.saved": "Kaydedildi: {time}",
   "clockClient.startTimeout": "Oyunun dosyaları inmeyi bitirmedi. Bağlantını kontrol edip tekrar dene.",
-  "clockClient.storageUnreadable": "Kayıtlı oyunun tarayıcı depolamasından okunamadı ({why}). Üzerine hiçbir şey yazılmadı.",
   "clockClient.trainsBought": "{vehicle, select, tram {{price} karşılığında daha fazla tramvay alındı.} bus {{price} karşılığında daha fazla otobüs alındı.} boat {{price} karşılığında daha fazla tekne alındı.} other {{price} karşılığında daha fazla tren alındı.}}",
   "clockClient.updating": "Ağ güncelleniyor",
   "clockWorker.browserCouldNotSave": "Tarayıcı bu oyunu kaydedemedi. Değişikliklerini korumak için oyunu dosya olarak indir.",

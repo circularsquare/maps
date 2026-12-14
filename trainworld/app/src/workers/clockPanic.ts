@@ -5,7 +5,7 @@ import { last_panic, TrackApi } from "../wasm/track/sim"; // the track model onl
 import { NEW_GAME_FRAME } from "../game/cities";
 import { frameKindNumber } from "../game/frame";
 import { timeZoneTable } from "../game/localTime";
-import { START_CASH } from "./saveFile";
+import { SAVE_DAMAGED, START_CASH, StorageReadError } from "./saveFile";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { letGoSlot, saves } from "./slots";
 import { TRAITS } from "./editTraits";
@@ -226,6 +226,8 @@ export function afterLoadPanic(err: unknown): string {
 export function openFailReason(err: unknown, panicked: string | null, otherwise: string): { error: string; why?: string } {
   const text = panicked ?? String(err);
   if (isMemoryFailure(text)) return { error: loadFailKey(text) };
+  // T-6420: a record the browser cannot read is listed as a damaged one (`listSlots`), so it fails as one
+  if (err instanceof StorageReadError) return { error: SAVE_DAMAGED };
   return panicked !== null ? { error: SAVE_PANIC, why: panicked } : { error: otherwise };
 }
 

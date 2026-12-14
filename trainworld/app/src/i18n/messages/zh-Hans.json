@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "无法重新打开这个线网。",
   "clockClient.saved": "保存于{time}",
   "clockClient.startTimeout": "游戏文件没有下载完。请检查网络连接，然后再试一次。",
-  "clockClient.storageUnreadable": "无法从浏览器存储读取你的存档（{why}）。存档没有被覆盖。",
   "clockClient.trainsBought": "{vehicle, select, tram {又购入了有轨电车，花费{price}。} bus {又购入了公交车，花费{price}。} boat {又购入了船，花费{price}。} other {又购入了列车，花费{price}。}}",
   "clockClient.updating": "正在更新路网",
   "clockWorker.browserCouldNotSave": "浏览器无法保存这个游戏。请把它下载为文件，以保留你的改动。",

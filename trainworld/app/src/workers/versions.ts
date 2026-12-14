@@ -80,9 +80,10 @@ export type Version =
 export const isLastGood = (v: Version): boolean => v.kind === "pinned" || (v.kind === "backup" && !!v.backup.good);
 
 /** A game's card: `top` is the version shown (the playing slot if any, else the latest player change),
- * `others` the rest, newest first. T-3395: `damaged`, the top failed the check (its last undamaged copy, if
- * any, is first in `others`); `noneLeft`, damaged with no undamaged copy known to be left. */
-export interface GameGroup { origin: string; top: Extract<Version, { kind: "slot" | "account" }>; others: Version[]; at: number; damaged?: boolean; noneLeft?: boolean }
+ * `others` the rest, newest first. `listOpen`, they start listed: the top failed the check (T-3395; its last undamaged
+ * copy, if any, is first in `others`), or a copy of a slot the browser cannot read has a later player change than the top
+ * (T-6420); `noneLeft`, the top damaged with no undamaged copy known to be left. */
+export interface GameGroup { origin: string; top: Extract<Version, { kind: "slot" | "account" }>; others: Version[]; at: number; listOpen: boolean; noneLeft?: boolean }
 
 /** Slots and the account's games not in this browser grouped by origin, the group with the latest save
  * first. `backups`: each slot's backups, where known; `playing`: the slot being played, which heads
@@ -134,7 +135,8 @@ export function groupVersions(slots: SaveSlot[], account: AccountGame[], backups
       || (v.kind === "accountBackup" && last.kind === "pinned" && v.game.id === last.game.id && v.backup.rev === last.game.pinned?.rev));
     others = [...(last ? [last] : []), ...others.filter((v) => !isLastGood(v) && !same(v))];
     out.push({ origin, top, others, at: Math.max(...list.filter((v) => v.kind === "slot" || v.kind === "account").map((v) => v.at)),
-      ...(bad ? { damaged: true, noneLeft: !good.length && !unknownLeft(top) && !(top.kind === "slot" && top.slot.unreadable && others.length) } : {}) });
+      listOpen: bad || others.some((v) => v.kind === "backup" && v.slot.unreadable && v.edit > top.edit),
+      ...(bad ? { noneLeft: !good.length && !unknownLeft(top) && !(top.kind === "slot" && top.slot.unreadable && others.length) } : {}) });
   }
   return out.sort((a, b) => b.at - a.at);
 }

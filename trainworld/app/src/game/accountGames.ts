@@ -5,7 +5,7 @@
 
 import { effect, signal } from "@preact/signals";
 import { accountOpen, accountState, cloudContext, deviceId, forgetScoreSlots, session, signOut } from "./account";
-import { answerMerge, changedHere, damagedGames, downloadGame, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, is04AccountGame, isBetaAccountGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList, type Fetched } from "../workers/cloud";
+import { answerMerge, changedHere, damagedGames, downloadGame, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, isBetaAccountGame, isOtherChannelGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList, type Fetched } from "../workers/cloud";
 import { deleteSlot, leaseSlot, listOtherDbCloudIds, listSlots, readStored, readSync, removeOtherDbAccountSlots, type SaveSlot } from "../workers/saveFile";
 import type { Version } from "../workers/versions";
 import { t } from "../i18n";
@@ -42,7 +42,7 @@ export function accountOnly(slots: SaveSlot[], otherIds?: ReadonlySet<string> | 
   if (!BETA_BUILD && OTHER_SAVE_DB && otherIds == null) return [];
   const here = new Set(slots.map((s) => s.cloud?.id).filter(Boolean));
   if (!BETA_BUILD && otherIds) for (const id of otherIds) here.add(id);
-  return (accountList.value?.games ?? []).filter((g) => !here.has(g.id) && !(BETA_BUILD ? is04AccountGame(g) : isBetaAccountGame(g)));
+  return (accountList.value?.games ?? []).filter((g) => !here.has(g.id) && !isOtherChannelGame(g));
 }
 
 /** T-5215: other-channel games on the account not already present in the local other-channel DB, shown under
@@ -52,7 +52,7 @@ export function accountOtherOnly(otherSlots: SaveSlot[], otherIds?: ReadonlySet<
   if (!BETA_BUILD && otherIds == null) return [];
   const here = new Set(otherSlots.map((s) => s.cloud?.id).filter(Boolean));
   if (otherIds) for (const id of otherIds) here.add(id);
-  return (accountList.value?.games ?? []).filter((g) => (BETA_BUILD ? is04AccountGame(g) : isBetaAccountGame(g)) && !here.has(g.id));
+  return (accountList.value?.games ?? []).filter((g) => isOtherChannelGame(g) && !here.has(g.id));
 }
 
 /** Fetch an account game's bytes/metadata without writing a slot yet (so memory checks run before cloning). */
@@ -184,7 +184,7 @@ export async function deleteVersions(versions: Version[], playing = ""): Promise
     slotsChanged.value++;
     return t("savesPanel.deleteFailed");
   }
-  const only = versions.flatMap((v) => v.kind === "account" && !(BETA_BUILD ? is04AccountGame(v.game) : isBetaAccountGame(v.game)) ? [v.game.id] : []);
+  const only = versions.flatMap((v) => v.kind === "account" && !isOtherChannelGame(v.game) ? [v.game.id] : []);
   const gone = new Set([...only, ...slots.flatMap((s) => s.cloud?.id ? [s.cloud.id] : [])]);
   const list = accountList.peek();
   if (list) accountList.value = { ...list, games: list.games.filter((g) => !gone.has(g.id)) };

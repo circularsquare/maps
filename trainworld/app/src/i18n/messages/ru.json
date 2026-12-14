@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "Не удалось открыть эту сеть заново.",
   "clockClient.saved": "Сохранено: {time}",
   "clockClient.startTimeout": "Файлы игры не успели загрузиться. Проверьте подключение и попробуйте снова.",
-  "clockClient.storageUnreadable": "Не удалось прочитать ваше сохранение из хранилища браузера ({why}). Ничего не перезаписано.",
   "clockClient.trainsBought": "{vehicle, select, tram {Куплено ещё трамваев за {price}.} bus {Куплено ещё автобусов за {price}.} boat {Куплено ещё судов за {price}.} other {Куплено ещё поездов за {price}.}}",
   "clockClient.updating": "Обновляем сеть",
   "clockWorker.browserCouldNotSave": "Браузер не смог сохранить эту игру. Скачайте её файлом, чтобы не потерять изменения.",

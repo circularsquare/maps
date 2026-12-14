@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "無法重新開啟這個路網。",
   "clockClient.saved": "{time}已儲存",
   "clockClient.startTimeout": "遊戲檔案沒有下載完成。請檢查網路連線，然後再試一次。",
-  "clockClient.storageUnreadable": "無法從瀏覽器的儲存空間讀取你的存檔（{why}）。存檔沒有被覆寫。",
   "clockClient.trainsBought": "{vehicle, select, tram {又購入了電車，花費{price}。} bus {又購入了公車，花費{price}。} boat {又購入了船，花費{price}。} other {又購入了列車，花費{price}。}}",
   "clockClient.updating": "正在更新路網",
   "clockWorker.browserCouldNotSave": "瀏覽器無法儲存這局遊戲。請下載成檔案來保留你的變更。",

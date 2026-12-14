@@ -27,7 +27,7 @@ import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageR
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { loadFailKey } from "../game/loadText";
-import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
+import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saveConverted, saves } from "./slots";
 import { setBetaChannel } from "../game/trackBuild";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
@@ -312,26 +312,25 @@ async function dispatch(msg: ToClock) {
       if (import.meta.env.DEV && msg.loadPanic === true) panicState.panicOnLoad = true;
       if (import.meta.env.DEV && msg.saveRoom) { const all = msg.saveRoom === "all"; refuseSaveBuffers((n) => !isRoomMade() && (all || n >= 1 << 20)); }
       // T-1196: the game picked in the saves panel before the page reloaded; a file or backup goes
-      // into a slot of its own below, the slot it was picked from held until then (one that fails goes to the start menu, T-3773)
+      // into a slot of its own below (one that fails goes to the start menu, T-3773)
       send({ kind: "loadStep", step: "saves in the browser" }); // i18n-ignore (T-4072)
       const pending = msg.pending ? await readPending(msg.pending) : null;
       await sweepDeleted(); // T-1827's leftovers, if any
-      let incoming: Awaited<ReturnType<typeof pendingGame>> = null;
+      const picked = pending && pending.kind !== "new" ? pending : null;
       if (pending?.kind === "new") {
         msg.newSlot = pending.name || newGameName(await listSlots().catch(() => []), pending.spec);
         msg.game = pending.spec;
-      } else if (pending) {
-        incoming = await pendingGame(pending);
-        msg.slot = pending.from;
-      } else if (msg.pending && msg.game) {
+      } else if (!pending && msg.pending && msg.game) {
         // T-3478: a new game whose spec is gone from storage is still a new game, never the game left for it
         msg.newSlot = newGameName(await listSlots().catch(() => []), msg.game);
       }
-      cs.initIncoming = !!incoming;
-      if (msg.fresh) {
-        // T-320: a new game for a check owns no slot, so nothing it does can reach a saved game
+      cs.initIncoming = !!picked;
+      if (msg.fresh || picked) {
+        // T-320: a new game for a check owns no slot, so nothing it does can reach a saved game; T-6420: nor does a
+        // picked file or backup until it has opened, so no other saved game is read for it
         saves.activeSlot = "";
         saves.activeLease = null;
+        saves.switching = !!picked;
       } else if (msg.newSlot) {
         saves.activeSlot = "slot-" + crypto.randomUUID();
         saves.newSlotName = { key: saves.activeSlot, name: msg.newSlot };
@@ -343,20 +342,19 @@ async function dispatch(msg: ToClock) {
         hold(msg.testPage ? null : await leaseSlot(saves.activeSlot));
       }
       await publishSlots();
-      if (incoming) {
-        const g = incoming;
+      if (picked) {
+        const name = pendingName(picked), view = picked.kind === "import" && picked.view;
         try {
-          if (g.view) await intoView(g.name, () => loadGame(g.bytes, "file"));
-          else await intoNewSlot(g.name, () => loadGame(g.bytes, "file"), true, g.version);
-          return;
+          const g = await pendingGame(picked), load = () => loadGame(g.bytes, "file");
+          await (view ? intoView(name, load) : intoNewSlot(name, load, true, g.version));
         } catch (err) {
           // T-3773: to the start menu, the game the player came from left as it is in storage
           const panicked = isPanic(err) ? afterLoadPanic(err) : null;
           letGoSlot();
-          const from = g.view ? "view" : pending?.kind === "restore" ? "restore" : "file";
-          send({ kind: "openFailed", from, slot: pending?.kind === "restore" ? backupSlot(pending.key) : undefined, name: g.name, ...openFailReason(err, panicked, (err as Error).message) });
-          return;
+          const from = view ? "view" : picked.kind === "restore" ? "restore" : "file";
+          send({ kind: "openFailed", from, slot: picked.kind === "restore" ? backupSlot(picked.key) : undefined, name, ...openFailReason(err, panicked, (err as Error).message) });
         }
+        return;
       }
       if (!msg.fresh && !msg.newSlot) await stampAll(null).catch(() => {}); // T-2037
       send({ kind: "loadStep", step: "reading the save" }); // i18n-ignore
@@ -419,13 +417,16 @@ async function dispatch(msg: ToClock) {
       sendState();
       send({ kind: "snapshot", snapshot: buildSnapshot(), why: "start" });
     })().then(() => send({ kind: "openEnded" }), (err) => {
-      // T-2703: a start that failed (a slot that could not be read among the causes) writes no slot
+      // T-2703: a start that failed writes no slot
+      const slot = saves.activeSlot;
       letGoSlot();
-      const storage = err instanceof StorageReadError;
+      // T-6420: the saved game being opened is the only record whose failed read gets here: to the start menu, as any
+      // game that does not open, where its copies are
+      if (err instanceof StorageReadError) return send({ kind: "openFailed", from: "slot", slot, name: slotName(slot), ...openFailReason(err, null, err.message) });
       // T-2820: after a panic nothing more is asked of the model, and the error is the first one
       const panic = isPanic(err);
-      const error = storage ? err.message : panic ? panicWhy(err) : String(err);
-      send({ kind: "failed", error, storage, detail: panic ? stopModel("startup", panicDetail(err, "init")) : undefined });
+      const error = panic ? panicWhy(err) : String(err);
+      send({ kind: "failed", error, detail: panic ? stopModel("startup", panicDetail(err, "init")) : undefined });
     });
     // T-988: the game in hand claimed on the account, the other slots settled
     void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") panicState.panicOnLoad = true; void cloudKick(); });

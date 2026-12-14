@@ -953,9 +953,8 @@ export type FromClock =
   | { kind: "recovered"; detail: string; notice: string; down?: boolean }
   /** an edit, save or download asked of a track model that is down: the player is told again */
   | { kind: "refused"; notice: string }
-  /** T-950: the worker's start (its WASM, the first game) threw; no game will come. `storage` (T-2703):
-   * the saved game could not be read, and was left as it is */
-  | { kind: "failed"; error: string; storage?: boolean; detail?: string }
+  /** T-950: the worker's start (its WASM, the first game) threw; no game will come */
+  | { kind: "failed"; error: string; detail?: string }
   /** T-2710: the worker's script has loaded, its first message */
   | { kind: "booted" }
   /** T-4072: the game load's step in the worker (a wait, by name), for a report on a load that never ends */

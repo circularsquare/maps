@@ -172,7 +172,8 @@ function writeBlock(attempting = false): WriteBlock | null {
   if (!attempting && saves.saveFailure) return "failed";
   if (!attempting && !saves.storageReady) return "storage";
   if (saves.activeSlot && saves.cloudTaken === saves.activeSlot) return "otherDevice";
-  if (!saves.activeLease) return saves.viewing !== null ? "viewing" : saves.testPage ? "testPage" : saves.leaseTaken ? "otherTab" : "noLease";
+  // T-6420: a page started on a picked file or backup holds no slot until it has opened
+  if (!saves.activeLease) return saves.viewing !== null ? "viewing" : saves.testPage ? "testPage" : saves.leaseTaken ? "otherTab" : saves.switching ? "switching" : "noLease";
   if (saves.switching) return "switching";
   return null;
 }
@@ -462,17 +463,17 @@ async function openOnAccount(ctx: CloudContext) {
   }
 }
 
-/** T-1196: a pending file or backup's bytes and the name of the slot it goes into; null if the backup
- * has gone */
-export async function pendingGame(p: Exclude<PendingLoad, { kind: "new" }>): Promise<{ bytes: Uint8Array; name: string; version?: { origin?: string; edit: number; at: number }; view?: boolean } | null> {
-  // i18n-ignore: a stored name or a developer diagnostic
-  if (p.kind === "import") return { bytes: p.bytes, name: p.name || "Loaded game", version: p.origin ? { origin: p.origin, edit: p.edit ?? Date.now(), at: p.edit ?? Date.now() } : undefined, ...(p.view ? { view: true } : {}) };
-  const from = backupSlot(p.key);
-  if (!from) return null;
-  const backup = await readStored(p.key), slot = await readStored(from);
-  if (!backup) return null;
-  // T-2037: a version of the game it backs up, under its name
-  return { bytes: backup.bytes, name: slotName(from, slot), version: { origin: backup.origin ?? slot?.origin, edit: editOf(backup), at: backup.at } };
+/** T-1196: a file or backup picked before the page reloaded */
+type PickedLoad = Exclude<PendingLoad, { kind: "new" }>;
+/** The name of the slot a picked game goes into. */
+export const pendingName = (p: PickedLoad): string => p.name || (p.kind === "import" ? "Loaded game" : slotName(backupSlot(p.key))); // i18n-ignore: a stored name
+/** A picked game's bytes and (T-2037) the game it is a version of. T-6420: a backup opens from its own record alone, as
+ * the slot it backs up may be one the browser cannot read; one that cannot be read itself, or has gone, throws. */
+export async function pendingGame(p: PickedLoad): Promise<{ bytes: Uint8Array; version?: { origin?: string; edit: number; at: number } }> {
+  if (p.kind === "import") return { bytes: p.bytes, version: p.origin ? { origin: p.origin, edit: p.edit ?? Date.now(), at: p.edit ?? Date.now() } : undefined };
+  const backup = await readStored(p.key);
+  if (!backup) throw new Error("That backup no longer exists.");
+  return { bytes: backup.bytes, version: { origin: backup.origin ?? p.origin, edit: editOf(backup), at: backup.at } };
 }
 
 /** T-1196: the page reloads into another game, which frees all of this one's memory: the game in
@@ -733,14 +734,6 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
         saves.savedAt = stored.at;
         if (converted) await saveConverted(key, stored, converted);
       } catch (err) { lease?.release(); throw err; }
-    } else if (msg.action === "restore") {
-      const key = msg.key, from = backupSlot(key ?? "");
-      if (!key || !from) throw new Error("That backup no longer exists.");
-      const backup = await readStored(key), slot = await readStored(from);
-      if (!backup) throw new Error("That backup no longer exists.");
-      // T-2037: a version of the game it backs up, under its name
-      await intoNewSlot(slotName(from, slot), () => loadGame(backup.bytes, "file"), true, { origin: backup.origin ?? slot?.origin, edit: editOf(backup), at: backup.at });
-      return;
     } else {
       const key = msg.key;
       if (!key) throw new Error("Choose a save slot first.");

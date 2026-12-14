@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "Dieses Netzwerk konnte nicht erneut geöffnet werden.",
   "clockClient.saved": "Gespeichert: {time}",
   "clockClient.startTimeout": "Die Spieldateien wurden nicht fertig heruntergeladen. Prüfe deine Verbindung und versuche es erneut.",
-  "clockClient.storageUnreadable": "Dein Spielstand konnte nicht aus dem Browserspeicher gelesen werden ({why}). Es wurde nichts überschrieben.",
   "clockClient.trainsBought": "{vehicle, select, tram {Weitere Straßenbahnen für {price} gekauft.} bus {Weitere Busse für {price} gekauft.} boat {Weitere Boote für {price} gekauft.} other {Weitere Züge für {price} gekauft.}}",
   "clockClient.updating": "Netz wird aktualisiert",
   "clockWorker.browserCouldNotSave": "Der Browser konnte dieses Spiel nicht speichern. Lade es als Datei herunter, um deine Änderungen zu behalten.",

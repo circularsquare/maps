@@ -584,7 +584,6 @@
   "clockClient.reopenFailed": "This network could not be reopened.",
   "clockClient.cannotStart": "The train simulation could not start ({why}).",
   "clockClient.startTimeout": "The game's files did not finish downloading. Check your connection and try again.",
-  "clockClient.storageUnreadable": "Could not read your saved game from browser storage ({why}). Nothing was written over it.",
   "clockClient.drawing": "Drawing the network",
   "clockClient.updating": "Updating the network",
   "clockClient.loaded": "Game loaded, day {day}.",

@@ -71,7 +71,7 @@ import type { WorkedFigures } from "./protocolWorked";
 
 export {
   backupChoice, calculateTrips, canReloadIntoGame, CHOICE_PARAMS, copyTo, downloadSave, exportForShare, exportGame,
-  exportSlot, fileChoice, gameStamp, importGame, leaveToMenu, leaveViewed, manageSaveSlot, newGame, openView, pageWith,
+  exportSlot, fileChoice, gameStamp, importGame, leaveToMenu, leaveViewed, manageSaveSlot, newGame, openBackup, openView, pageWith,
   reloadIntoGame, reloadTarget, savedByHand, saveSlotsState, saveThen, stayInSlot, switchGame,
 } from "./clockSaves";
 export type { GameChoice } from "./clockSaves";
@@ -558,12 +558,12 @@ export class ClockClient {
   }
 
   /** T-950: the worker failed; before its first game no game will come, so the card gives way to the
-   * failure screen. `storage`: the saved game could not be read; `timeout` (T-4072): its start never finished. */
-  private failed(why: string, kind: "error" | "storage" | "timeout" = "error") {
+   * failure screen. `timeout` (T-4072): its start never finished. */
+  private failed(why: string, kind: "error" | "timeout" = "error") {
     clockWorkerStatus.value = "failed to load: " + why; // i18n-ignore
     if (world.peek()) return;
     if (kind === "timeout") loadCannotFinish(`${t("clockClient.startTimeout")} (${why})`, true); // i18n-ignore: the reason is for the report
-    else loadCannotFinish(t(kind === "storage" ? "clockClient.storageUnreadable" : "clockClient.cannotStart", { why }), true);
+    else loadCannotFinish(t("clockClient.cannotStart", { why }), true);
   }
 
   constructor(cityId = HOME_CITY) {
@@ -1095,7 +1095,7 @@ export class ClockClient {
       case "failed":
         console.error("clock worker:", msg.detail ?? msg.error);
         noteClockTrouble("failed", msg.detail ?? msg.error, undefined, !!msg.detail);
-        this.failed(msg.error, msg.storage ? "storage" : "error");
+        this.failed(msg.error);
         break;
       case "state": {
         const st = msg.state;

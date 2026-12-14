@@ -15,7 +15,7 @@ import { useThumbIn } from "./thumbShade";
 import { lastSaved } from "../game/money";
 import { storageKept } from "../game/saveSafety";
 import { choosing } from "../game/loading";
-import { exportGame, exportSlot, importGame, leaveToMenu, newGame, manageSaveSlot, savedByHand, saveSlotsState, saveThen } from "../workers/clockClient";
+import { exportGame, exportSlot, importGame, leaveToMenu, newGame, manageSaveSlot, openBackup, savedByHand, saveSlotsState, saveThen } from "../workers/clockClient";
 import { deleteClipsOf, listBackups, listOtherDbCloudIds, listOtherDbSlots, readOtherDbSlot, slotName, WHOLE_PANEL, writeClonedSlot, type SaveSlot, type SlotBackup } from "../workers/saveFile";
 import { BETA_BUILD, OTHER_SAVE_DB, otherChannelHref } from "../game/trackBuild";
 import { copying, copyPickTo } from "../game/clips";
@@ -322,8 +322,7 @@ export function VersionsLine({ group, now, act, children }: { group: GameGroup; 
   const [msg, setMsg] = useState("");
   const n = group.others.length;
   if (!n && !children && !group.noneLeft) return null;
-  // T-3395: a damaged game's versions start open, its last undamaged copy first
-  const open = versionsShown.value.has(group.origin) !== !!group.damaged;
+  const open = versionsShown.value.has(group.origin) !== group.listOpen;
   const toggle = () => {
     const s = new Set(versionsShown.peek());
     if (!s.delete(group.origin)) s.add(group.origin);
@@ -338,6 +337,10 @@ export function VersionsLine({ group, now, act, children }: { group: GameGroup; 
     {group.noneLeft && <div class="small muted save-none-left">{t("savesPanel.noneLeft")}</div>}
     {open && <ul class="save-version-list">
       {group.others.map((v) => {
+        // T-6420: a save the browser cannot read has no Open, and no delete, which would take the copies under it too
+        if (v.kind === "slot" && v.slot.unreadable) return <li key={v.slot.key} data-version={v.slot.key} data-kind="slot">
+          <div class="save-version"><span class="small bad">{t("clockWorker.saveDamaged")}</span></div>
+        </li>;
         const id = versionId(v), f = versionFacts(v), deletable = v.kind === "slot" || v.kind === "account", lastGood = isLastGood(v);
         const where = v.kind === "account" ? "account" : v.kind === "slot" && onAccount(v.slot) ? "both" : "browser";
         return <li key={id} data-version={id} data-kind={v.kind}>
@@ -478,15 +481,15 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
   const shut = () => { savesOpen.value = false; return ""; };
   const actions = (g: GameGroup): VersionActions => ({
     open: async (v) => {
+      const name = g.top.kind === "slot" ? g.top.slot.name : g.top.game.name;
       if (v.kind === "slot") { manageSaveSlot("open", v.slot.key); return shut(); }
-      if (v.kind === "backup") { manageSaveSlot("restore", v.backup.key); return shut(); }
+      if (v.kind === "backup") { openBackup(v.backup.key, name, g.origin); return shut(); }
       if (v.kind === "account") {
         const key = await downloadAccountGame(v.game);
         if (!key) return downloadFailure(v.game.id, t("savesPanel.downloadFailed"));
         manageSaveSlot("open", key);
         return shut();
       }
-      const name = g.top.kind === "slot" ? g.top.slot.name : g.top.game.name;
       if (v.kind === "pinned") return await restorePinned(v.game.id, name, g.origin, v.game.pinned!.savedAt) ? shut() : t("savesPanel.backupDownloadFailed");
       return await restoreAccountBackup(v.game.id, name, g.origin, v.backup) ? shut() : t("savesPanel.backupDownloadFailed");
     },

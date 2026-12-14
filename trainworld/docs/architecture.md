@@ -898,8 +898,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   "Versions of one game" below). A tab without its slot's lock must make a copy before leaving a changed
   game. On a test page the game is replaced in the page and owns no slot. **A game that fails to open goes
   back to the start menu** [T-3773]: a saved game (Saved games, an account game, the slot resumed at page
-  load), a file, a backup or a viewed network whose load throws in the clock worker (damaged, a panic, a
-  failed allocation). The worker lets go of every slot (`letGoSlot`, the "noLease" write block, as a start
+  load), a file, a backup or a viewed network whose load throws in the clock worker (damaged, a record the
+  browser cannot read [T-6420], a panic, a failed allocation). The worker lets go of every slot (`letGoSlot`, the "noLease" write block, as a start
   that failed, T-2703), starts no game, and sends `openFailed`; the page records it and reloads to the menu,
   so nothing is written to any slot and nothing goes up to the account. The slot stays as it is (its bytes also
   under `unreadable-<time>:<slot>`, deleted with the slot); one that fails as damaged is marked so ("Damaged
@@ -968,6 +968,14 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   opened as a new version of the game ("Open a copy") like a backup, the damaged slot kept. With
   neither, the card says "No undamaged copy of this game is left", except for an account game whose
   current rev has no `check` (stored before the server's check: its missing pin says nothing yet).
+- **A save the browser cannot read** [T-3610, T-6420] (Chrome's "Failed to read large IndexedDB value", a
+  record whose file is gone; a read is tried four times) is listed as a damaged one of which only the key is
+  known. Its record is never written, and deleted only with its whole card: it may read again. **A copy opens
+  from its own record alone**: the page sends the game's name and origin with the backup's key
+  (`pending-load`), so the slot it backs up is not read. **It never holds the account's game**: settling
+  (`settleSlot`) gives its `sync:` record a new game id with the old game's origin, when that game is on the
+  account and one this channel shows, so the account's copy is listed and opened as any game not in this
+  browser. If the record reads again, it goes up as one more version of the game.
 - **Versions of one game** [T-2037, T-2030; `workers/versions.ts`]: every slot record carries
   `origin`, the id of the game it descends from, and `edit`, the wall time of the latest player
   change in its bytes (an edit, a list order, sandbox: wherever the clock worker marks `edited`; the
@@ -1033,7 +1041,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
 - **Switching games reloads the page** [T-1196]: Open, Open a file, Open as a copy and New game
   post `leave` (the game in hand saved, its lock let go; a file, backup or new game's spec kept as
   `pending-load:<id>` in the same store), then reload with `?slot=<key>` or `?load=<kind>&p=<id>`; the
-  new page's clock worker reads that pending as it starts. The page drops it once the game no longer
+  new page's clock worker reads that pending as it starts, and holds no slot until the file or backup has
+  opened in its new one [T-6420]. The page drops it once the game no longer
   lives only there: the worker's start ending (`openEnded`, after a file's or backup's new slot is
   written; `openFailed`), a viewed network saved or left, or the player gone elsewhere. Until then the
   page keeps the address that opens it again (clockSaves.ts `opening`), which `reloadIntoGame` reloads
@@ -1147,7 +1156,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
     player change here goes up; one without (the clock's saves at most) takes a newer account copy
     (slot record from the server's facts and picture; its bytes pass the check first, else the slot is
     left as it is and the game is listed as damaged, T-3395; what it held goes to its `pull` backup); one the account deleted (a tombstone) is deleted if it has no player change
-    here, else kept as a new account game; deletions made here while offline are sent. The game
+    here, else kept as a new account game; one the browser cannot read gives its account game up ("A save the
+    browser cannot read" above); deletions made here while offline are sent. The game
     opened is claimed (`claim`); a slot with no player change here behind the account is replaced
     in place (`loadGame` through the game's message queue).
   - **Conflicts** [T-2037, T-2030]: a slot with a player change here whose account game moved on, or

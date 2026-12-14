@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "No se pudo volver a abrir esta red.",
   "clockClient.saved": "Guardado a las {time}",
   "clockClient.startTimeout": "Los archivos del juego no terminaron de descargarse. Revisa tu conexión e inténtalo de nuevo.",
-  "clockClient.storageUnreadable": "No se pudo leer tu partida guardada del almacenamiento del navegador ({why}). No se sobrescribió nada.",
   "clockClient.trainsBought": "{vehicle, select, tram {Se compraron más tranvías por {price}.} bus {Se compraron más autobuses por {price}.} boat {Se compraron más barcos por {price}.} other {Se compraron más trenes por {price}.}}",
   "clockClient.updating": "Actualizando la red",
   "clockWorker.browserCouldNotSave": "El navegador no pudo guardar esta partida. Descárgala como archivo para conservar tus cambios.",

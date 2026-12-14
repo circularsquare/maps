@@ -617,7 +617,6 @@
   "clockClient.reopenFailed": "تعذر إعادة فتح هذه الشبكة.",
   "clockClient.saved": "تم الحفظ {time}",
   "clockClient.startTimeout": "لم يكتمل تنزيل ملفات اللعبة. تحقق من اتصالك وحاول مجدداً.",
-  "clockClient.storageUnreadable": "تعذرت قراءة لعبتك المحفوظة من تخزين المتصفح ({why}). لم يُكتب شيء فوقها.",
   "clockClient.trainsBought": "{vehicle, select, tram {تم شراء المزيد من الترام مقابل {price}.} bus {تم شراء المزيد من الحافلات مقابل {price}.} boat {تم شراء المزيد من القوارب مقابل {price}.} other {تم شراء المزيد من القطارات مقابل {price}.}}",
   "clockClient.updating": "جارٍ تحديث الشبكة",
   "clockWorker.browserCouldNotSave": "تعذر على المتصفح حفظ هذه اللعبة. نزّلها كملف للاحتفاظ بتغييراتك.",

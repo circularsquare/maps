@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "Jaringan ini tidak bisa dibuka lagi.",
   "clockClient.saved": "Tersimpan {time}",
   "clockClient.startTimeout": "File game belum selesai diunduh. Periksa koneksimu lalu coba lagi.",
-  "clockClient.storageUnreadable": "Game yang disimpan tidak bisa dibaca dari penyimpanan browser ({why}). Tidak ada yang ditimpa.",
   "clockClient.trainsBought": "{vehicle, select, tram {Trem tambahan dibeli seharga {price}.} bus {Bus tambahan dibeli seharga {price}.} boat {Kapal tambahan dibeli seharga {price}.} other {Kereta tambahan dibeli seharga {price}.}}",
   "clockClient.updating": "Memperbarui jaringan",
   "clockWorker.browserCouldNotSave": "Browser tidak bisa menyimpan game ini. Unduh sebagai file agar perubahanmu aman.",

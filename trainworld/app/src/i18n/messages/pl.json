@@ -581,7 +581,6 @@
   "clockClient.reopenFailed": "Nie udało się ponownie otworzyć tej sieci.",
   "clockClient.saved": "Zapisano {time}",
   "clockClient.startTimeout": "Pliki gry nie skończyły się pobierać. Sprawdź połączenie i spróbuj ponownie.",
-  "clockClient.storageUnreadable": "Nie udało się odczytać zapisu gry z pamięci przeglądarki ({why}). Nic nie zostało nadpisane.",
   "clockClient.trainsBought": "{vehicle, select, tram {Kupiono więcej tramwajów za {price}.} bus {Kupiono więcej autobusów za {price}.} boat {Kupiono więcej łodzi za {price}.} other {Kupiono więcej pociągów za {price}.}}",
   "clockClient.updating": "Aktualizacja sieci",
   "clockWorker.browserCouldNotSave": "Przeglądarka nie mogła zapisać tej gry. Pobierz ją jako plik, aby zachować zmiany.",

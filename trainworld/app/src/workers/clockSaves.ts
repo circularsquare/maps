@@ -98,9 +98,8 @@ export function endOpening(go: () => void) {
 }
 
 export function manageSaveSlot(action: Extract<ToClock, { kind: "saveSlot" }>["action"], key?: string, name?: string) {
-  // T-1196: a game opened or restored reloads the page into it, T-1197: if it fits
+  // T-1196: a game opened reloads the page into it, T-1197: if it fits
   if (action === "open" && key && key !== saveSlotsState.peek().active) return void ifItFits({ key }, () => switchGame({ slot: key }));
-  if (action === "restore" && key) return void ifItFits({ key }, () => switchGame({ load: "restore" }, newPending({ kind: "restore", key, from: saveSlotsState.peek().active })));
   // T-1852: deleting the game being played ends it; the page then goes back to the start menu
   if (action === "delete" && key && key === saveSlotsState.peek().active && host?.running) {
     return void host.leave(undefined, () => endOpening(toStartMenu), { kind: "saveSlot", action, key });
@@ -108,6 +107,11 @@ export function manageSaveSlot(action: Extract<ToClock, { kind: "saveSlot" }>["a
   // T-3731: a save waits for the stop clicks still being sent, so it holds them
   if (stopsQueued.peek() > 0) return void afterStopEdits().then(() => host?.post({ kind: "saveSlot", action, key, name }));
   host?.post({ kind: "saveSlot", action, key, name });
+}
+
+/** A slot's backup (T-744) opened in a new slot, a version of game `origin` under its name (T-2037). */
+export function openBackup(key: string, name: string, origin: string) {
+  void ifItFits({ key }, () => switchGame({ load: "restore" }, newPending({ kind: "restore", key, name, origin })));
 }
 
 /** Download the game as a file (T-029). */
@@ -158,7 +162,7 @@ export async function openView(bytes: Uint8Array, name: string, trips = true, as
     if (why && !why.soft) return why.text;
   }
   if (askUser && !await leaveViewed()) return null;
-  const pending = newPending({ kind: "import", bytes, name, from: saveSlotsState.peek().active, view: true });
+  const pending = newPending({ kind: "import", bytes, name, view: true });
   // T-4002: a viewed network opens paused
   const params: Record<string, string> = trips ? { load: "file", paused: "1" } : { load: "file", trips: "off", paused: "1" };
   if (host?.running) { switchNow(params, pending); return ""; }
@@ -216,7 +220,7 @@ export async function exportSlot(slot: SaveSlot): Promise<boolean> {
  * `version`: the file is a version of that game (an account backup, T-2037), else a game of its own. */
 export async function importGame(file: File, version?: { origin: string; edit: number }) {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (await ifItFits({ bytes })) switchGame({ load: "file" }, newPending({ kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), from: saveSlotsState.peek().active, ...version }));
+  if (await ifItFits({ bytes })) switchGame({ load: "file" }, newPending({ kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), ...version }));
 }
 /** T-1612: a save file picked on the start menu, where no game is in hand to reload from: its game is
  * left in storage as after `switchGame`, and the menu's pick is `{ pending: <its id> }`. A reason (to show)
@@ -226,15 +230,15 @@ export async function fileChoice(file: File, version?: { origin: string; edit: n
   try { await decodeSave(bytes); } catch (err) { return isDamagedError(err) ? t("clockWorker.saveDamaged") : isNewerError(err) ? t("clockWorker.newer") : isUncheckedError(err) ? loadFailText(String(err)) : t("clockClient.notSave"); }
   const why = await saveRefusal({ bytes }, warn);
   if (why) return why.soft ? { warn: why.text } : why.text;
-  const p = newPending({ kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), from: "", ...version });
+  const p = newPending({ kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), ...version });
   if (!await writePending(p)) return t("clockClient.noStorage");
   return { pending: p.id };
 }
-/** T-2037: a backup of slot `from` opened from the start menu, as `fileChoice` does a file. */
-export async function backupChoice(key: string, from: string): Promise<GameChoice | string> {
+/** `openBackup` from the start menu, as `fileChoice` does a file. */
+export async function backupChoice(key: string, name: string, origin: string): Promise<GameChoice | string> {
   const why = await saveRefusal({ key });
   if (why) return why.text;
-  const p = newPending({ kind: "restore", key, from });
+  const p = newPending({ kind: "restore", key, name, origin });
   if (!await writePending(p)) return t("clockClient.noStorage");
   return { pending: p.id };
 }

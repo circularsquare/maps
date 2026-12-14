@@ -14,14 +14,20 @@
 //      screen comes up (`?quietMs`); its Try again must go to the same pending (`p`) and open that game, never A; a
 //      file's pending is gone once its slot is written, a viewed network's is kept while it is viewed.
 //      Then the saves panel's empty new game in Tokyo (no slot written) must end its open too.
+//   4. A save the browser cannot read (T-6420): every read of SB's record is aborted. Signed out, its
+//      backup opens from the start menu and from the saves panel, and an address naming SB ends on the start menu.
+//      Signed in with the game on the account, the card is the account's copy and opens in a new slot tied to it; the
+//      broken record gives that tie up, is never written, and no delete but the whole card's reaches the account's game.
 // The share's own sandbox mark (account.ts `gameForShare`) is not covered here.
-//   node trainworld/checks/t3734-load-gap.mjs [url]     (from the maps root; default localhost:6177; ONLY=score, leave or retry)
-// Prints PASS / FAIL lines and exits 1 on a FAIL. About three minutes (each part about one): eleven page loads.
-import { GAME_NAVIGATION, launchChrome, collectErrors, ANGLE, acrossLine } from './lib.mjs';
+//   node trainworld/checks/t3734-load-gap.mjs [url]     (from the maps root; default localhost:6177; ONLY=score, leave, retry or broken)
+// Prints PASS / FAIL lines and exits 1 on a FAIL. About five minutes (each part one or two): some twenty page loads.
+// Part 4's signed-in card: artifacts/trainworld/t3734-broken.png.
+import { join } from 'node:path';
+import { GAME_NAVIGATION, ARTIFACTS, launchChrome, collectErrors, ANGLE, acrossLine } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6177/';
 const ACCT = 'acct-t3734';
-/** ONLY=score, leave or retry runs one part */
+/** ONLY=score, leave, retry or broken runs one part */
 const ONLY = process.env.ONLY ?? '';
 const runs = (part) => !ONLY || ONLY === part;
 let failed = false;
@@ -34,14 +40,30 @@ let stall = null, water = null;
 try {
   // ---- the account server, answered here: config on, a session, every score PUT recorded
   const puts = [];
+  /** part 4: the games the account keeps (none, and no such server, for the other parts), and the deletes it was sent */
+  const cloud = { on: false, games: new Map(), deletes: [] };
   const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
   await ctx.route(/^http:\/\/127\.0\.0\.1:8083\//, async (route) => {
     const req = route.request(), path = new URL(req.url()).pathname.slice(1), method = req.method();
     const json = (body, status = 200) => route.fulfill({ status, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-    if (path === 'noritetsu/config') return json({ signIn: true, trainworld: true });
+    if (path === 'noritetsu/config') return json({ signIn: true, trainworld: true, ...(cloud.on ? { trainworldGames: true } : {}) });
     if (path === 'noritetsu/refresh') return json({ token: 'tok-t3734', account: { id: ACCT, logins: ['dev'], email: '', pendingEmail: '' } });
     if (path.startsWith('trainworld/score/') && method === 'PUT') { puts.push({ id: path.slice(17), body: req.postData() }); return json({ listed: true }); }
+    const [, id, sub] = /^trainworld\/games(?:\/([^/]+))?(?:\/(.+))?$/.exec(path) ?? [];
+    if (cloud.on && path.startsWith('trainworld/games')) {
+      const g = cloud.games.get(id);
+      if (!id) return json({ games: [...cloud.games.values()].map((x) => x.row), tombstones: [], used: 0, limit: 1e9, maxGames: 100 });
+      if (method === 'DELETE') { cloud.deletes.push(id); cloud.games.delete(id); return route.fulfill({ status: 204, headers: CORS }); }
+      if (method === 'PUT') {
+        const row = { id, name: 'sent', writer: '', writerAt: 0, savedAt: Math.floor(Date.now() / 1000), saveBytes: 1, ...g?.row, rev: (g?.row.rev ?? 0) + 1 };
+        cloud.games.set(id, { row, bytes: g?.bytes });
+        return json({ rev: row.rev, savedAt: row.savedAt });
+      }
+      if (!g || (sub && sub !== 'claim')) return json({}, 404);
+      if (sub === 'claim') return json({});
+      return route.fulfill({ status: 200, headers: { ...CORS, 'access-control-expose-headers': 'X-Rev, X-Saved-At', 'x-rev': String(g.row.rev), 'x-saved-at': String(g.row.savedAt), 'content-type': 'application/octet-stream' }, body: g.bytes });
+    }
     return json({});
   });
   // ---- the track model's script, held while `stall` is set (the stand-in slow load; a worker's own fetch of the
@@ -61,9 +83,19 @@ try {
   const holdWater = () => { let go; water = { n: 0, gaveUp: false, held: new Promise((r) => { go = r; }) }; water.go = () => { go(); water = null; }; };
   ctx.on('requestfailed', (r) => { if (water && /\/world\.water(\?|$)/.test(r.url())) water.gaveUp = true; });
 
+  // ---- part 4: the save the browser cannot read, while `broken` is its key: every read of it ends its transaction, as
+  // Chrome's does when a record's file is gone. Put before the storage module, which the page and the clock worker share.
+  let broken = null;
+  await ctx.route(/\/src\/workers\/saveFile\.ts/, async (route) => {
+    if (!broken) return route.continue().catch(() => {});
+    const r = await route.fetch();
+    await route.fulfill({ response: r, body: `{ const get = IDBObjectStore.prototype.get; IDBObjectStore.prototype.get = function (k) { const r = get.call(this, k); if (k === ${JSON.stringify(broken)}) this.transaction.abort(); return r; }; }\n` + await r.text() });
+  });
+
   await ctx.addInitScript(([acct]) => {
     try {
-      if (!localStorage.getItem('noritetsu.auth.v1')) localStorage.setItem('noritetsu.auth.v1', JSON.stringify({ token: 'tok-t3734', account: { id: acct, logins: ['dev'], email: '', pendingEmail: '' } }));
+      if (localStorage.getItem('t3734-out')) localStorage.removeItem('noritetsu.auth.v1');
+      else if (!localStorage.getItem('noritetsu.auth.v1')) localStorage.setItem('noritetsu.auth.v1', JSON.stringify({ token: 'tok-t3734', account: { id: acct, logins: ['dev'], email: '', pendingEmail: '' } }));
     } catch {}
     // during a load from the slot named in 't3734-old': the real sendScores on every change it reads
     window.__gap = { calls: 0, unrankedWhileOld: 0 };
@@ -99,7 +131,7 @@ try {
     if (what === 'slots') return { active: s.active, writable: s.writable, viewing: !!s.viewing, keys: s.slots.map((x) => x.key) };
     if (what === 'create') return cc.manageSaveSlot('create', undefined, a);
     if (what === 'open') return void cc.manageSaveSlot('open', a);
-    if (what === 'restore') return void cc.manageSaveSlot('restore', a);
+    if (what === 'restore') { const of = s.slots.find((x) => x.key === sf.backupSlot(a)); return void cc.openBackup(a, of.name, of.origin); }
     if (what === 'file') return void cc.importGame(new File([(await sf.readStored(a)).bytes], 'gap check.save'));
     if (what === 'new') return void cc.newGame({ mode: 'normal', start: a });
     if (what === 'view') return void cc.openView(await ss.copyFromShare((await sf.readStored(a)).bytes, { share: 'abcdefgh' }), 'viewed');
@@ -255,6 +287,126 @@ try {
     errors.splice(errorsFrom, Infinity, ...errors.slice(errorsFrom).filter((e) => !/did not answer after \d+ seconds/.test(e)));
     report('new: an empty new game in Tokyo ends its open', !!id && !after.left && !/[?&]next=new/.test(after.retry) && after.at === 0,
       `(pending ${id} left ${after.left}; Try again would open ${after.retry.replace(/^[^?]*/, '')}; slot written at ${after.at})`);
+  }
+
+  // ---- 4. a save the browser cannot read never blocks its copies
+  if (runs('broken')) {
+    const errorsFrom = errors.length;
+    const G = 'gamet6420acct';
+    /** the start menu (no `paused`, which opens the last game) */
+    const menu = async () => {
+      await page.goto(`${BASE}?debug=1&lang=en&acct=local&v=${Date.now()}`, GAME_NAVIGATION);
+      await page.locator('.start-menu .start-saves').waitFor({ timeout: 60000 });
+    };
+    /** what opening came to: the game with SB's line, the failure screen, or the start menu's line */
+    const outcome = async () => {
+      const how = await page.waitForFunction(() => {
+        if (document.querySelector('.loading-screen .loading-actions button')) return 'failure screen';
+        const no = document.querySelector('.start-menu .start-refused');
+        if (no) return 'start menu: ' + no.textContent.trim();
+        return window.tw?.world?.value?.save.lines.length > 0 && 'open';
+      }, undefined, { timeout: 180000 }).then((h) => h.jsonValue(), () => 'nothing after 3 minutes');
+      if (how !== 'open') return { how };
+      await up();
+      await page.waitForFunction(() => { const s = window.__cc.saveSlotsState.peek(); return s.slots.some((x) => x.key === s.active); }, undefined, { timeout: 60000 }).catch(() => {});
+      return page.evaluate(() => { const s = window.__cc.saveSlotsState.peek(), x = s.slots.find((y) => y.key === s.active); return { how: 'open', active: s.active, writable: s.writable, name: x?.name, game: x?.cloud?.id, origin: x?.origin }; });
+    };
+    /** SB's record and tie, and the slots here */
+    const stored = () => page.evaluate(async ([SB, G]) => {
+      const sf = await import('/src/workers/saveFile.ts');
+      const r = await sf.readStored(SB).catch(() => null), keys = (await sf.listSlots()).map((s) => s.key);
+      const hash = r && [...new Uint8Array(await crypto.subtle.digest('SHA-256', r.bytes))].join();
+      return { record: r && JSON.stringify({ ...r, bytes: hash }), tie: await sf.readSync(SB), tied: (await Promise.all(keys.map(async (k) => [k, (await sf.readSync(k))?.id]))).filter(([, id]) => id === G).map(([k]) => k), keys };
+    }, [SB, G]);
+
+    // the account's game: SB, changed once more after the browser's backup; the other parts' slots go
+    await menu();
+    const made = await page.evaluate(async ([SB, A, G, acct]) => {
+      const sf = await import('/src/workers/saveFile.ts');
+      for (const s of await sf.listSlots()) if (s.key !== SB && s.key !== A) await sf.deleteSlot(s.key);
+      const r = await sf.readStored(SB), edit = Date.now(), { bytes, thumb, panels, name, ...facts } = r;
+      await sf.writeSync(SB, { id: G, acct, rev: 3, syncedAt: r.at, edit });
+      await sf.writeSync(A, { id: 'gamet6420a', rev: 0, syncedAt: 0, local: true });
+      return { bytes: [...bytes], facts: { ...facts, at: edit, edit, level: sf.SAVE_LEVEL }, origin: r.origin };
+    }, [SB, A, G, ACCT]);
+    cloud.games.set(G, { row: { id: G, name: 'SB', rev: 3, writer: 'elsewhere', writerAt: 0, savedAt: Math.floor(made.facts.at / 1000), facts: made.facts, saveBytes: made.bytes.length }, bytes: Buffer.from(made.bytes) });
+    const was = await stored();
+
+    // signed out
+    await page.evaluate(() => localStorage.setItem('t3734-out', '1'));
+    broken = SB;
+    const isNew = (o) => o.how === 'open' && !was.keys.includes(o.active) && o.writable;
+    await menu();
+    await page.locator(`.start-saves li:has([data-slot="${SB}"]) [data-kind="backup"] .save-version-open`).first().click({ timeout: 30000 });
+    const fromMenu = await outcome();
+    report('broken, signed out: its backup opens from the start menu', isNew(fromMenu), JSON.stringify(fromMenu));
+    await page.evaluate((A) => localStorage.setItem('anitabuilder-save-slot', A), A);
+    await page.goto(`${BASE}?${q}&v=${Date.now()}`, GAME_NAVIGATION);
+    await up();
+    await page.locator('button.tab.save').first().click();
+    const t0 = await page.evaluate(() => performance.timeOrigin);
+    await page.locator(`.save-slots li[data-slot="${SB}"] [data-kind="backup"] .save-version-open`).first().click({ timeout: 30000 });
+    await page.waitForFunction((t) => performance.timeOrigin !== t, t0, { timeout: 60000 });
+    const fromPanel = await outcome();
+    report('broken, signed out: its backup opens from the saves panel', isNew(fromPanel), JSON.stringify(fromPanel));
+    await page.goto(`${BASE}?${q}&slot=${SB}&v=${Date.now()}`, GAME_NAVIGATION);
+    const named = await outcome();
+    report('broken: an address naming it ends on the start menu', named.how === 'start menu: Saved game could not be opened.', JSON.stringify(named));
+
+    // signed in, the copies opened above gone again
+    await page.evaluate(async (keep) => {
+      const sf = await import('/src/workers/saveFile.ts');
+      for (const s of await sf.listSlots()) if (!keep.includes(s.key)) await sf.deleteSlot(s.key);
+      localStorage.removeItem('t3734-out');
+    }, was.keys);
+    cloud.on = true;
+    await menu();
+    const card = page.locator(`.start-saves li[data-origin="${made.origin}"]`), top = card.locator(`.start-save[data-slot="account:${G}"]`);
+    const listed = await top.waitFor({ timeout: 30000 }).then(() => true, () => false);
+    const line = card.locator('.save-versions-line');
+    if (listed && await line.getAttribute('aria-expanded') !== 'true') await line.click();
+    const row = card.locator(`[data-version="${SB}"]`);
+    const rowText = await row.textContent({ timeout: 5000 }).catch(() => null), rowButtons = await row.locator('button').count();
+    await page.screenshot({ path: join(ARTIFACTS, 't3734-broken.png') });
+    const tie = (await stored()).tie;
+    report('broken, signed in: the card is the account\'s copy', listed && rowText === 'This save is damaged.' && rowButtons === 0 && tie?.id !== G && tie?.acct === ACCT && tie?.origin === made.origin,
+      JSON.stringify({ listed, rowText, rowButtons, tie, cards: await page.locator('.start-saves > li').count() }));
+    await top.click();
+    const copy = await outcome();
+    report('broken, signed in: the account\'s copy opens in a new slot tied to it', isNew(copy) && copy.game === G && copy.name === 'SB', JSON.stringify(copy));
+    await menu();
+    await card.locator(`.start-save[data-slot="${copy.active}"]`).waitFor({ timeout: 30000 });
+    if (await line.getAttribute('aria-expanded') !== 'true') await line.click();
+    await card.locator('[data-kind="backup"] .save-version-open').first().click();
+    const second = await outcome();
+    report('broken, signed in: its backup opens as a version of the game', isNew(second) && second.active !== copy.active && second.game !== G && second.name === 'SB' && second.origin === made.origin, JSON.stringify(second));
+
+    // deleting that version, then the record readable again, then the whole card
+    await menu();
+    await card.locator(`.start-save[data-slot="${copy.active}"]`).waitFor({ timeout: 30000 });
+    if (await line.getAttribute('aria-expanded') !== 'true') await line.click();
+    const extra = card.locator(`[data-version="${second.active}"]`);
+    await extra.locator('.save-delete').click();
+    await extra.locator('.callout .danger').click();
+    await extra.waitFor({ state: 'detached', timeout: 30000 });
+    await pause(1500);
+    const after = await stored();
+    report('broken, signed in: deleting another version leaves the account\'s game', !cloud.deletes.includes(G) && cloud.games.has(G) && after.tied.join() === copy.active && !after.keys.includes(second.active), JSON.stringify({ deletes: cloud.deletes, ...after, record: undefined }));
+    broken = null;
+    await menu();
+    const readable = await stored();
+    report('broken: the record was never written', !!was.record && readable.record === was.record, `(${was.record?.length} characters, same ${readable.record === was.record})`);
+    broken = SB;
+    await menu();
+    await card.locator(`.start-save[data-slot="${copy.active}"]`).waitFor({ timeout: 30000 });
+    await card.locator('.start-delete').click();
+    await card.locator('.start-delete-yes').click();
+    await card.waitFor({ state: 'detached', timeout: 30000 });
+    await pause(1500);
+    const gone = await stored();
+    report('broken, signed in: deleting the card deletes every version', cloud.deletes.includes(G) && gone.keys.join() === A, JSON.stringify({ deletes: cloud.deletes, keys: gone.keys, A }));
+    // this part's own unreadable record
+    errors.splice(errorsFrom, Infinity, ...errors.slice(errorsFrom).filter((e) => !/T-2703: slot .* could not be read after/.test(e)));
   }
 
   const real = errors.filter((e) => !/WebGL|GPU|127\.0\.0\.1:8083/i.test(e));

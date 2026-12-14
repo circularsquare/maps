@@ -561,7 +561,6 @@
   "clockClient.reopenFailed": "이 노선망을 다시 열지 못했어요.",
   "clockClient.saved": "{time}에 저장됨",
   "clockClient.startTimeout": "게임 파일을 다 내려받지 못했어요. 연결을 확인하고 다시 해 보세요.",
-  "clockClient.storageUnreadable": "브라우저 저장소에서 저장된 게임을 읽지 못했어요 ({why}). 저장 내용은 덮어쓰지 않았어요.",
   "clockClient.trainsBought": "{vehicle, select, tram {트램을 {price}에 더 샀어요.} bus {버스를 {price}에 더 샀어요.} boat {배를 {price}에 더 샀어요.} other {열차를 {price}에 더 샀어요.}}",
   "clockClient.updating": "노선망 업데이트 중",
   "clockWorker.browserCouldNotSave": "브라우저에 이 게임을 저장하지 못했어요. 변경 사항을 잃지 않으려면 파일로 내려받으세요.",

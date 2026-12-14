@@ -332,8 +332,8 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
       if (v.kind === "slot") { await open(v.slot.key); return ""; }
       if (v.kind === "account") { await open("account:" + v.game.id); return ""; }
       await wait();
-      if (v.kind === "backup") return chose(await backupChoice(v.backup.key, v.slot.key));
       const name = g.top.kind === "slot" ? g.top.slot.name : g.top.game.name;
+      if (v.kind === "backup") return chose(await backupChoice(v.backup.key, name, g.origin));
       if (v.kind === "pinned") {
         const pinned = await pinnedFile(v.game.id, name);
         return pinned ? chose(await fileChoice(pinned, { origin: g.origin, edit: v.game.pinned!.savedAt * 1000 })) : t("startMenu.backupDownloadFailed");

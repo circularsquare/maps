@@ -7,7 +7,7 @@
 // start menu before the worker starts, and downloads or deletes the account's other games.
 
 import { t } from "../i18n";
-import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
+import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS } from "./patientFetch";
@@ -45,6 +45,8 @@ export function is04AccountGame(g: AccountGame): boolean {
 export function isBetaAccountGame(g: AccountGame): boolean {
   return g.facts?.channel === "beta";
 }
+/** T-5215: an account game of the other channel, kept out of this one's games (shown only under "Copy from ..."). */
+export const isOtherChannelGame = (g: AccountGame): boolean => isBetaChannel() ? is04AccountGame(g) : isBetaAccountGame(g);
 /** One of a game's account backups (newest first in `backups`): no picture or facts, only its bytes. */
 export interface AccountBackup { rev: number; savedAt: number; bytes: number; writer: string; /** T-3395 */ check?: string }
 export interface AccountGame {
@@ -452,11 +454,20 @@ export async function tieNew(ctx: CloudContext, key: string): Promise<SyncRecord
  * player change here goes up; a slot with none (the clock's own saves at most) takes a newer account
  * copy; one deleted on the account is deleted unless changed here. Changed on both sides, or opened on
  * another device from this rev, this version splits off (`splitOff`); a copy that moved on by the clock
- * alone is saved over. True if anything was written. */
+ * alone is saved over. True if anything was written.
+ * T-6420: a slot the browser cannot read gives its account game up (a new id of the same origin), so that game is listed
+ * and opened as one not in this browser. The slot itself is never written: it may read again, and then goes up as one
+ * more version of the game. */
 export async function settleSlot(ctx: CloudContext, key: string, list: AccountList): Promise<boolean> {
-  const [stored, rec] = await Promise.all([readStored(key), readSync(key)]);
+  const stored = await readStored(key).catch((err) => { if (err instanceof StorageReadError) return "unreadable" as const; throw err; });
+  // after the slot: storage failing as a whole gives no record here, and nothing is given up
+  const rec = await readSync(key);
   if (!stored || !tiedTo(rec, ctx)) return false;
   const g = list.games.find((x) => x.id === rec.id);
+  if (stored === "unreadable") {
+    if (!g || isOtherChannelGame(g)) return false;
+    return await writeSync(key, { id: newGameId(), acct: ctx.acct, rev: 0, syncedAt: 0, origin: typeof g.facts?.origin === "string" ? g.facts.origin : g.id });
+  }
   const edited = editedHere(stored, rec);
   if (!g && list.tombstones.some((t) => t.id === rec.id)) {
     if (!edited) { await deleteSlot(key); return true; }
@@ -482,6 +493,8 @@ export async function settle(ctx: CloudContext, skip = "", stop = () => false): 
   for (const s of await listSlots().catch(() => [] as SaveSlot[])) {
     if (stop()) break;
     if (s.key === skip || !tiedTo(s.cloud, ctx)) continue;
+    // T-6420: nothing to give up, and trying to read it takes two seconds the start menu's clicks wait for
+    if (s.unreadable && !list.games.some((g) => g.id === s.cloud?.id)) continue;
     const lease = await leaseSlot(s.key);
     if (!lease) continue; // open in another tab, whose worker settles it
     try { wrote = await settleSlot(ctx, s.key, list) || wrote; } catch { /* left for next time */ } finally { lease.release(); }

@@ -581,7 +581,6 @@
   "clockClient.reopenFailed": "Impossibile riaprire questa rete.",
   "clockClient.saved": "Salvato {time}",
   "clockClient.startTimeout": "I file del gioco non hanno finito di scaricarsi. Controlla la connessione e riprova.",
-  "clockClient.storageUnreadable": "Impossibile leggere la partita salvata dall'archiviazione del browser ({why}). Nulla è stato sovrascritto.",
   "clockClient.trainsBought": "{vehicle, select, tram {Acquistati altri tram per {price}.} bus {Acquistati altri autobus per {price}.} boat {Acquistati altri battelli per {price}.} other {Acquistati altri treni per {price}.}}",
   "clockClient.updating": "Aggiornamento della rete",
   "clockWorker.browserCouldNotSave": "Il browser non è riuscito a salvare questa partita. Scaricala come file per non perdere le modifiche.",
