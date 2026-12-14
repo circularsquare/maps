@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c653",
+      "text": "ramps can shrink to 120 m per level for rail and 80 m for trams where room is tight, slowing trains further",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6484",
+      "by": "t6484",
+      "at": "2026-12-14T16:19:11Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c652",
       "text": "fixed a selection of single tracks growing to every track of a piece after part of it was constructed or deleted",
       "edited": null,

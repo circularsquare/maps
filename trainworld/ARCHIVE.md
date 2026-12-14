@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6498 [P2] {L:world-rebuild} Indonesia's commuting solved by island group (2026-12-14): Indonesia's 207 zones carry their island group (java 65, sumatra 61, borneo 17, east 64), so a rebuild solves only its own group. Neon review passed. First used by Jakarta's rebuild (T-6053).
+- T-6484 [P2] {L:track-rework} Shorter ramps where room is tight (2026-12-14): 160 m and 100 m stay the least length aimed for; 120 and 80 m are the last try, after every aimed speed for flyovers; refusals name the new numbers. Close check (Claude Opus): done.
+- T-6467 [P3] {L:code-health} A crossover is recognized and walked in one place (2026-12-14): One shared reader replaces five; 0 differences across 1,968 tests and the real saves; an automatic turnback left with one loose end still rejoins the main track, after a reload too. Close check (Claude Opus): done.
+- T-6499 [P2] {L:checks} A worker's test game may load slowly (2026-12-14): A game still loading at 150 s stays open and the first command waits for it; a late failure is passed on. Covered by one unit test, not yet met in a real run. Close check (Neon): done.
 - T-6496 [P2] {L:checks} Game probes fail only on new track warnings (2026-12-14): play.mjs fails a call only on warnings that were not there at load; Asahikawa's false warning was already gone with 1eb05dedf. Not run on a live save. Close check (Neon): done.
 - T-6489 [P2] {L:track-drawing} Picked single tracks stay picked after part is built (2026-12-14): Shown in a New York game: building one piece kept the single track picked on the other, and Delete removed only that. Neon's review passed. notes/T-6489.md. Close check (Neon): done.
 - T-6472 [P3] {L:code-health} Station preview, quote and build agree on curving tracks (2026-12-14): Hover, quote, charge and build agree; a preview 1 m off and a quote over twice the charge are fixed. Opus review's two money findings fixed. notes/T-6472.md. Close check (Claude Opus): done.
