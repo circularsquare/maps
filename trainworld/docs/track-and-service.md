@@ -1886,7 +1886,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
   stored (`runs::opened`, T-6030). On a ring set both ways,
   run 0 goes round one way and run 1 the other, each from A to A with its own trains, standing the dwell
-  at A between laps; a balloon has one lap (run 0 only, E9 until T-5723) and stands the turnaround at A. **One way** (T-2981, `LineData::one_way`, toggled in the line
+  at A between laps; a balloon has one lap (run 0 only, E9 until T-5456) and stands the turnaround at A. **One way** (T-2981, `LineData::one_way`, toggled in the line
   panel, `TrackApi::set_line_one_way`): run 1 carries no trains. Its lattice's `off` is infinite, so it has
   no departures, trips, account or boarding (its span is 0: demand sees no train due, T-842), and it takes
   no capacity (`LineSvc::live_runs`); the round trip is one lap (run 0 and the closing stand), the fleet
@@ -1901,7 +1901,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   through the normal broken/mend path, keeping its Both ways setting (nothing silently changes the player's setting).
   Closing an open line into a loop on existing track that goes around only one way sets it One way (`close_way` in
   `wasm/lines.rs`), since an open line has no direction toggle. `TrackApi::line_one_way_by_track` is now true only for
-  a balloon set both ways (until T-5723). A loop whose return run has track of its own (one leg of a split
+  a balloon set both ways (until T-5456). A loop whose return run has track of its own (one leg of a split
   double each way) still runs both ways. **Which way a stop is served** (T-3122, `TrackApi::line_stop_ways`,
   `LineStats.oneWayAt`): a rail line run one way serves a station it stops at one way when its run passes
   the station only heading one way (the side of the station node its trains leave by; the heading is

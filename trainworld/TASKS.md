@@ -66,9 +66,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6502 [P2] {L:world-tooling} Joins redo only the zones whose shape changed (taking, 2026-12-14, agent t6502)
-  - Context: Her 12-14: 'yes we can skip when no zone shapes chagned.' The seams, outlines and regions steps take about 12 min a join. A whole-step skip would fire in only 7 of 37 joins, since a rebuild cuts its own outline again; so each step keeps the work of unchanged zones.
-  - Goal: A join redoes only the zones whose inputs changed in the seams and regions steps, about 9 min sooner, with the same files as working out all of them
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -696,9 +693,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6539 [P1] {L:releases} 0.5.0.2 text translated into every language (taking, 2026-12-14, agent rel0502)
   - Context: Publish step for beta 0.5.0.2, on the release branch (tree rel0502): the updates.v0502 changelog keys, 9 new interface keys and 2 stale ones, in all 15 languages. As T-6370 did for 0.5.0.1. Neon, about 40 min.
   - Goal: node trainworld/checks/i18n.mjs --stale lists nothing missing or stale on the release branch
-- T-5456 [P3] {L:track-simplify} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
-  - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
-  - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
+- T-5456 [P3] {L:track-simplify} {after:v0.5} Line variants, several real lines shown as one
+  - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' Covers terminals with several platforms, branches, short trips and end loops run both ways (was T-5723), 'all at once post v0.5'. Not trips taken in turn, which forces one to one. Design first; see notes/T-5456.md.
+  - Goal: A player can give a line variants, each with its own stops and trains, and the map, panel and riders see one line
 - T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
@@ -706,9 +703,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
-  - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
-  - Goal: A balloon line can be set to run both ways around its loop.
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -863,7 +857,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5868 [P3] {L:accounts-server} Shared saves use the same outer-shape check
   - Context: T-5840 (12-08) made the server check only a save's outer shape; twCheckSharedSave (shonei-server trainworld_community.go:478) still keeps its own copy of the rule.
   - Goal: One function checks uploaded and shared saves
-- T-6420 [P2] {L:accounts-server} A broken save never blocks its copies (taking, 2026-12-14, agent t6420)
+- T-6420 [P2] {L:accounts-server} A broken save never blocks its copies
   - Context: mizushin, 12-13: 'the data broke and won't open'. Chrome could not read the saved game. Opening one of the browser's own older copies reads the broken save again and fails too, so only copies with a cloud icon open; 0.5 has the same fault. Five players wrote about lost or broken saves since 11-23.
   - Goal: Every older copy opens when the main save is broken, and a signed in player is given the account's copy
   - Other: notes/lost-saves-2026-12-14.md, notes/triage-2026-12-13-players.md

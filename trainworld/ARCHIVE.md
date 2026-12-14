@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5723 [P3] {L:track-rework} One balloon line runs both ways around its loop (2026-12-14): closed without code: Folded into T-5456 (line variants), her 12-14: 'postpone loop at end of line and do these all at once post v0.5'.
+- T-6502 [P2] {L:world-tooling} Joins redo only the zones whose shape changed (2026-12-14): seams.py keeps each zone's urban pixels and realms.py the regions' land under a hash of their inputs; both still write whole outputs. On real data cold, warm and changed runs match master byte for byte; warm seams 9 s against 626 s, realms 34 s against 150 s. Neon review's one finding (a cache file of the wrong shape) fixed with tests. Close check (Neon): done.
 - T-6536 [P2] {L:track-rework} The same track twice warning compares parts of a track (2026-12-14): Repeat needs overlapping parts of the same track in the same direction; Line 62's false warning is gone. Close check (Neon): done.
 - T-6524 [P2] {L:checks} Landings stop waiting on the start-up browser check (2026-12-14): The report-only start-up check is gone from landings, with its script (136 lines fewer); it took 196 s of T-6288's landing. Smoke before a publish covers it. Close check (Neon): done.
 - T-6463 [P2] {L:world-tooling} Rebuild jobs keep trip recounts when only track code changed (2026-12-14): market_pack builds in 76 s from cold against 219 s, and a track edit no longer makes a job recount 4,904 places (about 6 minutes); keys and every market row identical in world data's comparison. Close check (Claude Opus): done.
