@@ -1239,6 +1239,27 @@ fn t5088_spread_refused_against_unjoined_or_other_family_neighbour() {
     assert_eq!(place(&mut c, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", c.issues());
 }
 
+#[test]
+fn t6447_a_spread_never_runs_into_wide_spaced_track() {
+    // The island moves the outer rail from -2 to -5 m, leaving 3 or 7 m to the nearer tram track.
+    for (centre, clear) in [(-18.0, false), (-22.0, true)] {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        let y = centre * a.w.net.k_at(0.0);
+        a.set_route_kind(3);
+        a.set_track_spacing(20.0);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let tram = (0..a.w.net.edge_count() as u32).find(|&f| a.w.net.edge_ok(f) && f != e).unwrap();
+        assert_eq!(a.w.net.edge_recs[tram as usize].outer_off_m(), 10.0);
+        a.set_route_kind(0);
+        let placed = place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0) == 0;
+        assert_eq!(placed, clear, "tram at {centre} m: {}", a.issues());
+        if !clear {
+            assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+        }
+    }
+}
+
 /// T-5088: two stations on parallel pieces past `LANE_GAP_M` (9 m inner gap) cannot both push toward each other and
 /// squeeze the gap below `TRACK_PITCH_M`.
 #[test]

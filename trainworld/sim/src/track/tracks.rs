@@ -404,6 +404,16 @@ impl Tracks {
         (0..self.0.len()).map(|s| self.slot_off_m(s).abs()).fold(0.0, f64::max)
     }
 
+    /// Upper bound on any laid track's absolute offset, including stored ramps but excluding station pushes.
+    pub(crate) fn reach_m(&self) -> f64 {
+        let mut extra = [0.0; MAX_TRACKS];
+        for ease in self.eases() {
+            let [a, b] = ease.d_m();
+            extra[ease.key as usize] += a.abs() + b.abs();
+        }
+        self.recs().iter().enumerate().map(|(s, r)| self.slot_off_m(s).abs() + extra[r.key as usize]).fold(0.0, f64::max)
+    }
+
     /// T-5229: each slot's `TrackRec::off` once `left` more tracks are laid outside slot 0 and `right` more outside the
     /// last slot, in the new slot order. Adding track never shifts a placed one: each track here keeps its exact offset,
     /// and each new one lies a pitch (this piece's spacing, else `TRACK_PITCH_M`) beyond the one inside it. None where

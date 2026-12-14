@@ -58,10 +58,6 @@ pub const TRACK_PITCH_MAX_M: f64 = 20.0;
 pub fn outer_offset_at(n: usize, pitch: f64) -> f64 {
     (n.max(1) as f64 - 1.0) / 2.0 * pitch
 }
-/// How far the outer tracks of a piece of `n` tracks at `TRACK_PITCH_M` lie from its centre line, m: 0 for single track, 2 for double, 6 for 4.
-pub fn outer_offset_m(n: usize) -> f64 {
-    outer_offset_at(n, TRACK_PITCH_M)
-}
 /// Across a node, the gap between the outer tracks of two neighbouring piece ends, m (T-3444 05-sim
 /// "Node positions"): two double ends' centres 8 m apart, so their tracks never interleave.
 pub const END_GAP_M: f64 = 4.0;

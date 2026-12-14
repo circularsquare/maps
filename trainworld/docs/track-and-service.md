@@ -416,9 +416,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Platforms and stations on it are unchanged. The map draws per-track chevrons along one-way single and bundle tracks (at least one per segment, non-overlapping, hidden on hidden levels, T-5264), styled in darkened track colors in light mode and shown in Track, Station, Delete, and stop-editing modes,
   and the track hover's arrow points its way (ui-map.md "Hover tags on the network", T-4792).
 - **Quad track** (T-255): the other setting. **One piece** (T-4776, T-4758 stage F): the 4 button lays one piece of 4
-  tracks, 4 m apart about its centre line (the outer two `outer_offset_m`, 6 m, out), priced as two double tracks. On a
-  curve its inner track keeps to the kind's least radius: a route of 3 or more tracks takes curves of at least that plus
-  `outer_offset_m` (`route_min_radius`), and one tighter is refused (`RadiusTooSmall`) when the route is planned, never
+  tracks, priced as two double tracks. At the default 4 m spacing the outer two lie 6 m from the centre line.
+  For routes of 3 or more tracks, `route_min_radius` adds the outer offset at the route's spacing (`outer_offset_at`)
+  to the kind's least radius so the inner track keeps that radius. A tighter curve is refused (`RadiusTooSmall`) when the route is planned, never
   by the network's check, so tight pieces of 3 or more an older save got from Add a track still load and edit. A station
   on it has a platform on the tracks its template and count pick (ui-building.md); one on open ground, on every track.
   A line's return run on it is the lookup of 6.3 where that stops on a platform wherever one serves its way, else routed
@@ -919,7 +919,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   with `StationThroatRoom` ("Too close to a station for its tracks to come back together.").
   Platform edits are refused (`NoRoomToSpread`) where a moved track would come within 4 m of or cross a neighbouring track at the same level
   (a track crossing the moved track flat is not one: the moved track crosses it, R72; a crossing at the platforms refuses
-  with `PlatformCrossing`) along the platforms or either S (including another track family, a piece split inside the platform span, or a track moved
+  with `PlatformCrossing`) along the platforms or either S (including a track laid at any spacing, another track family,
+  a piece split inside the platform span, or a track moved
   by another nearby station's spread), or an S has less room than that. Platforms from before faces, and those `add_station` places, have none and take no room until a side is moved or added. Only unfaced stations marked on loading an older save offer the legacy redraw (`LLG1` keeps that offer across saves until redraw). Each station's spread is worked out and stored once when platforms are placed or edited (`Station::spread`, saved in `LSS1` alongside `LFC1`; older saves without `LSS1` compute stored spreads once on load; T-5170). Only station/platform edits may refuse with `NoRoomToSpread`; drawing track beside a side platform, branching, placing crossovers, or deleting track never re-validates or shifts existing stations' spreads, and piece splits (`Op::Split`) and joins (`unjoin_near`) carry stored pushes along. A crossover or other single track linked onto a moved track of a wider piece is drawn on that track, its linked ends following it (`drawn.rs` `linked_end_offs`, E16; T-5796 landed as 7ab2ba658).
   A station pays for the tracks it moves over the platforms and both S (`spread_split`). On each piece, the
   longest moved track costs 0.6 of the double-track rate for its moved length. Each other moved track costs
