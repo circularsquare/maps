@@ -1,3 +1,82 @@
+# T-6456 landing 2 plan: one `InstanceGather` and `CameraKey` for culled station, platform, bridge and train draws (drawing findings 4 + 10)
+
+Written against master `28e7f7550` (2026-12-14); revised after Opus check (`notes/T-6456-check2.md`). Paths under `trainworld/`.
+
+## Named problem
+- `StationGather`, `PlatGather`, `BridgeGather` (`app/src/map/stationCull.ts`) and `TrainGather` (`app/src/map/trainCull.ts`) each reimplement the same `WebGLVertexArrayObject` creation, local instanced `gl.FLOAT` `bind` helper (`vertexAttribPointer` + `vertexAttribDivisor(l, 1)`), power-of-two `grow` with `Float32Array` staging arrays, `bufferSubData` upload, and `dispose` (~215 lines of repeated WebGL boilerplate).
+- `StationIndex.query` (`stationCull.ts:284-301`) and `TrainIndex.updateCamera` (`trainCull.ts:226-242`) also duplicate the same 40-float `LocalCamera` (`m`, `globe`, `plane`, `at`) equality check and copy loop into a `Float64Array` `camKey`.
+
+## Simplest model and invariant
+- **Invariant:** One `InstanceGather` in `app/src/map/gl.ts` owns VAO creation, contiguous instanced `gl.FLOAT` attribute binding (skipping dropped attributes with `if (l < 0) continue` while advancing offsets), power-of-two `DYNAMIC_DRAW` buffer + `Float32Array` staging growth, and `upload(bufIndex, count)` for all four culled gather classes; one `CameraKey` in `gl.ts` owns the `LocalCamera` + scalar cache check/update for both `StationIndex` and `TrainIndex`. The four uncalled `dispose()` methods are deleted instead of moved.
+- **Why nothing simpler works:**
+  - Sharing only a `bind` helper still leaves four copies of `grow`, staging array allocation, `bufferData`/`bufferSubData` upload, and `dispose`.
+  - Trying to merge `StrokeGather` (`strokeGather.ts`, 10 separate typed buffers with `Uint32Array`/`Uint8Array`/`Int16Array` and `BAND_ATTRS`) or `rendererStrokes.ts#attrib` (generic integer/normalized/divisor helper) into `InstanceGather` would complicate it for mixed types; keeping `InstanceGather` strictly for packed `gl.FLOAT` instanced buffers (`divisor = 1`) fits all four culled gathers cleanly, including `TrainGather.selVao` as a `minCap = 1` `InstanceGather` with `ensure(1)` in the constructor.
+  - Keeping the public surface of `StationGather`, `PlatGather`, `BridgeGather`, and `TrainGather` unchanged means zero edits in `renderer.ts`, `rendererDraw.ts`, or `pick.ts`.
+
+## Changes
+- **`app/src/map/gl.ts`:**
+  - Export `type FloatAttr = readonly [name: string, size: number]`.
+  - Export `class InstanceGather`:
+    - `readonly vao: WebGLVertexArrayObject`; takes `(gl, prog, specs: readonly (readonly FloatAttr[])[], minCap = 64)`.
+    - Computes each buffer's float stride and attribute offsets from `specs`, creates one `WebGLBuffer` per spec, binds instanced `gl.FLOAT` attributes (`divisor = 1`, skipping any `l < 0` while advancing `offF`), and unbinds VAO + `ARRAY_BUFFER`.
+    - `ensure(n: number): boolean`: if `n <= cap`, returns `false`; else doubles `cap` from `Math.max(minCap, cap)` until `>= n`, allocates fresh `Float32Array(cap * stride)` staging arrays and `gl.bufferData(..., cap * stride * 4, gl.DYNAMIC_DRAW)` for every buffer, unbinds `ARRAY_BUFFER`, and returns `true`.
+    - `staging(i: number): Float32Array`: returns staging array `i` (always read after `ensure()`).
+    - `upload(i: number, count: number)`: binds buffer `i`, calls `gl.bufferSubData(gl.ARRAY_BUFFER, 0, staging[i], 0, count * strides[i])`, unbinds `ARRAY_BUFFER`.
+    - No `dispose()` (none of the four gather classes' `dispose()` methods are called anywhere).
+  - Export `class CameraKey`:
+    - Holds a `Float64Array(45)` and `valid = false`.
+    - `same(lc: LocalCamera, a: number, b: number, c: number, d: number, e = 0): boolean`: compares the 5 scalars + 40 `LocalCamera` floats (`m`, `globe`, `plane`, `at`); if equal and valid, returns `true`; else updates the buffer in place, sets `valid = true`, and returns `false`.
+    - `reset()`: sets `valid = false`.
+- **`app/src/map/stationCull.ts`:**
+  - `StationIndex`: replace `camKey`/`camValid` fields and the 18-line compare/copy block in `query` with `private cam = new CameraKey()`, `this.cam.reset()` in `syncNetwork`, and `if (this.cam.same(lc, w, h, margin, isSnap ? 1 : 0, minLevel)) return this.out;` in `query`.
+  - `StationGather`: hold `private g: InstanceGather` (3 buffer specs: static `[a_st(3), a_axis(2), a_shape(4), a_idx(1)]`, sel `[a_sel(1)]`, crowd `[a_dcrowd(2), a_crowd(4)]`, `minCap = 64`), assign `readonly vao: WebGLVertexArrayObject` in the constructor. In `sync`: `const grew = this.g.ensure(count); const setChanged = grew || this.lastNet !== n || this.lastKey !== key;` so buffer growth invalidates all three buffers just as `grow` previously reset `lastKey`/`lastSelV`/`lastCrowdV`; fill `this.g.staging(0|1|2)` and call `this.g.upload(0|1|2, count)`. Delete `dispose()`.
+  - `PlatGather`: hold `private g: InstanceGather` (2 buffer specs: static `[a_st(3), a_axis(2), a_shape(4), a_plat(4)]`, sel `[a_sel(1)]`, `minCap = 64`), assign `readonly vao` in the constructor. In `sync`: `this.g.ensure(pc)` inside `if (setChanged)` (which already forces both static and sel uploads), fill `staging(0|1)` and `upload(0|1, ...)`. Delete `dispose()`.
+  - `BridgeGather`: hold `private g: InstanceGather` (2 buffer specs: static `[a_ends(4), a_idx(1)]`, flag `[a_bflag(2)]`, `minCap = 64`), assign `readonly vao` in the constructor. In `sync`: `this.g.ensure(pc)` inside `if (setChanged)`, fill `staging(0|1)` and `upload(0|1, ...)`. Delete `dispose()`.
+  - Drop unused byte-stride constants (`ST_STATIC_B`, `ST_CROWD_B`, `PL_STATIC_B`, `BR_STATIC_B`, `BR_FLAG_B`).
+- **`app/src/map/trainCull.ts`:**
+  - `TrainIndex`: replace `camKey`/`camValid` fields and the 17-line compare/copy block in `updateCamera` with `private cam = new CameraKey()`, `this.cam.reset()` in `syncNetwork`, and `if (this.cam.same(lc, w, h, margin, isSnap ? 1 : 0)) return;` in `updateCamera`.
+  - `TrainGather`: build `private g: InstanceGather` (`minCap = MIN_CAP`) and `private sel: InstanceGather` (`minCap = 1`, with `this.sel.ensure(1)`) in the constructor body, and assign `readonly vao` and `readonly selVao` fields there. In `fill`: `this.g.ensure(count)`, pack into `this.g.staging(0)`, `this.g.upload(0, count)`. In `fillOne`: pack into `this.sel.staging(0)`, `this.sel.upload(0, 1)`. Delete `dispose()` and `STRIDE_B`.
+
+## Readers, from a search
+- **`StationGather`** (owner `stationCull.ts:425`, public API unchanged): `renderer.ts:30`, `:337-338`, `:381`, `:1281`; `rendererDraw.ts:19`, `:573`, `:863`.
+- **`PlatGather`** (owner `stationCull.ts:572`, public API unchanged): `renderer.ts:30`, `:339-340`, `:382`, `:1282`; `rendererDraw.ts:19`, `:580`, `:870`.
+- **`BridgeGather`** (owner `stationCull.ts:707`, public API unchanged): `renderer.ts:30`, `:341-344`, `:383-384`, `:1283-1284`; `rendererDraw.ts:19`, `:586`, `:592`, `:876`, `:882`.
+- **`TrainGather`** (owner `trainCull.ts:396`, public API unchanged): `renderer.ts:29`, `:331`, `:379`, `:1279`; `rendererDraw.ts:18`, `:977`, `:986`, `:1063`, `:1070`.
+- **`StationIndex`** (owner `stationCull.ts:68`, public API unchanged): `renderer.ts:30`, `:336`; `rendererSelect.ts:117`; `stationCull.ts:627`.
+- **`TrainIndex`** (owner `trainCull.ts:105`, public API unchanged): `renderer.ts:29`, `:330`.
+
+## Deletes
+- `stationCull.ts`: 3 local `bind` helpers, 3 `grow` methods, 7 raw `WebGLBuffer` fields, 7 raw `Float32Array` staging fields, 3 `cap` fields, 3 manual `dispose` loops, 5 byte-stride constants (`ST_STATIC_B`, `ST_CROWD_B`, `PL_STATIC_B`, `BR_STATIC_B`, `BR_FLAG_B`), `StationIndex.camKey`/`camValid` + 18-line compare/copy block.
+- `trainCull.ts`: `makeVao`, local `bind`, `grow`, `buf`/`selBuf`/`staging`/`selStaging`/`cap` fields, `STRIDE_B`, `TrainIndex.camKey`/`camValid` + 17-line compare/copy block.
+
+## What the player will see
+Nothing. Pure internal refactor: the exact same vertex attributes, instance order, buffer growth, and camera cache keys are produced for culled stations, platforms, bridges, connectors, and trains. No player text changes and no changelog item.
+
+## Edit time and derived state
+- **Edit time:** Unchanged (zero per-frame allocations; identical `bufferSubData` byte counts and camera cache hit rates).
+- **Derived state:** None.
+
+## Production files
+- `trainworld/app/src/map/gl.ts#FloatAttr#InstanceGather#CameraKey`
+- `trainworld/app/src/map/stationCull.ts#StationIndex#StationGather#PlatGather#BridgeGather`
+- `trainworld/app/src/map/trainCull.ts#TrainIndex#TrainGather`
+
+## Done command, fixture, budget
+- `npm run check --prefix trainworld/app`
+- `npm run test:ts --prefix trainworld/app src/map/strokeWidth.test.ts` and `src/map/bandConstants.test.ts`
+- `node trainworld/checks/gates.mjs --change refactor`
+- Game check (separate check run after build): one paused `play.mjs` run on `T-007-real-nyc.save` at zoom 15.5 on a station with platforms and a bridge, with a station and a train selected (exercising `stationGather`, `platGather`, `bridgeGather`, `trainGather`, `selVao`, and crowds), compared with master with `gl.getError() === 0`, plus a zoom-out to ~13 to exercise gather growth.
+- **Stop rule:** Any TypeScript error, WebGL error in `boot-smoke`, or visual/pixel diff on culled stations, platforms, bridges, or trains stops the build.
+- **Budget:** App logic (typecheck + `boot-smoke` + `gates`, no benchmarks).
+
+## Estimate
+- **Similar work:** Finding 7 (5 files, -9 lines) took ~20 min; this is 3 files removing ~150 lines with no shader changes.
+- **Estimate:** **35-45 min** (Gemini Neon).
+
+VERDICT: simplest
+
+---
+
 # T-6456 plan: one GLSL rule and uniform setter for track display-mode colours (drawing finding 7)
 
 Written against master `13489b6d8` (2026-12-13); revised after Opus check (`artifacts/trainworld/claude-reviews/T-6456-check.md`). Paths under `trainworld/`.

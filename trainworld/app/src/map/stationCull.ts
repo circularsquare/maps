@@ -6,7 +6,7 @@
 
 import type { NetworkBuffers } from "./networkTypes";
 import { EARTH_C, type Anchor } from "./geo";
-import { clipToCss, mercToCss, type Camera, type LocalCamera } from "./gl";
+import { CameraKey, clipToCss, InstanceGather, mercToCss, type Camera, type LocalCamera } from "./gl";
 import { PLATFORM_POINTS, ST_ROOM } from "./stationGeometry";
 import { CHUNK, FAN, visibleRanges, type ChunkBoxes } from "./strokeLod";
 
@@ -19,21 +19,12 @@ const MIN_CAP = 64;
 
 /** Static per-station floats in `StationGather`: a_st(3) + a_axis(2) + a_shape(4) + a_idx(1). */
 const ST_STATIC_F = 10;
-const ST_STATIC_B = ST_STATIC_F * 4;
 /** Crowd per-station floats in `StationGather`: a_dcrowd(2) + a_crowd(4). */
 const ST_CROWD_F = 6;
-const ST_CROWD_B = ST_CROWD_F * 4;
-
 /** Static per-platform floats in `PlatGather`: a_st(3) + a_axis(2) + a_shape(4) + a_plat(4). */
 const PL_STATIC_F = 13;
-const PL_STATIC_B = PL_STATIC_F * 4;
-
 /** Static per-bridge/connector floats in `BridgeGather`: a_ends(4) + a_idx(1). */
 const BR_STATIC_F = 5;
-const BR_STATIC_B = BR_STATIC_F * 4;
-/** Flag per-bridge/connector floats in `BridgeGather`: a_bflag(2). */
-const BR_FLAG_F = 2;
-const BR_FLAG_B = BR_FLAG_F * 4;
 
 /** 16-bit 2D Hilbert curve index in `[0, 2^32 - 1]`. */
 function hilbert16(x: number, y: number): number {
@@ -78,8 +69,7 @@ export class StationIndex {
   private allVisible = true;
 
   /** Camera cache for `visibleRanges`. */
-  private camKey = new Float64Array(45);
-  private camValid = false;
+  private cam = new CameraKey();
   private seq = 0;
 
   /** Reusable scratch buffers. */
@@ -103,7 +93,7 @@ export class StationIndex {
     this.net = n;
     const count = n.stationCount;
     this.count = count;
-    this.camValid = false;
+    this.cam.reset();
     this.allVisible = true;
     this.seq++;
     if (count === 0) {
@@ -281,24 +271,7 @@ export class StationIndex {
       this.out.seq = this.seq;
       return this.out;
     }
-    const key = this.camKey;
-    let same = this.camValid && key[0] === w && key[1] === h && key[2] === margin && key[3] === minLevel && key[4] === (isSnap ? 1 : 0);
-    if (same) {
-      let k = 5;
-      for (let i = 0; i < 16; i++, k++) if (key[k] !== lc.m[i]) { same = false; break; }
-      if (same) for (let i = 0; i < 16; i++, k++) if (key[k] !== lc.globe[i]) { same = false; break; }
-      if (same) for (let i = 0; i < 4; i++, k++) if (key[k] !== lc.plane[i]) { same = false; break; }
-      if (same) for (let i = 0; i < 4; i++, k++) if (key[k] !== lc.at[i]) { same = false; break; }
-    }
-    if (same) return this.out;
-
-    key[0] = w; key[1] = h; key[2] = margin; key[3] = minLevel; key[4] = isSnap ? 1 : 0;
-    let k = 5;
-    for (let i = 0; i < 16; i++, k++) key[k] = lc.m[i];
-    for (let i = 0; i < 16; i++, k++) key[k] = lc.globe[i];
-    for (let i = 0; i < 4; i++, k++) key[k] = lc.plane[i];
-    for (let i = 0; i < 4; i++, k++) key[k] = lc.at[i];
-    this.camValid = true;
+    if (this.cam.same(lc, w, h, margin, isSnap ? 1 : 0, minLevel)) return this.out;
     this.seq++;
 
     const pt = this.pt, globe = !!cam.globe, m = lc.m, ax = a.merc[0], ay = a.merc[1];
@@ -424,13 +397,7 @@ export class StationIndex {
 
 export class StationGather {
   readonly vao: WebGLVertexArrayObject;
-  private staticBuf: WebGLBuffer;
-  private selBuf: WebGLBuffer;
-  private crowdBuf: WebGLBuffer;
-  private cap = 0;
-  private staticStaging = new Float32Array(0);
-  private selStaging = new Float32Array(0);
-  private crowdStaging = new Float32Array(0);
+  private g: InstanceGather;
 
   private lastNet: NetworkBuffers | null = null;
   private lastKey = -1;
@@ -441,49 +408,13 @@ export class StationGather {
   annexes = 0;
   hasCrowd = false;
 
-  constructor(private gl: WebGL2RenderingContext, prog: WebGLProgram) {
-    this.staticBuf = gl.createBuffer()!;
-    this.selBuf = gl.createBuffer()!;
-    this.crowdBuf = gl.createBuffer()!;
-    const vao = (this.vao = gl.createVertexArray()!);
-    gl.bindVertexArray(vao);
-    const bind = (buf: WebGLBuffer, name: string, size: number, strideB: number, offsetF: number) => {
-      const l = gl.getAttribLocation(prog, name);
-      if (l < 0) return;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, size, gl.FLOAT, false, strideB, offsetF * 4);
-      gl.vertexAttribDivisor(l, 1);
-    };
-    bind(this.staticBuf, "a_st", 3, ST_STATIC_B, 0);
-    bind(this.staticBuf, "a_axis", 2, ST_STATIC_B, 3);
-    bind(this.staticBuf, "a_shape", 4, ST_STATIC_B, 5);
-    bind(this.staticBuf, "a_idx", 1, ST_STATIC_B, 9);
-    bind(this.selBuf, "a_sel", 1, 4, 0);
-    bind(this.crowdBuf, "a_dcrowd", 2, ST_CROWD_B, 0);
-    bind(this.crowdBuf, "a_crowd", 4, ST_CROWD_B, 2);
-    gl.bindVertexArray(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  }
-
-  private grow(n: number) {
-    const gl = this.gl;
-    let cap = Math.max(MIN_CAP, this.cap);
-    while (cap < n) cap *= 2;
-    this.cap = cap;
-    this.staticStaging = new Float32Array(cap * ST_STATIC_F);
-    this.selStaging = new Float32Array(cap);
-    this.crowdStaging = new Float32Array(cap * ST_CROWD_F);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.staticBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cap * ST_STATIC_B, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.selBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cap * 4, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.crowdBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cap * ST_CROWD_B, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    this.lastKey = -1;
-    this.lastSelV = -1;
-    this.lastCrowdV = -1;
+  constructor(gl: WebGL2RenderingContext, prog: WebGLProgram) {
+    this.g = new InstanceGather(gl, prog, [
+      [["a_st", 3], ["a_axis", 2], ["a_shape", 4], ["a_idx", 1]],
+      [["a_sel", 1]],
+      [["a_dcrowd", 2], ["a_crowd", 4]],
+    ], MIN_CAP);
+    this.vao = this.g.vao;
   }
 
   sync(
@@ -503,11 +434,10 @@ export class StationGather {
       this.hasCrowd = false;
       return;
     }
-    if (count > this.cap) this.grow(count);
-    const gl = this.gl;
-    const setChanged = this.lastNet !== n || this.lastKey !== key;
+    const grew = this.g.ensure(count);
+    const setChanged = grew || this.lastNet !== n || this.lastKey !== key;
     if (setChanged) {
-      const dst = this.staticStaging;
+      const dst = this.g.staging(0);
       const st = n.stations, ax = n.stationAxis, sh = n.stationShape;
       const axLen = ax?.length ?? 0, shLen = sh?.length ?? 0;
       let annexes = 0;
@@ -524,21 +454,19 @@ export class StationGather {
         else { dst[o + 5] = 0; dst[o + 6] = 0; dst[o + 7] = 0; dst[o + 8] = 0; }
         dst[o + 9] = si;
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.staticBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dst, 0, count * ST_STATIC_F);
+      this.g.upload(0, count);
       this.lastNet = n;
       this.lastKey = key;
       this.annexes = annexes;
     }
     if (setChanged || this.lastSelV !== selV) {
-      const dst = this.selStaging;
+      const dst = this.g.staging(1);
       for (let k = 0; k < count; k++) dst[k] = selFlags[idx[k]] ?? 0;
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.selBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dst, 0, count);
+      this.g.upload(1, count);
       this.lastSelV = selV;
     }
     if (setChanged || this.lastCrowdV !== crowdV) {
-      const dst = this.crowdStaging;
+      const dst = this.g.staging(2);
       let hasCrowd = false;
       for (let k = 0; k < count; k++) {
         const si = idx[k], o = k * ST_CROWD_F, s2 = si * 2, s4 = si * 4;
@@ -551,31 +479,17 @@ export class StationGather {
         dst[o + 5] = crowds[s4 + 3];
         if (c0 > 0 || c1 > 0) hasCrowd = true;
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.crowdBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dst, 0, count * ST_CROWD_F);
+      this.g.upload(2, count);
       this.lastCrowdV = crowdV;
       this.hasCrowd = hasCrowd;
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
     this.count = count;
-  }
-
-  dispose() {
-    const gl = this.gl;
-    gl.deleteVertexArray(this.vao);
-    gl.deleteBuffer(this.staticBuf);
-    gl.deleteBuffer(this.selBuf);
-    gl.deleteBuffer(this.crowdBuf);
   }
 }
 
 export class PlatGather {
   readonly vao: WebGLVertexArrayObject;
-  private staticBuf: WebGLBuffer;
-  private selBuf: WebGLBuffer;
-  private cap = 0;
-  private staticStaging = new Float32Array(0);
-  private selStaging = new Float32Array(0);
+  private g: InstanceGather;
   private platIdx = new Int32Array(MIN_CAP);
 
   private lastNet: NetworkBuffers | null = null;
@@ -584,42 +498,12 @@ export class PlatGather {
 
   count = 0;
 
-  constructor(private gl: WebGL2RenderingContext, prog: WebGLProgram) {
-    this.staticBuf = gl.createBuffer()!;
-    this.selBuf = gl.createBuffer()!;
-    const vao = (this.vao = gl.createVertexArray()!);
-    gl.bindVertexArray(vao);
-    const bind = (buf: WebGLBuffer, name: string, size: number, strideB: number, offsetF: number) => {
-      const l = gl.getAttribLocation(prog, name);
-      if (l < 0) return;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, size, gl.FLOAT, false, strideB, offsetF * 4);
-      gl.vertexAttribDivisor(l, 1);
-    };
-    bind(this.staticBuf, "a_st", 3, PL_STATIC_B, 0);
-    bind(this.staticBuf, "a_axis", 2, PL_STATIC_B, 3);
-    bind(this.staticBuf, "a_shape", 4, PL_STATIC_B, 5);
-    bind(this.staticBuf, "a_plat", 4, PL_STATIC_B, 9);
-    bind(this.selBuf, "a_sel", 1, 4, 0);
-    gl.bindVertexArray(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  }
-
-  private grow(n: number) {
-    const gl = this.gl;
-    let cap = Math.max(MIN_CAP, this.cap);
-    while (cap < n) cap *= 2;
-    this.cap = cap;
-    this.staticStaging = new Float32Array(cap * PL_STATIC_F);
-    this.selStaging = new Float32Array(cap);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.staticBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cap * PL_STATIC_B, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.selBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cap * 4, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    this.lastKey = -1;
-    this.lastSelV = -1;
+  constructor(gl: WebGL2RenderingContext, prog: WebGLProgram) {
+    this.g = new InstanceGather(gl, prog, [
+      [["a_st", 3], ["a_axis", 2], ["a_shape", 4], ["a_plat", 4]],
+      [["a_sel", 1]],
+    ], MIN_CAP);
+    this.vao = this.g.vao;
   }
 
   sync(
@@ -636,7 +520,6 @@ export class PlatGather {
       this.count = 0;
       return;
     }
-    const gl = this.gl;
     const setChanged = this.lastNet !== n || this.lastKey !== key;
     if (setChanged) {
       const { off, idx } = stIndex.platCsr(n);
@@ -658,8 +541,8 @@ export class PlatGather {
       if (pc > 1) this.platIdx.subarray(0, pc).sort();
       this.count = pc;
       if (pc > 0) {
-        if (pc > this.cap) this.grow(pc);
-        const dst = this.staticStaging;
+        this.g.ensure(pc);
+        const dst = this.g.staging(0);
         const st = n.stations, ax = n.stationAxis, sh = n.stationShape;
         const axLen = ax?.length ?? 0, shLen = sh?.length ?? 0;
         for (let k = 0; k < pc; k++) {
@@ -677,40 +560,26 @@ export class PlatGather {
           dst[o + 11] = plats[po + 2];
           dst[o + 12] = plats[po + 3];
         }
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.staticBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, dst, 0, pc * PL_STATIC_F);
+        this.g.upload(0, pc);
       }
       this.lastNet = n;
       this.lastKey = key;
     }
     if (this.count > 0 && (setChanged || this.lastSelV !== selV)) {
-      const dst = this.selStaging;
+      const dst = this.g.staging(1);
       for (let k = 0; k < this.count; k++) {
         const si = Math.round(plats[this.platIdx[k] * 4]);
         dst[k] = selFlags[si] ?? 0;
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.selBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dst, 0, this.count);
+      this.g.upload(1, this.count);
       this.lastSelV = selV;
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  }
-
-  dispose() {
-    const gl = this.gl;
-    gl.deleteVertexArray(this.vao);
-    gl.deleteBuffer(this.staticBuf);
-    gl.deleteBuffer(this.selBuf);
   }
 }
 
 export class BridgeGather {
   readonly vao: WebGLVertexArrayObject;
-  private staticBuf: WebGLBuffer;
-  private flagBuf: WebGLBuffer;
-  private cap = 0;
-  private staticStaging = new Float32Array(0);
-  private flagStaging = new Float32Array(0);
+  private g: InstanceGather;
   private pairIdx = new Int32Array(MIN_CAP);
 
   private lastSrc: Float32Array | null = null;
@@ -719,40 +588,12 @@ export class BridgeGather {
 
   count = 0;
 
-  constructor(private gl: WebGL2RenderingContext, prog: WebGLProgram) {
-    this.staticBuf = gl.createBuffer()!;
-    this.flagBuf = gl.createBuffer()!;
-    const vao = (this.vao = gl.createVertexArray()!);
-    gl.bindVertexArray(vao);
-    const bind = (buf: WebGLBuffer, name: string, size: number, strideB: number, offsetF: number) => {
-      const l = gl.getAttribLocation(prog, name);
-      if (l < 0) return;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, size, gl.FLOAT, false, strideB, offsetF * 4);
-      gl.vertexAttribDivisor(l, 1);
-    };
-    bind(this.staticBuf, "a_ends", 4, BR_STATIC_B, 0);
-    bind(this.staticBuf, "a_idx", 1, BR_STATIC_B, 4);
-    bind(this.flagBuf, "a_bflag", 2, BR_FLAG_B, 0);
-    gl.bindVertexArray(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  }
-
-  private grow(n: number) {
-    const gl = this.gl;
-    let cap = Math.max(MIN_CAP, this.cap);
-    while (cap < n) cap *= 2;
-    this.cap = cap;
-    this.staticStaging = new Float32Array(cap * BR_STATIC_F);
-    this.flagStaging = new Float32Array(cap * BR_FLAG_F);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.staticBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cap * BR_STATIC_B, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.flagBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cap * BR_FLAG_B, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    this.lastKey = -1;
-    this.lastSelV = -1;
+  constructor(gl: WebGL2RenderingContext, prog: WebGLProgram) {
+    this.g = new InstanceGather(gl, prog, [
+      [["a_ends", 4], ["a_idx", 1]],
+      [["a_bflag", 2]],
+    ], MIN_CAP);
+    this.vao = this.g.vao;
   }
 
   sync(
@@ -768,7 +609,6 @@ export class BridgeGather {
       this.count = 0;
       return;
     }
-    const gl = this.gl;
     const setChanged = this.lastSrc !== ends || this.lastKey !== key;
     if (setChanged) {
       let pc = 0;
@@ -785,8 +625,8 @@ export class BridgeGather {
       }
       this.count = pc;
       if (pc > 0) {
-        if (pc > this.cap) this.grow(pc);
-        const dst = this.staticStaging;
+        this.g.ensure(pc);
+        const dst = this.g.staging(0);
         for (let m = 0; m < pc; m++) {
           const k = this.pairIdx[m], o = m * BR_STATIC_F, e = k * 4;
           dst[o] = ends[e];
@@ -795,30 +635,20 @@ export class BridgeGather {
           dst[o + 3] = ends[e + 3];
           dst[o + 4] = k;
         }
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.staticBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, dst, 0, pc * BR_STATIC_F);
+        this.g.upload(0, pc);
       }
       this.lastSrc = ends;
       this.lastKey = key;
     }
     if (this.count > 0 && (setChanged || this.lastSelV !== selV)) {
-      const dst = this.flagStaging;
+      const dst = this.g.staging(1);
       for (let m = 0; m < this.count; m++) {
         const f = this.pairIdx[m] * 2;
         dst[m * 2] = flags[f] ?? 0;
         dst[m * 2 + 1] = flags[f + 1] ?? 0;
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.flagBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dst, 0, this.count * BR_FLAG_F);
+      this.g.upload(1, this.count);
       this.lastSelV = selV;
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  }
-
-  dispose() {
-    const gl = this.gl;
-    gl.deleteVertexArray(this.vao);
-    gl.deleteBuffer(this.staticBuf);
-    gl.deleteBuffer(this.flagBuf);
   }
 }

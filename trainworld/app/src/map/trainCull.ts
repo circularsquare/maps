@@ -7,7 +7,7 @@ import { carsOf, type NetworkBuffers } from "./networkTypes";
 import { profileLine, tripDrawn } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
 import { EARTH_C, kAtY, type Anchor } from "./geo";
-import { clipToCss, mercToCss, type Camera, type LocalCamera } from "./gl";
+import { CameraKey, clipToCss, InstanceGather, mercToCss, type Camera, type FloatAttr, type LocalCamera } from "./gl";
 
 /** Each line's samples in blocks of LINE_BLOCK stretches (T-724): every block's box, local units,
  * and the first block of each line; `mark` is the scratch of `pick.ts`'s `markNearBlocks`. */
@@ -74,7 +74,7 @@ const TRAIN_GATHER_MAX = 2048;
 const GLOBE_WIDE_U = 2e6;
 /** Floats per interleaved train instance in `TrainGather`: trip(2)+end(1)+load(2)+stand(4)+lag(1)+bay(4). */
 const STRIDE_F = 14;
-const STRIDE_B = STRIDE_F * 4;
+const TRAIN_ATTRS: readonly FloatAttr[] = [["a_trip", 2], ["a_end", 1], ["a_load", 2], ["a_stand", 4], ["a_lag", 1], ["a_bay", 4]];
 const MIN_CAP = 256;
 
 /** Drawn car count matching `TRAIN_VS` (boats and buses draw as 1; trams floor off +0.5). */
@@ -122,8 +122,7 @@ export class TrainIndex {
   private lineTrips = new Int32Array(0);
 
   /** Camera cache for `visLines` and `blockVis`. */
-  private camKey = new Float64Array(44);
-  private camValid = false;
+  private cam = new CameraKey();
   private visLines = new Int32Array(0);
   private visLineCount = 0;
 
@@ -177,7 +176,7 @@ export class TrainIndex {
     this.linePad = linePad;
     this.blockVis = new Uint8Array(lb.box.length / 4);
     if (this.visLines.length < lineCount) this.visLines = new Int32Array(lineCount);
-    this.camValid = false;
+    this.cam.reset();
     this.trips = null;
     this.tripCount = -1;
   }
@@ -223,23 +222,7 @@ export class TrainIndex {
   }
 
   private updateCamera(cam: Camera, a: Anchor, lc: LocalCamera, w: number, h: number, margin: number, isSnap: boolean) {
-    const key = this.camKey;
-    let same = this.camValid && key[0] === w && key[1] === h && key[2] === margin && key[3] === (isSnap ? 1 : 0);
-    if (same) {
-      let k = 4;
-      for (let i = 0; i < 16; i++, k++) if (key[k] !== lc.m[i]) { same = false; break; }
-      if (same) for (let i = 0; i < 16; i++, k++) if (key[k] !== lc.globe[i]) { same = false; break; }
-      if (same) for (let i = 0; i < 4; i++, k++) if (key[k] !== lc.plane[i]) { same = false; break; }
-      if (same) for (let i = 0; i < 4; i++, k++) if (key[k] !== lc.at[i]) { same = false; break; }
-    }
-    if (same) return;
-    key[0] = w; key[1] = h; key[2] = margin; key[3] = isSnap ? 1 : 0;
-    let k = 4;
-    for (let i = 0; i < 16; i++, k++) key[k] = lc.m[i];
-    for (let i = 0; i < 16; i++, k++) key[k] = lc.globe[i];
-    for (let i = 0; i < 4; i++, k++) key[k] = lc.plane[i];
-    for (let i = 0; i < 4; i++, k++) key[k] = lc.at[i];
-    this.camValid = true;
+    if (this.cam.same(lc, w, h, margin, isSnap ? 1 : 0)) return;
 
     const lb = this.lb!, boxes = this.lineBoxes, pads = this.linePad;
     const visLines = this.visLines, bBox = lb.box, first = lb.first, bVis = this.blockVis;
@@ -396,79 +379,26 @@ function packTrip(dst: Float32Array, at: number, cpu: TrainCpu, i: number) {
 export class TrainGather {
   readonly vao: WebGLVertexArrayObject;
   readonly selVao: WebGLVertexArrayObject;
-  private buf: WebGLBuffer;
-  private selBuf: WebGLBuffer;
-  private cap = 0;
-  private staging = new Float32Array(0);
-  private selStaging = new Float32Array(STRIDE_F);
+  private g: InstanceGather;
+  private sel: InstanceGather;
 
-  constructor(private gl: WebGL2RenderingContext, prog: WebGLProgram) {
-    this.buf = gl.createBuffer()!;
-    this.vao = this.makeVao(prog, this.buf);
-    this.selBuf = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.selBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, STRIDE_B, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    this.selVao = this.makeVao(prog, this.selBuf);
-  }
-
-  private makeVao(prog: WebGLProgram, buf: WebGLBuffer): WebGLVertexArrayObject {
-    const gl = this.gl;
-    const vao = gl.createVertexArray()!;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    const bind = (name: string, size: number, offsetF: number) => {
-      const l = gl.getAttribLocation(prog, name);
-      if (l < 0) return;
-      gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, size, gl.FLOAT, false, STRIDE_B, offsetF * 4);
-      gl.vertexAttribDivisor(l, 1);
-    };
-    bind("a_trip", 2, 0);
-    bind("a_end", 1, 2);
-    bind("a_load", 2, 3);
-    bind("a_stand", 4, 5);
-    bind("a_lag", 1, 9);
-    bind("a_bay", 4, 10);
-    gl.bindVertexArray(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    return vao;
-  }
-
-  private grow(n: number) {
-    const gl = this.gl;
-    let cap = Math.max(MIN_CAP, this.cap);
-    while (cap < n) cap *= 2;
-    this.cap = cap;
-    this.staging = new Float32Array(cap * STRIDE_F);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    gl.bufferData(gl.ARRAY_BUFFER, cap * STRIDE_B, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  constructor(gl: WebGL2RenderingContext, prog: WebGLProgram) {
+    this.g = new InstanceGather(gl, prog, [TRAIN_ATTRS], MIN_CAP);
+    this.vao = this.g.vao;
+    this.sel = new InstanceGather(gl, prog, [TRAIN_ATTRS], 1);
+    this.sel.ensure(1);
+    this.selVao = this.sel.vao;
   }
 
   fill(cpu: TrainCpu, idx: Int32Array, count: number) {
-    if (count > this.cap) this.grow(count);
-    const dst = this.staging;
+    this.g.ensure(count);
+    const dst = this.g.staging(0);
     for (let k = 0; k < count; k++) packTrip(dst, k * STRIDE_F, cpu, idx[k]);
-    const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, dst, 0, count * STRIDE_F);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    this.g.upload(0, count);
   }
 
   fillOne(cpu: TrainCpu, tripIdx: number) {
-    packTrip(this.selStaging, 0, cpu, tripIdx);
-    const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.selBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.selStaging);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  }
-
-  dispose() {
-    const gl = this.gl;
-    gl.deleteVertexArray(this.vao);
-    gl.deleteVertexArray(this.selVao);
-    gl.deleteBuffer(this.buf);
-    gl.deleteBuffer(this.selBuf);
+    packTrip(this.sel.staging(0), 0, cpu, tripIdx);
+    this.sel.upload(0, 1);
   }
 }

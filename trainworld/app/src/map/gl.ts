@@ -245,3 +245,95 @@ vec4 project(vec2 p) {
   r.xyw = mix(f.xyw, g.xyw, t);
   return r;
 }`;
+
+export type FloatAttr = readonly [name: string, size: number];
+
+/** Dynamic VAO of one or more packed instanced `gl.FLOAT` buffers (`divisor = 1`) with power-of-two staging growth. */
+export class InstanceGather {
+  readonly vao: WebGLVertexArrayObject;
+  private bufs: WebGLBuffer[] = [];
+  private strides: number[] = [];
+  private stagings: Float32Array[] = [];
+  private cap = 0;
+
+  constructor(private gl: WebGL2RenderingContext, prog: WebGLProgram, specs: readonly (readonly FloatAttr[])[], private minCap = 64) {
+    const vao = (this.vao = gl.createVertexArray()!);
+    gl.bindVertexArray(vao);
+    for (const attrs of specs) {
+      const buf = gl.createBuffer()!;
+      let stride = 0;
+      for (const [, size] of attrs) stride += size;
+      this.bufs.push(buf);
+      this.strides.push(stride);
+      this.stagings.push(new Float32Array(0));
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      let offF = 0;
+      for (const [name, size] of attrs) {
+        const l = gl.getAttribLocation(prog, name);
+        const at = offF;
+        offF += size;
+        if (l < 0) continue;
+        gl.enableVertexAttribArray(l);
+        gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride * 4, at * 4);
+        gl.vertexAttribDivisor(l, 1);
+      }
+    }
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+
+  /** Grow buffers and staging arrays to hold at least `n` instances; true iff reallocated. */
+  ensure(n: number): boolean {
+    if (n <= this.cap) return false;
+    let cap = Math.max(this.minCap, this.cap);
+    while (cap < n) cap *= 2;
+    this.cap = cap;
+    const gl = this.gl;
+    for (let i = 0; i < this.bufs.length; i++) {
+      const f = this.strides[i];
+      this.stagings[i] = new Float32Array(cap * f);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bufs[i]);
+      gl.bufferData(gl.ARRAY_BUFFER, cap * f * 4, gl.DYNAMIC_DRAW);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    return true;
+  }
+
+  staging(i: number): Float32Array { return this.stagings[i]; }
+
+  upload(i: number, count: number) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bufs[i]);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.stagings[i], 0, count * this.strides[i]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+}
+
+/** Zero-allocation equality cache for a `LocalCamera` plus up to five scalar query parameters. */
+export class CameraKey {
+  private buf = new Float64Array(45);
+  private valid = false;
+
+  reset() { this.valid = false; }
+
+  same(lc: LocalCamera, a: number, b: number, c: number, d: number, e = 0): boolean {
+    const key = this.buf;
+    let eq = this.valid && key[0] === a && key[1] === b && key[2] === c && key[3] === d && key[4] === e;
+    if (eq) {
+      let k = 5;
+      for (let i = 0; i < 16; i++, k++) if (key[k] !== lc.m[i]) { eq = false; break; }
+      if (eq) for (let i = 0; i < 16; i++, k++) if (key[k] !== lc.globe[i]) { eq = false; break; }
+      if (eq) for (let i = 0; i < 4; i++, k++) if (key[k] !== lc.plane[i]) { eq = false; break; }
+      if (eq) for (let i = 0; i < 4; i++, k++) if (key[k] !== lc.at[i]) { eq = false; break; }
+    }
+    if (eq) return true;
+    key[0] = a; key[1] = b; key[2] = c; key[3] = d; key[4] = e;
+    let k = 5;
+    for (let i = 0; i < 16; i++, k++) key[k] = lc.m[i];
+    for (let i = 0; i < 16; i++, k++) key[k] = lc.globe[i];
+    for (let i = 0; i < 4; i++, k++) key[k] = lc.plane[i];
+    for (let i = 0; i < 4; i++, k++) key[k] = lc.at[i];
+    this.valid = true;
+    return false;
+  }
+}
