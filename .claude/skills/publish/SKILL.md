@@ -37,7 +37,9 @@ says yes to that action. Commands run from the maps root.
    her `artifacts/trainworld/review/<version>-new-zones.png`. Nothing new, no image.
 8. **Zones that moved** (T-6385): `venv\Scripts\python.exe -I trainworld/pipeline/freeze.py moved <stamp>` (seconds) on
    the freeze being built; give her its line (with any warning) and the full path of moved.md, or one line saying
-   nothing moved.
+   nothing moved. If `freeze.py moved` lists zones in a country with a real network start, or a re-solve's plan asks
+   for it, run `venv\Scripts\python.exe trainworld/tools/release/riders_check.py <stamp>` on the freeze being built
+   (about 45 minutes on 4 cores) and give her the report's full path.
 9. `checks/smoke8800.cmd` (light then dark; logs `artifacts/trainworld/smoke8800-*.log`).
 10. **The bench, all three saves** (T-4025, about 40 minutes with the build): `node trainworld/tools/perf_bench.mjs build
    <hash> --label <version>`, then `run artifacts/trainworld/perfbench/dist/<version> --label <version>`. Anything it
