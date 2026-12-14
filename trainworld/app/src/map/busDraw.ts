@@ -4,7 +4,8 @@
 // refused (T-2451, T-2467): a click, drag or delete waits for the roads it needs, then is made or undone
 // with the reason. A leg is drawn along its roads or red and straight, never straight in the line's
 // colour; an older save's straight leg that finds no road stays red and keeps the route from being
-// saved. The clock worker
+// saved. A click on another bus line's drawn stop targets that stop so the ends can coincide.
+// The clock worker
 // quotes the route as it is drawn (`busQuote`): road length, price and where the stops would go; the
 // stops and the tag by the pointer show that answer, and the stations and other bus lines those stops
 // connect with are lit as hovered ones are (T-2993, `setToolHot`). With an existing line's route loaded
@@ -735,8 +736,7 @@ export class BusDraw {
       }
       setGrabbing(true);
     }
-    const ll = this.map.unproject([px, py]);
-    this.at = { lng: ll.lng, lat: ll.lat };
+    this.at = this.pointAt(px, py);
     this.movePoint(p.i, this.at);
   }
 
@@ -913,8 +913,19 @@ export class BusDraw {
 
   // ---------------------------------------------------------------- events
 
+  private pointAt(px: number, py: number): Pt {
+    const hit = this.overlay.renderer.buses.stopAt(this.overlay, px, py);
+    if (hit && hit.line !== this.line) {
+      const w = world.peek(), line = w?.save.lines.find((l) => l.num === hit.line);
+      const bus = line && w?.lineStats[line.id]?.bus;
+      const stop = bus && !bus.ferry && bus.stops.find((s) => s.id === hit.id);
+      if (stop) return { lng: stop.lng, lat: stop.lat };
+    }
+    return this.map.unproject([px, py]);
+  }
+
   move(e: MapMouseEvent) {
-    this.at = { lng: e.lngLat.lng, lat: e.lngLat.lat };
+    this.at = this.pointAt(e.point.x, e.point.y);
     this.roads.look(this.at);
     this.over = this.drag ? this.drag.i : this.handleAt(e.point.x, e.point.y);
     this.overPath = this.over < 0 && !this.drag && !touchInput.peek() ? this.pathAt(e.point.x, e.point.y) : null;
@@ -939,7 +950,7 @@ export class BusDraw {
     this.firstEdited = i >= 0 && this.pts.length >= 2 && !(this.isSeam(i) || (!this.looped() && i === this.endIndex())) && !this.opensExtend(i);
     if (i >= 0) return this.handleClick(i);
     if (!this.extend) return;
-    void this.add({ lng: e.lngLat.lng, lat: e.lngLat.lat });
+    void this.add(this.pointAt(e.point.x, e.point.y));
   }
 
   /** In an edit that is not extending, either end of the route: a click there starts extending from it. */
@@ -1155,7 +1166,7 @@ export class BusDraw {
 
   tap(e: MapMouseEvent) {
     if (this.busy) return;
-    const p = { lng: e.lngLat.lng, lat: e.lngLat.lat };
+    const p = this.pointAt(e.point.x, e.point.y);
     if (this.pts.length === 0) return void this.add(p);
     const near = (q: Pt | null | undefined) => {
       if (!q) return false;

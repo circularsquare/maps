@@ -498,6 +498,7 @@ counting 0.6 of its distance and 4 m more (T-4716; before, 3 times as far and 30
 and a click on a street under it lands on the street; where that road
 has no path from the active end, it lands on the nearest other road within 100 m that has one, each
 metre further from the click counting as 3 m of road (T-2467). The point stays where it landed.
+A click, tap or drag onto another bus line's visible stop lands on that stop when the roads reach it (T-6446).
 
 A route never runs straight off the roads (T-2451, T-2467). A click, the first included, is refused
 with a message at the map's bottom left where no road is within 100 m ("Too far from a road. Click

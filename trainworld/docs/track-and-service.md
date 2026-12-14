@@ -3048,7 +3048,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   from the station's place) are one demand station, so riders change there with no walk, whoever placed
   them (T-2992; further apart they change on foot, up to 150 m from a bus stop and 300 m between stations, T-4079, `walk_reach_m`, with a minute added where no passage joins them, `connection_min`);
   the map draws such a pair, and a pair a walk apart, a connector (ui-map.md "Bus lines", T-3890), and
-  Manual editing snaps to the other line's stop.
+  both Manual stop editing and the bus route tool snap to the other line's stop when the route can reach it (T-6446).
 - **A line's own stop spacing** (T-2885; `BusRoute::spacing`, m; 0, the default, is the placing above).
   Set from 400 m to 100 km in the bus panel, where 400 m, the least, is the placing above (`spacing_from`
   stores it as 0, T-2947: the placing has a stop about every 400 m, so the panel reads it as that distance).
