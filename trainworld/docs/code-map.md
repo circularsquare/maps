@@ -599,7 +599,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `market_zones.py`, `market_rows.py`, `pair_files.py`, `market_drives.py`: market packs, `market-rows.json`, routed drives (`market-drives.bin`)
 - `market_pull.py`, `market_resorts.py`, `market_tourism.py`: market attraction/resort/tourism tables (with `.json`/`.csv`)
 - `longtrip_fit.py`: the long-trip pull's gamma and window and the open area's border floor fitted on survey_targets' pair rows as floors (`--check` the stop rule, `--fit --out` the before/after table, `--write` the values); a scenario is master's rows times each place's normaliser ratio (`market_zones.Field.with_rule`)
-- `start_difficulty.py`, `freeze.py`, `run_commit.py`: start tiers, pack freezes, committing tracked game JSONs
+- `start_difficulty.py`, `freeze.py`, `run_commit.py`: start tiers, pack freezes (`freeze.py moved` compares zones with the latest publish), committing tracked game JSONs
 
 ### Real networks, calibration and adapters
 

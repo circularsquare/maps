@@ -7,6 +7,7 @@
     python -I pipeline/freeze.py keep <stamp> "<why>" | --off [--root DIR]
                                                                       mark a freeze kept (rotation skips it) or clear it
     python -I pipeline/freeze.py check [stamp] [--root DIR]           every frozen file still as frozen
+    python -I pipeline/freeze.py moved [stamp] [--root DIR]           refresh the comparison with the latest publish
     python -I pipeline/freeze.py build [stamp] [--tree DIR] [--out DIR] [--root DIR]
                                                                       the tree's app built on the freeze
     python -I pipeline/freeze.py shipped [--root DIR]                 ids once shipped the registry lacks: pending, lost (json)
@@ -58,7 +59,9 @@ import shutil
 import subprocess
 import sys
 import time
+from collections import defaultdict
 from pathlib import Path
+from typing import NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).parent))
 import fit_board  # noqa: E402
@@ -70,6 +73,7 @@ WEBSITE = MAPS.parent / "website"
 SITE_DIR = "trainsworld"
 CHANNELS = {"live": SITE_DIR, "beta": f"{SITE_DIR}/beta"}
 KEEP = 3
+MOVED_BAR = 0.2
 CARRIED_GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json")
 # T-5897 (S1): one list of every app/src/game file the pipeline writes; frozen, synced to master, and overlaid on builds.
 GAME = (*CARRIED_GAME, "local-splits.json", "realms.json", "start-difficulty.json",
@@ -450,6 +454,7 @@ def _freeze(root, label, force, forced_live=False):
     cities = json.loads((tmp / "game/registry.json").read_text(encoding="utf-8"))["cities"]
     why = publishable(man, cities)
     man["zones"], man["publishable"] = len(cities), not why
+    line = record_moves(tmp, man)
     (tmp / "manifest.json").write_text(json.dumps(man, indent=1), encoding="utf-8")
     shared_lock.publish_dir(tmp, frozen_dir(root) / stamp)
     gone = []
@@ -460,8 +465,8 @@ def _freeze(root, label, force, forced_live=False):
             gone.append(old.name)
     print(f"froze {len(files)} pack files and {sum(1 for k in man['files'] if k.startswith('game/'))} game files of "
           f"{man['zones']} zones as {frozen_dir(root) / stamp} in {time.time() - t0:.1f} s; {carried_line(man) or 'carried none'}"
-          f"{'; not publishable: ' + '; '.join(why[:6]) if why else ''}{'; removed ' + ' '.join(gone) if gone else ''}", flush=True)
-    print("RESULT " + json.dumps({"carried": carried_line(man)}), flush=True)
+          f"{'; not publishable: ' + '; '.join(why[:6]) if why else ''}{'; removed ' + ' '.join(gone) if gone else ''}; {line}", flush=True)
+    print("RESULT " + json.dumps({"carried": carried_line(man), "moved": line, "changes": has_moves(man["moved"])}), flush=True)
     return frozen_dir(root) / stamp
 
 
@@ -538,15 +543,167 @@ def published(root=ROOT):
     return channels, None, f"no published freeze to compare with ({why})"
 
 
+def zone_file(files, z, suffix):
+    return next((rel for rel in (f"packs/{z}{suffix}", f"carried/{z}{suffix}") if rel in files), None)
+
+
 def changed_zones(old, new):
     """Zone ids whose five frozen file entries differ, including additions and retirements."""
     def entries(path):
         files = read_manifest(path)["files"]
-        return {z: [files.get(f"packs/{z}{x}", files.get(f"carried/{z}{x}")) for x in ZONE_FILES]
+        return {z: [files.get(zone_file(files, z, x)) for x in ZONE_FILES]
                 for z in game_entries(path, ("registry.json",))["registry.json"]}
 
     before, after = entries(old), entries(new)
     return {z for z in before.keys() | after.keys() if before.get(z) != after.get(z)}
+
+
+class ZoneFigures(NamedTuple):
+    key: tuple
+    header: Optional[str]
+    trips: tuple
+
+    def values(self, path, skip=False):
+        if skip:
+            return self.trips
+        data = shared_lock.read_json(path / self.header).get("totals", {}) if self.header else {}
+        return data.get("pop"), data.get("jobs"), *self.trips
+
+
+def zone_figures(path, man):
+    entries = game_entries(path, ("registry.json", "market-rows.json"))
+    rows = entries["market-rows.json"]
+    incoming = defaultdict(float)
+    outgoing = {}
+    for z, row in rows.items():
+        place = row["place"]
+        total = sum(n for dest, n in row.get("near", []) if dest != place)
+        for dest, n in row.get("commute", []):
+            if dest != place:
+                total += n
+                incoming[dest] += n
+        if "near" in row and "commute" in row:
+            outgoing[z] = total
+
+    figures = {}
+    for z, city in {**man.get("carried", {}), **entries["registry.json"]}.items():
+        other = outgoing[z] + incoming[rows[z]["place"]] if z in outgoing else None
+        header = zone_file(man["files"], z, ".json")
+        if man.get("carried", {}).get(z, {}).get("files") is False:
+            header = None
+        key = (city.get("country") or "-", city.get("name") or z, z)
+        figures[z] = ZoneFigures(key, header, (city.get("localTrips"), other))
+    return figures
+
+
+def figure(n):
+    if n is None:
+        return "-"
+    return f"{n:,.2f}".rstrip("0").rstrip(".") if abs(n) >= 0.01 else f"{n:.3g}"
+
+
+def movement(old, new):
+    if old is None or new is None:
+        return "-", False
+    if old == new:
+        return "same", False
+    delta = (new - old) / old if old else None
+    change = ""
+    if delta is not None:
+        percent = f"{delta:+.1%}".replace(".0%", "%")
+        change = " (0%)" if percent in ("-0%", "+0%") else f" ({percent})"
+    return f"{figure(old)} -> {figure(new)}{change}", delta is None or abs(delta) > MOVED_BAR
+
+
+def moved(path, man):
+    channels, old, warning = published(path.parents[2])
+    if old is None:
+        return {"against": None, "why": warning}, {}
+    channel, prefix = next((name, prefix) for name, (prefix, p) in channels.items() if p == old)
+    report = {"warning": warning} if warning else {}
+    report.update(against=old.name, channel=channel, prefix=prefix)
+    before = read_manifest(old)
+    previous, current = zone_figures(old, before), zone_figures(path, man)
+    table = tracked(path, "game/zone-successors.json", None, {})
+    groups = defaultdict(list)
+    changes, added, retired = [], [], []
+    for z, zone in previous.items():
+        end, _ = chain_end(z, current, table)
+        if end in current:
+            groups[end].append(z)
+        else:
+            why = "no successor" if z not in table or end is None else f"successor {end} not in this freeze"
+            retired.append((zone.key, figure(zone.values(old)[0]), why))
+
+    for z, zone in current.items():
+        group = groups[z]
+        if not group:
+            added.append((zone.key, *map(figure, zone.values(path))))
+            continue
+        # A surviving id can absorb other zones even if its own header is unchanged.
+        skip = (group == [z] and zone.header and previous[z].header
+                and before["files"][previous[z].header] == man["files"][zone.header])
+        old_rows = [previous[i].values(old, skip) for i in group]
+        new = zone.values(path, skip)
+        cells = [movement(None if None in col else sum(col), n) for col, n in zip(zip(*old_rows), new)]
+        if any(flag for _, flag in cells):
+            labels = ["same", "same"] if skip else []
+            changes.append((zone.key, *labels, *(label for label, _ in cells)))
+    tables = {"moved": changes, "added": added, "retired": retired}
+    report.update({name: len(rows) for name, rows in tables.items()})
+    return report, tables
+
+
+def has_moves(report):
+    return any(report.get(k) for k in ("moved", "added", "retired"))
+
+
+def moved_line(man, path):
+    report = man["moved"]
+    if "error" in report:
+        return f"moved: not worked out ({report['error']})"
+    if "why" in report:
+        return f"moved: {report['why']}"
+    warning = report["warning"] + "; " if report.get("warning") else ""
+    since = f"over {MOVED_BAR:.0%} since {report['channel']} {report['prefix']}"
+    if not has_moves(report):
+        return f"{warning}moved: nothing {since}"
+    count = report["moved"]
+    return (f"{warning}moved: {count} zone{'s' if count != 1 else ''} {since} (freeze {report['against']}), "
+            f"{report['added']} added, {report['retired']} retired: {path / 'moved.md'}")
+
+
+def moved_md(man, line, tables):
+    report = man["moved"]
+    lines = [line, "", f"# Zones that moved since {report['channel']} {report['prefix']}"]
+    columns = ["people", "jobs", "trips within the zone", "trips to other zones"]
+    for name, title in (("moved", f"Moved more than {MOVED_BAR:.0%}"), ("added", "Added"), ("retired", "Retired")):
+        fields = ["country", "zone"] + (["people", "reason"] if name == "retired" else columns)
+        lines.extend(["", f"## {title}", "", " | ".join(fields), " | ".join(["---"] * len(fields))])
+        for (country, city, z), *cells in sorted(tables[name]):
+            zone = f"{city} ({z})".replace("|", r"\|")
+            lines.append(" | ".join([country, zone, *cells]))
+        if name == "moved":
+            lines.extend(["", "A zone split in two shows here as one piece against the whole, and the other piece under Added."])
+    return "\n".join(lines) + "\n"
+
+
+def record_moves(path, man):
+    target = path / "moved.md"
+    final = path.with_suffix("")
+    try:
+        man["moved"], tables = moved(path, man)
+        line = moved_line(man, final)
+        if has_moves(man["moved"]):
+            shared_lock.write_atomic(target, moved_md(man, line, tables))
+            return line
+    except Exception as exc:  # A failed comparison must never prevent a freeze.
+        man["moved"] = {"error": str(exc)}
+    try:
+        target.unlink(missing_ok=True)
+    except OSError as exc:
+        man["moved"] = {"error": str(exc)}
+    return moved_line(man, final)
 
 
 def rotated(fs):
@@ -604,6 +761,15 @@ def keep(root, stamp, why):
         else:
             man["kept"] = {"why": why.strip(), "since": datetime.datetime.now().isoformat(timespec="seconds")}
     return man.get("kept")
+
+
+def run_notes(result):
+    if not isinstance(result, dict):
+        return
+    if result.get("carried"):  # Run.end judges this run's own rows.
+        yield f"frozen, {result['carried']}: not publishable until they ship (freeze.py list)"
+    if result.get("changes"):
+        yield f"frozen, {result['moved']}"
 
 
 def carried_line(man):
@@ -735,11 +901,18 @@ def main(argv):
         for p in freezes(root):
             man, why, bad = read_manifest(p), publishable_at(p), check(p)
             labels = [f"{name} {prefix}" for name, (prefix, path) in channels.items() if path == p]
+            count = man.get("moved", {}).get("moved", 0)
             print(f"{p.name}  {man['label'] or '-':24} {man['zones']} zones, {len(man['files'])} files, "
                   f"{carried_line(man) + ', ' if man.get('carried') else ''}"
                   f"{'not publishable: ' + '; '.join(why[:3]) if why else 'publishable'}{'  ' + str(len(bad)) + ' changed' if bad else ''}"
                   f"{'  kept: ' + man['kept']['why'] if man.get('kept') else ''}"
-                  f"{'  published (' + ', '.join(labels) + ')' if labels else ''}")
+                  f"{'  published (' + ', '.join(labels) + ')' if labels else ''}"
+                  f"{f', moved {count}' if count else ''}")
+    elif cmd == "moved":
+        path = pick(root, pos[1] if len(pos) > 1 else None).resolve()
+        with edit_manifest(path) as man:
+            line = record_moves(path, man)
+        print(line)
     elif cmd == "uploaded":
         if len(pos) != 3:
             sys.exit("freeze.py uploaded <stamp> <prefix>")

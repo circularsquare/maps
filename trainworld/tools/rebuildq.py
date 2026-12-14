@@ -841,7 +841,8 @@ def finish_data(job, out, env, before):
     freeze_err = None
     try:
         if before is not None and not freeze.live_runs(tw):
-            freeze.freeze(tw, f"rebuildq {job['id']}", locked=True)
+            with contextlib.redirect_stdout(out):
+                freeze.freeze(tw, f"rebuildq {job['id']}", locked=True)
     except SystemExit as x:
         freeze_err = str(x)[:300]
         say(f"not frozen: {x}")

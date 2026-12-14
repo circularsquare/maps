@@ -422,6 +422,17 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   be read, rotation keeps every freeze with a recorded upload. Dated prefixes sort newest first, including a
   single optional lowercase letter for later uploads that day. Other prefixes sort last. Reusing data leaves the
   upload record alone. Published freezes retain older pack files as the working packs are replaced.
+
+  Each freeze compares its zones with the newest published data. If that prefix has no freeze, the report
+  warns before using the next available channel or says why there is no comparison. The freeze line and
+  manifest record the result. `freeze.py list` shows the count that moved. Before publishing, run
+  `python -I pipeline/freeze.py moved [stamp]` to refresh the comparison (default newest freeze).
+  When zones moved, appeared or retired, the line points to the freeze's `moved.md`, grouped by country.
+  A move is a change of more than 20% in people, jobs, daily trips within the zone or trips to other zones
+  (near trips and commutes out, plus commutes in). Zero to nonzero counts. Missing figures do not.
+  Old zones that share a successor in the new freeze count together. A comparison failure leaves the
+  freeze usable and reports the error.
+
   Every zone id ever shipped (`zones_shipped.json` and the newest freeze's registry with its carried zones:
   `freeze.baseline`) that the working registry lacks is followed through `zone-successors.json` (`freeze.classify`,
   T-5705): ending at a registered zone or an entry of none it is resolved; ending at a plan row being rebuilt (units,

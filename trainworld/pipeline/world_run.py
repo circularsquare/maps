@@ -1848,10 +1848,9 @@ class Run(Rebuild):
             return
         ok, _, res = self.step("freeze", ["--label", self.batch, "--locked"], self.logs / "freeze.log", threads=1)
         if not ok:
-            self.problem(f"freeze failed: {str(res)[-300:]}")
-            return
-        if isinstance(res, dict) and res.get("carried"):  # zones being rebuilt elsewhere; Run.end judges this run's own rows
-            self.problem(f"frozen, {res['carried']}: not publishable until they ship (freeze.py list)", note=True)
+            return self.problem(f"freeze failed: {str(res)[-300:]}")
+        for note in freeze.run_notes(res):
+            self.problem(note, note=True)
         self.commit_outputs(sync_only=True)
 
     def live_unit(self, u):
