@@ -1,6 +1,6 @@
 # Plan: beta 0.5.0.2 and what comes after
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-14 12:50 by orchestrator 11.
+Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-14 13:35 by orchestrator 12.
 0.5.0.1's plan is notes/plan-0.5.0.1.md (shipped to the beta 12-13 00:38).
 
 ## The aim for 0.5.0.2
@@ -40,10 +40,10 @@ Also landed since 0.5.0.1 and going in: T-6442, T-6448, T-6440, T-6445, T-6443, 
 
 ## Before publishing
 
-- She tries a branch near Nisu on 8800 (4bc1118d9, up since 12:21).
-- The release prep step (the `publish` skill): the real network packs converted with this release's repairs (T-6338),
-  the changelog for her look, and her yes.
-- A short-lived release branch cut at the tested commit (her 12-13, DECISIONS Tooling and process).
+- Done 12-14: she tested 8800 (4bc1118d9) and is happy, the branch near Nisu included; saves review (Neon): ship; her changelog read.
+- The release branch is cut: tree rel0502, from 65d17dc9c, on freeze 20261214-114527 (kept). T-6462 and T-6201 stay out; T-6536 (the false same track twice warning) joins if it lands in time.
+- Left: the changelog entry and translations on the branch, the speed tests on three saves, the build on 8800 with smoke, the real network packs converted with this release's repairs (T-6338), her OK on the new strings (ask -44), her yes.
+- Open: a crash in net/costs.rs:434 from the crash hunt (T-6512). It holds the release only if players can hit it and it is new since 0.5.0.1. bzhc's crash is in 0.5.0.1 already, so it doesn't.
 
 ## Held until after it ships
 
