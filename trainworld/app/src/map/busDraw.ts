@@ -55,6 +55,7 @@ import { CurveLabelPool, type CurveLabel } from "./trackTagRows";
 import { busRoadColour } from "./basemap";
 import { buswaysOf } from "./buswayLines";
 import { doubleClick } from "./toolParts";
+import { closed, collapseLoopBack, endIndex, finishesAt, isSeam, joinAt, looped, openLoop, rightAction, type DrawTool } from "./drawTool";
 
 /** the sim's `bus::MIN_ROUTE_M` */
 const MIN_ROUTE_M = 100;
@@ -83,7 +84,8 @@ const refusalSay = (r: BusRefusal) =>
 interface Pt { lng: number; lat: number }
 /** the draft as it was after an edit, for Ctrl+Z */
 interface Snap { pts: Pt[]; legs: Leg[] }
-const samePts = (a: Pt[], b: Pt[]) => a.length === b.length && a.every((p, i) => p.lng === b[i].lng && p.lat === b[i].lat);
+export const samePt = (a: Pt, b: Pt) => a.lng === b.lng && a.lat === b.lat;
+const samePts = (a: Pt[], b: Pt[]) => a.length === b.length && a.every((p, i) => samePt(p, b[i]));
 interface Stop { x: number; y: number; kind: number; lng: number; lat: number }
 /** a stretch of the route at one moving speed (`Pace::speed_runs`): road m from the start, km/h, on a fast road */
 interface Run { a: number; b: number; kmh: number; fast: boolean }
@@ -134,7 +136,7 @@ interface Built {
   runs: { from: number; to: number; draw: "road" | "bad" | "none" }[]; hoverRefused: BusRefusal | null; hoverRoad: boolean;
 }
 
-export class BusDraw {
+export class BusDraw implements DrawTool {
   /** the corners as clicked, and the leg after each but the last */
   private pts: Pt[] = [];
   private legs: Leg[] = [];
@@ -257,15 +259,7 @@ export class BusDraw {
       from = i;
     }
     // T-3109: a route that loops back is drawn with its way out once, its last point the one the loop comes back to
-    const last = this.pts.length - 1, same = (a: Pt, b: Pt) => a.lng === b.lng && a.lat === b.lat;
-    if (last >= 4 && same(this.pts[0], this.pts[last])) {
-      let k = 0;
-      while (2 * (k + 1) < last && same(this.pts[k + 1], this.pts[last - k - 1])) k++;
-      if (k >= 1 && last - 2 * k >= 3) {
-        this.pts = this.pts.slice(0, last - k + 1);
-        this.legs = this.legs.slice(0, last - k);
-      }
-    }
+    ({ pts: this.pts, legs: this.legs } = collapseLoopBack(this.pts, this.legs, samePt));
     this.rev++;
     this.head = false;
     this.extend = line === null;
@@ -310,7 +304,7 @@ export class BusDraw {
     }
     if (this.pts.length < 2) this.head = false;
     const d = busDraft.peek();
-    const points = this.pts.length - (this.looped() ? 1 : 0);
+    const points = this.pts.length - (looped(this.pts, samePt) ? 1 : 0);
     if (!d || d.line !== this.line || d.points !== points) busDraft.value = { line: this.line, points };
     this.ask();
     this.place();
@@ -320,7 +314,7 @@ export class BusDraw {
 
   /** where a leg to the pointer goes: none while the pointer is on a handle or a point is dragged */
   private hoverPt(): Pt | null {
-    if (this.looped() || !this.extend) return null;
+    if (looped(this.pts, samePt) || !this.extend) return null;
     if (touchInput.peek()) return this.touchAt;
     return this.over >= 0 || this.drag ? null : this.at;
   }
@@ -328,37 +322,6 @@ export class BusDraw {
   /** the point new ones join (the active end) */
   private endPt(): Pt | undefined {
     return this.head ? this.pts[0] : this.pts[this.pts.length - 1];
-  }
-
-  private endIndex(): number {
-    return this.head ? 0 : this.pts.length - 1;
-  }
-
-  /** The route is a loop: its last point is its first (T-2899). */
-  private closed(): boolean {
-    const n = this.pts.length;
-    return n >= 4 && this.pts[0].lng === this.pts[n - 1].lng && this.pts[0].lat === this.pts[n - 1].lat;
-  }
-
-  /** T-3109: the route loops back: its last point is its point `k` partway along, with three legs or more past
-   * it; -1 for none. */
-  private joinAt(): number {
-    const n = this.pts.length, z = this.pts[n - 1];
-    for (let k = 1; k <= n - 4; k++) if (this.pts[k].lng === z.lng && this.pts[k].lat === z.lat) return k;
-    return -1;
-  }
-
-  /** a loop, or a route that loops back: no end to add points at */
-  private looped(): boolean {
-    return this.closed() || this.joinAt() >= 0;
-  }
-
-  /** where a looped route closes: its last point's handle and, for one that loops back, that point partway along */
-  private isSeam(i: number): boolean {
-    const n = this.pts.length;
-    if (this.closed()) return i === 0 || i === n - 1;
-    const k = this.joinAt();
-    return k >= 0 && (i === k || i === n - 1);
   }
 
   /** The route so far as points, built from the legs and, with the pointer out, the leg to it. */
@@ -376,7 +339,7 @@ export class BusDraw {
       else legs.push(hoverLeg);
     }
     // T-3109: a route that loops back runs its way out again backward after the loop; those legs have no handles
-    const k = this.joinAt(), back = new Set<Leg>();
+    const k = joinAt(this.pts, samePt), back = new Set<Leg>();
     if (k >= 0) for (let j = k - 1; j >= 0; j--) {
       const leg = reversedLeg(this.legs[j]);
       back.add(leg);
@@ -501,11 +464,12 @@ export class BusDraw {
   private handleAt(px: number, py: number, reach = HANDLE_PX): number {
     const cs = this.build(false).corners;
     let best = reach * reach, hit = -1;
+    const end = endIndex(this.pts.length, this.head);
     cs.forEach((c, i) => {
       const s = this.map.project([c.lng, c.lat]);
       const d = (s.x - px) ** 2 + (s.y - py) ** 2;
-      if (d < best || (d < reach * reach && i === this.endIndex())) {
-        best = i === this.endIndex() ? -1 : d;
+      if (d < best || (d < reach * reach && i === end)) {
+        best = i === end ? -1 : d;
         hit = i;
       }
     });
@@ -743,8 +707,8 @@ export class BusDraw {
   /** Point `i` is now at `q`: the legs either side are searched again, the point landing where the
    * first of them found a road for it (T-2467). */
   private movePoint(i: number, q: Pt) {
-    if (this.closed() && (i === 0 || i === this.pts.length - 1)) return this.moveSeam(q);
-    const k = this.joinAt();
+    if (closed(this.pts, samePt) && (i === 0 || i === this.pts.length - 1)) return this.moveSeam(q);
+    const k = joinAt(this.pts, samePt);
     if (k >= 0 && (i === k || i === this.pts.length - 1)) return this.moveJoin(k, q);
     let at = q;
     if (i > 0) {
@@ -822,8 +786,8 @@ export class BusDraw {
 
   /** Dropped where the roads do not reach: back where it was, unless its legs had no road before either. */
   private async checkDrop(was: { i: number; pts: Pt[]; legs: Leg[]; added?: boolean }) {
-    const i = was.i, last = this.pts.length - 1, join = this.joinAt();
-    const sides = this.closed() && (i === 0 || i === last) ? [last - 1, 0]
+    const i = was.i, last = this.pts.length - 1, join = joinAt(this.pts, samePt);
+    const sides = closed(this.pts, samePt) && (i === 0 || i === last) ? [last - 1, 0]
       : join >= 0 && (i === join || i === last) ? [join - 1, join, last - 1]
       : [i - 1, i].filter((k) => k >= 0 && k < this.legs.length);
     if (sides.some((k) => !this.legs[k].ready)) {
@@ -871,8 +835,8 @@ export class BusDraw {
   private async remove(i: number) {
     if (this.busy || i < 0 || i >= this.pts.length) return;
     // a loop's first point is also its last, and a route that loops back has its last at its join: taking it out opens the loop
-    const wasClosed = this.closed(), wasLooped = this.looped();
-    if (this.isSeam(i)) {
+    const wasClosed = closed(this.pts, samePt), wasLooped = looped(this.pts, samePt);
+    if (isSeam(this.pts, samePt, i)) {
       this.legs.pop();
       this.pts.pop();
       playBuild("pop");
@@ -902,7 +866,7 @@ export class BusDraw {
     this.pts.splice(i, 1);
     // a ring of three points is no loop without one, nor a loop of three past where a route loops back: the closing
     // point goes too
-    if ((wasClosed && this.pts.length <= 3) || (wasLooped && !this.looped())) {
+    if ((wasClosed && this.pts.length <= 3) || (wasLooped && !looped(this.pts, samePt))) {
       this.pts.pop();
       this.legs.pop();
     }
@@ -944,10 +908,10 @@ export class BusDraw {
       const skip = this.firstEdited;
       this.firstEdited = false;
       if (skip || !this.extend) return;
-      if (i < 0 ? this.pts.length >= 2 : this.pts.length >= 2 && (this.isSeam(i) || (!this.looped() && i === this.endIndex()))) void this.finish();
+      if (i < 0 ? this.pts.length >= 2 : finishesAt(this.pts, samePt, this.head, i)) void this.finish();
       return;
     }
-    this.firstEdited = i >= 0 && this.pts.length >= 2 && !(this.isSeam(i) || (!this.looped() && i === this.endIndex())) && !this.opensExtend(i);
+    this.firstEdited = i >= 0 && this.pts.length >= 2 && !finishesAt(this.pts, samePt, this.head, i) && !this.opensExtend(i);
     if (i >= 0) return this.handleClick(i);
     if (!this.extend) return;
     void this.add(this.pointAt(e.point.x, e.point.y));
@@ -955,7 +919,7 @@ export class BusDraw {
 
   /** In an edit that is not extending, either end of the route: a click there starts extending from it. */
   private opensExtend(i: number): boolean {
-    return !this.extend && !this.looped() && this.pts.length >= 2 && (i === 0 || i === this.pts.length - 1);
+    return !this.extend && !looped(this.pts, samePt) && this.pts.length >= 2 && (i === 0 || i === this.pts.length - 1);
   }
 
   /** A click on a point (T-3109): the active end, or where a loop closes, finishes; any other point is deleted.
@@ -973,26 +937,12 @@ export class BusDraw {
       this.touchAt = null;
       return this.changed();
     }
-    if (this.isSeam(i) || (!this.looped() && i === this.endIndex())) return void this.finish();
+    if (finishesAt(this.pts, samePt, this.head, i)) return void this.finish();
     void this.remove(i);
   }
 
-  /** What a right click on point `i` does (T-3109), null for nothing: open a loop where it closes, delete the active
-   * end, close the loop at the other end, or loop back to a point partway along. */
-  private rightAction(i: number): "open" | "stop" | "delete" | "close" | "loopBack" | null {
-    const n = this.pts.length;
-    if (n < 2) return n === 1 ? "delete" : null; // i18n-ignore: code id
-    if (this.closed()) return "open";
-    if (this.looped()) return "stop";
-    const end = this.endIndex();
-    if (i === end) return "delete";
-    if (i === 0 || i === n - 1) return n >= 3 ? "close" : null;
-    // the active end joins back to it: the loop past it needs three legs
-    return Math.abs(end - i) >= 2 ? "loopBack" : null;
-  }
-
   private rightClick(i: number) {
-    const a = this.rightAction(i);
+    const a = rightAction(this.pts, samePt, this.head, i);
     if (a === "open") this.openAt(i);
     else if (a === "stop") void this.remove(this.pts.length - 1);
     else if (a === "delete") void this.remove(i);
@@ -1003,11 +953,8 @@ export class BusDraw {
   /** T-3118: a loop opened at point `i`: the leg leaving it goes, so the route runs on round from the next point
    * and ends there, its active end. */
   private openAt(i: number) {
-    if (this.busy || !this.closed()) return;
-    const m = this.pts.length - 1, c = this.pts.slice(0, m), legs = this.legs.slice(0, m);
-    const order = Array.from({ length: m }, (_, j) => (((i % m) + 1 + j) % m));
-    this.pts = order.map((j) => c[j]);
-    this.legs = order.slice(0, m - 1).map((j) => legs[j]);
+    if (this.busy || !closed(this.pts, samePt)) return;
+    ({ pts: this.pts, legs: this.legs } = openLoop(this.pts, this.legs, i));
     this.head = false;
     playBuild("pop");
     this.over = -1;
@@ -1079,7 +1026,7 @@ export class BusDraw {
    * for the roads there if they are still loading, then adds it or says why not. */
   private async add(p: Pt) {
     if (this.busy || !this.extend) return;
-    if (this.looped()) return void say(t("busDraw.loopClosed"), true);
+    if (looped(this.pts, samePt)) return void say(t("busDraw.loopClosed"), true);
     const end = this.endPt(), head = this.head;
     if (end) {
       const a = this.map.project([end.lng, end.lat]), b = this.map.project([p.lng, p.lat]);
@@ -1120,7 +1067,7 @@ export class BusDraw {
   private back() {
     if (this.busy) return;
     if (this.pts.length === 0) return this.host.exit();
-    void this.remove(this.endIndex());
+    void this.remove(endIndex(this.pts.length, this.head));
   }
 
   /** Keys: true if used. */
@@ -1339,7 +1286,7 @@ export class BusDraw {
     } else if (hover && n && this.pts.length === 0 && b.ready && !b.hoverRefused) parts.push(square({ lng: b.ll[0], lat: b.ll[1] }));
     // the handles: each clicked point a dot in the line's colour, the active end a ring, the one under
     // the pointer larger
-    const end = this.endIndex();
+    const end = endIndex(this.pts.length, this.head);
     b.corners.forEach((c, i) => {
       const s = xy(c), big = i === this.over || i === this.drag?.i;
       const at = `cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}"`;
@@ -1408,10 +1355,10 @@ export class BusDraw {
     // over a handle: what a click, a drag and a right click do there
     const h = this.drag ? -1 : this.over;
     if (h >= 0 && at && !touchInput.peek()) {
-      const finishes = this.pts.length >= 2 && (this.isSeam(h) || (!this.looped() && h === this.endIndex()));
+      const finishes = finishesAt(this.pts, samePt, this.head, h);
       const first = this.pts.length < 2 ? [] : this.opensExtend(h) ? [row(t("busDraw.clickExtend"))] : [row(finishes ? t(this.line === null ? "busDraw.clickMake" : "busDraw.clickSave") : t("busDraw.clickDelete"))];
       const right = { open: "busDraw.rightOpen", stop: "busDraw.rightStopLooping", delete: "busDraw.rightDelete", close: "busDraw.rightClose", loopBack: "busDraw.rightLoopBack" } as const;
-      const a = this.rightAction(h);
+      const a = rightAction(this.pts, samePt, this.head, h);
       return show([...first, row(t("busDraw.dragMove")), ...(a ? [row(t(right[a]))] : [])]);
     }
     // where a click (or a drop) would be refused, the tag says why before it
@@ -1426,7 +1373,7 @@ export class BusDraw {
     if (!q.ok) return show([row(t("busDraw.minLength", { length: length(MIN_ROUTE_M) }))], true);
     // a built route redrawn pays only for the road it adds
     const pay = this.was.built ? Math.max(0, q.cost - this.was.road / 1000) : q.cost;
-    const rows = [row(t("busDraw.roadCost", { distance: distance(q.road), cost: moneyShort(pay * 1e6), more: this.was.built })), row(t("busDraw.stops", { count: q.stops.length + q.street.length - (this.looped() ? 1 : 0) }))];
+    const rows = [row(t("busDraw.roadCost", { distance: distance(q.road), cost: moneyShort(pay * 1e6), more: this.was.built })), row(t("busDraw.stops", { count: q.stops.length + q.street.length - (looped(this.pts, samePt) ? 1 : 0) }))];
     const red = this.legs.find((l) => l.refused)?.refused;
     if (red) rows.unshift(row(refusalTag(red), true));
     show(rows);

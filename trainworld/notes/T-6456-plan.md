@@ -1,3 +1,87 @@
+# T-6456 landing 3 plan: `DrawTool` dispatch map and shared loop-route queries (drawing finding 3)
+
+Written against master `87a746f45` (2026-12-14); revised after Opus check (`notes/T-6456-check3.md`). Paths under `trainworld/`.
+
+## Named problem
+- `BusDraw` (`app/src/map/busDraw.ts`, 1,448 lines), `FerryDraw` (`app/src/map/ferryDraw.ts`, 1,382 lines), and `BuildingDraw` (`app/src/map/buildingDraw.ts`, 620 lines) share an unwritten 10-method tool interface (`clear`, `move`, `click`, `tap`, `key`, `confirm`, `touchBack`, `touchState`, `touchPoint`, `place`), dispatched through 11 separate `if (t === "bus") ... if (t === "ferry") ... if (t === "building")` chains across `tools.ts`, `toolMarks.ts`, and `toolTouch.ts`.
+- `BusDraw` and `FerryDraw` also duplicate the same loop-route queries and rotations with `pts`/`legs` renamed `ports`/`ways`: `endIndex`, `closed`, `joinAt`, `looped`, `isSeam`, `rightAction` (word for word), the `finishesAt` check (7 inline copies), `openAt`'s circular rotation, and `begin`'s loopback collapse.
+
+## Simplest model and invariant
+- **Invariant:** One `DrawTool` interface in `app/src/map/drawTool.ts` (implemented by `BusDraw`, `FerryDraw`, `BuildingDraw`) plus one `drawTool(t)` lookup method on `Tools` owns every tool-name dispatch across `tools.ts`, `toolMarks.ts`, and `toolTouch.ts`; one set of stateless loop-route functions in `drawTool.ts` owns the loop/seam/right-action/open-loop/collapse rules shared by `BusDraw` and `FerryDraw` (called directly at each site with no one-line private wrapper methods).
+- **Why nothing simpler works:**
+  - Replacing only the `if`-chains leaves the 9 duplicated loop-route rules in `busDraw.ts` and `ferryDraw.ts` to drift apart.
+  - A `drawTool(t)` method over the three existing `readonly` fields avoids storing a second copy of those references and avoids ES2022 field-initializer order issues.
+  - Wrapping `pts`/`legs`/`head` inside a stateful `LoopRoute` class would require rewriting ~200 `this.pts`/`this.ports`/`this.legs`/`this.ways` accesses across 2,800 lines for no extra safety; stateless functions parameterized by `same: (a: P, b: P) => boolean` remove all duplicated logic with minimal churn.
+  - `loopBack`'s `head === true` branch is intentionally kept separate in each class: `BusDraw` (`busDraw.ts:1037-1042`) keeps the original direction of `[0..i]` (for one-way roads and boarding direction), whereas `FerryDraw` (`ferryDraw.ts:887-895`) reverses the whole array. Likewise, `BusDraw`'s undo/redo and Esc-cancels-drag stay untouched (no behaviour change).
+  - Keeping `readonly bus`, `readonly ferry`, `readonly building` fields on `Tools` leaves direct callers (`StationUpgrades.tsx` `live.tools.building.begin`, `stationPort.ts` `tk.ferry.water`) untouched.
+  - **Why `collapseLoopBack` is safe for both tools:** for `BusDraw`, using `pts[k]` instead of `pts[last - k]` yields identical coordinates, bus code compares points by coordinates only (`samePt`), and `moveSeam`/`moveJoin` assign new objects (`busDraw.ts:773`, `:787`); for `FerryDraw`, saved ports always have a numeric `node` (`protocolState.ts:476`), so `samePort` matches the previous `.node ===` check.
+
+## Changes
+- **New `app/src/map/drawTool.ts`** (~+55 lines):
+  - Export `interface DrawTool` (`clear`, `move`, `click`, `tap`, `key`, `confirm`, `touchBack`, `touchState`, `touchPoint`, `place`).
+  - Export `type RightAction = "open" | "stop" | "delete" | "close" | "loopBack"`.
+  - Export pure loop-route helpers: `endIndex(n, head)`, `closed(pts, same)`, `joinAt(pts, same)`, `looped(pts, same)`, `isSeam(pts, same, i)`, `finishesAt(pts, same, head, i)` (includes `pts.length >= 2`), `rightAction(pts, same, head, i)`, `openLoop(pts, legs, i, fallbackLeg?)`, and `collapseLoopBack(pts, legs, same)` (`pts.slice(0, last - k).concat([pts[k]])` and `legs.slice(0, last - k)`).
+- **`app/src/map/tools.ts`** (~-10 lines):
+  - Add `drawTool(t: Tool): DrawTool | undefined` returning `t === "bus" ? this.bus : t === "ferry" ? this.ferry : t === "building" ? this.building : undefined`.
+  - Keep one `effect` per tool for `clear()` (`:190-194`), created in a loop over `["bus", "ferry", "building"] as const` so signal dependencies and error isolation stay identical.
+  - Replace the 4 three-way `if`-chains in `move` (`:507-509`), `clickNow` (`:564-566`), `tapNow` (`:581-583`), and `key` (`:627-629`) with `this.drawTool(t)`.
+- **`app/src/map/toolMarks.ts`** (~-10 lines):
+  - Replace the 3 `bus`/`ferry`/`building` blocks in `placeMarks` (`:177-191`) with one `const d = tk.drawTool(t); if (d) { tk.ring.style.display = "none"; d.place(); return; }`.
+- **`app/src/map/toolTouch.ts`** (~-10 lines):
+  - Replace the 5 three-way `bus`/`ferry`/`building` chains in `touchConfirm` (`:28-30`), `touchBack` (`:61-63`), `touchStop` (`:75`), `touchState` (`:121-123`), and `placeTouch` (`:147`) with `tk.drawTool(...)`, branching strictly on `d` (never `d?.touchPoint() ?? ...`).
+- **`app/src/map/buildingDraw.ts`** (~+1 line):
+  - Add `implements DrawTool` on `BuildingDraw`.
+- **`app/src/map/busDraw.ts`** (~-45 lines):
+  - Add `implements DrawTool` on `BusDraw`; define module-level `samePt`.
+  - Delete `endIndex`, `closed`, `joinAt`, `looped`, `isSeam`, `rightAction` (no private wrappers) and call `drawTool.ts` directly; replace the 4 inline `finishesAt` expressions (`:947`, `:950` keeping its outer `this.pts.length >= 2 && !finishesAt(...)`, `:976`, `:1411`), `openAt`'s rotation (`:1007-1010`), and `begin`'s loopback collapse (`:260-268`).
+- **`app/src/map/ferryDraw.ts`** (~-45 lines):
+  - Add `implements DrawTool` on `FerryDraw`.
+  - Delete `endIndex`, `closed`, `joinAt`, `looped`, `isSeam`, `rightAction` (no private wrappers) and call `drawTool.ts` directly; replace the 3 inline `finishesAt` expressions (`:626`, `:838`, `:1343`), `openAt`'s rotation (`:875-877`), and `begin`'s loopback collapse (`:240-248`).
+
+## Readers, from a search
+- **`Tools.bus` / `.ferry` / `.building`** (owners `tools.ts:138`, `:140`, `:142`, fields kept):
+  - Dispatched via `drawTool(t)`: `tools.ts:190-194`, `:507-509`, `:564-566`, `:581-583`, `:627-629`; `toolMarks.ts:177-191`; `toolTouch.ts:28-30`, `:61-63`, `:75`, `:121-123`, `:147`.
+  - Direct callers (unchanged): `stationPort.ts:54`, `:114` (`tk.ferry.water`); `ui/inspector/StationUpgrades.tsx:143`, `:146` (`live.tools.building.begin`).
+- **`BusDraw` loop helpers** (private to `busDraw.ts`): `endIndex` (`:333`, `:507-508`, `:947`, `:950`, `:976`, `:987`, `:1123`, `:1342`, `:1411`), `closed` (`:338`, `:353`, `:359`, `:746`, `:826`, `:874`, `:905`, `:985`, `:1006`), `joinAt` (`:345`, `:353`, `:360`, `:379`, `:747`, `:825`), `looped` (`:313`, `:323`, `:352`, `:874`, `:905`, `:947`, `:950`, `:958`, `:976`, `:986`, `:1082`, `:1411`, `:1429`), `isSeam` (`:357`, `:875`, `:947`, `:950`, `:976`, `:1411`), `rightAction` (`:982`, `:995`, `:1414`).
+- **`FerryDraw` loop helpers** (private to `ferryDraw.ts`): `endIndex` (`:361`, `:389-390`, `:626`, `:838`, `:856`, `:972`, `:1088`, `:1266`, `:1290`, `:1343`), `closed` (`:366`, `:380`, `:845`, `:854`, `:874`, `:939`, `:951`), `joinAt` (`:289`, `:296`, `:372`, `:380`, `:846`), `looped` (`:329`, `:379`, `:626`, `:654`, `:671`, `:677`, `:794`, `:838`, `:855`, `:939`, `:951`, `:1032`, `:1343`, `:1363`), `isSeam` (`:626`, `:838`, `:843`, `:941`, `:1343`), `rightAction` (`:851`, `:863`, `:1346`).
+
+## Deletes
+- `tools.ts`: 2 redundant `clear()` effects and 8 repeated `if (t === "ferry" | "building")` dispatch lines.
+- `toolMarks.ts`: 2 repeated `ferry`/`building` `place()` blocks.
+- `toolTouch.ts`: 10 repeated `ferry`/`building` touch-dispatch branches.
+- `busDraw.ts` & `ferryDraw.ts`: 2 copies each of `endIndex`, `closed`, `joinAt`, `looped`, `isSeam`, `rightAction`, inline `finishesAt` checks, `openAt` rotation math, and `begin` loopback collapse.
+
+## What the player will see
+Nothing. Pure internal refactor: bus, ferry, and building drawing tools handle mouse, keyboard, touch, loop closing/opening, and editing identically. No player text changes and no changelog item.
+
+## Edit time and derived state
+- **Edit time:** Unchanged (pointer/key dispatch is a single object lookup instead of 3 string comparisons).
+- **Derived state:** None.
+
+## Production files
+- `trainworld/app/src/map/drawTool.ts#*`
+- `trainworld/app/src/map/tools.ts#Tools`
+- `trainworld/app/src/map/toolMarks.ts#placeMarks`
+- `trainworld/app/src/map/toolTouch.ts#touchConfirm#touchBack#touchStop#touchState#placeTouch`
+- `trainworld/app/src/map/buildingDraw.ts#BuildingDraw`
+- `trainworld/app/src/map/busDraw.ts#BusDraw`
+- `trainworld/app/src/map/ferryDraw.ts#FerryDraw`
+
+## Done command, fixture, budget
+- `npm run check --prefix trainworld/app`
+- `node trainworld/checks/gates.mjs --change refactor`
+- Game checks (separate check run after build): `checks/t2899-loops.mjs` (bus and ferry loops closed by right click + reload), `checks/t3149-clicks.mjs` (bus/ferry clicks + touch Back/Loop buttons), `checks/t3109-loopclick.mjs` (bus loopback by right click + touch Loop), `checks/t2217-buildings.mjs` (building tool), plus one `play.mjs` reopen step on a looped-back bus line and a looped-back ferry line comparing point counts before and after.
+- **Stop rule:** Any TypeScript error, gate failure, or failure in bus/ferry/building tool checks stops the build.
+- **Budget:** App logic (typecheck + gates + existing bus/ferry/building tool checks, no benchmarks).
+
+## Estimate
+- **Similar work:** Finding 4+10 (3 files, -148 lines) took ~20 min; this touches 7 files (~80 lines removed) with straightforward mechanical replacements.
+- **Estimate:** **40-50 min** (Gemini Neon).
+
+VERDICT: simplest
+
+---
+
 # T-6456 landing 2 plan: one `InstanceGather` and `CameraKey` for culled station, platform, bridge and train draws (drawing findings 4 + 10)
 
 Written against master `28e7f7550` (2026-12-14); revised after Opus check (`notes/T-6456-check2.md`). Paths under `trainworld/`.

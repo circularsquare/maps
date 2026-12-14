@@ -8,7 +8,7 @@
 // From the maps root, on a Vite of your own:
 //   node trainworld/checks/t3109-loopclick.mjs [dev url]
 // About two minutes.
-import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, dismissLoadDialogs, launchChrome } from './lib.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -62,6 +62,7 @@ try {
   await ready();
   await page.waitForFunction(() => window.tw.world.value.save.lines.length > 0, undefined, { timeout: 300000, polling: 100 });
   await demandFinal(page, { timeout: 600000 });
+  await dismissLoadDialogs(page);
   await page.waitForTimeout(1000);
 
   // ---- Line 1: its loops as loops, Exact edits gone
@@ -253,7 +254,7 @@ try {
     check(/Right click to stop looping back/.test(stopTag), 'a loop point of the route offers to stop looping', stopTag.replace(/\n/g, ' / '));
     await page.mouse.click(q[0], q[1], { button: 'right' });
     await page.waitForTimeout(800);
-    const open = await page.evaluate(() => ({ n: window.tw.tools.bus.pts.length, join: window.tw.tools.bus.joinAt(), closed: window.tw.tools.bus.closed() }));
+    const open = await page.evaluate(async () => { const { closed, joinAt } = await import('/src/map/drawTool.ts'), { samePt } = await import('/src/map/busDraw.ts'), pts = window.tw.tools.bus.pts; return { n: pts.length, join: joinAt(pts, samePt), closed: closed(pts, samePt) }; });
     check(open.n === 5 && open.join < 0 && !open.closed, 'the right click stops it looping back', JSON.stringify(open));
     // closed round into a ring at its first point, then opened at a point partway round: the route ends there
     const p2 = await page.evaluate(() => { const p = window.tw.tools.bus.pts[2]; return [p.lng, p.lat]; });
@@ -266,12 +267,12 @@ try {
       window.tw.tools.bus.begin(num, Array.from(st.bus.routeLL), l.colour, Array.from(st.bus.kinds ?? []));
     }, bus.num);
     await page.waitForTimeout(800);
-    const ring = await page.evaluate(() => ({ n: window.tw.tools.bus.pts.length, closed: window.tw.tools.bus.closed() }));
+    const ring = await page.evaluate(async () => { const { closed } = await import('/src/map/drawTool.ts'), { samePt } = await import('/src/map/busDraw.ts'), pts = window.tw.tools.bus.pts; return { n: pts.length, closed: closed(pts, samePt) }; });
     check(ring.closed && ring.n === 6, 'a right click on the other end closes it into a ring', JSON.stringify(ring));
     q = await screenOf(2);
     await page.mouse.click(q[0], q[1], { button: 'right' });
     await page.waitForTimeout(800);
-    const cut = await page.evaluate(() => { const b = window.tw.tools.bus, z = b.pts[b.pts.length - 1]; return { n: b.pts.length, closed: b.closed(), last: [z.lng, z.lat] }; });
+    const cut = await page.evaluate(async () => { const { closed } = await import('/src/map/drawTool.ts'), { samePt } = await import('/src/map/busDraw.ts'), b = window.tw.tools.bus, z = b.pts[b.pts.length - 1]; return { n: b.pts.length, closed: closed(b.pts, samePt), last: [z.lng, z.lat] }; });
     check(!cut.closed && cut.n === 5 && cut.last[0] === p2[0] && cut.last[1] === p2[1], 'a right click on any point of the ring opens it there, the route ending at it', JSON.stringify(cut));
     await page.keyboard.press('Escape');
   }

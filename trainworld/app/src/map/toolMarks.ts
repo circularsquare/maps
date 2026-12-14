@@ -174,19 +174,10 @@ export function placeMarks(tk: Tools) {
   // the platform ghost shows only while the station tool snaps (below)
   if (tk.ghost) tk.ghost.style.display = "none";
   if (tk.rings) tk.rings.style.display = "none";
-  if (t === "bus") {
+  const draw = tk.drawTool(t);
+  if (draw) {
     tk.ring.style.display = "none";
-    tk.bus.place();
-    return;
-  }
-  if (t === "ferry") {
-    tk.ring.style.display = "none";
-    tk.ferry.place();
-    return;
-  }
-  if (t === "building") {
-    tk.ring.style.display = "none";
-    tk.building.place();
+    draw.place();
     return;
   }
   // the delete tool: a ring on the station or flyover, and what a click removes by the cursor

@@ -202,7 +202,7 @@ try {
   await page.click('button.tab[aria-label="Build"]');
   await page.click('button.tool-ferry');
   await page.waitForTimeout(300);
-  const ferry = () => page.evaluate(() => { const f = window.tw.tools.ferry; return { ports: f.ports.length, closed: f.closed(), route: f.route ? { ok: f.route.ok, m: f.route.m, refused: f.route.legs.filter((l) => l.reason).length } : null }; });
+  const ferry = () => page.evaluate(async () => { const f = window.tw.tools.ferry, { closed } = await import('/src/map/drawTool.ts'), { samePort } = await import('/src/map/ferryDraw.ts'); return { ports: f.ports.length, closed: closed(f.ports, samePort), route: f.route ? { ok: f.route.ok, m: f.route.m, refused: f.route.legs.filter((l) => l.reason).length } : null }; });
   const place = async (pt, ports) => {
     const q = await at(pt);
     await page.mouse.move(q.x - 4, q.y - 4);

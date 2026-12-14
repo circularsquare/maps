@@ -8,7 +8,7 @@
 // From the maps root, on a Vite of your own:
 //   node trainworld/checks/t3149-clicks.mjs [dev url]      ONLY=bus|ferry|rail picks one part
 // About ten minutes.
-import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, launchChrome } from './lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, dismissLoadDialogs, launchChrome } from './lib.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -43,7 +43,7 @@ const TOOLS = {
     where: (i) => page.evaluate((i) => { const p = window.tw.tools.bus.pts[i], s = window.tw.map.project([p.lng, p.lat]), r = window.tw.map.getContainer().getBoundingClientRect(); return [r.left + s.x, r.top + s.y]; }, i),
     start: () => page.evaluate(async () => (await import('/src/game/lineActions.ts')).newBusLine()),
     idle: () => page.waitForFunction(() => !window.tw.tools.bus.busy, undefined, { timeout: 30000 }),
-    closed: () => page.evaluate(() => window.tw.tools.bus.closed()),
+    closed: () => page.evaluate(async () => { const { closed } = await import('/src/map/drawTool.ts'), { samePt } = await import('/src/map/busDraw.ts'); return closed(window.tw.tools.bus.pts, samePt); }),
     word: 'point',
   },
   ferry: {
@@ -51,7 +51,7 @@ const TOOLS = {
     where: (i) => page.evaluate((i) => { const p = window.tw.tools.ferry.ports[i].landing, s = window.tw.map.project([p.lng, p.lat]), r = window.tw.map.getContainer().getBoundingClientRect(); return [r.left + s.x, r.top + s.y]; }, i),
     start: () => page.evaluate(async () => (await import('/src/game/lineActions.ts')).newFerryLine()),
     idle: () => page.waitForFunction(() => !window.tw.tools.ferry.busy, undefined, { timeout: 30000 }),
-    closed: () => page.evaluate(() => window.tw.tools.ferry.closed()),
+    closed: () => page.evaluate(async () => { const { closed } = await import('/src/map/drawTool.ts'), { samePort } = await import('/src/map/ferryDraw.ts'); return closed(window.tw.tools.ferry.ports, samePort); }),
     word: 'port',
   },
 };
@@ -413,6 +413,7 @@ try {
   await ready();
   await page.waitForFunction(() => window.tw.world.value.save.lines.length > 0, undefined, { timeout: 300000, polling: 100 });
   await demandFinal(page, { timeout: 600000 });
+  await dismissLoadDialogs(page);
   await wait(1000);
 
   if (!ONLY || ONLY === 'bus') {

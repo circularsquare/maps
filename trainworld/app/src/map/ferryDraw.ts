@@ -34,6 +34,7 @@ import { signal } from "@preact/signals";
 import type { Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
 import { doubleClick, PICK_KEEP_PX } from "./toolParts";
+import { closed, collapseLoopBack, endIndex, finishesAt, isSeam, joinAt, looped, openLoop, rightAction, type DrawTool } from "./drawTool";
 import { distance, moneyShort } from "../game/format";
 import { describeIssues } from "../game/issues";
 import { newFerryLine, nextFreeColour } from "../game/lineActions";
@@ -114,7 +115,7 @@ function savedWays(ll: number[], kinds: number[]): Pt[][] {
 
 const metres = (a: Pt, b: Pt) => metresBetween(a.lng, a.lat, b.lng, b.lat);
 
-export class FerryDraw {
+export class FerryDraw implements DrawTool {
   readonly water: FerryWater;
   private ports: DraftPort[] = [];
   /** T-3809: the waypoints of each leg, `ways[k]` between `ports[k]` and `ports[k + 1]` in order; one fewer than the ports */
@@ -237,15 +238,7 @@ export class FerryDraw {
       this.ways = savedWays(st.routeLL, st.kinds);
       while (this.ways.length < this.ports.length - 1) this.ways.push([]);
       // T-3118: a line that loops back is drawn with its way out once, its last port the one the loop comes back to
-      const last = this.ports.length - 1, ps = this.ports;
-      if (last >= 4 && ps[0].node === ps[last].node) {
-        let k = 0;
-        while (2 * (k + 1) < last && ps[k + 1].node === ps[last - k - 1].node) k++;
-        if (k >= 1 && last - 2 * k >= 3) {
-          this.ports = ps.slice(0, last - k).concat([ps[k]]);
-          this.ways = this.ways.slice(0, last - k);
-        }
-      }
+      ({ pts: this.ports, legs: this.ways } = collapseLoopBack(this.ports, this.ways, samePort));
       this.routeKey = this.berthKey();
       this.routePts = this.runPoints();
     }
@@ -286,14 +279,14 @@ export class FerryDraw {
 
   /** T-3118: the ports the boats call at in order: a line that loops back runs its way out again backward. */
   private runPorts(): DraftPort[] {
-    const k = this.joinAt();
+    const k = joinAt(this.ports, samePort);
     return k < 0 ? this.ports : this.ports.concat(this.ports.slice(0, k).reverse());
   }
 
   /** T-3809: each leg's waypoints as the boats run them, `runPorts`' legs: a line that loops back passes its way
    * out's waypoints again backward. */
   private runWays(): Pt[][] {
-    const k = this.joinAt();
+    const k = joinAt(this.ports, samePort);
     return k < 0 ? this.ways : this.ways.concat(this.ways.slice(0, k).reverse().map((w) => [...w].reverse()));
   }
 
@@ -326,7 +319,7 @@ export class FerryDraw {
     if (d?.line === this.line && d.ports.length === this.ports.length &&
         this.ports.every((p, i) => p.name === d.ports[i].name && same(p.landing, d.ports[i]))) return;
     const ports = this.ports.map(({ name, landing }) => ({ name, ...landing }));
-    ferryDraft.value = { line: this.line, points: ports.length - (this.looped() ? 1 : 0), ports };
+    ferryDraft.value = { line: this.line, points: ports.length - (looped(this.ports, samePort) ? 1 : 0), ports };
   }
 
   private insertLeg() {
@@ -358,36 +351,15 @@ export class FerryDraw {
 
   // ---------------------------------------------------------------- what is under the pointer
 
-  private endIndex(): number {
-    return this.head ? 0 : this.ports.length - 1;
-  }
-
-  /** The line is a loop: its last port is its first (T-2899). */
-  private closed(): boolean {
-    const n = this.ports.length;
-    return n >= 4 && samePort(this.ports[0], this.ports[n - 1]);
-  }
-
-  /** T-3118: the line loops back: its last port is its port `k` partway along, three legs or more past it; -1 for none. */
-  private joinAt(): number {
-    const n = this.ports.length, z = this.ports[n - 1];
-    for (let k = 1; k <= n - 4; k++) if (samePort(this.ports[k], z)) return k;
-    return -1;
-  }
-
-  /** a loop, or a line that loops back: no end to add ports at */
-  private looped(): boolean {
-    return this.closed() || this.joinAt() >= 0;
-  }
-
   /** The placed port whose circle is under a screen point, -1 for none; the active end first. */
   private handleAt(px: number, py: number, reach = HANDLE_PX): number {
     let best = reach * reach, hit = -1;
+    const end = endIndex(this.ports.length, this.head);
     this.ports.forEach((p, i) => {
       const s = this.map.project([p.landing.lng, p.landing.lat]);
       const d = (s.x - px) ** 2 + (s.y - py) ** 2;
-      if (d < best || (d < reach * reach && i === this.endIndex())) {
-        best = i === this.endIndex() ? -1 : d;
+      if (d < best || (d < reach * reach && i === end)) {
+        best = i === end ? -1 : d;
         hit = i;
       }
     });
@@ -623,7 +595,7 @@ export class FerryDraw {
     if (this.busy || this.dragEnded) return;
     const x = e.point.x, y = e.point.y, h = this.handleAt(x, y, HANDLE_PX);
     const way = h < 0 && this.wayAt(x, y) !== null;
-    const finishes = (i: number) => this.ports.length >= 2 && (this.isSeam(i) || (!this.looped() && i === this.endIndex()));
+    const finishes = (i: number) => finishesAt(this.ports, samePort, this.head, i);
     const at = { lng: e.lngLat.lng, lat: e.lngLat.lat };
     if (doubleClick(e.originalEvent)) {
       // a double click acts on empty ground (T-3149); where its first click took a port or waypoint out or put a
@@ -651,7 +623,7 @@ export class FerryDraw {
   /** T-3912: the port at the end new ports are not going on, -1 for a loop or a line of one port. */
   private otherEnd(): number {
     const n = this.ports.length;
-    return n < 2 || this.looped() ? -1 : this.head ? n - 1 : 0;
+    return n < 2 || looped(this.ports, samePort) ? -1 : this.head ? n - 1 : 0;
   }
 
   /** T-3912: new ports go on the other end from now. Waypoints waiting after the last port are given up, as they
@@ -668,13 +640,13 @@ export class FerryDraw {
   /** T-3809: a waypoint at `at`, on water, on the leg where it adds the least (`wayPlace`). */
   private addWay(at: Pt, knownWater?: boolean) {
     if (!this.ports.length) return void say(t("ferryDraw.sayWayPorts"), true);
-    if (this.looped()) return void say(t("ferryDraw.loopClosed"), true);
+    if (looped(this.ports, samePort)) return void say(t("ferryDraw.loopClosed"), true);
     if (knownWater) return this.placeWay(at);
     // the answer Shift's hover already has, else asked: the worker answers after the route searches before it, so
     // the tool goes on meanwhile
     const known = this.wayProbe && same(this.wayProbe.at, at) ? this.wayProbe.water : null;
     this.waterCheck((known !== null ? Promise.resolve({ water: known }) : this.water.probe([at.lng, at.lat])).then((p) => {
-      if (!this.active || !this.ports.length || this.looped()) return;
+      if (!this.active || !this.ports.length || looped(this.ports, samePort)) return;
       if (!p) return void say(t("ferryDraw.notLoaded"), true);
       if (!p.water) return void say(t("ferryDraw.sayWayWater"), true);
       this.placeWay(at);
@@ -791,7 +763,7 @@ export class FerryDraw {
     const u = this.underAt(px, py, at, touch);
     if (u.kind === "handle") return this.handleClick(u.i);
     if (u.kind === "way") return this.removeWay(u.k, u.j);
-    if (this.looped() && this.insertLeg() === undefined) return void say(t("ferryDraw.loopClosed"), true);
+    if (looped(this.ports, samePort) && this.insertLeg() === undefined) return void say(t("ferryDraw.loopClosed"), true);
     if (u.kind === "port") {
       if (this.ports.some((p) => p.node === u.node)) return;
       return this.add({ node: u.node, landing: u.landing, berth: u.berth, name: u.name });
@@ -835,32 +807,12 @@ export class FerryDraw {
       loopTap.value = false;
       return this.rightClick(i);
     }
-    if (this.isSeam(i) || (!this.looped() && i === this.endIndex())) return void this.finish();
+    if (finishesAt(this.ports, samePort, this.head, i)) return void this.finish();
     this.remove(i);
   }
 
-  /** where a looped line closes: its last port and, for one that loops back, that port partway along */
-  private isSeam(i: number): boolean {
-    const n = this.ports.length;
-    if (this.closed()) return i === 0 || i === n - 1;
-    const k = this.joinAt();
-    return k >= 0 && (i === k || i === n - 1);
-  }
-
-  /** What a right click on port `i` does (T-3118), null for nothing; as the bus tool's. */
-  private rightAction(i: number): "open" | "stop" | "delete" | "close" | "loopBack" | null {
-    const n = this.ports.length;
-    if (n < 2) return n === 1 ? "delete" : null; // i18n-ignore: code id
-    if (this.closed()) return "open";
-    if (this.looped()) return "stop";
-    const end = this.endIndex();
-    if (i === end) return "delete";
-    if (i === 0 || i === n - 1) return n >= 3 ? "close" : null;
-    return Math.abs(end - i) >= 2 ? "loopBack" : null;
-  }
-
   private rightClick(i: number) {
-    const a = this.rightAction(i);
+    const a = rightAction(this.ports, samePort, this.head, i);
     if (a === "open") this.openAt(i);
     else if (a === "stop") this.remove(this.ports.length - 1);
     else if (a === "delete") this.remove(i);
@@ -871,10 +823,8 @@ export class FerryDraw {
   /** T-3118: a loop opened at port `i`: the leg leaving it goes, so the line runs on round from the next port and
    * ends there, its active end. */
   private openAt(i: number) {
-    if (this.busy || !this.closed()) return;
-    const m = this.ports.length - 1, c = this.ports.slice(0, m), w = this.ways;
-    this.ports = Array.from({ length: m }, (_, j) => c[((i % m) + 1 + j) % m]);
-    this.ways = Array.from({ length: m - 1 }, (_, j) => w[((i % m) + 1 + j) % m] ?? []);
+    if (this.busy || !closed(this.ports, samePort)) return;
+    ({ pts: this.ports, legs: this.ways } = openLoop(this.ports, this.ways, i, () => []));
     this.head = false;
     playBuild("pop");
     this.reunder();
@@ -936,9 +886,9 @@ export class FerryDraw {
     // where a loop closes its port is there twice: taking it out opens the loop; a ring of three, or a loop of three
     // past where a line loops back, is no loop without one
     // T-3809: a port partway along goes with its two legs' waypoints kept, in order, on the leg that joins them
-    const wasClosed = this.closed(), wasLooped = this.looped(), n = this.ports.length;
+    const wasClosed = closed(this.ports, samePort), wasLooped = looped(this.ports, samePort), n = this.ports.length;
     this.tail = [];
-    if (this.isSeam(i)) (this.ports.pop(), this.ways.pop());
+    if (isSeam(this.ports, samePort, i)) (this.ports.pop(), this.ways.pop());
     else {
       this.ports.splice(i, 1);
       if (i === 0) this.ways.shift();
@@ -948,7 +898,7 @@ export class FerryDraw {
         if (this.appending()) this.tail = gone;
       }
       else this.ways.splice(i - 1, 2, [...this.ways[i - 1], ...this.ways[i]]);
-      if ((wasClosed && this.ports.length <= 3) || (wasLooped && !this.looped())) (this.ports.pop(), this.ways.pop());
+      if ((wasClosed && this.ports.length <= 3) || (wasLooped && !looped(this.ports, samePort))) (this.ports.pop(), this.ways.pop());
     }
     this.reunder();
     this.changed(true);
@@ -969,7 +919,7 @@ export class FerryDraw {
       this.reunder();
       return this.changed(true);
     }
-    this.remove(this.endIndex());
+    this.remove(endIndex(this.ports.length, this.head));
   }
 
   /** Keys: true if used. */
@@ -1029,7 +979,7 @@ export class FerryDraw {
       return;
     }
     // T-3837: holding a finger on water (even within shore reach, where a tap would snap a port) places a waypoint
-    if (this.ports.length && !this.looped()) {
+    if (this.ports.length && !looped(this.ports, samePort)) {
       const ll = this.map.unproject([x, y]);
       const timer = window.setTimeout(() => {
         this.hold = null;
@@ -1085,7 +1035,7 @@ export class FerryDraw {
   touchPoint(): Pt | null {
     const tail = this.tail[this.tail.length - 1];
     if (tail) return tail;
-    const p = this.ports[this.endIndex()];
+    const p = this.ports[endIndex(this.ports.length, this.head)];
     return p ? p.landing : null;
   }
 
@@ -1263,7 +1213,7 @@ export class FerryDraw {
       }
     }
     // the leg the next click would add, straight
-    const end = this.ports[this.endIndex()];
+    const end = this.ports[endIndex(this.ports.length, this.head)];
     const u = this.under;
     const waying = this.waying();
     const portCheck = !waying && this.at && !touchInput.peek() && u.kind === "shore" ? this.portCheck(u.landing, u.berth) : null;
@@ -1287,7 +1237,7 @@ export class FerryDraw {
       parts.push(`<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="5.5" style="fill:var(--map-land);stroke:var(--ferry-ghost);stroke-width:2.5px"/>`);
     }
     // each port: a line from its landing to its berth and a station circle; the active end larger
-    const ei = this.endIndex();
+    const ei = endIndex(this.ports.length, this.head);
     this.ports.forEach((p, i) => {
       const a = xy(p.landing), b = xy(p.berth), big = i === (u.kind === "handle" ? u.i : -1);
       parts.push(`<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}" style="stroke:${col};stroke-width:2.5px"/>`);
@@ -1340,10 +1290,10 @@ export class FerryDraw {
     } else if (u.kind === "way") {
       rows.push(row(t("ferryDraw.clickDelete")), row(t("ferryDraw.dragMove")));
     } else if (u.kind === "handle") {
-      const finishes = this.ports.length >= 2 && (this.isSeam(u.i) || (!this.looped() && u.i === this.endIndex()));
+      const finishes = finishesAt(this.ports, samePort, this.head, u.i);
       if (this.ports.length >= 2) rows.push(row(finishes ? t(this.line === null ? "ferryDraw.clickMake" : "ferryDraw.clickSave") : t("ferryDraw.clickDelete")));
       const right = { open: "ferryDraw.rightOpen", stop: "ferryDraw.rightStopLooping", delete: "ferryDraw.rightDelete", close: "ferryDraw.rightClose", loopBack: "ferryDraw.rightLoopBack" } as const;
-      const a = this.rightAction(u.i);
+      const a = rightAction(this.ports, samePort, this.head, u.i);
       if (a) rows.push(row(t(right[a])));
       if (u.i === this.otherEnd()) rows.push(row(t("ferryDraw.shiftExtend")));
     } else if (u.kind === "port") rows.push(row(this.ports.some((p) => p.node === u.node) ? u.name : t("ferryDraw.stopAt", { name: u.name })));
@@ -1360,7 +1310,7 @@ export class FerryDraw {
       else if (r) {
         const p = this.price();
         rows.push(row(`${distance(r.m)}, ${moneyShort(p.cost * 1e6)}${this.built ? " more" : ""}`));
-        rows.push(row(t("ferryDraw.ports", { count: this.ports.length - (this.looped() ? 1 : 0) })));
+        rows.push(row(t("ferryDraw.ports", { count: this.ports.length - (looped(this.ports, samePort) ? 1 : 0) })));
       }
     }
     if (!rows.length) {
@@ -1377,6 +1327,6 @@ export class FerryDraw {
 }
 
 /** Two draft ports are one port: the same placed port, or the network's same port. */
-function samePort(a: DraftPort, b: DraftPort): boolean {
+export function samePort(a: DraftPort, b: DraftPort): boolean {
   return a === b || (a.node !== null && a.node === b.node);
 }

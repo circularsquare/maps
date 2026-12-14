@@ -29,7 +29,7 @@ import { buildMode } from "../game/buildMode";
 import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { metresBetween } from "../game/frame";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -56,6 +56,7 @@ import { SAME_TAP_PX, touchActions, touchInput } from "./touch";
 import { BusDraw } from "./busDraw";
 import { FerryDraw } from "./ferryDraw";
 import { BuildingDraw } from "./buildingDraw";
+import type { DrawTool } from "./drawTool";
 import { startBuildingFloors } from "./buildingFloors";
 import { perfOff } from "../perfFlags";
 import { type LngLatish, type Snap, type Spot, type Verdict, type Placed } from "./toolParts";
@@ -187,11 +188,9 @@ export class Tools {
     map.getContainer().appendChild(this.tag);
     // T-1464: drawing a bus line (map/busDraw.ts); it uses this tag, and the touch bar below
     this.bus = new BusDraw(map, this.box, this.tag, client, overlay, { exit: () => this.exit() });
-    effect(() => { if (tool.value !== "bus") this.bus.clear(); });
     this.ferry = new FerryDraw(map, this.box, this.tag, overlay, { exit: () => this.exit() });
-    effect(() => { if (tool.value !== "ferry") this.ferry.clear(); });
     this.building = new BuildingDraw(map, this.box, this.tag, overlay, { exit: () => this.exit() });
-    effect(() => { if (tool.value !== "building") this.building.clear(); });
+    for (const k of ["bus", "ferry", "building"] as const) effect(() => { if (tool.value !== k) this.drawTool(k)!.clear(); });
     effect(() => { if (tool.value === "track") warmGhostLocal(); });
     startBuildingFloors(overlay);
     overlay.afterMapFrame.push(() => this.place());
@@ -498,15 +497,18 @@ export class Tools {
     return buildLevel.peek();
   }
 
+  drawTool(t: Tool): DrawTool | undefined {
+    return t === "bus" ? this.bus : t === "ferry" ? this.ferry : t === "building" ? this.building : undefined;
+  }
+
   // ---------------------------------------------------------------- events
 
   move(e: MapMouseEvent) {
     const t = tool.peek();
     if (t === "select") return;
     if (t === "delete") return deleteHover(this, e.point.x, e.point.y, !!(e.originalEvent?.ctrlKey || e.originalEvent?.metaKey));
-    if (t === "bus") return this.bus.move(e);
-    if (t === "ferry") return this.ferry.move(e);
-    if (t === "building") return this.building.move(e);
+    const d = this.drawTool(t);
+    if (d) return d.move(e);
     if (e.originalEvent) this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
     if (t === "line") {
       if (this.busStops?.active) {
@@ -561,9 +563,7 @@ export class Tools {
     }
     else if (t === "line") lineClick(this, e);
     else if (t === "delete") this.carrying(deleteClick(this, e));
-    else if (t === "bus") this.bus.click(e);
-    else if (t === "ferry") this.ferry.click(e);
-    else if (t === "building") this.building.click(e);
+    else this.drawTool(t)?.click(e);
   }
 
   // ---------------------------------------------------------------- touch (T-1260)
@@ -578,9 +578,8 @@ export class Tools {
   tapNow(e: MapMouseEvent) {
     const t = tool.peek();
     if (t === "line") return this.clickNow(e);
-    if (t === "bus") return this.bus.tap(e);
-    if (t === "ferry") return this.ferry.tap(e);
-    if (t === "building") return this.building.tap(e);
+    const d = this.drawTool(t);
+    if (d) return d.tap(e);
     if (this.touchAt && nearTouch(this, e.point.x, e.point.y)) return this.carrying(touchConfirm(this));
     const ll = { lng: e.lngLat.lng, lat: e.lngLat.lat };
     if (t === "track") {
@@ -624,9 +623,8 @@ export class Tools {
   key(e: KeyboardEvent): boolean {
     const t = tool.peek();
     if (t === "select") return false;
-    if (t === "bus") return this.bus.key(e);
-    if (t === "ferry") return this.ferry.key(e);
-    if (t === "building") return this.building.key(e);
+    const d = this.drawTool(t);
+    if (d) return d.key(e);
     if (e.key === "Escape") {
       dropClicks(this);
       if (t === "line" && stopRowAdd.peek()) stopRowAdd.value = null;

@@ -35,6 +35,7 @@ import { setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { LONG_PRESS_MS, TOUCH_HANDLE_PX, TOUCH_SLOP_PX, touchInput, type TouchCtl } from "./touch";
 import { doubleClick } from "./toolParts";
+import type { DrawTool } from "./drawTool";
 
 type Pt = { x: number; y: number };
 
@@ -54,7 +55,7 @@ const SQUARE_RAD = (1 * Math.PI) / 180;
 
 interface Quote { key: string; m2: number; price: number; members: number; built: number; issues: string[] }
 
-export class BuildingDraw {
+export class BuildingDraw implements DrawTool {
   private pts: Pt[] = [];
   private closed = false;
   /** the building being reshaped, and its outline when the tool began */

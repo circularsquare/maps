@@ -24,10 +24,8 @@ export function evAt(tk: Tools, ll: LngLatish): MapMouseEvent {
 
 /** The bar's confirm, or a second tap on the point: what a click there does. */
 export async function touchConfirm(tk: Tools) {
-  const t = tool.peek(), at = tk.touchAt;
-  if (t === "bus") return tk.bus.confirm();
-  if (t === "ferry") return tk.ferry.confirm();
-  if (t === "building") return tk.building.confirm();
+  const t = tool.peek(), at = tk.touchAt, d = tk.drawTool(t);
+  if (d) return d.confirm();
   if (t === "track") {
     const from = tk.start;
     if (!from || !at || tk.placing) return;
@@ -58,9 +56,8 @@ export async function touchConfirm(tk: Tools) {
 /** The bar's back button: a segment being drawn (start and waiting end) is dropped whole, the
  * tool staying on (T-1703); else the last segment is taken back (Backspace), else the start goes. */
 export function touchBack(tk: Tools) {
-  if (tool.peek() === "bus") return tk.bus.touchBack();
-  if (tool.peek() === "ferry") return tk.ferry.touchBack();
-  if (tool.peek() === "building") return tk.building.touchBack();
+  const d = tk.drawTool(tool.peek());
+  if (d) return d.touchBack();
   if (tool.peek() !== "track") return touchStop(tk);
   if (tk.touchAt && tk.start) {
     tk.hover = null;
@@ -72,7 +69,7 @@ export function touchBack(tk: Tools) {
 /** The bar's stop button: the run ends (its placed track stays) or the placement is dropped; the tool stays on. */
 export function touchStop(tk: Tools) {
   const t = tool.peek();
-  if (t === "bus" || t === "ferry" || t === "building") return tk.exit();
+  if (tk.drawTool(t)) return tk.exit();
   // (a run ends after the taps still waiting, whose segments belong to it, T-4311)
   if (t === "track") return inClickOrder(() => tk.reset());
   tk.touchAt = null;
@@ -117,10 +114,8 @@ export function dragHandle(tk: Tools, e: PointerEvent) {
 /** What the touch bar offers now; null hides it. */
 export function touchState(tk: Tools): TouchCtl | null {
   if (!touchInput.peek()) return null;
-  const t = tool.peek();
-  if (t === "bus") return tk.bus.touchState();
-  if (t === "ferry") return tk.ferry.touchState();
-  if (t === "building") return tk.building.touchState();
+  const t = tool.peek(), d = tk.drawTool(t);
+  if (d) return d.touchState();
   if (t === "track" && tk.start) {
     const pv = tk.lastPreview;
     const bad = !!pv && !pv.ok && tk.previewKey === tk.wantKey && !tk.snapped;
@@ -143,8 +138,8 @@ export function placeTouch(tk: Tools) {
     tk.touchKey = key;
     touchCtl.value = ctl;
   }
-  const host = tk.touchHost, t = tool.peek();
-  const at = t === "bus" ? tk.bus.touchPoint() : t === "ferry" ? tk.ferry.touchPoint() : t === "building" ? tk.building.touchPoint() : tk.touchAt ?? (t === "track" && tk.start ? tk.start : t === "station" ? freeFirst() : null);
+  const host = tk.touchHost, t = tool.peek(), d = tk.drawTool(t);
+  const at = d ? d.touchPoint() : tk.touchAt ?? (t === "track" && tk.start ? tk.start : t === "station" ? freeFirst() : null);
   if (!ctl || !at) {
     host.style.display = "none";
     tk.handle.style.display = "none";
