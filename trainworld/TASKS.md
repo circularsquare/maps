@@ -174,14 +174,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6311 [P1] {L:edit-speed} Stop edits show up faster
   - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' Beta exit condition: edits within 20% of 0.4.7. Survey: notes/T-6311-survey.md. Its parts: T-6320 (measure the players' 10-20 s wait first), T-6321 (panel stop edits send rows before the network), T-6322 (bounded slot search, needs her OK).
   - Goal: Adding, removing or moving a stop shows up within 20% of 0.4.7 on the three test saves
-- T-6324 [P2] {L:edit-speed} A load doesn't search again for lines saved broken
+- T-6324 [P2] {L:edit-speed} A load doesn't search again for lines saved broken (taking, 2026-12-14, agent t6324)
   - Context: T-6282's diagnosis (notes/T-6282-diagnosis.md): each load's fill searches the cycle of every open line again, including the ~100 lines day-324 saved broken. First a cheap read: does a re-saved day-324 still fill about 100 lines? If so, store that verdict once. Bigger load steps there: passing tracks 28 s (48%), the mend 19.7 s (34%). Lead (Korea probe 12-12): an existing-track search that can't get past a turn spends its whole 200,000-state cap each load.
   - Goal: A re-saved game skips the searches whose answer it already saved
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster (taking, 2026-12-14, agent t6454)
-  - Context: Split the train work with T-4441-style timers (notes/T-4441/instrumentation.patch) to find its largest step (weekend copy, retime cluster or capacity updates), then cut it; compare edit_bench against master in one session. T-6460 (stop list before train work) runs alongside.
+- T-6454 [P2] {L:edit-speed} Stop clicks on boblovespi's save show up faster (taking, 2026-12-14, agent t6454c)
+  - Context: Landing 3: on boblovespi's save retime is 92% of a click's 1.5 s train work, because its gap rounds hit their cap (12 rounds against NYC's 1). Plan: notes/T-6454-L3-plan.md. T-6460 runs alongside (stop list before train work).
   - Goal: A stop click on boblovespi's save applies clearly faster than 1.2-1.9 s, or the leads tried are written up
 - T-6460 [P2] {L:edit-speed} {after:T-6454} A stop click shows its stop list before trains update (taking, 2026-12-14, agent t6460)
   - Context: Her 12-14 yes ('oh yeah idea 1 makes sense, lets tr yit'): show the new stop list at once, as placing a station does; the panel's trains and round trip update a moment later, and a stop click is never refused for money. Train work looks like most of a click's 1.4 s on boblovespi's save (T-6454 measures).
@@ -835,9 +835,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon
   - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 1, 2 and 3; two behaviour questions to file on their own: following skips lead_in's shared-terminal throat check, and the no_purchase fleet restore on Off.
   - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
-- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon (taking, 2026-12-14, agent ch-drawing)
-  - Context: Code health, drawing area: the remaining findings in notes/code-health-2026-12-13-drawing.md after findings 7, 4 and 10.
+- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
+  - Context: Code health, drawing area: findings 4, 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up (7 is T-6465; 1, 2 and 8 wait for the schematic freeze). t3149-clicks fails on master too (bus and ferry right-click, rail loops).
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
+- T-6464 [P3] {L:code-health} Each save block is read and written side by side
+  - Context: Code health 12-13, track finding 5: the save's reader and writer are the track code's two longest functions, about 70 blocks each read far from where it is written; every save change reads both. About 60 min, Neon. No format change.
+  - Goal: The save reader and writer are short ordered lists of per-block calls; saves are byte-identical
+  - Other: notes/code-health-2026-12-13-track.md
+- T-6465 [P3] {L:code-health} Track colour by display mode is written once (taking, 2026-12-14, agent t6465)
+  - Context: Code health 12-13, drawing finding 7: the colour a track takes in the Level, Speed, Profit and Direction displays is worked out in rendererShaders.ts and again in oneWayMarks.ts, its settings uploaded twice. About 45 min, Astra.
+  - Goal: One shader function and one setter give track and its chevrons their colour; same picture
+  - Other: notes/code-health-2026-12-13-drawing.md
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on
@@ -865,6 +873,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
+- T-6466 [P3] {L:checks} The t3149-clicks check passes on master again
+  - Context: It failed on master 12-14 (runs r-3bc66822, r-7f7b935a): right-click on empty ground took back no bus or ferry point, and a rail loop was refused with 'No track leads around from here to close a loop'. First read: is the check out of date, or is a player's right-click broken? The player case goes first.
+  - Goal: Right-click takes back the last bus or ferry point in the game, and the check proves it
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

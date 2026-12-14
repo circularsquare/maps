@@ -1,6 +1,6 @@
 # Plan: beta 0.5.0.2 and what comes after
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-14 01:45 by orchestrator 22.
+Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-14 02:50 by orchestrator 2.
 0.5.0.1's plan is notes/plan-0.5.0.1.md (shipped to the beta 12-13 00:38).
 
 ## The aim for 0.5.0.2
@@ -18,7 +18,7 @@ the blockers below are done. Publishing still waits for Anita's yes.
 | T-6330 | More than 99% of real world network starts' lines run | Probe re-run on current master owed (not started) |
 | T-6441 | Removing selected track also removes the stations on it | Landed 12-14 |
 | T-6426 | Quick stop clicks on a big save show up much sooner | Landed 12-14 (measured: 42-63% sooner on boblovespi's save) |
-| T-6452 | Track drawn off a bundle has no sideways jump (her R6 wording; E36 dropped) | Building (Neon) |
+| T-6452 | Track drawn off a bundle has no sideways jump (her R6 wording; E36 dropped) | Built, full tests pass; Neon is fixing three review findings |
 | T-6428 | Weik's Singapore line reaches Kuala Lumpur, Padang Besar turns back | Her check on 8800 after a rebuild |
 | T-6429 | No directions box on a desktop click in the platform picture | Her check on 8800 after a rebuild |
 | T-6088 | Her Tallinn line shows one tram | Her check on 8800 after a rebuild |
