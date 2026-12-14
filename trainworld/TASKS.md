@@ -128,9 +128,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6260 [P2] {L:loading} NYC's load calculates trips as fast as v0.4.7.2 (taking, 2026-12-14, agent t6260)
-  - Context: Release bench 12-12: NYC trips 49/50 s on v0.4.7.2 against 91/72 s on the beta (2 runs). The first run's one-worker skew (89/17/15 s) didn't repeat: in both later runs the three demand workers were balanced but each did more (48/43/39 against 41/31/31 CPU s). Read what the extra demand work is before fixing.
-  - Goal: NYC's load calculates trips within 20% of v0.4.7.2's time
+- T-6260 [P2] {L:loading} NYC's load calculates trips as fast as v0.4.7.2
+  - Context: Measured 12-14: splitting each market across workers costs nothing (73-85 s either way). What v0.4.7.2 lacked in the bench was the 9 markets, so it is no fair base; late November's master is (about 70 s). Left: the same figure after T-6269's map cuts.
+  - Goal: NYC's load calculates trips within 20% of late November's 70 s
 - T-6269 [P2] {L:loading} Find where NYC's line slots spend 2.3 s at load
   - Context: Landing 3 took NYC's slot step from 2.8 to 1.8 s and Tokyo's from 1.35 to 1.24 s. Left: the first-map time in the browser against v0.4.7.2 (about 25 min, 4 cores), then the next cut: Tokyo's largest call is run_bends at 0.5 s, NYC's is the corridors pass.
   - Goal: NYC's map loads as fast as on v0.4.7.2
@@ -174,10 +174,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update
+- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update (taking, 2026-12-14, agent t6462)
   - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
   - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
-  - Other: notes/T-6460-plan.md
+  - Other: Plan: notes/T-6460-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -490,6 +490,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stage C8 of T-4336: SPEC, docs, a wiki page, DECISIONS and a changelog item.
   - Goal: 1 game run: a 3-station line with a waypoint, cabins running, riders boarding.
   - Other: notes/T-4334.md
+- T-6490 [P3] {L:other-modes} A bus stop stays at the station clicked
+  - Context: Survey 12-14 (row 5): a hand-placed bus stop moves to a newer station if one is built closer, and a click within 50 m of another stop does nothing without saying why.
+  - Goal: A placed bus stop stays where it was put, and a click that can't work says why
+  - Other: notes/picks-as-hints-2026-12-14.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -569,7 +573,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6201-design.md. A train stopped at its line's end sticks out past its path, and the map guesses that part in three ways. The simulation sends the track under the whole train, and the three guesses go. Also look at the guessed slide to a Terminal's other platform.
   - Goal: A train stopped at any line end lies along its platform's track from front to back, and the map guesses no track for it
   - Other: notes/T-6201-design.md
-- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail
+- T-6480 [P2] {L:map-look} The simulation gives trains a path on their own rail (taking, 2026-12-14, agent t6480)
   - Context: First half of T-6201, from notes/T-6201-plan.md 'T-6201a' (steps 0 to 2), Neon, about 50 min. Starts with a 10 minute look in her Tallinn save that must prove the cause, or it stops. Lands alone: nothing reads the new path until T-6201.
   - Goal: The simulation answers, for each run, points on the rail its trains use, kept right after edits
   - Other: Plan: notes/T-6201-plan.md
@@ -616,14 +620,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
-- T-6475 [P2] {L:track-drawing} Cross platform transfers compared with Subway Builder
-  - Context: Her 12-14: 'some of the complaints are now that it's a bit clunky to build cross platform transfers. and that it feels a bit more natural / is easier to do so in subway builder.' She asks for both processes described step by step and compared. Research only; what to change is hers.
-  - Goal: She has both processes side by side, with what we might do differently, and picks what to build, if anything
-  - Other: notes/T-6475.md
 - T-6479 [P3] {L:track-drawing} Extending from a station's loose end responds at once
   - Context: Her 12-14: 'the track ghost is slightly slow to respond when extending from a station loose end ... not an urgent problem but we should def try to get this faster.' Since T-6417 the page waits for the worker's answer there, since only the worker knows where the station's curve puts the track; elsewhere the page draws the ghost itself.
   - Goal: The ghost keeps up with the pointer from a station's loose end as it does from open track
   - Other: notes/T-6417.md, notes/T-6476-design.md
+- T-6489 [P2] {L:track-drawing} Picked single tracks stay picked after part is built (taking, 2026-12-14, agent t6489)
+  - Context: Survey 12-14 (row 9): with single tracks of a wider piece selected, constructing or deleting part of the selection widens it to whole pieces, so the next Delete or Reverse hits tracks that weren't picked. blueprintPick.ts drops the tracks when it rebuilds the selection. Astra, about 20 min.
+  - Goal: The selection never grows by itself
+  - Other: notes/picks-as-hints-2026-12-14.md
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -719,9 +723,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
   - Context: max xiong, Anita agrees, low prio, not needed in 0.5: 'we should maybe be able to snap next to and lay a high speed next to a normal track, and have that recognized as one bundle and have stations on them be joined as one station.' No fast way to lay mixed classes needed.
   - Goal: Parallel tracks of different class and speed form one bundle with one joint station
-- T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5
-  - Context: Real network starts reach more than 99% of lines running once T-6335, T-6332 and T-6336 land; re-run the probe then
-  - Goal: More than 99% of the real world network starts' lines run on v0.5 (her 12-12, a beta exit condition)
 - T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
   - Context: Her 12-12: 'a general rule pass trimming any redundant / useless ones and trying to improve clarity / ease of interpretation where possible'. docs/track-rules.md: merge duplicates, delete rows no code or check holds, reword in everyday words. Wording-only changes apply directly; a merge or delete that changes meaning goes to her. Applied after the in-flight track tasks' rows land.
   - Goal: Every track rule reads plainly, once, and still matches the code and its check
@@ -734,20 +735,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur
-  - Context: Check both of weik's symptoms in the browser on the rebuilt 8800 (Cawangan Melaka extended to Kuala Lumpur, Padang Besar turnback); notes/T-6428.md
-  - Goal: On weik's save, Cawangan Melaka runs to Kuala Lumpur and Padang Besar gets a turnback, or the cause is named
-- T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
-  - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
-  - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
 - T-6474 [P2] {L:track-rework} Flipping track warns of platform changes only when they happen
   - Context: Her 12-14: when flipping track 'it sometimes says line will stop at another platform here but it actually doesn't', for instance when changing a one-way track that lines run on to two-way. The question row is oneWay.platform (T-4878, T-4751, PlatformMove).
   - Goal: The flip's question names a line and station only when that line really stops at another platform after the flip
-- T-6476 [P1] {L:track-rework} Drawing from a track always extends the track clicked
+- T-6476 [P1] {L:track-rework} {after:T-6478} Drawing from a track always extends the track clicked
   - Context: Her 12-14, a repeat: 'if i try to extend this eastern single track loose end with a double track, it instead extends the west track! ... it should respect the track that is actually clicked on. what is the mechanism by which we keep switching / using a different one?' Station Nisu on her Tallinn save. Fable design running.
   - Goal: Track drawn from or to existing track starts and ends on the single track that was clicked, in every case
   - Other: notes/repeats.md
-- T-6478 [P1] {L:track-rework} A branch off a single joins it and moves nothing
+- T-6478 [P1] {L:track-rework} A branch off a single joins it and moves nothing (taking, 2026-12-14, agent t6478)
   - Context: Her 12-14, near Nisu on her Tallinn save, a repeat: 'if i branch off this single track the branch does not join up with the line ... the already placed track shifts, and theres no continuity.' The ghost starts beside the single; once placed, the single is moved and cut. Pictures and save: artifacts/trainworld/scratch/t6478/fetched/.
   - Goal: A branch off any single track starts on that track's rail, trains can take it, and no placed track moves
   - Other: notes/repeats.md
@@ -763,6 +758,26 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named.
   - Goal: One place decides which track a click means, and the old guesses are gone
   - Other: Plan: notes/T-6476-plan.md
+- T-6484 [P2] {L:track-rework} Shorter ramps where room is tight
+  - Context: Her 12-14: 'we could maybe lower the ramp distance slightly. as it is a frequent complaint. we would keep the same speed / ramp distance function so itd slow down trains more.' Rail ramps stop at 160 m a level today (128 km/h, 5%); trams at 100 m. Her 12-14: 'we can drop trains to 120m and trams to 80m' (96 and 64 km/h).
+  - Goal: Where room is tight a ramp shrinks to 120 m a level for rail and 80 m for trams, slowing trains by today's rule
+  - Other: params.rs RAMP_FLOOR; notes/T-6475.md
+- T-6485 [P2] {L:track-rework} A station at a joint keeps its template and tracks
+  - Context: Survey 12-14 (rows 1, 6, 10, 11), her 'we need to stop treating things as hints': a station clicked where two pieces join, or near a loose end, drops the template, track count or platform side picked and lays plain platforms over every track. Read from code; the first test must show it. Goes with T-6362's design.
+  - Goal: A station placed at a joint or loose end has the template, tracks and side that were picked
+  - Other: notes/picks-as-hints-2026-12-14.md
+- T-6486 [P2] {L:track-rework} Picked platforms survive closing or opening a loop
+  - Context: Survey 12-14 (row 2): on a line with exact stops, closing or opening a loop, or adding passed stops, wipes every platform picked by hand and chooses again by cost. About 50 lines. Read from code; the first test must show it on master.
+  - Goal: Exact platforms stay as picked through every change to the stop list that keeps those stops
+  - Other: notes/picks-as-hints-2026-12-14.md
+- T-6487 [P2] {L:track-rework} Reversing a track never moves what it joins
+  - Context: Survey 12-14 (row 3): reversing a single that was linked to one track of a double or quad can move the link, and the drawn end, to another track. Proposed: reversing changes only the direction, and the question names any line it breaks. Mostly deletes code. Check T-4914 and T-6146 for why the move was added.
+  - Goal: Reversing a track changes its direction and nothing else
+  - Other: notes/picks-as-hints-2026-12-14.md
+- T-6488 [P2] {L:track-rework} A waypoint stays on the track it was put on
+  - Context: Survey 12-14 (rows 4 and 8): a waypoint counts as passed when trains use the other track of the pair, and can move to another part of the line after a stop edit. Her 11-30 and later reports are in notes/repeats.md (T-5158, T-5203, T-6022).
+  - Goal: Trains run on the track the waypoint was clicked on, or the line says it can't
+  - Other: notes/picks-as-hints-2026-12-14.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -853,7 +868,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: findings 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up. Done: 3, 4, 7 and 10. 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
-- T-6467 [P3] {L:code-health} A crossover is recognized and walked in one place
+- T-6467 [P3] {L:code-health} A crossover is recognized and walked in one place (taking, 2026-12-14, agent t6467)
   - Context: Code health 12-13, track finding 4: which single track is a crossover, and which tracks it joins, is worked out separately in five places (compile.rs, capacity.rs, wasm/crossovers.rs, net/stations.rs, wasm/route.rs), and they have disagreed before. About 60 min, Neon. Starts after T-6452 and T-6460, which change the same files.
   - Goal: One function says what a crossover joins and everything reads it; NYC figures identical
   - Other: notes/code-health-2026-12-13-track.md
@@ -867,9 +882,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6272 [P2] {L:board} Astra workers run the Korea load test themselves
   - Context: The proof: an Astra worker runs t6179_day324_loads_in_time with --save --secs on its own tree (needs this change on master first)
   - Goal: An Astra worker runs t6179_day324_loads_in_time with --save on its own tree
-- T-6297 [P2] {L:board} {after:the tooling freeze (12-14)} Beta builds show as v0.5 beta in the feedback inbox (taking, 2026-12-14, agent t6297)
-  - Context: Her 12-12: beta players' reports showed v0.4.7.2. deploy.py record_release labels a build with the newest version in its updates.ts, and the beta's newest was 0.4.7.2, so build mxjzd832 was recorded as v0.4.7.2 (fixed by hand in builds.json 12-12). A beta deploy should record the beta's own label.
-  - Goal: Every beta deploy records its build as the beta version in feedback-inbox/builds.json
 - T-6312 [P3] {L:board} {after:the tooling freeze (12-14)} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it

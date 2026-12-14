@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6297 [P2] {L:board} Beta builds show as v0.5 beta in the feedback inbox (2026-12-14): Beta builds are recorded as v0.5 beta, live builds as before; shown on a copy of builds.json. Close check (Neon): done.
+- T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5 (2026-12-14): 1,838 of 1,838 lines on the 41 real network starts run as they load in the simulation; not opened in the browser. Close check (Neon): done.
+- T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture (2026-12-14): Checked in the game 12-14: Cawangan Melaka runs to Kuala Lumpur, Padang Besar turns back, a phone tap opens the directions box; Anita checked the desktop click. Close check (Neon): done.
+- T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur (2026-12-14): Checked in the game 12-14: Cawangan Melaka runs to Kuala Lumpur, Padang Besar turns back, a phone tap opens the directions box; Anita checked the desktop click. Close check (Neon): done.
+- T-6475 [P2] {L:track-drawing} Cross platform transfers compared with Subway Builder (2026-12-14): Both ways of building a cross platform transfer compared step by step. Her 12-14: 'this is mostly fine actually ... lets not do anything juts yet'; shorter ramps came out of it as T-6484. notes/T-6475.md.
 - T-6460 [P2] {L:edit-speed} A stop click shows its stop list before trains update (2026-12-14): On boblovespi's save a stop click answers in about 0.25 s of simulation time instead of 3.1 s; the train work follows. The map's half is T-6462. notes/T-6460.md. Rest: T-6462. Close check (Claude Opus): done.
 - T-6473 [P2] {L:track-drawing} No red alignment banner on her Tallinn save (2026-12-14): Her Tallinn save opens with no red alignment banner: 15 real gaps closed, 5 false alarms gone. notes/T-6473.md. Close check (Neon): done.
 - T-4703 [P3] {L:new-countries} Mongolia's two new zones built (2026-12-14): Baruun-Urt and Altai are zones of their own, shipped with the other nine Mongolian rows (freeze 20261214-091814).

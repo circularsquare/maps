@@ -19,6 +19,8 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-14 (Anita): What the player picks is a fact, stored once and used by every later step, never a hint worked out again: "we need to stop treating things as hints." From T-6476; the other places are in notes/picks-as-hints-2026-12-14.md.
+- 2026-12-14 (Anita, T-6484): The shortest ramp per level is 120 m for rail (was 160) and 80 m for trams (was 100), since players often ask for tighter ramps. Speed keeps 0.8 km/h per metre, so trains slow more (T-3027).
 - 2026-12-14 (Anita, T-6452): a stroke between two tracks blends once, smoothly, over its whole length, from the rail it was picked from to the rail it reaches, so no end is left to ramp. A junction end takes the rail it will join, a tram street like any track: "i feel like it should just work" (no E36). Reshaping a piece stretches its ramps. notes/T-6452-plan.md.
 - 2026-12-13 (Anita, on T-6437): lengthening a platform moves every crossover in its way, including ones players laid and Terminal scissors, in every save: "lets just try to move all crossovers, including ones players laid. that'll be simpler". Replaces her 12-12 hold (a-2026-12-12-97). A crossover no line uses is removed.
 - 2026-12-13 (T-6433): a station's even push holds across every fork and later station on the track it already covers, plus the stroke just laid, open to a loose end; only the first track it does not cover ends it. Nothing added later on held track moves it. Replaced a list of obstacles, which flipped held track back when something was added.

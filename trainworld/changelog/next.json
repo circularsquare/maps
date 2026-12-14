@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c649",
+      "text": "adding or removing a stop is never refused for money; any trains it needs are bought right after",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6460",
+      "by": "t6460",
+      "at": "2026-12-14T14:36:09Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
+      "id": "c648",
+      "text": "fixed small gaps in lines where single track bends",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6473",
+      "by": "t6473",
+      "at": "2026-12-14T14:22:36Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c647",
       "text": "Adding or removing a stop on lines that share track shows up faster.",
       "edited": null,
