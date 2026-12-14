@@ -51,9 +51,13 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   <= SNAP too; data step needs `--nori <maps>/noritetsu` for realgraph in a tree, TW_PACKS_REAL=<stage> with
   chg_real.save copied to chg.save for the browser load, REALNET_OUT for ship; check "turns back partway" for every
   Chengdu line). Astra t6434 code done 21:37 (r-a3dc8a07, tree t6434, uncommitted). Data step: Sonnet builder t6434d
-  on tree t6434, started 21:40 (brief artifacts/trainworld/scratch/orchestrator/t6434d-brief.md, scratch
-  artifacts/trainworld/scratch/t6434d/). When it passes: land t6434 (code + realauto_keep/chg.json), back up
-  chg.save to data/work/pre-T6434/, `REALNET_OUT=<its out> realauto.py ship chg`, changelog fix item (plan text).
+  stopped (workers can't run realgraph/realauto: data steps are mine). I ran steps 1-3 (scratch
+  artifacts/trainworld/scratch/t6434/, .cmd in scratch/orchestrator/t6434-data.cmd): line 7 has 0 partway reversals
+  (master's pipeline: 2), but realsave then marks all 23 lines "not running" with no bad edge or stop, and the build
+  fails. **Master's own pipeline does the same** (out-master/), so it is a sim regression on master: told orch 18
+  ~22:05. Hold T-6434's landing and ship until realsave runs lines; then rerun t6434-data.cmd, steps 4-6 (resume
+  builder t6434d for 5-6, scratch t6434, cores name t6434), land, back up chg.save to data/work/pre-T6434/,
+  `REALNET_OUT=<out> realauto.py ship chg`, changelog fix item (plan text).
 - **T-6326 the hold** landed 12-13 ~10:05 (752b0e14f) after four Opus reviews (last PASS,
   artifacts/trainworld/review/t6326-review4.md; two low residuals named there, accepted). A held run exits 0.
 - **Europe queued (b60a5d71e):** eu-chlu and eu-rest at the top; 11 airport jobs and Erding go --no-join after eu-chlu;
