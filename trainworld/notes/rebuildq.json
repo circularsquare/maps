@@ -1,5 +1,5 @@
 {
-  "world_cores": 6,
+  "world_cores": 8,
   "jobs": [
     {
       "id": "eu-chlu",
@@ -85,7 +85,8 @@
         "t4876-pri-hr",
         "t5571-de-w2"
       ],
-      "note": "notes/T-6263-plan.md; ids: every registered pack of FR NL BE AT DK FI PT IE HU SK SI BG LT LV EE CY MT IS (registry order, 12-12); never-joined islands in the list solve nothing and keep their curve"
+      "note": "notes/T-6263-plan.md; ids: every registered pack of FR NL BE AT DK FI PT IE HU SK SI BG LT LV EE CY MT IS (registry order, 12-12); never-joined islands in the list solve nothing and keep their curve",
+      "cores": 6
     },
     {
       "id": "t5933-move",
@@ -6921,7 +6922,7 @@
     {
       "id": "t4876-war-pl",
       "task": "T-4876",
-      "what": "Katowice built again on today's code so KTW get their staff figure in jobs, gated with no join (eu-rest solves it)",
+      "what": "Katowice and Splitsko-dalmatinska županija built again on today's code so KTW and DBV get their staff figure in jobs, gated with no join (eu-rest solves them)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -6929,7 +6930,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "kat",
+        "kat,spi",
         "--rebuild",
         "T-4876",
         "--no-join",
@@ -6946,7 +6947,7 @@
       "locks": "own",
       "backup": false,
       "est_min": 85,
-      "need_gb": 2,
+      "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 2,156 (before, packs today: KTW 2082/4238); notes/T-4876.md",
       "after": [
         "eu-chlu"
@@ -7124,7 +7125,8 @@
       "note": "jobs short of the staff figure near the airport: 1,653 (before, packs today: DBV 664/2317); notes/T-4876.md",
       "after": [
         "eu-chlu"
-      ]
+      ],
+      "folded_into": "t4876-war-pl"
     },
     {
       "id": "t4876-ahw-ir",

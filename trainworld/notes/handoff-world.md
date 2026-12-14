@@ -25,8 +25,13 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    name only works while loaded), which asks Anita for the yes in its own tab. Then `tasks.py done T-6385`.
 5. **Mongolia (T-4703):** the build covers all 11 zones (the two new ones touch shipped ones with no res-9 copies). Close
    the task once bdy and yeb ship.
-6. **Disk:** 61 GB free; the queue starts nothing under 60. Ask a-2026-12-14-6 (delete 11 finished rebuilds' backups,
-   54 GB) waits for her. world-tools/sizes.py measures folders; drop_osm.py frees gated European rows' downloads.
+6. **8 world cores until about 08:00** (her 12-14: "u can use 8 cores overnight, up frm 6. until like 8am"). Set with
+   world-tools/world_cores.py (cores.py POOLS, uncommitted on purpose, and world_cores). Back to 6 at 07:33 by a timer in
+   this session; if this session is gone, run `world_cores.py . 6 "her 12-09: world data always gets its 6 cores"`. The
+   runner reads the limit only at its start, so STOP was written 01:25: restart it when northern Spain ends (line 1).
+   eu-rest has its own `cores` 6, since it runs into the day. Split is folded into Katowice's run.
+7. **Disk:** 11 finished rebuilds' backups deleted 12-14 on her yes (world-tools/drop_backups.py). sizes.py measures folders;
+   drop_osm.py frees gated European rows' downloads.
 
 ## Next
 
