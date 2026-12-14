@@ -47,8 +47,11 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
 - **T-6292 the fit board** landed 22:12 (b69c5d42d), closed; twfit on 8800 now serves trainworld/tools/fitboard (the
   mockup is retired, old scratch targets deleted). France's candidate commuters x1.40 and Italy's x2.01 show as off.
 - **T-6434** (from orch 18 12-13 22:30, P1): Chengdu's real-network line 7 ring is open in data/packs/real/chg.save;
-  plan notes/T-6434-plan.md (committed cccf8ede1), Neon plan check running (out notes/T-6434-check.md). Then Astra
-  builds realcorridors.py, I run the plan's data step (realgraph cn, realauto keep/build chg, probes) and ship chg.
+  plan notes/T-6434-plan.md (committed cccf8ede1), Neon check PASS WITH FIXES (notes/T-6434-check.md: wrapped gap
+  <= SNAP too; data step needs `--nori <maps>/noritetsu` for realgraph in a tree, TW_PACKS_REAL=<stage> with
+  chg_real.save copied to chg.save for the browser load, REALNET_OUT for ship; check "turns back partway" for every
+  Chengdu line). Astra t6434 started 21:34 (tree t6434, brief artifacts/trainworld/scratch/orchestrator/
+  t6434-brief.md). Then I run the plan's data step and ship chg.
 - **T-6326 the hold** landed 12-13 ~10:05 (752b0e14f) after four Opus reviews (last PASS,
   artifacts/trainworld/review/t6326-review4.md; two low residuals named there, accepted). A held run exits 0.
 - **Europe queued (b60a5d71e):** eu-chlu and eu-rest at the top; 11 airport jobs and Erding go --no-join after eu-chlu;
