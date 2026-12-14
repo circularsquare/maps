@@ -265155,7 +265155,7 @@
    "id": "mur",
    "name": "Murcia",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "ESP"
@@ -265188,25 +265188,36 @@
     "zone": "T-723",
     "unit_names": [
      "Murcia"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261020-003650",
+    "run_batch": "20261214-005440",
+    "built": "2026-12-14T01:31:46",
+    "shipped": "2026-10-20T05:07:37",
+    "claim": "20261214-005440",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 53.2,
-     "places": 1.4,
-     "routes": 26.0,
-     "merge": 0.6,
-     "nocar": 1.1,
-     "everyday": 0.7
+     "build": 77.8,
+     "stations": 4.1,
+     "places": 2.7,
+     "routes": 86.7,
+     "merge": 1.7,
+     "everyday": 1.3
     },
-    "built": "2026-10-20T00:49:44",
-    "reason": "joint group pot (pot mad bar tou val sev mal alc cat mur cad grn cod alr jae hue zar biz gip ara aco poe our lug trr gir lle tod cid alb gul nav baj cax vaa len bug sla lar ceu): after the joint solve pot: ; mad: ; bar: ; tou: ; val: ; sev: ; mal: ; alc: ; cat: ; mur: ; cad: ; grn: ; cod: ; alr: ; jae: ; hue: ; zar: ; biz: ; gip: ; ara: ; aco: ; poe: ; our: ; lug: ; trr: ; gir: ; lle: ; tod: ; cid: ; alb: ; gul: ; nav: ; baj: ; cax: ; vaa: ; len: ; bug: ; sla: ; lar: ; ceu: ",
-    "parked": "2026-10-20T04:42:44",
+    "built_sha": {
+     "json_sha256": "05a825d8fb89f2465c775f4b4ec25a97d2a9fd8095efbabf902460d5969d8323",
+     "bin_sha256": "9a02edd7be7acfc3ddfddaafc440455091013a3cfca6ab590f7e6f7e4241e988"
+    },
+    "built_on": "9e73be6b968dba32",
+    "gated": "2026-12-14T01:34:13",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-20T05:07:37"
+    "gate_sha": {
+     "json_sha256": "05a825d8fb89f2465c775f4b4ec25a97d2a9fd8095efbabf902460d5969d8323",
+     "bin_sha256": "9a02edd7be7acfc3ddfddaafc440455091013a3cfca6ab590f7e6f7e4241e988"
+    }
    }
   },
   {
@@ -265282,7 +265293,7 @@
    "id": "acr",
    "name": "A Coruña",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "ESP"
@@ -265317,25 +265328,36 @@
     "unit_names": [
      "A Coruña",
      "Lugo"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261105-004822",
+    "run_batch": "20261214-005440",
+    "built": "2026-12-14T01:49:52",
+    "shipped": "2026-11-05T16:31:15",
+    "claim": "20261214-005440",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 254.6,
-     "stations": 2.2,
+     "build": 206.3,
+     "stations": 9.9,
      "places": 10.5,
-     "routes": 211.6,
-     "merge": 2.4,
-     "nocar": 1.8,
-     "everyday": 0.9
+     "routes": 168.7,
+     "merge": 2.9,
+     "everyday": 1.4
     },
-    "built": "2026-11-05T01:13:45",
+    "built_sha": {
+     "json_sha256": "2e245b5eaa7ee8f8b323222c9cec838d1c97b3e00d55add81b1762d256d9b98a",
+     "bin_sha256": "347c7097dcd734123525adec56ae590e4d666febd87d5a59a19b5a1a90d40e53"
+    },
+    "built_on": "ccad1a70f485beb7",
+    "gated": "2026-12-14T01:51:42",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-05T09:32:45",
-    "shipped": "2026-11-05T16:31:15"
+    "gate_sha": {
+     "json_sha256": "2e245b5eaa7ee8f8b323222c9cec838d1c97b3e00d55add81b1762d256d9b98a",
+     "bin_sha256": "347c7097dcd734123525adec56ae590e4d666febd87d5a59a19b5a1a90d40e53"
+    }
    }
   },
   {
@@ -265712,7 +265734,7 @@
    "id": "asr",
    "name": "Asturias",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "ESP"
@@ -265745,27 +265767,38 @@
     "zone": "T-723",
     "unit_names": [
      "Asturias"
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261020-003650",
+    "run_batch": "20261214-005440",
+    "built": "2026-12-14T01:35:55",
+    "shipped": "2026-10-20T05:07:38",
+    "claim": "20261214-005440",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 51.3,
-     "places": 1.9,
-     "routes": 15.8,
-     "merge": 0.6,
-     "nocar": 1.0,
-     "everyday": 0.7
+     "build": 65.9,
+     "stations": 8.9,
+     "places": 4.7,
+     "routes": 39.7,
+     "merge": 1.6,
+     "everyday": 1.4
     },
-    "built": "2026-10-20T02:05:10",
-    "reason": "gate: drive_factor_median 2.0518667734879767",
+    "built_sha": {
+     "json_sha256": "dc045a70454788d2eaa9453da543473cff6ee8cd7c4d0250f1c68a47b3cbca4e",
+     "bin_sha256": "1fde2645b9d8d7264eb42995bf1b5f9789c976542bab77bcd7c1849a9c369e8e"
+    },
+    "built_on": "45ee8733dcd78300",
+    "gated": "2026-12-14T01:38:07",
     "gate": {
      "warn": [
-      "drive_factor_median 2.0518667734879767"
+      "drive_factor_median 2.0200555277086965"
      ]
     },
-    "parked": "2026-10-20T02:09:11",
-    "shipped": "2026-10-20T05:07:38"
+    "gate_sha": {
+     "json_sha256": "dc045a70454788d2eaa9453da543473cff6ee8cd7c4d0250f1c68a47b3cbca4e",
+     "bin_sha256": "1fde2645b9d8d7264eb42995bf1b5f9789c976542bab77bcd7c1849a9c369e8e"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "2.05-2.08: Asturias' roads run along mountain valleys and Tenerife's zone is four volcanic islands, so routed drives are long against the straight line; the browser check passed (T-723)"
