@@ -393,23 +393,23 @@ def wait_gates(root):
         time.sleep(5)
 
 
-def freeze(root=ROOT, label="", force=False, locked=False):
+def freeze(root=ROOT, label="", force=False, locked=False, *, sim=None, target=None):
     root = Path(root)
-    if not locked:
-        runs = live_runs(root)
+    with contextlib.ExitStack() as hold:
+        runs = [] if locked else live_runs(root)
         if runs and not force:
             sys.exit(f"not frozen: {', '.join(runs)} live (a run's rows may be registered and not yet joined); --force to freeze anyway")
-        with shared_lock.held("packs", "freeze.py", root=root):
+        if not locked:
+            hold.enter_context(shared_lock.held("packs", "freeze.py", root=root))
             wait_gates(root)
-            with shared_lock.held("registry", "freeze.py", root=root):
-                return _freeze(root, label, force, forced_live=bool(runs))
-    with shared_lock.held("registry", "freeze.py", root=root):
-        return _freeze(root, label, force, forced_live=False)
+        hold.enter_context(shared_lock.held("registry", "freeze.py", root=root))
+        fit_held = (fit_board.held_words(fit_board.records(root)) if runs else
+                    fit_board.measure_stale(root, sim=sim, target=target))
+        return _freeze(root, label, force, bool(runs), fit_held)
 
 
-def _freeze(root, label, force, forced_live=False):
+def _freeze(root, label, force, forced_live, fit_held):
     t0 = time.time()
-    fit_held = fit_board.held_words(fit_board.records(root)) if forced_live else fit_board.measure_stale(root)
     files, missing = build_files(root)
     have = {c["id"] for c in shared_lock.read_json(root / "app/src/game/registry.json")["cities"]}
     base = baseline(root)

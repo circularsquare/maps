@@ -221,8 +221,12 @@ def commuters(folder, ids, report):
     return total
 
 
+def build_trip_bands(root, sim=None, target=None):
+    return simbin.build(root, "trip_bands", sim=sim, target=target, jobs=os.environ.get("TW_CORES", "1"))[0]
+
+
 def trip_bands(root, folder, ids, binary):
-    exe = binary or simbin.exe(root, "trip_bands", jobs=os.environ.get("TW_CORES", "1"))
+    exe = binary or build_trip_bands(root)
     result = subprocess.run([exe, "--packs-dir", folder, "--day", "average", "--json", *ids],
                             env=dict(os.environ, TW_GAME_JSON=str(root / "app/src/game")),
                             capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -320,10 +324,11 @@ def held_words(rows):
     return {r["country"]: [describe(r, key) for key in why] for r in rows if (why := reasons(r))}
 
 
-def measure_stale(root=ROOT, only=None):
+def measure_stale(root=ROOT, only=None, *, sim=None, target=None):
     rows = records(root)
     folder = root / "data/packs"
     measured, errors = [], {}
+    options = {}
     for row in rows:
         cc = row["country"]
         if row["state"] != "live" or (only is not None and cc not in only):
@@ -338,7 +343,9 @@ def measure_stale(root=ROOT, only=None):
                         chosen = uses_reach(pack_headers(folder, ids), reach)
                         measured.append(dict(row, reach=reach, chosen=chosen))
                     continue
-            measured.append(measure(cc, root))
+            if sim and not options:
+                options["binary"] = build_trip_bands(root, sim, target)
+            measured.append(measure(cc, root, **options))
         except (Exception, SystemExit) as exc:
             errors[cc] = f"{cc}: {exc}"
     if measured or errors or any(row.get("ranges") != ranges(row) for row in rows):

@@ -36,7 +36,7 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
       "not_before": "2026-11-29T09:00",  local time
       "hold": "Anita: ...",              set: never started (waits on her word, or on something named here)
       "need_gb": 3,                      disk the job takes before it ends (a rebuild's backup); it starts only when free disk
-                                         stays above MIN_FREE_GB (60; FLOOR_GB, 5, for a job that writes no packs) after it
+                                         stays at or above MIN_FREE_GB (40; FLOOR_GB, 5, for a job that writes no packs) after it
       "asked": {"on": "2026-11-28", "words": "..."},
                                          set when Anita asked for it: the date and her words, so tools/stalled.py names
                                          it her way if it fails or waits over a day (without it, the task's Context)
@@ -59,9 +59,9 @@ Only the top job that is ready (not held, its after jobs done, past any not_befo
 the cores, nothing starts, so a big job isn't starved by small ones below it.
 
 Each job runs in its own process (rebuildq.py exec <id>), which claims the cores with its own pid (TW_CORES=<granted> for
-the command, so a child that claims honours it), takes the packs lock and makes the backup, runs the command with its
+the command, so a child that claims honours it), freezes sim/ before taking the packs lock and making the backup, runs the command with its
 output in artifacts/trainworld/rebuildq/<id>-<stamp>.log, and records the end in data/work/rebuildq/state.json. A job
-that ends clean after writing data commits the tracked game json it left and, when it ran under the packs lock this runner holds, freezes (T-4760,
+that ends clean after writing data freezes under the runner's packs lock if it owns it, then commits after releasing the lock (T-4760,
 run_commit.py and freeze.py; a live world run does both at its own end); a job
 that reports held countries at the end of its packs lock keeps its backup until its countries
 clear on the fit board. Then it counts as done and normal pruning applies. A failed job stays failed until "again".
@@ -95,7 +95,7 @@ ROOT_PATHS = ("MAPS", "TW", "QUEUE", "WORK", "STATE_DIR", "STATE", "STOP", "LOGS
 TICK_S = int(os.environ.get("REBUILDQ_TICK", 60))
 WORLD_POOL = "world"            # pool name in cores.py POOLS
 DEFAULT_MIN = 4                 # default minimum cores for a {cores} job sized by world_cores
-MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 60))
+MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 40))
 FLOOR_GB = 5
 # a fault of the machinery the job runs on, not of the job (world_run.py prints RUN FAULT; a sim/ copy that won't build)
 FAULT = re.compile(r"RUN FAULT|did not compile|could not compile")
@@ -714,6 +714,13 @@ def exec_job(jid, spawn=None):
     try:
         with open(log, "w", encoding="utf-8", errors="replace") as out, contextlib.ExitStack() as hold:
             out.write(f"{stamp()} rebuildq {jid} ({job.get('task', '')}): {job['what']}; {granted} cores\n")
+            env = {**pool_env, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1"}
+            if not env.get("TW_SIM_DIR"):
+                sim = hold.enter_context(simbin.frozen_sim(q.TW, say=lambda s: out.write(f"{stamp()} {s.strip()}\n")))
+                if sim is not None:
+                    env["TW_SIM_DIR"] = str(sim)
+                    env["TW_CARGO_TARGET_DIR"] = str(sim.parent / "target")
+                    out.write(f"{stamp()} sim/ frozen at {sim}\n")
             if owned:
                 if shared_lock.is_held("packs", root=q.TW):
                     change_state(unstart)
@@ -730,20 +737,16 @@ def exec_job(jid, spawn=None):
                 out.write(f"{stamp()} backup {dest}: {what}\n")
             cmd = [str(a).replace("{py}", str(q.PY)).replace("{cores}", str(granted)).replace("{maps}", str(q.MAPS))
                    for a in job["cmd"]]
-            env = {**pool_env, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1"}
-            if not env.get("TW_SIM_DIR"):
-                sim = hold.enter_context(simbin.frozen_sim(q.TW, say=lambda s: out.write(f"{stamp()} {s.strip()}\n")))
-                if sim is not None:
-                    env["TW_SIM_DIR"] = str(sim)
-                    env.setdefault("TW_CARGO_TARGET_DIR", str(sim.parent / "target"))
-                    out.write(f"{stamp()} sim/ frozen at {sim}\n")
             out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
             out.flush()
             on = simbin.ran_on(q.TW, *job_entries(job))   # at the start: a fix landing mid-run was not tried
             rc = run_logged(cmd, out, env)
             out.write(f"{stamp()} exit {rc}\n")
             if rc == 0 and job.get("writes") and job.get("kind") != "check":
-                freeze_err = finish_data(job, out, env, before if owned else None)
+                if owned:
+                    freeze_err = finish_data(job, out, env, before)
+                hold.close()  # Sync can wait on landing.lock, so it must run outside the packs lock.
+                sync_data(job, out)
                 if writes_packs(job):
                     out.flush()
                     fit_held = run_report.fit_countries(log)
@@ -829,31 +832,37 @@ def run_logged(cmd, out, env):
 
 
 def finish_data(job, out, env, before):
-    """Only the lock owner settles and freezes. Sync pipeline outputs even if the freeze was refused."""
+    """Settle and freeze under the same packs lock and sim lease as the writer."""
     def say(s):
         out.write(f"{stamp()} {s.strip()}\n")
     tw = paths().TW
-    if before is not None:
-        cmd = [str(paths().PY), "-I", str(tw / "pipeline/world_run.py"), "step", "fit_board", "settle", "--before", str(before)]
-        if rc := run_logged(cmd, out, env):
-            say(f"fit settle failed, exit {rc}")
-            raise subprocess.CalledProcessError(rc, cmd)
+    cmd = [str(paths().PY), "-I", str(tw / "pipeline/world_run.py"), "step", "fit_board", "settle", "--before", str(before)]
+    if rc := run_logged(cmd, out, env):
+        say(f"fit settle failed, exit {rc}")
+        raise subprocess.CalledProcessError(rc, cmd)
     freeze_err = None
     try:
-        if before is not None and not freeze.live_runs(tw):
+        if not freeze.live_runs(tw):
             with contextlib.redirect_stdout(out):
-                freeze.freeze(tw, f"rebuildq {job['id']}", locked=True)
+                freeze.freeze(tw, f"rebuildq {job['id']}", locked=True,
+                              sim=env.get("TW_SIM_DIR"), target=env.get("TW_CARGO_TARGET_DIR"))
     except SystemExit as x:
         freeze_err = str(x)[:300]
         say(f"not frozen: {x}")
     except Exception as e:  # noqa: BLE001
         freeze_err = f"{type(e).__name__}: {e}"[:300]
         say(f"freeze failed: {freeze_err}")
-    what, problem = run_commit.commit(tw, f"rebuildq {job['id']} ({job.get('task', '')})", say=say)
+    return freeze_err
+
+
+def sync_data(job, out):
+    """Sync pipeline outputs even if the freeze was refused."""
+    def say(s):
+        out.write(f"{stamp()} {s.strip()}\n")
+    what, problem = run_commit.commit(paths().TW, f"rebuildq {job['id']} ({job.get('task', '')})", say=say)
     say(f"run commit: {what}")
     if problem:
         say(f"PROBLEM: {problem}")
-    return freeze_err
 
 
 def run_owns_packs_but_packs():

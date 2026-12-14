@@ -103,9 +103,13 @@ class Rules(unittest.TestCase):
 
     def test_disk_reserve_only_for_pack_writers(self):
         rows = []
+        writer = {"id": "p", "cores": 1, "writes": ["packs"]}
         with self.free(30):
             self.assertIsNone(rebuildq.why_not({"id": "c", "cores": 1, "writes": ["registry"]}, rows))
-            self.assertIn("60 stay free", rebuildq.why_not({"id": "p", "cores": 1, "writes": ["packs"]}, rows))
+            self.assertIn("40 stay free", rebuildq.why_not(writer, rows))
+        with self.free(40):
+            self.assertIsNone(rebuildq.why_not(writer, rows))
+            self.assertIn("40 stay free", rebuildq.why_not(dict(writer, need_gb=1), rows))
         with self.free(6):
             self.assertIn("5 stay free", rebuildq.why_not({"id": "c", "cores": 1, "need_gb": 2}, rows))
 
@@ -497,12 +501,14 @@ class DirectMessages(unittest.TestCase):
         job.update(cmd=["{py}", "-I", "trainworld/pipeline/world_run.py", "run", "--countries", "TN"],
                    writes=["packs"], locks="own", backup=False)
         later["after"] = [job["id"]]
-        with mock.patch.object(rebuildq.fit_board, "held", return_value={"CH": [], "LU": []}) as held:
+        with mock.patch.object(rebuildq.fit_board, "held", return_value={"CH": [], "LU": []}) as held, \
+                mock.patch.object(rebuildq, "finish_data") as finish:
             self._run_exec(job, "shipped: tun", 0)
             st = rebuildq.load_state()
             self.assertEqual(rebuildq.job_status(job, st)[0], "done")
             self.assertEqual(rebuildq.job_status(later, st)[0], "ready")
             held.assert_not_called()
+            finish.assert_not_called()
 
     def test_settle_failure_fails_the_job(self):
         job = dict(self.jobs[0], writes=["packs"], backup=False)
@@ -541,21 +547,58 @@ class DirectMessages(unittest.TestCase):
             self._run_exec(job, "ok", 0, freeze_err="refused")
             prune.assert_not_called()
 
-    def test_finish_data_settles_before_freeze_only_for_queue_owned_jobs(self):
-        import io
+    def test_job_leases_one_sim_across_settle_and_freeze_outside_landing_waits(self):
+        import contextlib
         from unittest import mock
-        job = self.jobs[0]
-        calls = []
-        before = self.root / "before.json"
-        env = {"TW_SIM_DIR": "frozen"}
-        with mock.patch.object(rebuildq.run_commit, "commit", return_value=("ok", None)), \
-                mock.patch.object(rebuildq.freeze, "freeze", side_effect=lambda *a, **k: calls.append("freeze")), \
-                mock.patch.object(rebuildq, "run_logged", side_effect=lambda *a: calls.append("settle")) as run:
-            self.assertIsNone(rebuildq.finish_data(job, io.StringIO(), env, before))
-            self.assertIsNone(rebuildq.finish_data(job, io.StringIO(), env, None))
-            self.assertEqual(calls, ["settle", "freeze"])
-            self.assertEqual(run.call_args.args[0][-3:], ["settle", "--before", str(before)])
-            self.assertIs(run.call_args.args[2], env)
+        job = dict(self.jobs[0], writes=["packs"], backup=False)
+        board, sb = rebuildq.fit_board, rebuildq.simbin
+        cache = self.root.parent / "frozen"
+        (self.root / "sim").mkdir()
+        (self.root / "sim/Cargo.toml").touch()
+        top = cache / sb.sim_hash(self.root / "sim")
+        held = rebuildq.shared_lock.held
+
+        @contextlib.contextmanager
+        def trace_lock(name, *args, **kw):
+            with held(name, *args, **kw):
+                if name == "packs":
+                    events.append("lock")
+                yield
+            if name == "packs":
+                events.append("unlock")
+
+        def run(cmd, out, env):
+            events.append("settle" if "settle" in cmd else "write")
+            paths.append((env["TW_SIM_DIR"], env["TW_CARGO_TARGET_DIR"]))
+            return 0
+
+        def freeze(*args):
+            events.append(("freeze", sb._key_in_use(cache, top.name)))
+            if refused:
+                raise SystemExit("refused")
+
+        for refused in (False, True):
+            events, paths = [], []
+            board.save(self.root, [dict(country=c, state="live", live={}, error="retry") for c in ("XX", "YY")])
+            with self.subTest(refused=refused), mock.patch.dict(os.environ, TW_SIM_DIR="", TW_CARGO_TARGET_DIR="other"), \
+                    mock.patch.object(rebuildq, "load_queue", return_value=[job]), \
+                    mock.patch.object(rebuildq.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="1\n")), \
+                    mock.patch.object(rebuildq, "run_logged", side_effect=run), \
+                    mock.patch.object(rebuildq.shared_lock, "held", side_effect=trace_lock), \
+                    mock.patch.object(sb, "sim_cache_dir", return_value=cache), mock.patch.object(sb, "link_into"), \
+                    mock.patch.object(sb, "_wait_landing", side_effect=lambda *a, **k: events.append("wait")), \
+                    mock.patch.object(sb, "build", return_value=("program", None)) as build, \
+                    mock.patch.object(board, "measure", side_effect=ValueError("no survey")) as measure, \
+                    mock.patch.object(rebuildq.freeze, "_freeze", side_effect=freeze), \
+                    mock.patch.object(rebuildq.run_commit, "commit", side_effect=lambda *a, **k: events.append("sync") or ("ok", None)):
+                rebuildq.exec_job(job["id"])
+                self.assertEqual(events, ["wait", "lock", "write", "settle", ("freeze", True), "unlock", "sync"])
+                self.assertFalse(sb._key_in_use(cache, top.name))
+                self.assertEqual(paths, [(str(top / "sim"), str(top / "target"))] * 2)
+                build.assert_called_once_with(self.root, "trip_bands", sim=paths[0][0], target=paths[0][1],
+                                              jobs=os.environ.get("TW_CORES", "1"))
+                self.assertEqual([c.kwargs["binary"] for c in measure.call_args_list], ["program", "program"])
+                self.assertEqual(rebuildq.load_state()["jobs"]["j1"]["status"], "not frozen" if refused else "done")
 
     def test_exec_end_sends_once(self):
         # failed
