@@ -432658,7 +432658,6 @@
       "fleet_range 3"
      ]
     },
-    "claim": "20261214-035206",
     "gated": "2026-12-14T04:09:04",
     "gate_sha": {
      "json_sha256": "f6eb6d8d5b0730e29552e6da5d5b6bfd41f6d81089ff9ad66e27c305834fc26c",
@@ -445018,7 +445017,6 @@
       "fleet_range 3"
      ]
     },
-    "claim": "20261214-035206",
     "gated": "2026-12-14T04:09:04",
     "gate_sha": {
      "json_sha256": "8b7dedb63f5ad8ecbd41174b3961c4e6033fde1acac8430fce507040fd82fa33",
@@ -445094,7 +445092,6 @@
       "fleet_range 3"
      ]
     },
-    "claim": "20261214-035206",
     "gated": "2026-12-14T04:09:04",
     "gate_sha": {
      "json_sha256": "6e47910d02a6e1909626e8e1848616f23cc96e6fced9844bc18691280fe9fdb0",
