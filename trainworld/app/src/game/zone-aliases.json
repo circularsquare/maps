@@ -81,8 +81,6 @@
 "bud": ["Érd", "Dunakeszi", "Szigetszentmiklós", "Cegléd", "Vác"],
 "ham": ["Bad Bramstedt", "Norderstedt", "Elmshorn", "Pinneberg", "Buchholz in der Nordheide", "Buchholz"],
 "han": ["Hannover", "Garbsen", "Langenhagen", "Lehrte", "Wunstorf", "Laatzen"],
-"mun": ["München", "Freising", "Dachau", "Germering", "Fürstenfeldbruck", "Olching"],
-"kat": ["Sosnowiec", "Gliwice", "Zabrze", "Bytom", "Ruda Śląska"],
 "vie": ["Wien", "Klosterneuburg", "Baden", "Baden bei Wien", "Mödling"],
 "bru": ["Bruxelles - Brussel", "BXL", "Ninove", "Wavre", "Geraardsbergen", "Ottignies-Louvain-la-Neuve", "Waterloo"],
 "ant": ["Antwerpen", "Deurne", "District Deurne", "Lokeren", "Merksem", "Mercksem", "Mercxem", "Merxem", "Lier", "Ekeren", "Hecerna", "Eeckeren", "District Ekeren"],
@@ -2065,7 +2063,6 @@
 "rve": ["Friedrichshafen", "Buchhorn", "Wangen im Allgäu", "Wangen", "Wangen i.A.", "Weingarten", "Überlingen", "Tettnang"],
 "ssx": ["Hamm", "Siegen", "Alt-Siegen", "Arnsberg", "Lippstadt", "Kreuztal"],
 "bmb": ["Bayreuth", "Hof", "Coburg", "Forchheim", "Kulmbach"],
-"rse": ["Erding", "Waldkraiburg", "Traunreut", "Mühldorf am Inn", "Mühldorf", "Mühldorf a. Inn"],
 "heo": ["Schwäbisch Hall", "SHA", "Crailsheim", "Neckarsulm", "Mosbach", "Öhringen"],
 "rst": ["Pforzheim", "Baden-Baden", "Bühl", "Gaggenau", "Mühlacker"],
 "klh": ["Bruchsal", "Ettlingen", "Bretten", "Rheinstetten"],
@@ -2665,7 +2662,6 @@
 "hut": ["Huichon", "희천시"],
 "sjc": ["Sinuiju", "신의주시"],
 "woa": ["Wonsan", "원산시", "Munchon", "문천시"],
-"spi": ["Split", "Zadar", "Iader", "Kaštela", "Šibenik", "Dubrovnik", "Ragusa", "Solin"],
 "bja": ["Banjaluka", "Bihać", "Modriča", "Prijedor", "Doboj"],
 "kso": ["Kusong", "구성시"],
 "kgg": ["Kanggye", "강계시", "Manpo", "만포시"],
@@ -4060,5 +4056,9 @@
 "bdw": ["Choibalsan", "Чойбалсан ᠴᠣᠶᠢ ᠪᠠᠯᠰᠠᠩ", "Čojbalsan", "Багануур ᠪᠠᠭᠠ ᠨᠠᠭᠤᠷ"],
 "olg": ["Khovd", "Ховд ᠬᠣᠪᠳᠤ", "ᠬᠣᠪᠳᠤ", "Ulaangom", "Улаангом ᠤᠯᠠᠭᠠᠨ ᠭᠣᠮ"],
 "dxa": ["Darkhan", "Дархан ᠳᠠᠷᠬᠠᠨ", "Дархан"],
-"mdq": ["Murun", "Мөрөн ᠮᠥᠷᠡᠨ", "Мөрөн"]
+"mdq": ["Murun", "Мөрөн ᠮᠥᠷᠡᠨ", "Мөрөн"],
+"kat": ["Sosnowiec", "Gliwice", "Zabrze", "Bytom", "Ruda Śląska"],
+"spi": ["Split", "Zadar", "Iader", "Kaštela", "Šibenik", "Dubrovnik", "Ragusa", "Solin"],
+"rse": ["Waldkraiburg", "Traunreut", "Mühldorf am Inn", "Mühldorf", "Mühldorf a. Inn"],
+"mun": ["München", "Freising", "Dachau", "Germering", "Fürstenfeldbruck", "Olching"]
 }
