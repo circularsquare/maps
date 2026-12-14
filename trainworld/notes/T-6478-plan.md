@@ -8,6 +8,8 @@
 - **`opened_spreads` returns both lists whole.** The move of a branched station's other ends happens in `reroute.rs`.
 - **The test scene is one long double with one track deleted past the station**, so the joint is one to one as at Nisu, and the double-to-single joint is
   asserted closed. The old scene (two doubles, both tracks into one single) stays as a 1-track branch test for pushes of both signs.
+- **`t6121_a_branch_starts_where_clicked_on_a_station_curve`, case (4, 2), changes one assert:** its loose end holds the pair open past the click, so matching a fresh
+  re-lay is the removed rule (a branch re-laid placed track). It asserts instead that the placed rails stay within 1 mm, also after a save and load. (2, 1) and (2, 2) keep theirs.
 - **Left for later, on master too:** in that old scene the double-to-single joint is open by about 1.6 m after the lengthening.
 
 Landing 1 of notes/T-6476-design2.md, checked against master e5f8eb722 and against her save. Paths are under
