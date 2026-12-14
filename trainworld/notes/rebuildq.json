@@ -4416,7 +4416,7 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 144 (group, members); 143 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "world data orch 1 12-14: waits on T-6498 (her: Java, Sumatra, Borneo and the rest solved apart). Then png, tak and jak in one run: --merged-solve (T-6177) needs no other row rebuilt, so the 144-row widening is dropped. After eu-rest."
     },
     {
       "id": "t3033-id-w2",
@@ -5578,7 +5578,7 @@
     },
     {
       "id": "t2869-jak",
-      "hold": "world data orch 17 12-11 03:40: its unit sur-id has 143 members without res-9 copies (artifacts/trainworld/scratch/resgap/resgap-2026-12-11.md); widening needs the png-before-tak order of t3033-id-w1/w2 (Kota Banjar moves), daytime planning",
+      "hold": "world data orch 1 12-14: waits on T-6498 (her: Java, Sumatra, Borneo and the rest solved apart). Then png, tak and jak in one run: --merged-solve (T-6177) needs no other row rebuilt, so the 144-row widening is dropped. After eu-rest.",
       "task": "T-2869",
       "what": "Jakarta built again so its zone takes the port islands off Tanjung Priok and Kamal Muara, then the join for its group, the market and a freeze",
       "kind": "rebuild",

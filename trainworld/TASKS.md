@@ -174,7 +174,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update (taking, 2026-12-14, agent t6462s)
+- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update (taking, 2026-12-14, agent t6462p)
   - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
   - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
   - Other: Plan: notes/T-6460-plan.md
@@ -1012,8 +1012,8 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
   - Goal: wuq, tia, ksg, yrk and pey shipped in China's unit rebuilds, no split left.
   - Other: split from T-3033 (her 12-10); plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
 - T-6053 [P2] {L:region-redraws} Indonesia's split zones and Jakarta's islands
-  - Context: Held jobs t3033-id-w1 (png) then -w2 (tak), and t2869-jak, need all 144 rows of Java's solve unit in one run; fold with T-2106's census rows into one Indonesian run after Europe. Her 12-14 on Jakarta's coastal islands: 'would be nice to get those added'. Kepulauan Seribu (geoBoundaries 22746128B63742079715926) is in no zone: add it to jak.
-  - Goal: Indonesia rebuilt and shipped: no split row left, and Jakarta's port islands and Thousand Islands in its zone.
+  - Context: After T-6498's split: png first, then tak and jak, in one or two runs with --merged-solve (no other row rebuilt; the old 144-row plan is dropped, her 12-14). Her 12-14 on Jakarta's coastal islands: 'would be nice to get those added'. Kepulauan Seribu (geoBoundaries 22746128B63742079715926) is in no zone: add it to jak.
+  - Goal: Indonesia has no split row left, and Jakarta's port islands and Thousand Islands are in its zone, shipped.
   - Other: split from T-3033 (her 12-10); plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
 - T-6054 [P2] {L:region-redraws} India's split rows rebuilt
   - Context: Split from T-3033. Basantpur (118k) moves from Baikunthpur to Maharajganj (bku, maj, held: the join needs their whole solve unit in the run's rows). Four outline-rule waves (hyd, smt and 20 more) follow T-5059's India plan edit.
@@ -1066,6 +1066,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: More long trips on 300-700 km big-city pairs where all-mode counts show the game low, shown to her as a before and after table.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
+- T-6498 [P2] {L:world-rebuild} Indonesia's commuting solved by island group (taking, 2026-12-14, agent t6498)
+  - Context: Her 12-14: 'splitting it into like java / sumatra / borneo / rest commuting might make sense'. Java and Sumatra's 144 zones are solved as one today; China, India and the US already split by SOLVE_REGIONS. Neighbours within 150 km still count, held at their figures.
+  - Goal: A rebuilt Indonesian zone solves only its own island group's commuting
 
 ### Any pack's next rebuild (lands pack by pack)
 - T-315 [P3] {L:jobs-places} {after:pack rebuild} Tier 0 universities sized by their own enrolment
