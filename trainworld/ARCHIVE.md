@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6430 [P1] {L:track-rework} Shared track at capacity stops a line's train count rising (2026-12-13): TrackFull refusal in the sim's one cap owner; reductions always allowed; full suite 1,930 passed. Close check (Neon): done.
 - T-6336 [P1] {L:track-rework} 25 real network lines fail path checks after repairs (2026-12-13): 24 of 25 real-network pack failures fixed, 1,025 earlier repairs kept, Osaka 56.0 vs 56.4 s; Chengdu 14 is T-6434. Rest: T-6434. Close check (Claude Opus): done.
 - T-6427 [P2] {L:track-rework} Constructing a bus line builds the busway it uses (2026-12-13): NYC: Construct for 17.4M built the 672 m busway and started Bus 1; 84 bus tests passed. Close check (Neon): done.
 - T-6423 [P3] {L:track-rework} A 0.4 ring with no return keeps its one-way mark (2026-12-13): shared helper for autofill, exact-line seeding and set one-way; full suite 1,929 passed. Close check (Claude Opus): done.

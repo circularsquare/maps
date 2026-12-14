@@ -1,23 +1,20 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 842c40f5-9b20-42c6-a203-0cb7259b4065, name trainworld orchestrator 15, account 1, since 2026-12-13 15:56
-Updated: 2026-12-13 17:12
+Orchestrator: session 35ddce1b-6efd-4122-8476-8278e34b07d2, name trainworld orchestrator 18, account 1, since 2026-12-13 18:55
+Updated: 2026-12-13 18:55
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
 **Core cap 14.** Her words, verbatim, to pass on at handover: artifacts/trainworld/scratch/orchestrator/her-words-orch9.md, her-words-orch10.md, her-words-orch13.md, her-words-orch19-for-orch0.md (and the files it names), plus orch 15's (write her-words-orch15.md at handover). Her 12-13 calls are in DECISIONS. New rule 12-13: docs/orchestrator.md "Unasked visible extras wait".
 **Her track principle (DECISIONS Track 12-13):** each track behaves as if stored as a single track from its real start to its real end; "branch" only for one track becoming two; v0.4 turning only from converting a legacy save; refusals basically 0.
 **0.5.0.1 on the beta since 12-13 00:38.** 8800 = ebd40a6b1 (rebuilt ~17:25, told her). Not in it: T-6429 (landed after; its game check is left), T-6414, T-6427, T-6430, T-6423. T-6428's browser check of weik's save is left.
-**Landed today by orch 15:** T-6421 525daa000, T-6405 d40245806, T-6410, T-6426 (left: its edit_bench beside master on boblovespi's save, Sonnet bench builder). T-6414, T-6423 landed too; T-6427 and T-6336 (rest T-6434) landing in one chain (scratch/orchestrator/finish6427.out, finish6336.out). NYC figures identical through T-6423 (12,947,054, hash c4a3889e; fdtrack/run15.sh, 525daa000^ vs d6e4c472b).
+**Landed today by orch 15:** T-6421, T-6405, T-6410, T-6426 (left: edit_bench beside master on boblovespi, build both dists, Sonnet bench builder), T-6429 (left: game check of desktop click/phone tap), T-6414 (rest T-6433), T-6423, T-6427, T-6336 (rest T-6434), T-6428 notes (left: browser check of weik's save). NYC figures identical through T-6423 (12,947,054); T-6427/T-6336/T-6430 owe one combined diff (pattern fdtrack/run15.sh).
+**Landing now:** T-6430 (log scratch/orchestrator/finish6430.out): count stops red at a full shared track.
 
-**Running (all Astra):**
-- t6336c T-6336: 24 of 25 pack failures fixed; resumed for full suite + 11-city browser comparison; Chengdu 14 to be filed as its own task from its report. Check its tree holds only its files before landing.
-- t6414 T-6414 L1: calls 1-3 at the top of notes/T-6414-plan.md; one test left (t5088 shortened outer S), Opus classification running (claude-reviews/t6414-classify2.md); resume with its verdict. NYC figure diff at landing.
-- t6427 T-6427 (busways built with the bus line, her option b, approved plan).
-- t6423 T-6423 (ring one-way stop), t6429 T-6429 (no box on desktop, trivial), t6430 T-6430 (count stops red at full shared track).
-- t6428 T-6428: diagnosis done (r-339fc3f5): both of weik's symptoms look fine on master natively; left: a browser check on the rebuilt 8800. Its tree holds only notes/T-6428.md.
-
-**Next to start:** T-6305 (brief briefs15/t6305.md, launch line there; after T-6336 lands; she wants its card screenshot). T-6431 (plan + check PASS, uncommitted: commit notes/T-6431-*, T-6433-*, T-6430-plan.md call, then launch, Astra). T-6433 (plan + check pass with fixes) waits for her answer on -109 (a station edit shifts a carried-on loose track all the way) and -110. T-6430 resumed with a mid-build call (review findings 1, 2). T-6426 left: edit_bench beside master on boblovespi (build both dists, Sonnet bench builder).
-**Waiting on her:** a-2026-12-13-102 (T-6429 desktop click picks?), -103 and -104 (T-6430 extras). T-6310: her board read of the changelog.
+**Running (Astra):** t6305 T-6305 (0.4 save card; send her its screenshot review/T-6305-card.png), t6431 T-6431 (line 4 / Newark Heights joins; starts with a 10-min check on boblovespi day-511). Planner15d (Opus helper of orch 15, task T-6437: lengthening moves automatic crossovers) reports to orch 15, who passes it on.
+**Ready to launch once T-6430's landing ends (plan edits need a commit):** T-6433, her answers to -109/-110 and the check's three fixes now at the top of its plan. Astra, kind sim, --files from the plan plus way.rs#way_out and spread.rs#walk. T-6437 (check PASS; landing waits on ask -113). T-6443 after T-6433 lands. T-6442 and T-6438 checks running; T-6442's 2x2 square waits on ask -114.
+**Planning (orch 18's Opus helpers, 18:58):** planner6439, planner6438, planner6441, planner6440, planner6442, planner6443 (her curve-in ask; she wants to hear if it's hard) write notes/T-x-plan.md; then a Neon plan check each, then Up next. T-6263 (watch suggests it) is world data's borders work and waits on her yes.
+**Up next was empty:** plan T-6439 (I3 inf banner, check on master first, save fetched/niigata-day-26.save), T-6438 (slow exact stop move on a 14-platform station, same save), T-6441 (deleting track deletes its stations, P1), T-6440, T-6442. T-6433 waits on her -109/-110.
+**Waiting on her:** a-2026-12-13-102 (T-6429 desktop click picks?), -103, -104, -106 (T-6430 extras), -109, -110 (T-6433). T-6310: her board read of the changelog.
 **Owed:** T-6399's rest: a stop click's 1.2-1.9 s apply on boblovespi's save (leads in notes/T-6320-plan.md: hop table dropped per click, several whole-line routes per commit); file it as its own task. Osaka real network train-count edit in the browser (T-6336 diag 3). T-6345 browser benches. T-6401 follow-up. T-6348 follow-up "Offers and the way-back check read where trains stop" (P3, not filed). Older NYC figure diffs: T-6398, T-6317, T-6283 L3, T-6276, T-6278, T-6267, T-6266. edit_bench runs owed by T-6404 and T-6412 now on boblovespi's save.
 **File after the tooling freeze (12-14):** edit_bench's default save to boblovespi; a worker probing its own app edit runs launch-time code (checks/dev-nowatch.mjs; T-6413-diag.md); refuse a commit while landing.lock is held (orch 13 committed twice mid-landing); `restore_game.py list <account>`; edit_bench drawTrack press on NYC (actions.mjs:85); the launch retry counter; smoke.mjs:143 prefetch; deploy.py --verify entry-script parse; T-6260's perf_bench `--query`; T-6302, T-6303, T-6312, T-6297, T-6259; saves review leftovers (gemini/b0501-saves-review.md).
 **Release leftovers:** open-source sync for 0.4.x; master sync of v0.4.7.3/0.4.7.4 updates.ts + changelog json; push tags v0.4.7.3/v0.4.7.4 (local on tw/t5900, the stale tree).

@@ -1,5 +1,16 @@
 Size: about 90 min, one landing
 
+**Her answers 12-13 (asks -109, -110), build to these:** (1) a station edit moving a loose-ended carried-on track
+sideways all the way to its loose end: "oh ok. yeah that seems fine, as long as it doesn't introduce a new kink at the
+end" (so the loose end must show no new kink; a test shows it). (2) the small drift of a double drawn onto other track
+straight ahead: "uhhh yeah i think keep as is?" (out of scope; leave it).
+
+**Plan check fixes (notes/T-6433-check.md, build these too):** (a) the even re-walk to the loose end must not branch:
+past `at + 4.0 * full + SPREAD_CLEAR_M`, extend only the main way along `track_step`, stopping at the first fork,
+station, ramp or loose end (no unbounded `way_out` walk). (b) `route_op_plain`: guard on `shift + p != 0.0`, not
+`shift != 0.0`, and widen by the drawn offset, so a pushed single track with zero shift still moves. (c) handle drawing
+from open ground onto a station end (`free == [true, false]`) the same way as off one, mirroring `offs_b`.
+
 # T-6433 plan: a track drawn straight ahead off a station keeps its offset
 
 Read-only plan, 12-13, against master d6e4c472b; nothing was run. Paths are under `trainworld/sim/src/track/` unless

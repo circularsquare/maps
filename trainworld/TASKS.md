@@ -186,7 +186,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Measure quick stop clicks on boblovespi's save beside master (edit_bench, Sonnet bench builder)
   - Goal: Quick stop clicks on boblovespi's save show up in about two single clicks' time, beside master in the same run
 - T-6438 [P1] {L:edit-speed} Moving an exact stop across a 14-platform station is slow
-  - Context: Her 12-13 playtest on the Tokyo real network save: a station with 14 platforms beside a 2-platform one; setting an exact stop from the northernmost to the southernmost platform takes over 5 s, while other lines' stop edits are instant. Her guess: big bundles or the automatic crossovers make the work grow. Save needed from her.
+  - Context: Her 12-13 playtest: a station with 14 platforms beside a 2-platform one; moving an exact stop from the northernmost to the southernmost platform takes over 5 s, other lines' stop edits are instant. Same on her Niigata save (artifacts/trainworld/scratch/orchestrator/fetched/niigata-day-26.save, the 14-track bundle). Her guess: big bundles or the automatic crossovers make the work grow.
   - Goal: Moving an exact stop between platforms of a big station shows up about as fast as other stop edits
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
@@ -611,7 +611,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6368 [P3] {L:track-drawing} Track panel's advanced button and tracks row tidied
   - Context: Her 12-12 on 8800: on phones the 160 speed button opens the advanced settings, which is confusing; make it an icon (which icon is open). The Tracks row has extra space above and below at 2 tracks, fine at 5 or more. On desktop, Advanced sits alone on its own row; put it in the panel's top right corner.
   - Goal: Advanced opens from an icon, the Tracks row fits its arrows, and Advanced takes no row of its own
-- T-6431 [P2] {L:track-drawing} Line 4 and Newark Heights lines part at joins
+- T-6431 [P2] {L:track-drawing} Line 4 and Newark Heights lines part at joins (taking, 2026-12-13, agent t6431)
   - Context: Found by T-6405 on boblovespi's NYC day-511 save, same on master: line 4's centre lines part by 1.50 m at a join, and LIRR Newark Heights parts by 4.01 m four times where a pair meets a single. Detail: notes/T-6405.md.
   - Goal: On boblovespi's day-511 save all five joins meet within 0.5 m
 - T-6432 [P3] {L:track-drawing} Ribbon slots stay in order where a line reverses
@@ -706,7 +706,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6304 [P2] {L:track-rework} Extending track near a station's spread works as expected
   - Context: Her 12-12: players keep reporting that extending track near a station's curving-apart tracks is wonky. Diagnosis done (notes/T-6304-diag.md). Split into T-6394, T-6395, T-6396, T-6397; also T-6314, T-6362, T-6234, T-6121 cover its other forms.
   - Goal: Drawing or extending track next to a station's curving-apart tracks does what the player clicked, without odd refusals or kinks
-- T-6305 [P3] {L:track-rework} A card says what changed when a 0.4 save opens
+- T-6305 [P3] {L:track-rework} A card says what changed when a 0.4 save opens (taking, 2026-12-13, agent t6305)
   - Context: Fable's v0.5 assessment (artifacts/trainworld/claude-reviews/v05-assessment-2026-12-12.md), her 12-12: 'yeah this would be nice to have'. Shown once when a 0.4 save first opens in 0.5: how many lines got crossovers or kept a legacy turnback, with pictures. Offer its design with T-6299's.
   - Goal: A player opening a 0.4 save in 0.5 sees once what the game changed on their lines
 - T-6316 [P2] {L:track-rework} Side platforms on a quad's two outer tracks
@@ -736,9 +736,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
   - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
   - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
-- T-6430 [P1] {L:track-rework} Shared track at capacity stops a line's train count rising (taking, 2026-12-13, agent t6430)
-  - Context: Revisits T-6412 (2f4b0c0b2), whose build dropped the panel's stop at the cap, so raising one line can lower another's hand-set count. Her 12-13: build it like live, where the count shows red and it is clear the track can't take more. 0.4's panel: notes/T-6430.md. The cap stays worked out once, in the sim, which the panel reads.
-  - Goal: The train count stops at the shared track's capacity, shown in red as on live; raising one line never lowers another
 - T-6433 [P2] {L:track-rework} A double drawn off a station has no sideways wobble
   - Context: Left by T-6414: with the far end placed straight ahead, a 600 m double drawn off a quad's top two tracks still moves about 0.3 m out, then 0.46 m in, ending where it started (master: 2.5 m in). Source of the wobble not yet named. Detail: notes/T-6414.md.
   - Goal: A track drawn straight ahead off a station keeps its lateral offset within a few centimetres over its whole length
@@ -749,8 +746,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-13 playtest: on a plain double line with island stations for 10 cars, lengthening stops at 11 cars with 'the platform would reach a junction'; the junction is the game's own automatic crossover, which doesn't move. 'extending basically doesn't work'. T-6121 and T-6410 didn't change this. Revisits E32 and her 12-12 call on ask a-2026-12-12-97.
   - Goal: Lengthening a platform moves or re-lays the automatic crossovers in its way, so a plain double line's stations lengthen freely
 - T-6439 [P1] {L:track-rework} Extending off a big bundle reports an infinite rail move
-  - Context: Her 12-13 playtest on 8800 (ebd40a6b1), Niigata save: extending a double from the two middle tracks of a 13-track bundle with platforms shows the red banner I3, 'piece 346 track 0 rail moved inf cm' (preview), node 431, 71 times; it mostly looks fine on screen. Check on master first: T-6414 landed after that build.
+  - Context: Her 12-13 playtest on 8800 (ebd40a6b1): extending a double from the two middle tracks of a 13-track bundle with platforms shows the red banner I3, 'piece 346 track 0 rail moved inf cm' (preview), node 431. Save: artifacts/trainworld/scratch/orchestrator/fetched/niigata-day-26.save. Red banners show often; check on master first (T-6414 landed after that build).
   - Goal: Extending track off any bundle never reports an infinite or non-finite rail move
+- T-6440 [P2] {L:track-rework} Selecting a bundle runs through stations instead of breaking there
+  - Context: Her 12-13 playtest: selecting bundles of track now breaks at station midpoints. 'that feels pretty weird. why do station midpoints break track, at least from the perspective of track selection?' Her principle: each track behaves as one track from its real start to its real end.
+  - Goal: Selecting a track or bundle runs through a station's platforms to the track's real ends
+- T-6441 [P1] {L:track-rework} Deleting track deletes the stations on it
+  - Context: Players on Discord and her 12-13: double-click selecting track and removing it leaves the stations behind. 'if we delete the track that stations are on, we should delete the stations and the track under them as well.' The delete tool, which stops at a station's start so the station stays, keeps working as now.
+  - Goal: Removing selected track also removes the stations on it and their platform track; the delete tool still stops at a station
+- T-6442 [P2] {L:track-rework} Platform arrows show at the same zoom for big stations
+  - Context: Her 12-13 playtest: picking an exact platform needs much more zoom on a 14-platform station than a 2-platform one. 'we should show them at the same zoom level as for a 2 platform station, and use a sort of fixed threshold. if they dont fit, just spread them apart', like the yellow arrows for which bundle track to extend from.
+  - Goal: Platform arrow buttons appear at one fixed zoom whatever the platform count, spread apart when they don't fit
+- T-6443 [P3] {L:track-rework} Tracks between two big stations curve in all or none
+  - Context: Her 12-13 playtest, Niigata: between two 14-platform stations the middle 4 tracks curve in and the rest run straight. 'it'd be nice if the decision to curve in between happened all or nothing, rather than individually per single track. again, if its annoying / introduces complexity just lemme know'. Size unknown until a planner looks. Screenshot: artifacts/trainworld/review/T-6443-her.png
+  - Goal: Between two stations, a bundle's tracks either all curve in or all run straight
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

@@ -1,5 +1,9 @@
 # T-6305 plan: one card, once, says what the load changed on an old save's lines (with T-6366's row designed in)
 
+**Her 12-13 ~19:20 on the card:** "6305 text looks good. though we should also list all the lines of each case that get broken ... like as bullets, i think would make the mot sense". So each row lists its lines by name as bullets under it (the existing "and N more lines" string only if a list is very long). Text acknowledged.
+
+**Call mid-build (orchestrator 18, 12-13, after notes/T-6305-diag.md):** fix the empty list in the sim's `MendOut`, not the app. (a) Every line that ends the load not running goes in the "stopped running" row, whatever stopped it (today only lines from `old` are named; T-6337's cause A partway reversals are not). (b) A line mended on its existing track with no new pieces gets no row and no new string: nothing on the map changed that the player owns, and a row for it would be unasked text. Lines given new pieces stay in "got free crossovers", one-way and v0.4 turning rows as planned. Check per the diagnosis: a throwaway ignored test loading day-212 prints `load_mended()`, `load_changes()` and the broken lines, then one browser read with `--full`. The 26 I5 lines on day-212 are a separate check false alarm (T-6405 family): note them, don't chase them here.
+
 **Call before launch (orchestrator 13, 12-13, her answer on a-2026-12-13-88: "i think one box makes sense, these are asking for basically the same thing right?"):** the legacy stations question ("Redraw them for free?") moves into this card as a row with a Redraw all button, so an old save opens with one box, not two. The separate legacy stations box goes.
 
 **A big design** (it adds a card players see, the confirmation look): the orchestrator files the ack.
