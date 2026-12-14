@@ -1,3 +1,5 @@
+**Orchestrator calls 12-14 (world data orch 23), from the landing 1 review (artifacts/trainworld/gemini/t6385/review.md):** (1) a failed `mark_uploaded` after the upload prints the error and the manual `freeze.py uploaded` command and the publish goes on. (2) prefixes may carry a same-day letter (2026-12-13b). (3) every read-modify-write of a manifest takes one lock. (4) when no published page can be read at all, rotation removes no freeze that has `uploaded`: not known is not the same as not served.
+
 # T-6385 plan: each freeze lists the zones that moved against the last publish
 
 Planner t6385-plan, 2026-12-13, read from master at 11098d8e5. Her 12-12 yes (gap 1): the pack gate only checks that a
