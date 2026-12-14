@@ -3884,7 +3884,7 @@
    "order": 30,
    "id": "kat",
    "name": "Katowice",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "POL"
@@ -3920,23 +3920,36 @@
    "source": {
     "fua": [
      2663
-    ]
+    ],
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261017-224522",
-    "built": "2026-10-17T23:09:50",
+    "run_batch": "20261214-092044",
+    "built": "2026-12-14T10:12:38",
+    "shipped": "2026-10-17T23:11:21",
+    "claim": "20261214-092044",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 13.2,
-     "places": 4.1,
-     "routes": 24.5,
-     "merge": 0.6,
-     "nocar": 1.0,
-     "everyday": 0.7
+     "build": 138.7,
+     "stations": 6.6,
+     "places": 10.0,
+     "routes": 105.4,
+     "merge": 1.4,
+     "everyday": 1.4
     },
+    "built_sha": {
+     "json_sha256": "758eb206b728db3e8cefa133db4ba3503b671f0df5a472ad281fdea980982b1d",
+     "bin_sha256": "d4e749c7f56f4b5169e1f394c9dc709688cdb13524e502f493ed4de44d4c4012"
+    },
+    "built_on": "4253d67fee4117da",
+    "gated": "2026-12-14T10:15:57",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-17T23:11:21"
+    "gate_sha": {
+     "json_sha256": "758eb206b728db3e8cefa133db4ba3503b671f0df5a472ad281fdea980982b1d",
+     "bin_sha256": "d4e749c7f56f4b5169e1f394c9dc709688cdb13524e502f493ed4de44d4c4012"
+    }
    }
   },
   {
@@ -274721,7 +274734,7 @@
    "id": "spi",
    "name": "Splitsko-dalmatinska županija",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "HRV"
@@ -274770,26 +274783,35 @@
      "names": [
       "Ličko-senjska županija"
      ]
-    }
+    },
+    "rebuilt_for": "T-4876"
    },
    "run": {
-    "run_batch": "20261112-142007",
-    "built": "2026-11-12T14:39:21",
-    "gated": "2026-11-12T15:19:21",
+    "run_batch": "20261214-092044",
+    "built": "2026-12-14T10:32:30",
     "shipped": "2026-11-12T19:01:06",
+    "claim": "20261214-092044",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 231.4,
-     "stations": 1.1,
-     "places": 3.9,
-     "routes": 50.3,
-     "merge": 2.4,
-     "nocar": 1.8,
-     "everyday": 1.0
+     "build": 327.3,
+     "stations": 21.2,
+     "places": 6.9,
+     "routes": 50.1,
+     "merge": 2.2,
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "f2177ca92e5f92cac6f66a8ed96a1d0ba886021c2d6f20b1e061a337e4f060e3",
+     "bin_sha256": "8ebc5c95397da197b6ff1a0b55f838c16781f2dac52f89a9cb070a2423dedc0d"
+    },
+    "built_on": "c8f718bc1f433d30",
+    "gated": "2026-12-14T10:34:36",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1080857775461019"
-     ]
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "f2177ca92e5f92cac6f66a8ed96a1d0ba886021c2d6f20b1e061a337e4f060e3",
+     "bin_sha256": "8ebc5c95397da197b6ff1a0b55f838c16781f2dac52f89a9cb070a2423dedc0d"
     }
    }
   },
