@@ -22,5 +22,13 @@
     "since": "2026-12-14",
     "by": "trainworld orchestrator 22",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-14-9",
+    "title": "ack: stop and route edits are never refused for money (T-6460)",
+    "text": "Ack filed: with T-6460, every edit that goes through a line's stop click path is never refused for money: panel stop edits, shift-click one-way stops, platform picks, waypoints and turn ends, not only the map click. They share one commit path, so leaving them out would need a second rule. The refusal removed is 'Not enough money to buy trains. They cost ...'; the trains are bought after the stop list shows, as placing a station already does.",
+    "since": "2026-12-14",
+    "by": "trainworld orchestrator 22",
+    "role": "main"
   }
 ]
