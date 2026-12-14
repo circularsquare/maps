@@ -58,9 +58,7 @@ table.sched .btn.text.mini, .sched-default .btn.text.mini { height: 26px; paddin
 /* T-692: every cell one line; the demand column takes what the others leave and is cut with an ellipsis */
 table.sched th, table.sched td { white-space: nowrap; }
 table.sched td:first-child { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* T-625, T-679: a count refused for cash, a headway shorter than the track allows; the headway a
-   line runs at when its track holds it just over the one set (no readout of it); a refused edit's control shakes once */
-table.sched .bad { color: var(--bad); }
+table.sched td.bad, table.sched td.bad .stepper .v { color: var(--bad); }
 /* T-3542: a row's hours, a typed box as a stepper's value */
 .sched-hours { display: inline-flex; vertical-align: middle; }
 .sched-hours .v { height: 24px; min-width: 52px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 0; margin: 0; padding: 0 5px;
