@@ -33847,7 +33847,6 @@
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:40:33",
     "shipped": "2026-12-14T03:36:33",
-    "claim": "20261214-015651",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 81.3,
@@ -431687,7 +431686,6 @@
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:41:26",
     "shipped": "2026-12-14T03:36:33",
-    "claim": "20261214-015651",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 93.7,
@@ -431848,7 +431846,6 @@
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:41:45",
     "shipped": "2026-12-14T03:36:34",
-    "claim": "20261214-015651",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 130.6,
@@ -432000,7 +431997,6 @@
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:41:22",
     "shipped": "2026-12-14T03:36:35",
-    "claim": "20261214-015651",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 126.9,
@@ -432156,7 +432152,6 @@
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:41:10",
     "shipped": "2026-12-14T03:36:36",
-    "claim": "20261214-015651",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 121.3,
@@ -432250,7 +432245,6 @@
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:40:30",
     "shipped": "2026-12-14T03:36:37",
-    "claim": "20261214-015651",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 74.4,
@@ -432388,7 +432382,6 @@
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:41:28",
     "shipped": "2026-12-14T03:36:38",
-    "claim": "20261214-015651",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 119.6,
@@ -432534,7 +432527,6 @@
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:41:48",
     "shipped": "2026-12-14T03:36:39",
-    "claim": "20261214-015651",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 105.0,
@@ -432643,7 +432635,6 @@
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:41:52",
     "shipped": "2026-11-29T03:14:58",
-    "claim": "20261214-015651",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 61.8,
@@ -432674,7 +432665,8 @@
     "ran_on": "afa31add72866740"
    },
    "gate_relax": {
-    "browser": "the Gate line runs through Sainshand town (sjq-line.png); no school trips on it in the test, school_rate 0.21 passes; the zone's biggest school cell is elsewhere"
+    "browser": "the Gate line runs through Sainshand town (sjq-line.png); no school trips on it in the test, school_rate 0.21 passes; the zone's biggest school cell is elsewhere",
+    "water_points_in_water": "T-4703: 37 of 39 water points are wet; the two dry ones are an 84 m wide river stretch at 112.568,47.790 and a 1.6 ha pond at 109.302,45.807, both narrower than the mask sees"
    }
   },
   {
@@ -445001,7 +444993,6 @@
     "rebuilt_for": "T-4703"
    },
    "run": {
-    "claim": "20261214-015651",
     "run_batch": "20261214-015651",
     "steps": {
      "build": 42.2,
@@ -445077,7 +445068,6 @@
     "rebuilt_for": "T-4703"
    },
    "run": {
-    "claim": "20261214-015651",
     "run_batch": "20261214-015651",
     "steps": {
      "build": 32.6,
