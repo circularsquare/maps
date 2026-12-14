@@ -78,3 +78,23 @@ unsplit). Then:
 - **Within noise of each other**: the split costs nothing here; T-6260 is items 1 and 2. Close it once T-6269 lands,
   or restate its goal against a fair base (late-November master with markets, or a v0.4.7.2 run on packs it can read
   once T-6262 makes that possible).
+
+## Result of the one measurement (2026-12-14)
+
+Beta dist `beta96ab`, NYC, under the 4-core hold, run order split-a, unsplit-a, unsplit-b, split-b, no flag changes.
+Solve wall is `marks.final` minus the `sent` of the load solve (v3, zones 4, markets 9, periodMs 118-158 s).
+
+| run | solve wall | demand threads (CPU s) | periodsBusiest | railTripsPerDay |
+|---|---|---|---|---|
+| split-a | 59.1 s | 49.6 / 45.1 / 40.8 | 5 | 11,864,571 |
+| unsplit-a | 68.4 s | 50.4 / 44.0 / 40.2 | 2 | 11,864,571 |
+| unsplit-b | 65.9 s | 51.3 / 45.4 / 41.3 | 2 | 11,864,571 |
+| split-b | 69.7 s | 47.3 / 43.1 / 38.3 | 5 | 11,864,571 |
+
+Whole trips wait (perf_bench "trips"): split 73.3 and 84.4 s, unsplit 84.7 and 82.2 s.
+
+Verdict: within noise. Unsplit is 9.3 s slower in pair A (split-a, unsplit-a) and 3.7 s faster in pair B
+(unsplit-b, split-b); the two split runs differ from each other by 10.6 s. The demand threads do the same CPU work
+either way (about 48 / 44 / 40 s). railTripsPerDay is identical, so the exact-sum difference does not show in the total.
+The split pool's scheduling does not cost time here. T-6260 is items 1 and 2 only: close it once T-6269 lands, or
+restate its goal against a fair base (late-November master with markets, or a v0.4.7.2 run once T-6262 allows).
