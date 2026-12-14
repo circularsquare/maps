@@ -8,6 +8,16 @@ const run = promisify(execFile);
 export const MB = 1048576;
 export const mb = (x) => Math.round(x / MB);
 
+/** Chrome enumerates workers in arbitrary order and the client's last report can predate WASM growth.
+ * Pair closest sizes once each. The focus pool shares the script but has no main-pool rows. */
+export function matchDemand(ctx, mem, toMB = mb) {
+  const dem = ctx.filter((h) => /^demand\.worker/.test(h.name) && h.wasm != null && h.wasm >= 0 && mem?.length);
+  const pairs = dem.flatMap((h) => mem.map((m) => [Math.abs(m.wasm - toMB(h.wasm)), h, m])).sort((a, b) => a[0] - b[0]);
+  const rowOf = new Map(dem.map((h) => [h, null])), used = new Set();
+  for (const [, h, m] of pairs) if (!rowOf.get(h) && !used.has(m)) { rowOf.set(h, m); used.add(m); }
+  return rowOf;
+}
+
 /** the flights memory-breakdown.mjs and perf_bench.mjs `--pan` make: [lng, lat, zoom] over six cities, then back */
 export const PANS = {
   na: [[-71.06, 42.36, 12], [-75.16, 39.95, 12], [-77.03, 38.9, 12], [-87.63, 41.88, 12], [-79.38, 43.65, 12], [-118.25, 34.05, 11]],

@@ -60,9 +60,12 @@ change no work. No warm-up, round count or aside-job change shows in the counts.
 ## The one measurement
 
 On the beta dist, NYC, the split pool against the old unsplit pool (`?split=0`, still in the code: `exactSum.ts`
-`SPLIT`), interleaved ABBA in one hold (about 12 minutes):
+`SPLIT`), interleaved ABBA under the core hold (about 12 minutes):
 
-    powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run artifacts/trainworld/perfbench/dist/beta96ab --label t6260-split-a --saves nyc --no-ledger && set PERF_QUERY=split=0&& node trainworld/tools/perf_bench.mjs run artifacts/trainworld/perfbench/dist/beta96ab --label t6260-unsplit-a --saves nyc --no-ledger && set PERF_QUERY=split=0&& node trainworld/tools/perf_bench.mjs run artifacts/trainworld/perfbench/dist/beta96ab --label t6260-unsplit-b --saves nyc --no-ledger && set PERF_QUERY=&& node trainworld/tools/perf_bench.mjs run artifacts/trainworld/perfbench/dist/beta96ab --label t6260-split-b --saves nyc --no-ledger"
+    powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run artifacts/trainworld/perfbench/dist/beta96ab --label t6260-unsplit-a --saves nyc --query split=0 --no-ledger"
+
+Use one command per hold for the builder. Run labels `t6260-split-a`, `t6260-unsplit-a`, `t6260-unsplit-b`,
+`t6260-split-b` in order, omitting `--query split=0` on the two split runs.
 
 Read from each run record (`runs/t6260-*-nyc-1.json`): the solve wall (`marks.final` minus the load solve's `sent`
 in `timeline.solves`, the one with zones 4 and markets 9 and periodMs in the tens of thousands), the 3 demand

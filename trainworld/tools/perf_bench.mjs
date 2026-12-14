@@ -6,7 +6,7 @@
 //   node trainworld/tools/perf_bench.mjs build <commit | tree folder> [--label L]   a production build, printed path
 //   node trainworld/tools/perf_bench.mjs run <dist> --label L [--saves nyc,tokyo,belgrade] [--runs 1]
 //        [--published vX.Y.Z] [--no-ledger] [--edit-trips] [--min-cores 3]       measure, append to the ledger
-//        [--baseline] [--cores 4] [--workers 3]
+//        [--baseline] [--cores 4] [--workers 3] [--query split=0] (run or compare, implies --no-ledger)
 //        [--focus nyc|tyo|sel|<lng,lat,zoom>] [--pan na|asia|<lng,lat,zoom;...>]   T-5452: --pan adds the memory after a flight
 //
 // Inside .tw-trees/<name>/ the default save is nyc and a run is diffed against master's stored numbers
@@ -38,7 +38,7 @@ import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
 import { HERE, TREE, MAPS, TREE_NAME, refuseReferenceInTree,noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
 import { serveStatic } from '../checks/static-serve.mjs';
-import { PANS, PLACES, points } from '../checks/lib/memory.mjs';
+import { PANS, PLACES, matchDemand, points } from '../checks/lib/memory.mjs';
 import { STATE } from '../checks/lib/reads.mjs';
 
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'perfbench');
@@ -57,6 +57,10 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (ar
 // Anita 2026-12-04: load time is measured with 3 demand workers on 4 cores; --workers and --cores override for a one-off
 const WORKERS = Number(opt('workers', 3));                               // demand workers in every run, whatever the cores
 const WANT_CORES = Number(opt('cores', 4));
+const QUERY = opt('query', '');
+if (QUERY === true) throw new Error('--query needs page flags such as split=0');
+if (QUERY && (opt('baseline', false) || opt('published', false))) throw new Error('one-off --query runs cannot set reference numbers');
+const NO_LEDGER = !!QUERY || opt('no-ledger', false);
 /** --pan na|asia|"lng,lat,zoom;...": after the edit, fly across those places and back, then read memory again (T-5452) */
 const PAN = typeof opt('pan', null) === 'string' ? (PANS[opt('pan')] ?? points(opt('pan'))) : null;
 /** --focus nyc|tyo|sel|"lng,lat,zoom": jump the map there once the lines are drawn, so a big save is read at one city */
@@ -387,15 +391,23 @@ async function wasmOf(raw, s) {
   } catch { return null; }
 }
 
+/** The client knows roles and allocator stats but can still report pack-open sizes after solving.
+ * Use Chrome's deep snapshot for WASM, keeping client sizes for missing contexts. */
+async function demandMemory(page, ctx) {
+  const rows = await page.evaluate(() => window.twDemand.client.memory()).catch(() => []);
+  const workers = Object.entries(ctx).map(([name, v]) => ({ name, wasm: v.wasm }));
+  for (const [h, row] of matchDemand(workers, rows, Math.round)) if (row) row.wasm = Math.round(h.wasm);
+  return rows;
+}
+
 /** T-5452: the tab's memory by bucket, MB, from the newest process sample and a deep `probe` (`ctx`): GPU process, page JS,
- * clock (JS + WASM), solving and aux WASM as the demand client reports them, the other workers' JS, and `native`, what is
+ * clock (JS + WASM), solving and aux WASM, the other workers' JS, and `native`, what is
  * left of the tab (Blink partitions, malloc, compiled code, ArrayBuffers: memory-breakdown.mjs names them). `total` is every
  * process of the run's Chrome. */
-async function memSnap(procs, ctx, page) {
+async function memSnap(procs, ctx, dm) {
   await procs.cpu();
   const l = procs.w.last;
   if (!l) return null;
-  const dm = await page.evaluate(() => { try { return window.twDemand.client.memory().map((m) => ({ wasm: m.wasm, aux: !!m.aux })); } catch { return []; } }).catch(() => []);
   const sum = (a) => a.reduce((x, y) => x + y, 0);
   const named = (re) => Object.entries(ctx).filter(([k]) => re.test(k)).map(([, v]) => v);
   const clock = sum(named(/clock/i).map((v) => v.heap + Math.max(0, v.wasm ?? 0)));
@@ -406,8 +418,8 @@ async function memSnap(procs, ctx, page) {
   return Object.fromEntries(Object.entries({ total: l.total, tab, gpu: l.by['gpu-process'] ?? 0, page: page_, clock, solving, aux, other, native: tab - page_ - clock - solving - aux - other }).map(([k, v]) => [k, Math.round(v)]));
 }
 
-/** In the page: marks in ms since \`t0\` for the imported game: its lines drawn, its trips calculated (the newest solve's
- * final, sent after t0), the clock running. Also each demand worker's WASM, the most seen. */
+/** A near-empty solve can still be final when the imported lines appear. The clock stays held until
+ * the save is playable. An edit can finish calculating trips while the clock is held. */
 const PROBE = ({ t0, edit }) => {
   const b = (window.__b = { t0, marks: {}, wasm: window.__b?.wasm ?? [] });
   const mark = (k) => { if (!(k in b.marks)) b.marks[k] = Math.round(performance.now() - t0); };
@@ -417,8 +429,14 @@ const PROBE = ({ t0, edit }) => {
     if (edit != null) { if (w?.save?.stations && !w.save.stations.some((s) => s.id === edit)) mark('shown'); }
     else if ((w?.save?.lines?.length ?? 0) > 0) mark('drawn');
     const s = d?.log?.findLast?.((x) => !d.client.fversions?.has(x.version));
-    if ((edit != null ? 'shown' : 'drawn') in b.marks && s && s.arrivedAt >= t0 && v?.version === s.version && v.final && !d.client.waiting) mark('final');
-    if ('final' in b.marks && window.tw?.clock?.held?.peek() === false && !window.tw.clock.capped?.peek()) { mark('playable'); clearInterval(id); }
+    const final = (edit != null ? 'shown' : 'drawn') in b.marks && s && s.arrivedAt >= t0 && v?.version === s.version && v.final && !d.client.waiting;
+    if (!final) return;
+    if (edit != null) mark('final');
+    if (window.tw?.clock?.held?.peek() === false && !window.tw.clock.capped?.peek()) {
+      mark('playable');
+      b.marks.final ??= b.marks.playable;
+      clearInterval(id);
+    }
   }, 20);
 };
 
@@ -467,8 +485,7 @@ async function runOnce(save, base, srv, log) {
     const page = await chrome.ctx.newPage();
     collectErrors(page, errors, /favicon|openfreemap|AJAXError|ERR_NAME_NOT_RESOLVED|Failed to load resource/);
     srv.st.bytes = 0; srv.st.packs = 0; srv.st.requests = 0;
-    // PERF_QUERY: extra page flags for a one-off run (`lod=coarse`), never for a ledger line
-    await page.goto(base + '?debug=1&new=1&demandWorkers=' + WORKERS + (process.env.PERF_QUERY ? '&' + process.env.PERF_QUERY : '') + '&v=' + Date.now(), GAME_NAVIGATION);
+    await page.goto(base + '?debug=1&new=1&demandWorkers=' + WORKERS + (QUERY ? '&' + new URLSearchParams(QUERY) : '') + '&v=' + Date.now(), GAME_NAVIGATION);
     await page.waitForFunction(() => { const d = window.twDemand, v = d?.view?.(); return window.tw?.world?.value && v?.final && !d.client.waiting && window.tw.clock?.held?.peek() === false; }, undefined, { timeout: 240000, polling: 100 });
     rec.boot = await page.evaluate(() => Math.round(performance.now()));
     rec.bootBytes = srv.st.bytes;
@@ -494,7 +511,8 @@ async function runOnce(save, base, srv, log) {
     finally { clearInterval(ticker); }
     await page.waitForTimeout(2000);
     const cpu1 = await procs.cpu(), th1 = threadCpu(tabPid), ctx1 = await probe(true);
-    rec.memSettled = await memSnap(procs, ctx1, page);
+    const demand = await demandMemory(page, ctx1);
+    rec.memSettled = await memSnap(procs, ctx1, demand);
     rec.threadsLoad = threadDelta(th0, th1);
     rec.busy = busyPct(machine0, cpuSnap());
     rec.marks = await page.evaluate(() => window.__b.marks);
@@ -507,10 +525,11 @@ async function runOnce(save, base, srv, log) {
     rec.timeline = await page.evaluate((t0) => { const d = window.twDemand, r = (x) => (x == null ? null : Math.round(x - t0));
       return { loads: (d.start?.loads ?? []).map((l) => ({ item: l.item, bare: !!l.bare, asked: r(l.requestedAt), got: r(l.downloadedAt), open: r(l.openedAt) })),
         solves: (d.log ?? []).map((s) => ({ v: s.version, zones: s.cities?.length, markets: s.markets?.length, arrived: r(s.arrivedAt), sent: r(s.sentAt), setupMs: Math.round(Math.max(0, ...(s.setupMs ?? []).map((x) => x ?? 0))), periodMs: Math.round((s.periodMs ?? []).flat().reduce((a, b) => a + (b ?? 0), 0)) })) }; }, t0).catch(() => null);
-    // T-4051: read again now, since a worker's last report can come after the final (its off-screen bubble sums)
-    rec.demandWasm = await page.evaluate(() => { const w = window.__b.wasm; try { for (const m of window.twDemand.client.memory?.() ?? []) w[m.worker] = Math.max(w[m.worker] ?? 0, m.wasm); } catch { /* older build */ } return w; });
+    // A worker can grow after the final or restart smaller before the deep snapshot.
+    rec.demandWasm = await page.evaluate(() => window.__b.wasm);
+    for (const m of demand) rec.demandWasm[m.worker] = Math.max(rec.demandWasm[m.worker] ?? 0, m.wasm);
     // T-4179: each worker's heap and its peaks too: the WASM figure moves in 32 MB steps
-    rec.demandHeap = await page.evaluate(() => { try { return window.twDemand.client.memory().map((m) => ({ wasm: m.wasm, heap: m.heap, peakNow: m.peakNow, solvePeak: m.solvePeak })); } catch { return null; } });
+    rec.demandHeap = demand.map(({ wasm, heap, peakNow, solvePeak }) => ({ wasm, heap, peakNow, solvePeak }));
     rec.cpuLoad = { renderer: (cpu1.renderer ?? 0) - (cpu0.renderer ?? 0), gpu: (cpu1['gpu-process'] ?? 0) - (cpu0['gpu-process'] ?? 0),
       byContext: Object.fromEntries(Object.entries(ctx1).map(([k, v]) => [k, v.cpu !== null && ctx0[k]?.cpu != null ? v.cpu - ctx0[k].cpu : v.cpu])) };
     rec.ctxEnd = ctx1;
@@ -537,7 +556,8 @@ async function runOnce(save, base, srv, log) {
         for (const d of [[400, 0], [0, 300], [-400, 0]]) { await page.evaluate((d) => { window.tw.map.panBy(d, { duration: 800 }); }, d); await page.waitForTimeout(2500); }
       }
       await page.waitForTimeout(30000);
-      rec.memPan = await memSnap(procs, await probe(true), page);
+      const ctx = await probe(true);
+      rec.memPan = await memSnap(procs, ctx, await demandMemory(page, ctx));
     }
     rec.ctxPeak = ctxPeak;
     rec.procPeak = { ...procs.w.peak };
@@ -607,7 +627,11 @@ function flags(row, ref) {
     if (typeof a !== 'number' || typeof b !== 'number') continue;
     if (b > a * (1 + WORSE) && b - a > floor) out.push(p + ' ' + a + ' -> ' + b + ' (+' + Math.round((100 * (b - a)) / Math.max(a, 1e-9)) + '%)');
   }
-  for (const p of CHANGED) { const a = get(ref, p), b = get(row, p); if (a != null && b != null && a !== b) out.push('changed ' + p + ' ' + a + ' -> ' + b); }
+  for (const p of CHANGED) {
+    const a = get(ref, p), b = get(row, p);
+    if (a != null && b != null && a !== b) out.push('changed ' + p + ' ' + a + ' -> ' + b +
+      (p === 'work.markets' ? ' WARNING: different market counts mean different workloads. Do not compare speed.' : ''));
+  }
   return out;
 }
 const readLedger = () => existsSync(LEDGER) ? readFileSync(LEDGER, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
@@ -619,7 +643,7 @@ function line(r) {
   return [r.save.padEnd(9), 'map ' + w.firstMap + 's', 'trips ' + w.trips + 's', 'edit ' + w.editShows + '/' + w.editTrips + 's', 'cpu ' + c.load + '+' + c.edit + 's',
     'tab ' + m.tabPeak + 'MB', 'page ' + m.pageHeap, 'clock ' + m.clockWasm, 'demand ' + m.demandWasmSum, r.bytes.allMB + 'MB down',
     ...(m.settled ? ['settled ' + m.settled.total + 'MB (gpu ' + m.settled.gpu + ', native ' + m.settled.native + ')'] : []), ...(m.panGrowthMB != null ? ['pan +' + m.panGrowthMB + 'MB'] : []),
-    k.zones + ' zones', 'solver ' + r1((k.periodMs ?? 0) / 1000) + 's', k.solves + ' solves', k.railTripsPerDay + ' rail/day'].join('  ');
+    k.zones + ' zones', (k.markets ?? '?') + ' markets', 'solver ' + r1((k.periodMs ?? 0) / 1000) + 's', k.solves + ' solves', k.railTripsPerDay + ' rail/day'].join('  ');
 }
 
 // ---------------------------------------------------------------------------------------------- trend
@@ -756,9 +780,9 @@ async function main() {
       if (TREE_NAME && !base[r.save]) console.log('    NO MASTER BASELINE FOR ' + r.save + ' (' + BASELINE + '): ' + (ref ? 'judged against the last published line' : 'nothing to judge against'));
       else if (!ref && !r.published) console.log('    NO PUBLISHED LINE FOR ' + r.save + ' IN ' + LEDGER + ': nothing to judge against');
       for (const f of r.flags) console.log('    ' + f + '  (vs ' + ref.label + ')');
-      if (!opt('no-ledger', false) && fair) appendFileSync(LEDGER, JSON.stringify(r) + '\n');
+      if (!NO_LEDGER && fair) appendFileSync(LEDGER, JSON.stringify(r) + '\n');
     }
-    console.log('bench ' + Math.round((Date.now() - t) / 1000) + ' s on ' + cores + ' cores' + (opt('no-ledger', false) || !fair ? '' : ', ' + rows.length + ' lines in notes/perf-ledger.jsonl'));
+    console.log('bench ' + Math.round((Date.now() - t) / 1000) + ' s on ' + cores + ' cores' + (NO_LEDGER || !fair ? '' : ', ' + rows.length + ' lines in notes/perf-ledger.jsonl'));
     return;
   }
   if (cmd === 'compare') {

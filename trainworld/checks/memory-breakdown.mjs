@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { GAME_NAVIGATION, ARTIFACTS, GL, MAPS, REAL_SAVE, collectErrors, demandFinal, importSave, launchChrome, startVite } from './lib.mjs';
-import { PANS, PLACES, chromeMemory, graphics, heaps, mb, memoryDump, points, rawCdp } from './lib/memory.mjs';
+import { PANS, PLACES, chromeMemory, graphics, heaps, matchDemand, mb, memoryDump, points, rawCdp } from './lib/memory.mjs';
 import { summarise, takeSnapshot } from './lib/heapsnap.mjs';
 
 const OUT = join(ARTIFACTS, 't5382');
@@ -21,20 +21,13 @@ const SAVES = { nyc: REAL_SAVE, tyo: join(MAPS, 'trainworld/data/packs/real/tyo.
 
 // ---- the buckets every stage is read into, MB
 const sum = (xs, f) => xs.reduce((a, x) => a + Math.max(0, f(x) ?? 0), 0);
-/** sets each context's `role`: the page, the clock worker, a demand worker by its row in the client's `memory()`,
- * MapLibre's workers, or another worker by its file. A demand worker's WASM grows between `heaps()` and `memory()`, so
- * contexts and rows are paired greedily by the closest WASM MB, each row once; a context left without a row is the
- * focus pool's (a pool of its own runs beside the rows only while it has work) */
 export function assignRoles(ctx, mem) {
-  const dem = ctx.filter((h) => /^demand\.worker/.test(h.name) && h.wasm >= 0 && mem?.length);
-  const pairs = dem.flatMap((h) => mem.map((m) => [Math.abs(m.wasm - mb(h.wasm)), h, m])).sort((a, b) => a[0] - b[0]);
-  const rowOf = new Map(), used = new Set();
-  for (const [, h, m] of pairs) if (!rowOf.has(h) && !used.has(m)) { rowOf.set(h, m); used.add(m); }
+  const rowOf = matchDemand(ctx, mem);
   for (const h of ctx) {
     if (h.name === 'page') h.role = 'page';
     else if (/^clock\.worker/.test(h.name)) h.role = 'clock';
     else if (/maplibre/i.test(h.name)) h.role = 'maplibre';
-    else if (/^demand\.worker/.test(h.name)) h.role = !dem.includes(h) ? 'demand' : !rowOf.has(h) ? 'demand focus pool' : rowOf.get(h).aux ? 'demand aux' : 'demand solving';
+    else if (/^demand\.worker/.test(h.name)) h.role = !rowOf.has(h) ? 'demand' : !rowOf.get(h) ? 'demand focus pool' : rowOf.get(h).aux ? 'demand aux' : 'demand solving';
     else h.role = 'other';
   }
   return ctx;
