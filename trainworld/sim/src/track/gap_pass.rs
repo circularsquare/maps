@@ -433,9 +433,10 @@ impl TrackWorld {
         let mut left = 0;
         let hops = if self.gap_on { shared_hops(&self.svc) } else { HashMap::new() };
         let mut cache = std::mem::take(&mut self.gap_cache);
-        cache.seen = sorted_held_pairs(&self.svc);
         let mut kept: HashMap<u32, Vec<GapEntry>> = HashMap::new();
         if hops.values().any(|&h| h == SHARED) {
+            let on = shared_lines(&self.svc, &hops);
+            super::timing::spaced_pairs(&self.net, &mut self.svc, &on);
             let comps = components(&self.svc, &hops);
             let occ = self.occ_table();
             for (lines, pairs) in comps.lines.iter().zip(&comps.pairs) {
@@ -461,7 +462,7 @@ impl TrackWorld {
             }
             #[cfg(test)]
             if CHECK.load(std::sync::atomic::Ordering::Relaxed) {
-                self.check_whole(&fresh, left, &hops, &occ);
+                self.check_whole(&fresh, left, &hops, &occ, &on);
             }
         }
         cache.by = kept;
@@ -478,12 +479,6 @@ impl TrackWorld {
             }
         }
         left
-    }
-
-    /// T-4820: whether `retime` timed other pairs as the player spaced them than the last pass moved as one, so the pass reads
-    /// them and is run again. Only a world with a shared stretch has a pass to run.
-    pub(super) fn gap_pairs_changed(&self) -> bool {
-        self.gap_on && !self.gap_cache.by.is_empty() && sorted_held_pairs(&self.svc) != self.gap_cache.seen
     }
 
     /// One component's pass: every kind of day's model solved, the moves it makes and the pairs it leaves.
@@ -542,7 +537,6 @@ impl TrackWorld {
         out.extend([2, ls.ok as u64, (ls.kind == LoopKind::Circle) as u64, ls.is_loop() as u64, ls.one_way as u64, net.autospace(l) as u64]);
         lat_words(&lat, out);
         svc.cap_words(net, l, |w| out.push(w));
-        svc.pairing_words(net, l, &lat, |w| out.push(w));
         out.extend(moves::words(&moves::player(&svc.moves_of(l))));
         out.extend(ls.end_wait.iter().flatten().map(|x| x.to_bits()));
         for e in svc.eras_of(l) {
@@ -632,7 +626,17 @@ impl TrackWorld {
 
     /// The pass over every line at once, as before it was worked out by component, compared with what the components gave.
     #[cfg(test)]
-    fn check_whole(&self, fresh: &[Vec<Move>], left: usize, hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]]) {
+    fn check_whole(&self, fresh: &[Vec<Move>], left: usize, hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]], on: &[u32]) {
+        if self.svc.timing_held.is_none() {
+            let mut fresh_svc = self.svc.clone();
+            fresh_svc.spaced.clear();
+            super::timing::spaced_pairs(&self.net, &mut fresh_svc, on);
+            let mut got: Vec<(u32, Vec<Pair>)> = self.svc.spaced.iter().map(|(&k, (_, ps))| (k, ps.clone())).collect();
+            let mut want: Vec<(u32, Vec<Pair>)> = fresh_svc.spaced.iter().map(|(&k, (_, ps))| (k, ps.clone())).collect();
+            got.sort_by_key(|x| x.0);
+            want.sort_by_key(|x| x.0);
+            assert_eq!(got, want, "gap pass: cached spaced pairs differ from fresh (an input missing from cluster_key?)");
+        }
         let n = self.svc.lines.len();
         let all: Vec<u32> = (0..n as u32).collect();
         let mut pairs = held_pairs(&self.svc);
@@ -825,8 +829,6 @@ pub(super) struct GapEntry {
 #[derive(Default)]
 pub struct GapCache {
     by: HashMap<u32, Vec<GapEntry>>,
-    /// T-4820: the pairs the last pass moved as one, sorted (`gap_pairs_changed`)
-    seen: Vec<Pair>,
     pub hit: usize,
     pub miss: usize,
 }
@@ -896,18 +898,30 @@ fn components(svc: &Service, hops: &HashMap<(u32, u32), u32>) -> Components {
     out
 }
 
-/// T-4791: the pairs the pass moves as one: those `retime` timed as the player spaced the trains (`Pair::alike`), whose timed
-/// train still runs its own timetable. A pair made by the game's own moves is left out: moving its trains as one puts them back
-/// where the player spaced them, where `retime` doesn't time them together, and the two would take turns edit after edit.
-fn held_pairs(svc: &Service) -> Vec<Pair> {
-    let n = svc.lines.len();
-    svc.pairs.values().flatten().copied().filter(|p| p.alike && (p.timed.line as usize) < n && (p.other.line as usize) < n && svc.runs_variant(p.timed)).collect()
+/// Running rail and tram lines that leave at least one shared hop.
+fn shared_lines(svc: &Service, hops: &HashMap<(u32, u32), u32>) -> Vec<u32> {
+    (0..svc.lines.len())
+        .filter(|&l| {
+            let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { return false };
+            (0..2).any(|r| {
+                (0..ls.stops.len().saturating_sub(1))
+                    .any(|k| matches!((ls.stop_node(r, k), ls.stop_node(r, k + 1)), (Some(a), Some(b)) if hops.get(&(a, b)) == Some(&SHARED)))
+            })
+        })
+        .map(|l| l as u32)
+        .collect()
 }
 
-fn sorted_held_pairs(svc: &Service) -> Vec<Pair> {
-    let mut v = held_pairs(svc);
-    v.sort_by_key(|p| (p.timed, p.other));
-    v
+/// T-6454: the pairs the pass moves as one: those `timing::spaced_pairs` timed at the player's spacing (without the
+/// game's gap/auto moves), whose timed train ran a timetable of its own. Because these never depend on what the pass
+/// moved, one pass and one retime settle.
+fn held_pairs(svc: &Service) -> Vec<Pair> {
+    let n = svc.lines.len();
+    svc.spaced
+        .values()
+        .flat_map(|(_, ps)| ps.iter().copied())
+        .filter(|p| (p.timed.line as usize) < n && (p.other.line as usize) < n)
+        .collect()
 }
 
 fn lat_words(lat: &Lattice, out: &mut Vec<u64>) {

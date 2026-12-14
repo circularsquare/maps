@@ -198,7 +198,7 @@ fn fold_prof(p: &Profile) -> u64 {
 /// resources are put in the order of what they hold (`c.res` too, which the passes read in): an
 /// edit elsewhere renumbers them, and their order would otherwise move the key (and the last bits
 /// of a wait summed from two at one stop).
-fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, lats: &[Option<Lattice>]) -> Vec<u64> {
+fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, lats: &[Option<Lattice>], moves: &[Moves]) -> Vec<u64> {
     let mut chunks: Vec<(Vec<u64>, usize)> = c.res.iter().map(|&r| (res_key(net, svc, r), r)).collect();
     if !check::index_order() {
         chunks.sort();
@@ -221,7 +221,7 @@ fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, lats: &[Option<Lat
             if let Some(d) = &lat.daily {
                 d.words(&mut key);
             }
-            key.extend(moves::words(&svc.moves_of(li)));
+            key.extend(moves::words(moves.get(li).map_or(&[][..], |m| &**m)));
         }
         key.extend([net.line_dwell[li].to_bits() as u64, net.line_turn[li].to_bits() as u64, ls.close_stand(net, l).to_bits(), ls.is_loop() as u64, ls.one_way as u64]);
         key.extend(net.line_split_of(l).iter().map(|x| x.to_bits() as u64));
@@ -274,6 +274,153 @@ fn state(svc: &Service, lines: &[u32]) -> Vec<u64> {
     out
 }
 
+/// The five fitting passes on `res` (`lead_in`, `passing_waits`, `floor`, `following`, `tail_follow`) with their
+/// `install`s, used by both `retime` and `spaced_pairs`.
+fn fit(
+    net: &Network,
+    svc: &mut Service,
+    redo: &[bool],
+    lats: &[Option<Lattice>],
+    built: &mut Built,
+    res: &[usize],
+    #[cfg(test)] mut t_step: Option<&mut std::time::Instant>,
+) {
+    // (before the waits: a slower train waits for the faster ones as they run)
+    let lead = lead_in(net, svc, lats, built, res);
+    install(svc, lead, lats);
+    #[cfg(test)]
+    if let Some(t) = t_step.as_deref_mut() {
+        crate::track::scans::lap(t, "tm.lead_in");
+    }
+    let passing = passing_waits(net, svc, lats, built, res);
+    install(svc, passing, lats);
+    #[cfg(test)]
+    if let Some(t) = t_step.as_deref_mut() {
+        crate::track::scans::lap(t, "tm.passing_waits");
+    }
+    // (before the following: a faster line timed behind a slower one reads its trains as they run)
+    floor(net, svc, redo, lats, built);
+    #[cfg(test)]
+    if let Some(t) = t_step.as_deref_mut() {
+        crate::track::scans::lap(t, "tm.floor");
+    }
+    let follow = following(net, svc, lats, built, res);
+    install(svc, follow, lats);
+    #[cfg(test)]
+    if let Some(t) = t_step.as_deref_mut() {
+        crate::track::scans::lap(t, "tm.following");
+    }
+    // T-4858: faster trains catching a slower train past the last passing station (after the slower
+    // trains' actual passing waits and any floor are known)
+    let tail = tail_follow(net, svc, lats, built, res);
+    install(svc, tail, lats);
+    #[cfg(test)]
+    if let Some(t) = t_step.as_deref_mut() {
+        crate::track::scans::lap(t, "tm.tail_follow");
+    }
+}
+
+/// T-6454: the pairs of trains timed together at the player's spacing (without the game's gap/auto moves), for every
+/// timing cluster that has a line in `lines`, cached in `Service::spaced` by each cluster's key. Leaves `timing_keys`,
+/// the lines' timetables, `pairs` and changed flags untouched, and keeps `timing_memo` entries for untouched clusters.
+pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
+    if svc.timing_held.is_some() {
+        return;
+    }
+    let n = svc.lines.len();
+    let mut in_lines = vec![false; n];
+    for &l in lines {
+        if (l as usize) < n {
+            in_lines[l as usize] = true;
+        }
+    }
+    let mut cl: Vec<Cluster> = clusters(svc).into_iter().filter(|c| c.lines.iter().any(|&l| in_lines[l as usize])).collect();
+    if cl.is_empty() {
+        svc.spaced.clear();
+        return;
+    }
+    let mut in_cl = vec![false; n];
+    cl.iter().flat_map(|c| &c.lines).for_each(|&l| in_cl[l as usize] = true);
+    let lats: Vec<Option<Lattice>> = (0..n).map(|l| if in_cl[l] { svc.lattice(net, l).map(|x| weekday(&x)) } else { None }).collect();
+    let player_moves: Vec<Moves> = (0..n)
+        .map(|l| if in_cl[l] { moves::sorted(moves::player(&svc.moves_of(l))) } else { Moves::default() })
+        .collect();
+    let keys: Vec<Vec<u64>> = cl.iter_mut().map(|c| cluster_key(net, svc, c, &lats, &player_moves)).collect();
+    let mut kept: HashMap<u32, (Vec<u64>, Vec<Pair>)> = HashMap::new();
+    let mut todo: Vec<(usize, Vec<u64>)> = vec![];
+    for (i, (c, k)) in cl.iter().zip(keys).enumerate() {
+        if let Some((old_k, old_ps)) = svc.spaced.remove(&c.lines[0]) {
+            if old_k == k {
+                kept.insert(c.lines[0], (old_k, old_ps));
+                continue;
+            }
+        }
+        todo.push((i, k));
+    }
+    if todo.is_empty() {
+        svc.spaced = kept;
+        return;
+    }
+    let mut redo = vec![false; n];
+    let mut owner = vec![u32::MAX; n];
+    let mut res: Vec<usize> = vec![];
+    for &(i, _) in &todo {
+        let c0 = cl[i].lines[0];
+        for &l in &cl[i].lines {
+            redo[l as usize] = true;
+            owner[l as usize] = c0;
+        }
+        res.extend(cl[i].res.iter().copied());
+    }
+    let saved_moves = std::mem::replace(&mut svc.moves, player_moves);
+    let held: Vec<(u32, Held)> = (0..n).filter(|&l| redo[l]).filter_map(|l| take(&mut svc.lines[l]).map(|h| (l as u32, h))).collect();
+    let mut saved_pairs: Vec<(u32, Vec<Pair>)> = vec![];
+    for l in (0..n as u32).filter(|&l| redo[l as usize]) {
+        if let Some(ps) = svc.pairs.remove(&l) {
+            saved_pairs.push((l, ps));
+        }
+    }
+    clear(svc, &redo);
+    // Keep timing_memo entries for clusters spaced_pairs did not touch, and reuse/keep profiles for the retime after.
+    let mut memo = std::mem::take(&mut svc.timing_memo);
+    let mut old = HashMap::new();
+    memo.retain(|k, p| {
+        let l = k.0 as usize;
+        if l < n && redo[l] {
+            old.insert(k.clone(), std::mem::take(p));
+            return false;
+        }
+        true
+    });
+    let mut built = Built { old, new: HashMap::new(), moves: svc.moves.clone(), around: HashMap::new(), pairs: vec![], days: HashMap::new(), lost: HashMap::new(), plans: HashMap::new(), plan_memos: HashMap::new() };
+    if !res.is_empty() {
+        fit(net, svc, &redo, &lats, &mut built, &res, #[cfg(test)] None);
+    }
+    let mut by_cl: HashMap<u32, Vec<Pair>> = HashMap::new();
+    for (l, p) in std::mem::take(&mut built.pairs) {
+        let c0 = owner[l as usize];
+        if c0 != u32::MAX && svc.runs_variant(p.timed) {
+            by_cl.entry(c0).or_default().push(p);
+        }
+    }
+    clear(svc, &redo);
+    svc.moves = saved_moves;
+    put_back(svc, held);
+    for (l, ps) in saved_pairs {
+        svc.pairs.insert(l, ps);
+    }
+    memo.extend(built.old);
+    memo.extend(built.new);
+    svc.timing_memo = memo;
+    for (i, k) in todo {
+        let c0 = cl[i].lines[0];
+        let mut ps = by_cl.remove(&c0).unwrap_or_default();
+        ps.sort_by_key(|p| (p.timed, p.other));
+        kept.insert(c0, (k, ps));
+    }
+    svc.spaced = kept;
+}
+
 /// Work out the variants again (after an edit has settled and its phases are placed): only for
 /// the clusters whose inputs or variants moved since last time (T-4132), so an edit times the
 /// lines sharing waits with what it changed and keeps the rest.
@@ -292,7 +439,7 @@ pub fn retime(net: &Network, svc: &mut Service) {
         cl.iter().flat_map(|c| &c.lines).for_each(|&l| on[l as usize] = true);
         (0..n).map(|l| if on[l] { svc.lattice(net, l).map(|x| weekday(&x)) } else { None }).collect()
     };
-    let keys: Vec<Vec<u64>> = cl.iter_mut().map(|c| cluster_key(net, svc, c, &lats)).collect();
+    let keys: Vec<Vec<u64>> = cl.iter_mut().map(|c| cluster_key(net, svc, c, &lats, &svc.moves)).collect();
     let mut redo = vec![false; n];
     let mut states: Vec<Vec<u64>> = cl.iter().map(|c| state(svc, &c.lines)).collect();
     let mut stood: Vec<bool> = cl.iter().enumerate().map(|(i, c)| svc.timing_keys.get(&c.lines[0]).is_some_and(|(k, s)| *k == keys[i] && *s == states[i])).collect();
@@ -343,32 +490,9 @@ pub fn retime(net: &Network, svc: &mut Service) {
     // the waits and following losses of the clusters worked out again, each cluster's in its key's order
     let res: Vec<usize> = cl.iter().zip(&stood).filter(|x| !*x.1).flat_map(|x| x.0.res.iter().copied()).collect();
     if !res.is_empty() {
-        // (before the waits: a slower train waits for the faster ones as they run)
-        let lead = lead_in(net, svc, &lats, &mut built, &res);
-        install(svc, lead, &lats);
-        #[cfg(test)]
-        crate::track::scans::lap(&mut t_step, "tm.lead_in");
-        let passing = passing_waits(net, svc, &lats, &mut built, &res);
-        install(svc, passing, &lats);
-        #[cfg(test)]
-        crate::track::scans::lap(&mut t_step, "tm.passing_waits");
-        // (before the following: a faster line timed behind a slower one reads its trains as they run)
-        floor(net, svc, &redo, &lats, &mut built);
-        #[cfg(test)]
-        crate::track::scans::lap(&mut t_step, "tm.floor");
-        let follow = following(net, svc, &lats, &mut built, &res);
-        install(svc, follow, &lats);
-        #[cfg(test)]
-        crate::track::scans::lap(&mut t_step, "tm.following");
-        // T-4858: faster trains catching a slower train past the last passing station (after the slower
-        // trains' actual passing waits and any floor are known)
-        let tail = tail_follow(net, svc, &lats, &mut built, &res);
-        install(svc, tail, &lats);
-        #[cfg(test)]
-        crate::track::scans::lap(&mut t_step, "tm.tail_follow");
+        fit(net, svc, &redo, &lats, &mut built, &res, #[cfg(test)] Some(&mut t_step));
     }
-    for (l, mut p) in std::mem::take(&mut built.pairs) {
-        p.alike = svc.game_secs(net, p.timed) == svc.game_secs(net, p.other);
+    for (l, p) in std::mem::take(&mut built.pairs) {
         svc.pairs.entry(l).or_default().push(p);
     }
     memo.extend(built.new);
@@ -1377,7 +1501,7 @@ fn note_follow(out: &mut Vec<(u32, Pair)>, (f, fr, lev): (u32, u8, u8), deps: &[
         }
         let i = slow_ahead(slow, d + e0, d);
         if let Some(s) = i.checked_sub(1).map(|i| slow[i].2).filter(|s| s.place != NO_PLACE) {
-            out.push((f, Pair { timed: Train { line: f, run: fr, lev, place }, other: s, alike: false }));
+            out.push((f, Pair { timed: Train { line: f, run: fr, lev, place }, other: s }));
         }
     }
 }
@@ -1394,7 +1518,7 @@ fn note_waits(out: &mut Vec<(u32, Pair)>, (l, r, lev): (u32, u8, u8), deps: &[(f
             }
             let leaves = d + off + acc;
             if let Some(i) = passes.iter().position(|p| (p.at + p.lead - leaves).abs() < 1e-3).filter(|&i| ids[i].place != NO_PLACE) {
-                out.push((l, Pair { timed: Train { line: l, run: r, lev, place }, other: ids[i], alike: false }));
+                out.push((l, Pair { timed: Train { line: l, run: r, lev, place }, other: ids[i] }));
             }
         }
     }

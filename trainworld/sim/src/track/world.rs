@@ -38,7 +38,7 @@ use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rate
 use reroute::{merge_derived, same_issue};
 pub use settle::{auto_trains, clamp_auto, fleet_for, SETTLE_UPDATES};
 pub(crate) use settle::AUTO_SLACK;
-use settle::{PaceIn, GAP_ROUNDS, OWN_END_ROUNDS, SETTLED};
+use settle::{PaceIn, OWN_END_ROUNDS, SETTLED};
 #[cfg(test)]
 use settle::{hold_circles, repeat_period, Swing, CYCLE_MAX, SETTLE_ROUNDS, SWING_NEAR, SWING_SHARE};
 

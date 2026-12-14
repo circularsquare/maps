@@ -455,27 +455,21 @@ impl TrackWorld {
         }
     }
 
-    /// The gap pass, then the trains' own timetables worked out from its moves. Which timed pairs the pass moves as one
-    /// (`gap_pass::held_pairs`) is read from that timing, so after a load or the gap switched on, where no pair was read
-    /// yet, the pass and the timing run again while the pairs change, and the first edit moves no train that a later one
-    /// would not (T-4820). Settled, a pass costs nothing more: the pairs are the same.
+    /// The gap pass, then the trains' own timetables worked out from its moves. The pass reads the pairs timed at the
+    /// player's spacing (`timing::spaced_pairs`) and each slot's own timetable (`line_trips_plain`), so nothing it moves
+    /// feeds back into it and one round is enough.
     fn gap_and_time(&mut self) {
-        for _ in 0..=GAP_ROUNDS {
-            #[cfg(test)]
-            crate::track::scans::count("rt.gap_rounds", 1);
-            #[cfg(test)]
-            let mut tg = crate::track::scans::start();
-            self.clamp_moves();
-            self.gap_left = self.gap_moves();
-            #[cfg(test)]
-            crate::track::scans::lap(&mut tg, "rt.gap_moves");
-            super::timing::retime(&self.net, &mut self.svc);
-            #[cfg(test)]
-            crate::track::scans::lap(&mut tg, "rt.timing_retime");
-            if !self.gap_pairs_changed() {
-                break;
-            }
-        }
+        #[cfg(test)]
+        crate::track::scans::count("rt.gap_rounds", 1);
+        #[cfg(test)]
+        let mut tg = crate::track::scans::start();
+        self.clamp_moves();
+        self.gap_left = self.gap_moves();
+        #[cfg(test)]
+        crate::track::scans::lap(&mut tg, "rt.gap_moves");
+        super::timing::retime(&self.net, &mut self.svc);
+        #[cfg(test)]
+        crate::track::scans::lap(&mut tg, "rt.timing_retime");
     }
 
     /// T-3542: after an edit split or joined the slots (`Network::refresh_slots`, from `old`): the

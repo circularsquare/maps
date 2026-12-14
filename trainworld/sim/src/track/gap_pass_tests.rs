@@ -146,8 +146,13 @@ fn trains_timed_together_keep_moving_together_under_the_gap() {
         let ms: Vec<Vec<(u8, u8, u64, u32)>> = (0..w.svc.lines.len()).map(|l| w.svc.moves_of(l).iter().map(|m| (m.run, m.row, m.at.to_bits(), m.secs.to_bits())).collect()).collect();
         (ps, ms)
     };
+    let mut off_pairs: Vec<(Train, Train)> = w.svc.pairs.values().flatten().filter(|p| w.svc.runs_variant(p.timed)).map(|p| (p.timed, p.other)).collect();
+    off_pairs.sort();
     w.gap_on = true;
     w.retime();
+    let mut stored_spaced: Vec<(Train, Train)> = w.svc.spaced.values().flat_map(|(_, ps)| ps.iter()).map(|p| (p.timed, p.other)).collect();
+    stored_spaced.sort();
+    assert_eq!(stored_spaced, off_pairs, "stored spaced pairs should match the same world with the gap off");
     let first = state(&w);
     let mut together = 0;
     for (l, m) in [express, third].into_iter().flat_map(|l| w.svc.moves_of(l as usize).iter().filter(|m| m.kind == MoveKind::Gap).map(move |m| (l, *m)).collect::<Vec<_>>()) {
@@ -172,6 +177,18 @@ fn trains_timed_together_keep_moving_together_under_the_gap() {
         assert!(state(&w) == settled, "an edit with nothing changed moved trains or changed the pairs");
         assert_eq!(w.gap_cache.miss, miss, "the pass was worked out again with nothing changed");
     }
+    // T-6454: rebuilding the local with its own data, then undoing it, leaves the same moves and pairs, and works the
+    // component out at most once a retime.
+    let miss = w.gap_cache.miss;
+    let data = w.net.line_data(local);
+    w.apply(Op::Line { id: local, data }).unwrap();
+    let rebuild_miss = w.gap_cache.miss - miss;
+    assert!(rebuild_miss <= 1, "rebuilding the local worked the component out {rebuild_miss} times");
+    let miss = w.gap_cache.miss;
+    let _ = w.undo().unwrap();
+    let undo_miss = w.gap_cache.miss - miss;
+    assert!(state(&w) == settled, "rebuilding the local then undoing it moved trains or changed the pairs");
+    assert!(undo_miss <= 1, "undoing the local rebuild worked the component out {undo_miss} times");
 }
 
 /// T-4553: the pass keeps each component's moves while nothing it reads changes, and works out only the components an edit

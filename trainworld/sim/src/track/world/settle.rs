@@ -171,8 +171,6 @@ const PACE_ROUNDS: usize = 3;
 /// T-3931: most rounds of "round trip from the trains' own timetables, settle, time again" per
 /// retime (`TrackWorld::retime`).
 pub(super) const OWN_END_ROUNDS: usize = 2;
-/// T-4820: most extra rounds of "gap pass, time again" per retime while the timed pairs it moves as one change.
-pub(super) const GAP_ROUNDS: usize = 3;
 /// T-3388: a count line's headway moving by no more than this share keeps its merge's pacing, while
 /// the line can still run its pace. A line on the edge of a set moves its own round trip by about
 /// 0.2% as it joins or leaves it.

@@ -586,6 +586,10 @@ pub struct Service {
     /// T-4132: per cluster of lines `timing::retime` times together, by its first line: what it read
     /// last time and the state it left its lines' variants in; both the same again keep them.
     pub timing_keys: std::collections::HashMap<u32, (Vec<u64>, Vec<u64>)>,
+    /// T-6454: per cluster of lines `timing::spaced_pairs` timed at the player's spacing (without the
+    /// game's gap/auto moves), by its first line: what it read and the pairs whose timed train ran a
+    /// timetable of its own, sorted. Derived, never saved.
+    pub spaced: std::collections::HashMap<u32, (Vec<u64>, Vec<Pair>)>,
     /// T-4132: while a trial times no train (`TrackWorld::trial_with`), the variants each line it
     /// rebuilds had before it, to put back after (`timing::put_back`); None otherwise.
     pub timing_held: Option<Vec<(u32, super::timing::Held)>>,
@@ -619,6 +623,7 @@ impl Service {
     pub fn forget_timing(&mut self) {
         self.timing_keys.clear();
         self.timing_memo.clear();
+        self.spaced.clear();
     }
 
     /// T-4149: the lines whose runs lie anywhere new on the track since the last call (`note_moved`), ascending;
@@ -800,17 +805,6 @@ impl Service {
         buf.iter().find(|d| d.1 == t.lev && d.3 == t.place).map(|d| moves::key_of(d.0, lat.shift + lat.lead))
     }
 
-    /// T-4791: the seconds the game's own moves (the gap, auto-space) move train `t`'s weekday departure, 0 for most.
-    pub fn game_secs(&self, net: &Network, t: Train) -> f32 {
-        let ms = self.moves_of(t.line as usize);
-        if !ms.iter().any(|m| m.kind.derived()) {
-            return 0.0;
-        }
-        let Some(k) = self.place_key(net, t) else { return 0.0 };
-        // a run's departures are a minute or more apart, so a second picks one
-        ms.iter().find(|m| m.kind.derived() && m.run == t.run && m.row as usize == WEEKDAYS && moves::apart(m.at, k) < 1.0).map_or(0.0, |m| m.secs)
-    }
-
     /// T-4548: the trains `retime` timed directly with `t`, each a train whose own timetable is worked out against the other's
     /// as it runs (`moves::Pair`); in order. Direct only, never through a partner's partners.
     pub fn partners(&self, t: Train) -> Vec<Train> {
@@ -906,7 +900,8 @@ impl Service {
         self.run_deps_with(net, l, r, a, b, row, false, eras, out)
     }
 
-    /// The gap pass uses only player moves, but needs the drawn trip lengths to pair the same departures.
+    /// When `plain`, uses only the player's moves and the slot's own timetable (variant 0, eras too), so the gap pass never
+    /// reads timetables that depend on its own moves.
     #[allow(clippy::too_many_arguments)]
     fn run_deps_with(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, plain: bool, eras: &[Era], out: &mut Vec<Trip>) {
         let Some(mut cur) = self.lattice(net, l) else { return };
@@ -925,7 +920,7 @@ impl Service {
         // T-3346 stage 2: the variants were worked out for the pattern the line runs now; an era's
         // trains run the one they ran at the change
         let cur_moves = self.moves_of(l);
-        let timed = ls.timed.is_some() && ls.timed == Some(cur.timing_key(&cur_moves));
+        let timed = !plain && ls.timed.is_some() && ls.timed == Some(cur.timing_key(&cur_moves));
         let own: Vec<Move> = if plain { moves::player(&cur_moves) } else { vec![] };
         let cur_mv: &[Move] = if plain { &own } else { &cur_moves };
         for i in 0..=eras.len() {
@@ -946,7 +941,9 @@ impl Service {
                 if d >= a && d < b {
                     let moved = if lat.daily.is_some() { 0.0 } else { moves::secs(mv, r, d, hw, lat.shift + lat.lead, lat.row_at(d)) };
                     let draw = d + shifts.iter().find(|x| x.0 as usize == r && x.1 == d).map_or(0.0, |x| x.2) + moved;
-                    let var = if i < eras.len() {
+                    let var = if plain {
+                        0
+                    } else if i < eras.len() {
                         era_var(&eras[i], &ls.runs[r], r, d, lev)
                     } else if timed {
                         ls.runs[r].var_at(lev as usize, place)
