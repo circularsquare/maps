@@ -411,15 +411,18 @@ def published_builds(dest, stamp, now=None, key="builds"):
     return out[:BUILDS_MAX]
 
 
-def record_release(dist, app, dry):
-    """T-3770: tools/feedback-inbox/builds.json says which release each build id is (the feedback inbox shows "v0.4.1
-    (mwlo7xyt)"). The release is the newest one in the build's own updates.ts (`app`: a hotfix tree's or a freeze's,
-    not this tree's), which `changelog.py publish` wrote before the build."""
+def record_release(dist, app, dry, channel):
+    """Read the label from the build's own tree. A beta's changelog can still lead with the last live release."""
     stamp = build_stamp(dist)
+    src = Path(app) / "src"
     try:
-        ts = open(os.path.join(app, "src", "ui", "updates.ts"), encoding="utf-8").read()
-        release = re.search(r'^    version: "(v[\d.]+)"', ts, re.M).group(1)
-    except (OSError, AttributeError):
+        if channel == CHANNEL_BETA:
+            messages = src / "i18n" / "messages" / "en.json"
+            release = json.loads(messages.read_text(encoding="utf-8")).get("beta.version")
+        else:
+            ts = (src / "ui" / "updates.ts").read_text(encoding="utf-8")
+            release = re.search(r'^    version: "(v[\d.]+)"', ts, re.M).group(1)
+    except (OSError, AttributeError, json.JSONDecodeError):
         release = None
     if not stamp or not release:
         print("   builds.json: build id or release not found, not recorded")
@@ -814,7 +817,7 @@ def main():
     copy_site(a.dist, os.path.join(freeze.WEBSITE, *site_rel.split("/")), f"{PUBLIC}/{data_v}/", a.dry_run, a.channel)
     if a.channel == CHANNEL_LIVE:
         write_redirects(os.path.join(freeze.WEBSITE, OLD_DIR), a.dry_run)
-    record_release(a.dist, info["app"], a.dry_run)
+    record_release(a.dist, info["app"], a.dry_run, a.channel)
 
     if not a.dry_run and not a.skip_data:
         print("\nverifying the data")
