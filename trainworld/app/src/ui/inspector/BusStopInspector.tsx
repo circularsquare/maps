@@ -13,6 +13,7 @@ import { selection } from "../../game/ui";
 import { today, useToday } from "../../game/today";
 import { busStopsById, edit, stationNames, stationsById, world } from "../../game/world";
 import { locateStation } from "../locate";
+import { RENAME_KEY } from "../toolKeys";
 import { Built, Chip, Icon } from "../widgets";
 import { BoardingsToday, Waiting } from "./StationInspector";
 import { NameEdit } from "./NameEdit";
@@ -74,7 +75,7 @@ export function BusStopInspector({ stop, at }: { stop: string; at: [number, numb
   return (
     <>
       <div class="title">
-        <NameEdit key={stop} name={name} onRename={rename} clearable={!!here}>
+        <NameEdit key={stop} name={name} onRename={rename} hotkey={RENAME_KEY} clearable={!!here}>
           <button class="btn icon" data-tip={t("lineTitle.show")} aria-label={t("lineTitle.show")} onClick={() => locateStation(at[0], at[1])}>
             <Icon.locate />
           </button>

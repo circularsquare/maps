@@ -37,7 +37,7 @@ export const TRIP_KEY = "t";
 export const DEMAND_KEY = "d";
 /** T-1491: hides the interface for screenshots (ui/hideUi.ts). */
 export const HIDE_UI_KEY = "F2";
-/** T-4273, T-5174: opens the open station or line panel's name for editing, as clicking the name does (ui/inspector/NameEdit.tsx). */
+/** Opens the name editor for the selected station, bus stop or line (ui/inspector/NameEdit.tsx). */
 export const RENAME_KEY = "r";
 /** T-3527: opens and closes the help panel (ui/HelpPanel.tsx); the browser's own help is kept off it. */
 export const HELP_KEY = "F1";
