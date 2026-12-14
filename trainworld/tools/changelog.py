@@ -36,6 +36,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -94,9 +95,26 @@ def write_file(data, path=NEXT):
     os.replace(tmp, path)
 
 
+def newest_release(directory):
+    files = (p for p in Path(directory).glob("v*.json") if re.fullmatch(r"v\d+(?:\.\d+)+", p.stem))
+    return max(files, key=lambda p: tuple(map(int, p.stem[1:].split("."))), default=None)
+
+
+def mark_changes(items, path):
+    release = newest_release(Path(path).parent)
+    if not release or release.stem.count(".") < 2:
+        return None
+    # A beta can hide the rest of its line. Visibility alone doesn't change the wording.
+    previous = {i["id"]: shown(i) for i in read(release)["items"]}
+    for item in items:
+        item["isNew"] = previous.get(item["id"]) != shown(item)
+    return release.stem[1:]
+
+
 def state(path=NEXT):
     """What the page reads: the file plus its version (mtime in microseconds, 0 with no file)."""
     d = read(path)
+    d["since"] = mark_changes(d["items"], path)
     try:
         d["version"] = os.stat(path).st_mtime_ns // 1000
     except OSError:

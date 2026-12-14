@@ -2,6 +2,9 @@
 // ---------- changelog (T-3424) ----------
 
 const CL_IDLE_MS = 1200;
+const CL_ALL_KEY = 'twboard.changelogAll';
+CL.all = false;
+try { CL.all = localStorage.getItem(CL_ALL_KEY) === '1'; } catch (e) { /* default view */ }
 
 async function loadChangelog() {
   try {
@@ -171,11 +174,11 @@ function clMenu(it) {
 }
 function clDraft(it) { const d = drafts[`cl:${it.id}`]; return d === undefined ? clShown(it) : d; }
 
-function renderChangelog() {
+function renderChangelog(anchor = '.cl-item[data-item]') {
   const cols = document.querySelector('#changelog .rm-cols');
   const left = cols ? cols.scrollLeft : 0;
   // T-3587: the poll re-renders every 15 s; nothing changed, nothing to redraw
-  const sig = JSON.stringify([CL.data, CL.ok, CL.menu, CL.folded, CL.byArea, CL.conflict, CL.status, RM.doc, RM.status, RM.ok, query(), drafts]);
+  const sig = JSON.stringify([CL.data, CL.ok, CL.menu, CL.folded, CL.byArea, CL.all, CL.conflict, CL.status, RM.doc, RM.status, RM.ok, query(), drafts]);
   if (sig === CL.sig && $('#changelog').childElementCount) return;
   CL.sig = sig;
   keepFocus($('#changelog'), () => {
@@ -183,7 +186,7 @@ function renderChangelog() {
     for (const a of document.querySelectorAll('#changelog textarea.cl-text, #changelog .rm textarea')) clGrow(a);
     const c2 = document.querySelector('#changelog .rm-cols');
     if (c2) c2.scrollLeft = left;
-  }, '.cl-item[data-item]');
+  }, anchor);
 }
 
 function clGrow(a) {
@@ -246,7 +249,7 @@ function clBold(s) {
   return out;
 }
 
-function clItem(it) {
+function clItem(it, nKids) {
   const id = it.id;
   const bv = el('div', { class: 'cl-view', 'aria-hidden': 'true' }, ...clBold(clDraft(it)));
   const area = el('textarea', {
@@ -271,7 +274,6 @@ function clItem(it) {
   const mine = CL.conflict[id];
   const when = new Date(it.at).toLocaleDateString([], { day: 'numeric', month: 'short' });
   const folded = !!CL.folded[id];
-  const nKids = it.group ? CL.data.items.filter((c) => c.parent === id).length : 0;
   const cls = `cl-item${it.highlight ? ' is-highlight' : ''}${it.hidden ? ' is-hidden' : ''}${it.fix ? ' is-fix' : ''}${it.group ? ' is-group' : ''}${it.child ? ' is-child' : ''}`;
   return el('div', { class: cls, 'data-item': id,
     ondragstart: (e) => {
@@ -385,6 +387,11 @@ function clLineRow() {
   return el('div', { class: 'cl-line-row' }, el('span', { class: 'meta' }, 'Start-menu line'), input, count, state);
 }
 
+function clWithHeadings(items, hits) {
+  const ids = new Set(hits.flatMap((i) => [i.id, i.parent]));
+  return items.filter((i) => ids.has(i.id));
+}
+
 function drawChangelog() {
   const box = $('#changelog');
   if (!CL.data) {
@@ -392,14 +399,27 @@ function drawChangelog() {
     return;
   }
   const q = query();
-  const all = CL.data.items;
-  const matches = (i) => !q || (i.text + ' ' + (i.reworded || '') + ' ' + (i.edited || '') + ' ' + (i.task || '')).toLowerCase().includes(q);
-  const hid = all.filter((i) => i.hidden).length;
+  const { since, items } = CL.data;
+  const recent = since && !CL.all;
+  const sinceLabel = `Since ${since}`;
+  const allLabel = since && `All of ${since.split('.').slice(0, 2).join('.')}`;
+  const scope = recent ? items.filter((i) => i.isNew) : items;
+  const rows = recent ? clWithHeadings(items, scope) : items;
+  const matches = (i) => (i.text + ' ' + (i.reworded || '') + ' ' + (i.edited || '') + ' ' + (i.task || '')).toLowerCase().includes(q);
+  const all = q ? clWithHeadings(rows, rows.filter(matches)) : rows;
+  const row = (it) => clItem(it, it.group ? rows.filter((c) => c.parent === it.id).length : 0);
+  const hid = scope.filter((i) => i.hidden).length;
   const kids = [
     drawRoadmap(),
     el('div', { class: 'cl-head' },
-      el('h2', { class: 'section' }, 'Next update', el('span', { class: 'n' }, ` ${all.length - hid} shown, ${hid} hidden`)),
+      el('h2', { class: 'section' }, recent ? sinceLabel : allLabel || 'Next update',
+        el('span', { class: 'n' }, ` ${scope.length - hid} shown, ${hid} hidden`)),
       el('div', { class: 'cl-head-actions' },
+        since ? el('button', { class: 'btn plain', type: 'button', onclick: () => {
+          CL.all = !CL.all;
+          try { localStorage.setItem(CL_ALL_KEY, CL.all ? '1' : '0'); } catch (e) { /* not remembered */ }
+          renderChangelog(null);
+        } }, recent ? allLabel : sinceLabel) : null,
         el('button', { class: `btn plain${CL.byArea ? ' on' : ''}`, type: 'button', 'aria-pressed': String(CL.byArea),
           title: 'Preview grouped by area as shown in the game',
           onclick: () => { CL.byArea = !CL.byArea; renderChangelog(); } }, CL.byArea ? 'File order' : 'Group by area'),
@@ -407,21 +427,15 @@ function drawChangelog() {
     clLineRow(),
   ];
   if (!CL.ok) kids.push(el('p', { class: 'meta' }, 'Not saved: server not reachable'));
-  if (!all.length) kids.push(el('p', { class: 'meta' }, 'Nothing here yet'));
+  if (!rows.length) kids.push(el('p', { class: 'meta' }, 'Nothing here yet'));
+  const ordered = clOrdered(all).filter((i) => q || !i.child || !CL.folded[i.parent]);
   if (CL.byArea) {
-    const groups = new Set(all.filter((i) => i.group).map((i) => i.id));
-    const top = all.filter((it) => !groups.has(it.parent));
-    const kidsOf = (g) => all.filter((c) => c.parent === g.id)
-      .map((it, n) => [it, n]).sort((a, b) => clClass(a[0]) - clClass(b[0]) || a[1] - b[1]).map(([it]) => ({ ...it, child: true }));
-    const expand = (arr) => arr.flatMap((it) => {
-      if (!it.group) return matches(it) ? [it] : [];
-      const ks = kidsOf(it).filter((c) => matches(c) && (q || !CL.folded[it.id]));
-      return matches(it) || ks.length ? [it, ...ks] : [];
-    });
+    const top = ordered.filter((it) => !it.child);
+    const expand = (arr) => arr.flatMap((it) => it.group ? [it, ...ordered.filter((c) => c.parent === it.id)] : [it]);
     const hl = expand(top.filter((it) => clClass(it) === 0));
     if (hl.length) {
       kids.push(el('h3', { class: 'cl-section' }, 'Highlights'));
-      for (const it of hl) kids.push(clItem(it));
+      for (const it of hl) kids.push(row(it));
     }
     const rest = top.filter((it) => clClass(it) === 1);
     const known = new Set(CL_AREAS.map(([k]) => k));
@@ -432,23 +446,22 @@ function drawChangelog() {
       if (!shown.length) continue;
       const topN = shown.filter((x) => !x.child).length;
       kids.push(el('h3', { class: 'cl-section cl-area-sec' }, clAreaIcon(ak || 'none'), label, el('span', { class: 'n' }, ` (${topN})`)));
-      for (const it of shown) kids.push(clItem(it));
+      for (const it of shown) kids.push(row(it));
     }
     const hidden = expand(top.filter((it) => clClass(it) === 2));
     if (hidden.length) {
       kids.push(el('h3', { class: 'cl-section' }, 'Hidden'));
-      for (const it of hidden) kids.push(clItem(it));
+      for (const it of hidden) kids.push(row(it));
     }
   } else {
-    const items = clOrdered(all).filter((i) => matches(i) && (q || !(i.child && CL.folded[i.parent])));
     // T-3591: with any highlights, two small labels split the shown items
     const anyHl = all.some((i) => i.highlight && !i.hidden && !i.parent);
     let last = -1;
-    for (const it of items) {
+    for (const it of ordered) {
       const c = clClass(it);
       if (!it.child && c !== last && anyHl && c < 2) kids.push(el('h3', { class: 'cl-section' }, c === 0 ? 'Highlights' : 'Everything else'));
       if (!it.child) last = c;
-      kids.push(clItem(it));
+      kids.push(row(it));
     }
   }
   box.replaceChildren(...kids);

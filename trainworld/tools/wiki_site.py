@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wiki_build  # noqa: E402
+from changelog import newest_release  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent          # trainworld/
 REPO = ROOT.parent
@@ -74,8 +75,7 @@ def git(*args):
 
 def live_release():
     """(version, commit) of the newest published release: its changelog file's last commit."""
-    files = [p.stem for p in (ROOT / "changelog").glob("v*.json")]
-    newest = max(files, key=lambda v: [int(x) for x in v[1:].split(".")])
+    newest = newest_release(ROOT / "changelog").stem
     commit = git("log", "-1", "--format=%H", "--", f"trainworld/changelog/{newest}.json").strip()
     return newest, commit
 
