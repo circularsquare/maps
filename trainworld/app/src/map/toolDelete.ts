@@ -532,7 +532,7 @@ export function deleteClick(tk: Tools, e: MapMouseEvent): Promise<unknown> | und
   if (sp) return removeThing(sp, shift).then(after);
   if (rm.kind === "track") {
     const list = rm.parts ? rm.parts.map(() => ({ edge: rm.edge, slot: rm.slot })) : [{ edge: rm.edge, slot: rm.slot }];
-    return removeTracks(list, built, rm.now, false, rm.parts, goneM, rm.at).then(after);
+    return removeTracks(list, built, rm.now, rm.parts, goneM, rm.at).then(after);
   }
   // on touch nothing is shown until the next tap (T-1260)
   if (rm.kind === "pieces") return removePieces(rm.edges, [], built, rm.now, rm.parts, goneM).then(after);

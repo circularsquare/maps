@@ -69,7 +69,16 @@ export const clearBpPicked = () => {
 /** T-4330: the Select tool's Built track only mode is on; plain selecting keeps the usual rule. */
 const builtOnly = () => tool.peek() === "blueprint" && selectMode.peek() === "track";
 
-const builtPick = (edges: number[], stations: number[], nodes: { nodes?: BpPicked["nodes"] }) => trimNodes({ edges, stations, built: edges.length + stations.length > 0, ...nodes });
+/** A narrowed pick owns its slots. Derive the surviving piece ids from them so losing a slot can never pick a whole piece. */
+function filterPicked(p: BpPicked, keep: (id: number, slot?: number) => boolean, stations: number[]): BpPicked {
+  const tracks = p.tracks?.filter((o) => keep(o.edge, o.slot));
+  const edges = tracks ? tracks.map((o) => o.edge) : p.edges.filter((id) => keep(id));
+  return trimNodes({ edges, stations, built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}), ...(tracks?.length ? { tracks } : {}) });
+}
+
+function matches(e: TrackEdge | undefined, built: boolean, slot?: number) {
+  return e?.built === built && (slot === undefined || (e.tracks >= 2 && slot < e.tracks));
+}
 
 /** One kind only (Anita, T-829): any blueprint in it keeps only the blueprint, else constructed; in the Select
  * tool's Built track only mode always constructed (T-4330). Every pick of the tool and of plain selecting passes here. */
@@ -77,30 +86,19 @@ export function onlyOneKind(p: BpPicked): BpPicked {
   // (the map the tools pick on, which holds an edit answered at its click before `world` does)
   const w = clickWorld();
   if (!w) return p;
-  const edgeById = new Map(w.edges.map((e) => [e.id, e]));
   const stByNum = stationsByNum(w);
-  const visEdges = p.edges.filter((id) => { const e = edgeById.get(id); return !!e && !edgeOff(e); });
+  const visible = (id: number) => { const e = edgeOf(w, id); return e && !edgeOff(e) ? e : undefined; };
   const visStations = p.stations.filter((num) => { const s = stByNum.get(num); return !!s && !stationOff(s.id, s.built); });
-  const bp = !builtOnly() && (visEdges.some((id) => !edgeById.get(id)!.built) || visStations.some((num) => !stByNum.get(num)!.built));
-  const nodes = p.nodes ? { nodes: p.nodes } : {};
-  const out = bp
-    ? trimNodes({ edges: visEdges.filter((id) => !edgeById.get(id)!.built), stations: visStations.filter((num) => !stByNum.get(num)!.built), ...nodes })
-    : builtPick(visEdges.filter((id) => edgeById.get(id)!.built), visStations.filter((num) => stByNum.get(num)!.built), nodes);
-  if (!p.tracks || out.stations.length) return out;
-  const tracks = p.tracks.filter((o) => out.edges.includes(o.edge));
-  return tracks.length && tracks.length === out.edges.length ? { ...out, tracks } : out;
+  const built = builtOnly() || !(p.edges.some((id) => visible(id)?.built === false) || visStations.some((num) => !stByNum.get(num)!.built));
+  const stations = visStations.filter((num) => stByNum.get(num)!.built === built);
+  const out = filterPicked(stations.length ? { ...p, tracks: undefined } : p, (id, slot) => matches(visible(id), built, slot), stations);
+  out.built = built && !!(out.edges.length || stations.length);
+  return out;
 }
 
-/** T-3956, T-3957: the tracks the pick is narrowed to (one, or a traced track's), while their pieces still hold more
- * than one track and that slot (T-4847: any count); null for a pick of whole track. */
+/** Null only for a pick of whole track. */
 export function pickedTracks(p: BpPicked): OneTrack[] | null {
-  if (!p.tracks?.length || p.tracks.length !== p.edges.length) return null;
-  const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
-  const ok = p.tracks.every((o) => {
-    const e = rows.get(o.edge);
-    return e && e.tracks >= 2 && o.slot < e.tracks && p.edges.includes(o.edge);
-  });
-  return ok ? p.tracks : null;
+  return p.tracks ?? null;
 }
 
 /** The first track the pick is narrowed to (`pickedTracks`), or null. */
@@ -148,19 +146,22 @@ export function leaveAtConfirm(edges: readonly number[], stations: readonly numb
   const pick = was.edges.some((e) => edges.includes(e)) || was.stations.some((s) => stations.includes(s)) ? withoutPicked(was, { edges: [...edges], stations: [...stations] }) : was;
   const close = selected || (sel?.kind === "track" && edges.includes(sel.edge)) || (sel?.kind === "station" && stations.includes(Number(sel.station)));
   if (pick !== was) bpPicked.value = pick;
-  if (close) selection.value = null;
+  if (close) {
+    if (pick.tracks && tool.peek() === "select") selectPicked();
+    else selection.value = null;
+  }
+  const after = selection.peek();
   // (the pick first: a panel of track opened over a pick without its piece picks that piece's place again)
   return () => {
     if (pick !== was && bpPicked.peek() === pick) bpPicked.value = was;
-    if (close && selection.peek() === null) selection.value = sel;
+    if (close && selection.peek() === after) selection.value = sel;
   };
 }
 
 /** `p` less the pieces in `out` (a Shift+click on a picked piece). */
 export function withoutPicked(p: BpPicked, out: BpPicked): BpPicked {
-  const edges = p.edges.filter((v) => !out.edges.includes(v));
-  const tracks = p.tracks?.filter((o) => edges.includes(o.edge));
-  return trimNodes({ edges, stations: p.stations.filter((v) => !out.stations.includes(v)), built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}), ...(tracks?.length ? { tracks } : {}) });
+  const gone = new Set(out.edges);
+  return filterPicked(p, (id) => !gone.has(id), p.stations.filter((v) => !out.stations.includes(v)));
 }
 
 type Adj = Map<number, TrackEdge[]>;
@@ -594,7 +595,7 @@ export async function removePicked(now = false) {
     return removePieces([sel.edge], [], !!e?.built, now, undefined, undefined, true);
   }
   const tracks = pickedTracks(p);
-  if (tracks) return removeTracks(tracks, !!p.built, now, true, undefined, undefined, undefined, true);
+  if (tracks) return removeTracks(tracks, !!p.built, now, undefined, undefined, undefined, true);
   return removePieces(p.edges, p.stations, !!p.built, now, undefined, undefined, true);
 }
 
@@ -636,7 +637,7 @@ export async function removePieces(edges: number[], stations: number[], built: b
  * count; with `parts`, only those segments between stations; `at`, the station clicked at, which they go through
  * (T-5430). Reads `clickWorld()` so newly split pieces are found. T-6441: with `take`, platforms on the removed track
  * go with it, and any station left with no platform goes too. */
-export async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false, repick = true, parts?: number[], goneM?: number, at?: number, take = false) {
+export async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false, parts?: number[], goneM?: number, at?: number, take = false) {
   const cw = clickWorld();
   const ways = tracks
     .map((o, i) => ({ o, e: cw ? edgeOf(cw, o.edge) : undefined, i }))
@@ -663,7 +664,7 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
   const what = tList([t("blueprintPick.trackOf", { length: (big ? bigDistance : distance)(lengthM), built }), taken.length ? t("blueprintPick.stationsPicked", { n: taken.length, built: stationsBuilt }) : ""].filter(Boolean));
   const go = async () => {
     ask.value = null;
-    const back = taken.length ? leaveAtConfirm([], taken) : null;
+    const back = leaveAtConfirm(opEdges, taken);
     const a = await edit(
       take
         ? { op: "deleteTracks", edges: opEdges, slots: opSlots, take: true, ...(taken.length ? { stations: taken } : {}) }
@@ -674,9 +675,8 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
     );
     if (a.ok) {
       say(t("remove.done", { what }));
-      if (repick) bpPicked.value = onlyOneKind({ edges: [...new Set(opEdges)], stations: [] });
     } else {
-      back?.();
+      back();
       if (!a.issues.length) say(t("remove.failed"), true);
     }
   };
@@ -695,16 +695,18 @@ effect(() => {
   const shown = selection.peek(), cw = clickWorld();
   if (w && shown?.kind === "track" && !edgeOf(w, shown.edge) && !(cw && edgeOf(cw, shown.edge))) selection.value = null;
   if (!w || (!p.edges.length && !p.stations.length)) return;
-  const edges = new Set(w.edges.filter((e) => e.built === !!p.built).map((e) => e.id));
-  const stations = new Set(w.save.stations.filter((s) => s.built === !!p.built).map((s) => s.num));
-  const kept = p.edges.filter((e) => edges.has(e));
-  const next = trimNodes({ edges: kept, stations: p.stations.filter((s) => stations.has(s)), built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}) });
+  const stations = p.stations.filter((s) => stationsByNum(w).get(s)?.built === !!p.built);
+  const surviving = (built: boolean) => filterPicked({ ...p, built }, (id, slot) => matches(edgeOf(w, id), built, slot), stations);
+  let next = surviving(!!p.built);
   const sel = selection.peek();
-  if (!next.edges.length && !next.stations.length && tool.peek() === "select" && sel?.kind === "track" && w.edges.some((e) => e.id === sel.edge)) {
-    bpPicked.value = onlyOneKind({ edges: pickAt(sel.edge, null), stations: [] });
-    return;
+  const plain = tool.peek() === "select" && sel?.kind === "track";
+  if (!next.edges.length && !stations.length && plain && !p.built && edgeOf(w, sel.edge)?.built) {
+    next = surviving(true);
   }
-  if (next.edges.length !== p.edges.length || next.stations.length !== p.stations.length || next.nodes?.length !== p.nodes?.length) bpPicked.value = next;
+  if (next.built !== !!p.built || next.edges.length !== p.edges.length || stations.length !== p.stations.length || next.nodes?.length !== p.nodes?.length) {
+    bpPicked.value = next;
+    if (p.tracks && tool.peek() === "select") selectPicked();
+  }
 });
 /** T-3746: the one piece of track the pick is, or null; T-3950: or one place's tracks, a piece from each slot of one
  * bundle (4 tracks picked whole), its first piece then. */
