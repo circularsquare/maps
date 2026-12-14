@@ -1951,3 +1951,86 @@ fn t6088_her_day118_one_tram() {
     }
     w.assert_weekend_fleet(67, 118, 1);
 }
+
+#[test]
+fn t6451_a_built_real_network_line_turns_back_on_laid_crossovers() {
+    use crate::track::frame::FrameKind;
+    use crate::track::geom::Lv;
+    use crate::track::net::{path_edge, EdgeData, LineData, LoopKind, Network, NodeData, StationData};
+    use crate::track::params::{quant, TrackKind, CAR_LEN, PLATFORM_STEP};
+    use crate::track::save;
+    use crate::track::tracks::Tracks;
+    use crate::track::upgrades;
+
+    let mut net = Network::new(2.347, 48.8585, true);
+    let add_line = |net: &mut Network, y: f64, kind: TrackKind, raw_cars: u64, name: &str| {
+        let spec = kind.spec();
+        let max_cars = (spec.platform.1 / CAR_LEN as u16) as u64;
+        let cars = raw_cars.clamp(1, max_cars) as u8;
+        let (pmin, pmax) = spec.platform;
+        let platform = ((cars as u16 * CAR_LEN as u16).clamp(pmin, pmax) / PLATFORM_STEP) * PLATFORM_STEP;
+        let mut nodes = vec![];
+        for k in 0..3 {
+            let n = net.alloc_node();
+            net.set_node(n, Some(NodeData { x: quant(k as f64 * 600.0), y: quant(y), level: Lv::of(0), flying: false })).unwrap();
+            net.set_station(n, Some(StationData { platform, name: format!("{name}-{k}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
+            nodes.push(n);
+        }
+        let mut path = vec![];
+        for k in 0..2 {
+            let e = net.alloc_edge();
+            net.set_edge(e, Some(EdgeData { a: nodes[k], b: nodes[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+            path.push(net.entry_for(e, 0));
+        }
+        let l = net.alloc_line();
+        net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: name.into(), colour: 0x1b998b, stops: nodes, path, tph: [10.0, 6.0, 3.0], dwell_s: spec.dwell_s, turnaround_s: spec.turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None })).unwrap();
+        l
+    };
+    let rail_l = add_line(&mut net, 0.0, TrackKind::Regular, 6, "M1");
+    let tram_l = add_line(&mut net, 200.0, TrackKind::Tram, 2, "T1");
+    for n in 0..net.node_count() as u32 {
+        if net.node_ok(n) && net.is_station(n) && net.built_ports(n) <= 1 {
+            let mut d = net.station_data(n).unwrap();
+            d.upgrades |= upgrades::TERMINAL;
+            net.set_station(n, Some(d)).unwrap();
+        }
+    }
+    let merc = save::decode(&save::convert_frame(&save::encode(&net), FrameKind::Merc).unwrap()).unwrap();
+    let mut w = TrackWorld::new(merc);
+    let (merged, _) = w.merge_old_stations();
+    if merged > 0 {
+        w.reload();
+    }
+
+    for l in [rail_l, tram_l] {
+        assert!(!w.svc.lines[l as usize].running, "line {l} should not run before laying turnbacks");
+        assert!(matches!(w.net.check_line(l), Err(Issue::NoWayBack { .. })), "line {l} check_line: {:?}", w.net.check_line(l));
+        assert!(w.net.back_path(l).is_none(), "line {l} has no stored return before cycle_line");
+    }
+
+    for l in [rail_l, tram_l] {
+        let d = w.net.line_data(l).unwrap();
+        let op = cycle_line(&mut w, l, d);
+        w.apply(op).unwrap_or_else(|issues| panic!("cycle_line apply failed for line {l}: {issues:?}"));
+    }
+    w.allocate_unallocated();
+
+    let issues = w.net.validate(&(0..w.net.edge_count() as u32).collect::<Vec<_>>(), &(0..w.net.node_count() as u32).collect::<Vec<_>>(), &[]);
+    assert!(issues.is_empty(), "validation issues: {issues:?}");
+    assert!(!w.net.line_tram(rail_l) && w.net.line_tram(tram_l));
+    for l in [rail_l, tram_l] {
+        assert!(w.svc.lines[l as usize].running, "line {l} should run after cycle_line");
+        let back = w.net.back_path(l).expect("return stored");
+        assert!(w.net.line_legacy_ends(l).is_empty(), "line {l} has no legacy ends");
+        let has_xo = w.net.line_path(l).iter().chain(back.iter()).any(|&p| w.net.edge_tracks[path_edge(p) as usize] == 1);
+        assert!(has_xo, "line {l} uses a laid crossover single");
+    }
+
+    let bytes = save::encode(&w.net);
+    let mut api = TrackApi::new(0.0, 0.0, true);
+    assert!(api.load(&bytes));
+    assert!(api.load_mended().is_empty(), "rebuilt pack loads without mending: {:?}", api.load_mended());
+    assert!(!api.line_tram(rail_l) && api.line_tram(tram_l));
+    assert!(api.w.svc.lines[rail_l as usize].running && api.w.svc.lines[tram_l as usize].running);
+    assert!(api.cars_needed() > 0 && api.trams_needed() > 0);
+}

@@ -21,7 +21,8 @@
 //! feed ("subway 6X" is "6X"), the stations their capitals and "STATION".
 //!
 //! Writes `nyc_real.twt2` (the network part of a save, uncompressed, in the game's Mercator frame
-//! with its settled rates, T-3233; the lines get whole trains
+//! with its settled rates, T-3233; each line's turnbacks are laid as a player's line-add lays them,
+//! T-6451; the lines get whole trains
 //! from the real trains per hour when the network is derived, T-1146, unless the network JSON gives
 //! a line `trains`, and `hsr` for high-speed track, T-1625; a line over half on high-speed track runs high-speed
 //! trains, T-3272) and
@@ -547,9 +548,37 @@ fn main() {
         w.reload();
     }
     eprintln!("stations made anchors: {merged}");
+    // Lay each line's turnback crossovers and stored return as the game's line-add does.
+    let (mut laid, mut refused) = (0usize, 0usize);
+    for &(li, id) in &line_ids {
+        let Some(d) = w.net.line_data(id) else { continue };
+        let op = trainworld_sim::track::wasm::cycle_line(&mut w, id, d);
+        match w.apply(op) {
+            Ok(_) => laid += 1,
+            Err(issues) => {
+                refused += 1;
+                eprintln!("line {li} ({}) turnbacks refused: {issues:?}", lines[li]["name"].as_str().unwrap_or(""));
+            }
+        }
+    }
+    eprintln!("turnbacks laid: {laid} lines ({refused} refused)");
+    if node_key.len() < w.net.node_count() {
+        node_key.resize(w.net.node_count(), String::new());
+    }
+    if node_names.len() < w.net.node_count() {
+        node_names.resize(w.net.node_count(), String::new());
+    }
     w.allocate_unallocated();
     let bytes = save::encode(&w.net);
     std::fs::write(format!("{out_dir}/{city}_real.twt2"), &bytes).unwrap();
+    let mut check = trainworld_sim::track::wasm::TrackApi::new(0.0, 0.0, true);
+    assert!(check.load(&bytes), "realsave: written bytes do not load");
+    let check_net = &check.world().net;
+    let check_live: Vec<u32> = (0..check_net.line_count() as u32).filter(|&l| check_net.line_ok(l)).collect();
+    let check_active = check_live.iter().filter(|&&l| check.world().svc.lines[l as usize].running).count();
+    let check_mended = check.load_mended().len();
+    let check_legacy = check_live.iter().filter(|&&l| !check_net.line_legacy_ends(l).is_empty()).count();
+    eprintln!("reload check: {check_active}/{} active, {check_mended} mended, {check_legacy} with legacy ends", check_live.len());
     eprintln!("terminals given to {terminals} dead-end stations");
     eprintln!("save: {} bytes, {} nodes, {} lines set ({} ok); load + derive {:.0} ms", bytes.len(), node_key.len(), lines.len(), n_lines_ok, t0.elapsed().as_secs_f64() * 1000.0);
     eprintln!("hops traced on real track {n_traced} (fit within {worst_fit:.1} m), from a shape or straight {n_untraced}; traced in {:.0} ms", trace_s * 1000.0);
@@ -693,9 +722,18 @@ fn main() {
         let svc = &w.svc.lines[id as usize];
         if !svc.running {
             not_running += 1;
-            let bad: Vec<u32> = w.net.line_path(id).iter().map(|&p| trainworld_sim::track::net::path_edge(p)).filter(|&e| !w.net.edge_ok(e) || !w.net.edge_built[e as usize]).collect();
-            let bad_stops: Vec<u32> = w.net.line_stops(id).iter().copied().filter(|&s| !w.net.node_ok(s) || !w.net.station_built(s)).collect();
-            eprintln!("line {li} ({}) not running: edges {bad:?}, stops {bad_stops:?}, path {} edges, {} stops", lines[li]["name"].as_str().unwrap_or(""), w.net.line_path(id).len(), w.net.line_stops(id).len());
+            let why = match w.net.check_line(id) {
+                Ok(_) => "ok".to_string(),
+                Err(i) => format!("{i:?}"),
+            };
+            eprintln!(
+                "line {li} ({}) not running: {why}, back_stored={}, constructed={}, path {} edges, {} stops",
+                lines[li]["name"].as_str().unwrap_or(""),
+                w.net.back_path(id).is_some(),
+                w.net.line_constructed(id),
+                w.net.line_path(id).len(),
+                w.net.line_stops(id).len()
+            );
             continue;
         }
         let ls = w.net.line_stops(id).to_vec();
@@ -779,8 +817,6 @@ fn resave(from: &str, to: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use trainworld_sim::track::tracks::Tracks;
-    use trainworld_sim::track::wasm::TrackApi;
 
     #[test]
     fn tram_helpers_match_track_spec() {
@@ -796,49 +832,5 @@ mod tests {
         assert_eq!(line_params(TrackKind::Tram, 2), (2, DEFAULT_DWELL_S, 120.0));
         assert_eq!(line_params(TrackKind::Tram, 8), (4, DEFAULT_DWELL_S, 120.0));
         assert_eq!(line_params(TrackKind::Regular, 8), (8, DEFAULT_DWELL_S, 180.0));
-    }
-
-    #[test]
-    fn synthetic_real_network_with_tram_and_rail_roundtrips_cleanly() {
-        let mut net = Network::new(2.347, 48.8585, true);
-        let add_line = |net: &mut Network, y: f64, kind: TrackKind, raw_cars: u64, name: &str| {
-            let (cars, dwell_s, turnaround_s) = line_params(kind, raw_cars);
-            let (pmin, pmax) = kind.spec().platform;
-            let platform = ((cars as u16 * CAR_LEN as u16).clamp(pmin, pmax) / PLATFORM_STEP) * PLATFORM_STEP;
-            let mut nodes = vec![];
-            for k in 0..3 {
-                let n = net.alloc_node();
-                net.set_node(n, Some(NodeData { x: quant(k as f64 * 600.0), y: quant(y), level: Lv::of(0), flying: false })).unwrap();
-                net.set_station(n, Some(StationData { platform, name: format!("{name}-{k}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
-                nodes.push(n);
-            }
-            let mut path = vec![];
-            for k in 0..2 {
-                let e = net.alloc_edge();
-                net.set_edge(e, Some(EdgeData { a: nodes[k], b: nodes[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
-                path.push(net.entry_for(e, 0));
-            }
-            let l = net.alloc_line();
-            net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: name.into(), colour: 0x1b998b, stops: nodes, path, tph: [10.0, 6.0, 3.0], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: trainworld_sim::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None })).unwrap();
-            l
-        };
-        let rail_l = add_line(&mut net, 0.0, TrackKind::Regular, 6, "M1");
-        let tram_l = add_line(&mut net, 200.0, TrackKind::Tram, 2, "T1");
-        let merc = save::decode(&save::convert_frame(&save::encode(&net), FrameKind::Merc).unwrap()).unwrap();
-        let mut w = TrackWorld::new(merc);
-        let (merged, _) = w.merge_old_stations();
-        if merged > 0 {
-            w.reload();
-        }
-        w.allocate_unallocated();
-        let issues = w.net.validate(&(0..w.net.edge_count() as u32).collect::<Vec<_>>(), &(0..w.net.node_count() as u32).collect::<Vec<_>>(), &[]);
-        assert!(issues.is_empty(), "validation issues: {issues:?}");
-        assert!(!w.net.line_tram(rail_l) && w.net.line_tram(tram_l));
-        assert!(w.svc.lines[rail_l as usize].running && w.svc.lines[tram_l as usize].running);
-        let bytes = save::encode(&w.net);
-        let mut api = TrackApi::new(0.0, 0.0, true);
-        assert!(api.load(&bytes));
-        assert!(!api.line_tram(rail_l) && api.line_tram(tram_l));
-        assert!(api.cars_needed() > 0 && api.trams_needed() > 0);
     }
 }

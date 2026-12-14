@@ -327,10 +327,11 @@ impl TrackApi {
     }
 }
 
-/// Test fixtures and the synthetic network (`bench::synth`): line `id` as `d`, with the crossovers its cycle needs laid
-/// as the game's line-add lays them (built like their hosts) and its runs written as that cycle: one op, so one undo.
+/// Test fixtures, the synthetic network (`bench::synth`), and `realsave`: line `id` as `d`, with the crossovers its
+/// cycle needs laid as the game's line-add lays them (built like their hosts) and its runs written as that cycle: one
+/// op, so one undo.
 #[cfg(any(test, not(target_arch = "wasm32")))]
-pub(crate) fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
+pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
     if !d.exact && !d.stops.is_empty() && (d.runs[0].is_empty() || d.runs[0].len() != d.stops.len() || d.runs[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
         d.runs = crate::track::runs::autofill(&w.net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&d.path)));
         d.back = None;
