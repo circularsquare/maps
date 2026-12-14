@@ -241,8 +241,8 @@ fn exact_entries_that_name_no_rail_line_are_unread() {
     assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let base = save::encode(&a.w.net);
     assert!(!base.windows(4).any(|w| w == b"LXS1"));
-    let post = save::BLOCKS.iter().position(|&b| b == b"LXS1").unwrap() + 1;
-    let split = save::BLOCKS[post..].iter().filter_map(|tag| base.windows(4).position(|w| w == *tag)).min().unwrap_or(base.len());
+    let post = save::BLOCKS.iter().position(|b| b.tag == b"LXS1").unwrap() + 1;
+    let split = save::BLOCKS[post..].iter().filter_map(|b| base.windows(4).position(|w| w == b.tag)).min().unwrap_or(base.len());
     let with = |ids: &[u8]| {
         let mut v = base[..split].to_vec();
         v.extend_from_slice(b"LXS1");

@@ -21,6 +21,8 @@ import { maps as twMaps } from './twpaths.mjs';
 // files is refused while another owner holds one of these.
 export const HOTSPOTS = [
   'trainworld/sim/src/track/save.rs', 'trainworld/sim/src/track/save/encode.rs', 'trainworld/sim/src/track/save/decode.rs',
+  'trainworld/sim/src/track/save/blocks.rs', 'trainworld/sim/src/track/save/blocks/early.rs',
+  'trainworld/sim/src/track/save/blocks/mid.rs', 'trainworld/sim/src/track/save/blocks/late.rs',
   'trainworld/sim/src/track/net.rs', 'trainworld/tools/worker_allowlist.py',
 ];
 export const CHANGELOG = 'trainworld/changelog/next.json';

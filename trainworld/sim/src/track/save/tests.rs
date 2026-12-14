@@ -66,8 +66,8 @@ fn t6283_legacy_order_block_is_consumed_and_ignored() {
     net.set_line(bus, Some(d)).unwrap();
 
     let base = encode(&net);
-    let post = BLOCKS.iter().position(|&b| b == b"LHO1").unwrap() + 1;
-    let at = BLOCKS[post..].iter().filter_map(|t| base.windows(4).position(|w| w == *t)).min().unwrap_or(base.len());
+    let post = BLOCKS.iter().position(|b| b.tag == b"LHO1").unwrap() + 1;
+    let at = BLOCKS[post..].iter().filter_map(|b| base.windows(4).position(|w| w == b.tag)).min().unwrap_or(base.len());
     let bytes = [&base[..at], b"LHO1\x01\x00", &base[at..]].concat();
     let (net, unread) = decode_read(&bytes).unwrap();
     assert_eq!(unread, 0);
@@ -537,16 +537,6 @@ fn t6363_legacy_marks_load_once_and_round_trip() {
 /// Adding a block means listing it in BLOCKS and raising LEVEL; this pin fails until both are done.
 #[test]
 fn every_written_block_is_listed_and_counted_in_the_level() {
-    let src = include_str!("encode.rs");
-    let mut written: Vec<&str> = vec![];
-    for part in src.split("w.0.extend_from_slice(b\"").skip(1) {
-        let tag = &part[..4];
-        if !written.contains(&tag) { written.push(tag); }
-    }
-    assert!(!written.is_empty(), "encode.rs should contain trailing block writes");
-    for tag in &written {
-        assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
-    }
     // T-5044: a new block comes with a save-levels/<task>.level file that names it
     let mut named: Vec<String> = vec![];
     for (file, text) in level_files() {
@@ -556,7 +546,7 @@ fn every_written_block_is_listed_and_counted_in_the_level() {
         }
     }
     for tag in &named {
-        assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "a save-levels file names block {tag}, which is not in BLOCKS");
+        assert!(BLOCKS.iter().any(|b| &b.tag[..] == tag.as_bytes()), "a save-levels file names block {tag}, which is not in BLOCKS");
     }
     assert_eq!(BLOCKS.len(), BLOCKS_AT_BASE + named.len(), "a new block raises the save level: add save-levels/<task id>.level (first line what it adds, then a `blocks:` line naming it)");
 }
@@ -1315,10 +1305,10 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
     let raw = older_save(&mut a);
     assert!(raw.windows(4).any(|w| w == b"LPF2"), "LPF2 written for both lines");
     assert!(!raw.windows(4).any(|w| w == b"LTW1" || w == b"LTW2"));
-    let post = BLOCKS.iter().position(|&b| b == b"LTW1").unwrap() + 1;
+    let post = BLOCKS.iter().position(|b| b.tag == b"LTW1").unwrap() + 1;
     let cut = BLOCKS[post..]
         .iter()
-        .filter_map(|tag| raw.windows(4).position(|w| w == *tag))
+        .filter_map(|b| raw.windows(4).position(|w| w == b.tag))
         .min()
         .expect("post-LTW1 block present");
     let mut ltw1 = W(Vec::new());

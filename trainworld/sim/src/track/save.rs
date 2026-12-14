@@ -3,11 +3,12 @@
 //! browser) is the caller's. Derived geometry is rebuilt on load and is bit-identical, because
 //! positions and radii are already on the 1 mm grid.
 //!
-//! Split into `save/{encode,decode,frame,tests}.rs` (T-5110).
+//! Split into `save/{blocks,encode,decode,frame,tests}.rs` (T-5110, T-6464).
 
-use super::net::{Join, Network, PlatformAt, TrackRec, Tracks, Where};
+use super::net::{Join, Network, PlatformAt, SavedStops, TrackRec, Tracks, Where};
 use super::params::*;
 
+mod blocks;
 mod decode;
 mod encode;
 mod frame;
@@ -309,9 +310,104 @@ pub fn is_newer_magic(bytes: &[u8]) -> bool {
     bytes.len() >= 4 && &bytes[..3] == b"TWT" && bytes[3] > b'7' && bytes[3].is_ascii_alphanumeric()
 }
 
+/// One trailing block in `BLOCKS`: its 4-byte wire tag, optional writer (`None` for read-only
+/// legacy blocks), and reader (which also runs any between-block step that precedes the tag).
+pub struct Block {
+    pub tag: &'static [u8; 4],
+    write: Option<fn(&mut W, &blocks::EncodeCtx, &[u8; 4])>,
+    read: fn(&mut R, &mut blocks::DecodeCtx, &[u8; 4]) -> Result<(), String>,
+}
+
+const fn rw(
+    tag: &'static [u8; 4],
+    write: fn(&mut W, &blocks::EncodeCtx, &[u8; 4]),
+    read: fn(&mut R, &mut blocks::DecodeCtx, &[u8; 4]) -> Result<(), String>,
+) -> Block {
+    Block { tag, write: Some(write), read }
+}
+
+const fn ro(
+    tag: &'static [u8; 4],
+    read: fn(&mut R, &mut blocks::DecodeCtx, &[u8; 4]) -> Result<(), String>,
+) -> Block {
+    Block { tag, write: None, read }
+}
+
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 71] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1", b"LFC1", b"LMP1", b"LBO2", b"LEX1", b"LRW2", b"LTW2", b"LSS1", b"LPF2", b"LXS2", b"LTE1", b"LTE2", b"LRS1", b"LBZ1", b"LBL1", b"LKU1", b"LXD1", b"LLT1", b"LLG1"];
+pub const BLOCKS: [Block; 71] = [
+    rw(b"LUI1", blocks::early::write_lui1, blocks::early::read_lui1),
+    rw(b"LNK1", blocks::early::write_lnk1, blocks::early::read_lnk1),
+    rw(b"LAU1", blocks::early::write_lau1, blocks::early::read_lau1),
+    rw(b"LHS1", blocks::early::write_lhs1, blocks::early::read_lhs1),
+    ro(b"LBS1", blocks::early::read_lbs1),
+    rw(b"LBS2", blocks::early::write_lbs2, blocks::early::read_lbs2),
+    rw(b"LRT1", blocks::early::write_lrt1, blocks::early::read_lrt1),
+    rw(b"LGR1", blocks::early::write_lgr1, blocks::early::read_lgr1),
+    rw(b"LGL1", blocks::early::write_lgl1, blocks::early::read_lgl1),
+    rw(b"LOR1", blocks::early::write_lor1, blocks::early::read_lor1),
+    rw(b"LPH1", blocks::early::write_lph1, blocks::early::read_lph1),
+    rw(b"LSP1", blocks::early::write_lsp1, blocks::early::read_lsp1),
+    ro(b"LFR1", blocks::early::read_lfr),
+    ro(b"LFR2", blocks::early::read_lfr),
+    rw(b"LFR3", blocks::early::write_lfr3, blocks::early::read_lfr),
+    rw(b"BLD1", blocks::early::write_bld1, blocks::early::read_bld1),
+    rw(b"LBD1", blocks::early::write_lbd1, blocks::early::read_lbd1),
+    rw(b"LBP1", blocks::early::write_lbp1, blocks::early::read_lbp1),
+    ro(b"LHO1", blocks::early::read_lho1),
+    ro(b"LMN1", blocks::early::read_lmn1),
+    rw(b"LBH1", blocks::early::write_lbh1, blocks::early::read_lbh1),
+    rw(b"LOW1", blocks::early::write_low1, blocks::early::read_low1),
+    rw(b"LSL1", blocks::early::write_lsl1, blocks::early::read_lsl1),
+    rw(b"LPC1", blocks::early::write_lpc1, blocks::early::read_lpc1),
+    ro(b"LTW1", blocks::early::read_ltw1),
+    rw(b"LPS1", blocks::early::write_lps1, blocks::early::read_lps1),
+    rw(b"LWE1", blocks::early::write_lwe1, blocks::early::read_lwe1),
+    rw(b"LOS1", blocks::early::write_los1, blocks::early::read_los1),
+    rw(b"LPD1", blocks::early::write_lpd1, blocks::early::read_lpd1),
+    rw(b"LHR1", blocks::early::write_lhr1, blocks::early::read_lhr1),
+    rw(b"LFZ1", blocks::early::write_lfz1, blocks::early::read_lfz1),
+    rw(b"LSN1", blocks::early::write_lsn1, blocks::early::read_lsn1),
+    rw(b"LFD1", blocks::early::write_lfd1, blocks::early::read_lfd1),
+    rw(b"LGN1", blocks::mid::write_lgn1, blocks::mid::read_lgn1),
+    rw(b"LRA1", blocks::mid::write_lra1, blocks::mid::read_lra1),
+    rw(b"LWP1", blocks::mid::write_lwp1, blocks::mid::read_lwp1),
+    rw(b"LFB1", blocks::mid::write_lfb1, blocks::mid::read_lfb1),
+    rw(b"LBR1", blocks::mid::write_lbr1, blocks::mid::read_lbr1),
+    rw(b"LBT1", blocks::mid::write_lbt1, blocks::mid::read_lbt1),
+    rw(b"LBQ1", blocks::mid::write_lbq1, blocks::mid::read_lbq1),
+    ro(b"LBO1", blocks::mid::read_lbo1),
+    rw(b"LBE1", blocks::mid::write_lbe1, blocks::mid::read_lbe1),
+    rw(b"LBK1", blocks::mid::write_lbk1, blocks::mid::read_lbk1),
+    rw(b"LAP1", blocks::mid::write_lap1, blocks::mid::read_lap1),
+    rw(b"LAF1", blocks::mid::write_laf1, blocks::mid::read_laf1),
+    rw(b"LOF1", blocks::mid::write_lof1, blocks::mid::read_lof1),
+    rw(b"LBN1", blocks::mid::write_lbn1, blocks::mid::read_lbn1),
+    rw(b"LMV1", blocks::mid::write_lmv1, blocks::mid::read_lmv1),
+    rw(b"LSJ1", blocks::mid::write_lsj1, blocks::mid::read_lsj1),
+    rw(b"LPX1", blocks::mid::write_lpx1, blocks::mid::read_lpx1),
+    ro(b"LPF1", blocks::mid::read_lpf1),
+    rw(b"LXS1", blocks::mid::write_lxs1, blocks::mid::read_lxs1),
+    rw(b"LRW1", blocks::mid::write_lrw1, blocks::mid::read_lrw1),
+    rw(b"LFC1", blocks::mid::write_lfc1, blocks::mid::read_lfc1),
+    rw(b"LMP1", blocks::mid::write_lmp1, blocks::mid::read_lmp1),
+    rw(b"LBO2", blocks::mid::write_lbo2, blocks::mid::read_lbo2),
+    rw(b"LEX1", blocks::mid::write_lex1, blocks::mid::read_lex1),
+    rw(b"LRW2", blocks::mid::write_lrw2, blocks::mid::read_lrw2),
+    ro(b"LTW2", blocks::late::read_ltw2),
+    rw(b"LSS1", blocks::late::write_lss1, blocks::late::read_lss1),
+    rw(b"LPF2", blocks::late::write_lpf2, blocks::late::read_lpf2),
+    ro(b"LXS2", blocks::late::read_lxs2),
+    ro(b"LTE1", blocks::late::read_lte1),
+    rw(b"LTE2", blocks::late::write_lte2, blocks::late::read_lte2),
+    rw(b"LRS1", blocks::late::write_lrs1, blocks::late::read_lrs1),
+    rw(b"LBZ1", blocks::late::write_lbz1, blocks::late::read_lbz1),
+    rw(b"LBL1", blocks::late::write_lbl1, blocks::late::read_lbl1),
+    rw(b"LKU1", blocks::late::write_lku1, blocks::late::read_lku1),
+    rw(b"LXD1", blocks::late::write_lxd1, blocks::late::read_lxd1),
+    rw(b"LLT1", blocks::late::write_llt1, blocks::late::read_llt1),
+    rw(b"LLG1", blocks::late::write_llg1, blocks::late::read_llg1),
+];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
@@ -405,12 +501,37 @@ const PART_STEP: u64 = 17;
 
 /// An edge's kind in the flag bits 8-10. Regular and high speed write nothing here (high speed keeps
 /// bit 6), so their saves are byte for byte what earlier builds wrote and earlier builds read them.
+#[cfg(test)]
 fn edge_kind_bits(kind: TrackKind) -> u64 {
     if (kind as u8) < 2 { 0 } else { (kind as u64) << 8 }
 }
 
+enum OutPlace {
+    At(PlatformAt),
+    Slot(u8),
+}
+
+/// Line `l`'s stop blocks from an older save not yet loaded (`load_table`, for `convert_frame`); empty once loaded.
+fn saved_stops(net: &Network, l: u32) -> &SavedStops {
+    static NONE: SavedStops = SavedStops { ones: Vec::new(), picks: Vec::new(), plats: Vec::new() };
+    net.load_table.lines.get(l as usize).unwrap_or(&NONE)
+}
+
 struct W(Vec<u8>);
 impl W {
+    fn tag(&mut self, tag: &[u8; 4]) {
+        self.0.extend_from_slice(tag);
+    }
+    fn indices(&mut self, tag: &[u8; 4], ids: &[usize]) {
+        if ids.is_empty() {
+            return;
+        }
+        self.tag(tag);
+        self.u(ids.len() as u64);
+        for &i in ids {
+            self.u(i as u64);
+        }
+    }
     fn u(&mut self, mut v: u64) {
         loop {
             let b = (v & 0x7f) as u8;
@@ -449,6 +570,15 @@ impl R<'_> {
             self.1 += 4;
         }
         found
+    }
+    fn each_index(&mut self, mut f: impl FnMut(usize)) -> Result<(), String> {
+        for _ in 0..self.u()? {
+            f(self.ux()?);
+        }
+        Ok(())
+    }
+    fn skip_rest(&mut self) {
+        self.1 = self.0.len();
     }
 
     fn u(&mut self) -> Result<u64, String> {

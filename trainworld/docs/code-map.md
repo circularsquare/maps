@@ -63,7 +63,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `profile.rs`: run-time speed profiles along paths
 - `related.rs`: lines beside or crossing a line
 - `roads.rs`: road lines crossed by ground track
-- `save.rs`, `save/decode.rs`, `save/encode.rs`, `save/frame.rs`: track save framing, encoder, decoder, old-body reader
+- `save.rs`, `save/blocks.rs`, `save/blocks/{early,mid,late}.rs`, `save/decode.rs`, `save/encode.rs`, `save/frame.rs`: track save framing, `BLOCKS` table, per-block readers/writers, encoder, decoder, old-body reader
 - `service.rs`, `service/build.rs`, `service/lattice.rs`, `service/bends.rs`, `service/eras.rs`, `service/check.rs`, `service/tripkey.rs`: line service, runs, trips, lattice, bends, eras, checks
 - `spacing.rs`: departure phase spacing across lines
 - `span.rs`, `span/gaps.rs`: stop service span and shared-stretch real-gap waits
