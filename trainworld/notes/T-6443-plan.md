@@ -1,3 +1,5 @@
+**Call mid-build (orch 18, 12-13, on the worker's stop):** a track that leaves evenly (held by T-6433 as landed) breaks a run: it keeps its own T-6433 profile, its reach is excluded, and the tracks on either side of it form separate groups. This matches "a track that carries on elsewhere breaks the group"; loose-end test (c) stays as written.
+
 **Orchestrator calls 12-13 (orch 18):** the slightly higher track-moving price for inner tracks moved across the whole gap is accepted; no re-spreading on load (rails nobody touched stay put). Launch only after T-6433 lands, on top of it.
 
 **Revised 12-13 after the Neon re-check (notes/T-6443-check.md):** finding 4 (an even stub dragging unrelated loose

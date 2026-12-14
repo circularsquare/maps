@@ -1,0 +1,21 @@
+VERDICT: simplest
+`Tracks::reach_m` (reading stored `slot_off_m` and `eases`, which bounds `|track_laid_at|` since `ease_value` ramps stay in `[0, 1]` at [lateral.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/lateral.rs#L68-L78) and [drawn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L47-L52)) replaces the three default-pitch `outer_offset_m` skip filters in [spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1330-L1381) and deletes the now-unused [params.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/params.rs#L62-L64) `outer_offset_m`. No simpler model avoids either over-skipping or dropping the filters.
+
+2. edit time ok
+Widening the grid pad to `outer_offset_at(MAX_TRACKS, TRACK_PITCH_MAX_M)` (150 m) against 1 km cells ([cross.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/cross.rs#L280-L300)) is offset by the per-candidate `geom::Piece::bbox` cull before the per-sample `self.project` loop ([spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1379)). `reach_m` scans at most 16 tracks + eases once per candidate per push; no whole-world scan, skipped cache, or whole-save work.
+
+3. derived state: none
+`Tracks::reach_m` is computed on demand from stored `Tracks` ([tracks.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/tracks.rs#L353-L405)); nothing is cached or stored.
+
+4. visible: as asked
+Matches Anita's 12-13 request ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L763-L765)): reuses the existing `NoRoomToSpread` refusal, adds no new strings or controls, leaves existing saves untouched until edited, and parks all extras in "Not asked for" ([T-6447-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6447-plan.md#L115-L119)).
+
+4b. limits: ok
+Step 1's stop rules are behavioural (whether master already refuses, or the 20 m tram fixture fails to draw / has `outer_off_m != 10 m`), with no fixed speed or memory numbers. No penalty, rule, or test limit is removed.
+
+5. gaps: two small fixes needed in the plan before/during build:
+- **Antimeridian seam in the Step 3 candidate box cull:** `self.grid.in_box` wraps across ±180° via `seam_copies` ([cross.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/cross.rs#L214-L223), [cross.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/cross.rs#L287)), and `spread_clear` itself uses `frame::wrap_dx` ([spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1400-L1401)). The new candidate bbox cull ([T-6447-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6447-plan.md#L60-L62)) must compare x-extents with `frame::wrap_dx` (e.g. wrapped distance between box x-centres) so a neighbour across the seam is not falsely dropped.
+- **Test (b) distance comment:** at `y = -22 m` with 20 m spacing, the tram's near track is at `-12 m`, which is 10 m from the station's `-2 m` outer track and 7 m after the `-3 m` push (plan says "12 m away, 9 m after" at [T-6447-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6447-plan.md#L144)); the assertion (station places) is unaffected.
+- Verified clean: all readers of `outer_offset_m` ([spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1330), [spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1342), [spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1381), [track-and-service.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-and-service.md#L419-L421)), `spread_clear` / `spread_clear_pushes` ([spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L602), [spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1031), [ops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/ops.rs#L441)), `outer_offset_at`, `outer_off_m`, `TRACK_PITCH_MAX_M`, `set_track_spacing` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L326)), done command, and pricing (unchanged).
+
+CHECK: PASS WITH FIXES
