@@ -5687,10 +5687,10 @@
         "-I",
         "trainworld/pipeline/world_run.py",
         "run",
-        "--countries",
-        "MN",
-        "--limit",
-        "10",
+        "--rows",
+        "ula,byn,dla,bdw,olg,dxa,mdq,zuu,sjq,bdy,yeb",
+        "--rebuild",
+        "T-4703",
         "--jobs",
         "{cores}",
         "--port",
@@ -5707,12 +5707,11 @@
         "t4703-mn-plan"
       ],
       "est_min": 60,
-      "note": "only the 2 planned rows build (the other 9 are shipped); the join solves Mongolia's unit (11 packs). Small zones: a park names its check, relax it as T-3764 did for Moron and Sainshand. Start tiers not rescored: both show hard, as every Mongolian zone already is",
+      "note": "All of Mongolia built again: bdy and yeb touch shipped zones (jla, xln, bdw, sjq; mdq, dla), so the join solves them together, and none of the shipped ones has a res-9 copy. Small zones: a park names its check, relax it as T-3764 did for Moron and Sainshand. Start tiers not rescored: both show hard, as every Mongolian zone already is",
       "asked": {
         "on": "2026-12-09",
         "words": "okotoks is fine. jakarta is fine. mongolia is fine."
-      },
-      "hold": "world data orch 23 12-14: after t4703-mn-plan, check whether bdy or yeb share a solve unit with Mongolia's 9 shipped zones (none has a res-9 copy, so the join would fault); if so run all 11 rows with --rebuild T-4703, else lift as is"
+      }
     },
     {
       "id": "t4366-origins",
