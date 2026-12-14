@@ -432561,7 +432561,7 @@
    "id": "sjq",
    "name": "Sainshand",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MNG"
@@ -432634,7 +432634,7 @@
    "run": {
     "run_batch": "20261214-015651",
     "built": "2026-12-14T02:41:52",
-    "shipped": "2026-11-29T03:14:58",
+    "shipped": "2026-12-14T09:11:29",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 61.8,
@@ -432660,8 +432660,8 @@
     },
     "gated": "2026-12-14T04:09:04",
     "gate_sha": {
-     "json_sha256": "f6eb6d8d5b0730e29552e6da5d5b6bfd41f6d81089ff9ad66e27c305834fc26c",
-     "bin_sha256": "8cabbd264e0139a59c5f2e530bb8bb4fb6e442b65e2be357ad86240e4351645e"
+     "json_sha256": "d033474734a012016a9a1dcefed2a41f6d83de274154991be34fad3632c8a19f",
+     "bin_sha256": "47340352048c62561efbf8560bd0c4080c5c317d116788772f0849954b241507"
     }
    },
    "gate_relax": {
@@ -444948,7 +444948,7 @@
    "id": "bdy",
    "name": "Baruun-Urt",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MNG"
@@ -445019,9 +445019,10 @@
     },
     "gated": "2026-12-14T04:09:04",
     "gate_sha": {
-     "json_sha256": "8b7dedb63f5ad8ecbd41174b3961c4e6033fde1acac8430fce507040fd82fa33",
-     "bin_sha256": "d5ffcdb7a553077c56be009422930de13a821955d2a9c264adfe461ba862d07f"
-    }
+     "json_sha256": "670f8187d336e8609e0d0e9cc947ab0b6f069562bd58426017228df25660d6f5",
+     "bin_sha256": "f31c48178c6c2da44ec891e21a3e9770e49edc825193be2d862fc161dadff400"
+    },
+    "shipped": "2026-12-14T09:11:30"
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-4703: Baruun-Urt is a lone steppe town and the top zone (113.2865,46.6839) is its centre, which holds its jobs"
@@ -445032,7 +445033,7 @@
    "id": "yeb",
    "name": "Yeso'nbulag",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MNG"
@@ -445094,9 +445095,10 @@
     },
     "gated": "2026-12-14T04:09:04",
     "gate_sha": {
-     "json_sha256": "6e47910d02a6e1909626e8e1848616f23cc96e6fced9844bc18691280fe9fdb0",
-     "bin_sha256": "cc68c6f177e268fa95b8d9dfaa2242043409d621121d712d75a85a69d3011fa9"
-    }
+     "json_sha256": "5ff5dd820a255bb1a4528c07abf91e04d8719900eeb4f216af56ea5fedf141ae",
+     "bin_sha256": "8b6d82480ba9e2f16e08138bb41c7367f2a5c0f3778bf7e48c15c5107ea6dd0e"
+    },
+    "shipped": "2026-12-14T09:11:31"
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-4703: Altai is a lone town in the Gobi-Altai and the top zone (96.2573,46.3688) is its centre, which holds its jobs"
