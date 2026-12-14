@@ -37,35 +37,42 @@ Facts now passed as arguments: `plen` is twice the first platform's half length,
 | `stored_subset_pushes` (price) | given subset | no | yes | its record | squeeze |
 | `edge_add_price`, all built / mixed | partners / built ones, one platform widened | yes | no / yes | any | others / own |
 
-## The two bugs (found by reading, not reproduced)
+## The two bugs (confirmed by reading in notes/T-6472-check.md, not run)
 **A. The ghost can count a push twice.** `spread_groups_raw` starts a group only from a platform whose middle lies on its
 piece, and marks every piece the group's tracks run on along. `spread_shifts_with_nodes` does neither. When the station
 beside has a platform running across a joint, the far piece starts a second group, the hovered tracks come back twice, and
 `station_pick_with` adds them.
-**Fixed by the entry point:** both loops become one, and the ghost only reads the sideways shifts from it.
+**Fixed by the entry point:** both loops become one, and the ghost only reads the sideways shifts from it. It must give a
+shift for every piece a track runs on along in the group (`corrs`, sign from the lane's direction and that piece's), each
+track once, not only for the lanes. Otherwise a hovered piece that another piece's group already covers gets none.
 
 **B. The quote can count a neighbour twice.** `spread_split` prices a held station by its whole planned group, partners
 included, while the partners still count their own. `edge_add_price` subtracts what built partners already paid.
-**Fixed beside the entry point, by one price.** `held_group(n, widen)` starts from the stored group's members, adds the
-partners held sides bring in, and gives:
-- `laid`: what its built stations' stored spreads cost now.
-- `held`: the built stations fitted with their held sides, never below `laid` (taking a spread away refunds nothing, T-4829).
-- `full`: the same with its switched-on blueprint stations, never below `held`.
+**Fixed beside the entry point, by one price.** `held_group(n, widen)` runs only for a built station with held sides, or for
+the hover. It starts from the stored group's members, adds the partners held sides bring in, leaves out switched-off
+stations, and gives those members and `full`, the price of fitting them all with held sides. Its `room` is
+`Others(switched-off members)`.
 
-Who carries what, so the rows add up to `full`:
-- Each built station keeps its laid price, as now.
-- The first built station with held sides also carries `held` minus `laid`.
-- The first switched-on blueprint station carries `full` minus `held`, the other blueprint ones nothing.
-- A group with no held sides is priced from the store exactly as now. So is a switched-off station.
+**The first built station with held sides carries the rest:** `full` minus what every other member is priced from the
+store, never below its own laid price (taking a spread away refunds nothing, T-4829). Every other station, held, built or
+blueprint, keeps its price from the store exactly as now. So the rows add up to `full`, whatever the partners are:
+- a partner still in the blueprint is not counted twice, and needs no search of its own;
+- a built partner with unbuilt track in its spread keeps owing that track, and the held station doesn't count it again;
+- two held stations side by side no longer each price the whole group.
 
-The second line fixes two held stations side by side, which today each price the whole group. The third fixes a partner
-still in the blueprint, which today is counted alone and again in the group.
+The limit: constructing one of the two alone, while its partner stays in the blueprint, charges that station's own wider
+spread, which is more than its row. No split of a shared price avoids that, and the blueprint partner's row has it today.
 
 **Should the quote share a function with the hover price and the charge?** With the hover, yes: `edge_add_price` is
-`held_group` with one platform widened, minus what its built stations are quoted now. The charge stays what it is, the
-built value after Construct minus before, read from the stored spreads, because it measures what was really laid. All three
-price tracks with `pushes_price`, so no third copy subtracts anything, and the test holds them equal. With a blueprint
-partner the hover is the price of constructing that edge alone; the quote is for everything.
+`full` with one platform widened, minus what the members are quoted now, so it is how much the quote will rise. With a
+blueprint partner that replaces today's price of the built stations alone. The charge stays the built value after Construct
+minus before, read from the stored spreads, because it measures what was really laid. All three price tracks with
+`pushes_price`, and the test holds them equal.
+
+**One fix in the charge too** (world/history.rs). To refund nothing, Construct adds back what each held station's laid
+price lost. When two held stations join, the one with the lower node stores the whole spread and the other drops to zero,
+so the other's old price is charged again. `held_spreads` must record each held group once (members and laid price) and
+compare it with what those members cost after.
 
 ## Order of work
 1. **Two failing tests, about 10 minutes**, in wasm/spread_tests.rs. If one doesn't fail on master in two runs, stop and
@@ -73,11 +80,11 @@ partner the hover is the price of constructing that edge alone; the quote is for
    - **A:** two doubles 12 m between centres (`t4941_side_by_side_...` part 2), the second drawn in two pieces
      (`island_across_joint`). A Side station there has a platform crossing the joint. Hover a Side station on the first
      double with `preview_station_pick`, 30 m along so it doesn't join. Show that each row's offset equals the track's drawn
-     offset once the station is placed.
+     offset once the station is placed. Once fixed, add the reverse: hover the split double, on the piece past the joint.
    - **B:** `quad`, with P a built Side station on one pair and Q a built Single on the other pair's outer track, facing out,
      30 m along. Check first that Q has no spread and isn't in P's stored group. Add Q's inner edge. Show that hover price,
-     quote and charge are equal (`picture_rows`, `paid`). Once fixed, add two cases where quote equals charge: P still in
-     the blueprint, and P and Q both with held sides.
+     quote and charge are equal (`picture_rows`, `paid`). Once fixed, add three cases where the quote equals what
+     Construct all charges: P still in the blueprint, P built with its curve running onto blueprint track, and both with held sides (once with P placed first, once with Q).
 2. The entry point, which fixes A. 3. `held_group`, which fixes B.
 
 ## Changes
@@ -89,6 +96,7 @@ partner the hover is the price of constructing that edge alone; the quote is for
   - `refresh_stored_spread_s(n, planned)` replaces the pair; its `skip_clear` is empty at every call.
   - `spread_of_with_nodes` drops `n`, and shares its platform and partner lookup with `spread_shifts_with_nodes`.
   - Add `held_group`. `spread_split`'s three held branches and `edge_add_price` read it.
+- **world/history.rs**: `held_spreads` and the two sums that read it (`trial_light`, `commit_with`) go by group.
 - **world/ops.rs `apply_spread_updates`**: `process_full` and `process_s_only` become one closure that takes the fit to run.
 - **wasm/across.rs `pick_pushes`**: drops the `u32::MAX`.
 - **docs**: ui-map.md's ghost line names `pick_shifts`; track-and-service.md "Held until Construct" says a group is priced once.
@@ -117,13 +125,13 @@ process_full / process_s_only     world/ops.rs:300 318 / 339 354 357 372
 spread_split                      net/spread.rs:1758 1777  net/store.rs:759 772  world/history.rs:304 889 983 1013 1063
 spread_price                      net/costs.rs:65 156  net/store.rs:717
 edge_add_price                    wasm/platpic.rs:573
+held_spreads                      world/history.rs:282 1042
 ```
-Owners: `spread_groups` for pushes, `held_group` for held prices. history.rs reads only the built half of `spread_split`,
-which doesn't change. `station_spread` and `station_spread_as` keep name, result and callers.
+Owners: `spread_groups` for pushes, `held_group` for held prices. The built half of `spread_split` doesn't change. `station_spread` and `station_spread_as` keep name, result and callers.
 
 ## Overlap with running work
 - **T-6467 can run beside it:** no shared function or file. Its answer for unusual track may move, so run each figure diff alone.
-- **T-6460, T-6454 and T-6463:** none of their open trees changes these three Rust files.
+- **T-6460** adds a separate block to world/history.rs and shares no function. **T-6454** and **T-6463** change none of these files.
 
 ## What the player will see
 - The station ghost sits where the platforms will be built, also beside a station whose platform crosses a joint. Today it
@@ -131,14 +139,14 @@ which doesn't change. `station_spread` and `station_spread_as` keep name, result
   preview showing platforms too far out next to some stations"
 - The Construct price no longer counts a neighbouring station's moved tracks twice. Changelog (track, fix): "fixed
   Construct showing too high a price for a new platform side next to another station"
-- With two held stations side by side, the first one's row carries the group's price.
+- With two held stations side by side, the first one's row carries what the group adds.
 
 **Not asked for:** nothing. No new in-game text.
 
 ## Edit time and derived state
-- **Edit time:** held stations already run a fit at each pricing. New: one partner search for each blueprint station with
-  platform sides. No whole-world scan. `wasm/kept.rs` reprices every such station on any edit, so no price goes stale.
-- **Derived state: none new.**
+- **Edit time:** no new work and no flag. Only held stations search for partners, as they do today, and one fit per group
+  replaces one per held station. Blueprint stations are priced from the store as now, however many there are.
+- **Derived state: none new.** `wasm/kept.rs` already reprices every station with platform sides on any edit.
 
 ## Done command
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, `node trainworld/checks/gates.mjs --change fix`
@@ -150,13 +158,14 @@ Plus wasm/spread_tests.rs.
 ```
 trainworld/sim/src/track/net/spread.rs#SpreadAsk#Room#held_group#compute_station_spread_full#compute_station_spread_excluding#compute_station_spread_in#compute_station_spread_with#refresh_stored_spread_s#refresh_stored_spread_s_with#spread_of#spread_of_with_nodes#spread_shifts_with_nodes#spread_of_members#stored_subset_pushes#spread_groups_raw#spread_group#init_legacy_spreads#spread_split#edge_add_price
 trainworld/sim/src/track/world/ops.rs#apply_spread_updates
+trainworld/sim/src/track/world/history.rs#held_spreads#trial_light#commit_with
 trainworld/sim/src/track/wasm/across.rs#pick_pushes
 trainworld/docs/ui-map.md
 trainworld/docs/track-and-service.md
 ```
 
 ## Estimate
-About 80 minutes, Gemini Neon: tests 10, entry point and A 35, B 25, full tests and gates 10. The review's finding 1 (176
+About 85 minutes, Gemini Neon: tests 10, entry point and A 35, B 30, full tests and gates 10. The review's finding 1 (176
 lines added, 184 removed) took 46 from launch to landing. If A isn't passing by minute 55, land steps 1 and 2 without B's
 test, and make B its own task with this plan.
 

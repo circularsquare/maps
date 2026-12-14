@@ -119,6 +119,12 @@ meanwhile.
 - Evidence: `artifacts/trainworld/t5401-crossover-before.png`, `t5401-crossover-after.png`.
 - Open: `T-5401` [P1] (`invariant fix`). Must fix the structural cause (splits/crossovers/branches/extensions preserving exact world rail geometry and drawn offsets of all existing rails) AND add a standing automated invariant test suite across all track/crossover/split/branch edit paths that fails if any existing rail moves. Closes when Anita confirms on 8800.
 
+- Her words: 12-14, branching a single off a single near Nisu on her Tallinn save: "it atually just seeems a bit broken
+  in general here. if i branch off this single track the branch does not join up with the line. first screenshot is
+  beefore i click to place blueprint, second screenshot is after. the already placed track shifts, and theres no
+  continuity." Pictures and save: `artifacts/trainworld/scratch/t6478/fetched/`. Open: T-6478 [P1], designed together
+  with T-6476 (the clicked track kept through every step).
+
 ## Track ghost bends and snakes behind the mouse
 
 - Her words: 11-24 ("wiggly" ghost, `notes/T-4208.md`). 12-04 10:08 (on `8800` `f8b41875`): "also the 'bendiness' of track ghost is still an issue. like as i move my mouse around the track sorta snakes behind in a weird feeling way."
@@ -150,3 +156,23 @@ meanwhile.
   behaior and super commonly desired by people so we should make sure it works."
 - Claimed fixes: T-3118 (11-10, right click on any stop of a loop opens it, on an end closes it), T-4223 (11-24, closing
   a loop refused as "can't loop back here"). Open: T-6073.
+
+## Drawing from a track extends a different one than clicked
+
+- Her words: 12-14, station Nisu on her Tallinn save: "if i try to extend this eastern single track loose end with a
+  double track, it instead extends the west track! this is also definitely a repeat complaint. it should respect the
+  track that is actually clicked on. what is the mechanism by which we keep switching / using a different one?"
+- Pictures: `artifacts/trainworld/scratch/t6476/fetched/`.
+- Earlier fixes, each for one case: T-3190, T-3709, T-4067, T-4691, T-5400, T-6081, T-6115, T-6183, T-6197, T-6417.
+- Why they didn't hold: being worked out in notes/T-6476-design.md (12-14). Open: T-6476 [P1]. Closes when she says so
+  on 8800.
+
+## Trains drawn off their track at end stations
+
+- Her words: 12-14, on her Tallinn trams (Suurekivi põik): "im seeing trains curving weird at end stations. we've ran into
+  this before a couple times, would be great if we could have a general fix.... what is currently implemented in two
+  places that could be implemeneted in one that might help fix this? trains really should not be ever drawn off track."
+- Earlier fixes, each for one case: T-3053 (11-10, trains stopped halfway into an end platform), T-4075 (11-24, up to 13 m
+  off on curves), T-4816 (12-01, loop terminals). T-6201 (open) is the same fault on her Tallinn line 61.
+- Why they didn't hold: being worked out in notes/T-6201-design.md (12-14), which looks for one owner of the path a whole
+  train occupies. Closes when she says it's gone on 8800.

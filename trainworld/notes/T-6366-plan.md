@@ -14,10 +14,13 @@ T-6305's, landed as a404df26b. The row with a +% per line was in the ack she ans
   its first derive, before any step changes a line. The same point already fills `load_routed`.
 - **0.4's return was never saved.** 0.4 ran the outward path backward where every piece ran both ways and the return's
   stops were on it, and searched for a route otherwise (v0.4.7.4 `perdir.rs#back_run_of`). So:
-  - outward path retraceable (each entry's piece has a track running the other way, every stop is a node of the path):
-    the return is as long as the outward run. Compare out plus back with out plus back;
+  - outward path retraceable (the tracks of each piece on it, taken together, run both ways, and every stop is a node of
+    the path): the return is as long as the outward run. Compare out plus back with out plus back. Testing only for a
+    track running the other way would pass a one-way single that the path runs against. `partner_entry` is too strict
+    here: the odd track of three has no partner, though 0.4 retraced such a piece;
   - not retraceable (one-way track, a stop only the return serves): 0.4's return is unknown. Compare the outward runs alone;
   - the save holds a return (a build after 0.4): use it.
+  - Pieces are summed with `entry_len`, once each is known to be live, so a piece cut by a station counts only its part.
 - **After:** the settled service's run lengths (`LineSvc.runs[r].len`) at the end of `load`, where `record_stopped` already
   reads `running`. Today's path entries can't be summed instead: a turn past a station uses only part of a piece
   (`shunt_window`), so a 300 m turn on a 5 km tail would count as 10 km.
@@ -28,8 +31,10 @@ T-6305's, landed as a404df26b. The row with a +% per line was in the ack she ans
 The line's id: a load never renumbers lines, and T-6305's rows rely on the same thing.
 - **Stopped:** only in the stopped row. A line that isn't running has no length to compare.
 - **Loses or gains a stop:** still the same line; whole round trips are compared, whatever the stops.
-- **Made one way:** one lap against one lap (the outward runs), so losing the second lap is never a change in length. It is
-  in the one way row only, unless the lap itself grew over 5%, which is a second, separate fact.
+- **One way now** (a loop the load made one way, one that already was, a balloon): one lap against one lap (the outward
+  runs), so losing the second lap is never a change in length. `record_longer` decides this by the service's `one_way`
+  flag: such a line's second run is a copy of its first, not empty (service/build.rs). A loop the load made one way is in
+  the one way row only, unless the lap itself grew over 5%, which is a second, separate fact.
 - **Free crossovers or v0.4 turning:** may share a line with the longer row, as docs/ui-panels.md allows today ("A line
   can appear in more than one group"): one says what was laid, the other what it did to the trip.
 - **Not compared:** buses, ferries, a line with no saved path or a saved path over a piece that is gone.

@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c647",
+      "text": "Adding or removing a stop on lines that share track shows up faster.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6454",
+      "by": "t6454c",
+      "at": "2026-12-14T13:59:19Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
       "id": "c646",
       "text": "Track drawn from one track to another starts and ends in line with them, with no sideways move at either end.",
       "edited": null,

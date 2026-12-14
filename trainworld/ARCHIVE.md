@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6464 [P3] {L:code-health} Each save block is read and written side by side (2026-12-14): One table of 71 blocks replaces three hand-kept copies of the order; 37 saves and the full tests matched master byte for byte before its copy was removed. Close check (Neon): done.
 - T-6039 [P3] {L:checks} The watchdog wakes a quiet orchestrator before replacing it (2026-12-14): One wake message and a 90-second recheck for both watchdog runs; an app that comes back in that time keeps its own sessions. Checked by dry runs only. Close check (Neon): done.
 - T-6088 [P1] {L:map-look} Her Tallinn line shows one tram on 8800 (2026-12-14): Her 12-14 on 8800: 'yep i only see one tram.'.
 - T-6470 [P3] {L:checks} The line-slot drawing test passes on master again (2026-12-14): The knot before a bend was dropped, which moved Bastioni's line 0.38 m; kept now. Eight profiles re-recorded for T-6238's easing; the test passes. Close check (Neon): done.

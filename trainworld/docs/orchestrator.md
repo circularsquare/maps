@@ -142,7 +142,7 @@ Up next holds at least `UPNEXT_MIN` (`tools/tasks.py`) ready tasks, each planned
 ### Player and repo calls
 
 - **Player and repo waits**: `restore_game.py --yes`, any reply to a player, and closing a pull request (never closed without a comment, 11-25: the reason, thankful rather than apologetic, normal capitalization; closing waits for her OK on it).
-- **Test asks say how complete the fix is** (her 12-06): asking her to test a partial fix is fine; say "partly fixed" and what still shows until the rest lands.
+- **Test asks say how complete the fix is** (her 12-06): asking her to test a partial fix is fine; say "partly fixed" and what still shows until the rest lands. A check on a player's save is an agent's to run in the game, not hers (her 12-14, asked to test weik's Singapore save: "idk why i have to test weik's singapore save. is that not smething you should do?"); ask her only for what needs her eye or her own save.
 - **Lost accounts** (her 12-07): when a player asks to get a lost account back, restore it without her OK; assume no theft ("what would people gain from stealing an account"). A reply to the player is still hers.
 
 ### More moments to read

@@ -567,13 +567,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6201 [P3] {L:map-look} A train standing on a straight platform draws curved
-  - Context: Her Tallinn line 61: run 1 reverses just past platform 1127, so the standing train is bent along where it would carry on. Fix: bend a standing train only where it really carries on. Why the route reverses there is not yet read.
-  - Goal: A train standing on a straight platform draws straight
+- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path
+  - Context: Her 12-14, a repeat: 'trains really should not be ever drawn off track.' Trains use a rougher copy of the track's path, worked out again by the map, so they slide sideways at turns. Landing 1 of notes/T-6201-design.md: the simulation sends the train's own track, the map's sideways copy goes, and the on-track check skips nothing.
+  - Goal: No car is drawn more than 0.5 m off the track its train runs on, at stations, turns and crossovers, on her Tallinn save, Amsterdam and NYC
   - Other: notes/line61-tallinn-diagnosis.md
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
+- T-6477 [P2] {L:map-look} {after:T-6201} A stopped train's whole length lies on its track
+  - Context: Landing 2 of notes/T-6201-design.md. A train stopped at its line's end sticks out past its path, and the map guesses that part in three ways. The simulation sends the track under the whole train, and the three guesses go. Also look at the guessed slide to a Terminal's other platform.
+  - Goal: A train stopped at any line end lies along its platform's track from front to back, and the map guesses no track for it
+  - Other: notes/T-6201-design.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -621,6 +625,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'im getting red baner in my tallin save. downloaded it.' 20 joins on 9 lines fail the I5 check on 8800: five at 0.00 m, where a line turns back on one piece (known false alarm, T-6438-diag), and fifteen from 0.61 to 1.97 m, which may be real gaps.
   - Goal: Her Tallinn save opens on 8800 with no banner, and any real gap it names is closed, not hidden
   - Other: notes/T-6473.md
+- T-6475 [P2] {L:track-drawing} Cross platform transfers compared with Subway Builder
+  - Context: Her 12-14: 'some of the complaints are now that it's a bit clunky to build cross platform transfers. and that it feels a bit more natural / is easier to do so in subway builder.' She asks for both processes described step by step and compared. Research only; what to change is hers.
+  - Goal: She has both processes side by side, with what we might do differently, and picks what to build, if anything
+  - Other: notes/T-6475.md
+- T-6479 [P3] {L:track-drawing} Extending from a station's loose end responds at once
+  - Context: Her 12-14: 'the track ghost is slightly slow to respond when extending from a station loose end ... not an urgent problem but we should def try to get this faster.' Since T-6417 the page waits for the worker's answer there, since only the worker knows where the station's curve puts the track; elsewhere the page draws the ghost itself.
+  - Goal: The ghost keeps up with the pointer from a station's loose end as it does from open track
+  - Other: notes/T-6417.md, notes/T-6476-design.md
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -731,15 +743,23 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur
+- T-6428 [P1] {L:track-rework} Weik's Singapore line turns back short of Kuala Lumpur (taking, 2026-12-14, agent t6428)
   - Context: Check both of weik's symptoms in the browser on the rebuilt 8800 (Cawangan Melaka extended to Kuala Lumpur, Padang Besar turnback); notes/T-6428.md
   - Goal: On weik's save, Cawangan Melaka runs to Kuala Lumpur and Padang Besar gets a turnback, or the cause is named
-- T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture
+- T-6429 [P1] {L:track-rework} No directions box on desktop in the platform picture (taking, 2026-12-14, agent t6428)
   - Context: Check in the game (8800 after its rebuild): a desktop click on a platform-picture track opens no box, right-click still flips, a phone tap still opens the box
   - Goal: On desktop a click on a track in the platform picture opens no box; tapping on a phone still opens it
 - T-6474 [P2] {L:track-rework} Flipping track warns of platform changes only when they happen
   - Context: Her 12-14: when flipping track 'it sometimes says line will stop at another platform here but it actually doesn't', for instance when changing a one-way track that lines run on to two-way. The question row is oneWay.platform (T-4878, T-4751, PlatformMove).
   - Goal: The flip's question names a line and station only when that line really stops at another platform after the flip
+- T-6476 [P1] {L:track-rework} Drawing from a track always extends the track clicked
+  - Context: Her 12-14, a repeat: 'if i try to extend this eastern single track loose end with a double track, it instead extends the west track! ... it should respect the track that is actually clicked on. what is the mechanism by which we keep switching / using a different one?' Station Nisu on her Tallinn save. Fable design running.
+  - Goal: Track drawn from or to existing track starts and ends on the single track that was clicked, in every case
+  - Other: notes/repeats.md
+- T-6478 [P1] {L:track-rework} A branch off a single joins it and moves nothing
+  - Context: Her 12-14, near Nisu on her Tallinn save, a repeat: 'if i branch off this single track the branch does not join up with the line ... the already placed track shifts, and theres no continuity.' The ghost starts beside the single; once placed, the single is moved and cut. Pictures and save: artifacts/trainworld/scratch/t6478/fetched/.
+  - Goal: A branch off any single track starts on that track's rail, trains can take it, and no placed track moves
+  - Other: notes/repeats.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -830,10 +850,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: findings 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up. Done: 3, 4, 7 and 10. 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
-- T-6464 [P3] {L:code-health} Each save block is read and written side by side (taking, 2026-12-14, agent t6464)
-  - Context: Code health 12-13, track finding 5: the save's reader and writer are the track code's two longest functions, about 70 blocks each read far from where it is written; every save change reads both. About 60 min, Neon. No format change.
-  - Goal: The save reader and writer are short ordered lists of per-block calls; saves are byte-identical
-  - Other: notes/code-health-2026-12-13-track.md
 - T-6467 [P3] {L:code-health} {after:T-6460} A crossover is recognized and walked in one place
   - Context: Code health 12-13, track finding 4: which single track is a crossover, and which tracks it joins, is worked out separately in five places (compile.rs, capacity.rs, wasm/crossovers.rs, net/stations.rs, wasm/route.rs), and they have disagreed before. About 60 min, Neon. Starts after T-6452 and T-6460, which change the same files.
   - Goal: One function says what a crossover joins and everything reads it; NYC figures identical
@@ -863,8 +879,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6471 [P2] {L:checks} Claude builders run commands in auto mode again (taking, 2026-12-14, agent t6471)
-  - Context: Her 12-14: 'can we fix it in general?' builder.py's hook adds a folder change and settings to each Bash command after auto mode has reviewed it, so auto mode refuses every one. Builders worked at 00:37 the same day. T-6330's probe and T-6260's bench run wait on it.
+- T-6471 [P2] {L:checks} A live builder runs commands in auto mode
+  - Context: The launcher is on master (12-14). Left: one live check, since the hook runs master's copy: T-6330's builder, resumed in an auto-mode session, runs its brief's commands.
   - Goal: A Claude builder in an auto-mode session runs its brief's commands, each reviewed exactly as it runs
   - Other: artifacts/trainworld/claude/builders/t6330-20261214-083015/guard.log
 
