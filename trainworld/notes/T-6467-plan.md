@@ -1,12 +1,10 @@
 # T-6467 plan: a crossover is recognized and walked in one place
 
 ## Settled during the build (12-14, orchestrator 10; wins over the text below)
-- **Deleting the far track beyond a planned automatic turnback** cuts the crossover's far link, so `host_run` rightly answers none (row 5).
-  The cleanup still has to rejoin the main track, so it must not ask after the link is gone. The list of old crossovers that
-  `sketch_cleanup_turnbacks` gets is made before the edit: it carries each one's host piece, read there by `crossover(xo)`, and `drop_turnback_ops`
-  uses today's answer, or that one where the link is gone. No node-pair search comes back.
-- `reconstruct_turnback_record` keeps returning an empty record for a crossover whose link is gone: it runs at load, and the cleanup
-  happens inside the edit that cut the link, so a save holds none. If a save can hold one, stop and say how.
+- **Deleting the far track beyond a planned automatic turnback** cuts the crossover's far link, so `host_run` rightly answers none (row 5). That delete
+  runs no cleanup and a save can hold the result, so the cleanup and the load both meet it. One reader in `compile.rs`, next to `host_run`, names the piece
+  such an orphan runs beside, by the same geometry (`parallel_mid`, `runs_beside`). `drop_turnback_ops`, `reconstruct_turnback_record` and
+  `is_crossover_port` (T-6081) all read it, so the orphan rule has one copy. Everything else keeps asking `host_run`. No node-pair search comes back.
 - **Test:** double track (and once triple) with a planned automatic turnback, delete the track beyond it: the main track is one piece, its ways as
   before the turnback, and undo brings everything back.
 
