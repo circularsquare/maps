@@ -7500,8 +7500,7 @@
         "eu-chlu"
       ],
       "est_min": 2,
-      "note": "sets mun and rse planned; the rebuild job after it takes them",
-      "hold": "12-14 11:00: an hour's gap for the missed nightly backup (trainworld orchestrator 10 runs it after t5277-realms ends and says when it is done); then lift"
+      "note": "sets mun and rse planned; the rebuild job after it takes them"
     },
     {
       "id": "t5571-de-w1",

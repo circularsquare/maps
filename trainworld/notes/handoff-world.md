@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-14 11:00
+Updated: 2026-12-14 12:27
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,12 +10,10 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-14 11:00)
+## Running now (12-14 12:27)
 
-1. **The rebuild queue**, 6 cores. Katowice and Split gated at 10:34. Next is t5277-realms (four region merges, 10 min, writes a freeze and syncs; then
-   `tasks.py done T-5277`; check realms.json has 88 regions). **Then a gap on purpose:** t5571-de-plan is held for the nightly backup the 04:17
-   restart cut off. Trainworld orchestrator 10 runs it once you tell it the region job has ended; when it says done, lift the hold
-   (world-tools/set_hold.py ... --off). Then Erding's plan edit, Munich's two, eu-rest (~11 h; wants to start this afternoon).
+1. **The rebuild queue runs since 12:22** (6 cores, 40 GB disk limit, her 12-14): Erding's plan edit, rse, mun (35-60 min each), then eu-rest (~11 h,
+   so about 01:00-03:00 on 12-15). Backup done 12-14 11:50. Landings need no gaps any more (T-6520, T-6530 landed).
 2. **Her standing OK for held countries ended 09:00 on 12-14**: a held country now waits for her look at http://localhost:8800/twfit/.
 3. **T-6498 (Indonesia solved by island group) is done**: landed 887636d6f, every row marked in world_plan.json. After eu-rest, T-6053: png first, then tak
    and jak, with --merged-solve (no other row is rebuilt), and Kepulauan Seribu added to jak's units; lift the holds on t3033-id-w1 and t2869-jak then.
@@ -25,8 +23,10 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    11.3, so 6.5 min off a 75 min job, probably about 10 (told her).
 5. **T-6386 (riders on real networks, two freezes)**: the tool works (9 min for two saves; unchanged data moves totals by 0.02%). Left: the Europe run
    on eu-rest's freeze, its report to her before anything ships. If the time differs much from 45 min, tell the settings changer the new wording.
-6. **T-6502, joins skip the seams, outlines and regions steps when their inputs haven't changed** (her yes 12-14). Opus planner t6502p writes
-   notes/T-6502-plan.md; then a Neon plan check, then Astra builds. Windows updates are paused until 01-18.
+6. **T-6502, joins redo only changed zones** (her yes 12-14): built by Astra (tree t6502). The comparison runs from 11:43, about 55 min
+   (artifacts/trainworld/scratch/orchestrator/t6502_compare.py; don't touch the tree while it runs). Then resume t6502 for the one review finding
+   (artifacts/trainworld/gemini/review-t6502.md: a cache file of another shape must mean a full calculation, not a crash), and land. Delete its scratch.
+   The world before 12-09 is kept for good (her 12-14): `%USERPROFILE%\backups\trainworld\keep\` and gdrive:trainworld-backup/keep/. Windows updates are paused until 01-18.
 7. Reports can miss you after the app resumes a session: run `handoff.py status` at each wakeup and read `reports.py list` (T-6435 is the fix).
 8. Edits under .claude: the settings changer, session local_d759d2b7-072a-409d-a8c1-4f4b897130a9 (by id); it asks Anita for a yes in its own tab.
 9. Disk 70 GB free (12-14 08:35). world-tools: sizes.py, drop_backups.py, drop_osm.py, pool_run.py (a hand job inside the world pool), set_hold.py,
