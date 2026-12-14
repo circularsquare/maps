@@ -52,6 +52,10 @@ Her 12-12 decisions are in DECISIONS.md Demand (dated 2026-12-12).
   artifacts/trainworld/scratch/orchestrator/t6434-data.cmd (now from the main tree; drop --nori), the plan's steps 4-6
   (notes/T-6434-plan.md and -check.md; a builder may do 5-6, scratch t6434), back up chg.save to data/work/pre-T6434/,
   REALNET_OUT=<out> realauto.py ship chg, changelog fix item (plan text), tasks.py done.
+  T-6451 (orch 21's, Neon tree t6451) needs two Chengdu builds from me when orch 21 sends the exe path:
+  `artifacts\trainworld\scratch\orchestrator\t6451-chg.cmd a <exe>` (expect 0 of 23 running, each NoWayBack), later
+  `... b <exe>` (pass: at least 22 running, nothing mended, no legacy ends). Run it hidden via start_hidden.ps1; read
+  the first "== realsave" section of t6451/<a|b>/auto_chg.log.
 - **T-6326 the hold** landed 12-13 ~10:05 (752b0e14f) after four Opus reviews (last PASS,
   artifacts/trainworld/review/t6326-review4.md; two low residuals named there, accepted). A held run exits 0.
 - **Europe queued (b60a5d71e):** eu-chlu and eu-rest at the top; 11 airport jobs and Erding go --no-join after eu-chlu;
