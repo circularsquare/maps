@@ -8,6 +8,9 @@ import io
 import json
 import os
 import re
+import shlex
+import shutil
+import subprocess
 import sys
 import time
 import unittest
@@ -40,7 +43,7 @@ class BuilderGuardTests(unittest.TestCase):
         (self.tree / ".git").write_text("gitdir: x\n", encoding="utf-8")
         self.run = builder.runs_dir() / "b1-20261209-120000"
         self.run.mkdir(parents=True)
-        (self.run / "state.json").write_text(json.dumps({"name": "b1", "tree": "t1", "task": "T-1"}), encoding="utf-8")
+        (self.run / "state.json").write_text(json.dumps({"name": "b1", "kind": "builder", "tree": "t1", "task": "T-1"}), encoding="utf-8")
         self.transcript = self.maps / "agent-a1.jsonl"
         self.prompt(builder.agent_prompt(self.run, self.tree))
 
@@ -67,7 +70,7 @@ class BuilderGuardTests(unittest.TestCase):
         other = self.maps / "agent-a2.jsonl"
         self.prompt("Fix the thing in .tw-trees/t1", other)
         self.assertEqual(self.decision("Read", agent="a2", transcript=other, file_path="C:/x/prompt.md"), "allow")
-        v = self.call("Bash", agent="a2", transcript=other, command="git status")
+        v = self.call("Bash", agent="a2", transcript=other, command=self.wrap("git status"))
         self.assertEqual(v[0], "deny")
         self.assertIn("Builder run", v[1])
         self.assertEqual(self.decision("Write", agent="a2", transcript=other, file_path=str(self.tree / "a.py")), "deny")
@@ -87,38 +90,121 @@ class BuilderGuardTests(unittest.TestCase):
         self.prompt("Fix the thing in .tw-trees/t1", other)
         self.assertEqual(self.decision("Read", agent="a2", transcript=other, file_path=target), "deny")
 
+    def wrap(self, command):
+        return builder.launcher(self.run) + shlex.quote(command)
+
     def test_allowed_bash_runs_from_the_tree_with_the_worker_env(self):
-        v = self.call("Bash", command="git status --short", description="status", run_in_background=False)
-        self.assertEqual(v[0], "allow")
-        new = v[2]
-        self.assertEqual((new["description"], new["run_in_background"]), ("status", False))
-        head, export, cmd = new["command"].split("\n")
-        self.assertEqual(head, f"cd {builder._bash_path(self.tree)} || exit 1")
-        self.assertEqual(cmd, "git status --short")
-        self.assertIn("unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN;", export)
-        self.assertIn("TW_WORKER_RUN=b1-20261209-120000", export)
-        self.assertIn("TW_WORKER_TASK=T-1", export)
-        self.assertIn("TW_WORKER_TREE=", export)
-        self.assertNotIn("TW_WORKER_QUESTION=", export)
-        self.assertIn(f"PATH={builder._bash_path(worker_allowlist.venv_scripts())}:\"$PATH\"", export)
+        cmd = "git status --short"
+        v = self.call("Bash", command=self.wrap(cmd), description="status", run_in_background=False)
+        self.assertEqual(builder._out(*v)["hookSpecificOutput"],
+                         {"hookEventName": "PreToolUse", "permissionDecision": "allow"})
+        with mock.patch.dict(os.environ, dict.fromkeys(gemini_agent.STRIPPED_ENV, "private")), \
+                mock.patch.object(subprocess, "run") as start:
+            start.return_value.returncode = 23
+            self.assertEqual(builder.launch(self.run.name, cmd), 23)
+        args, kwargs = start.call_args
+        self.assertEqual(args[0], [builder.git_bash(), "-c", cmd])
+        self.assertEqual(kwargs["cwd"], self.tree)
+        self.assertTrue(kwargs["creationflags"] & subprocess.CREATE_NO_WINDOW)
+        env = kwargs["env"]
+        self.assertFalse(set(gemini_agent.STRIPPED_ENV).intersection(env))
+        self.assertEqual(env["TW_WORKER_RUN"], self.run.name)
+        self.assertEqual(env["TW_WORKER_TASK"], "T-1")
+        self.assertEqual(env["TW_WORKER_TREE"], str(self.tree))
+        self.assertNotIn("TW_WORKER_QUESTION", env)
+        self.assertEqual(env["PATH"].split(os.pathsep)[0], worker_allowlist.venv_scripts())
         for ok in ("npm run check --prefix trainworld/app", "venv/Scripts/python.exe trainworld/tools/agent_cargo.py check",
                    "node trainworld/checks/wait.mjs a.log done 60", "git diff --stat && git log --oneline -3",
                    "timeout 60 npm run check --prefix trainworld/app 2>&1"):
-            self.assertEqual(self.decision("Bash", command=ok), "allow", ok)
+            self.assertEqual(self.decision("Bash", command=self.wrap(ok)), "allow", ok)
+
+    def through_bash(self, command):
+        # The test maps root stands in for the main checkout. Record argv at the native process boundary.
+        python = self.maps / worker_allowlist.VENV_PY
+        python.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(sys.executable, python)
+        shutil.copyfile(Path(sys.prefix) / "pyvenv.cfg", python.parents[1] / "pyvenv.cfg")
+        script = self.maps / "trainworld/tools/builder.py"
+        script.parent.mkdir(exist_ok=True)
+        received = self.maps / "received.txt"
+        script.write_text(
+            "import runpy, sys\nfrom pathlib import Path\n"
+            f"Path({str(received)!r}).write_bytes(sys.argv[-1].encode())\n"
+            f"runpy.run_path({builder.__file__!r}, run_name='__main__')\n", encoding="utf-8")
+        raw = self.wrap(command)
+        self.assertEqual(self.decision("Bash", command=raw), "allow")
+        result = subprocess.run([builder.git_bash(), "-c", 'PATH=/usr/bin:$PATH\n' + raw], cwd=self.tree,
+                                capture_output=True, timeout=60, **gemini_agent.hidden())
+        self.assertTrue(received.is_file(), result.stderr)
+        self.assertEqual(received.read_bytes(), command.encode(), result.stderr)
+        return result
+
+    def test_git_bash_round_trip(self):
+        (self.tree / "two words").write_text("a|b\nc\n", encoding="utf-8")
+        result = self.through_bash("""cat "two words" | grep -F 'a|b' && tail -1 'two words'""")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [b"a|b", b"c"])
+        self.assertEqual(result.stderr, b"")
+
+    def test_launcher_preserves_output_and_failure(self):
+        (self.tree / "present").write_bytes(b"one\ntwo\n")
+        command = "cat present missing"
+        direct = subprocess.run([builder.git_bash(), "-c", "PATH=/usr/bin:$PATH\n" + command], cwd=self.tree,
+                                capture_output=True, timeout=60, **gemini_agent.hidden())
+        self.assertNotEqual(direct.returncode, 0)
+        self.assertTrue(direct.stdout and direct.stderr)
+        result = self.through_bash(command)
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (direct.returncode, direct.stdout, direct.stderr))
+
+    def test_git_bash_preserves_paths_and_uses_venv(self):
+        python = self.maps / worker_allowlist.VENV_PY
+        probe = self.tree / "trainworld/tools/probe.py"
+        probe.parent.mkdir()
+        probe.write_text("import os, sys\nprint(sys.executable)\nprint(os.getenv('MSYS_NO_PATHCONV'))\n",
+                         encoding="utf-8")
+        for command in (f"{worker_allowlist._bash_path(python.as_posix())} trainworld/tools/probe.py",
+                        "python trainworld/tools/probe.py /c/one:/c/two",
+                        "python trainworld/tools/probe.py\npython trainworld/tools/probe.py"):
+            result = self.through_bash(command)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            lines = result.stdout.decode().splitlines()
+            self.assertEqual([Path(p) for p in lines[::2]], [python] * len(command.splitlines()))
+            self.assertEqual(lines[1::2], ["None"] * len(command.splitlines()))
+
+    def test_only_one_literal_launcher_for_this_run(self):
+        raw = self.wrap("git status")
+        for bad in ("git status", raw.replace(self.run.name, "other"), raw + " && git status",
+                    raw.removeprefix("MSYS_NO_PATHCONV=1 "), raw.replace(self.maps.as_posix() + "/", ""),
+                    raw + " && 'git status'", builder.launcher(self.run) + '"git status"'):
+            self.assertEqual(self.decision("Bash", command=bad), "deny", bad)
+
+    def test_launcher_requires_builder_run_and_tree(self):
+        cmd = "git status"
+        self.assertFalse(builder.valid_name("-option"))
+        with self.assertRaises(builder.Refused):
+            builder.launch("../" + self.run.name, cmd)
+        state = self.run / "state.json"
+        original = state.read_text(encoding="utf-8")
+        for bad in (original.replace("builder", "other"), original.replace("t1", "missing"),
+                    original.replace("t1", "../t1")):
+            state.write_text(bad, encoding="utf-8")
+            with self.assertRaises(builder.Refused):
+                builder.launch(self.run.name, cmd)
 
     def test_refused_bash_as_a_worker_is_refused(self):
         for bad in ("git commit -m x", "git status && git push", "git stash", "rm -rf trainworld", "curl https://x",
                     "venv/Scripts/python.exe trainworld/tools/tasks.py list", "python trainworld/tools/builder.py new x",
                     "node -e 1", "cat a > b", "aws s3 ls", "cd trainworld && git status", "git -c core.x=1 status",
                     "cargo test", "node trainworld/checks/smoke.mjs", "X=1 node trainworld/checks/x.mjs"):
-            v = self.call("Bash", command=bad)
+            v = self.call("Bash", command=self.wrap(bad))
             self.assertEqual(v[0], "deny", bad)
-            self.assertIsNone(v[2])
+            self.assertNotIn("updatedInput", builder._out(*v)["hookSpecificOutput"])
 
     def test_edits_only_in_the_tree_and_scratch(self):
         scratch = worker_allowlist.scratch_dir("t1")
         for path in (self.tree / "trainworld" / "app" / "a.ts", f"{scratch}/shot.png",
-                     builder._bash_path(self.tree / "trainworld" / "notes" / "T-1.md")):
+                     worker_allowlist._bash_path((self.tree / "trainworld" / "notes" / "T-1.md").as_posix())):
             self.assertEqual(self.decision("Edit", file_path=str(path)), "allow", path)
         for path in (self.tree / "trainworld" / "TASKS.md", self.tree / "trainworld" / "CLAUDE.md",
                      self.tree / ".claude" / "settings.json", self.tree / ".git" / "config",
@@ -134,13 +220,13 @@ class BuilderGuardTests(unittest.TestCase):
             self.assertIsNone(self.call(tool), tool)
 
     def test_a_run_belongs_to_one_builder(self):
-        self.assertEqual(self.decision("Bash", command="git status"), "allow")
+        self.assertEqual(self.decision("Bash", command=self.wrap("git status")), "allow")
         twin = self.maps / "agent-a3.jsonl"
         self.prompt(builder.agent_prompt(self.run, self.tree), twin)
-        v = self.call("Bash", agent="a3", transcript=twin, command="git status")
+        v = self.call("Bash", agent="a3", transcript=twin, command=self.wrap("git status"))
         self.assertEqual(v[0], "deny")
         self.assertIn("builder a1's", v[1])
-        self.assertEqual(self.decision("Bash", command="git log"), "allow")
+        self.assertEqual(self.decision("Bash", command=self.wrap("git log")), "allow")
 
     def test_oversized_delivery_refused(self):
         verdict = self.call("SubagentHandback", message="x" * 6001)
@@ -176,7 +262,7 @@ class BuilderGuardTests(unittest.TestCase):
         return raw["hookSpecificOutput"] if raw else None
 
     def test_hook_fails_closed_for_builders_only(self):
-        call = {"agent_id": "a1", "agent_type": "tw-builder", "tool_name": "Bash", "tool_input": {"command": "git status"},
+        call = {"agent_id": "a1", "agent_type": "tw-builder", "tool_name": "Bash", "tool_input": {"command": self.wrap("git status")},
                 "agent_transcript_path": str(self.transcript)}
         self.assertEqual(self.run_hook(json.dumps(call))["permissionDecision"], "allow")
         self.assertIn("git status", (self.run / builder.LOG).read_text(encoding="utf-8"))
@@ -202,6 +288,7 @@ class BuilderGuardTests(unittest.TestCase):
         prompt = (run / "prompt.md").read_text(encoding="utf-8")
         self.assertIn("Worker rules", prompt)
         self.assertTrue(prompt.rstrip().endswith("Do T-2."))
+        self.assertIn(builder.launch_rule(run), prompt)
         self.assertIn(builder.GAME, prompt)
         self.assertIn(f"Builder run: {run.name}", out.getvalue())
         self.assertIn("subagent_type: tw-builder", out.getvalue())
@@ -283,12 +370,12 @@ class BuilderGuardTests(unittest.TestCase):
                 agent_cargo.log_run(log, "foo", 101, 1.0)
         sent = []
         with mock.patch.object(inbox, "send", side_effect=lambda msg, tw=None, roles=None: sent.append((msg, roles)) or roles[0]):
-            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+            self.assertEqual(self.decision("Bash", command=self.wrap("git status")), "allow")
         self.assertEqual(len(sent), 1)
         self.assertTrue(sent[0][0].startswith("[spinning, automatic] b1 (T-1) ran `agent_cargo.py test foo` 3 times"))
 
         with mock.patch.object(gemini_agent, "pump_spinning", side_effect=RuntimeError("boom")):
-            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+            self.assertEqual(self.decision("Bash", command=self.wrap("git status")), "allow")
 
     def test_stop_hook_announces_only_for_non_live_session(self):
         import inbox
@@ -347,13 +434,13 @@ class BuilderGuardTests(unittest.TestCase):
 
         # Before warning (14 min): allowed with no additionalContext
         with mock.patch.object(builder.time, "time", return_value=t0 + 14 * 60):
-            out = builder._out(*self.call("Bash", command="git status"))["hookSpecificOutput"]
+            out = builder._out(*self.call("Bash", command=self.wrap("git status")))["hookSpecificOutput"]
             self.assertEqual(out["permissionDecision"], "allow")
             self.assertNotIn("additionalContext", out)
 
         # Past warning (16 min): first call gets warning in additionalContext and logs once; next call has none
         with mock.patch.object(builder.time, "time", return_value=t0 + 16 * 60):
-            out = builder._out(*self.call("Bash", command="git status"))["hookSpecificOutput"]
+            out = builder._out(*self.call("Bash", command=self.wrap("git status")))["hookSpecificOutput"]
             self.assertEqual(out["permissionDecision"], "allow")
             self.assertIn("about 14 minutes are left", out["additionalContext"])
             self.assertIn(str(note), out["additionalContext"])
@@ -365,13 +452,13 @@ class BuilderGuardTests(unittest.TestCase):
 
         # Past limit (31 min): Bash and non-note edits refused with wrap-up text; reads, note edit, and handback (ignoring report_held) allowed
         with mock.patch.object(builder.time, "time", return_value=t0 + 31 * 60):
-            v = self.call("Bash", command="git status")
+            v = self.call("Bash", command=self.wrap("git status"))
             self.assertEqual(v[0], "deny")
             self.assertIn("your time limit of 30 min is up", v[1])
             self.assertEqual(self.decision("Edit", file_path=str(self.tree / "trainworld" / "app" / "a.ts")), "deny")
             self.assertEqual(self.decision("Read", file_path=str(note)), "allow")
             self.assertEqual(self.decision("Edit", file_path=str(note)), "allow")
-            self.assertEqual(self.decision("Write", file_path=builder._bash_path(note)), "allow")
+            self.assertEqual(self.decision("Write", file_path=worker_allowlist._bash_path(Path(note).as_posix())), "allow")
             with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed"):
                 self.assertEqual(self.decision("SubagentHandback", message="wrapup"), "allow")
 
@@ -391,7 +478,7 @@ class BuilderGuardTests(unittest.TestCase):
         # First call immediately after SubagentHandback allow (last line of guard.log): fresh clock, allowed
         (self.run / builder.LOG).write_text(f"{fmt(t0 + 31 * 60)} SubagentHandback allow \n", encoding="utf-8")
         with mock.patch.object(builder.time, "time", return_value=t0 + 40 * 60):
-            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+            self.assertEqual(self.decision("Bash", command=self.wrap("git status")), "allow")
 
         # Busy resumed session (>8 KB after handback): still anchored at first call after handback, warned again
         resumed_at = t0 + 40 * 60
@@ -402,11 +489,11 @@ class BuilderGuardTests(unittest.TestCase):
         )
         self.assertGreater((self.run / builder.LOG).stat().st_size, 8192)
         with mock.patch.object(builder.time, "time", return_value=resumed_at + 20 * 60):
-            out = builder._out(*self.call("Bash", command="git status"))["hookSpecificOutput"]
+            out = builder._out(*self.call("Bash", command=self.wrap("git status")))["hookSpecificOutput"]
             self.assertEqual(out["permissionDecision"], "allow")
             self.assertIn("about 10 minutes are left", out["additionalContext"])
         with mock.patch.object(builder.time, "time", return_value=resumed_at + 31 * 60):
-            self.assertEqual(self.decision("Bash", command="git status"), "deny")
+            self.assertEqual(self.decision("Bash", command=self.wrap("git status")), "deny")
 
     def test_agent_file_matches_the_worker_rules(self):
         text = AGENT_FILE.read_text(encoding="utf-8")

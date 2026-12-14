@@ -8,14 +8,14 @@ functions (claude_agent's worker rules, tree_guard.py --worker, worker_allowlist
         worker rules and the brief) and prints the Agent call that starts the builder. tasks.py launch comes first, as
         for any agent.
     builder.py hook     the PreToolUse hook of tw-builder.md, on each of a builder's tool calls (stdin JSON)
+    builder.py run <run> -- '<command>'     one Bash call approved by the builder hook
 
 The hook ties a builder to its run by the "Builder run: <run>" line of the prompt it was started with (read from the top
 of its own transcript), and the run to that one agent (agent.txt, written once). Then:
   - Read, Grep, Glob are allowed, as a worker's settings allow them; a builder reads prompt.md first.
   - Bash is judged as a claude_agent.py worker's command would be (tree_guard.refusal with --worker, then Claude Code's
-    match of the worker's Bash rules, worker_allowlist.claude_rules_refusal), then rewritten to run from the tree root with
-    a worker's environment (gemini_agent.worker_env: TW_WORKER_RUN, TW_WORKER_TREE, ..., the venv first on PATH) and
-    allowed, so the orchestrator's auto mode never decides it.
+    match of the worker's Bash rules, worker_allowlist.claude_rules_refusal). The launcher supplies the working directory
+    and worker environment so auto mode sees the final call.
   - Edit, Write and MultiEdit are allowed inside the tree and its scratch folder only, never through a link to a shared
     folder or into a file a worker doesn't write (worker_allowlist.protected_path).
   - SubagentHandback (the report) is held while sim/ changed since its last passing compile check, as a worker's report
@@ -35,6 +35,8 @@ import json
 import os
 import re
 import shlex
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -120,13 +122,30 @@ def bound_run(data):
     if not m:
         raise Refused("this builder's prompt has no 'Builder run: <run>' line; start builders with the Agent call "
                       "`builder.py new` prints")
-    run = runs_dir() / m.group(1)
-    try:
-        state = json.loads((run / "state.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise Refused(f"no builder run {run} (builder.py new makes it)")
+    run, state, tree = run_paths(m.group(1))
     claim(run, agent_id)
-    tree = trees_dir() / state["tree"]
+    return run, state, tree
+
+
+def valid_name(name):
+    return re.fullmatch(r"[\w.][\w.-]*", name or "") and not name.endswith(".")
+
+
+def child(root, name):
+    if not valid_name(name):
+        raise Refused(f"invalid builder folder {name!r}")
+    path = root / name
+    if path.resolve() != root.resolve() / name:
+        raise Refused(f"redirected builder folder {path}")
+    return path
+
+
+def run_paths(name):
+    run = child(runs_dir(), name)
+    state = _read_state(run)
+    if state.get("kind") != "builder" or not name.startswith(f"{state.get('name')}-"):
+        raise Refused(f"no builder run {run} (builder.py new makes it)")
+    tree = child(trees_dir(), state.get("tree"))
     if not (tree / ".git").exists():
         raise Refused(f"its tree {tree} is gone")
     return run, state, tree
@@ -138,10 +157,14 @@ def _tree_guard():
     return tree_guard
 
 
-def _bash_path(p):
-    """C:\\x as Git Bash (the Bash tool's shell) writes it: /c/x."""
-    p = str(p).replace("\\", "/")
-    return "/" + p[0].lower() + p[2:] if len(p) > 1 and p[1] == ":" else p
+def git_bash():
+    git = shutil.which("git")
+    if git:
+        for parent in Path(git).resolve().parents:
+            bash = parent / "bin" / "bash.exe"
+            if bash.is_file():
+                return str(bash)
+    raise Refused("Git Bash not found")
 
 
 def bash_refusal(data, tree):
@@ -156,17 +179,53 @@ def bash_refusal(data, tree):
                                                  claude_agent.worker_deny_rules(tree.name))
 
 
-def bash_input(tool_input, run, state, tree):
-    """The command as a worker's runner runs it: from the tree root, with the worker's environment."""
-    import gemini_agent
+NO_PATHCONV = "MSYS_NO_PATHCONV"
+
+
+def launcher(run):
     import worker_allowlist
-    env = gemini_agent.worker_env(run, tree, True, base={}, task=state.get("task"))   # True: play.mjs counts calls
-    env.pop("PATH", None)
-    exports = " ".join(f"{k}={shlex.quote(v)}" for k, v in sorted(env.items()))
-    unsets = " ".join(gemini_agent.STRIPPED_ENV)
-    venv = shlex.quote(_bash_path(worker_allowlist.venv_scripts()))
-    head = f"cd {shlex.quote(_bash_path(tree))} || exit 1\nunset {unsets}; export {exports} PATH={venv}:\"$PATH\"\n"
-    return {**tool_input, "command": head + (tool_input.get("command") or "")}
+    root = twpaths.maps()
+    python = shlex.quote((root / worker_allowlist.VENV_PY).as_posix())
+    script = shlex.quote((root / "trainworld/tools/builder.py").as_posix())
+    # Only the outer Git Bash must treat the command as opaque, even when it starts with /c/.
+    return f"{NO_PATHCONV}=1 {python} {script} run {run.name} -- "
+
+
+APOSTROPHE = """'"'"'"""
+
+
+def launch_rule(run):
+    return (f"- Every Bash call must use this exact form: {launcher(run)}'git status --short'\n"
+            "  Replace only the text inside the single quotes. Keep pipes and && inside. Use double quotes inside, "
+            f"or spell a literal apostrophe as {APOSTROPHE}. The launcher starts in your tree.")
+
+
+def inner_command(raw, run):
+    prefix = launcher(run) + "'"
+    if not raw.startswith(prefix) or not raw.endswith("'"):
+        return None
+    body = raw[len(prefix):-1]
+    if not body.strip() or "'" in body.replace(APOSTROPHE, "") or "\0" in body:
+        return None
+    return body.replace(APOSTROPHE, "'")
+
+
+def check_launch(data, run, tree):
+    command = inner_command(data["tool_input"]["command"], run)
+    if command is None:
+        return launch_rule(run)
+    inner = {**data, "tool_input": {**data["tool_input"], "command": command}}
+    return bash_refusal(inner, tree)
+
+
+def launch(name, command):
+    import gemini_agent
+    run, state, tree = run_paths(name)
+    env = gemini_agent.worker_env(run, tree, True, task=state.get("task"))
+    env.pop(NO_PATHCONV, None)
+    # Windows needs explicit handles here or the nested Git Bash can lose the tool's output pipes.
+    return subprocess.run([git_bash(), "-c", command], cwd=tree, env=env, stdout=sys.stdout, stderr=sys.stderr,
+                          **gemini_agent.hidden()).returncode
 
 
 def _local(path):
@@ -323,7 +382,7 @@ def read_refusal(data):
 
 
 def judge(data, log):
-    """(decision, reason, updated input) for a builder's call, None for no decision (and for anyone else's call)."""
+    """(decision, reason, optional warning and stop flag) for a builder's call, None for no decision (and for anyone else's call)."""
     if data.get("agent_type") != AGENT_TYPE:
         return None
     name = str(data.get("tool_name") or "")
@@ -331,21 +390,21 @@ def judge(data, log):
     import reports
     if reports.delivery_kind(name, ti):
         if why := reports.report_refusal(ti.get("message", "")):
-            return "deny", why, None
+            return "deny", why
     if name in QUIET_TOOLS:
         return None
     if name in READS:
         why = read_refusal(data)
         if why:
-            return "deny", f"Refused: {why}.", None
+            return "deny", f"Refused: {why}."
     try:
         run, state, tree = bound_run(data)
     except Refused as e:
         if name in READS:   # reads need no tree, and its first read is the prompt file that ties it to one
-            return "allow", "", None
+            return "allow", ""
         if name == "SubagentHandback":   # a builder started wrong can still say so
             return None
-        return "deny", f"Refused: {e}.", None
+        return "deny", f"Refused: {e}."
     log.append(run)
     try:
         import gemini_agent
@@ -356,44 +415,44 @@ def judge(data, log):
     phase, limit, limit_at = _clock_phase(run, state, now_t)
     if phase == "stop":
         if name == "SubagentHandback":
-            return "allow", "", None
-        return "deny", "the run's hard stop has passed: call SubagentHandback now with what you have", None, None, True
+            return "allow", ""
+        return "deny", "the run's hard stop has passed: call SubagentHandback now with what you have", None, True
     if phase == "wrap-up":
         if name in READS:
-            return "allow", "", None
+            return "allow", ""
         import gemini_agent
         note = gemini_agent.notes_file(tree, state.get("task"), state.get("name"))
         if name == "SubagentHandback":
-            return "allow", "", None
+            return "allow", ""
         if name in EDITS and (p := _local(ti.get("file_path"))) and p == _local(note):
             why = edit_refusal(data, tree)
-            return ("deny", f"Refused: {why}.", None) if why else ("allow", "", None)
-        return "deny", gemini_agent.wrapup_prompt(worker_clock.limit_reason(limit), note), None
+            return ("deny", f"Refused: {why}.") if why else ("allow", "")
+        return "deny", gemini_agent.wrapup_prompt(worker_clock.limit_reason(limit), note)
 
     if name in READS:
-        verdict = ("allow", "", None)
+        verdict = ("allow", "")
     elif name == "Bash":
-        why = bash_refusal(data, tree)
-        verdict = ("deny", f"{why}. Don't work around it: stop and say which command and why you need it.", None) if why \
-            else ("allow", "", bash_input(ti, run, state, tree))
+        why = check_launch(data, run, tree)
+        verdict = ("deny", f"{why}. Don't work around it: stop and say which command and why you need it.") if why \
+            else ("allow", "")
     elif name in EDITS:
         why = edit_refusal(data, tree)
-        verdict = ("deny", f"Refused: {why}.", None) if why else ("allow", "", None)
+        verdict = ("deny", f"Refused: {why}.") if why else ("allow", "")
     elif name == "SubagentHandback":
         import gemini_agent
         held = gemini_agent.report_held(tree, lambda m: write_log(run, f"report gate: {m}"))
         if not held:
-            verdict = ("allow", "", None)
+            verdict = ("allow", "")
         else:
             prior = sum(1 for ln in _session_lines(run)[0] if " report held: " in ln)
             write_log(run, f"report held: {held.splitlines()[0]}")
             if prior + 1 >= gemini_agent.MAX_HOLDS:
                 write_log(run, f"report held {prior + 1} times; allowing handback")
-                verdict = ("allow", "", None)
+                verdict = ("allow", "")
             else:
-                verdict = ("deny", gemini_agent.held_prompt(held), None)
+                verdict = ("deny", gemini_agent.held_prompt(held))
     else:
-        verdict = ("deny", f"Refused: {name} is not a builder's tool (builder.py QUIET_TOOLS lists the ones that run nothing).", None)
+        verdict = ("deny", f"Refused: {name} is not a builder's tool (builder.py QUIET_TOOLS lists the ones that run nothing).")
 
     if phase == "warn":
         import gemini_agent
@@ -411,9 +470,11 @@ def write_log(run, text):
         pass
 
 
-def _summary(data):
+def _summary(data, run):
     ti = data.get("tool_input") or {}
     what = ti.get("command") or ti.get("file_path") or ti.get("pattern") or ""
+    if data.get("tool_name") == "Bash":
+        what = inner_command(str(what), run) or what
     return " ".join(str(what).split())[:200]
 
 
@@ -426,7 +487,7 @@ def hook():
         if not isinstance(data, dict):
             raise ValueError("not an object")
     except ValueError as e:
-        print(json.dumps(_out("deny", f"builder.py hook could not read the call ({e}); retry it", None)))
+        print(json.dumps(_out("deny", f"builder.py hook could not read the call ({e}); retry it")))
         return 0
     runs = []
     try:
@@ -435,21 +496,19 @@ def hook():
         if data.get("agent_type") != AGENT_TYPE:
             return 0
         verdict = ("deny", f"builder.py hook could not check this call ({type(e).__name__}: {e}); retry it, or tell "
-                           "the orchestrator", None)
+                           "the orchestrator")
     if runs:
-        write_log(runs[0], f"{data.get('tool_name')} {verdict[0] if verdict else '-'} {_summary(data)}"
+        write_log(runs[0], f"{data.get('tool_name')} {verdict[0] if verdict else '-'} {_summary(data, runs[0])}"
                            + (f" | {verdict[1][:300]}" if verdict and verdict[0] == "deny" else ""))
     if verdict:
         print(json.dumps(_out(*verdict)))
     return 0
 
 
-def _out(decision, reason, updated, context=None, stop=False):
+def _out(decision, reason, context=None, stop=False):
     out = {"hookEventName": "PreToolUse", "permissionDecision": decision}
     if reason:
         out["permissionDecisionReason"] = reason
-    if updated is not None:
-        out["updatedInput"] = updated
     if context:
         out["additionalContext"] = context
     res = {"hookSpecificOutput": out}
@@ -468,11 +527,11 @@ def agent_prompt(run, tree):
 def new(a):
     import claude_agent
     import gemini_agent
-    tree = trees_dir() / a.tree
+    tree = child(trees_dir(), a.tree)
     if not a.new_tree and (why := gemini_agent.tree_unready(tree)):
         print(why)
         return 1
-    run = runs_dir() / f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}"
+    run = child(runs_dir(), f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}")
     run.mkdir(parents=True)
     state = {"name": a.name, "kind": "builder", "started": gemini_agent.now(), "tree": a.tree, "task": a.task,
              "model": a.model, "timeout": getattr(a, "timeout", worker_clock.LIMIT_MIN)}
@@ -481,7 +540,7 @@ def new(a):
                               game=None, timeout=None)
     brief, _ = gemini_agent.prepare_run(prep, tree, run, state, state_path, lambda m: write_log(run, m))
     with open(run / "prompt.md", "w", encoding="utf-8", newline="\n") as f:
-        f.write(claude_agent.worker_prompt(a.name, tree, a.tree, a.task, brief, GAME))
+        f.write(claude_agent.worker_prompt(a.name, tree, a.tree, a.task, brief, launch_rule(run) + "\n" + GAME))
     gemini_agent.save_json(state_path, state)
     print(f"Builder run {run}. Start it with the Agent tool:\n"
           f"  subagent_type: {AGENT_TYPE}\n  model: {a.model}\n  description: {a.name}: {a.task or 'no task'}\n"
@@ -505,13 +564,21 @@ def main():
     n.add_argument("--model", default="opus", choices=MODELS)
     n.add_argument("--timeout", type=int, default=worker_clock.LIMIT_MIN)
     sub.add_parser("hook")
+    r = sub.add_parser("run")
+    r.add_argument("run")
+    r.add_argument("command")
     a = ap.parse_args()
-    a.tree = a.tree or a.name
-    if not re.fullmatch(r"[\w.-]+", a.name) or not re.fullmatch(r"[\w.-]+", a.tree):
-        ap.error("name and tree: letters, digits, . _ - only")
-    if not Path(a.brief).is_file():
-        ap.error(f"no brief file at {a.brief}")
-    return new(a)
+    try:
+        if a.cmd == "run":
+            return launch(a.run, a.command)
+        a.tree = a.tree or a.name
+        if not valid_name(a.name):
+            ap.error("invalid builder name")
+        if not Path(a.brief).is_file():
+            ap.error(f"no brief file at {a.brief}")
+        return new(a)
+    except (OSError, Refused) as e:
+        ap.error(str(e))
 
 
 if __name__ == "__main__":
