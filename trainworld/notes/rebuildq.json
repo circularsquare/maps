@@ -5679,42 +5679,6 @@
       "note": "dry run 11-29 (notes/T-4703.md): 2 new rows, bdy Baruun-Urt 30,426 (5 soums, origin 113.2788,46.6801) and yeb Yeso'nbulag 18,051 (2 soums, origin 96.2546,46.3728; zone-names.json names it Altai); check the log names those two ids, else move yeb's zone-names entry to the new id"
     },
     {
-      "id": "t4703-mn",
-      "task": "T-4703",
-      "what": "Mongolia's two new zones (Baruun-Urt, Altai) built, gated, then Mongolia's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "ula,byn,dla,bdw,olg,dxa,mdq,zuu,sjq,bdy,yeb",
-        "--rebuild",
-        "T-4703",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t4703-mn-plan"
-      ],
-      "est_min": 60,
-      "note": "All of Mongolia built again: bdy and yeb touch shipped zones (jla, xln, bdw, sjq; mdq, dla), so the join solves them together, and none of the shipped ones has a res-9 copy. Small zones: a park names its check, relax it as T-3764 did for Moron and Sainshand. Start tiers not rescored: both show hard, as every Mongolian zone already is",
-      "asked": {
-        "on": "2026-12-09",
-        "words": "okotoks is fine. jakarta is fine. mongolia is fine."
-      }
-    },
-    {
       "id": "t4703-sjq-relax",
       "task": "T-4703",
       "what": "Mongolia's sjq (sjq) gets a water_points_in_water relax, under the plan lock",
@@ -5755,9 +5719,29 @@
       "note": "as t4876-ec-relax; setbuilt leaves the status and pack alone"
     },
     {
+      "id": "t4703-yeb-relax",
+      "task": "T-4703",
+      "what": "Altai (yeb, Yeso'nbulag) gets a top_zone_jobs_share relax, under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "yeb",
+        "top_zone_jobs_share",
+        "T-4703: Altai is a lone town in the Gobi-Altai and the top zone (96.2573,46.3688) is its centre, which holds its jobs"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "as t4876-ec-relax; setbuilt leaves the status and pack alone"
+    },
+    {
       "id": "t4703-mn-gate",
       "task": "T-4703",
-      "what": "Mongolia's two parked rows (sjq, Baruun-Urt) gated again on their packs (no rebuild) after their relaxes",
+      "what": "Mongolia's three parked rows (sjq, Baruun-Urt, Altai) gated again on their packs (no rebuild) after their relaxes",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -5765,7 +5749,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "sjq,bdy",
+        "sjq,bdy,yeb",
         "--no-join",
         "--jobs",
         "{cores}",
@@ -5781,7 +5765,8 @@
       "backup": false,
       "after": [
         "t4703-sjq-relax",
-        "t4703-bdy-relax"
+        "t4703-bdy-relax",
+        "t4703-yeb-relax"
       ],
       "est_min": 30,
       "note": "as t4876-ec-gate"
@@ -5789,7 +5774,7 @@
     {
       "id": "t4703-mn-join",
       "task": "T-4703",
-      "what": "Mongolia's joint solve again with sjq and Baruun-Urt gated, then the market, drives and a freeze",
+      "what": "Mongolia's joint solve again with sjq, Baruun-Urt and Altai gated, then the market, drives and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
