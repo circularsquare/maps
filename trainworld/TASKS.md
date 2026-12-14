@@ -69,10 +69,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6461 [P2] {L:world-tooling} Rebuild jobs stop redoing work when trip code is unchanged (taking, 2026-12-14, agent t6461)
-  - Context: Her 12-14: 'do we need dto do those compilings and rereadings? are there speedups we can do?' Any change in sim/ makes each job compile the rates test (11-16 min) and redo market rows for all 4,904 places (6 min plus a compile). Since 12-07, 290 commits changed sim/, 26 the trip code.
-  - Goal: A small rebuild job (Gran Canaria, 53 min) loses about 25 min of repeated work, and never keeps a stale result
-  - Other: notes/T-6461.md
+- T-6463 [P2] {L:world-tooling} Rebuild jobs keep trip recounts when only track code changed
+  - Context: Split from T-6461 (its plan, L2): the main orchestrator's, since it moves sim/ files. Today any track edit makes each rebuild job recount trips for all 4,904 places, 6 min, in 16 of the last 23 jobs. Splits demand's shared pieces out of track so the build has no track model.
+  - Goal: A rebuild job after a track-only change skips the recount, about 6 minutes, and never keeps a stale one
+  - Other: notes/T-6461-plan.md
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -932,8 +932,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6293 [P2] {L:borders} More countries' commute reach, and the default for the rest
   - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
   - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
-- T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first (taking, 2026-12-14, agent t6386b)
-  - Context: Landing 2 of notes/T-6386-plan.md: tools/release/riders_check.py, which runs Europe's real world starts and her Tallinn save on the published freeze and the new one and writes the report. Also: a check build that fails after Vite must stay undeployable (review note, freeze.py).
+- T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
+  - Context: The tool is on master (tools/release/riders_check.py). Left: its first real run on Berlin and her Tallinn save (about 15 min on 4 cores, after the Mongolia rebuild), then the Europe run on eu-rest's freeze, and the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
 Also T-1344's Paris and London items if those metros are rebuilt.
 

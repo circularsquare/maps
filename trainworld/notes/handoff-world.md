@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session beb01bcf-9fe9-4cae-88d7-e7e9016d1f92, name world data orch 1, account 1, since 2026-12-14 01:53
-Updated: 2026-12-14 01:56
+Updated: 2026-12-14 02:50
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,30 +10,24 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-14 01:55)
+## Running now (12-14 02:50)
 
-1. **The rebuild queue.** Northern Spain is running (started 00:54; A Coruna, Asturias, Murcia). A STOP file is there on purpose
-   (01:25): **when it ends, restart the runner**, so it reads the 8-core limit: `powershell -NoProfile -ExecutionPolicy Bypass
-   -File trainworld\tools\country\start_hidden.ps1
-   C:\Users\anita\projects\maps\artifacts\trainworld\scratch\orchestrator\rebuildq-run-bd-1212.cmd`, then read
-   data/work/rebuildq/runner-stdout.log's last line. Order after it: Mongolia (all 11 zones; close T-4703 once bdy and yeb
-   ship), Katowice with Split, Erding's plan edit, Munich's two, eu-rest.
+1. **The rebuild queue**, on 8 cores since 01:56. Mongolia (t4703-mn) is running; sjq and Baruun-Urt (bdy) parked on checks that don't fit them,
+   so t4703-sjq-relax, t4703-bdy-relax, t4703-mn-gate and t4703-mn-join are queued right behind it (close T-4703 once bdy and yeb ship; if t4703-mn
+   ends failed because of the two parks, drop its record). Then Katowice with Split, Erding's plan edit, Munich's two, eu-rest.
 2. **8 world cores until about 08:00** (her 12-14: "u can use 8 cores overnight, up frm 6. until like 8am"). Set with
    world-tools/world_cores.py (cores.py POOLS, uncommitted on purpose, and world_cores). **A timer for 07:33 runs
    in orch 1's session** (it goes with the session): `world_cores.py . 6 "her 12-09: world data always gets its 6 cores"`, check
    `git diff cores.py` is empty, then restart the runner between jobs. eu-rest has its own `cores` 6.
-3. **Chengdu (T-6434) shipped 12-14 01:52** to data/packs/real (the old file: data/work/pre-T6434/); changelog c645; task archived.
-   The next freeze picks it up.
-4. **T-6386 landing 1, ready to land** (tree t6386, reviewed: artifacts/trainworld/gemini/t6386/review.md, VERDICT land, one
-   note that can go into landing 2). `agent-tree.mjs finish t6386 "..." --left T-6386 "..." --change tooling`, then landing 2
-   on Astra (its done run needs `--against` when the newest freeze is the published one).
-5. **T-6461 landing 1 (rebuild speedup)** on Astra (agent and tree t6461, started 01:45). Plan and Neon's check are committed
-   with the settled calls on top. Her OK: "if 6461 seems clear you can feel free to start that tonight and try out using
-   it", then "actually probably doesnt need a safety test. but yeah can do it overnight". When it reports: the 32-pack comparison
-   if its sandbox refused it (scratch/t6461-plan/cmp_rates.py), a Neon review, land with --left, and look at the first queue job after.
-   Then file landing 2 (sim/, skips the 6 min trip recount) as its own task for the main orchestrator.
-   **Tell her in the morning** what it does and saves ("wod like to hear about potential speedups int he morning"): landing 1
-   takes 11-16 min off most jobs, about 28% of Gran Canaria's 53; landing 2 about 6 min more.
+3. **T-6461 (rebuild speedup) landed 02:48, a6b8c0b29.** Look at the first job after it (Katowice, unless Mongolia's gate job comes first): its log says
+   "the gate's rates program ready" (trip_bands.log, built or fresh) and the gate has school, university and every_purpose figures; its first market step
+   recomputes every row once. 32 packs compared: 0 of 160 rates differ; trip_bands built in 29.5 s. **Tell her in the morning** what it saved ("wod like
+   to hear about potential speedups int he morning"). Part 2 is T-6463, the main orchestrator's. Tree t6461 was kept (orch 1's shell sits in
+   it): `agent-tree.mjs remove t6461` from any other session.
+4. **T-6386 (riders on real networks, two freezes): the tool is on master** (fe5a85b20). First real run waits for 4 world cores
+   (scratch/orchestrator/riders/run1.cmd through pool_run.py, log run1.log): Berlin and her Tallinn save, neither changed yet, so it measures the
+   noise. Then the Europe run on eu-rest's freeze. The publish skill's line is with the settings changer, waiting on her yes.
+5. **Chengdu (T-6434) shipped** 01:52 (old file: data/work/pre-T6434/); changelog c645; the next freeze picks it up.
 6. **Reports can miss you:** the app gives a resumed session a new pipe, so run `handoff.py status` at each wakeup and read
    `reports.py list` (T-6386's report sat 30 min; T-6435 is the fix).
 7. Edits under .claude: the settings changer, session local_d759d2b7-072a-409d-a8c1-4f4b897130a9 (by id; its name only works

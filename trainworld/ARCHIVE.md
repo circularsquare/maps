@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6461 [P2] {L:world-tooling} Rebuild jobs stop redoing work when trip code is unchanged (2026-12-14): The 11-16 min test build is gone from each job (30 s instead); 160 rates on 32 packs match the old check exactly. The recount half is T-6463. Rest: T-6463. Close check (Neon): done.
 - T-6434 [P1] {L:track-rework} Chengdu real network line 14 fails its path check (2026-12-14): Chengdu's real world network rebuilt and shipped to data/packs/real (line 7 a closed ring, same 23 lines and stops); the old file is in data/work/pre-T6434.
 - T-6451 [P1] {L:track-rework} Real network packs built today run their lines (2026-12-14): realsave calls cycle_line per live line, resizes its node tables, reloads and logs active/mended/legacy counts; Chengdu 0/23 running before, 23/23 after, 0 mended, 0 legacy ends; Opus review PASS; full Rust tests 1,958 pass. Close check (Claude Opus): done.
 - T-6385 [P1] {L:world-tooling} Publish prep shows her the zones that moved (2026-12-14): Each freeze compares every zone's people, jobs and trips with the last published freeze (the one a live or beta page still serves, recorded by deploy and kept on disk) and lists moves over 20%, with zones added and retired, in moved.md; publish prep shows her the list. First real run: 31 zones against the beta.

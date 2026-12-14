@@ -5715,6 +5715,107 @@
       }
     },
     {
+      "id": "t4703-sjq-relax",
+      "task": "T-4703",
+      "what": "Mongolia's sjq (sjq) gets a water_points_in_water relax, under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "sjq",
+        "water_points_in_water",
+        "T-4703: 37 of 39 water points are wet; the two dry ones are an 84 m wide river stretch at 112.568,47.790 and a 1.6 ha pond at 109.302,45.807, both narrower than the mask sees"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "as t4876-ec-relax; setbuilt leaves the status and pack alone"
+    },
+    {
+      "id": "t4703-bdy-relax",
+      "task": "T-4703",
+      "what": "Baruun-Urt (bdy) gets a top_zone_jobs_share relax, under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "bdy",
+        "top_zone_jobs_share",
+        "T-4703: Baruun-Urt is a lone steppe town and the top zone (113.2865,46.6839) is its centre, which holds its jobs"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "as t4876-ec-relax; setbuilt leaves the status and pack alone"
+    },
+    {
+      "id": "t4703-mn-gate",
+      "task": "T-4703",
+      "what": "Mongolia's two parked rows (sjq, Baruun-Urt) gated again on their packs (no rebuild) after their relaxes",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "sjq,bdy",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4703-sjq-relax",
+        "t4703-bdy-relax"
+      ],
+      "est_min": 30,
+      "note": "as t4876-ec-gate"
+    },
+    {
+      "id": "t4703-mn-join",
+      "task": "T-4703",
+      "what": "Mongolia's joint solve again with sjq and Baruun-Urt gated, then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "MN",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "after": [
+        "t4703-mn-gate"
+      ],
+      "est_min": 60,
+      "note": "as t4876-ec-join"
+    },
+    {
       "id": "t4366-origins",
       "task": "T-4366",
       "what": "Mirwah and Mae Sot built again with their centres on their own town (Thari Mirwah, Mae Sot), then the joins for Pakistan and for Thailand with Myanmar, and a freeze",
