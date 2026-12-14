@@ -61,6 +61,154 @@ fn belgrade_stop_probe() {
     }
 }
 
+#[test]
+#[ignore = "requires boblovespi's save"]
+fn t6454_click_split_probe() {
+    use crate::track::gap_pass;
+    use crate::track::net::{with_bound, Bound};
+    use crate::track::world::Op;
+    use std::sync::atomic::Ordering;
+
+    struct GapCheckGuard(bool);
+    impl Drop for GapCheckGuard {
+        fn drop(&mut self) {
+            gap_pass::CHECK.store(self.0, Ordering::Relaxed);
+        }
+    }
+    let _gap_check = GapCheckGuard(gap_pass::CHECK.swap(false, Ordering::Relaxed));
+
+    fn median3(mut xs: [f64; 3]) -> f64 {
+        xs.sort_by(f64::total_cmp);
+        xs[1]
+    }
+
+    fn time_ms<T>(f: impl FnOnce() -> T) -> (T, f64) {
+        let t = std::time::Instant::now();
+        let r = f();
+        (r, t.elapsed().as_secs_f64() * 1000.0)
+    }
+
+    fn probe_click(label: &str, path: &str, l: u32, s: u32, want_present: bool) {
+        let load = || {
+            let mut a = load_real(path).expect(label);
+            a.allow_invariant_breaks();
+            a.set_cash(1e9);
+            a.w.gap_on = true;
+            a.w.retime();
+            a
+        };
+        let prep = || {
+            let mut a = load();
+            if a.line_stops(l).contains(&s) != want_present {
+                assert_eq!(a.toggle_stop(l, s), 0, "{label} prep: {}", a.issue_text());
+            }
+            a
+        };
+
+        let mut whole_ms = [0.0; 3];
+        let mut whole_routes = [0u32; 3];
+        let mut whole_searches = [None; 3];
+        let mut edges_same = true;
+        let mut edges_diff = (0usize, 0usize);
+        let mut after_data = None;
+        for i in 0..3 {
+            let mut a = prep();
+            let e0 = a.w.net.edge_count();
+            take();
+            let (code, ms) = time_ms(|| a.toggle_stop(l, s));
+            assert_eq!(code, 0, "{label} whole[{i}]: {}", a.issue_text());
+            whole_ms[i] = ms;
+            whole_routes[i] = take()[Scan::RouteCycle as usize];
+            whole_searches[i] = a.w.order_table.as_ref().map(|t| t.searches);
+            let e1 = a.w.net.edge_count();
+            if e1 != e0 {
+                edges_same = false;
+                edges_diff = (e0, e1);
+            }
+            if after_data.is_none() {
+                after_data = a.w.net.line_data(l);
+            }
+        }
+
+        let mut no_order_ms = [0.0; 3];
+        for i in 0..3 {
+            let mut a = prep();
+            let (code, ms) = time_ms(|| super::order_table::with_order(false, || a.toggle_stop(l, s)));
+            assert_eq!(code, 0, "{label} no_order[{i}]: {}", a.issue_text());
+            no_order_ms[i] = ms;
+        }
+
+        let mut routing_ms = [0.0; 3];
+        for i in 0..3 {
+            let mut a = prep();
+            let (out, ms) = time_ms(|| a.dry(false, |a| a.toggle_stop(l, s)));
+            assert_eq!(out.value, 0, "{label} routing[{i}]: {:?}", out.issues);
+            routing_ms[i] = ms;
+        }
+
+        let train_ms = if edges_same {
+            let after = after_data.expect("line_data after whole");
+            let mut ts = [0.0; 3];
+            let mut ok = true;
+            for i in 0..3 {
+                let mut a = prep();
+                let (code, ms) = time_ms(|| a.run(Op::Line { id: l, data: Some(after.clone()) }));
+                if code != 0 {
+                    eprintln!("{label}: Op::Line alone refused ({}), skipping train work row (click changed track/conns)", a.issue_text());
+                    ok = false;
+                    break;
+                }
+                ts[i] = ms;
+            }
+            ok.then_some(ts)
+        } else {
+            eprintln!("{label}: click changed edge_count {} -> {}, skipping train work row", edges_diff.0, edges_diff.1);
+            None
+        };
+
+        let w = median3(whole_ms);
+        let no = median3(no_order_ms);
+        let reorder = w - no;
+        let routing = median3(routing_ms);
+        let pct = |x: f64| if w > 0.0 { 100.0 * x / w } else { 0.0 };
+
+        eprintln!("=== {label} (line {l}, station {s}) ===");
+        eprintln!("  whole        : {whole_ms:?} -> med {w:.2} ms (100.0%) routes={whole_routes:?} searches={whole_searches:?}");
+        eprintln!("  without_order: {no_order_ms:?} -> med {no:.2} ms");
+        eprintln!("  re-order     : med {reorder:.2} ms ({:.1}%)", pct(reorder));
+        eprintln!("  routing (dry): {routing_ms:?} -> med {routing:.2} ms ({:.1}%)", pct(routing));
+        if let Some(ts) = train_ms {
+            let train = median3(ts);
+            let rest = w - reorder - routing - train;
+            eprintln!("  train work   : {ts:?} -> med {train:.2} ms ({:.1}%)", pct(train));
+            eprintln!("  rest         : med {rest:.2} ms ({:.1}%)", pct(rest));
+        }
+    }
+
+    with_bound(Bound::On, || {
+        let bob_path = std::env::var("TW_PROBE_SAVE")
+            .or_else(|_| std::env::var("T6179_SAVE"))
+            .expect("TW_PROBE_SAVE or agent_cargo --save");
+        let (bob_l, bob_s) = {
+            let mut a = load_real(&bob_path).expect("boblovespi");
+            a.allow_invariant_breaks();
+            let l = a.rail_lines().max_by_key(|&l| (a.line_stops(l).len(), std::cmp::Reverse(l))).unwrap();
+            let stops = a.line_stops(l);
+            assert_eq!(stops.len(), 41, "boblovespi save changed: expected 41 stops on line {l}, got {}", stops.len());
+            let s = stops[stops.len() / 2];
+            eprintln!("boblovespi: line {l} ({} stops), middle station {s}", stops.len());
+            (l, s)
+        };
+        probe_click("boblovespi remove", &bob_path, bob_l, bob_s, true);
+        probe_click("boblovespi add", &bob_path, bob_l, bob_s, false);
+
+        let nyc_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../T-007-real-nyc.save");
+        eprintln!("nyc: line 1, station 38");
+        probe_click("nyc remove", nyc_path, 1, 38, true);
+        probe_click("nyc add", nyc_path, 1, 38, false);
+    });
+}
+
 /// Each phase's most runs of each scan, in `ALL`'s order, each max(2n, n + 10) of the count n a passing run gave
 /// (2026-12-08: order 1 5 10 2 12, undo 0 3 1 2 0, drop end stop 1 5 6 2 7, service build 1 0 0 0 0;
 /// 2026-12-10: markers 0 0 0 0 0;
