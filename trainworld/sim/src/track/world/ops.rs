@@ -242,7 +242,13 @@ impl TrackWorld {
                              issues: &mut Vec<Issue>| {
             match res {
                 Ok(pushes) => {
-                    ops.extend(cluster_spread_ops(net, sn, &cluster, pushes));
+                    let new_ops = cluster_spread_ops(net, sn, &cluster, pushes);
+                    if !new_ops.is_empty() {
+                        for &m in &cluster {
+                            seamed_out.extend(net.spread_seamed_with(&cluster, net.stored_spread(m)));
+                        }
+                        ops.extend(new_ops);
+                    }
                     for &m in &cluster {
                         done.insert(m);
                     }
@@ -273,7 +279,9 @@ impl TrackWorld {
                     continue;
                 }
                 if !net.station_faced(sn) {
-                    if !net.stored_spread(sn).is_empty() {
+                    let old = net.stored_spread(sn);
+                    if !old.is_empty() {
+                        seamed_out.extend(net.spread_seamed_with(&[sn], old));
                         ops.push(Op::Spread { node: sn, pushes: vec![] });
                     }
                     done.insert(sn);

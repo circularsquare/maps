@@ -906,32 +906,38 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     assert_eq!(c.delete_tracks(&[q], &[2]), 0, "{}", c.issues());
     assert_eq!(c.w.net.edge_recs[q as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), vec![None, None]);
 
-    // 7. Connecting a spread 4-track station end to an existing unspread 4-track end keeps both pieces joined and
-    // matches placing the station after the extension (E1 + R8)
+    // 7. Connecting a spread 4-track station end to an existing unspread 4-track end keeps placed rails put
+    // and both pieces joined, with no lower speed limit (E1 + R59)
     let mut d = api();
     assert_eq!(d.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 4, false), 0, "{}", d.issues());
     let ds = (0..d.w.net.edge_count() as u32).find(|&e| d.w.net.edge_ok(e)).unwrap();
     assert_eq!(d.add_station_as(3, ds, 290.0, 0.0, 200, "S".into(), 2, 4, 290.0, 0.0), 0, "{}", d.issues());
+    let st_d = d.last_stations()[0];
     assert_eq!(d.add_route(&ends(free(1000.0, 0.0), free(1600.0, 0.0)), &[], 4, false), 0, "{}", d.issues());
+    let snap_d = snapshot_rails(&d.w.net, 2.0);
+    let cap_d = d.w.net.v_cap(ds);
+    let keys_d: Vec<u8> = d.w.net.edge_recs[ds as usize].recs().iter().map(|r| r.key).collect();
+    let min_v_d: Vec<f64> = keys_d.iter().map(|&k| d.w.net.track_limits(ds, k, cap_d).iter().map(|l| l.v).fold(cap_d, f64::min)).collect();
     let na = node_near(&d, 400.0, 0.0);
     let nb = node_near(&d, 1000.0, 0.0);
     assert_eq!(d.add_route(&ends(at_node(&d, na), at_node(&d, nb)), &[], 4, false), 0, "{}", d.issues());
     let conn = d.route_pieces[0];
+    assert_rails_kept("t5230", &d.w.net, &snap_d, 1.0);
     let ds_offs_after = d.w.net.slot_offs_at(ds, d.w.net.edge_len[ds as usize]);
     let conn_start = d.w.net.slot_offs_at(conn, 0.0);
-    let mut ref_d = api();
-    assert_eq!(ref_d.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 4, false), 0, "{}", ref_d.issues());
-    let rds = ref_d.route_pieces[0];
-    assert_eq!(ref_d.add_route(&ends(free(1000.0, 0.0), free(1600.0, 0.0)), &[], 4, false), 0, "{}", ref_d.issues());
-    let (rna, rnb) = (node_near(&ref_d, 400.0, 0.0), node_near(&ref_d, 1000.0, 0.0));
-    assert_eq!(ref_d.add_route(&ends(at_node(&ref_d, rna), at_node(&ref_d, rnb)), &[], 4, false), 0, "{}", ref_d.issues());
-    assert_eq!(ref_d.add_station_as(3, rds, 290.0, 0.0, 200, "S".into(), 2, 4, 290.0, 0.0), 0, "{}", ref_d.issues());
-    let ref_offs = ref_d.w.net.slot_offs_at(rds, ref_d.w.net.edge_len[rds as usize]);
     for (got, want) in ds_offs_after.iter().zip(&conn_start) {
         assert!((got - want).abs() < 1e-3, "pieces did not meet at joint: {ds_offs_after:?} vs {conn_start:?}");
     }
-    for (got, want) in ds_offs_after.iter().zip(&ref_offs) {
-        assert!((got - want).abs() < 1e-3, "extended spread did not match station-after-extension: {ds_offs_after:?} vs {ref_offs:?}");
+    for (i, &k) in keys_d.iter().enumerate() {
+        let v_after = d.w.net.track_limits(ds, k, cap_d).iter().map(|l| l.v).fold(cap_d, f64::min);
+        assert!(v_after >= min_v_d[i] - 1e-6, "t5230 slot {i} speed dropped: {v_after} < {}", min_v_d[i]);
+    }
+    // Platform edit after extension keeps rails joined with no step.
+    assert_eq!(d.set_station_props(st_d, 220, "S".into()), 0, "{}", d.issues());
+    let ds_offs_edit = d.w.net.slot_offs_at(ds, d.w.net.edge_len[ds as usize]);
+    let conn_start_edit = d.w.net.slot_offs_at(conn, 0.0);
+    for (got, want) in ds_offs_edit.iter().zip(&conn_start_edit) {
+        assert!((got - want).abs() < 1e-3, "after platform edit pieces did not meet: {ds_offs_edit:?} vs {conn_start_edit:?}");
     }
 }
 
@@ -1987,7 +1993,12 @@ fn t5399_spread_double_to_spread_double_invariant() {
         assert_eq!(a.add_route(&ends(free(600.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let stn_b = a.route_pieces[0];
         assert_eq!(a.add_station_as(3, stn_b, 710.0, 0.0, 200, "IslandB".into(), super::stations::TEMPLATE_ISLAND, 2, 710.0, 0.0), 0, "{}", a.issues());
+        let st_b = a.last_stations()[0];
         let nb = node_near(&a, 600.0, 0.0);
+        let snap_b: Vec<_> = snapshot_rails(&a.w.net, 2.0).into_iter().filter(|(e, _, _)| *e == stn_b).collect();
+        let cap_b = a.w.net.v_cap(stn_b);
+        let keys_b: Vec<u8> = a.w.net.edge_recs[stn_b as usize].recs().iter().map(|r| r.key).collect();
+        let min_v_b: Vec<f64> = keys_b.iter().map(|&k| a.w.net.track_limits(stn_b, k, cap_b).iter().map(|l| l.v).fold(cap_b, f64::min)).collect();
 
         a.set_track_spacing(4.0);
         let r_ends = ends(at_node(&a, na), at_node(&a, nb));
@@ -2016,20 +2027,17 @@ fn t5399_spread_double_to_spread_double_invariant() {
             let d = conn_end.iter().map(|g| (g[0] - w[0]).hypot(g[1] - w[1])).fold(f64::INFINITY, f64::min);
             assert!(d / a.w.net.k_at(w[1]) * 100.0 <= 1.5, "conn end missed island B at joint: {conn_end:?} vs {stn_b_after:?}");
         }
-        let mut ref_a = api();
-        assert_eq!(ref_a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", ref_a.issues());
-        let rna = node_near(&ref_a, 400.0, 0.0);
-        assert_eq!(ref_a.add_station(1, rna, 400.0, 0.0, 200, "DeadEnd".into()), 0, "{}", ref_a.issues());
-        assert_eq!(ref_a.add_route(&ends(free(600.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", ref_a.issues());
-        let rstn_b = ref_a.route_pieces[0];
-        let rnb = node_near(&ref_a, 600.0, 0.0);
-        ref_a.set_track_spacing(4.0);
-        assert_eq!(ref_a.add_route(&ends(at_node(&ref_a, rna), at_node(&ref_a, rnb)), &[], 2, false), 0, "{}", ref_a.issues());
-        assert_eq!(ref_a.add_station_as(3, rstn_b, 710.0, 0.0, 200, "IslandB".into(), super::stations::TEMPLATE_ISLAND, 2, 710.0, 0.0), 0, "{}", ref_a.issues());
-        let ref_b = rail_pts(&ref_a, rstn_b, 0.0);
-        for w in &ref_b {
-            let d = stn_b_after.iter().map(|g| (g[0] - w[0]).hypot(g[1] - w[1])).fold(f64::INFINITY, f64::min);
-            assert!(d / a.w.net.k_at(w[1]) * 100.0 <= 1.5, "island B did not match station-after-extension: {stn_b_after:?} vs {ref_b:?}");
+        assert_rails_kept("t5399 island B", &a.w.net, &snap_b, 1.0);
+        for (i, &k) in keys_b.iter().enumerate() {
+            let v_after = a.w.net.track_limits(stn_b, k, cap_b).iter().map(|l| l.v).fold(cap_b, f64::min);
+            assert!(v_after >= min_v_b[i] - 1e-6, "t5399 island B slot {i} speed dropped: {v_after} < {}", min_v_b[i]);
+        }
+        assert_eq!(a.set_station_props(st_b, 220, "IslandB".into()), 0, "{}", a.issues());
+        let conn_end_edit = rail_pts(&a, conn, a.w.net.edge_len[conn as usize]);
+        let stn_b_edit = rail_pts(&a, stn_b, 0.0);
+        for w in &stn_b_edit {
+            let d = conn_end_edit.iter().map(|g| (g[0] - w[0]).hypot(g[1] - w[1])).fold(f64::INFINITY, f64::min);
+            assert!(d / a.w.net.k_at(w[1]) * 100.0 <= 1.5, "after platform edit conn missed island B: {conn_end_edit:?} vs {stn_b_edit:?}");
         }
     }
 }

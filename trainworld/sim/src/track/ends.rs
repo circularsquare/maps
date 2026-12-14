@@ -63,15 +63,16 @@ impl LaidEnds {
     }
 }
 
-/// A newly laid track end branching off a placed track that carries a station's push at `node`.
+/// A newly laid track end joined to a placed track that carries a station's push at `node`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct BranchedSpread {
+pub(crate) struct CarriedSpread {
     pub(crate) node: u32,
     pub(crate) owner: u32,
-    /// Placed track end `(edge, end, slot)` being branched from.
+    /// Placed track end `(edge, end, slot)` being joined from.
     pub(crate) from: (u32, usize, usize),
     /// Newly laid track end `(edge, end, slot)` leaving `node`.
     pub(crate) to: (u32, usize, usize),
+    pub(crate) one_to_one: bool,
 }
 
 impl Network {
@@ -318,15 +319,15 @@ impl Network {
         out
     }
 
-    /// A single laid rail can follow one pushed track. Only a one-to-one continuation is
-    /// safe to re-spread on old saves, so keep branches separate.
-    pub(crate) fn opened_spreads(&self, laid: &LaidEnds) -> (std::collections::BTreeMap<u32, Vec<u32>>, Vec<BranchedSpread>, Vec<u32>) {
+    /// A single laid rail can follow one pushed track. Returns old-save one-to-one re-spreads
+    /// (`opened`, for `world/load.rs`), every laid end meeting a live push (`carried`), and refused nodes.
+    pub(crate) fn opened_spreads(&self, laid: &LaidEnds) -> (std::collections::BTreeMap<u32, Vec<u32>>, Vec<CarriedSpread>, Vec<u32>) {
         let spreads = self.spread_all();
         if spreads.pieces.is_empty() {
             return Default::default();
         }
         let mut opened = std::collections::BTreeMap::<u32, Vec<u32>>::new();
-        let mut branched: Vec<BranchedSpread> = vec![];
+        let mut carried: Vec<CarriedSpread> = vec![];
         let mut refused = vec![];
         for &c in &laid.ends {
             let (e, w) = (c >> 1, (c & 1) as usize);
@@ -377,18 +378,18 @@ impl Network {
                             }
                             opened.entry(owner).or_default().push(e);
                         }
-                    } else {
-                        for owner in owners {
-                            if pushed(e, w, x.slot, false).any(|o| o == owner) {
-                                continue;
-                            }
-                            branched.push(BranchedSpread {
-                                node: n,
-                                owner,
-                                from: (y.edge, y.w, y.slot),
-                                to: (e, w, x.slot),
-                            });
+                    }
+                    for owner in owners {
+                        if pushed(e, w, x.slot, false).any(|o| o == owner) {
+                            continue;
                         }
+                        carried.push(CarriedSpread {
+                            node: n,
+                            owner,
+                            from: (y.edge, y.w, y.slot),
+                            to: (e, w, x.slot),
+                            one_to_one,
+                        });
                     }
                 } else {
                     for &k in &pairs.conn[i] {
@@ -413,11 +414,11 @@ impl Network {
             pieces.sort_unstable();
             pieces.dedup();
         }
-        branched.sort_unstable();
-        branched.dedup();
+        carried.sort_unstable();
+        carried.dedup();
         refused.sort_unstable();
         refused.dedup();
-        (opened, branched, refused)
+        (opened, carried, refused)
     }
 
     /// The lead links at the end nodes of `pieces` (R9, I5: every stored move is drawn). A move between track ends

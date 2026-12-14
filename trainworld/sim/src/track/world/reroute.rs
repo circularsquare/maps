@@ -95,50 +95,18 @@ impl TrackWorld {
                 }
             }
             if let Some(plan) = spread_plan.as_mut() {
-                let (mut opened, branched, refused) = self.net.opened_spreads(&laid);
-                if !branched.is_empty() && refused.is_empty() {
-                    let mut by_owner = std::collections::BTreeMap::<u32, Vec<_>>::new();
-                    for b in branched {
-                        by_owner.entry(b.owner).or_default().push(b);
-                    }
-                    let mut branch_ops = vec![];
-                    for (owner, mut entries) in by_owner {
-                        // A station with a branched end is not also re-laid via `opened`; carry any sibling
-                        // one-to-one pushed ends of that station through `carried_pushes` instead.
-                        if let Some(extra_pieces) = opened.remove(&owner) {
-                            let spreads = self.net.spread_all();
-                            for &c in &laid.ends {
-                                let (e, w) = (c >> 1, (c & 1) as usize);
-                                if !extra_pieces.contains(&e) || !self.net.edge_ok(e) {
-                                    continue;
-                                }
-                                let n = self.net.end_node(e, w as u32);
-                                for slot in 0..self.net.edge_recs[e as usize].recs().len() {
-                                    let Some((fe, fw, fslot)) = self.net.track_partner(e, w, slot) else { continue };
-                                    let flen = self.net.edge_len[fe as usize];
-                                    let fs = if fw == 0 { 0.0 } else { flen };
-                                    let fkey = self.net.edge_recs[fe as usize].recs()[fslot].key;
-                                    if spreads.on(fe).iter().any(|&i| spreads.pushes[i].0 == owner
-                                        && spreads.pushes[i].1.key == fkey
-                                        && super::net::push_at(&spreads.pushes[i].1, fs, flen).abs() > 1e-6)
-                                    {
-                                        entries.push(crate::track::ends::BranchedSpread {
-                                            node: n,
-                                            owner,
-                                            from: (fe, fw, fslot),
-                                            to: (e, w, slot),
-                                        });
-                                    }
-                                }
-                            }
-                        }
-                        let added = self.net.carried_pushes(owner, &entries, &laid.runs);
-                        if !added.is_empty() {
-                            let mut pushes = self.net.stored_spread(owner).to_vec();
-                            pushes.extend(added);
-                            branch_ops.push(Op::Spread { node: owner, pushes });
-                        }
-                    }
+                let (_, carried, refused) = self.net.opened_spreads(&laid);
+                if !carried.is_empty() && refused.is_empty() {
+                    let branch_ops: Vec<Op> = self.net.carried_pushes(&carried, &laid.runs)
+                        .into_iter()
+                        .filter_map(|(owner, added)| {
+                            (!added.is_empty()).then(|| {
+                                let mut pushes = self.net.stored_spread(owner).to_vec();
+                                pushes.extend(added);
+                                Op::Spread { node: owner, pushes }
+                            })
+                        })
+                        .collect();
                     if !branch_ops.is_empty() {
                         if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(branch_ops), watch, !trial) {
                             merge_derived(&mut t, &mut der, t2, der2);
@@ -146,13 +114,6 @@ impl TrackWorld {
                         }
                     }
                 }
-                // Internal joints of a continuation are not meetings with existing track.
-                for pieces in opened.values_mut() {
-                    for run in &laid.runs {
-                        if run.len() > 1 && run.iter().any(|e| pieces.contains(e)) { pieces.extend_from_slice(run); }
-                    }
-                }
-                plan.opened = opened.into_iter().collect();
                 plan.refused = refused;
             }
         }

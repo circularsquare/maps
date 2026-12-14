@@ -907,26 +907,26 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   moves both tracks 3 m and side platforms on a quad's middle two move the outer two 6 m. A moved track is moved along the
   platforms, with an S at each end laid for its track's speed there (two equal curves, `geom::s_len`: about 147 m for
   3 m at 160 km/h). An S runs on through a plain joint where its track carries on slot to slot (T-4940, notes/T-4940.md:
-  a drawn route is a piece per segment, so a curve is several pieces). At a branch the S continues onto the first
-  stretch of each connected track: laying a branch carries the rest of the placed track's curve onto the branch
-  without changing any stored push on already-placed track, and a later station edit moves its first stretch with
-  its own tracks (R59). A short branch stays pushed out to its loose end, or closes over the length there is when
-  ending on track. The S keeps 20 m from
+  a drawn route is a piece per segment, so a curve is several pieces). New track off a station's curve—whether
+  carrying straight on or branching—takes the rest of the placed track's curve without changing any stored push on
+  already-placed track, and a later station edit moves its first stretch with its own tracks (R59). A short piece
+  keeps the rest of the curve to its loose end (so a line drawn in short clicks gets the same curve as one long
+  click), or closes over the length there is when ending on track or a platform. Where a stroke meets pushes at both
+  ends, matching pushes hold to the middle at full speed (when held or short of both curves' room); otherwise each
+  closes within its own half. The S keeps 20 m from
   a station or a loose end on the main track, another station's platform on any connected track, a ramp,
   or where a piece beside parts from the track it ran beside. Where tracks part or continue as a narrower bundle
   before the full S and its margin fit, a bundle pushed evenly stays pushed to the joint and eases back over
   the room ahead, up to four times the full S length (R85). Other bundles follow the normal S through the joint.
   Before a hard obstacle the hold applies only if the full S still fits. Facing stations measure from the platforms
   so their pushes meet halfway when joined. Otherwise each uses at most one full S length.
-  A loose outer track stays open if it ends alongside a held inner track. Drawing a continuation within the
-  full curve and its margin recalculates the spread even if a shortened curve already closed before the joint.
+  A loose outer track stays open if it ends alongside a held inner track.
   Drawing another track leaves an existing
   station push on a sibling track alone (R3). A platform edit works out the spread for both tracks again.
   Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
   up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
   own, and inner tracks pushed the same way as an outer neighbour shorten their S to match so they never cross it (T-5088).
-  If a one-to-one extension leaves too little room to bring the tracks back together, preview and edit refuse
-  with `StationThroatRoom` ("Too close to a station for its tracks to come back together.").
+  Extending track from a station is never refused with `StationThroatRoom` (which remains only for legacy load re-spreads).
   Platform edits are refused (`NoRoomToSpread`) where a moved track would come within 4 m of or cross a neighbouring track at the same level
   (a track crossing the moved track flat is not one: the moved track crosses it, R72; a crossing at the platforms refuses
   with `PlatformCrossing`) along the platforms or either S (including a track laid at any spacing, another track family,

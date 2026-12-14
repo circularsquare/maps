@@ -1714,7 +1714,7 @@ impl TrackApi {
         let k = tracks as usize;
         let end_s = |e: u32, w: usize| if w == 0 { 0.0 } else { net.edge_len[e as usize] };
         let sign = |w: usize| if w == 1 { 1.0 } else { -1.0 };
-        let single = |e, w, slot, split: Option<f64>| free.then(|| net.even_hold(std::iter::once((e, w, slot)), split, split.is_none())).flatten().unwrap_or_default();
+        let single = |e, w, slot, split: Option<f64>| free.then(|| net.even_hold(std::iter::once((e, w, slot)), split, split.is_none() && net.unconnected_end(e, w, slot))).flatten().unwrap_or_default();
         if k == 1 {
             if let Some((c, slot)) = link_pick(net, r_eff, out, pick) {
                 let (e, w) = (c >> 1, (c & 1) as usize);
@@ -1736,7 +1736,7 @@ impl TrackApi {
                     let offs: Vec<f64> = p.slots.iter().map(|e| e.place - sign(e.w) * net.rail(e.edge, net.edge_recs[e.edge as usize].recs()[e.slot].key).push_at(end_s(e.edge, e.w))).collect();
                     let multi = p.slots.iter().any(|e| e.edge != p.slots[0].edge);
                     return (!multi || offs.windows(2).all(|w| w[0] > w[1] + 1e-3)).then(|| {
-                        let push = free.then(|| net.even_hold(p.slots.iter().map(|e| (e.edge, e.w, e.slot)), None, true)).flatten();
+                        let push = free.then(|| net.even_hold(p.slots.iter().map(|e| (e.edge, e.w, e.slot)), None, !multi && p.slots.iter().all(|e| net.unconnected_end(e.edge, e.w, e.slot)))).flatten();
                         ((offs[0] + offs[k - 1]) * 0.5, push.unwrap_or_default())
                     });
                 }
@@ -1804,7 +1804,7 @@ impl TrackApi {
             let offs: Vec<f64> = slots.iter().filter_map(|&sl| recs.get(sl).map(|r| net.rail(e, r.key).unpushed_at(s))).collect();
             if let (Some(&lo), Some(&hi)) = (offs.iter().min_by(|a, b| a.total_cmp(b)), offs.iter().max_by(|a, b| a.total_cmp(b))) {
                 let dir = (th - h).cos();
-                let push = free.then(|| net.even_hold(slots.iter().map(|&slot| (e, (dir > 0.0) as usize, slot)), split.map(|_| s), one_to_one)).flatten();
+                let push = free.then(|| net.even_hold(slots.iter().map(|&slot| (e, (dir > 0.0) as usize, slot)), split.map(|_| s), one_to_one && slots.iter().all(|&slot| net.unconnected_end(e, (dir > 0.0) as usize, slot)))).flatten();
                 return Some(((lo + hi) * 0.5 * dir.signum(), push.unwrap_or_default()));
             }
         }

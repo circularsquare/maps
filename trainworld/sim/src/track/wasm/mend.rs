@@ -249,8 +249,8 @@ impl TrackApi {
         let on_new = |x| self.stored_paths(x).into_iter().flatten().any(|&p| laid.edges.contains(&path_edge(p)));
         !laid.sketched.is_empty()
             && {
-                let (_, branched, refused) = net.opened_spreads(&crate::track::ends::LaidEnds::of(&laid.edges));
-                branched.is_empty() && refused.is_empty()
+                let (_, carried, refused) = net.opened_spreads(&crate::track::ends::LaidEnds::of(&laid.edges));
+                carried.iter().all(|b| b.one_to_one) && refused.is_empty()
             }
             && net.check_line(l).is_ok()
             && (laid.edges.is_empty() || self.rail_lines().filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok()))

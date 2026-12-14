@@ -171,6 +171,8 @@ impl Network {
     }
 
     /// A loose continuation can carry one station's common shift, measured looking out of the joint.
+    /// Held iff every new track leaves a track holding the same push from one station, and either
+    /// the new tracks part from that bundle or the push already ran in over the piece's far end.
     pub(crate) fn even_hold(&self, tracks: impl ExactSizeIterator<Item = (u32, usize, usize)>, split: Option<f64>, one_to_one: bool) -> Option<f64> {
         let spreads = self.spread_all();
         let count = tracks.len();
@@ -179,17 +181,10 @@ impl Network {
             let len = self.edge_len[e as usize];
             let s = split.unwrap_or(if end == 0 { 0.0 } else { len });
             let key = self.edge_recs[e as usize].recs()[slot].key;
-            // One-to-one extensions keep the re-lay's hold condition; branches and splits read `held_push`.
-            let (owner, push) = if one_to_one && split.is_none() && self.unconnected_end(e, end, slot) {
-                spreads.on(e).iter().map(|&i| &spreads.pushes[i])
-                    .find(|(_, p)| p.key == key && (
-                        ((p.s[0] < 0.0 || p.s[1] > len) && (p.s[0]..=p.s[1]).contains(&s))
-                        || (self.within_full_spread(p, end, s) && self.leaves_bundle(e, end, count))
-                    ))
-                    .map(|(owner, p)| (*owner, p))?
-            } else {
-                self.held_push(&spreads, e, end, key, s)?
-            };
+            let (owner, push) = self.held_push(&spreads, e, end, key, s)?;
+            let ran_in = if end == 1 { push.s[0] < 0.0 } else { push.s[1] > len };
+            let parts = !one_to_one || split.is_some() || self.leaves_bundle(e, end, count);
+            if !parts && !ran_in { return None; }
             if *station.get_or_insert(owner) != owner { return None; }
             let d = if end == 0 { -push.d } else { push.d };
             Some((d, d))

@@ -1497,7 +1497,7 @@ fn t5127_extending_past_dead_end_island_station_keeps_station_s() {
     let rebuilt = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&[ext]), crate::track::ends::EndFrame::Laid);
     assert!(rebuilt.is_empty(), "end_eases should give ext no ease: {rebuilt:?}");
 
-    // 5. Short extension (< s_len(3, v)) clamps ramp to piece length so far end meets base spacing with no step
+    // 5. Short loose extension (< s_len(3, v)) carries the full curve partway through rather than tightening to 80 m
     let mut b = api();
     let eb = route(&mut b, 2);
     let len_b = b.w.net.edge_len[eb as usize];
@@ -1513,8 +1513,10 @@ fn t5127_extending_past_dead_end_island_station_keeps_station_s() {
     let sk1 = b.w.net.edge_recs[short_ext as usize].recs()[1].key;
     assert!((b.w.net.track_off_at(short_ext, sk0, 0.0) - b.w.net.track_off_at(eb, ek0, len_b)).abs() < 1e-3);
     assert!((b.w.net.track_off_at(short_ext, sk1, 0.0) - b.w.net.track_off_at(eb, ek1, len_b)).abs() < 1e-3);
-    assert!((b.w.net.track_off_at(short_ext, sk0, short_len) - 2.0).abs() < 1e-3);
-    assert!((b.w.net.track_off_at(short_ext, sk1, short_len) - (-2.0)).abs() < 1e-3);
+    let end0 = b.w.net.track_off_at(short_ext, sk0, short_len);
+    let end1 = b.w.net.track_off_at(short_ext, sk1, short_len);
+    assert!(end0 > 2.5 && end0 < 4.5, "80 m stub should be partway through the full S-curve: end0={end0}");
+    assert!((end0 + end1).abs() < 1e-3, "symmetric curve: end0={end0} end1={end1}");
 }
 
 #[test]
@@ -1527,9 +1529,12 @@ fn t5880_station_past_extension_keeps_rails_joined() {
     let se = a.last_stations()[0];
 
     let (nx, ny) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+    let snap_e = super::tests::offset_tests::snapshot_rails(&a.w.net, 2.0);
+    let (k0, k1) = (a.w.net.edge_recs[e as usize].recs()[0].key, a.w.net.edge_recs[e as usize].recs()[1].key);
+    let cap_e = a.w.net.v_cap(e);
+    let min_v_before = [k0, k1].map(|k| a.w.net.track_limits(e, k, cap_e).iter().map(|l| l.v).fold(cap_e, f64::min));
     assert_eq!(a.add_route(&[1.0, nb as f64, nx, ny, 0.0, 0.0, 0.0, nx + 600.0, ny, 0.0], &[], 2, false), 0, "{}", a.issues());
     let ext = a.route_pieces[0];
-    let (k0, k1) = (a.w.net.edge_recs[e as usize].recs()[0].key, a.w.net.edge_recs[e as usize].recs()[1].key);
     let (ek0, ek1) = (a.w.net.edge_recs[ext as usize].recs()[0].key, a.w.net.edge_recs[ext as usize].recs()[1].key);
 
     // 1. After extension: ext has no stored eases, station's spread has pushes on ext, rails meet at nb, platform stays ±5 m
@@ -1546,23 +1551,14 @@ fn t5880_station_past_extension_keeps_rails_joined() {
         assert!(near(a.w.net.track_off_at(e, k1, s), -5.0), "s={s}");
     }
 
-    // 2. Same rails on ext (within 1 mm, every 10 m) as a world where the extension came first and the station second
-    let mut ref_w = api();
-    let re = route(&mut ref_w, 2);
-    let rnb = ref_w.w.net.edge_b[re as usize];
-    let (rnx, rny) = (ref_w.w.net.node_x[rnb as usize], ref_w.w.net.node_y[rnb as usize]);
-    assert_eq!(ref_w.add_route(&[1.0, rnb as f64, rnx, rny, 0.0, 0.0, 0.0, rnx + 600.0, rny, 0.0], &[], 2, false), 0, "{}", ref_w.issues());
-    let rext = ref_w.route_pieces[0];
-    let (ax, ay, _) = geom::pos_at(ref_w.w.net.edge_pieces(re), anchor_s);
-    assert_eq!(ref_w.add_station_as(3, re, ax, ay, 200, "East".into(), TEMPLATE_ISLAND, 2, ax, ay), 0, "{}", ref_w.issues());
-    let (rk0, rk1) = (ref_w.w.net.edge_recs[rext as usize].recs()[0].key, ref_w.w.net.edge_recs[rext as usize].recs()[1].key);
-    let ext_len = a.w.net.edge_len[ext as usize];
-    for step in 0..=(ext_len / 10.0) as usize {
-        let s = (step as f64 * 10.0).min(ext_len);
-        let d0 = (a.w.net.track_off_at(ext, ek0, s) - ref_w.w.net.track_off_at(rext, rk0, s)).abs();
-        let d1 = (a.w.net.track_off_at(ext, ek1, s) - ref_w.w.net.track_off_at(rext, rk1, s)).abs();
-        assert!(d0 < 1e-3 && d1 < 1e-3, "s={s}: d0={d0:.4} d1={d1:.4}");
+    // 2. Placed rails on `e` stay put, `ext` joins with no step or kink, and speed limits on `e` do not drop
+    super::tests::offset_tests::assert_rails_kept("t5880", &a.w.net, &snap_e, 1.0);
+    assert_branch_joined(&a, ext);
+    for (slot, &k) in [k0, k1].iter().enumerate() {
+        let min_v_after = a.w.net.track_limits(e, k, cap_e).iter().map(|l| l.v).fold(cap_e, f64::min);
+        assert!(min_v_after >= min_v_before[slot] - 1e-6, "slot {slot} speed dropped: {min_v_after} < {}", min_v_before[slot]);
     }
+    let ext_len = a.w.net.edge_len[ext as usize];
 
     // 3. remove_station: every rail of e and ext at ±2 m, rails meet at nb, end_eases empty; undo restores first state
     let snap_before: Vec<(f64, f64)> = (0..=60).map(|i| {
@@ -1663,13 +1659,13 @@ fn t6395_carrying_on_into_a_platform_just_past_a_station_says_why() {
     assert_eq!(place(&mut a, next, jx + 100.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
     let ext = [1.0, n as f64, x, 0.0, 0.0, 1.0, j as f64, jx, 0.0, 0.0];
     let _ = a.preview_route(&ext, &[], 2, false);
-    let preview = a.issue_kinds();
-    assert_ne!(a.add_route(&ext, &[], 2, false), 0);
-    assert_eq!(a.w.net.station_spread(st).unwrap(), before);
-    let edit = a.issue_kinds();
-    for kinds in [&preview, &edit] {
-        assert!(kinds.contains("StationThroatRoom") && !kinds.contains("NoRoomToSpread"), "preview {preview}, edit {edit}");
-    }
+    assert!(a.issues().is_empty(), "preview refused: {}", a.issues());
+    assert_eq!(a.add_route(&ext, &[], 2, false), 0, "edit refused: {}", a.issues());
+    let bridge = a.route_pieces[0];
+    let kept: Vec<_> = a.w.net.stored_spread(st).iter().filter(|p| p.piece == e).copied().collect();
+    assert_eq!(kept, before);
+    assert_branch_end_joined(&a, bridge, 0);
+    assert_branch_end_joined(&a, bridge, 1);
 }
 
 fn island_across_joint() -> (TrackApi, u32, u32, u32) {
@@ -3781,11 +3777,12 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     };
 
     // 1. Old state (2->2) loaded at PUSHFREE_LEVEL - 1: ext loses eases, se spreads onto ext, rails match T-5880 world.
-    let (today, e, nb, se, ext, _) = build_today();
+    let (mut today, e, nb, se, ext, _) = build_today();
     let len = today.w.net.edge_len[e as usize];
     let ext_len = today.w.net.edge_len[ext as usize];
     let (k0, k1) = (today.w.net.edge_recs[e as usize].recs()[0].key, today.w.net.edge_recs[e as usize].recs()[1].key);
     let (ek0, ek1) = (today.w.net.edge_recs[ext as usize].recs()[0].key, today.w.net.edge_recs[ext as usize].recs()[1].key);
+    assert_branch_joined(&today, ext);
 
     let (mut old, _, _, _, _, pre_spread) = build_today();
     make_old("2->2", &mut old, e, nb, se, ext, pre_spread);
@@ -3799,11 +3796,10 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     assert!(sp.iter().any(|p| p.piece == ext), "station spread missing ext: {sp:?}");
     assert!(rail_gap_m(&loaded.net, e, k0, len, ext, ek0, 0.0) < 1e-3);
     assert!(rail_gap_m(&loaded.net, e, k1, len, ext, ek1, 0.0) < 1e-3);
-    for step in 0..=(ext_len / 10.0) as usize {
-        let s = (step as f64 * 10.0).min(ext_len);
-        let d0 = (loaded.net.track_off_at(ext, ek0, s) - today.w.net.track_off_at(ext, ek0, s)).abs();
-        let d1 = (loaded.net.track_off_at(ext, ek1, s) - today.w.net.track_off_at(ext, ek1, s)).abs();
-        assert!(d0 < 1e-3 && d1 < 1e-3, "2->2 s={s}: d0={d0:.4} d1={d1:.4}");
+    let cap_e = loaded.net.v_cap(e);
+    for &k in &[k0, k1] {
+        let min_v = loaded.net.track_limits(e, k, cap_e).iter().map(|l| l.v).fold(cap_e, f64::min);
+        assert!((min_v - cap_e).abs() < 1e-3, "loaded e speed dropped: {min_v} < {cap_e}");
     }
 
     // 2. Station gone (her stubs): remove station before encoding; after load ext has no eases and both pieces run at ±2 m.
@@ -3882,21 +3878,24 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
         let qext = a.route_pieces[0];
         (a, qe, qnb, qse, qext, pre_spread)
     };
-    let (qtoday, qe, qnb, qse, qext, _) = build_quad_today();
+    let (mut qtoday, qe, qnb, qse, qext, _) = build_quad_today();
+    assert_branch_joined(&qtoday, qext);
+    assert_eq!(qtoday.set_station_props(qse, 180, "Q".into()), 0, "{}", qtoday.issues());
+    assert_branch_joined(&qtoday, qext);
     let (mut qold, _, _, _, _, qpre) = build_quad_today();
     make_old("4->2", &mut qold, qe, qnb, qse, qext, qpre);
     let qbytes = encode(&qold.w.net);
     let qloaded = TrackWorld::loaded(decode_at(&qbytes, PUSHFREE_LEVEL - 1).unwrap(), false);
     assert!(qloaded.net.edge_recs[qext as usize].eases().is_empty(), "4->2 ext eases stripped: {:?}", qloaded.net.edge_recs[qext as usize].eases());
     assert!(qloaded.net.station_spread(qse).unwrap().iter().any(|p| p.piece == qext), "4->2 spread reaches ext");
-    let qext_len = qloaded.net.edge_len[qext as usize];
-    let qext_keys: Vec<u8> = qloaded.net.edge_recs[qext as usize].recs().iter().map(|r| r.key).collect();
-    for step in 0..=(qext_len / 10.0) as usize {
-        let s = (step as f64 * 10.0).min(qext_len);
-        for &ek in &qext_keys {
-            let diff = (qloaded.net.track_off_at(qext, ek, s) - qtoday.w.net.track_off_at(qext, ek, s)).abs();
-            assert!(diff < 1e-3, "4->2 s={s} key={ek}: diff={diff:.4}");
-        }
+    let qe_len = qloaded.net.edge_len[qe as usize];
+    let qcap = qloaded.net.v_cap(qe);
+    for slot in 0..2 {
+        let qk = qloaded.net.edge_recs[qe as usize].recs()[slot].key;
+        let ek = qloaded.net.edge_recs[qext as usize].recs()[slot].key;
+        assert!(rail_gap_m(&qloaded.net, qe, qk, qe_len, qext, ek, 0.0) < 1e-3, "4->2 slot {slot} joint gap");
+        let min_v = qloaded.net.track_limits(qe, qk, qcap).iter().map(|l| l.v).fold(qcap, f64::min);
+        assert!((min_v - qcap).abs() < 1e-3, "4->2 slot {slot} speed dropped: {min_v} < {qcap}");
     }
 
     // 6. Station end with BOTH a one-to-one carry-on AND a turnout: neither opens the station's spread nor doubles
@@ -3942,7 +3941,7 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     both_a.w.reload();
     let pre_laid = crate::track::ends::LaidEnds { ends: both_a.w.net.ramped_ends(), ..Default::default() };
     let (pre_o, pre_b, pre_r) = both_a.w.net.opened_spreads(&pre_laid);
-    assert!(!pre_o.is_empty() && !pre_b.is_empty() && pre_r.is_empty(), "case 6: o={pre_o:?} b={pre_b:?} r={pre_r:?}");
+    assert!(!pre_o.is_empty() && pre_b.iter().any(|b| !b.one_to_one) && pre_r.is_empty(), "case 6: o={pre_o:?} b={pre_b:?} r={pre_r:?}");
     let both_eases = all_eases(&both_a.w.net);
     let both_spreads = all_spreads(&both_a.w.net);
     let both_bytes = encode(&both_a.w.net);
@@ -3999,8 +3998,8 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     assert!(rail_gap_m(&pre_loaded.net, e, k1, len, ext, ek1, 0.0) < 1e-3);
     for step in 0..=(ext_len / 10.0) as usize {
         let s = (step as f64 * 10.0).min(ext_len);
-        let d0 = (pre_loaded.net.track_off_at(ext, ek0, s) - today.w.net.track_off_at(ext, ek0, s)).abs();
-        let d1 = (pre_loaded.net.track_off_at(ext, ek1, s) - today.w.net.track_off_at(ext, ek1, s)).abs();
+        let d0 = (pre_loaded.net.track_off_at(ext, ek0, s) - loaded.net.track_off_at(ext, ek0, s)).abs();
+        let d1 = (pre_loaded.net.track_off_at(ext, ek1, s) - loaded.net.track_off_at(ext, ek1, s)).abs();
         assert!(d0 < 1e-3 && d1 < 1e-3, "pre-ends 2->2 s={s}: d0={d0:.4} d1={d1:.4}");
     }
 
@@ -4014,6 +4013,8 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     assert_eq!(clean_pre_loaded.net.ends_state, EndsState::PushFree);
     assert_eq!(all_spreads(&clean_pre_loaded.net), all_spreads(&today.w.net), "pre-ends clean save spreads unchanged");
     assert_eq!(all_eases(&clean_pre_loaded.net), all_eases(&today.w.net), "pre-ends clean save eases unchanged");
+    assert_eq!(today.set_station_props(se, 220, "East".into()), 0, "{}", today.issues());
+    assert_branch_joined(&today, ext);
 }
 
 fn parting_double() -> (TrackApi, u32) {
@@ -4256,15 +4257,20 @@ fn t6433_a_later_station_keeps_the_hold_through_it() {
     use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
     let (mut a, double, st, x, y) = straight_double(2000.0, false);
     let before = snapshot_rails(&a.w.net, 5.0);
-    let held = a.w.net.stored_spread(st).to_vec();
     assert_eq!(a.add_station_as(3, double, x + 1500.0, y, 200, "Next".into(), TEMPLATE_SIDE, 2, x + 1500.0, y), 0, "{}", a.issues());
     let net = &a.w.net;
     let next = station_on(&a, double);
     for station in [st, next] {
         assert_eq!(net.stored_spread_group(station), (station, vec![station]));
     }
-    assert_eq!(net.stored_spread(st), held);
+    let dbl_len = net.edge_len[double as usize];
+    for r in net.edge_recs[double as usize].recs() {
+        let p = net.stored_spread(st).iter().find(|p| p.piece == double && p.key == r.key).unwrap();
+        assert!(p.l[1] == 0.0 && (p.s[1] - dbl_len).abs() < 1e-3, "{p:?}");
+    }
     assert_rails_kept("later station", net, &before, 1.0);
+    assert_eq!(a.set_station_props(st, 220, "Mid".into()), 0, "{}", a.issues());
+    assert_branch_joined(&a, double);
 
     let (mut a, double, st, x, _) = straight_double(2000.0, false);
     let before = snapshot_rails(&a.w.net, 5.0);
@@ -4359,22 +4365,39 @@ fn check_held_single(net: &Network, st: u32, e: u32, slot: usize, pieces: &[u32]
     let from = pushes.iter().find(|p| p.piece == e && p.key == key).unwrap();
     let onto = pushes.iter().find(|p| p.piece == pieces[0]).unwrap();
     let length: f64 = pieces.iter().map(|&piece| net.edge_len[piece as usize]).sum();
-    assert!((from.s[1] - net.edge_len[e as usize] - onto.s[1]).abs() < 1e-3, "{from:?}");
+    let len_e = net.edge_len[e as usize];
+    assert!(from.l[1] == 0.0 && from.s[1] >= len_e - 1e-3, "{from:?}");
     assert!((onto.d - from.d).abs() < 1e-3 && (onto.s[1] - length).abs() < 1e-3, "{onto:?}");
     assert_eq!(onto.l[1], 0.0, "{onto:?}");
+    let (fx, fy, _) = net.track_pos_at(e, key, len_e);
+    let (ox, oy, _) = net.track_pos_at(pieces[0], onto.key, 0.0);
+    assert!((fx - ox).hypot(fy - oy) / net.k_at(fy) < 1e-3, "joint gap on piece {}", pieces[0]);
 }
 
 #[test]
 fn t6414_an_outer_track_ending_leaves_the_inner_held() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
     for station_first in [false, true] {
         let (mut a, e) = bare_quad(1120.0);
         let add = |a: &mut TrackApi| assert_eq!(place(a, e, 900.0, TEMPLATE_SIDE, 4, 0.0), 0, "{}", a.issues());
         if station_first { add(&mut a); }
+        let snap = snapshot_rails(&a.w.net, 2.0);
         let singles = [1, 2].map(|slot| draw_single(&mut a, e, slot, 60.0));
         if !station_first { add(&mut a); }
         let st = station(&a);
         let net = &a.w.net;
         let len = net.edge_len[e as usize];
+        if station_first {
+            assert_rails_kept("t6414 outer kept", net, &snap, 1.0);
+            let k0 = net.edge_recs[e as usize].recs()[0].key;
+            let k3 = net.edge_recs[e as usize].recs()[3].key;
+            assert!((net.track_off_at(e, k0, 900.0) - net.track_off_at(e, k3, 900.0)).abs() > 17.5, "outer tracks stay apart at platform");
+            for pieces in &singles {
+                assert_branch_joined(&a, pieces[0]);
+            }
+            assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
+        }
+        let net = &a.w.net;
         for slot in [0, 3] {
             let key = net.edge_recs[e as usize].recs()[slot].key;
             let outer = net.stored_spread(st).iter().find(|p| p.piece == e && p.key == key).unwrap();
@@ -4382,6 +4405,15 @@ fn t6414_an_outer_track_ending_leaves_the_inner_held() {
         }
         for (slot, pieces) in [1, 2].into_iter().zip(singles) {
             check_held_single(net, st, e, slot, &pieces);
+            assert_branch_joined(&a, pieces[0]);
+        }
+        if !station_first {
+            assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
+            for slot in [0, 3] {
+                let key = a.w.net.edge_recs[e as usize].recs()[slot].key;
+                let outer = a.w.net.stored_spread(st).iter().find(|p| p.piece == e && p.key == key).unwrap();
+                assert!(outer.l[1] == 0.0 && (outer.s[1] - len).abs() < 1e-3, "after edit: {outer:?}");
+            }
         }
     }
 }
@@ -4409,6 +4441,8 @@ fn t6414_a_station_holds_to_the_parting_without_slowing() {
     check(&a, &singles);
     assert_eq!(a.delete_pieces(&singles[1], &[]), 0, "{}", a.issues());
     singles[1] = draw_single(&mut a, e, 1, 60.0);
+    check(&a, &singles);
+    assert_eq!(a.set_station_props(station(&a), 220, "S".into()), 0, "{}", a.issues());
     check(&a, &singles);
 }
 
@@ -4591,10 +4625,11 @@ fn t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station() {
     run_two_doubles("case-C-pick", true, true);
 
     {
-        let (mut a, e1, j, st, len, keys) = make_fixture();
+        let (mut a, e1, j, _st, len, keys) = make_fixture();
         let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
         let y0 = a.w.net.track_pos_at(e1, keys[0], len).1;
         let side01 = if y0 >= jy { 1.0 } else { -1.0 };
+        let snap = super::tests::offset_tests::snapshot_rails(&a.w.net, 2.0);
         a.set_route_pick(&[e1 as f64, 0.0, len, 1.0, -1.0, -1.0, f64::NAN, -1.0]);
         assert_eq!(
             a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 600.0, jy, 0.0], &[], 2, false),
@@ -4610,7 +4645,7 @@ fn t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station() {
         let br = a.route_pieces[0];
         assert_eq!(a.w.net.edge_a[br as usize], j, "case-D branch must start at the picked joint");
         assert_branch_joined(&a, br);
-        assert_refresh_matches(&a, st, 4, 2);
+        super::tests::offset_tests::assert_rails_kept("case-D", &a.w.net, &snap, 1.0);
     }
 }
 
@@ -4727,7 +4762,7 @@ fn t6197_fewer_tracks_carry_on_off_a_station_end_either_way() {
     for node_station in [false, true] {
         for offsets in [&[60.0, -60.0][..], &[0.0][..], &[90.0, 30.0, -30.0, -90.0][..]] {
             let (mut a, mut q, n) = fixture(node_station);
-            let st = a.last_stations()[0];
+            let _st = a.last_stations()[0];
             let mut j = n;
             let width = if offsets.len() == 4 { 1 } else { 2 };
             let mut first = 0;
@@ -4767,12 +4802,13 @@ fn t6197_fewer_tracks_carry_on_off_a_station_end_either_way() {
                 assert_eq!(partners, (slot..slot + width).map(|s| (q, 1, s)).collect::<Vec<_>>());
             }
             if offsets.len() == 1 {
+                let snap = super::tests::offset_tests::snapshot_rails(&a.w.net, 2.0);
                 let x = a.w.net.node_x[j as usize];
                 a.set_route_pick(&[first as f64, 0.0, 0.0, 1.0, -1.0, -1.0, f64::NAN, -1.0]);
                 let branch = [1.0, j as f64, x, 0.0, 0.0, 0.0, 0.0, x + 500.0, 160.0, 0.0];
                 assert_eq!(a.add_route(&branch, &[], 2, false), 0, "branch at node={node_station}: {}", a.issues());
                 assert_branch_joined(&a, a.route_pieces[0]);
-                assert_refresh_matches(&a, st, 4, 2);
+                super::tests::offset_tests::assert_rails_kept("t6197 branch", &a.w.net, &snap, 1.0);
             }
         }
     }
@@ -5252,4 +5288,566 @@ fn t6478_branch_off_held_single_loose_and_onto_track() {
         assert_branch_end_joined(&a, br, 0);
         assert_branch_end_joined(&a, br, 1);
     }
+}
+
+#[test]
+fn t6501_extending_from_station_keeps_placed_track() {
+    use super::tests::offset_tests::{assert_rails_kept, assert_rails_unchanged, snapshot_rails};
+    for tail in [10.0f64, 40.0, 100.0, 300.0] {
+        for tracks in [1u8, 2u8] {
+            for bent in [false, true] {
+                for rev in [false, true] {
+                    let label = format!("tail={tail} tracks={tracks} bent={bent} rev={rev}");
+                    let mut a = api();
+                    let len = 400.0 + tail;
+                    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, len, 0.0, 0.0], &[], 2, false), 0, "{label}: {}", a.issues());
+                    let e1 = a.route_pieces[0];
+                    // Platform 200 m centered at 300 -> spans 200..400, leaving `tail` m before loose end.
+                    assert_eq!(a.add_station_as(3, e1, 300.0, 0.0, 200, "St".into(), TEMPLATE_ISLAND, 2, 300.0, 0.0), 0, "{label}: {}", a.issues());
+                    let st = a.last_stations()[0];
+                    let before_pushes = a.w.net.stored_spread(st).to_vec();
+                    let snap = snapshot_rails(&a.w.net, 2.0);
+                    let jb = a.w.net.edge_b[e1 as usize];
+                    let (jx, jy) = (a.w.net.node_x[jb as usize], a.w.net.node_y[jb as usize]);
+                    let (tx, ty) = (jx + 600.0, if bent { jy + 120.0 } else { jy });
+                    let set_pick = |a: &mut TrackApi| {
+                        if tracks == 1 {
+                            let k0 = a.w.net.edge_recs[e1 as usize].recs()[0].key;
+                            let e1_len = a.w.net.edge_len[e1 as usize];
+                            if rev {
+                                a.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, e1 as f64, k0 as f64, e1_len, -1.0]);
+                            } else {
+                                a.set_route_pick(&[e1 as f64, k0 as f64, e1_len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+                            }
+                        }
+                    };
+                    let ext = if rev {
+                        [0.0, 0.0, tx, ty, 0.0, 1.0, jb as f64, jx, jy, 0.0]
+                    } else {
+                        [1.0, jb as f64, jx, jy, 0.0, 0.0, 0.0, tx, ty, 0.0]
+                    };
+                    set_pick(&mut a);
+                    let _ = a.preview_route(&ext, &[], tracks, false);
+                    assert!(a.issues().is_empty(), "{label} preview: {}", a.issues());
+                    assert_rails_unchanged(&format!("{label} preview"), &a.w.net, &snap, 1.0);
+                    set_pick(&mut a);
+                    assert_eq!(a.add_route(&ext, &[], tracks, false), 0, "{label} edit: {}", a.issues());
+                    let new_e = a.route_pieces[0];
+                    let kept_pushes: Vec<_> = a.w.net.stored_spread(st).iter().filter(|p| p.piece == e1).copied().collect();
+                    assert_eq!(kept_pushes, before_pushes, "{label}: stored pushes on placed piece changed");
+                    assert_rails_kept(&label, &a.w.net, &snap, 1.0);
+                    assert_branch_end_joined(&a, new_e, rev as usize);
+
+                    // Resize (shorten when tail==10 & tracks==1 so platform stays clear of the 2->1 joint), remove, undo: still joined.
+                    let new_len = if tail <= 10.0 && tracks == 1 { 180 } else { 220 };
+                    assert_eq!(a.set_station_props(st, new_len, "St".into()), 0, "{label} resize: {}", a.issues());
+                    assert_branch_end_joined(&a, new_e, rev as usize);
+                    assert_eq!(a.remove_station(st), 0, "{label} remove: {}", a.issues());
+                    assert_branch_end_joined(&a, new_e, rev as usize);
+                    assert_eq!(a.undo(), 0, "{label} undo: {}", a.issues());
+                    assert_branch_end_joined(&a, new_e, rev as usize);
+                }
+            }
+        }
+    }
+
+    // Ramp case: extend a station's loose end (tracks still spread) straight and one level up (>= 120 m).
+    let mut a = api();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 410.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e1 = a.route_pieces[0];
+    assert_eq!(a.add_station_as(3, e1, 300.0, 0.0, 200, "St".into(), TEMPLATE_ISLAND, 2, 300.0, 0.0), 0, "{}", a.issues());
+    let st = a.last_stations()[0];
+    let before_pushes = a.w.net.stored_spread(st).to_vec();
+    let snap = snapshot_rails(&a.w.net, 2.0);
+    let jb = a.w.net.edge_b[e1 as usize];
+    let (jx, jy) = (a.w.net.node_x[jb as usize], a.w.net.node_y[jb as usize]);
+    let ramp = [1.0, jb as f64, jx, jy, 0.0, 0.0, 0.0, jx + 300.0, jy, 1.0];
+    let _ = a.preview_route(&ramp, &[], 2, false);
+    assert!(a.issues().is_empty(), "ramp preview: {}", a.issues());
+    assert_rails_unchanged("ramp preview", &a.w.net, &snap, 1.0);
+    assert_eq!(a.add_route(&ramp, &[], 2, false), 0, "ramp edit: {}", a.issues());
+    let new_e = a.route_pieces[0];
+    let kept_pushes: Vec<_> = a.w.net.stored_spread(st).iter().filter(|p| p.piece == e1).copied().collect();
+    assert_eq!(kept_pushes, before_pushes, "ramp: stored pushes on placed piece changed");
+    assert_rails_kept("ramp", &a.w.net, &snap, 1.0);
+    assert_branch_joined(&a, new_e);
+}
+
+#[test]
+fn t6501_extending_in_short_pieces_matches_one_stroke() {
+    let build = || {
+        let mut a = api();
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 410.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e1 = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e1, 300.0, 0.0, 200, "St".into(), TEMPLATE_ISLAND, 2, 300.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        (a, e1, st)
+    };
+    let (mut one, e1_one, _) = build();
+    let jb1 = one.w.net.edge_b[e1_one as usize];
+    let (jx, jy) = (one.w.net.node_x[jb1 as usize], one.w.net.node_y[jb1 as usize]);
+    assert_eq!(one.add_route(&[1.0, jb1 as f64, jx, jy, 0.0, 0.0, 0.0, jx + 600.0, jy, 0.0], &[], 2, false), 0, "{}", one.issues());
+    let ext_one = one.route_pieces[0];
+
+    let (mut two, e1_two, st_two) = build();
+    let jb2 = two.w.net.edge_b[e1_two as usize];
+    assert_eq!(two.add_route(&[1.0, jb2 as f64, jx, jy, 0.0, 0.0, 0.0, jx + 80.0, jy, 0.0], &[], 2, false), 0, "{}", two.issues());
+    let ext_a = two.route_pieces[0];
+    let jm = two.w.net.edge_b[ext_a as usize];
+    let (mx, my) = (two.w.net.node_x[jm as usize], two.w.net.node_y[jm as usize]);
+    assert_eq!(two.add_route(&[1.0, jm as f64, mx, my, 0.0, 0.0, 0.0, jx + 600.0, jy, 0.0], &[], 2, false), 0, "{}", two.issues());
+    let ext_b = two.route_pieces[0];
+
+    for slot in 0..2 {
+        let k_one = one.w.net.edge_recs[ext_one as usize].recs()[slot].key;
+        let k_a = two.w.net.edge_recs[ext_a as usize].recs()[slot].key;
+        let k_b = two.w.net.edge_recs[ext_b as usize].recs()[slot].key;
+        let len_a = two.w.net.edge_len[ext_a as usize];
+        for i in 0..=300 {
+            let s = (i as f64) * 2.0;
+            let (ox, oy, _) = one.w.net.track_pos_at(ext_one, k_one, s.min(one.w.net.edge_len[ext_one as usize]));
+            let (tx, ty, _) = if s <= len_a {
+                two.w.net.track_pos_at(ext_a, k_a, s)
+            } else {
+                two.w.net.track_pos_at(ext_b, k_b, (s - len_a).min(two.w.net.edge_len[ext_b as usize]))
+            };
+            let d = (tx - ox).hypot(ty - oy) / one.w.net.k_at(oy);
+            assert!(d < 1e-3, "slot {slot} at s={s}: diff {d:.6} m");
+        }
+    }
+    assert_eq!(two.set_station_props(st_two, 220, "St".into()), 0, "{}", two.issues());
+    assert_branch_joined(&two, ext_a);
+    assert_branch_joined(&two, ext_b);
+    assert_eq!(two.remove_station(st_two), 0, "{}", two.issues());
+    assert_branch_joined(&two, ext_a);
+    assert_branch_joined(&two, ext_b);
+    assert_eq!(two.undo(), 0, "{}", two.issues());
+    assert_branch_joined(&two, ext_a);
+    assert_branch_joined(&two, ext_b);
+}
+
+#[test]
+fn t6501_a_single_between_two_stations_is_pushed_once() {
+    use super::tests::offset_tests::{assert_rails_kept, assert_rails_unchanged, snapshot_rails};
+    let setup_pair = |x_b: f64, y_b: f64| {
+        let mut a = api();
+        // A: double 0..400, island at 280, single off north track 400..700
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 400.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e_a = a.route_pieces[0];
+        let ja = a.w.net.edge_b[e_a as usize];
+        let k0_a = a.w.net.edge_recs[e_a as usize].recs()[0].key;
+        let len_a = a.w.net.edge_len[e_a as usize];
+        a.set_route_pick(&[e_a as f64, k0_a as f64, len_a, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(a.add_route(&[1.0, ja as f64, a.w.net.node_x[ja as usize], a.w.net.node_y[ja as usize], 0.0, 0.0, 0.0, 700.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+        let s_a = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e_a, 280.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 2, 280.0, 0.0), 0, "{}", a.issues());
+        let st_a = a.last_stations()[0];
+
+        // B: mirror image at (x_b, y_b) going west, single off north track (slot 1 of west-bound double)
+        assert_eq!(a.add_route(&[0.0, 0.0, x_b, y_b, 0.0, 0.0, 0.0, x_b - 400.0, y_b, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e_b = a.route_pieces[0];
+        let jb = a.w.net.edge_b[e_b as usize];
+        let k1_b = a.w.net.edge_recs[e_b as usize].recs()[1].key;
+        let len_b = a.w.net.edge_len[e_b as usize];
+        a.set_route_pick(&[e_b as f64, k1_b as f64, len_b, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(a.add_route(&[1.0, jb as f64, a.w.net.node_x[jb as usize], a.w.net.node_y[jb as usize], 0.0, 0.0, 0.0, x_b - 700.0, y_b, 0.0], &[], 1, false), 0, "{}", a.issues());
+        let s_b = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e_b, x_b - 280.0, y_b, 200, "B".into(), TEMPLATE_ISLAND, 2, 280.0, 0.0), 0, "{}", a.issues());
+
+        let ka = a.w.net.edge_recs[s_a as usize].recs()[0].key;
+        let kb = a.w.net.edge_recs[s_b as usize].recs()[0].key;
+        let pa = a.w.net.spread_push_at(s_a, ka, a.w.net.edge_len[s_a as usize], &[]);
+        let pb = a.w.net.spread_push_at(s_b, kb, a.w.net.edge_len[s_b as usize], &[]);
+        assert!(pa > 1.0 && pb < -1.0, "both singles must be pushed > 1 m to the north: pa={pa} pb={pb}");
+        (a, s_a, s_b, st_a)
+    };
+
+    let check_max_push = |a: &TrackApi, pieces: &[u32], label: &str| {
+        for &p in pieces {
+            let len = a.w.net.edge_len[p as usize];
+            for r in a.w.net.edge_recs[p as usize].recs() {
+                let mut s = 0.0;
+                while s <= len {
+                    let push = a.w.net.spread_push_at(p, r.key, s, &[]).abs();
+                    assert!(push <= 3.001, "{label} piece {p} key {} at s={s:.1}: push={push:.4} > 3.001", r.key);
+                    s += 5.0;
+                }
+            }
+        }
+    };
+
+    let check_smooth = |a: &TrackApi, pieces: &[u32], label: &str| {
+        for &p in pieces {
+            let len = a.w.net.edge_len[p as usize];
+            for r in a.w.net.edge_recs[p as usize].recs() {
+                let mut prev = a.w.net.track_off_at(p, r.key, 0.0);
+                let mut s = 2.0;
+                while s <= len {
+                    let cur = a.w.net.track_off_at(p, r.key, s);
+                    assert!((cur - prev).abs() < 0.5, "{label} piece {p} key {} jump at s={s:.1}: {prev:.3} -> {cur:.3}", r.key);
+                    prev = cur;
+                    s += 2.0;
+                }
+                let end = a.w.net.track_off_at(p, r.key, len);
+                assert!((end - prev).abs() < 0.5, "{label} piece {p} key {} jump at end: {prev:.3} -> {end:.3}", r.key);
+            }
+        }
+    };
+
+    // 1. Mid-single to mid-single (1 and 2 tracks), ghost, edit, and after lengthening A by 20 m.
+    for tracks in [1u8, 2u8] {
+        let label = format!("mid-to-mid {tracks}t");
+        let (mut a, s_a, s_b, st_a) = setup_pair(2400.0, 100.0);
+        let snap = snapshot_rails(&a.w.net, 2.0);
+        let stroke = [2.0, s_a as f64, 520.0, 0.0, 0.0, 2.0, s_b as f64, 1880.0, 100.0, 0.0];
+        let _ = a.preview_route(&stroke, &[], tracks, false);
+        assert!(a.issues().is_empty(), "{label} preview: {}", a.issues());
+        assert_rails_unchanged(&format!("{label} preview"), &a.w.net, &snap, 1.0);
+        assert_eq!(a.add_route(&stroke, &[], tracks, false), 0, "{label} edit: {}", a.issues());
+        let pieces = a.route_pieces.clone();
+        check_max_push(&a, &pieces, &label);
+        check_smooth(&a, &pieces, &label);
+        assert_rails_kept(&label, &a.w.net, &snap, 1.0);
+        assert_branch_end_joined(&a, *pieces.first().unwrap(), 0);
+        assert_branch_end_joined(&a, *pieces.last().unwrap(), 1);
+
+        assert_eq!(a.set_station_props(st_a, 220, "A".into()), 0, "{label} lengthen: {}", a.issues());
+        check_max_push(&a, &pieces, &format!("{label} lengthened"));
+        check_smooth(&a, &pieces, &format!("{label} lengthened"));
+        assert_branch_end_joined(&a, *pieces.first().unwrap(), 0);
+        assert_branch_end_joined(&a, *pieces.last().unwrap(), 1);
+        assert_eq!(a.remove_station(st_a), 0, "{label} remove: {}", a.issues());
+        check_smooth(&a, &pieces, &format!("{label} removed"));
+        assert_branch_end_joined(&a, *pieces.first().unwrap(), 0);
+        assert_branch_end_joined(&a, *pieces.last().unwrap(), 1);
+        assert_eq!(a.undo(), 0, "{label} undo: {}", a.issues());
+        check_smooth(&a, &pieces, &format!("{label} undone"));
+        assert_branch_end_joined(&a, *pieces.first().unwrap(), 0);
+        assert_branch_end_joined(&a, *pieces.last().unwrap(), 1);
+    }
+
+    // 2. Loose end to loose end at 60, 100, 200, and 1,000 m apart: straight, full speed, max push <= 3.001 m.
+    for gap in [60.0f64, 100.0, 200.0, 1000.0] {
+        let label = format!("loose-to-loose gap={gap}");
+        let (mut a, s_a, s_b, st_a) = setup_pair(1400.0 + gap, 0.0);
+        let snap = snapshot_rails(&a.w.net, 2.0);
+        let na = a.w.net.edge_b[s_a as usize];
+        let nb = a.w.net.edge_b[s_b as usize];
+        let stroke = [
+            1.0, na as f64, a.w.net.node_x[na as usize], a.w.net.node_y[na as usize], 0.0,
+            1.0, nb as f64, a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize], 0.0,
+        ];
+        assert_eq!(a.add_route(&stroke, &[], 1, false), 0, "{label}: {}", a.issues());
+        let mid = a.route_pieces[0];
+        check_max_push(&a, &[mid], &label);
+        check_smooth(&a, &[mid], &label);
+        assert_rails_kept(&label, &a.w.net, &snap, 1.0);
+        assert_branch_end_joined(&a, mid, 0);
+        assert_branch_end_joined(&a, mid, 1);
+        let cap = a.w.net.v_cap(mid);
+        let key = a.w.net.edge_recs[mid as usize].recs()[0].key;
+        assert_eq!(a.w.net.track_limits(mid, key, cap), a.w.net.edge_limits(mid, cap), "{label}: added spread speed limit");
+        assert_eq!(a.set_station_props(st_a, 220, "A".into()), 0, "{label} lengthen: {}", a.issues());
+        check_max_push(&a, &[mid], &format!("{label} lengthened"));
+        check_smooth(&a, &[mid], &format!("{label} lengthened"));
+    }
+}
+
+#[test]
+fn t6501_extending_into_platform_just_past_loose_end_is_laid() {
+    let mut a = api();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 410.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e1 = a.route_pieces[0];
+    assert_eq!(a.add_station_as(3, e1, 300.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 2, 300.0, 0.0), 0, "{}", a.issues());
+    let st_a = a.last_stations()[0];
+    assert_eq!(a.add_route(&[0.0, 0.0, 450.0, 0.0, 0.0, 0.0, 0.0, 850.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e2 = a.route_pieces[0];
+    assert_eq!(a.add_station_as(3, e2, 560.0, 0.0, 200, "B".into(), TEMPLATE_SIDE, 2, 560.0, 0.0), 0, "{}", a.issues());
+    let n1 = a.w.net.edge_b[e1 as usize];
+    let n2 = a.w.net.edge_a[e2 as usize];
+    let ext = [
+        1.0, n1 as f64, a.w.net.node_x[n1 as usize], a.w.net.node_y[n1 as usize], 0.0,
+        1.0, n2 as f64, a.w.net.node_x[n2 as usize], a.w.net.node_y[n2 as usize], 0.0,
+    ];
+    let _ = a.preview_route(&ext, &[], 2, false);
+    assert!(a.issues().is_empty(), "preview refused: {}", a.issues());
+    assert_eq!(a.add_route(&ext, &[], 2, false), 0, "edit refused: {}", a.issues());
+    let bridge = a.route_pieces[0];
+    assert_branch_end_joined(&a, bridge, 0);
+    assert_branch_end_joined(&a, bridge, 1);
+    assert_eq!(a.remove_station(st_a), 0, "{}", a.issues());
+    assert_branch_end_joined(&a, bridge, 0);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_branch_end_joined(&a, bridge, 0);
+}
+
+#[test]
+fn t6501_full_width_even_bundle_closes_and_ends_on_click() {
+    let mut a = api();
+    let k = a.w.net.k_at(0.0);
+    // Two parallel doubles 12 m apart, faced cluster pushes the north double's two tracks evenly (+1 m).
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e_south = a.route_pieces[0];
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 12.0 * k, 0.0, 0.0, 0.0, 430.0, 12.0 * k, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e_north = a.route_pieces[0];
+    assert_eq!(a.add_station_as(3, e_south, 300.0, 0.0, 200, "S".into(), TEMPLATE_SIDE, 2, 300.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e_north, 300.0, 12.0 * k, 200, "N".into(), TEMPLATE_SIDE, 2, 300.0, 14.0 * k), 0, "{}", a.issues());
+    let st_n = a.last_stations()[0];
+    let kn0 = a.w.net.edge_recs[e_north as usize].recs()[0].key;
+    let kn1 = a.w.net.edge_recs[e_north as usize].recs()[1].key;
+    let len_n = a.w.net.edge_len[e_north as usize];
+    let p0 = a.w.net.spread_push_at(e_north, kn0, len_n, &[]);
+    let p1 = a.w.net.spread_push_at(e_north, kn1, len_n, &[]);
+    assert!(p0.abs() > 0.5 && (p0 - p1).abs() < 1e-3, "north double must be pushed evenly: p0={p0} p1={p1}");
+
+    let jb = a.w.net.edge_b[e_north as usize];
+    let (jx, jy) = (a.w.net.node_x[jb as usize], a.w.net.node_y[jb as usize]);
+    let (tx, ty) = (jx + 400.0, jy);
+    assert_eq!(a.add_route(&[1.0, jb as f64, jx, jy, 0.0, 0.0, 0.0, tx, ty, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let ext = a.route_pieces[0];
+    assert_branch_joined(&a, ext);
+    let ext_len = a.w.net.edge_len[ext as usize];
+    let mid_end = |a: &TrackApi| {
+        let recs = a.w.net.edge_recs[ext as usize].recs();
+        let (mut sx, mut sy) = (0.0, 0.0);
+        for r in recs {
+            let (rx, ry, _) = a.w.net.track_pos_at(ext, r.key, ext_len);
+            sx += rx;
+            sy += ry;
+        }
+        (sx / recs.len() as f64, sy / recs.len() as f64)
+    };
+    let (ex0, ey0) = mid_end(&a);
+    let err = (ex0 - tx).hypot(ey0 - ty) / a.w.net.k_at(ty);
+    assert!(err < 0.01, "full-width even extension missed click by {err:.4} m");
+
+    assert_eq!(a.set_station_props(st_n, 220, "N".into()), 0, "{}", a.issues());
+    let (ex1, ey1) = mid_end(&a);
+    let moved = (ex1 - ex0).hypot(ey1 - ey0) / a.w.net.k_at(ey0);
+    assert!(moved < 1e-3, "lengthening station moved full-width extension far end by {moved:.4} m");
+}
+
+#[test]
+fn t6501_even_pair_to_uneven_pair_keeps_track_spacing() {
+    // 600 m double from left pair of a Side quad (pushes 3, 3) to left pair of an Island quad (6, 0).
+    let (mut a, e_side, j_side, st_side, len_side, keys_side) = quad_end(TEMPLATE_SIDE);
+    let (sx, sy) = (a.w.net.node_x[j_side as usize], a.w.net.node_y[j_side as usize]);
+    let (sx0, sy0, _) = a.w.net.track_pos_at(e_side, keys_side[0], len_side);
+    let (sx1, sy1, _) = a.w.net.track_pos_at(e_side, keys_side[1], len_side);
+
+    // Island quad facing west, its loose end 600 m east of j_side.
+    let far_x = sx + 600.0;
+    assert_eq!(a.add_route(&[0.0, 0.0, far_x + 1040.0, sy, 0.0, 0.0, 0.0, far_x, sy, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let e_isl = a.route_pieces[0];
+    let j_isl = a.w.net.edge_b[e_isl as usize];
+    assert_eq!(a.add_station_as(3, e_isl, far_x + 140.0, sy, 200, "Isl".into(), TEMPLATE_ISLAND, 4, far_x + 140.0, sy), 0, "{}", a.issues());
+    let len_isl = a.w.net.edge_len[e_isl as usize];
+    // West-bound quad: slots 2 and 3 are the north (left of east-bound) pair.
+    let keys_isl: Vec<u8> = a.w.net.edge_recs[e_isl as usize].recs().iter().map(|r| r.key).collect();
+    let (ix0, iy0, _) = a.w.net.track_pos_at(e_isl, keys_isl[3], len_isl);
+    let (ix1, iy1, _) = a.w.net.track_pos_at(e_isl, keys_isl[2], len_isl);
+    let p_isl_outer = a.w.net.spread_push_at(e_isl, keys_isl[3], len_isl, &[]).abs();
+    let p_isl_inner = a.w.net.spread_push_at(e_isl, keys_isl[2], len_isl, &[]).abs();
+    assert!(p_isl_outer > 5.0 && p_isl_inner < 0.1, "expected (6, 0) on island pair: outer={p_isl_outer} inner={p_isl_inner}");
+
+    a.set_route_join(&[(sx0 + sx1) * 0.5, (sy0 + sy1) * 0.5, (ix0 + ix1) * 0.5, (iy0 + iy1) * 0.5]);
+    let stroke = [1.0, j_side as f64, sx, sy, 0.0, 1.0, j_isl as f64, far_x, sy, 0.0];
+    assert_eq!(a.add_route(&stroke, &[], 2, false), 0, "{}", a.issues());
+    let mid = a.route_pieces[0];
+    assert_branch_end_joined(&a, mid, 0);
+    assert_branch_end_joined(&a, mid, 1);
+
+    let check_spacing = |a: &TrackApi, label: &str| {
+        let net = &a.w.net;
+        let len = net.edge_len[mid as usize];
+        let recs = net.edge_recs[mid as usize].recs();
+        for i in 0..=(len / 5.0) as usize {
+            let s = (i as f64 * 5.0).min(len);
+            let gap = (net.track_off_at(mid, recs[0].key, s) - net.track_off_at(mid, recs[1].key, s)).abs();
+            assert!(gap >= 3.99, "{label} at s={s:.1}: track spacing squeezed to {gap:.3} m");
+        }
+    };
+    check_spacing(&a, "laid");
+
+    // Lengthening the Side quad afterwards must also keep spacing and not refuse.
+    assert_eq!(a.set_station_props(st_side, 220, "Mid".into()), 0, "lengthen side quad: {}", a.issues());
+    check_spacing(&a, "lengthened");
+    assert_branch_end_joined(&a, mid, 0);
+    assert_branch_end_joined(&a, mid, 1);
+}
+
+#[test]
+fn t6501_island_on_held_double_before_parting_is_laid_and_joined() {
+    // Side quad's held double (3, 3) parts into two held singles; placing an Island on the double
+    // ending 100 m (and 40 m) before the parting must succeed and carry its pushes onto both singles.
+    for dist_before_parting in [100.0f64, 40.0] {
+        let label = format!("dist={dist_before_parting}");
+        let (mut a, e_quad, j_quad, _st_quad, len_q, keys_q) = quad_end(TEMPLATE_SIDE);
+        let (qx, qy) = (a.w.net.node_x[j_quad as usize], a.w.net.node_y[j_quad as usize]);
+        let (x0, y0, _) = a.w.net.track_pos_at(e_quad, keys_q[0], len_q);
+        let (x1, y1, _) = a.w.net.track_pos_at(e_quad, keys_q[1], len_q);
+        a.set_route_join(&[(x0 + x1) * 0.5, (y0 + y1) * 0.5, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&[1.0, j_quad as f64, qx, qy, 0.0, 0.0, 0.0, qx + 600.0, qy, 0.0], &[], 2, false), 0, "{label}: {}", a.issues());
+        let dbl = a.route_pieces[0];
+        let j_part = a.w.net.edge_b[dbl as usize];
+        let (px, py) = (a.w.net.node_x[j_part as usize], a.w.net.node_y[j_part as usize]);
+        let dbl_len = a.w.net.edge_len[dbl as usize];
+        let mut singles = vec![];
+        for (slot, dy) in [(0usize, 80.0f64), (1usize, -80.0f64)] {
+            let k = a.w.net.edge_recs[dbl as usize].recs()[slot].key;
+            a.set_route_pick(&[dbl as f64, k as f64, dbl_len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+            assert_eq!(a.add_route(&[1.0, j_part as f64, px, py, 0.0, 0.0, 0.0, px + 300.0, py + dy, 0.0], &[], 1, false), 0, "{label} single {slot}: {}", a.issues());
+            singles.push(a.route_pieces[0]);
+        }
+        // Place Island (200 m) on `dbl` ending `dist_before_parting` m before `j_part`.
+        let mid_s = dbl_len - dist_before_parting - 100.0;
+        let k_scale = a.w.net.k_at(py);
+        let (mx, my, _) = geom::pos_at(a.w.net.edge_pieces(dbl), mid_s);
+        let push_y = a.w.net.spread_push_at(dbl, a.w.net.edge_recs[dbl as usize].recs()[0].key, mid_s, &[]);
+        assert_eq!(
+            a.add_station_as(3, dbl, mx, my, 200, "Isl".into(), TEMPLATE_ISLAND, 2, mx, my + push_y * k_scale),
+            0,
+            "{label} place island: {}",
+            a.issues()
+        );
+        let st_isl = a.last_stations()[0];
+        for &s_e in &singles {
+            assert_branch_joined(&a, s_e);
+            assert!(
+                a.w.net.stored_spread(st_isl).iter().any(|p| p.piece == s_e),
+                "{label}: island spread should continue onto single {s_e}"
+            );
+        }
+    }
+}
+
+#[test]
+fn t6501_seamed_facing_station_refreshes_when_partner_changes() {
+    // A 1,200 m double joins the left pairs of two Side quads A and B (both hold 3 m to 600 m).
+    // Placing a 200 m Island C centred 420 m from A refreshes A and must also refresh B so no 3 m jump remains at 600 m.
+    let (mut a, e_a, j_a, _st_a, len_a, keys_a) = quad_end(TEMPLATE_SIDE);
+    let (ax, ay) = (a.w.net.node_x[j_a as usize], a.w.net.node_y[j_a as usize]);
+    let (ax0, ay0, _) = a.w.net.track_pos_at(e_a, keys_a[0], len_a);
+    let (ax1, ay1, _) = a.w.net.track_pos_at(e_a, keys_a[1], len_a);
+
+    let bx = ax + 1200.0;
+    assert_eq!(a.add_route(&[0.0, 0.0, bx + 1040.0, ay, 0.0, 0.0, 0.0, bx, ay, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let e_b = a.route_pieces[0];
+    let j_b = a.w.net.edge_b[e_b as usize];
+    assert_eq!(a.add_station_as(3, e_b, bx + 140.0, ay, 200, "B".into(), TEMPLATE_SIDE, 4, bx + 140.0, ay), 0, "{}", a.issues());
+    let len_b = a.w.net.edge_len[e_b as usize];
+    let keys_b: Vec<u8> = a.w.net.edge_recs[e_b as usize].recs().iter().map(|r| r.key).collect();
+    let (bx0, by0, _) = a.w.net.track_pos_at(e_b, keys_b[3], len_b);
+    let (bx1, by1, _) = a.w.net.track_pos_at(e_b, keys_b[2], len_b);
+
+    a.set_route_join(&[(ax0 + ax1) * 0.5, (ay0 + ay1) * 0.5, (bx0 + bx1) * 0.5, (by0 + by1) * 0.5]);
+    assert_eq!(a.add_route(&[1.0, j_a as f64, ax, ay, 0.0, 1.0, j_b as f64, bx, ay, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let dbl = a.route_pieces[0];
+
+    let k_scale = a.w.net.k_at(ay);
+    let (cx, cy, _) = geom::pos_at(a.w.net.edge_pieces(dbl), 420.0);
+    let push_y = a.w.net.spread_push_at(dbl, a.w.net.edge_recs[dbl as usize].recs()[0].key, 420.0, &[]);
+    assert_eq!(
+        a.add_station_as(3, dbl, cx, cy, 200, "C".into(), TEMPLATE_ISLAND, 2, cx, cy + push_y * k_scale),
+        0,
+        "place Island C: {}",
+        a.issues()
+    );
+    assert_branch_end_joined(&a, dbl, 0);
+    assert_branch_end_joined(&a, dbl, 1);
+    let dbl_len = a.w.net.edge_len[dbl as usize];
+    for r in a.w.net.edge_recs[dbl as usize].recs() {
+        let mut prev = a.w.net.track_off_at(dbl, r.key, 0.0);
+        let mut s = 2.0;
+        while s <= dbl_len {
+            let cur = a.w.net.track_off_at(dbl, r.key, s);
+            assert!((cur - prev).abs() < 0.5, "slot key {} jump at s={s:.1}: {prev:.3} -> {cur:.3}", r.key);
+            prev = cur;
+            s += 2.0;
+        }
+    }
+}
+
+#[test]
+fn t6501_push_ahead_without_full_curve_room_never_refuses_or_slows() {
+    // Example 1: 600 m double from Side quad B's left pair onto a bare quad's left pair (B's curve ends 20 m before joint).
+    // Placing a Side station on the bare quad ending 20 m or 40 m from the joint must succeed at full speed.
+    for tail in [20.0f64, 40.0] {
+        let (mut a, e_b, j_b, _st_b, len_b, keys_b) = quad_end(TEMPLATE_SIDE);
+        let (bx, by) = (a.w.net.node_x[j_b as usize], a.w.net.node_y[j_b as usize]);
+        let (bx0, by0, _) = a.w.net.track_pos_at(e_b, keys_b[0], len_b);
+        let (bx1, by1, _) = a.w.net.track_pos_at(e_b, keys_b[1], len_b);
+
+        let far_x = bx + 600.0;
+        assert_eq!(a.add_route(&[0.0, 0.0, far_x + 1040.0, by, 0.0, 0.0, 0.0, far_x, by, 0.0], &[], 4, false), 0, "tail={tail}: {}", a.issues());
+        let bare = a.route_pieces[0];
+        let j_bare = a.w.net.edge_b[bare as usize];
+        let len_bare = a.w.net.edge_len[bare as usize];
+        let keys_bare: Vec<u8> = a.w.net.edge_recs[bare as usize].recs().iter().map(|r| r.key).collect();
+        let (fx0, fy0, _) = a.w.net.track_pos_at(bare, keys_bare[3], len_bare);
+        let (fx1, fy1, _) = a.w.net.track_pos_at(bare, keys_bare[2], len_bare);
+
+        a.set_route_join(&[(bx0 + bx1) * 0.5, (by0 + by1) * 0.5, (fx0 + fx1) * 0.5, (fy0 + fy1) * 0.5]);
+        assert_eq!(a.add_route(&[1.0, j_b as f64, bx, by, 0.0, 1.0, j_bare as f64, far_x, by, 0.0], &[], 2, false), 0, "tail={tail}: {}", a.issues());
+        let mid = a.route_pieces[0];
+
+        let st_x = far_x + tail + 100.0;
+        assert_eq!(a.add_station_as(3, bare, st_x, by, 200, "Bare".into(), TEMPLATE_SIDE, 4, st_x, by), 0, "tail={tail} place: {}", a.issues());
+        let cap = a.w.net.v_cap(bare);
+        for &slot in &[2usize, 3usize] {
+            let key = a.w.net.edge_recs[bare as usize].recs()[slot].key;
+            assert_eq!(a.w.net.track_limits(bare, key, cap), a.w.net.edge_limits(bare, cap), "tail={tail} slot {slot} slowed");
+        }
+        assert_branch_end_joined(&a, mid, 0);
+        assert_branch_end_joined(&a, mid, 1);
+    }
+
+    // Example 2: Side quad A's platform ends 40 m before a held double; placing an Island on the double
+    // starting 155 m past the joint (its curve starts ~8 m past the joint) must succeed.
+    let (mut a, e_a, j_a, _st_a, len_a, keys_a) = quad_end(TEMPLATE_SIDE);
+    let (ax, ay) = (a.w.net.node_x[j_a as usize], a.w.net.node_y[j_a as usize]);
+    let (ax0, ay0, _) = a.w.net.track_pos_at(e_a, keys_a[0], len_a);
+    let (ax1, ay1, _) = a.w.net.track_pos_at(e_a, keys_a[1], len_a);
+    a.set_route_join(&[(ax0 + ax1) * 0.5, (ay0 + ay1) * 0.5, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&[1.0, j_a as f64, ax, ay, 0.0, 0.0, 0.0, ax + 600.0, ay, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let dbl = a.route_pieces[0];
+    let k_scale = a.w.net.k_at(ay);
+    let mid_s = 155.0 + 100.0; // platform [155..355]
+    let (cx, cy, _) = geom::pos_at(a.w.net.edge_pieces(dbl), mid_s);
+    let push_y = a.w.net.spread_push_at(dbl, a.w.net.edge_recs[dbl as usize].recs()[0].key, mid_s, &[]);
+    assert_eq!(
+        a.add_station_as(3, dbl, cx, cy, 200, "Isl".into(), TEMPLATE_ISLAND, 2, cx, cy + push_y * k_scale),
+        0,
+        "example 2 place Island: {}",
+        a.issues()
+    );
+    assert_branch_joined(&a, dbl);
+}
+
+#[test]
+fn t6501_even_stop_caps_hold_at_four_full_curves_on_one_long_piece() {
+    // Held double is one 5 km piece off a Side quad's left pair, with another station 4 km along.
+    // A platform edit on the Side quad must stop the hold at R85's four-curve reach (~610 m), not 4 km.
+    let (mut a, e_a, j_a, st_a, len_a, keys_a) = quad_end(TEMPLATE_SIDE);
+    let (ax, ay) = (a.w.net.node_x[j_a as usize], a.w.net.node_y[j_a as usize]);
+    let (ax0, ay0, _) = a.w.net.track_pos_at(e_a, keys_a[0], len_a);
+    let (ax1, ay1, _) = a.w.net.track_pos_at(e_a, keys_a[1], len_a);
+    let pair_y = (ay0 + ay1) * 0.5;
+    a.set_route_join(&[(ax0 + ax1) * 0.5, pair_y, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&[1.0, j_a as f64, ax, ay, 0.0, 0.0, 0.0, ax + 5000.0, pair_y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let long = a.route_pieces[0];
+    let k_scale = a.w.net.k_at(ay);
+    let (cx, cy, _) = geom::pos_at(a.w.net.edge_pieces(long), 4000.0);
+    let push_y = a.w.net.spread_push_at(long, a.w.net.edge_recs[long as usize].recs()[0].key, 4000.0, &[]);
+    assert_eq!(
+        a.add_station_as(3, long, cx, cy, 200, "Far".into(), TEMPLATE_ISLAND, 2, cx, cy + push_y * k_scale),
+        0,
+        "place Far: {}",
+        a.issues()
+    );
+    assert_eq!(a.set_station_props(st_a, 220, "Mid".into()), 0, "lengthen A: {}", a.issues());
+    let long_pushes_a: Vec<_> = a.w.net.stored_spread(st_a).iter().filter(|p| p.piece == long).copied().collect();
+    let max_end = long_pushes_a.iter().map(|p| p.s[1] + p.l[1]).fold(0.0f64, f64::max);
+    assert!(max_end < 700.0, "hold ran past R85 four-curve cap: max_end={max_end:.1} m, pushes={long_pushes_a:?}");
+    assert_branch_joined(&a, long);
 }

@@ -266,8 +266,8 @@ impl TrackWorld {
         drop(spreads);
         check_ends.sort_unstable();
         check_ends.dedup();
-        let (mut opened, branched, mut refused) = self.net.opened_spreads(&LaidEnds { ends: check_ends.clone(), ..Default::default() });
-        refused.extend(branched.into_iter().map(|b| b.node));
+        let (mut opened, carried, mut refused) = self.net.opened_spreads(&LaidEnds { ends: check_ends.clone(), ..Default::default() });
+        refused.extend(carried.into_iter().filter(|b| !b.one_to_one).map(|b| b.node));
         if !refused.is_empty() {
             let refused_set: HashSet<u32> = refused.into_iter().collect();
             let unrefused = LaidEnds {
@@ -291,7 +291,7 @@ impl TrackWorld {
         laid.ends.retain(|&c| {
             let one = LaidEnds { ends: ends_for(&self.net, &spreads, c), ..Default::default() };
             let (o, b, r) = self.net.opened_spreads(&one);
-            o.is_empty() && b.is_empty() && r.is_empty()
+            o.is_empty() && b.iter().all(|x| x.one_to_one) && r.is_empty()
         });
         drop(spreads);
         let ops = self.end_ops(&laid, EndFrame::Laid);

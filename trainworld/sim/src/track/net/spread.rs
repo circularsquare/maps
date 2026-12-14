@@ -140,6 +140,13 @@ impl Push {
     }
 }
 
+fn zero_seam_meets(q: &Push, bp: &Push) -> bool {
+    q.piece == bp.piece
+        && q.key == bp.key
+        && ((q.l[0] == 0.0 && (bp.s[1] - q.s[0]).abs() < 1.0)
+            || (q.l[1] == 0.0 && (bp.s[0] - q.s[1]).abs() < 1.0))
+}
+
 /// T-5088, T-5089: how far `p` pushes its track aside (ground m, left looking a to b) at chainage `s` on a piece
 /// `len` m long. Half-open on a zero-length right S inside the piece (`l[1] == 0 && b < len`)
 /// so two adjacent stations sharing a spread across a gap meet without double-counting at their seam.
@@ -613,9 +620,7 @@ impl Network {
             if plats.iter().any(|&(pe, pk, lo, hi)| pe == q.piece && pk == q.key && hi >= qlo - 1.0 && lo <= qhi + 1.0) {
                 return true;
             }
-            if (q.l[0] == 0.0 && pushes.iter().any(|bp| bp.piece == q.piece && bp.key == q.key && (bp.s[1] - q.s[0]).abs() < 1.0))
-                || (q.l[1] == 0.0 && pushes.iter().any(|bp| bp.piece == q.piece && bp.key == q.key && (bp.s[0] - q.s[1]).abs() < 1.0))
-            {
+            if pushes.iter().any(|bp| zero_seam_meets(q, bp)) {
                 return true;
             }
             let len = self.edge_len[q.piece as usize];
@@ -637,6 +642,29 @@ impl Network {
             }
         }
         false
+    }
+
+    /// Every station outside `skip` whose stored spread has a zero-length end meeting `old_pushes`.
+    pub(crate) fn spread_seamed_with(&self, skip: &[u32], old_pushes: &[Push]) -> Vec<u32> {
+        if old_pushes.is_empty() {
+            return vec![];
+        }
+        let spreads = self.spread_all();
+        let mut out = vec![];
+        for bp in old_pushes {
+            if !self.edge_ok(bp.piece) {
+                continue;
+            }
+            for &i in spreads.on(bp.piece) {
+                let (other, q) = &spreads.pushes[i];
+                if !skip.contains(other) && zero_seam_meets(q, bp) {
+                    out.push(*other);
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 
     /// T-5170: pairwise clearance check between two stations' push lists (used for held-until-Construct validation).
@@ -885,7 +913,7 @@ impl Network {
     }
 
     // The route picks the original station end before end_station_shift moves the platform back.
-    fn unconnected_end(&self, piece: u32, end: usize, slot: usize) -> bool {
+    pub(crate) fn unconnected_end(&self, piece: u32, end: usize, slot: usize) -> bool {
         let n = self.end_node(piece, end as u32);
         self.node_ok(n) && (self.node_ports[n as usize].n <= 1 || !self.has_track_partner(piece, end, slot))
     }
@@ -1157,8 +1185,9 @@ impl Network {
                 let (mut way, stop) = extra.filter(|_| open).unwrap_or((way, stop));
                 let fit_room = |room: f64| parting::fit_room(room, d, vt, full, least, clamp_room).ok_or_else(|| none.clone());
                 if let Some(first) = even {
+                    let dp = if lanes[i].turned { -d } else { d };
                     let profile = |start: f64, stop: Stop| parting::even_profile(start, stop, d, vt, full, least, clamp_room).ok_or_else(|| none.clone());
-                    let end = self.even_stop(&mut way, first, allowed, full, profile)?;
+                    let end = self.even_stop(&mut way, first, allowed, full, nodes, dp, side == 1, profile)?;
                     (hold[side], ls[side], vs[side]) = profile(0.0, end)?;
                     if matches!(end, Stop::Loose(_)) { returns[side] = Return::Open; }
                     ways[side] = way;
