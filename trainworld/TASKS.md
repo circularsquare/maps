@@ -167,10 +167,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6275 [P2] {L:edit-speed} steadyBeside reads only the edges whose points changed
-  - Context: Measure on master (with T-6273) that removing a station on NYC shows up in under 0.8 s; edit_bench's 'shows' read 0, built 132 ms on the tree
+- T-6275 [P2] {L:edit-speed} Time removing a station on NYC on master
+  - Context: The code landed 12-12 (24375d488). Left: one edit_bench run on NYC on master, to see whether removing a station now shows up in under 0.8 s; it was 1.06 s at landing, and T-6269 has cut more since. A bench builder runs it once T-6471 lets Claude builders run commands.
   - Goal: Removing a station on NYC shows up in under 0.8 s, with T-6273
-  - Other: Plan: notes/T-6261-plan2.md (its Neon check folded in; its step 1 probe ran in T-6261, so build its steadyBeside change)
+  - Other: notes/T-6275.md, notes/T-6275-check.md
 - T-6311 [P1] {L:edit-speed} Stop edits show up faster
   - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' Beta exit condition: edits within 20% of 0.4.7. Survey: notes/T-6311-survey.md. Its parts: T-6320 (measure the players' 10-20 s wait first), T-6321 (panel stop edits send rows before the network), T-6322 (bounded slot search, needs her OK).
   - Goal: Adding, removing or moving a stop shows up within 20% of 0.4.7 on the three test saves
@@ -185,7 +185,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: A stop click's new stop list shows before its train work finishes, on boblovespi's save
 - T-6462 [P2] {L:edit-speed} {after:T-6460} The map shows a stop click's path before trains update
   - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
-  - Goal: After a stop click on boblovespi's save, the new path shows on the map before the train work ends
+  - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
   - Other: notes/T-6460-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
@@ -715,7 +715,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
   - Context: max xiong, Anita agrees, low prio, not needed in 0.5: 'we should maybe be able to snap next to and lay a high speed next to a normal track, and have that recognized as one bundle and have stations on them be joined as one station.' No fast way to lay mixed classes needed.
   - Goal: Parallel tracks of different class and speed form one bundle with one joint station
-- T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5
+- T-6330 [P1] {L:track-rework} Real world network starts run every line on v0.5 (taking, 2026-12-14, agent t6330)
   - Context: Real network starts reach more than 99% of lines running once T-6335, T-6332 and T-6336 land; re-run the probe then
   - Goal: More than 99% of the real world network starts' lines run on v0.5 (her 12-12, a beta exit condition)
 - T-6334 [P2] {L:track-rework} Track rules trimmed and reworded to read plainly
@@ -785,7 +785,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5977 [P2] {L:checks} Held-count check reads rows from the period slot
   - Context: Found while landing T-5815 (artifacts/trainworld/review/t5815-t2935-diagnosis-2026-12-09.md): checks/t2935-held-count.mjs:27 buckets trips by profile_index % 3, wrong since T-3542 gave the index SLOTS and PROFILE_VARS (11-18). Busy lines print nothing and small lines compare against bogus counts.
   - Goal: The check takes the row from the app's own profile decode (slot, then PERIOD_ROW), so it compares held trains on every line again.
-- T-6039 [P3] {L:checks} The watchdog wakes a quiet orchestrator before replacing it
+- T-6039 [P3] {L:checks} The watchdog wakes a quiet orchestrator before replacing it (taking, 2026-12-14, agent t6039)
   - Context: Her 12-10; artifacts/trainworld/review/messaging-unfiled-2026-12-10.md D (Fable case 7). orch_watchdog.py starts a full successor after 60 min with no transcript writes while agents run. Send one message first; start the successor only if nothing moves a few minutes later. Lowest value; about 40 min.
   - Goal: A quiet orchestrator that only lacked a wakeup gets woken instead of replaced
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
@@ -804,9 +804,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Astra reviews diffs Opus or Neon review anyway, then 2-3 builds outside track, over a few days on her 20 dollar ChatGPT plan.
   - Goal: A short write-up for her: what Astra found or built, minutes, how far the allowance went; she places it in the model split.
   - Other: notes/T-6230.md
-- T-6262 [P3] {L:checks} {after:the tooling freeze (12-14)} perf_bench reads trips and worker memory right again (taking, 2026-12-14, agent t6262)
-  - Context: Release bench 12-12 (notes/T-6192-bench-read.md): PROBE takes the near-empty first solve (since ~12-04) as trips final, so trips equals map load on Tokyo and Belgrade (real figure: playable); the demand workers' memory reports stopped after 12-06 (T-5895 moved the demand client's state), so solving memory lands in native. Base builds open no markets on today's packs.
-  - Goal: perf_bench's trips and per-worker memory match what the player waits for and uses
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
@@ -840,6 +837,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-13, track finding 4: which single track is a crossover, and which tracks it joins, is worked out separately in five places (compile.rs, capacity.rs, wasm/crossovers.rs, net/stations.rs, wasm/route.rs), and they have disagreed before. About 60 min, Neon. Starts after T-6452 and T-6460, which change the same files.
   - Goal: One function says what a crossover joins and everything reads it; NYC figures identical
   - Other: notes/code-health-2026-12-13-track.md
+- T-6472 [P3] {L:code-health} Station preview, quote and build agree on curving tracks
+  - Context: Code health 12-13, track finding 7, plus two likely bugs its planner found by reading: hovering a new station beside one whose platform crosses a joint can show it too far aside, and adding an inner platform at a built station beside another curved-apart one can quote too high. One entry point for a station's spread. Plan: notes/T-6472-plan.md.
+  - Goal: The hover, the Construct quote and what gets built agree on where a station's tracks curve apart and what that costs
+  - Other: notes/code-health-2026-12-13-track.md
 - T-6259 [P3] {L:board} {after:the tooling freeze (12-14)} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on
@@ -849,12 +850,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6297 [P2] {L:board} {after:the tooling freeze (12-14)} Beta builds show as v0.5 beta in the feedback inbox
   - Context: Her 12-12: beta players' reports showed v0.4.7.2. deploy.py record_release labels a build with the newest version in its updates.ts, and the beta's newest was 0.4.7.2, so build mxjzd832 was recorded as v0.4.7.2 (fixed by hand in builds.json 12-12). A beta deploy should record the beta's own label.
   - Goal: Every beta deploy records its build as the beta version in feedback-inbox/builds.json
-- T-6302 [P2] {L:board} {after:the tooling freeze (12-14)} Agent reports over the length cap are refused (taking, 2026-12-14, agent t6303)
-  - Context: Her 12-12: reports to the orchestrator have a hard cap of 30 lines and anything above 40 is refused (CLAUDE.md says 10-30; reports ran 30-60 on 12-12). Her yes: counted in characters, 30 lines is about 4,000, refuse over 6,000. The report paths: SubagentHandback hook, codex/gemini/claude runners, reports.py.
-  - Goal: A report over the cap is refused with a message naming the cap, before it reaches the orchestrator
-- T-6303 [P2] {L:board} {after:the tooling freeze (12-14)} Report questions filed on arrival, landed reports marked read (taking, 2026-12-14, agent t6303)
-  - Context: Her 12-12: 'is there workflow change we should do to handle this in a less annoying way?' A takeover found 46 unread reports, nearly all acted on; 24 held Ask Anita lines never filed, so reports.py read refused. Fix: reports.py add files each Ask Anita line as an ask on arrival; agent-tree.mjs finish marks the landed tree's reports read.
-  - Goal: A new orchestrator's status lists only reports nobody has acted on, and their questions are already on her asks list
 - T-6312 [P3] {L:board} {after:the tooling freeze (12-14)} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
@@ -867,10 +862,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6470 [P3] {L:checks} The line-slot drawing test passes on master again (taking, 2026-12-14, agent t6470)
-  - Context: ribbonSlots.test.ts fails on master since 12-13 (f315026cd, bundled lines keep their width and joins at every zoom): line Bastioni/1/1 sits 0.38 m off its recorded place at zoom 15. First read whether that commit meant to move it (then record the new places) or bent a line by mistake (then fix the drawing).
-  - Goal: The test passes, and Bastioni's line is drawn where it should be at zoom 15
-  - Other: notes/T-6269.md
+- T-6471 [P2] {L:checks} Claude builders run commands in auto mode again (taking, 2026-12-14, agent t6471)
+  - Context: Her 12-14: 'can we fix it in general?' builder.py's hook adds a folder change and settings to each Bash command after auto mode has reviewed it, so auto mode refuses every one. Builders worked at 00:37 the same day. T-6330's probe and T-6260's bench run wait on it.
+  - Goal: A Claude builder in an auto-mode session runs its brief's commands, each reviewed exactly as it runs
+  - Other: artifacts/trainworld/claude/builders/t6330-20261214-083015/guard.log
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
