@@ -27,7 +27,7 @@
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
-// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, boot-smoke for app/ shader/map/UI changes (T-5133; a report, never a blocker: TW_NO_BOOT_SMOKE=1 skips it), ruff for pipeline/ and tools/ .py
+// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
 // files, the pipeline's unit tests for pipeline/, for sim/ the compile check and the full Rust tests (T-4996, T-5781: agent_cargo.py test --full, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails
@@ -623,7 +623,7 @@ function ruffOwn(dir, tw, ruff, into) {
 const touchesSim = (files) => files.some((f) => f.startsWith('trainworld/sim/'));
 // --force lifts worker rerun limits. Only agent_cargo knows whether the full suite passed on this exact sim/.
 const rustStep = (root) => ['rust tests', pythonExe(), [path.join(root, 'tools', 'agent_cargo.py'), 'test', '--full', '--force'], root];
-function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {}) {
+function quickChecks(dir, into = 'master', gate = null) {
   const { tw } = changes(dir, into);
   const simple = sourceGates(dir, tw, into, gate);
   const touched =(folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
@@ -632,18 +632,10 @@ function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {
   // Two trees that compile separately may break master together, even within one --and round.
   if (touchesSim(tw)) steps.push(rustStep(root));
   if (touched('app')) steps.push(['typecheck', process.execPath, [path.join(root, 'app', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], path.join(root, 'app')]);
-  // T-5133: headless WebGL boot smoke when shader/map/UI/entry files changed. A report only: every failure it ever found at
-  // a landing was the machine's, gone on the next try.
-  const bootScript = path.join(root, 'checks', 'boot-smoke.mjs');
-  const needsBoot = tw.some((f) => /^trainworld\/app\/src\/(map|ui)\/.*\.tsx?$|^trainworld\/app\/src\/main\.ts$/.test(f)) && fs.existsSync(bootScript);
-  if (bootSmoke && !process.env.TW_NO_BOOT_SMOKE && needsBoot) {
-    steps.push(['boot-smoke', process.execPath, [bootScript, '--city', 'nyc', '--timeout', '45'], dir]);
-  }
   if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', null, null, root]);
   if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
   if (!steps.length) return `quick checks: ${simple}, nothing else to run for the folders changed`;
   const done = [simple, ...runSteps(steps, dir, tw, into)];
-  if (!bootSmoke && !process.env.TW_NO_BOOT_SMOKE && needsBoot) done.push('boot-smoke (runs on land)');
   return `quick checks: ${done.join(', ')}`;
 }
 
@@ -665,7 +657,6 @@ function runSteps(steps, dir, tw, into) {
     if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${secs} s, exit ${r.status})\n${r.stdout ?? ''}${r.stderr ?? ''}`);
     if (r.error || r.status !== 0) {
       let all = r.error ? [String(r.error.message)] : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
-      if (label === 'boot-smoke') { done.push(`boot-smoke FAILED ${secs} s, landing anyway: ${all.at(-1)}`); continue; }
       // the compile errors among the warnings, or the failing tests' panics and names (summarize_test_output keeps those)
       if (label === 'rust tests') all = [...all.filter((l) => /\berror\b|panicked|^ {4}\S+::\S+$/.test(l)).slice(0, 37), ...all.slice(-3)];
       const out = all.slice(-40).join('\n');
@@ -958,7 +949,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
       if (!skipChecks) {
         tell(`${treeName}: running landing checks${touchesSim(tw) ? ' (full Rust tests if sim/ has no matching pass)' : ''}`);
         if (tw.some((f) => f.startsWith('trainworld/app/')) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
-        checks = quickChecks(dir, base, { gate });
+        checks = quickChecks(dir, base, gate);
       }
       wiki = rebuildWiki(dir, base, skipChecks);
     } catch (e) {
@@ -1487,7 +1478,7 @@ function finishRound(specs) {
         const parked = readPending(s.dir).length;
         const fresh = cl.exists && cl.differs ? cl.items.length : 0;
         if (dry) {
-          console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', { bootSmoke: false, gate: s.gate })} (on the tree as it is; the landing runs them again after the rebase)`);
+          console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', s.gate)} (on the tree as it is; the landing runs them again after the rebase)`);
           step = 1;
           line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
         } else {
@@ -1757,7 +1748,7 @@ if (cmd === 'new') {
   if (dry) {
     const pre = preflight(dir);
     if (pre.error) fail(pre.error);
-    if (!skipChecks) { try { console.log(`${quickChecks(dir, 'master', { bootSmoke: false })} (on the tree as it is; the landing runs them again after the rebase)`); } catch (e) { fail(e.message); } }
+    if (!skipChecks) { try { console.log(`${quickChecks(dir)} (on the tree as it is; the landing runs them again after the rebase)`); } catch (e) { fail(e.message); } }
     const nm = mergesOnBranch(dir);
     if (nm) console.log(`${nm} merge commit(s) on the branch: the real land squashes its net diff first`);
     for (const w of overlaps(name, pre.tw, dir)) console.log(`WARNING overlap: ${w}`);

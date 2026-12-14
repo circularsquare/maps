@@ -510,7 +510,7 @@ Run from maps root (`node trainworld/checks/<file>`). Retired one-offs are delet
 
 - `lint.cmd`: `tsc`, `cargo clippy` (default and `demand`), `ruff`, `pipeline/test_*.py`
 - `doc_lint.py`: doc-state lint (tasks, archive, long sections, dead names, keys, notes links)
-- `smoke.mjs`, `boot-smoke.mjs`, `smoke8800.cmd`: browser smoke checks
+- `smoke.mjs`, `smoke8800.cmd`: browser smoke checks
 - `lib.mjs`, `lib/play.mjs`, `lib/reads.mjs`, `lib/actions.mjs`, `lib/memory.mjs`, `lib/heapsnap.mjs`, `lib/profiles.mjs`: Playwright plumbing, pointer play, panel reads, memory readings and heap snapshot summaries
 - `memory-breakdown.mjs`: memory by process, context and worker role on a save, a focus city alone against a big save (`compare`); what it measures and what it found: `docs/memory-breakdown.md`
 - `play.mjs`, `wait.mjs`, `cores.mjs`: persistent probe, log waiter, core claiming
