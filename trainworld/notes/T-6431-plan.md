@@ -1,5 +1,7 @@
 Size: about 70 min, one landing
 
+**Call mid-build (orchestrator 18, 12-13, on the Code written review artifacts/trainworld/claude-reviews/t6431-code.md finding 1, PLAN CHANGE):** the pair limit in the sim is `TRACK_PITCH_M + SAME_S` (the lane cap's own bound), not a mirror of the app's `+ 0.05`. The sim has no Float32 rounding to allow for, this keeps the 1 mm invariant `check_strokes` asserts, and it removes the second copy of the app's constant.
+
 # T-6431 plan: a line's drawn halves follow its routed rails at pair-to-single joins
 
 Read-only plan, 12-13, against master d6e4c472b; nothing was run in the game or in cargo. I read her save with the
