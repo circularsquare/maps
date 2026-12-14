@@ -228,7 +228,11 @@
           "year": 2020,
           "lower_bound": false
         }
-      }
+      },
+      "ranges": {},
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "NL",
@@ -358,17 +362,20 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {},
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "GB",
       "name": "England",
       "state": "live",
-      "held": false,
       "label": "",
       "reach": 12,
       "chosen": false,
-      "measured": "2026-12-13T02:09:43+00:00",
+      "measured": "2026-12-14T08:42:47+00:00",
       "packs": {
         "bef": [
           219328,
@@ -379,16 +386,16 @@
           1796024329199981800
         ],
         "bir": [
-          865546,
-          1796024323542498800
+          864223,
+          1797217796000470600
         ],
         "bop": [
-          744352,
-          1796024438339926300
+          741337,
+          1797217809390301000
         ],
         "bry": [
-          628369,
-          1796024438008322600
+          589374,
+          1797218404470080200
         ],
         "cah": [
           941978,
@@ -415,8 +422,8 @@
           1796024329216535800
         ],
         "dev": [
-          1516913,
-          1796024328349257100
+          1516822,
+          1797217798919148800
         ],
         "ead": [
           927033,
@@ -447,8 +454,8 @@
           1796024329027594600
         ],
         "glo": [
-          802318,
-          1796024328612498800
+          774803,
+          1797217802736337300
         ],
         "hak": [
           382190,
@@ -515,12 +522,12 @@
           1796024438274951000
         ],
         "oxf": [
-          805198,
-          1796024328777538100
+          805308,
+          1797217803922120500
         ],
         "por": [
-          1034310,
-          1796024323422866400
+          1033060,
+          1797217794628543000
         ],
         "she": [
           625393,
@@ -531,8 +538,8 @@
           1796024328438022400
         ],
         "smr": [
-          885662,
-          1796024438037609200
+          829460,
+          1797217805936053800
         ],
         "sta": [
           1037346,
@@ -551,32 +558,32 @@
           1796024438316568600
         ],
         "wil": [
-          908651,
-          1796024328590584100
+          869370,
+          1797217801570643100
         ],
         "woc": [
-          1142935,
-          1796024328409487500
+          1141349,
+          1797217800477234500
         ]
       },
       "live": {
         "trips": {
           "real": 2.6098000000000003,
-          "model": 2.8277838925758756,
+          "model": 2.8233322919805603,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
           "lower_bound": false
         },
         "far": {
           "real": 0.22315886274810323,
-          "model": 0.1866593728707297,
+          "model": 0.1860332022472166,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
           "lower_bound": false
         },
         "between": {
-          "real": 5.183519075619189,
-          "model": 4.094480073054197,
+          "real": 5.183291948582468,
+          "model": 4.037936229712516,
           "source": "Census WU01EW, MSOA of residence to workplace in England and Wales",
           "year": 2011,
           "lower_bound": false
@@ -585,33 +592,37 @@
       "traits": {
         "gdp": 53993.1172607885,
         "gdp_year": "2025",
-        "dense": 0.6949813497489807,
+        "dense": 0.6949730981249226,
         "cars": 474.0,
         "cars_year": 2018
       },
       "accepted": {
         "trips": {
           "real": 2.6098000000000003,
-          "model": 2.8277838925758756,
+          "model": 2.8233322919805603,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
           "lower_bound": false
         },
         "far": {
           "real": 0.22315886274810323,
-          "model": 0.1866593728707297,
+          "model": 0.1860332022472166,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
           "lower_bound": false
         },
         "between": {
-          "real": 5.183519075619189,
-          "model": 4.094480073054197,
+          "real": 5.183291948582468,
+          "model": 4.037936229712516,
           "source": "Census WU01EW, MSOA of residence to workplace in England and Wales",
           "year": 2011,
           "lower_bound": false
         }
-      }
+      },
+      "accepted_chosen": false,
+      "held": false,
+      "ranges": {},
+      "off": []
     },
     {
       "country": "DE",
@@ -620,7 +631,7 @@
       "label": "",
       "reach": 12,
       "chosen": false,
-      "measured": "2026-12-13T16:25:54+00:00",
+      "measured": "2026-12-14T08:43:28+00:00",
       "packs": {
         "asb": [
           1022050,
@@ -687,8 +698,8 @@
           1797178080965988700
         ],
         "drd": [
-          1529477,
-          1796024434025479400
+          1529454,
+          1797210737610974100
         ],
         "dus": [
           769670,
@@ -699,8 +710,8 @@
           1796024327976239800
         ],
         "ere": [
-          1137784,
-          1796024434127398300
+          1137801,
+          1797210739035468300
         ],
         "eru": [
           1785226,
@@ -922,14 +933,14 @@
       "live": {
         "trips": {
           "real": 3.134,
-          "model": 2.872865855062951,
+          "model": 2.87287303238871,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
           "lower_bound": false
         },
         "far": {
           "real": 0.2185386088066369,
-          "model": 0.20639687538063334,
+          "model": 0.20639885804679506,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
           "lower_bound": false
@@ -952,14 +963,14 @@
       "accepted": {
         "trips": {
           "real": 3.134,
-          "model": 2.872865855062951,
+          "model": 2.87287303238871,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
           "lower_bound": false
         },
         "far": {
           "real": 0.2185386088066369,
-          "model": 0.20639687538063334,
+          "model": 0.20639885804679506,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
           "lower_bound": false
@@ -973,7 +984,9 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {},
+      "off": []
     },
     {
       "country": "FR",
@@ -1259,7 +1272,9 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {},
+      "off": []
     },
     {
       "country": "IT",
@@ -1268,7 +1283,7 @@
       "label": "",
       "reach": 9,
       "chosen": false,
-      "measured": "2026-12-13T16:27:23+00:00",
+      "measured": "2026-12-14T08:43:54+00:00",
       "packs": {
         "aez": [
           1859911,
@@ -1279,8 +1294,8 @@
           1797140542459979100
         ],
         "alx": [
-          1214918,
-          1797178115377369000
+          1210627,
+          1797186213957487300
         ],
         "ano": [
           1029967,
@@ -1295,12 +1310,12 @@
           1796024326653678200
         ],
         "bbp": [
-          1667206,
-          1796024439166430100
+          1666491,
+          1797188366602412500
         ],
         "bea": [
-          949059,
-          1797178092034614800
+          860006,
+          1797186200190413300
         ],
         "bnt": [
           1605409,
@@ -1311,8 +1326,8 @@
           1797178087344728200
         ],
         "bre": [
-          1170911,
-          1797178092246745500
+          1154308,
+          1797186201309759200
         ],
         "caw": [
           1031836,
@@ -1327,16 +1342,16 @@
           1797140540918306100
         ],
         "cmx": [
-          779390,
-          1797178112304749000
+          654864,
+          1797186211789923200
         ],
         "cos": [
           917183,
           1796024326703312200
         ],
         "cun": [
-          1143168,
-          1797178095671215900
+          1142513,
+          1797186203363071800
         ],
         "fog": [
           866919,
@@ -1347,8 +1362,8 @@
           1796024439099254200
         ],
         "gno": [
-          1175497,
-          1797178128433557700
+          1174832,
+          1797186209634954400
         ],
         "lec": [
           636731,
@@ -1363,8 +1378,8 @@
           1796024439996368900
         ],
         "mav": [
-          723887,
-          1797178096903062300
+          723845,
+          1797186204267616800
         ],
         "mct": [
           1035170,
@@ -1375,8 +1390,8 @@
           1796024326746289800
         ],
         "mil": [
-          2258735,
-          1797178088556357200
+          2215680,
+          1797188740587071800
         ],
         "mod": [
           821723,
@@ -1387,28 +1402,28 @@
           1796024324229633800
         ],
         "nvr": [
-          1037463,
-          1797178113859852000
+          944867,
+          1797186212787041000
         ],
         "pae": [
           747048,
           1796024326729607300
         ],
         "pav": [
-          829138,
-          1797178093634133400
+          736559,
+          1797186202168583300
         ],
         "pdo": [
-          1572855,
-          1797178132030147100
+          1509928,
+          1797188369625582700
         ],
         "pgi": [
           2129303,
           1796024439247469600
         ],
         "pma": [
-          1783667,
-          1797178110975198400
+          1716568,
+          1797186211050296900
         ],
         "psc": [
           1705158,
@@ -1443,8 +1458,8 @@
           1796024326672593800
         ],
         "son": [
-          298727,
-          1797178097920139400
+          298010,
+          1797186205043061200
         ],
         "ssi": [
           2098277,
@@ -1463,56 +1478,56 @@
           1797178085668276900
         ],
         "trv": [
-          1457243,
-          1797178108265683900
+          1377922,
+          1797188371224149000
         ],
         "tur": [
-          1416151,
-          1797178090692970600
+          1406166,
+          1797186199149103900
         ],
         "udn": [
-          1492905,
-          1797178130524449500
+          1452614,
+          1797188368181189100
         ],
         "vao": [
-          300319,
-          1797178080005824600
+          299679,
+          1797186206572474500
         ],
         "veb": [
-          317188,
-          1797178078899704400
+          292479,
+          1797186205773660700
         ],
         "ven": [
-          967864,
-          1796024326825715300
+          938053,
+          1797190144016811500
         ],
         "ver": [
-          934794,
-          1797178081647901600
+          934615,
+          1797188359737528100
         ],
         "vic": [
-          899733,
-          1797178082908812200
+          894466,
+          1797188361029925100
         ]
       },
       "live": {
         "trips": {
           "real": 1.933,
-          "model": 2.4508254311270523,
+          "model": 2.441767785911561,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
           "lower_bound": false
         },
         "far": {
           "real": 0.2322814278323849,
-          "model": 0.201417831869558,
+          "model": 0.19709848620646936,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
           "lower_bound": false
         },
         "between": {
-          "real": 1.9177769032442362,
-          "model": 3.178049265735177,
+          "real": 1.9177293203963832,
+          "model": 2.7459764366240496,
           "source": "ISTAT Matrice del pendolarismo, daily work trips between communes (L)",
           "year": 2011,
           "lower_bound": false
@@ -1521,35 +1536,39 @@
       "traits": {
         "gdp": 53606.0789571011,
         "gdp_year": "2025",
-        "dense": 0.4937933446039367,
+        "dense": 0.49318481860272406,
         "cars": 663.0,
         "cars_year": 2019
       },
       "accepted": {
         "trips": {
           "real": 1.933,
-          "model": 2.4508254311270523,
+          "model": 2.441767785911561,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
           "lower_bound": false
         },
         "far": {
           "real": 0.2322814278323849,
-          "model": 0.201417831869558,
+          "model": 0.19709848620646936,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
           "lower_bound": false
         },
         "between": {
-          "real": 1.9177769032442362,
-          "model": 3.178049265735177,
+          "real": 1.9177293203963832,
+          "model": 2.7459764366240496,
           "source": "ISTAT Matrice del pendolarismo, daily work trips between communes (L)",
           "year": 2011,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {},
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "NL",
@@ -1590,7 +1609,9 @@
         "dense": 0.5934831520605419,
         "cars": 493.0,
         "cars_year": 2019
-      }
+      },
+      "ranges": {},
+      "off": []
     },
     {
       "country": "GB",
@@ -1820,7 +1841,9 @@
         "dense": 0.6949813497489807,
         "cars": 474.0,
         "cars_year": 2018
-      }
+      },
+      "ranges": {},
+      "off": []
     },
     {
       "country": "FR",
@@ -2082,7 +2105,11 @@
         "dense": 0.40810565039102703,
         "cars": 569.0,
         "cars_year": 2019
-      }
+      },
+      "ranges": {},
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "IT",
@@ -2348,7 +2375,11 @@
         "dense": 0.4937933446039367,
         "cars": 663.0,
         "cars_year": 2019
-      }
+      },
+      "ranges": {},
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "DE",
@@ -2686,7 +2717,9 @@
         "dense": 0.4478956192099973,
         "cars": 574.0,
         "cars_year": 2019
-      }
+      },
+      "ranges": {},
+      "off": []
     },
     {
       "country": "CH",
@@ -2695,7 +2728,7 @@
       "label": "",
       "reach": 10,
       "chosen": true,
-      "measured": "2026-12-13T16:27:29+00:00",
+      "measured": "2026-12-14T08:43:59+00:00",
       "packs": {
         "aag": [
           879751,
@@ -2718,16 +2751,16 @@
           1797178122248491200
         ],
         "tci": [
-          512307,
-          1797178107262537600
+          497490,
+          1797186208506048100
         ],
         "tgu": [
           506539,
           1797178108719229900
         ],
         "vai": [
-          713606,
-          1797178123538088200
+          713522,
+          1797186207708744400
         ],
         "vux": [
           1370284,
@@ -2741,14 +2774,14 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.6817979892771304,
+          "model": 2.6808147090752352,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.19758570574552692,
+          "model": 0.19742412078084567,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -2771,14 +2804,14 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.6817979892771304,
+          "model": 2.6808147090752352,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.19758570574552692,
+          "model": 0.19742412078084567,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -2792,7 +2825,22 @@
         }
       },
       "accepted_chosen": true,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "LU",
@@ -2862,7 +2910,18 @@
         }
       },
       "accepted_chosen": true,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ]
+      },
+      "off": []
     },
     {
       "country": "PL",
@@ -3104,7 +3163,22 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "RO",
@@ -3113,11 +3187,11 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:25:14+00:00",
+      "measured": "2026-12-14T08:44:14+00:00",
       "packs": {
         "ags": [
-          975494,
-          1796024442424602200
+          973889,
+          1797220612805996500
         ],
         "bcx": [
           1687148,
@@ -3128,36 +3202,36 @@
           1796024331003978300
         ],
         "bov": [
-          896583,
-          1796024442371399000
+          896489,
+          1797220609445023200
         ],
         "buc": [
-          698735,
-          1796024325106032800
+          664490,
+          1797222195691355200
         ],
         "buz": [
-          1390690,
-          1796024442401685900
+          1388806,
+          1797220611256403500
         ],
         "clj": [
           1634591,
           1796024442067759600
         ],
         "cls": [
-          1041475,
-          1796024331078847000
+          989839,
+          1797220600504626400
         ],
         "cns": [
           883756,
           1796024330984761500
         ],
         "doj": [
-          1554889,
-          1796024441993454700
+          1554864,
+          1797220606330082300
         ],
         "glt": [
-          1173827,
-          1796024442348770700
+          1173656,
+          1797220607903402300
         ],
         "iai": [
           1737624,
@@ -3172,8 +3246,8 @@
           1796024442030486200
         ],
         "prv": [
-          1566364,
-          1796024441874717200
+          1502587,
+          1797220604236415700
         ],
         "sbx": [
           2056538,
@@ -3188,8 +3262,8 @@
           1796024468043792800
         ],
         "tem": [
-          1122169,
-          1796024331054345800
+          1048867,
+          1797220598387711200
         ],
         "tmi": [
           2247136,
@@ -3203,21 +3277,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.4095684330658464,
+          "model": 2.402276388582472,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.19031380614798915,
+          "model": 0.1868686062247231,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.891728210803343,
+          "model": 1.6601047745040811,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -3226,35 +3300,50 @@
       "traits": {
         "gdp": 40845.9843440113,
         "gdp_year": "2025",
-        "dense": 0.38368087741013546,
+        "dense": 0.3842925137498186,
         "cars": 357.0,
         "cars_year": 2019
       },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.4095684330658464,
+          "model": 2.402276388582472,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.19031380614798915,
+          "model": 0.1868686062247231,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.891728210803343,
+          "model": 1.6601047745040811,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "GR",
@@ -3263,23 +3352,23 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:25:26+00:00",
+      "measured": "2026-12-14T08:44:23+00:00",
       "packs": {
         "aci": [
-          976485,
-          1796024438759725000
+          976074,
+          1797191587290885400
         ],
         "ath": [
-          1251750,
-          1796024324296387800
+          1192096,
+          1797193608357588200
         ],
         "chl": [
           471756,
           1796024327839189300
         ],
         "evo": [
-          2901188,
-          1796024467642999000
+          2845315,
+          1797191590315546700
         ],
         "evs": [
           1335021,
@@ -3290,28 +3379,28 @@
           1796024438642904700
         ],
         "irl": [
-          1221546,
-          1796024438613396500
+          1185981,
+          1797193414141319400
         ],
         "ker": [
           662431,
           1796024373085489000
         ],
         "klm": [
-          1117026,
-          1796024438780268600
+          1062535,
+          1797195065606513600
         ],
         "lam": [
-          1989460,
-          1796024438679891200
+          1958404,
+          1797191585994324100
         ],
         "les": [
-          850898,
-          1796024373978292600
+          850092,
+          1797191575830514800
         ],
         "lri": [
-          2856599,
-          1796024438585647600
+          2856565,
+          1797191582933714300
         ],
         "sbm": [
           1367348,
@@ -3325,21 +3414,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.527306182370581,
+          "model": 2.5188539211774854,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1653095539302383,
+          "model": 0.16245900254650597,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.3398775677086956,
+          "model": 1.1751479780299208,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -3348,35 +3437,50 @@
       "traits": {
         "gdp": 38218.721628616,
         "gdp_year": "2025",
-        "dense": 0.546743911120176,
+        "dense": 0.5466312800957662,
         "cars": null,
         "cars_year": null
       },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.527306182370581,
+          "model": 2.5188539211774854,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1653095539302383,
+          "model": 0.16245900254650597,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.3398775677086956,
+          "model": 1.1751479780299208,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "SE",
@@ -3385,71 +3489,71 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:25:54+00:00",
+      "measured": "2026-12-14T08:44:45+00:00",
       "packs": {
         "das": [
-          7830920,
-          1796024468342584400
+          7817874,
+          1797198230971859500
         ],
         "got": [
           498750,
           1796024468427672600
         ],
         "jok": [
-          3318394,
-          1796024331876100800
+          3281416,
+          1797198216437624700
         ],
         "kae": [
-          1958525,
-          1796024468420793300
+          1950888,
+          1797198235540135900
         ],
         "osg": [
-          5747162,
-          1796024442607393000
+          5465944,
+          1797203390668258900
         ],
         "skn": [
-          2900307,
-          1796024331848834900
+          2650068,
+          1797203385292734000
         ],
         "sto": [
-          2622320,
-          1796024325052481200
+          2525523,
+          1797203375296506000
         ],
         "upp": [
-          1528895,
-          1796024442634799600
+          1476273,
+          1797198219288696800
         ],
         "vab": [
           6989000,
           1796024468382342500
         ],
         "vag": [
-          6619001,
-          1796024331679902700
+          5975491,
+          1797203382307194200
         ],
         "vrm": [
-          2906294,
-          1796024468406574400
+          2906851,
+          1797206846262503000
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.647929891237682,
+          "model": 2.5740251189479935,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.17171004618416127,
+          "model": 0.1667970413403367,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 0.8453476440691995,
+          "model": 0.6043599619626902,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -3458,35 +3562,52 @@
       "traits": {
         "gdp": 63362.4612808079,
         "gdp_year": "2025",
-        "dense": 0.4049697598924743,
+        "dense": 0.4047991516925914,
         "cars": 473.0,
         "cars_year": 2019
       },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.647929891237682,
+          "model": 2.5740251189479935,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.17171004618416127,
+          "model": 0.1667970413403367,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 0.8453476440691995,
+          "model": 0.6043599619626902,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "NO",
@@ -3495,15 +3616,15 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:26:08+00:00",
+      "measured": "2026-12-14T08:44:55+00:00",
       "packs": {
         "age": [
           2555652,
           1796024468249333300
         ],
         "inn": [
-          3086742,
-          1796024468197804900
+          3053850,
+          1797206840615810600
         ],
         "meo": [
           1404378,
@@ -3514,52 +3635,52 @@
           1796994269906741800
         ],
         "osl": [
-          3780650,
-          1796024491293916900
+          3678966,
+          1797209333732834200
         ],
         "stf": [
-          1026286,
-          1796024491353240700
+          990099,
+          1797206858549564900
         ],
         "svg": [
           1925179,
           1796024491386498200
         ],
         "tlk": [
-          1762973,
-          1796024491308941500
+          1754850,
+          1797206849004797200
         ],
         "trd": [
           2339686,
           1796024331969498200
         ],
         "vea": [
-          3940952,
-          1796024491334688400
+          3940720,
+          1797206856910154700
         ],
         "vef": [
-          663667,
-          1796024491367724700
+          642611,
+          1797206860276465900
         ]
       },
       "live": {
         "trips": {
           "real": null,
-          "model": 2.6837556996460243,
+          "model": 2.6522296511060928,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.170685569775663,
+          "model": 0.16446527153261495,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.0974244624300302,
+          "model": 0.7314725102764874,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -3568,35 +3689,52 @@
       "traits": {
         "gdp": 95173.4308224367,
         "gdp_year": "2025",
-        "dense": 0.34067472151184447,
+        "dense": 0.34088200261348783,
         "cars": 522.0,
         "cars_year": 2019
       },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.6837556996460243,
+          "model": 2.6522296511060928,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.170685569775663,
+          "model": 0.16446527153261495,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.0974244624300302,
+          "model": 0.7314725102764874,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "CZ",
@@ -3605,23 +3743,23 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:26:17+00:00",
+      "measured": "2026-12-14T08:45:04+00:00",
       "packs": {
         "jic": [
-          1723971,
-          1796024329913247700
+          1721977,
+          1797210728639730900
         ],
         "jio": [
           1326325,
           1796024433913196600
         ],
         "kjv": [
-          1222127,
-          1796024433944547400
+          1221476,
+          1797210735784453700
         ],
         "krv": [
-          2469467,
-          1796024330693236800
+          2463113,
+          1797210732273596000
         ],
         "mok": [
           1175539,
@@ -3632,20 +3770,20 @@
           1796024329938795000
         ],
         "plz": [
-          1192633,
-          1796024329962552600
+          1188711,
+          1797210730066272200
         ],
         "pra": [
-          449813,
-          1796024325307839500
+          430754,
+          1797211836770113600
         ],
         "str": [
-          2379450,
-          1796024329734528900
+          2230757,
+          1797210726829313800
         ],
         "use": [
-          1562446,
-          1796024330763072200
+          1546909,
+          1797210734103537900
         ],
         "zli": [
           822212,
@@ -3655,21 +3793,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.5950246693794194,
+          "model": 2.5587113635227245,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1958678283505355,
+          "model": 0.18612077557940326,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 3.324573203746333,
+          "model": 2.6390364473319723,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -3678,35 +3816,50 @@
       "traits": {
         "gdp": 49292.4878713208,
         "gdp_year": "2025",
-        "dense": 0.3560675281236408,
+        "dense": 0.35606822249834025,
         "cars": 554.0,
         "cars_year": 2019
       },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.5950246693794194,
+          "model": 2.5587113635227245,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1958678283505355,
+          "model": 0.18612077557940326,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 3.324573203746333,
+          "model": 2.6390364473319723,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "HR",
@@ -3715,7 +3868,7 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:26:24+00:00",
+      "measured": "2026-12-14T08:45:11+00:00",
       "packs": {
         "gdz": [
           885905,
@@ -3730,8 +3883,8 @@
           1796024438990199200
         ],
         "pri": [
-          1113795,
-          1796024331450865400
+          1113755,
+          1797188364873771400
         ],
         "spi": [
           2361628,
@@ -3745,21 +3898,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.4915034304560573,
+          "model": 2.491507840552694,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.16874639791350118,
+          "model": 0.16874786927500196,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.0418482018312996,
+          "model": 1.0418482018312991,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -3775,28 +3928,45 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.4915034304560573,
+          "model": 2.491507840552694,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.16874639791350118,
+          "model": 0.16874786927500196,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.0418482018312996,
+          "model": 1.0418482018312991,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "BE",
@@ -3906,7 +4076,22 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "AT",
@@ -4008,7 +4193,22 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "DK",
@@ -4017,11 +4217,11 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:26:48+00:00",
+      "measured": "2026-12-14T08:45:16+00:00",
       "packs": {
         "cop": [
-          1395861,
-          1796024325133286900
+          1385541,
+          1797198213764377700
         ],
         "fyn": [
           1020821,
@@ -4047,21 +4247,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.7854135125905497,
+          "model": 2.7842418271312,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1851621448087223,
+          "model": 0.18492508896945914,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.2973640998676126,
+          "model": 1.2973640998676146,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -4077,28 +4277,43 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.7854135125905497,
+          "model": 2.7842418271312,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1851621448087223,
+          "model": 0.18492508896945914,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.2973640998676126,
+          "model": 1.2973640998676146,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "FI",
@@ -4107,11 +4322,11 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:27:12+00:00",
+      "measured": "2026-12-14T08:45:38+00:00",
       "packs": {
         "aan": [
-          760949,
-          1796024373984383600
+          760885,
+          1797198217373359900
         ],
         "ete": [
           2027746,
@@ -4157,21 +4372,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.5846019476403757,
+          "model": 2.5846672144221277,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.16592786335319454,
+          "model": 0.16594892494433622,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.0589166289220395,
+          "model": 1.058916628922031,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -4187,28 +4402,45 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.5846019476403757,
+          "model": 2.5846672144221277,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.16592786335319454,
+          "model": 0.16594892494433622,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.0589166289220395,
+          "model": 1.058916628922031,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "IE",
@@ -4217,15 +4449,15 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:27:21+00:00",
+      "measured": "2026-12-14T08:45:44+00:00",
       "packs": {
         "bod": [
-          1911231,
-          1796024329317525800
+          1910395,
+          1797214677754019900
         ],
         "dub": [
-          557458,
-          1796024325270521000
+          557287,
+          1797214674257246600
         ],
         "mdl": [
           1337526,
@@ -4251,21 +4483,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.7847846324267893,
+          "model": 2.7846001523400528,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.20193950664513913,
+          "model": 0.201896136953324,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 3.389118469375032,
+          "model": 3.3891184693750396,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -4281,28 +4513,43 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.7847846324267893,
+          "model": 2.7846001523400528,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.20193950664513913,
+          "model": 0.201896136953324,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 3.389118469375032,
+          "model": 3.3891184693750396,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "HU",
@@ -4408,7 +4655,22 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "SK",
@@ -4502,7 +4764,22 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "SI",
@@ -4511,11 +4788,11 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:27:41+00:00",
+      "measured": "2026-12-14T08:45:48+00:00",
       "packs": {
         "osd": [
-          1386737,
-          1796024330881392800
+          1386709,
+          1797188363155433300
         ],
         "pok": [
           2523609,
@@ -4525,21 +4802,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.5761532382517673,
+          "model": 2.57611103551708,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1935544073752507,
+          "model": 0.19354119590691105,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 0.9231467781146246,
+          "model": 0.9231467781146242,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -4555,28 +4832,45 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.5761532382517673,
+          "model": 2.57611103551708,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1935544073752507,
+          "model": 0.19354119590691105,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 0.9231467781146246,
+          "model": 0.9231467781146242,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "BG",
@@ -4585,7 +4879,7 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:27:50+00:00",
+      "measured": "2026-12-14T08:45:57+00:00",
       "packs": {
         "bla": [
           930811,
@@ -4612,8 +4906,8 @@
           1796024325257083300
         ],
         "vek": [
-          1558067,
-          1796024331407966900
+          1557161,
+          1797220602719633200
         ],
         "vrx": [
           1492497,
@@ -4623,21 +4917,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.42583261488368,
+          "model": 2.425795394264428,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.18284335636914878,
+          "model": 0.18283081818213873,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.8770722096353687,
+          "model": 1.8770722096353682,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -4653,28 +4947,43 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.42583261488368,
+          "model": 2.425795394264428,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.18284335636914878,
+          "model": 0.18283081818213873,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.8770722096353687,
+          "model": 1.8770722096353682,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "LT",
@@ -4756,7 +5065,24 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "LV",
@@ -4834,7 +5160,22 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "EE",
@@ -4916,7 +5257,24 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": [
+        "between"
+      ]
     },
     {
       "country": "ES",
@@ -4925,27 +5283,27 @@
       "label": "",
       "reach": 10,
       "chosen": false,
-      "measured": "2026-12-13T15:36:18+00:00",
+      "measured": "2026-12-14T08:46:31+00:00",
       "packs": {
         "acr": [
-          3085794,
-          1796699846148771400
+          2897204,
+          1797231051189720300
         ],
         "alb": [
-          1440566,
-          1796699815501895100
+          1419188,
+          1797228938084811000
         ],
         "alc": [
-          1476407,
-          1796699781436114800
+          1421838,
+          1797228932522235800
         ],
         "alr": [
-          1225055,
-          1796923111156158400
+          1214647,
+          1797228935902104400
         ],
         "asr": [
-          1556003,
-          1796699807387546100
+          1407158,
+          1797230235803815800
         ],
         "avi": [
           2341822,
@@ -4976,8 +5334,8 @@
           1796699783359491800
         ],
         "cax": [
-          805973,
-          1796699825029951900
+          803524,
+          1797229854834657300
         ],
         "cbh": [
           2530446,
@@ -5008,12 +5366,12 @@
           1796699810698607500
         ],
         "gra": [
-          675235,
-          1796024326499403900
+          630284,
+          1797227466625762600
         ],
         "grn": [
-          1554146,
-          1796923109011911300
+          1553821,
+          1797228934532196800
         ],
         "gul": [
           1120478,
@@ -5032,12 +5390,12 @@
           1796699797080725600
         ],
         "laz": [
-          197858,
-          1796024326505915400
+          194834,
+          1797226297136316800
         ],
         "len": [
-          1329630,
-          1796699829536735400
+          1321316,
+          1797230161980518100
         ],
         "lle": [
           1489802,
@@ -5060,8 +5418,8 @@
           1796024325795697900
         ],
         "mur": [
-          2006676,
-          1796699785805481400
+          1838457,
+          1797229976954687700
         ],
         "nav": [
           1290812,
@@ -5072,8 +5430,8 @@
           1796699904693385100
         ],
         "pne": [
-          2025423,
-          1796699848816846700
+          1969279,
+          1797230164297479600
         ],
         "sev": [
           2130471,
@@ -5100,8 +5458,8 @@
           1796699827069313000
         ],
         "val": [
-          1833049,
-          1796699767908615700
+          1831785,
+          1797228931296802000
         ],
         "zar": [
           1946113,
@@ -5115,21 +5473,21 @@
       "live": {
         "trips": {
           "real": null,
-          "model": 2.533416745547859,
+          "model": 2.5284080256231722,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1675795862355362,
+          "model": 0.16655465390672017,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.3795143896688387,
+          "model": 1.289099017639576,
           "source": null,
           "year": null,
           "lower_bound": false
@@ -5138,35 +5496,50 @@
       "traits": {
         "gdp": 49318.105559037,
         "gdp_year": "2025",
-        "dense": 0.6071125710654572,
+        "dense": 0.6071796947157311,
         "cars": 546.0,
         "cars_year": 2019
       },
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.533416745547859,
+          "model": 2.5284080256231722,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1675795862355362,
+          "model": 0.16655465390672017,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.3795143896688387,
+          "model": 1.289099017639576,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "PT",
@@ -5280,7 +5653,22 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          1.9,
+          11.1
+        ]
+      },
+      "off": []
     },
     {
       "country": "CY",
@@ -5350,7 +5738,18 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ]
+      },
+      "off": []
     },
     {
       "country": "MT",
@@ -5420,7 +5819,20 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ]
+      },
+      "off": [
+        "far"
+      ]
     },
     {
       "country": "IS",
@@ -5490,7 +5902,20 @@
         }
       },
       "accepted_chosen": false,
-      "held": false
+      "held": false,
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ]
+      },
+      "off": [
+        "far"
+      ]
     }
   ]
 }

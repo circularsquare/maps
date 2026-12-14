@@ -33840,26 +33840,38 @@
       "93677404B9757531437385",
       "93677404B72325521473587"
      ]
-    }
+    },
+    "rebuilt_for": "T-4703"
    },
    "run": {
-    "run_batch": "20261129-001704",
+    "run_batch": "20261214-015651",
+    "built": "2026-12-14T02:40:33",
+    "shipped": "2026-12-14T03:36:33",
+    "claim": "20261214-015651",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 39.0,
-     "stations": 1.7,
-     "places": 3.0,
-     "routes": 36.3,
-     "merge": 1.9,
-     "everyday": 2.2
+     "build": 81.3,
+     "stations": 4.7,
+     "places": 2.8,
+     "routes": 35.0,
+     "merge": 1.5,
+     "everyday": 1.8
     },
-    "built": "2026-11-29T00:46:10",
+    "built_sha": {
+     "json_sha256": "32cca1db6488b38e85e76add9709f5a1395f6412ef3b4c39477bb02994a96483",
+     "bin_sha256": "bbd1efa689874b00297276e3803afed5d8b47586d34d1a29e41d1d41743697af"
+    },
+    "built_on": "3dfc7ebb1f403165",
+    "gated": "2026-12-14T02:44:48",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.00048828125"
+      "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-29T01:25:44",
-    "shipped": "2026-11-29T03:14:34"
+    "gate_sha": {
+     "json_sha256": "11f945ed07c5c8718fc1454ba2e192eac1158964e41231b2844d9e6474aba332",
+     "bin_sha256": "ea77acfcc53add4294ddf4bbd11f930f027c50e75c5a1e85b098202b78d5b7d4"
+    }
    }
   },
   {
@@ -431668,30 +431680,41 @@
      "Bu'regxangai",
      "Bayannuur",
      "Bugat"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
    },
    "run": {
-    "run_batch": "20261129-001704",
+    "run_batch": "20261214-015651",
+    "built": "2026-12-14T02:41:26",
+    "shipped": "2026-12-14T03:36:33",
+    "claim": "20261214-015651",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 65.1,
-     "stations": 1.4,
-     "places": 3.4,
-     "routes": 49.0,
-     "merge": 2.3,
-     "everyday": 1.8
+     "build": 93.7,
+     "stations": 42.0,
+     "places": 2.8,
+     "routes": 39.3,
+     "merge": 2.2,
+     "everyday": 1.5
     },
-    "built": "2026-11-29T00:46:50",
+    "built_sha": {
+     "json_sha256": "3b3622fa3d53ddceb6b98b1824edb09ce6bf8c1b53173cd79a98a7562a929f42",
+     "bin_sha256": "c8936df112b22e84a55246a6c9cc96c8986d1a2ebb748a76137e9690c76f5888"
+    },
+    "built_on": "726e1c6adabb7025",
+    "gated": "2026-12-14T02:44:48",
     "gate": {
      "warn": [
-      "area_km2 104197.06676922514",
-      "top_zone_jobs_share 0.14397047505564278",
+      "area_km2 104663.33998489882",
       "drive_factor_median 2.676138774894477",
-      "road_snap_median_m 6571.7",
+      "road_snap_median_m 6567.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-29T01:25:45",
-    "shipped": "2026-11-29T03:14:53"
+    "gate_sha": {
+     "json_sha256": "ee4eb5d5bc13df401a50a5439b9380054f414d59ff6615143c5a0d04b1f5eb62",
+     "bin_sha256": "3c348367b0a503fa2385aa642b7263e144e7fddd9232b1ecd1cb0091d67548d2"
+    }
    }
   },
   {
@@ -431818,30 +431841,42 @@
      "Bayanbulag",
      "Saixan-Ovoo",
      "Guchin-Us"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
    },
    "run": {
-    "run_batch": "20261129-001704",
+    "run_batch": "20261214-015651",
+    "built": "2026-12-14T02:41:45",
+    "shipped": "2026-12-14T03:36:34",
+    "claim": "20261214-015651",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 121.5,
-     "stations": 1.5,
-     "places": 2.9,
-     "routes": 59.2,
-     "merge": 3.1,
-     "everyday": 1.7
+     "build": 130.6,
+     "stations": 16.3,
+     "places": 2.4,
+     "routes": 45.7,
+     "merge": 1.4,
+     "everyday": 1.1
     },
-    "built": "2026-11-29T00:47:55",
+    "built_sha": {
+     "json_sha256": "0c8081e36e9cf1678233c2d0fb51cefbc2b2cbdffee5b9455e393a837bc731b8",
+     "bin_sha256": "4e76718cefb6458fb94fac19562ee52ef04bdb3c3176b272033c05085a3dae24"
+    },
+    "built_on": "21648d290c73a432",
+    "gated": "2026-12-14T02:44:48",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "area_km2 225016.5001148693",
-      "drive_factor_median 2.0841789734955687",
-      "road_snap_median_m 1276.4",
+      "area_km2 227342.84995589283",
+      "drive_factor_median 2.117000016612675",
+      "road_snap_median_m 1294.4",
       "fleet_range 3"
      ]
     },
-    "gated": "2026-11-29T01:25:46",
-    "shipped": "2026-11-29T03:14:54"
+    "gate_sha": {
+     "json_sha256": "48b0708e1a1706b13375c28ad65d54596b38cc8f5cde4cf60bd4142a291b4f3a",
+     "bin_sha256": "3a67a94f02429e6e94eb2c197d667ccbcb8b73e3c5032450bdc7ad0f44b0bcc4"
+    }
    }
   },
   {
@@ -431958,28 +431993,40 @@
      "Bayantal",
      "Gurvanzagal",
      "Bayanxutag"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
    },
    "run": {
-    "run_batch": "20261129-001704",
+    "run_batch": "20261214-015651",
+    "built": "2026-12-14T02:41:22",
+    "shipped": "2026-12-14T03:36:35",
+    "claim": "20261214-015651",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 130.8,
-     "stations": 1.3,
-     "places": 2.4,
-     "routes": 36.6,
-     "merge": 1.1,
-     "everyday": 1.2
+     "build": 126.9,
+     "stations": 6.4,
+     "places": 3.2,
+     "routes": 37.0,
+     "merge": 1.9,
+     "everyday": 1.8
     },
-    "built": "2026-11-29T00:52:12",
+    "built_sha": {
+     "json_sha256": "eac809267fd3e26e5077bd8061f8390a72bb99770468baf423847d0e5d3f5d28",
+     "bin_sha256": "d8ecbe503a46b3b658f67e46c61614e943cc26d0a1b43c4b571da6620742ba11"
+    },
+    "built_on": "09d597b2744fedbc",
+    "gated": "2026-12-14T02:44:48",
     "gate": {
      "warn": [
-      "area_km2 177854.45667288345",
-      "road_snap_median_m 544.2",
+      "area_km2 176777.53197564054",
+      "road_snap_median_m 541.9",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-29T01:25:47",
-    "shipped": "2026-11-29T03:14:54"
+    "gate_sha": {
+     "json_sha256": "2f55e6b7eb48b666c7a496b45421d66cbe0867d0b8ee4491426e2b6841f6cf81",
+     "bin_sha256": "a05e53229e2b80bb8c80cfeffb8fb305dde40d7bd46f42fa2a90619fbb1409f0"
+    }
    }
   },
   {
@@ -432102,29 +432149,40 @@
      "Bugat",
      "Ulaangom",
      "Buyant"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
    },
    "run": {
-    "run_batch": "20261129-001704",
+    "run_batch": "20261214-015651",
+    "built": "2026-12-14T02:41:10",
+    "shipped": "2026-12-14T03:36:36",
+    "claim": "20261214-015651",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 117.8,
-     "stations": 1.4,
-     "places": 2.6,
-     "routes": 24.9,
-     "merge": 1.1,
+     "build": 121.3,
+     "stations": 8.1,
+     "places": 2.9,
+     "routes": 24.8,
+     "merge": 1.3,
      "everyday": 1.6
     },
-    "built": "2026-11-29T00:52:04",
+    "built_sha": {
+     "json_sha256": "0597134f97b915f1fc4919493d8f20accdd67f14cb8d383b0ebfc5ca01c9ae47",
+     "bin_sha256": "4b90ae63598dfdcdc70c17a9e7ee45f62f53459ec7ed0ea6fce3112e40fe4f58"
+    },
+    "built_on": "1810379f189ca19e",
+    "gated": "2026-12-14T02:44:48",
     "gate": {
      "warn": [
-      "area_km2 154718.37908924976",
-      "top_zone_jobs_share 0.18400583926549358",
+      "area_km2 154718.37905886123",
       "road_snap_median_m 381.8",
-      "fleet_range 2"
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-11-29T01:25:47",
-    "shipped": "2026-11-29T03:14:55"
+    "gate_sha": {
+     "json_sha256": "68f1b37afdbec26ffd49695417402bdd5cd0cc4b615540d197a029ffc4c2b3db",
+     "bin_sha256": "2acba18cdcfe7f785ab1094e8ec7e7c48f3d6ff3e58979f7c3f50be03ab1171c"
+    }
    }
   },
   {
@@ -432185,27 +432243,38 @@
      "Altanbulag",
      "Xu'der",
      "Javxlant"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
    },
    "run": {
-    "run_batch": "20261129-001704",
+    "run_batch": "20261214-015651",
+    "built": "2026-12-14T02:40:30",
+    "shipped": "2026-12-14T03:36:37",
+    "claim": "20261214-015651",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 35.1,
-     "stations": 1.9,
-     "places": 3.1,
-     "routes": 16.4,
-     "merge": 1.9,
-     "everyday": 2.2
+     "build": 74.4,
+     "stations": 14.2,
+     "places": 2.2,
+     "routes": 27.2,
+     "merge": 1.6,
+     "everyday": 1.7
     },
-    "built": "2026-11-29T00:48:00",
+    "built_sha": {
+     "json_sha256": "e0aba5faee67780ee8c3200ed78d1554377d424b2edf0b5655bd57d71bdf9922",
+     "bin_sha256": "9edbd7e1faa1c91efb9c88175c64690d71424a2ab1653ecadee0ac2fe8f5cf22"
+    },
+    "built_on": "89f8a54c8e710078",
+    "gated": "2026-12-14T02:44:48",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.16502364415507031",
-      "top_school_cell_pupils 5868.11865234375"
+      "top_school_cell_pupils 5868.1181640625"
      ]
     },
-    "gated": "2026-11-29T01:25:48",
-    "shipped": "2026-11-29T03:14:56"
+    "gate_sha": {
+     "json_sha256": "dc73cce964a9820a8021cb2dbb053371435f39f6d8921007ee1485bfec26fdb1",
+     "bin_sha256": "8aac8f3fd96428d8b48d7698beab4181dde4d6046abe8571243f7282ea8269ad"
+    }
    }
   },
   {
@@ -432312,33 +432381,43 @@
      "Cagaanchuluut",
      "Cagaanxairxan",
      "Aldarxaan"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
    },
    "run": {
-    "run_batch": "20261129-001704",
+    "run_batch": "20261214-015651",
+    "built": "2026-12-14T02:41:28",
+    "shipped": "2026-12-14T03:36:38",
+    "claim": "20261214-015651",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 95.4,
-     "stations": 2.7,
-     "places": 3.5,
-     "routes": 35.3,
-     "merge": 3.1,
-     "everyday": 1.9
+     "build": 119.6,
+     "stations": 12.5,
+     "places": 3.0,
+     "routes": 38.0,
+     "merge": 1.1,
+     "everyday": 1.5
     },
-    "built": "2026-11-29T00:49:16",
+    "built_sha": {
+     "json_sha256": "6f6ea2d6fa730d3214832329458a166321db9982121b4b577d32aad997e14ffa",
+     "bin_sha256": "d095bfe12de4fb38f0cead801d81bb8755e5728cf21cde7eacfc16fb8b9c3ec1"
+    },
+    "built_on": "b9c3bc1d46773753",
+    "gated": "2026-12-14T02:44:48",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "area_km2 140423.9367096966",
-      "top_zone_jobs_share 0.15891043520107812",
-      "top_school_cell_pupils 5190.1884765625",
-      "drive_factor_median 3.2280395419261225",
-      "road_snap_median_m 6552.2",
+      "area_km2 141757.18112844462",
+      "top_school_cell_pupils 5203.06201171875",
+      "drive_factor_median 18.00455893510183",
+      "road_snap_median_m 104146.4",
       "fleet_range 5"
      ]
     },
-    "parked": "2026-11-29T01:09:38",
-    "gated": "2026-11-29T01:35:16",
-    "shipped": "2026-11-29T03:14:56"
+    "gate_sha": {
+     "json_sha256": "83f37f0fe59fe0618ad9e209926111cf0cc93ed6d20a6761dd66b25cb2abb14b",
+     "bin_sha256": "43da6e572ed00ed0b2fc40745d4a1571beb97fb1e849e5cda8e43523f510059d"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "Khovsgol: taiga, mountains and the lake, few roads mapped (median cell 6.6 km from a road), drives go round them"
@@ -432448,30 +432527,41 @@
      "Govi-Ugtaal",
      "Bayanjargalan",
      "Cagaandelger"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
    },
    "run": {
-    "run_batch": "20261129-001704",
+    "run_batch": "20261214-015651",
+    "built": "2026-12-14T02:41:48",
+    "shipped": "2026-12-14T03:36:39",
+    "claim": "20261214-015651",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 83.8,
-     "stations": 1.9,
-     "places": 3.8,
-     "routes": 43.6,
-     "merge": 2.1,
-     "everyday": 4.1
+     "build": 105.0,
+     "stations": 57.4,
+     "places": 3.4,
+     "routes": 28.6,
+     "merge": 1.1,
+     "everyday": 1.0
     },
-    "built": "2026-11-29T00:50:17",
+    "built_sha": {
+     "json_sha256": "caaae82f5d2069a6dd7748b8e995efa3b5adc20b47db446c66f8c9e916461658",
+     "bin_sha256": "cfd0ebc19df9137bcbdccc336810b51878b4a37c57a5ba321f2613acfcf7dd9a"
+    },
+    "built_on": "9d70c2b991547b40",
+    "gated": "2026-12-14T02:44:48",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "area_km2 82384.85808053485",
-      "top_zone_jobs_share 0.13283876057797586",
-      "road_snap_median_m 621.6",
+      "area_km2 82128.78424541144",
+      "road_snap_median_m 627.0",
       "fleet_range 3"
      ]
     },
-    "gated": "2026-11-29T01:25:49",
-    "shipped": "2026-11-29T03:14:57"
+    "gate_sha": {
+     "json_sha256": "0fa337f3875e68afcb6a16869f7168afbfe7787c7e1c9c8822b508690e6841b1",
+     "bin_sha256": "2ffe1d841aeaaa962bd0dfbe5ea53dc8d8d3d459f69f839dd2c6fe95a1100bea"
+    }
    }
   },
   {
@@ -432479,7 +432569,7 @@
    "id": "sjq",
    "name": "Sainshand",
    "kind": "zone",
-   "status": "shipped",
+   "status": "parked",
    "region": "world",
    "countries": [
     "MNG"
@@ -432546,32 +432636,42 @@
      "Naran",
      "Ulaanbadrax",
      "O'rgon"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
    },
    "run": {
-    "run_batch": "20261129-001704",
+    "run_batch": "20261214-015651",
+    "built": "2026-12-14T02:41:52",
+    "shipped": "2026-11-29T03:14:58",
+    "claim": "20261214-015651",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 58.8,
-     "stations": 2.3,
-     "places": 3.4,
-     "routes": 18.7,
-     "merge": 2.3,
-     "everyday": 1.8
+     "build": 61.8,
+     "stations": 2.0,
+     "places": 1.7,
+     "routes": 12.2,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-29T00:49:31",
+    "built_sha": {
+     "json_sha256": "f6eb6d8d5b0730e29552e6da5d5b6bfd41f6d81089ff9ad66e27c305834fc26c",
+     "bin_sha256": "8cabbd264e0139a59c5f2e530bb8bb4fb6e442b65e2be357ad86240e4351645e"
+    },
+    "built_on": "5b76792e325e8118",
+    "reason": "gate: water_points_in_water 0.9487179487179487 39 points; dry: [[112.56826, 47.79037, 42], [109.30242, 45.8066, 44]]",
     "gate": {
+     "fail": [
+      "water_points_in_water 0.9487179487179487 39 points; dry: [[112.56826, 47.79037, 42], [109.30242, 45.8066, 44]]"
+     ],
      "warn": [
       "university_rate 0.0",
-      "browser None",
-      "area_km2 106709.28706267009",
-      "top_zone_jobs_share 0.1580520093059029",
-      "road_snap_median_m 677.3",
+      "area_km2 106965.55839864678",
+      "road_snap_median_m 685.1",
       "fleet_range 3"
      ]
     },
-    "parked": "2026-11-29T01:09:40",
-    "gated": "2026-11-29T01:35:18",
-    "shipped": "2026-11-29T03:14:58"
+    "parked": "2026-12-14T02:45:11",
+    "ran_on": "afa31add72866740"
    },
    "gate_relax": {
     "browser": "the Gate line runs through Sainshand town (sjq-line.png); no school trips on it in the test, school_rate 0.21 passes; the zone's biggest school cell is elsewhere"
@@ -444856,7 +444956,7 @@
    "id": "bdy",
    "name": "Baruun-Urt",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "MNG"
@@ -444897,7 +444997,40 @@
      "Su'xbaatar",
      "Asgat",
      "Xalzan"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
+   },
+   "run": {
+    "claim": "20261214-015651",
+    "run_batch": "20261214-015651",
+    "steps": {
+     "build": 42.2,
+     "stations": 2.2,
+     "places": 3.1,
+     "routes": 10.5,
+     "merge": 0.8,
+     "everyday": 1.1
+    },
+    "built": "2026-12-14T02:41:36",
+    "built_sha": {
+     "json_sha256": "8b7dedb63f5ad8ecbd41174b3961c4e6033fde1acac8430fce507040fd82fa33",
+     "bin_sha256": "d5ffcdb7a553077c56be009422930de13a821955d2a9c264adfe461ba862d07f"
+    },
+    "built_on": "43a51fe7216e7802",
+    "reason": "gate: top_zone_jobs_share 0.5693333512003814 at [113.2865, 46.6839]",
+    "gate": {
+     "fail": [
+      "top_zone_jobs_share 0.5693333512003814 at [113.2865, 46.6839]"
+     ],
+     "warn": [
+      "university_rate 0.0",
+      "area_km2 40622.55673763036",
+      "road_snap_median_m 354.8",
+      "fleet_range 3"
+     ]
+    },
+    "parked": "2026-12-14T02:45:12",
+    "ran_on": "5d479daefde9ee51"
    }
   },
   {
@@ -444905,7 +445038,7 @@
    "id": "yeb",
    "name": "Yeso'nbulag",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "MNG"
@@ -444940,7 +445073,37 @@
     "unit_names": [
      "Yeso'nbulag",
      "Biger"
-    ]
+    ],
+    "rebuilt_for": "T-4703"
+   },
+   "run": {
+    "claim": "20261214-015651",
+    "run_batch": "20261214-015651",
+    "steps": {
+     "build": 32.6,
+     "stations": 1.0,
+     "places": 1.6,
+     "routes": 5.0,
+     "merge": 0.9,
+     "everyday": 1.1
+    },
+    "built": "2026-12-14T02:41:55",
+    "built_sha": {
+     "json_sha256": "6e47910d02a6e1909626e8e1848616f23cc96e6fced9844bc18691280fe9fdb0",
+     "bin_sha256": "cc68c6f177e268fa95b8d9dfaa2242043409d621121d712d75a85a69d3011fa9"
+    },
+    "built_on": "3a8bd296e6d92a98",
+    "reason": "gate: top_zone_jobs_share 0.7862909438154023 at [96.2573, 46.3688]",
+    "gate": {
+     "fail": [
+      "top_zone_jobs_share 0.7862909438154023 at [96.2573, 46.3688]"
+     ],
+     "warn": [
+      "fleet_range 3"
+     ]
+    },
+    "parked": "2026-12-14T02:50:28",
+    "ran_on": "7e814454c007e145"
    }
   }
  ],
