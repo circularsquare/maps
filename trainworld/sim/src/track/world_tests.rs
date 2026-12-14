@@ -435,7 +435,7 @@ mod scope_tests {
         assert!(SETTLE_UPDATES.with(|c| c.get()) - r0 > 1, "the settle stepped");
         let all: Vec<u32> = (0..w.net.line_count() as u32).collect();
         let mut full = w.svc.clone();
-        full.update_scoped(&w.net, &[], &all, true, Some((&[], &[])));
+        full.update_scoped(&w.net, &[], &all, true, Some((&[], &[], &[])));
         let lines = |s: &crate::track::service::Service| s.lines.iter().map(|l| format!("{:?}", (&l.runs[0].prof, &l.runs[1].prof, &l.runs[0].holds, &l.runs[1].holds, l.round_trip))).collect::<Vec<_>>();
         assert_eq!(lines(&w.svc), lines(&full));
         assert_eq!(format!("{:?}", w.svc.cap.canonical()), format!("{:?}", full.cap.canonical()));

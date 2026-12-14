@@ -32,10 +32,7 @@ fn rows(net: &Network, path: &[PathEntry], wins: &[Option<(f64, f64)>], stretch:
         let (w0, w1) = ((a / len).clamp(0.0, 1.0), (b / len).clamp(0.0, 1.0));
         let tracks: Vec<TrackId> = net.piece_tracks(e).collect();
         let at = tracks.iter().position(|&t| net.track(t).key == path_key(p)).unwrap_or(0);
-        let pair = match tracks.get(at).and_then(|&t| net.track(t).partner.map(|q| (t, q))) {
-            Some((t, q)) if q != t && !net.drawn_by_track(e) => tracks.iter().position(|&x| x == q).map_or(-1, |j| at.min(j) as i32),
-            _ => -1,
-        };
+        let pair = tracks.get(at).and_then(|&t| net.paired_partner(t)).and_then(|q| tracks.iter().position(|&x| x == q)).map_or(-1, |j| at.min(j) as i32);
         if let Some(r) = out.last_mut().filter(|r| r[0] == e as f64 && r[1] == at as f64 && r[4] == dir as f64 && r[5] == s as f64) {
             (r[2], r[3]) = (r[2].min(w0), r[3].max(w1));
         } else {

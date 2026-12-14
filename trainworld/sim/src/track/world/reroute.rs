@@ -696,9 +696,9 @@ pub(super) fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
 /// Two problems are the same one, ignoring where exactly a moved crossing now is.
 /// What a second batch inside one edit touched and derived, put with the first's.
 pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Derived, t2: super::net::Touch, der2: super::net::Derived) {
-    // (a piece only cut again in one batch but changed in the other is changed)
+    // (a piece only cut again in one batch but whose rails moved in the other is changed)
     let changed = |d: &super::net::Derived| -> Vec<u32> {
-        let mut v: Vec<u32> = d.edges.iter().copied().filter(|e| d.recut_only.binary_search(e).is_err()).collect();
+        let mut v: Vec<u32> = d.rails.iter().copied().filter(|e| d.recut_only.binary_search(e).is_err()).collect();
         v.sort_unstable();
         v
     };
@@ -707,7 +707,7 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     recut.sort_unstable();
     recut.dedup();
     der.recut_only = recut;
-    for (v, w) in [(&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut t.spread_edges, t2.spread_edges), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved)] {
+    for (v, w) in [(&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut t.spread_edges, t2.spread_edges), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved), (&mut der.rails, der2.rails)] {
         v.extend(w);
         v.sort_unstable();
         v.dedup();

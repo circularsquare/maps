@@ -10,6 +10,24 @@ pub const FINE: usize = 32;
 
 type P = (f64, f64);
 
+/// One sampled point of a run: the row's point `(x, y)` (plane units), its sideways distance `side` (ground m left of
+/// the run's travel direction), the run's own rail point `own` (plane units), and the partner rail point `other` where
+/// the row also serves the opposite run (paired double, or single track where `other == own`).
+#[derive(Clone, Copy)]
+pub struct SamplePt {
+    pub x: f64,
+    pub y: f64,
+    pub side: f64,
+    pub own: P,
+    pub other: Option<P>,
+}
+
+impl SamplePt {
+    pub fn plain(p: P) -> Self {
+        Self { x: p.0, y: p.1, side: 0.0, own: p, other: None }
+    }
+}
+
 fn lerp(a: P, b: P, f: f64) -> P {
     (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f)
 }
@@ -18,12 +36,23 @@ fn dist(a: P, b: P) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1)
 }
 
-/// The furthest any of the interval's fine points `q` lies from where it is drawn when cut in `parts`.
-fn worst(q: &[P; FINE + 1], parts: usize) -> f64 {
+/// Stray of `c` from the straight between `u` and `v` at fraction `f`, on `own` and (when all three carry a partner
+/// rail) on `other`.
+fn rail_err(u: SamplePt, v: SamplePt, c: SamplePt, f: f64) -> f64 {
+    let e0 = dist(c.own, lerp(u.own, v.own, f));
+    match (u.other, v.other, c.other) {
+        (Some(o0), Some(o1), Some(oc)) => e0.max(dist(oc, lerp(o0, o1, f))),
+        _ => e0,
+    }
+}
+
+/// The furthest any of the interval's fine points `q` lies from where either rail is drawn when cut in `parts`.
+fn worst(q: &[SamplePt; FINE + 1], parts: usize) -> f64 {
     let w = FINE / parts;
     (0..=FINE).fold(0.0, |m: f64, i| {
         let j = (i / w).min(parts - 1);
-        m.max(dist(q[i], lerp(q[j * w], q[(j + 1) * w], (i - j * w) as f64 / w as f64)))
+        let f = (i - j * w) as f64 / w as f64;
+        m.max(rail_err(q[j * w], q[(j + 1) * w], q[i], f))
     })
 }
 
@@ -37,6 +66,16 @@ pub fn bends(len: f64, step: f64, tol: f64, pos: impl Fn(f64) -> P) -> Vec<f64> 
 /// T-4281: `bends` of the intervals `from..to` alone (clamped to the run's), the same numbers as the whole run's give
 /// there.
 pub fn bends_in(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl Fn(f64) -> P) -> Vec<f64> {
+    bends_core::<2>(len, step, tol, from, to, |s| SamplePt::plain(pos(s)))
+}
+
+/// `bends_in` with sideways distance: cuts where either rail strays past `tol` ground metres and emits `(x, y, side)`
+/// per inner point.
+pub fn bends_sided_in(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl Fn(f64) -> SamplePt) -> Vec<f64> {
+    bends_core::<3>(len, step, tol, from, to, pos)
+}
+
+fn bends_core<const STRIDE: usize>(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl Fn(f64) -> SamplePt) -> Vec<f64> {
     let mut out = vec![];
     if !(len > 0.0 && step > 0.0) {
         return out;
@@ -50,7 +89,7 @@ pub fn bends_in(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl
         let d0 = (from - 1) as f64 * step;
         pos(d0 + ((from as f64 * step).min(len) - d0))
     };
-    let mut q = [(0.0, 0.0); FINE + 1];
+    let mut q = [SamplePt::plain((0.0, 0.0)); FINE + 1];
     for k in from..to {
         let d0 = k as f64 * step;
         let h = ((k + 1) as f64 * step).min(len) - d0;
@@ -62,9 +101,9 @@ pub fn bends_in(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl
         }
         let quarter = [pos(d0 + h * 0.25), pos(d0 + h * 0.5), pos(d0 + h * 0.75)];
         // plane units a ground metre here, from the path through the quarters (a curve's chord would be short)
-        let path = dist(a, quarter[0]) + dist(quarter[0], quarter[1]) + dist(quarter[1], quarter[2]) + dist(quarter[2], p);
+        let path = dist(a.own, quarter[0].own) + dist(quarter[0].own, quarter[1].own) + dist(quarter[1].own, quarter[2].own) + dist(quarter[2].own, p.own);
         let tp = tol * (path / h).max(1e-9);
-        if quarter.iter().zip([0.25, 0.5, 0.75]).all(|(&c, f)| dist(c, lerp(a, p, f)) <= tp) {
+        if quarter.iter().zip([0.25, 0.5, 0.75]).all(|(&c, f)| rail_err(a, p, c, f) <= tp) {
             continue;
         }
         q[0] = a;
@@ -80,7 +119,12 @@ pub fn bends_in(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl
         out.extend([k as f64, (parts - 1) as f64]);
         let w = FINE / parts;
         for j in 1..parts {
-            out.extend([q[j * w].0, q[j * w].1]);
+            let s = q[j * w];
+            if STRIDE == 3 {
+                out.extend([s.x, s.y, s.side]);
+            } else {
+                out.extend([s.x, s.y]);
+            }
         }
     }
     out
@@ -164,5 +208,20 @@ mod tests {
         let (w, cut) = worst_off(100.0, 50.0, 0.25, pos);
         assert_eq!(cut, 1);
         assert!(w < 1.2, "{w}");
+    }
+
+    #[test]
+    fn middle_jump_compensated_by_side_needs_no_cut() {
+        // Plain double (mid at y=0, side=-2, own at y=-2) meeting a spread piece (mid at y=-2, side=0, own at y=-2)
+        // at s=25 m: own rail is straight y=-2 across the joint, so no bend cut is needed.
+        let pos = |s: f64| {
+            if s < 25.0 {
+                SamplePt { x: s, y: 0.0, side: -2.0, own: (s, -2.0), other: Some((s, 2.0)) }
+            } else {
+                SamplePt { x: s, y: -2.0, side: 0.0, own: (s, -2.0), other: None }
+            }
+        };
+        let b = bends_sided_in(50.0, 50.0, 0.25, 0, 1, pos);
+        assert!(b.is_empty(), "expected no bend cut across compensated joint, got {b:?}");
     }
 }

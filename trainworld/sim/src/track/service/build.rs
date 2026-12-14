@@ -654,21 +654,24 @@ impl Service {
         self.update_scoped(net, rebuilt, rescheduled, capacity, None)
     }
 
-    /// `update`, with the capacity pass rebuilt only around `touched` (the edges and nodes the
-    /// edit touched, T-050) instead of from scratch. `None` runs the global pass.
-    pub fn update_scoped(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32])>) -> ServiceDirty {
+    /// `update`, with the capacity pass rebuilt only around `touched` (the edges, nodes, and moved rails the
+    /// edit touched, T-050 / T-6480) instead of from scratch. `None` runs the global pass.
+    pub fn update_scoped(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32], &[u32])>) -> ServiceDirty {
         self.update_from(net, rebuilt, rescheduled, capacity, touched, None)
     }
 
     /// T-4431: `update_scoped` of the weekend service (`TrackWorld::mirror_weekend`) right after `week`'s own over the same
     /// lines on the same track: each rebuilt line is `week`'s build of it (a build reads nothing the two services differ in,
     /// rates and trains), and a slot whose holds come out as `week`'s takes `week`'s profile, on any line laid alike.
-    pub(crate) fn update_mirrored(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32])>, week: &Service) -> ServiceDirty {
+    pub(crate) fn update_mirrored(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32], &[u32])>, week: &Service) -> ServiceDirty {
         self.update_from(net, rebuilt, rescheduled, capacity, touched, Some(week))
     }
 
-    fn update_from(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32])>, week: Option<&Service>) -> ServiceDirty {
+    fn update_from(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32], &[u32])>, week: Option<&Service>) -> ServiceDirty {
         if !capacity && rebuilt.is_empty() && rescheduled.is_empty() {
+            if let Some((_, _, rails)) = touched.filter(|t| !t.2.is_empty()) {
+                self.note_moved(net, &[], &[], Some(rails));
+            }
             return ServiceDirty::default();
         }
         #[cfg(test)]
@@ -747,7 +750,7 @@ impl Service {
         }
         #[cfg(test)]
         crate::track::scans::lap(&mut t, "svc.build_lines");
-        self.note_moved(net, rebuilt, &old_geo, touched.map(|t| t.0));
+        self.note_moved(net, rebuilt, &old_geo, touched.map(|t| t.2));
         #[cfg(test)]
         crate::track::scans::lap(&mut t, "svc.note_moved");
         // Lines whose holds may have changed: all of them after the global pass; after the
@@ -763,7 +766,7 @@ impl Service {
                 crate::track::scans::lap(&mut t, "svc.cap_solve");
                 vec![true; self.lines.len()]
             }
-            Some((edges, nodes)) => {
+            Some((edges, nodes, _)) => {
                 for &l in rebuilt {
                     add_path(&self.lines[l as usize]);
                 }
@@ -887,6 +890,15 @@ impl Service {
             t.sort_unstable();
             t.dedup();
         }
+        let merge_span = |spans: &mut std::collections::HashMap<(u32, u8), Option<Span>>, key: (u32, u8), s: Option<Span>| {
+            let merged = match spans.get(&key) {
+                None => s,
+                Some(None) => None,
+                // (the earlier span in the offsets of now: it moved by at most the later drift)
+                Some(Some(a)) => s.map(|b| Span { lo: a.lo.min(b.lo) - b.drift, hi: a.hi.max(b.hi) + b.drift, drift: a.drift + b.drift }),
+            };
+            spans.insert(key, merged);
+        };
         for (&l, (ok, runs)) in rebuilt.iter().zip(was) {
             let ls = &self.lines[l as usize];
             let bits = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits());
@@ -903,14 +915,27 @@ impl Service {
                 let local = ls.ok && *ok && ls.bus.is_none() && net.route_points(l).is_none();
                 for (r, (segs, off, len)) in runs.iter().enumerate() {
                     let s = touched.as_ref().filter(|_| local).and_then(|t| span_of(&ls.runs[r], segs, off, *len, &|p| t.binary_search(&net.d_piece(p.edge())).is_ok(), &|a, b| recut.binary_search(&net.d_piece(b.edge())).is_ok() && net.d_same_track(a, b)));
-                    let key = (l, r as u8);
-                    let merged = match self.spans.get(&key) {
-                        None => s,
-                        Some(None) => None,
-                        // (the earlier span in the offsets of now: it moved by at most the later drift)
-                        Some(Some(a)) => s.map(|b| Span { lo: a.lo.min(b.lo) - b.drift, hi: a.hi.max(b.hi) + b.drift, drift: a.drift + b.drift }),
-                    };
-                    self.spans.insert(key, merged);
+                    merge_span(&mut self.spans, (l, r as u8), s);
+                }
+            }
+        }
+        // T-6480: lines not rebuilt whose rails (e.g. a lead ramp on an end-node neighbour) are in `touched` still need
+        // their kept samples refreshed without rebuilding their service or capacity.
+        if let Some(t) = touched.as_ref().filter(|t| !t.is_empty()) {
+            for (idx, ls) in self.lines.iter().enumerate() {
+                let l = idx as u32;
+                if rebuilt.binary_search(&l).is_ok() || !ls.ok || ls.bus.is_some() || net.route_points(l).is_some() {
+                    continue;
+                }
+                let hits = (0..ls.live_runs()).any(|r| ls.runs[r].segs.iter().any(|&p| t.binary_search(&net.d_piece(p.edge())).is_ok()));
+                if !hits {
+                    continue;
+                }
+                moved.push(l);
+                for r in 0..2 {
+                    let run = &ls.runs[r];
+                    let s = span_of(run, &run.segs, &run.seg_off, run.len, &|p| t.binary_search(&net.d_piece(p.edge())).is_ok(), &|a, b| recut.binary_search(&net.d_piece(b.edge())).is_ok() && net.d_same_track(a, b));
+                    merge_span(&mut self.spans, (l, r as u8), s);
                 }
             }
         }

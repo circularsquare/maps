@@ -255,7 +255,7 @@ impl TrackWorld {
         let mut t = crate::track::scans::start();
         let mut affected = self.sync_daily_rates();
         if !affected.is_empty() {
-            self.svc.update_scoped(&self.net, &[], &affected, true, Some((&[], &[])));
+            self.svc.update_scoped(&self.net, &[], &affected, true, Some((&[], &[], &[])));
             // refresh ls.trains after update_scoped recomputed profiles
             self.sync_daily_rates();
         }
@@ -791,7 +791,7 @@ impl TrackWorld {
     /// T-3521: the weekend service (`svc_rest`) follows an edit's rebuild of the weekdays'
     /// (`Service::update_scoped`, the same lines and track) on the weekends' rates and counts, so the
     /// next weekend settle starts from it rather than working every line out again.
-    pub(super) fn mirror_weekend(&mut self, lines: &[u32], schedules: &[u32], cap_dirty: bool, edges: &[u32], nodes: &[u32]) {
+    pub(super) fn mirror_weekend(&mut self, lines: &[u32], schedules: &[u32], cap_dirty: bool, edges: &[u32], nodes: &[u32], rails: &[u32]) {
         // T-4431: the plans the weekdays' update just built, for the weekend copy to share where it builds them alike, as it
         // does their rebuilt lines (`Service::update_mirrored`)
         let donor = std::mem::take(&mut self.svc.cap.fresh);
@@ -806,7 +806,7 @@ impl TrackWorld {
         std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
         if let Some(rest) = self.svc_rest.as_mut() {
             rest.cap.donor = donor;
-            rest.update_mirrored(&self.net, lines, schedules, cap_dirty, Some((edges, nodes)), &self.svc);
+            rest.update_mirrored(&self.net, lines, schedules, cap_dirty, Some((edges, nodes, rails)), &self.svc);
             rest.cap.donor.clear();
         }
         std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
@@ -903,7 +903,7 @@ impl TrackWorld {
             // the settle reads it: on the weekdays' a track full on weekdays held every line on it
             if fresh {
                 let moved: Vec<u32> = (0..n as u32).filter(|&l| self.net.line_tph[l as usize] != week_tph[l as usize] && self.svc.lines.get(l as usize).is_some_and(|s| s.ok)).collect();
-                if !moved.is_empty() { self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[]))); }
+                if !moved.is_empty() { self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[], &[]))); }
             }
             // T-3584: lines sharing track are paced on the weekends' headways too, from the weekdays'
             // pacing at first
@@ -1092,7 +1092,7 @@ impl TrackWorld {
                 }
                 let bumped_ids: Vec<u32> = bumped.iter().map(|&j| ids[j]).collect();
                 if full {
-                    let d = self.svc.update_scoped(&self.net, &[], &bumped_ids, true, Some((&[], &[])));
+                    let d = self.svc.update_scoped(&self.net, &[], &bumped_ids, true, Some((&[], &[], &[])));
                     affected.extend(d.recomputed);
                     bumped.iter().for_each(|&j| solved[j] = self.net.line_tph[ids[j] as usize]);
                     None
@@ -1139,7 +1139,7 @@ impl TrackWorld {
             #[cfg(test)]
             crate::track::scans::lap(&mut tr, "sc.fill");
             let stale: Vec<u32> = ids.iter().zip(&solved).filter(|(&id, s)| self.net.line_tph[id as usize] != **s).map(|x| *x.0).collect();
-            let d = self.svc.update_scoped(&self.net, &[], &stale, true, Some((&[], &[])));
+            let d = self.svc.update_scoped(&self.net, &[], &stale, true, Some((&[], &[], &[])));
             #[cfg(test)]
             crate::track::scans::lap(&mut tr, "sc.update_scoped");
             affected.extend(d.recomputed);
@@ -1324,7 +1324,7 @@ impl TrackWorld {
             // only the lines whose rates the fill moved: a resource none of them uses solves as it
             // did (the same service to the bit as updating every line, at a fraction of the time)
             let moved: Vec<u32> = ids.iter().copied().filter(|&id| self.net.line_tph[id as usize] != was[id as usize]).collect();
-            let d = self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[])));
+            let d = self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[], &[])));
             SETTLE_UPDATES.with(|c| c.set(c.get() + 1));
             affected.extend(d.recomputed);
         }
@@ -1362,7 +1362,7 @@ impl TrackWorld {
             }
             if !lowered { break; }
             let moved: Vec<u32> = ids.iter().copied().filter(|&id| self.net.line_tph[id as usize] != was[id as usize]).collect();
-            let d = self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[])));
+            let d = self.svc.update_scoped(&self.net, &[], &moved, true, Some((&[], &[], &[])));
             SETTLE_UPDATES.with(|c| c.set(c.get() + 1));
             affected.extend(d.recomputed);
         }

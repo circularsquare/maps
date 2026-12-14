@@ -167,7 +167,7 @@ pub(super) struct EntryAt<'a> {
 
 impl EntryAt<'_> {
     /// Chainage `d` m along the entry from where it starts.
-    fn piece_s(&self, d: f64) -> f64 {
+    pub(super) fn piece_s(&self, d: f64) -> f64 {
         if self.dir == 0 { self.window[0] + d } else { self.window[1] - d }
     }
     fn end(&self) -> f64 {
@@ -191,29 +191,64 @@ fn lead_ends<'a>(leads: &[Lead], mut rail: Rail<'a>, across: [Option<TrackId>; 2
     (rail, moved)
 }
 
+fn seg_track(net: &Network, seg: DEntry) -> TrackId {
+    net.entry_track(net.d_path_entry(seg)).unwrap_or_else(|| net.d_track(seg.edge()))
+}
+
+fn entry_neighbors(ls: &LineSvc, r: usize, k: usize) -> (Option<DEntry>, Option<DEntry>) {
+    let live = ls.live_runs();
+    let mine = &ls.runs[r].segs;
+    // (across a run's first and last entries: the other run's, or on a run alone its own, round)
+    let wrap = if live == 2 && !ls.runs[1 - r].segs.is_empty() { &ls.runs[1 - r].segs } else { mine };
+    let prev = if k > 0 { Some(mine[k - 1]) } else { wrap.last().copied() };
+    let next = mine.get(k + 1).copied().or_else(|| wrap.first().copied());
+    (prev, next)
+}
+
+/// Entry `k` of run `r` as drawn (`EntryAt`), with `leads` already computed for its piece.
+pub(super) fn line_entry<'a>(net: &'a Network, ls: &LineSvc, r: usize, k: usize, leads: &[Lead]) -> EntryAt<'a> {
+    let x = ls.runs[r].segs[k];
+    let t = seg_track(net, x);
+    let (prev, next) = entry_neighbors(ls, r, k);
+    let (prev, next) = (prev.map(|d| seg_track(net, d)), next.map(|d| seg_track(net, d)));
+    let across = if x.dir() == 0 { [prev, next] } else { [next, prev] };
+    let (rail, moved) = lead_ends(leads, net.track_rail(t), across);
+    let (a, b, _) = ls.runs[r].window(net, k);
+    EntryAt { rail, window: [a, b], dir: x.dir(), moved }
+}
+
+/// Entry `k` of run `r` as drawn, plus its partner's lead-moved rail the other way (`reverse_entry`) when its piece
+/// is drawn as one pair (`paired_partner`), except where a same-run neighbour runs the same track the other way
+/// (a mid-run reversal on a plain double keeps its own rail with side 0 so the blend never crosses zero).
+pub(super) fn line_entry_pair<'a>(net: &'a Network, ls: &LineSvc, r: usize, k: usize, leads: &[Lead]) -> (EntryAt<'a>, Option<Rail<'a>>) {
+    let entry = line_entry(net, ls, r, k, leads);
+    let segs = &ls.runs[r].segs;
+    let x = segs[k];
+    let t = seg_track(net, x);
+    let reverses_on_own = (k > 0 && {
+        let nb = segs[k - 1];
+        seg_track(net, nb) == t && nb.dir() != x.dir()
+    }) || segs.get(k + 1).is_some_and(|&nb| seg_track(net, nb) == t && nb.dir() != x.dir());
+    let partner = (!reverses_on_own).then(|| net.paired_partner(t)).flatten();
+    let other = partner.map(|q| {
+        let (prev, next) = entry_neighbors(ls, r, k);
+        let rev = |d: Option<DEntry>| d.and_then(|d| net.entry_track(net.reverse_entry(net.d_path_entry(d))));
+        let (rp, rn) = (rev(prev), rev(next));
+        let across = if x.dir() == 0 { [rp, rn] } else { [rn, rp] };
+        lead_ends(leads, net.track_rail(q), across).0
+    });
+    (entry, other)
+}
+
 /// The entries of line `ls`'s live runs as drawn (none for a run with no track entries).
 pub(super) fn line_entries<'a>(net: &'a Network, ls: &LineSvc, leads: &[Lead]) -> [Vec<EntryAt<'a>>; 2] {
     let live = ls.live_runs();
-    let segs = |r: usize| if r < live { &ls.runs[r].segs[..] } else { &[] };
-    let tracks: [Vec<TrackId>; 2] = [0, 1].map(|r| segs(r).iter().map(|&x| net.entry_track(net.d_path_entry(x)).unwrap_or_else(|| net.d_track(x.edge()))).collect());
     [0, 1].map(|r| {
-        let mine = &tracks[r];
-        // (across a run's first and last entries: the other run's, or on a run alone its own, round)
-        let wrap = if live == 2 && !tracks[1 - r].is_empty() { &tracks[1 - r] } else { mine };
-        let (wrap_prev, wrap_next) = (wrap.last().copied(), wrap.first().copied());
-        segs(r)
-            .iter()
-            .enumerate()
-            .map(|(k, &x)| {
-                let t = mine[k];
-                let prev = if k > 0 { Some(mine[k - 1]) } else { wrap_prev };
-                let next = mine.get(k + 1).copied().or(wrap_next);
-                let across = if x.dir() == 0 { [prev, next] } else { [next, prev] };
-                let (rail, moved) = lead_ends(leads, net.track_rail(t), across);
-                let (a, b, _) = ls.runs[r].window(net, k);
-                EntryAt { rail, window: [a, b], dir: x.dir(), moved }
-            })
-            .collect()
+        if r < live {
+            (0..ls.runs[r].segs.len()).map(|k| line_entry(net, ls, r, k, leads)).collect()
+        } else {
+            vec![]
+        }
     })
 }
 

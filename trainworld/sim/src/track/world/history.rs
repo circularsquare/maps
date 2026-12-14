@@ -1304,7 +1304,7 @@ impl TrackWorld {
             (set, l)
         });
         self.svc.recut_only = der.recut_only.clone();
-        let mut svc = self.svc.update_scoped(&self.net, &lines, &schedules, cap_dirty, Some((&der.edges, &cap_nodes)));
+        let mut svc = self.svc.update_scoped(&self.net, &lines, &schedules, cap_dirty, Some((&der.edges, &cap_nodes, &der.rails)));
         debug_assert!(
             !self.svc.lines.iter().enumerate().any(|(l, s)| s.ok && self.net.line_ok(l as u32) && s.stale(&self.net)),
             "a line's service holds track the edit took away (lines_touched missed it)"
@@ -1324,7 +1324,7 @@ impl TrackWorld {
         #[cfg(test)]
         let _sw = crate::track::scans::scope("tw.services_weekend");
         if b.settles {
-            self.mirror_weekend(&b.lines, &b.schedules, b.cap_dirty, &der.edges, &b.cap_nodes);
+            self.mirror_weekend(&b.lines, &b.schedules, b.cap_dirty, &der.edges, &b.cap_nodes, &der.rails);
         }
     }
 
@@ -1488,7 +1488,7 @@ impl TrackWorld {
         lines.extend_from_slice(&t.backs);
         // T-5540: a return run routed by its own stops with no way back kept (an exact line's) is in neither
         // `lines_on_edge` (run 0) nor `back_watch` (kept returns): its built run says where it went
-        if !der.edges.is_empty() {
+        if !der.moved.is_empty() {
             let net = &self.net;
             lines.extend(self.svc.lines.iter().enumerate().filter(|(l, s)| {
                 s.ok && !s.is_bus() && s.live_runs() > 1 && net.line_ok(*l as u32)

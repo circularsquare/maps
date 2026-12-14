@@ -262,10 +262,12 @@ impl Network {
             }
         }
         if !followers.is_empty() {
-            fresh.extend(followers);
+            fresh.extend_from_slice(&followers);
             fresh.sort_unstable();
             fresh.dedup();
         }
+        // A recut piece whose rails were pushed or followed is not recut-only.
+        d.recut_only.retain(|e| fresh.binary_search(e).is_err());
         let before = self.crossings.len();
         let mut kept = Vec::with_capacity(before);
         for c in std::mem::take(&mut self.crossings) {
@@ -334,12 +336,33 @@ impl Network {
             }
         }
         self.maybe_compact();
-        // T-5170: pieces whose stored station spreads changed need lines on them re-timed.
-        if !t.spread_edges.is_empty() {
+        // T-5170: pieces whose stored station spreads changed (and linked followers, T-6480) need lines on them rebuilt.
+        if !t.spread_edges.is_empty() || !followers.is_empty() {
             d.moved.extend_from_slice(&t.spread_edges);
+            d.moved.extend_from_slice(&followers);
             d.moved.sort_unstable();
             d.moved.dedup();
         }
+        // T-6480: every piece whose rail or lead ramp may have moved: `edges` + `fresh`, plus every piece at the end
+        // nodes of non-recut-only pieces (a plain recut moves no rail or lead).
+        let mut rails: Vec<u32> = edges.iter().chain(&fresh).copied().collect();
+        let mut rail_nodes: Vec<u32> = rails
+            .iter()
+            .filter(|&&e| (e as usize) < self.edge_count() && d.recut_only.binary_search(&e).is_err())
+            .flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]])
+            .collect();
+        rail_nodes.sort_unstable();
+        rail_nodes.dedup();
+        for n in rail_nodes {
+            if self.node_ok(n) {
+                for &c in self.node_ports[n as usize].ends() {
+                    rails.push(c >> 1);
+                }
+            }
+        }
+        rails.sort_unstable();
+        rails.dedup();
+        d.rails = rails;
         d.edges = edges;
         d.nodes = nodes;
         d

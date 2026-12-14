@@ -1113,6 +1113,9 @@ pub struct Derived {
     /// T-4037: of `edges`, the pieces only cut again (an anchor placed or removed on them): their shape and tracks as
     /// they were, only their parts new. Sorted.
     pub recut_only: Vec<u32>,
+    /// T-6480: pieces whose drawn rails (spreads, linked followers, and end-node neighbours carrying lead ramps) may
+    /// have moved. Sorted.
+    pub rails: Vec<u32>,
 }
 
 pub struct Network {

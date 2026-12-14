@@ -218,6 +218,37 @@ impl TrackApi {
         let len = l.runs[run].len;
         crate::track::service::bends::bends(len, step, tol, |s| self.w.svc.position(&self.w.net, line, run, s.min(len)))
     }
+    /// T-6480: samples `k0..=k1` (clamped to the run's) with their sideways distances, then the bend points of
+    /// intervals touching them (`b0..b1`, `b0 = k0.saturating_sub(1)`, `b1 = (k1 + 1).min(n)`). Layout:
+    /// `[sample_count, (x, y, side) * sample_count, (interval, count, (x, y, side) * count)...]`.
+    /// On a paired piece (`paired_partner`, not reversing on its own track): middle of the two lead-moved rails, and
+    /// `side` in ground metres left of this run's travel direction to its own rail. Everywhere else (and buses/ferries):
+    /// own rail, 0.
+    pub fn run_samples(&self, line: u32, run: usize, step: f64, tol: f64, k0: usize, k1: usize) -> Vec<f64> {
+        use crate::track::service::bends::bends_sided_in;
+        if !(step > 0.0) {
+            return vec![];
+        }
+        let Some(ls) = self.drawn_geom(line, run) else { return vec![] };
+        let len = ls.runs[run].len;
+        let n = (len / step).ceil() as usize;
+        if k0 > n {
+            return vec![];
+        }
+        let k1 = k1.min(n);
+        let b0 = k0.saturating_sub(1);
+        let b1 = (k1 + 1).min(n);
+        let sampler = self.run_sampler(line, run, b0 as f64 * step, (b1 as f64 * step).min(len));
+        let count = k1 - k0 + 1;
+        let mut out = Vec::with_capacity(1 + count * 3);
+        out.push(count as f64);
+        for i in k0..=k1 {
+            let pt = sampler.sample((i as f64 * step).min(len));
+            out.extend([pt.x, pt.y, pt.side]);
+        }
+        out.extend(bends_sided_in(len, step, tol, b0, b1, |s| sampler.sample(s)));
+        out
+    }
     /// T-3346: the departures board. Line `line`'s trains leaving station node `node` in
     /// `[t0, t1)`, game seconds: per departure its run, the stop's index in that run and the time
     /// it leaves (its trip's `draw` plus its profile's `dep` there), sorted by time. A run's last
@@ -726,6 +757,24 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// Rail-aware sampler over `[s_lo, s_hi]` of `(line, run)`, building each entry's lead-moved rail(s) once.
+    pub(super) fn run_sampler(&self, line: u32, run: usize, s_lo: f64, s_hi: f64) -> RunSampler<'_> {
+        let net = &self.w.net;
+        let ls = &self.w.svc.lines[line as usize];
+        let r = &ls.runs[run];
+        if (net.route_points(line).is_some() && ls.bus.is_some()) || r.segs.is_empty() {
+            return RunSampler { net, svc: &self.w.svc, line, run, len: r.len, seg_lo: 0, seg_hi: 0, pairs: vec![] };
+        }
+        let seg_lo = r.seg_off.partition_point(|&o| o <= s_lo).saturating_sub(1).min(r.segs.len() - 1).saturating_sub(1);
+        let seg_hi = (r.seg_off.partition_point(|&o| o <= s_hi).saturating_sub(1) + 1).min(r.segs.len() - 1);
+        let mut pieces: Vec<u32> = (seg_lo..=seg_hi).map(|k| net.d_piece(r.segs[k].edge())).collect();
+        pieces.sort_unstable();
+        pieces.dedup();
+        let leads = net.leads_at(&pieces);
+        let pairs = (seg_lo..=seg_hi).map(|k| super::polylines::line_entry_pair(net, ls, run, k, &leads)).collect();
+        RunSampler { net, svc: &self.w.svc, line, run, len: r.len, seg_lo, seg_hi, pairs }
+    }
+
     /// `markers`' rows for resources `rs` at slot `level`.
     fn marker_rows(&self, level: usize, rs: impl Iterator<Item = usize>) -> Vec<f64> {
         let (cap, net) = (&self.w.svc.cap, &self.w.net);
@@ -749,6 +798,50 @@ impl TrackApi {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Cached rail sampler for `TrackApi::run_samples` and its tests.
+pub(super) struct RunSampler<'a> {
+    net: &'a Network,
+    svc: &'a crate::track::service::Service,
+    line: u32,
+    run: usize,
+    len: f64,
+    seg_lo: usize,
+    seg_hi: usize,
+    pairs: Vec<(super::polylines::EntryAt<'a>, Option<crate::track::drawn::Rail<'a>>)>,
+}
+
+impl RunSampler<'_> {
+    pub(super) fn sample(&self, s: f64) -> crate::track::service::bends::SamplePt {
+        self.sample_with_heading(s).0
+    }
+
+    /// `(SamplePt, travel_heading)` at distance `s` along the run (`travel_heading` is the piece's heading in the
+    /// entry's travel direction; 0 for bus/ferry).
+    pub(super) fn sample_with_heading(&self, s: f64) -> (crate::track::service::bends::SamplePt, f64) {
+        use crate::track::service::bends::SamplePt;
+        let s = s.min(self.len);
+        if self.pairs.is_empty() {
+            return (SamplePt::plain(self.svc.position(self.net, self.line, self.run, s)), 0.0);
+        }
+        let r = &self.svc.lines[self.line as usize].runs[self.run];
+        let i = r.seg_off.partition_point(|&o| o <= s).saturating_sub(1).clamp(self.seg_lo, self.seg_hi);
+        let d = (s - r.seg_off[i]).clamp(0.0, r.seg_len(i));
+        let (entry, other) = &self.pairs[i - self.seg_lo];
+        let cs = entry.piece_s(d).clamp(0.0, entry.rail.len());
+        let (x, y, th) = entry.rail.pos_at(cs);
+        let travel_th = if entry.dir == 0 { th } else { th + std::f64::consts::PI };
+        if let Some(partner) = other {
+            let (ox, oy, _) = partner.pos_at(cs);
+            let sgn = if entry.dir == 0 { 1.0 } else { -1.0 };
+            let side = sgn * 0.5 * (entry.rail.off_at(cs) - partner.off_at(cs));
+            (SamplePt { x: 0.5 * (x + ox), y: 0.5 * (y + oy), side, own: (x, y), other: Some((ox, oy)) }, travel_th)
+        } else {
+            let other = (self.net.edge_tracks[entry.rail.e as usize] == 1).then_some((x, y));
+            (SamplePt { x, y, side: 0.0, own: (x, y), other }, travel_th)
         }
     }
 }
