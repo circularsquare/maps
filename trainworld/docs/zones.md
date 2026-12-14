@@ -455,12 +455,15 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   country. A group's solve grows with its zone pairs (within packs plus across within the cut):
   each Furness step sums every pair twice, about 100M pairs a second a thread, so Japan's 0.5
   billion pairs take about 25 minutes on one thread and the Northeast's 0.2 billion 4 minutes.
-- **A group spanning countries is solved a country at a time** (T-786, T-781): each country's
-  packs in the group are one solve unit, and the group's packs of other countries within the
+- **A group is solved one country or solve region at a time** (T-786, T-781). In countries split
+  by `SOLVE_REGIONS`, each region's packs in the group form one solve unit. Indonesia uses the
+  lead unit's province to group Java with Bali, Sumatra with the Riau and Bangka-Belitung Islands,
+  Kalimantan on Borneo, and the east (Nusa Tenggara, Sulawesi, Maluku and Papua).
+  The group's packs in other countries or solve regions within the
   150 km cut take part held at their factors as they stand (`joint_gravity --fixed`): their
   zones are in the unit's sums across the cut, but are neither balanced nor written. The unit's
-  file (`<first member>-<country>`) lists its packs as `solved` and holds every commute with an
-  end in them, the fixed neighbours' into the country too; each pair of packs takes its commutes
+  file (named for the first member and, in a split group, its country or solve region) lists its
+  packs as `solved` and holds every commute with an end in them. Each pair of packs takes its commutes
   from the newest file covering it, none from a file older than one solving either pack (an old
   file's pairs could name an earlier row of the same id, T-1758), and a file a newer one covers
   whole is removed. `market_zones.py <ids>` parses only the files with pairs starting in those

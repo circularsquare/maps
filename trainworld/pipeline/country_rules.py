@@ -347,6 +347,19 @@ SOLVE_REGIONS = {"CHN": {"Beijing Municipality": "jingjinji", "Tianjin Municipal
                          "Puducherry": "tamil", "Dādra and Nagar Haveli and Damān and Diu": "gujarat", "Goa": "maharashtra",
                          "Lakshadweep": "kerala", "Sikkim": "west", **{s: "assam" for s in (
                              "Nāgāland", "Manipur", "Mizoram", "Tripura", "Meghālaya", "Arunāchal Pradesh")}},
+                 "IDN": {**{s: "java" for s in (
+                             "Banten", "Jakarta Special Capital Region", "West Java", "Central Java",
+                             "Special Region of Yogyakarta", "East Java", "Bali")},
+                         **{s: "sumatra" for s in (
+                             "Aceh", "North Sumatra", "West Sumatra", "Riau", "Riau Islands", "Jambi",
+                             "Bengkulu", "South Sumatra", "Bangka-Belitung Islands", "Lampung")},
+                         **{s: "borneo" for s in (
+                             "West Kalimantan", "Central Kalimantan", "South Kalimantan",
+                             "East Kalimantan", "North Kalimantan")},
+                         **{s: "east" for s in (
+                             "West Nusa Tenggara", "East Nusa Tenggara", "North Sulawesi", "Gorontalo",
+                             "Central Sulawesi", "West Sulawesi", "South Sulawesi", "Southeast Sulawesi",
+                             "Maluku", "North Maluku", "West Papua", "Papua")}},
                  # Census divisions, Delaware, Maryland and DC with the Northeast so the 13 built packs
                  # solve together (T-1004)
                  "USA": {**{s: "northeast" for s in (

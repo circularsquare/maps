@@ -608,6 +608,10 @@ def keep_order(rows, prev, start=0):
     return out
 
 
+def metro_lead(iso, units):
+    return max((u for u in units if u.iso == iso), key=lambda u: u.pop)
+
+
 def finish(st, rows, taken=None, prev=(), others=()):
     """Order, ids, names, origins, time zones, extracts, archetypes; the rows as JSON. `prev`, the
     previous plan's rows, keeps their order and ids (keep_order); `others`, rows that stay beside
@@ -650,6 +654,9 @@ def finish(st, rows, taken=None, prev=(), others=()):
                "extracts": extracts(ll, ex, kids), "archetype": arch, "module": module,
                "units": {iso: [u.id for u in r["units"] if u.iso == iso] for iso in isos},
                "bbox": [round(v, 3) for v in ll.bounds], "source": m["source"]}
+        sr = solve_region(main_iso, metro_lead(main_iso, r["units"]))
+        if sr:
+            row["solve_region"] = sr
         if r["split"]:
             row["split_of"] = m["name"]
         out.append(row)
@@ -924,12 +931,7 @@ def plan_metros(isos3):
         out, _ = finish(st, planned, pk, prev=[r for r in mine if plan_config.is_plan_row(r) or held_row(r)],
                         others=others)
         was = {r["id"]: r for r in mine}
-        by = {u.id: u for u in units}
         for r in out:
-            lead = max((by[i] for i in r["units"][iso]), key=lambda u: u.pop)
-            sr = solve_region(iso, lead)
-            if sr:
-                r["solve_region"] = sr
             o = was.get(r["id"])
             if o and o["units"] == r["units"]:
                 for k in ("status", "run", "gate_relax"):

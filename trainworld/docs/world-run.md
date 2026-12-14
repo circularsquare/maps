@@ -288,9 +288,10 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   step cap or out of time, the stage dropped before anything merges, T-5913; intercity itself writes no pack,
   commutes or report from an unsettled solve). A unit's successful solve and re-gate stamps `gate_sha` again on every gated
   member): a pack with no country in its header (tor, lon, par, sao) takes the registry's
-  `country`. Each solve unit a gated pack joined (a group, or one country's part of a group
-  spanning countries with its neighbours held fixed, docs/zones.md 4) is solved once, after the members not at their
-  country's work-from-home share are put there before the snapshot (T-6307: `work_from_home.py`, one step per member
+  `country`. Each solve unit a gated pack joined is solved once. A unit covers one country's part
+  of a group, or one solve region in countries such as China, India and Indonesia. Neighbours
+  within 150 km take part with their factors held fixed (docs/zones.md 4). Before the snapshot,
+  the runner brings members to their country's work-from-home share (T-6307: `work_from_home.py`, one step per member
   that differs, none for a member at its share, never a `--fixed` pack: a res-9 member through `merge_cells --through`
   since the merge counts commuters, the others where they are; it scales both commute ends by (1 - share) / (1 - the
   pack's stored share), so the solve that follows is the old one x (1 - share) inside a country) (members back
@@ -355,8 +356,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   left and none of its members `seam_record` finds stale (it still counts in the market step). Any solve starting drops
   the stages naming its members, and a join or `--reseam` (which never skips) drops its members' stages when it ends. The solve's code isn't recorded,
   so a fix landed between a fault and the rerun keeps the units solved before it; deleting `data/built/solve/` solves them all.
-- **A join costs its groups** (T-2702): a join solves every solve unit a gated pack joined whole (a country's part of
-  a group, its neighbours fixed), so 4 rebuilt rows in Mexico cost all Mexico's solve (55 min of the 460 min of that
+- **A join costs its groups** (T-2702): a join solves each affected unit in full,
+  so 4 rebuilt rows in Mexico cost all Mexico's solve (55 min of the 460 min of that
   join). Batch small fixes in a big country with its next rebuild.
 - **Seamless pairs** (T-2112): every join runs `seams.py` first, so a solve reads the seamless list (zone lines
   through one continuous city, `borders.json`) that the registered packs make now. A failed `seams.py` only warns.
