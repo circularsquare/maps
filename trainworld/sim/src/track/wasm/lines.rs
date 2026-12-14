@@ -99,7 +99,14 @@ impl TrackApi {
     }
     /// Change a line's stops, keeping everything else; the path is found again.
     pub fn set_stops(&mut self, id: u32, stops: &[u32]) -> u32 {
-        let Some(d) = set_stops_data(&self.w.net, id, stops) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        let net = &self.w.net;
+        if !net.line_ok(id) {
+            return self.refuse(Issue::NoSuchLine { line: id });
+        }
+        if net.is_bus(id) || net.is_ferry(id) || stops.iter().any(|&s| !net.is_station(s)) {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        let Some(d) = set_stops_data(net, id, stops) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if self.port_clash(&d, stops) {
             return self.refuse(Issue::PortStop { line: id });
         }

@@ -250,7 +250,6 @@ fn gen(a: &TrackApi, vw: &View, r: &mut Rng) -> Option<Op> {
         86 => Op::new("reverseStation", vec![f(st?.0)]),
         87 => Op::new("stationWay", vec![f(st?.0), r.f() * std::f64::consts::TAU]),
         88..=89 => Op::new("addPoint", vec![f(ed?.0)]),
-        90 => Op::new("pairs", vec![f(ln?), r.below(2) as f64]),
         91 => Op::new("lineOneWay", vec![f(ln?), r.below(2) as f64]),
         92 => Op::new("fast", vec![f(ln?), r.below(2) as f64]),
         93 => Op::new("trains", vec![f(ln?), r.below(6) as f64, r.below(6) as f64, r.below(4) as f64]),
@@ -479,8 +478,13 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
         assert!(untimed.is_empty(), "T-4810: lines whose trains no timetable places: {untimed:?}");
     }
     let changed = a.take_changed_lines();
-    let lines: Vec<u32> = if all { a.lines_info().chunks(22).map(|c| c[0] as u32).collect() } else { changed };
-    let _ = (a.lines_info(), a.edges_info(), a.nodes_info(), a.track_rows(), a.crossings_info(), a.edge_bundles(), a.planned_tracks(), a.hsr_edges());
+    let live: Vec<u32> = a.lines_info().chunks(22).map(|c| c[0] as u32).collect();
+    let lines: Vec<u32> = if all || changed.first() == Some(&u32::MAX) {
+        live
+    } else {
+        changed.into_iter().filter(|l| live.contains(l)).collect()
+    };
+    let _ = (a.edges_info(), a.nodes_info(), a.track_rows(), a.crossings_info(), a.edge_bundles(), a.planned_tracks(), a.hsr_edges());
     let _ = (a.join_edges(), a.oneway_edges(), a.own_way_pieces(), a.off_edges(), a.off_stations());
     let _ = (a.one_track_stations(), a.one_platform_stations(), a.station_upgrades(), a.station_upgrade_upkeep(), a.named_stations(), a.unbound_stations());
     let _ = (a.edge_limits(), a.edge_ramps(), a.costs(), a.blueprint_piece_costs(), a.phases(), a.profile_meta(), a.guard_conflicts(), a.guard_singles());

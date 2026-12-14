@@ -1604,3 +1604,44 @@ fn articulated_buses_carry_buy_run_save_and_undo() {
     assert_eq!((b.bus_size(l), b.w.svc.lines[l as usize].crush()), (BusSize::Articulated.code(), 120.0));
     assert_eq!(b.save(), saved, "a save with bus sizes round trips to the bit");
 }
+
+#[test]
+fn t6512_set_stops_refuses_bus_ferry_and_non_station() {
+    let mut a = api();
+    let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
+    let ends: Vec<f64> = free(0.0, 0.0).into_iter().chain(free(2000.0, 0.0)).collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let ns: Vec<u32> = a.nodes_info().chunks(10).map(|c| c[0] as u32).collect();
+    let (s0, s1) = (ns[0], ns[1]);
+    assert_eq!(a.add_station(1, s0, 0.0, 0.0, 200, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, s1, 0.0, 0.0, 200, "B".into()), 0, "{}", a.issues());
+    let rail = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(rail, &[s0, s1], 2, 1, 1, 30.0, 180.0, 4, 0, "R".into()), 0, "{}", a.issues());
+
+    let extra: Vec<f64> = free(0.0, 1000.0).into_iter().chain(free(1000.0, 1000.0)).collect();
+    assert_eq!(a.add_route(&extra, &[], 2, false), 0, "{}", a.issues());
+    let plain = a.nodes_info().chunks(10).map(|c| c[0] as u32).find(|&n| n != s0 && n != s1).unwrap();
+    assert!(!a.w.net.is_station(plain));
+
+    let bus = a.new_line_id();
+    assert_eq!(a.set_bus_line(bus, &[0.0, 2000.0, 1.0, 2000.0, 2000.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Bus".into()), 0, "{}", a.issues());
+    let bus_stops = a.line_stops(bus);
+    assert!(bus_stops.len() >= 2 && !a.w.net.is_station(bus_stops[0]));
+
+    assert_eq!(a.add_port(0.0, -500.0, 0.0, -400.0, "P0".into()), 0, "{}", a.issues());
+    let p0 = a.last_port();
+    assert_eq!(a.add_port(2000.0, -500.0, 2000.0, -400.0, "P1".into()), 0, "{}", a.issues());
+    let p1 = a.last_port();
+    let ferry = a.new_line_id();
+    let route = [0.0, -400.0, crate::track::ferry::K_PORT as f64, 25.0 / 3.6, 2000.0, -400.0, crate::track::ferry::K_PORT as f64, 25.0 / 3.6];
+    assert_eq!(a.set_ferry_line(ferry, &[p0, p1], &route, 900, 1200, 1800, 60.0, 300.0, 0, "F".into()), 0, "{}", a.issues());
+
+    assert_ne!(a.set_stops(bus, &bus_stops), 0);
+    assert!(matches!(a.issues.as_slice(), [Issue::LinePath { line }] if *line == bus), "{:?}", a.issues);
+    assert_ne!(a.set_stops(ferry, &[p0, p1]), 0);
+    assert!(matches!(a.issues.as_slice(), [Issue::LinePath { line }] if *line == ferry), "{:?}", a.issues);
+    assert_ne!(a.set_stops(rail, &[s0, bus_stops[0]]), 0);
+    assert!(matches!(a.issues.as_slice(), [Issue::LinePath { line }] if *line == rail), "{:?}", a.issues);
+    assert_ne!(a.set_stops(rail, &[s0, plain]), 0);
+    assert!(matches!(a.issues.as_slice(), [Issue::LinePath { line }] if *line == rail), "{:?}", a.issues);
+}

@@ -515,10 +515,10 @@ impl TrackApi {
     /// and cap in whole trains (single-track margin included for a lone train too; 0 when unblocked).
     pub fn line_held(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
-        let l = line as usize;
-        if l >= net.line_count() {
+        if !net.line_ok(line) {
             return vec![0.0; ROWS * HELD_STRIDE];
         }
+        let l = line as usize;
         let rows: Vec<_> = (0..ROWS).map(|r| (r, vec![net.row_slot(l, r)])).collect();
         self.held_rows(line, &rows)
     }

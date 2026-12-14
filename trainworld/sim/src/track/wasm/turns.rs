@@ -181,8 +181,10 @@ impl TrackApi {
     /// its service is still owed).
     pub(in crate::track::wasm) fn line_running(&self, l: u32) -> bool {
         let net = &self.w.net;
-        let ok = if self.w.owed_line(l) { !net.line_path(l).is_empty() } else { self.w.svc.lines[l as usize].ok };
-        net.line_ok(l) && !net.line_broken[l as usize] && net.check_line(l).is_ok() && ok
+        net.line_ok(l)
+            && !net.line_broken[l as usize]
+            && net.check_line(l).is_ok()
+            && if self.w.owed_line(l) { !net.line_path(l).is_empty() } else { self.w.svc.lines[l as usize].ok }
     }
 
     /// T-5834: proposed blueprint auto crossovers of rail line `line` that no other rail line uses.

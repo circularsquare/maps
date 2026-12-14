@@ -380,3 +380,26 @@ fn a_new_count_or_headway_on_full_track_takes_its_share() {
     no_swing(&down_with_peak, "counts coming down");
     assert!(up.iter().chain(&down).all(|r| r.2 <= 20), "settle rounds an edit: {:?}", up.iter().chain(&down).map(|r| r.2).collect::<Vec<_>>());
 }
+
+#[test]
+fn t6512_line_held_and_running_on_dead_line_id() {
+    let (mut a, id) = four_minute_line();
+    let dead = a.new_line_id();
+    assert!((dead as usize) < a.w.net.line_count() && (dead as usize) >= a.w.svc.lines.len());
+    assert_eq!(a.line_held(dead), vec![0.0; ROWS * service::HELD_STRIDE]);
+    assert!(a.line_row_held(dead).is_empty());
+    assert!(!a.line_running(dead));
+
+    // A refused line edit leaves its allocated id dead and past svc.lines.
+    assert_ne!(a.set_line_with_trains(dead, &[9998, 9999], 2, 1, 1, 30.0, 180.0, 4, 0, "Bad".into()), 0);
+    assert!(!a.w.net.line_ok(dead));
+    assert_eq!(a.line_held(dead), vec![0.0; ROWS * service::HELD_STRIDE]);
+    assert!(!a.line_running(dead));
+
+    // A live line freed by remove_line also answers nothing.
+    assert_eq!(a.remove_line(id), 0, "{}", a.issues());
+    assert!(!a.w.net.line_ok(id));
+    assert_eq!(a.line_held(id), vec![0.0; ROWS * service::HELD_STRIDE]);
+    assert!(a.line_row_held(id).is_empty());
+    assert!(!a.line_running(id));
+}
