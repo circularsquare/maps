@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 83738d23-e0d0-44d7-b4ad-bce94ea06f8e, name world data orch 23, account 1, since 2026-12-14 00:00
-Updated: 2026-12-14 00:00 (taken over from world data orch 11, session 73468b2d, after her reboot; nothing of theirs was in flight)
+Updated: 2026-12-14 00:35 (taken over from world data orch 11, session 73468b2d, after her reboot; nothing of theirs was in flight)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,7 +10,7 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-14 00:05)
+## Running now (12-14 00:35)
 
 1. **The rebuild queue**, runner restarted 12-13 23:59: Gran Canaria first. Start it again with `powershell -NoProfile
    -ExecutionPolicy Bypass -File trainworld\tools\country\start_hidden.ps1
@@ -18,8 +18,12 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    data/work/rebuildq/runner-stdout.log's last line.
 2. **T-6451 phase a (Chengdu)** waits for the world cores behind Gran Canaria, as claim t6451-chg-a (world-tools/pool_run.py,
    a background command of this session: it dies with the session). Result goes to the main orchestrator.
-3. **T-6385 landing 1** on Astra (agent and tree t6385, started 00:02). After it lands: the bootstrap in its plan
-   (settled 4), then landing 2, and T-6386 landing 1 needs it too.
+3. **T-6385:** landing 1 is on master (670b5fcaa), the beta's freeze recorded and its hand keep cleared. Landing 2 on
+   Astra (agent and tree t6385b, started 00:31): when it reports, a Neon review (the brief's pattern:
+   artifacts/trainworld/gemini/t6385/review-brief.md), then land with --task. **Then T-6386 landing 1** (it changes
+   freeze.py's main too, so not beside it).
+   The publish skill's new wording waits for the settings changer (.claude): item 7's is in report r-a105532e, landing
+   2's comes in its report.
 4. **Mongolia (T-4703, her 12-09 yes):** its rule landed long ago, so the planning job's hold is lifted. t4703-mn is held for
    one check, written in its hold.
 
@@ -40,9 +44,7 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    - After eu-rest: T-5549 (Luxembourg and Swiss cross-border vs published), T-5960's values with the world light
      pass (notes/T-5960-plan.md), T-6294 Italy's reading, T-6307's changelog item and Europe's (draft in
      notes/T-6263-plan.md). Check the BA data licence (Germany's census) before Europe publishes.
-2. **12-14, tooling freeze over:** T-6385 L1 on Astra, then T-6386 L1, then each L2 (plans and Neon checks committed).
-   Clear freeze 20261212-230124's keep mark (`freeze.py keep 20261212-230124 --off`) once T-6385 L1 records published
-   freezes. Then T-6435 (re-record the inbox on resume; .claude hook, through the settings changer) and T-6436.
+2. **Tooling freeze over:** T-6385, then T-6386 (above). Then T-6435 (re-record the inbox on resume; .claude hook, through the settings changer) and T-6436.
 3. **T-6434 (Chengdu line 7 ring, P1):** code landed (b730bce21); waits for the main orch's T-6451 (realsave lays no
    turnbacks, so any real pack rebuilt now loads with 0 lines running; shipped 11-29 packs are fine). T-6451 needs two
    Chengdu builds from us. **Phase a is ready, run it first thing after the reboot and send the main orch the result:**
@@ -78,8 +80,6 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-12 09:40 (orchestrator 9), feedback sort's data bugs, yours to file or fold (evidence: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md bugs 11-13): Shanghai and Nanjing real networks differ from the real ones (reports 1796716289, 1796717491; the Shanghai player offers an improved version); Macau's land sits mostly in Zhuhai's zone (1796956127); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350, 1581288029849395261; OSM has it right).
 
 ## Only a person knows
-- Kept freezes: 20261212-230124 is the published 0.5.0.1 beta (keep until T-6385 L1); 20261212-140543 is kept as
-  "v0.5.0.1" by orch 19: leave it.
 - start_hidden.ps1 clears STOP only when it starts a new runner; over a live runner the new one exits and STOP stays
   (12-13: lost 20:55-22:22). Always read the runner log's last line after a restart.
 - An Astra (codex) agent's report sends no message: watch `reports.py list` while one is out. The app resumes this
