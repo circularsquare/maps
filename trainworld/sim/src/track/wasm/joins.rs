@@ -92,7 +92,7 @@ impl TrackApi {
             }
         }
         let op = Op::Batch(ops);
-        if built && ups_a != ups_b { self.run_charged(op) } else { self.run(op) }
+        if built && ups_a != ups_b { self.commit(op, EditMode::charged()) } else { self.run(op) }
     }
 
     /// Make a separate station: stop node `node` leaves its station for one of its own, starting with the name and

@@ -66,9 +66,9 @@ impl TrackApi {
                 let mut all = ops.clone();
                 all.extend(extra_ops);
                 let r = if built {
-                    self.run_priced(Op::Batch(all), quoted, true)
+                    self.commit(Op::Batch(all), EditMode::priced(quoted, true))
                 } else {
-                    self.run_free(Op::Batch(all), false)
+                    self.commit(Op::Batch(all), EditMode::free(false))
                 };
                 if r == 0 {
                     for (k, rec) in placed {
@@ -83,7 +83,7 @@ impl TrackApi {
             }
         }
         let op = if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) };
-        if built { self.run_charged(op) } else { self.run(op) }
+        if built { self.commit(op, EditMode::charged()) } else { self.run(op) }
     }
 
     fn node_upgrade_price(&self, node: u32, bit: u8) -> f64 {
@@ -232,7 +232,7 @@ impl TrackApi {
         }
         // the edit before (an undo this follows) stays the last one, whose changes the caller still reads
         let last = self.last.take();
-        let r = self.run_unrecorded(Op::Batch(ops));
+        let r = self.commit(Op::Batch(ops), EditMode::off_history(false));
         self.last = last;
         if r != 0 { 0 } else { n }
     }

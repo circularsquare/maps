@@ -906,7 +906,7 @@ impl TrackApi {
             let mut all = pre_ops;
             all.push(Op::Line { id, data: Some(unrouted(&self.w.net, &d)) });
             let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
-            return Ok(if had_pre { self.run_free(op, false) } else { self.run(op) });
+            return Ok(if had_pre { self.commit(op, EditMode::free(false)) } else { self.run(op) });
         }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);

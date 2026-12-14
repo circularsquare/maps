@@ -174,7 +174,7 @@ fn line4_fixture() -> (TrackApi, u32, u32, u32) {
     d.path = r0;
     let bk = RoutedBack { stops: vec![se, sw], path: r1 };
     d.back = Some(bk);
-    assert_eq!(a.run_free(Op::Line { id: l4, data: Some(d) }, false), 0, "{}", a.issue_text());
+    assert_eq!(a.commit(Op::Line { id: l4, data: Some(d) }, crate::track::wasm::EditMode::free(false)), 0, "{}", a.issue_text());
     (a, sw, se, l4)
 }
 
@@ -411,7 +411,7 @@ fn t5417_final_applies() {
     let lb = make_line(&mut a, &[s0, s1], "B");
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     let e = edge_near(&a, 1500.0, 0.0);
-    assert_eq!(a.run_free(Op::DeleteEdge { id: e }, true), 0, "{}", a.issue_text());
+    assert_eq!(a.commit(Op::DeleteEdge { id: e }, crate::track::wasm::EditMode::free(true)), 0, "{}", a.issue_text());
     assert!(a.line_broken(lb));
     assert_eq!(a.edit_impact(), vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
 }
@@ -429,7 +429,7 @@ fn t5417_trial_keeps_report() {
     assert_eq!(a.delete_track(e, 0), 0, "{}", a.issue_text());
     let committed = a.edit_impact();
     assert_eq!(committed, vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
-    let _ = a.dry(true, |a| a.run_free(Op::Batch(vec![]), false));
+    let _ = a.dry(true, |a| a.commit(Op::Batch(vec![]), crate::track::wasm::EditMode::free(false)));
     let _ = a.w.trial_light(Op::Batch(vec![]), |_| ());
     assert_eq!(a.edit_impact(), committed, "trials did not clobber committed report");
 }
@@ -473,10 +473,10 @@ fn t5417_no_silent_change() {
             }
             _ => Op::Station { node: s1, data: None },
         };
-        let trial = a.dry(true, |a| a.run_free(op.clone(), false));
+        let trial = a.dry(true, |a| a.commit(op.clone(), crate::track::wasm::EditMode::free(false)));
         let snaps: Vec<_> = lines.iter().map(|&l| line_snap(&a.w, l)).collect();
         let (was, routes): (_, Vec<_>) = (live_nodes(&a.w), lines.iter().map(|&l| route(&a.w, l)).collect());
-        let r = a.run_free(op, false);
+        let r = a.commit(op, crate::track::wasm::EditMode::free(false));
         if trial.value == 0 {
             assert_eq!(r, 0, "case {case}: trial ok => commit ok: {}", a.issue_text());
             assert_eq!(a.edit_impact(), impact_triples(&trial.rows), "case {case}: dry run == edit_impact");

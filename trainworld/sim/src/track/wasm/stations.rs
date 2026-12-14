@@ -259,7 +259,7 @@ impl TrackApi {
         if ops.is_empty() {
             return 0;
         }
-        self.unrefused(|a| a.run_free(Op::Batch(ops), false))
+        self.unrefused(|a| a.commit(Op::Batch(ops), EditMode::free(false)))
     }
 
     /// T-5226: upgrade every legacy unfaced anchor station that has room to spread, for free, in one undoable edit;
@@ -309,7 +309,7 @@ impl TrackApi {
         for inv in invs.into_iter().rev() {
             self.w.unsketch(inv);
         }
-        if !good_ops.is_empty() && self.unrefused(|a| a.run_free(Op::Batch(good_ops), false)) != 0 {
+        if !good_ops.is_empty() && self.unrefused(|a| a.commit(Op::Batch(good_ops), EditMode::free(false))) != 0 {
             return vec![0, upgraded + failed];
         }
         vec![upgraded, failed]
@@ -1297,7 +1297,7 @@ impl TrackApi {
             Err(i) => return self.refuse(i),
         };
         let r = if moved > 0.0 || old.built && old.platform != platform {
-            self.run_charged_with(op, moved)
+            self.commit(op, EditMode::charged_with(moved))
         } else {
             self.run(op)
         };
@@ -1422,7 +1422,7 @@ impl TrackApi {
         if ops.is_empty() {
             return 0;
         }
-        self.run_unrecorded(Op::Batch(ops))
+        self.commit(Op::Batch(ops), EditMode::off_history(false))
     }
 
     fn end_kept_op(&mut self, node: u32, mut d: StationData, e: u32, mid: f64, shift: f64) -> Result<Op, Issue> {

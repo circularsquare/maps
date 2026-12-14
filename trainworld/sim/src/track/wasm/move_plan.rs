@@ -418,7 +418,7 @@ impl TrackApi {
         if ops.is_empty() {
             return self.refuse(Issue::NothingToConstruct);
         }
-        self.run_charged(Op::Batch(ops))
+        self.commit(Op::Batch(ops), EditMode::charged())
     }
 
     /// Construct cost (US$M) of all active (non-`off`) pending move groups (excluding held

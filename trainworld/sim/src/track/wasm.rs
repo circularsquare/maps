@@ -537,6 +537,7 @@ pub(crate) use platforms::{PlatReach, REACH_STRIDE};
 use stroke::*;
 pub use stroke::{ghost_tangent, QUAD_SPACING};
 pub use edits::EDGE_PI_N;
+pub(crate) use edits::EditMode;
 #[cfg(any(test, not(target_arch = "wasm32")))]
 pub use mend::cycle_line;
 use world_data::{pack_mask_in, PackWater};

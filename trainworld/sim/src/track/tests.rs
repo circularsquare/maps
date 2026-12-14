@@ -1680,7 +1680,7 @@ fn undo_and_redo_put_back_the_rates_each_edit_moved() {
     states.push(state(&w));
     // an edit refused for money leaves everything as it was
     let tph = slots_to_rows(w.net.line_tph[busy as usize]);
-    assert!(w.apply_paid(Op::TrainCounts { id: busy, trains: Some([10, 4, 2]), tph }, 0.0, false, &|_| 1e9).is_err());
+    assert!(w.commit_edit(Op::TrainCounts { id: busy, trains: Some([10, 4, 2]), tph }, super::world::HistoryMode::Recorded, 0.0, &|_| 1e9, None).is_err());
     assert!(state(&w) == states[states.len() - 1], "a refused edit lands elsewhere");
     let n = states.len();
     for k in (0..n - 1).rev() {
@@ -1728,7 +1728,7 @@ fn an_edit_off_the_history_stays_through_undo_and_redo() {
     let reduced = Some([6, 4, 2]);
     let lower = |w: &mut TrackWorld, busy: u32| {
         let tph = slots_to_rows(w.net.line_tph[busy as usize]);
-        w.apply_off_history(Op::TrainCounts { id: busy, trains: reduced, tph }, f64::INFINITY, &|_| 0.0, true).unwrap();
+        w.commit_edit(Op::TrainCounts { id: busy, trains: reduced, tph }, super::world::HistoryMode::Off { with_edit: true }, f64::INFINITY, &|_| 0.0, None).unwrap();
     };
     let (mut alone, busy, _) = full_corridor();
     lower(&mut alone, busy);
@@ -1974,7 +1974,7 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
         std::mem::swap(&mut api.w, &mut w);
         let slots = if api.w.net.right_hand { [0, 1] } else { [1, 0] };
         let plan = api.plan_crossover(e0, [250.0, 420.0], slots, 3, true).expect("headshunt crossover");
-        assert_eq!(api.run_free(Op::Batch(plan.ops), false), 0, "{}", api.issue_text());
+        assert_eq!(api.commit(Op::Batch(plan.ops), super::wasm::EditMode::free(false)), 0, "{}", api.issue_text());
         std::mem::swap(&mut api.w, &mut w);
     }
     let l = line(&mut w, &[br, m], [3.0, 6.0, 8.0]);

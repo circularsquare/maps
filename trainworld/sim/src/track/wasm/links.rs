@@ -174,7 +174,7 @@ impl TrackApi {
         d.flying = flying;
         let op = Op::Node { id: node, data: Some(d) };
         if self.w.net.built_ports(node) >= 3 {
-            self.run_charged(op)
+            self.commit(op, EditMode::charged())
         } else {
             self.run(op)
         }
@@ -197,7 +197,7 @@ impl TrackApi {
             return self.refuse(Issue::NothingToConstruct);
         }
         match self.construct_batch(ops) {
-            Ok(op) => self.run_charged(op),
+            Ok(op) => self.commit(op, EditMode::charged()),
             Err(i) => self.refuse(i),
         }
     }

@@ -1731,7 +1731,7 @@ impl TrackApi {
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
         let broken = |w: &crate::track::world::TrackWorld| !removal && w.net.line_ok(id) && w.net.line_broken[id as usize];
         let commit = |this: &mut Self, op: Op, free: bool| -> Result<u32, Issue> {
-            let r = if free { this.run_free(op, false) } else { this.run(op) };
+            let r = if free { this.commit(op, EditMode::free(false)) } else { this.run(op) };
             if r == 0 && broken(&this.w) {
                 this.take_back();
                 return Err(Issue::LinePath { line: id });
@@ -1805,7 +1805,7 @@ impl TrackApi {
         }
         let mut all = vec![base_op.clone()];
         all.extend(extra_ops);
-        let r = self.run_free(Op::Batch(all), false);
+        let r = self.commit(Op::Batch(all), EditMode::free(false));
         if r != 0 {
             return self.run(base_op);
         }
@@ -2304,7 +2304,7 @@ impl TrackApi {
         }
         self.unsketch_laid(&mut laid);
         let broken = |w: &crate::track::world::TrackWorld| w.net.line_ok(line) && w.net.line_broken[line as usize];
-        let r = self.run_free(Op::Batch(std::mem::take(&mut laid.ops)), false);
+        let r = self.commit(Op::Batch(std::mem::take(&mut laid.ops)), EditMode::free(false));
         if r != 0 {
             self.release(&laid.nodes, &laid.edges);
             return Ok(r);
@@ -2368,7 +2368,7 @@ impl TrackApi {
             for inv in sketched.into_iter().rev() {
                 self.w.unsketch(inv);
             }
-            if !clean_ops.is_empty() && self.run_free(Op::Batch(clean_ops), false) == 0 {
+            if !clean_ops.is_empty() && self.commit(Op::Batch(clean_ops), EditMode::free(false)) == 0 {
                 cleaned = stale.len();
             }
         }
@@ -2412,7 +2412,7 @@ impl TrackApi {
         }
         let op = if ops.len() == 1 { ops[0].clone() } else { Op::Batch(ops) };
         let cash_before = self.cash;
-        let r = self.run_charged(op);
+        let r = self.commit(op, EditMode::charged());
         if r != 0 {
             return vec![0.0, 0.0, to_build.len() as f64, cost, stay_bp as f64, cleaned as f64];
         }
@@ -2482,7 +2482,7 @@ impl TrackApi {
                 }
             }
         }
-        assert_eq!(api.run_free(Op::Batch(ops), false), 0, "{}", api.issues());
+        assert_eq!(api.commit(Op::Batch(ops), EditMode::free(false)), 0, "{}", api.issues());
         std::mem::swap(&mut api.w, w);
     }
 }

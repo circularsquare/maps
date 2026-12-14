@@ -372,7 +372,7 @@ impl TrackApi {
         };
         let ((am, ax), (tm, tx)) = (unplace(a), unplace(trains));
         let op = self.with_extra(id, Op::AutoTrains { id, auto: Some(am), trains: Some(tm) }, Extra { auto: ax, trains: tx, ..d.x });
-        if recorded { self.run(op) } else { self.run_off_history(op, true) }
+        if recorded { self.run(op) } else { self.commit(op, EditMode::off_history(true)) }
     }
     /// T-3542: line `id`'s settled trains an hour in each of the five periods (its slot's), on
     /// weekdays.

@@ -88,7 +88,7 @@ impl TrackApi {
             return self.run(Op::Line { id, data: Some(d) });
         }
         ops.push(Op::Line { id, data: Some(d) });
-        self.run_charged(Op::Batch(ops))
+        self.commit(Op::Batch(ops), EditMode::charged())
     }
     /// T-3892: a ferry line's boat (`ferry::Boat`: 0 Small, 1 Medium, 2 Large), with the dwell and
     /// turnaround that boat starts with, as one edit (undone as one). Boats it needs beyond the spare

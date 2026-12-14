@@ -560,7 +560,7 @@ mod tests {
             let state = |w: &TrackWorld| ls.iter().map(|&l| (w.net.line_pace_of(l), w.net.line_tph[l as usize], w.net.line_trains[l as usize])).collect::<Vec<_>>();
             let before = state(&w);
             let tph = crate::track::params::slots_to_rows(w.net.line_tph[ls[0] as usize]);
-            let refused = w.apply_paid(Op::TrainCounts { id: ls[0], trains: Some([5, 2, 0]), tph }, 0.0, false, &|_| 1.0);
+            let refused = w.commit_edit(Op::TrainCounts { id: ls[0], trains: Some([5, 2, 0]), tph }, crate::track::world::HistoryMode::Recorded, 0.0, &|_| 1.0, None);
             assert!(matches!(refused, Err(super::super::world::ChargeError::Money { .. })));
             assert_eq!(before, state(&w));
             let same = |w: &mut TrackWorld| w.apply(Op::TrainCounts { id: ls[1], trains: w.net.line_trains[ls[1] as usize], tph: crate::track::params::slots_to_rows(w.net.line_tph[ls[1] as usize]) }).unwrap();

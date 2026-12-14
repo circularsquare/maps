@@ -1,3 +1,93 @@
+# T-6455 plan (landing 3): one edit-commit entry per layer (Finding 1)
+
+Written against master `105b6e7fe`. Paths are under `trainworld/sim/src/track/`. Nothing here was run.
+
+## Named problem, simplest model, and invariant
+- **Named problem:** a player edit passes down ~25 wrapper functions with positional `bool` flags across `wasm/edits.rs` (10 wrappers, 4 copies of the 6-line prologue), `world/history.rs` (12 wrappers including a dead `service: bool` in `commit_with`), and `world/reroute.rs` (7 wrappers). Commit rules land in one rung and miss the others (e.g. `f1fc40b25`'s `no_purchase` fleet shortfall rule sits only in `commit_off_history`; `TrackFull` sits only on the non-`off_history` branch of `commit_priced`).
+- **Simplest model:** one data-driven commit entry per layer, with named enums/structs replacing positional bool ladders:
+  - **Layer 1 (`wasm/edits.rs`):** `EditMode { history: EditHistory, price: EditPrice, clear_offer: bool }` passed to one `TrackApi::commit(&mut self, op: Op, mode: EditMode) -> u32`:
+    - `EditHistory`: `Recorded` (honours `self.join` -> `HistoryMode::Off { with_edit: true }`), `Final` (`HistoryMode::Final`), `Off { with_edit: bool }` (`HistoryMode::Off { with_edit }`).
+    - `EditPrice`: `Paid` (default construction + `trains_to_buy`), `Fixed(f64)` (fixed construction + `trains_to_buy`), `Replacement(f64)` (`r.replacement_charge(moved)` + `trains_to_buy`), `FreeAll` (0 construction + 0 extra).
+    - Convenience constructors: `EditMode::recorded()`, `free(final_)`, `priced(charge, final_)`, `charged()`, `charged_with(moved)`, `off_history(with_edit)`, `free_off_history()`.
+    - One prologue (`clear_offer`, `dry_commit`, `pay_owed`, `fleet`, `edit_start`, `before_edit`, `spendable`), one `self.w.commit_edit(...)` call, one epilogue (`settle`, plus `no_purchase` fleet restore keyed on the *requested* `EditHistory::Off`, never the resolved `HistoryMode::Off`, so `run`/`run_free` with `join` on don't start restoring the fleet; whether `no_purchase` or `clear_offer` should unify is flagged as a separate behaviour question).
+    - `run(op)` stays (258 callers: `fit_kind` + `commit(op, EditMode::recorded())`). `run_answered(op)` stays (distinct local-first flow; its two `run_free(op, false)` calls become `commit(op, EditMode::free(false))`). `run_free_off_history(op)` stays as a 1-line delegate to `commit(op, EditMode::free_off_history())` so `wasm/mend.rs` is untouched. The other 7 wrappers (`run_unrecorded`, `run_off_history`, `commit_off_history`, `run_free`, `run_priced`, `run_charged`, `run_charged_with`) are deleted.
+    - **Exact mode mapping (no behaviour change):**
+
+      | Wrapper today | History | Price | Clears offer |
+      |---|---|---|---|
+      | `run` | `Recorded` (`Off { with_edit: true }` when `join` is on) | `Paid` | yes |
+      | `run_free(op, f)` | `Final` if `f`, else `Recorded` (honours `join`) | `Fixed(0.0)` | yes |
+      | `run_priced(op, c, f)` | `Final` if `f`, else `Recorded` (honours `join`) | `Fixed(c)` | yes |
+      | `run_charged` | `Final` (ignores `join`) | `Replacement(0.0)` | no |
+      | `run_charged_with(m)` | `Final` (ignores `join`) | `Replacement(m)` | no |
+      | `run_unrecorded` | `Off { with_edit: false }` (ignores `join`) | `Paid` | no |
+      | `run_off_history(w)` | `Off { with_edit: w }` (ignores `join`) | `Paid` | no |
+      | `run_free_off_history` | `Off { with_edit: false }` | `FreeAll` (charge 0, trains 0) | no |
+
+  - **Layer 2 (`world/history.rs`, re-exported from `world.rs`):** `pub enum HistoryMode { Recorded, Final, Off { with_edit: bool } }` and one `TrackWorld::commit_edit(&mut self, op: Op, mode: HistoryMode, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>) -> Result<(EditResult, f64), ChargeError>` replacing `apply_paid`, `apply_priced`, `apply_off_history`, `apply_off_history_priced`, and `commit_priced`. `Recorded` and `Final` clear `redo`; `Off` never clears `redo`, pushes its undo step only when `with_edit && (!undo.is_empty() || !redo.is_empty())`, charges only the `extra` increase, and skips the `TrackFull` check. `commit` (4 callers) stays. `commit_with` drops its dead `service: bool` (always `true`). `apply_checked_core` collapses its two `if trial` branches into direct `apply_rerouted_inner(op, checked, trial, manual_xo, mend, info)` calls.
+  - **Layer 3 (`world/reroute.rs`):** make `apply_rerouted_inner` `pub(super)` and delete `apply_rerouted_checked` and `apply_rerouted_trial` (no `RerouteOpts` struct — only two callers remain). `apply_rerouted(op, rerouted)` and `apply_and_derive*` stay.
+- **Invariant:** every caller executes the exact same history update, charge calculation, `crossover_offer` clearing, `TrackFull` check, `no_purchase` fleet restore, and reroute options as master (zero behaviour change; NYC figure diff identical).
+- **Why nothing simpler works:** the three layers are distinct ownership boundaries (`TrackApi` owns cash/fleet/dry/offers, `TrackWorld` history owns undo/redo/pricing/rollback, `reroute` owns op apply + line re-derivation). Merging the layers would tangle those boundaries; replacing each layer's bool ladder with one data-driven entry is the minimal cut.
+
+## Places that change
+- **`wasm/edits.rs`** (and `wasm.rs` re-export `pub(crate) use edits::EditMode;` at the `edits` import line, untouched near `TrackApi`'s fields): add `EditHistory`, `EditPrice`, `EditMode`, `TrackApi::commit`; simplify `run`, `run_answered`, `run_free_off_history`; delete `run_unrecorded`, `run_off_history`, `commit_off_history`, `run_free`, `run_priced`, `run_charged`, `run_charged_with`.
+- **`world/history.rs`** (and `world.rs` `pub use history::HistoryMode;`): add `HistoryMode`, `TrackWorld::commit_edit`; drop `apply_paid`, `apply_priced`, `apply_off_history`, `apply_off_history_priced`, `commit_priced`; keep `commit`; drop dead `service: bool` from `commit_with`; simplify `apply_checked_core` to call `apply_rerouted_inner` directly.
+- **`world/reroute.rs`**: make `apply_rerouted_inner` `pub(super)`; delete `apply_rerouted_checked` and `apply_rerouted_trial`.
+- **Callers updated mechanically:** `wasm/bus.rs`, `wasm/crossovers.rs`, `wasm/ferry.rs`, `wasm/joins.rs`, `wasm/lines.rs`, `wasm/links.rs`, `wasm/move_plan.rs`, `wasm/onetrack.rs`, `wasm/oneway.rs`, `wasm/platforms.rs`, `wasm/platpic.rs`, `wasm/rebuild.rs`, `wasm/schedule.rs`, `wasm/stations.rs`, `wasm/upgrades.rs`, `wasm/oneleg_tests.rs`, `world/impact_tests.rs`, `spacing.rs`, `tests.rs`.
+
+## Readers, from a search
+- **Deleted `wasm/edits.rs` wrappers** (new owner: `wasm/edits.rs` `TrackApi::commit`):
+  - `run_free`: `wasm/bus.rs:111`, `wasm/crossovers.rs:1734, 1808, 2307, 2371, 2485`, `wasm/edits.rs:83, 92`, `wasm/lines.rs:1056`, `wasm/oneleg_tests.rs:101`, `wasm/oneway.rs:435`, `wasm/platforms.rs:909`, `wasm/stations.rs:262, 312`, `wasm/upgrades.rs:71`, `world/impact_tests.rs:177, 414, 432, 476, 479`, `tests.rs:1977`
+  - `run_priced`: `wasm/upgrades.rs:69`
+  - `run_charged` / `run_charged_with`: `wasm/bus.rs:77`, `wasm/crossovers.rs:2415`, `wasm/ferry.rs:91`, `wasm/joins.rs:95`, `wasm/links.rs:177, 200`, `wasm/move_plan.rs:421`, `wasm/onetrack.rs:143, 164`, `wasm/platpic.rs:207`, `wasm/stations.rs:1300`, `wasm/upgrades.rs:86`
+  - `run_unrecorded` / `run_off_history`: `wasm/schedule.rs:375`, `wasm/stations.rs:1425`, `wasm/upgrades.rs:235`
+  - `run_free_off_history` (kept as 1-line delegate to avoid `wasm/mend.rs`): `wasm/mend.rs:372`
+- **Deleted `world/history.rs` wrappers** (new owner: `world/history.rs` `TrackWorld::commit_edit`):
+  - `apply_paid` / `apply_priced` / `apply_off_history` / `apply_off_history_priced`: `wasm/edits.rs:62, 64, 263, 265, 292, 294, 311`, `wasm/rebuild.rs:1963`, `spacing.rs:563`, `tests.rs:1683, 1731`
+  - `commit_with`: `world/history.rs:540` (sole caller; `service` always `true`)
+  - `commit` (kept): `world/history.rs:49, 112, 359, 518`
+- **Deleted `world/reroute.rs` wrappers** (new owner: `world/reroute.rs` `TrackWorld::apply_rerouted_inner`):
+  - `apply_rerouted_checked` / `apply_rerouted_trial`: `world/history.rs:1109, 1111, 1131, 1133`
+
+## Deletes
+- `wasm/edits.rs`: `run_unrecorded`, `run_off_history`, `commit_off_history`, `run_free`, `run_priced`, `run_charged`, `run_charged_with` (3 duplicated prologues gone).
+- `world/history.rs`: `apply_paid`, `apply_priced`, `apply_off_history`, `apply_off_history_priced`, `commit_priced`, dead `service: bool` branch in `commit_with`.
+- `world/reroute.rs`: `apply_rerouted_checked`, `apply_rerouted_trial`.
+- Net production delta: about -30 to -50 lines.
+
+## What the player will see
+Nothing. Pure internal refactor of edit-commit plumbing; zero behaviour change, zero WASM signature changes, no new player text, no changelog item.
+
+## Edit time and derived state
+- **Edit time:** unchanged (exact same work per commit; dead `service == false` branch removed).
+- **Derived state:** none added or changed.
+
+## Production files and overlap
+- `trainworld/sim/src/track/wasm.rs#edits`
+- `trainworld/sim/src/track/wasm/edits.rs#run#run_answered#run_free_off_history#commit#EditMode#EditHistory#EditPrice`
+- `trainworld/sim/src/track/world.rs#history`
+- `trainworld/sim/src/track/world/history.rs#HistoryMode#commit_edit#commit_recorded#commit_with#apply_checked_core`
+- `trainworld/sim/src/track/world/reroute.rs#apply_rerouted_inner`
+- `trainworld/sim/src/track/wasm/rebuild.rs#rebuild_apply`
+- Callers: `trainworld/sim/src/track/wasm/bus.rs#set_bus_line#set_bus_brt`, `wasm/crossovers.rs#*`, `wasm/ferry.rs#set_ferry_line`, `wasm/joins.rs#join_stations`, `wasm/lines.rs#set_line_one_way`, `wasm/links.rs#link_stations#unlink_stations`, `wasm/move_plan.rs#construct_move_group`, `wasm/onetrack.rs#set_station_one_track#set_station_one_track_ex`, `wasm/oneway.rs#set_tracks_way`, `wasm/platforms.rs#set_station_platforms`, `wasm/platpic.rs#drag_platform_to`, `wasm/schedule.rs#set_line_auto_trains`, `wasm/stations.rs#*`, `wasm/upgrades.rs#*`, `wasm/oneleg_tests.rs#*`, `world/impact_tests.rs#*`, `spacing.rs#*`, `tests.rs#*`
+- **Overlap with avoided files:** none. `sim/src/bin/realsave.rs`, `wasm/mend.rs`, `wasm/route.rs`, `wasm/draw.rs`, and `wasm/ends.rs` are untouched.
+
+## Done command, fixture, budget
+- **Done commands:**
+  - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py check` + `agent_cargo.py test answer_tests` (Code written stop point for review)
+  - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`
+  - `node trainworld/checks/gates.mjs --change refactor`
+- **Stop rule:** all tests pass with zero new warnings; NYC figure diff identical at landing.
+- **Budget:** "Trip figures, sim" (`agent_cargo.py test --full`; no figure diff in the tree).
+
+## Estimate
+- **Similar work:** Finding 2 (-244 lines across 6 files, ~25 min) and Finding 3 (-61 lines in 1 file, ~30 min); Finding 1 is ~3 core files + mechanical caller rewrites.
+- **Estimate:** **45-60 min**, builder: **Gemini Neon**.
+
+VERDICT: simplest
+
+---
+
 # T-6455 plan (landing 2): one follow-fitting and retry loop in timing.rs (Finding 3)
 
 Written against master `de5b68cba`. Paths are under `trainworld/sim/src/track/`. Nothing here was run.

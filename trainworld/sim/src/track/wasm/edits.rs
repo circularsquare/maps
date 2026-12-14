@@ -5,6 +5,61 @@ use super::*;
 /// Numbers per PI in `edge_pis`.
 pub const EDGE_PI_N: usize = 10;
 
+use super::super::world::HistoryMode;
+
+/// How `TrackApi::commit` records an edit in undo/redo history.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EditHistory {
+    /// Undoable edit (attaches to the preceding edit when `self.join` is on).
+    Recorded,
+    /// Final edit: clears undo/redo and ignores `self.join`.
+    Final,
+    /// Off-history follow-up: ignores `self.join` and restores `self.fleet` when no trains were bought.
+    Off { with_edit: bool },
+}
+
+/// How `TrackApi::commit` prices construction and trains.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum EditPrice {
+    Paid,
+    Fixed(f64),
+    Replacement(f64),
+    FreeAll,
+}
+
+/// Mode for `TrackApi::commit`: history, pricing, and whether a pending crossover offer is cleared.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct EditMode {
+    pub(crate) history: EditHistory,
+    pub(crate) price: EditPrice,
+    pub(crate) clear_offer: bool,
+}
+
+impl EditMode {
+    pub(crate) fn recorded() -> Self {
+        Self { history: EditHistory::Recorded, price: EditPrice::Paid, clear_offer: true }
+    }
+    pub(crate) fn free(final_: bool) -> Self {
+        Self::priced(0.0, final_)
+    }
+    pub(crate) fn priced(charge: f64, final_: bool) -> Self {
+        let history = if final_ { EditHistory::Final } else { EditHistory::Recorded };
+        Self { history, price: EditPrice::Fixed(charge), clear_offer: true }
+    }
+    pub(crate) fn charged() -> Self {
+        Self::charged_with(0.0)
+    }
+    pub(crate) fn charged_with(moved: f64) -> Self {
+        Self { history: EditHistory::Final, price: EditPrice::Replacement(moved), clear_offer: false }
+    }
+    pub(crate) fn off_history(with_edit: bool) -> Self {
+        Self { history: EditHistory::Off { with_edit }, price: EditPrice::Paid, clear_offer: false }
+    }
+    pub(crate) fn free_off_history() -> Self {
+        Self { history: EditHistory::Off { with_edit: false }, price: EditPrice::FreeAll, clear_offer: false }
+    }
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- ids for new objects (claimed when the edit using them applies)
@@ -39,10 +94,44 @@ impl TrackApi {
         }
     }
 
+    /// Commit an edit with the given `EditMode`: one prologue (offer clear, dry guard, owed settle,
+    /// fleet/time snapshot, spendable cash), one `TrackWorld::commit_edit`, and one epilogue.
+    pub(crate) fn commit(&mut self, op: Op, mode: EditMode) -> u32 {
+        if mode.clear_offer {
+            self.crossover_offer = None;
+        }
+        if self.dry.is_some() {
+            return self.dry_commit(op);
+        }
+        self.pay_owed();
+        let fleet = self.fleet;
+        let at = self.edit_start();
+        let before = self.w.svc.before_edit(&self.w.net, at);
+        let cash = self.spendable();
+        let history = match mode.history {
+            EditHistory::Recorded if self.join => HistoryMode::Off { with_edit: true },
+            EditHistory::Recorded => HistoryMode::Recorded,
+            EditHistory::Final => HistoryMode::Final,
+            EditHistory::Off { with_edit } => HistoryMode::Off { with_edit },
+        };
+        let r = match mode.price {
+            EditPrice::Paid => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), None),
+            EditPrice::Fixed(charge) => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), Some(&|_, _| charge)),
+            EditPrice::Replacement(moved) => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), Some(&|_, r| r.replacement_charge(moved))),
+            EditPrice::FreeAll => self.w.commit_edit(op, history, cash, &|_| 0.0, Some(&|_, _| 0.0)),
+        };
+        // Off-history edits buying nothing must not fill a pre-existing fleet shortfall for free (f1fc40b25).
+        let restore_fleet = matches!(mode.history, EditHistory::Off { .. }) && matches!(r, Ok((_, t)) if t <= 0.0);
+        let out = self.settle(r, Some(&before));
+        if restore_fleet {
+            self.fleet = fleet;
+        }
+        out
+    }
+
     /// An undoable edit. It pays for any trains it makes the running lines need (T-028), and is
     /// refused if the cash is short.
     pub(crate) fn run(&mut self, op: Op) -> u32 {
-        self.crossover_offer = None;
         // T-3889: a stop edit may make a line a tram line or a train line
         let op = match op {
             Op::Line { id, data: Some(mut d) } => {
@@ -51,19 +140,7 @@ impl TrackApi {
             }
             op => op,
         };
-        if self.dry.is_some() { return self.dry_commit(op); }
-        self.pay_owed();
-        let fleet = self.fleet;
-        let at = self.edit_start();
-        let before = self.w.svc.before_edit(&self.w.net, at);
-        let cash = self.spendable();
-        // T-4185: the second and later edits of one player action take back with the first
-        let r = if self.join {
-            self.w.apply_off_history(op, cash, &|w| trains_to_buy(w, fleet), true)
-        } else {
-            self.w.apply_paid(op, cash, false, &|w| trains_to_buy(w, fleet))
-        };
-        self.settle(r, Some(&before))
+        self.commit(op, EditMode::recorded())
     }
 
     /// T-4272: a station placed or track deleted on the map, answered from what it touches (`commit_local`): its services
@@ -80,7 +157,7 @@ impl TrackApi {
             return self.unrefused(|a| a.run(op));
         }
         if !self.answer_first {
-            return self.run_free(op, false);
+            return self.commit(op, EditMode::free(false));
         }
         // T-4442: train work that cannot begin again with this click owed too is finished first
         if !self.w.owed_rejoins() {
@@ -89,7 +166,7 @@ impl TrackApi {
         self.edit_start();
         match self.w.commit_local(op.clone()) {
             Ok(Local::Answered(r)) => self.settle(Ok((r, 0.0)), None),
-            Ok(Local::Whole) => self.unrefused(|a| a.run_free(op, false)),
+            Ok(Local::Whole) => self.unrefused(|a| a.commit(op, EditMode::free(false))),
             Err(e) => self.settle(Err(ChargeError::Issues(e)), None),
         }
     }
@@ -238,78 +315,8 @@ impl TrackApi {
         self.service_moved |= !(d.lines.is_empty() && s.rebuilt.is_empty() && s.recomputed.is_empty() && s.shared.is_empty() && s.demand.is_empty());
     }
 
-    /// T-3528: an edit on neither undo nor redo.
-    pub(super) fn run_unrecorded(&mut self, op: Op) -> u32 {
-        self.run_off_history(op, false)
-    }
-
-    /// `run_unrecorded`; `with_edit`: taken back with the player's edit before it (`apply_off_history`).
-    pub(super) fn run_off_history(&mut self, op: Op, with_edit: bool) -> u32 {
-        self.commit_off_history(op, with_edit, false)
-    }
-
     pub(super) fn run_free_off_history(&mut self, op: Op) -> u32 {
-        self.commit_off_history(op, false, true)
-    }
-
-    fn commit_off_history(&mut self, op: Op, with_edit: bool, free: bool) -> u32 {
-        if self.dry.is_some() { return self.dry_commit(op); }
-        self.pay_owed();
-        let fleet = self.fleet;
-        let at = self.edit_start();
-        let before = self.w.svc.before_edit(&self.w.net, at);
-        let cash = self.spendable();
-        let r = if free {
-            self.w.apply_off_history_priced(op, cash, &|_| 0.0, false, Some(&|_, _| 0.0))
-        } else {
-            self.w.apply_off_history(op, cash, &|w| trains_to_buy(w, fleet), with_edit)
-        };
-        // An edit buying nothing must not fill a pre-existing fleet shortfall for free.
-        let no_purchase = matches!(r, Ok((_, t)) if t <= 0.0);
-        let out = self.settle(r, Some(&before));
-        if no_purchase { self.fleet = fleet; }
-        out
-    }
-
-    /// T-3378: an edit that charges nothing for construction (trains it needs still paid), final or undoable:
-    /// taking a bus line off BRT, or deleting a bus line, where the lanes another BRT line shared are counted
-    /// on that line again and could move the built value up by a step. Setting a way is also free.
-    /// Undoable, it takes back with the edit before it as `run` does (T-4185).
-    pub(crate) fn run_free(&mut self, op: Op, final_: bool) -> u32 {
-        self.run_priced(op, 0.0, final_)
-    }
-
-    /// Run `op` with an explicit construction charge `charge` (trains still priced as usual), final or undoable.
-    pub(super) fn run_priced(&mut self, op: Op, charge: f64, final_: bool) -> u32 {
-        self.crossover_offer = None;
-        if self.dry.is_some() { return self.dry_commit(op); }
-        self.pay_owed();
-        let fleet = self.fleet;
-        let at = self.edit_start();
-        let before = self.w.svc.before_edit(&self.w.net, at);
-        let cash = self.spendable();
-        let r = if self.join && !final_ {
-            self.w.apply_off_history_priced(op, cash, &|w| trains_to_buy(w, fleet), true, Some(&|_, _| charge))
-        } else {
-            self.w.apply_priced(op, cash, final_, &|w| trains_to_buy(w, fleet), Some(&|_, _| charge))
-        };
-        self.settle(r, Some(&before))
-    }
-
-    /// A final, charged edit (see the module comment), trains included.
-    pub(super) fn run_charged(&mut self, op: Op) -> u32 {
-        self.run_charged_with(op, 0.0)
-    }
-
-    pub(super) fn run_charged_with(&mut self, op: Op, moved: f64) -> u32 {
-        if self.dry.is_some() { return self.dry_commit(op); }
-        self.pay_owed();
-        let fleet = self.fleet;
-        let at = self.edit_start();
-        let before = self.w.svc.before_edit(&self.w.net, at);
-        let cash = self.spendable();
-        let r = self.w.apply_priced(op, cash, true, &|w| trains_to_buy(w, fleet), Some(&|_, r| r.replacement_charge(moved)));
-        self.settle(r, Some(&before))
+        self.commit(op, EditMode::free_off_history())
     }
 
     /// The game time now, from the clock worker (T-206): an edit that changes a line's departures

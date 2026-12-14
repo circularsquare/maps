@@ -204,7 +204,7 @@ impl TrackApi {
             let mut at = old.at.clone();
             at.push(PlatformAt::On { piece, key, along: w, face });
             let op = Op::Station { node, data: Some(StationData { at, one: 0, ..old }) };
-            return if matches!(w, Where::End(_)) && old.built { self.run_charged(op) } else { self.run(op) };
+            return if matches!(w, Where::End(_)) && old.built { self.commit(op, EditMode::charged()) } else { self.run(op) };
         }
         self.refuse(Issue::NoSuchNode { node })
     }

@@ -1053,7 +1053,7 @@ impl TrackApi {
         // T-3378: free, though another BRT line's lanes counted again where they were shared can move the built value
         if let Some(r) = self.w.net.line_bus.get(id as usize).and_then(|b| b.as_ref()) {
             let built = r.built;
-            return self.run_free(op, built);
+            return self.commit(op, EditMode::free(built));
         }
         self.run_remove_line_turnbacks(id, op)
     }

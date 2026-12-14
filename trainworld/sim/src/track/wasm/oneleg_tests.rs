@@ -98,7 +98,7 @@ fn pair_wide(right_hand: bool, gap: f64, xn: &[f64], xs: &[f64]) -> (TrackApi, [
                 }
             }
         }
-        assert_eq!(a.run_free(Op::Batch(ops), false), 0, "{}", a.issues());
+        assert_eq!(a.commit(Op::Batch(ops), EditMode::free(false)), 0, "{}", a.issues());
     };
     lay_tb(&mut a, 40.0, 140.0, true);
     lay_tb(&mut a, 5860.0, 5960.0, false);

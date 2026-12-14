@@ -11,6 +11,18 @@ impl EditResult {
     }
 }
 
+/// How `TrackWorld::commit_edit` updates the undo/redo stacks and checks capacity/extra charges.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HistoryMode {
+    /// Push onto undo and clear redo.
+    Recorded,
+    /// Clear both undo and redo (a constructed / final edit, SPEC 6.4).
+    Final,
+    /// Off-history follow-up: never clears redo, charges only the increase in `extra`, skips
+    /// `TrackFull`, and with `with_edit` attaches to the preceding edit when history is non-empty.
+    Off { with_edit: bool },
+}
+
 impl TrackWorld {
     #[cfg(test)]
     pub(crate) fn undo_depth(&self) -> usize { self.undo.len() }
@@ -63,45 +75,19 @@ impl TrackWorld {
         [n.line_phase, n.line_split, n.line_phase_rest, n.line_split_rest] = p;
     }
 
-    /// Apply an edit and pay for it: its construction charge plus `extra`, evaluated on the
-    /// edited network (the trains it makes the lines need, T-028). Refused, with nothing changed,
-    /// if that comes to more than `cash`; an edit costing nothing is never refused for money, so
-    /// a network in debt can still be edited. `final_` edits clear the undo history (SPEC 6.4);
-    /// the others go on the undo stack. Returns the result and what `extra` came to.
-    pub fn apply_paid(&mut self, op: Op, cash: f64, final_: bool, extra: &dyn Fn(&TrackWorld) -> f64) -> Result<(EditResult, f64), ChargeError> {
-        self.apply_priced(op, cash, final_, extra, None)
-    }
-
-    /// `apply_paid` with the track's charge set by `price` on the edited network, not the rise in
-    /// built value (T-3059: a rebuild pays the full new price).
-    pub fn apply_priced(&mut self, op: Op, cash: f64, final_: bool, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>) -> Result<(EditResult, f64), ChargeError> {
-        let (r, inv, x) = self.commit_priced(op, cash, extra, price, false)?;
-        if final_ {
-            self.undo.clear();
-        } else {
-            self.undo.push(Back { step: inv, again: None });
-        }
-        self.redo.clear();
-        Ok((r, x))
-    }
-
-    /// With `with_edit`, undo and redo take this edit with the preceding player edit.
-    /// Otherwise it stays independent of history (a removed fare area).
-    pub fn apply_off_history(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool) -> Result<(EditResult, f64), ChargeError> {
-        self.apply_off_history_priced(op, cash, extra, with_edit, None)
-    }
-
-    /// `apply_off_history` with the track's charge set by `price` on the edited network (`apply_priced`'s).
-    pub fn apply_off_history_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>) -> Result<(EditResult, f64), ChargeError> {
-        let again = op.clone();
-        let (r, inv, x) = self.commit_priced(op, cash, extra, price, true)?;
-        if with_edit && (!self.undo.is_empty() || !self.redo.is_empty()) {
-            self.undo.push(Back { step: inv, again: Some(again) });
-        }
-        Ok((r, x))
-    }
-
-    fn commit_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>, off_history: bool) -> Result<(EditResult, (Op, Rates), f64), ChargeError> {
+    /// Apply an edit, charge its construction price (`price` if given, else the built-value rise)
+    /// plus `extra` on the edited network, and update undo/redo per `mode`. Refused with nothing
+    /// changed if the total exceeds `cash` (a zero charge is never refused for money).
+    pub fn commit_edit(
+        &mut self,
+        op: Op,
+        mode: HistoryMode,
+        cash: f64,
+        extra: &dyn Fn(&TrackWorld) -> f64,
+        price: Option<&dyn Fn(&TrackWorld, &EditResult) -> f64>,
+    ) -> Result<(EditResult, f64), ChargeError> {
+        let off_history = matches!(mode, HistoryMode::Off { .. });
+        let again = matches!(mode, HistoryMode::Off { with_edit: true }).then(|| op.clone());
         self.settle_owed_here();
         let phases = self.phases();
         self.lowered.clear();
@@ -126,7 +112,24 @@ impl TrackWorld {
             let x = extra(self);
             let x = prior.map_or(x, |x0| (x - x0).max(0.0));
             let need = r.charge + x;
-            if !(need > 1e-9 && need > cash + 1e-6) { return Ok((r, inv, x)); }
+            if !(need > 1e-9 && need > cash + 1e-6) {
+                match mode {
+                    HistoryMode::Recorded => {
+                        self.undo.push(Back { step: inv, again: None });
+                        self.redo.clear();
+                    }
+                    HistoryMode::Final => {
+                        self.undo.clear();
+                        self.redo.clear();
+                    }
+                    HistoryMode::Off { with_edit } => {
+                        if with_edit && (!self.undo.is_empty() || !self.redo.is_empty()) {
+                            self.undo.push(Back { step: inv, again });
+                        }
+                    }
+                }
+                return Ok((r, x));
+            }
             ChargeError::Money { need, have: cash }
         };
         let _ = self.restore(inv);
@@ -537,7 +540,7 @@ impl TrackWorld {
         let before = self.line_rates_all();
         let solved = self.net.rest_solved;
         self.restore_to = back.and_then(|b| self.found(b, &before));
-        let r = self.commit_with(op, checked, true);
+        let r = self.commit_with(op, checked);
         self.restore_to = None;
         let (r, inv) = r?;
         let lines = rates_moved(&before, &self.line_rates_all());
@@ -1026,20 +1029,16 @@ impl TrackWorld {
         add
     }
 
-    /// `service`: rebuild the services the edit touches (every real edit; a `trial` skips it).
-    fn commit_with(&mut self, op: Op, checked: bool, service: bool) -> Result<(EditResult, Op), Vec<Issue>> {
+    fn commit_with(&mut self, op: Op, checked: bool) -> Result<(EditResult, Op), Vec<Issue>> {
         let (cost_before, built_before) = self.net.total_and_built_cost();
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
-        let ahead = service.then(|| self.ahead(Some(&op)));
+        let ahead = self.ahead(Some(&op));
         let pairs = mp_before.as_ref().map(|b| b.old_crossings_built.keys().copied().collect::<Vec<_>>());
         let (inv, t, der, rows) = self.apply_checked(op, checked)?;
         let crossings = flat_crossings_of(&self.net, pairs.as_deref());
         self.impact = if checked { rows } else { vec![] };
-        let dirty = match ahead {
-            Some(a) => self.services_after(&t, der, &a),
-            None => Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() },
-        };
+        let dirty = self.services_after(&t, der, &ahead);
         #[cfg(test)]
         self.test_lines_clean(&dirty);
         let (cost_after, built_after) = self.net.total_and_built_cost();
@@ -1105,11 +1104,7 @@ impl TrackWorld {
         let info = checked.then(|| impact::op_info(&self.net, &op));
         let op_lines = info.as_ref().map(|i| i.lines.clone());
         let again = op.clone();
-        let (inv, t, der, spread_issues, rows) = if trial {
-            self.apply_rerouted_trial(op, checked, manual_xo, mend, info.clone())?
-        } else {
-            self.apply_rerouted_checked(op, checked, manual_xo, info.clone())?
-        };
+        let (inv, t, der, spread_issues, rows) = self.apply_rerouted_inner(op, checked, trial, manual_xo, mend, info.clone())?;
         let mut issues = if checked { self.check(&t, &der, op_lines.as_deref()) } else { vec![] };
         if checked {
             issues.extend(spread_issues);
@@ -1127,11 +1122,7 @@ impl TrackWorld {
         if !added.is_empty() {
             return Err(added);
         }
-        if trial {
-            self.apply_rerouted_trial(again, checked, manual_xo, mend, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
-        } else {
-            self.apply_rerouted_checked(again, checked, manual_xo, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
-        }
+        self.apply_rerouted_inner(again, checked, trial, manual_xo, mend, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
     }
 
     /// The services an applied edit touched (`t`, `der`) worked out again: rebuilt, settled, placed and timed.

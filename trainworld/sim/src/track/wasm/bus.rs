@@ -74,7 +74,7 @@ impl TrackApi {
         r.exact = exact.iter().filter_map(onto).collect();
         // T-4333: street-stop boarding/disembarking restrictions follow their stop onto the new route
         r.only = only.into_iter().filter_map(|(p, k)| onto(&p).map(|q| (q, k))).collect();
-        if built { self.run_charged(Op::Line { id, data: Some(d) }) } else { self.run(Op::Line { id, data: Some(d) }) }
+        if built { self.commit(Op::Line { id, data: Some(d) }, EditMode::charged()) } else { self.run(Op::Line { id, data: Some(d) }) }
     }
     /// Set how far apart a bus line's stops are, m (T-2885); 0 leaves them to place themselves. Free,
     /// on a constructed line too, and one undo step like any edit of a line.
@@ -108,7 +108,7 @@ impl TrackApi {
             self.run(Op::Line { id, data: Some(d) })
         } else {
             r.brt = false;
-            self.run_free(Op::Line { id, data: Some(d) }, false)
+            self.commit(Op::Line { id, data: Some(d) }, EditMode::free(false))
         }
     }
     /// T-5565: a bus line's bus size (`bus::BusSize`: 0 Standard, 1 Articulated), one undoable edit. Buses it needs

@@ -432,7 +432,7 @@ impl TrackApi {
     /// T-5417: a way plan (`oneway_plan`) made an edit of one undoable batch.
     pub(super) fn run_way_plan(&mut self, plan: Result<Op, Issue>) -> u32 {
         match plan {
-            Ok(op) => self.run_free(op, false),
+            Ok(op) => self.commit(op, EditMode::free(false)),
             Err(i) => self.refuse(i),
         }
     }

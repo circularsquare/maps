@@ -140,7 +140,7 @@ impl TrackApi {
         // T-3971: a platform each way on two-way single track takes its passing loop in the edit
         let (ops, fresh) = self.with_loops(vec![op], &[node]);
         let op = Op::Batch(ops);
-        let r = if d.built { self.run_charged(op) } else { self.run(op) };
+        let r = if d.built { self.commit(op, EditMode::charged()) } else { self.run(op) };
         if r != 0 {
             self.release(&fresh.0, &fresh.1);
         }
@@ -161,7 +161,7 @@ impl TrackApi {
             batch.extend(line_ops);
             Op::Batch(batch)
         };
-        if charged { self.run_charged(op) } else { self.run(op) }
+        if charged { self.commit(op, EditMode::charged()) } else { self.run(op) }
     }
 
     /// T-5249: sketch `station_op` on `node` and compute ops for affected rail lines: re-assigning to
