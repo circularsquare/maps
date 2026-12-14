@@ -237,6 +237,9 @@ impl Network {
             for (key, d) in &mut keys {
                 let key = *key;
                 let owes = d.map(|v| v.abs() > 1e-4);
+                if !owes[0] && !owes[1] {
+                    continue;
+                }
                 // A single needs both offsets in one blend even when the ends were laid separately.
                 if n == 1 {
                     for r in recs.iter_mut().filter(|r| r.key == key && r.holds(0.0) && r.holds(len)) {

@@ -1193,12 +1193,11 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             let mut eases: Vec<crate::track::tracks::TrackEase> = Vec::with_capacity(count.min(16));
             for _ in 0..count {
                 let slot = usize::try_from(r.u()?).ok();
-                let mut v = [0i32; 6];
-                for (k, x) in v.iter_mut().enumerate() {
-                    *x = i32::try_from(if k < 4 { r.i()? } else { r.u()? as i64 }).map_err(|_| bad())?;
-                }
+                let d = [i32::try_from(r.i()?).map_err(|_| bad())?, i32::try_from(r.i()?).map_err(|_| bad())?];
+                let pos = [r.i()?, r.i()?];
+                let len = [i64::try_from(r.u()?).map_err(|_| bad())?, i64::try_from(r.u()?).map_err(|_| bad())?];
                 let mut te = crate::track::tracks::TrackEase::from_m(0, [0.0; 2], [0.0; 2], [0.0; 2], shape);
-                (te.d, te.pos, te.len) = ([v[0], v[1]], [v[2], v[3]], [v[4], v[5]]);
+                (te.d, te.pos, te.len) = (d, pos, len);
                 if windowed {
                     te.win[0] = i32::try_from(r.i()?).map_err(|_| bad())?;
                     te.win[1] = i32::try_from(r.i()?).map_err(|_| bad())?;

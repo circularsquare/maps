@@ -1842,7 +1842,7 @@ fn t5418_lte1_lte2_roundtrip_frame_and_validity() {
     //    (a) Writer filters out invalid eases (|d| > 200 m, negative len) so this build never emits bad bytes.
     let mut bad_net = decode(&sample()).unwrap();
     let mut ed = bad_net.edge_data(0).unwrap();
-    let raw = |key: u8, d: [i32; 2], len: [i32; 2], win: [i32; 2]| TrackEase { key, d, pos: [0, 0], len, win, shape: Shape::Smooth };
+    let raw = |key: u8, d: [i32; 2], len: [i64; 2], win: [i32; 2]| TrackEase { key, d, pos: [0, 0], len, win, shape: Shape::Smooth };
     ed.tracks = Tracks::new(2);
     ed.tracks.set_eases(vec![
         raw(0, [2_500_000, 0], [400_000, 0], [OPEN_LO, OPEN_HI]), // |d| = 250 m > 200 m
@@ -1878,7 +1878,7 @@ fn t5418_lte1_lte2_roundtrip_frame_and_validity() {
     for (what, raw) in [
         ("|d| > 200 m", craft(0, 0, [2_000_001, 0], [0, 0], [400_000, 0], open, 0, 1)),
         ("d overflows i32", craft(0, 0, [i64::from(i32::MAX) + 1, 0], [0, 0], [400_000, 0], open, 0, 1)),
-        ("len overflows i32", craft(0, 0, [10_000, 0], [0, 0], [i32::MAX as u64 + 1, 0], open, 0, 1)),
+        ("len overflows i64", craft(0, 0, [10_000, 0], [0, 0], [i64::MAX as u64 + 1, 0], open, 0, 1)),
         ("all zero ease", craft(0, 0, [0, 0], [0, 0], [0, 0], open, 0, 1)),
         ("nonzero d with zero len", craft(0, 0, [10_000, 0], [0, 0], [0, 0], open, 0, 1)),
         ("w0 >= w1", craft(0, 0, [10_000, 0], [0, 0], [400_000, 0], [5_000, 5_000], 0, 1)),
@@ -1897,10 +1897,10 @@ fn t5418_lte1_lte2_roundtrip_frame_and_validity() {
     let ok_piece = ok(0, 0);
     assert_eq!(decode_read(&ok_piece).unwrap().1, 0);
     // Extreme chainages a crafted save may hold flip (a reversed piece) without overflowing.
-    let extreme = decode_read(&craft(0, 0, [10_000, 0], [i32::MIN as i64, i32::MAX as i64], [400_000, 0], [i32::MIN as i64 + 1, 0], 0, 1)).unwrap().0;
+    let extreme = decode_read(&craft(0, 0, [10_000, 0], [i64::MIN, i64::MAX], [400_000, 0], [i32::MIN as i64 + 1, 0], 0, 1)).unwrap().0;
     let te = extreme.edge_recs[0].eases()[0];
     let f = te.flipped(100.0);
-    assert_eq!((f.pos, f.win[1]), ([1_000_000i32.saturating_sub(i32::MAX), i32::MAX], i32::MAX), "flipped saturates");
+    assert_eq!((f.pos, f.win[1]), ([1_000_000i64.saturating_sub(i64::MAX), i64::MAX], i32::MAX), "flipped saturates");
 
     //    (c) Stale piece / slot references are repaired quietly (unread == 0).
     let (r_piece, u_piece) = decode_read(&ok(99, 0)).unwrap();

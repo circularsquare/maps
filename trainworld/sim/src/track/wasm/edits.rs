@@ -563,6 +563,7 @@ impl TrackApi {
         let cap = edit_cap(self.route_cap, self.route_hsr, d.kind);
         design_corners(net, &mut d, &moved, &made, cap);
         let verts = vertices_of(net, &d, &moved);
+        d.tracks.rescale_eases(net.edge_len[id as usize], net.fit_edge(id, &verts).len);
         let (tracks, kind) = (d.tracks.n(), d.kind);
         if moved.is_empty() {
             return Ok(Reshape { op: Op::Batch(Op::lay(id, d).to_vec()), verts, tracks, kind, before: None, after: None });
@@ -577,13 +578,15 @@ impl TrackApi {
         let (a, b) = (d.a, d.b);
         ops.push(Op::Edge { id, data: Some(d) });
         let (mut before, mut after) = (None, None);
-        for (o, which, od) in others {
+        for (o, which, mut od) in others {
             let joint = net.end_node(o, which);
             if joint == a {
                 before = Some(o);
             } else if joint == b {
                 after = Some(o);
             }
+            let ov = vertices_of(net, &od, &moved);
+            od.tracks.rescale_eases(net.edge_len[o as usize], net.fit_edge(o, &ov).len);
             ops.push(Op::Edge { id: o, data: Some(od) });
         }
         Ok(Reshape { op: Op::Batch(ops), verts, tracks, kind, before, after })
@@ -1056,8 +1059,10 @@ impl TrackApi {
                 d.thru.clear();
                 let made: Vec<(usize, f64)> = made.into_iter().enumerate().filter_map(|(k, r)| r.map(|r| (k, r))).collect();
                 design_corners(net, &mut d, &moves, &made, cap);
+                let v_new = vertices_of(net, &d, &moves);
+                d.tracks.rescale_eases(net.edge_len[e as usize], net.fit_edge(e, &v_new).len);
                 reshaped.push((e, shapes.len()));
-                shapes.push((e, vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
+                shapes.push((e, v_new, d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                 ops.push(Op::Edge { id: e, data: Some(d) });
             }
         }

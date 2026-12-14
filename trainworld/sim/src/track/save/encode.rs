@@ -1194,8 +1194,8 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             w.u(v.len() as u64);
             for (slot, te) in v {
                 w.u(slot as u64);
-                for x in [te.d[0], te.d[1], te.pos[0], te.pos[1]] {
-                    w.i(x as i64);
+                for x in [te.d[0] as i64, te.d[1] as i64, te.pos[0], te.pos[1]] {
+                    w.i(x);
                 }
                 w.u(te.len[0] as u64);
                 w.u(te.len[1] as u64);

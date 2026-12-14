@@ -188,9 +188,9 @@ pub struct TrackApi {
     pick_at: [Option<TrackPick>; 2],
     #[cfg(test)]
     test_join: Option<[f64; 4]>,
-    /// T-4727: how far left of its centre line, m looking from its start, the last single route's track runs (its pieces'
-    /// base offset, `TrackRec::off`), for its preview vertices (`verts`) to sit on that rail.
-    route_shift: f64,
+    /// T-6452: start and end offsets (m left of the centre line looking from the start) of the last route, for preview
+    /// vertices (`verts`) to sit on the drawn line.
+    route_shift: [f64; 2],
     route_pieces: Vec<u32>,
     route_ways: Vec<u8>,
     /// T-6080: per-slot effective ways (1/2/3, left to right in drawing order) of the last route preview (`route_slot_ways`).
@@ -443,7 +443,7 @@ impl TrackApi {
             pick_at: [None; 2],
             #[cfg(test)]
             test_join: None,
-            route_shift: 0.0,
+            route_shift: [0.0; 2],
             route_pieces: vec![],
             route_ways: vec![],
             route_slot_ways: vec![],

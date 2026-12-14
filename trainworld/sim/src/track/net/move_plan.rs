@@ -298,10 +298,7 @@ impl Network {
                         v[k].x = crate::track::frame::near_x(v[k].x, v[k - 1].x);
                     }
                     let (old, new) = (self.edge_len[e as usize], self.fit_edge(e, &v).len);
-                    if old > 1e-9 {
-                        let scaled = ed.tracks.eases().iter().filter_map(|te| te.scaled_chainage(new / old, new)).collect();
-                        ed.tracks.set_eases(scaled);
-                    }
+                    ed.tracks.rescale_eases(old, new);
                 }
                 ed.kind = *kind;
                 ed.thru.clear();

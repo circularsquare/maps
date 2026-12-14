@@ -129,9 +129,9 @@ pub struct TrackRec {
     /// D5 (T-6119): WAY bits an exact stop opened on an automatic 2+ track, cleared once no line uses them; 0 on
     /// single and set tracks.
     pub opened: u8,
-    /// T-4727, T-4865 (01-model "offset"): its base offset, cm left of the piece's centre line looking a to b, where it is not its
-    /// slot's default (`compile::layout`): a single drawn off one track of a wider piece (`TrackApi::route_shift`), or a piece drawn
-    /// with custom track spacing (`TrackApi::set_track_spacing`).
+    /// T-4727, T-4865, T-6452 (01-model "offset"): its base offset, cm left of the piece's centre line looking a to b,
+    /// where it is not its slot's default (`compile::layout`): a stroke's start offset (blended to its end by a
+    /// whole-stroke `Shape::Smooth` `TrackEase`), or a piece drawn with custom track spacing (`TrackApi::set_track_spacing`).
     pub off: Option<i16>,
 }
 
@@ -368,6 +368,13 @@ impl Tracks {
     /// T-5401: clear stored end-tapers/eases on this piece.
     pub fn clear_eases(&mut self) {
         self.1.clear();
+    }
+    /// Stretch every stored lateral record from `old` m onto a reshaped piece `new` m long so both end values hold.
+    pub fn rescale_eases(&mut self, old: f64, new: f64) {
+        if !self.1.is_empty() && old > 1e-9 {
+            let scaled = self.1.iter().filter_map(|te| te.scaled_chainage(new / old, new)).collect();
+            self.set_eases(scaled);
+        }
     }
 
     pub fn n(&self) -> u8 {

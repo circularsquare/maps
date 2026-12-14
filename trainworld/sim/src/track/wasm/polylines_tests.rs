@@ -4,7 +4,7 @@ use super::*;
 use crate::track::drawn::spaced;
 use crate::track::net::conns::NodeEnd;
 use crate::track::wasm::stations::TEMPLATE_ISLAND;
-use crate::track::wasm::test_util::free;
+use crate::track::wasm::test_util::{dist_to, free};
 
 /// Furthest apart, m, a line's polyline may be across one entry to the next.
 const JOIN_M: f64 = 0.5;
@@ -109,20 +109,6 @@ fn unpack(v: &[f64], stride: usize) -> (Vec<&[f64]>, Vec<[f64; 2]>) {
     let point_stride = if stride == LINE_STRIDE { LINE_PT_STRIDE } else { PT_STRIDE };
     let pts = v[1 + n * stride..].chunks(point_stride).map(|p| [p[0], p[1]]).collect();
     (rows, pts)
-}
-
-fn seg_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let l2 = dx * dx + dy * dy;
-    let t = if l2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-    (a[0] + dx * t - p[0]).hypot(a[1] + dy * t - p[1])
-}
-
-fn dist_to(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
-    if poly.len() == 1 {
-        return (p[0] - poly[0][0]).hypot(p[1] - poly[0][1]);
-    }
-    poly.windows(2).map(|w| seg_dist(p, w[0], w[1])).fold(f64::INFINITY, f64::min)
 }
 
 /// A row's points (its last two numbers: first point, count).

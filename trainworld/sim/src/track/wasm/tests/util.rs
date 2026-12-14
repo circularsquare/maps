@@ -146,3 +146,19 @@ pub(crate) fn older_save(a: &mut TrackApi) -> Vec<u8> {
     a.w.net.load_table = Default::default();
     strip_lrs1(&bytes)
 }
+
+/// Distance from `p` to segment `a`-`b` in the same coordinates.
+pub(crate) fn seg_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let l2 = dx * dx + dy * dy;
+    let t = if l2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    (a[0] + dx * t - p[0]).hypot(a[1] + dy * t - p[1])
+}
+
+/// Closest distance from `p` to polyline `poly` (closest point on its segments).
+pub(crate) fn dist_to(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
+    if poly.len() == 1 {
+        return (p[0] - poly[0][0]).hypot(p[1] - poly[0][1]);
+    }
+    poly.windows(2).map(|w| seg_dist(p, w[0], w[1])).fold(f64::INFINITY, f64::min)
+}

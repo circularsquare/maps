@@ -224,14 +224,14 @@ impl TrackApi {
         let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
         let shape = std::mem::take(&mut self.route_bridged);
         // Keep `verts` (curve labels, bend pivot, end heading) on the shifted track line.
-        let (verts, shape) = match self.route_shift {
-            0.0 => (verts, shape),
-            d => {
-                let scaled = self.w.net.frame().scaled();
-                let shape = if shape.is_empty() { shape } else { moved_left(&shape, d, scaled).unwrap_or(shape) };
-                let verts = moved_left(&verts, d, scaled).unwrap_or(verts);
-                (verts, shape)
-            }
+        let (verts, shape) = if self.route_shift == [0.0; 2] {
+            (verts, shape)
+        } else {
+            let scaled = self.w.net.frame().scaled();
+            let d = self.route_shift;
+            let shape = if shape.is_empty() { shape } else { moved_left(&shape, d, scaled).unwrap_or(shape) };
+            let verts = moved_left(&verts, d, scaled).unwrap_or(verts);
+            (verts, shape)
         };
         let mut out = self.preview_out(r, &verts, &shape, tracks.min(2), kind);
         if let Some((drawn, off_line)) = route_drawn {
@@ -847,10 +847,10 @@ pub(super) fn on_track(r: &Resolved, e: f64, toward: (f64, f64), scaled: bool) -
     }
 }
 
-/// T-4727: vertices `v` moved `d` ground m to the left looking from the first to the last: each leg moved parallel, each
-/// corner to where its moved legs meet, a radius set on it kept concentric (a left turn's `d` less, a right turn's `d`
-/// more), on the millimetre grid. None where a corner turns back on itself or a leg has no length.
-pub(super) fn moved_left(v: &[Pi], d: f64, scaled: bool) -> Option<Vec<Pi>> {
+/// T-4727, T-6452: vertices `v` moved left looking from the first to the last by the smoothstep blend from `d[0]` to
+/// `d[1]` ground m along the polyline: each corner by its own blended amount, a radius set on it kept concentric, on
+/// the millimetre grid. None where a corner turns back on itself or a leg has no length.
+pub(super) fn moved_left(v: &[Pi], d: [f64; 2], scaled: bool) -> Option<Vec<Pi>> {
     let n = v.len();
     // leg i's left normal, from vertex i to i + 1
     let normal = |i: usize| {
@@ -861,6 +861,12 @@ pub(super) fn moved_left(v: &[Pi], d: f64, scaled: bool) -> Option<Vec<Pi>> {
     if n < 2 {
         return None;
     }
+    let mut s = Vec::with_capacity(n);
+    s.push(0.0);
+    for i in 1..n {
+        s.push(s[i - 1] + (v[i].x - v[i - 1].x).hypot(v[i].y - v[i - 1].y));
+    }
+    let total = s[n - 1];
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
         let (m, turn) = if i == 0 || i == n - 1 {
@@ -873,10 +879,11 @@ pub(super) fn moved_left(v: &[Pi], d: f64, scaled: bool) -> Option<Vec<Pi>> {
             }
             (((a.0 + b.0) / c, (a.1 + b.1) / c), a.0 * b.1 - a.1 * b.0)
         };
-        let k = d * kk(scaled, v[i].y);
+        let di = if total > 1e-9 { d[0] + (d[1] - d[0]) * crate::track::lateral::smooth_unit(s[i] / total) } else { d[0] };
+        let k = di * kk(scaled, v[i].y);
         let mut p = Pi { x: v[i].x + m.0 * k, y: v[i].y + m.1 * k, ..v[i] };
         if p.radius > 0.0 && turn != 0.0 {
-            p.radius = (p.radius - d * turn.signum()).max(QUANT);
+            p.radius = (p.radius - di * turn.signum()).max(QUANT);
         }
         out.push(p.quantised());
     }

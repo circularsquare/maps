@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::compile::TrackId;
-use crate::track::wasm::test_util::{api_rich, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, node_near};
 
 fn api() -> TrackApi {
     let mut a = api_rich();
@@ -102,16 +102,21 @@ fn t4727_a_single_off_one_track_of_a_double_runs_straight_on_its_line() {
 
 #[test]
 fn t6396_a_branch_with_ends_on_different_lines_leaves_its_track() {
+    use crate::track::lateral::{smooth_unit, Shape};
     let check = |a: &TrackApi, from: u32, offset: f64| {
         let net = &a.w.net;
         let e = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_a[e as usize] == from).unwrap();
         let rec = &net.edge_recs[e as usize].recs()[0];
         assert_eq!(rec.off, Some((offset * 100.0) as i16));
-        let until = net.edge_len[e as usize] - 80.0;
-        for i in 0..=(until / 5.0).ceil() as usize {
-            let s = (i as f64 * 5.0).min(until);
+        let eases = net.edge_recs[e as usize].eases();
+        assert_eq!(eases.len(), 1);
+        assert_eq!(eases[0].shape, Shape::Smooth);
+        let len = net.edge_len[e as usize];
+        for i in 0..=(len / 5.0).ceil() as usize {
+            let s = (i as f64 * 5.0).min(len);
             let drawn = net.track_off_at(e, rec.key, s);
-            assert!((drawn - offset).abs() < 0.001, "at {s} m expected {offset} m, got {drawn} m");
+            let want = offset * (1.0 - smooth_unit(s / len));
+            assert!((drawn - want).abs() < 0.001, "at {s} m expected {want} m, got {drawn} m");
         }
         // The ease position rounds to 0.1 mm while the drawn rail ends at the unrounded length.
         let drawn = stored_ends(net)[track_of(a, e).0 as usize];
@@ -171,21 +176,24 @@ fn t6397_a_squeezed_lead_in_keeps_its_track() {
         assert_eq!(a.add_route(&ends(at_node(&a, q), end), clicks, 1, false), 0, "{}", a.issues());
         let net = &a.w.net;
         let last = *a.route_pieces.last().unwrap();
+        let total_len: f64 = a.route_pieces.iter().map(|&e| net.edge_len[e as usize]).sum();
+        let mut s0 = 0.0;
         for &e in &a.route_pieces {
             let rec = &net.edge_recs[e as usize].recs()[0];
             assert_eq!(rec.off, Some(600), "piece {e}, pinned {pinned}");
-            let until = net.edge_len[e as usize] - if pinned && e == last { 80.0 } else { 0.0 };
-            for i in 0..=(until / 5.0).ceil() as usize {
-                let s = (i as f64 * 5.0).min(until);
+            let len = net.edge_len[e as usize];
+            for i in 0..=(len / 5.0).ceil() as usize {
+                let s = (i as f64 * 5.0).min(len);
                 let drawn = net.track_off_at(e, rec.key, s);
-                assert!((drawn - 6.0).abs() < 0.001, "piece {e} at {s} m got {drawn} m");
+                let want = if pinned { 6.0 * (1.0 - crate::track::lateral::smooth_unit((s0 + s) / total_len)) } else { 6.0 };
+                assert!((drawn - want).abs() < 0.001, "piece {e} at {s} m expected {want} m, got {drawn} m");
             }
+            s0 += len;
         }
         if pinned {
-            let drawn = stored_ends(net)[track_of(&a, last).0 as usize];
-            for (actual, expected) in drawn.into_iter().zip([6.0, 0.0]) {
-                assert!((actual - expected).abs() < 1e-6, "{drawn:?}");
-            }
+            let first_e = a.route_pieces[0];
+            assert!((stored_ends(net)[track_of(&a, first_e).0 as usize][0] - 6.0).abs() < 1e-6);
+            assert!(stored_ends(net)[track_of(&a, last).0 as usize][1].abs() < 1e-6);
         } else {
             let key = net.edge_recs[last as usize].recs()[0].key;
             let (x, y, _) = net.track_pos_at(last, key, net.edge_len[last as usize]);
@@ -235,7 +243,9 @@ fn t4727_no_join_point_and_a_bare_node() {
     assert_eq!(a.add_route(&ends(at_node(&a, f), at_node(&a, bare)), &[], 1, false), 0, "{}", a.issues());
     let net = &a.w.net;
     let s2 = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && (net.edge_a[e as usize] == bare || net.edge_b[e as usize] == bare)).unwrap();
-    assert_eq!(net.edge_recs[s2 as usize].recs()[0].off, None, "on its centre line");
+    assert_eq!(net.edge_recs[s2 as usize].recs()[0].off, Some(200), "starts on the 2 m rail and blends to 0 at the bare node");
+    let drawn = stored_ends(net)[track_of(&a, s2).0 as usize];
+    assert!((drawn[0] - 2.0).abs() < 1e-6 && drawn[1].abs() < 1e-6, "expected [2, 0], got {drawn:?}");
 }
 
 /// T-4865: a quad or double drawn with 6 m track spacing stores each track's offset (`TrackRec::off`),
@@ -657,7 +667,10 @@ fn t6233_single_between_tracks_runs_straight() {
         };
         check(&a.w.net);
         if target == 6.0 {
+            // Rebuild an end_eases fixture on a zero base (`off: None`) to test folding an existing ramp at end a
+            // with a newly laid ramp at end b (T-6452 sets `off: Some(200)` at lay time).
             let mut data = a.w.net.edge_data(e).unwrap();
+            data.tracks.recs_mut()[0].off = None;
             let delta = [2.0, 0.0];
             data.tracks.set_eases(vec![TrackEase::from_m(key, delta, [0.0, len], ramp_lens(delta, len, || true), Shape::Smooth)]);
             a.w.net.set_edge(e, Some(data)).unwrap();
@@ -1218,18 +1231,6 @@ pub(in crate::track::wasm) fn snapshot_rails(net: &crate::track::net::Network, s
     out
 }
 
-fn point_to_polyline_dist(pts: &[[f64; 2]], px: f64, py: f64) -> f64 {
-    let mut best = f64::INFINITY;
-    for w in pts.windows(2) {
-        let (ax, ay) = (w[0][0], w[0][1]);
-        let (dx, dy) = (w[1][0] - ax, w[1][1] - ay);
-        let l2 = dx * dx + dy * dy;
-        let t = if l2 > 0.0 { (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-        best = best.min((ax + dx * t - px).hypot(ay + dy * t - py));
-    }
-    best
-}
-
 /// T-5401: assert every pre-existing rail sample in `before` still lies within `max_mm` ground mm of some rail in `net`.
 pub(in crate::track::wasm) fn assert_rails_unchanged(label: &str, net: &crate::track::net::Network, before: &[(u32, u8, Vec<[f64; 2]>)], max_mm: f64) {
     let after = snapshot_rails(net, 2.0);
@@ -1239,7 +1240,7 @@ pub(in crate::track::wasm) fn assert_rails_unchanged(label: &str, net: &crate::t
         for &[px, py] in pts {
             let mut best = f64::INFINITY;
             for (_, _, apts) in &after {
-                let d = point_to_polyline_dist(apts, px, py);
+                let d = dist_to([px, py], apts);
                 if d < best {
                     best = d;
                 }
@@ -1790,7 +1791,7 @@ fn t5403_track_ease_save_reload_invariant() {
         let mut worst_mm = 0.0f64;
         for (_, _, pts) in &before {
             for &[px, py] in pts {
-                let best = after_old.iter().map(|(_, _, apts)| point_to_polyline_dist(apts, px, py)).fold(f64::INFINITY, f64::min);
+                let best = after_old.iter().map(|(_, _, apts)| dist_to([px, py], apts)).fold(f64::INFINITY, f64::min);
                 worst_mm = worst_mm.max(best / old.w.net.k_at(py) * 1000.0);
             }
         }
@@ -2587,7 +2588,7 @@ fn t5418_branch_split_invariant() {
         for &h in &halves {
             let (pts, ..) = super::draw::preview_route_pieces(&a.w.net, &[h]);
             let line: Vec<[f64; 2]> = pts.chunks(3).map(|p| [p[0], p[1]]).collect();
-            let worst = rails.iter().filter(|r| r.0 == h).flat_map(|r| r.2.iter()).map(|&[x, y]| point_to_polyline_dist(&line, x, y) / a.w.net.k_at(y)).fold(0.0, f64::max);
+            let worst = rails.iter().filter(|r| r.0 == h).flat_map(|r| r.2.iter()).map(|&[x, y]| dist_to([x, y], &line) / a.w.net.k_at(y)).fold(0.0, f64::max);
             assert!(worst < 0.05, "split at {s}: half {h} drawn {worst:.3} m off its rail");
         }
         assert_eq!(a.undo(), 0, "{}", a.issues());

@@ -1,5 +1,16 @@
 # T-6452 plan: track drawn between two tracks runs from one to the other, no sideways jump
 
+**Review calls 12-14 (from artifacts/trainworld/claude-reviews/t6452-code.md & t6452-code2.md):**
+1. Rescale on reshape (replaces folding 2+ tracks in `end_eases`): `Tracks::rescale_eases(old, new)` shared by `net/move_plan.rs` and `wasm/edits.rs` (`reshaped_inner` / `set_edge_pis` and `move_nodes_op`), so reshaping a piece never changes an ease's value at either end and no end owes; `ends.rs` `end_eases` restores master's `if n == 1` guard on the fold. Case 7 also asserts joint headings and middle offset against the stroke blend.
+2. `route.rs` `end_target_offs`: a junction end aims at the rail `link_ends` / `bundle_pick` / `nearest_pairs` will join — the pick when present (also when its piece points away), else the track nearest the leaving side skipping `Join::Loose` as `conns.rs:1162` does; Cases 4 and 6 assert the end lies on the exact rail the join chose.
+3. `lateral.rs` + `save/decode.rs` / `save/encode.rs`: widen `TrackEase` `pos` and `len` to `i64` (save already writes i64/u64 varints, no format change).
+4. Non-blocking carried over: carry over `t6422`'s `slope_change` check over the whole stroke, assert the clicked rail passes near `(1800, -40)`, and comment why `t6233` part 2 resets `off`. Finding 4 and Add beside left alone.
+
+**Check2 folded in (from notes/T-6452-check2.md, Neon, PASS WITH FIXES):**
+1. Keep master's constant-shift path when `aim[0] == aim[1]` (open ground / same-offset strokes, zero blend slope), and use the `shift = 0` + moved-clicks + `Shape::Smooth` `TrackEase` path only when `aim[0] != aim[1]`.
+2. Trackless nodes (`r.dirs.is_empty()`) and the `Join::Auto` straight-off-a-bare-double case (`single_track_pick` lines 1679-1686) aim at `0.0`, never refuse; only apply nearest-track fallback / refusal when a node with tracks still fails to resolve.
+3. Move clicks on the drawn polyline `[sa, ...pis, sb]` via `on_track` (not `[ra, ...pis, rb]`).
+4. Compute `route_end_targets` before `tram_ends` and pass the same endpoints and clicks (`sa`/`sb` when constant-shifted, `ra`/`rb` + moved clicks when blended) into `tram_ends`.
 **Her call 12-14 (replaces E36):** "i still dont really understand why e36 is necessary. can we possibly eliminate it? i feel like a branch should be fine to draw to cuz u can just arbitarily pick? and a tram street... i feel like it should just work". No E36 row and no ramp-or-shift fallback: every end aims at a track (at a junction, the one nearest the click; a tram street's track like any other; open ground copies the other end). An end that still has nothing to aim at is a stop-and-report case, not a fallback. R6's new wording is hers ("r6 looks fine").
 
 **Design round 12-14 (from artifacts/trainworld/claude-reviews/t6452-diag.md):** the first model (centre line = the

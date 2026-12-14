@@ -112,7 +112,7 @@ impl TrackApi {
         self.route_flyover_edges.clear();
         self.flyover_fell_back = 0;
         self.route_flying = flying;
-        (self.route_pieces, self.route_shift) = (vec![], 0.0);
+        (self.route_pieces, self.route_shift) = (vec![], [0.0; 2]);
         self.route_added_slot = None;
         self.preview_dots.clear();
         let beside = self.route_beside;
@@ -1159,7 +1159,6 @@ impl TrackApi {
         // T-3121: a target speed under the kind's smallest curve's lays out that curve; T-4776: on a piece of 3 or more
         // tracks, its inner track's (`tight_for`'s rule)
         let r_min = route_min_radius(self.route_kind_of(tracks), if quad { 2 } else { tracks }, self.route_pitch);
-        let cap = self.route_cap.max(r_min);
         let through = self.route_tangent && pis.is_empty();
         // T-423: quad drawn through points carries both pairs on from a loose quad end, the other
         // pair's end beside the one clicked (on either side); from other track it swings out as in
@@ -1201,40 +1200,36 @@ impl TrackApi {
             }
         }
         self.route_end = rb.node;
-        // T-2997: a street tram route from or to track turns onto the street at the kind's
-        // smallest radius, its street corners within reach of that curve dropped
-        let tram_leads = if self.route_kind.spec().family != 0 && !pis.is_empty() && !self.beside_on && !through {
-            let (p, la, lb) = tram_ends(&ra, &rb, pis.clone(), scaled, self.route_kind.spec().min_radius, cap);
-            pis = p;
-            Some((la, lb))
-        } else {
-            None
-        };
-        // Follow the off-centre track unless a shift would take the leads off the street.
-        let (shift, push) = if !quad && !self.beside_on && tram_leads.is_none() { self.route_end_targets(&ra, &rb, &pis, lift, tracks) } else { (0.0, 0.0) };
-        // Fit through the drawn clicks, but leave the station's share out of the stored track offsets.
-        let drawn = shift + push;
-        self.route_shift = drawn;
+        let (targets, push) = if !quad && !self.beside_on { self.route_end_targets(&ra, &rb, &pis, lift, tracks) } else { ([0.0; 2], 0.0) };
+        // Fit through the drawn clicks, leaving the station's share out of the stored track offsets.
+        let aim = targets.map(|t| t + push);
+        self.route_shift = aim;
+        let widen = aim[0].abs().max(aim[1].abs());
         let outer_m = outer_offset_at(if quad { 2 } else { tracks } as usize, self.route_pitch);
         let r_min = r_min.max(self.route_kind_of(tracks).spec().min_radius + if outer_m > TRACK_PITCH_M / 2.0 + 1e-6 { outer_m } else { 0.0 });
         let cap = self.route_cap.max(r_min);
-        let lay_verts = |ra: &Resolved, rb: &Resolved, pis: &[Pi], shift: f64, widen: f64, route_arc: &mut Vec<f64>| -> Result<(Vec<Pi>, usize, Resolved, Resolved, Option<Pi>, Option<Pi>), Issue> {
+        let is_tram = self.route_kind.spec().family != 0 && !self.beside_on && !through;
+        let tram_r = self.route_kind.spec().min_radius;
+        let lay_verts = |ra: &Resolved, rb: &Resolved, pis: &[Pi], aim: [f64; 2], widen: f64, route_arc: &mut Vec<f64>| -> Result<(Vec<Pi>, Vec<Pi>, usize, Resolved, Resolved, Option<Pi>, Option<Pi>), Issue> {
             route_arc.clear();
             let cap = cap.max(r_min + widen.abs());
-            let sa = on_track(ra, shift, pis.first().map_or((rb.x, rb.y), |p| (p.x, p.y)), scaled);
-            let sb = on_track(rb, -shift, pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y)), scaled);
+            let sa = on_track(ra, aim[0], pis.first().map_or((rb.x, rb.y), |p| (p.x, p.y)), scaled);
+            let sb = on_track(rb, -aim[1], pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y)), scaled);
+            // T-2997: a street tram route turns onto the street at min_radius, dropping corners inside the curve.
+            let (used_pis, lead_a, lead_b) = if is_tram && !pis.is_empty() {
+                tram_ends(&sa, &sb, pis.to_vec(), scaled, tram_r, cap)
+            } else {
+                let plain = |r: &Resolved, toward| lead_in(r, toward, scaled, cap).filter(|_| !self.beside_on);
+                let (la, lb) = end_leads(|t| plain(&sa, t), |t| plain(&sb, t), (sa.x, sa.y), (sb.x, sb.y), pis);
+                (pis.to_vec(), la, lb)
+            };
             let mut verts: Vec<Pi> = vec![Pi::new(sa.x, sa.y, 0.0, sa.level)];
-            let next_a = pis.first().map_or((sb.x, sb.y), |p| (p.x, p.y));
-            let beside_on = self.beside_on;
-            let plain = |r: &Resolved, toward| lead_in(r, toward, scaled, cap).filter(|_| !beside_on);
-            let (lead_a, lead_b) = tram_leads.unwrap_or_else(|| end_leads(|t| plain(&sa, t), |t| plain(&sb, t), (sa.x, sa.y), (sb.x, sb.y), pis));
+            let next_a = used_pis.first().map_or((sb.x, sb.y), |p| (p.x, p.y));
             let tangent = through && rb.dirs.is_empty() && (!quad || beside_a.is_some()) && !self.beside_on;
             let mut has_lead_a = false;
             if let (true, Some(dir)) = (tangent, nearer_dir(&sa, next_a)) {
                 let (pi, circle) = tangent_arc(sa.x, sa.y, sa.level, sb.level, dir, next_a, scaled, cap);
-                if let Some(c) = circle {
-                    *route_arc = c.to_vec();
-                }
+                if let Some(c) = circle { *route_arc = c.to_vec(); }
                 match pi {
                     Ok(p) => verts.extend(p),
                     Err(()) => return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::Reversal(1) }),
@@ -1244,51 +1239,49 @@ impl TrackApi {
                 has_lead_a = true;
             }
             let first_click = verts.len();
-            verts.extend_from_slice(pis);
+            verts.extend_from_slice(&used_pis);
             let has_lead_b = lead_b.is_some();
-            if let Some(p) = lead_b {
-                verts.push(p);
-            }
+            if let Some(p) = lead_b { verts.push(p); }
             verts.push(Pi::new(sb.x, sb.y, 0.0, sb.level));
             tighten_leads(&mut verts, has_lead_a, has_lead_b, cap, scaled);
-            // T-817: the corners made here; T-3121: under 160 the clicked ones too, so every curve follows the
-            // target; T-3421: and over 160, so a clicked corner keeps the target's speed
             let made: Vec<usize> = (1..verts.len() - 1).collect();
             design_radii(&mut verts, &made, cap, scaled);
-            Ok((verts, first_click, sa, sb, lead_a, lead_b))
+            Ok((verts, used_pis, first_click, sa, sb, lead_a, lead_b))
         };
-        let (mut verts, mut first_click, sa, sb, lead_a, lead_b) = match lay_verts(&ra, &rb, &pis, drawn, drawn, &mut self.route_arc) {
+        let blend = (targets[0] - targets[1]).abs() > 1e-4;
+        let lay_clicks: Vec<Pi> = if blend && !pis.is_empty() {
+            let sa = on_track(&ra, aim[0], (pis[0].x, pis[0].y), scaled);
+            let sb = on_track(&rb, -aim[1], (pis[pis.len() - 1].x, pis[pis.len() - 1].y), scaled);
+            let poly: Vec<Pi> = std::iter::once(Pi::new(sa.x, sa.y, 0.0, sa.level)).chain(pis.iter().copied()).chain(std::iter::once(Pi::new(sb.x, sb.y, 0.0, sb.level))).collect();
+            moved_left(&poly, [-aim[0], -aim[1]], scaled).map_or_else(|| pis.clone(), |m| m[1..m.len() - 1].to_vec())
+        } else {
+            pis.clone()
+        };
+        let lay_aim = if blend { [0.0; 2] } else { [aim[0]; 2] };
+        let (mut verts, used_pis, mut first_click, sa, sb, lead_a, lead_b) = match lay_verts(&ra, &rb, &lay_clicks, lay_aim, widen, &mut self.route_arc) {
             Ok(v) => v,
-            Err(e) => {
-                self.release(&new_nodes, &new_edges);
-                return Err(e);
-            }
+            Err(e) => { self.release(&new_nodes, &new_edges); return Err(e); }
         };
+        pis = used_pis;
         // (the route as laid on its track, which each end's join and pick below read, as `route_end_targets` did)
         let mut laid = None;
-        if drawn != 0.0 {
-            let mut moved_raw = moved_left(&verts, -drawn, scaled);
+        if !blend && aim[0] != 0.0 {
+            let mut moved_raw = moved_left(&verts, [-aim[0]; 2], scaled);
             let moved_ok = moved_raw.as_mut().and_then(|moved| {
                 let last = moved.len() - 1;
                 // Reject if forcing a fixed end back onto its node would jump sideways or collapse its lead-in leg.
                 let bad_a = !lift[0]
                     && ((moved[0].x - ra.x).hypot(moved[0].y - ra.y) > 0.05
-                        || (lead_a.is_some()
-                            && sa.dirs.first().is_some_and(|&d| (moved[1].x - ra.x) * d.cos() + (moved[1].y - ra.y) * d.sin() < 0.5)));
+                        || (lead_a.is_some() && sa.dirs.first().is_some_and(|&d| (moved[1].x - ra.x) * d.cos() + (moved[1].y - ra.y) * d.sin() < 0.5)));
                 let bad_b = !lift[1]
                     && ((moved[last].x - rb.x).hypot(moved[last].y - rb.y) > 0.05
-                        || (lead_b.is_some()
-                            && sb.dirs.first().is_some_and(|&d| (moved[last - 1].x - rb.x) * d.cos() + (moved[last - 1].y - rb.y) * d.sin() < 0.5)));
+                        || (lead_b.is_some() && sb.dirs.first().is_some_and(|&d| (moved[last - 1].x - rb.x) * d.cos() + (moved[last - 1].y - rb.y) * d.sin() < 0.5)));
                 for (r, i, free) in [(&mut ra, 0, lift[0]), (&mut rb, last, lift[1])] {
                     if free {
                         // (an end on open ground moves with the centre line, so the track ends where it was clicked)
                         (r.x, r.y) = (moved[i].x, moved[i].y);
                         for o in r.ops.iter_mut() {
-                            if let Op::Node { id, data: Some(d) } = o {
-                                if *id == r.node {
-                                    (d.x, d.y) = (r.x, r.y);
-                                }
-                            }
+                            if let Op::Node { id, data: Some(d) } = o { if *id == r.node { (d.x, d.y) = (r.x, r.y); } }
                         }
                     } else {
                         (moved[i].x, moved[i].y) = (r.x, r.y);
@@ -1301,17 +1294,10 @@ impl TrackApi {
             } else if moved_raw.is_some() || (!lift[0] && !lift[1] && pis.is_empty()) {
                 // Keep the chosen track offset even when the centre line needs fresh leads from the pinned nodes.
                 let clicks = moved_raw.as_ref().map_or(&[][..], |v| &v[first_click..first_click + pis.len()]);
-                let pa = Resolved { dirs: sa.dirs, ..ra.clone() };
-                let pb = Resolved { dirs: sb.dirs, ..rb.clone() };
-                match lay_verts(&pa, &pb, clicks, 0.0, drawn, &mut vec![]) {
-                    Ok((v, fc, ..)) => {
-                        laid = Some(std::mem::replace(&mut verts, v));
-                        first_click = fc;
-                    }
-                    Err(e) => {
-                        self.release(&new_nodes, &new_edges);
-                        return Err(e);
-                    }
+                let (pa, pb) = (Resolved { dirs: sa.dirs, ..ra.clone() }, Resolved { dirs: sb.dirs, ..rb.clone() });
+                match lay_verts(&pa, &pb, clicks, [0.0; 2], widen, &mut vec![]) {
+                    Ok((v, _, fc, ..)) => { laid = Some(std::mem::replace(&mut verts, v)); first_click = fc; }
+                    Err(e) => { self.release(&new_nodes, &new_edges); return Err(e); }
                 }
             } else {
                 self.release(&new_nodes, &new_edges);
@@ -1336,16 +1322,10 @@ impl TrackApi {
         if self.bridge_refused && !quad {
             let raise = [existing[0].then(|| self.raise_end(ra.node)).flatten(), existing[1].then(|| self.raise_end(rb.node)).flatten()];
             for which in [[true, false], [false, true], [true, true]] {
-                if (0..2).any(|k| which[k] && raise[k].is_none()) {
-                    continue;
-                }
+                if (0..2).any(|k| which[k] && raise[k].is_none()) { continue; }
                 let mut up = verts.clone();
                 let last = up.len() - 1;
-                for (k, i) in [(0, 0), (1, last)] {
-                    if which[k] {
-                        up[i].level = up[i].level.up(1);
-                    }
-                }
+                for (k, i) in [(0, 0), (1, last)] { if which[k] { up[i].level = up[i].level.up(1); } }
                 self.bridge_refused = false;
                 let b = self.shaped(&up, lift);
                 if !self.bridge_refused && b.is_some() {
@@ -1368,10 +1348,7 @@ impl TrackApi {
             lift_end(&mut ops, &mut ra, b[0].level);
             lift_end(&mut ops, &mut rb, b[b.len() - 1].level);
         }
-        let cut =|b: &Option<Vec<Pi>>, n: usize, clicks: usize| match b {
-            Some(b) if clicks > 0 => (clicks + b.len()).saturating_sub(n),
-            _ => clicks,
-        };
+        let cut = |b: &Option<Vec<Pi>>, n: usize, c: usize| b.as_ref().filter(|_| c > 0).map_or(c, |b| (c + b.len()).saturating_sub(n));
         let (shape, clicks) = (bridged.as_deref().unwrap_or(&verts), cut(&bridged, verts.len(), pis.len()));
         // T-3027: a route whose ramps a shorter length might fit (`route_op`)
         self.route_levels |= self.bridge_refused || shape.iter().any(|p| p.level != shape[0].level);
@@ -1391,20 +1368,25 @@ impl TrackApi {
         let first_piece = new_edges.len();
         self.push_pieces(&pieces, ra.node, rb.node, tracks, quad.then_some((side > 0.0, false)), &mut ops, &mut new_nodes, &mut new_edges);
         self.route_pieces = new_edges[first_piece..].to_vec();
-        let cm = (shift * 100.0).round() as i16;
-        if cm != 0 {
+        let cm = (targets[0] * 100.0).round() as i16;
+        if cm != 0 || blend {
+            let (base, mut total_len) = (cm as f64 / 100.0, 0.0);
+            let starts: Vec<f64> = if blend { pieces.iter().map(|(p, _)| { let s = total_len; total_len += geom::fit_in(p, scaled).len; s }).collect() } else { vec![] };
             for o in ops.iter_mut() {
-                if let Op::Edge { id, data: Some(d) } = o {
-                    if self.route_pieces.contains(id) {
-                        let recs = d.tracks.recs_mut();
-                        let n = recs.len();
-                        let half = (n as f64 - 1.0) / 2.0;
-                        for (slot, t) in recs.iter_mut().enumerate() {
-                            let def = ((half - slot as f64) * TRACK_PITCH_M * 100.0).round() as i16;
-                            let off = t.off.unwrap_or(def).saturating_add(cm);
-                            t.off = (n >= 2 || off != 0).then_some(off);
-                        }
+                let Op::Edge { id, data: Some(d) } = o else { continue };
+                let Some(idx) = self.route_pieces.iter().position(|e| e == id) else { continue };
+                if cm != 0 {
+                    let recs = d.tracks.recs_mut();
+                    let (n, half) = (recs.len(), (recs.len() as f64 - 1.0) / 2.0);
+                    for (slot, t) in recs.iter_mut().enumerate() {
+                        let off = t.off.unwrap_or(((half - slot as f64) * TRACK_PITCH_M * 100.0).round() as i16).saturating_add(cm);
+                        t.off = (n >= 2 || off != 0).then_some(off);
                     }
+                }
+                if blend && total_len > 1e-6 {
+                    let (s0, dd) = (starts[idx], [targets[0] - base, targets[1] - base]);
+                    let eases = d.tracks.recs().iter().map(|t| crate::track::lateral::TrackEase::from_m(t.key, dd, [-s0, total_len - s0], [total_len, total_len], crate::track::lateral::Shape::Smooth)).collect();
+                    d.tracks.set_eases(eases);
                 }
             }
         }
@@ -1704,28 +1686,27 @@ impl TrackApi {
         })
     }
 
-    /// Centre-line track can ease onto its rail, so only off-centre tracks and anchors without targets constrain the shift.
-    fn route_end_targets(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8) -> (f64, f64) {
+    /// Start and end offsets (m left looking start to end) and common station push; a free end copies the other.
+    fn route_end_targets(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8) -> ([f64; 2], f64) {
         let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
         out.extend_from_slice(pis);
         out.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
-        const TOLERANCE_M: f64 = 0.005;
         let target = |i: usize, r, other, out: &[Pi], sign: f64| {
             if free[i] { return (None, 0.0); }
             match self.end_target_offs(r, other, out, self.pick_at[i], tracks, free[1 - i]) {
-                Some((m, push)) => ((m.abs() > TOLERANCE_M).then_some(sign * m), sign * push),
+                Some((m, push)) => (Some(sign * m), sign * push),
                 None => (Some(0.0), 0.0),
             }
         };
         let (a, pa) = target(0, ra, rb, &out, 1.0);
         out.reverse();
         let (b, pb) = target(1, rb, ra, &out, -1.0);
-        let shift = match (a, b) {
-            (Some(a), Some(b)) if (a - b).abs() > TOLERANCE_M => 0.0,
-            (Some(s), _) | (None, Some(s)) => s,
-            (None, None) => 0.0,
+        let targets = match (a, b) {
+            (Some(a), Some(b)) => [a, b],
+            (Some(s), None) | (None, Some(s)) => [s, s],
+            (None, None) => [0.0, 0.0],
         };
-        (shift, pa + pb)
+        (targets, pa + pb)
     }
 
     /// Unpushed midpoint and common station push in metres left looking out along the stroke.
@@ -1751,12 +1732,13 @@ impl TrackApi {
                 return Some((target.offset_m - sign(target.w) * net.rail(target.edge, key).push_at(s), push));
             }
         }
+        let mut parted = false;
         if k >= 2 && r_eff.ops.is_empty() && net.node_ok(r_eff.node) {
             if let Some(p) = end_pick(net, r_eff, out, pick, k, self.route_outer_parting) {
+                parted = !p.side_by_side;
                 if p.side_by_side && p.slots.len() == k {
                     let offs: Vec<f64> = p.slots.iter().map(|e| e.place - sign(e.w) * net.rail(e.edge, net.edge_recs[e.edge as usize].recs()[e.slot].key).push_at(end_s(e.edge, e.w))).collect();
                     let multi = p.slots.iter().any(|e| e.edge != p.slots[0].edge);
-                    // Only use targets for a several-piece pick when places fall strictly left to right; else end_eases handles them.
                     return (!multi || offs.windows(2).all(|w| w[0] > w[1] + 1e-3)).then(|| {
                         let push = free.then(|| net.even_hold(p.slots.iter().map(|e| (e.edge, e.w, e.slot)), None)).flatten();
                         ((offs[0] + offs[k - 1]) * 0.5, push.unwrap_or_default())
@@ -1764,40 +1746,58 @@ impl TrackApi {
                 }
             }
         }
-        let (th, _) = leaving(net, r_eff, out);
+        let (th, mine) = leaving(net, r_eff, out);
+        let prefer = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else if net.right_hand { -1.0 } else { 1.0 };
         let split = Self::split_orig(net, r_eff, other).map(|e| (e, net.project(e, r_eff.x, r_eff.y).0));
         // Each piece end at `r_eff`: `(edge, chainage, heading a->b, straightness dot > 0 across the node)`.
         let ends: Vec<(u32, f64, f64, f64)> = match split {
-            Some((e, s)) => {
-                let sc = s.clamp(0.0, net.edge_len[e as usize]);
-                vec![(e, sc, geom::pos_at(net.edge_pieces(e), sc).2, 1.0)]
-            }
-            None if net.node_ok(r_eff.node) => net.node_ports[r_eff.node as usize]
-                .ends()
-                .iter()
-                .filter(|&&c| !net.edge_pieces(c >> 1).is_empty())
-                .map(|&c| {
-                    let (e, w) = (c >> 1, (c & 1) as usize);
-                    let s = end_s(e, w);
-                    let h = geom::pos_at(net.edge_pieces(e), s).2;
-                    (e, s, h, -(if w == 0 { h } else { h + PI } - th).cos())
-                })
-                .collect(),
+            Some((e, s)) => { let sc = s.clamp(0.0, net.edge_len[e as usize]); vec![(e, sc, geom::pos_at(net.edge_pieces(e), sc).2, 1.0)] }
+            None if net.node_ok(r_eff.node) => net.node_ports[r_eff.node as usize].ends().iter().filter(|&&c| !net.edge_pieces(c >> 1).is_empty()).map(|&c| {
+                let (e, w) = (c >> 1, (c & 1) as usize);
+                let s = end_s(e, w);
+                let h = geom::pos_at(net.edge_pieces(e), s).2;
+                (e, s, h, -(if w == 0 { h } else { h + PI } - th).cos())
+            }).collect(),
             None => vec![],
         };
         if k == 1 {
-            // Single track meeting an existing single track (including shifted loose ends): start on its stored rail.
-            return ends.iter().filter(|&&(e, ..)| net.edge_tracks[e as usize] == 1).max_by(|a, b| a.3.total_cmp(&b.3)).and_then(|&(e, s, h, _)| {
+            if let Some((e, s, h, slot)) = pick.and_then(|pk| ends.iter().find(|&&(e, ..)| e == pk.piece).and_then(|&(e, s, h, _)| net.edge_recs[e as usize].slot_of(pk.key).map(|sl| (e, s, h, sl as usize)))) {
+                let dir = (th - h).cos();
+                let key = net.edge_recs[e as usize].recs()[slot].key;
+                return Some((net.rail(e, key).unpushed_at(s) * dir.signum(), single(e, (dir > 0.0) as usize, slot, split.map(|_| s))));
+            }
+            if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, ..)| net.edge_tracks[e as usize] == 1).max_by(|a, b| a.3.total_cmp(&b.3)) {
                 let [t] = net.edge_recs[e as usize].recs() else { return None };
                 let dir = (th - h).cos();
-                let push = single(e, (dir > 0.0) as usize, 0, split.map(|_| s));
-                Some((net.rail(e, t.key).unpushed_at(s) * dir.signum(), push))
-            });
+                return Some((net.rail(e, t.key).unpushed_at(s) * dir.signum(), single(e, (dir > 0.0) as usize, 0, split.map(|_| s))));
+            }
+            if net.node_ok(r_eff.node) && net.node_ports[r_eff.node as usize].n >= 2 {
+                if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(_, _, _, dot)| dot > 0.0).max_by(|a, b| a.3.total_cmp(&b.3)) {
+                    let (dir, end_w) = ((th - h).cos().signum(), usize::from(s > 0.0));
+                    let recs = net.edge_recs[e as usize].recs();
+                    let best = |skip_loose: bool| recs.iter().filter(|r| !skip_loose || r.join[end_w] != Join::Loose).map(|r| net.rail(e, r.key).unpushed_at(s) * dir).max_by(|a, b| (prefer * a).total_cmp(&(prefer * b)));
+                    return best(true).or_else(|| best(false)).map(|m| (m, 0.0));
+                }
+            }
+            return None;
         }
-        // Tracks met across: the picked window on a split of a wider piece (R69), else a same-count piece across.
+        // Tracks met across: the picked window on a split of a wider piece (R69), else same-count, else nearest non-loose window on wider.
         let across_slots = split
             .and_then(|_| ends.first().and_then(|&(e, s, h, _)| pick.and_then(|pk| pick_window(net, pk, e, k)).map(|w| (e, s, h, w))))
-            .or_else(|| ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] == tracks).max_by(|a, b| a.3.total_cmp(&b.3)).map(|&(e, s, h, _)| (e, s, h, (0..k).collect())));
+            .or_else(|| ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] == tracks).max_by(|a, b| a.3.total_cmp(&b.3)).map(|&(e, s, h, _)| (e, s, h, (0..k).collect())))
+            .or_else(|| (!parted).then(|| {
+                let &(e, s, h, _) = pick.and_then(|pk| ends.iter().find(|&&(e, ..)| e == pk.piece && net.edge_tracks[e as usize] > tracks))
+                    .or_else(|| ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] > tracks).max_by(|a, b| a.3.total_cmp(&b.3)))?;
+                let (recs, dir, end_w) = (net.edge_recs[e as usize].recs(), (th - h).cos(), usize::from(s > 0.0));
+                let w = pick.and_then(|pk| pick_window(net, pk, e, k)).unwrap_or_else(|| {
+                    let best = (0..=recs.len() - k).max_by(|&a, &b| {
+                        let score = |i: usize| (recs[i..i + k].iter().filter(|r| r.join[end_w] != Join::Loose).count(), prefer * (net.rail(e, recs[i].key).unpushed_at(s) + net.rail(e, recs[i + k - 1].key).unpushed_at(s)) * dir.signum());
+                        score(a).0.cmp(&score(b).0).then_with(|| score(a).1.total_cmp(&score(b).1))
+                    }).unwrap_or(0);
+                    (best..best + k).collect()
+                });
+                Some((e, s, h, w))
+            }).flatten());
         if let Some((e, s, h, slots)) = across_slots {
             let recs = net.edge_recs[e as usize].recs();
             let offs: Vec<f64> = slots.iter().filter_map(|&sl| recs.get(sl).map(|r| net.rail(e, r.key).unpushed_at(s))).collect();

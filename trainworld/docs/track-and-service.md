@@ -286,15 +286,15 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   other (on its side of the double track it leaves, or of the other single track there). Where only single
   track is on the route's side (double track splitting into singles) and the route has a side of it, the
   track beside wins over the pointer (T-3609). Where the map draws each track's ends comes from the sim
-  ("Where tracks are drawn", below). **On the track's line** (T-4727, notes/T-4727.md): a single-track route whose
-  ends on track all carry on one track's line (a join or link to one track of a double or wider piece, or single track
-  with a base offset; an end on open ground follows) is laid on that line, so its arc and helper circle are tangent to
-  that track and a branch drawn straight along it is straight. The piece's centre line is that line moved back by the
-  track's offset (curves at least the kind's smallest radius plus the offset), and the piece keeps the offset as its
-  base offset (`TrackRec::off`, cm left looking a to b; single track only, cleared when the piece gets another track).
-  An end on open ground is where the track ends, so its node is the offset off the click. A branch follows its
-  off-centre track and eases onto plain track at the other end. Two different off-centre lines or an end at a node
-  with no track keep the base on the centre line. Each end's join and pick read the route as laid on its track. A single-track
+  ("Where tracks are drawn", below). **On the track's line** (T-4727, T-6452): a route aims each end at its own track's
+  line (the picked rail for a single, the picked tracks' midpoint for 2+, or the other end's offset for an end on open
+  ground), so it starts and ends in line with those tracks and follows the line drawn between them. When both ends share
+  one offset, the centre line is moved back by that constant (curves at least the kind's smallest radius plus the
+  offset), and an end on open ground moves its node off the click so the track ends where clicked. When the two ends
+  differ, the centre line runs from node to node along each node's heading through clicks moved back by the smoothstep
+  blend, and each piece stores the start offset as its base (`TrackRec::off`, cm left looking a to b) plus one
+  stroke-wide `Shape::Smooth` `TrackEase` blending gently to the far end. Each end's join and pick read the route as
+  laid on its track. A single-track
   route that makes a junction of a plain joint between double and single track also gives that single
   end the track beside it. Splits keep each outer end's join on its half, joined pieces keep their
   outer ends', and a piece that stops being single loses its joins.
@@ -1121,7 +1121,7 @@ they pair one to one in lateral order for any spacing, and `end_target_offs` sta
 4-port tangent X junction, T-4860), each drawn track pairs per piece end across. A plain joint keeps the rule below. **Into a wider end**
 (T-4674, T-5255, stage G, `bundle_ends`, `Network::bundle_pick`): a route of k tracks drawn to a node where the one piece across has
 more than k (a single only onto 3 or more; at a double's end it keeps its join) takes k adjacent tracks (hovering shows one yellow dot per chosen track and clicking locks those exact tracks via `slot2`; without an explicit pair, prefers contiguous all-free runs nearest the pointer, ties toward the side the route leaves to, else the running side). Each drawn track is linked (`Join::Link`) and paired with one, left to right in order, so they never cross;
-a picked loose end stops being loose. Picked tracks side by side keep the route one piece, laid in those tracks' frame (`route_end_targets`, `TrackRec::off` shifted by their midpoint, T-5091; the end step eases each end onto the track it joins (`end_eases`)) so it runs straight on their own line with no jog or taper; continuing from a shifted piece of the same track count keeps that line. Non-adjacent outer-pair **parting** (`part_route`, gated off by default, T-5255): back along its last piece a new node ends
+a picked loose end stops being loose. Picked tracks side by side keep the route one piece, laid from its start tracks' line to its end tracks' line (`route_end_targets`, `TrackRec::off` plus a stroke-wide `Shape::Smooth` `TrackEase` when the two ends differ, T-5091, T-6452) so it follows the drawn line with no jog or taper; continuing from a shifted piece of the same track count keeps that line. Non-adjacent outer-pair **parting** (`part_route`, gated off by default, T-5255): back along its last piece a new node ends
 the drawn piece, and from there each run of picked tracks side by side goes on as a piece of its own, linked at both
 ends, over the length the widest run's S needs at the route's speed (`geom::s_len`, its sideways move from the drawn
 tracks' places to the picked ones'), shorter where the piece is short down to the 40 km/h length, never within

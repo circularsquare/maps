@@ -32,6 +32,11 @@ pub fn q(v: f64) -> i32 {
     (v * EASE_SCALE).round() as i32
 }
 
+#[inline]
+pub fn q64(v: f64) -> i64 {
+    (v * EASE_SCALE).round() as i64
+}
+
 /// How a record's ramps run from their end value to 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
@@ -113,9 +118,9 @@ pub struct TrackEase {
     /// Each end's amplitude relative to the base offset, left looking a to b.
     pub d: [i32; 2],
     /// Where each end's ramp starts (end a's ramps up after it, end b's before it).
-    pub pos: [i32; 2],
+    pub pos: [i64; 2],
     /// Each ramp's length.
-    pub len: [i32; 2],
+    pub len: [i64; 2],
     /// The chainage the record counts over, `w[0] <= q(s) < w[1]`, either bound open (`OPEN_LO`, `OPEN_HI`).
     pub win: [i32; 2],
     pub shape: Shape,
@@ -124,7 +129,7 @@ pub struct TrackEase {
 impl TrackEase {
     /// A record over the whole piece.
     pub fn from_m(key: u8, d: [f64; 2], pos: [f64; 2], len: [f64; 2], shape: Shape) -> Self {
-        Self { key, d: d.map(q), pos: pos.map(q), len: len.map(q), win: [OPEN_LO, OPEN_HI], shape }
+        Self { key, d: d.map(q), pos: pos.map(q64), len: len.map(q64), win: [OPEN_LO, OPEN_HI], shape }
     }
     pub fn d_m(&self) -> [f64; 2] {
         self.d.map(|v| v as f64 / EASE_SCALE)
@@ -157,8 +162,8 @@ impl TrackEase {
     }
     /// Whether it is 0 all over `[lo, hi]` (units): end a's ramp is 0 from `pos[0] + len[0]` on, end b's up to `pos[1] - len[1]`.
     fn zero_over(&self, lo: i64, hi: i64) -> bool {
-        let a = self.d[0] == 0 || self.len[0] <= 0 || self.pos[0] as i64 + self.len[0] as i64 <= lo;
-        let b = self.d[1] == 0 || self.len[1] <= 0 || self.pos[1] as i64 - self.len[1] as i64 >= hi;
+        let a = self.d[0] == 0 || self.len[0] <= 0 || self.pos[0].saturating_add(self.len[0]) <= lo;
+        let b = self.d[1] == 0 || self.len[1] <= 0 || self.pos[1].saturating_sub(self.len[1]) >= hi;
         a && b
     }
     /// Kept, with a bound within a unit of a piece end `l` units long open there; None where nothing of it is left on the piece.
@@ -174,7 +179,7 @@ impl TrackEase {
     }
     /// The same ramps `by` units further along (finite bounds only).
     fn shifted(mut self, by: i32) -> Self {
-        self.pos = self.pos.map(|p| p.saturating_add(by));
+        self.pos = self.pos.map(|p| p.saturating_add(by as i64));
         self.win = self.win.map(|w| if w == OPEN_LO || w == OPEN_HI { w } else { w.saturating_add(by) });
         self
     }
@@ -187,19 +192,20 @@ impl TrackEase {
     }
     /// Seen from the piece's other end (`len` m long).
     pub fn flipped(&self, len: f64) -> Self {
-        let f = q(len);
+        let (f, f64_u) = (q(len), q64(len));
         let w = |v: i32| match v {
             OPEN_LO => OPEN_HI,
             OPEN_HI => OPEN_LO,
             v => f.saturating_sub(v),
         };
-        Self { d: [-self.d[1], -self.d[0]], pos: [f.saturating_sub(self.pos[1]), f.saturating_sub(self.pos[0])], len: [self.len[1], self.len[0]], win: [w(self.win[1]), w(self.win[0])], ..*self }
+        Self { d: [-self.d[1], -self.d[0]], pos: [f64_u.saturating_sub(self.pos[1]), f64_u.saturating_sub(self.pos[0])], len: [self.len[1], self.len[0]], win: [w(self.win[1]), w(self.win[0])], ..*self }
     }
     /// Chainage stretched by `ratio` onto a piece now `new_len` m long (a frame conversion, a reshaped piece), amplitudes kept.
     pub fn scaled_chainage(&self, ratio: f64, new_len: f64) -> Option<Self> {
         let sc = |v: i32| (v as f64 * ratio).round() as i32;
+        let sc64 = |v: i64| (v as f64 * ratio).round() as i64;
         let w = |v: i32| if v == OPEN_LO || v == OPEN_HI { v } else { sc(v) };
-        Self { pos: self.pos.map(sc), len: self.len.map(|v| sc(v).max(0)), win: self.win.map(w), ..*self }.normalised(q(new_len))
+        Self { pos: self.pos.map(sc64), len: self.len.map(|v| sc64(v).max(0)), win: self.win.map(w), ..*self }.normalised(q(new_len))
     }
 }
 

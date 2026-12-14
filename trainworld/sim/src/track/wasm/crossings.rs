@@ -544,7 +544,7 @@ impl TrackApi {
         self.route_junctions = vec![(n0, [x0, y0]), (n1, [x1, y1])];
         self.route_end = n1;
         self.route_tracks = 1;
-        self.route_shift = 0.0;
+        self.route_shift = [0.0; 2];
         self.pending_splits.clear();
         self.route_arc.clear();
         self.route_bridged.clear();
