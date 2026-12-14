@@ -5,6 +5,8 @@ sideways all the way to its loose end: "oh ok. yeah that seems fine, as long as 
 end" (so the loose end must show no new kink; a test shows it). (2) the small drift of a double drawn onto other track
 straight ahead: "uhhh yeah i think keep as is?" (out of scope; leave it).
 
+**Calls mid-build (orchestrator 18, 12-13, on the Code written review artifacts/trainworld/claude-reviews/t6433-code.md, two PLAN CHANGEs):** (1) Hold every even leg's push to its first obstacle (fork, station, ramp, track it meets, or loose end), not only legs that end loose, so a continuation, branch or station drawn later onto the stub never flips it back to the 4x-full S and never moves its far part sideways (existing rails stay put; her single-track principle). This also ends the small drift of a double drawn onto other track; her "keep as is?" on that (ask -110) was about not spending work on it, and this removes the case rather than adding a special one. The walk stays bounded by that first obstacle. (2) `even_hold` shares `first_even`'s leaving-leg test (one copy of the rule), so a same-count stroke ends on its click.
+
 **Plan check fixes (notes/T-6433-check.md, build these too):** (a) the even re-walk to the loose end must not branch:
 past `at + 4.0 * full + SPREAD_CLEAR_M`, extend only the main way along `track_step`, stopping at the first fork,
 station, ramp or loose end (no unbounded `way_out` walk). (b) `route_op_plain`: guard on `shift + p != 0.0`, not
