@@ -47,7 +47,7 @@ import { anchor, anchorWanted, EARTH_C, HOME_ANCHOR, makeAnchor, setAnchor, type
 import { noteOpenFailure, openedFine } from "../game/openFailures";
 import { BETA_BUILD } from "../game/trackBuild";
 import { INVARIANTS_ON, clearInvariants, noteInvariants } from "../game/runtimeInvariants";
-import type { GuideSave, Pending } from "./saveFile";
+import { writePending, type GuideSave } from "./saveFile";
 import type { CloudContext } from "./cloud";
 import type { FrameSpec } from "../game/frame";
 import { DATA_BASE, dataUrl, TERRAIN_BASE } from "../game/dataBase";
@@ -63,7 +63,7 @@ import { clickNetClear, clickWorld, setClickWorld } from "../map/clickMap";
 import { laidRows, nextWorld, patchRows, sameObjects, toWorld } from "./clockSnapshot";
 import {
   downloadSave, endOpening, gameStamp, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
-  toStartMenu, type GameChoice,
+  toStartMenu, type GameChoice, type LeaveRequest,
 } from "./clockSaves";
 import { attachClockFeeds } from "../game/clockFeeds";
 import { attachDemandFeed } from "../game/demandFeed";
@@ -137,7 +137,7 @@ export function postAccount(ctx: CloudContext | null, settle = false) {
 let accountGone = () => {};
 /** T-988: what to do when the worker's upload finds the session's token dead */
 export function onAccountGone(f: () => void) { accountGone = f; }
-/** Whether the clock worker has started (not on the start menu). */
+/** A game has been picked, including while the worker's files download. */
 export const clockRunning = () => !!current?.running;
 
 export const clockWorkerStatus = signal("loading");
@@ -321,6 +321,9 @@ const BOOT_WAITS_MS = [1_000, 4_000];
  * judges the download by its silence), so these only catch a worker that starts and does not finish; the time counts
  * from the worker's making */
 const BOOT_LIMIT_MS = 60_000, READY_LIMIT_MS = 180_000, START_WATCH_MS = 5_000;
+/** The failure screen must still let the player out if the worker stops answering. */
+const SAVE_WAIT_MS = 10_000;
+type Leaving = LeaveRequest & { save: "preparing" | "posted" | "saved"; timer?: number };
 
 export class ClockClient {
   private worker: Worker | null = null;
@@ -345,7 +348,7 @@ export class ClockClient {
       `trips ${Number.isNaN(this.tripsAt) ? "none yet" : Math.round((now - this.tripsAt) / 1000) + "s ago"}`, // i18n-ignore
       `status ${clockWorkerStatus.peek()}`,
       // T-4072: whether the worker started and its script came, and its game load's last step until the game is in
-      !this.worker ? (this.starting ? "worker waiting for its files" : "worker not started") : !this.booted ? `worker script not in after ${Math.round((now - this.spawnAt) / 1000)}s${this.respawned ? " (started again)" : ""}` : "", // i18n-ignore
+      !this.worker ? (this.running ? "worker waiting for its files" : "worker not started") : !this.booted ? `worker script not in after ${Math.round((now - this.spawnAt) / 1000)}s${this.respawned ? " (started again)" : ""}` : "", // i18n-ignore
       !world.peek() && clockStepNow() ? `load step ${clockStepNow()}` : "", // i18n-ignore
       ground.pending ? `ground pending ${ground.pending}` : "", // i18n-ignore
       this.groundWhy.length ? `ground failed ${this.groundWhy.join(", ")}` : "", // i18n-ignore
@@ -433,8 +436,8 @@ export class ClockClient {
   /** Start the worker on the game chosen (T-677: the start menu's pick, or the URL's). Messages
    * posted before this wait and follow the worker's init. */
   start(choice: GameChoice) {
-    if (this.worker || this.starting) return;
-    this.starting = true;
+    if (this.startState !== "idle") return;
+    this.startState = "started";
     openingFrom(choice);
     this.watchStart();
     // T-4725: the worker is made once its script and WASM are in the browser's cache; a download that gives up (45 s with
@@ -486,8 +489,7 @@ export class ClockClient {
   private spawnAt = 0;
   private respawned = false;
   private wasmReady = false;
-  /** T-4725: start() ran; the worker follows once its files are downloaded */
-  private starting = false;
+  private startState: "idle" | "started" | "failed" = "idle";
   /** T-4072: the worker's start watched while the page is visible: a script not in after BOOT_LIMIT_MS starts it once
    * more; not in again, or its WASM not running READY_LIMIT_MS after the script, the load fails saying the game's
    * files did not finish downloading (Safari 17.6 players sat 13 minutes on silent workers). `?startMs=N` sets both
@@ -499,7 +501,7 @@ export class ClockClient {
     const timer = setInterval(() => {
       const now = performance.now(), step = now - last;
       last = now;
-      if (this.wasmReady || world.peek() || clockWorkerStatus.peek().startsWith("failed")) return clearInterval(timer);
+      if (this.wasmReady || world.peek() || !this.running) return clearInterval(timer);
       if (!this.worker) return; // its files are still downloading
       firstSpawn ||= this.spawnAt;
       // a hidden or frozen page counts no wait (its downloads may be held)
@@ -562,8 +564,11 @@ export class ClockClient {
   private failed(why: string, kind: "error" | "timeout" = "error") {
     clockWorkerStatus.value = "failed to load: " + why; // i18n-ignore
     if (world.peek()) return;
-    if (kind === "timeout") loadCannotFinish(`${t("clockClient.startTimeout")} (${why})`, true); // i18n-ignore: the reason is for the report
-    else loadCannotFinish(t("clockClient.cannotStart", { why }), true);
+    this.startState = "failed";
+    // A leave queued behind a failed start may never get a worker reply.
+    const error = kind === "timeout" ? `${t("clockClient.startTimeout")} (${why})` : t("clockClient.cannotStart", { why }); // i18n-ignore: the reason is for the report
+    this.finishLeave(error);
+    loadCannotFinish(error, true);
   }
 
   constructor(cityId = HOME_CITY) {
@@ -637,42 +642,56 @@ export class ClockClient {
   fitNextGame() { this.fitNext = true; }
   /** the game loading now was opened by the player (T-1539: its built stations fit the camera ahead) */
   get fitPending() { return this.fitNext; }
-  /** T-1196: what to do once the worker has saved and let go of the game in hand */
-  private onLeft: (() => void) | null = null;
-  private onLeftFailed: (() => void) | null = null;
+  private leaving: Leaving | null = null;
   /** T-4408: "left" answers of leaves the page gave up on (`abandonLeave`), still to come and ignored */
   private leftIgnored = 0;
   /** T-4408: the leave on its way is given up on: its "left" is ignored when it comes, and a leave asked after this one
    * is posted (behind it in the worker's queue) instead of waiting on its answer */
   abandonLeave() {
-    if (!this.onLeft) return;
-    this.onLeft = this.onLeftFailed = null;
-    this.leftIgnored++;
+    clearTimeout(this.leaving?.timer);
+    if (this.leaving?.save === "posted") this.leftIgnored++;
+    this.leaving = null;
   }
-  leave(pending: Pending | undefined, then: () => void, instead?: ToClock, failed?: () => void) {
-    if (this.onLeft) {
-      // a leave is on its way: this one's end follows it (a slot switch's own then may already navigate)
-      const first = this.onLeft, firstFailed = this.onLeftFailed;
-      this.onLeft = () => { first(); then(); };
-      this.onLeftFailed = () => { firstFailed?.(); failed?.(); };
-      return;
+  private finishLeave(error?: string) {
+    const request = this.leaving;
+    if (!request) return;
+    this.abandonLeave();
+    if (error) {
+      say(workerText(error), true);
+      if (!request.tolerant || !this.running) return request.failed?.(error);
+    } else if (request.save === "saved") askBeforeLeaving(false);
+    request.go();
+  }
+  async leave(request: LeaveRequest) {
+    // A replacement shares the save already sent, but only its own destination may navigate.
+    clearTimeout(this.leaving?.timer);
+    const next: Leaving = { ...request, save: this.leaving?.save ?? "preparing" };
+    this.leaving = next;
+    if (next.pending) {
+      // The worker may not exist yet, or may already be saving for a different destination.
+      const written = await writePending(next.pending);
+      if (this.leaving !== next) return;
+      if (!written) {
+        if (next.save !== "preparing") this.post({ kind: "stay" });
+        return this.finishLeave(t("clockWorker.noStorage"));
+      }
+      next.pending = undefined;
     }
-    this.onLeftFailed = failed ?? null;
-    // a worker that never started has no game to keep
-    if (!this.worker) return then();
-    this.onLeft = then;
+    if (!this.running || next.save === "saved") return this.finishLeave();
+    if (next.tolerant) {
+      if (!this.booted) return this.finishLeave();
+      next.timer = window.setTimeout(() => this.finishLeave(), SAVE_WAIT_MS);
+    }
+    if (next.save === "posted") return;
     // T-3731: the game saved on leaving holds the stop clicks still being sent
-    const sendLeave = () => {
-      const line = tool.peek() === "line" ? lineDraft.peek().line : null;
-      this.post(instead ?? { kind: "leave", pending, ...(line !== null ? { finalizeLine: line } : {}) });
-    };
-    if (stopsQueued.peek() > 0) void afterStopEdits().then(sendLeave);
-    else sendLeave();
+    if (stopsQueued.peek() > 0) await afterStopEdits();
+    if (this.leaving !== next) return;
+    next.save = "posted";
+    const line = tool.peek() === "line" ? lineDraft.peek().line : null;
+    this.post(next.instead ?? { kind: "leave", ...(line !== null ? { finalizeLine: line } : {}) });
   }
 
-  get running() { return !!this.worker; }
-  /** the worker's script is in, so a leave posted now is heard (T-4408) */
-  get canLeave() { return !!this.worker && this.booted; }
+  get running() { return this.startState === "started"; }
 
   private posts = 0;
   private readsOut = new Map<string, { posts: number; p: Promise<Float64Array> }>();
@@ -1246,10 +1265,10 @@ export class ClockClient {
         break;
       case "left": {
         if (this.leftIgnored > 0) { this.leftIgnored--; break; }
-        const then = this.onLeft, failed = this.onLeftFailed;
-        this.onLeft = null;
-        if (msg.error) { say(workerText(msg.error), true); failed?.(); }
-        else { askBeforeLeaving(false); then?.(); }
+        if (!this.leaving) break;
+        this.leaving.save = "saved";
+        if (!msg.error && this.leaving.pending) break;
+        this.finishLeave(msg.error);
         break;
       }
       case "unsaved":

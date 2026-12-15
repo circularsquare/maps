@@ -6,9 +6,9 @@
 //      would latch A as a sandbox for good). The account server is a stand-in (?acct=local answered by a route);
 //      A's figures are on it as the page remembers them.
 //   2. Save and quit in the gap (T-3722): Open a file, and a backup's restore, then Save and quit to main menu
-//      pressed while the incoming game is still opening (the track model's script, wasm/track/sim.js, is held
-//      until just after the press: a stand-in for a slow load that puts the leave before the worker has read the
-//      picked game). The start menu must list the incoming game in a slot of its own.
+//      pressed while the page is fetching the clock script. Hold that download until just after the press so
+//      the worker does not yet exist at leave. The start menu must list the incoming game in a slot of its own.
+//      T-6540: pick a second file while that quit waits. Both files must get slots and the second must open.
 //   3. Try again after a load that stops (T-6180): Community's Open, and Open a file, with the world water the open
 //      waits for held after the worker has read the picked game (a stand-in for her Asahikawa hang), so the failure
 //      screen comes up (`?quietMs`); its Try again must go to the same pending (`p`) and open that game, never A; a
@@ -66,10 +66,9 @@ try {
     }
     return json({});
   });
-  // ---- the track model's script, held while `stall` is set (the stand-in slow load; a worker's own fetch of the
-  // .wasm is not seen by routes, its module imports are)
-  await ctx.route(/\/wasm\/track\/sim\.js/, async (route) => {
-    if (stall) { stall.n++; await stall.held; }
+  // Only workerWarm's fetch blocks startup here. Holding Vite's URL module would block the buttons too.
+  await ctx.route(/\/clock\.worker\.ts(\?|$)/, async (route) => {
+    if (stall && route.request().resourceType() === 'fetch') { stall.n++; await stall.held; }
     await route.continue().catch(() => {});
   });
   const stallNow = () => { let go; stall = { n: 0, held: new Promise((r) => { go = r; }) }; stall.go = () => { go(); stall = null; }; };
@@ -132,7 +131,7 @@ try {
     if (what === 'create') return cc.manageSaveSlot('create', undefined, a);
     if (what === 'open') return void cc.manageSaveSlot('open', a);
     if (what === 'restore') { const of = s.slots.find((x) => x.key === sf.backupSlot(a)); return void cc.openBackup(a, of.name, of.origin); }
-    if (what === 'file') return void cc.importGame(new File([(await sf.readStored(a)).bytes], 'gap check.save'));
+    if (what === 'file' || what === 'second') return cc.importGame(new File([(await sf.readStored(a)).bytes], what === 'file' ? 'gap check.save' : 'second.save'));
     if (what === 'new') return void cc.newGame({ mode: 'normal', start: a });
     if (what === 'view') return void cc.openView(await ss.copyFromShare((await sf.readStored(a)).bytes, { share: 'abcdefgh' }), 'viewed');
     throw new Error('no call ' + what);
@@ -204,12 +203,13 @@ try {
   await page.evaluate(() => localStorage.removeItem('t3734-old'));
 
   // ---- 2. Save and quit to main menu while the incoming game opens
-  for (const kind of runs('leave') ? ['file', 'restore'] : []) {
+  for (const kind of runs('leave') ? ['file', 'restore', 'switch'] : []) {
     await intoA(A, 'unused');
     await page.evaluate(() => localStorage.removeItem('t3734-old'));
     const before = (await slotsNow()).keys;
     stallNow();
-    await reloadedBy(kind, arg[kind]);
+    const first = kind === 'switch' ? 'file' : kind;
+    await reloadedBy(first, arg[first]);
     let pressed = false;
     for (let i = 0; i < 40 && !pressed; i++) {
       try {
@@ -220,12 +220,31 @@ try {
     }
     await pause(500);
     const stalled = stall?.n ?? 0;
+    if (kind === 'switch') {
+      const t = await page.evaluate(() => performance.timeOrigin);
+      await call('second', SB);
+      stall?.go();
+      await page.waitForFunction((t) => performance.timeOrigin !== t, t, { timeout: 90000 });
+      await up();
+      await page.waitForFunction(() => {
+        const s = window.__cc.saveSlotsState.peek();
+        return s.game && s.slots.some((x) => x.key === s.active);
+      }, undefined, { timeout: 60000 });
+      const added = await page.evaluate((before) => {
+        const s = window.__cc.saveSlotsState.peek();
+        return s.slots.filter((x) => !before.includes(x.key)).map((x) => ({ name: x.name, active: x.key === s.active }));
+      }, before);
+      report('a switch during Save and quit keeps the first file and opens the second', pressed && stalled > 0 && added.length === 2 &&
+        added.some((x) => x.name === 'gap check' && !x.active) && added.some((x) => x.name === 'second' && x.active),
+        `(pressed ${pressed}; clock script loads held ${stalled}; new ${JSON.stringify(added)})`);
+      continue;
+    }
     stall?.go();
-    await page.locator('.start-menu').waitFor({ timeout: 90000 }).catch(() => {});
+    const menu = await page.locator('.start-menu').waitFor({ timeout: 90000 }).then(() => true, () => false);
     const now = await page.evaluate(async () => (await (await import('/src/workers/saveFile.ts')).listSlots()).map((s) => ({ key: s.key, name: s.name })));
     const added = now.filter((s) => !before.includes(s.key));
-    report(`${kind}: Save and quit while it opens keeps the incoming game`, pressed && stalled > 0 && added.length === 1 && now.length === before.length + 1,
-      `(pressed ${pressed}; track script loads held ${stalled}; menu up ${await page.locator('.start-menu').count() > 0}; slots ${before.length} -> ${now.length}, new ${JSON.stringify(added)})`);
+    report(`${kind}: Save and quit while it opens keeps the incoming game`, pressed && stalled > 0 && menu && added.length === 1 && now.length === before.length + 1,
+      `(pressed ${pressed}; clock script loads held ${stalled}; menu up ${menu}; slots ${before.length} -> ${now.length}, new ${JSON.stringify(added)})`);
   }
 
   // ---- 3. Try again on the failure screen of a load that stops after the picked game is read

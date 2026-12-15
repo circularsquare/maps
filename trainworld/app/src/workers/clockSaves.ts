@@ -11,12 +11,19 @@ import { decodeSave, dropPending, isDamagedError, isNewerError, isUncheckedError
 import { markDownloaded } from "../game/keepState";
 import { saveRefusal } from "../game/memoryCheck";
 
+export interface LeaveRequest {
+  go: () => void;
+  failed?: (error: string) => void;
+  pending?: Pending;
+  instead?: ToClock;
+  tolerant?: boolean;
+}
+
 /** Narrow handle to the live `ClockClient` (set by `ClockClient`'s constructor). */
 export interface ClockHost {
   readonly running: boolean;
-  readonly canLeave: boolean;
   post(msg: ToClock, transfer?: Transferable[]): void;
-  leave(pending: Pending | undefined, then: () => void, instead?: ToClock, failed?: () => void): void;
+  leave(request: LeaveRequest): void;
   abandonLeave(): void;
 }
 
@@ -102,7 +109,7 @@ export function manageSaveSlot(action: Extract<ToClock, { kind: "saveSlot" }>["a
   if (action === "open" && key && key !== saveSlotsState.peek().active) return void ifItFits({ key }, () => switchGame({ slot: key }));
   // T-1852: deleting the game being played ends it; the page then goes back to the start menu
   if (action === "delete" && key && key === saveSlotsState.peek().active && host?.running) {
-    return void host.leave(undefined, () => endOpening(toStartMenu), { kind: "saveSlot", action, key });
+    return host.leave({ go: () => endOpening(toStartMenu), instead: { kind: "saveSlot", action, key } });
   }
   // T-3731: a save waits for the stop clicks still being sent, so it holds them
   if (stopsQueued.peek() > 0) return void afterStopEdits().then(() => host?.post({ kind: "saveSlot", action, key, name }));
@@ -269,7 +276,7 @@ export function switchGame(params: Record<string, string>, pending?: Pending) {
 }
 function switchNow(params: Record<string, string>, pending?: Pending) {
   const to = pageWith(pending ? { ...params, p: pending.id } : params);
-  host?.leave(pending, () => endOpening(() => location.replace(to)));
+  host?.leave({ pending, go: () => endOpening(() => location.replace(to)) });
 }
 /** T-3932: whether `reloadIntoGame` can reload back into this exact game (false while the slot state is still
  * arriving so a shared network's `viewing` flag is known, while viewing a shared network, or on an empty unwritten new
@@ -299,8 +306,7 @@ export function reloadIntoGame(before?: () => void, tolerant = false) {
     const to = reloadTarget();
     afterDrops(() => { if (to === location.href) location.reload(); else location.replace(to); });
   };
-  if (tolerant) saveOrGo(go);
-  else if (host?.running) host.leave(undefined, go);
+  if (host) host.leave({ go, tolerant });
   else go();
 }
 /** The address `reloadIntoGame` goes to: the game being opened or viewed (`opening`), else the game in hand's slot,
@@ -311,16 +317,6 @@ export function reloadTarget(): string {
   const test = new URLSearchParams(location.search).get("new") === "1";
   return !test && slotToReload(st, () => world.peek()) ? pageWith({ slot: st.active }) : location.href;
 }
-/** T-4408: the failure screen's buttons must never do worse than a plain reload: the game is saved through `leave()`
- * only if the worker can hear it, and `go` runs at once if the save fails (its notice is up) or after 10 s of no answer. */
-const SAVE_WAIT_MS = 10_000;
-function saveOrGo(go: () => void) {
-  if (!host?.canLeave) return go();
-  let gone = false;
-  const once = () => { if (!gone) { gone = true; go(); } };
-  host.leave(undefined, once, undefined, once);
-  setTimeout(once, SAVE_WAIT_MS);
-}
 /** T-4408: the page gave up waiting for a `saveThen` and plays on: the clock worker holds its slot again, after that
  * leave has let it go. */
 export function stayInSlot() {
@@ -329,8 +325,8 @@ export function stayInSlot() {
 }
 /** T-4408: `go` runs once the game in hand is saved through `leave()`; `failed` runs instead if it could not be (the
  * notice is up). With no game running yet, `go` runs at once. */
-export function saveThen(go: () => void, failed?: () => void) {
-  if (host?.running) host.leave(undefined, go, undefined, failed);
+export function saveThen(go: () => void, failed?: (error: string) => void) {
+  if (host) host.leave({ go, failed });
   else go();
 }
 /** The page reloads to the start menu; a page already at that address (it came without a game switch) is reloaded, since replacing it with itself would not be (T-1852). */
@@ -344,7 +340,7 @@ export function toStartMenu() {
 export function leaveToMenu(then: () => void, tolerant = false) {
   // T-6180: an open given up on leaves no pending load behind
   const go = () => { then(); endOpening(toStartMenu); };
-  if (host) void leaveViewed().then((ok) => { if (!ok) return; if (tolerant) saveOrGo(go); else host?.leave(undefined, go); });
+  if (host) void leaveViewed().then((ok) => { if (ok) host?.leave({ go, tolerant }); });
   else go();
 }
 /** T-1197: whether the save fits in this device's memory; if not the player is told why. `then` runs if it does. */
