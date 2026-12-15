@@ -201,6 +201,8 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 
 - **Old saves test only conversion** (her 12-14): that a save loads and comes out the same as before (lines, links,
   figures). Edits and track behaviour are tested on networks laid the game's way, or on a save made on the current build.
+  The conversion check is `node trainworld/checks/held-saves.mjs` (her held saves against routes pinned before T-6551); a landing
+  that touches the load path runs it, and an accepted route change is pinned with its reason, never by re-pinning the baseline.
 
 ## Game principles (Anita's)
 

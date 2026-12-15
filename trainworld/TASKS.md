@@ -213,7 +213,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 8 of 12 (Astra, about 120 min). The map and the page still redraw from whole lists after an edit, which shows as a hitch with a list open. They should redraw only what the edit changed. It can split in two if the page needs its own plan.
   - Goal: The built look appears right after the click, with no hitch while the Lines or Stations list is open
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Needs the app half of T-6515, a broken line showing its gap
-- T-6564 [P2] {L:edit-speed} {goal:P1} {after:T-6559 and T-6562 and T-6476 and T-6544} An unbuilt branch no longer splits built track
+- T-6564 [P2] {L:edit-speed} {goal:P1} {after:T-6559, T-6562 and T-6544} An unbuilt branch no longer splits built track
   - Context: Landing 9 of 12 (Neon, about 120 min, after a 60 min read-only Opus plan). Branching off a running line cuts the built piece in two, so every line on it is worked out again: 427-449 ms on her North America save. The branch should be stored on the piece and the piece left whole.
   - Goal: Branching off a running line is as fast as drawing in open ground
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 2 (planned cuts)
@@ -282,6 +282,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
+- T-6620 [P2] {L:small-fixes} Leaving during a save or failed start works first time
+  - Context: Release review of 0.5.0.3 (review/release-0.5.0.3-saves.md), clockClient.ts: a failed start while leaving from the loading screen skips the navigation, so the button needs a second click; deleting the open game while Save and quit is in flight skips the delete. Both rare.
+  - Goal: Leave works on the first click after a failed start, and a delete during Save and quit still deletes
+  - Other: artifacts/trainworld/review/release-0.5.0.3-saves.md
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -817,6 +821,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-6604 close check: 16 fake diagonal links remain across the 41 held saves (down from 261), joins with no visible track a train can run over. No open task covers them. Their saves and nodes are in notes/T-6604.md.
   - Goal: No held save loads with a join that has no visible track under it, and every line still runs
   - Other: notes/T-6604.md
+- T-6619 [P1] {L:track-simplify} Passing tracks at side platforms still read as every track (taking, 2026-12-15, agent t6619)
+  - Context: Release review of 0.5.0.3 (review/release-0.5.0.3-track.md finding 1): since T-6554 Add passing tracks at a side-platform station stores the new tracks 10 m out, and lanes_around stops at the first gap over 8.5 m, so Copy layout, the station tool, transfer times and the island button may see one track. Unconfirmed: needs a test.
+  - Goal: After Add passing tracks at a side-platform station, every reader sees all its tracks, as in 0.5.0.2
+  - Other: artifacts/trainworld/review/release-0.5.0.3-track.md
 - T-5951 [P3] {L:track-rework} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -840,18 +848,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6474 [P2] {L:track-rework} Flipping track warns of platform changes only when they happen (taking, 2026-12-15, agent t6474)
-  - Context: Her 12-14: when flipping track 'it sometimes says line will stop at another platform here but it actually doesn't', for instance when changing a one-way track that lines run on to two-way. The question row is oneWay.platform (T-4878, T-4751, PlatformMove).
-  - Goal: The flip's question names a line and station only when that line really stops at another platform after the flip
-- T-6476 [P1] {L:track-rework} {goal:T5} Drawing from a track always extends the track clicked (taking, 2026-12-15, agent t6476)
-  - Context: Her 12-14, a repeat: 'if i try to extend this eastern single track loose end with a double track, it instead extends the west track! ... it should respect the track that is actually clicked on. what is the mechanism by which we keep switching / using a different one?' Station Nisu on her Tallinn save. Fable design running.
-  - Goal: Track drawn from or to existing track starts and ends on the single track that was clicked, in every case
-  - Other: notes/repeats.md
-- T-6481 [P1] {L:track-rework} {goal:T5} {after:T-6476} Track moved off a platform stays on the track clicked
+- T-6481 [P1] {L:track-rework} {goal:T5} Track moved off a platform stays on the track clicked
   - Context: Second half of T-6476 (task B in its plan, Neon, about 45 min). When new track would start under or beside a platform, the game slides the start along the track, and past a joint it can end up on another track. Until this lands, a double or wider started that close can still join the wrong one.
   - Goal: A start slid off a platform stays on the clicked track, past joints too
   - Other: Plan: notes/T-6476-plan.md
-- T-6482 [P2] {L:track-rework} {goal:T5} {after:T-6476} The map always says which track was clicked
+- T-6482 [P2] {L:track-rework} {goal:T5} The map always says which track was clicked
   - Context: Landing 3 of notes/T-6476-plan.md (Astra, about 40 min). When only one piece or only singles meet at a spot, the map sends the click without naming the track, and the simulation picks. It should name the track wherever two can be told apart on screen; zoomed out it keeps sending none.
   - Goal: Every click where tracks can be told apart names the track under the pointer
   - Other: Plan: notes/T-6476-plan.md
@@ -875,7 +876,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Survey 12-14 (rows 4 and 8): a waypoint counts as passed when trains use the other track of the pair, and can move to another part of the line after a stop edit. Her 11-30 and later reports are in notes/repeats.md (T-5158, T-5203, T-6022).
   - Goal: Trains run on the track the waypoint was clicked on, or the line says it can't
   - Other: notes/picks-as-hints-2026-12-14.md
-- T-6491 [P2] {L:track-rework} {after:T-6476} An added track connects by itself
+- T-6491 [P2] {L:track-rework} An added track connects by itself
   - Context: Her 12-14: 'i guess we ned to have add a track connect a new track by itself, yes ... just reverse the 11-21 calll completely.' Found in gloomilktea's Seoul save, where added express tracks lined up but weren't joined. Landing 1 of notes/T-6491-plan.md, about 75 min, Neon.
   - Goal: An added track joins whatever a single drawn by hand to that spot would join, and nothing placed moves
   - Other: notes/discord-2026-12-14-crossovers.md
@@ -923,7 +924,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on a picture of high-speed loops: 'yes, i agree... i dont really liek the early dropoff it feels kinda hacky / inconsistent'. Loops end 20 m past the platform for every kind of track, less than some kinds need to bend: tram 21 m, rail 25, high speed 35. About 30 min, Neon.
   - Goal: A new loop ends as far past the platform as its own track needs, one rule for every kind, so its tracks are 4 m apart along the whole platform
   - Other: artifacts/trainworld/claude-reviews/t6571-code.md finding 2; picture: artifacts/trainworld/scratch/orchestrator/loopq/passing-loop-question.png
-- T-6609 [P2] {L:track-rework} {goal:T8} {after:T-6616} Track rules 30% shorter and still complete
+- T-6609 [P2] {L:track-rework} {goal:T8} Track rules 30% shorter and still complete
   - Context: Her 12-15: the track rules as a word count, aim for about 30% fewer to start, and 'someone also needs to check that it actually still completely describes the track system' after each change. docs/track-rules.md is 5,412 words on 12-15. Needs a plan: fold rows the rework already made one rule, then a completeness review against the code.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour; any later change to it gets a completeness review before landing
 - T-6610 [P2] {L:track-rework} {goal:T1} Adding a track back doesn't recompute the whole station
@@ -1050,15 +1051,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The simulation's automatic repair gives up at a 4th crash in a minute. Hovering track over one bad spot can cause that many, so only a reload helps (player reports 12-13 and 12-14).
   - Goal: A crash while only previewing track never stops the running simulation
   - Other: notes/player-bugs-2026-12-14.md, A
-- T-6519 [P2] {L:checks} {goal:T1} Any edit that moves placed track is reported (taking, 2026-12-15, agent t6519)
-  - Context: The simulation half of notes/T-6500-plan.md, changed by the track rework plan, about 50 min, Neon. Today the check forgives any move a station's curve makes, and one stored curve change switches it off for the whole edit. Adding a track now copies a curve, so that would hide real moves.
-  - Goal: A track edit that moves a placed rail fails its test and shows on the 8800 banner, except a station's own tracks and one neighbour curve in its own edit.
-  - Other: notes/T-6500-plan.md; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6519
 - T-6521 [P2] {L:checks} Rust test builds finish faster
   - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
   - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
-- T-6573 [P1] {L:checks} {goal:T1} {after:T-6519} One table of track edits runs at every track landing
+- T-6573 [P1] {L:checks} {goal:T1} One table of track edits runs at every track landing
   - Context: Her 12-14: 'why were these regressions not caught'. Each test covered its own change. The table is the hotfix check's: her Berlin steps (49), add a track (225), passing tracks (116), plus lengthening after a delete, two close stations, a double off a station end, one of two side-by-side stations deleted, and one edit at day 4,000.
   - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses more memory in older games; removing a refusal adds the layout it allowed
   - Other: cases: notes/berlin-add-platform-2026-12-14.md; why refusals and bugs trade places: notes/refusals-2026-12-14.md; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6573
@@ -1082,10 +1079,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6608 [P3] {L:checks} A plan with no deletes passes the deletes gate
   - Context: 12-15, T-6519: a plan's Deletes block reading 'symbols: none' made gates.mjs --deletes search for the word none (3,417 hits), and deletes.mjs also refuses an empty list, so the worker had to skip the plan's done command. The planner brief asks every plan for a Deletes block. About 15 min.
   - Goal: gates.mjs --deletes <plan> passes when the plan deletes nothing
-- T-6616 [P2] {L:checks} {goal:T8} Close check asks whether the track rules still say everything (taking, 2026-12-15, agent t6616)
-  - Context: Her 12-15: someone must check the track rules still describe the whole track system after each change. The close check already reads every landing diff on another model, but nothing asks it this. About 25 min, Astra.
-  - Goal: A landing that touches the rules page or rule code is refused when its close check finds a behaviour the page no longer states
-  - Other: notes/T-6609-plan.md, task G
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

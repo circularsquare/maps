@@ -33,7 +33,10 @@ speed, loading or memory; and before a publish. At release, pause new agents; sm
 2. Release fixes after the cut (wording, translations, changelog) land on a short-lived release branch at the tested commit, built on that
    commit's freeze, merged back to master right after the deploy, so world data's syncs to master don't move it. Build it in its own worktree
    (agent-tree style), never checked out in the main tree: run_commit.py refuses any branch but master there, so every freeze and queue job
-   would stop committing. Release fixes are code only; game json (freeze.GAME files) changes only through freezes.
+   would stop committing. Release fixes are code only; game json (freeze.GAME files) changes only through freezes. Right after the cut, set
+   the branch's game json to the release freeze (master's may come from a newer one, and snap8800 refuses the mismatch):
+   `venv\Scripts\python.exe -I trainworld/pipeline/run_commit.py sync "<tree> on its release freeze" --root <tree>/trainworld --freeze <stamp> --force`
+   (it moves only the tree's own branch), then `git -C <tree> checkout -- trainworld/app/src/game/`.
 3. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
 
 ## Publishing and servers
