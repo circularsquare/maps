@@ -8,8 +8,11 @@ Updated: 2026-12-15 11:50
 - **12-15 13:55**: T-6654 L1 landed bbe77362e (T-6654 archived; holds rewritten: 15 China's switch, 14 cleared, t4065-pull
   its own check). Queue runner left STOPPED on purpose: L2-L5 land in world_run/rebuildq and Indonesia 5 km waits for L-B; start
   it only between landings. T-6640 L-B handed to main to land (handoff.md "From world data"; messaged); then seams.py on main.
-  Next: brief L2 (stop) from notes/T-6654-plan.md (`brief.py` reads T-6654's plan; T-6654 is archived, so launch L2 under
-  T-6629).
+  L2 (stop) briefed under T-6629 (artifacts/trainworld/scratch/orchestrator/t6629-brief.md; T-6629 has "Plan:
+  notes/T-6654-plan.md", check copied to T-6629-check.md and T-6646-check.md, 7151b6b0f). Launch refused only because t6640b
+  holds fit_board.py: once main lands t6640b, run the tasks.py launch with L2's block (plan lines 115-135, not brief.py's
+  printed --files, which are L1's), then `codex_agent.py start t6629 --brief <that file> --task T-6629 --tree t6629
+  --new-tree --model gpt-6.3-astra`. Main orchestrator 11 is handing over; its successor lands t6640b and messages me.
 - **12-15 13:37**: T-6654 L1 launched (Astra, tree t6654; plan + check committed 0e52d0cb0, VERDICT simplest). T-6640 L-B
   reported Code written (r-92b544f6, read; it reached main's inbox: T-6435): Opus review running ->
   artifacts/trainworld/review/t6640b-review.md; its joint_gravity bin test needs `agent_cargo.py test --demand`; then hand
@@ -47,8 +50,9 @@ Updated: 2026-12-15 11:50
   keep what we actually would want to use" = yes to notes/world-tooling-plan.md; build L1 once Neon's check passes. Plan now
   notes/T-6654-plan.md; Neon's free-form check PASS WITH FIXES (artifacts/trainworld/gemini/world-tooling-plan-check.md),
   planner applying them + production-file blocks; then the standard check (plan-check-generic.md -> notes/T-6654-check.md,
-  needs "VERDICT: simplest"), commit plan + check, brief.py T-6654 --kind tooling (Astra). Her 12-15 ~14:30 (correcting
-  "runs at once"): limit the zones a job can run, so a job is at most one country or one named region; no whole-world option;
+  needs "VERDICT: simplest"), commit plan + check, brief.py T-6654 --kind tooling (Astra). Her 12-15: no limit on how many
+  countries a job names ("just drop the limit please. seems not worthwhile"; Sonnet helper removing it from the plan), but
+  places are always named, never implied; no whole-world option;
   Seoul and the US metros become ordinary rebuild jobs (no chain.py) unless something real stops it.
 - **Her words in orch 10's tab 12-15, not in asks-log**: where a country has no data, reach may follow GDP per head as a
   rough pattern (T-6293's goal); cross zone range 0.6-10 for multi-zone countries; fit board asks all done and live; weigh any new check's

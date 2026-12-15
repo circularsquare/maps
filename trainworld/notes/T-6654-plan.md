@@ -4,16 +4,16 @@ Planner, 12-15, after her direction: "i'd really like this to simplify our proce
 have that many types of runs we want to do." Evidence scripts and counts: scratchpad 412430257301/wtplan/ (kinds.py,
 kinds.txt, qsum.txt). Read-only; nothing run.
 
-**Her calls 12-15**: no whole-world option ("thats kinda insane"). A job's places are at most one country or one realm
-(app/src/game/realms.json), resolved and counted when the job is queued (`rebuildq.py check` prints the count); anything
-bigger is split into several jobs (~14:30: she meant zones at once, not runs at once). Seoul and the US metros rebuild
+**Her calls 12-15**: no whole-world option ("thats kinda insane"). No limit on how many countries a job names (her 12-15:
+'just drop the limit please. seems not worthwhile'); places are always named, never implied. `rebuildq.py check` prints
+each job's zone count, for information only. Seoul and the US metros rebuild
 like any other row ("i dont see any reason for seoul and us metros to differ"). L4 owns both. Neon's plan check
 (artifacts/trainworld/gemini/world-tooling-plan-check.md, PASS WITH FIXES) is folded in below.
 
 A solve unit that spans countries (Europe's CH/LU groups) is already split by intercity.solve_units into one unit per
 country, the other countries' packs within the cut held fixed. So the rule reads per country: a CH job solves CH's unit,
-reads its fixed neighbours and rewrites their market packs (as today), and solves nothing of LU's. A realm that holds
-several countries solves each country's unit in turn inside one job.
+reads its fixed neighbours and rewrites their market packs (as today), and solves nothing of LU's. A job naming several
+countries solves each country's unit in turn.
 
 **For her, one item**: the 63 hand-built cities (nyc, seo, lon, par, tyo, the US metros: the CITIES table at
 pipeline/build_city.py:134) have world plan entries with only id, name and status. world_run reads only rows with
@@ -29,7 +29,7 @@ plan edit, and `rows()` takes a row that has a build_city config instead of requ
 |---|---|---|
 | world_run commands people type | 8: plan, run, join, join --reseam, join --market-only, mark-gated, sweep-osm, status | 5: build, solve, rebuild, stop, status |
 | world_run flags | 23 (9 switches, 14 with values) | 5: --dry, --jobs, --root, --why, and `stop --now`; plus the task id and the places |
-| places in one job | anything, the whole world included | one country or one realm, counted at queue time |
+| places in one job | anything, the whole world included | only the places it names (row ids or country codes), no whole-world option |
 | ways a rebuild is written | world_run run, hand chain.py chains (9 jobs) | `rebuild` |
 | world-tools scratch scripts | 20 | 15 (widen_rows, stop_at_groups, stop_after_step1, drop_first_step, add_relax_jobs gone) |
 | written rules steering flags or stops | 7 (below) | 0 |
@@ -63,8 +63,8 @@ flags, so they only show the kind.
 ## The model
 
 A run is one **kind**, one **task id** and one list of **places**: `world_run.py rebuild T-5548 chg,uru,CN-sichuan...`.
-Places are ids, a country code (all of that country's) or a realm id, at most one country or one realm, resolved once
-(when queued, by `rebuildq.py check`, which prints the count, and again at the start), printed, and kept in the batch
+Places are ids, a country code (all of that country's) or a realm id, as many countries as the job names, resolved once
+(when queued, by `rebuildq.py check`, which prints the zone count for information, and again at the start), printed, and kept in the batch
 record. For build and rebuild they are plan rows, hand-built cities included; for solve they are registered packs
 (registry.json). Every step reads that list and nothing else. The kinds and their fixed steps:
 
@@ -85,8 +85,7 @@ Invariants, one per landing (stated in full in each brief):
 3. A job's code is fixed when it starts: its long-lived processes import everything at start, and every process they
    start later runs from one copy of pipeline/ and checks/ made then.
 4. No run solves or measures outside its places: the solve refuses a unit with no member in them (fixed neighbours'
-   market packs still change, as now), the fit settle measures only their countries, and the places are at most one
-   country or one realm.
+   market packs still change, as now), and the fit settle measures only their countries.
 5. The only world_run commands are the five above; the queue holds no other world_run form.
 
 ## Landings, smallest first
@@ -212,15 +211,14 @@ checked for units with no new member too (resume by the same job only; `_seams_h
 gating intact parked rows. Fit settle gets the places' countries. The Vite port is picked free (no --port); rebuild.py
 takes the task id as its tag (no --rebuild); --retry-unchanged becomes --why. rebuildq.py `job_rows` and `job_entries`
 (the `ran_on` stamp) read the places of all three kinds, and osm_sweep.py's reading of queued jobs' rows learns them too.
-The size rule lives in `places()` alone: places spanning more than one country or realm (realms.json) are refused with
-the split to make; rebuildq `problems` calls it for every queued kind and prints each job's count, so a too-big job is
-refused when queued. Hand-built cities: `rows()` takes a plan entry that has a build_city config in place of `units`, and
+rebuildq `problems` calls `places()` for every queued kind and prints each job's zone count, for information only.
+Hand-built cities: `rows()` takes a plan entry that has a build_city config in place of `units`, and
 the worker writes the plan edit giving the 63 entries their country, extracts and order (queued as a plan edit job,
 since world_plan.json is written under the plan lock; build_city.py is T-6640's and is not touched). Old modes
 untouched. Unit tests: places from mixed rows, codes and a realm, refused across two countries; registry packs for
 solve; a hand-built city's row read; the unit refusal; a parked place's unit skipped; a resumed solve skipping its
 passed units. Lands after T-6640's second landing and one seams.py on main, since `solve` no longer runs seams. If it
-outgrows 300 lines, the size rule and hand-built cities split off as L4b.
+outgrows 300 lines, hand-built cities split off as L4b.
 
 ### L5 production files
 - trainworld/pipeline/world_run.py
@@ -240,8 +238,8 @@ outgrows 300 lines, the size rule and hand-built cities split off as L4b.
 - trainworld/docs/orchestrator-world.md
 
 **L5. Switch over and delete** (closes T-6646; mostly deletion, may split in two). The worker writes the conversion of
-every unfinished queue job (run → rebuild or build, join → solve, t4876-seo and t1933-us → `rebuild` on their rows),
-splitting any job whose places span more than one country or realm. The orchestrator applies it at landing with the
+every unfinished queue job (run → rebuild or build, join → solve, t4876-seo and t1933-us → `rebuild` on their rows).
+The orchestrator applies it at landing with the
 runner paused and no job running. With no chain job left, rebuildq's chain reading goes, and chain.py too if nothing
 else calls it. Deletes from world_run.py:
 plan, run, join and its --reseam and --market-only, mark-gated, the sweep-osm alias (osm_sweep.py keeps its own), the 19
@@ -262,13 +260,13 @@ after L4 and runs after L5.
 - A row that parks leaves its group unsolved, so a group never ships with a hole and then solves twice.
 - The fit board after a job measures only that job's countries: minutes, not 3-5 hours.
 - Code landing mid-run no longer changes a running job.
-- A country code means all its rows; today `run --countries X` quietly took 10. A job is at most one country or realm,
-  and the queue check says how many zones it holds when it is added. The disk cap still refuses one too big.
+- A country code means all its rows; today `run --countries X` quietly took 10. The queue check says how many zones
+  a job holds when it is added. The disk cap still refuses one too big.
 - Seoul and the US metros rebuild like any other row; no more hand chains.
 - No player-facing rule changes. Figures are the same: merged solve gave identical trips in the Morocco trial (T-6177).
 
 Her calls are at the top. Mine, agreed by Neon: `--origins` moves to plan edits; t4065-pull's light_pass hold is filed
-or dropped on its own. One for the orchestrator: eu-rest-sized solves (many countries) become one job per country or realm.
+or dropped on its own.
 
 ## Risks while the queue runs
 
@@ -277,9 +275,7 @@ or dropped on its own. One for the orchestrator: eu-rest-sized solves (many coun
   between jobs right after landing (pause, wait, land, run).
 - L3: a job started before L3 calls the new step without a copy; the step must behave as today then (test it). A Redirect
   gap writes a pipeline file into the copy and loses it: the OUTPUTS test is the guard, and it reads run_commit's list.
-- L4: additive; old modes and the queue are untouched, except that `check` now refuses an unfinished job spanning more
-  than one country or realm: before landing, run the new `check` from the tree against main's queue (read only) and
-  split any such job in the same sitting, or `check` writes STOP. `solve` without seams is wrong only before T-6640's second landing,
+- L4: additive; old modes and the queue are untouched. `solve` without seams is wrong only before T-6640's second landing,
   hence the wait.
 - L5: the new parser refuses old forms, so `check` would write STOP and halt the queue: land only with the runner paused
   and no job running, apply the converted queue in the same sitting, `check`, then `run`.
