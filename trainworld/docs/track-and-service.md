@@ -283,11 +283,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   1 left / 2 right in edge flag bits 13-14 and 15-16, or 0 for none). A join counts only at a node of three or more ends, or the loose end of the double track itself (two ends, T-3190), with double track on the
   end's other side (`Network::join_away` / `Join::Link` pairs); one left at a node that stops qualifying is kept and ignored.
   The drawing tool sets it: `set_route_pick` names the picked track identity `(piece, slot, chainage[, slot2])` at each end (the track
-  nearer the pointer while double track is drawn as two, ui-building.md "Drawing track"), else the route
-  takes the track beside it, the one it meets without crossing the
-  other (on its side of the double track it leaves, or of the other single track there). Where only single
-  track is on the route's side (double track splitting into singles) and the route has a side of it, the
-  track beside wins over the pointer (T-3609). Where the map draws each track's ends comes from the sim
+  nearer the pointer while double track is drawn as two, ui-building.md "Drawing track"). At a joint, a pick on the
+  outgoing side follows its straightest actual connection across. Without a pick, the route can take the track on
+  its side of the double or beside the other single there to avoid a crossing. The sim supplies the drawn positions
   ("Where tracks are drawn", below). **On the track's line** (T-4727, T-6452): a route aims each end at its own track's
   line (the picked rail for a single, the picked tracks' midpoint for 2+, or the other end's offset for an end on open
   ground), so it starts and ends in line with those tracks and follows the line drawn between them. When both ends share
@@ -1130,10 +1128,16 @@ side the route leaves to (a single's join side), as far as the tracks across rea
 to the left joins the two left ones; of two equally
 near, the one toward that side, else nearer the running side. When a 2+ track route splits a wider piece with a picked
 adjacent window (R69, T-6189, `pick_window`), `pair_route_ends` hands `nearest_pairs` only that window's ends across so
-they pair one to one in lateral order for any spacing, and `end_target_offs` starts the route on those rails. When two or more piece ends lie across the node (a
-4-port tangent X junction, T-4860), each drawn track pairs per piece end across. A plain joint keeps the rule below. **Into a wider end**
-(T-4674, T-5255, stage G, `bundle_ends`, `Network::bundle_pick`): a route of k tracks drawn to a node where the one piece across has
-more than k (a single only onto 3 or more; at a double's end it keeps its join) takes k adjacent tracks (hovering shows one yellow dot per chosen track and clicking locks those exact tracks via `slot2`; without an explicit pair, prefers contiguous all-free runs nearest the pointer, ties toward the side the route leaves to, else the running side). Each drawn track is linked (`Join::Link`) and paired with one, left to right in order, so they never cross;
+they pair one to one in lateral order for any spacing, and `end_target_offs` starts the route on those rails.
+**At a picked end** (`Network::clicked_ends`, `end_pick`), clearance, the preview and the connections use the same
+left-to-right selection. At a joined track, the selection stays on its piece if it fits and extends to neighbouring
+pieces across the node if it needs more ends. A loose track takes only adjacent loose ends, including those on
+other pieces. The second slot breaks ties, then the direction of the bend, then the running side.
+Extra tracks fan onto the nearest selected end.
+A plain extension using every track of the only piece keeps its ordinary joins.
+**Without a pick**, at a tangent X each drawn track pairs per piece across. Into a single wider piece,
+`Network::bundle_pick` prefers adjacent free tracks near the middle, breaking ties toward the stroke or the running side.
+For explicit pairs, `bundle_ends` links each drawn track (`Join::Link`) in order so they never cross, and
 a picked loose end stops being loose. Picked tracks side by side keep the route one piece, laid from its start tracks' line to its end tracks' line (`route_end_targets`, `TrackRec::off` plus a stroke-wide `Shape::Smooth` `TrackEase` when the two ends differ, T-5091, T-6452) so it follows the drawn line with no jog or taper; continuing from a shifted piece of the same track count keeps that line. Non-adjacent outer-pair **parting** (`part_route`, gated off by default, T-5255): back along its last piece a new node ends
 the drawn piece, and from there each run of picked tracks side by side goes on as a piece of its own, linked at both
 ends, over the length the widest run's S needs at the route's speed (`geom::s_len`, its sideways move from the drawn
@@ -1143,7 +1147,7 @@ single's speed comes from its S (`s_cap`, as a drawn crossover's). So a double d
 the middle two, and a second double there takes the outer two, parting into two singles, the far one over the first
 double; stage E then gives the 4 tracks B B A A from the left. That crossing is not held as a flat junction: each
 single's end lies on its own track at the node (`linked_onto`), so no conflict is counted there (T-3969 builds it).
-A crossover's single, which lies on the track it is linked onto, is no target. **From a narrower end** (T-4993,
+A crossover's single, which lies on the track it is linked onto, is no target. **From a narrower end without an explicit selection** (T-4993,
 `Network::bundle_widen`): a route of 3 or more tracks drawn from a node where the one piece across has fewer (including
 a dead-end station's shifted stub) carries that piece's active tracks on left to right into the drawn tracks nearest
 their middle (ties toward the side the route leaves to, else the running side), and pairs each remaining drawn track

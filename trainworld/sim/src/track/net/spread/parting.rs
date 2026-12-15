@@ -173,9 +173,11 @@ impl Network {
     /// A loose continuation can carry one station's common shift, measured looking out of the joint.
     /// Held iff every new track leaves a track holding the same push from one station, and either
     /// the new tracks part from that bundle or the push already ran in over the piece's far end.
-    pub(crate) fn even_hold(&self, tracks: impl ExactSizeIterator<Item = (u32, usize, usize)>, split: Option<f64>, one_to_one: bool) -> Option<f64> {
+    pub(crate) fn even_hold(&self, tracks: impl ExactSizeIterator<Item = (u32, usize, usize)> + Clone, split: Option<f64>, one_to_one: bool) -> Option<f64> {
         let spreads = self.spread_all();
         let count = tracks.len();
+        // In lateral order each fan repeats its source in adjacent slots.
+        let one_to_one = one_to_one && !tracks.clone().zip(tracks.clone().skip(1)).any(|(a, b)| a == b);
         let mut station = None;
         even_push(tracks.map(|(e, end, slot)| {
             let len = self.edge_len[e as usize];

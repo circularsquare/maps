@@ -27,24 +27,7 @@ impl TrackApi {
                 }
                 let i = n as usize;
                 let p = &net.node_ports[i];
-                let h = net.node_heading[i];
-                // At a kink, the average axis offsets the branch along a different normal from the rail it joins.
-                let continuation = |side: u8| {
-                    let mut ends = p.ends().iter().enumerate()
-                        .filter(|&(j, _)| p.side[j] == side && !net.is_crossover_port(n, p, j))
-                        .map(|(_, &c)| c);
-                    let picked = pick.and_then(|pk| ends.clone().find(|&c| c >> 1 == pk.piece));
-                    let joined = picked.or_else(|| {
-                        let c = ends.next()?;
-                        ends.next().is_none().then_some(c)
-                    });
-                    joined.and_then(|c| net.end_bearing(c)).map_or(if side == 1 { h + PI } else { h }, |th| th + PI)
-                };
-                let dirs = match p.n {
-                    0 => vec![],
-                    1 => vec![continuation(p.side[0])],
-                    _ => vec![continuation(0), continuation(1)],
-                };
+                let dirs = node_dirs(net, n, pick);
                 Ok(Resolved { node: n, x: net.node_x[i], y: net.node_y[i], level: net.node_level[i], dirs, new_junction: p.n == 2 && net.platform_len(i as u32) == 0, ops: vec![] })
             }
             End::Edge { e, x, y } => {
@@ -786,43 +769,21 @@ pub(super) struct SingleTarget {
     pub split: bool,
 }
 
-/// T-5172: lateral offset (m left looking along `th`) of picked track `pk` at `node`.
-fn pick_aim_at_node(net: &Network, node: u32, th: f64, pk: TrackPick) -> Option<f64> {
-    if !net.edge_ok(pk.piece) || !net.node_ok(node) {
-        return None;
-    }
-    let len = net.edge_len[pk.piece as usize];
-    let pcs = net.edge_pieces(pk.piece);
-    if pcs.is_empty() {
-        return None;
-    }
-    let w = if net.edge_a[pk.piece as usize] == node && net.edge_b[pk.piece as usize] == node {
-        if pk.chainage.is_finite() && pk.chainage > len * 0.5 { 1 } else { 0 }
-    } else if net.edge_a[pk.piece as usize] == node {
-        0
-    } else if net.edge_b[pk.piece as usize] == node {
-        1
-    } else {
-        return None;
-    };
-    let s_end = if w == 0 { 0.0 } else { len };
-    let off_m = match pk.key2 {
-        Some(k2) => (net.track_off_at(pk.piece, pk.key, s_end) + net.track_off_at(pk.piece, k2, s_end)) * 0.5,
-        None => net.track_off_at(pk.piece, pk.key, s_end),
-    };
-    let h_ab = geom::pos_at(pcs, s_end).2;
-    Some(off_m * (th - h_ab).cos().signum())
+pub(super) fn stroke_lean(mine: f64) -> f64 {
+    if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 }
 }
 
-/// T-4674 / T-5172 / T-5255: `Network::bundle_pick` for a route of `k` tracks leaving its end `r` (`out` its corners
-/// from there): aimed at the picked track's drawn offset (`pick`: exact `(piece, key, key2, chainage)`), leaning to the
-/// side the route bends to.
-pub(super) fn end_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>, k: usize, allow_outer_parting: bool) -> Option<crate::track::net::conns::BundlePick> {
-    let (th, mine) = leaving(net, r, out);
-    let aim = pick.and_then(|pk| pick_aim_at_node(net, r.node, th, pk));
-    let picked = pick.map(|pk| (pk.piece, pk.key, pk.key2));
-    let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
-    net.bundle_pick(r.node, th, k, aim, lean, picked, allow_outer_parting, false)
+/// A plain extension needs no explicit pairs, but clearance still needs to know it is loose.
+pub(super) fn end_pick(net: &Network, node: u32, (th, mine): (f64, f64), pick: Option<TrackPick>, k: usize, allow_outer_parting: bool, include_whole: bool) -> Option<crate::track::net::conns::BundlePick> {
+    let lean = stroke_lean(mine);
+    if let Some(pk) = pick {
+        let ends = net.clicked_ends(node, th, k, pk, lean, allow_outer_parting)?;
+        if !include_whole && net.node_ports[node as usize].n == 1 && net.edge_recs[pk.piece as usize].n() as usize <= k {
+            return None;
+        }
+        return Some(ends);
+    }
+    net.bundle_pick(node, th, k, lean, allow_outer_parting, include_whole)
 }
 
 /// T-4993: `Network::bundle_widen` for a route of `k` tracks leaving its end `r` (`out` its corners from there, `drawn_w`
@@ -830,7 +791,7 @@ pub(super) fn end_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<Tra
 /// moved a dead-end station's end onto a stub).
 pub(super) fn end_widen(net: &Network, r: &Resolved, out: &[Pi], k: usize, drawn_w: usize, at_node: u32) -> Option<crate::track::net::conns::BundleWiden> {
     let (th, mine) = leaving(net, r, out);
-    let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
+    let lean = stroke_lean(mine);
     net.bundle_widen(at_node, th, k, drawn_w, lean)
 }
 
@@ -915,9 +876,7 @@ pub(super) fn set_end_join(ops: &mut Vec<Op>, net: &Network, piece: u32, slot: u
 /// there, 2 or more), and how far left of it the route lies 200 m out (`end_joins`).
 pub(super) fn leaving(net: &Network, r: &Resolved, out: &[Pi]) -> (f64, f64) {
     let (dx, dy) = (out[1].x - r.x, out[1].y - r.y);
-    let along = |th: f64| th.cos() * dx + th.sin() * dy;
-    // (a loose end has one: the way it carries on, T-3190)
-    let th = if r.dirs.len() == 1 || along(r.dirs[0]) >= along(r.dirs[1]) { r.dirs[0] } else { r.dirs[1] };
+    let th = stroke_view(dx, dy, &r.dirs).0;
     let left_of = |x: f64, y: f64| th.cos() * (y - r.y) - th.sin() * (x - r.x);
     let f = geom::fit_in(out, net.frame().scaled());
     let mine = match f.pieces.is_empty() {
@@ -944,8 +903,8 @@ pub(super) fn resolve_plain_ends(net: &Network, ends: &[f64], picks: [Option<Tra
         }
     };
     let (pt_a, pt_b) = (end_pt(ea0)?, end_pt(eb0)?);
-    let ea = split_room(net, back_on_bare(net, branch_end(net, ea0, pt_b, picks[0], tracks).ok()?.0, pt_b), pt_b);
-    let eb = split_room(net, back_on_bare(net, branch_end(net, eb0, pt_a, picks[1], tracks).ok()?.0, pt_a), pt_a);
+    let ea = split_room(net, back_on_bare(net, branch_end(net, ea0, pt_b, picks[0], tracks, false).ok()?.0, pt_b), pt_b);
+    let eb = split_room(net, back_on_bare(net, branch_end(net, eb0, pt_a, picks[1], tracks, false).ok()?.0, pt_a), pt_a);
     Some([ea, eb])
 }
 
@@ -990,31 +949,41 @@ pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<Tr
 /// T-3956: a route this few metres off its start's heading 200 m out runs straight on.
 pub(super) const STRAIGHT_ON_M: f64 = 1.0;
 
-fn joins_only_loose_tracks(net: &Network, j: u32, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8) -> bool {
-    if !net.node_ok(j) || tracks == 0 {
-        return false;
-    }
-    let (jx, jy) = (net.node_x[j as usize], net.node_y[j as usize]);
-    let (dx, dy) = (toward.0 - jx, toward.1 - jy);
-    if dx.hypot(dy) <= 1e-9 {
-        return false;
-    }
-    let th = dy.atan2(dx);
-    let aim = pick.and_then(|pk| pick_aim_at_node(net, j, th, pk));
-    let picked = pick.map(|pk| (pk.piece, pk.key, pk.key2));
-    let Some(bp) = net.bundle_pick(j, th, tracks as usize, aim, 0.0, picked, false, true) else {
-        return false;
+fn node_dirs(net: &Network, n: u32, pick: Option<TrackPick>) -> Vec<f64> {
+    let i = n as usize;
+    let p = &net.node_ports[i];
+    let h = net.node_heading[i];
+    // At a kink, the average axis offsets the branch along a different normal from the rail it joins.
+    let continuation = |side: u8| {
+        let mut ends = p.ends().iter().enumerate()
+            .filter(|&(j, _)| p.side[j] == side && !net.is_crossover_port(n, p, j))
+            .map(|(_, &c)| c);
+        let picked = pick.and_then(|pk| ends.clone().find(|&c| c >> 1 == pk.piece));
+        let joined = picked.or_else(|| {
+            let c = ends.next()?;
+            ends.next().is_none().then_some(c)
+        });
+        joined.and_then(|c| net.end_bearing(c)).map_or(if side == 1 { h + PI } else { h }, |th| th + PI)
     };
-    if pick.is_some_and(|pk| bp.slots.iter().all(|s| s.edge != pk.piece)) {
-        return false;
+    match p.n {
+        0 => vec![],
+        1 => vec![continuation(p.side[0])],
+        _ => vec![continuation(0), continuation(1)],
     }
+}
+
+fn joins_only_loose_tracks(net: &Network, bp: &crate::track::net::conns::BundlePick) -> bool {
     !bp.slots.is_empty() && bp.slots.iter().all(|s| !net.has_track_partner(s.edge, s.w, s.slot))
 }
 
-/// T-6189 (R69): the `k` adjacent slots of piece `e` that `pk` names (around `key`/`key2` for even `k`, `key2`
-/// required and adjacent; centred on `key` for odd `k`; clamped to the piece), or `None` when `pk` is on another
-/// piece or names no window.
-pub(super) fn pick_window(net: &Network, pk: TrackPick, e: u32, k: usize) -> Option<Vec<usize>> {
+pub(super) fn stroke_view(dx: f64, dy: f64, dirs: &[f64]) -> (f64, f64) {
+    let along = |th: f64| th.cos() * dx + th.sin() * dy;
+    let th = if dirs.len() == 1 || along(dirs[0]) >= along(dirs[1]) { dirs[0] } else { dirs[1] };
+    let fraction = crate::track::net::RANK_D / dx.hypot(dy).max(crate::track::net::RANK_D);
+    (th, (th.cos() * dy - th.sin() * dx) * fraction)
+}
+
+pub(super) fn pick_window(net: &Network, pk: TrackPick, e: u32, k: usize, s: f64, toward: (f64, f64)) -> Option<Vec<usize>> {
     if pk.piece != e || !net.edge_ok(e) {
         return None;
     }
@@ -1023,30 +992,32 @@ pub(super) fn pick_window(net: &Network, pk: TrackPick, e: u32, k: usize) -> Opt
     if k == 0 || k > n {
         return None;
     }
-    let s0 = recs.slot_of(pk.key)? as usize;
-    let start = if k % 2 == 0 {
-        let s1 = recs.slot_of(pk.key2?)? as usize;
-        if s0.abs_diff(s1) != 1 {
-            return None;
-        }
-        s0.min(s1).saturating_sub(k / 2 - 1).min(n - k)
-    } else {
-        s0.saturating_sub(k / 2).min(n - k)
-    };
-    Some((start..start + k).collect())
+    let (x, y, h) = geom::pos_at(net.edge_pieces(e), s);
+    let (th, mine) = stroke_view(toward.0 - x, toward.1 - y, &[h, h + PI]);
+    let index = |i: usize| if th == h { i } else { n - 1 - i };
+    let at = index(recs.slot_of(pk.key)? as usize);
+    let second = pk.key2.and_then(|key| recs.slot_of(key)).map(|i| index(i as usize));
+    Some(net.clicked_window(n, k, at, Network::adjacent_pick(at, second), stroke_lean(mine)).map(index).collect())
 }
 
 /// Junctions must clear platforms by `PLAT_TURNOUT_CLEAR` and station nodes by 1 m even on
 /// tracks without a platform. A station curve can carry a branch at the click (R59).
-pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8) -> Result<(End, Option<(f64, f64)>), Issue> {
+pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8, outer_parting: bool) -> Result<(End, Option<(f64, f64)>), Issue> {
     let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
     let joint = match split_room(net, end, toward) {
         End::Node(j) if net.node_ok(j) => {
             let p = &net.node_ports[j as usize];
-            if !(station(j) && p.n >= 2) && joins_only_loose_tracks(net, j, toward, pick, tracks) {
+            let (dx, dy) = (toward.0 - net.node_x[j as usize], toward.1 - net.node_y[j as usize]);
+            let selected = if p.n == 0 || tracks == 0 || dx.hypot(dy) <= 1e-9 || station(j) && p.n >= 2 {
+                None
+            } else {
+                let view = if pick.is_some() { stroke_view(dx, dy, &node_dirs(net, j, pick)) } else { (dy.atan2(dx), 0.0) };
+                end_pick(net, j, view, pick, tracks as usize, outer_parting, true)
+            };
+            if selected.as_ref().is_some_and(|bp| joins_only_loose_tracks(net, bp)) {
                 return Ok((end, None));
             }
-            (net.platform_len(j) == 0 && p.n == 2 && p.side[0] != p.side[1]).then_some(j)
+            (net.platform_len(j) == 0 && p.n == 2 && p.side[0] != p.side[1]).then_some((j, pick.and(selected)))
         }
         _ => None,
     };
@@ -1056,7 +1027,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         if k == 0 || k >= n {
             return None;
         }
-        if let Some(w) = pick.and_then(|pk| pick_window(net, pk, e, k)) {
+        if let Some(w) = pick.and_then(|pk| pick_window(net, pk, e, k, s, toward)) {
             return Some(w);
         }
         if k == 1 {
@@ -1174,7 +1145,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         Ok((hit_node, owner, ref_pt, e_out, s_out, fwd_out))
     };
 
-    let (n, owner, ref_pt, e, s, dir_fwd) = match joint.map_or(end, End::Node) {
+    let (n, owner, ref_pt, e, s, dir_fwd) = match joint.as_ref().map_or(end, |&(j, _)| End::Node(j)) {
         End::Node(n) if station(n) => match from_node_station(n) {
             Some(v) => v,
             None => return Ok((End::Node(n), None)),
@@ -1193,31 +1164,31 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         }
         End::Node(j) if joint.is_some() => {
             let ends = net.node_ports[j as usize].ends();
-            let picked = pick.and_then(|pk| {
-                let c = *ends.iter().find(|&&c| c >> 1 == pk.piece)?;
-                let slots = pick_window(net, pk, pk.piece, tracks as usize)?;
-                Some((pk.piece, (c & 1) as usize, slots))
-            });
+            let picked = joint.and_then(|(_, selected)| selected);
             let hit = ends.iter().filter_map(|&c| {
                 let (e, w) = (c >> 1, (c & 1) as usize);
                 let s = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
-                let slots = match &picked {
-                    Some((pe, pw, window)) if e != *pe => {
-                        // Only the picked tracks that continue across the joint can meet a platform on this piece.
-                        let across: Vec<_> = window.iter().filter_map(|&i| net.track_partner(*pe, *pw, i))
-                            .filter_map(|(p, end, slot)| (p == e && end == w).then_some(slot)).collect();
-                        if across.is_empty() { return None; }
-                        Some(across)
+                let slots = if let Some(bp) = &picked {
+                    let mut slots = vec![];
+                    for t in &bp.slots {
+                        if (t.edge, t.w) == (e, w) {
+                            slots.push(t.slot);
+                        } else {
+                            slots.extend(net.joined_ends(t.edge, t.w, t.slot).into_iter()
+                                .filter_map(|(p, end, slot)| (p == e && end == w).then_some(slot)));
+                        }
                     }
-                    Some((_, _, window)) => Some(window.clone()),
-                    None => branch_slots(e, s),
+                    if slots.is_empty() { return None; }
+                    Some(slots)
+                } else {
+                    branch_slots(e, s)
                 };
                 hit_on_edge(e, s, None, slots).map(|h| (e, s, h))
             }).min_by(|a, b| a.2 .4.total_cmp(&b.2 .4));
             let Some((je, js, (m, owner, lo, hi, _))) = hit else { return Ok((end, None)) };
             match slide_from_edge(je, js, m, owner, lo, hi) {
                 Ok(v) => v,
-                Err(n) => return branch_end(net, n, toward, pick, tracks),
+                Err(n) => return branch_end(net, n, toward, pick, tracks, outer_parting),
             }
         }
         End::Edge { e, x, y } if net.edge_ok(e) => {
@@ -1225,7 +1196,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             let Some((m, owner, lo, hi, _)) = hit_on_edge(e, s, None, branch_slots(e, s)) else { return Ok((end, None)) };
             match slide_from_edge(e, s, m, owner, lo, hi) {
                 Ok(v) => v,
-                Err(n) => return branch_end(net, n, toward, pick, tracks),
+                Err(n) => return branch_end(net, n, toward, pick, tracks, outer_parting),
             }
         }
         _ => return Ok((end, None)),

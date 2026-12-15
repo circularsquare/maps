@@ -566,6 +566,8 @@ mod upgrades;
 mod related;
 mod move_plan;
 #[cfg(test)]
+mod clicked_tests;
+#[cfg(test)]
 mod move_plan_tests;
 #[cfg(test)]
 pub(crate) mod stubturn_tests;
