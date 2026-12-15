@@ -1077,6 +1077,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
   - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
   - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
+- T-6676 [P2] {L:checks} {goal:T8} Close check never refuses a landing for adding track rules
+  - Context: Her 12-15: 'the only decision we should change for now is that landing may add a rule the page already needed'; 'lets not make any drastic changes while im still outside'. The close check refused T-6579 twice on Track 8's row count. Waits for her look at home before any change to the close check. About 20 min, Astra.
+  - Goal: A landing that adds track rule rows passes the close check and prints the counts; plans still say how many rows they add
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
