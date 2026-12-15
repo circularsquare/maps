@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::net::{path_key, with_part, CycleInput};
 use crate::track::complexes::ComplexesOnce;
-use crate::track::runs::{autofill_in, resplit, resplit_routed, seed_empty_lap1, settle_auto, PathHint, Runs};
+use crate::track::runs::{autofill_in, resplit, resplit_routed, seed_empty_lap1, settle_auto, stops_moved, PathHint, Runs};
 
 /// Wire discriminant returned by `TrackApi::edit_impact` (`to_triples`).
 #[repr(u8)]
@@ -24,8 +24,7 @@ pub(super) struct Frozen {
     pub(super) live: Vec<bool>,
     pub(super) broken: Vec<bool>,
     pub(super) stops: Vec<Vec<u32>>,
-    pub(super) plats: Vec<Vec<(u32, u8, u8)>>,
-    pub(super) picks: Vec<Vec<(u32, u32)>>,
+    runs: Vec<Option<Runs>>,
     pub(super) vias: Vec<usize>,
     /// The return each valid line ran before the edit (`back_path` is worked out live, so after it it is the new one).
     pub(super) backs: Vec<Option<Vec<PathEntry>>>,
@@ -37,14 +36,13 @@ pub(super) struct Frozen {
 impl Frozen {
     pub(super) fn capture(net: &Network, info: &OpInfo, manual_xo: bool) -> Self {
         let n = net.line_count();
-        let (mut live, mut broken, mut stops, mut plats, mut picks, mut vias, mut backs) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
+        let (mut live, mut broken, mut stops, mut runs, mut vias, mut backs) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
         for l in 0..n as u32 {
             let (ok, brk) = (is_rail_parent(net, l), net.line_broken.get(l as usize).copied().unwrap_or(false));
             live.push(ok);
             broken.push(brk);
             stops.push(if ok { net.line_stops(l).to_vec() } else { vec![] });
-            plats.push(if ok && !brk { line_plats_snap(net, l) } else { vec![] });
-            picks.push(if ok && !brk { crate::track::runs::picks_of(net.line_runs(l)) } else { vec![] });
+            runs.push(None);
             vias.push(if ok { net.line_vias(l).len() } else { 0 });
             backs.push((ok && !brk).then(|| net.back_path(l).unwrap_or_default()));
         }
@@ -52,24 +50,19 @@ impl Frozen {
             .filter(|&l| manual_xo && live[l as usize] && !broken[l as usize] && net.line_back[l as usize].is_none() && net.line_path(l).iter().any(|&p| info.hosts.contains(&path_edge(p))))
             .map(|l| (l, net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d)).and_then(|oc| net.route_cycle(&oc.runs())).map_or(f64::INFINITY, |cy| cy.cost_s)))
             .collect();
-        Self { live, broken, stops, plats, picks, vias, backs, cycle_s }
+        let mut frozen = Self { live, broken, stops, runs, vias, backs, cycle_s };
+        frozen.hold(net, &info.lines);
+        frozen.hold(net, &info.station_lines);
+        frozen
     }
 
-    /// T-5914: the platforms the lines stopped at, as named after `remaps` (a deleted home piece handing its station
-    /// over, a station given its home piece), so a stop that stays on its track is not read as moved.
-    pub(super) fn carry(&mut self, remaps: &[super::remap::TrackRemap]) {
-        if remaps.is_empty() {
-            return;
-        }
-        for p in &mut self.plats {
-            for x in p.iter_mut() {
-                for r in remaps {
-                    if let Some((ns, np)) = r.stop_place(x.0, x.1, Some(x.2)) {
-                        (x.1, x.2) = (ns, np.unwrap_or(u8::MAX));
-                    }
-                }
+    /// Track renames have now carried the stops along. Compare in those names unless the edit itself set the line.
+    pub(super) fn hold(&mut self, net: &Network, pool: &[u32]) {
+        for &l in pool {
+            let i = l as usize;
+            if self.live.get(i) == Some(&true) && !self.broken[i] && is_rail_parent(net, l) {
+                self.runs[i].get_or_insert_with(|| net.line_runs(l).clone());
             }
-            p.sort_unstable();
         }
     }
 }
@@ -85,20 +78,11 @@ fn reroutes_off_path(net: &Network, l: u32, runs: &Runs, paths: [&[PathEntry]; 2
     !net.line_exact[l as usize] && net.invariant_line(l) && net.runs_off_path(runs, paths, net.line_balloon(l))
 }
 
-fn line_plats_snap(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
-    let mut out: Vec<_> = net.line_runs(l).iter().flat_map(|r| r.iter())
-        .filter_map(|s| s.place.filter(|_| s.side < 2 && net.side_places(s.node, s.side).len() >= 2).map(|pl| (s.node, s.side, pl)))
-        .collect();
-    out.sort_unstable();
-    out.dedup();
-    out
-}
-
 /// `lines`: the lines the player edits, not those an op only carries along with the track under them (`follows`).
 /// `laid`: the pieces there before that it grows, by a track or by joining a track end that had none (a passing loop
 /// doubled and joined up), not those it only re-sends. `hosts`: the pieces it splits. `unkept`: carried lines whose kept return the op drops, routed again as `Why::Kept` so the return follows the run's new places.
 #[derive(Clone)]
-pub(super) struct OpInfo { pub(super) lines: Vec<u32>, pub(super) adds_track: bool, pub(super) track_or_station: bool, pub(super) new_edges: Vec<u32>, pub(super) laid: Vec<u32>, pub(super) hosts: Vec<u32>, pub(super) unkept: Vec<u32>, pub(super) pairs: Vec<u32> }
+pub(super) struct OpInfo { station_lines: Vec<u32>, pub(super) lines: Vec<u32>, pub(super) adds_track: bool, pub(super) track_or_station: bool, pub(super) new_edges: Vec<u32>, pub(super) laid: Vec<u32>, pub(super) hosts: Vec<u32>, pub(super) unkept: Vec<u32>, pub(super) pairs: Vec<u32> }
 
 /// `op` as it is about to apply to `net`.
 pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
@@ -127,13 +111,15 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
             _ => {}
         }
     }
-    let mut info = OpInfo { lines: vec![], adds_track: false, track_or_station: false, new_edges: vec![], laid: vec![], hosts: vec![], unkept: vec![], pairs: vec![] };
+    let mut info = OpInfo { station_lines: vec![], lines: vec![], adds_track: false, track_or_station: false, new_edges: vec![], laid: vec![], hosts: vec![], unkept: vec![], pairs: vec![] };
     let (mut pieces, mut at, mut sets) = (vec![], vec![], vec![]);
     walk(net, op, &mut info, &mut pieces, &mut at, &mut sets);
     at.extend(net.anchors_covering(&pieces));
     for (l, d) in sets {
         match d {
             Some(d) if follows(net, l, d, &pieces, &at) => {
+                // A station-only edit can move a stop without changing its route. Only a track edit can rename it.
+                if pieces.is_empty() { info.station_lines.push(l); }
                 if net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some() && d.back.is_none() {
                     info.unkept.push(l);
                 }
@@ -363,18 +349,9 @@ impl TrackWorld {
             } else if !now_brk && was_brk {
                 rows.push(LineImpact { line: l, kind: Impact::Mended, at: 0 });
             } else if !now_brk && !was_brk && !rows.iter().any(|r| r.line == l && r.kind == Impact::Bridged) {
-                let (now_plats, now_picks, mut seen) = (line_plats_snap(net, l), crate::track::runs::picks_of(net.line_runs(l)), vec![]);
-                for &(st, _, _) in &was.plats[li] {
-                    // (a side left with one platform has none other to move to: its places were only renumbered)
-                    if now_stops.contains(&st) && !seen.contains(&st) && now_plats.iter().any(|x| x.0 == st) {
-                        seen.push(st);
-                        if !was.plats[li].iter().filter(|x| x.0 == st).eq(now_plats.iter().filter(|x| x.0 == st)) { rows.push(LineImpact { line: l, kind: Impact::StopMoved, at: st }); }
-                    }
-                }
-                for &(st, old_pick) in &was.picks[li] {
-                    if now_stops.contains(&st) && !seen.contains(&st) && now_picks.iter().find(|x| x.0 == st).map(|x| x.1) != Some(old_pick) {
-                        seen.push(st);
-                        rows.push(LineImpact { line: l, kind: Impact::StopMoved, at: st });
+                if let Some(before) = &was.runs[li] {
+                    for at in stops_moved(before, net.line_runs(l)) {
+                        if now_stops.contains(&at) { rows.push(LineImpact { line: l, kind: Impact::StopMoved, at }); }
                     }
                 }
             }

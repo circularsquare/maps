@@ -10,12 +10,12 @@ impl Touch {
     pub(crate) fn is_empty(&self) -> bool {
         let Touch {
             nodes, edges, stations, lines, schedules, weekend, backs, paths_changed, busways,
-            keeps, station_places, bus_routes, ports_before, spread_edges, handed,
+            keeps, station_places, bus_routes, ports_before, spread_edges,
         } = self;
         nodes.is_empty() && edges.is_empty() && stations.is_empty() && lines.is_empty()
             && schedules.is_empty() && weekend.is_empty() && backs.is_empty() && !paths_changed
             && !busways && keeps.is_empty() && station_places.is_empty() && bus_routes.is_empty()
-            && ports_before.is_empty() && spread_edges.is_empty() && handed.is_empty()
+            && ports_before.is_empty() && spread_edges.is_empty()
     }
 }
 

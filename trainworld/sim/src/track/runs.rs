@@ -175,6 +175,26 @@ pub(crate) fn reversals_ok(net: &Network, stops: &[u32], path: &[PathEntry], vis
 /// Per-run stop lists: 0 out, 1 back; run 1 empty on a one-way line or closed loop.
 pub type Runs = [Vec<RunStop>; 2];
 
+/// A swap still serves the same platforms. A visit added or lost has no previous or next platform to compare.
+pub(crate) fn stops_moved(before: &Runs, after: &Runs) -> Vec<u32> {
+    let mut moved = vec![];
+    if before == after { return moved; }
+    let matches = |a: &RunStop, b: &RunStop| {
+        a.serves == b.serves && a.node == b.node && (a.place == b.place || a.place.is_none() || b.place.is_none())
+    };
+    let missing = |s: &RunStop, runs: &Runs| !runs.iter().flatten().any(|other| matches(s, other));
+    for (old, new) in before.iter().zip(after) {
+        for s in new {
+            if moved.contains(&s.serves) || old.iter().any(|o| matches(s, o)) { continue; }
+            if !old.iter().any(|o| o.serves == s.serves) { continue; }
+            let lost = before.iter().flatten().filter(|o| o.serves == s.serves).any(|o| missing(o, after));
+            let gained = after.iter().flatten().filter(|n| n.serves == s.serves).any(|n| missing(n, before));
+            if lost || gained { moved.push(s.serves); }
+        }
+    }
+    moved
+}
+
 /// Whether a run forms a closed loop (by node only, since a through-running loop's first stop
 /// records its leave side and its closing stop records its arrive side).
 pub fn exact_closed(stops: &[RunStop]) -> bool {

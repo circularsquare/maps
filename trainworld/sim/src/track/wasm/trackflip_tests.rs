@@ -6,7 +6,154 @@ use crate::track::net::PathEntry;
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_edge};
-use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, plat_of};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, plat_of, scenes};
+
+fn check_flip(a: &mut TrackApi, edge: u32, slots: &[u8], ways: &[u8], expected: &[(u32, u32)]) -> Vec<f64> {
+    check_ways(a, &vec![edge; slots.len()], slots, ways, expected)
+}
+
+fn check_ways(a: &mut TrackApi, edges: &[u32], slots: &[u8], ways: &[u8], expected: &[(u32, u32)]) -> Vec<f64> {
+    let before: Vec<_> = (0..a.w.net.line_count() as u32).map(|l| a.w.net.line_runs(l).clone()).collect();
+    let rows = a.track_way_effects(edges, slots, ways);
+    assert_eq!(a.set_tracks_way(edges, slots, ways), 0, "{}", a.issues());
+    let mut named: Vec<_> = rows.chunks_exact(3).filter(|r| r[1] == 2.0).map(|r| (r[0] as u32, r[2] as u32)).collect();
+    named.sort_unstable();
+    let mut actual = vec![];
+    for (i, old) in before.iter().enumerate() {
+        let l = i as u32;
+        let new = a.w.net.line_runs(l);
+        for st in crate::track::runs::stops_moved(old, new) {
+            actual.push((l, st));
+        }
+    }
+    actual.sort_unstable();
+    assert_eq!(named, actual, "{before:?} -> {:?}", a.w.net.line_runs);
+    let mut wanted = expected.to_vec();
+    wanted.sort_unstable();
+    assert_eq!(named, wanted, "slots {slots:?} ways {ways:?}: {before:?} -> {:?}", a.w.net.line_runs);
+    rows
+}
+
+#[test]
+fn t6474_double_permissions() {
+    let s = scenes::double_line();
+    let mut a = s.a;
+    let ways = a.w.net.slot_ways(s.main);
+    for (slot, way) in [(0, 3), (1, 3), (1, ways[1]), (0, ways[0])] {
+        check_flip(&mut a, s.main, &[slot], &[way], &[]);
+    }
+}
+
+#[test]
+fn t6474_platform_swaps() {
+    let mut d = scenes::double_line();
+    let ways = d.a.w.net.slot_ways(d.main);
+    check_flip(&mut d.a, d.main, &[0, 1], &[ways[1], ways[0]], &[]);
+
+    let mut q = scenes::four_track();
+    let platforms = |a: &TrackApi| a.w.net.line_runs(q.local).each_ref().map(|run| {
+        run.iter().find(|s| s.serves == q.st_b).unwrap().place.unwrap()
+    });
+    let [p, r] = platforms(&q.a);
+    assert_ne!(p, r);
+    // Reversing just the middle piece leaves the turnbacks facing the wrong way.
+    let net = &q.a.w.net;
+    let (mut edges, mut slots, mut ways) = (vec![], vec![], vec![]);
+    for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
+        for (slot, way) in net.slot_ways(e).into_iter().enumerate() {
+            if way == 3 { continue; }
+            edges.push(e);
+            slots.push(slot as u8);
+            ways.push(3 - way);
+        }
+    }
+    let rows = check_ways(&mut q.a, &edges, &slots, &ways, &[]);
+    assert!(runs(&q.a, q.local) && runs(&q.a, q.express), "{rows:?} {edges:?} {ways:?}");
+    assert_eq!(platforms(&q.a), [r, p], "{rows:?} {ways:?}");
+    assert!(rows.chunks_exact(3).any(|row| row == [q.local as f64, 1.0, 0.0]), "{rows:?}");
+}
+
+#[test]
+fn t6474_ring_moves() {
+    for together in [true, false] {
+        let mut s = scenes::double_ring();
+        let stops = [s.st_a, s.st_b, s.st_c, s.st_d, s.st_a];
+        let l = line(&mut s.a, &stops);
+        assert_eq!(s.a.set_line_one_way(l, true), 0);
+        let e = scenes::piece_near(&s.a, 0.0, 1500.0);
+        let ways = s.a.w.net.slot_ways(e);
+        if !together {
+            let path = s.a.w.net.line_path(l).iter().find(|&&p| path_edge(p) == e).unwrap();
+            let used = s.a.w.net.edge_recs[e as usize].slot_of(crate::track::net::path_key(*path)).unwrap();
+            check_flip(&mut s.a, e, &[1 - used], &[3], &[]);
+        }
+        let old = s.a.w.net.line_runs(l).clone();
+        let mut expected = vec![(l, s.st_b), (l, s.st_c), (l, s.st_d)];
+        // The closing station occurs twice. An unknown place there can match either platform.
+        let ends: Vec<_> = old[0].iter().filter(|x| x.serves == s.st_a).map(|x| x.place).collect();
+        if ends.iter().all(Option::is_some) && ends.first() == ends.last() {
+            expected.push((l, s.st_a));
+        }
+        check_flip(&mut s.a, e, &[0, 1], &[ways[1], ways[0]], &expected);
+    }
+}
+
+#[test]
+fn t6474_express_track() {
+    let mut s = scenes::four_track();
+    let a = &mut s.a;
+    let net = &a.w.net;
+    let key = |l| crate::track::net::path_key(*net.line_path(l).last().unwrap());
+    let express = key(s.express);
+    let recs = &net.edge_recs[s.main as usize];
+    let slot = recs.slot_of(express).unwrap();
+    let way = net.slot_way(s.main, slot as usize);
+    if key(s.local) == express {
+        let side = net.arrive_side(*net.line_path(s.local).last().unwrap()).unwrap();
+        let other = recs.recs()[(slot ^ 1) as usize].key;
+        assert_eq!(a.platform_stop(s.local, s.st_c, side as u32, other as u32), 0, "{}", a.issues());
+    }
+    let report = a.removal_report(&[s.main], &[slot], &[], &[], u32::MAX);
+    assert_eq!(report[0], 0.0);
+    let mut i = 1;
+    while i < report.len() {
+        assert_ne!(report[i] as u32, s.local, "{report:?}");
+        i += 5 + report[i + 4] as usize;
+    }
+    check_flip(a, s.main, &[slot], &[3 - way], &[(s.express, s.st_a), (s.express, s.st_c)]);
+}
+
+#[test]
+fn t6474_platform_edit() {
+    use crate::track::world::Impact;
+    let mut s = scenes::four_track();
+    let mid = s.st_b;
+    let net = &mut s.a.w.net;
+    let path = net.line_path(s.local).to_vec();
+    let at = net.line_runs(s.local)[0].iter().position(|x| x.node == mid).unwrap();
+    let stop = net.line_runs(s.local)[0][at];
+    // A stale Auto pick, as in t5676: removing it settles the stop onto the track the line already uses.
+    let stale = net.side_places(mid, stop.side).into_iter().find(|&p| Some(p) != stop.place).unwrap();
+    net.line_runs[s.local as usize][0][at].place = Some(stale);
+    let mut d = net.station_data(mid).unwrap();
+    d.at.0.retain(|p| p.place() != stale);
+    assert_eq!(s.a.run_station_platform_edit(mid, d, false), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_path(s.local), path);
+    assert_eq!(s.a.w.net.line_runs(s.local)[0][at].place, stop.place);
+    assert_eq!(s.a.edit_impact(), [s.local as f64, Impact::StopMoved as u8 as f64, mid as f64]);
+}
+
+#[test]
+fn t6474_removed_stop() {
+    let mut s = scenes::four_track();
+    let mid = s.st_b;
+    let mut d = s.a.w.net.station_data(mid).unwrap();
+    let place = s.a.w.net.line_runs(s.local)[0].iter().find(|s| s.node == mid).unwrap().place.unwrap();
+    d.at.0.retain(|p| p.place() != place);
+    assert_eq!(s.a.run_station_platform_edit(mid, d, false), 0, "{}", s.a.issues());
+    assert!(!s.a.w.net.line_stops(s.local).contains(&mid));
+    assert_eq!(s.a.edit_impact(), [s.local as f64, crate::track::world::Impact::LostStop as u8 as f64, mid as f64]);
+}
 
 fn piece(a: &TrackApi, m: u32, n: u32, tracks: u8) -> u32 {
     let net = &a.w.net;

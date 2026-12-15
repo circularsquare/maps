@@ -411,7 +411,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   every line that ran against it, through its same stops (`CycleInput::on_track`), in the same edit (a Batch);
   the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects`) and
   those whose trains would then stop at another platform or station for a stop ("{line} will stop at another platform at
-  {station}", T-4772: rows of three, line, kind and stop), and the edit is refused (`OneWayNoWay`) when a line has no other way. A line already on its way keeps it. A line
+  {station}", T-4772: rows of three, line, kind and stop). A platform row appears only when the set of (node, place)
+  pairs serving the station changes and a run that stops there before and after uses a platform it did not use there before.
+  An unknown place matches any place at the same node. Swapping platforms between runs stays quiet (T-6474).
+  The edit is refused (`OneWayNoWay`) when a line has no other way. A line already on its way keeps it. A line
   already broken never refuses it (T-3647), and runs again when the edit gives it a way.
   Splitting a piece keeps the flag on both halves; pieces join only with the same way along the joined
   piece. Capacity: single track that runs one way, set or by its run, is a directed track like double

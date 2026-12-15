@@ -1101,3 +1101,19 @@ fn t6030_share_ends_one_stop_collapses_same_plat() {
     share_ends(&mut r3, crate::track::net::LoopKind::None);
     assert_eq!(r3, [vec![a_pin], vec![a_other_side]], "[[A side 0], [A side 1]] stays untouched");
 }
+
+#[test]
+fn t6474_platform_sets() {
+    let stop = |node, place| RunStop { serves: 7, place, ..RunStop::auto(node) };
+    let (a, b, c) = (stop(7, Some(0)), stop(7, Some(1)), stop(7, Some(2)));
+    let both = [vec![a], vec![b]];
+    assert!(stops_moved(&both, &[vec![b], vec![a]]).is_empty());
+    assert!(stops_moved(&both, &[vec![], vec![b]]).is_empty());
+    assert!(stops_moved(&[vec![a], vec![]], &[vec![a], vec![b]]).is_empty());
+    assert!(stops_moved(&both, &[vec![stop(7, None)], vec![b]]).is_empty());
+    assert!(stops_moved(&[vec![a, b], vec![a]], &[vec![a, b], vec![b]]).is_empty());
+    assert_eq!(stops_moved(&both, &[vec![b], vec![c]]), [7]);
+    let beside = [vec![stop(8, Some(0))], vec![stop(9, Some(1))]];
+    assert_eq!(stops_moved(&both, &beside), [7]);
+    assert_eq!(stops_moved(&beside, &[beside[0].clone(), vec![stop(10, Some(1))]]), [7]);
+}

@@ -89,15 +89,12 @@ impl TrackWorld {
         } else {
             None
         };
-        let mut pre = rerouted.then(|| {
+        let pre = rerouted.then(|| {
             let info = pre_info.unwrap_or_else(|| impact::op_info(&self.net, &op));
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
         let (laid, outer) = rerouted.then(|| marked(&op)).map_or((None, [vec![], vec![]]), |(l, o)| (Some(l), o));
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch, !trial)?;
-        if let Some((frozen, _)) = pre.as_mut() {
-            frozen.carry(&t.handed);
-        }
         // T-6551 (R13): store joins for any un-id'd track ends at touched joints before `end_ops` reads them.
         // Legacy station cuts use Auto until the whole batch settles. A newly laid loop
         // needs its ends sooner so the line can turn before the loop is accepted.
@@ -152,13 +149,12 @@ impl TrackWorld {
         // T-5861 (R14, R15, R18, R22, R32): a station on track with no home piece (just placed, its track drawn back, or
         // pasted) takes one, once, and its lines' stops there are named on it, in the same edit; from then on no edit
         // turns it. Undo, redo and rollbacks (`!rerouted`, no `pre`) carry it in their ops.
-        if let Some((frozen, _)) = pre.as_mut() {
-            let (ops, homes) = super::remap::home_ops(&self.net, der.nodes.iter().copied());
+        if rerouted {
+            let ops = super::remap::home_ops(&self.net, der.nodes.iter().copied());
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
-                    frozen.carry(&homes);
                 }
             }
         }
@@ -197,9 +193,10 @@ impl TrackWorld {
         }
         // T-5417: single affected-line pass (identical in trials and real edits), leaving unrelated valid lines frozen.
         let mut rows = vec![];
-        if let Some((frozen, info)) = pre {
+        if let Some((mut frozen, info)) = pre {
             let cx = crate::track::complexes::ComplexesOnce::new();
             let (affected, pool) = self.affected_lines(&info, &t, &der, &frozen, manual_xo, allow_mend, &cx);
+            frozen.hold(&self.net, &pool);
             let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, &cx);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
@@ -728,7 +725,6 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     t.keeps.extend(t2.keeps);
     t.station_places.extend(t2.station_places);
     t.bus_routes.extend(t2.bus_routes);
-    t.handed.extend(t2.handed);
     der.crossings.extend(der2.crossings);
 }
 

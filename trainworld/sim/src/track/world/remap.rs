@@ -270,7 +270,7 @@ impl TrackRemap {
         true
     }
 
-    /// Rename `(side, place)` for a stop at `node` (`side < 2`), shared by `stop` and `Frozen::carry`.
+    /// Rename `(side, place)` for a stop at `node` (`side < 2`).
     pub(crate) fn stop_place(&self, node: u32, side: u8, place: Option<u8>) -> Option<(u8, Option<u8>)> {
         if side >= 2 {
             return None;
@@ -504,11 +504,11 @@ pub(crate) fn homed(net: &Network, n: u32) -> Option<(Op, TrackRemap)> {
     Some((Op::Station { node: n, data: Some(StationData { at, ..d }) }, r))
 }
 
-/// `homed` for each of `nodes`, then every line stopping at them renamed in the same ops; and the remaps.
-pub(crate) fn home_ops(net: &Network, nodes: impl IntoIterator<Item = u32>) -> (Vec<Op>, Vec<TrackRemap>) {
+/// `homed` for each of `nodes`, then every line stopping at them renamed in the same ops.
+pub(crate) fn home_ops(net: &Network, nodes: impl IntoIterator<Item = u32>) -> Vec<Op> {
     let (mut ops, homes): (Vec<Op>, Vec<TrackRemap>) = nodes.into_iter().filter_map(|n| homed(net, n)).unzip();
     carry_lines(net, &mut ops, &[], &homes);
-    (ops, homes)
+    ops
 }
 
 #[cfg(test)]

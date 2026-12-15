@@ -478,7 +478,8 @@ fn t5356_relaxing_bundle_track_to_twoway_does_not_warn() {
         back0.iter().any(|&p| crate::track::net::path_edge(p) == e0 && crate::track::net::path_key(p) == ba_key),
         "premise: l's return runs on ba_slot"
     );
-    assert_eq!(a.track_way_effects(&[e0], &[ba_slot], &[crate::track::compile::WAY_AB]), vec![l as f64, 1.0, 0.0]);
+    // The return via C arrives at another platform at A even though it has only one choice there.
+    assert_eq!(a.track_way_effects(&[e0], &[ba_slot], &[crate::track::compile::WAY_AB]), vec![l as f64, 1.0, 0.0, l as f64, 2.0, 0.0]);
     assert_eq!(a.set_tracks_way(&[e0], &[ba_slot], &[crate::track::compile::WAY_AB]), 0, "{}", a.issues());
     assert!(a.w.net.line_back[l as usize].is_some());
     assert!(a.track_way_effects(&[e0], &[ba_slot], &[3]).is_empty(), "relaxing bundle slot to two-way should not warn");

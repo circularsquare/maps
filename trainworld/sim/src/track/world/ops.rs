@@ -894,10 +894,7 @@ impl TrackWorld {
                     }
                     carry_lines(n, &mut ops, &[], &hands);
                     match self.apply_raw(Op::Batch(ops)) {
-                        Ok(inv2) => {
-                            self.net.touch.handed.extend(hands);
-                            Op::Batch(vec![inv2, inv])
-                        }
+                        Ok(inv2) => Op::Batch(vec![inv2, inv]),
                         Err(e) => {
                             let _ = self.apply_raw(inv);
                             return Err(e);
