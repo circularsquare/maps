@@ -612,8 +612,7 @@ The round trip splits into running, dwell, turning and waiting,
   largest three; places under 0.5 s are left out. Station upgrades for the whole line (passing
   tracks, parking and the rest) are bought in the line's crowding and upgrades panel (its Crowding button); the line view has no
   buttons of its own for them [T-5326]. A **loop** [T-798] has a Direction row first, a segmented
-  One way (hover "The way the route was drawn") or Both ways [T-2981], Both ways greyed out with the hover "Part of this
-  loop's track runs one way" while one-way track lets it around only one way [T-3835], then its lap (one way around, both ways the longer way's)
+  One way (hover "The way the route was drawn") or Both ways [T-2981], then its lap (one way around, both ways the longer way's)
   in place of the round trip, split the same way, with no turning row for a circle and "Turning at
   the end" for a balloon. Run both ways, its trains steppers move by 2 and the count's hover says how many run each way; the
   stop count under the name counts the first stop once.

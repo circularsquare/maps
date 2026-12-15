@@ -702,7 +702,7 @@ fn turn_end_at_low_cash_is_not_refused() {
     s.a.set_cash(0.0);
     assert_eq!(s.a.turn_end(id, s.mid), 0, "turn_end at $0 cash must not be refused: {}", s.a.issues());
     // Turning an end and closing a loop change the timetable, so both edits commit whole.
-    assert_eq!((s.a.line_loop(id), s.a.line_one_way(id)), (2, true));
+    assert_eq!((s.a.line_loop(id), s.a.line_one_way(id)), (2, false));
     assert!(s.a.cash < 0.0, "turn_end bought trains taking cash below zero: {}", s.a.cash);
 }
 

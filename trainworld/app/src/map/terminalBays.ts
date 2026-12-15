@@ -236,14 +236,21 @@ export interface TerminalEnd {
   single?: boolean;
   /** T-4816: trains carry on forward into the other run here (no bay; the train shader continues past the end along the other run's row) */
   runsOn?: boolean;
+  loop?: boolean;
 }
 
-function changesTrack(rows: RunRows | undefined, run: 0 | 1): boolean {
+export function adjacentRun(run: number, loop = false) {
+  return loop ? run : 1 - run;
+}
+
+function changesTrack(rows: RunRows | undefined, run: 0 | 1, loop: boolean): boolean {
   if (!rows?.own.length) return false;
   const { own, back, mirror } = rows;
-  if (mirror) return own[(run ? 0 : own.length - ROW) + 6] >= 0;
-  if (!back.length) return false;
-  const arrival = run ? back : own, departure = run ? own : back, last = arrival.length - ROW;
+  if (mirror && !loop) return own[(run ? 0 : own.length - ROW) + 6] >= 0;
+  // Reversing a lap onto partner tracks preserves whether its two ends use different tracks.
+  const arrival = run && !mirror ? back : own, departure = loop ? arrival : run ? own : back;
+  if (!arrival.length || !departure.length) return false;
+  const last = arrival.length - ROW;
   return arrival[last] !== departure[0] || arrival[last + 1] !== departure[1];
 }
 
@@ -257,7 +264,7 @@ export interface EndLook {
 
 /**
  * Per line, the end of each run (run 0 ends at its last stop, run 1 at its first), null where
- * nothing is drawn differently (a bus, no platform, a loop).
+ * nothing is drawn differently (a bus, no platform, a circle).
  */
 export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockNode[], lines: readonly ClockLine[], look?: EndLook): Map<number, [TerminalEnd | null, TerminalEnd | null]> {
   let endCount: { get(node: number): number | undefined }, edgeOf: { get(id: number): ClockEdge | undefined }, nodeOf: { get(id: number): ClockNode | undefined };
@@ -274,16 +281,17 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
   }
   const groups = new Map<string, number>();
   const out = new Map<number, [TerminalEnd | null, TerminalEnd | null]>();
-  const addLine = (l: Pick<ClockLine, "id" | "ok" | "stops" | "path" | "runRows"> & { bus?: ClockLine["bus"] }) => {
+  const addLine = (l: ClockLine) => {
+    const loop = l.loopKind === 2;
     const last = l.stops.length - 1;
-    if (!l.ok || last < 1 || !l.path.length || l.stops[0] === l.stops[last]) return;
+    if (!l.ok || last < 1 || !l.path.length || (!loop && l.stops[0] === l.stops[last])) return;
     const at = (run: 0 | 1): TerminalEnd | null => {
       // (T-4811: where the trains carry on round into the other run, none stands in a bay;
       // T-4816: still mark the end so the train shader continues the consist along the other run's row)
       if (l.runRows?.runsOn[run]) return { group: -1, kind: 0, p: 1e6, thru: true, cross: false, runsOn: true };
       const node = nodeOf.get(run === 0 ? l.stops[last] : l.stops[0]);
-      const entry = run === 0 ? l.path[l.path.length - 1] : l.path[0];
-      const edge = edgeOf.get(entry >> 1);
+      const rows = run ? l.runRows?.back : l.runRows?.own;
+      const edge = edgeOf.get(loop && rows?.length ? rows[rows.length - ROW] : l.path[run === 0 ? l.path.length - 1 : 0] >> 1);
       if (!node || !node.platform || !edge) return null;
       const dead = endCount.get(node.id) === 1;
       if (edge.tracks < 2 && (l.bus || !splitsAt(edge, edge.a === node.id ? 0 : 1, node))) return dead ? null : { group: -1, kind: 0, p: node.platform / 2, thru: true, cross: false };
@@ -293,13 +301,14 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
       // (the crossover past where the split joins the single track, so a train for the other side
       // eases straight across to it)
       if (edge.tracks === 1) return { group, kind: 1, p: (dead ? node.platform : node.platform / 2) + SINGLE_SPLIT_LEAD_M, thru: !dead, cross: true, single: true };
-      const cross = changesTrack(l.runRows, run), terminal = !!l.runRows?.spreads[run];
+      const cross = changesTrack(l.runRows, run, loop), terminal = !!l.runRows?.spreads[run];
       // (both platforms of a dead end only where the turn spreads, as the sim's `capacity::turn_spreads`)
       if (dead) return { group, kind: terminal ? 1 : 3, p: node.platform, thru: false, cross };
       if (terminal) return { group, kind: 1, p: node.platform / 2, thru: true, cross };
       return { group, kind: 0, p: node.platform / 2, thru: true, cross };
     };
-    const ends: [TerminalEnd | null, TerminalEnd | null] = [at(0), at(1)];
+    const ends: [TerminalEnd | null, TerminalEnd | null] = [at(0), loop && l.oneWay ? null : at(1)];
+    if (loop) for (const end of ends) if (end) end.loop = true;
     if (ends[0] || ends[1]) out.set(l.id, ends);
   };
   for (const l of lines) addLine(l);
@@ -395,7 +404,7 @@ export function assignBays(cur: Float32Array, epoch: number, prev: Float32Array 
   // a trip by line, run and departure (its next trip can be of another level)
   const byRun = new Map<number, Map<number, Trip>>();
   for (const t of trips) at2(byRun, profileLine(t.profile) * 2 + profileRun(t.profile)).set(Math.round(t.draw * 100), t);
-  const nextOf = (t: Trip) => (Number.isFinite(t.next) ? byRun.get(profileLine(t.profile) * 2 + 1 - profileRun(t.profile))?.get(Math.round(t.next * 100)) : undefined);
+  const nextOf = (t: Trip) => (Number.isFinite(t.next) ? byRun.get(profileLine(t.profile) * 2 + adjacentRun(profileRun(t.profile), endOf(t)?.loop))?.get(Math.round(t.next * 100)) : undefined);
   const arrivals = trips.map((t) => ({ t, at: t.draw + (times(t.profile)?.arrive ?? 0) })).sort((a, b) => a.at - b.at || a.t.profile - b.t.profile);
   const free = new Map<number, [number, number]>();
   const endCode = new Map<Trip, number>();
@@ -414,7 +423,7 @@ export function assignBays(cur: Float32Array, epoch: number, prev: Float32Array 
   for (const t of trips) {
     const line = profileLine(t.profile), run = profileRun(t.profile);
     const pair = ends.get(line)!;
-    const prevEnd = pair[1 - run];
+    const prevEnd = pair[adjacentRun(run, pair[run]?.loop)];
     if (t.i >= 0 && prevEnd?.runsOn) {
       out[t.i * BAY_STRIDE] = BAY_RUNS_ON;
       out[t.i * BAY_STRIDE + 1] = -prevEnd.p - 1;

@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "Kereta biasa melaju hingga 160 km/h",
   "lineInspector.oneWay": "Satu arah",
   "lineInspector.oneWayTip": "Arah rute saat digambar",
-  "lineInspector.oneWayTrack": "Sebagian rel putaran ini satu arah",
   "lineInspector.openLoop": "Buka putaran",
   "lineInspector.pairs": "Jalankan kereta di semua rel",
   "lineInspector.pairsHop": "Kereta jalan di {n, plural, =1 {satu rel} other {# rel}} per arah. Tidak ada rel lain yang menghubungkan {from} dan {to}.",

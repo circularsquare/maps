@@ -50,14 +50,13 @@ two-way loops, as it does in 0.4. That is right, and the orchestrator should exp
 - Games from 0.4 with a two-way end loop get it back. Games from 0.5 look the same; the switch reads One way.
 - A line with a loop at each end can be set to Both ways, as now.
 - If the loop's track only goes around one way, Both ways shows today's message for circles, "This loop's track only goes around one way. Set the line to One way to run it."
-- New end loops start One way.
+- New end loops start Both ways, falling back to One way only when the existing track allows just one lap (her 12-15).
 - Until L3b lands, both laps leave the first station together, as on 0.4.
 
 Changelog: "lines that end in a loop can run both ways around it again"; `--note` that it supersedes T-5667's one way rule. No new strings. One goes: `lineInspector.oneWayTrack`, "Part of this loop's track runs one way".
 
 ## Changes, sim
-1. **`net/cycle.rs`**: `line_runs_once` drops the end loop half. `apply_runs` keeps a return for end loops and fills lap 1's first stop too. In `route_cycle_search`, "skip lap 1 when an undecided loop comes out an end loop" stays only for a
-   line that wasn't one before. Such a new end loop is set to One way in `apply_runs`, however it was closed.
+1. **`net/cycle.rs`**: `line_runs_once` drops the end loop half. `apply_runs` keeps a return for end loops and fills lap 1's first stop too. In `route_cycle_search`, search for both laps whenever the line is set to Both ways, including when the first lap turns at the end.
 2. **`net/paths.rs` `runs_once`**: the same rule for a stored line. **`net/edit.rs` `set_line`**: empties run 1 and the return only for a loop that runs once. **`net/validate.rs`** `turn_count`: both laps of an end loop.
 3. **`perdir.rs` `keep_backs`**: drop the block that clears an end loop's return at load. (New: not in the design's or the check's list.)
 4. **`runs.rs` `share_ends`**: each lap's closing and first stops are one stop, for lap 1 as for lap 0.
@@ -81,7 +80,7 @@ Changelog: "lines that end in a loop can run both ways around it again"; `--note
 | wasm/lines.rs:33, 935-936, 1429; wasm/mend.rs:339 (fixtures); wasm/onetrack.rs:219, 266 | edited above, or follow |
 | wasm/crossovers.rs:1787-1818; wasm/platforms.rs:175, 407, 999, 1032, 1182, 1299; wasm/turns.rs:617; wasm/vias.rs:230 | edited above; platforms.rs:175 and 1299 only need both laps read |
 | wasm/snapshot.rs:364, 451; wasm/polylines.rs:670; world/impact.rs:85, 270, 304, 320 | follow, or already per lap |
-| wasm/route_search.rs:35, 45, 103, 140 | making a new end loop: unchanged, starts One way |
+| wasm/route_search.rs:35, 45, 103, 140 | use close_way on the first turn and preserve direction on the second. Compare mean lap time for loop offers |
 | service.rs `paired`, `live_runs`; capacity.rs; boarding.rs; spacing.rs; demand's line rows | read `one_way` only, right as on circles |
 | app: terminalBays.ts:388; LineInspector.tsx:198-228; schedule.tsx:629; turnedLine.ts:15; networkLines.ts:1050 | first two edited; check the next two with two laps; the last loses `oneWayByTrack` |
 
@@ -94,14 +93,14 @@ Owner of the rule: `net/cycle.rs` `line_runs_once`.
 - The end loop block in `keep_backs`, and the end loop test in `close_way`.
 
 ## Not asked for
-Nothing new to ask. Decided, to tell her: new end loops start One way; 0.4 saves get back what was set; 0.5 saves load One way.
+Nothing new to ask. Decided, to tell her: new end loops follow R62 (her 12-15); 0.4 saves get back what was set; 0.5 saves load One way.
 
 ## Edit time and derived state
 A two-way end loop costs a second lap's search per edit, as on 0.4 and as circles do. No scan is added. The load rule is one pass over lines. Derived state: none.
 
 ## Tests
 From `scenes::teardrop_tail` and `teardrop` with another shape.
-1. `wasm/balloon_tests.rs`: `t5667_both_ways_balloon_stores_no_lap1_and_runs_once` is replaced: set Both ways, the line stores two laps, they go opposite ways around the loop, both use the stem, both turn at the first station, and I1 and I2 hold. A new end loop starts One way.
+1. `wasm/balloon_tests.rs`: `t5667_both_ways_balloon_stores_no_lap1_and_runs_once` is replaced: set Both ways, the line stores two laps, they go opposite ways around the loop, both use the stem, both turn at the first station, and I1 and I2 hold. A new end loop starts Both ways on two-way track.
 2. The first station's turning room holds both laps at a full turn each (L1's second fault).
 3. Loop track one way only: Both ways shows `NoLapBack` and keeps its setting (E26), and One way runs again.
 4. **0.4 save, small:** test 1's line loaded at level 41 comes back with both laps, running, with its trains.

@@ -577,11 +577,9 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
     assert_eq!(row0[11] as u8, path_key(last2), "stand point is on the arrival track");
 }
 
-/// T-5667 (E12, F11, R20): a newly closed both-ways balloon on `teardrop_tail` is labelled as a balloon by
-/// `apply_runs`, stores no lap 1, and runs once with I1/I2 clean.
-#[test]
-fn t5667_both_ways_balloon_stores_no_lap1_and_runs_once() {
-    let mut s = super::test_util::scenes::teardrop_tail();
+fn end_loop() -> (super::test_util::scenes::TeardropTail, u32) {
+    use super::test_util::scenes::{teardrop, TeardropShape};
+    let mut s = teardrop(TeardropShape::default());
     let id = s.a.new_line_id();
     let stops = [s.first, s.mid, s.k, s.mid, s.first];
     assert_eq!(
@@ -595,11 +593,122 @@ fn t5667_both_ways_balloon_stores_no_lap1_and_runs_once() {
     }
     assert!(s.a.w.net.line_balloon(id), "newly closed balloon labelled by apply_runs");
     assert_eq!(s.a.line_loop(id), 2, "service sees balloon");
-    assert!(s.a.w.net.line_back[id as usize].is_none(), "balloon stores no lap 1");
-    assert!(s.a.w.svc.cap.users.iter().all(|u| u.line != id || u.run == 0), "capacity users on run 0 only");
-    assert!(s.a.line_one_way(id), "balloon runs once even when set both ways (E12)");
-    assert!(s.a.runs_join(id), "balloon lap closes cleanly");
-    assert!(s.a.w.net.line_breaks(id).is_empty(), "I1/I2 clean: {:?}", s.a.w.net.line_breaks(id));
+    assert!(!s.a.line_one_way(id) && !s.a.w.net.line_one_way[id as usize]);
+    assert!(s.a.w.net.line_back[id as usize].is_some());
+    (s, id)
+}
+
+#[test]
+fn t6544_end_loop_runs_both_ways() {
+    use crate::track::capacity::ResKind;
+    let (mut s, id) = end_loop();
+    let turn = |a: &TrackApi| {
+        let cap = &a.w.svc.cap;
+        let r = cap.res.iter().position(|r| r.kind == ResKind::Terminus && r.node == s.first).unwrap();
+        cap.users_of(r).iter().filter(|u| u.owner && u.line == id).map(|u| (u.run, u.occ)).collect::<Vec<_>>()
+    };
+    assert_eq!(s.a.set_line_one_way(id, true), 0, "{}", s.a.issues());
+    let full = turn(&s.a)[0].1;
+    assert_eq!(s.a.set_line_one_way(id, false), 0, "{}", s.a.issues());
+    let net = &s.a.w.net;
+    let ls = &s.a.w.svc.lines[id as usize];
+    assert!(ls.running && ls.paired());
+    let laps = [net.line_path(id), &net.line_back[id as usize].as_ref().unwrap().path[..]];
+    for edge in [s.loop_out, s.loop_back] {
+        let [a, b] = laps.map(|lap| lap.iter().filter(|&&p| path_edge(p) == edge).map(|&p| net.path_nodes(p)).collect::<Vec<_>>());
+        assert_eq!((a.len(), b.len()), (1, 1));
+        assert_eq!(a[0], (b[0].1, b[0].0));
+    }
+    for (r, lap) in laps.iter().enumerate() {
+        assert!(lap.iter().any(|&p| path_edge(p) == s.stem));
+        assert_eq!(ls.runs[r].nodes.last(), Some(&s.first));
+        assert!(!ls.carries_on[r]);
+        assert_eq!(net.line_runs(id)[r].first(), net.line_runs(id)[r].last());
+    }
+    assert_eq!(net.turn_count(id, net.line_stops(id), laps[0]), 2);
+    assert_eq!(turn(&s.a), [(0, full), (1, full)]);
+    assert_eq!(s.a.line_dwell_split(id)[1], 360.0);
+    assert!(s.a.runs_join(id));
+    assert!(net.line_breaks(id).is_empty(), "I1/I2: {:?}", net.line_breaks(id));
+}
+
+fn load_loop(bytes: &[u8], level: u32) -> TrackApi {
+    let mut a = super::test_util::api_no_auto();
+    a.set_load_level(level);
+    assert!(a.load(bytes));
+    a
+}
+
+#[test]
+fn t6544_end_loop_save_direction() {
+    use crate::track::save::{LEGACY_04_LEVEL, TWO_WAY_END_LEVEL};
+    let (mut s, id) = end_loop();
+    let i = id as usize;
+    assert_eq!(s.a.set_line_one_way(id, true), 0, "{}", s.a.issues());
+    let round = s.a.w.svc.lines[i].round_trip;
+    let path = s.a.w.net.line_path(id).to_vec();
+    let fleet = s.a.w.net.line_trains[i];
+    assert_eq!(s.a.set_line_one_way(id, false), 0, "{}", s.a.issues());
+    let bytes = s.a.save();
+    for level in [LEGACY_04_LEVEL, TWO_WAY_END_LEVEL - 1, TWO_WAY_END_LEVEL] {
+        let a = load_loop(&bytes, level);
+        let ls = &a.w.svc.lines[i];
+        assert!(ls.running && a.w.net.line_balloon(id));
+        assert_eq!(a.w.net.line_trains[i], fleet);
+        if level == TWO_WAY_END_LEVEL - 1 {
+            assert!(ls.one_way && a.w.net.line_back[i].is_none());
+            assert_eq!(a.w.net.line_path(id), path);
+            assert_eq!(ls.round_trip, round);
+        } else {
+            assert!(ls.paired() && a.w.net.line_back[i].is_some());
+        }
+    }
+}
+
+#[test]
+fn t6544_old_end_loop_without_stored_kind_or_return() {
+    use crate::track::save::{decode_at, LEGACY_04_LEVEL};
+    let (mut s, id) = end_loop();
+    let i = id as usize;
+    assert_eq!(s.a.set_line_one_way(id, true), 0, "{}", s.a.issues());
+    s.a.w.net.line_one_way[i] = false;
+    let bytes = s.a.save();
+    let old = &bytes[..bytes.windows(4).rposition(|tag| tag == b"LRS1").unwrap()];
+    let before = decode_at(old, LEGACY_04_LEVEL).unwrap();
+    assert!(before.balloons_old && !before.line_balloon(id) && before.line_back[i].is_none());
+    let a = load_loop(old, LEGACY_04_LEVEL);
+    let ls = &a.w.svc.lines[i];
+    assert!(a.w.net.line_balloon(id) && ls.running && ls.paired());
+    assert!(a.w.net.line_back[i].is_some() && a.runs_join(id));
+    assert_eq!(a.w.net.line_trains[i], s.a.w.net.line_trains[i]);
+}
+
+#[test]
+fn t6544_end_loop_one_way_track() {
+    use super::test_util::scenes::{teardrop, TeardropShape};
+    let mut s = teardrop(TeardropShape { loop_tracks: 1, ..Default::default() });
+    let a = &mut s.a;
+    let stops = [s.first, s.mid, s.k, s.mid, s.first];
+    assert_eq!(a.set_edge_oneway(s.loop_out, 1), 0, "{}", a.issues());
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    assert!(a.w.net.line_balloon(id) && a.line_one_way(id));
+    assert!(a.w.net.line_back[id as usize].is_none());
+    let saved = a.w.net.line_path(id).to_vec();
+    a.w.net.line_one_way[id as usize] = false;
+    let bytes = a.save();
+    a.w.net.line_one_way[id as usize] = true;
+    assert_ne!(a.set_line_one_way(id, false), 0);
+    assert_eq!(a.issue_kinds(), "NoLapBack");
+    assert!(a.line_one_way(id) && a.w.svc.lines[id as usize].running);
+    let b = load_loop(&bytes, crate::track::save::LEGACY_04_LEVEL);
+    assert!(b.line_one_way(id) && b.w.svc.lines[id as usize].running);
+    assert_eq!(b.w.net.line_path(id), saved);
+    assert!(b.load_changes().chunks_exact(3).any(|row| row == [3, id, 0]));
+    assert!(b.load_stopped().is_empty());
 }
 
 /// T-5667: cutting a piece of a settled ring (`LoopKind::Circle`, both ways or one way) keeps its stored kind

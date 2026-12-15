@@ -32,22 +32,23 @@ fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[
 /// When closing a loop on existing track that only goes around one way, set `one_way = true` so the player isn't
 /// blocked without a direction toggle. Both ways is tried first.
 pub(super) fn close_way(net: &Network, id: u32, d: &mut LineData) {
-    if d.one_way || d.balloon() || d.bus.is_some() || d.ferry.is_some() || !crate::track::runs::exact_closed(&d.runs[0]) {
+    if d.one_way || d.bus.is_some() || d.ferry.is_some() || !crate::track::runs::exact_closed(&d.runs[0]) {
         return;
     }
     if crate::track::net::CycleInput::route(net, id, d).is_some() {
         return;
     }
     let mut one = d.clone();
-    one.one_way = true;
-    one.runs[1].clear();
-    one.back = None;
-    if !net.set_via_runs(&mut one) {
-        return;
-    }
-    if crate::track::net::CycleInput::route(net, id, &one).is_some() {
+    if single_lap(net, &mut one) && crate::track::net::CycleInput::route(net, id, &one).is_some() {
         *d = one;
     }
+}
+
+pub(super) fn single_lap(net: &Network, d: &mut LineData) -> bool {
+    d.one_way = true;
+    d.runs[1].clear();
+    d.back = None;
+    net.set_via_runs(d)
 }
 
 /// The `LineData` `set_stops` commits, shared with `close_offer` (R36).
@@ -935,23 +936,19 @@ impl TrackApi {
     pub fn line_one_way(&self, line: u32) -> bool {
         self.svc_geom(line).is_some_and(|l| l.one_way)
     }
-    /// T-3835: a loop set both ways that runs one way (now true only for a balloon set both ways; E9 until T-5723).
-    pub fn line_one_way_by_track(&self, line: u32) -> bool {
-        self.line_one_way(line) && !self.w.net.line_one_way.get(line as usize).copied().unwrap_or(false)
-    }
     /// T-2981: run a line's loop one way or both ways. Kept on an open line for when it closes.
     pub fn set_line_one_way(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         d.one_way = on;
         if d.bus.is_none() && d.ferry.is_none() && crate::track::runs::exact_closed(&d.runs[0]) {
-            let had_ret_via = (on || d.balloon()) && d.vias.iter().any(|v| v.run == 1 && self.w.net.via_live(v));
-            if on || d.balloon() {
+            let had_ret_via = on && d.vias.iter().any(|v| v.run == 1 && self.w.net.via_live(v));
+            if on {
                 d.runs[1].clear();
                 if !self.w.net.set_via_runs(&mut d) {
                     return self.refuse(Issue::LinePath { line: id });
                 }
             } else if d.runs[1].is_empty() {
-                d.runs[1] = crate::track::runs::return_stops(&d.runs[0]).map(|s| RunStop::auto(s.serves)).collect();
+                d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
             }
             d.back = None;
             if !d.path.is_empty() {

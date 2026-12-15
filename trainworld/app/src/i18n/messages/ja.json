@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "通常の列車は最高160 km/h",
   "lineInspector.oneWay": "一方向",
   "lineInspector.oneWayTip": "路線を描いた向き",
-  "lineInspector.oneWayTrack": "この環状路線は、線路の一部が一方通行です",
   "lineInspector.openLoop": "環状を解除",
   "lineInspector.pairs": "すべての線路で列車を走らせる",
   "lineInspector.pairsHop": "列車は片道{n, plural, other {#本}}の線路を走ります。{from}と{to}を結ぶ他の線路がありません。",

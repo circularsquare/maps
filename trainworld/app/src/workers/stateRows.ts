@@ -408,7 +408,7 @@ export class StateRows {
       // (a line that stops or starts counting, ok, running, or active tph, moves what its track derives from the lines, such as a
       // junction's crossing moves, with no entry of its path moving: its whole track is read again. T-4291: so does one
       // whose trains start or stop running back (one way, a loop), which takes or gives its own way back's moves)
-      const flip = !!prev && (prev.row.ok !== ok || prev.row.running !== running || prevActive !== active || (!isBus && (prev.row.oneWay !== a.line_one_way(id) || prev.row.oneWayByTrack !== a.line_one_way_by_track(id) || prev.row.loopKind !== a.line_loop(id))));
+      const flip = !!prev && (prev.row.ok !== ok || prev.row.running !== running || prevActive !== active || (!isBus && (prev.row.oneWay !== a.line_one_way(id) || prev.row.loopKind !== a.line_loop(id))));
       if (!isBus) {
         const prevBack = prev ? backPathOf(prev.heavy.runRows) : undefined, curBack = backPathOf(h.runRows);
         for (const [oldP, newP] of [[prev?.heavy.path, h.path], [prevBack, curBack]] as const) {
@@ -949,10 +949,10 @@ export class StateRows {
     if (this.busKept.size) for (const id of this.busKept.keys()) if (!seen.has(id) || !busOf.get(id)) this.busKept.delete(id);
     const chg = this.chg[2];
     for (const r of read) {
-      const { i, id, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, shift, upkeep, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
+      const { i, id, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, limit, fareDist, weekend, restTph, shift, upkeep, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
       // the numbers behind the cheap fields: when all are as kept (and the heavy parts are), the row is the kept one
       const raw = li.slice(i, i + LINE_INFO_STRIDE);
-      const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, oneWayByTrack ? 1 : 0, limit, fareDist ? 1 : 0, shift, ...auto, weekend.length, ...weekend, ...restTph,
+      const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, limit, fareDist ? 1 : 0, shift, ...auto, weekend.length, ...weekend, ...restTph,
         ...tphP, periods, periodsOwn, ...hours, hoursOwn ? 1 : 0, rows.figs.length, ...rows.figs, rows.auto?.length ?? -1, ...(rows.auto ?? []), rows.weekend.length, ...rows.weekend];
       const { i: _i, id: _id, ok: _ok, running: _running, bus: _bus, prev: _prev, fresh: _fresh, heavy: _heavy, upkeep: _upkeep, ...own } = r;
       const issue = lineIssue(a, li, i);

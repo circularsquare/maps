@@ -756,10 +756,10 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
     // 2. Asymmetric 3-stop loop [A, B, C, A] (eastbound forward on A -> B): stays two-way with straight westbound return.
     let l_cw = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l_cw, &[a, b, c, a], 6, 4, 2, 30.0, 180.0, 0, 0, "CW".into()), 0, "{}", t.issues());
-    assert!(!t.line_one_way(l_cw) && !t.line_one_way_by_track(l_cw), "starts two-way");
+    assert!(!t.line_one_way(l_cw), "starts two-way");
     assert_eq!(t.add_line_via(l_cw, pass, 0, 0.5), 0, "{}", t.issues());
     t.settle_owed();
-    assert!(!t.line_one_way(l_cw) && !t.line_one_way_by_track(l_cw), "asymmetric loop must NOT flip one-way");
+    assert!(!t.line_one_way(l_cw), "asymmetric loop must NOT flip one-way");
     assert!(!t.w.svc.lines[l_cw as usize].one_way && t.w.svc.lines[l_cw as usize].ok);
     assert!(on(&t, l_cw, pass) && !on(&t, l_cw, straight), "loop forward takes passaround");
     let (_, back_cw) = t.w.net.back_run(l_cw).expect("loop return");
@@ -776,7 +776,7 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
     assert_eq!(t.set_line_exact(l_ccw, true), 0, "{}", t.issues());
     assert_eq!(t.set_stops(l_ccw, &[c, b, a, c]), 0, "{}", t.issues());
     assert_eq!(t.add_line_via(l_ccw, pass, 0, 0.5), 0, "{}", t.issues());
-    assert!(!t.line_one_way(l_ccw) && !t.line_one_way_by_track(l_ccw), "CCW loop stays two-way");
+    assert!(!t.line_one_way(l_ccw), "CCW loop stays two-way");
     assert_eq!(t.w.net.line_vias(l_ccw)[0].run, 1, "binds to eastbound return run");
     assert!(on(&t, l_ccw, straight) && !on(&t, l_ccw, pass), "CCW forward stays straight westbound");
     let (_, back_ccw) = t.w.net.back_run(l_ccw).expect("CCW return");
@@ -790,7 +790,7 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
     assert!(!t.line_one_way(l_two));
     assert_eq!(t.add_line_via(l_two, pass, 0, 0.5), 0, "{}", t.issues());
     t.settle_owed();
-    assert!(!t.line_one_way(l_two) && !t.line_one_way_by_track(l_two), "2-stop circle stays two-way");
+    assert!(!t.line_one_way(l_two), "2-stop circle stays two-way");
     let (_, back_two) = t.w.net.back_run(l_two).expect("2-stop circle return");
     assert!(back_two.iter().any(|&p| path_edge(p) == straight) && !back_two.iter().any(|&p| path_edge(p) == pass));
     // Verify straight edge is traversed westbound (dir == 1, jb -> ja), not eastbound!
@@ -1043,7 +1043,7 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
 
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &[a, b, c, a], 6, 4, 2, 30.0, 180.0, 0, 0, "CW".into()), 0, "{}", t.issues());
-    assert!(!t.line_one_way(l) && !t.line_one_way_by_track(l));
+    assert!(!t.line_one_way(l));
     assert_eq!(t.add_line_via(l, pass, 0, 0.5), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_vias(l)[0].run, 0);
     assert!(t.w.net.via_has_partner(&t.w.net.line_vias(l)[0]), "two-way single track is its own partner");
@@ -1058,7 +1058,7 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issues());
     assert_eq!(t.set_edges_oneway(&[arc], &[1]), 0, "{}", t.issues());
     assert!(!t.line_broken(l), "one-way loop with forward via stays running");
-    assert!(t.line_one_way(l) && !t.line_one_way_by_track(l));
+    assert!(t.line_one_way(l));
     assert_eq!(t.w.net.line_vias(l).len(), 1);
     assert_eq!(t.w.net.line_vias(l)[0].run, 0);
     assert!(on(&t, l, pass), "run 0 still passes the forward waypoint");

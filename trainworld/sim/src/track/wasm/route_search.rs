@@ -36,7 +36,9 @@ fn line_real_cycle_cost(net: &Network, id: u32, d: &LineData) -> Option<f64> {
     } else {
         LoopKind::None
     };
-    Some(cr.real_cost_s(cost, kind))
+    // Each train makes one lap, while the cycle price includes all laps.
+    let trips = if kind == LoopKind::None { 1 } else { cr.runs.iter().filter(|r| !r.is_empty()).count() };
+    Some(cr.real_cost_s(cost, kind) / trips as f64)
 }
 
 /// Partway reversals of `d` per round trip (lap 0 for a closed loop, both runs for an open line).
@@ -98,11 +100,18 @@ pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> 
         return None;
     }
     let mut d = net.line_data(line)?;
+    let closing = !closed(&d.stops);
+    // Both of the open line's runs supply platform choices for the first lap.
     d.runs = crate::track::runs::autofill(net, &d.runs, &t.stops, true, None);
+    if !d.one_way {
+        d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
+    }
     d.path = t.lap.clone();
-    d.one_way = true;
     d.loop_kind = kind;
     d.back = None;
+    if closing {
+        super::lines::close_way(net, line, &mut d);
+    }
     Some(d)
 }
 

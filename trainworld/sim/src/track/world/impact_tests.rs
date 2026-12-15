@@ -903,7 +903,7 @@ fn t5671_line_with_no_cycle_stays_broken_on_load() {
 }
 
 /// T-5668: a both-ways ring with a valid partner return loaded with `line_back == None` stores the partner return
-/// directly in `keep_backs` (moves nothing), and a balloon loaded with a stored lap 1 drops it.
+/// directly in `keep_backs` (moves nothing), and a 0.5 balloon loaded with a stored lap 1 drops it.
 #[test]
 fn t5668_ring_with_partner_return_loaded_with_none() {
     let (w, ns) = crate::track::tests::ring_of(crate::track::net::Tracks::new(2));
@@ -932,14 +932,18 @@ fn t5668_ring_with_partner_return_loaded_with_none() {
     assert_eq!(c.w.net.line_path(l), b.w.net.line_path(l), "second load keeps lap 0");
     assert_eq!(c.w.net.line_back[l as usize], b.w.net.line_back[l as usize], "second load keeps lap 1");
 
-    // A balloon loaded with a stored lap 1 drops it on load and runs once (E12, E9).
+    // A 0.5 balloon ran once even when the flag said Both ways.
     let (bw, [s, m, _, k]) = crate::track::tests::balloon_fixture();
     let mut ba = api();
     ba.w = bw;
     let bl = crate::track::tests::line(&mut ba.w, &[s, m, k, m, s], [8.0, 4.0, 2.0]);
+    ba.w.net.line_one_way[bl as usize] = false;
     ba.w.net.line_back[bl as usize] = Some(RoutedBack { stops: vec![s, m, k, m, s], path: ba.w.net.line_path(bl).to_vec() });
     let bbytes = ba.save();
+    ba.w.net.line_one_way[bl as usize] = true;
+    ba.w.net.line_back[bl as usize] = None;
     let mut bb = api();
+    bb.set_load_level(crate::track::save::TWO_WAY_END_LEVEL - 1);
     assert!(bb.load(&bbytes), "load balloon with stored lap 1");
     assert!(bb.w.net.line_back[bl as usize].is_none() && bb.w.svc.lines[bl as usize].one_way, "balloon drops lap 1 on load");
 }

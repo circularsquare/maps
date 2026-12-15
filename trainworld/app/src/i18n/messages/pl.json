@@ -1496,7 +1496,6 @@
   "lineInspector.normalTip": "Zwykłe pociągi jadą do 160 km/h",
   "lineInspector.oneWay": "Jednokierunkowa",
   "lineInspector.oneWayTip": "W kierunku wytyczenia trasy",
-  "lineInspector.oneWayTrack": "Część toru tej pętli jest jednokierunkowa",
   "lineInspector.openLoop": "Otwórz pętlę",
   "lineInspector.pairs": "Uruchamiaj pociągi na wszystkich torach",
   "lineInspector.pairsHop": "Pociągi jeżdżą po {n, plural, one {jednym torze} few {# torach} many {# torach} other {# torach}} w każdą stronę. Żaden inny tor nie łączy {from} i {to}.",

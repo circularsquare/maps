@@ -1557,6 +1557,13 @@ fn t5244_stage2_no_duplicate_platform_funnel() {
     dup_across[1][1] = base[0][1];
     assert!(exact_stops_has_new_dup(&a.w.net, &base, &dup_across), "same interior through-station platform on both runs detected");
 
+    let mut laps = dup_across;
+    laps[0].push(base[0][0]);
+    laps[1].push(base[1][0]);
+    assert!(!exact_stops_has_new_dup(&a.w.net, &base, &laps), "different laps can use the same platform");
+    laps[1].insert(2, base[0][1]);
+    assert!(exact_stops_has_new_dup(&a.w.net, &base, &laps), "a duplicate within lap 1 is refused");
+
     // Same station on DIFFERENT platforms (different place or different side) is allowed.
     let mut diff_plat = base.clone();
     diff_plat[0].insert(2, RunStop::pinned(nb, base[0][1].side, Some(9)));
@@ -2848,6 +2855,7 @@ fn t6013_circle_on_turned_exact_line_picks_its_leg() {
         assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     }
     assert_eq!(s.a.turn_end(id, s.mid), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_one_way(id, true), 0, "{}", s.a.issues());
     assert_eq!(s.a.w.net.line_stops(id), &[s.first, b, s.mid, s.k, s.mid, b, s.first]);
     assert_eq!(s.a.set_line_exact(id, true), 0, "{}", s.a.issues());
 

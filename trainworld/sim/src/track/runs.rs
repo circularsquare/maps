@@ -266,7 +266,7 @@ pub fn platform_set(runs: &Runs, stops: &[u32], r: usize, j: usize, node: u32) -
 }
 
 /// Whether the arriving end of run `r` is at `node` with a player-picked platform. Where stored `runs[r]` is empty
-/// (a one-way line or balloon whose run 1 is copied from run 0), reads `runs[0]`.
+/// (a one-way loop whose run 1 is copied from run 0), reads `runs[0]`.
 pub fn end_platform_set(runs: &Runs, r: usize, node: u32) -> bool {
     let stops = runs.get(r).filter(|s| !s.is_empty()).unwrap_or(&runs[0]);
     stops.last().is_some_and(|s| s.node == node && s.stand().pinned.is_some())
@@ -294,10 +294,10 @@ pub fn opened(runs: &Runs, p: usize, kind: crate::track::net::LoopKind) -> Runs 
     [r0, r1]
 }
 
-/// Count pinned non-terminus visits per `(node, side, place)` across both runs. Shared termini (whose departing copy
-/// is skipped) and a closed loop's closing visit count once rather than twice.
+/// A train visits both runs of an open line, but only one lap of a loop. Count the most visits
+/// to a platform on any one trip, ignoring the repeated closing stop and shared departures.
 fn exact_platform_counts(stops: &Runs) -> Vec<((u32, u8, Option<u8>), usize)> {
-    let mut counts: Vec<((u32, u8, Option<u8>), usize)> = vec![];
+    let mut counts: Vec<((u32, u8, Option<u8>), [usize; 2])> = vec![];
     for (r, run) in stops.iter().enumerate() {
         let slice = if exact_closed(run) { &run[..run.len() - 1] } else { &run[..] };
         for (i, s) in slice.iter().enumerate() {
@@ -306,13 +306,16 @@ fn exact_platform_counts(stops: &Runs) -> Vec<((u32, u8, Option<u8>), usize)> {
             }
             let k = s.plat_key();
             if let Some(c) = counts.iter_mut().find(|x| x.0 == k) {
-                c.1 += 1;
+                c.1[r] += 1;
             } else {
-                counts.push((k, 1));
+                let mut visits = [0; 2];
+                visits[r] = 1;
+                counts.push((k, visits));
             }
         }
     }
-    counts
+    let closed = exact_closed(&stops[0]);
+    counts.into_iter().map(|(k, [a, b])| (k, if closed { a.max(b) } else { a + b })).collect()
 }
 
 /// Whether `new` introduces a duplicate same-platform stop compared to `old` (disallowed except explicit
@@ -321,7 +324,7 @@ fn exact_platform_counts(stops: &Runs) -> Vec<((u32, u8, Option<u8>), usize)> {
 pub fn exact_stops_has_new_dup(net: &Network, old: &Runs, new: &Runs) -> bool {
     let counts = |stops: &Runs| -> Vec<((u32, u8, Option<u8>), usize)> {
         let mut c = exact_platform_counts(stops);
-        if !stops[0].is_empty() && !stops[1].is_empty() {
+        if !exact_closed(&stops[0]) && !stops[0].is_empty() && !stops[1].is_empty() {
             let r0_end = stops[0].len() - 1;
             let r1_end = stops[1].len() - 1;
             let mut seen_dead: Vec<(u32, u8, Option<u8>)> = vec![];
@@ -507,7 +510,11 @@ pub enum PathHint<'a> {
     Stops(&'a [PathEntry]),
 }
 
-pub(crate) fn return_stops(outward: &[RunStop]) -> impl Iterator<Item = &RunStop> {
+pub(crate) fn return_lap(outward: &[RunStop]) -> Vec<RunStop> {
+    return_stops(outward).map(|s| RunStop::auto(s.serves)).collect()
+}
+
+fn return_stops(outward: &[RunStop]) -> impl Iterator<Item = &RunStop> {
     outward.iter().enumerate().rev().filter_map(move |(i, s)| {
         (i == 0 || i + 1 == outward.len() || !s.one).then_some(s)
     })
@@ -1099,9 +1106,11 @@ pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
     let pick = |arr: RunStop, dep: RunStop| if arr.pin == Pin::Auto && dep.is_pinned() { dep } else { arr };
     if exact_closed(&runs[0]) {
         if kind == crate::track::net::LoopKind::Balloon {
-            let last = runs[0].len() - 1;
-            let s = pick(runs[0][last], runs[0][0]);
-            (runs[0][0], runs[0][last]) = (s, s);
+            for run in runs.iter_mut().filter(|run| exact_closed(run)) {
+                let last = run.len() - 1;
+                let s = pick(run[last], run[0]);
+                (run[0], run[last]) = (s, s);
+            }
         }
         return;
     }

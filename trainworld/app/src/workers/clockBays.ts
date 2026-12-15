@@ -3,7 +3,7 @@
 // line's trips reads: its own trips (the model's per-line version, `TrackApi.trip_versions`), and every line ending at the
 // same group of platforms with theirs, by arrival. A line's block is redone when any of those changed; `assignBays` runs
 // on the trips of the lines that share a group with it, and what it gives for the lines that redo is kept.
-import { assignBays, BAY_STRIDE, type ProfileTimes, type TerminalEnd } from "../map/terminalBays";
+import { adjacentRun, assignBays, BAY_STRIDE, type ProfileTimes, type TerminalEnd } from "../map/terminalBays";
 import { profileLine, profileRun } from "../map/profiles";
 
 type Ends = Map<number, [TerminalEnd | null, TerminalEnd | null]>;
@@ -35,7 +35,7 @@ function endLook(m: Mix, e: TerminalEnd | null) {
   if (!e) return m.int(-1);
   m.int(e.kind);
   m.num(e.p);
-  m.int((e.thru ? 1 : 0) | (e.cross ? 2 : 0) | (e.single ? 4 : 0) | (e.runsOn ? 8 : 0));
+  m.int((e.thru ? 1 : 0) | (e.cross ? 2 : 0) | (e.single ? 4 : 0) | (e.runsOn ? 8 : 0) | (e.loop ? 16 : 0));
 }
 
 /** per line, what its places depend on: its own trips' version and ends, and each group it ends at: its lines, their ends and
@@ -188,8 +188,8 @@ export function baysKept(model: object, epoch: number, cur: Float32Array, prev: 
     const b = l < nl ? blocks[l] : undefined;
     if (!b) continue;
     const pair = ends.get(l)!, run = profileRun(p), o = cursor[l]++ * BAY_STRIDE, q = i * BAY_STRIDE;
-    // (a place's group is its end's: the start's, the end of the train that came before it, on the other run)
-    out[q] = b[o] >= 4 ? (b[o] % 4) + 4 * (pair[1 - run]!.group + 1) : b[o];
+    // The starting bay belongs to the previous trip, which stays on the same lap for a loop.
+    out[q] = b[o] >= 4 ? (b[o] % 4) + 4 * (pair[adjacentRun(run, pair[run]?.loop)]!.group + 1) : b[o];
     out[q + 1] = b[o + 1];
     out[q + 2] = b[o + 2] >= 4 ? (b[o + 2] % 4) + 4 * (pair[run]!.group + 1) : b[o + 2];
     out[q + 3] = b[o + 3];

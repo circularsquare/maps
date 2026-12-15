@@ -429,7 +429,7 @@ impl Network {
                     d.sync_stops(self);
                 }
                 let kind = if is_rail && stops_closed(&d.stops) { d.loop_kind } else { LoopKind::None };
-                if kind == LoopKind::Balloon {
+                if is_rail && super::line_runs_once(&d) {
                     d.runs[1].clear();
                     d.back = None;
                 }

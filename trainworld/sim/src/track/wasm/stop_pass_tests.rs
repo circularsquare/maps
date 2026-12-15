@@ -74,6 +74,11 @@ fn one_way_at(a: &TrackApi, id: u32) -> Vec<u32> {
     v
 }
 
+fn turn_one_way(a: &mut TrackApi, id: u32) {
+    turn_all(a, id);
+    assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
+}
+
 /// Right clicks on every end the line offers to turn round a loop (`turn_end`), first offered first.
 fn turn_all(a: &mut TrackApi, id: u32) {
     for _ in 0..2 {
@@ -117,18 +122,18 @@ fn a_barbell_turned_at_both_ends_runs_round_both_loops_stopping_at_every_pass() 
     // clicked in any order, then both ends right clicked
     for order in [[x, a0, b, m, k], [k, m, b, a0, x], [k, x, a0, b, m], [b, m, k, a0, x]] {
         let id = clicked(&mut a, &order);
-        turn_all(&mut a, id);
+        turn_one_way(&mut a, id);
         check(&mut a, id, &format!("{order:?}"));
         assert_eq!(a.remove_line(id), 0);
     }
     // a loop turned while the stem is short, the stem then clicked on, the other loop turned last
     let id = clicked(&mut a, &[k, m]);
-    turn_all(&mut a, id);
+    turn_one_way(&mut a, id);
     assert_eq!(a.line_loop(id), 2, "{:?}", a.w.net.line_stops(id));
     for s in [b, a0, x] {
         assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
     }
-    turn_all(&mut a, id);
+    turn_one_way(&mut a, id);
     check(&mut a, id, "east loop first");
 }
 
@@ -139,7 +144,7 @@ fn a_stem_and_one_loop_turned_is_a_one_way_balloon() {
     for order in [[a0, b, m, k], [k, m, b, a0], [m, k, a0, b]] {
         let id = clicked(&mut a, &order);
         assert_eq!(a.line_loop(id), 0);
-        turn_all(&mut a, id);
+        turn_one_way(&mut a, id);
         let st = a.w.net.line_stops(id);
         assert_eq!((a.line_loop(id), a.line_one_way(id)), (2, true), "{order:?}: {st:?}");
         assert_eq!(st.len(), 7, "{order:?}: {st:?}");
@@ -158,7 +163,7 @@ fn a_loop_with_no_stop_of_its_own_stops_at_its_station_once() {
     let (w, [a0, b, m, k, _]) = barbell(true, false);
     let mut a = api(w);
     let id = clicked(&mut a, &[a0, b, m, k]);
-    turn_all(&mut a, id);
+    turn_one_way(&mut a, id);
     assert_eq!(a.line_one_way(id), true);
     assert_eq!(visits(&a, id, a0), 1, "{:?}", a.w.net.line_stops(id));
     assert_eq!((visits(&a, id, b), visits(&a, id, m)), (2, 2));
@@ -194,6 +199,16 @@ fn a_loop_whose_way_back_runs_past_its_stops_stops_there_too() {
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k, a0], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(id), &[a0, b, m, k, m, b, a0]);
+    let net = &a.w.net;
+    let at_k = |path: &[crate::track::net::PathEntry]| {
+        path.iter().filter(|&&p| net.path_nodes(p).0 == k || net.path_nodes(p).1 == k)
+            .map(|&p| crate::track::net::path_edge(p)).collect::<Vec<_>>()
+    };
+    let outward = at_k(net.line_path(id));
+    let back = at_k(&net.line_back[id as usize].as_ref().unwrap().path);
+    assert_eq!(outward.len(), 2);
+    assert_ne!(outward[0], outward[1]);
+    assert!(outward.iter().rev().eq(&back));
 }
 
 #[test]
@@ -220,7 +235,7 @@ fn a_heading_points_the_way_the_trains_go() {
     let (w, [a0, b, m, k, _]) = barbell(false, false);
     let mut a = api(w);
     let id = clicked(&mut a, &[a0, b, m, k]);
-    turn_all(&mut a, id);
+    turn_one_way(&mut a, id);
     let ways = a.line_stop_ways(id);
     assert_eq!(ways.len(), 2);
     let (n, h) = (ways[0] as u32, ways[1]);
@@ -471,4 +486,20 @@ fn t5200_mid_corridor_terminus_without_crossover_stops_both_ways() {
     assert_eq!(a.set_station_tracks(b, true), 0, "{}", a.issues());
     let ways_one: Vec<u32> = a.line_stop_ways(id).chunks_exact(2).map(|c| c[0] as u32).collect();
     assert!(ways_one.contains(&b), "one-track B should stay one-way: {ways_one:?}");
+}
+
+#[test]
+fn t6544_barbell_both_ways() {
+    let (w, [a0, b, m, k, x]) = barbell(true, true);
+    let mut a = api(w);
+    let id = clicked(&mut a, &[x, a0, b, m, k]);
+    turn_all(&mut a, id);
+    assert!(!a.line_one_way(id));
+    build(&mut a);
+    let ls = &a.w.svc.lines[id as usize];
+    assert!(ls.running && ls.paired());
+    for run in &ls.runs {
+        assert!([a0, b, m, k, x].iter().all(|n| run.nodes.contains(n)));
+    }
+    assert!(a.runs_join(id) && a.w.net.line_breaks(id).is_empty());
 }

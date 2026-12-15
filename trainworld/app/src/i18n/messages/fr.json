@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "Les trains normaux roulent jusqu’à 160 km/h",
   "lineInspector.oneWay": "Sens unique",
   "lineInspector.oneWayTip": "Le sens dans lequel le tracé a été dessiné",
-  "lineInspector.oneWayTrack": "Une partie de la voie de cette boucle est à sens unique",
   "lineInspector.openLoop": "Ouvrir la boucle",
   "lineInspector.pairs": "Faire circuler les trains sur toutes les voies",
   "lineInspector.pairsHop": "Les trains circulent sur {n, plural, one {une voie} other {# voies}} par sens. Aucune autre voie ne relie {from} et {to}.",

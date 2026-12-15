@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "普通列车最高160 km/h",
   "lineInspector.oneWay": "单向",
   "lineInspector.oneWayTip": "按路线绘制的方向",
-  "lineInspector.oneWayTrack": "这条环线有一段轨道是单向的",
   "lineInspector.openLoop": "断开环线",
   "lineInspector.pairs": "列车在所有轨道上运行",
   "lineInspector.pairsHop": "列车每个方向在{n, plural, other {#条轨道}}上运行。没有其他轨道连接{from}和{to}。",

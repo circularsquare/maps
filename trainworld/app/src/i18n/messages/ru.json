@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "Обычные поезда идут до 160 km/h",
   "lineInspector.oneWay": "В одну сторону",
   "lineInspector.oneWayTip": "В том направлении, в котором нарисован маршрут",
-  "lineInspector.oneWayTrack": "На части этого кольца путь односторонний",
   "lineInspector.openLoop": "Разомкнуть кольцо",
   "lineInspector.pairs": "Пускать поезда по всем путям",
   "lineInspector.pairsHop": "Поезда идут по {n, plural, one {одному пути} few {# путям} many {# путям} other {# путям}} в каждом направлении. Других путей между {from} и {to} нет.",

@@ -614,6 +614,7 @@ fn t5970_branch_stop_on_turned_exact_line_lands_on_way_out() {
         assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     }
     assert_eq!(s.a.turn_end(id, s.mid), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_one_way(id, true), 0, "{}", s.a.issues());
     assert_eq!(s.a.w.net.line_stops(id), &[s.first, b, s.mid, s.k, s.mid, b, s.first]);
     assert_eq!(s.a.set_line_exact(id, true), 0, "{}", s.a.issues());
 
@@ -664,6 +665,7 @@ fn t5970_add_exact_stop_after_beats_cheaper_slot() {
         assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     }
     assert_eq!(s.a.turn_end(id, s.mid), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_one_way(id, true), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(id, true), 0, "{}", s.a.issues());
 
     // Measure the cheapest cycle via plain click (Branch between First and B).

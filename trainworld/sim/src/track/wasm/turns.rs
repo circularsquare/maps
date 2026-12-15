@@ -594,9 +594,9 @@ impl TrackApi {
     /// A closed join cannot make an invalid step inside either run traversable.
     pub(in crate::track::wasm) fn runs_join(&self, l: u32) -> bool {
         let net = &self.w.net;
-        let path = net.line_path(l);
-        !path.is_empty() && self.stored_paths_run(l)
-            && net.line_gap(net.line_runs(l), path, &net.back_path(l).unwrap_or_default(), net.line_legacy_ends(l)).is_none()
+        let [path, back] = self.stored_paths(l);
+        !path.is_empty() && (net.line_runs_once(l) || !back.is_empty()) && self.stored_paths_run(l)
+            && net.line_gap(net.line_runs(l), path, back, net.line_legacy_ends(l)).is_none()
     }
 
     /// Whether live line `l` closes a cycle on existing track now.
@@ -605,26 +605,20 @@ impl TrackApi {
     }
 
     /// The turns at each run end of rail line `l` on a piece of 2+ tracks: the track it arrives on and the arrival
-    /// track's partner (`other_platform_slot`). Empty for a circle loop; a balloon loop has its first stop (lap 0's last
-    /// entry), with no return run needed. While the line's return is not written yet (a line being laid, before
-    /// `write_cycle_runs`, or a broken one), the start terminus is run 0's partner track.
+    /// track's partner (`other_platform_slot`). Only an open line can infer its missing arrival from its departure.
     pub(in crate::track::wasm) fn line_turns(&self, l: u32) -> Vec<TurnNeed> {
         let net = &self.w.net;
         let path = net.line_path(l);
         if path.is_empty() || net.is_bus(l) || net.is_ferry(l) {
             return vec![];
         }
-        let arrivals: Vec<PathEntry> = match net.line_loop(l) {
-            crate::track::net::LoopKind::Circle => return vec![],
-            crate::track::net::LoopKind::Balloon => vec![*path.last().unwrap()],
-            crate::track::net::LoopKind::None => {
-                let mut v = vec![*path.last().unwrap()];
-                if let Some(a0) = net.back_path(l).and_then(|b| b.last().copied()).or_else(|| net.partner_entry(path[0])) {
-                    v.push(a0);
-                }
-                v
-            }
-        };
+        let kind = net.line_loop(l);
+        if kind == crate::track::net::LoopKind::Circle {
+            return vec![];
+        }
+        let back = net.line_back[l as usize].as_ref().and_then(|b| b.path.last().copied())
+            .or_else(|| (kind == crate::track::net::LoopKind::None).then(|| net.partner_entry(path[0])).flatten());
+        let arrivals = path.last().copied().into_iter().chain(back);
         let mut out: Vec<TurnNeed> = vec![];
         for a in arrivals {
             if let Some(need) = self.turn_need_at(a) {

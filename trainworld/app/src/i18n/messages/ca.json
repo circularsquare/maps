@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "Els trens normals van fins a 160 km/h",
   "lineInspector.oneWay": "Un sentit",
   "lineInspector.oneWayTip": "El sentit en què has dibuixat la ruta",
-  "lineInspector.oneWayTrack": "Part de la via d’aquest bucle és d’un sol sentit",
   "lineInspector.openLoop": "Obre el bucle",
   "lineInspector.pairs": "Fes circular els trens per totes les vies",
   "lineInspector.pairsHop": "Els trens circulen per {n, plural, one {una via} other {# vies}} per sentit. Cap altra via uneix {from} i {to}.",

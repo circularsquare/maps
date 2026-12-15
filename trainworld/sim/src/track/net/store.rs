@@ -212,6 +212,7 @@ impl Network {
             ends_state: EndsState::PushFree,
             axes_old: false,
             balloons_old: false,
+            single_balloons_old: false,
             legacy_old: false,
             axes_turned: [0; 2],
             faces_old: false,

@@ -1784,21 +1784,13 @@ impl TrackApi {
             && net.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
         let Some(ls) = self.drawn_geom(id, 0).filter(|_| rail) else { return vec![] };
         if ls.kind == crate::track::net::LoopKind::Circle { return vec![]; }
-        let balloon = ls.kind == crate::track::net::LoopKind::Balloon;
-        if !balloon && (self.drawn_geom(id, 1).is_none() || ls.runs.len() < 2) { return vec![]; }
-        let r0 = &ls.runs[0];
-        let r1 = if balloon { r0 } else { &ls.runs[1] };
-        if r0.segs.is_empty() || r1.segs.is_empty() {
-            return vec![];
-        }
-        let p0 = r0.piece_path(net);
-        let p1 = r1.piece_path(net);
-        if p0.is_empty() || p1.is_empty() {
-            return vec![];
-        }
-        let mut used_edge_keys: Vec<(u32, u8)> = Vec::with_capacity(p0.len() + p1.len());
-        let mut used_edges: Vec<u32> = Vec::with_capacity(p0.len() + p1.len());
-        for &p in p0.iter().chain(&p1) {
+        let count = ls.live_runs();
+        if count > ls.runs.len() || (count == 2 && self.drawn_geom(id, 1).is_none()) { return vec![]; }
+        let paths: Vec<_> = ls.runs.iter().take(count).map(|r| r.piece_path(net)).collect();
+        if paths.iter().any(Vec::is_empty) { return vec![]; }
+        let mut used_edge_keys = Vec::new();
+        let mut used_edges = Vec::new();
+        for &p in paths.iter().flatten() {
             let e = path_edge(p);
             let k = path_key(p);
             if !used_edge_keys.contains(&(e, k)) {
@@ -1808,14 +1800,13 @@ impl TrackApi {
                 used_edges.push(e);
             }
         }
-        let last_stretch = r0.stop_idx.len().saturating_sub(2) as u32;
         let mut out = vec![];
-        let mut ends = vec![(0u8, !ls.runs_on(net, 0), r0.nodes.last().copied(), *p0.last().unwrap(), *p1.first().unwrap(), last_stretch)];
-        if !balloon {
-            ends.push((1u8, !ls.runs_on(net, 1), r1.nodes.last().copied(), *p1.last().unwrap(), *p0.first().unwrap(), 0u32));
-        }
-        for (run, reverses, station_opt, p_arr, p_dep, stretch) in ends {
-            let Some(station) = station_opt.filter(|_| reverses) else { continue };
+        for (r, path) in paths.iter().enumerate() {
+            let Some(&station) = ls.runs[r].nodes.last().filter(|_| !ls.runs_on(net, r)) else { continue };
+            let run = r as u8;
+            let p_arr = *path.last().unwrap();
+            let p_dep = paths[ls.after(r)][0];
+            let stretch = if r == 0 || ls.is_loop() { ls.runs[r].stop_idx.len().saturating_sub(2) as u32 } else { 0 };
             if !crate::track::capacity::turn_spreads(net, station, crate::track::runs::end_platform_set(net.line_runs(id), run as usize, station)) {
                 continue;
             }

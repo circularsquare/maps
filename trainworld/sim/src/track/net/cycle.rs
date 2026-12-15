@@ -13,7 +13,7 @@
 //!
 //! **Loop lines** (rules L1-L4, L6; D3, E9, E26 of docs/track-rules.md): each run is a lap
 //! of its own, searched alone and closing back onto the entry it left on; run 0 never steps into run 1. How many laps
-//! a loop runs comes from its setting alone: one-way or balloon runs lap 0 only, and a both-ways ring runs two laps or
+//! a loop runs comes from its setting alone: one-way runs lap 0 only, and a both-ways loop runs two laps or
 //! none. A circle lap
 //! carries straight on through its first stop, stands no turnaround, and reverses on the stretches touching its first
 //! stop only at a stop. A balloon lap turns back there as an open line's run end (`TurnState`, the turnaround once, a
@@ -31,7 +31,7 @@
 use super::*;
 use super::validate::{Lends, Turn, TurnState};
 use crate::track::compile::TrackId;
-use crate::track::shunt::FarTurn;
+use crate::track::shunt::{FarTurn, LapBan};
 use crate::track::runs::{hop_targets, run_stands, serve_walk, stand_at, Stand, Visits};
 use crate::track::vias::HopVia;
 use std::cell::RefCell;
@@ -41,9 +41,9 @@ use std::collections::HashMap;
 mod propose;
 pub use propose::{Candidate, Candidates, Proposal};
 
-/// Whether line `d` runs once (a closed loop that is one-way or a balloon, with no run 1).
+/// Whether line `d` runs once (a closed loop that is one-way, with no run 1).
 pub fn line_runs_once(d: &LineData) -> bool {
-    exact_closed(&d.runs[0]) && (d.one_way || d.balloon())
+    exact_closed(&d.runs[0]) && d.one_way
 }
 
 /// The stops line `d` makes (the one answer to "which stops does this line make"):
@@ -204,28 +204,22 @@ impl CycleInput {
         }
         let balloon = is_loop && d.balloon();
         if is_loop {
-            let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]], balloon).map(|x| x.map(|(_, p)| p));
-            if !balloon {
-                // A ring lap's first copy is derived from where its path leaves (`start_stand`), not a player pick.
-                if let Some(f) = d.runs[0].first_mut() {
-                    (f.side, f.place) = (crate::track::net::EXACT_ONLY, None);
-                }
-                if !runs[1].is_empty() {
-                    if let Some(f) = d.runs[1].first_mut() {
+            let ins = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]], balloon);
+            for (r, path) in runs.iter().enumerate().filter(|(_, path)| !path.is_empty()) {
+                // A circle's first copy comes from where its lap leaves, not a player pick.
+                if !balloon {
+                    if let Some(f) = d.runs[r].first_mut() {
                         (f.side, f.place) = (crate::track::net::EXACT_ONLY, None);
                     }
                 }
-            }
-            net.fill_first_exact_stop(&mut d.runs[0], in0, &runs[0]);
-            if !runs[1].is_empty() && !balloon {
-                net.fill_first_exact_stop(&mut d.runs[1], in1, &runs[1]);
+                net.fill_first_exact_stop(&mut d.runs[r], ins[r].map(|(_, p)| p), path);
             }
         }
         crate::track::runs::settle_auto(net, &mut d.runs, &runs, balloon, d.exact, &d.vias);
         let [r0, r1] = runs;
         d.path = r0;
         d.sync_stops(net);
-        (!balloon && !r1.is_empty() && net.runs_gap(is_loop, [&d.path, &r1], &d.legacy_ends).is_none())
+        (!r1.is_empty() && net.runs_gap(is_loop, [&d.path, &r1], &d.legacy_ends).is_none())
             .then(|| RoutedBack { stops: d.routed_back_stops(net, l), path: r1 })
     }
 
@@ -591,7 +585,7 @@ struct Pass<'a> {
     /// A circle lap: it has no run end, and reverses on the stretches touching stop 0 only at a stop.
     circle: bool,
     /// The track directions a loop's lap 1 may not run (`mirror_of`, L6).
-    mirror: Vec<(u32, u32)>,
+    mirror: Vec<LapBan>,
     /// Lap 0's crossovers, when this is lap 1: laid already, so crossing them costs nothing more.
     fixed: Vec<Candidate>,
     /// Each waypoint shares its stretch's eligible lenders.
@@ -620,7 +614,7 @@ impl<'a> Pass<'a> {
     /// `prefs`: an Auto stop leans to the platform it has; off where crossovers may be laid, so none is laid just to
     /// keep it. `c` is an open line's two runs, or one lap of a loop line (`one_way`), searched as a circle lap
     /// (`circle`) or as a balloon lap. Its shunts reverse `shunt_m` in.
-    fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, circle: bool, mirror: &[(u32, u32)], fixed: &[Candidate], bounds: &mut HopBounds) -> Option<Pass<'a>> {
+    fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, circle: bool, mirror: &[LapBan], fixed: &[Candidate], bounds: &mut HopBounds) -> Option<Pass<'a>> {
         let (mut layers, mut laps) = (vec![], vec![]);
         for r in 0..if c.one_way { 1 } else { 2 } {
             append_layers(net, c, r, prefs, &mut layers);
@@ -1117,7 +1111,7 @@ impl Network {
             let lap = |r: usize| CycleRuns { legacy: &[], runs: [c.runs[r], &[]], vias: [c.vias[r], &[]], exact: [c.exact[r], &[]], one_way: true, ..*c };
             let (lap0, lap1) = (lap(0), lap(1));
             let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e, ub, cut, &mut bounds)?;
-            if !c.one_way && !(l0_balloon && c.lap == LapMode::Either) {
+            if !c.one_way {
                 if !stops_closed(c.runs[1]) {
                     return None;
                 }
@@ -1159,12 +1153,11 @@ impl Network {
         Some(prop)
     }
 
-    /// L6: the directed node pairs lap 1 may not run, lap 0 being `lap`: each pair lap 0 runs, the way it runs it, but
-    /// pairs it runs both ways (its stem, a tail it turns on, a spur) and a crossover it crosses with its host track
-    /// beside it (both laps of a balloon turning at a plain double-track end cross it the same way). By nodes, not
-    /// tracks, so lap 1 cannot go the same way around on the track beside lap 0's.
-    pub(in crate::track) fn mirror_of(&self, lap: &[PathEntry]) -> Vec<(u32, u32)> {
-        let pairs: Vec<(u32, u32)> = lap.iter().map(|&p| self.path_nodes(p)).collect();
+    /// L6: forbid following lap 0 around the loop, even on a parallel track. A stem used both
+    /// ways and its turnback crossovers are shared. Two distinct arcs between the same nodes
+    /// can form the entire loop, so only the piece used in that direction is barred there.
+    pub(in crate::track) fn mirror_of(&self, lap: &[PathEntry]) -> Vec<LapBan> {
+        let pairs: Vec<_> = lap.iter().map(|&p| (self.path_nodes(p), path_edge(p))).collect();
         let mut shared: Vec<u32> = vec![];
         for e in lap.iter().map(|&p| path_edge(p)) {
             if let Some(run) = self.crossover(e) {
@@ -1172,8 +1165,17 @@ impl Network {
                 shared.extend(run.chain.into_iter().map(|(h, _)| h));
             }
         }
-        let mut out: Vec<(u32, u32)> =
-            lap.iter().zip(&pairs).filter(|(&p, &(u, v))| !shared.contains(&path_edge(p)) && !pairs.contains(&(v, u))).map(|(_, &x)| x).collect();
+        let mut out = vec![];
+        'piece: for &((u, v), piece) in &pairs {
+            if shared.contains(&piece) { continue; }
+            let mut ban = LapBan { nodes: (u, v), piece: None };
+            let reverse = pairs.iter().filter(|&&(nodes, _)| nodes == (v, u));
+            for &(_, other) in reverse {
+                if piece == other { continue 'piece; }
+                ban.piece = Some(piece);
+            }
+            out.push(ban);
+        }
         out.sort_unstable();
         out.dedup();
         out
@@ -1183,7 +1185,7 @@ impl Network {
     /// the cheaper in real seconds (circle `cost_s + dwell_s` against balloon `cost_s`), tie to the circle. A lap found
     /// in balloon mode that `lap_kind` calls a circle is dropped: circle mode finds it for less.
     #[allow(clippy::too_many_arguments)]
-    fn route_lap(&self, c: &CycleRuns, mode: LapMode, mirror: &[(u32, u32)], fixed: &[Candidate], cands: Option<&Candidates>, cap: usize, e: f64, ub: f64, cut: &mut bool, bounds: &mut HopBounds) -> Option<(Proposal, Vec<Candidate>, bool)> {
+    fn route_lap(&self, c: &CycleRuns, mode: LapMode, mirror: &[LapBan], fixed: &[Candidate], cands: Option<&Candidates>, cap: usize, e: f64, ub: f64, cut: &mut bool, bounds: &mut HopBounds) -> Option<(Proposal, Vec<Candidate>, bool)> {
         let circle = (mode != LapMode::Balloon).then(|| self.search_one(c, true, mirror, fixed, cands.cloned(), cap, e, ub, cut, bounds)).flatten();
         // `Either` compares circle `cost_s + dwell_s` against balloon `cost_s`, so a balloon up to `ub + dwell_s`
         // can beat a circle under `ub` and change the lap pick (cut later by `route_cycle_under`).
@@ -1208,7 +1210,7 @@ impl Network {
     /// it ended with disabled: its own copy of `cands`', so a search not kept disables none for another. Its shunts
     /// reverse `e` m in (`shunt_m`).
     #[allow(clippy::too_many_arguments)]
-    fn search_one(&self, c: &CycleRuns, circle: bool, mirror: &[(u32, u32)], fixed: &[Candidate], mut cands: Option<Candidates>, cap: usize, e: f64, ub: f64, cut: &mut bool, bounds: &mut HopBounds) -> Option<(Proposal, Vec<Candidate>)> {
+    fn search_one(&self, c: &CycleRuns, circle: bool, mirror: &[LapBan], fixed: &[Candidate], mut cands: Option<Candidates>, cap: usize, e: f64, ub: f64, cut: &mut bool, bounds: &mut HopBounds) -> Option<(Proposal, Vec<Candidate>)> {
         let mut pass = Pass::new(self, c, cap, e, cands.is_none(), circle, mirror, fixed, bounds)?;
         let starts = self.cycle_starts(c.runs[0][0]);
         let f = match cands.as_mut() {

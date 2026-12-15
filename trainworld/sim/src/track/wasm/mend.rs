@@ -170,8 +170,14 @@ impl TrackApi {
                 continue;
             }
             let Some(mut d) = net.line_data(id) else { continue };
-            super::lines::close_way(net, id, &mut d);
-            if d.one_way {
+            if !super::lines::single_lap(net, &mut d) {
+                continue;
+            }
+            let saved = {
+                let rr = d.run_rules(net);
+                net.check_route_with(id, &d.stops, &d.path, true, None, d.rules(&rr, id), &d.runs).is_ok()
+            };
+            if saved || crate::track::net::CycleInput::on_track(net, id, &mut d) {
                 if let Ok(undo) = self.w.sketch(Op::Line { id, data: Some(d) }, false) {
                     if self.w.net.check_line(id).is_ok() {
                         changed.push(id);
@@ -347,7 +353,7 @@ pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
         d.runs = crate::track::runs::autofill(&w.net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&d.path)));
         d.back = None;
     }
-    if !d.one_way && !d.balloon() && d.back.is_none() {
+    if !d.one_way && d.back.is_none() {
         let _ = crate::track::net::CycleInput::on_track(&w.net, id, &mut d);
     }
     let mut api = TrackApi::of_world(std::mem::replace(w, TrackWorld::new(Network::new(0.0, 0.0, true))));

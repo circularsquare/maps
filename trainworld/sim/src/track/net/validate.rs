@@ -826,7 +826,10 @@ impl Network {
                 let back = self.return_path(stops, path, stored.as_deref());
                 self.partway(&[path, &back], 2)
             }
-            LoopKind::Balloon => self.partway(&[path], 1) + 1,
+            LoopKind::Balloon => {
+                let turns = |lap: &[PathEntry]| self.partway(&[lap], 1) + 1;
+                turns(path) + self.back_run(l).map_or(0, |(_, back)| turns(&back))
+            }
             LoopKind::Circle => self.partway(&[path], 0),
         }
     }

@@ -348,14 +348,24 @@ impl Network {
         lines.sort_unstable();
         lines.dedup();
         // T-5729: an older save below BALLOON_LEVEL has no LBL1 block; fill line_kind once from lap_kind before check_line.
-        if std::mem::take(&mut self.balloons_old) {
+        let infer = std::mem::take(&mut self.balloons_old);
+        let single = std::mem::take(&mut self.single_balloons_old);
+        if infer || single {
             for l in 0..self.line_count() as u32 {
                 if self.line_ok(l)
                     && self.line_bus[l as usize].is_none()
                     && self.line_ferry[l as usize].is_none()
                     && stops_closed(self.line_stops(l))
                 {
-                    self.line_kind[l as usize] = self.lap_kind(self.line_stops(l), self.line_path(l));
+                    let i = l as usize;
+                    if infer {
+                        self.line_kind[i] = self.lap_kind(self.line_stops(l), self.line_path(l));
+                    }
+                    if single && self.line_balloon(l) {
+                        self.line_one_way[i] = true;
+                        self.line_runs[i][1].clear();
+                        self.line_back[i] = None;
+                    }
                 }
             }
         }

@@ -67,11 +67,11 @@ pub(super) fn tier_of(a: &TrackApi, line: u32, n: u32) -> u8 {
 }
 
 #[test]
-fn a_loop_at_the_end_turns_the_line_one_way_round_it() {
+fn a_loop_at_the_end_turns_the_line_both_ways_round_it() {
     let (s, b) = teardrop();
     let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 2, 2, 2, 30.0, 240.0, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
@@ -80,17 +80,21 @@ fn a_loop_at_the_end_turns_the_line_one_way_round_it() {
     assert_eq!(tier_of(&a, id, m), 7);
     assert_eq!(tier_of(&a, id, a0), 0);
     assert_eq!((tier_of(&a, id, b), tier_of(&a, id, k)), (0, 0));
-    let before = a.w.svc.lines[id as usize].round_trip[0];
+    let trip_sum = |a: &TrackApi| {
+        let ls = &a.w.svc.lines[id as usize];
+        (0..ls.live_runs()).map(|r| ls.trip_len(&a.w.net, id, r, 0)).sum::<f64>()
+    };
+    let before = trip_sum(&a);
     assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(id), &[a0, b, m, k, m, b, a0]);
-    assert_eq!((a.line_loop(id), a.line_one_way(id)), (2, true));
+    assert_eq!((a.line_loop(id), a.line_one_way(id)), (2, false));
     assert!(a.line_reversals(id).is_empty());
     let ls = &a.w.svc.lines[id as usize];
-    assert!(ls.round_trip[0] <= before, "{} against {before}", ls.round_trip[0]);
-    // only run 0 runs: the stem both ways, the loop one way
+    let lap = trip_sum(&a) / ls.live_runs() as f64;
+    assert!(lap <= before, "{lap} against {before}");
     let cap = &a.w.svc.cap;
     let runs: Vec<u8> = (0..cap.res.len()).flat_map(|r| cap.users_of(r)).filter(|u| u.line == id).map(|u| u.run).collect();
-    assert!(!runs.is_empty() && runs.iter().all(|&r| r == 0), "{runs:?}");
+    assert!(runs.contains(&0) && runs.contains(&1), "{runs:?}");
     // the same stop now opens it again; the first stop's marker opens it the same way
     assert_eq!(tier_of(&a, id, m), 8);
     assert_eq!(tier_of(&a, id, a0), 6);
@@ -204,8 +208,7 @@ fn a_long_loop_is_not_offered() {
     assert_ne!(a.turn_end(id, m), 0);
 }
 
-#[test]
-fn both_ends_turn() {
+fn open_between_loops() -> (TrackApi, u32, [u32; 3]) {
     let (w, [a0, b, m, _, k]) = teardrop_west();
     let mut a = api(w);
     a.set_auto_crossovers(true);
@@ -214,6 +217,21 @@ fn both_ends_turn() {
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
+    (a, id, [a0, b, m])
+}
+
+#[test]
+fn t6677_second_turn_keeps_one_way() {
+    let (mut a, id, [_, b, m]) = open_between_loops();
+    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
+    assert_eq!(a.turn_end(id, b), 0, "{}", a.issues());
+    assert!(a.line_one_way(id) && a.w.net.line_back[id as usize].is_none());
+}
+
+#[test]
+fn both_ends_turn() {
+    let (mut a, id, [a0, b, m]) = open_between_loops();
     // the west loop is past A, so A is the stop before it; the east one's is M
     assert_eq!((tier_of(&a, id, m), tier_of(&a, id, a0)), (7, 7));
     assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());

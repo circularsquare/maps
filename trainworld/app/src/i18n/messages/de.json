@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "Normale Züge fahren bis 160 km/h",
   "lineInspector.oneWay": "Eine Richtung",
   "lineInspector.oneWayTip": "Die Richtung, in der die Strecke gezeichnet wurde",
-  "lineInspector.oneWayTrack": "Ein Teil des Gleises dieser Schleife ist nur in einer Richtung befahrbar",
   "lineInspector.openLoop": "Schleife öffnen",
   "lineInspector.pairs": "Züge auf allen Gleisen fahren lassen",
   "lineInspector.pairsHop": "Die Züge fahren auf {n, plural, one {einem Gleis} other {# Gleisen}} pro Richtung. Kein weiteres Gleis verbindet {from} und {to}.",

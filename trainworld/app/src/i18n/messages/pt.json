@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "Trens normais chegam a 160 km/h",
   "lineInspector.oneWay": "Um sentido",
   "lineInspector.oneWayTip": "O sentido em que a rota foi desenhada",
-  "lineInspector.oneWayTrack": "Parte da via deste circuito é de sentido único",
   "lineInspector.openLoop": "Abrir o circuito",
   "lineInspector.pairs": "Fazer os trens circularem em todas as vias",
   "lineInspector.pairsHop": "Os trens circulam em {n, plural, one {uma via} other {# vias}} por sentido. Nenhuma outra via liga {from} e {to}.",

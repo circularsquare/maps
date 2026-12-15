@@ -1565,7 +1565,6 @@
   "lineInspector.normalTip": "Normal trains run up to 160 km/h",
   "lineInspector.oneWay": "One way",
   "lineInspector.oneWayTip": "The way the route was drawn",
-  "lineInspector.oneWayTrack": "Part of this loop's track runs one way",
   "lineInspector.onlyAllLines": "All lines stopping here",
   "lineInspector.openLoop": "Open loop",
   "lineInspector.pairs": "Run trains on every track",

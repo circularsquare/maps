@@ -1565,7 +1565,6 @@
   "lineInspector.normalTip": "تعمل القطارات العادية حتى 160 km/h",
   "lineInspector.oneWay": "اتجاه واحد",
   "lineInspector.oneWayTip": "الاتجاه الذي رُسم به المسار",
-  "lineInspector.oneWayTrack": "جزء من سكة هذه الحلقة يعمل في اتجاه واحد",
   "lineInspector.onlyAllLines": "جميع الخطوط التي تتوقف هنا",
   "lineInspector.openLoop": "فتح الحلقة",
   "lineInspector.pairs": "تشغيل القطارات على كل السكك",

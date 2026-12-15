@@ -6,16 +6,26 @@
 use super::net::{entry, path_dir, path_edge, path_key, path_part, with_part, Network, PathEntry, Through};
 use super::params::{BARE_END_CLEAR_M, CAR_LEN};
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct LapBan {
+    pub nodes: (u32, u32),
+    pub piece: Option<u32>,
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct FarTurn<'a> {
     pub shunt_m: f64,
     pub tram: bool,
-    pub mirror: &'a [(u32, u32)],
+    pub mirror: &'a [LapBan],
 }
 
 impl FarTurn<'_> {
     pub fn barred(self, net: &Network, p: PathEntry) -> bool {
-        net.edge_barred(path_edge(p), self.tram) || self.mirror.contains(&net.path_nodes(p))
+        let piece = path_edge(p);
+        net.edge_barred(piece, self.tram) || (!self.mirror.is_empty() && {
+            let nodes = net.path_nodes(p);
+            self.mirror.iter().any(|ban| ban.nodes == nodes && ban.piece.is_none_or(|e| e == piece))
+        })
     }
 }
 

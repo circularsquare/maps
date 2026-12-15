@@ -450,6 +450,9 @@ pub const FACE_LEVEL: u32 = 77;
 /// T-5729: the first level whose balloon loop lines are stored in `LBL1` (after T-5656's level 77); a save below it
 /// fills `line_balloon` once from `lap_kind` on load.
 pub const BALLOON_LEVEL: u32 = 78;
+pub const LEGACY_04_LEVEL: u32 = 41;
+pub const TWO_WAY_END_LEVEL: u32 = 96;
+const _: () = assert!(LEVEL >= TWO_WAY_END_LEVEL);
 /// T-6029: the first level whose `LRS1` flag 16 stores `RunStop::one` (a player's one-way stop); a save below it sets
 /// `one` once from its pins on load (`runs::ones_from_old_pins`).
 pub const ONES_LEVEL: u32 = 81;

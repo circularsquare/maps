@@ -227,7 +227,7 @@ enum ViaSlot {
 fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>) -> Option<ViaSlot> {
     let target = net.via_target(v.hop_via());
     let is_loop = closed(&d.stops);
-    let one_way_loop = (is_loop && d.one_way) || d.balloon();
+    let one_way_loop = crate::track::net::line_runs_once(d);
     let had_back = !one_way_loop && (!is_loop || !net.runs_once(id, &d.stops, &d.path));
     let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !crate::track::runs::picks_of(&d.runs).is_empty())
         .then(|| crate::track::runs::run_nodes(&d.runs, &d.stops, 0));

@@ -2349,7 +2349,7 @@ fn t5667_unset_loop_round_trips_through_lku1() {
     assert_eq!(encode(&back), bytes);
 }
 
-/// T-5667: a level-78+ save holding a both-ways balloon with stale `line_back` and `line_runs[1]` clears both on load.
+/// T-5667: a 0.5 save holding a both-ways balloon with stale `line_back` and `line_runs[1]` clears both on load.
 #[test]
 fn t5667_balloon_load_clears_lap1_and_runs1() {
     use super::super::net::{LoopKind, RoutedBack};
@@ -2359,10 +2359,15 @@ fn t5667_balloon_load_clears_lap1_and_runs1() {
     // Inject stale lap-1 stops and return as a pre-E12 save could hold, then round-trip through save + load.
     let stale_r1 = w.net.line_runs[id as usize][0].iter().rev().copied().collect();
     let stale_back = RoutedBack { stops: w.net.line_stops(id).to_vec(), path: w.net.line_path(id).to_vec() };
+    w.net.line_one_way[id as usize] = false;
     w.net.line_runs[id as usize][1] = stale_r1;
     w.net.line_back[id as usize] = Some(stale_back);
     let bytes = encode(&w.net);
+    w.net.line_one_way[id as usize] = true;
+    w.net.line_runs[id as usize][1].clear();
+    w.net.line_back[id as usize] = None;
     let mut api = crate::track::wasm::test_util::api_rich();
+    api.set_load_level(TWO_WAY_END_LEVEL - 1);
     assert!(api.load(&bytes));
     assert_eq!(api.w.net.line_kind[id as usize], LoopKind::Balloon);
     assert!(api.w.net.line_back[id as usize].is_none(), "load clears balloon's stale line_back");

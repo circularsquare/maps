@@ -1494,7 +1494,6 @@
   "lineInspector.normalTip": "I treni normali raggiungono 160 km/h",
   "lineInspector.oneWay": "Senso unico",
   "lineInspector.oneWayTip": "La direzione in cui il percorso è stato tracciato",
-  "lineInspector.oneWayTrack": "Parte dei binari di questo anello è a senso unico",
   "lineInspector.openLoop": "Apri anello",
   "lineInspector.pairs": "Fai circolare i treni su tutti i binari",
   "lineInspector.pairsHop": "I treni circolano su {n, plural, one {un binario} other {# binari}} per direzione. Nessun altro binario collega {from} e {to}.",

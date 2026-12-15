@@ -1020,7 +1020,7 @@ export function buildLines(
     const kept = diff && cache.lineRows.get(l.id) === l && !touched.has(l.id) ? cache.bandIn.get(l.id) : undefined;
     if (kept) { bandInSeen.set(l.id, kept); return kept; }
     const lr = railsOf(l), back = backPathOf(l.runRows), sp = lr && spineEntries(lr), o = backAt.get(l.id) ?? -1;
-    const twoWay = !l.oneWay && !l.oneWayByTrack;
+    const twoWay = !l.oneWay;
     const taken = new Map<number, Set<number>>();
     if (lr) for (const q of lr.rows) if (q.branch === -1) (taken.get(q.piece) ?? taken.set(q.piece, new Set()).get(q.piece)!).add(q.key);
     const tracks = lr && sp ? rowOffsets(l.path, (k) => keyAt(lr, sp.fwd, k), twoWay, taken) : undefined;

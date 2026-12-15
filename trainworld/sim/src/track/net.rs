@@ -1459,6 +1459,7 @@ pub struct Network {
     /// T-5729: whether an older save below `save::BALLOON_LEVEL` still needs `line_balloon` filled once from
     /// `lap_kind` on its first derive. Never saved.
     pub balloons_old: bool,
+    pub single_balloons_old: bool,
     pub legacy_old: bool,
     /// A save or clip below `save::STORED_JOINS_LEVEL` still using its original joins. Never saved.
     pub conns_old: bool,

@@ -2216,3 +2216,27 @@ fn t6551_her_berlin_save_node1() {
     assert_eq!(b.w.net.conns_at(1), net.conns_at(1), "node 1 conns unchanged on reload");
     assert!(b.load_mended().is_empty(), "reload mends nothing: {:?}", b.load_mended());
 }
+
+#[test]
+#[ignore]
+fn t6544_korea_end_loop() {
+    let path = std::env::var("T6179_SAVE").expect("pass Korea day 1737 with --save");
+    let (level, raw) = save_net(&path).unwrap();
+    assert_eq!(level, crate::track::save::LEGACY_04_LEVEL);
+    let converted = TrackApi::convert_save_frame(&raw, 2);
+    let a = load_real_bytes(&path, level, if converted.is_empty() { &raw } else { &converted });
+    let net = &a.w.net;
+    let id = a.rail_lines().find(|&l| net.line_balloon(l) && net.station_name(net.line_stops(l)[0]) == "홍성역").expect("ITX Maeum-Pyeongtaek");
+    let ls = &a.w.svc.lines[id as usize];
+    let counts = [0, 1].map(|r| ls.run_stop_count(r) - 1);
+    eprintln!("line {id}, running {}, one way {}, stops {counts:?}, issue {:?}", ls.running, ls.one_way, net.check_line(id).err());
+    assert!(ls.running && ls.paired());
+    assert_eq!(counts, [11, 11]);
+    let laps = [0, 1].map(|r| (0..=counts[r]).map(|k| ls.stop_node(r, k).unwrap()).collect::<Vec<_>>());
+    assert_eq!(laps[0].first(), laps[0].last());
+    assert!(laps[0].iter().rev().eq(&laps[1]), "{laps:?}");
+    let back = net.line_back[id as usize].as_ref().unwrap();
+    assert!(!back.path.is_empty());
+    assert_eq!(back.stops, laps[1]);
+    assert!(!a.load_changes().chunks_exact(3).any(|row| row[1] == id));
+}

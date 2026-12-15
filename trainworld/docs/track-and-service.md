@@ -1913,9 +1913,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   ways, a circle whose way back runs down the stem stops there, and taking a station out takes every
   visit. `open_loop` takes a loop back to the stops up to where
   they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
-  stored (`runs::opened`, T-6030). On a ring set both ways,
-  run 0 goes round one way and run 1 the other, each from A to A with its own trains, standing the dwell
-  at A between laps; a balloon has one lap (run 0 only, E9 until T-5456) and stands the turnaround at A. **One way** (T-2981, `LineData::one_way`, toggled in the line
+  stored (`runs::opened`, T-6030). On a loop set both ways, run 0 goes around one way and run 1 the other.
+  Each lap has its own trains and starts and ends at A. A circle stands the dwell there and a balloon
+  stands the turnaround.
+  **One way** (T-2981, `LineData::one_way`, toggled in the line
   panel, `TrackApi::set_line_one_way`): run 1 carries no trains. Its lattice's `off` is infinite, so it has
   no departures, trips, account or boarding (its span is 0: demand sees no train due, T-842), and it takes
   no capacity (`LineSvc::live_runs`); the round trip is one lap (run 0 and the closing stand), the fleet
@@ -1925,12 +1926,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   closing. Run 1 exists unless `line_runs_once` (`made` in `net/cycle.rs`), so a reopened one-way loop still lists and
   numbers its way-back stops and an exact ring set both ways lists both laps. The direction is the one drawn: no reverse state (redrawing reverses it); arrows on the map
   show it (T-2991, ui-map.md "Bus lines"). **How many laps a loop runs** (T-6122, `Network::runs_once`, D3, E9, E26, R62):
-  a rail loop runs one lap iff it is set one way or is a balloon. A ring set both ways runs two laps or none: when
+  a rail loop runs one lap iff it is set One way. A loop set both ways runs two laps or none: when
   one-way track leaves no return lap, `check_route_with` fails with `Issue::NoLapBack` and the line shows as broken
   through the normal broken/mend path, keeping its Both ways setting (nothing silently changes the player's setting).
   Closing an open line into a loop on existing track that goes around only one way sets it One way (`close_way` in
-  `wasm/lines.rs`), since an open line has no direction toggle. `TrackApi::line_one_way_by_track` is now true only for
-  a balloon set both ways (until T-5456). A loop whose return run has track of its own (one leg of a split
+  `wasm/lines.rs`), since an open line has no direction toggle. End loops saved or copied at levels 42 through 95
+  load One way because those versions only ran the first lap. Through level 41 and from level 96,
+  the saved direction counts. If the old-save mend cannot restore a second lap, the line keeps its
+  saved first lap when it passes, otherwise tries a new one, and reports a switch to One way.
+  A loop whose return run has track of its own (one leg of a split
   double each way) still runs both ways. **Which way a stop is served** (T-3122, `TrackApi::line_stop_ways`,
   `LineStats.oneWayAt`): a rail line run one way serves a station it stops at one way when its run passes
   the station only heading one way (the side of the station node its trains leave by; the heading is

@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "Los trenes normales van hasta 160 km/h",
   "lineInspector.oneWay": "Un sentido",
   "lineInspector.oneWayTip": "El sentido en que se dibujó la ruta",
-  "lineInspector.oneWayTrack": "Parte de la vía de este circuito es de un solo sentido",
   "lineInspector.openLoop": "Abre el circuito",
   "lineInspector.pairs": "Hacer circular los trenes por todas las vías",
   "lineInspector.pairsHop": "Los trenes circulan por {n, plural, one {una vía} other {# vías}} por sentido. Ninguna otra vía une {from} y {to}.",

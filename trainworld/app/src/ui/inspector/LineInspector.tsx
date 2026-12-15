@@ -196,16 +196,13 @@ function markTip(m: RouteMark): string {
   return tr(m.crossing ? "lineInspector.flatCrossing" : "lineInspector.flatJunction", { hasNear: !!m.near, near: m.near, hasOthers: m.others.length > 0, list: tSeries(m.others) });
 }
 
-function LoopDirection({ num, oneWay, oneWayByTrack }: { num: number; oneWay: boolean; oneWayByTrack?: boolean }) {
+function LoopDirection({ num, oneWay }: { num: number; oneWay: boolean }) {
   return (
     <li>
       <span class="grow">{tr("lineInspector.direction")}</span>
       <Segmented<boolean>
         options={[[true, <span data-tip={tr("lineInspector.oneWayTip")}>{tr("lineInspector.oneWay")}</span>], [false, tr("lineInspector.bothWays")]]}
         value={pendingShown(`line:${num}`, "oneWay", oneWay)}
-        // a balloon runs once until T-5723
-        disabled={(v) => !v && !!oneWayByTrack}
-        tips={(v) => (!v && oneWayByTrack ? tr("lineInspector.oneWayTrack") : undefined)}
         onChange={(next) => { if (next !== oneWay) void edit({ op: "lineOneWay", line: num, oneWay: next }); }}
       />
     </li>
@@ -253,7 +250,7 @@ export function RoundTrip({ num, st, lev, spots: { spots: busy, behindSpots, beh
   return (
     <>
       <ul class="rows">
-        {st.loop && <LoopDirection num={num} oneWay={st.oneWay} oneWayByTrack={st.oneWayByTrack} />}
+        {st.loop && <LoopDirection num={num} oneWay={st.oneWay} />}
         <Row label={tr(st.loop ? "lineInspector.lap" : "lineInspector.roundTrip")} bold>
           {duration(total)}
         </Row>

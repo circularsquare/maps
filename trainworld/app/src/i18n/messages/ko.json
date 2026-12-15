@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "일반 열차는 최고 160 km/h로 달려요",
   "lineInspector.oneWay": "한 방향",
   "lineInspector.oneWayTip": "노선을 그린 방향",
-  "lineInspector.oneWayTrack": "이 순환 노선은 선로 일부가 한 방향이에요",
   "lineInspector.openLoop": "순환 해제",
   "lineInspector.pairs": "모든 선로로 열차 운행",
   "lineInspector.pairsHop": "열차는 방향당 {n, plural, other {선로 #개}}로 다녀요. {from}과(와) {to}을(를) 잇는 다른 선로가 없어요.",

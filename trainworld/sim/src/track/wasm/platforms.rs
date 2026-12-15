@@ -125,9 +125,19 @@ fn leave_copy(run: &[RunStop], i: usize, balloon: bool) -> bool {
 }
 
 struct OpenEnd {
-    arrival: (usize, usize),
-    twin: Option<(usize, usize)>,
+    arrivals: [Option<usize>; 2],
+    twins: [Option<(usize, usize)>; 2],
     lit: bool,
+}
+
+impl OpenEnd {
+    fn visits(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        self.arrivals.iter().enumerate().filter_map(|(r, i)| i.map(|i| (r, i)))
+    }
+
+    fn copies(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        self.visits().flat_map(move |(r, i)| std::iter::once((r, i)).chain(self.twins[r]))
+    }
 }
 
 /// Normal ends with extra room offer the same flexible tracks as exact ends.
@@ -135,25 +145,26 @@ fn open_end(net: &Network, d: &LineData, s: u32, side: u8) -> (Vec<u8>, Option<O
     if side >= 2 || !net.by_track(s) {
         return (vec![], None);
     }
-    let arrival = crate::track::net::made(d).into_iter().enumerate().find_map(|(r, run)| {
+    let arrivals = crate::track::net::made(d).map(|run| {
         let stop = run.last()?;
         (run.len() >= 2 && stop.node == s && stop.side == side && (d.balloon() || !exact_closed(run)))
-            .then_some((r, run.len() - 1))
-    }).filter(|_| crate::track::capacity::turn_places(net, s, false) > 1);
-    if !d.exact && arrival.is_none() {
+            .then(|| run.len() - 1)
+    });
+    let flexible = arrivals.iter().any(Option::is_some) && crate::track::capacity::turn_places(net, s, false) > 1;
+    if !d.exact && !flexible {
         return (net.side_places(s, side), None);
     }
     let places = exact_places_for_side(net, s, side);
-    let end = arrival.filter(|_| places.len() >= 2).map(|(r, i)| OpenEnd {
-        arrival: (r, i),
-        twin: end_twin(&d.runs, r, i, d.balloon()),
-        lit: !d.runs[r][i].is_pinned(),
+    let end = (flexible && places.len() >= 2).then(|| {
+        let twins = [0, 1].map(|r| end_twin(&d.runs, r, arrivals[r]?, d.balloon()));
+        let lit = (0..2).any(|r| arrivals[r].is_some_and(|i| !d.runs[r][i].is_pinned()));
+        OpenEnd { arrivals, twins, lit }
     });
     (places, end)
 }
 
 fn lights(net: &Network, run: &[RunStop], r: usize, i: usize, balloon: bool, s: u32, side: u8, place: u32, first_place: Option<u8>, end: Option<&OpenEnd>) -> bool {
-    if end.is_some_and(|e| e.lit && (e.arrival == (r, i) || e.twin == Some((r, i)))) {
+    if end.is_some_and(|e| e.lit && e.copies().any(|at| at == (r, i))) {
         return place == ANY_PLACE;
     }
     !leave_copy(run, i, balloon) && matches_plat(net, &run[i], s, side, place, first_place)
@@ -1034,15 +1045,18 @@ impl TrackApi {
         let first_place = places.first().copied();
         if place == ANY_PLACE {
             let end = end.ok_or(PlatReach::NoRoute)?;
-            let (r, i) = end.arrival;
             let mut runs = d.runs;
             if end.lit {
-                remove_at(&mut runs, r, i);
+                for (r, i) in end.visits() {
+                    remove_at(&mut runs, r, i);
+                }
                 return Ok((runs, vec![], EditKind::Removal));
             }
-            runs[r][i].pin = if d.exact { Pin::Any } else { Pin::Auto };
-            if let Some((rr, j)) = end.twin {
-                runs[rr][j].pin = Pin::Auto;
+            for (r, i) in end.visits() {
+                runs[r][i].pin = if d.exact { Pin::Any } else { Pin::Auto };
+                if let Some((rr, j)) = end.twins[r] {
+                    runs[rr][j].pin = Pin::Auto;
+                }
             }
             return Ok((runs, vec![], EditKind::Add));
         }
@@ -1090,7 +1104,15 @@ impl TrackApi {
         // 2. Move:
         if let Some((r, idx)) = move_target(&self.w.net, id, &d, station, side, place) {
             let mut moved = d.runs.clone();
-            pin_with_twin(&mut moved, r, idx, side, place_opt, balloon);
+            if balloon && (idx == 0 || idx + 1 == moved[r].len()) {
+                for lap in 0..2 {
+                    if moved[lap].first().is_some_and(|s| s.node == station) {
+                        pin_with_twin(&mut moved, lap, 0, side, place_opt, true);
+                    }
+                }
+            } else {
+                pin_with_twin(&mut moved, r, idx, side, place_opt, balloon);
+            }
             return Ok((moved, pre_ops, EditKind::Add));
         }
         let was_closed = exact_closed(&d.runs[0]);
@@ -1218,9 +1240,11 @@ impl TrackApi {
         let mut end_exts: Vec<Runs> = vec![];
         if !on_line && was_closed && balloon && !d.runs[0].is_empty() {
             let mut kb = d.runs.clone();
-            kb[0][0] = RunStop { side: ONLY, place: None, pin: Pin::Auto, one: false, ..kb[0][0] };
-            kb[0].insert(0, new_stop);
-            kb[0].push(new_stop);
+            for run in kb.iter_mut().filter(|run| !run.is_empty()) {
+                run[0] = RunStop { side: ONLY, place: None, pin: Pin::Auto, one: false, ..run[0] };
+                run.insert(0, new_stop);
+                run.push(new_stop);
+            }
             end_exts.push(kb);
         } else if !on_line && !was_closed && !d.runs[0].is_empty() && !d.runs[1].is_empty() {
             if d.runs[0].last().zip(d.runs[1].first()).is_some_and(|(a, b)| a.node == b.node)
@@ -1347,7 +1371,7 @@ fn station_platforms(
             }
             if e.lit {
                 if let Some(pairs) = pairs.as_deref_mut() {
-                    for (r, i) in std::iter::once(e.arrival).chain(e.twin) {
+                    for (r, i) in e.copies() {
                         pairs.extend(pair(ANY_PLACE as f64, r, i));
                     }
                 }

@@ -78,14 +78,20 @@ impl TrackWorld {
             let forward = self.net.check_route_with(l, stops, path, true, None, rules, runs).is_ok();
             let Some(mut d) = self.net.line_data(l) else { continue };
             if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
-                let hint = forward.then_some(crate::track::runs::PathHint::Run0(path));
-                let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
-                d.runs[1] = back;
-                // Re-splitting a passing outward run can add stops off its saved path.
-                if !forward || d.runs[0].is_empty() {
-                    d.runs[0] = outward;
+                let keep_outward = forward && !d.runs[0].is_empty();
+                // Splitting stops by track direction can turn a missing lap into a trip on the stem alone.
+                if keep_outward && crate::track::runs::exact_closed(&d.runs[0]) {
+                    d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
                 } else {
-                    // The generated return assumes the generated outward run serves the stops it skips.
+                    let hint = forward.then_some(crate::track::runs::PathHint::Run0(path));
+                    let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
+                    d.runs[1] = back;
+                    if !keep_outward {
+                        d.runs[0] = outward;
+                    }
+                }
+                // A stop missing from the saved outward run may belong only to the return.
+                if keep_outward {
                     crate::track::runs::serve_unserved(&mut d.runs, &d.stops);
                 }
             } else if d.runs[1].is_empty() {

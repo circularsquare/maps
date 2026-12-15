@@ -80,7 +80,7 @@ fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     // set One way by the player: runs one lap, no termini, counts kept
     assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     assert_eq!(a.w.svc.lines[l as usize].kind, LoopKind::Circle);
-    assert!(a.line_one_way(l) && !a.line_one_way_by_track(l));
+    assert!(a.line_one_way(l));
     assert!(termini(&a).is_empty(), "no turn anywhere: {:?}", termini(&a));
     assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize]);
     let one_lap = |a: &TrackApi| {
@@ -189,7 +189,7 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
     assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
 }
 
-/// A balloon (out along a stem, round a loop, back) set both ways keeps its turn at its first stop, the end of
+/// A balloon (out along a stem, round a loop, back) keeps its turn at its first stop, the end of
 /// its stem.
 #[test]
 fn a_balloon_still_turns_at_its_end() {

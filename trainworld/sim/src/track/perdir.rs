@@ -676,11 +676,6 @@ impl Network {
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
-            if self.line_balloon(l) {
-                self.line_back[i] = None;
-                self.line_runs[i][1].clear();
-                continue;
-            }
             let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
             if path.is_empty() {
                 continue;
@@ -729,7 +724,7 @@ impl Network {
     }
 
     /// Line `l`'s stored return run (`line_back`).
-    /// None when the line runs once round (one-way loop or balloon) or has none stored.
+    /// None when the line runs once round (one-way loop) or has none stored.
     pub fn back_run(&self, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         if self.line_runs_once(l) {
             return None;

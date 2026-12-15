@@ -1407,7 +1407,6 @@
   "lineInspector.normalTip": "Normal trenler en çok 160 km/h hızla gider",
   "lineInspector.oneWay": "Tek yön",
   "lineInspector.oneWayTip": "Güzergâhın çizildiği yön",
-  "lineInspector.oneWayTrack": "Bu döngüde rayın bir kısmı tek yönlü",
   "lineInspector.openLoop": "Döngüyü aç",
   "lineInspector.pairs": "Trenleri tüm raylarda çalıştır",
   "lineInspector.pairsHop": "Trenler her yönde {n, plural, one {bir rayda} other {# rayda}} çalışıyor. {from} ile {to} arasını bağlayan başka ray yok.",

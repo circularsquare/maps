@@ -259,17 +259,16 @@ impl Network {
         self.entry_track(p).is_some()
     }
 
-    /// A rail line whose trains run its path once round, one way: a loop set to run one way (T-2981)
-    /// or a balloon (`runs_once`).
+    /// A rail line whose trains run its path once round, one way: a loop set to run one way.
     pub fn line_runs_once(&self, l: u32) -> bool {
         self.runs_once(l, self.line_stops(l), self.line_path(l))
     }
 
-    /// Whether line `l` run over `stops` and `path` is a loop set to run once round, one way (one way or balloon).
+    /// Whether line `l` run over `stops` and `path` is a loop set to run once round, one way.
     pub fn runs_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
         stops_closed(stops)
             && !path.is_empty()
-            && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || self.line_balloon(l))
+            && self.line_one_way.get(l as usize).copied().unwrap_or(false)
     }
 
     /// Line `l`'s stored return path (`back_run`).
