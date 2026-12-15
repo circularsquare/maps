@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-15 08:55
+Updated: 2026-12-15 09:50
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -21,9 +21,9 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    Release 0.5.0.3 is cut from a release branch with freeze 20261214-114527, so master syncs don't touch it.
    **A STOP file does not stop a join** (world_run reads it once, at start): to split a chain, end the @groups step before any join.group-* log exists.
 2. **Her standing OK for held countries ended 09:00 on 12-14.** Italy accepted on her yes 12-14 19:40 (3.71 commuters to another zone per 100
-   people, 1.93x its census, as planned; `fit_board.py yes IT` froze 20261214-193958). Still held (http://localhost:8800/twfit/), commuters to another zone per 100 people, now against accepted:
-   Sweden 0.78 (0.60) and Norway 1.11 (0.73), asked 12-14 18:15; Estonia 1.07 (1.01) and Finland 0.85 (1.06), new 12-15. On her yes:
-   `fit_board.py yes <cc>` (run it without -I).
+   people, 1.93x its census, as planned; `fit_board.py yes IT` froze 20261214-193958). Sweden, Norway, Estonia and Finland accepted on her yes 12-15 09:41
+   ("fine to ship for now"; last freeze 20261215-094127, publishable). Her question 12-15: should sparser countries sit lower,
+   and should reach grow or shrink with sparsity (answered: lower is expected where zones are big; no change made).
 3. **Sumatra's census rebuild runs** (t2106-id-sumatra, T-2106): 33 rows on the 2020 census plus acb with Kota Sabang (T-3434, folded
    in), --merged-solve, started 12-15 06:10 on 6 cores, about 3 h. Then Java's (t2106-id-java-plan, -java) and the east's follow in the
    queue, with --merged-solve added 12-15. Jakarta's islands (T-6053) are done:
@@ -47,7 +47,7 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    Her 12-15 ~09:30: "the northern europe numbers are a bit small yeah" (SE NO FI EE, all at the 10 km default reach; board ratio
    0.41-0.58 of Europe's 1.9 floor): offered raising their reach and re-solving. Mongolia's pre-T4703 deleted on her yes (2.1 GB);
    "Eastern Indonesia and Timor-Leste" OK. Densest-cell jobs limit raised to 80,000 on her word (718063a74). Java's 20-36% rise in
-   trips to other zones is NOT explained yet: Indonesia still has the cut (no commute_reach_km), so it isn't the no-cut change.
+   trips to other zones is NOT explained yet: Indonesia still has the cut (no commute_reach_km), so it isn't the no-cut change. Her: "prob shouldnt be that much". An Opus diagnosis subagent (javadiag scratch) runs from 09:45: candidates --merged-solve and c4354dc84 (far end gone); if it touches Europe, redo the riders check before Europe ships. Small-town job-share limit (top_cell_jobs_vs_size) raised 600 -> 800 on her word.
 2. **T-6629** (filed by orchestrator 8, mine, P2): a run whose row parks leaves that row's group unsolved. World-run tooling: Astra
    (codex_agent.py) after a plan, per docs/orchestrator.md. Until it lands, stop such runs with world-tools/stop_at_groups.ps1.
    - **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "for the next 20 hours or so just go ahead unless something
