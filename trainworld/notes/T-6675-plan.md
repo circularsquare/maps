@@ -55,17 +55,23 @@ same reads hit `svc_line`/`svc_geom` and cost nothing while owed. So (2) is the 
      `merge_derived` (the net and `t.lines` both changed).
    - `take_back_local`: the `later > 0` branch replaces them with fresh ones (the net changed back).
    - New `owed_stops(l, build)`: the slot of `l` found by the same binary search as `owed_line`, filled once by
-     `build`; none when `l` is not owed. In debug builds it compares a filled slot with a fresh `build()` and panics on
-     a difference, so every test that reads stop fields while owed checks the slot's sync.
+     `build`; none when `l` is not owed.
    - Settle needs nothing: `owed_worked` and load.rs drop `Owed` with its slots.
 5. **sim/wasm/lines.rs**
    - `stored_stops` returns a borrow, read through `self.w.owed_stops` with today's gate (rail, ok, not broken, path not
      empty) inside `build`. `line_stop_runs` and `line_stop_ways` read it as now.
+   - In a dry run (`self.dry.is_some()`, `TrackApi::dry` in wasm/edits.rs sketches the net while `Owed` stays) it skips
+     the slot and builds fresh, as today, so a trial neither reads nor fills a slot. No dry caller reads stop fields
+     today; this keeps a future one safe.
+   - Debug builds: a slot read is checked against a fresh build by what the two readers return (the stop masks of
+     `stop_masks` and the stop ways), panicking on a difference. `LineSvc` and `Run` have no `PartialEq`, and the
+     readers' outputs are what matters, so no derive is added. Every test that reads stop fields while owed then checks
+     the slot's sync.
 6. **sim/wasm/stop_pass_tests.rs**: one test, copied from `t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way`
    (its corridor and `one_way_stop`). It must show: after the first owed stop click, a second owed click on the same
    line (merged into `Owed`) changes `line_stop_ways`/`line_stop_runs` before any settle; a `take_back` of that second
    click (the `take_back_local` path, `later > 0`) gives back the first click's values; after `settle_owed` they are
-   unchanged. The debug compare in `owed_stops` does the rest.
+   unchanged. The debug compare in `stored_stops` does the rest.
 7. **docs/architecture.md** :218-220: "If the follow-up builds a network and the work can move running trains, it posts
    the network without trips first" becomes: a stop click's follow-up posts its network without trips first; a station
    or delete click's state waits for the train work; the stop fields are worked out once per click. :287-288: the same
@@ -114,14 +120,17 @@ release nothing changes for station clicks.
 ## Derived state
 One: `Owed`'s stop slots, kept in sync where the net changes while owed: `commit_local` (new and merge) and
 `take_back_local`. Every other change to the net while owed settles first (`pay_owed`, `settle_owed_here`), which drops
-`Owed`. The debug compare in `owed_stops` catches a missed sync point in any test that reads stop fields while owed.
+`Owed`. Two things change the net while owed without settling: `TrackApi::dry` (its trials are unsketched after; the
+slot is skipped while `self.dry` is set) and station naming (`name_new_stations`, names only, which
+`stored_rail_stops` doesn't read). The debug compare in `stored_stops` catches a missed sync point in any test that
+reads stop fields while owed.
 
 ## Production files
 - trainworld/app/src/workers/clockFollowUp.ts#StateAsk#joined#followSteps
 - trainworld/app/src/workers/clock.worker.ts#handleEdit#stationName
 - trainworld/sim/src/track/world.rs#Owed
 - trainworld/sim/src/track/world/history.rs#commit_local#take_back_local#owed_stops
-- trainworld/sim/src/track/wasm/lines.rs#stored_stops#line_stop_runs#line_stop_ways
+- trainworld/sim/src/track/wasm/lines.rs#stored_stops#line_stop_runs#line_stop_ways (reads `dry`, wasm/edits.rs, unchanged)
 - trainworld/sim/src/track/wasm/stop_pass_tests.rs#t6675_owed_stop_fields_follow_each_click
 - trainworld/docs/architecture.md
 - Overlap: t6544 and t6553 edit other parts of wasm/lines.rs (`close_way`, `set_line_one_way`), t6366 adds a
@@ -129,8 +138,10 @@ One: `Owed`'s stop slots, kept in sync where the net changes while owed: `commit
 
 ## Done command, tests, stop rule
 - Worker (Astra): `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`; `npm run check --prefix
-  trainworld/app`; `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then `node
-  trainworld/checks/boot-smoke.mjs --city nyc`; `node trainworld/checks/gates.mjs --change fix`.
+  trainworld/app`; `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then one game run with
+  `node trainworld/checks/play.mjs` on the tree's own Vite (the "App logic" row): two stations placed quickly on a
+  running line of the real NYC save, then a stop click; no console error, and the stop click's path shows before its
+  trains update; `node trainworld/checks/gates.mjs --change fix`. (`smoke.mjs` is master-only, not for agent trees.)
 - Fixture: t4819's corridor (stop_pass_tests.rs:344-385), as above.
 - Stop rule, bench builder (Sonnet, `bench_hold.ps1 -Cores 4`), tree and master back to back:
   1. `edit_bench.mjs --save C:/Users/anita/projects/maps/artifacts/trainworld/perfbench/saves/asianita-day568.save
