@@ -406,7 +406,7 @@ fn headway_locals_make_their_next_departure() {
         // what 30/10 did before the floor: a train missing its next departure and standing at the
         // end for the one after (half a headway more than the slot's timetable stands there)
         let ls = &w.svc.lines[local as usize];
-        let most = |r: u8| ls.close_stand(&w.net, local) + w.svc.spare(&w.net, local as usize, 0) + ls.end_wait[0][r as usize] + 0.5 * hl as f64;
+        let most = |r: u8| ls.close_stand(&w.net, local, r as usize) + w.svc.spare(&w.net, local as usize, 0) + ls.end_wait[0][r as usize] + 0.5 * hl as f64;
         let long = trips.iter().filter(|t| t.next.is_some() && t.end - (t.draw + ls.prof_of(t.run as usize, t.level as usize, t.var).duration) > most(t.run)).count();
         let fleet = w.net.line_trains[local as usize].unwrap()[0];
         eprintln!("{}/{}: stands at the ends {ends:.0?}, a headway more {:?}, {fleet} trains, round trip {:.0} s, trips timed per run {timed:?} of {}, {lost} leave service, {long} stand longer than {:.0?} s", hl / 60, hx / 60, ls.end_wait[0], ls.round_trip[0], trips.len(), [most(0), most(1)]);

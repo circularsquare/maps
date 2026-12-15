@@ -214,19 +214,20 @@ function LoopDirection({ num, oneWay, oneWayByTrack }: { num: number; oneWay: bo
 
 /** The round trip at the level in force, split into running, dwell, turnaround and delay (T-031),
  * and where the delay is. */
-export function RoundTrip({ num, st, lev, stops, spots: { spots: busy, behindSpots, behind: behindAll, waits: waitsAll } = NO_SPOTS, waitSpots = [], standing }: { num: number; st: LineStats; lev: number; stops: number; spots?: Spots; waitSpots?: Spot[]; standing?: number }) {
+export function RoundTrip({ num, st, lev, spots: { spots: busy, behindSpots, behind: behindAll, waits: waitsAll } = NO_SPOTS, waitSpots = [], standing }: { num: number; st: LineStats; lev: number; spots?: Spots; waitSpots?: Spot[]; standing?: number }) {
   // T-798: a loop shows its lap, one way round (run both ways, the longer way's, half its round
   // trip); a circle stands the dwell at its first stop and turns nowhere, a balloon turns there
   const runs = st.loop ? 1 : 2;
   const halves = loopHalves(st) ? 2 : 1;
   const total = (st.roundTripByLevel[lev] ?? st.roundTripS) / halves;
+  const turnEnds = st.turnEnds / halves;
   // T-797: a stop where trains reverse stands the turnaround both ways, not the dwell
   const reversals = st.reversals?.length ?? 0;
   // T-2919: a bus line gives its own standing time (its dwell is stood at train stations only)
-  const dwell = standing ?? runs * Math.max(0, stops - 2 - reversals) * st.dwellS + (st.loop === "circle" ? st.dwellS : 0);
+  const dwell = standing ?? st.stopDwellS / halves;
   // T-3538: a loop run out and back turns at its far end as at an end of the line
   const partway = partwayReversals(st).length;
-  const turn = (st.loop === "circle" ? 0 : st.loop === "balloon" ? st.turnaroundS : 2 * st.turnaroundS) + runs * (reversals - partway) * st.turnaroundS;
+  const turn = (turnEnds + runs * (reversals - partway)) * st.turnaroundS;
   // and so does a bare track end it reverses at (B3), which is no stop
   const reversing = runs * (partway + (st.endTurns?.length ?? 0)) * st.turnaroundS;
   const delay = (st.delayS[lev] ?? 0) / halves;
@@ -970,7 +971,7 @@ function RailLineInspector({ id }: { id: string }) {
       {st.status === "running" && <div class="line-day"><PastDay l={l} st={st} periods={periods} kind={kind} extra={<PurposeSplit scope={[{ line: l.id }]} unit={tr("lineInspector.ridersUnit")} />} /></div>}
 
       {!editingStops && stopsBlock}
-      {st.status !== "broken" && l.stops.length >= 2 && <RoundTrip num={l.num} st={st} lev={lev} stops={l.stops.length} spots={spots} waitSpots={waitSpots} />}
+      {st.status !== "broken" && l.stops.length >= 2 && <RoundTrip num={l.num} st={st} lev={lev} spots={spots} waitSpots={waitSpots} />}
       {st.status !== "broken" && l.stops.length >= 2 && <LineTopSpeed l={l} st={st} />}
       {st.status !== "broken" && l.stops.length >= 2 && <LineProfile l={l} version={w.version} />}
       {st.status !== "broken" && <LineFare l={l} />}

@@ -55,7 +55,7 @@ export function openSave(name) {
     pts.set(id, p);
   }
   const li = api.lines_info(), lines = [];
-  for (let i = 0; i < li.length; i += 22) {
+  for (let i = 0; i < li.length; i += 25) {
     const id = li[i];
     lines.push({ id, ok: li[i + 2] === 1, bus: api.is_bus(id) || undefined, path: [...api.line_path(id)], stops: [...api.line_stops(id)], colour: '#' + li[i + 1].toString(16).padStart(6, '0'), name: api.line_name(id), fast: !api.is_bus(id) && api.line_fast(id) });
   }

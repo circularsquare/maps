@@ -86,7 +86,7 @@ fn same_as_global(w: &TrackWorld, what: &str) {
         // trains are timed, which `update_all` does not do)
         let mut y = y.clone();
         y.end_wait = x.end_wait;
-        let stand = y.close_stand(&w.net, l as u32);
+        let stand = y.close_stands(&w.net, l as u32);
         for lev in w.net.slots() {
             y.round_trip[lev] = y.round_trip_at(lev, y.runs[0].prof[lev].duration, y.runs[1].prof[lev].duration, stand);
         }

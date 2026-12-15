@@ -313,7 +313,7 @@ pub(super) fn running_cost_with(world: &TrackWorld, run_factor: &[f64], row: usi
         for (l, s) in world.svc.lines.iter().enumerate() {
             if s.running && (shift.is_nan() || s.shift == shift) {
                 // T-2669: priced in its countries' money, so a km costs the factor's share
-                let tk = n.line_tph_on(l, row, lev) as f64 * s.live_runs() as f64 * s.runs[0].len / 1000.0 * run_factor.get(l).copied().unwrap_or(1.0);
+                let tk = n.line_tph_on(l, row, lev) as f64 * s.lap_m() / 1000.0 * run_factor.get(l).copied().unwrap_or(1.0);
                 let k = fleet_kind(n, l);
                 train_km[k] += tk;
                 car_km[k] += tk * s.cars as f64;

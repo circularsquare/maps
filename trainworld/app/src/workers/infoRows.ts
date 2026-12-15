@@ -31,8 +31,8 @@ export const NODE_COL = {
   heading: 9,
 } as const;
 
-/** `TrackApi::lines_info`: 22 numbers per live line. */
-export const LINE_INFO_STRIDE = 22;
+/** `TrackApi::lines_info`: 25 numbers per live line. */
+export const LINE_INFO_STRIDE = 25;
 export const LINE_COL = {
   id: 0,
   colour: 1,
@@ -48,6 +48,9 @@ export const LINE_COL = {
   dwell: 19,
   turn: 20,
   carsFit: 21,
+  lapM: 22,
+  turnEnds: 23,
+  stopDwellS: 24,
 } as const;
 
 /** `TrackApi::station_pick`: 3-number header (`joined`, `count`, `island`), then 8 numbers per track. */

@@ -1319,7 +1319,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   holds its own platform track for dwell + 60 s and a train that does not stop takes the free track and holds none.
   A train held for a platform it does not stop at (or a junction move at a station) waits with its front 20 m short of the platform's near end (`Run::platform_span`, T-5801).
 - turning at a station (T-3107, Anita 2026-11-10: a dead end and a through station are the same to
-  the game; no player text mentions a dead end): a train ending its line there or reversing partway
+  the game; no player text mentions a dead end): a train turning back there or reversing partway
   holds one place for max(turnaround + 60 s, 240 s), pooled over the places the station has
   (`capacity::turn_places`, `upgrades::pooled_turn_s`). A one-track station has one place. Without a terminal that is one platform track
   of each pair: 15 an hour at the default 3 minutes. With a **terminal** it is every platform track:
@@ -1997,7 +1997,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   runs other trains on weekends. The fleet a line needs is its most trains on
   either kind of day (`cars_needed`); running cost is per kind of day (`running_cost` 3-5). Saved
   in a trailing `LWE1` block (save level 21). A load keeps the exact saved weekend rates unless a
-  count line needs more trains than its weekend fleet on the drawn round trip by more than the
+  count line needs more or fewer trains than its weekend fleet on the drawn round trip by more than the
   settle's swing bounds. A saved hold matching the line, slot and exact rate stays valid even
   outside those bounds, since rebuilding end waits can change the trip. A stale line and those
   sharing its track settle their weekends again. Without the block every line
@@ -2044,7 +2044,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (a line left at its own headway counts at the rate it now runs, so the share is the same on every
   edit and a line's rate does not fade, T-3252), so the queue is no one line's. So two branches of different lengths take even turns at the merge
   all day, for at most 3% fewer trains an hour on the faster.
-  A loop's lap is a run and its closing stand; its round trip is twice the longer lap, and its count
+  An open line's round trip includes both runs and the stand at each end. Where a train carries on
+  into the next run without reversing, it takes the usual dwell and holds the platform as a stopping
+  train. Timetable slack still applies. A turn beyond the platform or a nearby turn using the end's
+  turnaround still costs that turnaround once (`LineSvc::carries_on`). Route choice prices both ends
+  as turns even when the train carries on (E36). Riders still disembark at each open end.
+  A two-way loop's lap is a run and its closing stand. Its round trip is twice the longer lap, and its count
   is even, half each way (the stepper moves by 2, headway mode doubles each way's count, an odd
   count from a save or an edit rounds up), so each way's trains keep the headway over their lap.
   Resources used by count schedules keep continuous delays so rounding cannot make the solve
@@ -2539,8 +2544,9 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   high-speed cars owned and spare, once there are any); the line
   panel's train buttons say in their hover what a step buys or frees; the blueprint quote and a
   planned line's Construct button include the cars.
-- **Running cost** US$4 per train-km plus US$2 per car-km (trains an hour each way x line length at
-  the level running that hour,
+- **Running cost** US$4 per train-km plus US$2 per car-km (trains an hour at the current level
+  times the combined distance of the runs carrying trains, including track past a stop used to turn
+  back and counting a one-way loop once, `LineSvc::lap_m`,
   times 4 + 2 x cars: a 4-car train US$12 a train-km, 9 cars US$22, 12 cars US$28; under real
   figures so fares can cover it, T-805, T-807, real figures in research/running-costs.md;
   `RUN_COST_TRAIN_KM` and `RUN_COST_CAR_KM`; high-speed trains US$5 a train-km plus US$3 a car-km,

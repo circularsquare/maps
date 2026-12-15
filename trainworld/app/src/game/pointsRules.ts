@@ -183,7 +183,7 @@ function coverLine(l: LineInput, st: LineStats, money: LineMoney | undefined, dm
   const [train, car] = st.fast ? [r.hsRunCostTrainKm, r.hsRunCostCarKm] : [r.runCostTrainKm, r.runCostCarKm];
   const perKm = st.bus?.ferry ? boatRunKm(r, boatOf(st.bus)) : st.bus ? busRunKm(r, busSizeOf(st.bus)) : train + cars * car;
   let run = 0;
-  PERIODS.forEach((_, i) => { run += tph[i] * (st.oneWay ? 1 : 2) * st.km * perKm * r.economy * PERIOD_HOURS[i]; });
+  PERIODS.forEach((_, i) => { run += tph[i] * st.lapKm * perKm * r.economy * PERIOD_HOURS[i]; });
   run *= runFactorOf(runShares, zoneCountry); // T-2669, as `lineRunFactor`
   return { l, st, money, dm, runShares, r, fares, run };
 }

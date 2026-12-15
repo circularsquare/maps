@@ -421,7 +421,8 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   option's hover giving its top speed ("High speed trains run up to 320 km/h on high speed track
   or 160 km/h on normal track", "Normal trains run up to 160 km/h") and, on a running line, what
   switching buys ("Buys 270 cars for US$x", or "Uses N cars from the depot"), nothing else; then
-  **Average speed**, both ways over the round trip less the turning at the ends, so stops and
+  **Average speed**, the sum of the distances actually run over the round trip less the turnaround
+  time at ends where the train turns back, so stops and
   waiting at busy track count (no hover, T-1893) [T-549, T-1159]; then a **Train length** stepper in cars [T-733], 1 up to what the line's
   shortest platform fits (platform / 20 m; a click on the number types it, and a typed length past
   the cap goes to the cap and offers the platforms' expansion below for the length typed, at most 20
@@ -596,7 +597,13 @@ SVG over and under it.
 
 #### The round trip
 
-The round trip split into running, dwell, turning and waiting,
+The line length shows half the distance traveled out and back, or the whole lap on an open line
+where neither end turns back. A loop shows one lap, averaging the two distances when run both ways.
+Dwell at stops includes stops served only on the return and ends where trains carry on.
+Turning at the ends counts only the ends
+where trains turn back and disappears when there are none.
+
+The round trip splits into running, dwell, turning and waiting,
   naming where it waits most [T-031]. Time following slower trains on shared track is its own row,
   "Behind slower trains", apart from "Waiting at busy track", and its places name the line ahead
   ("Behind J trains") [T-1924]. Time standing at passing tracks for faster trains is
@@ -608,8 +615,7 @@ The round trip split into running, dwell, turning and waiting,
   One way (hover "The way the route was drawn") or Both ways [T-2981], Both ways greyed out with the hover "Part of this
   loop's track runs one way" while one-way track lets it around only one way [T-3835], then its lap (one way around, both ways the longer way's)
   in place of the round trip, split the same way, with no turning row for a circle and "Turning at
-  the end" for a balloon; its average speed is once round over the lap (a balloon's less its
-  turning); run both ways, its trains steppers move by 2 and the count's hover says how many run each way; the
+  the end" for a balloon. Run both ways, its trains steppers move by 2 and the count's hover says how many run each way; the
   stop count under the name counts the first stop once.
   **Top speed** [T-2987]: a rail line's panel has, under the round trip block, a
   "Top speed" row with the fastest its trains reach on the route (the most of `line_stretch_speeds`' reached

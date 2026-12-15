@@ -22,7 +22,7 @@ fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
 }
 
 /// Test helper replacing the deleted `TrackApi::set_exact_runs`.
-fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stops: &[u32], back_stops: &[u32]) -> u32 {
+pub(in crate::track::wasm) fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stops: &[u32], back_stops: &[u32]) -> u32 {
     let net = &t.w.net;
     let Some(mut d) = net.line_data(id) else { return 1 };
     if !d.exact || d.bus.is_some() || d.ferry.is_some() || fwd_stops.len() < 2 || back_stops.len() < 2 {

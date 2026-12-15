@@ -298,8 +298,8 @@ fn a_new_count_or_headway_on_full_track_takes_its_share() {
     a.set_load_level(0);
     assert!(a.load(&bytes));
     a.set_unlimited(true);
-    let medium_all = |a: &TrackApi| -> Vec<(u32, f64)> { a.lines_info().chunks(22).map(|c| (c[0] as u32, c[6])).collect() };
-    let line = a.lines_info().chunks(22).max_by_key(|c| c[14] as u32).map(|c| c[0] as u32).unwrap();
+    let medium_all = |a: &TrackApi| -> Vec<(u32, f64)> { a.lines_info().chunks(LINE_INFO_STRIDE).map(|c| (c[0] as u32, c[6])).collect() };
+    let line = a.lines_info().chunks(LINE_INFO_STRIDE).max_by_key(|c| c[14] as u32).map(|c| c[0] as u32).unwrap();
     let medium = |a: &TrackApi| medium_all(a).iter().find(|r| r.0 == line).unwrap().1;
     let state = |a: &TrackApi| crate::track::save::encode(&a.world().net);
     let mut now = 111600.0;

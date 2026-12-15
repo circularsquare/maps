@@ -28,7 +28,7 @@ const of = new Uint32Array(top + 1).fill(0xffffffff);
 for (const g of geo) of[Number(g.id)] = cx.of.get(g.id);
 
 const li = api.lines_info(), ids = [];
-for (let i = 0; i < li.length; i += 22) ids.push(li[i]);
+for (let i = 0; i < li.length; i += 25) ids.push(li[i]);
 const lineStops = new Map(ids.map((l) => [l, [...api.line_stops(l)]]));
 const short = (n) => n.replace(/^subway /, '');
 const opts = (l, width) => ({

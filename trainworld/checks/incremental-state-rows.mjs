@@ -146,7 +146,7 @@ function phaseDifference(a, b) {
  * `line_phases`, for every line; asked between an edit and its read, after a focus read and after a trial too */
 function tablesDifference(rows, api, where) {
   const t = rows.phaseTablesNow(api), li = api.lines_info();
-  for (let i = 0; i < li.length; i += 22) {
+  for (let i = 0; i < li.length; i += 25) {
     const d = phaseDifference(t(li[i]), api.line_phases(li[i]));
     tableChecks++;
     if (d) return `${where}: line ${li[i]}'s kept phase tables differ from the model's: ${d}`;
@@ -214,7 +214,7 @@ function makeModel(seed) {
     const nodes = [], stations = [], edges = [], lines = [];
     for (let i = 0; i < ni.length; i += 10) { nodes.push({ id: ni[i], x: ni[i + 1], y: ni[i + 2], platform: ni[i + 7], built: ni[i + 8] === 1, ports: ni[i + 4], builtPorts: ni[i + 5] }); if (ni[i + 7] > 0) stations.push(nodes[nodes.length - 1]); }
     for (let i = 0; i < ei.length; i += 10) edges.push({ id: ei[i], a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3], built: ei[i + 4] === 1 });
-    for (let i = 0; i < li.length; i += 22) lines.push({ id: li[i], running: li[i + 3] === 1, ok: li[i + 2] === 1, bus: api.is_bus(li[i]) });
+    for (let i = 0; i < li.length; i += 25) lines.push({ id: li[i], running: li[i + 3] === 1, ok: li[i + 2] === 1, bus: api.is_bus(li[i]) });
     return { nodes, stations, edges, lines };
   };
   const free = (x, y) => [0, 0, x, y, 0];

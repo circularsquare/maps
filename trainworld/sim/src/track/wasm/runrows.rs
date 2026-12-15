@@ -86,14 +86,10 @@ impl TrackApi {
             } else {
                 back = rows(net, &p1, &windows(net, r1), &stretches(r1));
             }
-            let on = |from: &Run, to: &Run| match (from.segs.last(), to.segs.first()) {
-                (Some(&x), Some(&y)) => from.nodes.last() == to.nodes.first() && !net.d_turns_back(x, y),
-                _ => false,
-            };
-            if on(r0, r1) {
+            if ls.runs_on(net, 0) {
                 flags += RUNS_ON_0;
             }
-            if on(r1, r0) {
+            if ls.runs_on(net, 1) {
                 flags += RUNS_ON_1;
             }
             if spreads(r1, 1) {

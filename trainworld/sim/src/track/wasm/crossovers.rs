@@ -1791,10 +1791,6 @@ impl TrackApi {
         if r0.segs.is_empty() || r1.segs.is_empty() {
             return vec![];
         }
-        let runs_on = |from: &crate::track::service::Run, to: &crate::track::service::Run| match (from.segs.last(), to.segs.first()) {
-            (Some(&x), Some(&y)) => from.nodes.last() == to.nodes.first() && !net.d_turns_back(x, y),
-            _ => false,
-        };
         let p0 = r0.piece_path(net);
         let p1 = r1.piece_path(net);
         if p0.is_empty() || p1.is_empty() {
@@ -1814,9 +1810,9 @@ impl TrackApi {
         }
         let last_stretch = r0.stop_idx.len().saturating_sub(2) as u32;
         let mut out = vec![];
-        let mut ends = vec![(0u8, !runs_on(r0, r1), r0.nodes.last().copied(), *p0.last().unwrap(), *p1.first().unwrap(), last_stretch)];
+        let mut ends = vec![(0u8, !ls.runs_on(net, 0), r0.nodes.last().copied(), *p0.last().unwrap(), *p1.first().unwrap(), last_stretch)];
         if !balloon {
-            ends.push((1u8, !runs_on(r1, r0), r1.nodes.last().copied(), *p1.last().unwrap(), *p0.first().unwrap(), 0u32));
+            ends.push((1u8, !ls.runs_on(net, 1), r1.nodes.last().copied(), *p1.last().unwrap(), *p0.first().unwrap(), 0u32));
         }
         for (run, reverses, station_opt, p_arr, p_dep, stretch) in ends {
             let Some(station) = station_opt.filter(|_| reverses) else { continue };

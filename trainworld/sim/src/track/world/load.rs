@@ -164,9 +164,8 @@ impl TrackWorld {
             self.settle_train_counts(!self.net.rates_from_save);
         }
         let stale = if std::mem::take(&mut self.weekend_as_saved) { self.stale_weekend_lines() } else { vec![] };
-        if !stale.is_empty() {
-            self.settle_weekend_for(&stale);
-        }
+        // A rate outside the bounds can settle back to itself. Keep its saved departure placement.
+        let moved = if stale.is_empty() { vec![] } else { self.settle_weekend_for(&stale) };
         step("departures and timetables");
         // T-1925: a network without phases (an older save, a new world) has every line placed once,
         // in id order; a reload for new water keeps them
@@ -179,8 +178,8 @@ impl TrackWorld {
         if !self.net.rest_solved || self.net.line_phase_rest.is_empty() {
             let all: Vec<u32> = (0..self.net.line_count() as u32).collect();
             self.place_weekend(&all);
-        } else if !stale.is_empty() {
-            self.place_weekend(&stale);
+        } else if !moved.is_empty() {
+            self.place_weekend(&moved);
         }
         self.retime();
     }

@@ -12,12 +12,12 @@ A line's panel shows how long it takes to reach each stop, what sets the speed b
 
 - **Running**: time moving between stops.
 - **Dwell**: time standing at stops along the way. Rail stops default to 30 seconds; a bus stands its dwell at train stations and 20 seconds at street stops.
-- **Turning at the ends** and **Reversing**: time turning around at each end of the line (default 3 minutes) or reversing at a stop or bare track end partway along the route. A circle loop has no turning row; a balloon loop turns at its end.
+- **Turning at the ends** counts only the ends where trains turn back (default 3 minutes each). If they carry on around a loop, the stop counts toward **Dwell**. If they never turn back at either end, the turning row disappears. **Reversing** counts changes of direction partway along the line, at a stop or a bare track end.
 - **Waiting**: up to three separate rows when present, each naming its three biggest spots: waiting at busy track or busy single track ([line capacity](line-capacity.md)), time spent behind slower trains, and time waiting at passing tracks for faster trains ([slower trains](slower-trains.md)).
 
 A loop shows its **Lap** (once around, or the longer direction's lap when run both ways) in place of a round trip.
 
-**Average speed.** The line's average speed is the whole distance both ways (or once around a loop) divided by the round trip minus the turning at the ends. So it counts stops and waiting along the route, but not the layover at the ends.
+**Average speed.** The game adds up the distance the train travels on the way out and on the way back, even if it takes a longer route home. A one-way loop counts once around. Divide that distance by the round trip time minus the time spent turning back at the ends. Stops and waiting along the way count toward the time.
 
 Exact rule: `docs/ui-inspectors.md` "Stops" and "The round trip" for what the line panel shows, and `docs/track-and-service.md` "Trains and lines" for stretch speeds and speed limits.
 In the code: **main** `app/src/ui/inspector/LineInspector.tsx` `RoundTrip`, `stretchTip`, also `app/src/game/northUp.ts` `drawnReversed` `app/src/ui/inspector/schedule.tsx` `AverageSpeed` `sim/src/track/wasm/service.rs` `stop_times` `sim/src/track/wasm/money.rs` `line_stretch_speeds` `sim/src/track/params.rs` `DEFAULT_DWELL_S`, `DEFAULT_TURNAROUND_S` `sim/src/track/bus.rs` `STREET_DWELL_S`

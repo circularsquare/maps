@@ -56,7 +56,7 @@ export function lineRunningADay(l: LineInput, st: LineStats, m: MoneyState): num
   const k = trainKind(m, st.fast, st.tram);
   const perKm = st.bus?.ferry ? boatRunKm(m, boatOf(st.bus)) : st.bus ? busRunKm(m, busSizeOf(st.bus)) : k.runCostTrainKm + st.cars * k.runCostCarKm;
   let run = 0;
-  PERIODS.forEach((_, i) => { run += l.tphP[i] * 2 * st.km * perKm * m.economy * PERIOD_HOURS[i]; });
+  PERIODS.forEach((_, i) => { run += l.tphP[i] * st.lapKm * perKm * m.economy * PERIOD_HOURS[i]; });
   return run * lineRunFactor(l.num); // T-2669
 }
 

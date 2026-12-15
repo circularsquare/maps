@@ -828,7 +828,7 @@ impl TrackWorld {
                 let count = if paired { paired_count(counts[lev]) } else { counts[lev] } as f64;
                 let rate = self.net.line_tph_on(l, WEEKEND, lev);
                 let (near, wide) = Swing::bounds(count, false);
-                rate as f64 * trip[lev] / 3600.0 > count + near.max(wide)
+                (rate as f64 * trip[lev] / 3600.0 - count).abs() > near.max(wide)
                     && !kept.contains(&(l as u32, lev, rate.to_bits()))
             }).then_some(l as u32)
         }).collect()

@@ -16,7 +16,7 @@
 use std::fmt::Write as _;
 use std::time::Instant;
 use trainworld_sim::track::capacity::junction_crosses;
-use trainworld_sim::track::wasm::TrackApi;
+use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
 use trainworld_sim::track::net::app_path;
 
 fn ms(t: Instant) -> f64 {
@@ -257,7 +257,7 @@ fn fingerprint(a: &mut TrackApi) -> (String, Vec<(String, f64)>) {
         }
     }
     s += "## lines_info\n";
-    for c in a.lines_info().chunks(22) {
+    for c in a.lines_info().chunks(LINE_INFO_STRIDE) {
         writeln!(s, "{c:?}").unwrap();
     }
     s += "## stop_s\n";

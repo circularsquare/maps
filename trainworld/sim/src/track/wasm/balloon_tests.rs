@@ -6,6 +6,81 @@ use super::stubturn_tests::{api, continuous, cycle, propose, propose_back};
 use crate::track::net::{Cycle, Network, PathEntry, RoutedBack, StopRules};
 use crate::track::tests::{edge, node, single, station as node_station, world};
 
+fn oval_line(closed: bool) -> (TrackApi, u32, [u32; 3]) {
+    use super::test_util::{auto_off, scenes};
+    let scenes::DoubleRing { mut a, st_a: first, st_c: third, .. } = scenes::double_ring();
+    auto_off(&mut a);
+    let e = scenes::piece_near(&a, -300.0, 1500.0);
+    assert_eq!(a.add_station_as(3, e, -300.0, 1500.0, 120, "Second".into(), scenes::TEMPLATE_SIDE, 2, -300.0, 1500.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let second = scenes::station_named(&a, "Second");
+    let l = a.new_line_id();
+    let lap = [first, second, third, first];
+    let stops = if closed { &lap[..] } else { &lap[..2] };
+    assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 2, 30.0, 180.0, 0, 0, "Oval".into()), 0, "{}", a.issues());
+    if closed {
+        assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    } else {
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        assert_eq!(super::tests::exact_tests::set_exact_runs(&mut a, l, stops, &lap[1..]), 0, "{}", a.issues());
+    }
+    a.settle_owed();
+    (a, l, [first, second, third])
+}
+
+#[test]
+fn t6537_open_oval_runs_one_lap() {
+    use crate::track::capacity::ResKind;
+    let (a, l, [first, second, _]) = oval_line(false);
+    let ls = &a.w.svc.lines[l as usize];
+    assert!(ls.running && !ls.is_loop() && ls.asymmetric);
+    assert_eq!(ls.carries_on, [true, true]);
+    assert_eq!(a.line_dwell_split(l), [90.0, 0.0]);
+    assert_eq!(a.lines_info()[24], 90.0);
+    let [out, back] = &ls.runs;
+    assert!(out.len < back.len);
+    let moving = out.prof[0].duration + back.prof[0].duration - 30.0;
+    assert!((ls.round_trip[0] - moving - 90.0).abs() < 1e-6);
+    let cap = &a.w.svc.cap;
+    assert!(cap.res.iter().all(|res| res.kind != ResKind::Terminus));
+    for n in [first, second] {
+        assert!(cap.res.iter().any(|res| res.kind == ResKind::Platform && res.node == n));
+    }
+    let (circle, c, _) = oval_line(true);
+    let metres = circle.w.svc.lines[c as usize].runs[0].len;
+    assert!((ls.lap_m() - metres).abs() < 1e-6);
+    let per_trip = |api: &TrackApi| api.running_cost(0) / api.lines_info()[5];
+    assert!(per_trip(&a) > 0.0);
+    assert!((per_trip(&a) - per_trip(&circle)).abs() < 1e-9);
+    assert!((per_trip(&a) / ls.lap_m() - per_trip(&circle) / metres).abs() < 1e-12);
+}
+
+#[test]
+fn t6537_turn_again_and_undo() {
+    let (mut a, l, [first, second, _]) = oval_line(false);
+    a.set_auto_crossovers(true);
+    a.auto_turnbacks = true;
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 2, 30.0, 180.0, 0, 0, "Oval".into()), 0, "{}", a.issues());
+    a.settle_owed();
+    let stands = |a: &TrackApi| a.w.svc.lines[l as usize].close_stands(&a.w.net, l);
+    assert_eq!(stands(&a), [180.0, 180.0]);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(stands(&a), [30.0, 30.0]);
+}
+
+#[test]
+fn t6537_only_the_tail_uses_a_turnaround() {
+    let mut s = super::test_util::scenes::teardrop_tail();
+    super::test_util::auto_off(&mut s.a);
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid], 4, 2, 2, 30.0, 180.0, 0, 0, "Tail".into()), 0, "{}", s.a.issues());
+    let ls = &s.a.w.svc.lines[l as usize];
+    assert_eq!(ls.close_stands(&s.a.w.net, l), [30.0, 180.0]);
+    let plain = super::test_util::scenes::double_line();
+    assert_eq!(plain.a.w.svc.lines[plain.line as usize].carries_on, [false; 2]);
+}
+
 /// Tallinn (section 3.0): a double from J (0, 0) east to a track end at `end_x`, through Suur-Paala at `s_x` where
 /// given, one way each track (right-hand: the south one eastbound) unless `two_way`; at J a one-way single loop leaves
 /// the westbound track and comes back onto the eastbound one through Peterburi tee P and Punane Pu. The api, and P,
@@ -242,7 +317,7 @@ fn t5695_run_end_turnaround_counted_once() {
     let rt_300 = a.w.svc.lines[id as usize].round_trip[0];
     assert!((rt_300 - rt_180 - 120.0).abs() < 1e-6, "round trip grew by 1x turnaround delta: {rt_180} -> {rt_300}");
 
-    // 2. Open line with lent turnaround at Suur-Paala (`tallinn`): two turnarounds, none at Suur-Paala.
+    // Punane lends its turnaround to Suur-Paala. Peterburi tee continues around the loop.
     let (mut a, [p, pu, sp, _]) = tallinn(true, Some(1500.0), 5000.0);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[p, pu], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
@@ -251,7 +326,8 @@ fn t5695_run_end_turnaround_counted_once() {
     d.back = Some(RoutedBack { stops: vec![pu, p], path: cy.runs[1].clone() });
     a.w.apply(Op::Line { id: l, data: Some(d.clone()) }).unwrap();
     let split = a.line_dwell_split(l);
-    assert!((split[1] - 360.0).abs() < 1e-6, "two end turnarounds, lent turn not double-counted: {split:?}");
+    assert_eq!(split, [30.0, 180.0], "lent turn counted once");
+    assert_eq!(a.w.svc.lines[l as usize].close_stands(&a.w.net, l), [180.0, 30.0]);
     let terms: Vec<u32> = (0..a.w.svc.cap.res.len())
         .filter(|&r| a.w.svc.cap.res[r].kind == ResKind::Terminus && a.w.svc.cap.users_of(r).iter().any(|u| u.owner && u.line == l))
         .map(|r| a.w.svc.cap.res[r].node)
@@ -263,7 +339,7 @@ fn t5695_run_end_turnaround_counted_once() {
     d.turnaround_s = 300.0;
     a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     let rt_300 = a.w.svc.lines[l as usize].round_trip[0];
-    assert!((rt_300 - rt_180 - 240.0).abs() < 1e-6, "lent open round trip grew by 2x turnaround delta: {rt_180} -> {rt_300}");
+    assert!((rt_300 - rt_180 - 120.0).abs() < 1e-6, "only the lent turn changed: {rt_180} -> {rt_300}");
 
     // 3. Open line [First, Mid] on `teardrop_tail` starting with a tail turn: one turnaround at First, `end_back` still dwells,
     //    `cycle_cost` matches `route_cycle`.
@@ -297,7 +373,8 @@ fn t5695_run_end_turnaround_counted_once() {
     let r0 = &a.w.svc.lines[l as usize].runs[0];
     assert!(r0.ends.iter().any(|x| r0.nodes[x.0 as usize] == s.tail_end && x.3), "tail_end marked as run end's own turn: {:?}", r0.ends);
     assert!(r0.end_back.is_some(), "return pass through First still dwells (`end_back`)");
-    assert!((a.line_dwell_split(l)[1] - 360.0).abs() < 1e-6, "two end turnarounds in dwell split: {:?}", a.line_dwell_split(l));
+    assert_eq!(a.line_dwell_split(l), [30.0, 180.0], "only First uses its turnaround");
+    assert_eq!(a.w.svc.lines[l as usize].close_stands(&a.w.net, l), [30.0, 180.0]);
     let terms: Vec<u32> = (0..a.w.svc.cap.res.len())
         .filter(|&r| a.w.svc.cap.res[r].kind == ResKind::Terminus && a.w.svc.cap.users_of(r).iter().any(|u| u.owner && u.line == l))
         .map(|r| a.w.svc.cap.res[r].node)
@@ -308,7 +385,7 @@ fn t5695_run_end_turnaround_counted_once() {
     a.w.net.set_line(l, Some(d)).unwrap();
     a.w.reload();
     let rt_300 = a.w.svc.lines[l as usize].round_trip[0];
-    assert!((rt_300 - rt_180 - 240.0).abs() < 1e-6, "tail-turn open round trip grew by 2x turnaround delta: {rt_180} -> {rt_300}");
+    assert!((rt_300 - rt_180 - 120.0).abs() < 1e-6, "only the tail turn changed: {rt_180} -> {rt_300}");
 
     // 4. Negative case: a reversal after passing a stop in `stops` (`Mid -> First -> tail_end -> First -> Mid -> K`)
     //    must NOT be absorbed as the run end's turn.

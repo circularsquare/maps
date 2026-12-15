@@ -11,7 +11,7 @@
 
 use std::fmt::Write as _;
 use std::time::Instant;
-use trainworld_sim::track::wasm::TrackApi;
+use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
 
 /// `clock.worker.ts`'s.
 const STEP_LINES: u32 = 3;
@@ -94,8 +94,8 @@ fn main() {
     a.set_unlimited(true);
     a.set_now(clock);
     let info = a.lines_info();
-    let lines: Vec<(u32, usize)> = info.chunks(22).filter(|c| c[3] > 0.0).map(|c| (c[0] as u32, a.line_stops(c[0] as u32).len())).filter(|l| l.1 >= 2).collect();
-    eprintln!("{} lines, {} running with 2 stops or more, {} stops in all", info.len() / 22, lines.len(), lines.iter().map(|l| l.1).sum::<usize>());
+    let lines: Vec<(u32, usize)> = info.chunks(LINE_INFO_STRIDE).filter(|c| c[3] > 0.0).map(|c| (c[0] as u32, a.line_stops(c[0] as u32).len())).filter(|l| l.1 >= 2).collect();
+    eprintln!("{} lines, {} running with 2 stops or more, {} stops in all", info.len() / LINE_INFO_STRIDE, lines.len(), lines.iter().map(|l| l.1).sum::<usize>());
     heap("after lines_info");
     for day in 0..3 {
         a.set_riders(riders(&lines, day), day);

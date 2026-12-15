@@ -701,7 +701,7 @@ impl Boarding {
         let mut h = Hash::new();
         h.add(ls.cars as u64);
         h.add(net.line_trains[l].is_some() as u64);
-        h.f(net.line_turn[l] as f64);
+        for stand in ls.close_stands(net, l as u32) { h.f(stand); }
         // the lattice's waits under a headway (T-2607), which the arrival masks read
         for lev in 0..ROWS {
             h.add(net.line_auto[l].map_or(0, |a| a[lev] as u64 + 1));
@@ -1169,8 +1169,8 @@ impl Boarding {
     /// departure, less those still waiting after it, less the same at its last departure before
     /// midnight, less those who went another way (`day::Stop`). Riders left behind are counted per departure as in
     /// `simulate` (who arrived since the train before and is still waiting).
-    pub fn today(&self, svc: &Service, t: f64) -> Vec<f64> {
-        self.window(svc, t, false, true)
+    pub fn today(&self, net: &Network, svc: &Service, t: f64) -> Vec<f64> {
+        self.window(net, svc, t, false, true)
     }
 
     /// A line's day by period (T-477, T-491), on a kind of day: per period `PERIOD_STRIDE`
@@ -1343,13 +1343,13 @@ impl Boarding {
     /// The past 24 hours to game time `t` (T-446), in `today`'s layout: the rest of yesterday from
     /// the time of day now, read from yesterday's kind of day, then today so far. Span times are s
     /// from today's local midnight, so yesterday's are negative.
-    pub fn past_day(&self, svc: &Service, t: f64) -> Vec<f64> {
-        self.window(svc, t, true, true)
+    pub fn past_day(&self, net: &Network, svc: &Service, t: f64) -> Vec<f64> {
+        self.window(net, svc, t, true, true)
     }
 
     /// T-4149: `past_day` read whole, nothing kept used or kept: what the kept blocks must equal (`?patch=check`).
-    pub fn past_day_whole(&self, svc: &Service, t: f64) -> Vec<f64> {
-        self.window(svc, t, true, false)
+    pub fn past_day_whole(&self, net: &Network, svc: &Service, t: f64) -> Vec<f64> {
+        self.window(net, svc, t, true, false)
     }
 
     /// T-2707: heap bytes held, by structure (benches).

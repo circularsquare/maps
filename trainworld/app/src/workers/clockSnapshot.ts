@@ -523,10 +523,15 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     return Object.fromEntries(Array.from({ length: v.length >> 1 }, (_, k) => [String(v[2 * k]), v[2 * k + 1]]));
   }
   function statsOf(l: ClockLine): LineStats {
+    const lapKm = l.lapM / 1000;
+    const whole = l.loopKind ? l.oneWay : l.turnEnds === 0;
     return {
       status: l.running ? "running" : l.ok || (!l.broken && l.stops.length < 2) ? "planned" : "broken",
       issue: l.issue,
-      km: l.lengthM / 1000,
+      km: whole ? lapKm : lapKm / 2,
+      lapKm,
+      turnEnds: l.turnEnds,
+      stopDwellS: l.stopDwellS,
       fromStartS: l.fromStart[0] ?? [],
       fromStartByLevel: l.fromStart,
       roundTripS: l.roundTrip[0],

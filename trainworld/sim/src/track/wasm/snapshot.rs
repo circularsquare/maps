@@ -6,7 +6,7 @@ use super::*;
 /// Packed row strides for `edges_info`, `nodes_info`, and `lines_info` (`app/src/workers/infoRows.ts`).
 pub(super) const EDGE_INFO_STRIDE: usize = 10;
 pub(super) const NODE_INFO_STRIDE: usize = 10;
-pub(super) const LINE_INFO_STRIDE: usize = 22;
+pub const LINE_INFO_STRIDE: usize = 25;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -228,9 +228,9 @@ impl TrackApi {
     pub fn node_name(&self, id: u32) -> String {
         if (id as usize) < self.w.net.node_count() { self.w.net.station_name(id).to_string() } else { String::new() }
     }
-    /// Per live line, 22 numbers: id, colour (0xRRGGBB), ok, running, broken, tph high, medium,
+    /// Per live line, `LINE_INFO_STRIDE` numbers: id, colour (0xRRGGBB), ok, running, broken, tph high, medium,
     /// low, cars, path length m, round trip s x3, trains needed x3, delay s x3, dwell s,
-    /// turnaround s, cars that fit.
+    /// turnaround s, cars that fit, lap m, turning ends, total stop dwell s.
     pub fn lines_info(&self) -> Vec<f64> {
         let n = &self.w.net;
         let mut out = vec![];
@@ -254,12 +254,14 @@ impl TrackApi {
                     out.extend(self.line_trains_now(i).map(|t| t as f64));
                     out.extend(n.rows_of(s.delay));
                     out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, s.cars as f64]);
+                    out.extend([s.lap_m(), s.carries_on[..s.live_runs()].iter().filter(|&&on| !on).count() as f64]);
+                    out.push(self.stop_seconds(i));
                 }
                 None => {
                     out.extend([0.0; 4]);
                     out.extend(self.line_trains_now(i).map(|t| t as f64));
                     out.extend([0.0; 3]);
-                    out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, 0.0]);
+                    out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, 0.0, 0.0, 0.0, 0.0]);
                 }
             }
             debug_assert_eq!(out.len() - start, LINE_INFO_STRIDE);

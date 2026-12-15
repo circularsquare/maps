@@ -66,7 +66,7 @@ struct Served<'a> {
     detail: RailDetail,
 }
 
-fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<PathEntry>)>, rev: bool, lent: &mut [bool; 2], train_len: f64, dwell: f64) -> Option<Run> {
+fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<PathEntry>)>, rev: bool, lent: &mut [bool; 2], train_len: f64, dwell: f64) -> Option<(Run, bool)> {
     let path = on.path;
     let running = on.running;
     let mut run = Run { tram: net.line_tram(l), ..Default::default() };
@@ -163,7 +163,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
             run.jump.resize(stops.len(), 0.0);
             group_visits(&mut run, &row_of, rows.len());
         }
-        return Some(run);
+        return Some((run, false));
     }
     let served_nodes = visits.nodes(net, &psegs);
     let shunt_m = net.shunt_m(net.line_stops(l));
@@ -301,7 +301,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         Some((s, jump, ..)) => profile::hops(&run.limits, &s, &jump, run.brake()),
     };
     run.free = run_profile(&run, &dw, dwell, turn, &[]);
-    Some(run)
+    Some((run, end_turns.len() > borrowed.len()))
 }
 
 /// Keep the first active platform in the station arrays. Later visits still stop the train.
@@ -455,13 +455,20 @@ fn build_line(net: &Network, l: u32) -> LineSvc {
     if !net.line_ok(l) || net.line_broken[l as usize] {
         return LineSvc::default();
     }
-    if let Some(r) = net.line_bus[l as usize].as_ref() {
-        return build_bus(net, l, r);
+    let mut ls = if let Some(r) = net.line_bus[l as usize].as_ref() {
+        build_bus(net, l, r)
+    } else if let Some(r) = net.line_ferry[l as usize].as_ref() {
+        build_ferry(net, l, r)
+    } else {
+        rail_line(net, l, RailDetail::Timed)
+    };
+    for r in 0..ls.live_runs() {
+        let run = &ls.runs[r];
+        ls.dwell_stops += (1..run.stop_s.len().saturating_sub(1)).filter(|&j| !run.turn[j] && !run.passes(j)).count()
+            + run.revisits.iter().filter(|v| !v.turn).count()
+            + usize::from(ls.carries_on[r]);
     }
-    if let Some(r) = net.line_ferry[l as usize].as_ref() {
-        return build_ferry(net, l, r);
-    }
-    rail_line(net, l, RailDetail::Timed)
+    ls
 }
 
 impl LineSvc {
@@ -508,8 +515,15 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
     if ls.kind == LoopKind::None { lent.swap(0, 1); } else { lent = [false, false]; }
     let second = build_run(net, l, &on, back.as_ref(), true, &mut lent, ls.train_len, dwell).or_else(|| if ls.one_way { first.clone() } else { None });
     match (first, second) {
-        (Some(a), Some(b)) => {
+        (Some((a, left_start)), Some((b, left_end))) => {
             ls.runs = [a, b];
+            // After the swap, lent is in return-run order. A departure can use its
+            // turnaround beyond the platform even when the train runs forward there.
+            ls.carries_on = match ls.kind {
+                LoopKind::Circle => [true; 2],
+                LoopKind::Balloon => [false; 2],
+                LoopKind::None => [0, 1].map(|r| !lent[r] && ![left_end, left_start][r] && ls.runs_on(net, r)),
+            };
             ls.ok = detail == RailDetail::Timed;
             ls.running = running;
             ls.shift = net.line_shift(l);
@@ -590,6 +604,7 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     // T-2899: a route that ends where it starts is a circle
     if crate::track::bus::is_closed(&r.points) {
         ls.kind = LoopKind::Circle;
+        ls.carries_on = [true; 2];
         ls.one_way = net.line_one_way[l as usize];
     }
     ls.runs = [make(fwd_s, &fwd_dw, &fwd_cut, &plan.street, &pace, lead, false), make(rev_s, &rev_dw, &rev_cut, &rev_street, &pace.reversed(), false, lead)];
@@ -639,6 +654,7 @@ fn build_ferry(net: &Network, l: u32, r: &crate::track::ferry::FerryRoute) -> Li
     ls.stops = ports.to_vec();
     if ferry::is_closed(ports) {
         ls.kind = LoopKind::Circle;
+        ls.carries_on = [true; 2];
         ls.one_way = net.line_one_way[l as usize];
     }
     ls.runs = [make(fwd_s, &fwd), make(rev_s, &rev)];
@@ -666,7 +682,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
         x.segs == y.segs && x.seg_off == y.seg_off && x.shunts == y.shunts && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };
-    a.ok == b.ok && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.one_way == b.one_way
+    a.ok == b.ok && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.one_way == b.one_way
         && a.cars == b.cars && a.train_len == b.train_len && a.shift == b.shift && a.ferry == b.ferry && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
 }
 
@@ -783,6 +799,7 @@ impl Service {
         for &l in rebuilt {
             let (old_ok, old_run, old_kind, old_one_way) = (self.lines[l as usize].ok, self.lines[l as usize].running, self.lines[l as usize].kind, self.lines[l as usize].one_way);
             let old_end_wait = self.lines[l as usize].end_wait;
+            let old_carries = self.lines[l as usize].carries_on;
             let old_stops = std::mem::take(&mut self.lines[l as usize].stops);
             let old_only = std::mem::take(&mut self.lines[l as usize].only);
             let old_ends = (old_stops.first().copied(), old_stops.last().copied());
@@ -805,7 +822,7 @@ impl Service {
             // (so edits along a running line do not reset it to 0 and re-settle every line);
             // `svc_rest`'s `old_end_wait` is always zero, so `week`'s never leaks into weekends.
             let same_ends = now.ok && old_ok && now.running && old_run
-                && now.kind == old_kind && now.one_way == old_one_way
+                && now.kind == old_kind && now.one_way == old_one_way && now.carries_on == old_carries
                 && (now.stops.first().copied(), now.stops.last().copied()) == old_ends;
             now.end_wait = if same_ends { old_end_wait } else { [[0.0; 2]; SLOTS] };
             if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only {
@@ -900,7 +917,7 @@ impl Service {
             if changed || resched {
                 // its variants are worked out again once the edit has settled (`timing::retime`)
                 ls.timed = None;
-                let stand = ls.close_stand(net, l as u32);
+                let stand = ls.close_stands(net, l as u32);
                 for lev in net.slots() {
                     let (a, b) = (&ls.runs[0].prof[lev], &ls.runs[1].prof[lev]);
                     ls.round_trip[lev] = ls.round_trip_at(lev, a.duration, b.duration, stand);
@@ -1022,7 +1039,7 @@ impl Service {
             if !ls.ok || !affected[l as usize] {
                 return ls.round_trip;
             }
-            let stand = ls.close_stand(net, l);
+            let stand = ls.close_stands(net, l);
             std::array::from_fn(|lev| {
                 if !net.slot_worked(lev) {
                     return ls.round_trip[lev];

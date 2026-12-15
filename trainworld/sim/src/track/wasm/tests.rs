@@ -289,7 +289,7 @@ mod move_tests;
 mod crossover_tests;
 /// T-3980: exact stops.
 #[path = "exact_tests.rs"]
-mod exact_tests;
+pub(super) mod exact_tests;
 #[path = "vias_tests.rs"]
 mod vias_tests;
 

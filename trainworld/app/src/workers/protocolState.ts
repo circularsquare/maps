@@ -326,6 +326,9 @@ export interface ClockLine {
   /** the train length the player set, cars, 0 for the most its shortest platform fits (T-733) */
   carsSet: number;
   lengthM: number;
+  lapM: number;
+  turnEnds: number;
+  stopDwellS: number;
   roundTrip: [number, number, number];
   /** trains needed per level, the whole line's (as `tph`) */
   trains: [number, number, number];

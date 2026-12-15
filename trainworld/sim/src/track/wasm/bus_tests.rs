@@ -53,7 +53,7 @@ fn a_feeder_bus_stops_at_the_station_it_reaches_and_runs_at_its_speed() {
     assert!((sx - 5000.0).abs() < 1e-6 && (sy - 100.0).abs() < 1e-6, "{sx} {sy}");
     // 7.2 km of road: ends, and a stop demand sees at every point of the 400 m grid (T-3924)
     let road = 6000.0 * ROAD_FACTOR;
-    assert!((a.lines_info()[22 + 9] - road).abs() < 1.0, "{:?}", a.lines_info());
+    assert!((a.lines_info()[LINE_INFO_STRIDE + 9] - road).abs() < 1.0, "{:?}", a.lines_info());
     let mid: Vec<&Vec<f64>> = s.iter().filter(|c| c[4] == KIND_MIDDLE as f64).collect();
     assert_eq!(mid.len(), (road / 400.0).round() as usize - 1, "{s:?}");
     for c in &mid {
@@ -634,7 +634,7 @@ fn a_crowded_bus_stop_holds_a_bus_stops_crowd() {
     let ra = &a.boarding.accounts[0][b as usize].as_ref().unwrap().runs[0];
     let most = (0..ra.trains.deps.len()).map(|j| ra.queues.q_after(j * n)).fold(0.0f32, f32::max) as f64;
     assert!(most > 0.0 && most <= BUS_STOP_WAITING - BUS_CRUSH + 1e-3, "{most} waiting as a bus leaves");
-    let v = a.boarding.today(&a.w.svc, 2.0 * DAY + 23.999 * 3600.0);
+    let v = a.boarding.today(&a.w.net, &a.w.svc, 2.0 * DAY + 23.999 * 3600.0);
     let (carried, left) = (v[3], v[5]);
     assert!(left > 0.0 && left <= 1.5 * carried, "{left} left behind, {carried} carried");
 }
@@ -678,7 +678,7 @@ fn riders_left_at_a_bus_stop_count_once_each() {
     let most = |k: usize| (0..ra.trains.deps.len()).map(|j| ra.queues.q_after(j * n + k)).fold(0.0f32, f32::max) as f64;
     assert!(most(0) == 0.0 && (most(1) - (BUS_STOP_WAITING - 30.0)).abs() < 5.0, "{} {}", most(0), most(1));
     assert!((morning - 4.0 * 900.0).abs() < 0.05 * 3600.0, "{morning} boarded in the morning");
-    let v = a.boarding.past_day(&a.w.svc, 2.0 * DAY + 12.0 * 3600.0);
+    let v = a.boarding.past_day(&a.w.net, &a.w.svc, 2.0 * DAY + 12.0 * 3600.0);
     let (carried, left) = (v[3], v[5]);
     // each morning boarder there but the first bus's was left behind once, and those still waiting as the morning ends
     // (the 170 its last bus leaves, and the first midday riders behind them) once too

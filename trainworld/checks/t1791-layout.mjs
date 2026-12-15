@@ -24,7 +24,7 @@ function open(file, lng, lat) {
   const cx = buildComplexes(geo, links);
   const key = (s) => { const c = cx.of.get(s); return c === undefined ? s : `c${c}`; };
   const li = api.lines_info(), ids = [];
-  for (let i = 0; i < li.length; i += 22) ids.push(li[i]);
+  for (let i = 0; i < li.length; i += 25) ids.push(li[i]);
   const byName = (n) => ids.find((x) => api.line_name(x).replace(/^subway /, '') === n);
   const placesOf = (l) => {
     const p = [...api.passed_stations(l)], passed = [];

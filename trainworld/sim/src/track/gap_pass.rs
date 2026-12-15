@@ -539,7 +539,8 @@ impl TrackWorld {
         svc.cap_words(net, l, |w| out.push(w));
         out.extend(moves::words(&moves::player(&svc.moves_of(l))));
         out.extend(ls.end_wait.iter().flatten().map(|x| x.to_bits()));
-        out.extend([net.line_dwell[l].to_bits() as u64, net.line_turn[l].to_bits() as u64, ls.close_stand(net, l as u32).to_bits()]);
+        out.extend([net.line_dwell[l].to_bits() as u64, net.line_turn[l].to_bits() as u64]);
+        out.extend(ls.close_stands(net, l as u32).map(f64::to_bits));
         out.extend(net.slots().map(|lev| net.line_tph_on(l, WEEKEND, lev).to_bits() as u64));
         out.extend(occ[l].iter().map(|x| x.to_bits()));
         let n = ls.stops.len();
@@ -680,7 +681,7 @@ impl TrackWorld {
                 .filter(|t| (t.run as usize) < 2 && row_of_day(((t.dep + lat.shift) / DAY).floor() as i64) == row)
                 .collect();
             let in_day = |t: &crate::track::service::Trip| t.dep >= day && t.dep < day + DAY;
-            let stand = ls.close_stand(net, l as u32).min(TURN_MIN_S);
+            let stand = ls.close_stands(net, l as u32).map(|s| s.min(TURN_MIN_S));
             let occ = [occ[l][0].max(MIN_OWN_S), occ[l][1].max(MIN_OWN_S)];
             // the stops each run leaves for a shared stretch, as (stop, hop)
             let ks: [Vec<(usize, u32)>; 2] = std::array::from_fn(|r| {
@@ -759,7 +760,7 @@ impl TrackWorld {
                         let dur = ls.prof_of(t.run as usize, t.level as usize, 0).duration;
                         trs[ids[i] as usize].next = Some(ids[u]);
                         trs[ids[u] as usize].prev = Some(ids[i]);
-                        trs[ids[i] as usize].room = (d0[u] - d0[i] - dur - stand).max(0.0);
+                        trs[ids[i] as usize].room = (d0[u] - d0[i] - dur - stand[t.run as usize]).max(0.0);
                     }
                 }
             }

@@ -555,6 +555,7 @@ mod groups;
 mod gap;
 mod invariants;
 mod snapshot;
+pub use snapshot::LINE_INFO_STRIDE;
 mod runrows;
 mod demand;
 mod stopchip;
@@ -711,26 +712,21 @@ impl TrackApi {
         let (x, y) = self.w.svc.position(&self.w.net, line, run, s);
         vec![x, y]
     }
-    /// A line's dwell over a round trip at a level, s: the dwell at every intermediate stop both
-    /// ways (capacity holds at platforms are delay, not dwell), and the turnarounds: two at the
-    /// ends and two at each stop or bare track end where trains reverse partway (T-797). A circle
-    /// stands the dwell at its first stop and turns nowhere at its ends (T-798).
+    fn stop_seconds(&self, line: usize) -> f64 {
+        self.w.svc.lines[line].dwell_stops as f64 * self.w.net.line_dwell[line] as f64
+    }
+    /// Capacity holds are delay. A reversal covered by an end turnaround counts only once.
     pub fn line_dwell_split(&self, line: u32) -> Vec<f64> {
         let n = &self.w.net;
         let Some(ls) = self.svc_line(line) else { return vec![0.0, 0.0] };
-        let circle = ls.kind == LoopKind::Circle;
-        // T-2981: a one-way loop goes round once; T-3332: a run passing a stop stands nothing there
-        let (mut stops, mut turns) = (0.0, 0.0);
+        let mut turns = 0.0;
         for r in 0..ls.live_runs() {
             let run = &ls.runs[r];
-            stops += (1..run.stop_s.len().saturating_sub(1)).filter(|&j| !run.turn[j] && !run.passes(j)).count() as f64
-                + run.revisits.iter().filter(|v| !v.turn).count() as f64
-                + if circle { 1.0 } else { 0.0 };
             let mid_stops = run.turn.iter().filter(|&&t| t).count() + run.revisits.iter().filter(|v| v.turn).count();
             let mid_ends = run.ends.iter().filter(|x| !x.3).count();
-            turns += (mid_stops + mid_ends + usize::from(!circle)) as f64;
+            turns += (mid_stops + mid_ends + usize::from(!ls.carries_on[r])) as f64;
         }
-        vec![stops * n.line_dwell[line as usize] as f64, turns * n.line_turn[line as usize] as f64]
+        vec![self.stop_seconds(line as usize), turns * n.line_turn[line as usize] as f64]
     }
 }
 

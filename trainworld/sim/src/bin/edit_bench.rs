@@ -9,12 +9,12 @@
 //! after the load to the file and after the edits to `<file>.end`, to compare two builds' figures.
 
 use std::time::Instant;
-use trainworld_sim::track::wasm::TrackApi;
+use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
 
 /// A line's trains needed per level (`lines_info`).
 fn trains(a: &TrackApi, line: u32) -> [f64; 3] {
     let info = a.lines_info();
-    info.chunks(22).find(|c| c[0] as u32 == line).map_or([0.0; 3], |c| [c[13], c[14], c[15]])
+    info.chunks(LINE_INFO_STRIDE).find(|c| c[0] as u32 == line).map_or([0.0; 3], |c| [c[13], c[14], c[15]])
 }
 
 /// T-3542: figures to compare two builds to the bit: per line `line_summary`, the running cost per
@@ -107,7 +107,7 @@ fn main() {
     a.set_unlimited(true);
     a.set_now(clock);
     let info = a.lines_info();
-    let lines: Vec<u32> = info.chunks(22).map(|c| c[0] as u32).collect();
+    let lines: Vec<u32> = info.chunks(LINE_INFO_STRIDE).map(|c| c[0] as u32).collect();
     let best = *lines.iter().max_by_key(|&&l| trains(&a, l)[1] as u32).unwrap();
     eprintln!("{} lines; busiest line {best}, trains {:?}, auto {:?}", lines.len(), trains(&a, best), a.line_auto(best));
     let mut now = clock;
@@ -131,7 +131,7 @@ fn main() {
     // low) trains an hour, round trip s, delay s and trains, to compare two builds' run times
     if let Ok(path) = std::env::var("TW_LINES") {
         let mut s = String::from("id\tname\tkm\ttph\tround_trip\tdelay\ttrains\n");
-        for c in a.lines_info().chunks(22) {
+        for c in a.lines_info().chunks(LINE_INFO_STRIDE) {
             let id = c[0] as u32;
             let f = |k: usize| format!("{:.2}/{:.2}/{:.2}", c[k], c[k + 1], c[k + 2]);
             s += &format!("{id}\t{}\t{:.2}\t{}\t{}\t{}\t{}\n", a.line_name(id), c[9] / 1000.0, f(5), f(10), f(16), f(13));

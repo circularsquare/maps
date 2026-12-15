@@ -135,7 +135,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       const wt = weight.get(l.id) ?? 0;
       figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !dm }));
       busFigs.set(l.id, figs);
-      const runDay = (st.bus.ferry ? boatRunKm(m, boatOf(st.bus)) : busRunKm(m, busSizeOf(st.bus))) * E * wt * (st.oneWay ? 1 : 2) * st.km * lineRunFactor(l.num);
+      const runDay = (st.bus.ferry ? boatRunKm(m, boatOf(st.bus)) : busRunKm(m, busSizeOf(st.bus))) * E * wt * st.lapKm * lineRunFactor(l.num);
       // the route's upkeep is its own line's (`line_upkeep`), there while vehicles run
       const route = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E : 0;
       let km = 0;
@@ -152,10 +152,8 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       // running trains by length between its stops
       const k = trainKind(m, st.fast, st.tram);
       // T-2669: at its countries' prices
-      const runDay = (k.runCostTrainKm + st.cars * k.runCostCarKm) * E * (weight.get(l.id) ?? 0) * (st.oneWay ? 1 : 2) * st.km * lineRunFactor(l.num);
-      // the way back on track of its own takes half
-      spread(pieces.flat(), (s, sh) => (s.m.running += (back ? 0.5 : 1) * runDay * sh));
-      if (back) spread(back.flat(), (s, sh) => (s.m.running += 0.5 * runDay * sh));
+      const runDay = (k.runCostTrainKm + st.cars * k.runCostCarKm) * E * (weight.get(l.id) ?? 0) * st.lapKm * lineRunFactor(l.num);
+      spread((back ? pieces.concat(back) : pieces).flat(), (s, sh) => (s.m.running += runDay * sh));
     }
     // fares, as `incomeFor` charges them, by stretch
     if (!dm || st.stopS[0]?.length !== n || st.stopS[1]?.length !== n) continue;

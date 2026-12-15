@@ -140,7 +140,7 @@ function ops(api, rnd) {
     const ni = api.nodes_info(), ei = api.edges_info(), li = api.lines_info(), nodes = [], edges = [], lines = [];
     for (let i = 0; i < ni.length; i += 10) nodes.push({ id: ni[i], x: ni[i + 1], y: ni[i + 2], ports: ni[i + 4], platform: ni[i + 7] });
     for (let i = 0; i < ei.length; i += 10) edges.push({ id: ei[i], a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3], built: ei[i + 4] === 1 });
-    for (let i = 0; i < li.length; i += 22) lines.push({ id: li[i], ok: li[i + 2] === 1, bus: api.is_bus(li[i]) });
+    for (let i = 0; i < li.length; i += 25) lines.push({ id: li[i], ok: li[i + 2] === 1, bus: api.is_bus(li[i]) });
     return { nodes, edges, lines, stations: nodes.filter((n) => n.platform > 0), rail: lines.filter((l) => l.ok && !l.bus) };
   };
   const free = (x, y) => [0, 0, x, y, 0];

@@ -94,7 +94,7 @@ struct LineMoney {
     /// floats as their bits, so a comparison is exact
     round_trip: [u64; SLOTS],
     /// (not its local time: the kept running costs are every line's, `running_cost_period`)
-    run_len: u64,
+    lap_m: u64,
     run_factor: u64,
     /// a line in the network: its ok and fleet-kind bits, `trains_of` and `line_tph` (as bits)
     net: Option<(u64, Option<[u32; 5]>, [u32; SLOTS])>,
@@ -285,7 +285,7 @@ fn line_money(w: &TrackWorld, run_factor: &[f64], slot_hours: &[f64; SLOTS], l: 
         cars: s.cars,
         trains: s.trains,
         round_trip: s.round_trip.map(f64::to_bits),
-        run_len: s.runs[0].len.to_bits(),
+        lap_m: s.lap_m().to_bits(),
         run_factor: run_factor.get(l).copied().unwrap_or(1.0).to_bits(),
         net: in_net.then(|| (n.line_ok(l as u32) as u64 | (fleet_kind(n, l) as u64) << 1, n.trains_of(l), n.line_tph[l].map(f32::to_bits))),
         weight: if !s.running || !in_net { 0.0 } else { n.slots().map(|k| n.line_tph[l][k] as f64 * slot_hours[k]).sum() },

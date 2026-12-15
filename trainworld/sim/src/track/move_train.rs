@@ -104,7 +104,7 @@ impl TrackWorld {
             }
             None => me.moved as f64,
         };
-        let stand = ls.close_stand(net, line).min(TURN_MIN_S);
+        let stand = |r: u8| ls.close_stand(net, line, r as usize).min(TURN_MIN_S);
         let stops = net.line_stops(line);
         let (first, last) = if run == 0 { (stops.first(), stops.last()) } else { (stops.last(), stops.first()) };
         let (first, last) = (first.copied().unwrap_or(u32::MAX), last.copied().unwrap_or(u32::MAX));
@@ -113,7 +113,7 @@ impl TrackWorld {
         // rule 1: later, the train reaches the far end that much later and still takes its next departure
         if let Some(next) = me.next {
             let arrive = base + ls.prof_of(run as usize, me.level as usize, 0).duration;
-            let room = next - arrive - stand;
+            let room = next - arrive - stand(run);
             if room < hi {
                 (hi, hi_why) = (room, Why::Leaves { node: last, at: next });
             }
@@ -121,7 +121,7 @@ impl TrackWorld {
         // and earlier, the train that runs it only got to the first stop on its last journey that long before
         if let Some(prev) = trips.iter().find(|t| t.next == Some(me.draw) && (t.run, t.dep) != (me.run, me.dep)) {
             let arrive = prev.draw + ls.prof_of(prev.run as usize, prev.level as usize, 0).duration;
-            let room = arrive + stand - base;
+            let room = arrive + stand(prev.run) - base;
             if room > lo {
                 (lo, lo_why) = (room, Why::Arrives { node: first, at: arrive });
             }

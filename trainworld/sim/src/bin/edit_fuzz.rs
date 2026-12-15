@@ -39,7 +39,7 @@ fn watchdog() {
         }
     });
 }
-use trainworld_sim::track::wasm::TrackApi;
+use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
 
 thread_local! {
     static LAST: RefCell<String> = const { RefCell::new(String::new()) };
@@ -99,7 +99,7 @@ fn view(a: &TrackApi) -> View {
     let nodes: Vec<_> = ni.chunks(10).map(|c| (c[0] as u32, c[1], c[2], c[3])).collect();
     let stations = ni.chunks(10).filter(|c| c[7] > 0.0).map(|c| (c[0] as u32, c[1], c[2])).collect();
     let edges = a.edges_info().chunks(10).map(|c| (c[0] as u32, c[1] as u32, c[2] as u32, c[3] as u32, c[4] > 0.0)).collect();
-    let lines = a.lines_info().chunks(22).map(|c| c[0] as u32).collect();
+    let lines = a.lines_info().chunks(LINE_INFO_STRIDE).map(|c| c[0] as u32).collect();
     View { nodes, stations, edges, lines }
 }
 
@@ -478,7 +478,7 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
         assert!(untimed.is_empty(), "T-4810: lines whose trains no timetable places: {untimed:?}");
     }
     let changed = a.take_changed_lines();
-    let live: Vec<u32> = a.lines_info().chunks(22).map(|c| c[0] as u32).collect();
+    let live: Vec<u32> = a.lines_info().chunks(LINE_INFO_STRIDE).map(|c| c[0] as u32).collect();
     let lines: Vec<u32> = if all || changed.first() == Some(&u32::MAX) {
         live
     } else {

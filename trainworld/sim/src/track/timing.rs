@@ -223,7 +223,8 @@ fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, lats: &[Option<Lat
             }
             key.extend(moves::words(moves.get(li).map_or(&[][..], |m| &**m)));
         }
-        key.extend([net.line_dwell[li].to_bits() as u64, net.line_turn[li].to_bits() as u64, ls.close_stand(net, l).to_bits(), ls.is_loop() as u64, ls.one_way as u64]);
+        key.extend(ls.close_stands(net, l).map(f64::to_bits));
+        key.extend([net.line_dwell[li].to_bits() as u64, net.line_turn[li].to_bits() as u64, ls.is_loop() as u64, ls.one_way as u64]);
         key.extend(net.line_split_of(l).iter().map(|x| x.to_bits() as u64));
         key.extend(net.slots().map(|lev| svc.spare(net, li, lev).to_bits()));
         // `own_ends` sets it between `TrackWorld::retime`'s rounds with nothing else read here moving
@@ -535,14 +536,14 @@ fn own_end_slot(net: &Network, svc: &Service, l: usize, lev: usize) -> bool {
 /// spare time the spacing put at that end (`Service::lattice`).
 fn slot_stand(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> f64 {
     let split = net.line_split_of(l as u32)[lev] as f64;
-    svc.lines[l].close_stand(net, l as u32) + if r == 0 { split } else { 1.0 - split } * svc.spare(net, l, lev)
+    svc.lines[l].close_stand(net, l as u32, r) + if r == 0 { split } else { 1.0 - split } * svc.spare(net, l, lev)
 }
 
 /// What a faster train of run `r` may lose on the way over the slot's timetable and still make its
 /// next departure (`lead_in`, `following`, `tail_follow`). Leaves out `end_wait`: that is sized on
 /// these losses (`own_ends`), and a loss taking it would keep it for good.
 fn loss_slack(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> f64 {
-    (slot_stand(net, svc, l, r, lev) - TURN_MIN_S.min(svc.lines[l].close_stand(net, l as u32))).max(0.0)
+    (slot_stand(net, svc, l, r, lev) - TURN_MIN_S.min(svc.lines[l].close_stand(net, l as u32, r))).max(0.0)
 }
 
 /// T-4442: whether a line's current `end_wait` (`cur`) rests when `own_ends` wants `want` at
@@ -580,7 +581,7 @@ pub fn own_ends(net: &Network, svc: &mut Service) -> Vec<u32> {
             continue;
         }
         ls.end_wait = want;
-        let stand = ls.close_stand(net, l as u32);
+        let stand = ls.close_stands(net, l as u32);
         for lev in net.slots() {
             let (a, b) = (ls.runs[0].prof[lev].duration, ls.runs[1].prof[lev].duration);
             ls.round_trip[lev] = ls.round_trip_at(lev, a, b, stand);
@@ -609,9 +610,9 @@ fn end_waits(net: &Network, svc: &Service, l: usize) -> [[f64; 2]; SLOTS] {
     if ls.timed.is_none() || ls.timed != Some(lat.timing_key(&mv)) {
         return out;
     }
-    let stand = ls.close_stand(net, l as u32).min(TURN_MIN_S);
     let day = |d: f64| ((d + lat.shift) / DAY).floor() as i64;
     for r in 0..2 {
+        let stand = ls.close_stand(net, l as u32, r).min(TURN_MIN_S);
         // the other run's departures, where this run's trains take their next (game time)
         let mut next: Vec<Dep> = vec![];
         lattice_deps_local(&lat, 1 - r, DAY_REF as f64 * DAY - 3.0 * 3600.0, (DAY_REF + 2) as f64 * DAY, &mut next);
@@ -714,11 +715,11 @@ fn stand_at_end(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) ->
 /// moved train is checked, one moved earlier too: `end_wait` is sized without its own waits.
 fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice>], built: &mut Built) {
     for l in (0..svc.lines.len()).filter(|&l| redo[l]) {
-        let need = TURN_MIN_S.min(svc.lines[l].close_stand(net, l as u32)) - 1.0;
+        let need = svc.lines[l].close_stands(net, l as u32).map(|s| TURN_MIN_S.min(s) - 1.0);
         for lev in net.slots() {
             for r in 0..2 {
                 // T-3931/T-4369: a headway line's run keeps its own waits and stands a headway more instead
-                if !own_end_slot(net, svc, l, lev) && stand_at_end(net, svc, l, r, lev).is_some_and(|s| s < need) {
+                if !own_end_slot(net, svc, l, lev) && stand_at_end(net, svc, l, r, lev).is_some_and(|s| s < need[r]) {
                     let run = &mut svc.lines[l].runs[r];
                     run.vars[lev].clear();
                     run.pattern[lev].clear();
@@ -741,7 +742,7 @@ fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice
                         .filter_map(|(i, d)| {
                             let v = run.var_at(lev, d.2);
                             let excess = ls.prof_of(r, lev, v).duration - run.prof[lev].duration;
-                            (v != 0 && at_end - excess - lost_at(&lost, lev, i) < need).then_some(d.2)
+                            (v != 0 && at_end - excess - lost_at(&lost, lev, i) < need[r]).then_some(d.2)
                         })
                         .collect();
                     if !drop.is_empty() {

@@ -24,7 +24,7 @@ const WASM_PATH = new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url);
 // Match sim/src/track/wasm/world_data.rs (`FrameKind::Merc = 2`) and app/src/workers/infoRows.ts.
 const MERCATOR_FRAME = 2;
 const NODE_INFO_STRIDE = 10;
-const LINE_INFO_STRIDE = 22;
+const LINE_INFO_STRIDE = 25;
 
 let wasmReady = false;
 async function ensureWasm() {

@@ -138,7 +138,7 @@ export const costHour = (run: number[], tl: number, tail: number[][] | undefined
  * period and kind of day as `costHour`'s, `tph` trains an hour likewise, from `lines_info` entry `i`.
  * Per kind of day and period, US$M a day (the period after the day's last taken on the same kind). */
 export function runTail(li: ArrayLike<number>, i: number, run: number[], tph: number[]): number[][] {
-  const lead = Math.min(7200, Math.max(0, (li[i + LINE_COL.roundTrip + 1] - 2 * li[i + LINE_COL.turn]) / 4));
+  const lead = Math.min(7200, Math.max(0, (li[i + LINE_COL.roundTrip + 1] - li[i + LINE_COL.turnEnds] * li[i + LINE_COL.turn]) / 4));
   return [0, 1].map((r) => PERIODS.map((p, q) => {
     const next = PERIODS.findIndex((x) => x.from === p.to % 24);
     const nextTph = next >= 0 ? tph[r * NP + next] : 0;

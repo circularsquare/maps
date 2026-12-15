@@ -337,7 +337,7 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
                     });
                     // the slower line's stand at the far end of its run here beyond what `timing::floor` asks
                     let (slow, slow_run) = if behind > 0.0 { (x.0 .0, x.0 .1) } else { (l, x.0 .2) };
-                    let close = svc.lines[slow as usize].close_stand(net, slow);
+                    let close = svc.lines[slow as usize].close_stand(net, slow, slow_run as usize);
                     let spare = svc.spare(net, slow as usize, lev);
                     let (slack, spare) = if behind > 0.0 {
                         let s = split[slow as usize][lev] as f64;
@@ -693,10 +693,10 @@ mod tests {
             let trip = ls_.trip_len(&w.net, l, 0, HIGH) + ls_.trip_len(&w.net, l, 1, HIGH);
             let spare = ((trip / 720.0 - 1e-3).ceil() * 720.0 - trip).clamp(0.0, 720.0);
             let share = w.net.line_split_rest_of(l)[HIGH] as f64;
-            let turn = ls_.close_stand(&w.net, l);
             for tr in w.svc.trips(&w.net, t0, t0 + 3600.0).into_iter().filter(|tr| tr.line == l && tr.dep >= t0 && tr.dep < t0 + 3000.0) {
                 let next = tr.next.unwrap_or_else(|| panic!("line {l}: a Saturday train leaves service: {tr:?}"));
                 let stand = next - (tr.draw + ls_.prof_of(tr.run as usize, HIGH, tr.var).duration);
+                let turn = ls_.close_stand(&w.net, l, tr.run as usize);
                 let want = turn + if tr.run == 0 { share } else { 1.0 - share } * spare;
                 assert!((stand - want).abs() < 1.0, "line {l} run {}: stands {stand:.1} s, want {want:.1} (turnaround {turn}, weekend spare {spare:.1}, share {share})", tr.run);
             }

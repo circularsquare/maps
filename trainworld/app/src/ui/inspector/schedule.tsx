@@ -625,11 +625,9 @@ function HoursBox({ l, st, n, r, onShort }: { l: LineInput; st: LineStats; n: nu
  * at the ends, so it counts the stops and the waiting at busy track but not the layover. */
 export function AverageSpeed({ st, lev }: { st: LineStats; lev: number }) {
   const rt = st.roundTripByLevel[lev] ?? st.roundTripS;
-  // T-798: a loop once round in its lap, minus a balloon's turning
-  const s = st.loop ? rt / (loopHalves(st) ? 2 : 1) - (st.loop === "balloon" ? st.turnaroundS : 0) : rt - 2 * st.turnaroundS;
-  if (!(s > 0) || !(st.km > 0)) return null;
-  const km = st.loop ? st.km : 2 * st.km;
-  const kmh = km / (s / 3600);
+  const s = rt - st.turnEnds * st.turnaroundS;
+  if (!(s > 0) || !(st.lapKm > 0)) return null;
+  const kmh = st.lapKm / (s / 3600);
   return (
     <li>
       <span class="grow">{t("schedule.averageSpeed")}</span>

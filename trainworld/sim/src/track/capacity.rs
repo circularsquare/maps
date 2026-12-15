@@ -630,13 +630,11 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
             if single {
                 (entry, exit) = loop_reach(net, run, i0, i1, entry, exit, &is_directed);
             }
-            let from = match (i0, run.segs.last()) {
-                (0, Some(&p)) if ls.kind == LoopKind::Circle => net.d_piece(p.edge()),
-                (0, _) => u32::MAX,
-                _ => net.d_piece(run.segs[i0 - 1].edge()),
-            };
-            // (arriving on the track it leaves on: it turns back there, no join; past a cut it runs straight on)
-            let on = i0 > 0 && net.d_inner_to(run.segs[i0 - 1]) && !net.d_turns_back(run.segs[i0 - 1], run.segs[i0]);
+            let prev = ls.after(r as usize);
+            let incoming = if i0 > 0 { Some(run.segs[i0 - 1]) } else if ls.carries_on[prev] { ls.runs[prev].segs.last().copied() } else { None };
+            let from = incoming.map_or(u32::MAX, |p| net.d_piece(p.edge()));
+            // At a cut on the same piece, the train continues straight through.
+            let on = incoming.is_some_and(|p| net.d_inner_to(p) && !net.d_turns_back(p, run.segs[i0]));
             joins.push((run.nodes[i0], if from == net.d_piece(run.segs[i0].edge()) && !on { u32::MAX } else { from }));
             let ph = &run.free.phases;
             let occ_s = if single {
@@ -754,10 +752,8 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 }
             }
             let n = run.nodes[k_last];
-            if in_n(n) && ls.kind == LoopKind::Circle {
-                // T-798: a circle's first stop is a stop on the way round, and the move from the
-                // last entry into the first a junction move; the timing hold there is not counted
-                let (p, q) = (run.segs[k_last - 1], run.segs[0]);
+            if in_n(n) && ls.carries_on[r] {
+                let (p, q) = (run.segs[k_last - 1], ls.runs[ls.after(r)].segs[0]);
                 let side_in = net.d_arrive_side(p).unwrap_or(0);
                 let at = hold_at(k_last);
                 if let Some(sp) = net.stop_point_as(n, side_in, net.d_track(p.edge()), ls.running) {

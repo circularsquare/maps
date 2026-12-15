@@ -166,13 +166,12 @@ function regionLines() {
   const costs: { id: number; shift: number; run: number[]; tail: number[][]; rowOf: (day: number) => DayRow; shares: [string, number][] }[] = [];
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i + LINE_COL.running] !== 1) continue;
-    const id = li[i], km = li[i + LINE_COL.length] / 1000, cars = li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars];
+    const id = li[i], lapKm = li[i + LINE_COL.lapM] / 1000, cars = li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars];
     const [perTrainKm, perCarKm] = a.line_fast(id) ? [cs.prices.hsRunCostTrainKm, cs.prices.hsRunCostCarKm] : [cs.prices.runCostTrainKm, cs.prices.runCostCarKm];
     const f = a.line_run_factor(id); // T-2669: its countries' prices
-    const ways = a.line_one_way(id) ? 1 : 2; // T-2981
     // the rates from the track model, so the cost drained is that of the trains it runs
     const tph = TEN.map((k) => a.line_tph_period_on(id, Math.floor(k / NP), k % NP));
-    const run = tph.map((t) => t * ways * km * (perTrainKm + perCarKm * cars) * unit * f);
+    const run = tph.map((t) => t * lapKm * (perTrainKm + perCarKm * cars) * unit * f);
     costs.push({ id, shift: a.line_shift(id), run, tail: runTail(li, i, run, tph), rowOf: rowOfLine(id), shares: cs.lineShares.get(id)?.run ?? [] });
   }
   const fares = [...cs.lineIncome].map(([id, per]) => ({ id, shift: a.line_shift(id), kindOf: kindOfLine(id), per, shares: cs.lineShares.get(id)?.fare ?? [] }));
