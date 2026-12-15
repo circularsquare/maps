@@ -773,7 +773,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line (taking, 2026-12-14, agent t6176)
+- T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line
   - Context: Her 12-14: two high-speed lines are about 85% of a lone line, 'should be at least 100%. maybe 110%.ish', for every bundle of 2, with '3+ 43% like current'. Then on the first sheet: 'i wanted three lines to look unchanged and two to look thicker!' 43% was true only of high-speed pairs.
   - Goal: Two lines side by side are wider than one line, and one, three or more lines look exactly as they do today
   - Other: notes/T-6164-weight-diagnosis.md
@@ -978,9 +978,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6312 [P3] {L:board} {after:the tooling freeze (12-14)} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
-- T-6347 [P2] {L:board} {after:the tooling freeze (12-14)} Astra workers can stage files during a rebase
-  - Context: Twice on 12-12 (t6335, t6332) an Astra worker resolved a rebase conflict but git add was refused: its sandbox can't write .git/worktrees/<tree>/index.lock, so the orchestrator staged and continued by hand. Add the tree's own git dir to worker_allowlist.sandbox_roots, reviewed by Opus first.
-  - Goal: An Astra worker finishes its own rebase without the orchestrator
 - T-6387 [P3] {L:checks} Weekly non-default settings check
   - Context: node trainworld/checks/settings-matrix.mjs (T-4426; about 5 minutes, 3 cores, its own Vite; --last says when it last ran). It runs the game under the settings the standing checks never use.
   - Goal: A passing run in notes/settings-check-ledger.jsonl, or a task for each failing scenario.
@@ -1013,12 +1010,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6583 [P2] {L:checks} {after:T-6551} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
-- T-6584 [P1] {L:checks} Rebase continue stages resolved files itself (taking, 2026-12-14, agent t6584)
-  - Context: Since 12-12 (t6335) an Astra worker can't git add during a rebase conflict: its sandbox can't write the tree's git index. Recorded only as a manual workaround in the handoff; the tooling freeze (12-07 to 12-14) held a fix. Cost T-6551 a run on 12-14. agent-tree.mjs runs outside the sandbox. About 20 min.
-  - Goal: agent-tree.mjs continue stages each conflicted file that has no conflict markers left, so a sandboxed worker finishes its own rebase.
-- T-6585 [P1] {L:checks} Test tool's failure note follows the new rule
-  - Context: Her 12-14 ~21:00: 'yes replace stop and ask rule'. trainworld/CLAUDE.md 'A failing test' now says: fix your own code and keep going; a test setup laying track the game's way is fine; ask only before changing an expected result, loosening or skipping a check, or changing a rule. agent_cargo.py's note_refusal still says stop at any unexpected failure. About 15 min.
-  - Goal: The after-failure note says the same as 'A failing test' in trainworld/CLAUDE.md, in one or two lines, pointing to it.
+- T-6586 [P1] {L:checks} Astra workers take messages and ask questions mid-run
+  - Context: Her 12-14 21:00: 'please set up a way to message astra mid session. we need to haev astra set up fully.' Today an Astra (codex_agent.py) worker can only be stopped and started again with a note, which counts as a new run. Neon workers already have gemini_agent.py say and question.py (T-6014). Estimate about 60-90 min.
+  - Goal: codex_agent.py say delivers a message to a running Astra worker, and an Astra worker can ask a question and wait for the answer the same way a Neon worker does.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

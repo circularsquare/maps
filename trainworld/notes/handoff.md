@@ -1,10 +1,10 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 629cff32-0e2f-4f51-b1a6-95a76335f898, name trainworld orchestrator 18, account 1, since 2026-12-14 18:39
-Updated: 2026-12-14 21:10
+Orchestrator: session ec97491b-f424-497d-a17b-6f2c23805c4b, name trainworld orchestrator 21, account 1, since 2026-12-14 21:03
+Updated: 2026-12-14 21:03
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
-**Core cap 14.** Her words, verbatim: artifacts/trainworld/scratch/orchestrator/**her-words-orch16.md (newest; what is owed to her at its end)**, then -orch15b.md. Read those two; grep the older ones.
+**Core cap 14.** Her words, verbatim: artifacts/trainworld/scratch/orchestrator/**her-words-orch18.md (newest; items 22-25 and what is owed)**, then -orch16.md. Read those two; grep the older ones. Orchestrator 21 writes her-words-orch21.md.
 **0.5.0.3 is a hotfix, as soon as possible** (her 16:45 12-14: "deleting track not leaving others alone in particular is game breaking"), one release, Tuesday 12-15 midday as told. Plan: notes/plan-0.5.0.3.md. Don't pass the hurry on to workers (said twice); check on them about every 30 minutes.
 **Her track principle (DECISIONS Track 12-13):** each track behaves as if stored as a single track from its real start to its real end; "branch" only for one track becoming two; v0.4 turning only from converting a legacy save; **no new refusals** (12-14).
 
@@ -16,9 +16,11 @@ Updated: 2026-12-14 21:10
 3. **Owed after the landings:** message world data orch 10 (local_018c4359-78ee-48b4-a417-5e9388820b4e) that the hotfixes are in and Europe's second half may start (it waits on T-6569, T-6551, T-6571, T-6554; T-6570 left the hotfix). Delete scratch/bzhc/bzhc.save (a player's). File scratch/orchestrator/followups-0503.md (11 items, judge each).
 **Beside it, state at 21:10:**
 - Ready, land in this order after T-6551: T-6201 (trains on their own track, green), T-6176 (line widths: way A only, her pick "A, of course"; rebase onto T-6201; Opus visual review passed with A), T-6515 (broken lines; review fixed; her OK on its strings is asked; lands for 0.5.0.4), T-6525 and T-6462 after the cut.
-- T-6584 (rebase continue stages resolved files) reported 21:10, r-cf22d8fc unread: land it, then delete the 'Astra can't git add during a rebase' line under "Only a person knows". T-6585 (test tool note follows the new rule) landing at 21:08 (finish-t6585-*.log).
+- T-6584 landed 3c0b3b026 (T-6347 closed with it; workaround lines gone). T-6585 landed 5d9694f9c.
 - T-6583 plan + Neon check committed (ad94f3611), PASS WITH FIXES: launch Astra right after T-6551 lands. T-6519 plan written (notes/T-6519-plan.md, Opus), needs its Neon plan check and a commit; rework waits for the release.
-- Her new rule (21:00): trainworld/CLAUDE.md "A failing test" (fix your own code, lay test track the game's way, ask only before an expected result, a check or a rule changes). Open ask to her: give Astra the same ask-and-wait question tool Neon has (not filed yet).
+- Her new rule (21:00): trainworld/CLAUDE.md "A failing test" (fix your own code, lay test track the game's way, ask only before an expected result, a check or a rule changes). Her 21:00 "please set up a way to message astra mid session": T-6586 (P1) filed 21:05, Opus planner writing notes/T-6586-plan.md; then Neon plan check, Astra builds it.
+**Standbys:** B is up; new A started 21:10 (local_52f9e98f-4c66-415a-9032-8ee9e9338f14).
+**Her 21:08:** "if there are any other permissions holes or anything else that we can't do with astra that we can do with other agents, we should try to make those uniform too." Passed to the T-6586 planner (gap list in its plan; split by landing). "6551 is still main priority please."
 **Track rework, her yes 19:30:** DECISIONS Track 12-14; plan artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md (Opus, Neon check PASS WITH FIXES folded in); tasks T-6576 to T-6580 filed, T-6518/T-6519/T-6573 rewritten; T-6570 replaced by T-6579 (close it when T-6579 lands; tree t6570 kept until then). Close stations: keep the one-step neighbor curve (her "whatever is simpler").
 **Ready to land after the musts:** T-6553 waypoint buttons (her two tooltips and changelog line are with her).
 **Paused, resume by name after the musts:** T-6366 (Korea probe, rebase onto T-6551, then her two screenshots). T-6522 (rerun its test, Opus review). T-6542 (one room short in t6542_terminal_platforms_turn_separately).
@@ -53,7 +55,6 @@ Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/
 ## Only a person knows
 - Never clear trainworld/data/work/pre-T5548: Anita wants it kept indefinitely (12-14, through world data). The queue's disk limit is 40 GB now (T-6530).
 - Release prep (12-13, 0.5.0.1): the freeze kept at the start of prep went stale when world data shipped Ecuador and synced master's game json to a newer freeze; snap8800 and freeze.py build then refuse the release commit. Re-run `freeze.py list` right before the final build and keep the freeze that matches the release commit's game json (snap8800 names the mismatch). Superseded by her 12-13 call (DECISIONS Tooling and process): next release cuts a short-lived release branch at the tested commit; world data asked to confirm its sync leaves it alone. Publish skill and orchestrator-ref "release prep" still need the step written in (skill edits go through the settings changer).
-- An Astra worker can't `git add` during a rebase conflict in its tree (sandbox can't write `.git/worktrees/<t>/index.lock`): check the file has no conflict markers, `git -C .tw-trees/<t> add <file>`, `agent-tree.mjs continue <t>`, resume it (12-12, t6335).
 - NYC figure diff scripts (scratch/fd6124/run.sh, fdtrack/run5.sh): add `git -C .tw-trees/<t> checkout -- trainworld/app/src/game/` before each tree remove line, or `agent-tree.mjs remove` refuses the dirty tree and it is left behind (orchestrator 8, 12-11).
 - keep_hunks.py on TASKS.md after tasks.py moved a task block (launch, finish) can commit a duplicate or a dropped task (12-11, T-6164 twice): after staging, count the ids in `git show HEAD:trainworld/TASKS.md`.
 - `git commit -- <paths>` commits the paths' whole working copy, not the staged hunks: after keep_hunks, commit with no paths (12-12).

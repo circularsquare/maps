@@ -130,7 +130,7 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   got, and your read of which is right.
 - **Your own Vite** (your brief gives the port), restarted after app edits. 8800 is Anita's; no long sweeps against it.
 - **Git worktrees** only through `checks/agent-tree.mjs`: `git worktree remove --force` or deleting a tree folder deletes the shared
-  `app/node_modules` and `data` for everyone. A rebase stopped on a conflict: decide the text, `git add`, then `agent-tree.mjs continue <name>`.
+  `app/node_modules` and `data` for everyone. A rebase stopped on a conflict: decide the text, then `agent-tree.mjs continue <name>` (it stages resolved files).
 - **Git stash** is shared across all worktrees: stash with a unique name (`git stash push -m <name>`), apply by its SHA (`git stash apply <sha>`), and drop it by name (never a bare `git stash pop`).
 - **Playing the game**: probe with `node trainworld/checks/play.mjs` (how-to at its top). A standing check makes the
   same calls through `checks/lib/play.mjs`, which uses the real toolbar, pointer and panels. Build fixtures by the

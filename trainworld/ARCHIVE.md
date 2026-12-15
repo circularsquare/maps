@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6347 [P2] {L:board} Astra workers can stage files during a rebase (2026-12-14): closed without code: Done by T-6584 (3c0b3b026): agent-tree.mjs continue stages resolved files itself, so an Astra worker finishes its own rebase without git add.
+- T-6584 [P1] {L:checks} Rebase continue stages resolved files itself (2026-12-14): agent-tree.mjs continue stages resolved files and deletions itself; landing tests pass. Close check (Neon): done.
+- T-6585 [P1] {L:checks} Test tool's failure note follows the new rule (2026-12-14): note_refusal now matches trainworld/CLAUDE.md 'A failing test'. Close check (Neon): done.
 - T-6582 [P1] {L:small-fixes} Map unit tests fail on a startup order fault (2026-12-14): quotes no longer registers a listener at import; clockClient calls it on blueprintGround; one shared test location; all 15 map test files pass. Close check (Neon): done.
 - T-6554 [P1] {L:track-simplify} Adding or deleting a track moves no placed track (2026-12-14): a new track copies its neighbor's stored push and spacing; adds and deletes no longer work a station out again; 2,018 tests and the Berlin save test pass; before/after check: add-a-track table 119 to 0 of 225 faulty, passing tracks 60 to 37 of 116, Berlin steps 42 to 37 of 49, held saves unchanged; the case tables as standing tests are T-6573. Rest: T-6573. Close check (Claude Opus): done.
 - T-6575 [P1] {L:checks} Test tool asks before a test is changed (2026-12-14): agent_cargo.py's after-failure note asks the orchestrator before any test, expected value or code changes over an unexpected failure; no more 'run again'. Close check (Neon): done.
