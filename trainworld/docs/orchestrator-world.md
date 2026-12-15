@@ -13,7 +13,7 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
 
 ## What you own
 - `pipeline/`, `data/`, the rebuild queue (`tools/rebuildq.py`, `notes/rebuildq.json`), world runs and joins, freezes,
-  `tools/country/`, the world-tooling, world-rebuild and new-countries lines (`tasks.py` WORLD_LINES), and any task
+  `tools/country/`, the world-tooling, world-rebuild, new-countries and borders lines (`tasks.py` WORLD_LINES), and any task
   whose files are all in those places.
 - Game json reaches master only through `run_commit.py sync` (docs/orchestrator/landing.md "Commits"). Neither you nor
   your workers edit `sim/` or `app/`; a world task that needs a change there is filed for the trainworld orchestrator,
