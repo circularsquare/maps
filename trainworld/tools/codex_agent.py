@@ -536,7 +536,7 @@ def _add_codex_args(s):
 
 def main():
     a = gemini_agent.parse_agent_cli(
-        __doc__, default_model=codex_audit.DEFAULT_MODEL, add_extra=_add_codex_args, say=True,
+        __doc__, default_model=codex_audit.DEFAULT_MODEL, add_extra=_add_codex_args, say=True, diagnosis_models=(),
     )
     if a.cmd in ("start", "run"):
         return start(a) if a.cmd == "start" else run(a)

@@ -450,7 +450,8 @@ def run(a):
 
         warn_at, until, stop = worker_clock.times(t0, a.timeout)
         run_env = gemini_agent.worker_env(run_dir, tree, a.game, base=claude_audit.clean_env(a.account),
-                                          task=a.task, pool=getattr(a, "pool", None), question=run_dir / question.QUESTION)
+                                          task=a.task, pool=getattr(a, "pool", None), question=run_dir / question.QUESTION,
+                                          diagnosis="diagnosis" in state)
         timeout_ms = str((question.WAIT_MIN + 3) * 60 * 1000)
         run_env["BASH_MAX_TIMEOUT_MS"] = timeout_ms
         prompt += "\n" + worker_messages.QUESTION_LINE + f"  Give that Bash call a timeout of {timeout_ms} ms.\n"
@@ -484,7 +485,7 @@ def run(a):
             out = log_path.read_text(encoding="utf-8", errors="replace")
             err = (run_dir / "claude-stderr.txt").read_text(encoding="utf-8", errors="replace")
             done, text = result(rc, out, err)
-            held = done and (reports.report_refusal(text) or gemini_agent.report_held(tree, say))
+            held = done and (reports.report_refusal(text) or gemini_agent.report_held(tree, say, state))
             if held:
                 say("report held: %s" % held.splitlines()[0])
                 holds.append(held)
@@ -552,7 +553,7 @@ def run(a):
                      state.get("questions")),
             log_path,
         )
-        report, status = gemini_agent.runner_report(text, status, foot, notes_before, tree, a.task, a.name)
+        report, status = gemini_agent.runner_report(text, status, foot, notes_before, tree, a.task, a.name, state, say)
         claude_audit.write_utf8(run_dir / "report.md", report + "\n")
         box = reports.Box(str(twpaths.main()))
         rec = box.add(

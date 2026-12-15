@@ -2,7 +2,8 @@
 
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py start <name> --brief <file> [--task T-1234] [--tree <tree>]
         [--new-tree] [--timeout MIN] [--model neon|carbon|hydrogen] [--effort low|medium|high] [--trial]
-        [--game <city|file.save>]
+        [--game <city|file.save>] [--diagnosis]
+    --diagnosis allows temporary prints and named reruns in a failed build's tree, with a source comparison at report.
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py resume <name> [--note "what changed"] [--timeout MIN]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py say <name> "message"   (also answers a waiting question)
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py list [--all]
@@ -136,7 +137,7 @@ def temp_dirs():
     return dirs
 
 
-def settings(tree=None):
+def settings(tree=None, diagnosis=False):
     """agy settings for the worker on the tree named `tree` (a name, as --tree takes it)."""
     SAFE, SEP, ARG = agy_session.SAFE, agy_session.SEP, agy_session.ARG
     # agy resolves junctions before matching. Deny the local parent instead so the link's target
@@ -161,6 +162,7 @@ def settings(tree=None):
             "deny": worker_allowlist.agy_deny_rules(agent_tree=False, ops_deny=False)
                     + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
                     + worker_allowlist.agy_deny()
+                    + (["command(regex:%s)" % worker_allowlist.DIAGNOSIS_OTHER_TESTS] if diagnosis else [])
                     + ["write_file(%s)" % p for p in sorted(temp_dirs()) + protected],
         },
     }
@@ -411,6 +413,33 @@ def tree_unready(tree):
     return None
 
 
+DIAGNOSIS_RULES = f"""You are diagnosing a failed run in the builder's tree. Prove the cause and fix nothing.
+You may add temporary prints and run agent_cargo.py test <full Rust test path> at most {agent_cargo.DIAGNOSIS_RUNS} times
+in all. Copy the full names from the failures. Matching is exact. No other test runners, wasm or figures.
+Before reporting, remove every change you made so each source file is exactly as
+you found it, including the builder's uncommitted work. Notes may differ. Otherwise your report is held.
+In {reports.REPORT_LINES} give the premise the failed run assumed, the observation that tests it (quote the
+print output), and what the next run should change."""
+
+
+def diagnosis_start(a, tree, run_dir):
+    current = run_dir.resolve()
+    builds = (r for r in run_history.runner_runs(twpaths.main(), run_history.ALL_RUN_DIRS)
+              if (r.get("tree") or "").lower() == a.tree.lower() and "diagnosis" not in r
+              and Path(r["dir"]).resolve() != current)
+    build = max(builds, key=lambda r: run_history.latest_start(r) or 0, default=None)
+    if not build or not build.get("model"):
+        raise RuntimeError(f"No build model found for tree {a.tree}")
+    builder = build["model"]
+    expected = worker_models.checker(builder)
+    if worker_models.worker_model(a.model) != expected:
+        raise RuntimeError(f"A diagnosis of {builder} in {a.tree} requires --model {expected}")
+    start = run_history.tree_snapshot(tree)
+    if start is None:
+        raise RuntimeError(f"Git could not snapshot {a.tree} for diagnosis")
+    return {"builder": builder, "start": start}
+
+
 def prepare_run(a, tree, run_dir, state, state_path, say):
     """Create/check tree, mark task on the board, copy brief, and open --game if requested."""
     if a.new_tree:
@@ -421,11 +450,18 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     why = tree_unready(tree)
     if why:
         raise RuntimeError(why)
+    if getattr(a, "diagnosis", False) and not state.get("diagnosis"):
+        # A refused runner also saves its state on exit. It must never become the next diagnosis's builder.
+        state["diagnosis"] = {}
+        state["diagnosis"] = diagnosis_start(a, tree, run_dir)
+        save_json(state_path, state)
     if a.task:
         code, out = sh([str(twpaths.maps() / "venv" / "Scripts" / "python.exe"), str(TW / "tools" / "tasks.py"), "start", a.task, "--agent", a.name,
                         "--model", a.model, "--tree", a.tree])
         say("tasks.py start: exit %d %s" % (code, out.strip()))
     brief = Path(a.brief).read_text(encoding="utf-8", errors="replace")
+    if "diagnosis" in state and not brief.endswith(DIAGNOSIS_RULES):
+        brief += "\n\n" + DIAGNOSIS_RULES
     (run_dir / "brief.md").write_text(brief, encoding="utf-8")
     Path(worker_allowlist.scratch_dir(a.tree)).mkdir(parents=True, exist_ok=True)
     game_text = GAME_NONE
@@ -446,7 +482,7 @@ PLAY_COUNT = "play-count.txt"
 STRIPPED_ENV = ("CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN")
 
 
-def worker_env(run_dir, tree, game, base=None, task=None, pool=None, question=None):
+def worker_env(run_dir, tree, game, base=None, task=None, pool=None, question=None, diagnosis=False):
     """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file.
     TW_WORKER_TASK names the notes file agent_cargo.py's gates point to; TW_CLAIM_PID anchors hand claims in cores.py so
     child claims nest inside them; TW_CORE_POOL tags world workers' claims under cores.py POOLS.
@@ -456,6 +492,10 @@ def worker_env(run_dir, tree, game, base=None, task=None, pool=None, question=No
                TW_CLAIM_PID=str(os.getpid()), **{twpaths.WORKER_TREE: str(tree)})
     for k in [k for k in env if k.upper() in STRIPPED_ENV]:
         env.pop(k, None)
+    if diagnosis:
+        env[twpaths.WORKER_DIAGNOSIS] = "1"
+    else:
+        env.pop(twpaths.WORKER_DIAGNOSIS, None)
     if task:
         env["TW_WORKER_TASK"] = task
     p = task_pool(task, pool)
@@ -547,8 +587,11 @@ def with_rerun_notes(text, before, tree, task, name):
     return text.strip() + "\n\nBefore its reruns (from notes/%s.md):\n\n%s" % (task or name, "\n\n".join(new))
 
 
-def runner_report(text, status, foot, before, tree, task, name):
+def runner_report(text, status, foot, before, tree, task, name, state=None, say=None):
     """Even a timeout or exhausted retry must leave a usable run state and a bounded inbox entry."""
+    if status == "timeout" and state and "diagnosis" in state:
+        if held := report_held(tree, say, state):
+            text = held_stop_report(text, held, expired=True)
     if reason := reports.report_refusal(text):
         return f"Fate: left: {reason}", "failed"
     # Generated context must not cost a worker a report that fits.
@@ -564,15 +607,24 @@ HELD_PROMPT = """Your report was not taken yet: {why}
 Carry on in this session, then reply with your report again, ending with the line {mark}."""
 
 
-def held_stop_report(report_text, why):
-    head = "Report held %d times (run ended): %s" % (MAX_HOLDS, why)
+def held_stop_report(report_text, why, expired=False):
+    head = ("Diagnosis stopped before cleanup" if expired else "Report held %d times (run ended)" % MAX_HOLDS)
+    head += ": " + why
     body = (report_text or "").strip()
-    return "%s\n\n%s" % (head, body) if body else head
+    combined = "%s\n\n%s" % (head, body) if body else head
+    return head if reports.report_refusal(combined) else combined
 
 
-def report_held(tree, say):
-    """Why a worker's report can't be taken yet (T-5755), or None: agent_cargo.py checked fails (exit 1) when sim/
-    changed since its last passing compile check. Any other failure of the gate is the runner's, logged and let through."""
+def report_held(tree, say, state=None):
+    """A diagnosis must leave sources unchanged. Builds need a passing compile check for sim/ changes."""
+    if state and "diagnosis" in state:
+        changed = run_history.changed_since(tree, state["diagnosis"].get("start"))
+        if changed is None:
+            return "Git could not compare the tree with the start of the diagnosis. Check the tree and report again."
+        if changed:
+            return ("A diagnosis leaves the code as it found it. These files differ from the start: "
+                    + ", ".join(changed) + ". Take your changes out of them and report again.")
+        return None
     try:
         r = subprocess.run([sys.executable, str(HERE / "agent_cargo.py"), "--tree", Path(tree).name, "checked"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, **hidden())
@@ -632,11 +684,11 @@ def pump_spinning(run_dir, tree, name, task):
 
 
 def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, holds=None):
-    """Deliver waiting orchestrator messages and (at a report) hold for unchecked sim/ changes (capped at MAX_HOLDS)."""
+    """Deliver waiting orchestrator messages and hold reports up to MAX_HOLDS times."""
     held = None
     if reported:
         reply = final_reply(run_dir / "agy.log", {}, MARK)
-        held = reports.report_refusal(reply) or report_held(tree, say)
+        held = reports.report_refusal(reply) or report_held(tree, say, state)
     if held:
         say("report held: %s" % held.splitlines()[0])
         if holds is not None:
@@ -717,7 +769,7 @@ def run(a):
         brief, game_text = prepare_run(a, tree, run_dir, state, state_path, say)
         before, started = run_history.tree_snapshot(tree), True
         settings_path = run_dir / "settings.json"
-        save_json(settings_path, settings(a.tree))
+        save_json(settings_path, settings(a.tree, diagnosis="diagnosis" in state))
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
                                  TOOLS, AGENT_BODY)
         prompt = resume_prompt(a, game_text) if a.resume else PROMPT.format(
@@ -725,7 +777,7 @@ def run(a):
             py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
             note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
         env = worker_env(run_dir, tree, a.game, task=a.task, pool=getattr(a, "pool", None),
-                         question=run_dir / question.QUESTION)
+                         question=run_dir / question.QUESTION, diagnosis="diagnosis" in state)
         def on_conversation(cid):
             state["conversation"] = cid
             save_json(state_path, state)
@@ -849,7 +901,7 @@ def run(a):
                                                                  summary(sess, tree, minutes, undelivered,
                                                                          state.get("questions")),
                                                                  run_dir / "agy.log")
-        report, status = runner_report(text, status, foot, notes_before, tree, a.task, a.name)
+        report, status = runner_report(text, status, foot, notes_before, tree, a.task, a.name, state, say)
         (run_dir / "report.md").write_text(report + "\n", encoding="utf-8")
         if sess:
             with open(run_dir / "steps.txt", "w", encoding="utf-8") as f:
@@ -943,6 +995,8 @@ def run_args(script, a, run_dir):
         args += ["--effort", a.effort]
     if a.new_tree:
         args.append("--new-tree")
+    if getattr(a, "diagnosis", False):
+        args.append("--diagnosis")
     if a.game:
         args += ["--game", a.game]
     if getattr(a, "pool", None):
@@ -1025,7 +1079,7 @@ def say_cmd(a):
     return worker_messages.say_cmd(a, runs_dir(), "Gemini")
 
 
-def parse_agent_cli(description, default_model, model_choices=None, add_extra=None, say=False):
+def parse_agent_cli(description, default_model, model_choices=None, add_extra=None, say=False, diagnosis_models=None):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1036,6 +1090,7 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
         s.add_argument("--task")
         s.add_argument("--tree")
         s.add_argument("--new-tree", action="store_true")
+        s.add_argument("--diagnosis", action="store_true")
         s.add_argument("--timeout", type=int, default=worker_clock.LIMIT_MIN, help="minutes")
         s.add_argument("--model", default=default_model, type=worker_models.cli_model, choices=model_choices)
         s.add_argument("--effort", default="", choices=("", "low", "medium", "high"),
@@ -1061,6 +1116,8 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
         y.add_argument("text")
     a = ap.parse_args()
     if a.cmd in ("start", "run"):
+        if a.diagnosis and diagnosis_models is not None and a.model not in diagnosis_models:
+            ap.error("This runner cannot diagnose with --model %s" % a.model)
         a.tree = a.tree or a.name
         if not re.fullmatch(r"[\w.-]+", a.name) or not re.fullmatch(r"[\w.-]+", a.tree):
             ap.error("name and tree: letters, digits, . _ - only")
@@ -1088,6 +1145,7 @@ def main():
     a = parse_agent_cli(
         __doc__,
         default_model="neon",
+        diagnosis_models=worker_models.MODELS["gemini"].values(),
         add_extra=lambda s: s.add_argument("--trial", action="store_true", help="a test run: not counted as a round"),
         say=True,
     )

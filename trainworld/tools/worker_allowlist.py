@@ -63,6 +63,12 @@ PIPELINE_READS = {
 # whose country scripts download into data/raw with curl, outside the write guard.
 PY_DIRS = ("board", "checks")
 PY_MODULES = ("unittest", "pytest")   # python -m with any args; ruff check and py_compile use tree-path forms below
+# Both runners must keep test execution on the path that counts diagnosis runs.
+DIAGNOSIS_OTHER_TESTS = (
+    r"(npm run test:ts|node (--test|trainworld[/\\]checks[/\\]\S+|\S+\.test\.mjs)"
+    r"|(\S*[/\\])?(python[0-9.]*|py|pythonw)(\.exe)?( -[A-Za-z]+)* "
+    r"(-m (%s)|\S*[/\\]test_\S+\.py|trainworld[/\\]checks[/\\]\S+\.py))( .*)?" % "|".join(PY_MODULES)
+)
 # A worker times its own tree with these, under the core hold (T-5809); every other form of them is refused (bench_forms).
 BENCHES = ("edit_bench.mjs", "perf_bench.mjs")
 BENCH_HOLD = "bench_hold.ps1"
@@ -679,7 +685,7 @@ def _node_refusal(part, tree):
 _KEPT_REDIRECT = re.compile(r"&?>>?[ \t]*(&\d+|/dev/null(?=[\s;&|]|$))")
 
 
-def _split(cmd):
+def _split(cmd, diagnosis=False):
     """(the parts of a command as bash runs them, None) or (None, why the hook won't read it). Parts end at &&, ||, ;, |,
     & and newlines outside quotes; a backslash keeps the next character (outside single quotes). Refused: $( and
     backticks (also in double quotes, where bash still runs them), <( and >(, an unquoted # (a comment hides the rest from
@@ -711,7 +717,12 @@ def _split(cmd):
             continue
         cur += kept or c
         i += len(kept or c)
-    return [p.strip() for p in parts + [cur] if p.strip()], None
+    parts = [p.strip() for p in parts + [cur] if p.strip()]
+    if diagnosis:
+        for raw in parts:
+            if re.fullmatch(DIAGNOSIS_OTHER_TESTS, re.sub(_WRAPPERS, "", _shell_form(raw))):
+                return None, "a test outside agent_cargo.py test during diagnosis"
+    return parts, None
 
 
 def _git_refusal(part, tree):
@@ -782,7 +793,7 @@ def claude_refusal(cmd, deny, tree=None):
     programs (claude_allow); per part as bash splits the command (_split, which also refuses writes into files,
     substitutions and comments), this refuses a program the settings don't name (acceptEdits may approve rm, mv or cp
     itself), a deny rule matching the part in lower case and without quotes, and what the module doc lists."""
-    parts, why = _split(cmd)
+    parts, why = _split(cmd, diagnosis=twpaths.worker_diagnosis())
     if why:
         return f"refused: {why} in a worker command ({cmd})"
     rules = [_claude_rule_regex(_shell_form(r[5:-1])) for r in deny if r.startswith("Bash(") and not r.startswith("Bash(git")]
@@ -826,11 +837,11 @@ def _part_refusal(raw, full, part, tree, rules):
 _CLAUDE_WRAPPERS = r"^(((timeout|time|nice|nohup|stdbuf|command|builtin|noglob)( -\S+| [0-9.]+[a-z]?)*) )+"
 
 
-def claude_rules_refusal(cmd, allow, deny):
+def claude_rules_refusal(cmd, allow, deny, diagnosis=False):
     """Why Claude Code's own match of a worker's Bash rules refuses cmd, or None: as Claude Code splits a compound
     command, every part must match an allow rule (wrappers stripped) and none a deny rule (a deny beats an allow), case
     and quotes as typed. builder.py applies it for a tw-builder, where no settings file holds the worker's rules."""
-    parts, why = _split(cmd)
+    parts, why = _split(cmd, diagnosis)
     if why:
         return f"refused: {why} in a worker command ({cmd})"
     allowed = [_claude_rule_regex(r[5:-1]) for r in allow if r.startswith("Bash(")]

@@ -1,5 +1,6 @@
 """Agents' fast Rust builds (T-3664): the `agent` cargo profile (sim/Cargo.toml: no LTO, incremental), with the
 cores claimed in the ledger for the run and released after (not for `check`, below).
+Diagnosis workers may rerun only failing tests by full path (automatic --exact), at most three runs in total.
 
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--full] [--demand|--all-features] [--verbose|-v|-q|--quiet]
                                                    `check` first (T-5755: a compile error stops it in seconds, before any
@@ -479,6 +480,8 @@ def worker_main_refusal(cmd, rest, tree=None):
         return "a worker builds only its own tree (no --tree <other>)"
     if cmd == "warm-seed":
         return "warm-seed refreshes the seed every tree shares; the orchestrator runs it"
+    if cmd in ("wasm", "figures") and twpaths.worker_diagnosis():
+        return f"a diagnosis cannot run {cmd} with temporary changes in the builder's tree"
     if cmd == "check":
         return worker_refusal("check", rest)
     if cmd == "cargo":
@@ -990,6 +993,7 @@ def test_suites(force_demand, changed_files):
 # older than the window, or by another worker run (TW_WORKER_RUN, set by gemini_agent.py and claude_agent.py), don't
 # count, so a reused tree starts afresh. The worker's own nudge comes earlier, from note_refusal.
 RERUN_SOFT = int(os.environ.get("TW_CARGO_RERUN_SOFT", "3"))
+DIAGNOSIS_RUNS = 3
 RERUN_HARD = int(os.environ.get("TW_CARGO_RERUN_HARD", "6"))
 RERUN_WINDOW_MIN = 90
 _FAILED_TEST = re.compile(r"^test (\S+) \.\.\. FAILED", re.M)
@@ -1026,6 +1030,8 @@ def log_run(path, key, rc, seconds, failed=None, refused=False):
            "failed": failed, "pid": os.getpid(), "run": os.environ.get("TW_WORKER_RUN", "")}
     if refused:
         rec["refused"] = True
+    if twpaths.worker_diagnosis():
+        rec["diagnosis"] = True
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a", encoding="utf-8", newline="\n") as f:
@@ -1041,13 +1047,24 @@ def streaks(entries, run, now=None):
     counts, closed = {}, set()
     for e in reversed(entries):
         k = e.get("key")
-        if not isinstance(k, str) or k in closed:
+        if e.get("diagnosis") or not isinstance(k, str) or k in closed:
             continue
         if e.get("exit") == 0 or (e.get("run") or "") != run or now - (e.get("t") or 0) > RERUN_WINDOW_MIN * 60:
             closed.add(k)
             continue
         counts[k] = counts.get(k, 0) + 1
     return counts
+
+
+def diagnosis_refusal(key, full, entries):
+    if not twpaths.worker_diagnosis():
+        return None
+    if full or key in ("(full)", "(changed)") or not re.sub(r"--skip \S+", "", key).strip():
+        return "Not run: a diagnosis requires an exact failing test path: agent_cargo.py test <full Rust test path>"
+    run = os.environ.get("TW_WORKER_RUN", "")
+    if sum(1 for e in entries if e.get("diagnosis") and e.get("run") == run and not e.get("refused")) >= DIAGNOSIS_RUNS:
+        return f"Not run: a diagnosis has {DIAGNOSIS_RUNS} test runs. Report what they showed."
+    return None
 
 
 def rerun_gate(key, force=False, path=None):
@@ -1486,6 +1503,20 @@ def main(argv=None):
         sys.exit(checked())
     if cmd == "warm-seed":
         sys.exit(warm_seed(rest))
+    if cmd == "test" and twpaths.worker_diagnosis():
+        # The log counts completed runs. Two simultaneous commands must not both take the last slot.
+        lock = runs_log() + ".lock"
+        if not _acquire_lock(lock, "diagnosis", stale_sec=float("inf")):
+            print("Not run: wait for the current diagnosis test to finish.", file=sys.stderr)
+            sys.exit(3)
+        try:
+            return _run(cmd, rest, diagnosis=True)
+        finally:
+            _release_lock(lock)
+    return _run(cmd, rest)
+
+
+def _run(cmd, rest, diagnosis=False):
     force_demand = False
     verbose = False
     cargo_args, harness = [], []
@@ -1498,26 +1529,34 @@ def main(argv=None):
         try:
             opts = [a for a in rest if a not in ("--force", "--full")]
             force_demand, verbose, cargo_args, harness, test_env = parse_test_opts(opts)
-            key, harness, full = test_plan("--full" in rest, cargo_args, harness, sim_changed_files())
+            full = "--full" in rest
+            if not diagnosis:
+                key, harness, full = test_plan(full, cargo_args, harness, sim_changed_files())
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
-        if full:
-            # before the run: sim/ edited while it runs leaves a stamp that no longer matches
-            tested_on = sim_tree()
-            if tested_on and stamp_matches(TESTED, tested_on):
-                print("the full Rust tests (and the compile check before them) already passed on this sim/: not run again")
-                sys.exit(0)
-        elif key == "(changed)":
-            print("the tests of the modules this tree changed (the landing runs them all; --full here runs them all too)")
-        _, refusal = rerun_gate(key, force)
+        if diagnosis:
+            key = run_key(harness)
+            refusal = diagnosis_refusal(key, full, read_runs(runs_log()))
+            if "--exact" not in harness:
+                harness.append("--exact")
+        else:
+            if full:
+                # before the run: sim/ edited while it runs leaves a stamp that no longer matches
+                tested_on = sim_tree()
+                if tested_on and stamp_matches(TESTED, tested_on):
+                    print("the full Rust tests (and the compile check before them) already passed on this sim/: not run again")
+                    sys.exit(0)
+            elif key == "(changed)":
+                print("the tests of the modules this tree changed (the landing runs them all; --full here runs them all too)")
+            _, refusal = rerun_gate(key, force)
         if refusal:
             log_run(runs_log(), key, None, 0.0, refused=True)
             print(refusal, file=sys.stderr)
             sys.exit(3)
-        record = test_record()
-        entries = read_runs(record)
-        if not force:
+        record = None if diagnosis else test_record()
+        entries = read_runs(record) if record else []
+        if record and not force:
             # the refusal is this run's answer and the worker's session goes on (T-5754)
             refusal = note_refusal(entries, notes_text())
             if refusal:
@@ -1575,15 +1614,16 @@ def main(argv=None):
             all_failed = sorted(set(_FAILED_TEST.findall(combined)))
             failed = all_failed[:20]
             log_run(runs_log(), key, rc, time.time() - t0, failed)
-            rec = {"t": time.time(), "at": _iso_now(), "key": key, "exit": rc, "failed_n": len(all_failed),
-                   "failed": all_failed[:100], "run": os.environ.get("TW_WORKER_RUN", "")}
-            text = notes_text()
-            if text is not None:
-                rec["notes_reruns"] = len(rerun_sections(text))   # the next run asks for a section beyond these
-            append_record(record, rec)
-            ahead = note_refusal(entries + [rec], text)
-            if ahead:
-                print("Note: " + ahead.replace("Not run: ", "", 1))
+            if record:
+                rec = {"t": time.time(), "at": _iso_now(), "key": key, "exit": rc, "failed_n": len(all_failed),
+                       "failed": all_failed[:100], "run": os.environ.get("TW_WORKER_RUN", "")}
+                text = notes_text()
+                if text is not None:
+                    rec["notes_reruns"] = len(rerun_sections(text))   # the next run asks for a section beyond these
+                append_record(record, rec)
+                ahead = note_refusal(entries + [rec], text)
+                if ahead:
+                    print("Note: " + ahead.replace("Not run: ", "", 1))
             if rc == 0 and full:
                 if tested_on:
                     write_stamp(TESTED, tested_on)

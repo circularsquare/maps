@@ -25,3 +25,7 @@ def worker_model(name):
 
 def is_builder(name):
     return worker_model(name) in MODELS["claude"]
+
+
+def checker(builder_model):
+    return MODELS["claude"]["opus"] if worker_model(builder_model).startswith("gemini") else MODELS["gemini"]["neon"]

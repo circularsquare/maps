@@ -102,7 +102,7 @@ class DeliveryTests(unittest.TestCase):
     def test_at_report_with_held_and_message_carries_both_in_one_turn(self):
         calls = []
 
-        def fake_held(_tree, _say):
+        def fake_held(_tree, _say, _state=None):
             calls.append(1)
             if len(calls) == 1:
                 # Message arriving while agent_cargo.py checked runs rides along in the same turn.
@@ -287,6 +287,63 @@ class PrepareRunTreeTests(unittest.TestCase):
         return gemini_agent.prepare_run(a, self.maps / ".tw-trees" / tree_name, self.run_dir,
                                         self.state, self.state_path, lambda _m: None)
 
+    def test_diagnosis_start_and_report(self):
+        tree = self.maps / ".tw-trees" / "wt1"
+        self.git("worktree", "add", "-q", "-b", "tw/wt1", str(tree), "master")
+        (self.maps / ".git" / "worktrees" / "wt1" / gemini_agent.TREE_MARKER).write_text("{}", encoding="utf-8")
+        source = tree / "a.txt"
+        source.write_bytes(b"builder")
+        argv = ["agent", "start", "w1", "--tree", "wt1", "--task", "T-1", "--brief", str(self.brief), "--diagnosis"]
+        with mock.patch.object(sys, "argv", argv):
+            a = gemini_agent.parse_agent_cli("", "neon")
+        self.assertIn("--diagnosis", gemini_agent.run_args(__file__, a, self.run_dir))
+        self.state.update(model="opus", started="2026-12-15 10:00:00")
+        gemini_agent.save_json(self.state_path, self.state)
+
+        def start():
+            alias = self.run_dir / ".." / self.run_dir.name
+            return gemini_agent.prepare_run(a, tree, alias, self.state.copy(), self.state_path, self.fail)
+
+        build = self.run_dir.parent / "build"
+        build.mkdir()
+        with mock.patch.object(gemini_agent, "sh") as board:
+            with self.assertRaisesRegex(RuntimeError, "No build"):
+                start()
+            for builder, model, expected in [("opus", "astra", "neon"), ("neon", "neon", "opus")]:
+                gemini_agent.save_json(build / "state.json", dict(self.state, tree="WT1", model=builder, started="2026-12-15 09:00:00"))
+                a.model = model
+                with self.assertRaisesRegex(RuntimeError, expected):
+                    start()
+            a.model = "opus"
+            with mock.patch.object(gemini_agent.run_history, "tree_snapshot", return_value=None), \
+                    self.assertRaisesRegex(RuntimeError, "snapshot"):
+                start()
+            board.assert_not_called()
+        a.task = None
+        brief, _ = start()
+        self.assertTrue(brief.endswith(gemini_agent.DIAGNOSIS_RULES))
+        self.assertEqual((self.run_dir / "brief.md").read_text(encoding="utf-8"), brief)
+        state = gemini_agent.load_json(self.state_path, {})
+        self.assertEqual(state["diagnosis"], {"builder": "neon", "start": gemini_agent.run_history.tree_snapshot(tree)})
+        note = tree / "trainworld" / "notes" / "T-1.md"
+        note.parent.mkdir(parents=True)
+        note.write_text("evidence", encoding="utf-8")
+        self.assertIsNone(gemini_agent.report_held(tree, self.fail, state))
+        source.write_bytes(b"print")
+        resumed = gemini_agent.continued(state, "more", gemini_agent.now())
+        self.assertIn("a.txt", gemini_agent.report_held(tree, self.fail, resumed))
+        report, status = gemini_agent.runner_report("wrap-up", "timeout", "foot", [], tree, "T-1", "w1", resumed, self.fail)
+        self.assertEqual(status, "timeout")
+        self.assertIn("a.txt", report)
+        self.assertIn("wrap-up", report)
+        source.write_bytes(b"builder")
+        self.assertIsNone(gemini_agent.report_held(tree, self.fail, resumed))
+        with mock.patch.object(gemini_agent.run_history, "tree_snapshot", return_value=None):
+            self.assertIn("could not compare", gemini_agent.report_held(tree, self.fail, resumed))
+        env = gemini_agent.worker_env(self.run_dir, tree, None, base={}, diagnosis=True)
+        self.assertEqual(env["TW_WORKER_DIAGNOSIS"], "1")
+        self.assertNotIn("TW_WORKER_DIAGNOSIS", gemini_agent.worker_env(self.run_dir, tree, None, base=env))
+
     def test_refuses_missing_and_half_made_worktree_and_accepts_finished(self):
         with self.assertRaisesRegex(RuntimeError, "no tree at"):
             self.prep("wt1")
@@ -354,6 +411,18 @@ class SayAndListTests(unittest.TestCase):
                 mock.patch.object(sys, "stderr", io.StringIO()):
             with self.assertRaises(SystemExit):
                 gemini_agent.parse_agent_cli("", "opus")
+
+    def test_wrong_runner_cannot_diagnose(self):
+        import codex_agent
+        for runner, model in ((codex_agent, "neon"), (codex_agent, "opus"), (gemini_agent, "opus")):
+            for cmd in ("start", "run"):
+                argv = ["worker", cmd, "w1", "--brief", __file__, "--model", model, "--diagnosis"]
+                with self.subTest(argv=argv), mock.patch.object(sys, "argv", argv), \
+                        mock.patch.object(sys, "stderr", io.StringIO()) as err, \
+                        mock.patch.object(runner, cmd) as launch, self.assertRaises(SystemExit):
+                    runner.main()
+                self.assertIn("cannot diagnose", err.getvalue())
+                launch.assert_not_called()
 
     def test_direct_worker_model_names(self):
         for cmd in ("start", "run"):

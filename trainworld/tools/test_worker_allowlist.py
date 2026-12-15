@@ -148,6 +148,22 @@ class Rooted(unittest.TestCase):
 
 
 class SharedRules(Rooted):
+    def test_diagnosis_blocks_other_test_runners(self):
+        g = gemini_agent.settings("mine", diagnosis=True)["permissions"]
+        c = claude_agent.worker_settings("mine")["permissions"]
+        with mock.patch.dict(os.environ, {twpaths.WORKER_DIAGNOSIS: "1"}):
+            for cmd in ("npm run test:ts --prefix trainworld/app src/foo.test.ts",
+                        "node --test trainworld/tools/foo.test.mjs", "node trainworld/tools/foo.test.mjs",
+                        "node trainworld/checks/gates.mjs --change tooling", venv("python -m pytest"),
+                        venv("python -I -m unittest trainworld/tools/test_tasks.py"),
+                        venv("python trainworld/pipeline/test_seams.py")):
+                self.assertFalse(wl.agy_ok(cmd, **g), cmd)
+                self.assertFalse(wl.claude_ok(cmd, **c, tree="mine"), cmd)
+                self.assertIsNotNone(wl.claude_rules_refusal(cmd, **c, diagnosis=True), cmd)
+            cmd = venv("python trainworld/tools/agent_cargo.py test foo::bar")
+            self.assertTrue(wl.agy_ok(cmd, **g))
+            self.assertTrue(wl.claude_ok(cmd, **c, tree="mine"))
+
     def test_gemini_translation_scratch(self):
         mine = wl.scratch_dir("mine")
         other = wl.scratch_dir("other")
@@ -678,6 +694,61 @@ class RerunCap(unittest.TestCase):
                 self.assertEqual(ex.exception.code, code)
             claim.assert_not_called()
         self.assertTrue(agent_cargo.read_runs(self.log)[-1]["refused"])
+
+    def test_diagnosis_only_three_named_runs_without_builder_notes(self):
+        root = testroot.make(self)
+        sim = str(root / "sim")
+        self.log = agent_cargo.runs_log(sim)
+        self.failing()
+        result = subprocess.CompletedProcess([], 101, "test foo::bar ... FAILED")
+        with (
+            mock.patch.dict(os.environ, {twpaths.WORKER_DIAGNOSIS: "1"}),
+            mock.patch.object(agent_cargo, "SIM", sim),
+            mock.patch.object(agent_cargo, "TREE", str(root.parent)),
+            mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]),
+            mock.patch.object(agent_cargo, "stamp_matches", return_value=True),
+            mock.patch.object(agent_cargo, "sim_tree", return_value="tested"),
+            mock.patch.object(agent_cargo, "seed_target") as seed,
+            mock.patch.object(agent_cargo, "compile_check", return_value=0),
+            mock.patch.object(agent_cargo, "claim", return_value=1) as claim,
+            mock.patch.object(agent_cargo, "win_pin"),
+            mock.patch.object(agent_cargo, "_cargo_env", return_value={}),
+            mock.patch.object(agent_cargo, "run_cargo_captured", return_value=result) as cargo,
+            mock.patch.object(agent_cargo, "note_refusal") as note,
+            mock.patch.object(agent_cargo, "test_record") as record,
+            mock.patch.object(subprocess, "run"),
+            mock.patch("builtins.print"),
+        ):
+            def check(args, code):
+                with self.assertRaises(SystemExit) as ex:
+                    agent_cargo.main(["test", *args])
+                self.assertEqual(ex.exception.code, code)
+
+            for cmd in ("wasm", "figures"):
+                with self.assertRaises(SystemExit) as ex:
+                    agent_cargo.main([cmd])
+                self.assertEqual(ex.exception.code, 2)
+            for args in ([], ["--full"], ["--skip", "foo"], ["--lib"], ["--ignored"]):
+                check(args, 3)
+            with mock.patch.object(agent_cargo, "_acquire_lock", return_value=False):
+                check(["foo"], 3)
+            seed.assert_not_called()
+            claim.assert_not_called()
+            with mock.patch.dict(os.environ, {"TW_WORKER_RUN": "other"}):
+                self.failing(times=3)
+            for args in (["foo::bar", "--nocapture"], ["foo::bar", "--exact"], ["a"]):
+                check(args, 101)
+                command = cargo.call_args.args[0]
+                self.assertEqual(command.count("--exact"), 1)
+                self.assertIn(args[0], command)
+            check(["other"], 3)
+            self.assertEqual((claim.call_count, cargo.call_count), (3, 3))
+            note.assert_not_called()
+            record.assert_not_called()
+        entries = agent_cargo.read_runs(self.log)
+        self.assertTrue(entries[-1]["refused"])
+        self.assertEqual(agent_cargo.streaks(entries[1:], "run-a"), {})
+        self.assertEqual(agent_cargo.streaks(entries, "run-a"), {"foo": 1})
 
     def test_log_lines(self):
         self.failing()

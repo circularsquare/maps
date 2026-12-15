@@ -159,11 +159,17 @@ its slot: stop that one, and it goes back to Up next.
 - **Simplicity first**: a task that grows a third stage of repair work (a backstop, a mirror, a follow-up for its own leftovers)
   stops, and the simpler model goes to her before the next stage. A review's "redo simpler" is a design round, not a patch round.
 - **Diagnosis before rerun** (`tasks.py launch` counts and refuses): after any failed run (a worker timeout or failure, a failed
-  review, watch or status job, a check failing on master, a job marked done whose output didn't change), a 10-30-line read-only
+  review, watch or status job, a check failing on master, a job marked done whose output didn't change), a 10-30-line
   diagnosis comes before the next run (`--diagnosis`): the premise the failed run assumed (one sentence), the
   observation that tests it, what changes next. Never an identical retry. The diagnosis runs on another model than the
   builder, never Astra (her 12-15): Neon for an Astra or Opus build, Opus for a Neon build. It may add temporary prints in the tree and rerun only the named failing tests, at most 3 runs, and its tree diff
-  must match the one it started with apart from its notes when it reports (her 12-15; tooling: T-6649).
+  must match the one it started with apart from its notes when it reports (her 12-15).
+  - On the failed tree run `tasks.py launch <name> --task T-x --tree <tree> --review`, then
+    `gemini_agent.py start <name> --brief <file> --task T-x --tree <tree> --model neon --diagnosis` or
+    `builder.py new <name> --brief <file> --task T-x --tree <tree> --model opus --diagnosis` and the Agent call it prints.
+    Copy full Rust test paths from the failure output. Diagnosis reruns use automatic `--exact` matching.
+    Other test runners, wasm and figures are off limits. Inspect the files listed in a hold or timeout warning before
+    rerunning. The runner never restores them.
   - On `RECONSIDER WORKFLOW + NOTIFY ANITA:`, consider a workflow or tooling fix and tell her without waiting.
   - A task stopped at the hard ceiling goes to her at once and into `asks.json` (re-raise if unanswered), or splits by landing if
     no fault was in how the runs went.

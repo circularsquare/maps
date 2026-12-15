@@ -235,13 +235,29 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertEqual(self.decision("SendMessage", to="main", message="x" * 6001), "deny")
         self.assertIsNone(self.decision("SendMessage", to="helper", message="x" * 6001))
 
+    def test_diagnosis_at_wrapup_and_hard_stop_warns_without_another_turn(self):
+        state = gemini_agent.load_json(self.run / "state.json", {})
+        state["diagnosis"] = {"start": {}}
+        gemini_agent.save_json(self.run / "state.json", state)
+        self.assertEqual(self.decision("Bash", command=self.wrap("node trainworld/checks/gates.mjs --change tooling")), "deny")
+        for phase in ("wrap-up", "stop"):
+            with mock.patch.object(builder, "_clock_phase", return_value=(phase, 30, 0)), \
+                    mock.patch.object(run_history, "changed_since", return_value=["sim/src/a.rs"]):
+                out = builder._out(*self.call("SubagentHandback", message="wrapup"))["hookSpecificOutput"]
+                self.assertEqual(out["permissionDecision"], "allow")
+                message = out["updatedInput"]["message"]
+                self.assertIn("sim/src/a.rs", message)
+                self.assertTrue(message.endswith("wrapup"))
+
     def test_report_held_while_sim_is_unchecked(self):
         with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed since its last passing check"):
             v = self.call("SubagentHandback", message="done")
             self.assertEqual(v[0], "deny")
             self.assertIn("sim/ changed", v[1])
             # Second hold in the same session lets the handback through so a stuck builder ends instead of looping.
-            self.assertEqual(self.decision("SubagentHandback", message="done"), "allow")
+            out = builder._out(*self.call("SubagentHandback", message="done"))["hookSpecificOutput"]
+            self.assertEqual(out["permissionDecision"], "allow")
+            self.assertEqual(out["updatedInput"]["message"], gemini_agent.held_stop_report("done", "sim/ changed since its last passing check"))
         # After an allowed handback (resumed session), the hold budget starts fresh.
         builder.write_log(self.run, "SubagentHandback allow done")
         with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed"):

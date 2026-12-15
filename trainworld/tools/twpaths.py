@@ -31,11 +31,13 @@ _TESTING = False   # testroot.make() was called in this process: never the real 
 WORKER_TREE = "TW_WORKER_TREE"   # the runners set it beside TW_WORKER_RUN: the worker's tree, the only one it may write
 SANDBOXED_RUN = "TW_SANDBOXED_RUN"   # set by codex_agent.py so cores.py#Locked can name the fix on sandbox EACCES
 WORKER_QUESTION = "TW_WORKER_QUESTION"
+WORKER_DIAGNOSIS = "TW_WORKER_DIAGNOSIS"
 WORKER_DELIVERED = "TW_WORKER_DELIVERED"
 WORKER_FLAGS = ("TW_WORKER_WARNED", WORKER_QUESTION, WORKER_DELIVERED)   # files the runner names for the worker's tools to write
 # Latched at import like _TESTING (T-5743): a worker's Python that clears the variables stays a worker run.
 _WORKER_RUN = os.environ.get("TW_WORKER_RUN", "")
 _WORKER_TREE = os.environ.get(WORKER_TREE, "")
+_WORKER_DIAGNOSIS = os.environ.get(WORKER_DIAGNOSIS)
 # Edited in the main tree only (the orchestrator lands them), and the agents' settings folders (gemini_agent.PROTECTED).
 BOOKKEEPING_FILES = (
     "trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARCHIVE.md", "trainworld/ARCHIVE-to-2026-10-19.md",
@@ -98,6 +100,10 @@ def _over(what):
 def worker_run():
     """The worker run this process is part of (TW_WORKER_RUN, latched), or ""."""
     return _WORKER_RUN or os.environ.get("TW_WORKER_RUN", "")
+
+
+def worker_diagnosis():
+    return bool(_WORKER_DIAGNOSIS or os.environ.get(WORKER_DIAGNOSIS))
 
 
 def worker_tree():
