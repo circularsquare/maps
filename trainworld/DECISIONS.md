@@ -270,6 +270,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-12 (Anita, T-206): A schedule edit takes effect at the game time it is made; trains are added or removed only at line ends (Anita), running trains finishing the old pattern, which is never saved. Chosen over per-train state stepped by the clock. notes/T-206.md
 
 ## Demand
+- 2026-12-15 (her 12-15: "ok yeah no cut 10km is default", T-6640): every country without its own commute_reach_km solves at 10 km (commute_reach_default_km) with power 1, no flat near end and factor 1 inside and across its packs; admin1_default, pack_line_default and the US in-pack state cuts go on each country's next solve. Her same day: reach has a floor of about 5 km. notes/T-6640.md
 - 2026-12-12 (her 12-12: "lets put in this work from home figure everywhere ... don't use any values bigger than 20%", T-6307): every country with a published work-from-home share takes it off its commuters, capped at 0.20; no figure, 0. Taken instead of T-6294's fixed-workplace count.
 - 2026-12-12 (her 12-12: "maybe not a hard floor but a soft one", T-5960): partial-mode cross-border pair counts bind the long trips' open-area border factor softly: the least factor at which at least 3 in 4 of those pairs reach their count, the rest listed for her.
 - 2026-12-12 (her 12-12: "one number per country ... a 10km default", T-6294): commute reach is one number per country (a pow 1.0 curve's length, no flat near end), from its census or survey (Japan 10 km, Italy 9, surveyed Europe 16), else about 10 km, replacing one curve worldwide. notes/T-6294.md

@@ -5,6 +5,17 @@ Updated: 2026-12-15 11:50
 
 ## First, for the next orchestrator (12-15 11:45)
 
+- **12-15 13:55**: T-6654 L1 landed bbe77362e (T-6654 archived; holds rewritten: 15 China's switch, 14 cleared, t4065-pull
+  its own check). Queue runner left STOPPED on purpose: L2-L5 land in world_run/rebuildq and Indonesia 5 km waits for L-B; start
+  it only between landings. T-6640 L-B handed to main to land (handoff.md "From world data"; messaged); then seams.py on main.
+  Next: brief L2 (stop) from notes/T-6654-plan.md (`brief.py` reads T-6654's plan; T-6654 is archived, so launch L2 under
+  T-6629).
+- **12-15 13:37**: T-6654 L1 launched (Astra, tree t6654; plan + check committed 0e52d0cb0, VERDICT simplest). T-6640 L-B
+  reported Code written (r-92b544f6, read; it reached main's inbox: T-6435): Opus review running ->
+  artifacts/trainworld/review/t6640b-review.md; its joint_gravity bin test needs `agent_cargo.py test --demand`; then hand
+  the landing (sim + pipeline) to the main orchestrator via "From world data". Asked her: may a job name several
+  countries/regions (each named) instead of one per job? Japan is among the 63 hand-built cities L4 converts: name Japan in
+  L4's brief and require a Japan rebuild dry run before L5 deletes the chains.
 - **T-6293 reported** (via orch 10, which is done; notes/T-6293.md, staged only): India about 5 km (B-28), Indonesia 3 km
   under Sakernas, but India shorter-than-richer contradiction; next Mexico (INEGI 2020) and Brazil (IBGE 2010). Its 2-line
   docs/data-register.md hunk (India, Indonesia commute cells) is uncommitted: stage only that hunk. Ask a-2026-12-15-23

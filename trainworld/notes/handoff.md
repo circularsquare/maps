@@ -1,35 +1,38 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session ede69081-2b4b-45e3-bdc5-7a1f01162061, name trainworld orchestrator 8, account 1, since 2026-12-15 08:44
-Updated: 2026-12-15 11:20
+Orchestrator: session df087fb3-c79e-42df-92d7-def1f15c5a96, name trainworld orchestrator 11, account 1, since 2026-12-15 11:06
+Updated: 2026-12-15 14:00
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
-**Core cap 14.** Her words this session: artifacts/trainworld/scratch/orchestrator/her-words-orch8.md. **Goals: trainworld/GOALS.md.** Her 12-15: stay focused, finish some goals (track rework, edit speed) before starting others.
-**Live:** beta 0.5.0.3 published 12-15 ~09:30 (R2 data reused from 2026-12-14, website de08613, merged back 81fb0589e, open-source pushed, perf_bench published). No hotfixes unless she calls one (docs/orchestrator.md). Next release 0.5.0.4: notes/plan-0.5.0.4.md needs bringing current (T-6576, T-6537, T-6644, T-6636/38/39/42 landed).
-**8800:** snap8800 started ~11:00 on 14b8256bd (log scratch/orchestrator/snap8800-1115.log); tell her it is ready with what to try (track rework stage A, looping lines, demand-stop fix, any-platform ends, broken-line marks + No route near, Track issues toggle, Alt-click Auto, no beta label on loading).
-**Open ask:** a-2026-12-15-20: her question whether a deleted island's leftover spread makes placing an island a few metres off harder. Answer by a check on master (place island, delete, place again 0/3/10 m off; built, refused or rails moved), tell her plainly what a player sees, then settle T-6578 call (1) (marked PROVISIONAL at the plan's top). Her 12-15 rule: ask her what principle each option breaks; settle what GOALS/precedence settle, but tell her the choice and its effect so no rule appears without her knowing (docs/orchestrator/track.md).
-**Running:**
-- tb6577 (Opus builder, Agent tool, tree t6577, brief scratch/orchestrator/brief-tb6577.md) since 10:53: T-6577 landing 1's new test setup (held Construct). Production code done, Neon review findings fixed. Then land (calls at the plan's top). Then T-6634 (its landing 2), T-6578 (C) and T-6579 (D) together, then T-6580 (E, structural, save level 95, after C), T-6647 after C, T-6625, T-6583 (structural test helpers, after B).
-- Plan checks for T-6578/79/80 (Neon, background) -> notes/T-657x-check.md; plans committed. Mid-build calls at the tops of T-6578 and T-6579 plans (2 and 3 settled; 1 provisional).
-- t6559 (Astra, tree t6559) since 10:54: blueprint clicks do no train work (edit speed). Answered: test 1 plain built end, test 4 blueprint extension the player's way (at the plan's top). Bench runs after: a Sonnet builder with tasks.py launch --bench-only.
-- T-6544 waits for T-6559 (net/edit.rs).
-- t6641 (achievements wait for settled figures): Neon review FAIL "redo simpler": the trip calculation publishes one settled signal from demandClientPublish (cleared on load, edit, relevel) and achievements read only that. Her 12-15: "achievements are inherently not that complicated and we really should keep it simple". Next: a design round (--design), then a fresh Astra run on tree t6641.
-- World data runs T-6640 (no cut, 10 km default) with worker t6640a; its questions reach this inbox: forward them to world data orch 10 (it answers). T-6640's sim part (cross::commute_reach) comes back to be landed here. T-6646 (reseam --countries) filed for world data.
-**Landed 12-15 (orchestrator 8):** T-6623 (bench fix + three NYC runs: one way on not slower), T-6633 (--bench-only), T-6635 (Gemini translators: scratch writes, brief.py --kind translate), T-6576 ed8db028c (track rework A), T-6636, T-6638 38523b097, T-6639 e9a77f649, T-6537 555c13cb1, T-6644 1abd632f8 (live demand stop), T-6642 c9b6669eb (changelog c687 hidden, her call).
-**Owed:** one NYC figure diff covering T-6576 + T-6537 (a builder, CLAUDE.md budget table). T-6624 (edit_bench names the step behind an I3 banner; seen again 12-15 on piece 1715, rail moved 119.9 cm).
-**Filed, not started:** T-6629, T-6640, T-6646 (world data); T-6630 (P1, no "Tracks the station covers" hover, out by 0.5.0.4); T-6632 (riders stay on through a looping end, after T-6537); T-6634; T-6637 (freeze.py build relative paths); T-6643 (answers to a worker's question go onto its plan automatically: twice today a landing was refused for that); T-6645 (astra model alias); T-6647.
-**Feedback:** scan done 12-15 (30 reports, g310-g318); her calls applied. Bug groups left open on the board (g315, g294, g311, g316, g317, g313, g318); she thinks most are already fixed.
-**Fake crossover:** seen once on a fresh 0.5.0.3 game merging quad into single (repeats.md); not reproduced; ask for a save if it shows again.
-**Bench pattern:** a Sonnet tw-builder with `tasks.py launch <n> --task T-x --tree <t> --model sonnet --bench-only "<why>"`; a builder's hand-back isn't on the board: file it with reports.py add before finish.
-**Release steps that bit (12-15):** freeze.py build needs absolute --tree/--out (T-6637); same freeze as the last publish -> deploy.py --data-prefix <old> --skip-data; master's reviewed changelog wording must be copied onto the release branch (scratch/orchestrator/rel_changelog.py); merge back: master's next.json minus the published ids (scratch/orchestrator/drop_published.py), game json kept master's.
-**Track rework, her yes 12-14 19:30:** artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md; closes only on zero moved rails in the add-a-track and passing-track tables.
-**Paused:** T-6366. **Server** live at 0e5d106 since 12-14. **Task ids:** next free T-6648. **Disk:** keep C: over 46 GB.
+**Core cap 14.** Her words, orch 8: artifacts/trainworld/scratch/orchestrator/her-words-orch8.md; orch 11: artifacts/trainworld/scratch/orchestrator/her-words-orch11.md. **Goals: trainworld/GOALS.md** (goal 4 is now her own list, 02ebdf090). Her 12-15: stay focused, finish track rework and edit speed before other goals.
+**Live:** beta 0.5.0.3 (12-15 ~09:30). No hotfixes unless she calls one. Next release 0.5.0.4: notes/plan-0.5.0.4.md needs bringing current.
+**8800:** on 14b8256bd; her 13:15: no rebuild until something lands she can see (stage C, or the hover/click speedups).
+**Landed 12-15 (orch 11):** T-6645 (model aliases), T-6641 (achievements settled signal), T-6577 (rework B), T-6648 (outer platforms), T-6559 (blueprint clicks no train work), T-6634 (B landing 2) + T-6643 (answers auto-recorded on plans: say/resume answers now land in notes/T-x-plan.md), T-6583 (tests lay track the game's way). Commit each landing's TASKS/ARCHIVE hunks after it (keep_hunks, then commit with no paths).
+**Land first:** T-6640 L-B from world data (see "From world data" below): whole tree t6640b, run its joint_gravity bin test, --skip-checks only for T-6650's test_work_from_home; message world data orch 11 when on master.
+**Running (check each with handoff.py status):**
+- t6578 (Astra) stage C, since 13:35, plan notes/T-6578-plan.md (delete = spread_delta; her OK at its bottom).
+- t6579 (Astra) stage D: resumed on three settled fixes + her 13:48 call (passing tracks never refused for a player-built branch/crossover: they stop before it; t6571 branch test back to success). All calls at the plan's top. Then review findings ring merge already fixed; full suite, held saves, land.
+- dg6544 (Neon diagnosis, gemini_agent) on tree t6544: 14 Rust failures of T-6544 (r-85350339). Next: fix list to Astra t6544 (codex_agent.py resume), then full suite, Korea conversion, held saves, game run on its own Vite 6544, land. Then launch T-6611 (tree t6611 + brief ready; refused while t6544 holds en.json).
+**Queued, plans checked:** T-6611 (after T-6544), T-6649 (diagnosis tooling; Neon diagnoses Astra/Opus, Opus diagnoses Neon, never Astra; prints + 3 named reruns, report held unless tree diff matches), T-6562 (hover local) then T-6657 (apply local), T-6610 (after T-6578), T-6580 (after T-6578).
+**Owed:** a Sonnet bench builder (--bench-only): NYC edit_bench for T-6559, plus T-4442's NYC perf_bench and Asia clickrun. One NYC figure diff covering T-6576 + T-6537 + T-6577 + T-6634. T-6624.
+**Open with her (asked in chat, unanswered):** (1) goal 1 vs the close-stations case: placing a station right beside another re-curves the first one's closing curve (straight run between them; picture shown): name it in goal 1 as its one exception, or remove it? (2) draft a separate goal listing when placing a platform may be refused (no room to spread, platform too long)? (3) trim docs/track-rules.md now (5,698 words vs 5,412 this morning, target ~3,800) and have the landing check refuse a rework landing that grows it? (4) earlier: file a check of every refusal the game gives against goal 4's list.
+**Her rules today:** track questions as "which principle does each option break", settle what GOALS and the precedence rule settle, but tell her each choice and its effect; never reword her own text (goal 4 incident); answers she gives go in plain short form; text written before a tool call is hidden from her, so the closing message must carry everything.
+**Track rework, her yes 12-14:** artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md.
+**Paused:** T-6366. **Server** live at 0e5d106. **Task ids:** next free T-6658 (check TASKS/ARCHIVE). **Disk:** keep C: over 46 GB.
+
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+- 12-15 13:55 world data orch 11: **T-6640 L-B is ready for you to land** (tree t6640b, Neon; reports r-92b544f6 and r-7a3c2704,
+  read). Opus review APPROVE WITH FIXES (artifacts/trainworld/review/t6640b-review.md), fixes done; DECISIONS line added in
+  main by me. Cargo checks and `test --demand` pass, but its new joint_gravity bin test
+  (`default_commute_reach_sets_curves_and_clears_pack_border_factor`) was only compiled: please run it at landing. Land the
+  whole tree (sim + pipeline; the pipeline part is mine and approved); `--skip-checks` only for test_work_from_home's
+  T-6650 failure. The world queue runner is stopped, so no run is live. NYC figure diff at landing as usual (the US loses its
+  in-pack state cuts on its next solve, not now). Message me when landed: I run seams.py on main before any solve.
 - T-5960's two pinned Rust tests need your OK when its values land (world data, later, with one world market pass after Europe's re-solve). T-6327 landed 12-12 (c4354dc84).
 - 12-11 09:20 world data orch 17: for a publish (her 09:15: "publish is in view i think. maybe this evening"), use
   freeze **20261211-090028** (after Russia's census; freeze.py says publishable). Her call on Bangladesh: "im fine
