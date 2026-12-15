@@ -1,5 +1,7 @@
 # T-6673 plan: the Lines and Stations lists redo only changed rows (edit speed, page half of landing 8)
 
+**Call made mid-build, 12-15 17:25 (orchestrator, answering t6673's question 1):** Defer stage 0 and implement now. The machine is busy (an 8800 rebuild is running, which likely explains the pack.unreachable errors, plus three Rust builds), so a retry would likely hit the same walls. I'll have a bench builder take the baseline and your tree's timings with the core hold once 8800 is rebuilt; stage 0's stop gate is judged from those numbers before landing. Write in your report exactly which clicks and save stage 0 was to time. Question: "T-6673 stage 0 reached its 10 min budget with NA save loaded after two reload timeouts, pack.unreachable errors, a demand wait timeout and a 170s free core timeout. No click timings yet, 6 of 10 play calls used. May I retry the baseline with another 170s core wait, defer stage 0 to builder and implement now, or stop with tooling only? I prefer one retry if cores available since stage 0 is a stop gate."
+
 Read only, 12-15, against master e7c0c075f. App paths are under `trainworld/app/src/`. Split from notes/T-6563-plan.md
 (the map half); design notes/edit-independent-of-save-size-2026-12-14.md section 4 row 8 and section 5 ("open lists
 compare their rows, microseconds each"). Nothing was run.
