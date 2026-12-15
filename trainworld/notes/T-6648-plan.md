@@ -3,6 +3,11 @@
 Written against master 698fbd138 from code only (diagnosis: notes/outer-platforms-size-2026-12-15.md). Paths under
 `trainworld/app/src/map/` unless given. Nothing here was run.
 
+**Settled 12-15 mid-build (orchestrator 11):** the plan's two "not asked for" items are not built. A box side with a
+closed side (a bare track beyond) keeps master's visibility floor and the existing on-ground bare-track clearance test
+(a 3 px floor can't clear a 4 m gap at zoom 14); open sides use the exact open reach with no extra floor; a both-open
+box keeps the normal floor.
+
 ## Simplest model and invariant
 - **Invariant:** on every station box, a side that carries a platform and has no track of its piece beyond it (an
   **open** side) reaches as far past its outermost track, on screen at every zoom, as a plain double box's rim reaches
