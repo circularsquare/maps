@@ -330,13 +330,15 @@ impl Network {
         ba.is_some() && ba.id == bb.id
     }
 
-    /// Within one corridor the pitch stays capped because deleting inner tracks can leave the outer ones far apart.
+    /// Passing tracks can be farther out than the narrowest pitch. Deleting inner tracks can exceed even the widest pitch.
     pub fn lane_gap_max(&self, a: &Lane, b: &Lane, joined: bool, k: f64) -> f64 {
-        if !joined {
-            return if self.same_bundle(a.piece, b.piece) { f64::INFINITY } else { LANE_GAP_M * k };
+        if joined {
+            (TRACK_PITCH_MAX_M + LANE_SLACK_M) * k
+        } else if self.same_bundle(a.piece, b.piece) {
+            f64::INFINITY
+        } else {
+            LANE_GAP_M * k
         }
-        let pitch = |l: &Lane| self.edge_recs[l.piece as usize].pitch_m().min(TRACK_PITCH_MAX_M);
-        LANE_GAP_M.max(pitch(a).max(pitch(b)) + LANE_SLACK_M) * k
     }
 
     /// T-4031..T-4775: whether the pieces `d` (its end `end`) and `od` (its end `which`), meeting there, are one track in

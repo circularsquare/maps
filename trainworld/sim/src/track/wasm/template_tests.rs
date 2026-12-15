@@ -135,6 +135,53 @@ fn t3963_templates_on_one_and_two_tracks() {
     }
 }
 
+#[test]
+fn t6619_side_station_passing_tracks() {
+    use crate::track::wasm::test_util::{ends, free, scenes};
+    let s = scenes::double_line();
+    let mut a = s.a;
+    assert_eq!(a.add_passing_tracks(&[s.mid]), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let (e, mid) = net.anchor_of(s.mid).unwrap();
+    let len = net.platform_len(s.mid);
+    let (lanes, _) = net.lanes_around(e, mid, len as f64);
+    assert_eq!(lanes.iter().map(|l| l.slot).collect::<Vec<_>>(), [0, 1, 2, 3]);
+    assert_eq!(a.station_layout(s.mid), [TEMPLATE_ISLAND as f64, 4.0]);
+
+    let (x, y, px, py) = beside(&a, e, net.slot_offs_at(e, mid)[3]);
+    for template in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
+        let rows = a.station_pick(e, x, y, len, template, 2, px, py);
+        assert_eq!(rows.get(1), Some(&4.0), "template {template}: {rows:?}");
+    }
+    // All four rows show existing platforms, so read the planned keys to distinguish the clicked track.
+    let pick = Pick { template: TEMPLATE_SIDE, count: 2, pt: Some([px, py]), room: true };
+    let plan = a.pick_plan(e, mid, &lanes, pick).unwrap();
+    assert!(plan[0].2.iter().any(|&PlatformAt::On { key, .. }| key == lanes[3].key));
+
+    let islands = a.demand_islands();
+    let at_mid = |place| islands.chunks_exact(3).find(|r| r[0] == s.line && r[1] == place).unwrap()[2];
+    let (out, back) = (at_mid(1), at_mid(4));
+    assert!(out != 0 && back != 0 && out != back, "{islands:?}");
+
+    // The island width check alone would also refuse a join, so verify the neighbour is in Mid's lane set.
+    let near_y = py - 6.0 * net.k_at(y);
+    let route = ends(free(x - 500.0, near_y), free(x + 500.0, near_y));
+    assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
+    let f = scenes::piece_near(&a, x, near_y);
+    assert_eq!(a.add_station_as(3, f, x, near_y, len, "South".into(), TEMPLATE_SINGLE, 1, x, near_y), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let south = anchors(&a).into_iter().find(|&n| net.anchor_of(n).unwrap().0 == f).unwrap();
+    assert_ne!(net.station_of(s.mid), net.station_of(south));
+    assert!(net.station_built(s.mid) && net.station_built(south));
+    assert_eq!(net.station_upgrades(s.mid), net.station_upgrades(south));
+    let (e, mid) = net.anchor_of(s.mid).unwrap();
+    let (lanes, _) = net.lanes_around(e, mid, len as f64);
+    assert_eq!(lanes.iter().map(|l| l.piece).collect::<Vec<_>>(), [e, e, e, e, f]);
+    assert!(!a.can_join_island(s.mid, south));
+}
+
 /// T-5413: a double laid at a wide track spacing still takes an island between its tracks.
 #[test]
 fn t5413_island_on_wide_spaced_double() {
