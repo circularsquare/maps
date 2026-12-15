@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6578 [P2] {L:track-simplify} {goal:T1} Platform changes keep the gaps you left (2026-12-15): stage C: platform edits keep stored pushes plus the solved change; both review findings fixed; 2,105 tests pass. Close check (Neon): done. goal T1 still untrue: linked singles still follow live, adding a track back recomputes the station, widening rewrites kept ramps, and old saves still run push conversion and crossing repair; held by T-6580, T-6610, T-6611, T-6625, T-6628.
 - T-6649 [P2] {L:checks} Diagnosis runs may print and rerun the failing tests (2026-12-15): diagnosis runs prove a cause with prints and three named reruns; Neon permission review fixes 1-4 done. Close check (Neon): done.
 - T-6663 [P2] {L:checks} Landing flags when the track rules gain a rule (2026-12-15): landing notice counts rule rows (track-rules.mjs parseDoc) beside words. Close check (Neon): done.
 - T-6662 [P3] {L:track-drawing} Track near the poles and across the 180th meridian (2026-12-15): closed without code: Duplicate of T-4248 (her 12-15: 'already filed'); the pole limit added to T-4248's context.
