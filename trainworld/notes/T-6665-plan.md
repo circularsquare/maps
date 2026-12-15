@@ -2,34 +2,31 @@
 
 **Call made mid-build, 12-15 17:49 (orchestrator, answering t6665's question 1):** B: stop here and report with these four failures and your analysis (Fate: left). Don't add a guard. A design round looks at what E20's 'no slower' was holding up (gaining a stop on the same track ties on cost) before anything else is built. Question: "Full Rust suite ran 2113 passed, 4 failed: (1) onetrack_tests::switching_between_one_track_and_both, (2) perdir_tests::t3348_one_track_pair_on_double_stops_both_ways, (3) station_join_tests::t5066_blueprint_platform_does_not_ground_existing_line_on_one_way_station, (4) runs_tests::t5674_reload_resplits_and_routes_predating_line. Why: cycle_cost has no intermediate stop dwell, so when a previously-passing run gains a newly-available stop or stand-in on the exact same physical track (cases 1-3: one-track switched to both, second one-track station built beside, blueprint platform constructed), ca"
 
-## Mid-build call (design round, 12-15)
-- **Call: the gate compares only runs that are still allowed.** An invalid current run is no option to keep, so it is
-  never priced against the candidate. Keep the worker's `quicker` gate as it is.
-- **Invariant:** `resplit_routed` weighs the candidate against the current runs only while those runs are still
-  allowed: their paths run (today's `base_runs`) and every stand-in is still in its stop's complex (R44). Otherwise the
-  candidate replaces them, whatever it costs.
-- **Worker changes:**
-  - perdir.rs: add `Network::stand_ins_ok(&self, runs: &Runs, cx: &ComplexesOnce) -> bool`, next to `way_group`:
-    every `(serves, node)` in `runs::picks_of(runs)` has `node` in `self.way_group(serves, true, cx)`. `way_group` is
-    already the one list of stations a stop may stand at; the writer (`serving_members`) and the T-4715 pick both read
-    it, so this is no second copy of the rule.
-  - runs.rs `resplit_routed`: `base_runs` also needs `net.stand_ins_ok(&d.runs, cx)`. Doc comment: "(when `base` still
-    runs and prices and `d`'s stand-ins are still in their complexes)".
-  - docs/track-and-service.md (line ~1656): "and, while its stand-ins are still in their complexes, its round trip is
-    quicker than with the runs it has". The sentence before already says a stand-in is kept only while it is in the
-    complex.
-  - Add trainworld/sim/src/track/perdir.rs to the plan's production files.
-- **Why not the other two.** Repairing at the edit (`separate`) misses the other edits that change complexes (a
-  building, a link, a deleted or moved station) and load. `resplit_routed` is where all of them already arrive
-  (impact.rs Kept and rederive, load.rs `settle_lines`). A second key in `quicker` (counting invalid stand-ins as if
-  they were reversals) changes what `quicker` means for its other readers (runs.rs:647, wasm/route_search.rs:133). It also only helps on exact ties.
-- **Also fixed:** today an invalid stand-in whose repair is *slower* is kept, because the gate refuses the repair.
-  After this it is replaced: R44 is a rule of the model, and cost only chooses among runs it allows. No test covers that case, and none is added.
-- **Rule rows:** E20 deleted, as planned. R44's text is unchanged; its code column already names `resplit_routed` and
-  `perdir.rs`. Nothing added or reworded, so nothing goes to Anita.
-- **Test:** `t5674_resplit_invariant_across_leg_flips` unchanged. At "two-way", S is still in N's complex, so the gate
-  still keeps S. At "separated", S is outside it, so the gate is skipped and S is dropped. Edit time: one `way_group`
-  per stand-in, only on lines that have stand-ins.
+## Mid-build call (design round 2, 12-15): keep E20, close T-6665 as not worth it
+Replaces round 1's call (`stand_ins_ok` plus `quicker`). Drop the t6665 tree's changes; master stays as it is.
+
+- **What E20 really holds up.** All five ties the strict gate refused (four full-suite tests, plus the "separated" step
+  of t5674_resplit_invariant_across_leg_flips) have one shape. The current runs disagree with R44 on their own path: a
+  run passes a platform it can now serve (cases 1-3), lists a station its path doesn't stop at (case 4), or keeps a
+  stand-in outside the complex (separated). On unchanged track, the re-split that fixes this can't cost more than the old path (reasoned, not measured). The old
+  path is still a way to serve the candidate's stops, and `cycle_cost` prices no stop dwell, so the fix ties or wins.
+  "No slower" is what lets these fixes through, so the ties are built in, not chance. E20 says something the header's
+  "a tie keeps what the line had" doesn't: on a re-split, what the line had may not be a real option.
+- **The one-rule replacement, weighed.** "The gate compares the candidate only with current runs that match their own
+  path under R44 (every line stop the path serves validly is listed, and every listed stop is served validly);
+  otherwise the candidate is taken." That covers all five and folds in round 1's `stand_ins_ok`. The flip-to-two-way
+  step keeps S, because S still matches its path. It costs a new predicate: per run, which line stops the stored path
+  stops at on a platform serving its way, or at a complex member. That is a second reading of what `autofill` and
+  `settle_auto` already work out, so it breaks "one copy per rule". Getting it wrong would be quiet: a run silently
+  passing or gaining a stop. The rule it adds ("a run whose stops don't match its own route is re-split whatever it
+  costs") would need its own row, or R44 reworded, which goes to Anita. Net row change: 0 or -1, for more code than
+  the one comparison it replaces.
+- **A second key in `quicker`** ("serves more stops") misses the separated case, where both options serve the same
+  stops. It would also need a second count to fix that, so it is no simpler.
+- **So:** E20 stays. The gate stays `c / laps > base / laps` (no slower). T8 loses this one row from its count of
+  candidates; the other removals (T-6666..T-6672) carry on.
+- **Rule rows:** none touched. Optional, no text change: add the five tests to E20's tests column so the next trim sees
+  what it holds up. A code-column edit, not a rule rewording.
 
 Candidate 4 of artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md, her 12-15 "rule removals 1-4
 fine". Written against master fb25b7ccb. Paths are under `trainworld/sim/src/track/` unless they start with
