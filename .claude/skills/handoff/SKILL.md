@@ -88,7 +88,7 @@ refused a new agent, you are winding down. There is no rush, and the new orchest
 commits, landings, publishing and 8800 until you are done, so land things properly:
 
 - **With an agent report inbox (trainworld: `tools/reports.py`):** start no new work and finish only the landing
-  you are in. Agents still running are the new orchestrator's: their reports reach it from the inbox, so never pass
+  you are in, apart from cleaning up worker trees (below). Agents still running are the new orchestrator's: their reports reach it from the inbox, so never pass
   one on. Each of your agents still wakes you when it finishes; end that turn with one word and no tool calls, and
   keep the tab open until they are done, since they run inside it. Then delete the `Previous:` line, update
   `Updated:`, message the new orchestrator once (what you landed, which agents are still running), send Anita the one
@@ -99,6 +99,11 @@ commits, landings, publishing and 8800 until you are done, so land things proper
 - As each item lands, move its line from "In flight" into "State" (re-read the file first: the new
   orchestrator edits it too). With a state command, nothing to move: landed work shows there; delete its line
   from Next if it was there.
+- **Clean up worker trees** (her 12-15), the one exception to "start no new work": go through every tree with no
+  agent on the board (`handoff.py status` lists them); land what is finished, file what is unfinished as a task
+  naming the tree, remove the rest with `node trainworld/checks/agent-tree.mjs remove <name>` after reading its diff;
+  list any tree you keep in the handoff with why (trainworld/docs/orchestrator/handover.md, "Worker trees are
+  cleaned up at each handover").
 - When nothing of yours is left in flight, delete the `Previous:` line, update `Updated:`,
   `SendMessage` the new orchestrator (the name on its Orchestrator line) that you are done and what
   you landed. Tell Anita in one line that <new name> has taken over. If she writes to this tab after that, answer

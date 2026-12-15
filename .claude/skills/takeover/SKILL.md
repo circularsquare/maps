@@ -29,7 +29,8 @@ and both talk to Anita.
    changelog, unread agent reports: those from the old session's agents are yours to act on); where it and the
    file disagree, trust the command. A project without a state command: check what
    the file claims before trusting it (each long run's liveness check, and that the commit it names for 8800 or
-   master matches `git log`). Note anything stale.
+   master matches `git log`). Note anything stale. Trees with no agent that the old orchestrator left unlisted:
+   file or remove them.
 3. **Claim the file.** In the app, first make yourself a top-level session and name it (her 12-09): if you were
    started by another session, `detach_session` with "self" (a predecessor that stopped can't do it for you), then
    `set_session_title` "self" to `world data orch <hour you took over, 24 h>` for the world role (`world data orch 9`
