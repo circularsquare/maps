@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-15 03:55
+Updated: 2026-12-15 05:40
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -24,18 +24,19 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    people, 1.93x its census, as planned; `fit_board.py yes IT` froze 20261214-193958). Still held (http://localhost:8800/twfit/), commuters to another zone per 100 people, now against accepted:
    Sweden 0.78 (0.60) and Norway 1.11 (0.73), asked 12-14 18:15; Estonia 1.07 (1.01) and Finland 0.85 (1.06), new 12-15. On her yes:
    `fit_board.py yes <cc>` (run it without -I).
-3. **Jakarta's islands (T-6053) run now**: t3033-id-w1 (png, --merged-solve) started 12-15 03:47, log
-   artifacts/trainworld/rebuildq/t3033-id-w1-20261215-034703.log; then t6053-seribu-plan (Kepulauan Seribu joins jak, island piece,
-   spec notes/T-6053/IDN-seribu.json) and t3033-id-w2 (tak and jak, --merged-solve; t2869-jak folded in, so close T-2869 with it).
-   Told her 2-3 h ("ok shore"). Tell her when the islands are in, and if the split shifts any trips much. Held for a look before they
-   start: t3434-id-plan and t2106-id-sumatra-plan (their joins likely need --merged-solve too).
+3. **Jakarta's islands (T-6053) run now**: wave 1 (png) passed 05:04, freeze 20261215-050109; Java's 12 zones gained 20-36% trips to
+   other zones (told her). Seribu plan edit done 05:05. Wave 2's first try (05:06) built tak and jak, jak parked on top_cell_jobs 53,600
+   (Sudirman), and I stopped the run at its @groups step (world-tools/stop_at_groups.ps1) so Java wasn't solved without Jakarta.
+   t6053-jak-relax gave the relax (e3f2f68ad); t3033-id-w2 runs again from 05:35 with no --rebuild (re-gates both packs, then the join).
+   t2869-jak folded in: close T-2869 with it. Tell her when the islands are in. Held for a look before they start: t3434-id-plan and
+   t2106-id-sumatra-plan (their joins likely need --merged-solve too).
 4. **T-6463 is on master** (575a7abd6): the first rebuild after it recounts every row once, then track changes cause no recount.
 6. **T-6502 is on master** (92a865872): in eu-rest seams took 642 s the first time (refill), then 8 s; regions 132 s. Told her 12-14.
    The world before 12-09 is kept for good (her 12-14): `%USERPROFILE%\backups\trainworld\keep\` and gdrive:trainworld-backup/keep/. Windows updates are paused until 01-18.
 7. Reports can miss you after the app resumes a session: run `handoff.py status` at each wakeup and read `reports.py list` (T-6435 is the fix).
 8. Edits under .claude: the settings changer, session local_d759d2b7-072a-409d-a8c1-4f4b897130a9 (by id); it asks Anita for a yes in its own tab.
 9. world-tools: sizes.py (its "own" counts every file under 1 MB, hard links too, so it overstates what a delete frees), drop_backups.py, drop_osm.py, pool_run.py (a hand job inside the world pool), set_hold.py,
-   drop_jobs.py, widen_rows.py.
+   drop_jobs.py, widen_rows.py, stop_at_groups.ps1 (ends a run cleanly before its joint solve, e.g. when a row of the group parked).
 
 ## Next
 
