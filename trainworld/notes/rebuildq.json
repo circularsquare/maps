@@ -5315,9 +5315,75 @@
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
     {
+      "id": "t2106-kee-relax1",
+      "task": "T-2106",
+      "what": "Kepulauan Sangihe (kee) gets a pop_vs_plan relax (census 1.57x the plan's GHSL figure), under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "kee",
+        "pop_vs_plan",
+        "2020 census by kabupaten: Kepulauan Sangihe 139k plus Siau Tagulandang Biaro 72k, about 211k; the plan's 140k was GHSL's, which misses the small islands (T-2106)"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "kee parked in t2106-id-east's gate 12-15 08:39"
+    },
+    {
+      "id": "t2106-kee-relax2",
+      "task": "T-2106",
+      "what": "Kepulauan Sangihe (kee) gets a top_cell_jobs_vs_size relax (Tahuna, 616 against 600), under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "kee",
+        "top_cell_jobs_vs_size",
+        "Tahuna, the one town of a small island zone: 6,443 jobs, 5.9% of the zone's, 616 against 600; small one-town zones relaxed the same way (T-1738)"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "after": [
+        "t2106-kee-relax1"
+      ],
+      "est_min": 1,
+      "note": "as t2106-kee-relax1"
+    },
+    {
+      "id": "t2106-mle-relax",
+      "task": "T-2106",
+      "what": "Maluku Tenggara (mle) gets a pop_vs_plan relax (census 1.52x the plan's GHSL figure), under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "mle",
+        "pop_vs_plan",
+        "2020 census by kabupaten: Maluku Tenggara 121k plus Kota Tual 88k, about 210k; the plan's 148k was GHSL's, which misses the small islands (T-2106)"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "after": [
+        "t2106-kee-relax2"
+      ],
+      "est_min": 1,
+      "note": "mle parked in t2106-id-east's gate 12-15 08:4x"
+    },
+    {
       "id": "t2106-id-east",
       "task": "T-2106",
-      "what": "Kalimantan's, Sulawesi's and Maluku's 23 rows built again on the 2020 census by kabupaten (admin_totals ID), then the join with --merged-solve and a freeze",
+      "what": "Kalimantan's, Sulawesi's and Maluku's 23 rows gated again on their packs from 12-15 08:10 (no rebuild) after kee's and mle's relaxes, then the join with --merged-solve and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -5326,8 +5392,6 @@
         "run",
         "--rows",
         "sma,kpu,sgg,ktp,smb,bne,kuk,kub,kuu,kep,luw,mih,klk,gon,ktg,kee,kex,wak,hlm,kto,hla,keu,mle",
-        "--rebuild",
-        "T-2106",
         "--merged-solve",
         "--jobs",
         "{cores}",
@@ -5342,10 +5406,11 @@
       "locks": "own",
       "backup": false,
       "after": [
-        "t2106-id-east-plan"
+        "t2106-id-east-plan",
+        "t2106-mle-relax"
       ],
-      "est_min": 120,
-      "note": "15.75M -> 15.76M people over the 23 rows; sma, ktg, kto have pop_vs_plan relaxes; exit 3 names the restore.py undo"
+      "est_min": 45,
+      "note": "first try 12-15 08:10 built all 23; kee parked (pop_vs_plan, top_cell_jobs_vs_size) and the run was stopped at its @groups step (stop_at_groups.ps1) so the east wasn't solved without it; packs kept (T-5931). 15.75M -> 15.76M people over the 23 rows; sma, ktg, kto have pop_vs_plan relaxes; exit 3 names the restore.py undo"
     },
     {
       "id": "t2106-ph-plan",
