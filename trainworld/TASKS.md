@@ -1027,7 +1027,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
 - T-6573 [P1] {L:checks} {goal:T1} {after:T-6519} One table of track edits runs at every track landing
   - Context: Her 12-14: 'why were these regressions not caught'. Each test covered its own change. The table is the hotfix check's: her Berlin steps (49), add a track (225), passing tracks (116), plus lengthening after a delete, two close stations, a double off a station end, one of two side-by-side stations deleted, and one edit at day 4,000.
-  - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses memory that grows with the game's age; a landing that removes a refusal adds the layout it allowed
+  - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses more memory in older games; removing a refusal adds the layout it allowed
   - Other: cases: notes/berlin-add-platform-2026-12-14.md; why refusals and bugs trade places: notes/refusals-2026-12-14.md; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6573
 - T-6581 [P2] {L:checks} Occasional long fare run catches fares going stale
   - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. About 60 min.
@@ -1035,12 +1035,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6583 [P2] {L:checks} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
-- T-6600 [P2] {L:checks} No task waits on a phrase that never ends
+- T-6600 [P2] {L:checks} No task waits on a phrase that never ends (taking, 2026-12-15, agent t6600)
   - Context: tasks.py treats an {after:phrase} tag as blocked for good, so 91 open tasks look like they wait on her (T-3077, T-4044, T-3247, T-4918, T-3764 and more). Found in the 12-14 narrowed-goals sweep.
   - Goal: Every open task's wait names a task id, release or her answer; tasks.py refuses phrase tags; old ones rewritten
 - T-6605 [P1] {L:checks} {goal:T3} Load changes keep every held save's line routes
   - Context: Her 12-15 00:10 yes. T-6551's old-save conversion sent 56 lines on held saves other ways (up to 6x longer) and nothing caught it before landing; tests checked lines run, not their routes. Runs only for landings that touch save loading (save level, conversions, load repair); about 5 min on 4 cores. Scripts to build from: artifacts/trainworld/scratch/t6604/, hotfix0503/s1.mjs. About 60 min.
   - Goal: A landing that changes how saves load is refused unless every held save loads with each line on its old route and length, fake links aside
+- T-6606 [P2] {L:checks} {after:T-6573} {goal:T1} Passing tracks and four new layouts join the edit table
+  - Context: Landing 2 of notes/T-6573-plan.md, about 70 min, Astra. Adds the hotfix check's 96 passing rows laid with the tools, plus lengthening after a middle delete, two close stations, a double off a held island quad's end, and deleting one of two side-by-side stations, each followed by follow-on edits. Rows still faulty name the rework task that fixes them.
+  - Goal: Passing tracks and the four layouts run in the table at every landing; each row either holds or names the open task that fixes it
+  - Other: notes/T-6573-plan.md
+- T-6607 [P2] {L:checks} {after:T-6573} Edits in old games use no more memory
+  - Context: Landing 3 of notes/T-6573-plan.md, about 50 min, Astra. T-6569's crash: one edit at day 3,684 needed over 4 GB. Moves the counting allocator to the crate root with per-thread figures and adds one table row: the same edits at day 10 and day 4,000. Its first run, with T-6569's fix undone, must fail.
+  - Goal: A landing fails if an edit at day 4,000 needs more than twice the memory of the same edit at day 10
+  - Other: notes/T-6573-plan.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
