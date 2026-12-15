@@ -744,7 +744,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6544 [P2] {L:track-simplify} End loops run both ways again
+- T-6544 [P2] {L:track-simplify} {after:T-6559} End loops run both ways again
   - Context: Landing 3 of T-5456. Her 12-14: 'we do def want to restore 0.4 saves.' Saves from 0.5 load as one way. About 115 min.
   - Goal: An end loop set to both ways runs trains around it in both directions, at one or both ends, and 0.4 saves that had it get it back
   - Other: Plan: notes/T-5456-L3-plan.md
