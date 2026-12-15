@@ -75,7 +75,9 @@ THRESHOLDS = {
     "near_main_piece_pop_share": {"fail": (0.95, None)},         # a city's people within NEAR_KM of its main piece
     "area_km2": {"warn": (None, 40000)},                         # big zones are fine (Anita, T-903); flags a runaway outline
     "jobs_per_resident": {"fail": (0.25, 0.7)},
-    "top_cell_jobs": {"fail": (None, 50000)},                    # New York's densest cell 48,900, London's 44,200
+    # real business districts reach 50,000-76,500 (Connaught Place 59,000, Makati 56,000, Jakarta's Sudirman 53,600,
+    # Chicago's Loop 68,400, LA's Civic Center 76,500; New York's densest 48,900); all nine relaxed at 50,000 were real (her 12-15)
+    "top_cell_jobs": {"fail": (None, 80000)},
     # tier 0 proxy jobs: the densest cell's jobs over the square root of the pack's jobs in thousands.
     # Real packs of 38 thousand to 18 million jobs run 100-575 (Birmingham 575, Liverpool 514, Belfast and
     # Cardiff 283 and 290); a proxy with thin OSM and GHSL signals reached 850-2,600 (T-583, T-611).
