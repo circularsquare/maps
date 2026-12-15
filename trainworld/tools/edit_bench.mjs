@@ -122,15 +122,38 @@ function INSTALL() {
   const now = () => performance.now();
   const push = (k, o = {}) => { eb.ev.push({ t: now(), k, ...o }); eb.dirty = true; };
   const tw = window.tw, c = tw.client, r = tw.renderer;
+  const edits = new Map();
+  eb.mark = (step) => {
+    eb.step = step;
+    eb.requests = [];
+    return eb.ev.length;
+  };
+  eb.mark('setup');
   if (typeof c.post === 'function') {
     const post = c.post.bind(c);
-    c.post = (msg, tr) => { if (msg.kind !== 'epoch') push('post', { kind: msg.kind, op: msg.op?.op, seq: msg.seq, q: msg.q?.what, ticket: msg.op?.ticket, station: msg.op?.station }); return post(msg, tr); };
+    c.post = (msg, tr) => {
+      if (msg.kind !== 'epoch') push('post', { kind: msg.kind, op: msg.op?.op, seq: msg.seq, q: msg.q?.what, ticket: msg.op?.ticket, station: msg.op?.station });
+      if (msg.kind === 'edit') {
+        edits.set(msg.seq, { step: eb.step, seq: msg.seq, edit: msg.op });
+        eb.requests.push(msg);
+      }
+      // Price queries can trial a rail change without ever posting an edit.
+      else if (msg.kind === 'query' || (msg.kind.startsWith('preview') && msg.kind !== 'previewStale')) eb.requests.push(msg);
+      return post(msg, tr);
+    };
   }
   if (typeof c.arrive === 'function') {
     const arrive = c.arrive.bind(c);
     c.arrive = (msg) => {
       if (msg.kind === 'edited') push('arrive', { kind: 'edited', seq: msg.seq, ok: msg.ok, ms: msg.ms, issues: msg.ok ? undefined : msg.issues });
       else if (msg.kind === 'applied') push('arrive', { kind: 'applied', seq: msg.seq, noNet: msg.noNet });
+      // The client can defer these breaks until a paint, and play polls even later. Keep the
+      // context on each example so the banner's worst still points to its own edit.
+      else if (msg.kind === 'invariants') {
+        const applied = edits.get(eb.ev.findLast((e) => e.kind === 'applied')?.seq);
+        const context = { step: eb.step, applied, requests: eb.requests.slice() };
+        for (const b of msg.breaks) if (!b.opening) b.bench = context;
+      }
       else if (msg.kind === 'state') { const s = msg.state; push('arrive', { kind: 'state', rows: !!s.rows, net: !!s.net, service: !!s.service, ms: s.ms, timing: msg.timing }); }
       // (--steps: no frame is owed for these)
       else if (msg.kind === 'trips') eb.ev.push({ t: now(), k: 'trips', boardMs: msg.boardMs, timing: msg.timing });
@@ -478,13 +501,13 @@ async function play(g, runs, only, acc, note, records) {
   const C = await page.evaluate(PLACES, only?.includes('burst'));
   note('places: line ' + C.line.name + ' (' + C.line.n + ' stops), ' + Math.min(runs, C.sites.length) + ' sites, top rail stop counts ' + C.top.join('/') + ', stations ' + C.stations);
   const quiet = (ms = 25000, q = 1500, burstStart) => page.evaluate((args) => window.__eb.quiet(...args), [ms, q, burstStart]);
-  const mark = () => page.evaluate(() => window.__eb.ev.length);
+  const mark = (label) => page.evaluate((label) => window.__eb.mark(label), label);
   const events = (m) => page.evaluate((m) => ({ ev: window.__eb.ev.slice(m), long: window.__eb.long }), m);
   const since = async (m) => { const { ev, long } = await events(m); return editsOf(ev, long); };
   const stopOps = ['toggleStop', 'insertStop', 'dropStop', 'setStops', 'stopPassed'];
   const sample = async (fn, ops, keys, label) => {
     await quiet(20000, 1000);
-    const m = await mark();
+    const m = await mark(label);
     let err = null;
     try { await fn(); } catch (e) { err = e.message.split('\n')[0]; }
     await quiet(40000, 1500);
@@ -514,6 +537,7 @@ async function play(g, runs, only, acc, note, records) {
 
   // ghost: a fixed path at a steady speed over open ground
   if (want('ghost')) for (let k = 0; k < runs; k++) {
+    await mark('ghost ' + (k + 1));
     await g.act.key('Escape');
     await g.act.camera(C.ghost, 15);
     await setTrack();
@@ -555,6 +579,7 @@ async function play(g, runs, only, acc, note, records) {
       await setTrack();
       await sample(() => g.act.drawTrack([a, b]), ['route'], { standIn: 'track piece: stand-in', built: 'track piece: built' }, 'track piece ' + (k + 1));
       await quiet(20000, 1000);
+      await mark('track piece ' + (k + 1) + 'b');
       await g.act.drawTrack([b, c]);
       await quiet(20000, 1000);
       await g.act.tool('station');
@@ -562,10 +587,14 @@ async function play(g, runs, only, acc, note, records) {
       await quiet(20000, 1000);
       // (--steps: the second station's steps are logged too, not counted)
       if (STEPS) await sample(() => g.act.placeStation(site.st[1]), ['addStation', 'addBrtStation'], {}, 'station ' + (k + 1) + 'b');
-      else await g.act.placeStation(site.st[1]);
+      else {
+        await mark('station ' + (k + 1) + 'b');
+        await g.act.placeStation(site.st[1]);
+      }
       await quiet(20000, 1000);
       await g.act.key('Escape');
       const name = 'EB' + (k + 1);
+      await mark('new line ' + name);
       await g.act.newLine(site.st, { name, zoom: 15 });
       await quiet(20000, 1000);
       names.push(name);
@@ -582,6 +611,11 @@ async function play(g, runs, only, acc, note, records) {
     return edit(op, true);
   }, op);
   const settle = async () => { await quiet(20000, 1000); };
+  const undo = async () => {
+    await page.evaluate(() => window.__eb.mark('undo after ' + window.__eb.step));
+    await g.act.key('Control+Z');
+    await settle();
+  };
   // --shots <dir>: a picture before an edit, just after its message (before the network), and once it settled
   const SHOTS = opt('shots', false) ? String(opt('shots')) : null;
   const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, name + '.png'), clip: { x: 250, y: 150, width: 900, height: 600 } }); };
@@ -597,6 +631,7 @@ async function play(g, runs, only, acc, note, records) {
   };
   if (want('pieces')) for (let k = 0; k < runs; k++) {
     const site = C.sites[runs + k];
+    await mark('pieces setup ' + (k + 1));
     if (!site) { note('  pieces: no site ' + (runs + k)); break; }
     const [a, b, c] = site.pts;
     await g.act.key('Escape');
@@ -611,13 +646,12 @@ async function play(g, runs, only, acc, note, records) {
     await g.act.key('Escape');
     const F = await page.evaluate((was) => { const w = window.tw.world.value; return { edges: w.edges.filter((e) => !was.e.includes(e.id)).map((e) => e.id), stations: w.save.stations.filter((s) => !was.s.includes(s.num)).map((s) => s.num) }; }, was);
     if (!F.edges.length) { note('  pieces ' + (k + 1) + ': no new edges'); continue; }
-    const up = async () => { await g.act.key('Control+Z'); await settle(); };
-    const plain = async (op) => { await doEdit(op); await settle(); };
+    const plain = async (op) => { await mark('pieces ' + op.op + ' ' + (k + 1)); await doEdit(op); await settle(); };
     await plain({ op: 'edgesTracks', edges: F.edges, tracks: 2 });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'edgesKind', edges: F.edges, kind: 2 }, 'kind') : doEdit({ op: 'edgesKind', edges: F.edges, kind: 2 })), ['edgesKind'], { shows: 'track type: shows', built: 'track type: built' }, 'track type ' + (k + 1));
     await plain({ op: 'edgesKind', edges: F.edges, kind: 1 });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'addTrack', edges: [F.edges[0]], side: 0 }, 'double') : doEdit({ op: 'addTrack', edges: [F.edges[0]], side: 0 })), ['addTrack'], { shows: 'double up: shows', built: 'double up: built' }, 'double up ' + (k + 1));
-    await up();
+    await undo();
     await plain({ op: 'edgesTracks', edges: F.edges, tracks: 1 });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 1) }, 'oneway') : doEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 1) })), ['oneWays'], { shows: 'one way on: shows', built: 'one way on: built' }, 'one way on ' + (k + 1));
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 0) }, 'oneway-off') : doEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 0) })), ['oneWays'], { shows: 'one way off: shows', built: 'one way off: built' }, 'one way off ' + (k + 1));
@@ -634,6 +668,7 @@ async function play(g, runs, only, acc, note, records) {
   // a build without Double up on the selection bar (tw/track's Add a track, T-4024), or a pick it can't make, is noted
   // and skipped so the actions before it still reach the ledger (T-4521)
   if (want('doubleprice')) try {
+    await mark('double up price');
     await g.act.key('Escape');
     await g.act.tool('select');
     const { STATE } = await import('../checks/lib/reads.mjs');
@@ -671,6 +706,7 @@ async function play(g, runs, only, acc, note, records) {
 
   const wantUndo = want('reorder') || want('undo');
   if (want('stop') || wantUndo) {
+    await mark('open stops ' + C.line.name);
     const editing = await openStops(C.line);
     if (!editing) note('  stop: Edit stops is not on line ' + C.line.name + ' (' + JSON.stringify(await page.evaluate(STOP_WHY, [0, 0, C.mid.id])) + '): its stop clicks are not sampled');
     await g.act.camera([C.mid.lng, C.mid.lat], 15);
@@ -701,6 +737,7 @@ async function play(g, runs, only, acc, note, records) {
       const e = await stopSample({}, 'stop before undo ' + (k + 1));
       if (e?.ok) await sample(() => g.act.key('Control+Z'), ['undo'], { shows: 'undo after stop click: shows', built: 'undo after stop click: built' }, 'undo ' + (k + 1));
     }
+    await mark('leave stops ' + C.line.name);
     await g.act.click('Stop editing', { exact: false }).catch(() => {});
     await g.act.key('Escape');
   }
@@ -740,7 +777,7 @@ async function play(g, runs, only, acc, note, records) {
         if (!fit) throw new Error(label + ': cannot fit four consecutive distinct stops on ' + line.name);
         const { targets, center, zoom } = fit;
         await g.act.camera(center, zoom, { bearing: 0, pitch: 0 });
-        await still(await mark());
+        await still(await mark('open ' + label + ' ' + (k + 1)));
         const reachable = new Set(await page.evaluate(() => {
           const markers = window.tw.tools.stops;
           // Before isRefused, stopMarkers kept its no-click tiers private.
@@ -758,7 +795,7 @@ async function play(g, runs, only, acc, note, records) {
         note(label + ' ' + (k + 1) + ': ' + line.name + ', ' + before.length + ' stops, reachable ' + reachable.size + '/' + C.stations);
         const pts = await g.toScreen(targets.map((s) => s.point));
         if (pts.some((p) => !p.onMap)) throw new Error(label + ': four stops not visible ' + JSON.stringify(pts));
-        const m = await mark();
+        const m = await mark(label + ' ' + (k + 1));
         await fireClicks(page, pts.concat(pts), gap, 150);
         await still(m);
         const { ev, long } = await events(m);
@@ -781,7 +818,7 @@ async function play(g, runs, only, acc, note, records) {
         summarize(label, clicks, note);
         const good = clicks.filter((e) => e.ok && e.op === 'toggleStop' && e.station === e.target.num && e.built != null).length;
         note('  toggleStop with line path ' + good + '/' + clicks.length);
-        const exit = await mark();
+        const exit = await mark('leave ' + label + ' ' + (k + 1));
         await g.act.click('Stop editing', { exact: false });
         await still(exit);
         const leave = (await since(exit)).find((e) => e.op === 'finalizeLineCrossovers');
@@ -804,7 +841,6 @@ async function play(g, runs, only, acc, note, records) {
     const nOf = C.line.n;
     await g.act.key('Escape');
     await g.act.camera([C.mid.lng, C.mid.lat], 14);
-    const undo = async () => { await g.act.key('Control+Z'); await settle(); };
     for (let k = 0; k < runs; k++) {
       await sample(() => doEdit({ op: 'dropStop', line: C.line.num, index: 0 }), ['dropStop'], { shows: 'group panel: drop an end stop, shows', built: 'group panel: drop an end stop, network' }, 'dropStop end ' + (k + 1));
       await undo();
@@ -844,7 +880,6 @@ async function play(g, runs, only, acc, note, records) {
       await g.act.key('Escape');
       const ll = await live((num) => { const b = window.tw.world.value.lineStats[window.tw.world.value.save.lines.find((l) => l.num === num).id].bus; const s = b.stops[b.stops.length >> 1] ?? b.stops[0]; return s ? [s.lng, s.lat] : null; }, B.num);
       if (ll) await g.act.camera(ll, 14);
-      const undo = async () => { await g.act.key('Control+Z'); await settle(); };
       const route3 = B.route.length && B.kinds ? Array.from({ length: B.kinds.length }, (_, i) => [B.route[2 * i], B.route[2 * i + 1], B.kinds[i]]).flat() : null;
       for (let k = 0; k < runs; k++) {
         if (kind === 'bus') {
@@ -889,7 +924,7 @@ async function play(g, runs, only, acc, note, records) {
       if (miss !== undefined) { note('  click run ' + (k + 1) + ': a point not on its track: ' + (miss?.screen.cover ?? 'not drawn')); continue; }
       const pts = aims.map((a) => a.screen);
       await quiet(20000, 1000);
-      const m0 = await mark();
+      const m0 = await mark('click run ' + (k + 1) + ' edge ' + sp.id);
       await g.driver.move(pts[0].x, pts[0].y, { steps: 4 });
       await sleep(700);
       await fireClicks(page, pts, 300, 0);
@@ -937,6 +972,7 @@ async function play(g, runs, only, acc, note, records) {
       const p = (await g.state.trackPoint({ edge: sp.id, frac: midF }))?.screen;
       if (!p?.onMap) { note('  deleteTracks built ' + (k + 1) + ': point not on its track: ' + (p?.cover ?? 'not drawn')); continue; }
       const confirmBtn = page.locator('dialog.confirmation .btn.danger');
+      await mark('deleteTracks built preview ' + (k + 1));
       const t0 = performance.now();
       await g.driver.press(p.x, p.y);
       const opened = await confirmBtn.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
@@ -947,11 +983,12 @@ async function play(g, runs, only, acc, note, records) {
       }
       add('remove track (built): preview', Math.round(performance.now() - t0));
       const e = await sample(() => confirmBtn.click(), ['deleteTracks'], { shows: 'remove track (built): shows', built: 'remove track (built): built' }, 'deleteTracks built ' + (k + 1));
-      if (e?.ok) { await g.act.key('Control+Z'); await settle(); }
+      if (e?.ok) await undo();
       await g.act.key('Escape');
     }
     for (let k = 0; k < runs; k++) {
       const site = C.sites[2 * runs + k];
+      await mark('deleteTracks blueprint setup ' + (k + 1));
       if (!site) { note('  deleteTracks blueprint: no site ' + (2 * runs + k)); break; }
       const [a, b] = site.pts;
       await g.act.key('Escape');
@@ -968,9 +1005,8 @@ async function play(g, runs, only, acc, note, records) {
       const p = (await g.state.trackPoint({ edge: edgeId, frac: 0.5 }))?.screen;
       if (!p?.onMap) { note('  deleteTracks blueprint ' + (k + 1) + ': point not on its track: ' + (p?.cover ?? 'not drawn')); continue; }
       const e = await sample(() => g.driver.press(p.x, p.y), ['deleteTracks'], { shows: 'remove track (blueprint): shows', built: 'remove track (blueprint): built' }, 'deleteTracks blueprint ' + (k + 1));
-      if (e?.ok) { await g.act.key('Control+Z'); await settle(); }
-      await g.act.key('Control+Z');
-      await settle();
+      if (e?.ok) await undo();
+      await undo();
       await g.act.key('Escape');
     }
   }
@@ -978,10 +1014,12 @@ async function play(g, runs, only, acc, note, records) {
   // T-5442: Construct all blueprints via the C key (with Build tab closed so any pre-edit quote wait is included)
   if (want('constructAll')) {
     // Flush any leftover blueprints (e.g. click-run stations on built track or save blueprints) outside timing so each sample builds only its own CA line.
+    await mark('constructAll flush');
     await doEdit({ op: 'constructAll' });
     await settle();
     for (let k = 0; k < runs; k++) {
       const site = C.sites[3 * runs + k];
+      await mark('constructAll setup ' + (k + 1));
       if (!site) { note('  constructAll: no site ' + (3 * runs + k)); break; }
       const [a, b, c] = site.pts;
       await g.act.key('Escape');
@@ -1033,6 +1071,7 @@ function compare(rows, cur, base) {
   const b = linesOf(rows, base);
   const out = [];
   for (const r of cur) {
+    if (r.banners) continue;
     const o = b.get(r.save + '|' + r.pass + '|' + r.action);
     // T-4293: a lone sample is the action's first in its game (a cold build, often 1.5-3x the later ones), so it is set
     // against the base's first sample, never its median, and the base's spread is shown beside it
@@ -1050,11 +1089,21 @@ function compare(rows, cur, base) {
  * Not the demand view's `final`: until the loaded save's first result arrives the view is still the empty game's, which is final. */
 const loading = async (g) => !!(await g.state.clock()).held;
 
+function bannerText({ message, step, applied, requests = [] }) {
+  const last = applied ? `last applied at ${applied.step} #${applied.seq} ${JSON.stringify(applied.edit)}` : 'no applied edit';
+  const others = requests.filter((r) => r.kind !== 'edit' || r.seq !== applied?.seq)
+    .map(({ kind, seq, op, q, ...args }) => `${kind} #${seq} ${JSON.stringify(op ?? q ?? args)}`);
+  return `${message} [${[step, last, ...others].join(', ')}]`;
+}
+
 async function main() {
   if (opt('show', false)) {
     const rows = readLedger();
     const h = typeof opt('show') === 'string' ? opt('show') : runOf(rows.at(-1) ?? {});
-    for (const [, r] of linesOf(rows, h)) log(r.save.padEnd(5), r.pass.padEnd(5), r.action.padEnd(36), String(r.median).padStart(7), 'p90', String(r.p90).padStart(7), 'n', r.n, r.loaded ? 'loaded' : '');
+    for (const [, r] of linesOf(rows, h)) {
+      if (r.banners) for (const b of r.banners) log(r.save, r.pass, 'RED INVARIANT BANNER:', bannerText(b));
+      else log(r.save.padEnd(5), r.pass.padEnd(5), r.action.padEnd(36), String(r.median).padStart(7), 'p90', String(r.p90).padStart(7), 'n', r.n, r.loaded ? 'loaded' : '');
+    }
     return;
   }
   let url = String(opt('url', ''));
@@ -1117,7 +1166,13 @@ async function main() {
         log(`\n${sn} / pass ${index + 1} of ${passes.length} (${pass}): cores ` + (plan?.cores.join(',') ?? 'unpinned') + ', those cores ' + pre + '% busy before the game');
         // calc: a flag no code reads, so the cached result of this save (or of the quiet pass before) is not found
         const query = pass === 'calc' ? { perfOff: 'nocache' + process.pid + '-' + Date.now() } : '';
-        const g = await openGame({ url, save: file, saveVia: 'post', paused: true, query, prefix: 'tw-editbench-', size: [1400, 900] });
+        const banners = [];
+        const describeInvariant = (message, { worst }) => {
+          const banner = { message, step: 'load', ...worst.bench };
+          banners.push(banner);
+          return bannerText(banner);
+        };
+        const g = await openGame({ url, save: file, saveVia: 'post', paused: true, query, prefix: 'tw-editbench-', size: [1400, 900], describeInvariant });
         const acc = {};
         let final = null, finalAtS = null, finalWatch = null;
         const t0 = Date.now();
@@ -1157,7 +1212,13 @@ async function main() {
           for (const r of rows) all.push({ ...line, ...r });
           log(tableFrom(rows));
           log('  ' + Math.round((Date.now() - t) / 1000) + ' s, those cores ' + busy + '% busy over the game' + (g.pageErrors().length ? ', ' + g.pageErrors().length + ' page errors: ' + String(g.pageErrors()[0]).slice(0, 120) : ''));
-        } finally { clearInterval(boosting); if (finalWatch) clearInterval(finalWatch); await g.close().catch(() => {}); }
+        } finally {
+          clearInterval(boosting);
+          if (finalWatch) clearInterval(finalWatch);
+          await g.close().catch(() => {});
+          // Close polls once more. A pass can have banners even if no sample succeeded.
+          if (banners.length) all.push({ run: RUN, hash, save: sn, pass, action: 'invariants', banners });
+        }
       }
     }
     noise.sample();

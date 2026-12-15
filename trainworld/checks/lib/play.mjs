@@ -125,7 +125,7 @@ export function playwrightDriver(page, input = 'mouse') {
 const READY_MS = Number(process.env.TW_READY_MS) || 300000;
 
 /** a game in a new tab of `chrome` (launchChrome's); see openGame for the options */
-async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel', mode = null, paused = true, ui = null, query = '', touch = false, lang = 'en', errorsIgnore, failOnInvariant = true } = {}) {
+async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel', mode = null, paused = true, ui = null, query = '', touch = false, lang = 'en', errorsIgnore, failOnInvariant = true, describeInvariant } = {}) {
   if (!url) throw new Error('openGame wants a url (your own Vite, e.g. http://localhost:6139/)');
   const page = await chrome.ctx.newPage();
   const errors = [];
@@ -195,10 +195,12 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
           const text = formatInvariant(b);
           if (text && !seenInvariantSet.has(text)) {
             seenInvariantSet.add(text);
-            seenInvariants.push(text);
             const { line, name, detail } = b.worst;
             const where = line == null ? '' : `line ${line} ${name} `;
-            console.error(`RED INVARIANT BANNER: ${text}: ${b.count} places, worst ${where}${detail}`);
+            const message = `${text}: ${b.count} places, worst ${where}${detail}`;
+            const described = describeInvariant?.(message, b);
+            seenInvariants.push(described ?? text);
+            console.error(`RED INVARIANT BANNER: ${described ?? message}`);
           }
         }
       } finally { invInFlight = null; }
