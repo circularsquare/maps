@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-15-20",
+    "title": "Deleted station's spread left in place: does it make re-placing a station nearby harder?",
+    "text": "Her 12-15: 'like for instance if i add an island platform and spread out tracks. then delete it. does it make it hard to put an island platform back nearby? like maybe a few meters off of where we initially placed it'. Answer by checking on master (place island, delete, place again 0, 3 and 10 m off; what the player sees: built, refused, tracks moved), then decide T-6578's call (1) from that.",
+    "since": "2026-12-15",
+    "by": "orchestrator 8",
+    "role": "main"
+  }
+]
