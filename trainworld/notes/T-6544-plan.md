@@ -1,0 +1,4 @@
+# T-6544 plan
+
+**Call made mid-build, 12-15 13:34 (orchestrator, answering t6544's question 1):** Do the plan's game run yourself: start your own Vite with node trainworld/checks/dev-nowatch.mjs 6544, build your WASM with agent_cargo.py wasm, then play.mjs start on a scene with an end loop set to both ways (one from docs/test-scenes.md, laid the game's way), confirm trains go around both ways, stop the game and Vite. Plus the Rust and TS tests, held-saves and typecheck as you list. Untracked files in your tree (the .level file) are taken by the landing: leave them there. Question: "T-6544: The plan names a game run but the resume list omits it and no game is hosted. I would use the Rust direction toggle and TS cache tests plus held-saves and typecheck unless you have a game port. Also T-6544.level already exists untracked and all 32 i18n deletions are present, please include untracked files at landing since .git is read-only. OK?"
+
