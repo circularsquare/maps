@@ -201,7 +201,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 5 of 12 (Neon, about 70 min). Once a blueprint click does no train work, undoing or redoing it should cost the same. Undo of a click takes 227 ms on her North America save today.
   - Goal: Undo and redo of a blueprint edit are as fast as the click itself
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6561 [P2] {L:edit-speed} {goal:P1} {after:T-6556 and T-6557 and T-6462 and T-6201} Panels' rows built from the changed records
+- T-6561 [P2] {L:edit-speed} {goal:P1} {after:T-6556, T-6557 and T-6462} Panels' rows built from the changed records
   - Context: Landing 6 of 12 (Astra, about 110 min). The Lines and Stations panels rebuild their rows from the whole save after each edit. They should build rows only from the records the edit changed, and the same landing reads a line's row by id.
   - Goal: Open panels follow an edit sooner on big saves, with the same rows as a whole rebuild
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Also closes the leftover of T-6321, panel stop edits sending rows first
@@ -617,22 +617,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6201 [P2] {L:map-look} {goal:L4} Trains are drawn on the simulation's own track path
-  - Context: Her 12-14, a repeat: 'trains really should not be ever drawn off track.' Trains use a rougher copy of the track's path, worked out again by the map, so they slide sideways at turns. This is the map's half (steps 3 to 6 of notes/T-6201-plan.md, Astra, about 80 min): trains use the path T-6480 gives and the map's sideways copy goes.
-  - Goal: No car is drawn more than 0.5 m off the track its train runs on, at stations, turns and crossovers, on her Tallinn save, Amsterdam and NYC
-  - Other: notes/line61-tallinn-diagnosis.md
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
-- T-6477 [P2] {L:map-look} {goal:L4} {after:T-6201} A stopped train's whole length lies on its track
+- T-6477 [P2] {L:map-look} {goal:L4} A stopped train's whole length lies on its track
   - Context: Landing 2 of notes/T-6201-design.md. A train stopped at its line's end sticks out past its path, and the map guesses that part in three ways. The simulation sends the track under the whole train, and the three guesses go. Also look at the guessed slide to a Terminal's other platform.
   - Goal: A train stopped at any line end lies along its platform's track from front to back, and the map guesses no track for it
   - Other: notes/T-6201-design.md
-- T-6538 [P3] {L:map-look} {after:T-6201} Trains move smoothly on trips that run for days
+- T-6538 [P3] {L:map-look} Trains move smoothly on trips that run for days
   - Context: Found by T-6201's check on her Tallinn save: the map keeps a trip's elapsed seconds as a float32, so after about 3 days they move in steps of 1/32 s. Trains then sit up to 0.4 m along the track from where they should be, about 1.4 px at zoom 17. About 40 min, Astra.
   - Goal: Drawn and worked out positions agree within 0.05 m however long a trip has run
   - Other: artifacts/trainworld/claude-reviews/t6201-diag.md; report r-e490ac9f
-- T-6568 [P3] {L:map-look} {after:T-6176 and T-6201} Lines on separate tracks don't narrow each other
+- T-6568 [P3] {L:map-look} {after:T-6176} Lines on separate tracks don't narrow each other
   - Context: On Berlin a tram and a high-speed line get thinner when a line on other tracks comes within 20 m. Her 12-14: 'that might end up having knockon consequences. i feel like we should keep this change more focused.' Not started; look at it again once T-6176's widths are live. About 2.5 hours.
   - Goal: A line keeps its full width beside lines on other tracks, at every zoom, and moves aside instead
   - Other: notes/line-width-changes-2026-12-14.md
@@ -659,7 +655,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6296 [P3] {L:fares} A bus line's fare multiplier works like a train line's
   - Context: Report 1796952806 and her 12-12: a bus line's own multiplier should work the same as a train line's own multiplier; the bus mode multiplier stays as is (distance part only). Check first whether they already match; close if so. Reach: few.
   - Goal: A line's own fare multiplier scales the fare the same way for buses and trains
-- T-6525 [P2] {L:fares} Riders pay the fare they chose by
+- T-6525 [P2] {L:fares} Riders pay the fare they chose by (taking, 2026-12-15, agent t6525)
   - Context: Her 12-14 on the impossible profit score: 'try to do that fix you mentioned, and also maybe do a cap somewhere deeper in the code ... not letting passengers ever pay more than x dollars per point.' With fares by city, riders choose by their home city's fares but pay the fares of the stops they use.
   - Goal: No rider pays a fare different from the one their choice used, or more than a set limit, as a rule of the game
   - Other: notes/T-6523-diag.md; notes/T-6525-plan.md
@@ -767,7 +763,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of T-5456. Her 12-14: 'one or any is fine', any being an extra bubble with an A. Needs an ack before it builds. About 100 min.
   - Goal: The player picks one platform or any at a line's end, and any uses every platform's turning room
   - Other: Plan: notes/T-5456-L2-plan.md
-- T-6544 [P2] {L:track-simplify} {after:T-6543, T-6515, T-6462, T-6201 and T-6537} End loops run both ways again
+- T-6544 [P2] {L:track-simplify} {after:T-6543, T-6515, T-6462 and T-6537} End loops run both ways again
   - Context: Landing 3 of T-5456. Her 12-14: 'we do def want to restore 0.4 saves.' Saves from 0.5 load as one way. About 115 min.
   - Goal: An end loop set to both ways runs trains around it in both directions, at one or both ends, and 0.4 saves that had it get it back
   - Other: Plan: notes/T-5456-L3-plan.md
@@ -795,9 +791,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track joined onto one track of a double doesn't store where its end lies. It follows that track live, so deleting that track makes the single's end jump sideways. It is the last rail position the game doesn't store. Needs a save change; old saves keep every rail where it is.
   - Goal: A single joined onto one track keeps its own end, and no edit to other track moves it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task E
-- T-6590 [P1] {L:track-simplify} NYC load time and size checked after stored joins (taking, 2026-12-15, agent bench0503)
-  - Context: T-6551's plan asks for an NYC load time and bytes check after it lands (stored joins add data to every joint; save level 94). Its close check found it not run. It folds into 0.5.0.3 release prep's perf_bench run on the three saves. About 20 min, a Sonnet bench builder.
-  - Goal: NYC's load time and save bytes on master after T-6551 are within the usual run-to-run spread of 0.5.0.2's, or the difference goes to Anita
 - T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
   - Context: T-6551's conversion of old saves: World Sandbox day-73 loads in 112 s against 65 s on master (Korea 244 vs 235, day-324 134 vs 252). Profiling puts 70 s in rebuilding service and timetables after joins are settled, not in the settling. About 45 min.
   - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
@@ -888,7 +881,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
   - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
   - Other: net/stations.rs continues_across, Meets::Kind; notes/T-6497.md
-- T-6515 [P2] {L:track-rework} A broken line shows where its track is missing
+- T-6515 [P2] {L:track-rework} A broken line shows where its track is missing (taking, 2026-12-15, agent t6515)
   - Context: Her 12-14: 'there's more people complaining about not being able to tell where routes are broken'. Simulation half written in tree t6515, app half left (t6515-app-brief.md). The dotted line never shows when stops are on both sides of the gap. Also takes T-6533's rest: edit_fuzz.rs uses Add point, and add_point_middle and the helper beside it go.
   - Goal: A stopped line or a refused stop marks the gap between the two stations it names, with a Show where button; rule A of the design.
   - Other: notes/loose-ends-design-2026-12-14.md
