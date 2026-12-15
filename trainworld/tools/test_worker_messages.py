@@ -29,6 +29,17 @@ class WorkerMessages(unittest.TestCase):
         self.args = argparse.Namespace(name="demo", text="PLUM", pool="main")
         wm.save_json(self.path, self.state)
 
+    def test_trial_does_not_take_a_permissions_round(self):
+        path = self.root / "agent-rounds.json"
+        with mock.patch.object(wm, "rounds_path", return_value=path):
+            self.assertTrue(wm.permissions_asked("gemini", "trial", None, trial=True))
+            self.assertFalse(path.exists())
+
+    def test_footer_counts_all_refusals_but_prints_only_four_previews(self):
+        parts = wm.footer_parts(["x" * 61, "b", "c", "d", "e"], 1, [{"reply": "answer"}])
+        self.assertEqual(parts, ["5 refused (" + "x" * 60 + "; b; c; d)", "1 message not delivered",
+                                 "1 question (1 answered)"])
+
     def say(self):
         with mock.patch.object(run_history, "run_alive", return_value=True), redirect_stdout(io.StringIO()):
             return wm.say_cmd(self.args, self.root, "Astra")

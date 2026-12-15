@@ -38,7 +38,7 @@ The report, the agent's final answer (the last agent_response step in agy.log, w
 (files changed, refused calls, log), lands in the agent report inbox (reports.py, kind "gemini") and is announced as a
 `[report, automatic]` message; a run that fails or times out reports that too. Everything agy printed is in
 artifacts/trainworld/gemini/agents/<name>-<time>/agy.log (agy's own log beside it; steps.txt lists each tool call).
-For the first runs (notes/gemini-agent-rounds.json, her 11-25) the same conversation is then asked which permissions
+For the first runs (notes/agent-rounds.json, her 11-25) the same conversation is then asked which permissions
 it lacked or didn't need, and the answer goes in the report under "Permissions"; --trial runs ask but don't count.
 
 A game (T-4261, --game): agy and everything a tool call starts sit in a job object that is killed when the call ends, so an
@@ -107,7 +107,6 @@ from worker_messages import (  # noqa: E402
 from worker_messages import MESSAGES as MESSAGES, messages as messages  # noqa: E402
 
 TW = HERE.parent
-ROUNDS = TW / "notes" / "gemini-agent-rounds.json"
 
 
 def trees_dir():
@@ -118,10 +117,8 @@ def runs_dir():
     return twpaths.maps() / "artifacts" / "trainworld" / "gemini" / "agents"
 
 
-ASK_ROUNDS = 3                     # her 11-25: ask the first three runs about their permissions
 GAME_DEFAULT_KINDS = ("UI, text, CSS", "App logic", "Edit speed")
 MARK = "END OF REPORT"
-ANS_MARK = "END OF ANSWER"
 AGENT = "trainworld-coder"
 TOOLS = ["view_file", "write_to_file", "replace_file_content", "run_command", "command_status"]
 AGENT_BODY = """You are a code agent working unattended in a git worktree of Anita's maps repository, for the trainworld
@@ -206,10 +203,6 @@ PROMPT = (
     + WORKER_REPORT + "\n\nThe brief:\n\n{brief}\n"
 )
 
-QUESTION = """One more question before you finish, from Anita, for the first few Gemini agent runs: are there permissions
-you should have had that you didn't, or permissions you had that you shouldn't? Answer from what happened in this run,
-in a few lines, without running anything. End the reply with the line {mark}."""
-
 
 def hidden():
     return {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
@@ -263,19 +256,15 @@ def final_reply(log_path, res, marker):
     return agy_session.reply_text(res, marker)
 
 
+def _refused_calls(sess):
+    return [step["args"] for step in sess.refused()] if sess else []
+
+
 def summary(sess, tree, minutes, undelivered=0, questions=None):
-    refused = sess.refused() if sess else []
     code, out = sh(["git", "-C", str(tree), "status", "--short"])
     changed = len([l for l in out.splitlines() if l.strip()]) if code == 0 else "?"
     parts = ["%s files changed in its tree" % changed, "%d min" % minutes, "%d turns" % (sess.turns if sess else 0)]
-    if refused:
-        parts.append("%d refused (%s)" % (len(refused), "; ".join(s["args"][:60] for s in refused[:4])))
-    if undelivered:
-        parts.append("%d message%s not delivered" % (undelivered, "" if undelivered == 1 else "s"))
-    if questions:
-        n = len(questions)
-        m = sum(1 for q in questions if q.get("reply") == "answer")
-        parts.append("%d question%s (%d answered)" % (n, "" if n == 1 else "s", m))
+    parts.extend(worker_messages.footer_parts(_refused_calls(sess), undelivered, questions))
     return ", ".join(parts)
 
 
@@ -833,16 +822,12 @@ def run(a):
             last = agy_session.reply_text(res, MARK) if res else sess.partial.strip()
             text = "Stopped without a report (%s, %d nudges). Its last words: %s" % (sess.ended or "no closing line",
                                                                                      nudges, last[-1500:])
-        rounds = load_json(ROUNDS, {"asked": 0, "runs": []})
-        if status == "done" and rounds.get("asked", 0) < ASK_ROUNDS:
-            ans, _ = agy_session.work(sess, QUESTION.format(mark=ANS_MARK), ANS_MARK,
+        if status == "done" and worker_messages.permissions_asked("gemini", a.name, a.task, trial=a.trial):
+            prompt = worker_messages.permissions_prompt(_refused_calls(sess))
+            ans, _ = agy_session.work(sess, prompt, worker_messages.ANS_MARK,
                                       min(deadline + 600, time.time() + 600), max_nudges=2)
-            answer = final_reply(run_dir / "agy.log", ans, ANS_MARK) if ans else ""
-            text += "\n\nPermissions\n" + (answer or "(no answer)")
-            if not a.trial:
-                rounds["asked"] = rounds.get("asked", 0) + 1
-                rounds.setdefault("runs", []).append({"name": a.name, "task": a.task, "at": now()})
-                save_json(ROUNDS, rounds)
+            answer = final_reply(run_dir / "agy.log", ans, worker_messages.ANS_MARK) if ans else ""
+            text += worker_messages.permissions_section(answer)
     except Exception as ex:      # the orchestrator hears about every failure through the inbox
         say("error: %s: %s" % (type(ex).__name__, ex))
         text = text or "Failed before finishing: %s" % ex

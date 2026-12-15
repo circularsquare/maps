@@ -88,6 +88,8 @@ have been going faster), and tell her which.
   settings); don't route around it with helpers or stall the task. The only condition: someone else checks the new permission
   before it goes in (a Neon or Opus review of the rule: what it allows, what it could write or delete). Tell her afterwards in one
   line. A builder is judged by the same rules (`tools/builder.py`).
+  Astra's footer counts refused calls in this run and shows the first four. Review those calls and the Permissions
+  answers in its first three completed runs with a thread ID for gaps in the allowlist.
 - **Files you fetch for a worker** go in `artifacts/trainworld/scratch/<agent>/fetched/`, which workers can read; never your own
   scratchpad, which they cannot, and not directly in `scratch/<agent>/`, where a `.py` is runnable.
 - **Workers run their own repro scripts** and map unit tests (`npm run test:ts --prefix trainworld/app -- src/map/<x>.test.ts`): read-only

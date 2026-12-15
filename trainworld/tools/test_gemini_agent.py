@@ -153,6 +153,9 @@ class DeliveryTests(unittest.TestCase):
             self.assertNotIn("message", gemini_agent.summary(sess, self.root, 5, 0))
             self.assertIn("1 message not delivered", gemini_agent.summary(sess, self.root, 5, 1))
             self.assertIn("2 messages not delivered", gemini_agent.summary(sess, self.root, 5, 2))
+            sess.refused = lambda: [{"args": "write"}, {"args": "copy"}]
+            self.assertEqual(gemini_agent.summary(sess, self.root, 5, 1),
+                             "0 files changed in its tree, 5 min, 0 turns, 2 refused (write; copy), 1 message not delivered")
 
     def test_second_hold_ends_run_with_report_and_reason(self):
         holds = []
@@ -816,7 +819,7 @@ class InterruptTests(unittest.TestCase):
             mock.patch.object(gemini_agent, "release_cores"),
             mock.patch.object(gemini_agent, "sh", return_value=(0, "")),
             mock.patch.object(gemini_agent, "release_from_board"),
-            mock.patch.object(gemini_agent, "ASK_ROUNDS", 0),
+            mock.patch.object(worker_messages, "ASK_ROUNDS", 0),
             mock.patch.object(inbox, "send", return_value="main"),
         ]
         if times_fn is not None:

@@ -162,8 +162,8 @@ def build_codex_cmd(node, codex_js, out_last, tree, run_dir, model=codex_audit.D
     )
 
 
-def parse_result(rc, last_text, events_info, stderr_text):
-    cleaned = claude_agent._strip_marker(last_text, MARK)
+def parse_result(rc, last_text, events_info, stderr_text, mark=MARK):
+    cleaned = claude_agent._strip_marker(last_text, mark)
     errors = events_info.get("errors") or []
     if rc == 0 and cleaned and not errors:
         return True, cleaned
@@ -183,7 +183,7 @@ def limit_report_text(hit, name):
     )
 
 
-def _summary(tree, minutes, calls=None, tokens=None, rate_str=""):
+def _summary(tree, minutes, calls=None, tokens=None, rate_str="", refused=(), undelivered=0, questions=None):
     parts = ["%s files changed in its tree" % claude_agent._changed_file_count(tree), "%d min" % minutes]
     if calls:
         parts.append("%d calls" % calls)
@@ -191,6 +191,7 @@ def _summary(tree, minutes, calls=None, tokens=None, rate_str=""):
         parts.append("%dk peak tokens" % round(tokens / 1000))
     if rate_str:
         parts.append(rate_str)
+    parts.extend(worker_messages.footer_parts(refused, undelivered, questions))
     return ", ".join(parts)
 
 
@@ -281,6 +282,7 @@ def run(a):
         gemini_agent.set_aside(
             run_dir, len(state["continued"]),
             ("codex.jsonl", "codex-stderr.txt", "last.md", "codex-wrapup.jsonl", "codex-wrapup-last.md",
+             "codex-wrapup-stderr.txt", "codex-perm.jsonl", "codex-perm-stderr.txt", "codex-perm-last.md",
              "report.md", question.QUESTION, question.REPLY),
             a.note,
         )
@@ -336,6 +338,30 @@ def run(a):
                 thread_id = state["thread_id"] = events["thread_id"]
                 gemini_agent.save_json(state_path, state)
 
+        def _read_only_turn(tag, prompt, mark, seconds):
+            nonlocal rollout
+            events = run_dir / f"codex-{tag}.jsonl"
+            stderr = run_dir / f"codex-{tag}-stderr.txt"
+            last = run_dir / f"codex-{tag}-last.md"
+            cmd = build_codex_cmd(
+                node, codex_js, last, tree, run_dir, model=a.model, effort=a.effort,
+                resume=thread_id, read_only=True,
+            )
+            rc, expired = codex_audit.run_codex(cmd, prompt, tree, events, stderr, seconds)
+            info = codex_audit.read_events(events)
+            err = stderr.read_text(encoding="utf-8", errors="replace") if stderr.is_file() else ""
+            rollout = codex_audit.read_rollout_stats(thread_id, since=started_iso) or rollout
+            hit = codex_audit.detect_limit(info, rollout["rate_limits"] if rollout else None, err)
+            if hit is not None:
+                codex_audit.record_limit(hit)
+                say("usage limit reached during %s" % tag)
+                return False, ""
+            if expired:
+                return False, "%s timed out after %d s" % (tag, seconds)
+            say("%s exited %d" % (tag, rc))
+            raw = last.read_text(encoding="utf-8", errors="replace") if last.is_file() else ""
+            return parse_result(rc, raw, info, err, mark)
+
         def tick():
             if not thread_id:
                 remember_thread(codex_audit.read_events(log_path))
@@ -357,7 +383,7 @@ def run(a):
             if timed_out:
                 break
             say("codex exited %s" % rc)
-            rollout = codex_audit.read_rollout_stats(thread_id)
+            rollout = codex_audit.read_rollout_stats(thread_id, since=started_iso)
             rate_limits = rollout["rate_limits"] if rollout else None
             stderr_text = stderr_path.read_text(encoding="utf-8", errors="replace") if stderr_path.is_file() else ""
             hit = codex_audit.detect_limit(events_info, rate_limits, stderr_text)
@@ -394,42 +420,22 @@ def run(a):
             note = gemini_agent.notes_file(tree, a.task, a.name)
             wtext, wdone = "", False
             if thread_id:
-                wrap_events = run_dir / "codex-wrapup.jsonl"
-                wrap_stderr = run_dir / "codex-wrapup-stderr.txt"
-                wrap_last = run_dir / "codex-wrapup-last.md"
-                wcmd = build_codex_cmd(
-                    node, codex_js, wrap_last, tree, run_dir, model=a.model, effort=a.effort,
-                    resume=thread_id, read_only=True,
-                )
                 wrap_s = max(60, int(stop - time.time()))
-                wrc, wto = codex_audit.run_codex(wcmd, wrapup_prompt(why, note), tree, wrap_events, wrap_stderr, wrap_s)
-                wevents = codex_audit.read_events(wrap_events)
-                werr = wrap_stderr.read_text(encoding="utf-8", errors="replace") if wrap_stderr.is_file() else ""
-                wroll = codex_audit.read_rollout_stats(thread_id)
-                if wroll:
-                    rollout = wroll
-                whit = codex_audit.detect_limit(wevents, rollout["rate_limits"] if rollout else None, werr)
-                if whit is not None:
-                    codex_audit.record_limit(whit)
-                    say("usage limit reached during write-up")
-                elif wto:
-                    wtext = "write-up timed out after %d s" % wrap_s
-                else:
-                    say("write-up exited %d" % wrc)
-                    wraw = wrap_last.read_text(encoding="utf-8", errors="replace") if wrap_last.is_file() else ""
-                    wdone, wparsed = parse_result(wrc, wraw, wevents, werr)
-                    if wdone:
-                        wtext, notes_body = split_wrapup_notes(wparsed)
-                        if notes_body:
-                            append_notes(note, notes_body)
-                    else:
-                        wtext = wparsed
+                wdone, wtext = _read_only_turn("wrapup", wrapup_prompt(why, note), MARK, wrap_s)
+                if wdone:
+                    wtext, notes_body = split_wrapup_notes(wtext)
+                    if notes_body:
+                        append_notes(note, notes_body)
             else:
                 wtext = "no thread_id recorded before timeout"
             status = "timeout"
             text = wtext if wdone else "Stopped (%s); the write-up gave no report. %s" % (why, wtext)
         else:
             status = "done" if done else "failed"
+        if status == "done" and thread_id and worker_messages.permissions_asked("codex", a.name, a.task):
+            prompt = worker_messages.permissions_prompt(rollout["refused"] if rollout else [])
+            answered, answer = _read_only_turn("perm", prompt, worker_messages.ANS_MARK, 600)
+            text += worker_messages.permissions_section(answer if answered else "")
     except Exception as ex:
         say("error: %s: %s" % (type(ex).__name__, ex))
         text = text or ("Failed before finishing: %s" % ex)
@@ -441,7 +447,7 @@ def run(a):
             changed_before, run_history.changed_since(tree, before) if started else [],
         )
         if thread_id and rollout is None:
-            rollout = codex_audit.read_rollout_stats(thread_id)
+            rollout = codex_audit.read_rollout_stats(thread_id, since=started_iso)
         rate_str = codex_audit.format_rate_limits(rollout["rate_limits"] if rollout else None)
         minutes = round((time.time() - t0) / 60)
         agent_id = "codex-%s-%s" % (a.name, thread_id or run_dir.name)
@@ -455,6 +461,9 @@ def run(a):
                 calls=rollout["calls"] if rollout else None,
                 tokens=rollout["tokens"] if rollout else None,
                 rate_str=rate_str,
+                refused=rollout["refused"] if rollout else [],
+                undelivered=len(worker_messages.unread(run_dir, state)),
+                questions=state.get("questions"),
             ),
             log_path,
         )

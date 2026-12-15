@@ -27,6 +27,74 @@ INTERRUPTED = ("The orchestrator interrupted your turn to give you the message a
                "in the background was stopped. " + ACT)
 
 
+ASK_ROUNDS = 3
+ANS_MARK = "END OF ANSWER"
+PERMISSIONS_ASK = """One more question from Anita for the first few runs of each kind of agent. Were there permissions
+you should have had that you didn't, or permissions you had that you shouldn't? Answer from what happened in this run,
+in a few lines, without running anything.{refused}
+End the reply with the line {mark}."""
+
+
+def call_preview(call, path=None):
+    width = 60
+    text = " ".join(str(call).splitlines())
+    if path and text.strip():
+        # Keep the denied filename visible even when the command starts with a long source path.
+        prefix = text.split()[0][:width // 2] + " "
+        room = width - len(prefix)
+        text = prefix + (path if len(path) <= room else "..." + path[-(room - 3):])
+    return text[:width]
+
+
+def footer_parts(refused, undelivered=0, questions=None):
+    parts = []
+    if refused:
+        parts.append("%d refused (%s)" % (len(refused), "; ".join(map(call_preview, refused[:4]))))
+    if undelivered:
+        parts.append("%d message%s not delivered" % (undelivered, "" if undelivered == 1 else "s"))
+    if questions:
+        n = len(questions)
+        m = sum(1 for q in questions if q.get("reply") == "answer")
+        parts.append("%d question%s (%d answered)" % (n, "" if n == 1 else "s", m))
+    return parts
+
+
+def permissions_prompt(refused):
+    line = "\nRefused calls included " + "; ".join(map(call_preview, refused)) if refused else ""
+    return PERMISSIONS_ASK.format(mark=ANS_MARK, refused=line)
+
+
+def permissions_section(answer):
+    return "\n\nPermissions\n" + (answer or "(no answer)")
+
+
+def rounds_path():
+    return twpaths.main() / "notes" / "agent-rounds.json"
+
+
+def permissions_due(kind, rounds=None):
+    if rounds is None:
+        rounds = load_json(rounds_path(), {})
+    return rounds.get(kind, {}).get("asked", 0) < ASK_ROUNDS
+
+
+def permissions_asked(kind, name, task, *, trial=False):
+    """Claim the round before asking so overlapping workers cannot both take the last one."""
+    due = permissions_due(kind)
+    if trial or not due:
+        return due
+    path = rounds_path()
+    with shared_lock.held("agent-rounds", root=twpaths.main()):
+        rounds = load_json(path, {})
+        if not permissions_due(kind, rounds):
+            return False
+        entry = rounds.setdefault(kind, {"asked": 0, "runs": []})
+        entry["asked"] += 1
+        entry["runs"].append({"name": name, "task": task, "at": now()})
+        save_json(path, rounds)
+        return True
+
+
 def now():
     return time.strftime("%Y-%m-%d %H:%M:%S")
 

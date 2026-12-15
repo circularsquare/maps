@@ -234,6 +234,9 @@ _EVENTS = _ENTRY_EVENTS + ("os.truncate",)
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 
 
+WRITE_REFUSED = "outside the folders this process may change"
+
+
 def refusal(event, args, roots):
     """Why roots refuse this audit event, or None. A removed or renamed path is judged by its folder with
     links resolved and its own name kept, so removing a link in an own folder passes, while a written file is judged
@@ -257,7 +260,7 @@ def refusal(event, args, roots):
         if os.path.basename(os.path.dirname(where)) == "__pycache__":
             continue
         if not any(where.startswith(r) for r in roots):
-            return f"{event} of {p}: outside the folders this process may change (twpaths.writable(), T-5727)"
+            return f"{event} of {p}: {WRITE_REFUSED} (twpaths.writable(), T-5727)"
     return None
 
 

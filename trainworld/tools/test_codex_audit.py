@@ -54,6 +54,68 @@ class CodexAuditTests(unittest.TestCase):
         self.sessions = self.work / "sessions"
         self.sessions.mkdir()
 
+    def test_live_copy_denial_keeps_the_destination_in_the_footer(self):
+        path = _write_rollout(self.sessions, SEEN_THREAD_ID, {})
+        item = {
+            "type": "CommandExecution", "status": "failed", "exit_code": 1,
+            "command": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-Command",
+                "Copy-Item trainworld/CLAUDE.md C:/Users/anita/projects/maps/artifacts/trainworld/review/livecheck-6587.txt",
+            ],
+            "aggregated_output": (
+                "Copy-Item : Access to the path 'C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\livecheck-6587.txt' is denied.\r\n"
+                "At line:2 char:1\r\n"
+                "+ Copy-Item trainworld/CLAUDE.md C:/Users/anita/projects/maps/artifacts ...\r\n"
+                "+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n"
+                "    + CategoryInfo          : PermissionDenied: (C:\\Users\\anita\\...world\\CLAUDE.md:FileInfo) [Copy-Item], Unauthorized \r\n"
+                "   AccessException\r\n"
+                "    + FullyQualifiedErrorId : CopyFileInfoItemUnauthorizedAccessError,Microsoft.PowerShell.Commands.CopyItemCommand\r\n"
+                " \r\n"
+            ),
+        }
+        with path.open("a", encoding="utf-8") as f:
+            for command in (item, dict(item, status="completed", exit_code=0)):
+                event = {"type": "event_msg", "timestamp": "2026-12-15T04:07:43.323Z",
+                         "payload": {"type": "item_completed", "item": command}}
+                f.write(json.dumps(event) + "\n")
+        stats = codex_audit.read_rollout_stats(SEEN_THREAD_ID, self.sessions, since="2026-12-15T04:07:30Z")
+        self.assertEqual(codex_audit.worker_messages.footer_parts(stats["refused"]),
+                         [r"1 refused (Copy-Item ...\artifacts\trainworld\review\livecheck-6587.txt)"])
+
+    def test_os_denials_require_a_failed_command(self):
+        item = {"type": "CommandExecution", "status": "failed", "command": "tool --write"}
+        for output, expected in [
+            ("Access is denied.", "tool --write"),
+            ("PermissionError: [Errno 13] Permission denied: 'target file'", "tool target file"),
+            ("Error: EACCES: permission denied, open '/tmp/out'", "tool /tmp/out"),
+            ("FileNotFoundError: missing", None),
+        ]:
+            with self.subTest(output=output):
+                self.assertEqual(codex_audit._refused_command(dict(item, aggregated_output=output)), expected)
+
+    def test_refused_calls_since_resume_leave_thread_usage_intact(self):
+        path = _write_rollout(self.sessions, SEEN_THREAD_ID, {"primary": {"used_percent": 15}})
+        failed = {"type": "CommandExecution", "status": "failed", "command": "powershell.exe -Command cores.py",
+                  "aggregated_output": codex_audit.cores.SANDBOX_REFUSED}
+        events = [
+            {"type": "item_completed", "item": failed},
+            {"type": "item_completed", "item": dict(failed, status="completed")},
+            {"type": "custom_tool_call", "call_id": "a", "input": "Copy-Item file"},
+            {"type": "custom_tool_call", "call_id": "b", "input": "unrelated"},
+            {"type": "custom_tool_call_output", "call_id": "b",
+             "output": "Script completed\nOutput: rejected by user approval settings"},
+            {"type": "custom_tool_call_output", "call_id": "a",
+             "output": [{"type": "input_text", "text": "Script error: rejected by user approval settings"}]},
+        ]
+        with path.open("a", encoding="utf-8") as f:
+            for i, payload in enumerate(events):
+                f.write(json.dumps({"timestamp": f"2026-12-11T20:13:0{i}.123Z", "payload": payload}) + "\n")
+        stats = codex_audit.read_rollout_stats(SEEN_THREAD_ID, self.sessions)
+        self.assertEqual(stats["refused"], ["cores.py", "Copy-Item file"])
+        resumed = codex_audit.read_rollout_stats(SEEN_THREAD_ID, self.sessions, since="2026-12-11T20:13:05Z")
+        self.assertEqual(resumed, dict(stats, refused=["Copy-Item file"]))
+        self.assertEqual(resumed["calls"], 1)
+
     def test_hook_trust_only_with_an_explicit_command(self):
         args = ("node", "codex.js", "last.md", self.work)
         for command in (None, "python worker_messages.py hook demo"):

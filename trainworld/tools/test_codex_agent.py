@@ -31,6 +31,7 @@ import tasks  # noqa: E402
 import testroot  # noqa: E402
 import twpaths  # noqa: E402
 import worker_allowlist  # noqa: E402
+import worker_messages  # noqa: E402
 
 # Copied from artifacts/trainworld/scratch/plan-astra/events2.jsonl (seen 2026-12-11, npm Codex CLI 0.177.3).
 SEEN_THREAD_ID = "01a267d0-0d8b-7f80-b760-ba211d4c550b"
@@ -67,6 +68,9 @@ def _make_fake_tree(maps_root, name):
 
 class CodexAgentTests(unittest.TestCase):
     def setUp(self):
+        rounds = mock.patch.object(worker_messages, "ASK_ROUNDS", 0)
+        rounds.start()
+        self.addCleanup(rounds.stop)
         self.tw = testroot.make(self)
         self.maps = self.tw.parent
         self.tmp = tempfile.TemporaryDirectory()
@@ -219,7 +223,8 @@ class CodexAgentTests(unittest.TestCase):
         state_path = run / "state.json"
         gemini_agent.save_json(state_path, {"name": "demo", "tree": "demo", "status": "stopped",
                                             "thread_id": SEEN_THREAD_ID, "questions": [{"n": 1}]})
-        for file in ("question.json", "reply.json"):
+        previous = ("question.json", "reply.json", "codex-perm.jsonl", "codex-perm-stderr.txt", "codex-perm-last.md")
+        for file in previous:
             gemini_agent.save_json(run / file, {"n": 1})
         prompts = []
 
@@ -247,9 +252,68 @@ class CodexAgentTests(unittest.TestCase):
         self.assertEqual(len(prompts), 2)
         self.assertIn("PLUM", prompts[1])
         self.assertTrue(gemini_agent.load_json(state_path, {})["hook"])
-        for stem in ("question", "reply"):
-            self.assertFalse((run / f"{stem}.json").exists())
-            self.assertTrue((run / f"{stem}-1.json").exists())
+        for file in previous:
+            path = run / file
+            self.assertFalse(path.exists())
+            self.assertTrue(path.with_stem(path.stem + "-1").exists())
+
+    @mock.patch.object(worker_messages, "ASK_ROUNDS", 1)
+    def test_permissions_turn_needs_a_thread_and_a_round(self):
+        _make_fake_tree(self.maps, "demo")
+        path = self.tw / "notes" / "agent-rounds.json"
+        gemini = {"asked": 1, "runs": [{"name": "other"}]}
+        worker_messages.save_json(path, {"gemini": gemini})
+        _write_rollout(self.sessions, SEEN_THREAD_ID, [
+            {"timestamp": "2099-01-01T00:00:00Z", "payload": {"type": "item_completed", "item": {
+                "type": "CommandExecution", "status": "failed", "command": "write",
+                "aggregated_output": twpaths.WRITE_REFUSED}}},
+            {"payload": {"type": "function_call", "call_id": "one", "arguments": "copy"}},
+            {"timestamp": "2099-01-01T00:00:01Z", "payload": {"type": "function_call_output", "call_id": "one",
+                "output": "exec_command failed: CreateProcess rejected: blocked by policy"}},
+        ])
+
+        def execute(cmd, prompt, tree, env, rdir, until, **kwargs):
+            (rdir / "codex.jsonl").write_text(events, encoding="utf-8")
+            (rdir / "last.md").write_text("Finished.\nFate: done\nEND OF REPORT\n", encoding="utf-8")
+            return 0, False
+
+        def answer(cmd, prompt, cwd, events_path, stderr_path, seconds):
+            Path(cmd[cmd.index("-o") + 1]).write_text("Missing write access.\nEND OF ANSWER\n", encoding="utf-8")
+            return 0, False
+
+        real_stats = codex_audit.read_rollout_stats
+        with (
+            mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")),
+            mock.patch.object(claude_agent, "run_until", side_effect=execute),
+            mock.patch.object(codex_audit, "run_codex", side_effect=answer) as turn,
+            mock.patch.object(codex_audit, "read_rollout_stats",
+                              side_effect=lambda tid, **kw: real_stats(tid, self.sessions, **kw)),
+            mock.patch.object(gemini_agent, "prepare_run", return_value=("Task", "")),
+            mock.patch.object(gemini_agent, "report_held", return_value=None),
+            mock.patch.object(gemini_agent, "release_cores"),
+        ):
+            for name, events, count in [("missing", "", 0), ("first", SEEN_EVENTS, 1), ("later", SEEN_EVENTS, 1)]:
+                run = codex_agent.runs_dir() / name
+                rc = codex_agent.run(self._args(name=name, tree="demo", run_dir=run))
+                self.assertEqual(rc, 0)
+                self.assertEqual(turn.call_count, count)
+                report = (run / "report.md").read_text(encoding="utf-8")
+                if events:
+                    self.assertIn("2 refused (write; copy)", report)
+                if name == "first":
+                    self.assertIn("Permissions\nMissing write access.", report)
+                    self.assertNotIn("END OF ANSWER", report)
+                else:
+                    self.assertNotIn("Permissions", report)
+        cmd, prompt, _, log, _, seconds = turn.call_args.args
+        self.assertIn('sandbox_mode="read-only"', cmd)
+        self.assertIn(SEEN_THREAD_ID, cmd)
+        self.assertIn("write; copy", prompt)
+        self.assertEqual((log.name, seconds), ("codex-perm.jsonl", 600))
+        rounds = worker_messages.load_json(path, {})
+        self.assertEqual(rounds["gemini"], gemini)
+        self.assertEqual(rounds["codex"]["asked"], 1)
+        self.assertEqual(rounds["codex"]["runs"][0]["name"], "first")
 
     def test_finished_run_records_largest_token_usage_and_cleans_rules(self):
         tree = _make_fake_tree(self.maps, "demo")
@@ -292,7 +356,7 @@ class CodexAgentTests(unittest.TestCase):
         real_stats = codex_audit.read_rollout_stats
         with mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")), \
              mock.patch.object(claude_agent, "run_until", side_effect=fake_run_until), \
-             mock.patch.object(codex_audit, "read_rollout_stats", side_effect=lambda tid: real_stats(tid, self.sessions)), \
+             mock.patch.object(codex_audit, "read_rollout_stats", side_effect=lambda tid, **kw: real_stats(tid, self.sessions, **kw)), \
              mock.patch.object(gemini_agent, "report_held", return_value=None), \
              mock.patch.object(gemini_agent, "release_cores"), \
              mock.patch.object(gemini_agent, "sh", return_value=(0, "")):
@@ -354,7 +418,7 @@ class CodexAgentTests(unittest.TestCase):
         with mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")), \
              mock.patch.object(claude_agent, "run_until", side_effect=fake_limit_run), \
              mock.patch.object(codex_audit, "run_codex", side_effect=AssertionError("must not run write-up on limit")), \
-             mock.patch.object(codex_audit, "read_rollout_stats", side_effect=lambda tid: real_stats(tid, self.sessions)), \
+             mock.patch.object(codex_audit, "read_rollout_stats", side_effect=lambda tid, **kw: real_stats(tid, self.sessions, **kw)), \
              mock.patch.object(gemini_agent, "release_cores"), \
              mock.patch.object(gemini_agent, "sh", return_value=(0, "")):
             rc = codex_agent.run(self._args(name="lim", brief_path=brief, task="T-6231", tree="lim"))

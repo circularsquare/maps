@@ -24,8 +24,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+if str(HERE.parents[1]) not in sys.path:
+    sys.path.append(str(HERE.parents[1]))
+import cores  # noqa: E402
 import gemini_audit  # noqa: E402
+import run_history  # noqa: E402
 import twpaths  # noqa: E402
+import worker_messages  # noqa: E402
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DEFAULT_MODEL = "gpt-6.3-astra"
@@ -177,8 +182,55 @@ def _token_count_event(ev):
     return None
 
 
-def read_rollout_stats(thread_id, sessions_root=None):
-    """Read rate_limits, largest last_token_usage.total_tokens, final tokens, and token_count calls from rollout JSONL."""
+REFUSAL_MARKS = (cores.SANDBOX_REFUSED, twpaths.WRITE_REFUSED)
+CODEX_REJECTED = ("rejected by user approval settings", "rejected: blocked by policy")
+ACCESS_DENIED = re.compile(
+    r"\b(?:Access to the path (?P<path>.+?) is denied|Access is denied|Permission denied|PermissionError|EACCES)\b",
+    re.IGNORECASE,
+)
+
+
+def _refused_command(item):
+    if item.get("type") != "CommandExecution" or item.get("status") != "failed":
+        return None
+    output = item.get("aggregated_output") or ""
+    denied = ACCESS_DENIED.search(output)
+    if not denied and not any(mark in output for mark in REFUSAL_MARKS):
+        return None
+    command = item.get("command") or ""
+    if isinstance(command, list):
+        command = " ".join(command)
+    command = command.partition("powershell.exe -Command ")[2] or command
+    if denied:
+        path = denied["path"]
+        if not path:
+            line = output[denied.end():].partition("\n")[0]
+            quoted = re.search(r"""['"](.+?)['"]""", line)
+            path = quoted[1] if quoted else None
+        if path:
+            return worker_messages.call_preview(command, path.strip("'\""))
+    return command
+
+
+def _refused_call(payload, inputs):
+    kind = payload.get("type")
+    call_id = payload.get("call_id")
+    if kind == "item_completed":
+        return _refused_command(payload.get("item") or {})
+    elif kind in ("custom_tool_call", "function_call"):
+        inputs[call_id] = payload.get("input") or payload.get("arguments") or payload.get("name")
+    elif kind in ("custom_tool_call_output", "function_call_output"):
+        source = inputs.pop(call_id, None)
+        output = payload.get("output")
+        if isinstance(output, list):
+            output = "".join(part.get("text", "") for part in output if isinstance(part, dict))
+        if (isinstance(output, str) and output.startswith(("Script error:", "exec_command failed: CreateProcess"))
+                and any(mark in output for mark in CODEX_REJECTED)):
+            return source or call_id or "unknown call"
+
+
+def read_rollout_stats(thread_id, sessions_root=None, *, since=None):
+    """Read thread-wide usage and the calls refused since this run started."""
     if not thread_id or any(c in thread_id for c in ("/", "\\", "*", "..")):
         return None
     root = Path(sessions_root) if sessions_root is not None else (Path.home() / ".codex" / "sessions")
@@ -191,6 +243,8 @@ def read_rollout_stats(thread_id, sessions_root=None):
     max_tokens = 0
     final_tokens = 0
     calls = 0
+    refused, inputs = [], {}
+    start = run_history.iso_epoch(since) if since else None
     for line in matches[-1].read_text(encoding="utf-8", errors="replace").splitlines():
         line = line.strip()
         if not line or not line.startswith("{"):
@@ -201,6 +255,11 @@ def read_rollout_stats(thread_id, sessions_root=None):
             continue
         tok_ev = _token_count_event(ev)
         if tok_ev is None:
+            payload = ev.get("payload") if isinstance(ev, dict) else None
+            if isinstance(payload, dict) and (call := _refused_call(payload, inputs)):
+                stamp = run_history.iso_epoch(ev.get("timestamp"))
+                if start is None or (stamp is not None and stamp >= start):
+                    refused.append(worker_messages.call_preview(call))
             continue
         calls += 1
         info = tok_ev.get("info")
@@ -213,7 +272,7 @@ def read_rollout_stats(thread_id, sessions_root=None):
         rl = tok_ev.get("rate_limits")
         if isinstance(rl, dict):
             last_rl = rl
-    return {"rate_limits": last_rl, "tokens": max_tokens, "final": final_tokens, "calls": calls}
+    return {"rate_limits": last_rl, "tokens": max_tokens, "final": final_tokens, "calls": calls, "refused": refused}
 
 
 def read_rollout(thread_id, sessions_root=None):
