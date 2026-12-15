@@ -189,7 +189,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 5 of 12 (Neon, about 70 min). Once a blueprint click does no train work, undoing or redoing it should cost the same. Undo of a click takes 227 ms on her North America save today.
   - Goal: Undo and redo of a blueprint edit are as fast as the click itself
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6561 [P2] {L:edit-speed} {goal:P1} Panel stop edits show their rows first (taking, 2026-12-15, agent t6561)
+- T-6561 [P2] {L:edit-speed} {goal:P1} Panel stop edits show their rows first (taking, 2026-12-15, agent eb6561b)
   - Context: Landing 6 of 12 (Astra, about 45 min plus a 15 min bench). Measured on her North America save, line rows cost about 3 ms of a 387 ms click, so that part was cut. A stop edit made in a panel should answer with its rows before its train work and network, like a stop click.
   - Goal: Panel stop edits show their new rows sooner on big saves, with the same rows as now
   - Other: Plan notes/T-6561-plan.md, check notes/T-6561-check.md. Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Also closes the leftover of T-6321
@@ -821,15 +821,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6481 [P1] {L:track-rework} {goal:T5} Track moved off a platform stays on the track clicked (taking, 2026-12-15, agent t6481)
-  - Context: Second half of T-6476 (task B in its plan, Neon, about 45 min). When new track would start under or beside a platform, the game slides the start along the track, and past a joint it can end up on another track. Until this lands, a double or wider started that close can still join the wrong one.
-  - Goal: A start slid off a platform stays on the clicked track, past joints too
-  - Other: Plan: notes/T-6476-plan.md
 - T-6482 [P2] {L:track-rework} {goal:T5} The map always says which track was clicked
   - Context: Landing 3 of notes/T-6476-plan.md (Astra, about 40 min). When only one piece or only singles meet at a spot, the map sends the click without naming the track, and the simulation picks. It should name the track wherever two can be told apart on screen; zoomed out it keeps sending none.
   - Goal: Every click where tracks can be told apart names the track under the pointer
   - Other: Plan: notes/T-6476-plan.md
-- T-6483 [P3] {L:track-rework} {goal:T5} {after:T-6481} Delete the leftover guesses at which track was clicked
+- T-6483 [P3] {L:track-rework} {goal:T5} Delete the leftover guesses at which track was clicked
   - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named.
   - Goal: One place decides which track a click means, and the old guesses are gone
   - Other: Plan: notes/T-6476-plan.md
@@ -873,7 +869,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First landing of the track rework plan (was landing 2 of T-6501's plan), about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station's curve after track edits. Deletes that step and its refusal, 'Too close to a station for its tracks to come back together.'
   - Goal: Old saves load with the same running lines and every rail where it was, and nothing re-lays a station for new track.
   - Other: notes/T-6501-plan.md, Landing 2; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6518
-- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built (taking, 2026-12-15, agent tb6522)
+- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built (taking, 2026-12-15, agent t6522)
   - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
   - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
   - Other: notes/T-6362-plan.md, 'The lie'
@@ -881,7 +877,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'i think we should probably allow ramping on tracks that ahve not come together.' The check is a leftover: room_out counts a ramp as an obstacle, so a straight stroke up is refused until about 313 m. About 40 min, Neon.
   - Goal: Track drawn up or down from a station's end, or a station placed beside a ramp, is built from 120 m of ramp on
   - Other: artifacts/trainworld/claude-reviews/ramp-near-station.md; beside T-6501
-- T-6537 [P2] {L:track-rework} A line that loops without reversing has no turnaround waits
+- T-6537 [P2] {L:track-rework} {after:T-6522} A line that loops without reversing has no turnaround waits
   - Context: Her 12-14, Line 62: 'it also says it's turning at 2 stations but idk what that means, its just looping'. Its out and back make one lap, so trains wait 3 min at both ends, and distance and running cost count only the outward part twice. 8 of her 55 lines do this. Plan first.
   - Goal: Trains wait to turn only where they reverse; length, speed and running cost use the whole lap
   - Other: artifacts/trainworld/claude-reviews/line62-diag.md, parts B and C

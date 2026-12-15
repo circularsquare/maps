@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6481 [P1] {L:track-rework} {goal:T5} Track moved off a platform stays on the track clicked (2026-12-15): The slide follows the clicked rail through its joins and carries on from a loose end; full suite 2,073 passed; Neon review findings fixed (I7 dropped) Close check (Neon): done. goal T5 still untrue: map clicks omit the track at some single-piece or all-single joints and station-curve draws can still refuse or land off the rail; held by T-6482, T-6576.
 - T-6543 [P2] {L:track-simplify} A line's end uses one platform or any (2026-12-15): Any is stored on the arriving stop and uses every platform's turning room; full suite 2,072 passed; held saves 40/40; Opus visual PASS; Neon text: one hover reworded to 'Turn back on any platform'. Close check (Neon): done.
 - T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update (2026-12-15): boblovespi day 511, tree vs master medians: remove rows 339 vs 375 ms, path 769 vs 1,115; add rows 856 vs 1,579, path 1,275 vs 2,428 (notes/T-6462.md); full suite 2,066 passed. Close check (Neon): done.
 - T-3325 [P3] {L:real-networks} Rebuild Sendai so Senzan Line stops at Toshogu (2026-12-15): Sendai's real start rebuilt and shipped (data/packs/real/sdj.save): both Senzan Line patterns stop at Toshogu; against the shipped save nothing lost, Toshogu added; the 19 lines graphs in data/work/realgraph-lines were missing and are rebuilt.
