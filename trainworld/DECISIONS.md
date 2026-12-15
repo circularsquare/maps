@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-15 (her 12-15: "yes please land things with two new rules, we should just avoid planning things that introduce rules and try to simplify where possible but it doesnt need tot block work from landing", ask a-2026-12-15-36, goal T8): a landing that adds track rule rows is never refused for it; the landing tells her, and plans avoid adding rules.
 - 2026-12-15 (her 12-15: "ok yeah tahts not an exception... leave and reword", T-6664): route choice keeps charging every line end one turnaround, reversing or looping, since trains stand at the end of a run either way; charging loops nothing would bring back T-5233's Tallinn far-loop bug.
 - 2026-12-15 (her 12-15: "someone also needs to check that it actually still completely describes the track system", goal T8, T-6616): the close check asks every landing that touches docs/track-rules.md, track code or a file its Code column names whether the page still states every behaviour; a finding refuses the landing, since a word count alone can't show the rules are complete.
 - 2026-12-15 (her 12-15: "yes this r3 change sounds fine", a-2026-12-14-77): the track rework closes only when the add-a-track and passing-track tables show zero moved rails outside an edit of that rail or its own station; the track-simplify line stays open until then.
