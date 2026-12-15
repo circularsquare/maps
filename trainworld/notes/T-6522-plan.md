@@ -2,6 +2,11 @@
 
 **Build it with the two fixes in item 5 of notes/T-6522-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins.**
 
+**Mid-build call (orchestrator 4, 12-15, from the Opus review artifacts/trainworld/review/T-6522-review.md finding 3):** end_short is worked
+out per run end, from that run's own stop node and direction, not once per line end. At a complex end where run 0 arrives at anchor X and
+run 1 leaves from anchor Y, each reads its own anchor's built track; where X and Y are the same it gives the same number as before. This
+replaces "worked out once per line end, both directions read that one number".
+
 Written 2026-12-14 from master's code and T-6362's diff (its code and docs; its test changes were not read). Nothing was built or run.
 Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Gemini Neon, about 60 minutes, one landing, after T-6362.
 
