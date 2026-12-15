@@ -183,3 +183,5 @@ VERDICT: simplest
 edit time ok
 derived state: none
 visible: blueprint clicks answer sooner; branches off running lines answer before their trains, as stations do
+
+**Settled 12-15 mid-build (orchestrator 8):** test 1 uses a plain built end past an anchor station (line_and_blueprint's West node station splits built track on purpose); test 4 draws a blueprint extension of T-6522's far planned piece the player's way, not an Op::Edge replacement.
