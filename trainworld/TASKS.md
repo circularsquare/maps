@@ -181,11 +181,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
   - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
   - Other: Plan: notes/T-6460-plan.md
-- T-6556 [P2] {L:edit-speed} {goal:P1} Track tables read by piece, not whole
+- T-6556 [P2] {L:edit-speed} {goal:P1} Track tables read by piece, not whole (taking, 2026-12-15, agent t6556)
   - Context: Her 12-14 ask: 'completely separates build response times from scaling with save size'. This is landing 1 of 12 (Astra, about 85 min). Each edit now reads all eight track tables twice. On her North America save that is about 160 ms of every edit, half of it before the map's patch goes.
   - Goal: On her North America save each edit is about 160 ms faster and the tables read only what changed
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-L1-plan.md
-- T-6557 [P2] {L:edit-speed} {goal:P1} Money and flags updated only for what changed
+- T-6557 [P2] {L:edit-speed} {goal:P1} Money and flags updated only for what changed (taking, 2026-12-15, agent t6557)
   - Context: Landing 2 of 12 (Neon, Opus review, about 110 min). After each edit the game works out money and flags for every station and line. That is about 140 ms of an edit on her North America save. Starts at once, but not beside landing 1, since both change one file.
   - Goal: On her North America save each edit is about 140 ms faster, with the same money and flags
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
@@ -795,7 +795,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track joined onto one track of a double doesn't store where its end lies. It follows that track live, so deleting that track makes the single's end jump sideways. It is the last rail position the game doesn't store. Needs a save change; old saves keep every rail where it is.
   - Goal: A single joined onto one track keeps its own end, and no edit to other track moves it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task E
-- T-6590 [P1] {L:track-simplify} NYC load time and size checked after stored joins
+- T-6590 [P1] {L:track-simplify} NYC load time and size checked after stored joins (taking, 2026-12-15, agent bench0503)
   - Context: T-6551's plan asks for an NYC load time and bytes check after it lands (stored joins add data to every joint; save level 94). Its close check found it not run. It folds into 0.5.0.3 release prep's perf_bench run on the three saves. About 20 min, a Sonnet bench builder.
   - Goal: NYC's load time and save bytes on master after T-6551 are within the usual run-to-run spread of 0.5.0.2's, or the difference goes to Anita
 - T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
@@ -821,10 +821,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-6604 close check: 16 fake diagonal links remain across the 41 held saves (down from 261), joins with no visible track a train can run over. No open task covers them. Their saves and nodes are in notes/T-6604.md.
   - Goal: No held save loads with a join that has no visible track under it, and every line still runs
   - Other: notes/T-6604.md
-- T-6619 [P1] {L:track-simplify} Passing tracks at side platforms still read as every track (taking, 2026-12-15, agent t6619)
-  - Context: Release review of 0.5.0.3 (review/release-0.5.0.3-track.md finding 1): since T-6554 Add passing tracks at a side-platform station stores the new tracks 10 m out, and lanes_around stops at the first gap over 8.5 m, so Copy layout, the station tool, transfer times and the island button may see one track. Unconfirmed: needs a test.
-  - Goal: After Add passing tracks at a side-platform station, every reader sees all its tracks, as in 0.5.0.2
-  - Other: artifacts/trainworld/review/release-0.5.0.3-track.md
+- T-6621 [P3] {L:track-simplify} Delete the old add-point functions
+  - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
+  - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
+  - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
 - T-5951 [P3] {L:track-rework} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -880,7 +880,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'i guess we ned to have add a track connect a new track by itself, yes ... just reverse the 11-21 calll completely.' Found in gloomilktea's Seoul save, where added express tracks lined up but weren't joined. Landing 1 of notes/T-6491-plan.md, about 75 min, Neon.
   - Goal: An added track joins whatever a single drawn by hand to that spot would join, and nothing placed moves
   - Other: notes/discord-2026-12-14-crossovers.md
-- T-6492 [P2] {L:track-rework} {goal:T4} {after:T-6573} A platform follows each of its tracks on its own
+- T-6492 [P2] {L:track-rework} {goal:T4} A platform follows each of its tracks on its own
   - Context: Landing 2 of notes/T-6362-plan.md, about 90 min, needs its own plan. Today a platform can't lie where a double parts into two singles. Her 12-12: 'have a station blueprint sit above any pattern of track under it.'
   - Goal: A station can sit where its tracks part or meet, each track followed on its own
   - Other: notes/T-6362-plan.md
@@ -900,7 +900,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
-- T-6518 [P3] {L:track-rework} {goal:T1,T4} {after:T-6573} Old saves keep their station curves without a re-lay
+- T-6518 [P3] {L:track-rework} {goal:T1,T4} Old saves keep their station curves without a re-lay
   - Context: First landing of the track rework plan (was landing 2 of T-6501's plan), about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station's curve after track edits. Deletes that step and its refusal, 'Too close to a station for its tracks to come back together.'
   - Goal: Old saves load with the same running lines and every rail where it was, and nothing re-lays a station for new track.
   - Other: notes/T-6501-plan.md, Landing 2; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6518
@@ -908,7 +908,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
   - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
   - Other: notes/T-6362-plan.md, 'The lie'
-- T-6534 [P2] {L:track-rework} {goal:T4} {after:T-6573} Ramps can start while a station's tracks are still spread
+- T-6534 [P2] {L:track-rework} {goal:T4} Ramps can start while a station's tracks are still spread
   - Context: Her 12-14: 'i think we should probably allow ramping on tracks that ahve not come together.' The check is a leftover: room_out counts a ramp as an obstacle, so a straight stroke up is refused until about 313 m. About 40 min, Neon.
   - Goal: Track drawn up or down from a station's end, or a station placed beside a ramp, is built from 120 m of ramp on
   - Other: artifacts/trainworld/claude-reviews/ramp-near-station.md; beside T-6501
@@ -1055,24 +1055,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
   - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
-- T-6573 [P1] {L:checks} {goal:T1} One table of track edits runs at every track landing
-  - Context: Her 12-14: 'why were these regressions not caught'. Each test covered its own change. The table is the hotfix check's: her Berlin steps (49), add a track (225), passing tracks (116), plus lengthening after a delete, two close stations, a double off a station end, one of two side-by-side stations deleted, and one edit at day 4,000.
-  - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses more memory in older games; removing a refusal adds the layout it allowed
-  - Other: cases: notes/berlin-add-platform-2026-12-14.md; why refusals and bugs trade places: notes/refusals-2026-12-14.md; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6573
 - T-6581 [P2] {L:checks} Occasional long fare run catches fares going stale
   - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. About 60 min.
   - Goal: Each release prep runs it once; a fare charged that differs from the fare riders chose by, or one that drifts over days, fails it.
 - T-6583 [P2] {L:checks} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
-- T-6605 [P1] {L:checks} {goal:T3} Load changes keep every held save's line routes (taking, 2026-12-15, agent t6605)
-  - Context: Her 12-15 00:10 yes. T-6551's old-save conversion sent 56 lines on held saves other ways (up to 6x longer) and nothing caught it before landing; tests checked lines run, not their routes. Runs only for landings that touch save loading (save level, conversions, load repair); about 5 min on 4 cores. Scripts to build from: artifacts/trainworld/scratch/t6604/, hotfix0503/s1.mjs. About 60 min.
-  - Goal: A landing that changes how saves load is refused unless every held save loads with each line on its old route and length, fake links aside
-- T-6606 [P2] {L:checks} {after:T-6573} {goal:T1} Passing tracks and four new layouts join the edit table
+- T-6606 [P2] {L:checks} {goal:T1} Passing tracks and four new layouts join the edit table
   - Context: Landing 2 of notes/T-6573-plan.md, about 70 min, Astra. Adds the hotfix check's 96 passing rows laid with the tools, plus lengthening after a middle delete, two close stations, a double off a held island quad's end, and deleting one of two side-by-side stations, each followed by follow-on edits. Rows still faulty name the rework task that fixes them.
   - Goal: Passing tracks and the four layouts run in the table at every landing; each row either holds or names the open task that fixes it
   - Other: notes/T-6573-plan.md
-- T-6607 [P2] {L:checks} {after:T-6573} Edits in old games use no more memory
+- T-6607 [P2] {L:checks} Edits in old games use no more memory
   - Context: Landing 3 of notes/T-6573-plan.md, about 50 min, Astra. T-6569's crash: one edit at day 3,684 needed over 4 GB. Moves the counting allocator to the crate root with per-thread figures and adds one table row: the same edits at day 10 and day 4,000. Its first run, with T-6569's fix undone, must fail.
   - Goal: A landing fails if an edit at day 4,000 needs more than twice the memory of the same edit at day 10
   - Other: notes/T-6573-plan.md
