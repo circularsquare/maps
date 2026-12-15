@@ -212,7 +212,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
-- T-6623 [P2] {L:edit-speed} Three NYC runs say whether one way on slowed
+- T-6623 [P2] {L:edit-speed} Three NYC runs say whether one way on slowed (taking, 2026-12-15, agent b6623)
   - Context: Bench fixed (reorder and undo now time undo after a stop click). Left: three NYC edit_bench --only pieces runs on master to say whether one way on really slowed (12-15's 943 ms was one first sample).
   - Goal: Three NYC edit_bench runs on master say whether one way on slowed; a 2x slowdown gets a diagnosis
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -903,9 +903,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6632 [P2] {L:track-rework} {after:T-6537} Riders stay on where a looping train carries on
   - Context: Her 12-14: 'yep they should definitely be able to stay on past the station'. Split from T-6537 (60-90 min): the trip search (kernel/search.rs), boarding (boarding.rs) and demandPack.ts, which splits asymmetric runs into separate lines and clears both wrap connections, each decide it. Findings in notes/T-6537.md. Needs a plan.
   - Goal: On a line that loops without reversing, riders ride through the end station where the train carries on, in trips and in boarding
-- T-6638 [P1] {L:track-rework} No route near one station, bare centred target icon (taking, 2026-12-15, agent t6638)
-  - Context: Her 12-15 on T-6636 (landed 6e4e105cc): 'the wording i wanted No route near {one station} not No route near {from} and {to}'; 'the target button is not centered... also remove the outline square it can just be a bare icon'. The station is the stop nearest the gap. About 20 min.
-  - Goal: The fault row reads 'No route near <station>', and its target is a bare icon centred on the text line
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

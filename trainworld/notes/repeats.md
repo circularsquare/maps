@@ -212,3 +212,5 @@ meanwhile.
   tracks into each other, its check allowed merges, and no test deleted or added a track. Wrong joins also bend placed rails.
 - Open: T-6551 [P1] (joins stored when track is laid, old saves repaired on load; takes in T-6552). Plan:
   notes/T-6551-plan.md. Closes when she says so on 8800.
+- 12-15 ~09:45, after T-6551 shipped in 0.5.0.3: "still seeing fake crossovers 😕 definitely want to make sure all of these are
+  gone eventually." Picture: a grey diagonal between converging single tracks at a junction badge. Save and diagnostics asked for. Her: beta, fresh 0.5.0.3 game, "i tried merging quad track into single"; not reproduced on 8800, which runs the same code (088e66b5), so it depends on the exact drawing, not the build. No save; ask for one if it shows again.

@@ -1,10 +1,1 @@
-[
-  {
-    "id": "a-2026-12-15-13",
-    "title": "ack: old saves now load their station track exactly as saved (T-6518 re-scoped)",
-    "text": "T-6518's way of converting old saves on load (carry each station's curve onto the track) failed three times on your held saves (23 gaps, two stations moving ~3 m). Simpler, and the end state of the rework you approved 12-14: an old save loads every ramp and station curve exactly as saved, no re-solve. What you'd see: old saves open with no track moved; track past a station keeps its old short ramp; the refusal 'Too close to a station for its tracks to come back together.' goes. Until T-6576 lands, editing such a station in an old save can leave a step at that joint, so T-6576 lands before the next publish. Building it now. One choice I made: in saves from before the track-ends update, a kink left where a station was deleted beside track laid past it stays as saved (loading used to straighten it). Say if you want it straightened.",
-    "since": "2026-12-15",
-    "by": "orchestrator 4",
-    "role": "main"
-  }
-]
+[]

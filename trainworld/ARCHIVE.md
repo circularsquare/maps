@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6639 [P1] {L:track-rework} No v0.5 beta label on the loading card (2026-12-15): beta.version off the loading card; start menu footer unchanged (review/T-6639-load.png). Close check (Neon): done.
+- T-6638 [P1] {L:track-rework} No route near one station, bare centred target icon (2026-12-15): 'No route near {station}' (stop nearest the gap); bare target icon, centred, no outline (review/T-6638-row.png). Close check (Neon): done.
 - T-3434 [P3] {L:region-redraws} Sabang Island rebuild of the Banda Aceh zone (2026-12-15): Kota Sabang (Weh Island) joined Banda Aceh's zone in Sumatra's census rebuild (12-15 07:20); its outline reaches 6.08 N.
 - T-2106 [P3] {L:census-totals} Indonesia's rows rebuilt on census totals (2026-12-15): Indonesia's rows rebuilt on the 2020 census by kabupaten in four island waves (Sumatra 07:20, Java 08:09, east 09:37 on 12-15, each joined with --merged-solve); kee and mle relaxed (census-right island zones); freeze 20261215-093609.
 - T-6636 [P1] {L:track-rework} Broken line text, A letter and one Track issues toggle (2026-12-15): Her four 12-15 points: 'No route near', target button for Show where, centred A, one Track issues setting (flatMarks) over flat junctions, crossings, one-way converge and diverge marks and track gaps; Opus visual review PASS. Close check (Neon): done.
