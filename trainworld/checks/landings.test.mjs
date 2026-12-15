@@ -1,12 +1,12 @@
 // node --test trainworld/checks/landings.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { workerRefusal } from './agent-tree.mjs';
+import { stageResolved, workerRefusal } from './agent-tree.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
 
 test('all trees prepare before the first lock, and a conflict stops the whole round', async (t) => {
@@ -45,6 +45,32 @@ test('all trees prepare before the first lock, and a conflict stops the whole ro
   assert.deepEqual(round(false), [...prepared, ...names.map((n) => 'land ' + n)]);
   assert.deepEqual(round(false, 'sim1'), prepared.slice(0, 2));
   assert.deepEqual(round(true), prepared);
+});
+
+test('continue stages only resolved conflicts and checks the staged version on retry', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'continue-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (args, input) => execFileSync('git', args, { cwd, input, encoding: 'utf8', windowsHide: true }).trim();
+  const write = (name, text) => fs.writeFileSync(path.join(cwd, name), text);
+  git(['init', '-q']);
+  const blob = (text) => git(['hash-object', '-w', '--stdin'], text);
+  const ours = blob('ours'), theirs = blob('theirs');
+  const names = ['résolu [1]', 'pending', 'deleted'];
+  git(['update-index', '--index-info'], names.map((name) =>
+    `100644 ${ours} 2\t${name}\n100644 ${theirs} 3\t${name}\n`).join('') +
+    `100644 ${blob('<<<<<<< HEAD\n')} 0\tstaged\n`);
+  write('résolu [1]', 'resolved');
+  write('pending', 'ours\r\n=======\r\ntheirs');
+  write('staged', 'different working copy');
+  write('unrelated', 'leave alone');
+  assert.deepEqual(stageResolved(cwd), ['pending', 'staged']);
+  assert.equal(git(['show', ':résolu [1]']), 'resolved');
+  assert.equal(git(['ls-files', 'deleted', 'unrelated']), '');
+  assert.equal(git(['show', ':2:pending']), 'ours');
+  write('pending', 'finished');
+  git(['add', 'staged']);
+  assert.deepEqual(stageResolved(cwd), []);
+  assert.equal(git(['ls-files', '-u']), '');
 });
 
 test('dayLine sums only the given day, by kind, gross and net', () => {

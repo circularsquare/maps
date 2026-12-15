@@ -34,7 +34,7 @@
 // (taking the modules a landing just built in its tree from that same sim/, T-5780). A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
 // only the main tree's WASM readers wait for (T-4881). Master moving during a landing (a commit on it while the checks run) makes the fast-forward refuse; the landing then rebases onto the new master and goes again, up to 4 times (T-4880). A rebase conflict in ARCHIVE.md keeps both sides (master's first), one in changelog/next.json merges items 3-way (master's order and edits win, keeping branch additions and removals), and one in notes/ is settled where one side already
-// holds the other; any other conflict stops: decide it in the tree, git add, continue <name>, finish again. Merge commits on the
+// holds the other; any other conflict stops: decide it in the tree, continue <name> stages the resolutions, finish again. Merge commits on the
 // branch are squashed to its net diff first, since the rebase would drop them. new copies the main tree's uncommitted
 // app/src/game/*.json into the tree (the packs were built for them); a landing puts back the copies the agent did not edit.
 // remove and finish name the processes that may hold a tree (never kill them) and refuse when this shell's cwd is inside it.
@@ -51,7 +51,8 @@ import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
 import { parseDeletes } from './deletes.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
-const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim();
+const gitRaw = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, maxBuffer: 64 << 20 });
+const git = (...args) => gitRaw(...args).trim();
 // The main tree, also when this copy of the script sits in an agent's tree.
 const here = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const maps = path.dirname(path.resolve(here, git(here, 'rev-parse', '--git-common-dir')));
@@ -370,7 +371,7 @@ const SETTLED_IF_HELD = /^trainworld\/notes\//;
 const itemText = (i) => i.edited || i.reworded || i.text;
 const sameItem = (a, b) => (a.text === b.text || itemText(a) === itemText(b)) && (a.task ?? null) === (b.task ?? null);
 const CONFLICT = /^<<<<<<< [^\n]*\n([\s\S]*?)(?:^\|\|\|\|\|\|\| [^\n]*\n[\s\S]*?)?^=======\r?\n([\s\S]*?)^>>>>>>> [^\n]*(?:\n|$)/gm;
-const MARKERS = /^(<<<<<<<|=======|>>>>>>>)/m;
+const MARKERS = /^(?:<<<<<<<|=======|>>>>>>>|\|{7})(?: |$)/m;
 const UNMERGED = /^(AA|UU|DD|AU|UA|DU|UD) /;
 function readStage(dir, stage, rel) {
   try {
@@ -447,7 +448,27 @@ function settle(text, rel) {
   return stuck ? null : out;
 }
 const rebasing = (dir) => ['rebase-merge', 'rebase-apply'].some((n) => fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', n))));
-const unmergedIn = (dir) => git(dir, 'status', '--porcelain').split('\n').filter((l) => UNMERGED.test(l)).map((l) => [l.slice(0, 2), l.slice(3).trim().replace(/^"|"$/g, '')]);
+const unmergedIn = (dir) => gitRaw(dir, 'status', '--porcelain', '-z', '--no-renames', '-uno').split('\0').filter((l) => UNMERGED.test(l)).map((l) => [l.slice(0, 2), l.slice(3)]);
+
+// Only an explicit continue accepts a marker-free resolution (including a deletion) on the worker's behalf.
+export function stageResolved(dir) {
+  const ready = [], marked = [];
+  for (const [, rel] of unmergedIn(dir)) {
+    let text;
+    try { text = fs.readFileSync(path.join(dir, rel), 'utf8'); }
+    catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (text && MARKERS.test(text)) marked.push(rel);
+    else ready.push(rel);
+  }
+  if (ready.length) gitLoud(dir, '--literal-pathspecs', 'add', '-A', '--', ...ready);
+  // An already staged file can differ from the working copy. Check the version Git would commit.
+  const staged = gitRaw(dir, 'diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT').split('\0').filter(Boolean);
+  for (const rel of staged) {
+    if (!ready.includes(rel) && MARKERS.test(gitRaw(dir, 'show', ':' + rel))) marked.push(rel);
+  }
+  return marked;
+}
+const resolutionHint = (dir) => `resolve the conflicts there, then run \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\` to stage the resolutions and continue`;
 function rebaseOnto(dir, onto = 'master', opts = {}) {
   try { run('git', ['-C', dir, 'rebase', '-q', onto], { env: noEditorEnv() }); } catch (e) { continueRebase(dir, e, opts); }
 }
@@ -487,7 +508,7 @@ function continueRebase(dir, last = null, { after = 'land again' } = {}) {
       say(`rebase conflict in ${rel}: ${APPEND_ONLY.test(rel) ? "kept both sides, master's first" : 'kept the side that already holds the other'}`);
     }
     if (stuck.length) {
-      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Decide the text there and \`git add\` it, then \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\`${after ? ` and ${after}` : ''} (or \`git rebase --abort\`). ARCHIVE.md, changelog/next.json, and notes where one side already holds the other, are settled by the tool`);
+      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Please ${resolutionHint(dir)}${after ? ` and ${after}` : ''} (or \`git rebase --abort\`). ARCHIVE.md, changelog/next.json, and notes where one side already holds the other, are settled by the tool`);
     }
     last = null;
     const empty = !git(dir, 'diff', '--cached', '--name-only');
@@ -736,10 +757,8 @@ function inProgress(dir, action = 'land') {
   const has = (n) => fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', n)));
   const found = [['MERGE_HEAD', 'a merge'], ['CHERRY_PICK_HEAD', 'a cherry-pick'], ['REVERT_HEAD', 'a revert'], ['rebase-merge', 'a rebase'], ['rebase-apply', 'a rebase']].filter(([n]) => has(n)).map(([, w]) => w);
   if (!found.length) return '';
-  if (action === 'rebase') {
-    return `${dir} has ${[...new Set(found)].join(' and ')} in progress, so nothing was rebased. Finish it there (resolve and \`git add\`, then \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\`, or \`--abort\`), then rebase again`;
-  }
-  return `${dir} has ${[...new Set(found)].join(' and ')} in progress, so nothing was landed. Finish it there (resolve and commit, or --abort), then land again`;
+  const hint = found.includes('a rebase') || found.includes('a merge') ? resolutionHint(dir) : 'finish it there';
+  return `${dir} has ${[...new Set(found)].join(' and ')} in progress, so nothing was ${action === 'rebase' ? 'rebased' : 'landed'}. Please ${hint} (or --abort), then ${action} again`;
 }
 
 // Merge commits on the branch since it left master (an agent merged master into its tree). Rebase drops merges, so landTree first
@@ -1800,13 +1819,8 @@ if (cmd === 'new') {
   if (!fs.existsSync(path.join(dir, '.git'))) fail(`no tree ${dir}`);
   const merging = fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', 'MERGE_HEAD')));
   if (!rebasing(dir) && !merging) fail(`${dir} has no rebase or merge in progress: nothing to continue`);
-  const unmerged = unmergedIn(dir).map(([, rel]) => rel);
-  const staged = git(dir, 'diff', '--cached', '--name-only').split('\n').filter(Boolean);
-  const marked = [...new Set([...unmerged, ...staged])].filter((rel) => {
-    try { return /^(<<<<<<<|>>>>>>>)( |$)/m.test(fs.readFileSync(path.join(dir, rel), 'utf8')); } catch { return false; }
-  });
+  const marked = stageResolved(dir);
   if (marked.length) fail(`conflict markers are left in ${marked.join(', ')} (${dir}): decide the text there, then continue again`);
-  if (unmerged.length) gitLoud(dir, 'add', '-A', '--', ...unmerged);
   if (merging) {
     run('git', ['-C', dir, '-c', 'core.editor=true', 'commit', '--no-edit'], { env: noEditorEnv() });
     console.log(`committed the merge in ${name}: ${git(dir, 'log', '-1', '--format=%h %s')}. A landing squashes it to the tree's net diff`);
