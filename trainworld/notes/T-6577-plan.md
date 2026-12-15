@@ -11,9 +11,9 @@ cycle writer, no shared test helper. It shares `apply_spread_updates` and `stati
 and once more by the same edit of a station whose platforms or curves meet them: that station's curve lengths are
 worked out again (`refresh_stored_spread_s`), and nothing that refresh finds goes further. Which stations "meet" an
 edit is one function, `Network::edit_neighbours`, read by the game and by the moved-rail check (I3).**
-`edit_neighbours(spreads, plats, pushes, met)`: the owners of stored pushes on the pieces of the edited stations'
+`edit_neighbours(spreads, plats, pushes, before, met)` (`before`: candidates' pushes before the edit): the owners of stored pushes on the pieces of the edited stations'
 platforms and pushes (old and new) and the pieces meeting those at an end (what the I3 probe samples), kept where
-`spread_affected_by` holds for the owner's pushes (curve under the platforms, a zero-length end meeting a push, a curve
+`spread_affected_by` holds for the owner's pushes before or now (curve under the platforms, a zero-length end meeting a push, a curve
 tip walking onto a platform), or the owner is in `met` (the edited solve's seams). Each comes with `under`: its curve
 runs under an edited platform (`throat` overlap), which makes its refresh strict (refuses) as `hit_others` is today.
 **Why nothing simpler works.** With no neighbour step the two curves pinch or the second station is refused; she chose
@@ -39,12 +39,18 @@ moves this task removes, and is the second copy T-6519 asked to fold (r-e291f55b
    an argument, so it can be asked of pushes as they were before the edit. `spread_seamed_with` goes (its two uses are
    `edit_neighbours` now).
 2. **world/ops.rs `plan_spread_edits`**: `record_neighbors` keeps `surviving_nodes` and `old_partners` and loses its
-   scan of every station; instead the plan stores, for each station in `final_stations` that had one, its owner, its
-   `platform_spans` and its stored pushes, before the edit (new `SpreadPlan::was`). `s_refresh` goes from `SpreadPlan`
-   and `PendingTrackDrop`.
+   scan of every station; in its place it stores the station's owner, `platform_spans` and stored pushes as they are
+   before the edit (new `SpreadPlan::was`). Only `record_neighbors` writes `was`, so a rename, a join carry or a track
+   delete whose platforms all went with the track (`all_gone`) adds nothing and moves no neighbour. A pending track
+   drop carries its `was` in `PendingTrackDrop` (in place of `s_refresh`) and adds it to the plan only when it is not
+   `all_gone`, as today. `s_refresh` goes from `SpreadPlan` and `PendingTrackDrop`. `apply_spread_updates`' early
+   return also needs `plan.was` empty, so deleting a one-node station (nothing else in the plan) still runs batch 2.
 3. **world/ops.rs `apply_spread_updates`**, after the edit:
-   - Batch 1 (own solves) as today, but the clearance skip list is the `under` part of `edit_neighbours` asked with
-     `was` and the edited stations' platforms now (replacing `hit_others`). Each solve's `seamed` goes into one `met` list.
+   - Batch 1 (own solves) as today, but the clearance skip list is the `under` part of `edit_neighbours` (replacing
+     `hit_others`). Each solve's `seamed` goes into one `met` list.
+   - `under` is tested against the edited stations' platforms **now** only. `was` platforms and pushes count only for
+     whether a neighbour meets the edit, so a neighbour that lay under a deleted or shortened platform is refreshed
+     without refusing, as master's `s_refresh` does.
    - Batch 2, once: `edit_neighbours` over `was` plus the changed owners' pushes and platforms now, with `met`, minus
      batch 1's owners; each gets `refresh_stored_spread_s(n, false)` once, strict where `under`, otherwise an error leaves
      it as stored. `old_partners` stays in this batch (T-6578 removes it). The refreshes' own `seamed` are dropped: the
@@ -54,9 +60,10 @@ moves this task removes, and is the second copy T-6519 asked to fold (r-e291f55b
      (`spread_zone_hits(.., true)` then strict refresh) becomes the `under` part of `edit_neighbours` asked with each
      held plan's platforms (held), pushes and seams, refreshed with `planned`, so it is the same step Construct will run.
    - `spread_zone_hits` goes.
-4. **invariants.rs `station_owners`**: `own` as today (`own_station_edit`); the neighbour half calls `edit_neighbours`,
-   asked once with the probe's pushes before and once with them after (a closed seam meets only before, an opened one
-   only after). `EditProbe::before` also keeps the edited stations' `platform_spans`. T-6576's end-ramp forgiveness in
+4. **invariants.rs `station_owners`**: `own` as today (`own_station_edit`); the neighbour half calls `edit_neighbours`
+   once, with the edited stations' platforms and pushes before and after together, and tests each candidate's pushes
+   both as they were and as they are against that union (a closed seam meets only before, an opened one only after; a
+   curve a new station shortened may meet its platform only before it was shortened). `EditProbe::before` also keeps the edited stations' `platform_spans`. T-6576's end-ramp forgiveness in
    `station_owners` and `rails_kept` stays as it lands.
 5. **Docs** track-rules.md R91: "Placing, changing, deleting or constructing a station may shorten or restore the
    closing curve of a station whose curve meets its platforms or curves, once, in that same edit; it never reaches a
@@ -87,7 +94,7 @@ refresh_stored_spread_s  net/spread.rs:600 (owner)  world/ops.rs:301 445  wasm/s
 zero_seam_meets       net/spread.rs:146 (owner) 628 665
 SpreadPlan            world/ops.rs:982 (owner) 1046 1095 1264  world/reroute.rs:58 126 146 182  world/history.rs:469 471 487
   .s_refresh          world/ops.rs:994 (owner) 199 208 322 342-343 1145 1275
-PendingTrackDrop      world/ops.rs:970 (owner) 183 996 1269
+PendingTrackDrop      world/ops.rs:970 (owner) 183 996 1269   (all_gone :184-191, early-return guard :204-213, join_carry :1249)
 record_neighbors      world/ops.rs:1095 (owner) 1245 1266 1282
 apply_spread_updates  world/ops.rs:172 (owner)  world/reroute.rs:182  world/history.rs:471 487
 owners_on             invariants.rs:427 (owner) 340 546 620
@@ -127,6 +134,8 @@ Derived state: none new; the neighbour set is read from stored pushes at the act
   `mixed` past B. A's stored pushes equal to the byte; B's curve toward C closes to the seam as in t6443; I3 clean. Then
   delete C: B's closing curve back as in t6443, A equal to the byte. Then C placed held and Construct: the same.
   Quote equals charge for the place, the delete and Construct. On master the wave refreshes A and closes its gap.
+- **New**: in that fixture, renaming B and deleting a track at B leave A's and C's pushes equal to the byte (no
+  `was`, no batch 2); deleting C, a one-node station, still gives B its closing curve back.
 - **New**: `edit_neighbours` for C's placement in that fixture is B alone (A shares the piece but meets nothing), and
   the probe's neighbour set for that edit is the same.
 - **Kept as written**: both t6443 tests, `t5170_edits_never_respread_a_neighbour`,
@@ -152,7 +161,7 @@ Landing 1:
 trainworld/sim/src/track/net/spread.rs#edit_neighbours#platform_spans#spread_affected_by#spread_seamed_with#Spreads
 trainworld/sim/src/track/world/ops.rs#apply_spread_updates#spread_zone_hits#SpreadPlan#PendingTrackDrop#plan_spread_edits
 trainworld/sim/src/track/invariants.rs#station_owners#owners_on#EditProbe
-trainworld/sim/src/track/wasm/spread_tests.rs#t6577_a_station_two_along_keeps_its_curves#t6577_the_game_and_the_check_name_the_same_neighbours
+trainworld/sim/src/track/wasm/spread_tests.rs#t6577_a_station_two_along_keeps_its_curves#t6577_a_rename_or_track_delete_moves_no_neighbour#t6577_the_game_and_the_check_name_the_same_neighbours
 trainworld/docs/track-rules.md
 ```
 Landing 2:

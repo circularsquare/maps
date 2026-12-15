@@ -800,6 +800,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6576-plan.md (Astra, about 50 min). Deletes the load's WithPushes step (T-6518's ends_push_free and carry_spread_ops), carried_pushes, opened_spreads, even_hold, EndFrame, Issue::StationCurve and its 32 strings.
   - Goal: Old saves load with every station-end ramp exactly as saved, and the old push conversion code is gone
   - Other: Plan: notes/T-6576-plan.md, landing 2
+- T-6634 [P2] {L:track-simplify} {after:T-6577} {goal:T1} Game and rail check agree on a station edit's tracks
+  - Context: Landing 2 of notes/T-6577-plan.md (Astra, about 50 min): own_station_edit, StationEdit and split_parts move to net/spread.rs, one copy shared by the game and the I3 check; track_only_diff, the join-carry test and PendingTrackDrop go. Covers T-6578's PendingTrackDrop note.
+  - Goal: One function decides which tracks a station edit owns, read by both the game and the moved-rail check
+  - Other: Plan: notes/T-6577-plan.md, landing 2
 - T-5951 [P3] {L:track-rework} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
