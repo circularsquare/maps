@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-15 10:25
+Updated: 2026-12-15 10:15
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -48,6 +48,14 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    0.41-0.58 of Europe's 1.9 floor): offered raising their reach and re-solving. Mongolia's pre-T4703 deleted on her yes (2.1 GB);
    "Eastern Indonesia and Timor-Leste" OK. Densest-cell jobs limit raised to 80,000 on her word (718063a74). Java's 20-36% rise in
    trips to other zones is NOT explained yet: Indonesia still has the cut (no commute_reach_km), so it isn't the no-cut change. Diagnosed 12-15 10:20 (Opus subagent, outputs in scratchpad javadiag/): Java's last solve before 12-15 was 11-02; since then 21 Java seamless lines (T-1192/T-4053, borders.json) went up to 0.7-1.0, e.g. Jakarta-Karawang 1.0. Packs touching a raised line +26.7% trips to other zones, others +5.6% (census rebuilds), unchanged unseamed ones +1.1%. --merged-solve and c4354dc84 move about 1%, so Europe is unaffected. Her 12-15: keep them ("sure we can keep"). Beta freeze 20261214-114527 released from keep (she saw the riders report). Small-town job-share limit (top_cell_jobs_vs_size) raised 600 -> 800 on her word.
+1b. **Her 12-15 ~10:00: no cut by default, 10 km** ("ok yeah no cut 10km is default"). Indonesia switched now: borders.json ID 10,
+   with-cut figures measured as the board's before record (trips 2.70, far 18%, between 4.7), t6263-id-nocut (join --reseam
+   --countries ID --merged-solve) started 10:07; show her the three numbers' percent change after. **T-6640** (filed by
+   orchestrator 8, notes/T-6640.md): the 10 km default everywhere, the board holding countries it can't compare, and percent
+   changes on the board. Opus planner running from 10:10 -> notes/T-6640-plan.md; then plan check (Neon, gemini_audit.py),
+   brief.py, launch; its sim part's landing goes to orchestrator 8. Her plan for the rest of the world: keep going region by
+   region, China next (about 20 China queue jobs waiting on its switch: fold into one no-cut China rebuild; check T-5548's
+   measured China reach first). Fit board columns renamed "Trips per day", "Cross zone commutes" (her 12-15).
 2. **T-6629** (filed by orchestrator 8, mine, P2): a run whose row parks leaves that row's group unsolved. World-run tooling: Astra
    (codex_agent.py) after a plan, per docs/orchestrator.md. Until it lands, stop such runs with world-tools/stop_at_groups.ps1.
    - **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "for the next 20 hours or so just go ahead unless something
