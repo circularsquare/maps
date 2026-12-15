@@ -8055,13 +8055,13 @@
    "order": 88,
    "id": "jak",
    "name": "Jakarta",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
    ],
    "iso2": "ID",
-   "people": 36904692,
+   "people": 36911322,
    "origin": [
     106.8022,
     -6.1876
@@ -8087,14 +8087,15 @@
      "22746128B54763839112631",
      "22746128B62876177397182",
      "22746128B7613374511026",
-     "22746128B62533997811788"
+     "22746128B62533997811788",
+     "22746128B63742079715926"
     ]
    },
    "bbox": [
     106.339,
     -6.789,
     107.297,
-    -5.918
+    -5.202
    ],
    "source": {
     "ucdb": [
@@ -8113,6 +8114,10 @@
     "hand": {
      "task": "T-2341",
      "why": "Jabodetabek: Tangerang in, Sukabumi, Cianjur, Karawang and Purwakarta out (Anita 2026-11-04)"
+    },
+    "hand_edit": {
+     "task": "T-6053",
+     "why": "Kepulauan Seribu (Thousand Islands) is Jakarta's own regency and was in no zone; it joins Jakarta (her 12-14: 'would be nice to get those added')"
     }
    },
    "split_of": "Jakarta",
