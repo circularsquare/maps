@@ -879,9 +879,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on a picture of high-speed loops: 'yes, i agree... i dont really liek the early dropoff it feels kinda hacky / inconsistent'. Loops end 20 m past the platform for every kind of track, less than some kinds need to bend: tram 21 m, rail 25, high speed 35. About 30 min, Neon.
   - Goal: A new loop ends as far past the platform as its own track needs, one rule for every kind, so its tracks are 4 m apart along the whole platform
   - Other: artifacts/trainworld/claude-reviews/t6571-code.md finding 2; picture: artifacts/trainworld/scratch/orchestrator/loopq/passing-loop-question.png
-- T-6609 [P2] {L:track-rework} {goal:T8} Track rules 30% shorter and still complete
-  - Context: Her 12-15: the track rules as a word count, aim for about 30% fewer to start, and 'someone also needs to check that it actually still completely describes the track system' after each change. docs/track-rules.md is 5,412 words on 12-15. Needs a plan: fold rows the rework already made one rule, then a completeness review against the code.
-  - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour; any later change to it gets a completeness review before landing
+- T-6609 [P2] {L:track-rework} {goal:T8} Fewer track rules, so the rules get 30% shorter
+  - Context: Her 12-15: 'the goal is to reduce the number of rules', not words with every rule kept (a wording-only pass got 5,698 to 4,794). The game drops special cases so fewer rules describe it. Proposals for her to pick: artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md. Each pick becomes its own task.
+  - Goal: docs/track-rules.md lists about 83 rules (30% fewer than 118) and still covers every behaviour, checked by a reviewer predicting the game from the page alone
 - T-6610 [P2] {L:track-rework} {goal:T1} Adding a track back doesn't recompute the whole station
   - Context: Found 12-15 by T-6519's moved-rail check: in t4941_add_and_remove_track_preserve_island_faces_and_spread, adding back the second track at an island station moves placed rail 3 m, because world/ops.rs apply_spread_updates recomputes the doubled station. No rework task (T-6576..T-6580) removes this step. About 45 min; needs a plan.
   - Goal: Adding or removing a track at a station moves no placed rail outside that track and its own platforms; the t4941 test passes without a mark
@@ -1047,6 +1047,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6649 [P2] {L:checks} Diagnosis runs may print and rerun the failing tests (taking, 2026-12-15, agent t6649)
   - Context: Her 12-15: diagnoses only read code, so they report a likely cause and the next run finds out (T-6559 needed two). Diagnoses may add temporary prints and rerun only the named failing tests, at most 3 runs; their report is held unless the tree diff matches the start apart from notes. Neon diagnoses Astra and Opus builds, Opus diagnoses Neon; never Astra. About 60 min.
   - Goal: A diagnosis reports a proven cause and leaves the worker's code exactly as it found it
+- T-6663 [P2] {L:checks} Landing flags when the track rules gain a rule (taking, 2026-12-15, agent t6663)
+  - Context: Goal Track 8 now counts rules, not words (her 12-15: 'the goal is to reduce the number of rules'). T-6658's landing notice compares word counts of docs/track-rules.md; it should compare the number of rule rows (and keep words beside it). No refusal. About 15 min, Astra.
+  - Goal: Every landing that adds a rule row to docs/track-rules.md says so with both counts
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

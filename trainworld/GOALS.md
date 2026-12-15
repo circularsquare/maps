@@ -13,7 +13,7 @@
 5. Drawing or extending track starts and ends on the track you actually clicked.
 6. Anything you pick (a platform, a track, a station's size and side, a waypoint) stays as you picked it through later edits.
 7. Every crossover mark is a real crossover you can select and delete.
-8. The track rules describe the whole track system completely in about 3,800 words, 30% fewer than the 5,412 of 12-15, and still describe it completely after every change.
+8. The track rules list 30% fewer rules than the 118 of 12-15, because the game handles more cases the same way. A rule merged into another, shortened, made vaguer or moved out of the page still counts, and an "except" or "unless" counts as its own rule. The rules still describe the whole track system completely after every change.
 9. A station you place is refused only in these cases:
    - its platform runs into another station, a junction or the end of the track
    - its platforms need the tracks pushed apart, and another track or platform is in the way
