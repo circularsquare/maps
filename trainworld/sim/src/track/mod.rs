@@ -44,6 +44,7 @@
 //! - `bench`: a synthetic 2,000 km network and edit timings (`src/bin/track_bench.rs`).
 //! - `world`: edit operations with inverses, undo/redo, dirty sets; what the clock worker owns.
 
+mod addtrack;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bench;
 pub mod boarding;

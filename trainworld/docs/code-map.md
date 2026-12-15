@@ -23,6 +23,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 
 - `mod.rs`: track module root
 - `bench.rs`: synthetic 2,000 km network for `track_bench.rs`
+- `addtrack.rs` lays added tracks along a segment or station stretch and checks the inside curve radius.
 - `boarding.rs`, `boarding/day.rs`, `boarding/hour.rs`: train loads, crowds, rolling 24h and hourly cache
 - `bridge.rs`: ground segments over water -> bridges
 - `building.rs`: station building outlines, members, refusals
@@ -61,7 +62,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `nudge.rs`: departure phase nudges (weekday/weekend)
 - `overtake.rs`: passing-track overtakes and following losses
 - `params.rs`: track model tuning constants
-- `passing.rs`: passing tracks as real track (cuts, extra tracks, old-save conversion)
+- `passing.rs`: passing tracks as real track (sides, cuts, platforms, old-save conversion)
 - `perdir.rs`: per-direction stops (one-track/one-way)
 - `platgoal.rs`: platform places, picks and the cycle router's platform lean
 - `profile.rs`: run-time speed profiles along paths

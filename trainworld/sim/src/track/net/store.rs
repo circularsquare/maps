@@ -568,6 +568,17 @@ impl Network {
         })
     }
 
+    /// An edge as an edit starts from it. One drawn while the track ran through the clicked
+    /// points (T-079) has those points as its PIs, auto radius, instead of the PIs that were
+    /// fitted through them: its first reshape cuts the corners at its clicks, like any track.
+    pub(crate) fn editable_edge(&self, id: u32) -> Option<EdgeData> {
+        let mut d = self.edge_data(id)?;
+        if !d.thru.is_empty() {
+            d.pis = std::mem::take(&mut d.thru);
+        }
+        Some(d)
+    }
+
     /// T-3949: a new bundle's id.
     pub fn new_bundle(&mut self) -> u32 {
         self.next_bundle += 1;

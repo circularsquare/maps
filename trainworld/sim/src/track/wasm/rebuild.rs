@@ -808,7 +808,7 @@ fn edge_ops_strip(net: &Network, w: Want, e: u32) -> (Vec<Op>, [bool; 2]) {
 fn widen(net: &Network, w: Want, e: u32, t: &Tracks) -> (Tracks, [bool; 2]) {
     let extra = usize::from(w.tracks.unwrap_or(0).saturating_sub(t.n()));
     let l = (extra + usize::from(w.left.contains(&e))) / 2;
-    net.beside(e, t, t.widened(l, extra - l, net.right_hand))
+    net.beside(e, t, t.widened(l, extra - l, net.right_hand), crate::track::addtrack::Laying::Segment)
 }
 
 /// Drop from `cand` the pieces that cannot change with the rest as it stands: a piece with no corners
@@ -1078,7 +1078,7 @@ fn groups(net: &Network, cand: &[u32], w: Want, bey: &Beyond) -> Vec<(Vec<u32>, 
             Op::Edge { id, data: Some(d) } if net.edge_ok(*id) && d.tracks.n() > net.edge_recs[*id as usize].n() => Some((*id, d, strips.get(id).copied().unwrap_or([false, false]))),
             _ => None,
         }).collect();
-        net.carry_platform_strip(&mut refs);
+        net.carry_platform_strip(&mut refs, crate::track::addtrack::Laying::Segment);
     }
     out.retain(|g| !g.1.is_empty());
     out

@@ -641,15 +641,8 @@ impl TrackApi {
         (t > 0.0 && t < 1.0 && off < 0.05).then_some((o, which, od, far, t))
     }
 
-    /// An edge as an edit starts from it. One drawn while the track ran through the clicked
-    /// points (T-079) has those points as its PIs, auto radius, instead of the PIs that were
-    /// fitted through them: its first reshape cuts the corners at its clicks, like any track.
     pub(super) fn editable(&self, id: u32) -> Option<EdgeData> {
-        let mut d = self.w.net.edge_data(id)?;
-        if !d.thru.is_empty() {
-            d.pis = std::mem::take(&mut d.thru);
-        }
-        Some(d)
+        self.w.net.editable_edge(id)
     }
 
     /// An edge's PIs for editing (T-064): `[drawn through its points (T-079: 1, else 0), then per

@@ -8,11 +8,12 @@
 //! constructed track the new tracks wait in the blueprint for Construct (Add a track's T-4085), priced as track. Old
 //! saves' passing tracks (the `PASSING` bit) are laid so on load, free, and the bit goes (`TrackWorld::lay_old_passing`).
 
+use super::addtrack::{Added, Addition, Laying, NewTrack};
 use super::compile::{WAY_AB, WAY_BA};
 use super::loops::{run_out, snap_window, LoopPlan};
 use super::net::{EdgeData, Issue, Network, PlatformAt, StationData, Where, FACE_LEFT, FACE_RIGHT};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
-use super::tracks::{Join, TrackRec, Tracks, MAX_TRACKS};
+use super::tracks::{Join, Tracks, MAX_TRACKS};
 use super::upgrades;
 use super::world::{Op, TrackWorld};
 
@@ -30,15 +31,15 @@ fn passing_run(net: &Network, e: u32) -> f64 {
 /// edge; 0 when the new track keeps the piece's own spacing (so 4 m and unfaced stations keep master's `run_out`
 /// exactly).
 fn passing_parting(net: &Network, n: u32, e: u32) -> f64 {
-    let Some(d) = net.edge_data(e) else { return 0.0 };
-    let (tracks, keys, _, strip) = passing_tracks(net, Some(n), e, &d, d.built);
+    let Some((_, d, keys, strip)) = passing_layout(net, n, e) else { return 0.0 };
+    let old = &net.edge_recs[e as usize];
     if !strip[0] && !strip[1] {
         return 0.0;
     }
-    let old_n = d.tracks.n() as usize;
+    let old_n = old.n() as usize;
     let jump = keys
         .iter()
-        .map(|&(_, slot)| (tracks.slot_off_m(slot) - d.tracks.slot_off_m(if slot == 0 { 0 } else { old_n - 1 })).abs())
+        .map(|&(_, slot)| (d.tracks.slot_off_m(slot) - old.slot_off_m(if slot == 0 { 0 } else { old_n - 1 })).abs())
         .fold(0.0_f64, f64::max);
     if jump > 0.0 { super::lateral::ramp_lens([jump, 0.0], f64::INFINITY, |_| false)[0].ceil() } else { 0.0 }
 }
@@ -221,10 +222,13 @@ fn passing_joint(net: &Network, j: u32) -> bool {
     let p = &net.node_ports[j as usize];
     let layout = |k: usize| -> Option<(usize, usize, usize, Vec<u8>)> {
         let e = p.end[k] >> 1;
-        let d = net.edge_data(e).filter(|_| fits(net, e))?;
-        let old = d.tracks.n() as usize;
-        let (tracks, keys, left, _) = passing_tracks(net, None, e, &d, d.built);
-        let count = tracks.n() as usize;
+        if !fits(net, e) {
+            return None;
+        }
+        let old = net.edge_tracks[e as usize] as usize;
+        let (_, d, keys, _) = passing_layout(net, j, e)?;
+        let left = keys.iter().any(|&(_, slot)| slot == 0);
+        let count = d.tracks.n() as usize;
         let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
         let axis_left = if as_is { left as usize } else { count - old - left as usize };
         let mut new_axis: Vec<u8> = keys.iter().map(|&(_, s)| if as_is { s } else { count - 1 - s } as u8).collect();
@@ -255,39 +259,15 @@ fn passing_sides(tracks: &Tracks, right_hand: bool) -> Vec<(u8, bool)> {
     }
 }
 
-/// Piece `e`'s tracks with its passing tracks (`passing_sides`, by the ways its tracks run), each track's way as laid kept, the
-/// new ones laid their way, partners of each other, meeting the ends across by `Auto`'s rule, `planned` on constructed
-/// track. Also the new tracks' keys and whether one went on the left (the old slots then one on).
-fn passing_tracks(net: &Network, node: Option<u32>, e: u32, d: &EdgeData, planned: bool) -> (Tracks, Vec<(u8, usize)>, bool, [bool; 2]) {
-    let rh = net.right_hand;
-    let mut all = d.tracks.ways(rh);
-    let mut recs: Vec<TrackRec> = d.tracks.recs().to_vec();
-    let mut keys: Vec<u8> = vec![];
-    let mut left = false;
-    for (w, on_left) in passing_sides(&d.tracks, rh) {
-        let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none() && !keys.contains(k)).unwrap_or(0);
-        keys.push(key);
-        let rec = TrackRec { key, way: w, partner: None, join: [Join::Auto; 2], end: [0; 2], planned, held: false, set: false, opened: 0, off: None };
-        if on_left {
-            recs.insert(0, rec);
-            all.insert(0, w);
-            left = true;
-        } else {
-            recs.push(rec);
-            all.push(w);
-        }
-    }
-    for (r, &w) in recs.iter_mut().zip(&all) {
-        r.way = w;
-    }
-    if let [a, b] = keys[..] {
-        for r in recs.iter_mut() {
-            r.partner = if r.key == a { Some(b) } else if r.key == b { Some(a) } else { r.partner };
-        }
-    }
-    let slots = keys.iter().map(|&k| (k, recs.iter().position(|r| r.key == k).unwrap_or(0))).collect();
-    let (tracks, strip) = net.beside_faced(e, &d.tracks, d.tracks.laid_beside(recs), node);
-    (tracks, slots, left, strip)
+fn passing_addition<'a>(net: &Network, edge: u32, spans: &'a [(f64, f64)]) -> Result<Addition<'a>, Issue> {
+    let data = net.edge_data(edge).ok_or(Issue::NoSuchEdge { edge })?;
+    let news = passing_sides(&data.tracks, net.right_hand).into_iter().map(|(way, left)| NewTrack { left, way }).collect();
+    Ok(Addition { edge, data, news, join: [Join::Auto; 2], spans })
+}
+
+fn passing_layout(net: &Network, n: u32, e: u32) -> Option<Added> {
+    // Reach and joint compatibility are needed before the cut windows are known, including on load.
+    net.add_tracks_on([passing_addition(net, e, &[])], Laying::Station(n), false, false).ok()?.pop()
 }
 
 impl Network {
@@ -298,9 +278,10 @@ impl Network {
         let Ok(wins) = passing_windows(self, n, false) else { return f64::NAN };
         let mut total = 0.0;
         let mut widened: Vec<(u32, Tracks)> = Vec::with_capacity(wins.len());
-        for (e, spans) in wins {
-            let Some(d) = self.edge_data(e) else { return f64::NAN };
-            let (tracks, _, _, _) = passing_tracks(self, Some(n), e, &d, d.built);
+        let run = wins.iter().map(|(e, spans)| passing_addition(self, *e, spans));
+        let Ok(items) = self.add_tracks_on(run, Laying::Station(n), true, true) else { return f64::NAN };
+        for ((e, d, _, _), (_, spans)) in items.into_iter().zip(wins) {
+            let tracks = d.tracks;
             let delta = (super::cost::tracks_share(tracks.n()) - self.edge_share(e)).max(0.0);
             let i = e as usize;
             for (a, b) in spans {
@@ -385,17 +366,8 @@ impl TrackWorld {
         let here = Issue::PassingHere { node: n };
         let sd = net.station_data(n).ok_or(here.clone())?;
         let mut ops = vec![];
-        let mut built_parts: Vec<(u32, EdgeData, Vec<(u8, usize)>, [bool; 2])> = Vec::with_capacity(parts.len());
-        for &e in parts {
-            let d = net.edge_data(e).ok_or(here.clone())?;
-            let (tracks, keys, _, strip) = passing_tracks(net, Some(n), e, &d, d.built && !free);
-            built_parts.push((e, EdgeData { tracks, ..d }, keys, strip));
-        }
-        // Decide 4 or 10 m once from the station and carry it to every part in the passing stretch.
-        if built_parts.len() > 1 && built_parts.iter().any(|x| x.3[0] || x.3[1]) {
-            let mut refs: Vec<(u32, &mut EdgeData, [bool; 2])> = built_parts.iter_mut().map(|x| (x.0, &mut x.1, x.3)).collect();
-            net.carry_platform_strip_all(&mut refs);
-        }
+        let run = parts.iter().map(|&e| passing_addition(net, e, &[]));
+        let mut built_parts = net.add_tracks_on(run, Laying::Station(n), !free, !free)?;
         // Passing tracks end loose at a branch. With one piece across, preserve the running tracks:
         // - existing joint with stored joins: pair each new passing track with the track across that its adjacent
         //   placed track joins;

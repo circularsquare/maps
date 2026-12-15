@@ -629,6 +629,29 @@ fn t5240_add_track_beside_station_clears_platform_without_shifting() {
     assert_eq!(offs_cm(&d, ed), vec![1200, 200, -200]);
 }
 
+#[test]
+fn t6672_passing_refused_where_add_a_track_is_tight() {
+    for (corner, inside) in [(500.0, true), (1500.0, false)] {
+        let mut a = api(true);
+        let route = ends(free(0.0, 0.0), free(corner + 500.0, -1000.0));
+        assert_eq!(a.add_route(&route, &[corner, 0.0, 32.0, 0.0], 2, false), 0, "{}", a.issues());
+        let e = test_util::edge_at(&a, 300.0);
+        let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), 340.0);
+        assert_eq!(a.add_station_as(3, e, x, y, 200, "Side".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+        let n = a.w.net.anchors_near(&[e])[0];
+        assert_ne!(a.add_track(&[e], -1), 0);
+        assert_eq!(a.issue_kinds(), "AddTrack:Tight");
+        if inside {
+            assert!(a.passing_cost(&[n]).is_nan());
+            assert_ne!(a.add_passing_tracks(&[n]), 0);
+            assert_eq!(a.issue_kinds(), "AddTrack:Tight");
+        } else {
+            assert!(a.passing_cost(&[n]).is_finite());
+            assert_eq!(a.add_passing_tracks(&[n]), 0, "{}", a.issues());
+        }
+    }
+}
+
 /// T-5429: a node station (track ends at it) whose platforms take slots once a way has more tracks exposes the piece
 /// its slots count on and every slot it has a platform on, an added track's too, built or not, so its box covers them.
 #[test]

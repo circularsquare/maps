@@ -2,6 +2,7 @@
 //! carry, and station push copy/prune on track-set edits).
 
 use super::*;
+use crate::track::addtrack::Laying;
 use crate::track::tracks::TrackEase;
 
 impl Network {
@@ -94,17 +95,11 @@ impl Network {
     /// outer old track) and copies the adjacent old track's stored ramps onto each new track. Returns `(tracks, widened)`
     /// where `widened[0]` (left) and `widened[1]` (right) report whether that side was widened past `pitch_m()` for a
     /// platform.
-    pub fn beside(&self, e: u32, old: &Tracks, tracks: Tracks) -> (Tracks, [bool; 2]) {
-        self.beside_in(e, old, tracks, true, None)
-    }
-
-    /// T-6554: `beside` for passing tracks at station `node`: only `node`'s own faced outward platform edges widen to
-    /// 10 m; unfaced stations and other stations on the same uncut piece keep `pitch_m()`.
-    pub fn beside_faced(&self, e: u32, old: &Tracks, tracks: Tracks, node: Option<u32>) -> (Tracks, [bool; 2]) {
-        self.beside_in(e, old, tracks, false, node)
-    }
-
-    fn beside_in(&self, e: u32, old: &Tracks, mut tracks: Tracks, unfaced_strip: bool, only_node: Option<u32>) -> (Tracks, [bool; 2]) {
+    pub(crate) fn beside(&self, e: u32, old: &Tracks, mut tracks: Tracks, laying: Laying) -> (Tracks, [bool; 2]) {
+        let (unfaced_strip, only_node) = match laying {
+            Laying::Segment => (true, None),
+            Laying::Station(node) => (false, Some(node)),
+        };
         let (old_n, new_n) = (old.n() as usize, tracks.n() as usize);
         if old_n == 0 || new_n <= old_n {
             return (tracks, [false, false]);
@@ -163,18 +158,12 @@ impl Network {
         (tracks, widened)
     }
 
-    /// T-6554: carry a platform-widened 10 m spacing across shared joints onto any adjacent widened piece shorter than
-    /// `EASE_M` (used by both Add a track and the panel), so the next piece with room carries the spacing ramp.
-    pub fn carry_platform_strip(&self, items: &mut [(u32, &mut EdgeData, [bool; 2])]) {
-        self.carry_platform_strip_under(items, crate::track::params::EASE_M);
-    }
-
-    /// T-6554: carry a platform-widened 10 m spacing to every part of a passing-track stretch, regardless of length.
-    pub fn carry_platform_strip_all(&self, items: &mut [(u32, &mut EdgeData, [bool; 2])]) {
-        self.carry_platform_strip_under(items, f64::INFINITY);
-    }
-
-    fn carry_platform_strip_under(&self, items: &mut [(u32, &mut EdgeData, [bool; 2])], max_len: f64) {
+    pub(crate) fn carry_platform_strip(&self, items: &mut [(u32, &mut EdgeData, [bool; 2])], laying: Laying) {
+        // A short piece has no room for the ramp. A station needs the gap along its entire stretch.
+        let max_len = match laying {
+            Laying::Segment => crate::track::params::EASE_M,
+            Laying::Station(_) => f64::INFINITY,
+        };
         if !items.iter().any(|x| x.2[0] || x.2[1]) {
             return;
         }
