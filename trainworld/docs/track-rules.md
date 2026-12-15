@@ -108,6 +108,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
 | R14 | A station sits on one or more of the tracks side by side, such as the outer two of a quad. | rule | `wasm/stations.rs` `anchor_plan`; `world/remap.rs` `TrackRemap::Home` | `wasm/trackplat_tests.rs` |
+| R92 | Tracks on one piece stay one station's set while each gap between them is at most 20.5 m, and unjoined tracks beside count only within 8.5 m. | rule | `net/corridor.rs` `lane_gap_max`; `net/spread.rs` `lanes_around_in` | `wasm/template_tests.rs` `t6619_side_station_passing_tracks`, `t5413_deleted_inner_tracks_clamp_lane_gap`, `t5413_wide_double_keeps_unrelated_single_apart` |
 | R15 | A platform serves the tracks it touches. | rule | `net/stations.rs` `platform_tracks_of`, `net/stations.rs` `home_track` | `wasm/platpic_tests.rs` |
 | R16 | Choosing island, side or one-side platforms shifts the station's own tracks to make room. | rule | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
 | R17 | A platform serves one direction only when every track it touches runs one way. | rule | `net/stations.rs` `platform_one_way` | `wasm/onetrack_tests.rs` |
