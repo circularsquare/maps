@@ -8126,7 +8126,6 @@
     "run_batch": "20261215-050616",
     "built": "2026-12-15T05:29:26",
     "shipped": "2026-11-04T18:23:59",
-    "claim": "20261215-050616",
     "steps": {
      "build": 112.1,
      "stations": 6.1,
@@ -8152,7 +8151,10 @@
     "parked": "2026-12-15T05:31:21",
     "ran_on": "825c81a928cf8931"
    },
-   "solve_region": "java"
+   "solve_region": "java",
+   "gate_relax": {
+    "top_cell_jobs": "53,600 jobs in Sudirman's cell, Jakarta's central business district: real, as Makati (55,982) and Chicago's Loop (68,371) were relaxed (T-1738, T-1004)"
+   }
   },
   {
    "order": 89,
@@ -18361,7 +18363,6 @@
     "run_batch": "20261215-050616",
     "built": "2026-12-15T05:19:16",
     "shipped": "2026-11-02T22:46:16",
-    "claim": "20261215-050616",
     "steps": {
      "build": 30.5,
      "stations": 8.3,
