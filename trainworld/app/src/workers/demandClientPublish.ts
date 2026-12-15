@@ -3,7 +3,7 @@
 import { batch } from "@preact/signals";
 import { activeCity, CITIES, type CityId } from "../game/cities";
 import { splitOf } from "../game/types";
-import { DEMAND_DAYS, PLAIN_KIND, type DayKind, type DemandDay } from "../game/days";
+import { AVERAGE_DAY, DEMAND_DAYS, PLAIN_KIND, type DayKind, type DemandDay } from "../game/days";
 import { display, selection } from "../game/ui";
 import {
   cityDemandViews,
@@ -21,6 +21,7 @@ import {
   INTERCITY_PLACES,
   lineLoadsFor,
   mainDemandByDay,
+  settledDemand,
   NO_CORRIDORS,
   type CorridorBook,
   type Corridors,
@@ -84,6 +85,16 @@ export class DemandClientPublish {
    * and T-2605's put in). What is shown is these with a side job's over them (`sideOver`), so a side job's figures never
    * become the main pool's and go the moment they stop being wanted. */
   mainDays: DayDemand[] = demandByDay.peek();
+  settled: { svc: Service; day: DayDemand } | null = null;
+
+  showSettled() {
+    settledDemand.value = this.settled && this.settled.svc === this.h.latest() && !gameLoadArmed() ? this.settled.day : null;
+  }
+
+  private settle(svc: Service, days: DayDemand[]) {
+    this.settled = { svc, day: days[AVERAGE_DAY] };
+    this.showSettled();
+  }
 
   constructor(private readonly h: DemandClient) {}
 
@@ -92,7 +103,6 @@ export class DemandClientPublish {
   }
   set days(days: DayDemand[]) {
     this.mainDays = days;
-    // (T-4307: what is kept, money, points, achievements, stars and the boarding account, reads the main pool's alone)
     batch(() => {
       mainDemandByDay.value = days;
       demandByDay.value = this.h.asides.sideOver(days);
@@ -220,7 +230,11 @@ export class DemandClientPublish {
     const round = shown.round;
     this.inOrder(async () => {
       if (this.days[0].view !== shown) return;
-      this.days = await this.daysOf(s, s.layout, round, true, res as Result[]);
+      const days = await this.daysOf(s, s.layout, round, true, res as Result[]);
+      batch(() => {
+        this.days = days;
+        this.settle(s.svc, days);
+      });
     });
   }
 
@@ -266,7 +280,10 @@ export class DemandClientPublish {
       if (!final && !s.showEstimates) return;
       if (final) this.h.asides.sideCovered(s, null); // (T-4220)
       // T-2045: the zones the focus pool has as far on keep its figures until this solve's final
-      this.days = this.h.asides.withFocus(days, s, round, final);
+      batch(() => {
+        this.days = this.h.asides.withFocus(days, s, round, final);
+        if (final) this.settle(s.svc, days);
+      });
       if (final) finalWorld.value = this.netWorld.get(s.svc) ?? -1;
       this.h.levels.lodShown(s.cities, this.h.asides.shownCoarse(s));
       if (final && s === this.h.cur && !this.h.asides.refineKept(s)) this.h.asides.endFocus();

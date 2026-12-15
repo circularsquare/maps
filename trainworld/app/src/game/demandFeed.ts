@@ -4,8 +4,8 @@
 // (`workedFigures`) with the stamps of what it included and the points the score is made from.
 
 import { batch, computed, effect, signal, type ReadonlySignal } from "@preact/signals";
-import { AVERAGE_DAY, awayNear, DAY_KINDS, kindMade, rushRun } from "./days";
-import { figuresKept, mainDemandByDay, marketWaiting, zoneViews, type DayDemand, type DemandView, type LineDemand } from "./demand";
+import { awayNear, DAY_KINDS, kindMade, rushRun } from "./days";
+import { figuresKept, mainDemandByDay, marketWaiting, settledDemand, zoneViews, type DayDemand, type DemandView, type LineDemand } from "./demand";
 import { loadFailure, tripsOff } from "./loading";
 import { linesPending, pendingFirst } from "./lineFigures";
 import { moneyState, moneyWorld } from "./money";
@@ -57,7 +57,7 @@ export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: Readon
     // them for its network, or once none will come (trips off, demand stopped)
     if (stale && (world.value === stale.world || (days === stale.days && figuresKept.value === stale.kept && !tripsOff.value && !loadFailure.value))) return;
     stale = null;
-    const game = gameStamp.peek(), avg = days[AVERAGE_DAY], starsWait = marketWaiting(avg);
+    const game = gameStamp.peek(), avg = settledDemand.value ?? undefined, starsWait = marketWaiting(avg);
     // (each game's count starts again)
     const was = fed.peek(), seq = was.game === game ? was.seq + 1 : 1;
     const W = world.peek()?.version ?? -1;

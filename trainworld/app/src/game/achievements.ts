@@ -10,8 +10,8 @@ import { CITIES, cityById, type CityId } from "./cities";
 import { complexes } from "./complexView";
 import { continentLabel, continentOf } from "./continents";
 import { CROSSINGS, crossingsOnPath, type CrossingId } from "./crossings";
-import { AVERAGE_DAY, WEEKDAY_LONG } from "./days";
-import { mainDemandByDay, demandUpdating, lineFiguresIn, marketWaiting, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
+import { WEEKDAY_LONG } from "./days";
+import { settledDemand, demandUpdating, lineFiguresIn, marketWaiting, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
 import { bigDistance, clockTime, dayOf, millions, money, shorten, speed } from "./format";
 import { t, tCountry, tList, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
@@ -158,7 +158,7 @@ export const FIRSTS: First[] = [
   { id: "bullet", get name() { return t("achievements.nameBullet"); }, rule: () => t("achievements.ruleBullet", { speed: speed(BULLET_KMH) }), text: (a) => t("achievements.textBullet", { of: a.of, speed: speed(a.v ?? 0) }) },
   { id: "circle", get name() { return t("achievements.nameCircle"); }, rule: () => t("achievements.ruleCircle", { n: CIRCLE_STOPS }), text: (a) => t("achievements.textCircle", { of: a.of, n: a.v ?? 0 }) },
   { id: "change", get name() { return t("achievements.nameChange"); }, rule: () => t("achievements.ruleChange", { trips: short(CHANGE_MIN_TRIPS) }), text: (a) => t("achievements.textChange", { n: decimals(a.v ?? 0, 2) }),
-    now: () => { const v = demandFigures.value?.transfersPerTrip; return v === undefined ? "" : t("achievements.nowChange", { n: decimals(v, 2) }); } },
+    now: () => { const v = shownDemandFigures.value?.transfersPerTrip; return v === undefined ? "" : t("achievements.nowChange", { n: decimals(v, 2) }); } },
   ...CITY_STEPS.map((c): First => ({ id: c.id, get name() { return c.name(); }, rule: () => t("achievements.ruleCity", { share: c.share }), text: (a) => t("achievements.textCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) })),
   { id: "busCity", get name() { return t("achievements.nameBusCity"); }, rule: () => t("achievements.ruleBusCity", { share: BUS_SHARE }), text: (a) => t("achievements.textBusCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) },
   { id: "tramCity", get name() { return t("achievements.nameTramCity"); }, rule: () => t("achievements.ruleTramCity", { share: TRAM_SHARE }), text: (a) => t("achievements.textTramCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) },
@@ -410,18 +410,25 @@ function zoneViewsOf(d: DayDemand): Map<CityId, DemandView> {
 const sleeperParts = new PerLine<number>();
 let sleeperView: DemandView | null = null;
 
-/** The figures from demand: the main pool's final results only (T-4307), on the average day, coarse zones' too (T-4117). */
+/** Only whole finals count, including coarse zones (T-4117). */
 export const demandFigures = computed(() => {
   const w = achWorld.value, net = networkFigures.value;
   void zonesLoaded.value;
-  const d = mainDemandByDay.value[AVERAGE_DAY];
+  const d = settledDemand.value;
   const v = d?.view;
   // (T-3509, T-3699: wait for the market's result while one is coming; fall back to local figures if none will)
-  if (!w || !net || !v?.final || marketWaiting(d)) return null;
+  if (!w || !net || !v || marketWaiting(d)) return null;
   const cx = complexes.value;
   const out = demandFiguresOf(w, d, v, cx, net.zones);
   if (checkPatches() && !sameBuilt(out, freshly(() => demandFiguresOf(w, d, v, cx, net.zones)))) console.error("T-4150 check: the demand achievement figures kept per line differ from a whole build");
   return out;
+});
+/** Rings and the Transfers hover keep their figures during an edit. Awards always read demandFigures. */
+export const shownDemandFigures = signal<typeof demandFigures.value>(null);
+effect(() => { gameStamp.value; shownDemandFigures.value = null; });
+effect(() => {
+  const figures = demandFigures.value;
+  if (figures) shownDemandFigures.value = figures;
 });
 /** T-4284 stage 5: what the busiest station reads of each station of a view, one row each in the view's `stations` order (the
  * order its sums add in): boardings, changes, whether the world has the station, its name, and its complex as a group of
@@ -600,7 +607,7 @@ export const bestFerry = signal<Detail | null>(null);
 let profitView: unknown = null;
 let profitHour = NaN, profitGame = -1, profitAsked: unknown = null;
 effect(() => {
-  const m = moneyState.value, g = gameStamp.value, dv = mainDemandByDay.value[AVERAGE_DAY]?.view ?? null;
+  const m = moneyState.value, g = gameStamp.value, dv = settledDemand.value?.view ?? null;
   if (g !== profitGame) { profitGame = g; profitHour = NaN; profitAsked = profitView = null; bestProfit.value = undefined; longProfitable.value = null; bestFerry.value = null; }
   const hour = m?.hours.at(-1)?.hour;
   if (!m || m.mode === "sandbox" || hour === undefined || (hour === profitHour && dv === profitAsked)) return;
@@ -659,9 +666,8 @@ export const metNow = computed(() => {
   if (longProfitable.value) out.pearls = longProfitable.value;
   if (bestFerry.value && bestFerry.value.v! >= YACHT_USD) out.yacht = bestFerry.value;
   if (trainsfanReached.value) out.trainsfan = { v: TRAINSFAN_HOURS };
-  // an older save's quiet working-out waits for the loaded game's own world, this network's own final
-  // (a cached result shown ahead of it is solved again, `demandUpdating`) and the profit asked after it
-  const settled = !!df?.covered && bp !== undefined && profitView === mainDemandByDay.value[AVERAGE_DAY]?.view;
+  // An older save waits for its own world, this network's whole final and the profit asked after it.
+  const settled = !!df?.covered && bp !== undefined && profitView === settledDemand.value?.view;
   return { met: out, ready: worldSinceLoad.value && !demandUpdating.value && (nf.running === 0 || settled) };
 });
 

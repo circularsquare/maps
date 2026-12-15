@@ -603,8 +603,9 @@ there; a later side job's replace them whole, and a newer network's plan that fi
 screen (the edit there undone) takes that cluster's away at once. Once a newer network's side job is decided and shows
 nothing (refused, failed, or not shown with that network still the newest), they all go: they may be of an edit since
 undone or changed again, and nothing else would replace them before the main pool's result (T-4307). They go too when
-the kinds of day made change (a superholiday near or gone). What is kept reads the main pool's figures alone
-(`mainDemandByDay`): money, the boarding account's riders, points, achievements and stars. So while a side job's figures
+the kinds of day made change (a superholiday near or gone). Money, the boarding account's riders and points use
+the main pool's figures (`mainDemandByDay`). Achievements, stars and goals use the current network's whole final
+before any zone overlays (`settledDemand`). So while a side job's figures
 show, a line's riders are the side job's, and its income and the score the main pool's.
 With the barrier
 (startup, a zone just opened) the clusters to solve go in two groups when there are two or more and

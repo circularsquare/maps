@@ -305,6 +305,12 @@ export class DemandClient {
     effect(() => { trackZones.value; this.packs.ensure(); });
     // T-351: a building tool picked in a game with no station readies the viewed zone for its solve
     effect(() => { tool.value; this.packs.prefetchViewed(); });
+    effect(() => {
+      gameStamp.value;
+      // A failed pool skips the load hold and never takes the new game's network.
+      if (this.failed) this.pub.settled = null;
+      this.pub.showSettled();
+    });
     // T-1373: a superholiday's rush days near or gone redo the shown views with them or without
     effect(() => { rushRun.value; this.pub.refreshDays(); });
     // T-4632: a new border table solves the network in hand again (the table is in the service); a game loading
@@ -637,6 +643,7 @@ export class DemandClient {
       // (a game load of the network in hand: also what opened ahead of it, which `flush` left while it was on its way)
       if ((held && held !== svc && this.setAlone(held, svc.alone)) || gameLoad) this.packs.ensure();
       if (this.hold && !this.waiting) this.hold.version = this.cur?.version;
+      this.pub.showSettled();
       if (gameLoad) figuresKept.value++;
       this.checkHold();
       return;
@@ -672,6 +679,7 @@ export class DemandClient {
       this.bars.job = { ...this.newJob(startup.peek() === "loading"), ...(same ? { best: job.best, anchor: job.anchor, since: job.since } : {}) };
     }
     this.send(svc, performance.now());
+    this.pub.showSettled();
     this.asides.focusSoon();
     // T-328: a whole game's network: its last final result may be kept beside the save (shown
     // already if it was found ahead of the network, T-1539)

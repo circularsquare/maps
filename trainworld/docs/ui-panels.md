@@ -1067,9 +1067,10 @@ figure now, so a fallen figure can sit beside a medal it no longer meets. A sand
 keeps what it had and earns no more.
 
 - **Running** means a rail line with status running and trains set at some level; buses, blueprints and
-  lines with no trains never count. **Demand figures** come from final results on the average day only,
-  so the Day choice changes nothing, and a city's share from no rough zone's (as its goals); Trips per
-  day counts coarse zones too, as the All cities row does. Network figures are checked as the
+  lines with no trains never count. **Demand figures** use the average day of the latest whole final for the
+  current network, including coarse zones. The Day choice changes nothing. A zone or cluster preview, a local
+  edit result and cached figures cannot earn a step. The rings and Transfers hover keep the last calculated
+  figures while trips are calculated after an edit. Network figures are checked as the
   world changes, demand ones on each final, the best line's profit as each game hour turns.
 - **Tiered** (each tier a step): **Cities served** 2, 10, 25, 100 (regions, the Cities tab's rows, with a
   built station where a running line stops and at least 1,000 transit trips a day of any kind of line, T-4049, T-4536; so known once demand is final); **Trips per day** 1M, 10M, 100M, 300M, 1B (the All cities row's
