@@ -744,7 +744,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6578 [P2] {L:track-simplify} {goal:T1} {after:T-6634} Platform changes keep the gaps you left
+- T-6578 [P2] {L:track-simplify} {goal:T1} Platform changes keep the gaps you left
   - Context: After the hotfix, deleting a track at a station leaves a gap, but the next time you lengthen the station or change a platform, its whole curve is worked out from scratch and the station closes up. Her 12-14: the gap stays for good.
   - Goal: Lengthening a station or adding, removing or converting a platform moves tracks only as far as that platform needs, and the price matches the quote.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task C. Simpler, per claude-reviews/t6554-code.md "Simplicity": a delete could skip its own station edit and PendingTrackDrop go
@@ -787,10 +787,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6576-plan.md (Astra, about 50 min). Deletes the load's WithPushes step (T-6518's ends_push_free and carry_spread_ops), carried_pushes, opened_spreads, even_hold, EndFrame, Issue::StationCurve and its 32 strings.
   - Goal: Old saves load with every station-end ramp exactly as saved, and the old push conversion code is gone
   - Other: Plan: notes/T-6576-plan.md, landing 2
-- T-6634 [P2] {L:track-simplify} {goal:T1} Game and rail check agree on a station edit's tracks
-  - Context: Landing 2 of notes/T-6577-plan.md (Astra, about 50 min): own_station_edit, StationEdit and split_parts move to net/spread.rs, one copy shared by the game and the I3 check; track_only_diff, the join-carry test and PendingTrackDrop go. Covers T-6578's PendingTrackDrop note.
-  - Goal: One function decides which tracks a station edit owns, read by both the game and the moved-rail check
-  - Other: Plan: notes/T-6577-plan.md, landing 2
 - T-6647 [P2] {L:track-simplify} {after:T-6578} {goal:T4} Lengthening onto track drawn off the curve is built
   - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
   - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
@@ -1035,9 +1031,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
   - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
   - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
-- T-6643 [P2] {L:checks} Answers to a worker's question land on its plan automatically
-  - Context: Twice on 12-15 (T-6576, T-6537) the close check refused a landing because the orchestrator's answers to worker questions (codex_agent.py say on a question.py wait) were not at the top of master's plan; each cost a rewrite and a second landing. About 30 min.
-  - Goal: An answer to a worker's waiting question is appended, dated, to the top of that task's plan on master by the say command itself
 - T-6649 [P2] {L:checks} Diagnosis runs may print and rerun the failing tests
   - Context: Her 12-15: diagnoses only read code, so they report a likely cause and the next run finds out (T-6559 needed two). Diagnoses may add temporary prints and rerun only the named failing tests, at most 3 runs; their report is held unless the tree diff matches the start apart from notes. Neon diagnoses Astra and Opus builds, Opus diagnoses Neon; never Astra. About 60 min.
   - Goal: A diagnosis reports a proven cause and leaves the worker's code exactly as it found it
