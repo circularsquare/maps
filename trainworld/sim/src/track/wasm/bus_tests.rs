@@ -574,7 +574,7 @@ fn buses_bought_after_a_click_are_named_as_buses() {
     let ends = [0.0, 0.0, 0.0, 3000.0, -1.0, 0.0, 0.0, 6000.0, 3000.0, -1.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let e = a.route_pieces[0];
-    // (short only now: the route, a whole edit, would buy what the lines lack)
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let need = cars_needed(&a.w);
     assert!(need[2] > 0, "the bus line runs buses");
     a.fleet[2] = need[2] - 1;

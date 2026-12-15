@@ -21,6 +21,15 @@ fn include_planned(recs: &[super::super::tracks::TrackRec], planned: bool) -> bo
     planned || recs.iter().all(|r| r.planned)
 }
 
+impl StationData {
+    fn built_view(mut self) -> Option<Self> {
+        let Self { platform: _, name: _, named: _, built: _, off: _, upgrades: _, berth: _, day: _, one: _, fare: _, own: _, road: _, at: _, id: _ } = self;
+        self.day = 0;
+        self.off = false;
+        self.built.then_some(self)
+    }
+}
+
 impl Network {
     /// T-4941: preserve each surviving track's platform face (laid sides, edge uses, planned sides) when an anchor's
     /// platforms are re-laid (`anchor_followed`, `station_one_op`), and carry the blueprint bit onto a platform re-laid
@@ -114,9 +123,7 @@ impl Network {
         });
         if rest.is_empty() {
             if let Some(old) = self.stations[i].take() {
-                for p in &old.spread {
-                    self.touch.spread_edges.push(p.piece);
-                }
+                Self::note_spread_change(&mut self.touch, &self.edge_built, &old.spread, &[]);
             }
             self.station_free.push(s.0);
         }
@@ -982,6 +989,10 @@ impl Network {
                 self.touch.station_places.push(([self.node_x[n as usize], self.node_y[n as usize]], built));
             }
         }
+        let after = self.station_data(node).map(|d| StationData { id: self.station_of(node), ..d });
+        if old.clone().and_then(StationData::built_view) != after.and_then(StationData::built_view) {
+            self.touch.built_nodes.push(node);
+        }
         if self.names_changed.len() > 1 << 20 {
             self.names_changed.clear();
             self.names_all = true;
@@ -997,18 +1008,27 @@ impl Network {
     /// T-5170: replace station `node`'s stored spread pushes (`Station::spread`), recording old and new push pieces
     /// in `touch.spread_edges` so lines running on them are re-timed; returns the previous pushes.
     pub fn set_station_spread(&mut self, node: u32, pushes: Vec<Push>) -> Vec<Push> {
-        let Some(st) = self.station_mut(node) else { return vec![] };
+        let Some(id) = self.station_of(node) else { return vec![] };
+        let Some(st) = self.stations.get_mut(id.0 as usize).and_then(Option::as_mut) else { return vec![] };
         if st.spread == pushes {
             return st.spread.clone();
         }
-        let new_pieces: Vec<u32> = pushes.iter().map(|p| p.piece).collect();
         let old = std::mem::replace(&mut st.spread, pushes);
-        for p in &old {
-            self.touch.spread_edges.push(p.piece);
-        }
-        self.touch.spread_edges.extend(new_pieces);
+        Self::note_spread_change(&mut self.touch, &self.edge_built, &old, &st.spread);
         *self.spread_index.borrow_mut() = None;
         old
+    }
+
+    fn note_spread_change(touch: &mut Touch, built: &[bool], old: &[Push], new: &[Push]) {
+        for p in old.iter().chain(new) {
+            let e = p.piece;
+            touch.spread_edges.push(e);
+            if built.get(e as usize) == Some(&true)
+                && (old.is_empty() || new.is_empty() || old.iter().filter(|p| p.piece == e).ne(new.iter().filter(|p| p.piece == e)))
+            {
+                touch.built_edges.push(e);
+            }
+        }
     }
 
     /// How far a station's platform reaches along each of its edges.
@@ -1377,6 +1397,10 @@ impl Network {
 
     /// Anchors whose platform stands on at least one piece in `pieces` (1 Dijkstra + at most 1 walk per nearby anchor).
     pub(crate) fn anchors_covering(&self, pieces: &[u32]) -> Vec<u32> {
+        self.anchors_covering_with(pieces, None)
+    }
+
+    pub(crate) fn anchors_covering_with(&self, pieces: &[u32], train_nodes: Option<&[u32]>) -> Vec<u32> {
         if pieces.is_empty() {
             return vec![];
         }
@@ -1385,11 +1409,17 @@ impl Network {
             .into_iter()
             .filter(|&n| {
                 let Some((e, _)) = self.anchor_of(n) else { return false };
-                if set.contains(&e) {
+                if set.contains(&e) && (train_nodes.is_none() || !self.edge_built[e as usize]) {
                     return true;
                 }
                 let half = self.platform_len(n) as f64 / 2.0;
-                self.platform_walk(n).is_some_and(|sides| sides.into_iter().flat_map(|s| s.hops).any(|h| set.contains(&h.piece) && h.covered < half))
+                self.platform_walk(n).is_some_and(|sides| sides.iter().any(|s| {
+                    s.hops.iter().any(|h| set.contains(&h.piece) && h.covered < half)
+                        // A removed continuation leaves a stop where the hop used to be.
+                        || s.stop.is_some_and(|st| st.covered < half && train_nodes.is_some_and(|nodes| {
+                            nodes.binary_search(&self.end_node(st.piece, st.end)).is_ok()
+                        }))
+                }))
             })
             .collect()
     }

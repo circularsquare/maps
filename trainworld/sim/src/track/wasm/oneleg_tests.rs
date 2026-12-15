@@ -375,6 +375,7 @@ fn same_line_every_order(a: &mut TrackApi, set: &[u32], legs: &[u32], sample: us
             assert_all_served(a, l, &format!("{what}, order {k} {order:?}, after {st}"));
         }
         assert!(!a.w.net.line_broken[l as usize], "{what}, order {k} {order:?}: runs");
+        a.settle_owed();
         let metres: f64 = a.w.svc.lines[l as usize].runs.iter().map(|r| r.len).sum();
         assert!((metres - *first_m.get_or_insert(metres)).abs() < 0.01, "{what}, order {k} {order:?}: {metres} m vs {first_m:?}");
         if !legs.is_empty() {

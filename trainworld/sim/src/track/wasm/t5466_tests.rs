@@ -29,6 +29,7 @@ fn track_click_queries_on_stale_runs_do_not_panic() {
     assert_eq!(a.set_line_with_trains(l, &[st[0], st[1], st[3]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let l2 = a.w.net.alloc_line();
     assert_eq!(a.set_line_with_trains(l2, &[st[0], st[2]], 4, 2, 0, 30.0, 180.0, 0, 0, "K".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let _ = a.take_changed_lines();
     assert_eq!(a.delete_edge(e[1]), 0, "{}", a.issues());
     assert!(a.owes() && !a.stale_runs().is_empty());

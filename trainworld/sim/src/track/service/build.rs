@@ -678,7 +678,17 @@ thread_local! {
 /// T-4431: two builds of a line alike in what a build lays (not the holds or profiles an update gives them).
 #[cfg(test)]
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
+    let LineSvc {
+        ok: _, running: _, stops: _, kind: _, carries_on: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
+        cars: _, train_len: _, round_trip: _, end_wait: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
+        boat: _, bus_size: _, timed: _, only: _,
+    } = a;
     let run = |x: &Run, y: &Run| {
+        let Run {
+            segs: _, seg_off: _, nodes: _, node_s: _, len: _, stop_idx: _, revisits: _, stop_s: _, turn: _, jump: _,
+            pass: _, away: _, ends: _, end_back: _, shunts: _, limits: _, hops: _, tram: _, free: _, holds: _,
+            stop_holds: _, prof: _, vars: _, pattern: _,
+        } = x;
         x.segs == y.segs && x.seg_off == y.seg_off && x.shunts == y.shunts && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };

@@ -192,6 +192,14 @@ impl Network {
         }
         let old = std::mem::replace(&mut self.node_conns[n as usize], conns);
         if old != self.node_conns[n as usize] {
+            let built = |id| self.node_ports[n as usize].ends().iter().any(|&c| {
+                let e = (c >> 1) as usize;
+                self.edge_built[e] && self.edge_recs[e].recs().iter().any(|r| !r.planned && r.end[(c & 1) as usize] == id)
+            });
+            let laid = |&&(a, b): &&(u32, u32)| built(a) && built(b);
+            if old.iter().filter(laid).ne(self.node_conns[n as usize].iter().filter(laid)) {
+                self.touch.built_nodes.push(n);
+            }
             self.touch_node(n);
         }
         old

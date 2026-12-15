@@ -579,7 +579,8 @@ impl TrackWorld {
                 } else {
                     None
                 };
-                let old = self.net.set_line(id, data)?;
+                let running = self.svc.lines.get(id as usize).is_some_and(|s| s.running);
+                let old = self.net.set_line_with_service(id, data, running)?;
                 let inv = Op::Line { id, data: old };
                 // T-3742: a line removed holds none of its rows; its undo holds them again
                 let held = if gone { super::nudge::release(&mut self.net, id) } else { vec![] };

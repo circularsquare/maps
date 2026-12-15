@@ -1064,6 +1064,9 @@ pub enum Issue {
 /// What the raw setters touched since the last `take_touch`.
 #[derive(Clone, Debug, Default)]
 pub struct Touch {
+    pub built_edges: Vec<u32>,
+    pub built_nodes: Vec<u32>,
+    pub built_lines: Vec<u32>,
     pub nodes: Vec<u32>,
     pub edges: Vec<u32>,
     pub stations: Vec<u32>,
@@ -1096,6 +1099,8 @@ pub struct Touch {
 /// What `derive` rebuilt.
 #[derive(Clone, Debug, Default)]
 pub struct Derived {
+    pub built_moved: Vec<u32>,
+    pub built_crossings: bool,
     pub edges: Vec<u32>,
     pub nodes: Vec<u32>,
     /// Positions of crossings removed or added, and their tram tracks (`crossing_trams`).

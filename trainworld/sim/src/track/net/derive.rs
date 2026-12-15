@@ -9,10 +9,11 @@ pub(crate) const RANK_D: f64 = 200.0;
 impl Touch {
     pub(crate) fn is_empty(&self) -> bool {
         let Touch {
-            nodes, edges, stations, lines, schedules, weekend, backs, paths_changed, busways,
+            built_edges, built_nodes, built_lines, nodes, edges, stations, lines, schedules, weekend, backs, paths_changed, busways,
             keeps, station_places, bus_routes, ports_before, spread_edges,
         } = self;
-        nodes.is_empty() && edges.is_empty() && stations.is_empty() && lines.is_empty()
+        built_edges.is_empty() && built_nodes.is_empty() && built_lines.is_empty()
+            && nodes.is_empty() && edges.is_empty() && stations.is_empty() && lines.is_empty()
             && schedules.is_empty() && weekend.is_empty() && backs.is_empty() && !paths_changed
             && !busways && keeps.is_empty() && station_places.is_empty() && bus_routes.is_empty()
             && ports_before.is_empty() && spread_edges.is_empty()
@@ -41,7 +42,7 @@ impl Network {
 
     pub fn take_touch(&mut self) -> Touch {
         let mut t = std::mem::take(&mut self.touch);
-        for v in [&mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.schedules, &mut t.weekend, &mut t.backs, &mut t.spread_edges] {
+        for v in [&mut t.built_edges, &mut t.built_nodes, &mut t.built_lines, &mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.schedules, &mut t.weekend, &mut t.backs, &mut t.spread_edges] {
             v.sort_unstable();
             v.dedup();
         }
@@ -153,11 +154,13 @@ impl Network {
         nodes.sort_unstable();
         nodes.dedup();
         // T-4249: each node's ends as lines read them before this derive
-        let mut seen: std::collections::HashMap<u32, (Vec<EndSeen>, usize)> = Default::default();
+        let mut seen: std::collections::HashMap<u32, (Vec<EndSeen>, usize, Vec<EndSeen>)> = Default::default();
         let mut see = |net: &Self, n: u32| {
             if net.node_ok(n) && !seen.contains_key(&n) {
                 let (p, built) = t.ports_before.get(&n).copied().unwrap_or_else(|| (net.node_ports[n as usize], net.built_ports(n)));
-                seen.insert(n, (ends_seen(&p, net.node_compiled(n)), built));
+                let ends = ends_seen(&p, net.node_compiled(n));
+                let laid = built_ends(net, &ends);
+                seen.insert(n, (ends, built, laid));
             }
         };
         for &n in &nodes {
@@ -175,6 +178,14 @@ impl Network {
         let mut runs = edges.clone();
         runs.extend(recut.iter().filter(|e| edges.binary_search(e).is_err()));
         d.ways = self.derive_ways(&runs, &seeds);
+        for &e in &d.ways {
+            for n in [self.edge_a[e as usize], self.edge_b[e as usize]] {
+                see(self, n);
+                nodes.push(n);
+            }
+        }
+        nodes.sort_unstable();
+        nodes.dedup();
         let mut pieces = edges.clone();
         pieces.extend_from_slice(&d.ways);
         pieces.sort_unstable();
@@ -193,15 +204,6 @@ impl Network {
             self.derive_parts(e);
         }
         d.recut_only = recut.iter().copied().filter(|e| pieces.binary_search(e).is_err()).collect();
-        for &e in &d.ways {
-            nodes.push(self.edge_a[e as usize]);
-            nodes.push(self.edge_b[e as usize]);
-        }
-        nodes.sort_unstable();
-        nodes.dedup();
-        for &n in &nodes {
-            see(self, n);
-        }
         for &n in &nodes {
             if (n as usize) < self.node_count() {
                 self.compile_node(n);
@@ -229,18 +231,17 @@ impl Network {
         }
         // (an anchor's piece is recut when it is touched: its parts and the moves at its cuts are new)
         let mut moved: Vec<u32> = t.edges.iter().chain(&refit).chain(&d.ways).chain(&recut).copied().collect();
-        for (&n, (before, built)) in &seen {
+        d.built_moved.extend(refit.iter().chain(&d.ways).chain(&recut).chain(&t.built_edges).copied().filter(|&e| self.edge_built[e as usize]));
+        for (&n, (before, built, laid)) in &seen {
             if !self.node_ok(n) {
                 continue;
             }
             let after = ends_seen(&self.node_ports[n as usize], self.node_compiled(n));
             // a stop reads how many ends its node has (`build_line`), and a station touched every one
             let whole = before.len() != after.len() || *built != self.built_ports(n) || t.stations.binary_search(&n).is_ok();
-            for a in &after {
-                if whole || !before.iter().any(|b| same_end(b, a, before, &after)) {
-                    moved.push(a.0 >> 1);
-                }
-            }
+            changed_ends(before, &after, whole, &mut moved);
+            let whole = *built != self.built_ports(n) || t.built_nodes.binary_search(&n).is_ok();
+            changed_ends(laid, &built_ends(self, &after), whole, &mut d.built_moved);
         }
         moved.sort_unstable();
         moved.dedup();
@@ -255,15 +256,26 @@ impl Network {
         }
         fresh.sort_unstable();
         fresh.dedup();
+        // Linked rails read unbuilt sources too. On built hosts, assigning end ids alone moves no rail.
+        let mut sources = refit;
+        sources.extend(d.ways.iter().chain(&recut).chain(&t.spread_edges).chain(&t.built_edges).copied());
+        sources.extend(t.edges.iter().copied().filter(|&e| !self.edge_built[e as usize]));
+        sources.sort_unstable();
         let mut followers = vec![];
         for &n in nodes.iter().chain(&spread_nodes) {
             if self.node_ok(n) {
                 for &c in self.node_ports[n as usize].ends() {
                     let e = c >> 1;
-                    if fresh.binary_search(&e).is_err()
-                        && self.linked_rail_source(c).is_some_and(|(o, _)| fresh.binary_search(&(o >> 1)).is_ok())
-                    {
+                    if fresh.binary_search(&e).is_ok() {
+                        continue;
+                    }
+                    let Some((o, _)) = self.linked_rail_source(c) else { continue };
+                    let source = o >> 1;
+                    if fresh.binary_search(&source).is_ok() {
                         followers.push(e);
+                        if self.edge_built[e as usize] && sources.binary_search(&source).is_ok() {
+                            d.built_moved.push(e);
+                        }
                     }
                 }
             }
@@ -283,6 +295,7 @@ impl Network {
                 if let Some(ids) = &mut self.track_changes {
                     ids.extend([c.e1, c.e2]);
                 }
+                d.built_crossings |= self.edge_built[c.e1 as usize] && self.edge_built[c.e2 as usize];
                 d.crossings.push([c.x, c.y, self.crossing_trams(c.e1, c.e2) as f64]);
             } else {
                 kept.push(c);
@@ -303,6 +316,9 @@ impl Network {
         if let Some(ids) = &mut self.track_changes {
             ids.extend(self.crossings[first_new..].iter().flat_map(|c| [c.e1, c.e2]));
         }
+        d.built_crossings |= self.crossings[first_new..].iter().any(|c| self.edge_built[c.e1 as usize] && self.edge_built[c.e2 as usize]);
+        d.built_moved.sort_unstable();
+        d.built_moved.dedup();
         self.crossings.sort_by(|a, b| (a.e1, a.e2).cmp(&(b.e1, b.e2)).then(a.s1.total_cmp(&b.s1)));
         if t.paths_changed || edges.iter().any(|&e| !self.edge_alive[e as usize] && !self.lines_on_edge(e).is_empty()) {
             self.rebuild_edge_lines();
@@ -629,6 +645,30 @@ fn ends_seen(p: &Ports, nt: &NodeTracks) -> Vec<EndSeen> {
             (p.end[j], p.side[j], p.rank[j], tracks)
         })
         .collect()
+}
+
+fn changed_ends(before: &[EndSeen], after: &[EndSeen], whole: bool, moved: &mut Vec<u32>) {
+    for a in after {
+        if whole || !before.iter().any(|b| same_end(b, a, before, after)) {
+            moved.push(a.0 >> 1);
+        }
+    }
+}
+
+fn built_ends(net: &Network, ends: &[EndSeen]) -> Vec<EndSeen> {
+    let laid = |c: u32, t: u32| {
+        let e = c >> 1;
+        net.edge_built[e as usize] && net.entry_built(entry(e, net.track(crate::track::compile::TrackId(t)).key, 0))
+    };
+    ends.iter().filter(|a| net.edge_built[(a.0 >> 1) as usize]).map(|a| {
+        let rank = ends.iter().filter(|b| b.1 == a.1 && b.2 < a.2 && net.edge_built[(b.0 >> 1) as usize]).count();
+        let tracks = a.3.iter().filter(|x| laid(a.0, x.0)).cloned().map(|mut x| {
+            x.4.retain(|&(c, t)| laid(c, t));
+            x.5.retain(|&(c, t)| laid(c, t));
+            x
+        }).collect();
+        (a.0, a.1, rank as u8, tracks)
+    }).collect()
 }
 
 /// The same end before and after, its moves compared over the ends there both times: an end added or removed is

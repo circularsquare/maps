@@ -498,11 +498,11 @@ fn t5540_no_i0_dead_derived_across_edits_and_previews() {
     assert_eq!(d.set_line_with_trains(l2, &[st[0], s3], 4, 2, 1, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", d.issue_text());
     d.w.gap_on = true;
     assert_eq!(d.delete_edge(tail), 0, "{}", d.issue_text());
-    assert!(d.w.owes(), "delete_edge must leave services owed when gap_on is enabled");
+    assert!(d.w.owes() && !d.w.owes_trains());
     let _ = d.line_polylines();
     let _ = d.line_stretch_speeds(l2);
     let _ = d.line_related(l2, &[]);
-    assert_no_i0("delete_edge while owed");
+    assert_no_i0("delete_edge on a planned line");
     d.w.settle_owed();
     assert!(!d.w.owes());
     assert!(!d.w.svc.lines[l2 as usize].stale(&d.w.net), "L2 must not stay stale after settle_owed");

@@ -211,11 +211,11 @@ Web first, so it can be shared as a link.
   last read, as a read whose state was dropped for an edit between its pieces leaves the page its patches [T-4363].
   A station or delete clicked on the map (`edit`'s "click") whose edit was patched and cost nothing is answered right
   after its word; any other edit once `world` holds it, as before; a paid one after its state, whose world its money's
-  split is read off. **A station or a track delete is applied from what it touches** [T-4272]: a station placed or removed,
-  or track deleted, is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
+  split is read off. **Blueprint track, stations and track deletes are applied from what they touch** [T-4272, T-6559]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
-  on the undo history and is answered at once, its services owed (`commit_local`). Rail stop and route edits can owe
-  services the same way. Rows can answer edits immediately. If the follow-up builds a network and the work can move
+  on the undo history and is answered at once (`commit_local`). Services follow the answer. When nothing running trains
+  read changed, trips and boarding stay as they were. Track under a running line's end platform counts even in
+  blueprint because the train must stand on built track. Rail stop and route edits can owe services the same way. Rows can answer edits immediately. If the follow-up builds a network and the work can move
   running trains, it posts the network without trips first [T-6462]. The stop list, directions, loop and path reflect
   the edit. Stop times stay blank while the old trains and round trip remain visible. Only a state with trips requires
   services to be ready (`?patch=check`). The follow-up works them out in five pieces

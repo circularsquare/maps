@@ -2,6 +2,41 @@
 
 use super::*;
 
+impl EdgeData {
+    fn built_view(self) -> Option<Self> {
+        let Self { built: _, tracks: _, a: _, b: _, pis: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _, thru: _ } = self;
+        if !self.built {
+            return None;
+        }
+        let mut laid = Tracks::from_recs(self.tracks.recs().iter().copied().filter(|t| !t.planned).map(|mut t| {
+            t.end = [0; 2];
+            t
+        }).collect());
+        laid.set_eases(self.tracks.eases().iter().filter(|e| laid.recs().iter().any(|r| r.key == e.key)).cloned().collect());
+        Some(Self { tracks: laid, bundle: Bundle::NONE, off: false, day: 0, thru: vec![], ..self })
+    }
+}
+
+impl NodeData {
+    fn built_view(self, net: &Network, id: u32) -> Option<Self> {
+        let Self { x: _, y: _, level: _, flying: _ } = self;
+        (net.built_ports(id) > 0 || net.station_built(id)).then_some(self)
+    }
+}
+
+impl LineData {
+    fn built_view(mut self, net: &Network, id: u32, running: bool) -> Option<Self> {
+        let Self {
+            name: _, symbol: _, colour: _, stops: _, path: _, tph: _, trains: _, auto: _, dwell_s: _, turnaround_s: _,
+            cars: _, fast: _, bus: _, ferry: _, group: _, group_name: _, group_look: _, outer: _, day: _, only: _,
+            one_way: _, loop_kind: _, limit: _, weekend: _, rows: _, x: _, fare_dist: _, exact: _, runs: _, vias: _,
+            xo_drops: _, legacy_ends: _, back: _,
+        } = self;
+        self.day = 0;
+        (running || net.line_constructed(id)).then_some(self)
+    }
+}
+
 impl Network {
     /// High-speed track meets the node (T-2231: passing tracks there are priced as it).
     pub fn node_hsr(&self, n: u32) -> bool {
@@ -146,6 +181,7 @@ impl Network {
 
     pub fn set_node(&mut self, id: u32, data: Option<NodeData>) -> Result<Option<NodeData>, Issue> {
         let old = self.node_data(id);
+        let before = old.clone().and_then(|d| d.built_view(self, id));
         match data {
             None => {
                 if old.is_none() {
@@ -181,6 +217,9 @@ impl Network {
                     self.touch.edges.push(c >> 1);
                 }
             }
+        }
+        if before != self.node_data(id).and_then(|d| d.built_view(self, id)) {
+            self.touch.built_nodes.push(id);
         }
         self.touch_node(id);
         Ok(old)
@@ -305,8 +344,12 @@ impl Network {
         }
         self.touch.edges.push(id);
         *self.spread_index.borrow_mut() = None;
-        if old.as_ref().is_some_and(|o| o.kind.is_busway()) || self.edge_alive[id as usize] && self.edge_kind[id as usize].is_busway() {
-            self.touch.busways = true;
+        self.touch.busways |= old.as_ref().is_some_and(|e| e.kind.is_busway())
+            || self.edge_alive[id as usize] && self.edge_kind[id as usize].is_busway();
+        let before = old.as_ref().filter(|e| e.built).cloned().and_then(EdgeData::built_view);
+        let after = self.edge_built[id as usize].then(|| self.edge_data(id)).flatten().and_then(EdgeData::built_view);
+        if before != after {
+            self.touch.built_edges.push(id);
         }
         Ok(old)
     }
@@ -356,7 +399,12 @@ impl Network {
     }
 
     pub fn set_line(&mut self, id: u32, data: Option<LineData>) -> Result<Option<LineData>, Issue> {
+        self.set_line_with_service(id, data, false)
+    }
+
+    pub(crate) fn set_line_with_service(&mut self, id: u32, data: Option<LineData>, running: bool) -> Result<Option<LineData>, Issue> {
         let old = self.line_data(id);
+        let before = old.clone().and_then(|d| d.built_view(self, id, running));
         // T-4249: a bus route as other bus lines' stops read it (`bus::plan_by`'s crossings), as it was and as it is
         let (was, now) = (old.as_ref().and_then(|o| o.bus.as_ref()), data.as_ref().and_then(|d| d.bus.as_ref()));
         let routes: Vec<Vec<[f64; 2]>> = if was != now { [was, now].into_iter().flatten().map(|r| r.points.clone()).collect() } else { vec![] };
@@ -496,6 +544,9 @@ impl Network {
                 self.line_path[i] = Span::default();
                 self.line_free.push(id);
             }
+        }
+        if before != self.line_data(id).and_then(|d| d.built_view(self, id, running)) {
+            self.touch.built_lines.push(id);
         }
         self.touch.lines.push(id);
         self.touch.bus_routes.extend(routes);

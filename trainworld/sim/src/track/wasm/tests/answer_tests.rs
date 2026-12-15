@@ -17,6 +17,8 @@ fn line_and_blueprint() -> (TrackApi, u32) {
     let ends: Vec<f64> = free(0.0, 3000.0).iter().chain(free(6000.0, 3000.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let blue = a.route_pieces[0];
+    a.settle_owed();
+    a.take_settled_running();
     (a, blue)
 }
 
@@ -33,9 +35,7 @@ fn station_at(a: &mut TrackApi, x: f64, y: f64) -> u32 {
     a.add_station(2, edge, x, y, 200, String::new())
 }
 
-/// T-4272: stations placed and track deleted where no running line goes are answered before their services are
-/// worked out, and once those are (`settle_owed`) the model is what the whole path leaves, edit for edit, and so
-/// after undoing them all.
+/// Blueprint stations and deletes match the whole path after services settle and through undo.
 #[test]
 fn answered_edits_end_as_the_whole_path_does() {
     let (mut a, blue) = line_and_blueprint();
@@ -46,7 +46,7 @@ fn answered_edits_end_as_the_whole_path_does() {
     assert!(a.w.net.edge_ok(blue));
     for (k, x) in [1500.0, 4000.0].into_iter().enumerate() {
         assert_eq!(station_at(&mut a, x, 3000.0), 0, "{}", a.issues());
-        assert!(a.owes(), "station {k} answered before its services");
+        assert!(a.owes() && !a.owes_trains(), "station {k}");
         assert_eq!(station_at(&mut b, x, 3000.0), 0, "{}", b.issues());
         assert!(!b.owes());
     }
@@ -55,8 +55,9 @@ fn answered_edits_end_as_the_whole_path_does() {
     let ra = a.delete_edge(mid);
     let rb = b.delete_edge(mid);
     assert_eq!((ra, rb), (0, 0), "{} / {}", a.issues(), b.issues());
-    assert!(a.owes());
+    assert!(a.owes() && !a.owes_trains());
     assert!(a.settle_owed());
+    assert!(!a.take_settled_running());
     assert!(!a.owes());
     assert_eq!(seen(&a), seen(&b), "after the services were worked out");
     for k in 0..3 {
@@ -78,8 +79,8 @@ fn the_next_edit_works_out_what_is_owed_first() {
     let (mut a, _) = line_and_blueprint();
     let (mut b, _) = line_and_blueprint();
     b.set_answer_first(false);
-    assert_eq!(station_at(&mut a, 2000.0, 3000.0), 0, "{}", a.issues());
-    assert_eq!(station_at(&mut b, 2000.0, 3000.0), 0, "{}", b.issues());
+    assert_eq!(station_at(&mut a, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(station_at(&mut b, 2000.0, 0.0), 0, "{}", b.issues());
     assert!(a.owes());
     // a train count on the running line: a whole edit
     let line = a.lines_info()[0] as u32;
@@ -176,9 +177,7 @@ fn short_fleet(a: &mut TrackApi) {
     assert!(trains_to_buy(&a.w, a.fleet) > 1.0, "short");
 }
 
-/// T-4272 (review30): a station clicked while the running lines already lack cars is charged that shortfall once its
-/// services are worked out, as the whole path charges it at the click (its answer never gives the cars away), and books
-/// it to no line, as none of their trains rose.
+/// Even a blueprint click buys an earlier shortfall when services settle.
 #[test]
 fn a_shortfall_from_before_a_click_is_charged_as_on_the_whole_path() {
     let (mut a, _) = line_and_blueprint();
@@ -191,7 +190,8 @@ fn a_shortfall_from_before_a_click_is_charged_as_on_the_whole_path() {
     assert_eq!(station_at(&mut a, 2000.0, 3000.0), 0, "{}", a.issues());
     assert_eq!(station_at(&mut b, 2000.0, 3000.0), 0, "{}", b.issues());
     assert!(b.cash < cash, "the whole path bought the cars at the click");
-    assert!(a.owes(), "no running line there");
+    assert!(a.owes() && !a.owes_trains());
+    assert_eq!(a.cash, cash);
     assert!(a.settle_owed());
     assert_eq!(seen(&a), seen(&b));
     let got = a.take_trains_bought();
@@ -240,21 +240,22 @@ fn planned_line() -> (TrackApi, u32) {
     (a, id)
 }
 
-/// T-4272: an answered station on a planned line's track owes that line's services. Whatever works them out first (an
+/// T-4272: an answered station on a running line's track owes that line's services. Whatever works them out first (an
 /// edit refused for money, the Build tab's quote, which trials Construct all) leaves what they touched for
 /// `settle_owed`, the worker's step after the answer, which reports it as the whole path's edit would have: the line's
 /// profiles and its demand, so its drawn line, rows and trips follow.
 #[test]
 fn what_a_refused_edit_or_a_trial_worked_out_still_reaches_settle_owed() {
     for first in ["refused", "trial"] {
-        let (mut a, planned) = planned_line();
+        let (mut a, _) = planned_line();
+        let running = a.lines_info()[0] as u32;
         let (mut b, _) = planned_line();
         b.set_answer_first(false);
-        assert_eq!(station_at(&mut a, 3000.0, 3000.0), 0, "{}", a.issues());
-        assert_eq!(station_at(&mut b, 3000.0, 3000.0), 0, "{}", b.issues());
-        assert!(a.owes(), "{first}: no running line there");
+        assert_eq!(station_at(&mut a, 2000.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(station_at(&mut b, 2000.0, 0.0), 0, "{}", b.issues());
+        assert!(a.owes(), "{first}: running line there");
         let (lines, demand) = (b.dirty_lines(), b.dirty_demand_lines());
-        assert!(lines.contains(&planned), "{first}: the whole path worked the planned line out again: {lines:?}");
+        assert!(lines.contains(&running), "{first}: the whole path worked the running line out again: {lines:?}");
         if first == "refused" {
             for x in [&mut a, &mut b] {
                 x.set_cash(0.0);
@@ -398,9 +399,11 @@ fn delete_station_track_answered_matches_whole_path() {
     for edge in [blue, run_edge] {
         assert_eq!(a.delete_station_track(&[edge], &[0], &[], u32::MAX), 0, "{}", a.issues());
         assert_eq!(b.delete_station_track(&[edge], &[0], &[], u32::MAX), 0, "{}", b.issues());
-        assert!(a.owes(), "delete_station_track answered before its services");
+        assert!(a.owes());
+        assert_eq!(a.owes_trains(), edge == run_edge);
         assert!(!b.owes());
         assert!(a.settle_owed());
+        assert_eq!(a.take_settled_running(), edge == run_edge);
         assert!(!a.owes());
         assert_eq!(seen(&a), seen(&b));
     }
@@ -724,4 +727,174 @@ fn loop_closing_stop_edit_at_low_cash_is_not_refused() {
     a.set_cash(0.0);
     assert_ne!(a.set_line_one_way(l, true), 0, "set_line_one_way at $0 cash must be refused");
     assert!(a.issue_kinds().starts_with("Money:"), "expected Money:, got {}", a.issue_kinds());
+}
+
+#[test]
+fn blueprint_station_refreshes_planned_rows_without_moving_trains() {
+    let (mut a, planned) = planned_line();
+    assert_eq!(station_at(&mut a, 2000.0, 3000.0), 0, "{}", a.issues());
+    assert!(!a.owes_trains());
+    assert!(a.settle_owed());
+    assert!(!a.take_settled_running());
+    assert!(a.dirty_lines().contains(&planned));
+}
+
+#[test]
+fn blueprint_draws_leave_running_trains_alone() {
+    use crate::track::wasm::test_util::{at_node, ends, node_near, scenes::straight};
+    let setup = || {
+        let s = straight(2, 6000.0, &[(300.0, "West"), (5700.0, "East")]);
+        let mut a = s.a;
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 2, 30.0, 420.0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!(a.w.svc.lines[l as usize].running);
+        a.take_settled_running();
+        a
+    };
+    let (mut a, mut b) = (setup(), setup());
+    b.set_answer_first(false);
+    let west = at_node(&a, node_near(&a, 0.0, 0.0));
+    for path in [
+        ends(free(0.0, 3000.0), free(6000.0, 3000.0)),
+        ends(west, free(-3000.0, 0.0)),
+        ends(free(3000.0, -1500.0), free(3000.0, 1500.0)),
+    ] {
+        for x in [&mut a, &mut b] {
+            assert_eq!(x.add_route(&path, &[], 2, false), 0, "{}", x.issues());
+            assert!(!x.owes_trains(), "{path:?}");
+        }
+        assert!(a.settle_owed());
+        assert!(!a.take_settled_running(), "{path:?}");
+        assert!(!b.owes());
+        assert_eq!(seen(&a), seen(&b));
+    }
+    for undo in [true, false] {
+        for _ in 0..3 {
+            for x in [&mut a, &mut b] {
+                assert_eq!(if undo { x.undo() } else { x.redo() }, 0, "{}", x.issues());
+            }
+            assert_eq!(seen(&a), seen(&b));
+        }
+    }
+}
+
+#[test]
+fn blueprint_reconnects_a_planned_line_without_moving_trains() {
+    use crate::track::wasm::test_util::{at_node, ends, node_near};
+    let setup = || {
+        let (mut a, l) = planned_line();
+        for x in [2000.0, 4000.0] {
+            assert_eq!(a.add_point(edge_under(&a, x, 3000.0), x, 3000.0), 0, "{}", a.issues());
+        }
+        assert_eq!(a.delete_edge(edge_under(&a, 3000.0, 3000.0)), 0, "{}", a.issues());
+        assert!(a.line_broken(l));
+        a.settle_owed();
+        a.take_settled_running();
+        (a, l)
+    };
+    let (mut a, l) = setup();
+    let (mut b, _) = setup();
+    b.set_answer_first(false);
+    for x in [&mut a, &mut b] {
+        let joint = |p| at_node(x, node_near(x, p, 3000.0));
+        let path = ends(joint(2000.0), joint(4000.0));
+        assert_eq!(x.add_route(&path, &[], 2, false), 0, "{}", x.issues());
+        assert!(!x.owes_trains() && !x.line_broken(l));
+        x.settle_owed();
+        assert!(!x.take_settled_running());
+        assert!(x.dirty_lines().contains(&l));
+    }
+    assert_eq!(seen(&a), seen(&b));
+}
+
+#[test]
+fn branch_splitting_built_track_owes_trains() {
+    let (mut a, _) = line_and_blueprint();
+    let (mut b, _) = line_and_blueprint();
+    b.set_answer_first(false);
+    let e = edge_under(&a, 2000.0, 0.0);
+    let path = [2.0, e as f64, 2000.0, 5.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
+    for x in [&mut a, &mut b] {
+        assert_eq!(x.add_route(&path, &[], 2, false), 0, "{}", x.issues());
+    }
+    assert!(a.owes_trains());
+    assert!(a.settle_owed());
+    assert!((a.cash - b.cash - b.last_charge()).abs() < 1e-9);
+    let mut expected = seen(&b);
+    expected.3 = a.cash.to_bits();
+    assert_eq!(seen(&a), expected);
+}
+
+fn line_over_blueprint() -> (TrackApi, u32) {
+    use crate::track::wasm::test_util::{edge_at, scenes::{station_named, straight, TEMPLATE_SIDE}};
+    let mut s = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
+    let mut a = s.a;
+    for x in [1100.0, 2030.0] {
+        assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
+    }
+    assert_eq!(a.add_station_as(3, edge_at(&a, 2000.0), 2000.0, 0.0, 120, "Av E".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    s.stations.push(station_named(&a, "Av E"));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &s.stations, 6, 2, 1, 30.0, 180.0, 0, 0, "Line 1".into()), 0, "{}", a.issues());
+    let past = edge_at(&a, 2050.0);
+    assert_eq!(a.set_blueprint_off(&[past], &[], true), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    (a, l)
+}
+
+#[test]
+fn deleting_blueprint_under_an_end_platform_owes_trains() {
+    use crate::track::wasm::test_util::{edge_at, scenes::station_named};
+    let (mut a, _) = line_over_blueprint();
+    let stop = station_named(&a, "Av E");
+    let past = edge_at(&a, 2050.0);
+    let side = (0..2).find(|&s| a.w.net.built_past(stop, s).is_some_and(|d| (d - 30.0).abs() < 1e-6)).unwrap();
+    // The delete tool trims around platforms. Exercise the missing continuation directly at the gate.
+    let (undo, touch, derived) = a.w.apply_and_derive(Op::Edge { id: past, data: None }).unwrap();
+    assert_eq!(a.w.net.built_past(stop, side), None);
+    assert!(a.w.net.anchors_covering_with(&derived.moved, Some(&touch.nodes)).contains(&stop));
+    assert!(a.w.trains_read(&touch, &derived));
+    a.w.apply_and_derive(undo).unwrap();
+}
+
+#[test]
+fn deleting_a_blueprint_island_releases_its_built_track() {
+    use crate::track::wasm::draw::TEMPLATE_ISLAND;
+    use crate::track::wasm::test_util::{api_rich, ends, scenes::station_named};
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = a.route_pieces[0];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 200, "Island".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    a.settle_owed();
+    let node = station_named(&a, "Island");
+    assert!(!a.w.net.station_built(node) && a.w.net.edge_built[e as usize]);
+    assert!(a.w.net.stored_spread(node).iter().any(|p| p.piece == e));
+    let (undo, touch, derived) = a.w.apply_and_derive(Op::Station { node, data: None }).unwrap();
+    assert!(touch.built_edges.contains(&e));
+    assert!(a.w.trains_read(&touch, &derived));
+    a.w.apply_and_derive(undo).unwrap();
+}
+
+#[test]
+fn extending_blueprint_under_an_end_platform_owes_trains() {
+    use crate::track::wasm::test_util::{at_node, ends, node_near};
+    let (mut a, l) = line_over_blueprint();
+    let (mut b, _) = line_over_blueprint();
+    b.set_answer_first(false);
+    let path = ends(at_node(&a, node_near(&a, 3000.0, 0.0)), free(5000.0, 0.0));
+    for x in [&mut a, &mut b] {
+        assert_eq!(x.add_route(&path, &[], 2, false), 0, "{}", x.issues());
+    }
+    assert!(a.owes_trains());
+    assert!(a.settle_owed());
+    let stand = |x: &TrackApi| {
+        let r = &x.w.svc.lines[l as usize].runs[0];
+        r.node_s[*r.stop_idx.last().unwrap() as usize] - r.stop_s.last().unwrap()
+    };
+    assert!((stand(&a) - 30.0).abs() < 1e-6);
+    assert_eq!(stand(&a), stand(&b));
+    assert_eq!(seen(&a), seen(&b));
 }

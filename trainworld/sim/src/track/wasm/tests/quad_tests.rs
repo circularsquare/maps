@@ -395,11 +395,13 @@ fn blueprint_beside_shared_track_wakes_no_demand() {
     // a branch from the middle of the shared edge, splitting it
     let branch = [2.0, edge, 3000.0, 0.0, 0.0, 0.0, 0.0, 4500.0, 900.0, 0.0];
     assert_eq!(a.add_route(&branch, &[], 2, false), 0, "{}", a.issues());
+    a.settle_owed();
     assert!(a.dirty_demand_lines().is_empty(), "{:?}", a.dirty_demand_lines());
     assert_eq!(times(&a), before);
     // a blueprint across the track at grade
     let across: Vec<f64> = free(1500.0, -800.0).iter().chain(free(1500.0, 800.0).iter()).copied().collect();
     assert_eq!(a.add_route(&across, &[], 2, false), 0, "{}", a.issues());
+    a.settle_owed();
     assert!(!a.w.net.crossings.is_empty());
     assert!(a.dirty_demand_lines().is_empty(), "{:?}", a.dirty_demand_lines());
     assert_eq!(times(&a), before);

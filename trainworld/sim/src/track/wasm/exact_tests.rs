@@ -1202,6 +1202,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
     let e_fwd = edge_between(&t, n1, n2);
     let snap0 = t.save();
     assert_eq!(t.add_route(&[2.0, e_fwd as f64, 3500.0, 1200.0, 0.0, 0.0, 0.0, 4500.0, 2200.0, 0.0], &[], 2, false), 0, "branch off fwd-only edge: {}", t.issues());
+    t.settle_owed();
     assert!(!t.line_broken(l), "line unbroken after splitting fwd-only edge");
     assert!(t.line_exact_asymmetric(l), "still asymmetric after splitting fwd-only edge");
     assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
@@ -1215,6 +1216,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
     let e_back = edge_between(&t, s1, s2);
     let back_len_before = t.w.net.line_back[l as usize].as_ref().unwrap().path.len();
     assert_eq!(t.add_route(&[2.0, e_back as f64, 3500.0, -1200.0, 0.0, 0.0, 0.0, 4500.0, -2200.0, 0.0], &[], 2, false), 0, "branch off back-only edge: {}", t.issues());
+    t.settle_owed();
     assert!(!t.line_broken(l), "line unbroken after splitting back-only edge");
     assert!(t.line_exact_asymmetric(l), "still asymmetric after splitting back-only edge");
     assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
@@ -1275,6 +1277,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
     let e_cor = edge_near(&c, 1200.0);
     let c_before = c.save();
     assert_eq!(c.add_route(&[2.0, e_cor as f64, 1200.0, 0.0, 0.0, 0.0, 0.0, 1800.0, 1000.0, 0.0], &[], 2, false), 0, "branch on shared corridor: {}", c.issues());
+    c.settle_owed();
     assert!(!c.line_broken(lc), "shared-corridor exact line unbroken after branch");
     assert!(c.line_exact_asymmetric(lc));
     assert_eq!(c.line_back_run_stops(lc), vec![sc, sa]);

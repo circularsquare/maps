@@ -567,7 +567,7 @@ impl TrackWorld {
             return Ok(Local::Whole);
         }
         self.impact = rows;
-        let trains = !self.moves_no_train(&t, &der);
+        let trains = self.trains_read(&t, &der);
         let run = match &self.owed {
             Some(o) => o.run,
             None => {
@@ -781,27 +781,34 @@ impl TrackWorld {
         self.owed_done.take()
     }
 
-    /// T-4272: whether an applied edit (`t`, `der`) can have moved no running line's trains: no line running now
-    /// uses the track, nodes or stations it touched, nor is among the bus lines and ways back it reached
-    /// (`lines_touched`), and it made or removed no crossing. Capacity is shared only along track, so then no running
-    /// line's capacity moved either.
-    fn moves_no_train(&self, t: &super::net::Touch, der: &super::net::Derived) -> bool {
-        if !der.crossings.is_empty() {
-            return false;
-        }
-        let running = |l: u32| self.svc.lines.get(l as usize).is_some_and(|s| s.running);
-        if self.lines_touched(t, der).into_iter().any(running) {
-            return false;
-        }
-        let mut edges: Vec<u32> = t.edges.iter().chain(&der.edges).copied().collect();
-        edges.sort_unstable();
-        edges.dedup();
-        let mut nodes: Vec<u32> = t.nodes.iter().chain(&t.stations).chain(&der.nodes).copied().collect();
-        nodes.sort_unstable();
-        nodes.dedup();
+    fn lines_ending_over(&self, mut covered: Vec<u32>) -> Vec<u32> {
         let net = &self.net;
-        let clear = |e: u32| edges.binary_search(&e).is_err() && (!net.edge_ok(e) || [net.edge_a[e as usize], net.edge_b[e as usize]].iter().all(|n| nodes.binary_search(n).is_err()));
-        (0..net.line_count() as u32).filter(|&l| running(l)).all(|l| net.line_path(l).iter().all(|&p| clear(path_edge(p))))
+        let mut lines = vec![];
+        if !covered.is_empty() {
+            covered.sort_unstable();
+            let hit = |n: u32| covered.binary_search(&n).is_ok();
+            for l in 0..net.line_count() as u32 {
+                if !net.line_ok(l) {
+                    continue;
+                }
+                let end_hit = net.line_runs(l).iter().any(|r| r.first().is_some_and(|s| hit(s.node)) || r.last().is_some_and(|s| hit(s.node)))
+                    || net.line_stops(l).first().is_some_and(|&s| hit(s))
+                    || net.line_stops(l).last().is_some_and(|&s| hit(s));
+                if end_hit {
+                    lines.push(l);
+                }
+            }
+        }
+        lines
+    }
+
+    pub(in crate::track) fn trains_read(&self, t: &super::net::Touch, der: &super::net::Derived) -> bool {
+        let running = |&l: &u32| self.svc.lines.get(l as usize).is_some_and(|s| s.running);
+        !t.built_edges.is_empty() || !t.built_nodes.is_empty() || !t.built_lines.is_empty()
+            || !der.built_moved.is_empty() || der.built_crossings
+            || !t.keeps.is_empty() || !t.bus_routes.is_empty() || t.station_places.iter().any(|p| p.1)
+            // Built changes on the anchor piece already count above. Blueprint hops can still shorten the stand.
+            || self.lines_ending_over(self.net.anchors_covering_with(&der.moved, Some(&t.nodes))).iter().any(running)
     }
 
     /// T-3646: what `back` puts back, if the lines it names are as it expects (`now`, from
@@ -1496,22 +1503,7 @@ impl TrackWorld {
                 s.ok && !s.is_bus() && s.live_runs() > 1 && net.line_ok(*l as u32)
                     && s.runs[1].segs.iter().any(|p| !net.d_live(p.edge()) || der.moved.binary_search(&net.d_piece(p.edge())).is_ok())
             }).map(|(l, _)| l as u32));
-            let mut covered = net.anchors_covering(&der.moved);
-            if !covered.is_empty() {
-                covered.sort_unstable();
-                let hit = |n: u32| covered.binary_search(&n).is_ok();
-                for l in 0..net.line_count() as u32 {
-                    if !net.line_ok(l) {
-                        continue;
-                    }
-                    let end_hit = net.line_runs(l).iter().any(|r| r.first().is_some_and(|s| hit(s.node)) || r.last().is_some_and(|s| hit(s.node)))
-                        || net.line_stops(l).first().is_some_and(|&s| hit(s))
-                        || net.line_stops(l).last().is_some_and(|&s| hit(s));
-                    if end_hit {
-                        lines.push(l);
-                    }
-                }
-            }
+            lines.extend(self.lines_ending_over(net.anchors_covering(&der.moved)));
         }
         if !t.stations.is_empty() {
             for l in 0..self.net.line_count() as u32 {
