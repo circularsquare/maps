@@ -7,6 +7,10 @@ which model: `docs/orchestrator.md` "Current settings". Both orchestrators, exce
 
 - **Every writing task** launches only with a committed simplest-model plan and a passing plan check, in every area (a task of 20
   minutes or less: `--trivial "<why>"`). Planners get `artifacts/trainworld/scratch/orchestrator/planner-brief.md`.
+- **Track rules are approved at planning** (her 12-15): a plan lists every track rule it adds, changes or removes, with the row's
+  new wording. A plan that adds or changes a rule goes to Anita before the task starts, and the task starts only once she approves
+  those rules. The close check never refuses a landing over track rules: it prints the row and word counts, and names any rule row
+  the plan did not list, which goes to Anita after the landing (T-6676).
 - A plan has a plain paragraph "What the player will see". It names what each intermediate landing still leaves guessed or
   patched, and goes straight to the end state when that isn't much bigger. One whose test reproduces a bug starts with a run of
   about 10 minutes that only shows the test fails on master; the rest is built after.

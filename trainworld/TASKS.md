@@ -67,7 +67,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A parked row's group is left unsolved, and the orchestrator can stop any world run or queue job cleanly with one allowed command
   - Other: Plan: notes/T-6654-plan.md (landings L2 and L4)
 - T-6646 [P2] {L:world-tooling} A world run writes only the packs its job names
-  - Context: L4 and L5 of notes/T-6654-plan.md: one pack set per job and the three named kinds of run, then the old modes deleted
+  - Context: L5 of notes/T-6654-plan.md: move the queue onto the named kinds and delete the old modes, their flags and the one-shot plan_hand_cities.py once applied
   - Goal: No world run can solve or write a unit outside the packs its job names, and any flag a mode doesn't read is refused when the job is queued
   - Other: Plan: notes/T-6654-plan.md (landings L3, L4, L5)
 - T-6650 [P3] {L:world-tooling} Work-from-home test reads a copied pack, not France's live one
@@ -231,8 +231,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6673 [P2] {L:edit-speed} {goal:P1} Lines and Stations lists redo only changed rows
   - Context: Page half of T-6563 (its plan, notes/T-6563-plan.md, splits it off). With each state the Lines and Stations lists rebuild from all lines and stations, and the Lines list asks every line's crowding again. Needs its own measured plan, about 30 min plan and 60 min build, Astra.
   - Goal: An edit redraws only the list rows of lines and stations it changed, with no hitch while a list is open
-- T-6675 [P2] {L:edit-speed} {goal:P1} Clicks on running track skip the early full page update (taking, 2026-12-15, agent t6675)
-  - Context: Confirmed 12-15 by timing 42ada2a77 (T-6462) against its parent on her Asia save: the commit adds waits behind page rows (660 ms) and name patch (180-210 ms) to later clicks; the parent has none. The early full state was meant for stop clicks only. Details: notes/T-4442-regression-2026-12-15.md. Needs a plan.
+- T-6675 [P2] {L:edit-speed} {goal:P1} Clicks on running track skip the early full page update
+  - Context: On her Asia save later clicks still wait 120-136 ms behind the name patch (rows wait gone, 874 -> 0 ms; b6675 bench 12-15); find whether the name patch can follow the click instead of preceding it
   - Goal: Later clicks on running track on her Asia save wait behind no rows or name patch, and stop clicks keep their early path preview
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
@@ -912,9 +912,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-6664 [P2] {L:track-rework} {goal:T8} Track rules page merges five pairs of rules (taking, 2026-12-15, agent t6664)
-  - Context: Candidates 1-3 and the D5 fix in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'rule removals 1-4 fine'. Removes R54 and R60 as one rule, R72 into R87, E33 into E25. D5 says 2+ track, automatic all along; R77 lists the reorder skips. E36 becomes an ordinary rule: every run stands for the line's turnaround at its end, reversing or looping (her 12-15). About 20 min.
-  - Goal: Track rules page states these as single rules; nothing a player sees changes.
 - T-6665 [P2] {L:track-rework} {goal:T8} Out-and-back lines stop where the round trip is quickest
   - Context: Candidate 4 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'rule removals 1-4 fine'. Removes E20: an out-and-back stop moves direction only when the round trip is quicker; on an exact tie the stop stays. About 15 min. Needs a plan.
   - Goal: Out-and-back stops follow the quickest round trip; E20 is gone and nothing else changes.
@@ -1075,9 +1072,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
   - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
   - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
-- T-6676 [P2] {L:checks} {goal:T8} Close check never refuses a landing for adding track rules
-  - Context: Her 12-15: 'the only decision we should change for now is that landing may add a rule the page already needed'; 'lets not make any drastic changes while im still outside'. The close check refused T-6579 twice on Track 8's row count. Waits for her look at home before any change to the close check. About 20 min, Astra.
-  - Goal: A landing that adds track rule rows passes the close check and prints the counts; plans still say how many rows they add
+- T-6678 [P3] {L:checks} Bench builders get the main tree's game json without copying
+  - Context: 12-15: b42p, b42c and b6675 all stopped at their brief's first step, copying the main tree's five game json files into the tree, because workers are refused cp. In b6675's tree the files were already identical. The bench should check or bring them itself. About 20 min.
+  - Goal: A bench builder's brief has no copy step, and a bench run refuses or fixes game json that differs from the main tree's
+- T-6679 [P2] {L:checks} The watch suggests only what can start or land now
+  - Context: Her 12-15: 'you guys ignore the watch a lot'. It sent one land together line about 15 times in an hour for trees that could not land (waiting on her ask, a bench, a running worker or a landing) and named Up next tasks that launch refuses on overlap. The checks launch and finish make belong in the watch. About 60 min; needs a plan.
+  - Goal: Every watch line names only trees ready to land and tasks launch would accept, and a line repeats only when what it names changes
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1140,13 +1140,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
-- T-6651 [P2] {L:borders} Fit board marks city surveys and upper limits apart (taking, 2026-12-15, agent t6651)
-  - Context: Her 12-15: city-only travel surveys (Jakarta, Manila, Karachi, Shanghai, Guangzhou: research/travel-evidence-world.md) show as lighter marks; a source counting smaller units than our zones (Sakernas 2.7 per 100) is an at-most point (survey_targets.py, census_targets.py, fit_ranges.json, tools/fitboard). Also (notes/world-tooling-survey-2026-12-15.md item 6): measure records the reach older packs used instead of refusing them. About 60 min.
-  - Goal: The board plots a city survey as a lighter dot and an upper limit as an at-most mark, holds only on national figures, and measures older packs on any reach
-- T-6652 [P2] {L:borders} US and South Africa survey figures on the fit board
-  - Context: Her 12-15 'yeah lets get these in'. US: NHTS 2017 trips a day and share over 10 km, ACS county flows summed to our zones for cross zone commutes. South Africa: NHTS 2020 trips a day, over 10 km if banded. Into survey_targets.py and census_targets.py. About 90 min.
-  - Goal: The US and South Africa show as black dots on the fit board's plots where their surveys give a figure
-  - Other: notes/T-6652.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)

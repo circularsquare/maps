@@ -19,6 +19,11 @@ The app refuses a session start from a turn an automatic event began, so two sta
 
 ## Handing over
 
+- **Worker trees are cleaned up at each handover** (her 12-15): while winding down, the outgoing orchestrator goes through every
+  tree with no agent on the board (`handoff.py status` lists them). It lands what is finished, files what is unfinished as a task that
+  names the tree, and removes the rest with `agent-tree.mjs remove` after reading its diff. A tree it keeps is listed in the handoff
+  with why. The successor files or removes any it finds left at takeover.
+
 - **Nothing of hers gets lost at a handover**: SendMessage the successor every decision, answer and request she gave this session, verbatim,
   even what you think is already recorded; repeat it rather than assume it got through. Her words need no writing down as they come.
 - **Close what she answered in chat before handing over**: each open ask (`asks.py list`) her words this session answer gets `asks.py
