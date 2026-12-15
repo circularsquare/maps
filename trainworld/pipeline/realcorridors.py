@@ -54,7 +54,7 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import realnet  # noqa: E402
-from realroute import Graph, length, far_from  # noqa: E402
+from realroute import length, far_from  # noqa: E402
 from realshared import track_model  # noqa: E402
 from reallevels import assign as assign_levels  # noqa: E402
 
@@ -491,9 +491,7 @@ def build(city, out_dir, avoid=None):
     geo = json.load(open(realnet.out_or_work(f"{city}_real_geom.json")))["lines"]
     assert len(geo) == len(net["lines"]) and all(len(g["nodes"]) == len(l["stops"]) for g, l in zip(geo, net["lines"])), \
         f"{city}_real_geom.json does not match {city}_real.json"
-    xy = np.array([p for g in geo for p in g["nodes"]])
-    box = (*(xy.min(0) - 5000), *(xy.max(0) + 5000))
-    graph = Graph(os.path.join(realnet.REALGRAPH, f"{realnet.REGION[city]}.rgr"), o, box, realnet.R_EARTH)
+    graph = realnet.line_graph(city, o, geo)
     t_graph = time.time() - t0
     hops, why = route_hops(graph, net, geo, avoid or frozenset())
     t_route = time.time() - t0

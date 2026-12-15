@@ -1202,6 +1202,18 @@ ROUTE_SHAPE_M = 120.0
 HEAD_M = 60.0
 
 
+def line_graph(city, o, geo):
+    from realroute import Graph
+    xy = np.array([p for g in geo for p in g["nodes"]])
+    box = (*(xy.min(0) - 5000), *(xy.max(0) + 5000))
+    cc = REGION[city]
+    path = os.path.join(REALGRAPH, f"{cc}.rgr")
+    try:
+        return Graph(path, o, box, R_EARTH)
+    except FileNotFoundError:
+        raise SystemExit(f"Missing {path}. Run python pipeline/realgraph.py --lines-only {cc}") from None
+
+
 def cmd_route():
     """Each hop of each line routed over the real-network graph (T-1303; pipeline/realroute.py, the
     track tool's router): from the station's node on the line (`geom`) to the next one's, the line's
@@ -1212,7 +1224,7 @@ def cmd_route():
     `<city>_real_route.json` (plane metres, 1 m Douglas-Peucker) for the `realsave` bin to trace."""
     import time
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from realroute import Graph, length, far_from
+    from realroute import length, far_from
     city = sys.argv[2] if len(sys.argv) > 2 else "nyc"
     t0 = time.time()
     o = origin(CITIES[city]["pack"])
@@ -1220,9 +1232,7 @@ def cmd_route():
     geo = json.load(open(out_or_work(f"{city}_real_geom.json")))["lines"]
     assert len(geo) == len(net["lines"]) and all(len(g["nodes"]) == len(l["stops"]) for g, l in zip(geo, net["lines"])), \
         f"{city}_real_geom.json does not match {city}_real.json: run geom first"
-    xy = np.array([p for g in geo for p in g["nodes"]])
-    box = (*(xy.min(0) - 5000), *(xy.max(0) + 5000))
-    graph = Graph(os.path.join(REALGRAPH, f"{REGION[city]}.rgr"), o, box, R_EARTH)
+    graph = line_graph(city, o, geo)
     print(f"{city}: graph {len(graph.pts):,} chains in the box, {time.time() - t0:.1f} s")
     out, n_hops, n_real, why = [], 0, 0, Counter()
     for l, g in zip(net["lines"], geo):
