@@ -1,0 +1,26 @@
+VERDICT: simplest
+One default key (`commute_reach_default_km: 10`) in [borders.json](file:///C:/Users/anita/projects/maps/trainworld/pipeline/borders.json) read by both [cross.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/cross.rs#L352-L362) and [borders.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/borders.py#L42-L53) makes `line_factor` return `1.0` everywhere with no extra code and removes `admin1_default` and `pack_line_default`. Setting `p.border` and writing `pg.border_factor` in [joint_gravity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/joint_gravity.rs#L164) / [joint_gravity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/joint_gravity.rs#L927-L931) matches how curves are already written and avoids a repair pass. Storing `before` once on live rows in [fit_board.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/fit_board.py#L109-L120) and reusing existing `misses` (`"no survey"`) holding avoids recomputation and new holding rules.
+
+2. edit time ok
+No game edit or runtime path is touched. In the pipeline, [T-6640-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6640-plan.md#L137-L138) already flags reading `registry.json` once per `country_stamps` call rather than per country inside [fit_board.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/fit_board.py#L144).
+
+3. derived state: none
+`before` is a stored snapshot updated only when a live row's `packs` stamps change ([fit_board.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/fit_board.py#L109-L120)); `pg.border_factor` is written alongside the solved curve and balancing factors in [joint_gravity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/joint_gravity.rs#L927-L931) so runtime [gravity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/kernel/gravity.rs#L1002) matches the solve.
+
+4. visible: as asked
+Nothing changes for players at landing (no pack is re-solved). Future solves apply her 12-15 default (10 km, no cut) and 12-12 US state-boundary removal, and the fit board adds percent change, survey gap, and rank while holding uncompared countries as requested in [T-6640.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6640.md#L3-L5).
+
+4b. limits: ok
+No fixed speed or memory stop rules. The plan removes the domestic pack-line cuts (`admin1_default`, `pack_line_default`, US in-pack `border_factor` on next solve), names what they held up, and lists the exact value-pinning tests that move by design ([cross.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/cross.rs#L778-L809), [test_crossunit_borders.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_crossunit_borders.py#L277-L296)).
+
+5. gaps: 5 small edge-case fixes for the builders (readers table, done commands, and edit pricing are otherwise clean — verified by `git grep` across `trainworld/`):
+- **Missing `registry.json` breaks an existing test:** [test_fit_board.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/test_fit_board.py#L250-L260) calls `board.write_stamps(root, before)` on a temp dir with no `app/src/game/registry.json`. `country_stamps` must tolerate a missing registry file (and pass pre-read country pack ids into `geography` or skip `census.registered` so `registry.json` is truly read once, not 140 times).
+- **New error row shape in `measure_stale`:** when `measure_stale(only=...)` adds a new live row for a country whose first measure fails, [fit_board.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/fit_board.py#L39) (`row["live"]`) and [index.html](file:///C:/Users/anita/projects/maps/trainworld/tools/fitboard/index.html#L108) (`c.traits[xaxis]`) will crash unless the new error row includes `live: {}`, `traits: {}`, `packs: {}`, `accepted: {}`, `name`, `reach`, `chosen: False` (and `index.html` guards `c.traits?.[xaxis]`).
+- **`before` across error rows:** in [fit_board.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/fit_board.py#L109-L120), if `old` is an error row (`old.get("error")` or empty `live`), `update` should preserve `old.get("before")` rather than overwriting `before` with the broken row's empty `live`.
+- **`index.html` Change column edge cases:** in the "No cut" view (`state === 'next'`), `c.next === c` whenever `c.chosen` is true ([index.html](file:///C:/Users/anita/projects/maps/trainworld/tools/fitboard/index.html#L86)), so comparing `c.next` against `c` would show `0%` instead of comparing against `c.before`; compare against `c` only when `c.next !== c` (a separate candidate row). Also guard `prev === 0` (e.g. `between` on single-zone islands) against `NaN`/`Infinity`.
+- **`cross.rs` unit test fixture:** adding `commute_reach_default_km` to the fixture `b` in [cross.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/cross.rs#L778-L786) also changes the `US` assertions (`Some(10.0)` and `1.0`, not `None` and `0.23`); either test with and without `commute_reach_default_km` or update the `US` assertions too.
+
+6. No `{goal:...}` tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L1113).
+goals: none further away
+
+CHECK: PASS WITH FIXES
