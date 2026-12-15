@@ -403,6 +403,49 @@ PLAN_VERDICT = re.compile(r"\A(?!.*simpler\s+exists).*VERDICT:\s*simplest", re.S
 PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
 
 
+def plan_path(r, tid):
+    return os.path.join(r.root, "notes", PLAN_NAMES[0].format(tid))
+
+
+def _plan_git(root, *args):
+    for attempt in range(6):
+        result = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, encoding="utf-8",
+                                errors="replace", timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if not result.returncode:
+            return
+        if "index.lock" not in result.stderr or attempt == 5:
+            raise RuntimeError((result.stderr or result.stdout).strip()[-300:])
+        time.sleep(2)
+
+
+def add_plan_call(r, tid, line, msg):
+    if not PURE_ID.fullmatch(tid):
+        return f"plan: invalid task id {tid!r}"
+    path = plan_path(r, tid)
+    rel = Path(path).relative_to(r.root).as_posix()
+    written = False
+    try:
+        with FileLock(r.lock):
+            text, eol = read(path) if os.path.exists(path) else (f"# {tid} plan\n", "\n")
+            head = ""
+            if text.startswith("# "):
+                title, _, text = text.partition("\n")
+                head = title + "\n\n"
+            write(path, head + line + "\n\n" + text.lstrip("\n"), eol)
+            written = True
+        branch = git_out(r.root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+        if branch != "master":
+            return f"plan: wrote {rel}, not on master ({branch or 'no Git branch'}), commit it by hand"
+        if not git_out(r.root, "ls-files", "--", rel):
+            _plan_git(r.root, "add", "--", rel)
+        _plan_git(r.root, "commit", "-m", msg, "--", rel)
+        commit = git_out(r.root, "rev-parse", "--short", "HEAD").strip()
+        return f"plan: committed {commit} {rel}"
+    except (OSError, RuntimeError, UnicodeError, subprocess.SubprocessError) as exc:
+        action = "commit it by hand" if written else "add the answer by hand"
+        return f"plan: {rel}: {' '.join(str(exc).splitlines())}, {action}"
+
+
 def task_block(r, tid):
     """The head line and fields of open task tid, or ""."""
     lines = read(r.tasks)[0].split("\n")

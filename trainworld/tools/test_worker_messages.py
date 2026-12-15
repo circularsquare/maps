@@ -3,6 +3,7 @@ import argparse
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -14,6 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import inbox  # noqa: E402
 import run_history  # noqa: E402
+import testroot  # noqa: E402
 import worker_messages as wm  # noqa: E402
 
 
@@ -75,6 +77,45 @@ class WorkerMessages(unittest.TestCase):
             wm.pump_question(*args, runner="codex_agent.py")
         self.assertIn("PLUM", wm.load_json(self.run_dir / "reply.json", {})["text"])
         self.assertEqual(self.hook(), "")
+
+    def test_say_commits_each_plan_separately_only_while_waiting(self):
+        tw = testroot.make(self)
+
+        def git(*args):
+            return subprocess.run(["git", "-C", str(tw.parent), *args], check=True, capture_output=True,
+                                  text=True, encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+
+        git("init", "-q", "-b", "master")
+        git("config", "user.name", "test")
+        git("config", "user.email", "test@example.com")
+        plan = tw / "notes" / "T-1-plan.md"
+        plan.write_text("# Plan\n\nbody\n", encoding="utf-8")
+        other = tw / "other"
+        other.write_text("base", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-qm", "base")
+        other.write_text("staged", encoding="utf-8")
+        git("add", "trainworld/other")
+        other.write_text("dirty", encoding="utf-8")
+        before = git("status", "--porcelain")
+        self.state.update(task="T-1, T-2", questions=[{"n": 2}])
+        wm.save_json(self.path, self.state)
+        wm.save_json(self.run_dir / "question.json", {"n": 2, "text": "Which fruit?"})
+        self.assertEqual(self.say(), 0)
+        for rev, tid, title in (("HEAD~1", "T-1", "# Plan"), ("HEAD", "T-2", "# T-2 plan")):
+            path = f"trainworld/notes/{tid}-plan.md"
+            self.assertEqual(git("show", "--format=", "--name-only", rev).strip(), path)
+            lines = git("show", f"{rev}:{path}").splitlines()
+            self.assertEqual(lines[:2], [title, ""])
+            self.assertRegex(lines[2], r"^\*\*Call made mid-build, \d\d-\d\d \d\d:\d\d ")
+            self.assertIn('answering demo\'s question 2):** PLUM Question: "Which fruit?"', lines[2])
+        self.assertTrue(plan.read_text(encoding="utf-8").endswith("\n\nbody\n"))
+        head = git("rev-parse", "HEAD")
+        self.state["questions"][-1]["reply"] = "answer"
+        wm.save_json(self.path, self.state)
+        self.assertEqual(self.say(), 0)
+        self.assertEqual(git("rev-parse", "HEAD"), head)
+        self.assertEqual(git("status", "--porcelain"), before)
 
     def test_legacy_runs(self):
         legacy = {"messages_delivered": 3}

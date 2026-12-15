@@ -187,8 +187,12 @@ def ask_roles(a):
     return ("world", "main") if task_pool(getattr(a, "task", None), getattr(a, "pool", None)) == "world" else ("main", "world")
 
 
+def _question_text(q):
+    return " ".join(str(q.get("text") or "").split())
+
+
 def question_msg(a, q, until, runner, q_path=None, replaced=False):
-    raw = " ".join(str(q.get("text") or "").split())
+    raw = _question_text(q)
     clipped = len(raw) > question.TEXT_MAX
     body = raw[:question.TEXT_MAX]
     wait_end = min(time.time() + question.WAIT_MIN * 60, until - question.END_BEFORE_S)
@@ -287,6 +291,36 @@ def deliver(run_dir, state, note, say):
     return parts
 
 
+def question_for_answer(state, resume=False):
+    qs = state.get("questions") or []
+    if not _waiting_question(state) and not (resume and qs and qs[-1].get("reply") == "none"):
+        return None
+    n = qs[-1]["n"]
+    q = load_json(Path(state["dir"]) / question.QUESTION, {})
+    text = _question_text(q) if isinstance(q, dict) and q.get("n") == n else ""
+    return n, text[:question.TEXT_MAX] or "[question text unavailable]"
+
+
+def record_answer(state, asked, answer):
+    import tasks
+    ids = dict.fromkeys(t.strip() for t in (state.get("task") or "").split(",") if t.strip())
+    if not ids:
+        print("no task on this run: the answer is on no plan")
+        return
+    n, text = asked
+    source = f"{state['name']}'s question {n}"
+    stamp = time.strftime("%m-%d %H:%M")
+    line = (f"**Call made mid-build, {stamp} (orchestrator, answering {source}):** "
+            f'{" ".join(answer.splitlines())} Question: "{text}"')
+    try:
+        root = tasks.Root(str(twpaths.main()))
+    except (OSError, twpaths.Refused) as exc:
+        print(f"plan: {exc}, add the answer by hand")
+        return
+    for tid in ids:
+        print(tasks.add_plan_call(root, tid, line, f"{tid}: mid-build call from {source}."))
+
+
 def say_cmd(a, runs_dir, label):
     import run_history
     mine = [r for r in runs_in(runs_dir) if r.get("name") == a.name]
@@ -303,13 +337,15 @@ def say_cmd(a, runs_dir, label):
         print("%s started before say reached %s: it gets messages at its next resume" % (a.name, label))
         return 1
     run_dir = Path(r["dir"])
+    asked = question_for_answer(r)
     line = json.dumps({"at": now(), "text": a.text}, ensure_ascii=False) + "\n"
     with open(run_dir / MESSAGES, "a", encoding="utf-8", newline="\n") as f:
         f.write(line)
     n = len(unread(run_dir, r))
-    if _waiting_question(r):
+    if asked:
         print("message left for %s: a question is waiting, so it gets this within 5 seconds as its answer. "
               "Run folder: %s" % (a.name, run_dir))
+        record_answer(r, asked, a.text)
     else:
         print("message left for %s (%d unread); it reaches the worker within seconds of its current "
               "tool call ending (a long test holds it), in the same conversation. Run folder: %s" % (a.name, n, run_dir))

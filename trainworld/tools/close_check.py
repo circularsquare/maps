@@ -147,13 +147,13 @@ def task_lines(r, tid):
 def write_brief(r, tid, tree, notes, patch, untracked, touched, path, post_review=None, rest=None):
     _, report = tasks.newest_report(r, tid)
     names = {f"notes/{tid}.md"} | ({notes.replace(os.sep, "/")} if notes else set())
-    plan_names = {f"notes/{tid}-plan.md"} | {n for n in names if n.endswith("-plan.md")}
+    plan_names = {n for n in names if n.endswith("-plan.md")}
     names -= plan_names
     note_files = [os.path.normpath(os.path.join(root, n)) for n in sorted(names) for root in (os.path.join(tree, "trainworld"), r.root)
                   if os.path.exists(os.path.join(root, n))]
     # Plans live on master: calls made mid-build are added at the plan's top there and don't reach an un-rebased tree.
-    plan_files = [os.path.normpath(os.path.join(r.root, n)) for n in sorted(plan_names)
-                  if os.path.exists(os.path.join(r.root, n))]
+    plans = {tasks.plan_path(r, tid)} | {os.path.join(r.root, n) for n in plan_names}
+    plan_files = sorted({os.path.normpath(p) for p in plans if os.path.exists(p)})
     rest_ids = [t.strip() for t in str(rest or "").split(",") if t.strip()]
     rest_block = []
     if rest_ids:
