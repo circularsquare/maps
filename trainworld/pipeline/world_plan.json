@@ -135299,13 +135299,13 @@
    "id": "acb",
    "name": "Aceh Besar",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
    ],
    "iso2": "ID",
-   "people": 669644,
+   "people": 711368,
    "origin": [
     95.2773,
     5.5312
@@ -135320,21 +135320,27 @@
    "units": {
     "IDN": [
      "22746128B90547447297479",
-     "22746128B56363132836699"
+     "22746128B56363132836699",
+     "22746128B78398648082643"
     ]
    },
    "bbox": [
     95.011,
     5.053,
     95.841,
-    5.76
+    6.077
    ],
    "source": {
     "zone": "T-723",
     "unit_names": [
      "Aceh Besar",
-     "Kota Banda Aceh"
-    ]
+     "Kota Banda Aceh",
+     "Kota Sabang"
+    ],
+    "hand_edit": {
+     "task": "T-3434",
+     "why": "Kota Sabang (Weh Island, 32,297 people) is in no row: Indonesia's zones join across water only within 10 km (T-897), so it was dead space beside Banda Aceh, a ferry from it; it joins Aceh Besar (Banda Aceh) on purpose (player report 2026-11-16)"
+    }
    },
    "run": {
     "run_batch": "20261102-195242",
