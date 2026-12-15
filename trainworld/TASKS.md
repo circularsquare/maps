@@ -796,7 +796,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
   - Context: T-6551's conversion of old saves: World Sandbox day-73 loads in 112 s against 65 s on master (Korea 244 vs 235, day-324 134 vs 252). Profiling puts 70 s in rebuilding service and timetables after joins are settled, not in the settling. About 45 min.
   - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
-- T-6604 [P1] {L:track-simplify} {goal:T3} Check what T-6551's conversion changes in old saves
+- T-6604 [P1] {L:track-simplify} {goal:T3} Check what T-6551's conversion changes in old saves (taking, 2026-12-15, agent t6604)
   - Context: After T-6551 all 1,871 running lines survive on the 41 held saves, but 316 lines take another path, fake diagonal links fall 261 to 16, nine saves lose some rail ids and some cuts and crossovers differ (scratch/t6551/after-t6551.json, paths.txt). Each change should be a removed fake link, not a new fault. About 40 min.
   - Goal: Every path change T-6551 makes to an old save is explained by a removed fake link, or fixed
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
@@ -821,10 +821,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6474 [P2] {L:track-rework} Flipping track warns of platform changes only when they happen
+- T-6474 [P2] {L:track-rework} Flipping track warns of platform changes only when they happen (taking, 2026-12-15, agent t6474)
   - Context: Her 12-14: when flipping track 'it sometimes says line will stop at another platform here but it actually doesn't', for instance when changing a one-way track that lines run on to two-way. The question row is oneWay.platform (T-4878, T-4751, PlatformMove).
   - Goal: The flip's question names a line and station only when that line really stops at another platform after the flip
-- T-6476 [P1] {L:track-rework} {goal:T5} Drawing from a track always extends the track clicked
+- T-6476 [P1] {L:track-rework} {goal:T5} Drawing from a track always extends the track clicked (taking, 2026-12-15, agent t6476)
   - Context: Her 12-14, a repeat: 'if i try to extend this eastern single track loose end with a double track, it instead extends the west track! ... it should respect the track that is actually clicked on. what is the mechanism by which we keep switching / using a different one?' Station Nisu on her Tallinn save. Fable design running.
   - Goal: Track drawn from or to existing track starts and ends on the single track that was clicked, in every case
   - Other: notes/repeats.md
@@ -1041,6 +1041,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6600 [P2] {L:checks} No task waits on a phrase that never ends
   - Context: tasks.py treats an {after:phrase} tag as blocked for good, so 91 open tasks look like they wait on her (T-3077, T-4044, T-3247, T-4918, T-3764 and more). Found in the 12-14 narrowed-goals sweep.
   - Goal: Every open task's wait names a task id, release or her answer; tasks.py refuses phrase tags; old ones rewritten
+- T-6605 [P1] {L:checks} {goal:T3} Load changes keep every held save's line routes
+  - Context: Her 12-15 00:10 yes. T-6551's old-save conversion sent 56 lines on held saves other ways (up to 6x longer) and nothing caught it before landing; tests checked lines run, not their routes. Runs only for landings that touch save loading (save level, conversions, load repair); about 5 min on 4 cores. Scripts to build from: artifacts/trainworld/scratch/t6604/, hotfix0503/s1.mjs. About 60 min.
+  - Goal: A landing that changes how saves load is refused unless every held save loads with each line on its old route and length, fake links aside
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
