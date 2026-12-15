@@ -30,6 +30,7 @@ import { designSpeed, display, guideFinished, highSpeed, legacyPromptPending, le
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
+import { dropEstimatedQuotes } from "../game/quotes";
 import { money } from "../game/format";
 import { checkPatches, noteSide, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
@@ -197,10 +198,6 @@ export function onFirstState(f: () => void) {
 }
 /** T-4583: a game loaded into a page already running (a new game came first) has its own first state to wait for */
 export function awaitFirstState() { stateOut = false; }
-const blueprintGroundListeners: (() => void)[] = [];
-export function onBlueprintGround(f: () => void) {
-  blueprintGroundListeners.push(f);
-}
 const roadsListeners: (() => void)[] = [];
 /** T-1929: call `f` whenever road tiles land in the track model (a ghost priced before them is out of date). */
 export function onRoadsLanded(f: () => void) {
@@ -1204,7 +1201,7 @@ export class ClockClient {
         this.groundWhy = msg.why;
         break;
       case "blueprintGround":
-        for (const f of blueprintGroundListeners) f();
+        dropEstimatedQuotes();
         break;
       case "roads":
         for (const f of roadsListeners) f();

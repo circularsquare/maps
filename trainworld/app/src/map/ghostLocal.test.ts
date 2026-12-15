@@ -1,7 +1,7 @@
 // T-5443: the track ghost between the worker's answers is the tangent route laid from the start's own point and heading
 // to the pointer, for every start, track kind and width: it leaves along the heading, turns one way only (no S behind
 // the pointer), ends at the pointer, and depends on nothing but those (never on the ghost shown before).
-// Run with: NODE_OPTIONS="--import=data:text/javascript,globalThis.location={search:''}" npx vite-node src/map/ghostLocal.test.ts
+import "./testLocation";
 import { facing, ghostTangent, ghostLocalReady, laidStrokes, leaveOf, LOCAL_PX, sameRoute, warmGhostLocal, type Leave, type Plane, type TangentSpec } from "./ghostLocal";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -38,13 +38,19 @@ const starts: [string, Leave][] = [
 ];
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const TURN_TOLERANCE = 1e-3;
 /** the turn of each step of `pts` (x, y, z) after the first, rad */
 function turns(pts: Float32Array): number[] {
   const t: number[] = [];
   let prev: number | null = null;
-  for (let k = 0; k + 5 < pts.length; k += 3) {
-    const dx = pts[k + 3] - pts[k], dy = pts[k + 4] - pts[k + 1];
-    if (Math.hypot(dx, dy) < 1e-4) continue;
+  let start = 0;
+  for (let k = 3; k < pts.length; k += 3) {
+    const dx = pts[k] - pts[start], dy = pts[k + 1] - pts[start + 1];
+    // A millimetre remainder at the end of a long arc can lose its heading to Float32 rounding.
+    // Accumulate steps until the coordinate precision resolves the test's angular tolerance.
+    const error = Math.max(Math.hypot(pts[start], pts[start + 1]), Math.hypot(pts[k], pts[k + 1])) * 2 ** -23;
+    if (Math.hypot(dx, dy) <= error / TURN_TOLERANCE) continue;
+    start = k;
     const h = Math.atan2(dy, dx);
     if (prev !== null) t.push(wrap(h - prev));
     prev = h;
@@ -93,7 +99,7 @@ for (const [sn, o] of starts) {
             assert(Math.abs(Math.hypot(p[0] - o.lx, p[1] - o.ly) - slotOff) < 1e-3, `${what} slot ${slot}: starts at slot offset ${slotOff}`);
             assert(Math.abs(Math.hypot(p[(n - 1) * 3] - ex, p[(n - 1) * 3 + 1] - ey) - slotOff) < 0.01, `${what} slot ${slot}: ends at slot offset ${slotOff}`);
             const t = turns(p);
-            assert(t.every((x) => Math.abs(x) < 1e-3 || Math.sign(x) === Math.sign(off)), `${what} slot ${slot}: turns one way only, toward the pointer (no S)`);
+            assert(t.every((x) => Math.abs(x) < TURN_TOLERANCE || Math.sign(x) === Math.sign(off)), `${what} slot ${slot}: turns one way only, toward the pointer (no S)`);
             assert(Math.abs(p[2] - o.z) < 1e-4 && Math.abs(p[p.length - 1] - 4) < 1e-4, `${what} slot ${slot}: heights from the start's to the end's`);
           }
         } else {
@@ -102,7 +108,7 @@ for (const [sn, o] of starts) {
           assert(Math.hypot(p[0] - o.lx, p[1] - o.ly) < 1e-3, `${what}: starts on the start`);
           assert(Math.hypot(p[(n - 1) * 3] - ex, p[(n - 1) * 3 + 1] - ey) < 0.01, `${what}: ends at the pointer`);
           const t = turns(p), sum = t.reduce((a, b) => a + b, 0);
-          assert(t.every((x) => Math.abs(x) < 1e-3 || Math.sign(x) === Math.sign(off)), `${what}: turns one way only, toward the pointer (no S)`);
+          assert(t.every((x) => Math.abs(x) < TURN_TOLERANCE || Math.sign(x) === Math.sign(off)), `${what}: turns one way only, toward the pointer (no S)`);
           assert(Math.abs(sum) <= (2 * Math.abs(off) * Math.PI) / 180 + 0.02, `${what}: turns no more than the arc through the pointer`);
           assert(Math.abs(p[2] - o.z) < 1e-4 && Math.abs(p[p.length - 1] - 4) < 1e-4, `${what}: heights from the start's to the end's`);
           assert(g.a.lanes!.every((v) => v === (s.tracks === 1 ? 0 : 255)), `${what}: its track count`);
@@ -124,7 +130,7 @@ assert(checked > 2000, "the sweep was checked");
 // a start on open ground with no heading lays a straight segment, as the worker does
 {
   const g = ghostTangent({ lx: 10, ly: 10, z: 0 }, 210, 160, 0, rail, plane)!;
-  assert(turns(g.a.pts).every((x) => Math.abs(x) < 1e-3), "no heading: straight");
+  assert(turns(g.a.pts).every((x) => Math.abs(x) < TURN_TOLERANCE), "no heading: straight");
 }
 
 // nothing but the start, heading and pointer: the same spot gives the same ghost whatever came before it

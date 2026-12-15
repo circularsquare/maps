@@ -6,7 +6,7 @@ import { effect, signal } from "@preact/signals";
 import { useLatestAnswer } from "../ui/useClockQuery";
 import { t } from "../i18n";
 import { money } from "./format";
-import { onBlueprintGround, queryClock } from "../workers/clockClient";
+import { queryClock } from "../workers/clockClient";
 import { world } from "./world";
 import type { BlueprintItem } from "./types";
 
@@ -24,8 +24,7 @@ const lines = new Map<number, { v: number; p: Promise<LineQuote | null>; got?: L
 /** each line's newest answered quote, whatever its version: what a Construct button shows while its own is out */
 const lastLines = new Map<number, LineQuote>();
 
-// clockClient imports crossoverOffer, which imports this module.
-queueMicrotask(() => onBlueprintGround(() => {
+export function dropEstimatedQuotes() {
   let dropped = false;
   if (blueprint?.got?.estimate) {
     blueprint = null;
@@ -37,7 +36,7 @@ queueMicrotask(() => onBlueprintGround(() => {
     dropped = true;
   }
   if (dropped) quoteTick.value++;
-}));
+}
 
 export function quoteMoney(us: number, estimate: boolean): string {
   const price = money(us);

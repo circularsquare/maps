@@ -4,6 +4,7 @@
 // bare. The shader's rule is run from its own source, not a copy. T-5891: every one-platform box (`oneBox`) is hemmed,
 // reaches ONE_FACE_RIM_M on its platform's side and SPAN_RIM_M on the other, never past half the gap to a track beside
 // it, and its bulge is the same share of its true width at every zoom. Run with: npx vite-node src/map/stationWidth.test.ts
+import "./testLocation";
 import { BOX_HW_GLSL, BOX_WIDTH_ZOOM, boxHalfPx, boxHalfPxAtBoxZoom, boxKind, ONE_BULGE_SHARE, ONE_FACE_RIM_M, platformSpans, spanBox, spanFlags, SPAN_RIM_M, stationRing, stationShape, TRAM_BOX, ST_TRAM, type StationStyle } from "./stationGeometry";
 import { anchorSpans, oneBox } from "./trackStrokes";
 import { interp } from "./gl";

@@ -5,6 +5,8 @@
 // track lies at its true offset at every zoom, a double's two 2 m either side of its middle, drawn exactly as two single
 // tracks there would be. The rule is run from the shader's own source, not a copy.
 // Run with: npx vite-node src/map/strokeWidth.test.ts
+import "./testLocation";
+import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_WIDTH, LINE_PX, laneModes, laneOffPx, laneState } from "./rendererParts";
 import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
 import { bpRailsPx, bpTrackPx, linePx, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { kAtY } from "./geo";
@@ -17,9 +19,6 @@ import { interp } from "./gl";
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
-// (rendererParts' imports read the page's address when loaded)
-(globalThis as Record<string, unknown>).location ??= { search: "" };
-const { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_WIDTH, LINE_PX, laneModes, laneOffPx, laneState } = await import("./rendererParts");
 // the Traffic view's thinnest line, read from demandLayers.ts's source (importing it starts the game's UI)
 const W_MIN = Number(/export const W_MIN = ([\d.]+)/.exec(demandSrc)?.[1]);
 const TRAFFIC_WIDTH = Number(/export const TRAFFIC_WIDTH = ([\d.]+) \/ LINE_VIEW_WIDTH;/.exec(demandSrc)?.[1]) / LINE_VIEW_WIDTH;
