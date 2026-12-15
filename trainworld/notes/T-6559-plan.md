@@ -3,6 +3,12 @@
 Written 12-15 against master 42ada2a77, waiting for T-6522 (tree t6522). Design: notes/edit-independent-of-save-size-2026-12-14.md
 sections 2 and 4. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. No code was changed.
 
+**Settled 12-15 mid-build (orchestrator 11, from diagnosis d6559, tree t6559 notes/T-6559.md "Diagnosis 12-15"):** gate false
+never means "nothing is owed": the work is always owed, with `trains` false when the gate is false (as `moves_no_train`
+did). The no-owe branch and `rebuild_planned`, `test_skipped_trains_clean` and the `Rates { unknown, rest_solved }` change
+go. The flipped tests' asserts become `!owes_trains()` for `!owes()` and `take_settled_running()` false for "settle_owed()
+false": same claim (a blueprint click owes no train work), stated on the thing the task changes. Approved.
+
 ## Measured first (her North America save, master's WASM of 06:49, Node, 1 core, 9 of 14 cores claimed elsewhere, medians of 7)
 - Blueprint clicks on the whole path (today): open ground 428 ms, on from a built dead end 438, across built track 387. Hover 21.
 - Whole path against answered + its owed work: blueprint station on blueprint track 289 against 19 + 19; blueprint delete 290 against
@@ -40,7 +46,7 @@ sections 2 and 4. Paths are under `trainworld/sim/src/track/` unless they start 
   or a line in `t.lines` was running before (`self.svc.lines[l].running`). If that last reason fires on a click that changed no running
   line (test 1 fails on it), the fix is that `set_line` writing a record equal to the old one touches nothing; the check stays.
 - **Gate true: today's path, unchanged.** The coarse `lines_touched` and everything after it (`Owed`, `trains: true`).
-  Gate false: if an earlier click owes work, join it with `trains` false, as today (`Owed.later`). Else nothing is owed:
+  Gate false: owed with `trains` false, as today (settled at the top; the rest of this bullet is replaced). Was: if an earlier click owes work, join it with `trains` false (`Owed.later`). Else nothing is owed:
   - the planned lines in `lines_touched` are built again at once (`rebuild_planned`): `update_scoped(net, planned, &[], false,
     Some((&[], &[], &der.rails)))`, never `None` (that runs a whole `capacity::build` and `solve`, build.rs:785-794), and the weekend copy;
   - its `ServiceDirty` goes into the answer's `dirty.service`, and the planned lines into `dirty.lines`, so `dirty_lines()`,
