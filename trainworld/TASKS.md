@@ -621,6 +621,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6592 [P2] {L:map-look} {goal:L1} A line keeps one width along its whole way
   - Context: Her 12-10: 'this is like the 5th time ... a more general fix'; 12-14: 'gets thinner whenever nearish an island platform'. The one-stroke and per-track widths still differ (10.7 vs 8.0 px zoomed out), and T-6176's Goal keeps the step.
   - Goal: A line is one width along its whole way, in every view and zoom, with a test that checks it
+- T-6648 [P2] {L:map-look} Outer-track side platforms drawn as wide as normal ones
+  - Context: Her 12-15 (Berlin screenshot): side platforms on the outer tracks, also as two one-way stations, are narrower than usual; 'would appreciate some more consistency'. Hemmed boxes lose the minimum width on the platform side too: Outer 4 m past its track, one-way 6.8 m, normal about 7.5 m. Since T-5438. About 40 min.
+  - Goal: A platform strip reaches the same distance past its track wherever no track lies beyond it, at every zoom
+  - Other: notes/outer-platforms-size-2026-12-15.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
