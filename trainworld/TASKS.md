@@ -201,15 +201,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 5 of 12 (Neon, about 70 min). Once a blueprint click does no train work, undoing or redoing it should cost the same. Undo of a click takes 227 ms on her North America save today.
   - Goal: Undo and redo of a blueprint edit are as fast as the click itself
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6561 [P2] {L:edit-speed} {goal:P1} {after:T-6556, T-6557 and T-6462} Panels' rows built from the changed records
-  - Context: Landing 6 of 12 (Astra, about 110 min). The Lines and Stations panels rebuild their rows from the whole save after each edit. They should build rows only from the records the edit changed, and the same landing reads a line's row by id.
-  - Goal: Open panels follow an edit sooner on big saves, with the same rows as a whole rebuild
-  - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Also closes the leftover of T-6321, panel stop edits sending rows first
+- T-6561 [P2] {L:edit-speed} {goal:P1} {after:T-6462} Panel stop edits show their rows first
+  - Context: Landing 6 of 12 (Astra, about 45 min plus a 15 min bench). Measured on her North America save, line rows cost about 3 ms of a 387 ms click, so that part was cut. A stop edit made in a panel should answer with its rows before its train work and network, like a stop click.
+  - Goal: Panel stop edits show their new rows sooner on big saves, with the same rows as now
+  - Other: Plan notes/T-6561-plan.md, check notes/T-6561-check.md. Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Also closes the leftover of T-6321
 - T-6562 [P2] {L:edit-speed} {goal:P1} {after:T-6559} Hover and apply work only on touched track
   - Context: Landing 7 of 12 (Neon, about 120 min). Hovering with a track tool takes 21 ms on her North America save and applying a click about half of 360 ms. Both look at far more of the save than the edit touches. This also helps the slow ghost in T-6479.
   - Goal: The track ghost keeps up with the pointer on big saves, and an apply costs what the edit touches
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6563 [P2] {L:edit-speed} {goal:P1} {after:T-6561 and T-6515} The map and page redraw from the change set
+- T-6563 [P2] {L:edit-speed} {goal:P1} {after:T-6561} The map and page redraw from the change set
   - Context: Landing 8 of 12 (Astra, about 120 min). The map and the page still redraw from whole lists after an edit, which shows as a hitch with a list open. They should redraw only what the edit changed. It can split in two if the page needs its own plan.
   - Goal: The built look appears right after the click, with no hitch while the Lines or Stations list is open
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Needs the app half of T-6515, a broken line showing its gap
@@ -759,11 +759,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 of T-5456. Three lines ending on three platforms of one terminal share one platform's 15 turns an hour, though each has its own. About 65 min, Neon.
   - Goal: Lines ending on different picked platforms of a terminal each get that platform's full turning room
   - Other: Plan: notes/T-5456-L1-plan.md
-- T-6543 [P2] {L:track-simplify} {after:T-6542 and T-6515} A line's end uses one platform or any
+- T-6543 [P2] {L:track-simplify} {after:T-6542} A line's end uses one platform or any
   - Context: Landing 2 of T-5456. Her 12-14: 'one or any is fine', any being an extra bubble with an A. Needs an ack before it builds. About 100 min.
   - Goal: The player picks one platform or any at a line's end, and any uses every platform's turning room
   - Other: Plan: notes/T-5456-L2-plan.md
-- T-6544 [P2] {L:track-simplify} {after:T-6543, T-6515, T-6462 and T-6537} End loops run both ways again
+- T-6544 [P2] {L:track-simplify} {after:T-6543, T-6462 and T-6537} End loops run both ways again
   - Context: Landing 3 of T-5456. Her 12-14: 'we do def want to restore 0.4 saves.' Saves from 0.5 load as one way. About 115 min.
   - Goal: An end loop set to both ways runs trains around it in both directions, at one or both ends, and 0.4 saves that had it get it back
   - Other: Plan: notes/T-5456-L3-plan.md
@@ -881,15 +881,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
   - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
   - Other: net/stations.rs continues_across, Meets::Kind; notes/T-6497.md
-- T-6515 [P2] {L:track-rework} A broken line shows where its track is missing (taking, 2026-12-15, agent t6515)
-  - Context: Her 12-14: 'there's more people complaining about not being able to tell where routes are broken'. Simulation half written in tree t6515, app half left (t6515-app-brief.md). The dotted line never shows when stops are on both sides of the gap. Also takes T-6533's rest: edit_fuzz.rs uses Add point, and add_point_middle and the helper beside it go.
-  - Goal: A stopped line or a refused stop marks the gap between the two stations it names, with a Show where button; rule A of the design.
-  - Other: notes/loose-ends-design-2026-12-14.md
-- T-6516 [P2] {L:track-rework} {after:T-6515} Mark the gap an automatic crossover gets around
+- T-6516 [P2] {L:track-rework} Mark the gap an automatic crossover gets around
   - Context: Her 12-14: 'we auto close it with an auto crossover ... the person would probably want to be made aware of the gap'. Landing 2 of the broken routes design, about 60 min. The crossover is still built when the route needs it.
   - Goal: A line that uses an automatic crossover or reverses because of a gap marks that gap (rule B); joining the spot removes the automatic crossover it made unnecessary.
   - Other: notes/loose-ends-design-2026-12-14.md
-- T-6517 [P2] {L:track-rework} {after:T-6515} A line that can't turn back names the place
+- T-6517 [P2] {L:track-rework} A line that can't turn back names the place
   - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
