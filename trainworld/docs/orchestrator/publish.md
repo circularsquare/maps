@@ -4,10 +4,10 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
 
 ## 8800 and WASM
 
-- **When to rebuild 8800**: only when she asks, or when the last rebuild is at least 6 hours old; after a round of landings, once, no smoke needed,
-  no prompt, and never held behind automated browser checks (real-browser playtesting runs alongside). When a big feature she should playtest
-  lands, tell her it is ready and what to try; the rebuild still waits for her word or the 6 hours. If the batch raises the save level, tell
-  her a save made there may not load if a change is reverted.
+- **When to rebuild 8800** (her 12-14: "i dont mind if you guys break 8800 in general. lets just do this in general"): right after each round
+  of landings a player could notice, once, no smoke, no prompt. Never held behind our own checks or looks in the game: those run alongside
+  her playing. Tell her it is ready and what to try; a fault found afterwards goes to her straight away. If the batch raises the save level,
+  tell her a save made there may not load if a change is reverted.
 - **How**: `venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <hash> --log <scratch>\snapbuild.log` from the maps root. By default it builds on
   the freeze matching the commit's game json (using that freeze's own packs and `market-drives.bin`); if none matches, sync master
   (`run_commit.py sync`), name a freeze, or pass `--live`. A load-invariants failure after a build arrives as a `[load-invariants, automatic]`

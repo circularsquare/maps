@@ -1,5 +1,11 @@
 # T-6554 + T-6555 plan: adding or deleting a track changes only that track
 
+**Calls on the full test run after the T-6571 rebase (orchestrator, 12-14 18:55); these win over everything below:**
+- **Longer parting only for the 10 m case.** Where a new passing track lies 4 m out (an island, an unfaced station), the stretch keeps master's length; unfaced stations get 4 m. Beside a platform edge (10 m out) the longer length is wanted, never required: where it doesn't fit, the most that fits and at least master's, so nothing master accepts is refused.
+- **Quote equals charge:** the cut length is rounded once, where both read it.
+- **`keep_rebuild_conns` clears `r.end` as on master** until the rebase onto T-6551, whose own rule (only when widening a single) then replaces it. `t5220` must pass both times.
+- **Changed on purpose:** `t5170` and `t4941`, now asserting that the tracks that stay don't move and the new one is clear of the platforms.
+
 **Calls after the code review (orchestrator, 12-14 17:20; artifacts/trainworld/claude-reviews/t6554-code.md):**
 - **Finding 1, a change to this plan:** a new track keeps the spacing of the piece it is added to (its own `pitch_m()`, 4 to 20 m), and at least 10 m beside an outward platform. "4 m" below means that spacing. `beside` says whether it widened; nobody guesses it from the gap.
 - **Findings 2 to 6 are in this task:** one shared function carries the 10 m along a stretch, for Add a track and the panel; deletes at a station are tested with `delete_station_track`; the passing test checks the rails; the passing quote counts the pushes its new tracks copy (the charge is right), from the same function the edit uses; the Berlin test finds its save.
