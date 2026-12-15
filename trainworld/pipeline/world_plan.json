@@ -40630,7 +40630,7 @@
    "order": 467,
    "id": "sma",
    "name": "Samarinda",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -40646,8 +40646,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B87893249930832"
@@ -40687,7 +40687,10 @@
     "gated": "2026-11-02T21:30:16",
     "shipped": "2026-11-02T22:46:19"
    },
-   "solve_region": "borneo"
+   "solve_region": "borneo",
+   "gate_relax": {
+    "pop_vs_plan": "T-2106: the 2020 census by kabupaten, 0.61x the plan's GHSL people (Samarinda)"
+   }
   },
   {
    "order": 468,
@@ -128500,7 +128503,7 @@
    "id": "kpu",
    "name": "Kapuas",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -128516,8 +128519,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B40136746216216",
@@ -129287,7 +129290,7 @@
    "id": "sgg",
    "name": "Sanggau",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -129303,8 +129306,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B74989070523542",
@@ -129358,7 +129361,7 @@
    "id": "luw",
    "name": "Luwu",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -129374,8 +129377,8 @@
    "extracts": [
     "asia/indonesia/sulawesi"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B94521952332625",
@@ -129912,7 +129915,7 @@
    "id": "ktp",
    "name": "Kota Pontianak",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -129928,8 +129931,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B68403360613456",
@@ -130797,7 +130800,7 @@
    "id": "smb",
    "name": "Sambas",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -130813,8 +130816,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B87993072617697",
@@ -132067,7 +132070,7 @@
    "id": "mih",
    "name": "Minahasa",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -132083,8 +132086,8 @@
    "extracts": [
     "asia/indonesia/sulawesi"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B63895215577583",
@@ -133180,7 +133183,7 @@
    "id": "bne",
    "name": "Bangka Tengah",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -133196,8 +133199,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B66707258567489",
@@ -134052,7 +134055,7 @@
    "id": "klk",
    "name": "Kolaka",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -134068,8 +134071,8 @@
    "extracts": [
     "asia/indonesia/sulawesi"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B69202393010200",
@@ -134810,7 +134813,7 @@
    "id": "kuk",
    "name": "Kutai Kartanegara",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -134826,8 +134829,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B55621143702768"
@@ -134872,7 +134875,7 @@
    "id": "kub",
    "name": "Kubu Raya",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -134888,8 +134891,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B69090577702614"
@@ -135233,7 +135236,7 @@
    "id": "hlm",
    "name": "Halmahera Selatan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -135249,8 +135252,8 @@
    "extracts": [
     "asia/indonesia/maluku"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B2838702785556",
@@ -135440,7 +135443,7 @@
    "id": "gon",
    "name": "Gorontalo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -135456,8 +135459,8 @@
    "extracts": [
     "asia/indonesia/sulawesi"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B1660874628525",
@@ -136709,7 +136712,7 @@
    "id": "ktg",
    "name": "Kota Gorontalo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -136725,8 +136728,8 @@
    "extracts": [
     "asia/indonesia/sulawesi"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B66202348563483",
@@ -136767,7 +136770,10 @@
     "gated": "2026-11-02T21:30:13",
     "shipped": "2026-11-02T22:47:06"
    },
-   "solve_region": "east"
+   "solve_region": "east",
+   "gate_relax": {
+    "pop_vs_plan": "T-2106: the 2020 census by kabupaten, 0.60x the plan's GHSL people (Kota Gorontalo)"
+   }
   },
   {
    "order": 3348,
@@ -136839,7 +136845,7 @@
    "id": "kuu",
    "name": "Kutai Timur",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -136855,8 +136861,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B75924443266043",
@@ -136906,7 +136912,7 @@
    "id": "kep",
    "name": "Ketapang",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -136922,8 +136928,8 @@
    "extracts": [
     "asia/indonesia/kalimantan"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B56277764926455",
@@ -137325,7 +137331,7 @@
    "id": "kto",
    "name": "Kota Ambon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -137341,8 +137347,8 @@
    "extracts": [
     "asia/indonesia/maluku"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B58388026658287"
@@ -137384,7 +137390,8 @@
     "shipped": "2026-11-02T22:47:09"
    },
    "gate_relax": {
-    "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
+    "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)",
+    "pop_vs_plan": "T-2106: the 2020 census by kabupaten, 0.61x the plan's GHSL people (Kota Ambon)"
    },
    "solve_region": "east"
   },
@@ -138081,7 +138088,7 @@
    "id": "hla",
    "name": "Halmahera Utara",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -138097,8 +138104,8 @@
    "extracts": [
     "asia/indonesia/maluku"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B41252486574655",
@@ -138931,7 +138938,7 @@
    "id": "keu",
    "name": "Kepulauan Sula",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -138947,8 +138954,8 @@
    "extracts": [
     "asia/indonesia/maluku"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B81791072961966",
@@ -139274,7 +139281,7 @@
    "id": "mle",
    "name": "Maluku Tenggara",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -139290,8 +139297,8 @@
    "extracts": [
     "asia/indonesia/maluku"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B6545713511337",
@@ -139407,7 +139414,7 @@
    "id": "kee",
    "name": "Kepulauan Sangihe",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -139423,8 +139430,8 @@
    "extracts": [
     "asia/indonesia/sulawesi"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B28296608330436",
@@ -139472,7 +139479,7 @@
    "id": "kex",
    "name": "Kepulauan Talaud",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -139488,8 +139495,8 @@
    "extracts": [
     "asia/indonesia/sulawesi"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B45484540858108"
@@ -139685,7 +139692,7 @@
    "id": "wak",
    "name": "Wakatobi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -139701,8 +139708,8 @@
    "extracts": [
     "asia/indonesia/sulawesi"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B42553963392557"
