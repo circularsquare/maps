@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6575 [P1] {L:checks} Test tool asks before a test is changed (2026-12-14): agent_cargo.py's after-failure note asks the orchestrator before any test, expected value or code changes over an unexpected failure; no more 'run again'. Close check (Neon): done.
+- T-6540 [P2] {L:accounts-server} Save and quit right after opening a game keeps it (2026-12-14): Leaving waits for the picked game's slot or a failed load, one request owns the wait; t3734-load-gap.mjs passes whole, 19 of 19. Close check (Neon): done.
 - T-6571 [P1] {L:track-rework} No new track parts from its neighbor beside a platform (2026-12-14): Added tracks, passing tracks and passing loops keep their full spacing along the whole platform; loops on rail end 0.4 m short and on high speed 1.5 m, since they run only 20 m past it (T-6574) Rest: T-6574. Close check (Claude Opus): done.
 - T-6512 [P1] {L:checks} Random track edits on real saves find crashes (2026-12-14): Two crash guards; 32 random edit runs on running New York found no crash. Close check (Claude Opus): done.
 - T-6569 [P1] {L:small-fixes} Editing an old game never runs out of memory (2026-12-14): One edit on the crashed player's save (day 3,684) uses 325 MB in under a second, was over 4 GB and a crash; spacing beside a just-edited line is kept at once; two older faults found beside it noted as follow-ups. Close check (Claude Opus): done.

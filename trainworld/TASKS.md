@@ -264,7 +264,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Not reproduced on NYC (related lines, Edit stops on and off); waits for the reporting player's save (ask a-2026-12-14-1). Guess: a pending stop removal leaves hidden rows with stale positions.
   - Goal: A line's stop strip and dots end at its last stop, in every stops view
   - Other: notes/stops-strip-diag-2026-12-14.md
-- T-6553 [P1] {L:small-fixes} Buttons add a waypoint or station after a waypoint (taking, 2026-12-14, agent t6553)
+- T-6553 [P1] {L:small-fixes} Buttons add a waypoint or station after a waypoint
   - Context: Her 12-14: 'we should be able to add a waypoint after a waypoint. or a station after a waypoint. we should just add those buttons.' About 40 min, Astra.
   - Goal: A waypoint's row in a line's stop list has the same add buttons as a station's row
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
@@ -634,7 +634,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6296 [P3] {L:fares} A bus line's fare multiplier works like a train line's
   - Context: Report 1796952806 and her 12-12: a bus line's own multiplier should work the same as a train line's own multiplier; the bus mode multiplier stays as is (distance part only). Check first whether they already match; close if so. Reach: few.
   - Goal: A line's own fare multiplier scales the fare the same way for buses and trains
-- T-6525 [P2] {L:fares} Riders pay the fare they chose by
+- T-6525 [P2] {L:fares} Riders pay the fare they chose by (taking, 2026-12-14, agent t6525)
   - Context: Her 12-14 on the impossible profit score: 'try to do that fix you mentioned, and also maybe do a cap somewhere deeper in the code ... not letting passengers ever pay more than x dollars per point.' With fares by city, riders choose by their home city's fares but pay the fares of the stops they use.
   - Goal: No rider pays a fare different from the one their choice used, or more than a set limit, as a rule of the game
   - Other: notes/T-6523-diag.md; notes/T-6525-plan.md
@@ -754,10 +754,30 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14 at Berlin Central: 'these really weird track shifts make the game pretty unplayable.' Adding a first-row track at side platform stations moved old tracks 3-6 m in 10 of 10 tries, and a save keeps it: the station's curve is worked out again. About 60 min.
   - Goal: Adding or deleting a track in the platforms view changes only that track, at any station
   - Other: notes/berlin-add-platform-2026-12-14.md
+- T-6576 [P2] {L:track-simplify} {after:T-6518} New track starts on the rail as drawn
+  - Context: New track by a station is first laid as if the station's curve weren't there, then the curve is copied onto it. When that copy can't decide, the edit is refused ('Track can't join both tracks...') or the new end lands metres off the rail. Her 12-14: each track stores its own shape.
+  - Goal: New track always starts exactly on the rail it joins, near stations too, and that refusal is gone. A double drawn off a station still runs straight on.
+  - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task A
+- T-6577 [P2] {L:track-simplify} {after:T-6576} A station changes its curve only when you edit it
+  - Context: After the hotfix, placing, changing or deleting a station, or Construct, still re-fits nearby stations' curves, and each re-fit can set off another. Tracks the player never touched move. Her 12-14: a station never tidies up afterwards. On close stations she was fine either way, so the one shortened neighbour curve stays.
+  - Goal: Editing a station moves only its own tracks and what joins them, plus, once, the closing curve of a station right beside it.
+  - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task B
+- T-6578 [P2] {L:track-simplify} {after:T-6577} Platform changes keep the gaps you left
+  - Context: After the hotfix, deleting a track at a station leaves a gap, but the next time you lengthen the station or change a platform, its whole curve is worked out from scratch and the station closes up. Her 12-14: the gap stays for good.
+  - Goal: Lengthening a station or adding, removing or converting a platform moves tracks only as far as that platform needs, and the price matches the quote.
+  - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task C
+- T-6579 [P2] {L:track-simplify} {after:T-6577} Passing tracks part from the line with one shape
+  - Context: Add passing tracks still bends them to fit around a junction near the station. Her 12-14: they no longer bend, and where a real branch or crossover leaves no room the button may be refused; players can lay their own. Replaces T-6570.
+  - Goal: Passing tracks part from the line with the same shape at every station, across plain joints. The line never moves, and a branch or crossover in the way refuses.
+  - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task D
+- T-6580 [P2] {L:track-simplify} {after:T-6577} A single joined onto one track keeps its shape
+  - Context: A single track joined onto one track of a double doesn't store where its end lies. It follows that track live, so deleting that track makes the single's end jump sideways. It is the last rail position the game doesn't store. Needs a save change; old saves keep every rail where it is.
+  - Goal: A single joined onto one track keeps its own end, and no edit to other track moves it.
+  - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task E
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line
+- T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line (taking, 2026-12-14, agent t6176)
   - Context: Her 12-14: two high-speed lines are about 85% of a lone line, 'should be at least 100%. maybe 110%.ish', for every bundle of 2, with '3+ 43% like current'. Then on the first sheet: 'i wanted three lines to look unchanged and two to look thicker!' 43% was true only of high-speed pairs.
   - Goal: Two lines side by side are wider than one line, and one, three or more lines look exactly as they do today
   - Other: notes/T-6164-weight-diagnosis.md
@@ -823,7 +843,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
   - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
   - Other: net/stations.rs continues_across, Meets::Kind; notes/T-6497.md
-- T-6515 [P2] {L:track-rework} A broken line shows where its track is missing
+- T-6515 [P2] {L:track-rework} A broken line shows where its track is missing (taking, 2026-12-14, agent t6515)
   - Context: Her 12-14: 'there's more people complaining about not being able to tell where routes are broken'. Simulation half written in tree t6515, app half left (t6515-app-brief.md). The dotted line never shows when stops are on both sides of the gap. Also takes T-6533's rest: edit_fuzz.rs uses Add point, and add_point_middle and the helper beside it go.
   - Goal: A stopped line or a refused stop marks the gap between the two stations it names, with a Show where button; rule A of the design.
   - Other: notes/loose-ends-design-2026-12-14.md
@@ -835,10 +855,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
-- T-6518 [P3] {L:track-rework} Old saves keep their station curves without a re-lay
-  - Context: Landing 2 of notes/T-6501-plan.md, about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station for new track. Deletes that code and the refusal text that goes with it.
-  - Goal: Old saves load with the same running lines, and nothing re-lays a station for new track.
-  - Other: notes/T-6501-plan.md, Landing 2
+- T-6518 [P3] {L:track-rework} {after:T-6573} Old saves keep their station curves without a re-lay
+  - Context: First landing of the track rework plan (was landing 2 of T-6501's plan), about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station's curve after track edits. Deletes that step and its refusal, 'Too close to a station for its tracks to come back together.'
+  - Goal: Old saves load with the same running lines and every rail where it was, and nothing re-lays a station for new track.
+  - Other: notes/T-6501-plan.md, Landing 2; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6518
 - T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built
   - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
   - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
@@ -851,7 +871,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, Line 62: 'it also says it's turning at 2 stations but idk what that means, its just looping'. Its out and back make one lap, so trains wait 3 min at both ends, and distance and running cost count only the outward part twice. 8 of her 55 lines do this. Plan first.
   - Goal: Trains wait to turn only where they reverse; length, speed and running cost use the whole lap
   - Other: artifacts/trainworld/claude-reviews/line62-diag.md, parts B and C
-- T-6570 [P1] {L:track-rework} Passing tracks run straight beside the platforms (taking, 2026-12-14, agent t6570)
+- T-6570 [P1] {L:track-rework} Passing tracks run straight beside the platforms
   - Context: Her 12-14 with a picture of Paulstrasse: 'passing tracks looks really bad. i think this a regression?' It is, since 0.5.0.2: with a track joint close past the platform, they are still moving over beside it, and the line's own track is pushed 2 m aside and breaks. About 60 min.
   - Goal: Passing tracks lie a full track away along the whole platform, and the line's own track stays put and keeps running
   - Other: notes/passing-tracks-shape-2026-12-14.md, part 1
@@ -894,10 +914,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
   - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
   - Other: artifacts/trainworld/gemini/b0502-saves-review.md
-- T-6540 [P2] {L:accounts-server} Save and quit right after opening a game keeps it
-  - Context: Found by T-6420's review (gemini/t6420-code.md, 8): pick a file or an older copy, then Save and quit before the game's scripts have loaded, and the opened game isn't kept. The file or copy itself stays. From T-4725, on live too. The leave part of t3734-load-gap.mjs fails on it. About 30 min, Astra.
-  - Goal: Leaving at any moment after picking a game keeps it in the list, and t3734-load-gap.mjs passes whole
-  - Other: artifacts/trainworld/gemini/t6420-code.md
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
@@ -980,9 +996,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A crash while only previewing track never stops the running simulation
   - Other: notes/player-bugs-2026-12-14.md, A
 - T-6519 [P2] {L:checks} Any edit that moves placed track is reported
-  - Context: The simulation half of notes/T-6500-plan.md (The sim task), about 40 min, Neon. Today the check forgives a station that moves track, and one join record switches it off for the whole edit.
-  - Goal: A track edit that moves a placed rail shows on the 8800 banner and fails the test that made it.
-  - Other: notes/T-6500-plan.md
+  - Context: The simulation half of notes/T-6500-plan.md, changed by the track rework plan, about 50 min, Neon. Today the check forgives any move a station's curve makes, and one stored curve change switches it off for the whole edit. Adding a track now copies a curve, so that would hide real moves.
+  - Goal: A track edit that moves a placed rail fails its test and shows on the 8800 banner, except a station's own tracks and one neighbour curve in its own edit.
+  - Other: notes/T-6500-plan.md; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6519
 - T-6521 [P2] {L:checks} Rust test builds finish faster
   - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
@@ -992,9 +1008,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A landing's tests give the same answer on a full machine as on a quiet one
   - Other: test a_rare_local_behind_a_frequent_express_settles
 - T-6573 [P1] {L:checks} {after:T-6519 and T-6554} One table of track edits runs at every track landing
-  - Context: Her 12-14: 'why were these regressions not caught'. Each test covered its own change, never the neighboring action. Add, delete, undo, passing tracks and lengthen at each kind of station, plus one edit with the clock at day 4,000. About 60 min, Neon.
+  - Context: Her 12-14: 'why were these regressions not caught'. Each test covered its own change. The table is the hotfix check's: her Berlin steps (49), add a track (225), passing tracks (116), plus lengthening after a delete, two close stations, a double off a station end, one of two side-by-side stations deleted, and one edit at day 4,000.
   - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses memory that grows with the game's age; a landing that removes a refusal adds the layout it allowed
-  - Other: cases: notes/berlin-add-platform-2026-12-14.md; why refusals and bugs trade places: notes/refusals-2026-12-14.md
+  - Other: cases: notes/berlin-add-platform-2026-12-14.md; why refusals and bugs trade places: notes/refusals-2026-12-14.md; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6573
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
