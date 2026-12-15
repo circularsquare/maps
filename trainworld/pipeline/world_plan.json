@@ -23436,7 +23436,7 @@
    "order": 254,
    "id": "teg",
    "name": "Tegal",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -23452,8 +23452,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B82312103386068",
@@ -23767,7 +23767,7 @@
    "order": 258,
    "id": "pur",
    "name": "Purwokerto",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -23783,8 +23783,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B31481808975183",
@@ -24294,7 +24294,7 @@
    "order": 265,
    "id": "den",
    "name": "Denpasar",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -24310,8 +24310,8 @@
    "extracts": [
     "asia/indonesia/nusa-tenggara"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B76986430159502",
@@ -43897,7 +43897,7 @@
    "order": 515,
    "id": "pea",
    "name": "Pekalongan",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -43913,8 +43913,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B98453198956040",
@@ -127890,7 +127890,7 @@
    "id": "cia",
    "name": "Cilacap",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -127906,8 +127906,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B37209370352000"
@@ -128956,7 +128956,7 @@
    "id": "grg",
    "name": "Grobogan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -128972,8 +128972,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B71964042918672",
@@ -129654,7 +129654,7 @@
    "id": "pem",
    "name": "Pemalang",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -129670,8 +129670,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B43122306499336"
@@ -130189,7 +130189,7 @@
    "id": "lmo",
    "name": "Lamongan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -130205,8 +130205,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B62762388436916"
@@ -130251,7 +130251,7 @@
    "id": "pax",
    "name": "Pati",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -130267,8 +130267,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B37789509782125"
@@ -130569,7 +130569,7 @@
    "id": "keb",
    "name": "Kebumen",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -130585,8 +130585,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B26305825050369"
@@ -131338,7 +131338,7 @@
    "id": "jep",
    "name": "Jepara",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -131354,8 +131354,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B68650893607060"
@@ -131402,7 +131402,7 @@
    "id": "bul",
    "name": "Buleleng",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -131418,8 +131418,8 @@
    "extracts": [
     "asia/indonesia/nusa-tenggara"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B19337828575841",
@@ -131656,7 +131656,7 @@
    "id": "luj",
    "name": "Lumajang",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -131672,8 +131672,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B76070527787319"
@@ -132019,7 +132019,7 @@
    "id": "lok",
    "name": "Lombok Tengah",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -132035,8 +132035,8 @@
    "extracts": [
     "asia/indonesia/nusa-tenggara"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B98880758851169"
@@ -132352,7 +132352,7 @@
    "id": "bnn",
    "name": "Bangkalan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -132368,8 +132368,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B23347682239441"
@@ -132832,7 +132832,7 @@
    "id": "woi",
    "name": "Wonogiri",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -132848,8 +132848,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B32217084331074"
@@ -133170,7 +133170,7 @@
    "id": "mdu",
    "name": "Madiun",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -133186,8 +133186,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B56340035124164",
@@ -133235,7 +133235,7 @@
    "id": "pno",
    "name": "Ponorogo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -133251,8 +133251,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B39928875112308"
@@ -133430,7 +133430,7 @@
    "id": "srn",
    "name": "Sragen",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -133446,8 +133446,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B28263166501815"
@@ -134087,7 +134087,7 @@
    "id": "ktk",
    "name": "Kota Kupang",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -134103,8 +134103,8 @@
    "extracts": [
     "asia/indonesia/nusa-tenggara"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B56606429525327",
@@ -134490,7 +134490,7 @@
    "id": "wos",
    "name": "Wonosobo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -134506,8 +134506,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B92173297199140"
@@ -134967,7 +134967,7 @@
    "id": "krn",
    "name": "Karang Asem",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -134983,8 +134983,8 @@
    "extracts": [
     "asia/indonesia/nusa-tenggara"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B60715781377305",
@@ -135168,7 +135168,7 @@
    "id": "gun",
    "name": "Gunung Kidul",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -135184,8 +135184,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B54859500646728"
@@ -135365,7 +135365,7 @@
    "id": "tea",
    "name": "Temanggung",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -135381,8 +135381,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B37534287210764"
@@ -135573,7 +135573,7 @@
    "id": "puo",
    "name": "Purworejo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -135589,8 +135589,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B47019757463267"
@@ -136747,7 +136747,7 @@
    "id": "suw",
    "name": "Sumbawa",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -136763,8 +136763,8 @@
    "extracts": [
     "asia/indonesia/nusa-tenggara"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B848155691224",
@@ -138488,7 +138488,7 @@
    "id": "kuo",
    "name": "Kulon Progo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -138504,8 +138504,8 @@
    "extracts": [
     "asia/indonesia/java"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B43033686501526"
@@ -138616,7 +138616,7 @@
    "id": "lmb",
    "name": "Lombok Utara",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -138632,8 +138632,8 @@
    "extracts": [
     "asia/indonesia/nusa-tenggara"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B90862663975631"
