@@ -3,6 +3,8 @@
 **Calls on the full test run after the T-6571 rebase (orchestrator, 12-14 18:55); these win over everything below:**
 - **Longer parting only for the 10 m case.** Where a new passing track lies 4 m out (an island, an unfaced station), the stretch keeps master's length; unfaced stations get 4 m. Beside a platform edge (10 m out) the longer length is wanted, never required: where it doesn't fit, the most that fits and at least master's, so nothing master accepts is refused.
 - **Quote equals charge:** the cut length is rounded once, where both read it.
+- **Passing tracks carry the station's spacing to every part of the stretch** (`carry_platform_strip_all`), whatever each part's length: the review's "decide 4 or 10 m once from the station and use it for every part", so a part past a joint never falls back to 4 m and bends twice. Accepted 19:20.
+- **`crowded`:** master's length is judged exactly as on master; the extra 1 m only shortens the wanted longer parting.
 - **`keep_rebuild_conns` clears `r.end` as on master** until the rebase onto T-6551, whose own rule (only when widening a single) then replaces it. `t5220` must pass both times.
 - **Changed on purpose:** `t5170` and `t4941`, now asserting that the tracks that stay don't move and the new one is clear of the platforms.
 
