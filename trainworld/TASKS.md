@@ -797,6 +797,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6590 [P1] {L:track-simplify} {after:T-6551} NYC load time and size checked after stored joins
   - Context: T-6551's plan asks for an NYC load time and bytes check after it lands (stored joins add data to every joint; save level 94). Its close check found it not run. It folds into 0.5.0.3 release prep's perf_bench run on the three saves. About 20 min, a Sonnet bench builder.
   - Goal: NYC's load time and save bytes on master after T-6551 are within the usual run-to-run spread of 0.5.0.2's, or the difference goes to Anita
+- T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
+  - Context: T-6551's conversion of old saves: World Sandbox day-73 loads in 112 s against 65 s on master (Korea 244 vs 235, day-324 134 vs 252). Profiling puts 70 s in rebuilding service and timetables after joins are settled, not in the settling. About 45 min.
+  - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
+- T-6604 [P1] {L:track-simplify} {goal:T3} Check what T-6551's conversion changes in old saves
+  - Context: After T-6551 all 1,871 running lines survive on the 41 held saves, but 316 lines take another path, fake diagonal links fall 261 to 16, nine saves lose some rail ids and some cuts and crossovers differ (scratch/t6551/after-t6551.json, paths.txt). Each change should be a removed fake link, not a new fault. About 40 min.
+  - Goal: Every path change T-6551 makes to an old save is explained by a removed fake link, or fixed
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -1036,15 +1042,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6583 [P2] {L:checks} {after:T-6551} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
-- T-6587 [P2] {L:checks} Astra's report counts its refused commands
-  - Context: Her 12-14 21:20 yes to T-6586's follow-ups ('yes those sound fine'). Neon and Claude reports count refused calls so missing permissions show; Astra's footer does not. About 30 min, Astra.
-  - Goal: An Astra worker's report footer names how many commands were refused and which
-- T-6588 [P2] {L:checks} Astra's first runs say which permissions they lacked
-  - Context: Her 12-14 21:20 yes to T-6586's follow-ups. Neon's first runs were asked which permissions they lacked, and the answers filled its allowlist; Astra's never were. About 30 min, Astra.
-  - Goal: Each Astra report says which commands it needed and was refused, and the orchestrator reviews them for the allowlist
-- T-6589 [P2] {L:checks} Claude workers take messages and ask questions mid-run
-  - Context: Her 12-14 21:20 yes to T-6586's follow-ups. claude_agent.py workers get only a time warning mid-run; T-6586 gives Astra and Neon say and question through one shared module. About 40 min.
-  - Goal: claude_agent.py say reaches a running Claude worker, and it can ask a question and wait for the answer, through T-6586's shared module
 - T-6600 [P2] {L:checks} No task waits on a phrase that never ends
   - Context: tasks.py treats an {after:phrase} tag as blocked for good, so 91 open tasks look like they wait on her (T-3077, T-4044, T-3247, T-4918, T-3764 and more). Found in the 12-14 narrowed-goals sweep.
   - Goal: Every open task's wait names a task id, release or her answer; tasks.py refuses phrase tags; old ones rewritten

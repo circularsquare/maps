@@ -399,7 +399,7 @@ def build(a, root):
                                                          "the orchestrator files it.")
     L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "
              f"done or left from your report: end it (before any END OF REPORT line) with one line, `Fate: done` or `Fate: left: <what is left, one line>`. "
-             f"If any gate or test you ran fails, or a settled part or goal item didn't land, it is `Fate: left`. Don't run tasks.py, and don't commit.")
+             f"If a gate or test still fails at the end (one you fixed and reran green doesn't count), or a settled part or goal item didn't land, it is `Fate: left`. Don't run tasks.py, and don't commit.")
     L.append("If a command you need is refused, please don't work around it (another spelling, a helper script): stop and tell me which command and why you need it; I'll either allow it or suggest another way, then resume you where you were.")
     L.append("In your report, one short line each: the ways your change adds complexity (a new special case, stored value, step after edits, rule, exception or copy of a rule) and the ways it removes some, then the net.")
     L.append("One line in your report: 'Simpler than the plan: no', or the simpler way you see (a different model, fewer files). Build the plan either way unless a settled part can't hold.")

@@ -100,6 +100,10 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   - Priorities (her 12-12): P1 goes in the next release, P2 soon, P3 normal (wanted, not soon), P4 someday (set by her on the board).
     Someday tasks are P4 and don't count as open. What is up next or being worked on is the board's Up next and
     running list, not a priority.
+  - **Goals** are hers, in `GOALS.md` (id: section initial and number, as T5). A task that serves one carries its tag
+    (`tasks.py add --serves T5`). Tasks close freely; a goal is marked achieved only by her answered ask
+    (`asks.py answer <id> --yes T5`), and `tasks.py check` lists open goals no open task serves. Nothing lands that
+    makes a goal less true (the close check refuses it).
   - Use only the ids your brief gives you. A new task joins an existing line or adds one. A worker gives its line, title, context and goal in its report; the orchestrator files it with `tasks.py add` (flags in its help; it checks format, limits and ids).
   - Before proposing a follow-up, judge whether it is worth doing: what a player would see, or what breaks, without it (her 12-10). If you aren't sure, say so, and the orchestrator files it as an ack for her instead of a task.
   - The orchestrator runs `tasks.py start <ids> --agent <name>` only for a task picked up beyond the brief's (launch marks that one), `done <id> --outcome "..."` when done, and `check` at the end of a round.
@@ -126,7 +130,7 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   why in your report (her 12-10).
 - **A failing test** (her 12-14, replacing 12-10's): fix your own code and keep going. Changing a test's setup so it lays
   track the way the game does is fine too. Stop and ask only before you change a test's expected result, loosen or skip a
-  check, or change a rule (a Neon worker asks its question; others stop and report), with the test, what it expected and
+  check, or change a rule (a Neon, Astra or Claude worker asks it with question.py and waits; a builder stops and reports), with the test, what it expected and
   got, and your read of which is right.
 - **Your own Vite** (your brief gives the port), restarted after app edits. 8800 is Anita's; no long sweeps against it.
 - **Git worktrees** only through `checks/agent-tree.mjs`: `git worktree remove --force` or deleting a tree folder deletes the shared
