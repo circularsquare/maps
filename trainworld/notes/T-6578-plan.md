@@ -155,3 +155,5 @@ trainworld/docs/track-and-service.md
   Builder: Astra.
 
 VERDICT: simplest
+
+**Settled 12-15 (orchestrator 8, from the goals):** (1) deleting one of two side-by-side stations leaves the deleted station's tracks as they are: straightening is tidying for looks, which ranks below rails staying put, and her 12-14 'stations not tidying up when u delete a track is actually desirable'. No new save field. (2) Lengthening a platform onto track drawn off the station's own curve must not be refused: GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's limits; filed as T-6647.

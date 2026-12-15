@@ -140,3 +140,5 @@ trainworld/wiki/read/station-upgrades.md
   and T-6604 114 launch to land; the rework's estimate 75. Builder: Astra.
 
 VERDICT: simplest
+
+**Settled 12-15 (orchestrator 8, from the goals):** a passing-track station whose reach runs into another station's platform is refused (GOALS Track 4 allows refusing track that runs into a platform; shortening it would change what the player drew, against Track 6 and the precedence rule's player act first).

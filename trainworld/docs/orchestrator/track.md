@@ -14,6 +14,9 @@ Read before choosing, planning or starting track work, and when a track worker i
 - **A single track is the only real unit** (`notes/track-single-unit.md`; rules in `docs/track-rules.md`). Check every track design and brief
   against it, and tell her when her own feedback would pull away from it. Anything we intend to do at all about track configuration goes in
   0.5: never propose moving such work after it.
+- **Settle track cases from the principles** (her 12-15: "i feel like you're asking me about specific cases again. i think this is
+  how we start slipping"): check each option against GOALS.md Track and the precedence rule in `docs/track-rules.md` and decide.
+  Ask her only when they conflict or say nothing, and then ask which principle each option breaks, never about the case itself.
 - **No unplanned divergences**: follow standard rail-sim models (NIMBY Rails, Transport Fever 2) and physical reality closely. The only planned
   divergences are the `D` rows in `docs/track-rules.md`; alert Anita before proposing any other.
 

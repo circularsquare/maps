@@ -65,6 +65,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6629 [P2] {L:world-tooling} A run whose row parks leaves that row's group unsolved
   - Context: Run.join, after a parked row (world_run.py near line 824), still solves every group the batch touched, so a group is frozen without the parked zone. Twice on 12-15: Jakarta, then Kepulauan Sangihe and Maluku Tenggara. World data stopped the run by hand at its groups step each time (scratch/orchestrator/world-tools/stop_at_groups.ps1), else those zones would miss the game json sync.
   - Goal: A parked row's group is left unsolved; the run says so and ends like a fault with nothing frozen. Other groups still solve.
+- T-6646 [P2] {L:world-tooling} join --reseam honours --countries, or refuses it
+  - Context: 12-15 10:07: join --reseam --countries ID re-solved every unit worldwide whose seamless factor moved (world_run.py reseam_only reads only --ids; --countries was accepted and ignored). Mexico's gud-mx went live, France was stopped mid-solve, about 18 more units would have followed. Matters more after T-6640. World data's.
+  - Goal: A reseam limited by --countries solves only units holding that country's packs, and any option a mode doesn't use is refused, not ignored
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -180,7 +183,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3 of 12 (Neon, about 120 min). Nothing stops an edit from growing with the save again. The guard runs the same edit at one, two and four New Yorks and lists what still grows, worst first.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
-- T-6559 [P2] {L:edit-speed} {goal:P1} Blueprint track clicks do no train work
+- T-6559 [P2] {L:edit-speed} {goal:P1} Blueprint track clicks do no train work (taking, 2026-12-15, agent t6559)
   - Context: Landing 4 of 12 (Neon, about 110 min), the biggest relief. Drawing blueprint track in open ground, across built track or on from a built end takes 350-400 ms on her North America save, nearly all of it train work that nothing needs.
   - Goal: A blueprint click in open ground, across built track or from a built end does no train work
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, sections 2 and 4
@@ -212,9 +215,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
-- T-6623 [P2] {L:edit-speed} Three NYC runs say whether one way on slowed (taking, 2026-12-15, agent b6623)
-  - Context: Bench fixed (reorder and undo now time undo after a stop click). Left: three NYC edit_bench --only pieces runs on master to say whether one way on really slowed (12-15's 943 ms was one first sample).
-  - Goal: Three NYC edit_bench runs on master say whether one way on slowed; a 2x slowdown gets a diagnosis
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -314,9 +314,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6641 [P2] {L:solve-speed} Share achievements wait for the settled trip figures (taking, 2026-12-15, agent t6641)
   - Context: Discord 12-15, weik: 'it seems to be granting achievements before full calculation still (achievement says 20%, actual stable ~14%)', a Singapore save. T-3699 (12-01) added a wait for the intercity result; a rough or refining round can still grant. Version not stated. About 40 min.
   - Goal: An achievement judged on trip figures is granted only from a settled result, never a rough or refining round
-- T-6644 [P1] {L:solve-speed} Demand never stops on a split solve off the trail (taking, 2026-12-15, agent t6644)
-  - Context: Her 12-15 on live beta 0.5.0.3: 'Demand stopped... split local solve off the trail' after routes in Venice then panning. Diagnosis review/split-trail-diagnosis.md: trailMask and onTrail read a held market's trail through different views; the refine path (T-1609) skips the fix the edit path has. Since 0.5.0.2. About 45 min.
-  - Goal: Both checks read a held market part through its marketOn view, set in one place for every path; the throw becomes a dev-only assert
 - T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
   - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
   - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.
@@ -680,9 +677,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-03: 'ensure that the train path drawn is continuous'. T-6405 closed with about 200 gaps up to 3.3 m left on that save. The check now counts gaps over 1 px; nobody has re-run the save.
   - Goal: The line path drawn on the map has no gaps at joins, on big saves too
   - Other: notes/T-6405.md
-- T-6642 [P2] {L:track-drawing} Shift-click flips one-way only in the Direction map mode (taking, 2026-12-15, agent t6642)
-  - Context: Her 12-15 on player group g310: 'i do want shift click to flip in direction map mode. and everywhere else to use legacy.' Also her 12-15: a player says shift+right-click (direction back to Auto) is taken by Firefox's own menu; moved to Alt+click (Option+click on Mac; Ctrl+click is a right-click on Macs). About 40 min.
-  - Goal: Shift-click flips one-way only in the Direction map mode and extends the selection elsewhere; setting a track back to Auto works in Firefox
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -743,7 +737,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6544 [P2] {L:track-simplify} {after:T-6537} End loops run both ways again
+- T-6544 [P2] {L:track-simplify} End loops run both ways again
   - Context: Landing 3 of T-5456. Her 12-14: 'we do def want to restore 0.4 saves.' Saves from 0.5 load as one way. About 115 min.
   - Goal: An end loop set to both ways runs trains around it in both directions, at one or both ends, and 0.4 saves that had it get it back
   - Other: Plan: notes/T-5456-L3-plan.md
@@ -751,7 +745,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6577 [P2] {L:track-simplify} {goal:T1} A station changes its curve only when you edit it (taking, 2026-12-15, agent t6577)
+- T-6577 [P2] {L:track-simplify} {goal:T1} A station changes its curve only when you edit it (taking, 2026-12-15, agent tb6577)
   - Context: After the hotfix, placing, changing or deleting a station, or Construct, still re-fits nearby stations' curves, and each re-fit can set off another. Tracks the player never touched move. Her 12-14: a station never tidies up afterwards. On close stations she was fine either way, so the one shortened neighbour curve stays.
   - Goal: Editing a station moves only its own tracks and what joins them, plus, once, the closing curve of a station right beside it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task B. T-6519 (r-e291f55b) asks that the moved-rail check's own_station_edit be shared with the planner here, one copy of which tracks a station edit owns
@@ -802,6 +796,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6577-plan.md (Astra, about 50 min): own_station_edit, StationEdit and split_parts move to net/spread.rs, one copy shared by the game and the I3 check; track_only_diff, the join-carry test and PendingTrackDrop go. Covers T-6578's PendingTrackDrop note.
   - Goal: One function decides which tracks a station edit owns, read by both the game and the moved-rail check
   - Other: Plan: notes/T-6577-plan.md, landing 2
+- T-6647 [P2] {L:track-simplify} {after:T-6578} {goal:T4} Lengthening onto track drawn off the curve is built
+  - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
+  - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
 - T-5951 [P3] {L:track-rework} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -873,10 +870,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'i think we should probably allow ramping on tracks that ahve not come together.' The check is a leftover: room_out counts a ramp as an obstacle, so a straight stroke up is refused until about 313 m. About 40 min, Neon.
   - Goal: Track drawn up or down from a station's end, or a station placed beside a ramp, is built from 120 m of ramp on
   - Other: artifacts/trainworld/claude-reviews/ramp-near-station.md; beside T-6501
-- T-6537 [P2] {L:track-rework} A line that loops without reversing has no turnaround waits (taking, 2026-12-15, agent t6537)
-  - Context: Her 12-14, Line 62: 'it also says it's turning at 2 stations but idk what that means, its just looping'. Its out and back make one lap, so trains wait 3 min at both ends, and distance and running cost count only the outward part twice. 8 of her 55 lines do this. Plan first.
-  - Goal: Trains wait to turn only where they reverse; length, speed and running cost use the whole lap
-  - Other: artifacts/trainworld/claude-reviews/line62-diag.md, parts B and C
 - T-6570 [P1] {L:track-rework} Passing tracks run straight beside the platforms
   - Context: Her 12-14 with a picture of Paulstrasse: 'passing tracks looks really bad. i think this a regression?' It is, since 0.5.0.2: with a track joint close past the platform, they are still moving over beside it, and the line's own track is pushed 2 m aside and breaks. About 60 min.
   - Goal: Passing tracks lie a full track away along the whole platform, and the line's own track stays put and keeps running
@@ -905,7 +898,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6630 [P1] {L:track-rework} No Tracks the station covers hover on the station bar
   - Context: Her 12-15 on 0.5.0.3's strings: 'i dont want tracks the station covers, i dont understand why we added that, no one asked for that'. It is the hover and screen reader name of the track count under Outer (toolBar.outerTracksTip and outerTracksLabel, T-4758). Fine in 0.5.0.3, out of later releases.
   - Goal: The track count under Outer has no hover, and its screen reader name is plain, as in 0.5.0.2
-- T-6632 [P2] {L:track-rework} {after:T-6537} Riders stay on where a looping train carries on
+- T-6632 [P2] {L:track-rework} Riders stay on where a looping train carries on
   - Context: Her 12-14: 'yep they should definitely be able to stay on past the station'. Split from T-6537 (60-90 min): the trip search (kernel/search.rs), boarding (boarding.rs) and demandPack.ts, which splits asymmetric runs into separate lines and clears both wrap connections, each decide it. Findings in notes/T-6537.md. Needs a plan.
   - Goal: On a line that loops without reversing, riders ride through the end station where the train carries on, in trips and in boarding
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
@@ -1050,6 +1043,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6643 [P2] {L:checks} Answers to a worker's question land on its plan automatically
   - Context: Twice on 12-15 (T-6576, T-6537) the close check refused a landing because the orchestrator's answers to worker questions (codex_agent.py say on a question.py wait) were not at the top of master's plan; each cost a rewrite and a second landing. About 30 min.
   - Goal: An answer to a worker's waiting question is appended, dated, to the top of that task's plan on master by the say command itself
+- T-6645 [P3] {L:checks} codex_agent.py accepts astra as the model name
+  - Context: World data 12-15: brief.py with --model astra printed codex_agent.py start --model astra, which Codex refuses ('not supported when using Codex with a ChatGPT account'); t6640a died at 0 min (r-642c8757). The full id gpt-6.3-astra works. About 10 min.
+  - Goal: Short model names map to full ids in one place, so --model astra starts a worker
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
