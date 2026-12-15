@@ -34,7 +34,7 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   const shift = ({ pitch, width, on, perM }: ReturnType<typeof bandViews>[number]) => {
     if (!s.band) return 0;
     const band = bandAt(s.band, seg, side, s.bends, pitch);
-    return bandShiftAt(band.slot, band.metres, 0, 0, width, on, perM);
+    return bandShiftAt(band.slot, band.metres * perM, width, on);
   };
   return { x, y, px: x + axis.x * offset, py: y + axis.y * offset, axis, shift };
 }

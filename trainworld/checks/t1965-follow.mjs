@@ -163,7 +163,7 @@ try {
       const at = tw.tripAt(n, r.trips[i * 2], r.trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i), t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity);
       if (!at) continue;
       n2++;
-      worst = Math.max(worst, Math.hypot(pos[i * 2] - at.x, pos[i * 2 + 1] - at.y));
+      worst = Math.max(worst, Math.hypot(pos[i * 2] - at.row[0], pos[i * 2 + 1] - at.row[1]));
     }
     return { n: n2, worst };
   });

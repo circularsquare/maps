@@ -71,7 +71,7 @@ class NotedMap<K, V> extends Map<K, V> {
 export const edgeDrawn = new NotedMap<number, Float32Array>();
 const edgeSpeedDrawn = new Map<number, Float32Array>();
 export const lineDrawn = new Map<number, Float32Array>();
-/** T-1170: the same points in mercator 0..1 (float64; z or nothing after x, y), which no anchor move
+/** T-1170: the same points in mercator 0..1 (float64; height or side after x, y), which no anchor move
  * changes, so a move re-expresses them without asking the track model */
 export const edgeMerc = new Map<number, Float64Array>();
 const lineMerc = new Map<number, Float64Array>();
@@ -92,47 +92,57 @@ let lineRailsAt: Anchor | null = null;
 const lineBends = new Map<number, Float32Array>();
 /** How far (ground m) a train may be drawn off its track between two samples before the interval is cut (T-4075) */
 const BEND_TOL_M = 0.25;
-/** `run_bends`'s rows (interval, inner points, then the points in track units) as the same rows with each point
- * given as its offset from the straight between the interval's samples (`merc`, a run's `drawnLine` points),
- * local units, which no anchor move changes */
+/** A patch includes both adjacent intervals, whose bend offsets need the kept endpoint too. */
+function readRun(a: TrackApi, id: number, run: number, k0 = 0, k1 = 0xffffffff, kept?: Float64Array) {
+  const raw = a.run_samples(id, run, SAMPLE_STEP, BEND_TOL_M, k0, k1);
+  const count = raw[0] ?? 0, m = kept ? kept.slice() : new Float64Array(3 * count);
+  for (let i = 0; i < count * 3; i += 3) {
+    const k = k0 * 3 + i;
+    m.set(toMerc01(...packLngLat(raw[i + 1], raw[i + 2])), k);
+    m[k + 2] = raw[i + 3];
+  }
+  return { m, count, bends: bendsOf(raw.subarray(1 + count * 3), m) };
+}
+
+/** Offsets from the straight between samples survive anchor moves. Side stays in ground metres. */
 function bendsOf(raw: ArrayLike<number>, merc: Float64Array): Float32Array {
   const out: number[] = [];
   for (let i = 0; i < raw.length; ) {
     const k = raw[i], m = raw[i + 1];
-    const ax = merc[k * 2], ay = merc[k * 2 + 1], bx = merc[k * 2 + 2], by = merc[k * 2 + 3];
+    const t = k * 3, ax = merc[t], ay = merc[t + 1], bx = merc[t + 3], by = merc[t + 4];
     out.push(k, m);
     i += 2;
-    for (let j = 1; j <= m; j++, i += 2) {
+    for (let j = 1; j <= m; j++, i += 3) {
       const [x, y] = toMerc01(...packLngLat(raw[i], raw[i + 1])), f = j / (m + 1);
-      out.push((x - ax - (bx - ax) * f) * EARTH_C, (y - ay - (by - ay) * f) * EARTH_C);
+      out.push((x - ax - (bx - ax) * f) * EARTH_C, (y - ay - (by - ay) * f) * EARTH_C, raw[i + 2] - merc[t + 2] - (merc[t + 5] - merc[t + 2]) * f);
     }
   }
   return new Float32Array(out);
 }
 /** The renderer's bend tables (T-4075) from each run's first sample and bends: per sample its interval's first point
- * in `bends` times 32 plus its inner points' count (0 none), and the points' offsets (x, y each). */
+ * in `bends` times 32 plus its inner points' count (0 none), and the points' offsets (x, y, side each). */
 function bendTables(nSamples: number, runs: [number, Float32Array][]): { sampleBend: Float32Array; bends: Float32Array } {
   let total = 0;
-  for (const [, b] of runs) for (let i = 0; i < b.length; i += 2 + 2 * b[i + 1]) total += b[i + 1];
-  const sampleBend = new Float32Array(nSamples), bends = new Float32Array(total * 2);
+  for (const [, b] of runs) for (let i = 0; i < b.length; i += 2 + 3 * b[i + 1]) total += b[i + 1];
+  const sampleBend = new Float32Array(nSamples), bends = new Float32Array(total * 3);
   let at = 0;
-  for (const [first, b] of runs) for (let i = 0; i < b.length; i += 2 + 2 * b[i + 1]) {
+  for (const [first, b] of runs) for (let i = 0; i < b.length; i += 2 + 3 * b[i + 1]) {
     const m = b[i + 1];
     // (a float holds the packed index exactly below 2^24: past that, an interval is drawn straight)
     if (at * 32 + m >= 1 << 24) break;
     sampleBend[first + b[i]] = at * 32 + m;
-    bends.set(b.subarray(i + 2, i + 2 + 2 * m), at * 2);
+    bends.set(b.subarray(i + 2, i + 2 + 3 * m), at * 3);
     at += m;
   }
-  return { sampleBend, bends: at * 2 === bends.length ? bends : bends.slice(0, at * 2) };
+  return { sampleBend, bends: at * 3 === bends.length ? bends : bends.slice(0, at * 3) };
 }
 /** mercator points (`stride` numbers each, x and y first) in the anchor's local units */
-export function localOf(m: Float64Array, stride: number): Float32Array {
-  const a = anchor(), ax = a.merc[0], ay = a.merc[1], d = new Float32Array(m.length);
-  for (let k = 0; k < m.length; k += stride) {
-    d[k] = (m[k] - ax) * EARTH_C;
-    d[k + 1] = (m[k + 1] - ay) * EARTH_C;
-    for (let j = 2; j < stride; j++) d[k + j] = m[k + j];
+export function localOf(m: Float64Array, stride: number, width = stride): Float32Array {
+  const a = anchor(), ax = a.merc[0], ay = a.merc[1], d = new Float32Array(m.length / stride * width);
+  for (let k = 0, i = 0; k < m.length; k += stride, i += width) {
+    d[i] = (m[k] - ax) * EARTH_C;
+    d[i + 1] = (m[k + 1] - ay) * EARTH_C;
+    for (let j = 2; j < width; j++) d[i + j] = m[k + j];
   }
   return d;
 }
@@ -253,26 +263,22 @@ function splice(a: TrackApi, l: number, run: 0 | 1, m: Float64Array, b: Float32A
   const [, , lo, hi, moved, len] = Array.from(span);
   const was = drift.get(runKey(l, run));
   const d = (was?.m ?? 0) + moved, n = Math.ceil(len / SAMPLE_STEP);
-  if (!(d <= DRIFT_MAX_M) || m.length !== (n + 1) * 2) return null;
+  if (!(d <= DRIFT_MAX_M) || m.length !== (n + 1) * 3) return null;
   const k0 = Math.max(0, Math.floor(lo / SAMPLE_STEP) - 1), k1 = Math.min(n, Math.ceil(hi / SAMPLE_STEP) + 1);
-  const p = a.run_polyline_range(l, run, SAMPLE_STEP, k0, k1);
-  if (p.length !== (k1 - k0 + 1) * 2) return null;
-  const merc = m.slice();
-  for (let k = 0; k < p.length; k += 2) merc.set(toMerc01(...packLngLat(p[k], p[k + 1])), k0 * 2 + k);
-  // the bends of every interval with a sample sampled again
+  const { m: merc, count, bends: fresh } = readRun(a, l, run, k0, k1, m);
+  if (count !== k1 - k0 + 1) return null;
   const b0 = Math.max(0, k0 - 1), b1 = Math.min(n, k1 + 1);
-  const fresh = bendsOf(a.run_bends_range(l, run, SAMPLE_STEP, BEND_TOL_M, b0, b1), merc);
   const out: number[] = [];
   let at = 0, cut = 0;
-  for (; at < b.length && b[at] < b0; at += 2 + 2 * b[at + 1]) cut = at + 2 + 2 * b[at + 1];
+  for (; at < b.length && b[at] < b0; at += 2 + 3 * b[at + 1]) cut = at + 2 + 3 * b[at + 1];
   let tail = at;
-  for (; tail < b.length && b[tail] < b1; tail += 2 + 2 * b[tail + 1]);
+  for (; tail < b.length && b[tail] < b1; tail += 2 + 3 * b[tail + 1]);
   for (let k = 0; k < cut; k++) out.push(b[k]);
   for (let k = 0; k < fresh.length; k++) out.push(fresh[k]);
   for (let k = tail; k < b.length; k++) out.push(b[k]);
   const bends = new Float32Array(out);
   let changed = bends.length !== b.length;
-  for (let k = k0 * 2; !changed && k <= k1 * 2 + 1; k++) changed = merc[k] !== m[k];
+  for (let k = k0 * 3; !changed && k <= k1 * 3 + 2; k++) changed = merc[k] !== m[k];
   for (let k = cut; !changed && k < cut + fresh.length; k++) changed = bends[k] !== b[k];
   // (past the stretch the samples moved along by this cut's length change)
   if (d > 0) drift.set(runKey(l, run), { m: d, from: moved > 0 ? Math.min(was?.from ?? n + 1, k1 + 1) : was?.from ?? n + 1 });
@@ -293,26 +299,21 @@ export function forgetDrawn() { edgeDrawn.clear(); lineDrawn.clear(); railDrawn.
 function checkSamples(a: TrackApi, lines: readonly Pick<ClockLine, "id" | "ok" | "runRows">[]) {
   const bad: number[] = [];
   const same = (x: ArrayLike<number> | undefined, y: ArrayLike<number>) => !!x && x.length === y.length && Array.prototype.every.call(y, (v: number, k: number) => Object.is(v, x[k]));
-  const fresh = (id: number, run: number) => {
-    const p = a.run_polyline(id, run, SAMPLE_STEP), m = new Float64Array(p.length);
-    for (let k = 0; k < p.length; k += 2) m.set(toMerc01(...packLngLat(p[k], p[k + 1])), k);
-    return { m, bends: bendsOf(a.run_bends(id, run, SAMPLE_STEP, BEND_TOL_M), m) };
-  };
   // T-4281: samples kept past a stretch sampled again lie within the run's drift (ground m) of a whole resample; T-4149:
   // those before `from`, and the bends between them, are a whole resample's bit for bit
   const near = (x: Float64Array, y: Float64Array, tol: number, from: number) => x.length === y.length && x.every((v, k) => {
-    if (k % 2) return true;
-    if (k < from * 2) return Object.is(v, y[k]) && Object.is(x[k + 1], y[k + 1]);
+    if (k % 3) return true;
+    if (k < from * 3) return Object.is(v, y[k]) && Object.is(x[k + 1], y[k + 1]) && Object.is(x[k + 2], y[k + 2]);
     const ground = Math.hypot(v - y[k], x[k + 1] - y[k + 1]) * EARTH_C / Math.cosh(Math.PI * (1 - 2 * y[k + 1]));
-    return ground <= tol + 1e-3;
+    return Math.max(ground, Math.abs(x[k + 2] - y[k + 2])) <= tol + 1e-3;
   });
   const bendsBefore = (b: Float32Array, from: number) => {
     let k = 0;
-    while (k < b.length && b[k] + 1 < from) k += 2 + 2 * b[k + 1];
+    while (k < b.length && b[k] + 1 < from) k += 2 + 3 * b[k + 1];
     return b.subarray(0, k);
   };
   const kept = (id: number, run: number, m: Float64Array, b: Float32Array | undefined) => {
-    const f = fresh(id, run), d = drift.get(runKey(id, run));
+    const f = readRun(a, id, run), d = drift.get(runKey(id, run));
     if (!d) return same(m, f.m) && same(b, f.bends);
     return !!b && near(m, f.m, d.m, d.from) && same(bendsBefore(b, d.from), bendsBefore(f.bends, d.from));
   };
@@ -400,17 +401,16 @@ export function drawnLine(a: TrackApi, id: number): Float32Array {
   if (!d) {
     let m = lineMerc.get(id);
     if (!m) {
-      const p = a.run_polyline(id, 0, SAMPLE_STEP);
-      m = new Float64Array(p.length);
-      for (let k = 0; k < p.length; k += 2) m.set(toMerc01(...packLngLat(p[k], p[k + 1])), k);
+      const fresh = readRun(a, id, 0);
+      m = fresh.m;
       lineMerc.set(id, m);
-      const bends = bendsOf(a.run_bends(id, 0, SAMPLE_STEP, BEND_TOL_M), m);
+      const bends = fresh.bends;
       lineBends.set(id, bends);
       drift.delete(runKey(id, 0));
       if (resampled(dropped.get(id), m, bends)) pathsMoved.add(id);
       dropped.delete(id);
     }
-    d = localOf(m, 2);
+    d = localOf(m, 3, 2);
     lineDrawn.set(id, d);
   }
   return d;
@@ -422,17 +422,15 @@ function drawnBack(a: TrackApi, id: number, back: readonly number[]): Float32Arr
   const key = back.join();
   let c = backDrawn.get(id);
   if (!c || c.key !== key) {
-    const p = a.run_polyline(id, 1, SAMPLE_STEP);
-    const m = new Float64Array(p.length);
-    for (let k = 0; k < p.length; k += 2) m.set(toMerc01(...packLngLat(p[k], p[k + 1])), k);
+    const { m, bends } = readRun(a, id, 1);
     const was = c ?? droppedBack.get(id);
     droppedBack.delete(id);
-    backDrawn.set(id, (c = { key, merc: m, bends: bendsOf(a.run_bends(id, 1, SAMPLE_STEP, BEND_TOL_M), m), at: null, d: null }));
+    backDrawn.set(id, (c = { key, merc: m, bends, at: null, d: null }));
     drift.delete(runKey(id, 1));
     if (resampled(was, m, c.bends)) pathsMoved.add(id);
   }
   if (!c.d || c.at !== anchor()) {
-    c.d = localOf(c.merc, 2);
+    c.d = localOf(c.merc, 3, 2);
     c.at = anchor();
   }
   return c.d;
@@ -634,14 +632,14 @@ function buildState(rowsOnly = false): ClockState {
   const nLines = meta.length / META_PER_LINE;
   const backs = lines.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
   const lineTable = new Float32Array(Math.max(1, nLines) * (backs.length ? 8 : 4));
-  const runs: Float32Array[] = [];
+  const runs: [Float32Array, Float64Array][] = [];
   // (T-4075: each run's first sample and its bends)
   const runBends: [number, Float32Array][] = [];
   let nSamples = 0;
   if (!rowsOnly) for (const l of lines) {
     if (!l.ok) continue;
     const d = drawnLine(a, l.id);
-    runs.push(d);
+    runs.push([d, lineMerc.get(l.id)!]);
     runBends.push([nSamples, lineBends.get(l.id) ?? NO_PHASES]);
     lineTable.set([nSamples, d.length / 2, l.lengthM, SAMPLE_STEP], l.id * 4);
     nSamples += d.length / 2;
@@ -649,14 +647,18 @@ function buildState(rowsOnly = false): ClockState {
   if (!rowsOnly) for (const l of backs) {
     const d = drawnBack(a, l.id, l.runRows!.back);
     if (d.length < 4) continue;
-    runs.push(d);
+    runs.push([d, backDrawn.get(l.id)!.merc]);
     runBends.push([nSamples, backDrawn.get(l.id)!.bends]);
     lineTable.set([nSamples, d.length / 2, meta[profileOf(l.id, 1, 0) * 4 + 3] || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
     nSamples += d.length / 2;
   }
   if (postCfg.patchMode === "check" && !rowsOnly) checkSamples(a, lines);
-  const samples = new Float32Array(nSamples * 2);
-  runs.reduce((o, d) => (samples.set(d, o), o + d.length), 0);
+  const samples = new Float32Array(nSamples * 2), sampleSide = new Float32Array(nSamples);
+  let sampleIndex = 0;
+  for (const [d, m] of runs) {
+    samples.set(d, sampleIndex * 2);
+    for (let k = 2; k < m.length; k += 3) sampleSide[sampleIndex++] = m[k];
+  }
   const { sampleBend, bends } = bendTables(nSamples, runBends);
   const tq3d = performance.now(); cs.timing.sSamples = tq3d - tq3c;
   // T-3542: per period, read once per slot serving periods
@@ -733,7 +735,7 @@ function buildState(rowsOnly = false): ClockState {
       phases,
       ...(rowsOnly ? {} : { tables: new Map(stateRows.phaseTablesLaid) }),
       meta,
-      samples,
+      samples, sampleSide,
       lineTable,
       sampleBend,
       bends,

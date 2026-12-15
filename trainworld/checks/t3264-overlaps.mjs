@@ -107,7 +107,7 @@ try {
       const trains = [];
       for (let i = 0; i < r.tripCount; i++) {
         const prof = r.trips[i * 2], dep = r.trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i);
-        const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, r.bandPitch, r.passShiftM, r.tripBays ?? undefined, i * 4);
+        const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.bandShiftM, r.sampleBand, r.bandOn, r.bandPitch, r.tripBays ?? undefined, i * 4);
         if (!at) continue;
         const cn = m.project(tw.toLngLat(at.x, at.y));
         if (cn.x < -200 || cn.y < -200 || cn.x > Wd + 200 || cn.y > Ht + 200) continue;

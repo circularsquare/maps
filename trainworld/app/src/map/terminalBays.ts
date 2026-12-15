@@ -8,6 +8,7 @@
 // holds one whose place is still taken.
 import type { ClockEdge, ClockLine, ClockNode } from "../workers/protocol";
 import { META_PER_LINE, PROFILES_PER_LINE, profileLine, profileRun } from "./profiles";
+import { ROW, type RunRows } from "./runRows";
 
 /** Length of a turn-back crossover's diagonal, m (T-658d). */
 export const TURNBACK_M = 50;
@@ -228,13 +229,22 @@ export interface TerminalEnd {
   p: number;
   /** the track runs on past the stop, which stands mid-platform */
   thru: boolean;
-  /** a train turning on a through platform with no terminal leaves over the crossover behind it */
+  /** The departing row starts on the other track from the arriving row's last track. */
   cross: boolean;
   /** T-3202: a station on single track that splits (`splitsAt`), its two places the two tracks: each
    * arriving train takes the one free longest, so the one it meets there is on the other */
   single?: boolean;
   /** T-4816: trains carry on forward into the other run here (no bay; the train shader continues past the end along the other run's row) */
   runsOn?: boolean;
+}
+
+function changesTrack(rows: RunRows | undefined, run: 0 | 1): boolean {
+  if (!rows?.own.length) return false;
+  const { own, back, mirror } = rows;
+  if (mirror) return own[(run ? 0 : own.length - ROW) + 6] >= 0;
+  if (!back.length) return false;
+  const arrival = run ? back : own, departure = run ? own : back, last = arrival.length - ROW;
+  return arrival[last] !== departure[0] || arrival[last + 1] !== departure[1];
 }
 
 /** T-4291: the rows `terminalEnds` reads, by id (the clock worker's kept ones), in place of going over every edge and node:
@@ -282,12 +292,12 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
       if (group === undefined) groups.set(key, (group = groups.size));
       // (the crossover past where the split joins the single track, so a train for the other side
       // eases straight across to it)
-      if (edge.tracks === 1) return { group, kind: 1, p: (dead ? node.platform : node.platform / 2) + SINGLE_SPLIT_LEAD_M, thru: !dead, cross: false, single: true };
-      const terminal = !!l.runRows?.spreads[run];
+      if (edge.tracks === 1) return { group, kind: 1, p: (dead ? node.platform : node.platform / 2) + SINGLE_SPLIT_LEAD_M, thru: !dead, cross: true, single: true };
+      const cross = changesTrack(l.runRows, run), terminal = !!l.runRows?.spreads[run];
       // (both platforms of a dead end only where the turn spreads, as the sim's `capacity::turn_spreads`)
-      if (dead) return { group, kind: terminal ? 1 : 3, p: node.platform, thru: false, cross: false };
-      if (terminal) return { group, kind: 1, p: node.platform / 2, thru: true, cross: false };
-      return { group, kind: 0, p: node.platform / 2, thru: true, cross: true };
+      if (dead) return { group, kind: terminal ? 1 : 3, p: node.platform, thru: false, cross };
+      if (terminal) return { group, kind: 1, p: node.platform / 2, thru: true, cross };
+      return { group, kind: 0, p: node.platform / 2, thru: true, cross };
     };
     const ends: [TerminalEnd | null, TerminalEnd | null] = [at(0), at(1)];
     if (ends[0] || ends[1]) out.set(l.id, ends);
@@ -418,12 +428,12 @@ export function assignBays(cur: Float32Array, epoch: number, prev: Float32Array 
       else if (code !== undefined) out[t.i * BAY_STRIDE + 2] = code + 4 * (end.group + 1);
       out[t.i * BAY_STRIDE + 3] = pEnc;
     }
-    // its train's next trip leaves from where it stood: the arriving track is that trip's other one
+    // The bay is relative to each row's own track.
     if (end.runsOn) continue;
     const nt = nextOf(t);
     if (!nt || nt.i < 0) continue;
     out[nt.i * BAY_STRIDE + 1] = pEnc;
-    const start = code === undefined ? (end.cross ? BAY_OTHER : -1) : code === BAY_OWN ? BAY_OTHER : BAY_OWN;
+    const start = end.cross ? (code === BAY_OTHER ? BAY_OWN : BAY_OTHER) : (code ?? -1);
     if (start < 0) continue;
     // (the group goes with it: the guard keeps the platform it leaves from taken until it is clear)
     out[nt.i * BAY_STRIDE] = start + (code !== undefined ? 4 * (end.group + 1) : 0);

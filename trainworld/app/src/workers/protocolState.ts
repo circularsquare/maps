@@ -510,6 +510,7 @@ export interface ClockRender {
   phases: Float32Array;
   meta: Float32Array;
   samples: Float32Array;
+  sampleSide?: Float32Array;
   lineTable: Float32Array;
   /** T-3966, in the clock worker only (never posted): each line's own table within `phases`, the same array while its
    * numbers are, so a line's tables are known unchanged when another's moved */

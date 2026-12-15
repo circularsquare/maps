@@ -375,19 +375,21 @@ fn a_saved_train_line_with_a_port_stop_loads_as_it_was() {
     assert!(b.issue_kinds().contains("PortStop"), "{}", b.issue_kinds());
 }
 
-/// T-5097: bus and ferry lines have no track segments, so `run_polyline` must sample their drawn route rather than
+/// T-5097: bus and ferry lines have no track segments, so `run_samples` must sample their drawn route rather than
 /// returning empty (which left their vehicles drawing on line 0's first two samples).
 #[test]
 fn ferry_and_bus_lines_sample_their_own_routes() {
     let mut a = api();
     let (p, q) = (port(&mut a, 1000.0, "A"), port(&mut a, 5000.0, "B"));
     let f = ferry_line(&mut a, &[p, q], &straight(&[1000.0, 5000.0], &[0, 1], 25.0));
-    let fp = a.run_polyline(f, 0, 50.0);
-    assert!(fp.len() >= 4, "ferry run 0 sampled: {}", fp.len());
-    assert!((fp[0] - 1000.0).abs() < 1e-6 && (fp[fp.len() - 2] - 5000.0).abs() < 1e-6, "ferry endpoints: {:?} {:?}", &fp[..2], &fp[fp.len() - 2..]);
+    let endpoints = |raw: Vec<f64>, start: f64, end: f64| {
+        assert!(raw[0] >= 2.0, "route needs two samples");
+        let samples = &raw[1..1 + 3 * raw[0] as usize];
+        assert!((samples[0] - start).abs() < 1e-6 && (samples[samples.len() - 3] - end).abs() < 1e-6);
+        assert!(samples.chunks_exact(3).all(|p| p[2] == 0.0));
+    };
+    endpoints(a.run_samples(f, 0, 50.0, 0.25, 0, usize::MAX), 1000.0, 5000.0);
     let b = a.new_line_id();
     assert_eq!(a.set_bus_line(b, &[2000.0, 500.0, 1.0, 6000.0, 500.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
-    let bp = a.run_polyline(b, 0, 50.0);
-    assert!(bp.len() >= 4, "bus run 0 sampled: {}", bp.len());
-    assert!((bp[0] - 2000.0).abs() < 1e-6 && (bp[bp.len() - 2] - 6000.0).abs() < 1e-6, "bus endpoints: {:?} {:?}", &bp[..2], &bp[bp.len() - 2..]);
+    endpoints(a.run_samples(b, 0, 50.0, 0.25, 0, usize::MAX), 2000.0, 6000.0);
 }

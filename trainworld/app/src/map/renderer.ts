@@ -116,7 +116,7 @@ export class NetworkRenderer {
   profit: { ratio: Float32Array; edgeN: number } | null = null;
   /** the drawn pieces the texture's cuts were measured on, by edge, and their lengths */
   private profitLens = new Map<number, { pts: Float32Array | undefined; len: number }>();
-  tex: Record<TexName, WebGLTexture | null> = { phases: null, meta: null, samples: null, bendAt: null, bends: null, lines: null, colours: null, fill: null, cars: null, stretch: null, stationLine: null, lane: null, curve: null, slevel: null, track: null, tail: null };
+  tex: Record<TexName, WebGLTexture | null> = { phases: null, meta: null, samples: null, bendAt: null, bends: null, lines: null, colours: null, fill: null, cars: null, stretch: null, stationLine: null, lane: null, curve: null, slevel: null, tail: null };
   /** The boarding account's hour the trip buffer holds (T-164), or null before demand has riders. */
   board: BoardHour | null = null;
   crowds = new PlatformCrowds(0);
@@ -217,9 +217,6 @@ export class NetworkRenderer {
   busesShown = false;
   /** Half a double track's drawn width in CSS px at the last draw (T-658, picking) */
   laneReachPx = 0;
-  /** Metres a train on double track is drawn to the right of its line's centre line at the last
-   * draw (T-658): its own track's 2 m at every zoom (picking) */
-  laneShiftM = 0;
   /** T-5460, T-5836: `laneOffPx` at the last draw: picking and the build snap measure to the track drawn */
   laneOffPx = 0;
   /** T-1799: CSS px a band's shift of one line width (`Strokes.band`) is drawn at the last draw, 0
@@ -443,7 +440,7 @@ export class NetworkRenderer {
     this.selProg = compile(gl, SEL_VS, SEL_FS);
     this.selU = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_shapes", "u_count", "u_dpr", "u_height", "u_ink", "u_outline", "u_glow"]);
     this.selTex = texture(this, this.selData, "rgba32f", SEL_MAX * SEL_STRIDE, []);
-    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_curve", "u_curve_tail", "u_band_pitch", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_keep", "u_tracks", "u_track_tex", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows"]);
+    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_curve", "u_curve_tail", "u_band_pitch", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_level_hide", "u_slevel", "u_tail", "u_tail_rows"]);
     this.timer = new GpuTimer(gl);
     this.tripBuf = gl.createBuffer();
     this.endBuf = gl.createBuffer();
@@ -999,7 +996,7 @@ export class NetworkRenderer {
     if (!aheadEmpty(this.ahead) || this.aheadDrawn) this.buildAhead();
     if (this.checkPatch && this.keepGl) {
       this.texturesRead = checkTextures(this);
-      checkTrains(this, ["samples", "bendAt", "bends", "phases", "stretch", "lane", "curve", "track"], n);
+      checkTrains(this, ["samples", "bendAt", "bends", "phases", "stretch", "lane", "curve"], n);
       if (!phasesFromFirst(n.meta, phaseRows(n.meta))) console.error("T-4274 check: a line's phases do not start at its first profile's first phase");
     }
     this.netMs = performance.now() - t0;
@@ -1405,7 +1402,10 @@ export class NetworkRenderer {
     return this.crowds.shown && !this.stationStyle.boxes ? this.crowds.dot(i) : null;
   }
 
-  probe(time: number): Float32Array { return probe(this, time); }
+  probe(time: number, withSide = false): Float32Array {
+    const points = probe(this, time);
+    return withSide ? points : points.filter((_, i) => i % 3 !== 2);
+  }
 }
 
 /** a 1 at each id (line or edge) of `ids` in an array as long as the highest, and that length, for a flag texture */

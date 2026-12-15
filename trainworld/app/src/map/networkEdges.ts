@@ -29,9 +29,7 @@ import {
   HALF_GAP_M,
   NO_TRACKS,
   StrokeBuilder,
-  drawnLenFrac,
   offsetsOf,
-  railOffsetsM,
   type LanePoints,
 } from "./trackStrokes";
 export { centreOffsetWalker } from "./trackStrokes";
@@ -119,30 +117,6 @@ export function ownRail(ec: EdgeEntry | undefined, t: number | undefined): LaneP
   return ec?.more?.length && t !== undefined && t >= 0 && t <= ec.more.length ? railLane(ec, t) : null;
 }
 
-/** T-5473: per rail, its offset off its piece's centre line at each of its points, with each point's share of the way
- * along (pairs), for `railOffAt` */
-const railProfiles = new WeakMap<Float32Array, Float64Array>();
-/** T-5473: how far track `t` of piece `ec` is drawn off its centre line (m, left looking a to b) `f` of the way along */
-export function railOffAt(ec: Pick<EdgeEntry, "pts" | "rails">, t: number, f: number): number {
-  const r = ec.rails[t];
-  if (!r || r === ec.pts) return 0;
-  let p = railProfiles.get(r);
-  if (!p) {
-    const n = r.length / 3, rf = drawnLenFrac(r), offs = railOffsetsM(r, ec.pts);
-    p = new Float64Array(n * 2);
-    for (let i = 0; i < n; i++) (p[i * 2] = rf[i]), (p[i * 2 + 1] = offs[i]);
-    railProfiles.set(r, p);
-  }
-  const n = p.length / 2;
-  let lo = 0, hi = n - 1;
-  while (hi - lo > 1) {
-    const m = (lo + hi) >> 1;
-    if (p[m * 2] <= f) lo = m;
-    else hi = m;
-  }
-  const d = p[hi * 2] - p[lo * 2], u = d > 0 ? Math.max(0, Math.min(1, (f - p[lo * 2]) / d)) : 0;
-  return p[lo * 2 + 1] + (p[hi * 2 + 1] - p[lo * 2 + 1]) * u;
-}
 /** T-5473: per segment of `pts` (a polyline along centre line `given`, a to b), the segment of `given` it lies on, found
  * walking both along together; null where `pts` is `given` */
 function segsOn(given: Float32Array, pts: Float32Array): number[] | null {

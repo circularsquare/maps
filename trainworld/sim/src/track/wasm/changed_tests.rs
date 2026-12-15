@@ -160,7 +160,7 @@ fn lines_left_off_the_moved_list_run_where_they_ran() {
     assert_eq!(a.set_line_with_trains(l0, &first, 6, 4, 2, 30.0, 180.0, 0, 0, "A".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_with_trains(l1, &second, 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.take_moved_lines(), vec![ALL], "a new model: every line");
-    let drawn = |a: &TrackApi| [l0, l1].map(|l| (0..2).map(|r| a.run_polyline(l, r, 50.0).iter().chain(&a.run_bends(l, r, 50.0, 0.25)).map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>());
+    let drawn = |a: &TrackApi| [l0, l1].map(|l| (0..2).map(|r| a.run_samples(l, r, 50.0, 0.25, 0, usize::MAX).iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>());
     let mut was = drawn(&a);
     let mut step = |a: &mut TrackApi, what: &str, r: u32| -> Vec<u32> {
         assert_eq!(r, 0, "{what}: {}", a.issues());
@@ -228,36 +228,42 @@ fn a_station_on_a_lines_track_moves_its_runs_only_around_it() {
     }
     a.take_moved_lines();
     a.take_moved_spans();
-    let whole = |a: &TrackApi, r: usize| (a.run_polyline(l, r, STEP), a.run_bends(l, r, STEP, 0.25));
+    let whole = |a: &TrackApi, r: usize| {
+        let raw = a.run_samples(l, r, STEP, 0.25, 0, usize::MAX);
+        let (p, b) = unpack_run_samples(&raw);
+        (p, b.to_vec())
+    };
     let entries = |b: &[f64], keep: &dyn Fn(usize) -> bool| {
         let (mut out, mut i) = (vec![], 0);
         while i < b.len() {
             let m = b[i + 1] as usize;
             if keep(b[i] as usize) {
-                out.extend_from_slice(&b[i..i + 2 + 2 * m]);
+                out.extend_from_slice(&b[i..i + 2 + 3 * m]);
             }
-            i += 2 + 2 * m;
+            i += 2 + 3 * m;
         }
         out
     };
     let bits = |x: &[f64]| x.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
     for r in 0..2 {
         let (p, b) = whole(&a, r);
-        let n = p.len() / 2 - 1;
+        let n = p.len() - 1;
         assert!(!b.is_empty(), "run {r}: the curve bends between samples");
         for (k0, k1) in [(0, n), (3, 40), (n - 5, n), (40, 90)] {
-            assert_eq!(bits(&a.run_polyline_range(l, r, STEP, k0, k1)), bits(&p[2 * k0..2 * (k1 + 1)]), "run {r}: samples {k0}..={k1}");
-            assert_eq!(bits(&a.run_bends_range(l, r, STEP, 0.25, k0, k1)), bits(&entries(&b, &|k| k >= k0 && k < k1)), "run {r}: bends {k0}..{k1}");
+            let raw = a.run_samples(l, r, STEP, 0.25, k0, k1);
+            let (part, bends) = unpack_run_samples(&raw);
+            assert_eq!(bits(part.as_flattened()), bits(p[k0..=k1].as_flattened()), "run {r}: samples {k0}..={k1}");
+            assert_eq!(bits(bends), bits(&entries(&b, &|k| k + 1 >= k0 && k <= k1)), "run {r}: bends around {k0}..={k1}");
         }
     }
-    let check = |a: &mut TrackApi, before: &[(Vec<f64>, Vec<f64>)], at: &[f64], what: &str| {
+    let check = |a: &mut TrackApi, before: &[(Vec<[f64; 3]>, Vec<f64>)], at: &[f64], what: &str| {
         assert_eq!(a.take_moved_lines(), vec![l], "{what}");
         let spans = a.take_moved_spans();
         assert_eq!(spans.len(), 12, "{what}: a span for each run: {spans:?}");
         for s in spans.chunks(6) {
             let (r, lo, hi, drift) = (s[1] as usize, s[2], s[3], s[4]);
             let (p, b) = whole(a, r);
-            let n = p.len() / 2 - 1;
+            let n = p.len() - 1;
             assert_eq!(p.len(), before[r].0.len(), "{what}");
             let (k0, k1) = (((lo / STEP).floor() as usize).saturating_sub(1), ((hi / STEP).ceil() as usize + 1).min(n));
             // (the entries beside a split edge count as touched too)
@@ -271,7 +277,8 @@ fn a_station_on_a_lines_track_moves_its_runs_only_around_it() {
                 assert!(s >= lo - STEP && s <= hi + STEP, "{what}: run {r}: a station at {s} m, the span {lo}..{hi}");
             }
             for k in (0..=n).filter(|&k| k < k0 || k > k1) {
-                let d = (p[2 * k] - before[r].0[2 * k]).hypot(p[2 * k + 1] - before[r].0[2 * k + 1]);
+                let [x, y, side] = before[r].0[k];
+                let d = (p[k][0] - x).hypot(p[k][1] - y).max((p[k][2] - side).abs());
                 assert!(d <= drift + 1e-9, "{what}: run {r} sample {k} moved {d} m, its span's drift {drift}");
             }
             let outside = |k: usize| k + 1 < k0 || k > k1;

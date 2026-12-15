@@ -521,7 +521,7 @@ fn line_reads(a: &mut TrackApi, l: u32, now: f64) {
     let _ = (a.line_back_path(l), a.line_path_tracks(l), a.line_back_tracks(l), a.line_back_stops(l), a.line_fwd_stops(l), a.line_build_cost(l));
     let stops = a.line_stops(l);
     for run in 0..2 {
-        let _ = (a.line_stop_s(l, run), a.run_polyline(l, run, 50.0), a.stop_times_in(l, run, 0), a.stop_departures_in(l, run, 0));
+        let _ = (a.line_stop_s(l, run), a.run_samples(l, run, 50.0, 0.25, 0, usize::MAX), a.stop_times_in(l, run, 0), a.stop_departures_in(l, run, 0));
         for lev in 0..3 {
             let _ = a.stop_times(l, run, lev);
         }

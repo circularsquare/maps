@@ -126,7 +126,7 @@ for (const [name, file] of SAVES) {
       const r = tw.renderer, t = tw.clock.now();
       for (let k = 0; k < r.tripCount; k++) {
         const prof = r.trips[k * 2], dep = r.trips[k * 2 + 1] + r.tripsEpoch;
-        const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[k] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, r.bandPitch);
+        const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[k] + r.tripsEpoch : -Infinity, r.bandShiftM, r.sampleBand, r.bandOn, r.bandPitch);
         if (!at) continue;
         const [sx, sy] = tw.overlay.toScreen(at.x, at.y);
         if (sx < 0 || sy < 0 || sx > tw.overlay.cssW || sy > tw.overlay.cssH) continue;

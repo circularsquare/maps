@@ -1,87 +1,146 @@
-// T-4075: trains, trams and buses are drawn on their track or road, curves and stations included. Before, a train's place
-// between two of its line's samples 50 m apart was the straight between them, up to 13 m off a tram's street corner
-// (players: "trams visually drifting off the track"). On Anita's Amsterdam save (trams on street corners, buses, a metro)
-// this places every trip in view over ten game minutes where the app places it (`tw.tripAt`, the GPU's twin, its own
-// track's side shift left out) and measures how far that is from the line's drawn path (its edges' points; a bus's
-// route), and that the GPU draws them where the CPU does. Screenshot: artifacts/trainworld/t4075/amsterdam.png.
-// From the maps root, on a Vite of your own (node trainworld/checks/dev-nowatch.mjs 6113):
-//   node trainworld/checks/t4075-on-track.mjs [dev url]
-// About a minute.
-import { mkdir } from 'node:fs/promises';
+// Run on the Tallinn day-121, Amsterdam and NYC saves. The reference is the simulation's
+// live rail rows, before strokes are merged. Each car is measured at both ends and its middle.
+// node trainworld/checks/t4075-on-track.mjs [dev url]   (SAVE selects one file)
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { homedir } from 'node:os';
 import { ARTIFACTS } from './lib.mjs';
 import { openGame } from './lib/play.mjs';
 
-const BASE = process.argv.slice(2).find((a) => /^https?:/.test(a)) ?? 'http://localhost:6113/';
-const SAVE = process.env.SAVE ?? join(ARTIFACTS, 't3099-anita-amsterdam.save');
-const OUT = join(ARTIFACTS, 't4075');
-await mkdir(OUT, { recursive: true });
-let fail = 0;
-const check = (ok, what, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}${detail ? `  (${detail})` : ''}`); if (!ok) fail++; };
+export async function nearNetwork({ page, act }) {
+  const station = await page.evaluate(() => {
+    const stations = window.tw.world.value.save.stations;
+    const stop = stations.find(s => s.name === 'Suurekivi põik') ?? stations[0];
+    return [stop.lng, stop.lat];
+  });
+  await act.camera(station, 15);
+  // Float32 positions lose sub-metre precision when the draw anchor is still on another continent.
+  await page.waitForFunction(([lng, lat]) => {
+    const { renderer, clock, toLocal } = window.tw, a = renderer.net?.anchor;
+    const hour = Math.floor(clock.now() / 3600) * 3600;
+    return a && Math.hypot(...toLocal(lng, lat, a)) * Math.cos(lat * Math.PI / 180) < 100000
+      && renderer.net.sampleBend && renderer.tripsBy.has(hour) && renderer.tripsBy.has(hour + 3600);
+  }, station, { timeout: 120000 });
+}
 
-const g = await openGame({ url: BASE, save: SAVE, saveVia: 'post', ui: { shade: 'light', v: 2 }, prefix: 'tw-t4075-' });
-try {
-  await g.act.camera([4.8975, 52.372], 15);
-  await g.page.waitForFunction(() => window.tw.renderer.net?.sampleBend && window.tw.renderer.tripsBy?.size > 0, undefined, { timeout: 60000 });
-  const r = await g.page.evaluate(() => {
-    const tw = window.tw, rnd = tw.renderer, n = rnd.net, w = tw.world.value;
-    const psi0 = 2 * Math.PI * (0.5 - n.anchor.merc[1]), PPU = (2 * Math.PI) / 40075016.68557849;
-    // each line table row's drawn path (local units): its edges' points along its path, or a bus's route
+export async function onTrack(g, minutes = 10, previous) {
+  if (!previous) await nearNetwork(g);
+  const { page } = g;
+  // Keep the rail arrays in the browser. Sending NYC's points as JSON via Playwright is expensive.
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('on-track');
+    window.railRows = new Promise(resolve => {
+      channel.onmessage = e => { channel.close(); resolve(e.data); };
+    });
+  });
+  const worker = page.workers().find(w => w.url().includes('/clock.worker.ts'));
+  await worker.evaluate(async () => {
+    const { drawnLines } = await import('/src/workers/clockMain.ts');
+    const { LINE_FADED, LINE_TERMINAL, LINE_ALT } = await import('/src/workers/railPolylines.ts');
     const paths = new Map();
-    const busRoute = new Map(w.save.lines.flatMap((l) => { const b = w.lineStats[l.id]?.bus; return b?.routeLL?.length ? [[Number(l.id), b.routeLL]] : []; }));
-    const pathOf = (geo, line) => {
-      if (paths.has(geo)) return paths.get(geo);
-      const pts = [];
-      const ll = busRoute.get(line);
-      if (ll) for (let i = 0; i < ll.length; i += 2) pts.push(tw.toLocal(ll[i], ll[i + 1], n.anchor));
-      else for (let j = n.pathTable[geo * 2]; j < n.pathTable[geo * 2] + n.pathTable[geo * 2 + 1]; j++) {
-        const pe = n.pathEntry[j], p = n.edgePts.get(pe >> 1);
-        if (!p) continue;
-        const m = p.length / 3;
-        for (let q = 0; q < m; q++) { const k = pe & 1 ? m - 1 - q : q; pts.push([p[k * 3], p[k * 3 + 1]]); }
+    for (const [id, line] of drawnLines().rails) {
+      const runs = [[], []];
+      for (const q of line.rows) if (!(q.flags & (LINE_FADED | LINE_TERMINAL | LINE_ALT))) runs[q.run].push(q.pts);
+      paths.set(id, runs);
+    }
+    const channel = new BroadcastChannel('on-track');
+    channel.postMessage(paths);
+    channel.close();
+  });
+  return page.evaluate(async ({ minutes, previous }) => {
+    const { trainCarAt } = await import('/src/map/networkEval.ts');
+    const { kAtY } = await import('/src/map/geo.ts');
+    const tw = window.tw, rnd = tw.renderer, n = rnd.net, world = tw.world.value;
+    const paths = await window.railRows;
+    delete window.railRows;
+    const roads = new Map();
+    for (const l of world.save.lines) {
+      const bus = world.lineStats[l.id]?.bus;
+      if (!bus?.routeLL?.length || bus.ferry) continue;
+      const ll = bus.routeLL, p = [];
+      for (let i = 0; i < ll.length; i += 2) p.push(...tw.toLocal(ll[i], ll[i + 1], n.anchor), 0);
+      roads.set(+l.id, [p]);
+    }
+
+    // Bounding boxes prune whole rows, without joining the end of one to the start of another.
+    const boxes = new Map();
+    function off(rows, x, y) {
+      let best = Infinity;
+      for (const p of rows) {
+        if (!boxes.has(p)) {
+          let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+          for (let j = 0; j < p.length; j += 3) {
+            l = Math.min(l, p[j]); r = Math.max(r, p[j]);
+            t = Math.min(t, p[j + 1]); b = Math.max(b, p[j + 1]);
+          }
+          boxes.set(p, { l, r, t, b });
+        }
+        const { l, r, t, b } = boxes.get(p);
+        if (Math.max(0, l - x, x - r, t - y, y - b) ** 2 > best) continue;
+        for (let j = 3; j < p.length; j += 3) {
+          const a = p[j - 3], b = p[j - 2], u = p[j] - a, v = p[j + 1] - b;
+          const f = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1)));
+          best = Math.min(best, (a + u * f - x) ** 2 + (b + v * f - y) ** 2);
+        }
       }
-      paths.set(geo, pts);
-      return pts;
-    };
-    const off = (pts, x, y) => {
-      let e = Infinity;
-      for (let i = 0; i + 1 < pts.length; i++) {
-        const [x0, y0] = pts[i], dx = pts[i + 1][0] - x0, dy = pts[i + 1][1] - y0, l2 = dx * dx + dy * dy;
-        const t = l2 ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2)) : 0;
-        e = Math.min(e, Math.hypot(x0 + t * dx - x, y0 + t * dy - y));
-      }
-      return e / Math.cosh(psi0 - y * PPU);
-    };
-    const out = { rail: { n: 0, max: 0, over1: 0 }, bus: { n: 0, max: 0, over1: 0 } };
-    const t0 = tw.clock.now();
-    for (let t = t0; t < t0 + 600; t += 5) {
+      return Math.sqrt(best) / kAtY(y, n.anchor);
+    }
+
+    const group = () => ({ n: 0, max: 0 });
+    const result = previous ?? { rail: group(), past: group(), slide: group(), bus: group(), until: tw.clock.now() };
+    const t0 = result.until;
+    result.until += minutes * 60;
+    for (let t = t0; t < result.until; t += 5) {
       const e = Math.floor(t / 3600) * 3600, src = rnd.tripsBy.get(e);
-      if (!src) continue;
+      if (!src) throw Error('Missing trips for hour ' + e);
       for (let i = 0; i < src.data.length / 2; i++) {
-        const at = tw.tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t);
-        if (!at) continue;
-        const len = n.lineTable[at.geo * 4 + 2], d = at.gr === 0 ? at.s : len - at.s;
-        // (a train standing at a line's end may stand past it, along the track carried on straight)
-        if (d < 30 || d > len - 30) continue;
-        const o = busRoute.has(at.line) ? out.bus : out.rail, v = off(pathOf(at.geo, at.line), at.x, at.y);
-        o.n++;
-        o.max = Math.max(o.max, v);
-        if (v > 1) o.over1++;
+        const at = tw.tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t, src.ends ? src.ends[i] + e : -Infinity,
+          0, undefined, 0, 0, src.bays, 4 * i);
+        if (!at || n.lineCars[at.line] < 0) continue;
+        const road = roads.get(at.line), rows = road ?? paths.get(at.line)?.[at.run];
+        if (!rows?.length) throw Error('No path for line ' + at.line + ' run ' + at.run);
+        const len = n.lineTable[at.geo * 4 + 2];
+        for (let car = 0; car < at.count; car++) {
+          const { x, y, back, front, carD, half } = trainCarAt(n, at, car);
+          for (const [px, py, d] of [[x, y, carD], [...back, carD - half], [...front, carD + half]]) {
+            const g = d < 0 || d > len ? result.past : road ? result.bus : at.across(d) !== 1 ? result.slide : result.rail;
+            const v = off(rows, px, py);
+            if (!Number.isFinite(v)) throw Error('Non-finite distance on line ' + at.line);
+            g.n++;
+            if (v > g.max) Object.assign(g, { max: v, line: at.line, run: at.run, car, d, t });
+          }
+        }
       }
     }
-    return { ...out, bends: n.bends?.length / 2, bent: n.sampleBend.filter((c) => c > 0).length, samples: n.samples.length / 2 };
-  });
-  console.log(JSON.stringify(r));
-  check(r.rail.n > 50 && r.bus.n > 20, 'trips of trains, trams and buses were placed', `${r.rail.n} rail, ${r.bus.n} bus`);
-  check(r.rail.max < 1, 'every train and tram is drawn within 1 m of its track', `worst ${r.rail.max.toFixed(2)} m; 13 m before T-4075`);
-  check(r.bus.max < 1, 'every bus is drawn within 1 m of its route', `worst ${r.bus.max.toFixed(2)} m; 12 m before T-4075`);
-  const p = await g.page.evaluate(() => window.tw.checkPrecision({ t: window.tw.clock.now(), frames: 20, dt: 13 }));
-  check(p.n > 0 && p.maxM < 0.05, 'the GPU draws them where the CPU does', `worst ${p.maxM?.toFixed(3)} m of ${p.n}`);
-  await g.act.camera([4.8975, 52.372], 17.5);
-  await g.shot(join(OUT, 'amsterdam.png'));
-  check(!g.errors.length, 'no console errors', g.errors.slice(0, 3).join(' | '));
-} finally {
-  await g.close();
+    result.gpu ??= tw.checkPrecision({ t: t0, frames: 20, dt: 13 });
+    return result;
+  }, { minutes, previous });
 }
-console.log(fail ? `FAIL: ${fail}` : 'PASS: all');
-process.exit(fail ? 1 : 0);
+
+export function verify(r, amsterdam) {
+  if (!(r.rail.n > 50 && r.rail.max <= 0.5)) throw Error('Cars must be within 0.5 m of their own rail');
+  if ((amsterdam && r.bus.n <= 20) || r.bus.max >= 1) throw Error('Buses must follow their road within 1 m');
+  const { n, maxSideM, shortMaxM, longCount, longMaxM, longResidualM } = r.gpu;
+  if (longCount) console.log(`T-6538 worst long-trip error ${longMaxM} m across ${longCount} samples`);
+  if (!(n > longCount)) throw Error('No short trips sampled');
+  if (!(maxSideM < 0.05 && shortMaxM < 0.05 && (!longCount || longResidualM < 0.05))) throw Error('GPU and CPU must agree within 0.05 m after clock rounding');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const url = process.argv[2] ?? 'http://localhost:6113/';
+  const saves = process.env.SAVE ? [process.env.SAVE] : [
+    join(ARTIFACTS, 'scratch/t6473/fetched/trainsworld-helsinki-day-121.save'),
+    join(ARTIFACTS, 't3099-anita-amsterdam.save'), join(homedir(), 'Downloads', 'trainsworld-new-york-boblovespi-day-511.save'),
+  ];
+  for (const save of saves) {
+    const g = await openGame({ url, save, saveVia: 'post', prefix: 'tw-t4075-' });
+    try {
+      await g.waitDemand();
+      let result;
+      for (let minute = 0; minute < 10; minute += 2) result = await onTrack(g, 2, result);
+      console.log(save, JSON.stringify(result));
+      verify(result, /amsterdam/i.test(save));
+      if (g.errors.length) throw Error(g.errors.join('\n'));
+    } finally { await g.close(); }
+  }
+}

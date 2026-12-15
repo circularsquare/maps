@@ -426,14 +426,9 @@ export const ribbonPull = (mPx: number, linePx: number) => (linePx > 0 ? mPx : 0
 export const RIBBON_PULL_GLSL = `float ribbonPull(float mPx, float linePx) {
   return linePx > 0.0 ? mPx : 0.0;
 }`;
-/** T-2141: how far a line's point is drawn left of its piece's centre line, in the unit of `lineW` (a line's width
- * as drawn, times the bands' `bandOn`): on its own track `off` (`sampleTrack`), its slot `slot` line widths, and its
- * ribbon's middle `toMid` from the centre line pulled from that track (`ribbonPull`). A stroke's points lie on its
- * track already with its metres measured from there (`bandPoints`), a train's on the centre line with `share` of
- * `off` still to come off its metres (`sampleTrack`'s z); both come out here alike, as do picking and the one-way
- * chevrons. `off` and `toMid` in metres, `perM` units a metre at this zoom. */
-export const bandShiftAt = (slot: number, toMid: number, off: number, share: number, lineW: number, bandOn: number, perM: number) =>
-  off * perM + slot * lineW + ribbonPull((toMid - share * off) * perM * bandOn, lineW);
+/** Samples and strokes measure the ribbon's middle from the same base point. */
+export const bandShiftAt = (slot: number, toMid: number, lineW: number, bandOn: number) =>
+  slot * lineW + ribbonPull(toMid * bandOn, lineW);
 /** numbers per recipe of a line's Traffic section (`SlotTable`): ribbon, slot, sign (+1: the ribbon's left to right is
  * left to right of the stroke's travel); the ribbon's middle from the line's track is the strokes' metres (`Strokes.band`),
  * the same in both views */

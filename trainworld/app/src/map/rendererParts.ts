@@ -6,7 +6,7 @@ import { STATION_BOX_ZOOM } from "./stationGeometry";
 import { kAtY, pxPerUnitAt } from "./geo";
 import { type ChunkBoxes } from "./strokeLod";
 import { perfOff } from "../perfFlags";
-import { TRACK, type Strokes } from "./networkTypes";
+import { LANE_HALF_M, TRACK, type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { TrafficBands } from "./trafficBands";
 import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
@@ -63,7 +63,7 @@ export const GHOST_MIN_PX = 4, GHOST_OUTLINE_PX = 1;
  * of LANE_SHARE of that (2.4 m) once apart. Where 4 m is LANE_GROW_PX on screen a double track's
  * stroke starts growing to the pair's width, which it reaches at LANE_PART_PX, where the two tracks
  * start parting; they are fully apart at LANE_APART_PX (zoom 16.7 to 17.2 in New York). */
-export const LANE_M = 4, LANE_GROW_PX = 4, LANE_PART_PX = 7, LANE_APART_PX = 10;
+export const LANE_M = 2 * LANE_HALF_M, LANE_GROW_PX = 4, LANE_PART_PX = 7, LANE_APART_PX = 10;
 /** Past LANE_APART_PX each track narrows by up to LANE_NARROW (T-713, Anita: "reduce the width of
  * the individual tracks by around 20%" so the riders waiting behind them show), reached at
  * LANE_NARROW_PX; trains keep their 3 m. */
@@ -203,7 +203,7 @@ export interface StrokeVao {
   res?: { del: () => void }[];
 }
 
-export type TexName = "phases" | "meta" | "samples" | "bendAt" | "bends" | "lines" | "colours" | "fill" | "cars" | "stretch" | "stationLine" | "lane" | "curve" | "slevel" | "track" | "tail";
+export type TexName = "phases" | "meta" | "samples" | "bendAt" | "bends" | "lines" | "colours" | "fill" | "cars" | "stretch" | "stationLine" | "lane" | "curve" | "slevel" | "tail";
 
 /** `a_wmul` for `n` plain segments: width 1, no Traffic view band shift (T-1799) */
 export function plainWmul(n: number): Float32Array {

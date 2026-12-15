@@ -168,10 +168,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   draws each on its own (bare track: each track `trackPx` with a 1 px floor, as single track is,
   then easing smoothly to its parted width `lt` so neighbouring tracks merge cleanly without
   jumping into a solid block, at its own offset at every zoom), and there each line's ribbon
-  and its trains are on the track its path names (T-4034, `TrackApi::line_path_tracks`, `line_back_tracks`): the
-  ribbon along that track's stroke (and along its return run's track, where that is another), the trains off the
-  centre line by that track's offset at true scale (`sampleTrack`, the train shader's `trackAt`/`shiftAt`, `pointAt` for
-  picking), whatever side trains keep to; zoomed out, while the Line view's bands are on (zoom 16 and out), the ribbon
+  and its trains follow the same rail, including the approach to a junction. The simulation gives the map
+  both the stroke and the train path. Zoomed out, while the Line view's bands are on (zoom 16 and out), the ribbon
   and its trains fold back onto the piece's centre line, banded or not (T-5265 `linePoints`), all the way to their
   ribbon's middle (`ribbonPull`, one pull for strokes, trains, picking and chevrons; T-6147 took off T-2141's cap of half
   a slot pitch, which left a band-wide gap between two tracks' lines in one ribbon), so a line on a bundle,
@@ -183,7 +181,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   picked out with it when selected; on a piece drawn track by track that its path runs too, on another track, it takes
   the path's band there, as a return that is the path backward does (T-3967), and its trains move onto that band as it
   comes on; elsewhere it has no band and its trains keep to its track. That run's trains are drawn along it, as the sim runs them [T-3250]:
-  the clock worker samples the run on its own (`run_polyline` run 1) into a second half of the line
+  the clock worker samples the run on its own (`run_samples` run 1) into a second half of the line
   table (row lines + line, `backSlotOf`), and the train shader, `tripAt`, picking and the train guard
   place them along that row as a run 0 of its own. A line that ends or turns at a station placed on a piece without
   splitting it (T-4037) is drawn only to that station's middle, as at a station between two pieces, and its trains'
@@ -749,17 +747,17 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   circle the same way, so the consist snakes round curves (a tram's street corner too) and stays on the route
   at terminals (notes/T-047.md, T-4075). One instanced draw for all trains, positions from keyframes on the
   GPU, less each train's lag (below). A line's run is sampled every 50 m, and where its track strays more than
-  0.25 m from the straight between two samples the clock worker adds points between them (the interval cut
-  in 2-32 equal parts, `run_bends`), so trains, trams and buses are drawn on their track or road (T-4075). A click on any car selects the train; one drawn
+  0.25 m from the straight between two samples the simulation adds points between them (the interval cut
+  in 2-32 equal parts, `run_samples`), so trains, trams and buses are drawn on their track or road (T-4075). A click on any car selects the train; one drawn
   over a station selects the train.
-- **On its own track** [T-658b, T-6143]: on double track a train is on the right-hand track of its direction of
-  travel, 2 m off the middle, at every zoom ("Lines and track"), and as the lines' lanes part (about zoom 17) it
-  narrows from its pill width to its true 3 m, so two trains passing go by side by side without touching. Where double track narrows to single, or a station's split joins again, the train drifts back
-  to the centre over the taper (`sampleLane`, one value a 50 m sample). A train turning back
-  stands on its arrival track and steps across to the other as its next trip starts. A train held where it
+- **On its own track** [T-6201]. Each sample and bend point gives the train's rail position. On paired tracks
+  it gives the middle and signed distance to the rail instead, so a mirrored return can use the same row
+  with the opposite sign. At a reversal on the same rail the path stays on that rail. Only a single track
+  drawn split at a station gets its separation from the map. As the lanes part, trains narrow to their true width.
+  A train turning back leaves from the platform where it stood. A train held where it
   reverses (a shunt past the last stop, whose timetable jumps across the turn) is drawn at its stand after the turn,
   every frame: a trip time within 1/32 s of a phase's start is in that phase (`PHASE_EPS_S`, T-6088). Clicks
-  find it where it is drawn (`laneShiftM`). A train's two ends are each shifted by the lane and
+  find it where it is drawn. Each car end takes the track position and
   band there, and it faces along the line between them, so a train easing sideways with its band
   (lines side by side) or onto its own track turns with it (T-2182).
 - **Never through the train ahead** [T-1965, `map/trainGuard.ts`]: each train is drawn from its

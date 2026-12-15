@@ -21,7 +21,7 @@ import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, setTrackPaint, TRAM_WIDTH, type Trac
 import { headingTable } from "./directionColour";
 import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
-import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_M, bandStrength, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
+import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, bandStrength, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
 import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
@@ -206,7 +206,6 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.bindTexture(gl.TEXTURE_2D, rnd.tex.colours);
   gl.uniform1i(u.u_line_colours, 2);
   rnd.laneReachPx = lanes.reach;
-  rnd.laneShiftM = LANE_M / 2;
   const G = lanes.gap * dpr;
   // (track-rules R38) every track lies at its true offset; a double is drawn track by track once its two no longer
   // touch (`bareApart`), before which one stroke covers the same pixels. It moves nothing: it decides how a double is
@@ -1020,33 +1019,21 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE9);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stretch);
     gl.uniform1i(rnd.trainU.u_stretch, 9);
-    gl.activeTexture(gl.TEXTURE10);
-    gl.bindTexture(gl.TEXTURE_2D, rnd.tex.lane);
-    gl.uniform1i(rnd.trainU.u_lane_tex, 10);
     gl.activeTexture(gl.TEXTURE12);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.curve);
     gl.uniform1i(rnd.trainU.u_curve, 12);
     gl.uniform1i(rnd.trainU.u_curve_tail, 2 * rnd.sampleSlots!.cap);
     gl.uniform1f(rnd.trainU.u_band_pitch, rnd.bandPitch);
-    // on its own track of a double (T-658): 2 m off its middle, and how far the lanes have parted, its width's ramp
-    gl.uniform2f(rnd.trainU.u_lane, lanes.gap * dpr * 0.5, lanes.t);
+    gl.uniform1f(rnd.trainU.u_lane, lanes.t);
     // on its line's band (T-1799)
     gl.uniform1f(rnd.trainU.u_bands, rnd.bandPx * dpr);
     gl.uniform1f(rnd.trainU.u_bands_m, rnd.bandMPx * dpr);
-    gl.uniform1f(rnd.trainU.u_keep, rnd.net?.keep ?? 1);
     // T-3420: cars on a hidden level, by their sample's height
     gl.uniform1i(rnd.trainU.u_level_hide, vis.levels);
     if (vis.levels && !rnd.tex.slevel) putLevels(rnd, sampleLevels(n));
     gl.activeTexture(gl.TEXTURE13);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.slevel);
     gl.uniform1i(rnd.trainU.u_slevel, 13);
-    // T-4034: trains on their own track of a piece drawn track by track
-    gl.uniform1i(rnd.trainU.u_tracks, rnd.net?.sampleTrack ? 1 : 0);
-    // (unit 15: bindTrainTextures has 14 for the bends)
-    gl.activeTexture(gl.TEXTURE15);
-    gl.bindTexture(gl.TEXTURE_2D, rnd.tex.track);
-    gl.uniform1i(rnd.trainU.u_track_tex, 15);
-    // T-5459: the track past each row's ends. All 16 vertex units are in use.
     gl.activeTexture(gl.TEXTURE11);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.tail);
     gl.uniform1i(rnd.trainU.u_tail, 11);
@@ -1337,6 +1324,7 @@ export function bindTrainTextures(rnd: NetworkRenderer, u: Record<string, WebGLU
   bind(3, rnd.tex.phases, u.u_phases);
   bind(4, rnd.tex.meta, u.u_meta);
   bind(0, rnd.tex.samples, u.u_samples);
+  bind(10, rnd.tex.lane, u.u_lane_tex);
   // (units the stroke and station passes bind for themselves before they draw)
   bind(5, rnd.tex.bendAt, u.u_bend_at);
   bind(14, rnd.tex.bends, u.u_bends);

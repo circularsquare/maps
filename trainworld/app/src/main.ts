@@ -61,7 +61,7 @@ import { startRealmOverlay } from "./map/realmOverlay";
 import { openedZones } from "./game/openedZones";
 import { startZoneFocus } from "./map/zoneFocus";
 import { StationLabels } from "./map/stationLabels";
-import { stationIndexOf, tripAt } from "./map/networkEval";
+import { phaseAt, profileV, stationIndexOf, tripAt } from "./map/networkEval";
 import { cityOverview } from "./map/intercityView";
 import { Overlay } from "./map/overlay";
 import { badgeAt, carryGrids, pick } from "./map/pick";
@@ -1085,23 +1085,49 @@ if (DEBUG) {
     r.init(gl);
     r.setNetwork(n);
     const errs: number[] = [];
+    let worst: { profile: number; t: number; tau: number; xyM: number; sideM: number; phase: number; start: number; next: number | null; speed: number } | undefined;
+    let maxM = -1, maxSideM = 0, shortMaxM = 0, longMaxM = 0, longCount = 0, longResidualM = 0;
     for (let f = 0; f < (opts.frames ?? 60); f++) {
       const t = opts.t + f * (opts.dt ?? 1);
       const e = Math.floor(t / 3600) * 3600;
       const src = (renderer as any).tripsBy.get(e);
       if (!src) continue;
       r.setTrips(e, src.version, src.data, undefined, src.ends);
-      const gpu = r.probe(t);
+      const gpu = r.probe(t, true);
       for (let i = 0; i < r.tripCount; i++) {
         const at = tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t, src.ends ? src.ends[i] + e : -Infinity);
         if (!at) continue;
-        errs.push(Math.hypot(gpu[i * 2] - at.x, gpu[i * 2 + 1] - at.y) / kAtY(at.y, n.anchor));
+        const [x, y, side] = at.row;
+        const xyM = Math.hypot(gpu[i * 3] - x, gpu[i * 3 + 1] - y) / kAtY(y, n.anchor);
+        const sideM = Math.abs(gpu[i * 3 + 2] - side), error = Math.hypot(xyM, sideM);
+        const tau = t - (src.data[i * 2 + 1] + e);
+        maxSideM = Math.max(maxSideM, sideM);
+        // T-6538 tracks elapsed-time precision separately once float32 seconds reach 2^16.
+        if (tau < 65536) shortMaxM = Math.max(shortMaxM, error);
+        else {
+          longCount++;
+          longMaxM = Math.max(longMaxM, error);
+          // Allow one float32 step each for the departure and elapsed seconds, at this sample's speed.
+          const step = 2 ** (Math.floor(Math.log2(tau)) - 23);
+          longResidualM = Math.max(longResidualM, error - 2 * step * profileV(n, src.data[i * 2], tau));
+        }
+        errs.push(error);
+        if (error > maxM) {
+          maxM = error;
+          const profile = src.data[i * 2];
+          const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1];
+          const phase = phaseAt(n, first, count, tau), k = phase * 4, start = n.phases[k];
+          const next = phase + 1 < first + count ? n.phases[k + 4] : null;
+          const speed = n.phases[k + 2] + n.phases[k + 3] * Math.max(0, tau - start);
+          worst = { profile, t, tau, xyM, sideM, phase, start, next, speed };
+        }
       }
     }
     // browsers keep a dozen or so contexts and drop the oldest past that, the game's own among them
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     errs.sort((a, b) => a - b);
-    return { n: errs.length, p50M: errs[errs.length >> 1], maxM: errs[errs.length - 1] };
+    return { anchor: n.anchor ?? anchor(), n: errs.length, p50M: errs[errs.length >> 1], maxM: errs[errs.length - 1],
+      maxSideM, shortMaxM, longCount, longMaxM, longResidualM, worst };
   };
 
   (window as any).tw = {

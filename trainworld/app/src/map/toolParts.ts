@@ -57,8 +57,7 @@ const LAYOUT_ISSUES = new Set(["PlatformRoom", "PlatformCrossing", "PlatformNotL
 export const layoutIssue = (kind: string) => LAYOUT_ISSUES.has(kind.split(":")[0]);
 /** track drawn beside track, centre to centre, the least (sim `BESIDE_SPACING`, T-1895) */
 export const BESIDE_SPACING_M = 12;
-/** each of double track's two tracks from its centre line once drawn apart, m (renderer.ts `LANE_M`, sim `LANE_HALF_M`) */
-export const LANE_HALF_M = 2;
+export { LANE_HALF_M } from "./networkTypes";
 
 export const lengthOf = (pts: ArrayLike<number>) => {
   let l = 0;

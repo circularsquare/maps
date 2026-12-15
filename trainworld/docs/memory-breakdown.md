@@ -260,7 +260,7 @@ Who holds the buffers (holder path = ArrayBuffer <- typed array <- property <- o
 - **Page.** The biggest holder everywhere is 1,460-1,570 chained `[]@ArrayBuffer` (detached or cached) buffers: 59 MB on
   NA (1,570), 74 on Asia (1,460), **52 on NYC alone (1,568)**, so it is a per-session cost that does not scale with the
   save but does with flying (NA settled 790 buffers, 10 MB; Asia settled 509, 61 MB). Then the same continent-wide
-  track and sample tables the clock holds, held again by the page as `lastNet@ClockClient`: `sampleTrack` 14 (12),
+  track and sample tables the clock holds, held again by the page as `lastNet@ClockClient`: the former four-number track offsets 14 (12),
   `sampleBand` 7 (6), `samples` 7 (6), `sampleStroke` / `sampleBend` / `sampleLane` 4 each (NA); settled the same
   tables are `net@Object`. Then `dem@rE` terrain buffers (NA 5 MB in 18; Asia 15 in 60; NYC alone 9 in 35: the DEM tile
   cache's decoded copies), `loads` 6-10, `rings` 4-11 (711-2,556 buffers), `OneWayChevrons` 5.

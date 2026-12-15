@@ -481,7 +481,7 @@ fn headway_with_mid_stops(cash: f64) -> (TrackApi, u32, u32, u32) {
 
 /// T-6460: adding and removing a stop on a running headway line sharing track answers before train work:
 /// `owes()` and `owes_trains()` are true, `stop_times` is empty while `lines_info`'s trains stay unchanged
-/// (and `line_phases` / `run_polyline` stay aligned with the old service), then `settle_owed` matches the
+/// (and `line_phases` / `run_samples` stay aligned with the old service), then `settle_owed` matches the
 /// whole path (`set_answer_first(false)`), as do undo and redo.
 #[test]
 fn stop_click_is_answered_and_matches_whole_path() {
@@ -491,7 +491,7 @@ fn stop_click_is_answered_and_matches_whole_path() {
     let info_before = a.lines_info();
     let rows_before = a.line_rows(l1);
     let phases_before = a.line_phases(l1);
-    let poly_before = a.run_polyline(l1, 0, 100.0);
+    let poly_before = a.run_samples(l1, 0, 100.0, 0.25, 0, usize::MAX);
     assert!(!phases_before.is_empty() && !poly_before.is_empty());
 
     // Add stop s1 to l1
@@ -504,7 +504,7 @@ fn stop_click_is_answered_and_matches_whole_path() {
     assert_eq!(a.lines_info(), info_before, "lines_info trains/round trip unchanged while owed");
     assert_eq!(a.line_rows(l1), rows_before, "line_rows figures unchanged while owed");
     assert_eq!(a.line_phases(l1), phases_before, "phases stay aligned with profile_meta while owed");
-    assert_eq!(a.run_polyline(l1, 0, 100.0), poly_before, "run_polyline stays aligned with running trips while owed");
+    assert_eq!(a.run_samples(l1, 0, 100.0, 0.25, 0, usize::MAX), poly_before, "run_samples stays aligned with running trips while owed");
     assert!(a.settle_owed());
     assert!(!a.owes());
     assert!(!a.stop_times(l1, 0, 0).is_empty(), "stop times back after settle");

@@ -141,11 +141,10 @@ assert(ribbonPull(5, 0) === 0 && ribbonPull(5, -0) === 0, "no band, no pull");
 // T-2141: a line's stroke, its one-way chevrons, its picking and its trains (JS and shader) are drawn at one offset at
 // every zoom, track kind and bandOn. Each written as its reader computes it: a stroke's and chevron's points lie on
 // their track `off` with metres from there (`bandPoints`); picking takes bandOn inside both numbers (`topSeg`); a
-// train's points lie on the centre line with `sampleTrack` (share 1) and its band's metres from the centre line.
+// train samples on a spread rail measure from that rail too.
 const stroke = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + (on > 0 ? on * (w * slot + ribbonPull((M - off) * pxm, w)) : 0);
 const pick = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + slot * on * w + ribbonPull((M - off) * on * pxm, on * w);
-const trainJs = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => bandShiftAt(slot, M, off, off ? 1 : 0, (on * w) / pxm, on, 1) * pxm;
-// (the train shader's `shiftAt` with its `trackAt`, u_bands and u_bands_m)
+const trainJs = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + bandShiftAt(slot, M - off, (on * w) / pxm, on) * pxm;
 const trainGl = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + slot * on * w + ribbonPull((M - off) * on * pxm, on * w);
 // plain single/double track, a double drawn track by track, 4- and 6-track bundles (m left of the piece's centre line)
 const bundles = [[0], [-2, 2], [-6, -2, 2, 6], [-10, -6, -2, 2, 6, 10]];

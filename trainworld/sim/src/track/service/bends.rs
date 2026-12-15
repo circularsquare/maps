@@ -1,6 +1,6 @@
 //! T-4075: the points a train is drawn through between two of its line's samples where the track bends
 //! between them. The renderer places a train by its offset along the line, between samples `step` m apart
-//! (`TrackApi::run_polyline`); on a tight curve the straight between two samples lies metres off the track
+//! (`TrackApi::run_samples`); on a tight curve the straight between two samples lies metres off the track
 //! (7 m on New York's subway, more on a tram's street corner). An interval whose track strays from that
 //! straight by more than `tol` is cut into 2, 4, 8, 16 or 32 equal parts, and its inner points are drawn
 //! through, so the renderer finds a point in O(1) still.
@@ -56,26 +56,9 @@ fn worst(q: &[SamplePt; FINE + 1], parts: usize) -> f64 {
     })
 }
 
-/// For a run `len` m long sampled every `step` m, `pos` its point (plane units) at an offset (ground m):
-/// per interval that bends, its index, how many inner points (1, 3, 7, 15 or 31), then the points, x and y
-/// each, the interval's ends excluded. `tol`: ground metres.
-pub fn bends(len: f64, step: f64, tol: f64, pos: impl Fn(f64) -> P) -> Vec<f64> {
-    bends_in(len, step, tol, 0, usize::MAX, pos)
-}
-
-/// T-4281: `bends` of the intervals `from..to` alone (clamped to the run's), the same numbers as the whole run's give
-/// there.
-pub fn bends_in(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl Fn(f64) -> P) -> Vec<f64> {
-    bends_core::<2>(len, step, tol, from, to, |s| SamplePt::plain(pos(s)))
-}
-
-/// `bends_in` with sideways distance: cuts where either rail strays past `tol` ground metres and emits `(x, y, side)`
-/// per inner point.
+/// Cuts intervals in `from..to` where either rail strays past `tol` ground metres.
+/// Each interval gives its index, inner point count and (x, y, side) for each inner point.
 pub fn bends_sided_in(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl Fn(f64) -> SamplePt) -> Vec<f64> {
-    bends_core::<3>(len, step, tol, from, to, pos)
-}
-
-fn bends_core<const STRIDE: usize>(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl Fn(f64) -> SamplePt) -> Vec<f64> {
     let mut out = vec![];
     if !(len > 0.0 && step > 0.0) {
         return out;
@@ -120,11 +103,7 @@ fn bends_core<const STRIDE: usize>(len: f64, step: f64, tol: f64, from: usize, t
         let w = FINE / parts;
         for j in 1..parts {
             let s = q[j * w];
-            if STRIDE == 3 {
-                out.extend([s.x, s.y, s.side]);
-            } else {
-                out.extend([s.x, s.y]);
-            }
+            out.extend([s.x, s.y, s.side]);
         }
     }
     out
@@ -145,9 +124,9 @@ mod tests {
         while i < b.len() {
             let (kk, m) = (b[i] as usize, b[i + 1] as usize);
             if kk == k {
-                pts.extend((0..m).map(|j| (b[i + 2 + 2 * j], b[i + 3 + 2 * j])));
+                pts.extend((0..m).map(|j| (b[i + 2 + 3 * j], b[i + 3 + 3 * j])));
             }
-            i += 2 + 2 * m;
+            i += 2 + 3 * m;
         }
         pts.push(pos(d1));
         let u = f * (pts.len() - 1) as f64;
@@ -156,7 +135,7 @@ mod tests {
     }
 
     fn worst_off(len: f64, step: f64, tol: f64, pos: impl Fn(f64) -> P) -> (f64, usize) {
-        let b = bends(len, step, tol, &pos);
+        let b = bends_sided_in(len, step, tol, 0, usize::MAX, |s| SamplePt::plain(pos(s)));
         let mut w: f64 = 0.0;
         let mut d = 0.0;
         while d <= len {
@@ -167,7 +146,7 @@ mod tests {
         let mut i = 0;
         while i < b.len() {
             cut += 1;
-            i += 2 + 2 * b[i + 1] as usize;
+            i += 2 + 3 * b[i + 1] as usize;
         }
         (w, cut)
     }

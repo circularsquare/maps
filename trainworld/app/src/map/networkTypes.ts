@@ -56,6 +56,7 @@ export const PAIR_LOOK_GLSL = `int pairLook(int a, int b) {
 export const TRAM_MARK = 0.5;
 /** The cars a `lineCars` entry stands for: a bus (below 1) and a boat (below 0) as given, a tram's without its mark. */
 export const carsOf = (raw: number) => (raw >= 1 ? Math.floor(raw) : raw);
+export const LANE_HALF_M = 2;
 
 /** T-2258: the shortest segment of built track and line strokes, plane m. The shader shifts a band
  * or a parted track sideways along its segment's own normal, and points arrive as float32 plane
@@ -256,7 +257,7 @@ export interface NetworkBuffers {
   /** T-4075: per sample, where the track bends between it and the next (`bendAt`): its first point in `bends` times
    * 32 plus how many (0 none, else 1, 3, 7, 15 or 31, cutting the interval in equal parts); absent: none */
   sampleBend?: Float32Array;
-  /** per bend point: its offset (x, y local units) from the straight between its interval's samples */
+  /** per bend point, deviations from linear interpolation in x, y (local units) and side (ground metres) */
   bends?: Float32Array;
   /** Actual 20 m cars per train, indexed by line id; absent in old synthetic fixtures. */
   lineCars?: Float32Array;
@@ -278,10 +279,8 @@ export interface NetworkBuffers {
   sampleBand?: Float32Array;
   /** Signed local stroke segment plus one and fraction along it. The sign follows the run's travel. */
   sampleCurve?: Float32Array;
-  /** T-4034: per sample of `samples`, 4: on a piece drawn track by track, where run 0's and run 1's tracks are drawn
-   * there (m left of run 0's direction, from the centre line the samples follow), and 1 where its line's band takes
-   * that over as the band comes on zoomed out (`NetworkRenderer.bandOn`), else 0; absent where no line runs on one */
-  sampleTrack?: Float32Array;
+  /** Ground metres left of the row to its rail, negated for a mirrored return. */
+  sampleSide?: Float32Array;
   /** T-6077: the Traffic view's ribbons and each line's knots (bandConstants.ts `SlotTable`, map/ribbonSlots.ts) */
   corridor?: Float32Array;
   /** single-lead junction crossovers, drawn close in only (T-3161, `leadStrokes`) */

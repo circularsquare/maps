@@ -4,7 +4,7 @@ use super::*;
 use crate::track::tests::{edge, line, node, station, world};
 
 /// A one-way loop's return run is not rebuilt when the track it used changes, so its entries can name track an edit
-/// removed (Vienna, a station removed: `run_polyline` on such a loop, index out of bounds in `d_window`). The
+/// removed (Vienna, a station removed: `run_samples` on such a loop, index out of bounds in `d_window`). The
 /// return-run read gives nothing for a line run one way. The real case: notes/T-4116.md.
 #[test]
 fn a_one_way_loops_return_run_reads_nothing() {
@@ -13,12 +13,12 @@ fn a_one_way_loops_return_run_reads_nothing() {
     a.set_cash(1e9);
     a.w = w;
     let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
-    assert!(!a.run_polyline(l, 1, 50.0).is_empty(), "two ways round: a return run to draw");
+    assert!(!a.run_samples(l, 1, 50.0, 0.25, 0, usize::MAX).is_empty(), "two ways round: a return run to draw");
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
     assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     assert!(a.line_one_way(l));
-    assert!(!a.run_polyline(l, 0, 50.0).is_empty());
-    assert!(a.run_polyline(l, 1, 50.0).is_empty(), "one way: no return run");
+    assert!(!a.run_samples(l, 0, 50.0, 0.25, 0, usize::MAX).is_empty());
+    assert!(a.run_samples(l, 1, 50.0, 0.25, 0, usize::MAX).is_empty(), "one way: no return run");
 }
 
 /// An edit tried and rolled back with no services worked out between (a preview, a refused edit) leaves every track and
@@ -77,7 +77,7 @@ fn an_answered_removal_reads_its_lines_as_not_running_until_settled() {
     assert!(a.owes() && !a.stale_runs().is_empty(), "the delete answered, its services owed, the runs naming the removed track");
     assert!(a.line_summary(l).is_empty() && a.line_stop_s(l, 0).is_empty(), "a line whose runs name gone track reads as not running");
     let _ = (a.take_changed_lines(), a.line_stop_ways(l), a.line_marks(l), a.line_path(l), a.station_picture(n[0]), a.nodes_info());
-    let _ = (a.run_polyline(l, 0, 50.0), a.run_bends(l, 0, 50.0, 5.0));
+    let _ = a.run_samples(l, 0, 50.0, 5.0, 0, usize::MAX);
     a.settle_owed();
     assert_eq!(a.stale_runs(), vec![]);
     assert!(a.line_summary(l).is_empty(), "broken once settled: no service");

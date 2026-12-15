@@ -23,7 +23,7 @@ const arc = (a0: number, a1: number, n = 200) => {
   }
   return new Float32Array(out);
 };
-const offCircle = ([x, y]: [number, number]) => Math.abs(Math.hypot(x, y + R) - R);
+const offCircle = ([x, y]: readonly number[]) => Math.abs(Math.hypot(x, y + R) - R);
 
 // piece 10 runs round from -0.6 to 0.5 rad: a station placed mid-piece at 0.3 of it starts the line; node 2 at its b end
 // is a through station, where piece 11 carries on round the circle and piece 12 branches off square to it. Piece 13

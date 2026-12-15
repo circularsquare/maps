@@ -180,44 +180,6 @@ impl TrackApi {
     pub fn line_trip_stride(&self) -> u32 {
         LINE_TRIP_STRIDE
     }
-    /// A run's path resampled every `step` m (x, y pairs), for the renderer's line texture.
-    pub fn run_polyline(&self, line: u32, run: usize, step: f64) -> Vec<f64> {
-        let Some(l) = self.drawn_geom(line, run) else { return vec![] };
-        let len = l.runs[run].len;
-        let n = (len / step).ceil() as usize;
-        (0..=n)
-            .flat_map(|i| {
-                let (x, y) = self.w.svc.position(&self.w.net, line, run, (i as f64 * step).min(len));
-                [x, y]
-            })
-            .collect()
-    }
-    /// T-4281: samples `k0..=k1` of `run_polyline` alone (clamped to the run's), x, y each
-    pub fn run_polyline_range(&self, line: u32, run: usize, step: f64, k0: usize, k1: usize) -> Vec<f64> {
-        let Some(l) = self.drawn_geom(line, run) else { return vec![] };
-        let len = l.runs[run].len;
-        let n = (len / step).ceil() as usize;
-        (k0..=k1.min(n))
-            .flat_map(|i| {
-                let (x, y) = self.w.svc.position(&self.w.net, line, run, (i as f64 * step).min(len));
-                [x, y]
-            })
-            .collect()
-    }
-    /// T-4281: `run_bends` of the intervals `k0..k1` alone, as the whole run's give them there
-    pub fn run_bends_range(&self, line: u32, run: usize, step: f64, tol: f64, k0: usize, k1: usize) -> Vec<f64> {
-        let Some(l) = self.drawn_geom(line, run) else { return vec![] };
-        let len = l.runs[run].len;
-        crate::track::service::bends::bends_in(len, step, tol, k0, k1, |s| self.w.svc.position(&self.w.net, line, run, s.min(len)))
-    }
-    /// T-4075: where the track bends between a run's samples (`run_polyline`'s, every `step` m), past
-    /// `tol` ground metres: per such interval its index, its inner points' count and the points (x, y),
-    /// as `service::bends::bends` gives them.
-    pub fn run_bends(&self, line: u32, run: usize, step: f64, tol: f64) -> Vec<f64> {
-        let Some(l) = self.drawn_geom(line, run) else { return vec![] };
-        let len = l.runs[run].len;
-        crate::track::service::bends::bends(len, step, tol, |s| self.w.svc.position(&self.w.net, line, run, s.min(len)))
-    }
     /// T-6480: samples `k0..=k1` (clamped to the run's) with their sideways distances, then the bend points of
     /// intervals touching them (`b0..b1`, `b0 = k0.saturating_sub(1)`, `b1 = (k1 + 1).min(n)`). Layout:
     /// `[sample_count, (x, y, side) * sample_count, (interval, count, (x, y, side) * count)...]`.
@@ -930,7 +892,7 @@ impl TrackApi {
     }
 
     /// A line's old service while its track segments are still live on `net` (not stale): used by phases,
-    /// train-position sampling (`run_polyline*`/`run_bends*`), service figures (`line_rows`/`line_tph_rest`),
+    /// train-position sampling (`run_samples`), service figures (`line_rows`/`line_tph_rest`),
     /// line structure (`line_one_way`/`line_loop`/`line_stop_ways`), and map drawing (`line_polylines_in`) so
     /// figures, structure, drawing, phases and samples stay visible and aligned while a line's new service is owed.
     pub(super) fn svc_geom(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
@@ -943,7 +905,7 @@ impl TrackApi {
         self.svc_line(l).filter(|s| run < s.live_runs() && if s.is_bus() { self.w.net.route_points(l).is_some() } else { !s.runs[run].segs.is_empty() })
     }
 
-    /// `drawn_run` backed by `svc_geom`, for train-position sampling (`run_polyline*`, `run_bends*`) and `terminal_alt_ends` while a line is owed.
+    /// `drawn_run` backed by `svc_geom`, for train-position sampling (`run_samples`) and `terminal_alt_ends` while a line is owed.
     pub(super) fn drawn_geom(&self, l: u32, run: usize) -> Option<&crate::track::service::LineSvc> {
         self.svc_geom(l).filter(|s| run < s.live_runs() && if s.is_bus() { self.w.net.route_points(l).is_some() } else { !s.runs[run].segs.is_empty() })
     }

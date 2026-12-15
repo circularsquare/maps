@@ -404,7 +404,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     sampleLane: lb.sampleLane.t,
     sampleBand: lb.sampleBand.t,
     sampleCurve: lb.sampleCurve.t,
-    ...(lb.sampleTrack ? { sampleTrack: lb.sampleTrack } : {}),
+    sampleSide: r.sampleSide,
     corridor: lb.corridor,
     sampleStretch: lb.sampleStretch.t,
     pathTable: mb.pathTable,

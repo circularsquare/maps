@@ -15,18 +15,18 @@ import { bindTrainTextures } from "./rendererDraw";
 import type { NetworkRenderer } from "./renderer";
 
 /** the trains' tables kept in slots (trainSlots.ts) */
-export type SlotName = "samples" | "bendAt" | "bends" | "phases" | "stretch" | "lane" | "curve" | "fill" | "slevel" | "track";
+export type SlotName = "samples" | "bendAt" | "bends" | "phases" | "stretch" | "lane" | "curve" | "fill" | "slevel";
 
 const EMPTY_FILL_ROWS: ReadonlyMap<number, Float32Array> = new Map();
 
 /** the lane texture's four numbers of `count` samples from `first` into `v` from 0 (`putLane`) */
-function packLane(v: Float32Array, first: number, count: number, lane?: Float32Array, band?: Float32Array) {
+function packLane(v: Float32Array, first: number, count: number, lane?: Float32Array, band?: Float32Array, side?: Float32Array) {
   for (let i = 0; i < count; i++) {
     const k = first + i;
     v[i * 4] = lane ? lane[k] ?? 1 : 1;
     v[i * 4 + 1] = band?.[k * 2] ?? 0;
     v[i * 4 + 2] = band?.[k * 2 + 1] ?? 0;
-    v[i * 4 + 3] = 0;
+    v[i * 4 + 3] = side?.[k] ?? 0;
   }
 }
 
@@ -48,6 +48,7 @@ function trainNames(was: NetworkBuffers, n: NetworkBuffers, touched: EditTouched
   const lane = namedKeys(patch.lanes, true);
   // A new stroke can have the same tangent but refer to a newly appended bend list.
   const curve = new Set(lane);
+  for (const key of paths) lane.add(key);
   const ranges = patch.ranges.lines;
   for (let j = 0; j < ranges.length; j += 2) {
     for (let i = ranges[j]; i < ranges[j] + ranges[j + 1]; i++) {
@@ -56,14 +57,14 @@ function trainNames(was: NetworkBuffers, n: NetworkBuffers, touched: EditTouched
     }
   }
   // (near the bend points a code can hold, the clock worker draws the runs past it straight, wherever they lie: compared)
-  const cut = Math.max(was.bends?.length ?? 0, n.bends?.length ?? 0) / 2 + 32 >= BEND_LIMIT;
+  const cut = Math.max(was.bends?.length ?? 0, n.bends?.length ?? 0) / 3 + 32 >= BEND_LIMIT;
   return {
     samples: { keys: paths, from: [was.samples] },
     ...(cut ? {} : { bendAt: { keys: bendAt, from: [was.sampleBend] }, bends: { keys: paths, from: [was.bends] } }),
     phases: { keys: namedKeys(touched.phases, false), from: [was.phases] },
     stretch: { keys: namedKeys(patch.stretches, true), from: [was.sampleStretch] },
     curve: patch.modes.lines === "whole" ? undefined : { keys: curve, from: [was.sampleCurve, was.lines.bends] },
-    lane: { keys: lane, from: [was.sampleLane?.length ? was.sampleLane : undefined, was.sampleBand] },
+    lane: { keys: lane, from: [was.sampleLane?.length ? was.sampleLane : undefined, was.sampleBand, was.sampleSide] },
   };
 }
 
@@ -135,8 +136,6 @@ export function uploadTrainTables(
   // the Traffic view's bands were the last network's
   rnd.trafficBands = null;
   putLane(rnd, n, names?.lane);
-  // T-4034: where trains run on pieces drawn track by track, in the same slots as the lane table
-  putTrain(rnd, "track", n);
   rnd.trainMs = performance.now() - tt;
 }
 
@@ -189,7 +188,15 @@ function trainSrc(rnd: NetworkRenderer, name: SlotName, n: NetworkBuffers, named
   switch (name) {
     case "samples": return ["rg32f", S, { srcs: [n.samples], per: [2] }];
     case "bendAt": return ["r32f", S, { srcs: [n.sampleBend], per: [1], shift: (k) => (B.at.get(k) ?? 0) - (B.first.get(k) ?? 0) }];
-    case "bends": return ["rg32f", B, { srcs: [n.bends], per: [2] }];
+    case "bends": return ["rgba32f", B, { srcs: [n.bends], per: [3], pack: (out, f, c) => {
+      for (let i = 0; i < c; i++) {
+        const k = (f + i) * 3;
+        out[i * 4] = n.bends![k];
+        out[i * 4 + 1] = n.bends![k + 1];
+        out[i * 4 + 2] = n.bends![k + 2];
+        out[i * 4 + 3] = 0;
+      }
+    } }];
     case "phases": return ["rgba32f", P, { srcs: [n.phases], per: [4] }];
     case "stretch": return ["r32f", S, { srcs: [stretchOf(rnd, n)], per: [1] }];
     case "curve": {
@@ -199,11 +206,10 @@ function trainSrc(rnd: NetworkRenderer, name: SlotName, n: NetworkBuffers, named
     }
     case "lane": {
       const lane = n.sampleLane?.length ? n.sampleLane : undefined, band = rnd.trafficBands?.sample ?? n.sampleBand;
-      return ["rgba32f", S, { srcs: [lane, band], per: [1, 2], pack: (out, f, c) => packLane(out, f, c, lane, band) }];
+      return ["rgba32f", S, { srcs: [lane, band, n.sampleSide], per: [1, 2, 1], pack: (out, f, c) => packLane(out, f, c, lane, band, n.sampleSide) }];
     }
     case "fill": return ["rg32f", S, { srcs: [], per: [2], rowMap: rnd.fillSrc ?? EMPTY_FILL_ROWS, fillVal: -1 }];
     case "slevel": return ["r32f", S, { srcs: [rnd.sampleLv ?? undefined], per: [1] }];
-    case "track": return ["rgba32f", S, { srcs: [n.sampleTrack], per: [4] }];
   }
 }
 
@@ -388,7 +394,7 @@ export function sync(rnd: NetworkRenderer, time: number): number {
 }
 
 /**
- * GPU positions (local units, x/y pairs; 1e9 when off the track) of every trip in the buffer at
+ * GPU positions (local units, x/y and side triples; 1e9 when off the track) of every trip in the buffer at
  * game time `time`, read back by transform feedback. For precision checks; changes GL state
  * freely, so only call it on a renderer with a context of its own.
  */
@@ -396,7 +402,7 @@ export function probe(rnd: NetworkRenderer, time: number): Float32Array {
   const gl = rnd.gl;
   if (!rnd.probeProg) {
     rnd.probeProg = compile(gl, PROBE_VS, PROBE_FS, ["v_pos"]);
-    rnd.probeU = uniforms(gl, rnd.probeProg, ["u_time", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base"]);
+    rnd.probeU = uniforms(gl, rnd.probeProg, ["u_time", "u_phases", "u_meta", "u_samples", "u_lane_tex", "u_bend_at", "u_bends", "u_lines", "u_back_base"]);
   }
   releaseStaged(rnd, time);
   const uTime = rnd.sync(time);
@@ -410,7 +416,7 @@ export function probe(rnd: NetworkRenderer, time: number): Float32Array {
     attrib(rnd, rnd.probeProg, "a_lag", rnd.lagBuf!, 1, gl.FLOAT, 0);
     gl.bindVertexArray(null);
   }
-  const out = buffer(rnd, new Float32Array(Math.max(1, n) * 2), []);
+  const out = buffer(rnd, new Float32Array(Math.max(1, n) * 3), []);
   gl.useProgram(rnd.probeProg);
   gl.uniform1f(rnd.probeU.u_time, uTime);
   bindTrainTextures(rnd, rnd.probeU);
@@ -423,7 +429,7 @@ export function probe(rnd: NetworkRenderer, time: number): Float32Array {
   gl.disable(gl.RASTERIZER_DISCARD);
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
   gl.bindVertexArray(null);
-  const res = new Float32Array(n * 2);
+  const res = new Float32Array(n * 3);
   gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, out);
   gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, res);
   gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
