@@ -233,7 +233,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
   - Other: Scripts are in ../artifacts/trainworld/t2830/scripts/. notes/T-2830.md "Not measured"
-- T-2872 [P3] {L:small-fixes} {after:a-2026-12-15-4} Timeline of what was built
+- T-2872 [P4] {L:small-fixes} Timeline of what was built
   - Context: A player asked for playback of what was built. The build days are recorded already (T-2871), with no UI.
   - Goal: Build it only when you ask.
 - T-3866 [P4] {L:small-fixes} What stationsworld is
@@ -369,7 +369,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3434 [P3] {L:region-redraws} Sabang Island rebuild of the Banda Aceh zone
   - Context: Kota Sabang (Weh Island, 31,710) joins Banda Aceh's row by plan edit; the plan edit and the rebuild of acb wait in the rebuild queue (t3434-id-plan, t3434-id).
   - Goal: Weh Island has homes and jobs in the Banda Aceh zone on 8800 after the rebuild.
-- T-3325 [P3] {L:real-networks} {after:a-2026-12-15-4} Rebuild Sendai so Senzan Line stops at Toshogu
+- T-3325 [P3] {L:real-networks} Rebuild Sendai so Senzan Line stops at Toshogu
   - Context: You parked this 2026-11-12 since few players open Sendai. The fix is in realnet.py build_lines.
   - Other: Commands in notes/T-3318.md.
 - T-3255 [P4] {L:real-networks} Real network follow-ups from the Moscow and Saint Petersburg runs
@@ -445,7 +445,7 @@ Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04f.md; briefs 
   - Other: notes/T-3505.md
 Anita's notes 2026-11-04 midday (verbatim in notes/todo-2026-11-04c.md; briefs quote it word for word):
 Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in notes/todo-2026-11-03h.md; briefs quote it word for word):
-- T-2292 [P4] {L:schematic-layout} {after:a-2026-12-15-4} Diagram bundle for lines that swap sides
+- T-2292 [P4] {L:schematic-layout} {after:v0.6} Diagram bundle for lines that swap sides
   - Context: Idea: lines that run close and swap sides on the ground drawn as one parallel bundle with a fixed order.
   - Goal: Build it only if a real save shows the problem.
   - Other: Follow-up to T-2290.
@@ -458,10 +458,10 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
 - T-2510 [P3] {L:world-rebuild} Japan's water masks miss big rivers
   - Context: Found in T-2497: the Tama, Sumida, Yodo and Arakawa are dry or wrong in the 25 m mask, so diagrams and track water pricing lack them.
   - Other: Likely the river-area multipolygons in pipeline/osm_water.py. Wait until no join runs. notes/T-2497.md
-- T-2511 [P3] {L:schematic-rivers} {after:a-2026-12-15-4} Diagram sea fallbacks
+- T-2511 [P3] {L:schematic-rivers} {after:v0.6} Diagram sea fallbacks
   - Context: Seen 2026-12-06: sea still ends in straight cuts at drawn grid edge (sheetMap rings along border). Jamaica Bay and Boso side not retried. Plan in notes/T-2511.md.
   - Other: notes/T-2497.md
-- T-2498 [P3] {L:schematic-rivers} {after:a-2026-12-15-4} Diagram water time
+- T-2498 [P3] {L:schematic-rivers} {after:v0.6} Diagram water time
   - Context: The ground's water takes 4.9 s for all Japan (0.7 s New York) and is redone after every rebuild that moves a station.
   - Goal: Keep water per tile in mercator so an edit redoes only its tiles.
   - Other: Folded in T-2518 (Diagram river drawing time). notes/T-2169.md
@@ -694,13 +694,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-03: 'ensure that the train path drawn is continuous'. T-6405 closed with about 200 gaps up to 3.3 m left on that save. The check now counts gaps over 1 px; nobody has re-run the save.
   - Goal: The line path drawn on the map has no gaps at joins, on big saves too
   - Other: notes/T-6405.md
-- T-5382 [P2] {L:memory} {after:a-2026-12-15-4} Keep distant out-of-focus regions near constant memory
+- T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-3523 [P3] {L:open-source} {after:a-2026-12-15-4} Make the public repo the real one
+- T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
@@ -729,7 +729,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-3375.md
 - T-3836 [P3] {L:real-networks} Real network names in the player's language
   - Context: In-game feedback 11-20 (1795147183-e2778951, Japanese): on a real network, station and line names should follow the game's language. OSM often has name:ja and name:en. A design call for you: which languages, and what when a name has none. Reach: players on real networks in another language.
-- T-3453 [P3] {L:schematic-layout} {after:a-2026-12-15-4} Finer schematic grid near dense cities
+- T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
@@ -901,6 +901,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on a picture of high-speed loops: 'yes, i agree... i dont really liek the early dropoff it feels kinda hacky / inconsistent'. Loops end 20 m past the platform for every kind of track, less than some kinds need to bend: tram 21 m, rail 25, high speed 35. About 30 min, Neon.
   - Goal: A new loop ends as far past the platform as its own track needs, one rule for every kind, so its tracks are 4 m apart along the whole platform
   - Other: artifacts/trainworld/claude-reviews/t6571-code.md finding 2; picture: artifacts/trainworld/scratch/orchestrator/loopq/passing-loop-question.png
+- T-6609 [P2] {L:track-rework} {goal:T8} Track rules 30% shorter and still complete
+  - Context: Her 12-15: the track rules as a word count, aim for about 30% fewer to start, and 'someone also needs to check that it actually still completely describes the track system' after each change. docs/track-rules.md is 5,412 words on 12-15. Needs a plan: fold rows the rework already made one rule, then a completeness review against the code.
+  - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour; any later change to it gets a completeness review before landing
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1035,7 +1038,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6583 [P2] {L:checks} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
-- T-6605 [P1] {L:checks} {goal:T3} Load changes keep every held save's line routes
+- T-6605 [P1] {L:checks} {goal:T3} Load changes keep every held save's line routes (taking, 2026-12-15, agent t6605)
   - Context: Her 12-15 00:10 yes. T-6551's old-save conversion sent 56 lines on held saves other ways (up to 6x longer) and nothing caught it before landing; tests checked lines run, not their routes. Runs only for landings that touch save loading (save level, conversions, load repair); about 5 min on 4 cores. Scripts to build from: artifacts/trainworld/scratch/t6604/, hotfix0503/s1.mjs. About 60 min.
   - Goal: A landing that changes how saves load is refused unless every held save loads with each line on its old route and length, fake links aside
 - T-6606 [P2] {L:checks} {after:T-6573} {goal:T1} Passing tracks and four new layouts join the edit table
@@ -1046,6 +1049,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of notes/T-6573-plan.md, about 50 min, Astra. T-6569's crash: one edit at day 3,684 needed over 4 GB. Moves the counting allocator to the crate root with per-thread figures and adds one table row: the same edits at day 10 and day 4,000. Its first run, with T-6569's fix undone, must fail.
   - Goal: A landing fails if an edit at day 4,000 needs more than twice the memory of the same edit at day 10
   - Other: notes/T-6573-plan.md
+- T-6608 [P3] {L:checks} A plan with no deletes passes the deletes gate
+  - Context: 12-15, T-6519: a plan's Deletes block reading 'symbols: none' made gates.mjs --deletes search for the word none (3,417 hits), and deletes.mjs also refuses an empty list, so the worker had to skip the plan's done command. The planner brief asks every plan for a Deletes block. About 15 min.
+  - Goal: gates.mjs --deletes <plan> passes when the plan deletes nothing
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
