@@ -280,31 +280,35 @@ fn passing_tracks_price() {
     assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, HighSpeed) - 37.5).abs() < 1e-9);
 }
 
+thread_local! {
+    pub(super) static VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// T-3238: a local with two trains behind an express too frequent for it ever to get clear before
 /// the next passing station. It once waited out its whole headway at each of five passing stations,
 /// so its round trip grew with its headway, no rate fitted its fleet, and the settle halved its
 /// rate every round toward zero while each plan's sweep grew with the headway (a Tokyo save that
 /// never loaded). Now it waits for one express at most per station and keeps a rate its two
-/// trains run, and the settle takes well under a second.
+/// trains run. Count trains at each sweep point to catch both longer sweeps and extra rounds.
 #[test]
 fn a_rare_local_behind_a_frequent_express_settles() {
     let (mut w, n, local, express) = shinkansen();
     set_passing(&mut w, &n[1..6], true);
-    let t = std::time::Instant::now();
+    VISITS.take();
     // off headways onto these counts, as a count set in the game does (`TrackApi::set_train_counts`)
     w.apply(Op::AutoTrains { id: express, auto: None, trains: Some([24, 24, 0]) }).unwrap();
     w.apply(Op::AutoTrains { id: local, auto: None, trains: Some([2, 2, 0]) }).unwrap();
-    let took = t.elapsed().as_secs_f64();
+    let visits = VISITS.take();
     for lev in [HIGH, MEDIUM] {
         let (tph, trip) = (w.net.line_tph[local as usize][lev] as f64, w.svc.lines[local as usize].round_trip[lev]);
         let hf = 3600.0 / w.net.line_tph[express as usize][lev] as f64;
         let holds: f64 = w.svc.lines[local as usize].runs[0].stop_holds[lev].iter().sum();
-        eprintln!("level {lev}: local {tph:.3}/h, round trip {:.0} min, holds {holds:.0} s; express every {hf:.0} s; {took:.2} s", trip / 60.0);
+        eprintln!("level {lev}: local {tph:.3}/h, round trip {:.0} min, holds {holds:.0} s; express every {hf:.0} s", trip / 60.0);
         assert!(tph > 0.5, "level {lev}: the local keeps running: {tph}/h");
         assert!((tph * trip / 3600.0 - 2.0).abs() < 0.05, "level {lev}: its two trains run the rate: {tph}/h over {trip} s");
         assert!(holds < 5.0 * (hf + 600.0), "level {lev}: no wait past an express headway and its lead: {holds} s");
     }
-    assert!(took < 5.0, "the settle took {took:.1} s");
+    crate::track::tests::assert_work("settle train/point pairs", visits, 3_296_748);
 }
 
 /// T-3972: `Plan::best` averages only over the phases the day's drift actually covers:

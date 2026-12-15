@@ -283,12 +283,13 @@ class ReusedPid(unittest.TestCase):
         from unittest import mock
         with mock.patch.dict(os.environ, {twpaths.SANDBOXED_RUN: "1"}), \
                 mock.patch.object(twpaths, "worker_tree", return_value=str(Path("trees") / "t6231")), \
-                mock.patch.object(os, "open", side_effect=PermissionError("Access is denied")):
-            t0 = time.monotonic()
+                mock.patch.object(os, "open", side_effect=PermissionError("Access is denied")) as attempt, \
+                mock.patch.object(time, "sleep") as wait:
             with self.assertRaises(SystemExit) as cm:
                 with self.cores_mod.Locked():
                     pass
-            self.assertLess(time.monotonic() - t0, 2.0)
+            attempt.assert_called_once()
+            wait.assert_not_called()
             msg = str(cm.exception)
             self.assertIn("as a command of its own", msg)
             self.assertIn("(t6231)", msg)

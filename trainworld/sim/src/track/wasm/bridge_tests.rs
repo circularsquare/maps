@@ -198,16 +198,20 @@ fn a_traced_line_keeps_its_wide_curves_at_a_high_design_speed() {
 #[test]
 fn a_long_route_bridges_each_river_on_its_own() {
     // a gentle zigzag with a corner every km; then corners 10 km apart, a river mid-leg
-    for (step, rivers) in [(1000.0, [(10_000.0, 10_200.0), (40_000.0, 40_300.0)]), (10_000.0, [(55_000.0, 55_300.0), (125_000.0, 125_200.0)])] {
+    for (step, rivers, positions) in [
+        (1000.0, [(10_000.0, 10_200.0), (40_000.0, 40_300.0)], 55_030),
+        (10_000.0, [(55_000.0, 55_300.0), (125_000.0, 125_200.0)], 413_759),
+    ] {
         let mut a = merc();
         water(&mut a, &rivers);
         let (bx, by) = base(&a);
         let e = ends(&a, (0.0, 0.0), (step * 60.0, 0.0));
         let pis: Vec<f64> = (1..60).flat_map(|i| [bx + i as f64 * step, by + if i % 2 == 0 { 30.0 } else { -30.0 }, 0.0, 0.0]).collect();
-        let t = std::time::Instant::now();
+        use crate::track::geom::POSITIONS;
+        POSITIONS.take();
         let pv = a.preview_route(&e, &pis, 2, false);
         assert_eq!(pv[0], 1.0, "{}", a.issue_kinds());
-        assert!(t.elapsed().as_secs_f64() < 2.0, "preview took {:?}", t.elapsed());
+        crate::track::tests::assert_work("bridge preview positions", POSITIONS.take(), positions);
         assert_eq!(a.add_route(&e, &pis, 2, false), 0, "{}", a.issue_kinds());
         let edges = alive(&a);
         // every sample over either river is up on a bridge

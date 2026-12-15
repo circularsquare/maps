@@ -524,6 +524,8 @@ impl Plan {
                 tr.ns = tr.t0.len();
             }
         }
+        #[cfg(test)]
+        tests::VISITS.set(tests::VISITS.get() + tr.t0.len() * n);
         let ns = tr.ns;
         tr.wait.resize(ns * n, 0.0);
         tr.order.extend(0..tr.t0.len() as u32);

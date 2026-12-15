@@ -82,6 +82,11 @@ pub struct Piece {
     pub lat0: f64,
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(super) static POSITIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl Piece {
     /// Plane distance for a ground offset `ds` into the piece.
     #[inline]
@@ -108,6 +113,8 @@ impl Piece {
     /// Position and heading `ds` ground metres into the piece.
     #[inline]
     pub fn at(&self, ds: f64) -> (f64, f64, f64) {
+        #[cfg(test)]
+        POSITIONS.set(POSITIONS.get() + 1);
         self.at_plane(self.plane_d(ds))
     }
     /// Position and heading `d` plane metres into the piece.

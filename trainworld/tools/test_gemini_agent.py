@@ -501,31 +501,25 @@ class QuestionTests(unittest.TestCase):
 
     def test_question_round_trip(self):
         q_path = self.run_dir / question.QUESTION
-        env = dict(os.environ, **{twpaths.WORKER_QUESTION: str(q_path)})
-        proc = subprocess.Popen(
-            [sys.executable, str(TOOLS / "question.py"),
-             "trial: which colour should I report, blue or green? I would pick blue."],
-            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-            **gemini_agent.hidden(),
-        )
-        try:
-            deadline = time.time() + 10
-            while not q_path.exists() and time.time() < deadline:
-                time.sleep(0.05)
-            self.assertTrue(q_path.exists(), "question.py did not write question.json in time")
+
+        def reply(_delay):
+            self.assertEqual(clock.sleep.call_count, 1, "the first reply should finish the request")
+            self.assertTrue(q_path.exists())
             a = self.make_args()
             until = time.time() + 3600
             with mock.patch.object(inbox, "send", side_effect=self.fake_send):
                 gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
                 self.append_msg("green", at="10:07")
                 gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
-            out, err = proc.communicate(timeout=10)
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-        self.assertEqual(proc.returncode, 0, err)
-        self.assertIn("green", out)
-        self.assertIn("Carry on with your task in this session.", out)
+
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {twpaths.WORKER_QUESTION: str(q_path)}), \
+                mock.patch.object(question, "time", wraps=time) as clock, \
+                mock.patch.object(out, "reconfigure", create=True), redirect_stdout(out):
+            clock.sleep.side_effect = reply
+            self.assertEqual(question.main(["trial: which colour should I report, blue or green? I would pick blue."]), 0)
+        self.assertIn("green", out.getvalue())
+        self.assertIn("Carry on with your task in this session.", out.getvalue())
 
     def test_question_refused_outside_a_run(self):
         env = {k: v for k, v in os.environ.items() if k != twpaths.WORKER_QUESTION}

@@ -547,16 +547,11 @@ fn polylines_are_quick() {
     }
     let q: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.node_y[k as usize] > 2000.0).collect();
     line(&mut a, &q);
-    let reps = 20;
-    let t = std::time::Instant::now();
-    let mut size = 0;
-    for _ in 0..reps {
-        size += a.rail_polylines().len() + a.line_polylines().len() + a.stop_stand_points().len();
-    }
-    let each = t.elapsed().as_secs_f64() * 1e3 / reps as f64;
-    eprintln!("T-5473 polylines: {each:.3} ms per full emit ({} numbers)", size / reps);
-    // (a debug build runs several times slower than the release WASM; the bound keeps a busy machine from failing it)
-    assert!(each < 25.0, "{each} ms");
+    use crate::track::geom::POSITIONS;
+    POSITIONS.take();
+    let size = a.rail_polylines().len() + a.line_polylines().len() + a.stop_stand_points().len();
+    assert!(size > 0);
+    crate::track::tests::assert_work("polyline positions", POSITIONS.take(), 3_821);
     check_i5(&a, "double+quad");
 }
 

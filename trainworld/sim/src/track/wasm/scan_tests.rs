@@ -321,9 +321,6 @@ const BUDGET: [(&str, [u32; ALL.len()]); 10] = [
     ("service build", [11, 10, 10, 10, 10]),
 ];
 
-/// Wall-time backstop per phase (10 s; passing run 0.00-0.22 s, since tests run side by side).
-const MOST_SECS: f64 = 10.0;
-
 fn check(phase: &str, t: std::time::Instant) -> [u32; ALL.len()] {
     let (counts, secs) = (take(), t.elapsed().as_secs_f64());
     eprintln!("T5813 {phase}: {secs:.2} s, {:?}", ALL.iter().map(|&s| (s, counts[s as usize])).collect::<Vec<_>>());
@@ -332,7 +329,6 @@ fn check(phase: &str, t: std::time::Instant) -> [u32; ALL.len()] {
         let (n, most) = (counts[s as usize], budget[s as usize]);
         assert!(n <= most, "{phase}: {s:?} ran {n} times, budget {most}: a whole-world scan now runs in a loop over stops, pairs or lines: find the loop");
     }
-    assert!(secs <= MOST_SECS, "{phase}: {secs:.2} s, budget {MOST_SECS} s");
     counts
 }
 
@@ -420,7 +416,7 @@ fn edit_scans_real_nyc() {
     assert!(near.contains(&s), "the NYC save changed: pick the station again");
     use super::order_table::{with_order, PRICED, WIDE};
     let routes = Scan::RouteCycle as usize;
-    let (hover_off, warm_off, baseline, clicked) = with_order(false, || {
+    let (hover_off, warm_off, clicked) = with_order(false, || {
         take();
         assert!(a.click_path(l, s).len() > 2);
         let hover = take()[routes];
@@ -428,11 +424,7 @@ fn edit_scans_real_nyc() {
         let clicked = a.line_stops(l);
         assert_eq!(a.undo(), 0);
         let warm = take()[routes];
-        let start = std::time::Instant::now();
-        assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
-        let baseline = start.elapsed();
-        assert_eq!(a.undo(), 0);
-        (hover, warm, baseline, clicked)
+        (hover, warm, clicked)
     });
     take();
 
@@ -442,6 +434,7 @@ fn edit_scans_real_nyc() {
     assert!(hc[routes] <= hover_off);
     assert!(hc[Scan::RouteCycle as usize] > 12, "stop hover must price every slot, not a shortlist");
 
+    WIDE.take();
     let t = std::time::Instant::now();
     assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
     let unchanged = a.line_stops(l) == clicked;
@@ -449,8 +442,8 @@ fn edit_scans_real_nyc() {
     assert_eq!(a.undo(), 0);
     let warm = check("stop click after hover", t);
     let wide = WIDE.take();
-    eprintln!("T6283 wide {wide:?}, baseline {baseline:?}, warm {} vs {warm_off}, hover {} vs {hover_off}, priced {priced}, unchanged {unchanged}", warm[routes], hc[routes]);
-    assert!(!wide.is_zero() && wide <= baseline);
+    eprintln!("T6283 wide trials {wide}, warm {} vs {warm_off}, hover {} vs {hover_off}, priced {priced}, unchanged {unchanged}", warm[routes], hc[routes]);
+    crate::track::tests::assert_work("wide search trials", wide, 2_352);
     assert!(priced <= 4);
     if unchanged { assert_eq!(priced, 0); }
     assert!(warm[routes] <= warm_off + priced);

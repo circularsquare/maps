@@ -198,7 +198,7 @@ impl HopTable {
 thread_local! {
     static ORDER: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     pub(super) static PRICED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-    pub(super) static WIDE: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
+    pub(super) static WIDE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]
@@ -326,6 +326,8 @@ impl Solve<'_> {
                             trial.remove(i);
                             trial.insert(j, a);
                         }
+                        #[cfg(test)]
+                        if local.is_none() { WIDE.set(WIDE.get() + 1); }
                         let price = self.cost(&trial);
                         if price + EPS < best {
                             best = price;
@@ -509,11 +511,7 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
         own = solve.cost(&clicked);
     }
     let local = solve.solve_near(&changed);
-    #[cfg(test)]
-    let start = std::time::Instant::now();
     let orders = solve.solve_wide(local);
-    #[cfg(test)]
-    WIDE.set(start.elapsed());
 
     let cx = crate::track::complexes::ComplexesOnce::new();
     let mut seen = vec![stops.clone()];

@@ -11,6 +11,13 @@ use super::params::*;
 use super::service::level_stretches;
 use super::world::{Op, TrackWorld};
 
+/// As with the NYC scan budgets, allow twice a passing run. Zero would let a disconnected counter pass.
+#[track_caller]
+pub(super) fn assert_work(unit: &str, count: usize, baseline: usize) {
+    let limit = 2 * baseline;
+    assert!((1..=limit).contains(&count), "{unit}: {count}, expected 1..={limit}");
+}
+
 impl TrackWorld {
     pub(crate) fn check_drawn_fleet(&self, l: usize, day: i64, days: i64, check_drops: bool) -> (usize, usize) {
         let line = &self.svc.lines[l];
