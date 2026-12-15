@@ -749,7 +749,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: After the hotfix, placing, changing or deleting a station, or Construct, still re-fits nearby stations' curves, and each re-fit can set off another. Tracks the player never touched move. Her 12-14: a station never tidies up afterwards. On close stations she was fine either way, so the one shortened neighbour curve stays.
   - Goal: Editing a station moves only its own tracks and what joins them, plus, once, the closing curve of a station right beside it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task B. T-6519 (r-e291f55b) asks that the moved-rail check's own_station_edit be shared with the planner here, one copy of which tracks a station edit owns
-- T-6578 [P2] {L:track-simplify} {after:T-6577} Platform changes keep the gaps you left
+- T-6578 [P2] {L:track-simplify} {goal:T1} {after:T-6577,T-6634} Platform changes keep the gaps you left
   - Context: After the hotfix, deleting a track at a station leaves a gap, but the next time you lengthen the station or change a platform, its whole curve is worked out from scratch and the station closes up. Her 12-14: the gap stays for good.
   - Goal: Lengthening a station or adding, removing or converting a platform moves tracks only as far as that platform needs, and the price matches the quote.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task C. Simpler, per claude-reviews/t6554-code.md "Simplicity": a delete could skip its own station edit and PendingTrackDrop go
@@ -1043,9 +1043,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6643 [P2] {L:checks} Answers to a worker's question land on its plan automatically
   - Context: Twice on 12-15 (T-6576, T-6537) the close check refused a landing because the orchestrator's answers to worker questions (codex_agent.py say on a question.py wait) were not at the top of master's plan; each cost a rewrite and a second landing. About 30 min.
   - Goal: An answer to a worker's waiting question is appended, dated, to the top of that task's plan on master by the say command itself
-- T-6645 [P3] {L:checks} codex_agent.py accepts astra as the model name
-  - Context: World data 12-15: brief.py with --model astra printed codex_agent.py start --model astra, which Codex refuses ('not supported when using Codex with a ChatGPT account'); t6640a died at 0 min (r-642c8757). The full id gpt-6.3-astra works. About 10 min.
-  - Goal: Short model names map to full ids in one place, so --model astra starts a worker
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
