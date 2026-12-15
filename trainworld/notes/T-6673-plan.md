@@ -28,13 +28,26 @@ not drawn again. Data the page asks per line is kept per line with the inputs it
 - **The change set is already there**: `worldDiff(a, b)` (game/worldDiff.ts) names the lines whose row or figures
   changed (`lines`) and the stations (`stations`), by identity, since `toWorld` keeps each unchanged record's object
   (clockSnapshot.ts). A blueprint click names neither; a stop click names one line.
-- **One gate, at the owner**: listScope.ts's effect diffs each new world from the last one it saw (one step, so the
-  diff uses the step ids) and sets `listWorld` only when `lines` or `stations` is non-empty, or there is no diff (a new
-  game). Lists read `world` and `moneyState` only under `untracked`; the list world is `listWorld`.
+- **One gate, at the owner**: listScope.ts's effect diffs each new world from the last **state** world it saw, as
+  map/snapIndex.ts does: `side = sideOf(w)`, `from = side ?? lastMain`, and `lastMain` advances only when `!side`. A
+  click world (clockClient.ts:843 `noteSide`) has no serial, so diffing the next state from it would walk every station
+  (2,810 on North America) each click; from the last state the diff stays on the step ids. It sets `listWorld` only
+  when `lines` or `stations` is non-empty, or there is no diff (a new game). Lists read `world` and `moneyState` only
+  under `untracked`; the list world is `listWorld`.
 - **Kept identity instead of new objects**: `today`'s answer keeps each line's last `LineToday` when its figures are
   equal, and the last Map when all are, so an answer that changed nothing moves no signal.
 - **Crowding kept per line**: each running line's `linesPeriods` numbers kept with its row object, its `LineStats`
   object, its kind of day and `accountVersion`; one ask per kind of day for the lines whose inputs differ only.
+  **Why store it**: the answer lives in the worker, so recomputing means a round trip per state that waits in the
+  worker's one queue ahead of edits (T-4541), plus a parse of every line's numbers; keeping it costs one identity
+  compare per line. **Where it refreshes** (every input of `line_periods(n, day)` the page can see):
+  (a) the line's `LineInput` object changes (stops, name: `toWorld` makes a new one); (b) its `LineStats` object
+  changes (running or not, service, periods and hours, which `statsOf` copies from the line's row); (c) its kind of day
+  changes (`kindIn(lineCountry, day)`: the day turning or the holiday data arriving); (d) `accountVersion` moves (a new
+  boarding board after trips: every line asked, as today); (e) a line gone or no longer running: its entry is dropped
+  (a pass keeps only the lines it asked for); (f) a new game: every record is new, so every line is asked. The keep
+  lives in the tab (`useRef`), so closing and opening the tab asks every line, as today. Under `?patch=check` every
+  answer is compared with a whole ask.
 - **Rows memoised** (`memo` from preact/compat, already used for `createPortal`): a Lines row gets its line, stats,
   today entry, crowding, trains now, money and view flags as props, and its handlers through one stable ref; a Stations
   row compares its fields and its lines element by element.
@@ -52,15 +65,26 @@ not drawn again. Data the page asks per line is kept per line with the inputs it
    with the Build tab, the Lines tab and the Stations tab open, and one stop click with Lines open; the page's long tasks
    for each (PerformanceObserver). **If no list-open click has a long task the Build-tab click lacks, stop and report
    the figures**: the orchestrator decides whether the rest is worth building.
-1. **game/listScope.ts** effect: the gate; `placeHasLines` reads `listWorld.value` (the list's world).
+1. **game/listScope.ts** effect: the gate, diffing from `sideOf(w) ?? lastMain` (above); `placeHasLines` reads
+   `listWorld.value` (the list's world). `scopedLists` then reads no `world.value` (its bus stops use `world.peek()`),
+   so it stays tracked: it must keep following `listScope`, `viewedZone`, `viewCentre` and `zonesLoaded`.
 2. **game/today.ts `ask`**: keep equal entries and the equal Map (`sameToday`, a field and stops compare per line).
 3. **ui/LinesTab.tsx**: a `useCrowding` hook in place of the six `useClockQuery` asks (kept per line as above; under
    `?patch=check` it also asks every line whole and logs `T-6673 check: crowding` on a difference); one `untracked`
    pass making each line's row figures (trains now, kind of day, net, money hover, pending kind and riders); a memoised
    `LineRow`; `RidersToday`, `MoneyToday`, `TrainsNow` take the today entry and figures as props; `GroupFigures` reads
-   money under `untracked`.
-4. **ui/StationsTab.tsx**: a memoised `StationItem` with a comparer over the row's fields and its `lines` element by
-   element; `scopedLists` and `stationLineOrder` called under `untracked` where they reach `world`.
+   money under `untracked`. **What stays tracked**: `LinesTab` reads `today.value` itself (today it reads `today.peek()`
+   at :234 and leaves the subscription to the rows, which no longer read it; Stage 2 makes this safe), and reads
+   `linesPending.value` and `demandView.value` outside the `untracked` pass, so a pending label still clears when its
+   8 s timeout or a stopped solve changes `linesPending` alone (today.ts:259-266, docs/ui-inspectors.md:179-180).
+   Only `world` and `moneyState` reads go under `untracked`. `openings` stays read in `RidersToday` (opening day only).
+4. **ui/StationsTab.tsx**: a memoised `StationItem` with a comparer over the row's fields and its `members` and `lines`
+   element by element (`membersOf` makes a new array each render, StationsTab.tsx:185). `StationToday` takes its riders
+   figure as a prop, worked out in the parent (`stationRiders`), so a `today` change after a stop click doesn't draw
+   every shown station row again; the parent stays subscribed to `stationsToday`, `display` and `stationUse`.
+   `scopedLists` and `stationLineOrder` stay tracked (they follow the scope, the centre, `lineSort`, `handOrder`,
+   `linesView`); only `lineNet` and `trainsNowAt` inside **ui/stationLines.ts** `stationLineOrder` (:64-65) go under
+   `untracked`.
 5. **DEV counters** `listStats` (lists drawn, rows drawn), on `window.twListStats` in DEV as `twDiffStats` is; kept,
    named in the report, for the guard's page count later (T-6558).
 6. **docs/ui-inspectors.md** "Trains to add": the tab asks per kind of day only for lines whose row, figures or the
@@ -71,6 +95,9 @@ a follow-up the worker names in its report.
 ## Readers, from a search (owner of each)
 ```
 listWorld        listScope.ts:19 (owner) 25; LinesTab.tsx:181; StationsTab.tsx:223
+click worlds     worldDiff.ts:99-104 (noteSide, sideOf: owner); clockClient.ts:843; pattern map/snapIndex.ts:73-81
+linesPending     lineFigures.ts:21 (owner); today.ts:259 263 (pendingOf), read by LinesTab via pendingOf/pendingRiders
+stationsToday    today.ts:340 (owner); StationsTab.tsx:38 (stationRiders, from StationToday :50 and the sort :232)
 placeHasLines    listScope.ts:46 (owner) 36 42; scopeZone: listScope.ts:65, MoneyTab.tsx:336; scopeEmpty: listParts.tsx:24
 today (Map)      today.ts:405 (owner, ask) 268 284 298 342 381 416 433; LinesTab.tsx:71 96 112 122 164 234;
                  StationsTab.tsx:240; stationLines.ts:53; placeLineOrder.ts:23; openingDay.ts:60 (values only);
@@ -79,8 +106,11 @@ today (Map)      today.ts:405 (owner, ask) 268 284 298 342 381 416 433; LinesTab
 linesPeriods     LinesTab.tsx:189 (only asker); clockQueries.ts:50, clockMoney.ts:525 (worker, unchanged);
                  clockClient.ts:88 118 (read sets, keyed by the question); protocolEdits.ts:622; docs/ui-inspectors.md:193
 trainsNowAt      lineRunning.ts:19 (owner) 43; LinesTab.tsx:242 547; stationLines.ts:65; GroupInspector.tsx:54
-lineCountry      holidays.ts:52 (owner); LinesTab.tsx:187; today.ts:211 (dayNote); lineRunning.ts:29
-runningToday     today.ts:226 (owner); LinesTab.tsx:94 99; stationLines.ts:19
+lineCountry      holidays.ts:52 (owner); LinesTab.tsx:187; today.ts:211 (dayNote); lineRunning.ts:29; bridge.ts:294;
+                 editCap.ts:93; profitEstimate.ts:106; inspector/ CrowdingPanel.tsx:269 TrainTable.tsx:447 480
+                 schedule.tsx:449 645 (unchanged: the helper keeps its .value read)
+runningToday     today.ts:226 (owner); LinesTab.tsx:94 99; stationLines.ts:19; achievements.ts:624 630;
+                 inspector/schedule.tsx:687 (unchanged)
 stationRows      StationsTab.tsx:174 (owner) 243 254
 drawTrack guard  checks/lib/actions.mjs:223 (owner); toolbar read checks/lib/reads.mjs:61
 ```
@@ -91,6 +121,7 @@ Helpers keep their own `.value` reads (inspectors rely on them); only the lists'
 LinesTab.tsx     the six useClockQuery("linesPeriods") asks keyed on w.version, and split/kindAt's parse of every line
 LinesTab.tsx     RidersToday's, MoneyToday's and TrainsNow's own today.value reads (props now)
 LinesTab.tsx     lineRow's inline closures per row (one handler ref)
+StationsTab.tsx  StationToday's own stationsToday read (a prop now)
 today.ts         the new LineToday object for every line on every answer (kept when equal)
 ```
 
@@ -108,11 +139,13 @@ Nothing in the build. Ideas: `idleLines` (lineRunning.ts) walks every line at ev
 
 ## Edit time and derived state
 - Takes out per state with a list open: both lists' whole render, every line's crowding ask and parse, every row's
-  redraw after `today`. Adds one `worldDiff` per state (a pointer walk of `lineStats`, the stations by step ids) and a
-  per-line compare per `today` answer. No scan inside a loop over stops, pairs or lines; no cache skipped; nothing per
-  preview.
-- Derived: the per-line crowding keep (LinesTab), refreshed by its four inputs and checked whole under `?patch=check`.
-  `listWorld` held while nothing listed changed (a reference, not a copy). `today` entries kept by equality (no repair).
+  redraw after `today`. Adds one `worldDiff` per state, always from the last state world (a click world is diffed from
+  the state it was laid on, by `sideOf`), so the stations are looked up by the step ids and never walked; the lines are
+  a pointer walk of `lineStats` (a few hundred). Adds a per-line compare per `today` answer. No scan inside a loop over
+  stops, pairs or lines; no cache skipped; nothing per preview.
+- Derived: the per-line crowding keep (LinesTab), refreshed at (a)-(f) in the model and checked whole under
+  `?patch=check`; stored because the alternative is a worker round trip per state. `listWorld` held while nothing
+  listed changed (a reference, not a copy). `today` entries kept by equality (no repair).
 
 ## Production files
 ```
@@ -120,7 +153,7 @@ trainworld/app/src/game/listScope.ts#listWorld#placeHasLines
 trainworld/app/src/game/today.ts#ask#sameToday
 trainworld/app/src/ui/LinesTab.tsx#LinesTab#useCrowding#LineRow#RidersToday#MoneyToday#TrainsNow#GroupFigures
 trainworld/app/src/ui/StationsTab.tsx#StationsTab#StationItem#StationToday
-trainworld/app/src/ui/stationLines.ts#stationLineOrder
+trainworld/app/src/ui/stationLines.ts#stationLineOrder#lineNet
 trainworld/tools/edit_bench.mjs#play#main
 trainworld/checks/lib/actions.mjs#drawTrack
 trainworld/docs/ui-inspectors.md
@@ -131,13 +164,15 @@ files is marked taken; T-6675 (b6675) is in the clock client, compile risk only.
 
 ## Done command, game run, bench
 - Budget row "Edit speed": typecheck, 1 game run, the bench below, plus stage 0's 10-minute master run (agents.md "Plan
-  before launch": a plan that reproduces a problem shows it on master first). No Rust, no WASM build.
+  before launch": a plan that reproduces a problem shows it on master first; approved by the orchestrator 12-15). No
+  Rust, no WASM build.
 - `npm run check --prefix trainworld/app`; `node trainworld/checks/gates.mjs --change refactor`.
 - **Game run** (play.mjs, `T-007-real-nyc.save`, `?patch=check`, DEV counters): with the Lines list open, a blueprint
   piece in open ground, then a stop click on a line in a group, then its undo; the same piece with the Stations list
   open. Show: no `T-6673 check` or `T-4150 check` line; the blueprint piece draws neither list (`twListStats` unchanged);
   the stop click draws one line row plus its group rows, and Stations rows only for that line's stations; the edited
-  row's trains colour and hover match a fresh open of the tab.
+  row's trains colour and hover match a fresh open of the tab; the line's pending riders label (`pendingLabel`) shows and then
+  clears on its own while the list stays open (`linesPending` still tracked).
 - **Bench** (the orchestrator's Sonnet builder, core hold, tree and master back to back in one session; master's run uses
   the tree's edit_bench.mjs with `--url` at a master Vite, since master has no `--list`), on her North America save, for
   each of `--list lines`, `--list stations` and no `--list`:
@@ -158,5 +193,5 @@ here stage 0 about 15, coding about 40, the game run 15, the report 10. The benc
 
 VERDICT: simplest
 edit time ok
-derived state: per-line crowding kept on the page with its four inputs, checked whole under ?patch=check
+derived state: per-line crowding kept on the page, refreshed on the line's row, stats, kind of day or the account changing (and dropped with the line or the tab), checked whole under ?patch=check
 visible: as asked
