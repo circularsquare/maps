@@ -97,6 +97,80 @@ mod placed_rails {
     }
 
     #[test]
+    fn t6634_join_carries_both_stations_without_owning_their_rails() {
+        let mut a = api();
+        let e = route(&mut a, 6);
+        let stations = [1000.0, 3000.0].map(|x| {
+            assert_eq!(place(&mut a, e, x, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+            a.last_stations()[0]
+        });
+        // A fresh solve would close the missing track's gap.
+        assert_eq!(a.delete_pick(&[e], &[1], &[]), 0, "{}", a.issues());
+        let right = a.w.net.edge_count() as u32;
+        let node = a.w.net.node_count() as u32;
+        assert_eq!(a.run(Op::Split { edge: e, s: 2000.0, node, new_edge: right }), 0, "{}", a.issues());
+        assert_eq!(stations.map(|n| a.w.net.home_of(n).unwrap().0), [e, right]);
+        let (ops, offset) = a.w.unjoin_near(right, 0.0, 20.0).unwrap();
+        let before = stations.map(|n| a.w.net.stored_spread(n).to_vec());
+        let join = Op::Batch(ops);
+        let probe = EditProbe::before(&a.w.net, &join, false, (0, 0), 0).unwrap();
+        assert_eq!(a.run(join), 0, "{}", a.issues());
+        let net = &a.w.net;
+        assert_eq!(stations.map(|n| net.home_of(n).unwrap().0), [right, right]);
+        assert!(probe.station_owners(net, &net.spread_all()).0.is_empty());
+        for (n, mut expected) in stations.into_iter().zip(before) {
+            for p in &mut expected {
+                if p.piece == right {
+                    p.s = p.s.map(|s| s + offset);
+                }
+                p.piece = right;
+            }
+            assert_eq!(net.stored_spread(n), expected);
+        }
+    }
+
+    #[test]
+    fn t6634_a_key_kept_only_beyond_the_split_does_not_own_rails() {
+        let mut a = api();
+        let e = route(&mut a, 4);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "{}", a.issues());
+        let n = station(&a);
+        let right = a.w.net.edge_count() as u32;
+        let split = Op::Split { edge: e, s: 1000.0, node: a.w.net.node_count() as u32, new_edge: right };
+        assert_eq!(a.run(split.clone()), 0, "{}", a.issues());
+        let key = a.w.net.edge_recs[right as usize].recs()[1].key;
+        assert_eq!(a.delete_pick(&[right], &[1], &[]), 0, "{}", a.issues());
+        let drop = Op::Station { node: n, data: a.w.net.station_data(n) };
+        let edge = Op::Edge { id: right, data: a.w.net.edge_data(right) };
+        let batch = Op::Batch(vec![split, drop, edge]);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.undo(), 0);
+        let probe = EditProbe::before(&a.w.net, &batch, false, (0, 0), 0).unwrap();
+        assert_eq!(a.redo(), 0);
+        assert_eq!(a.redo(), 0);
+        let net = &a.w.net;
+        assert_eq!(net.home_of(n).unwrap().0, right);
+        assert!(net.live_track(e, key).is_some() && net.live_track(right, key).is_none());
+        assert!(probe.station_owners(net, &net.spread_all()).0.is_empty());
+    }
+
+    #[test]
+    fn t6634_held_sides_do_not_own_laid_rails() {
+        let (mut a, e, n) = island();
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let before = a.w.net.stored_spread(n).to_vec();
+        drag(&mut a, n, false);
+        assert!(a.w.net.station_planned(n));
+        assert_eq!(a.w.net.stored_spread(n), before);
+        let held = Op::Station { node: n, data: a.w.net.station_data(n) };
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.undo(), 0);
+        assert!(!a.w.net.station_planned(n));
+        let op = Op::Batch(vec![held, shift(&a, n, e)]);
+        check(&mut a, e, n, &op, op.clone());
+    }
+
+    #[test]
     fn t6519_a_station_edit_moves_only_its_own_tracks() {
         let (mut a, e, n) = island();
         assert_eq!(a.set_station_props(n, 220, "S".into()), 0, "{}", a.issues());
