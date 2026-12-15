@@ -732,6 +732,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6310 [P1] {L:releases} The beta shows its changelog on the landing page
   - Context: Make the v0.5 beta entry from changelog/next.json after her board read (recipe in notes/T-6310.md), marked channel beta
   - Goal: A beta player sees the 0.5 changelog on the landing page, and it stays up for the whole beta
+- T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
+  - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
+  - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -907,10 +910,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6632 [P2] {L:track-rework} {after:T-6537} Riders stay on where a looping train carries on
   - Context: Her 12-14: 'yep they should definitely be able to stay on past the station'. Split from T-6537 (60-90 min): the trip search (kernel/search.rs), boarding (boarding.rs) and demandPack.ts, which splits asymmetric runs into separate lines and clears both wrap connections, each decide it. Findings in notes/T-6537.md. Needs a plan.
   - Goal: On a line that loops without reversing, riders ride through the end station where the train carries on, in trips and in boarding
-- T-6636 [P1] {L:track-rework} Broken line text, A letter and one Track issues toggle
-  - Context: Her 12-15 review of 0.5.0.4 text: centre the A stop letter; 'No route near' for 'No route between'; Show where becomes the target button, smaller outline, no extra height; the broken line marks hide with the flat junctions and crossings toggle, renamed Track issues, which also covers converging and diverging one-way track. Her words and drafts in notes.
-  - Goal: Her four points are in the game as she said them, with one toggle hiding every track issue mark
-  - Other: notes/T-6636.md
+- T-6638 [P1] {L:track-rework} No route near one station, bare centred target icon (taking, 2026-12-15, agent t6638)
+  - Context: Her 12-15 on T-6636 (landed 6e4e105cc): 'the wording i wanted No route near {one station} not No route near {from} and {to}'; 'the target button is not centered... also remove the outline square it can just be a bare icon'. The station is the stop nearest the gap. About 20 min.
+  - Goal: The fault row reads 'No route near <station>', and its target is a bare icon centred on the text line
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1050,9 +1052,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
   - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
   - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
-- T-6635 [P2] {L:checks} Translation runs work the first time (taking, 2026-12-15, agent t6635)
-  - Context: Both release translation runs (0.5.0.2, 0.5.0.3) lost time to refusals: a Gemini worker may not pass l10n.mjs batch --out, nor write the scratch folder its brief offers it, so each release's brief was rewritten mid-run. Her 12-15: 'we will run translations again'. About 40 min plus a Neon or Opus review of the permission.
-  - Goal: A release's translations start from one brief.py kind with the job already written, and every command it names is allowed for the worker the first time
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

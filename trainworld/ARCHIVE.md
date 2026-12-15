@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6636 [P1] {L:track-rework} Broken line text, A letter and one Track issues toggle (2026-12-15): Her four 12-15 points: 'No route near', target button for Show where, centred A, one Track issues setting (flatMarks) over flat junctions, crossings, one-way converge and diverge marks and track gaps; Opus visual review PASS. Close check (Neon): done.
+- T-6635 [P2] {L:checks} Translation runs work the first time (2026-12-15): Gemini scratch writes and l10n batch --out to its own scratch folder (Opus review: safe, review/T-6635-permission-review.md); brief.py --kind translate. Close check (Neon): done.
 - T-6631 [P1] {L:releases} 0.5.0.3 text translated into every language (2026-12-15): 19 keys in 15 languages on tw/rel0503; i18n --stale clean.
 - T-6633 [P2] {L:checks} Bench-only builders count as no run and claim no files (2026-12-15): --bench-only on tasks.py launch: no retry count, no file claim, no overlap check (her 12-15 yes). Close check (Neon): done.
 - T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built (2026-12-15): End stand-back worked out per run end from built track (rule R94); carries-on test passes; complex-end sub-test removed (rig has no such line), one precondition assert removed. Close check (Neon): done.

@@ -3,6 +3,18 @@
 Read this before giving Anita a publish estimate (her 12-13: "deploying updates takes longer than your estimates").
 Estimate from these rows, not from each step's ideal time; add a row after every publish.
 
+## Beta 0.5.0.3 (12-15, orchestrator 8)
+
+**From her yes (about 08:55) to live (about 09:30): about 35 min**, with translations after the yes and two failed builds.
+
+| Step | Took | Note |
+|---|---|---|
+| Changelog onto the release branch (master's reviewed wording copied over, line, publish) | 5 min | the board's reviews live on master; the branch had the raw wording |
+| Translations, 19 keys x 15 languages (Neon) | 15 min | two permission refusals answered mid-run; fixed for next time by T-6635 |
+| freeze.py build | 2 failed + diagnosis 5 min + 2 min | relative --tree/--out paths break it silently (T-6637); use absolute paths |
+| deploy.py, website half only | 1 min | same freeze as 0.5.0.2: `--data-prefix 2026-12-14 --skip-data` reuses its R2 packs, no upload |
+| Website push, Pages, --verify --page | 4 min | the entry script check fails on its own parsing again; checked by hand |
+
 ## Beta 0.5.0.2 (12-14, orchestrators 13 and 14)
 
 **From her yes (about 14:33) to live (15:00): about 27 min, with nothing to change after the yes.** I had said 45.
