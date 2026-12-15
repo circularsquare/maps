@@ -1116,6 +1116,13 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Her 12-15: 'ok yeah no cut 10km is default'. Only countries in borders.json commute_reach_km solve with no cut today; the rest keep the 0.5 line cut at each rebuild. Reach is read in borders.py and the sim's cross::commute_reach, so both change. The fit board compares only Europe. World data's (orch 10 launches).
   - Goal: Countries without their own entry solve at 10 km with no cut; the fit board holds uncompared countries for her and shows percent change, survey gap and rank
   - Other: notes/T-6640.md
+- T-6651 [P2] {L:borders} Fit board marks city surveys and upper limits apart
+  - Context: Her 12-15: city-only travel surveys (Jakarta, Manila, Karachi, Shanghai, Guangzhou: research/travel-evidence-world.md) show as lighter marks on the trips-per-day plot; a source counting smaller units than our zones (Indonesia's Sakernas 2.7 per 100 across kab/kota) is an at-most point. Today a real figure is one national value or a range (survey_targets.py, census_targets.py, fit_ranges.json, tools/fitboard). About 45 min.
+  - Goal: The board plots a city survey as a lighter dot and an upper-limit figure as an at-most mark, never as a national black dot, and holds only on national figures
+- T-6652 [P2] {L:borders} US and South Africa survey figures on the fit board
+  - Context: Her 12-15 'yeah lets get these in'. US: NHTS 2017 trips a day and share over 10 km, ACS county flows summed to our zones for cross zone commutes. South Africa: NHTS 2020 trips a day, over 10 km if banded. Into survey_targets.py and census_targets.py. About 90 min.
+  - Goal: The US and South Africa show as black dots on the fit board's plots where their surveys give a figure
+  - Other: notes/T-6652.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
