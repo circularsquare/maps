@@ -189,15 +189,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 5 of 12 (Neon, about 70 min). Once a blueprint click does no train work, undoing or redoing it should cost the same. Undo of a click takes 227 ms on her North America save today.
   - Goal: Undo and redo of a blueprint edit are as fast as the click itself
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6561 [P2] {L:edit-speed} {goal:P1} Panel stop edits show their rows first (taking, 2026-12-15, agent eb6561b)
-  - Context: Landing 6 of 12 (Astra, about 45 min plus a 15 min bench). Measured on her North America save, line rows cost about 3 ms of a 387 ms click, so that part was cut. A stop edit made in a panel should answer with its rows before its train work and network, like a stop click.
-  - Goal: Panel stop edits show their new rows sooner on big saves, with the same rows as now
-  - Other: Plan notes/T-6561-plan.md, check notes/T-6561-check.md. Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Also closes the leftover of T-6321
 - T-6562 [P2] {L:edit-speed} {goal:P1} {after:T-6559} Hover and apply work only on touched track
   - Context: Landing 7 of 12 (Neon, about 120 min). Hovering with a track tool takes 21 ms on her North America save and applying a click about half of 360 ms. Both look at far more of the save than the edit touches. This also helps the slow ghost in T-6479.
   - Goal: The track ghost keeps up with the pointer on big saves, and an apply costs what the edit touches
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6563 [P2] {L:edit-speed} {goal:P1} {after:T-6561} The map and page redraw from the change set
+- T-6563 [P2] {L:edit-speed} {goal:P1} The map and page redraw from the change set
   - Context: Landing 8 of 12 (Astra, about 120 min). The map and the page still redraw from whole lists after an edit, which shows as a hitch with a list open. They should redraw only what the edit changed. It can split in two if the page needs its own plan.
   - Goal: The built look appears right after the click, with no hitch while the Lines or Stations list is open
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Needs the app half of T-6515, a broken line showing its gap
@@ -747,7 +743,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6576 [P2] {L:track-simplify} {goal:T1,T4,T5} {after:T-6518} New track starts on the rail as drawn
+- T-6576 [P2] {L:track-simplify} {goal:T1,T4,T5} New track starts on the rail as drawn (taking, 2026-12-15, agent t6576)
   - Context: New track by a station is first laid as if the station's curve weren't there, then the curve is copied onto it. When that copy can't decide, the edit is refused ('Track can't join both tracks...') or the new end lands metres off the rail. Her 12-14: each track stores its own shape.
   - Goal: New track always starts exactly on the rail it joins, near stations too, and that refusal is gone. A double drawn off a station still runs straight on.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task A
@@ -865,11 +861,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
-- T-6518 [P3] {L:track-rework} {goal:T1,T4} Old saves keep their station curves without a re-lay (taking, 2026-12-15, agent t6518b)
-  - Context: First landing of the track rework plan (was landing 2 of T-6501's plan), about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station's curve after track edits. Deletes that step and its refusal, 'Too close to a station for its tracks to come back together.'
-  - Goal: Old saves load with the same running lines and every rail where it was, and nothing re-lays a station for new track.
-  - Other: notes/T-6501-plan.md, Landing 2; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6518
-- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built (taking, 2026-12-15, agent t6522)
+- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built (taking, 2026-12-15, agent tb6522b)
   - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
   - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
   - Other: notes/T-6362-plan.md, 'The lie'
@@ -903,6 +895,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6626 [P3] {L:track-rework} Korea day 1737 loads with a 3 mm track gap
   - Context: Found by T-6518's held-save test: in the Korea day 1737 held save (level 41, before level 73), pieces 1795 and 1821 meet 3.05-3.12 mm apart at four keys on master too, with no station push carried. Joint geometry from the old save, not a push (review/T-6518-diagnosis.md).
   - Goal: Korea day 1737 loads with every joint meeting within 1 mm, and the cause is fixed for other old saves
+- T-6628 [P2] {L:track-rework} {goal:T1} An old save's crossing repair moves a rail 7.9 m
+  - Context: Found by T-6518's held-save test: loading Helsinki day 105 (level 83), drop_cross_pairs (the old-join repair for saves below level 94) moves piece 531 key 0 by 7.94 m after every ramp and push loaded exactly as saved. Details in notes/T-6518.md.
+  - Goal: Helsinki day 105 loads with piece 531 where the save drew it, and the repair moves no other rail in the held saves
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
