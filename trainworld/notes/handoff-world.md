@@ -5,6 +5,20 @@ Updated: 2026-12-15 11:50
 
 ## First, for the next orchestrator (12-15 11:45)
 
+- **12-15 14:20**: T-6640 L-B on master e72b634b0 (main orch 13 landed it; its NYC figure diff still owed to me). seams.py
+  run on main (197 pairs to 1.0, borders.json uncommitted until a run commits it). borders.json ID reach 5 (her floor).
+  Her 12-15 ~14:40 (correcting ~14:35): "if it lowers trips from live ... because we think the actual correct number is
+  below live. so if we improve on that, i think its fine": baseline is what players have now, the beta (freeze
+  20261214-114527, Indonesia with the cut): trips 2.70, far 18%, cross zone 4.7. If the 5 km numbers come out below those, it
+  ships without her look (fit_board yes ID if held); else to her first.
+  Queue job t6293-id-5km (Indonesia's 7 units, dry run: all 7 units Indonesian) running, runner pid 38536 (cmd). Look at
+  5 min and 2 h; then the fit board's three numbers to her. The 15 old single-zone jobs (Bolivia, Seoul, ...) held "waits for
+  T-6646". L2 (stop) Code written with Neon's 3 fixes (r-3bf165a8; review
+  artifacts/trainworld/review/t6629-L2-review.md, APPROVE WITH FIXES, fixes done; chain.py added outside its files): land with
+  `agent-tree.mjs finish t6629 ... --left T-6629 "parked-row half (L4)"` once the runner has exited after Indonesia (it is the
+  only ready job), --skip-checks only for T-6650; then the settings changer allowlist line for `world_run.py stop`, delete
+  stop_at_groups.ps1 and stop_after_step1.py; launched 14:08; its landing waits for the runner to be idle (pause with
+  `rebuildq.py stop` first, restart after). Answered its test question (case 4 -> rc 0, carries on).
 - **12-15 13:55**: T-6654 L1 landed bbe77362e (T-6654 archived; holds rewritten: 15 China's switch, 14 cleared, t4065-pull
   its own check). Queue runner left STOPPED on purpose: L2-L5 land in world_run/rebuildq and Indonesia 5 km waits for L-B; start
   it only between landings. T-6640 L-B handed to main to land (handoff.md "From world data"; messaged); then seams.py on main.

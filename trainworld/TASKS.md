@@ -57,18 +57,19 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
 - T-6435 [P2] {L:world-tooling} An orchestrator's inbox is recorded again when its session resumes
-  - Context: The desktop app resumes a session per message with a new messaging pipe; inbox.py records the pipe only at handoff.py status, so queue lines fall back to the main orchestrator, which relays them (four times 12-13). Fix: the SessionStart hook calls inbox.record on resume (.claude, through the settings changer). After the 12-14 tooling freeze.
-  - Goal: Queue and board lines reach the world-data orchestrator directly after every resume, with no relays
+  - Context: The app resumes a session per message with a new pipe; inbox.py records it only at handoff.py status, so queue lines fall back to the main orchestrator. Fix: the SessionStart hook calls inbox.record on resume (through the settings changer). Also (notes/world-tooling-survey-2026-12-15.md item 4): handoff.py status --world shows queue, stalled asks, run locks, STOP and fit board holds.
+  - Goal: Queue and board lines reach the world-data orchestrator after every resume, and one status command shows all live world state
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6629 [P2] {L:world-tooling} Parked rows stay unsolved; every world run can be stopped (taking, 2026-12-15, agent t6629)
-  - Context: A batch with a parked row still solves that row's group (world_run.py near line 824). Her 12-15: nothing should start that can't be stopped. One stop command for a run or queue job that ends it and every process it started (from the pids it records), a STOP checked between solve units and settle's countries, allowlisted. notes/T-6629.md.
+- T-6629 [P2] {L:world-tooling} Parked rows stay unsolved; every world run can be stopped
+  - Context: The parked-row half: a parked row's group stays unsolved (landing L4 of notes/T-6654-plan.md)
   - Goal: A parked row's group is left unsolved, and the orchestrator can stop any world run or queue job cleanly with one allowed command
   - Other: Plan: notes/T-6654-plan.md (landings L2 and L4)
 - T-6646 [P2] {L:world-tooling} A world run writes only the packs its job names
   - Context: 12-15 Indonesia's join re-solved 7 units outside Indonesia (Mexico live): each world_run mode picks its own rows from the flags it reads, and a bare --reseam means every stale unit worldwide. One pack set for every mode, a bare reseam refused unless --world, the solve refusing units outside it, unread flags refused. Her ask 12-15; notes/T-6646.md.
   - Goal: No world run can solve or write a unit outside the packs its job names, and any flag a mode doesn't read is refused when the job is queued
+  - Other: Plan: notes/T-6654-plan.md (landings L3, L4, L5)
 - T-6650 [P3] {L:world-tooling} Work-from-home test reads a copied pack, not France's live one
   - Context: pipeline/test_work_from_home.py test_a_real_joint_merged_pack_still_passes_read_pack copies the live loi pack; since Europe's no-cut re-solve (12-15) loi is already scaled, so scale_pack returns None and the test fails on master and every landing (T-6640's landed with --skip-checks). About 15 min.
   - Goal: The test passes on master whatever the live packs hold, so landings stop needing --skip-checks for it
@@ -230,6 +231,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6673 [P2] {L:edit-speed} {goal:P1} Lines and Stations lists redo only changed rows
   - Context: Page half of T-6563 (its plan, notes/T-6563-plan.md, splits it off). With each state the Lines and Stations lists rebuild from all lines and stations, and the Lines list asks every line's crowding again. Needs its own measured plan, about 30 min plan and 60 min build, Astra.
   - Goal: An edit redraws only the list rows of lines and stations it changed, with no hitch while a list is open
+- T-6675 [P2] {L:edit-speed} {goal:P1} Clicks on running track skip the early full page update
+  - Context: Confirmed 12-15 by timing 42ada2a77 (T-6462) against its parent on her Asia save: the commit adds waits behind page rows (660 ms) and name patch (180-210 ms) to later clicks; the parent has none. The early full state was meant for stop clicks only. Details: notes/T-4442-regression-2026-12-15.md. Needs a plan.
+  - Goal: Later clicks on running track on her Asia save wait behind no rows or name patch, and stop clicks keep their early path preview
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -1067,7 +1071,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6608 [P3] {L:checks} A plan with no deletes passes the deletes gate
   - Context: 12-15, T-6519: a plan's Deletes block reading 'symbols: none' made gates.mjs --deletes search for the word none (3,417 hits), and deletes.mjs also refuses an empty list, so the worker had to skip the plan's done command. The planner brief asks every plan for a Deletes block. About 15 min.
   - Goal: gates.mjs --deletes <plan> passes when the plan deletes nothing
-- T-6624 [P2] {L:checks} edit_bench names the step behind an invariant banner
+- T-6624 [P2] {L:checks} edit_bench names the step behind an invariant banner (taking, 2026-12-15, agent t6624)
   - Context: The 12-15 NYC run flagged 'I3, found later: piece 1720 rail moved 119.9 cm (preview)' in Queens, but play.mjs prints the banner once with no step name and nothing kept the log, so the edit that moved a rail can't be found. The moved-rail check is new (4ddaa5010, 12-15).
   - Goal: An invariant banner during edit_bench names the step and edit that raised it, and that rail move is traced to its edit
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
@@ -1136,8 +1140,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
 - T-6651 [P2] {L:borders} Fit board marks city surveys and upper limits apart
-  - Context: Her 12-15: city-only travel surveys (Jakarta, Manila, Karachi, Shanghai, Guangzhou: research/travel-evidence-world.md) show as lighter marks on the trips-per-day plot; a source counting smaller units than our zones (Indonesia's Sakernas 2.7 per 100 across kab/kota) is an at-most point. Today a real figure is one national value or a range (survey_targets.py, census_targets.py, fit_ranges.json, tools/fitboard). About 45 min.
-  - Goal: The board plots a city survey as a lighter dot and an upper-limit figure as an at-most mark, never as a national black dot, and holds only on national figures
+  - Context: Her 12-15: city-only travel surveys (Jakarta, Manila, Karachi, Shanghai, Guangzhou: research/travel-evidence-world.md) show as lighter marks; a source counting smaller units than our zones (Sakernas 2.7 per 100) is an at-most point (survey_targets.py, census_targets.py, fit_ranges.json, tools/fitboard). Also (notes/world-tooling-survey-2026-12-15.md item 6): measure records the reach older packs used instead of refusing them. About 60 min.
+  - Goal: The board plots a city survey as a lighter dot and an upper limit as an at-most mark, holds only on national figures, and measures older packs on any reach
 - T-6652 [P2] {L:borders} US and South Africa survey figures on the fit board
   - Context: Her 12-15 'yeah lets get these in'. US: NHTS 2017 trips a day and share over 10 km, ACS county flows summed to our zones for cross zone commutes. South Africa: NHTS 2020 trips a day, over 10 km if banded. Into survey_targets.py and census_targets.py. About 90 min.
   - Goal: The US and South Africa show as black dots on the fit board's plots where their surveys give a figure
