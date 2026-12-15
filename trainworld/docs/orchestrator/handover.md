@@ -11,7 +11,9 @@ The app refuses a session start from a turn an automatic event began, so two sta
   `list_sessions` shows them and their ids.
 - **When one is used**, start its replacement on your next turn that she began, only if `list_sessions` then shows fewer than two for the
   role: `next_orchestrator.py trainworld --standby` prints the call (`--role world` too for the world role). Its prompt has it detach
-  itself to the top level and take the free A/B name at once, so nothing waits on your next turn.
+  itself to the top level and take the free A/B name at once, so nothing waits on your next turn. On a turn an event began,
+  never propose it as a card or ask her to start or click one (her 12-15): note it in the handoff and start it yourself
+  (`user_asked`) on her next turn.
 - **One missing from `ListAgents` is not gone**: the app unloads an idle session's process, and `ListAgents` and messages by name reach only
   loaded ones. Message a standby by its session id from `list_sessions` (`SendMessage` to `local_...`), which wakes it.
 - **Names**: a working orchestrator is named by its hour (step 3 of /takeover); one that has handed over renames itself
