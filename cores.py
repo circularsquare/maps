@@ -219,6 +219,9 @@ def ancestors(pid):
         child = parent
 
 
+SANDBOX_REFUSED = "from inside the sandbox"
+
+
 class Locked:
     """Agents in different sessions claim at once; without this one write can undo another."""
     def __enter__(self):
@@ -235,7 +238,7 @@ class Locked:
                     tree = pathlib.Path(twpaths.worker_tree()).name
                     owner = f" ({tree})" if tree else ""
                     sys.exit(
-                        f"cannot create {self.path} from inside the sandbox: run cores.py or agent_cargo.py "
+                        f"cannot create {self.path} {SANDBOX_REFUSED}: run cores.py or agent_cargo.py "
                         "as a command of its own (no chaining with ; | &&, no script block, and no bare --). "
                         f"Claim and release under your tree's name{owner}. "
                         "agent_cargo.py test takes --ignored, --nocapture, --save and --secs with no bare --."
