@@ -799,6 +799,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6647 [P2] {L:track-simplify} {goal:T4} Lengthening onto track drawn off the curve is built
   - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
   - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
+- T-6677 [P3] {L:track-simplify} {waits:Anita} {goal:T8} New end loops start as their track allows
+  - Need from Anita: Should a new end loop on two-way track start Both ways, like a circle line?
+  - Context: T-6544's plan starts every newly closed end loop One way (net/cycle.rs apply_runs), even on two-way track, so the rules page keeps an exception. Its close check called that further from goal T8. Today on master every end loop is forced One way. About 30 min, Astra, after her answer.
+  - Goal: A new end loop starts with the same direction a new circle line would, with no separate rule for end loops
+  - Other: notes/T-5456-L3-plan.md
 - T-5951 [P3] {L:track-rework} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -907,7 +912,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-6664 [P2] {L:track-rework} {goal:T8} Track rules page merges five pairs of rules
+- T-6664 [P2] {L:track-rework} {goal:T8} Track rules page merges five pairs of rules (taking, 2026-12-15, agent t6664)
   - Context: Candidates 1-3 and the D5 fix in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'rule removals 1-4 fine'. Removes R54 and R60 as one rule, R72 into R87, E33 into E25. D5 says 2+ track, automatic all along; R77 lists the reorder skips. E36 becomes an ordinary rule: every run stands for the line's turnaround at its end, reversing or looping (her 12-15). About 20 min.
   - Goal: Track rules page states these as single rules; nothing a player sees changes.
 - T-6665 [P2] {L:track-rework} {goal:T8} Out-and-back lines stop where the round trip is quickest
@@ -931,7 +936,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6671 [P2] {L:track-rework} {goal:T8} Turnback crossover spot picked by the quickest round trip
   - Context: Candidate 11 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'seems fine'. Removes R80 and R83 for one rule: turnbacks may go up to 450 m either side of the platform and the quickest round trip picks. Past the station should be very rare, only where the spot before is very tight. About 90 min. Needs a plan.
   - Goal: Turnbacks go before the platform nearly always, past it only where the spot before is very tight.
-- T-6672 [P2] {L:track-rework} {goal:T8} Passing tracks use the normal add tracks feature
+- T-6672 [P2] {L:track-rework} {goal:T8} Passing tracks use the normal add tracks feature (taking, 2026-12-15, agent t6672)
   - Context: Her 12-15: keep the button, 'close to a thin wrapper over just adding tracks more generally'. Fable (passing-tracks-question/answer.md in scratch/orchestrator): overtaking and price already come from the track; Add a track runs the whole stretch with loose ends. Landing 1 of notes/T-6672-plan.md (checked): one function lays every added track, passing tracks included. After T-6579. About 120 min, Astra; landing 2 is T-6674.
   - Goal: Every added track, passing tracks included, is laid by one function; new passing tracks are refused on curves too tight for them
 - T-6674 [P2] {L:track-rework} {after:T-6672} {goal:T8} The Passing tracks button runs the station's Add a track
