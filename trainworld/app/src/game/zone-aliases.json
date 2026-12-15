@@ -1273,7 +1273,6 @@
 "koy": ["Jayapura", "Port Numbay", "Hollandia", "Sentani"],
 "kts": ["Sorong"],
 "hla": ["Tobelo"],
-"tak": ["Kota Tasikmalaya", "Ciamis", "Kecamatan Ciamis", "Banjarsari", "Panumbangan", "Panjalu", "Kawali"],
 "pea": ["Kota Pekalongan"],
 "toi": ["Wamena", "Wamena Kota", "Distrik Wamena"],
 "acs": ["Meulaboh", "Moulabouh"],
@@ -1970,7 +1969,6 @@
 "whi": ["Dalton"],
 "los": ["Albany", "Valdosta"],
 "rid": ["Augusta", "Evans", "Martinez"],
-"jak": ["Batavia", "Daerah Khusus Ibukota Jakarta", "Bekasi", "Kota Bekasi", "Tangerang", "Tangerang City", "Kota Tangerang", "Tangerang Selatan", "South Tangerang City", "Kota Tangerang Selatan", "South Tangerang", "Depok", "Kota Depok", "Tangsel", "Kota Tangeran Selatan"],
 "sum": ["Kota Sukabumi", "Cianjur"],
 "krw": ["Purwakarta", "Kecamatan Purwakarta"],
 "sra": ["Kota Serang", "Cilegon", "Kota Cilegon"],
@@ -4060,5 +4058,7 @@
 "spi": ["Split", "Zadar", "Iader", "Kaštela", "Šibenik", "Dubrovnik", "Ragusa", "Solin"],
 "rse": ["Waldkraiburg", "Traunreut", "Mühldorf am Inn", "Mühldorf", "Mühldorf a. Inn"],
 "mun": ["München", "Freising", "Dachau", "Germering", "Fürstenfeldbruck", "Olching"],
-"png": ["Parigi", "Kecamatan Pengandaran"]
+"png": ["Parigi", "Kecamatan Pengandaran"],
+"tak": ["Kota Tasikmalaya", "Banjar", "Banjar Patroman", "BJR", "Banjar Pataruman", "Kota Banjar", "Ciamis", "Kecamatan Ciamis", "Banjarsari", "Panumbangan", "Panjalu"],
+"jak": ["Batavia", "Daerah Khusus Ibukota Jakarta", "Bekasi", "Kota Bekasi", "Tangerang", "Tangerang City", "Kota Tangerang", "Tangerang Selatan", "South Tangerang City", "Kota Tangerang Selatan", "South Tangerang", "Tangsel", "Kota Tangeran Selatan", "Depok", "Kota Depok", "Bogor", "Kota Bogor", "Kota Hujan"]
 }
