@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-3325 [P3] {L:real-networks} Rebuild Sendai so Senzan Line stops at Toshogu (2026-12-15): Sendai's real start rebuilt and shipped (data/packs/real/sdj.save): both Senzan Line patterns stop at Toshogu; against the shipped save nothing lost, Toshogu added; the 19 lines graphs in data/work/realgraph-lines were missing and are rebuilt.
 - T-6542 [P1] {L:track-simplify} Each platform of a terminal turns its own trains (2026-12-15): Lines ending on different picked platforms each get that platform's turning room; also fixed Capacity::update missing lines that use a scissors leg only on the way back; full suite 2,063 passed; Opus code review PASS. Close check (Claude Opus): done.
 - T-6622 [P1] {L:edit-speed} edit_bench's NYC run dies on its first track draw (2026-12-15): NYC edit_bench ran every step on the fixed harness (builder eb6622); the reorder and I3 findings went to T-6623 and T-6624. Close check (Neon): done.
 - T-6053 [P2] {L:region-redraws} {goal:D4} Indonesia's split zones and Jakarta's islands (2026-12-15): Pangandaran and Tasikmalaya rebuilt with Kota Banjar moved, Jakarta rebuilt with its port islands and Kepulauan Seribu (Sudirman's 53,600-job cell relaxed), Java solved with --merged-solve; freeze 20261215-060355.

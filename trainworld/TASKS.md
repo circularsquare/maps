@@ -372,9 +372,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3434 [P3] {L:region-redraws} Sabang Island rebuild of the Banda Aceh zone
   - Context: Kota Sabang (Weh Island, 31,710) joins Banda Aceh's row by plan edit; the plan edit and the rebuild of acb wait in the rebuild queue (t3434-id-plan, t3434-id).
   - Goal: Weh Island has homes and jobs in the Banda Aceh zone on 8800 after the rebuild.
-- T-3325 [P3] {L:real-networks} Rebuild Sendai so Senzan Line stops at Toshogu
-  - Context: You parked this 2026-11-12 since few players open Sendai. The fix is in realnet.py build_lines.
-  - Other: Commands in notes/T-3318.md.
 - T-3255 [P4] {L:real-networks} Real network follow-ups from the Moscow and Saint Petersburg runs
   - Context: Moscow keeps 106 of 361 lines and Saint Petersburg loses 28; frequencies default where OSM has no interval; some pinyin and tram colours are wrong.
   - Goal: Terminal layout keeps the suburban lines, with the smaller gaps fixed or filed.
