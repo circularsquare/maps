@@ -612,7 +612,7 @@ fn t5770_platform_way_2_to_3_track_single_platform_follows_far_offset() {
     recs[0].off = Some(200);
     recs[1].off = Some(-200);
     let next_key = recs.iter().map(|r| r.key).max().unwrap_or(0) + 1;
-    recs.push(TrackRec { key: next_key, off: Some(-600), ..recs[recs.len() - 1] });
+    recs.push(TrackRec { key: next_key, off: Some(-600), end: [0; 2], ..recs[recs.len() - 1] });
     ed.tracks = crate::track::net::Tracks::from_recs(recs);
     assert_eq!(a.run(Op::Edge { id: e2, data: Some(ed) }), 0, "{}", a.issue_kinds());
     let key0 = a.w.net.edge_recs[e1 as usize].recs()[0].key;

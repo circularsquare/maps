@@ -192,6 +192,11 @@ fn t4024_side_and_refusals() {
     let ops = [xm, my].map(|p| {
         let mut d = a.w.net.edge_data(p).unwrap();
         d.tracks = Tracks::new(16);
+        for (s, r) in d.tracks.recs_mut().iter_mut().enumerate() {
+            if s < 7 || s > 8 {
+                r.join = [Join::Loose; 2];
+            }
+        }
         Op::Edge { id: p, data: Some(d) }
     });
     a.unchecked(|a| assert_eq!(a.run(Op::Batch(ops.to_vec())), 0, "{}", a.issues()));

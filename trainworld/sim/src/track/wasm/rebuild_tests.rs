@@ -964,7 +964,7 @@ fn t5220_track_count_edits_beyond_two() {
     let recs = b.w.net.edge_recs[e as usize].recs();
     assert!(recs.iter().all(|r| r.off.is_none() && r.way == 0), "{recs:?}");
     assert_eq!([recs[1].key, recs[2].key], [0, 1], "{recs:?}");
-    assert!(!b.w.net.line_broken[l as usize] && b.w.net.check_line(l).is_ok());
+    assert!(!b.w.net.line_broken[l as usize] && b.w.net.check_line(l).is_ok(), "line {l} broken={} check={:?}", b.w.net.line_broken[l as usize], b.w.net.check_line(l));
     let q6 = b.rebuild_parts_quote(&[e], &[], &[], 99.0, 0, 6);
     assert!(q6[0] > 0.0);
     assert_eq!(b.rebuild_parts(&[e], &[], &[], 99.0, 0, 6), 0, "{}", b.issue_kinds());

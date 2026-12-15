@@ -36,6 +36,9 @@ fn triple() -> (TrackApi, [u32; 5], [u32; 2]) {
             d.tracks = Tracks::from_recs(vec![TrackRec { key: 0, way: WAY_AB | WAY_BA, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }]);
             assert_eq!(a.run(Op::Edge { id: p, data: Some(d) }), 0, "{}", a.issues());
         }
+        for n in [ns[0], ns[4]] {
+            assert_eq!(a.set_station_tracks(n, true), 0, "{}", a.issues());
+        }
         for p in ps {
             let mut d = a.w.net.edge_data(p).unwrap();
             d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB | WAY_BA, WAY_BA, WAY_AB][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());

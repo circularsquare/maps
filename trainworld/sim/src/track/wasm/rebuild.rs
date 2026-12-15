@@ -481,7 +481,8 @@ fn fewer_gone(net: &Network, w: Want, e: u32) -> Vec<u8> {
         if !net.line_ok(l) {
             continue;
         }
-        for &p in net.line_path(l) {
+        let back = net.line_back.get(l as usize).and_then(|b| b.as_ref()).map_or(&[][..], |b| &b.path[..]);
+        for &p in net.line_path(l).iter().chain(back) {
             if crate::track::net::path_edge(p) == e {
                 let key = crate::track::net::path_key(p);
                 if let Some(s) = recs.iter().position(|r| r.key == key) {
@@ -763,74 +764,6 @@ fn keep_rebuild_conns(net: &Network, ops: &mut Vec<Op>) {
             }
         }
     }
-    // T-4932: an unconverted plain joint where a piece goes single beside a kept double piece (e.g. a loop in `stay`)
-    // also gets explicit track end ids and saved pairs instead of relying on `Auto`.
-    let mut loop_joints: Vec<(usize, u32, usize, u32)> = vec![];
-    for (idx, op) in ops.iter().enumerate() {
-        let Op::Edge { id, data: Some(d) } = op else { continue };
-        if d.tracks.n() != 1 {
-            continue;
-        }
-        let Some(pe) = ends.get(id) else { continue };
-        for w in 0..2usize {
-            let (node, orig, _) = pe[w];
-            if d.tracks.recs()[0].end[w] == 0 && d.tracks.recs()[0].join[w] != Join::Loose && net.node_ok(node) {
-                loop_joints.push((idx, orig, w, node));
-            }
-        }
-    }
-    for (idx, orig, w, node) in loop_joints {
-        let Some((o, ow)) = net.plain_joint_other(node, orig) else { continue };
-        let ow = ow as usize;
-        // find the piece currently at `(node, ow)` of `o` (in case `o` was split in `ops`);
-        // never push an `Op::Edge` for a piece outside the plan (it would be counted as changed and charged full price)
-        let o_cur = ends.iter().find_map(|(&pid, pe)| (pe[ow].0 == node && pe[ow].1 == o).then_some(pid)).unwrap_or(o);
-        let Some(o_idx) = ops.iter().rposition(|op| matches!(op, Op::Edge { id, data: Some(_) } if *id == o_cur)) else {
-            continue;
-        };
-        let mut d_ids = vec![];
-        if let Op::Edge { data: Some(od), .. } = &mut ops[o_idx] {
-            if od.tracks.n() < 2 {
-                continue;
-            }
-            for r in od.tracks.recs_mut() {
-                if r.join[ow] == Join::Loose {
-                    continue;
-                }
-                if r.end[ow] == 0 {
-                    r.end[ow] = next;
-                    next += 1;
-                }
-                d_ids.push(r.end[ow]);
-            }
-        }
-        if d_ids.is_empty() {
-            continue;
-        }
-        let s_id = next;
-        next += 1;
-        if let Op::Edge { data: Some(d), .. } = &mut ops[idx] {
-            d.tracks.recs_mut()[0].end[w] = s_id;
-        }
-        let existing_idx = ops.iter().rposition(|op| matches!(op, Op::Conns { node: n, .. } if *n == node));
-        let mut conns: Vec<(u32, u32)> = match existing_idx {
-            Some(i) => match &ops[i] {
-                Op::Conns { conns, .. } => conns.clone(),
-                _ => unreachable!(),
-            },
-            None => net.conns_at(node).to_vec(),
-        };
-        for v in d_ids {
-            conns.push((s_id.min(v), s_id.max(v)));
-        }
-        conns.sort_unstable();
-        conns.dedup();
-        if let Some(i) = existing_idx {
-            ops[i] = Op::Conns { node, conns };
-        } else {
-            ops.push(Op::Conns { node, conns });
-        }
-    }
 }
 
 /// The ops putting `e` on the plan's settings (none if it has them), marked laid for a new level or tracks laid beside.
@@ -851,8 +784,10 @@ fn edge_ops_strip(net: &Network, w: Want, e: u32) -> (Vec<Op>, [bool; 2]) {
     let old_n = d.tracks.n();
     if wider {
         (d.tracks, strip) = widen(net, w, e, &d.tracks);
-        // (the joints are paired again by `keep_rebuild_conns` until T-6551 rebase)
-        for r in d.tracks.recs_mut() { r.end = [0; 2]; }
+        // Only a single's old fan needs replacing when widening.
+        if old_n == 1 {
+            for r in d.tracks.recs_mut() { r.end = [0; 2]; }
+        }
         (changed, laid) = (true, true);
     } else if fewer {
         let target = w.tracks.unwrap();

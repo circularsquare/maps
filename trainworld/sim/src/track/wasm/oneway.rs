@@ -350,6 +350,10 @@ impl TrackApi {
                 let auto = net.connector(node, p, &at, false);
                 for a in (0..at.len()).filter(|&a| mine.contains(&at[a].id)) {
                     for b in (0..at.len()).filter(|&b| at[b].id != 0 && auto(a, b)) {
+                        // T-6551 (R13): never add Auto pairs between two 2+ pieces when changing direction.
+                        if net.edge_tracks[ends[a].edge as usize] >= 2 && net.edge_tracks[ends[b].edge as usize] >= 2 {
+                            continue;
+                        }
                         conns.push((at[a].id.min(at[b].id), at[a].id.max(at[b].id)));
                     }
                 }
@@ -382,14 +386,7 @@ impl TrackApi {
                         if x.at.loose || x.at.id == 0 {
                             return false;
                         }
-                        let need = if away {
-                            if x.w == 0 { WAY_BA } else { WAY_AB }
-                        } else if x.w == 0 {
-                            WAY_AB
-                        } else {
-                            WAY_BA
-                        };
-                        ways.get(x.slot).is_some_and(|&sw| sw & need != 0)
+                        ways.get(x.slot).is_some_and(|&sw| crate::track::ways::fits_single(away, x.w, sw))
                     };
                     let mates: Vec<_> = ends
                         .iter()

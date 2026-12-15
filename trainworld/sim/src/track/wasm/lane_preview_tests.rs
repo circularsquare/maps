@@ -684,7 +684,7 @@ fn t6111_loose_node_side_by_side_doubles_survive_reload() {
     let (fx, fy) = (a.w.net.node_x[far as usize], a.w.net.node_y[far as usize]);
     let saved = a.save();
     let mut reloaded = vec![];
-    for lvl in [crate::track::save::LEVEL, crate::track::save::FAN_TRACK_LEVEL - 1] {
+    for lvl in [crate::track::save::LEVEL, crate::track::save::STORED_JOINS_LEVEL - 1] {
         let mut b = TrackApi::new(0.0, 0.0, true);
         b.set_load_level(lvl);
         assert!(b.load(&saved), "load at level {lvl}");

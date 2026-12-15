@@ -97,6 +97,13 @@ fn station_data(n: u32, platform: u16) -> StationData {
     StationData { platform, name: format!("S{n}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }
 }
 
+pub fn single_platform_terminus(w: &mut TrackWorld, n: u32, platform: u16) {
+    let ends = w.net.node_ends(n);
+    let [end] = ends.as_slice() else { panic!("expected a single track end at {n}") };
+    let at = w.net.anchor_laid(end.edge, super::net::Where::End(end.w as u8), 1, false);
+    w.apply(Op::Station { node: n, data: Some(StationData { at, ..station_data(n, platform) }) }).unwrap();
+}
+
 pub fn station(w: &mut TrackWorld, n: u32, platform: u16) {
     w.apply(Op::Station { node: n, data: Some(station_data(n, platform)) }).unwrap();
 }

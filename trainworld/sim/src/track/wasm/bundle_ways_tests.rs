@@ -209,15 +209,7 @@ fn t4775_stations_and_junctions_change_no_way() {
         assert_eq!(a.w.net.slot_ways(q), fed, "rh {rh}: a branch at its end");
         for n in [x, m] {
             let mut next = a.w.net.next_end;
-            // (drawing the branch converted its node itself, T-4913)
-            let Some(cv) = a.w.net.convert_node(n, &mut next) else {
-                assert_eq!(n, m, "a node to convert");
-                continue;
-            };
-            let mut ops: Vec<Op> = cv.edges.into_iter().map(|(e, t)| Op::Edge { id: e, data: Some(EdgeData { tracks: t, ..a.w.net.edge_data(e).unwrap() }) }).collect();
-            ops.push(Op::Conns { node: n, conns: cv.conns });
-            assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
-            assert_eq!(a.w.net.slot_ways(q), fed, "rh {rh}: node {n} converted");
+            assert!(a.w.net.convert_node(n, &mut next).is_none(), "rh {rh}: node {n} already converted");
         }
         same_after_load(&a, rh, "converted");
     }

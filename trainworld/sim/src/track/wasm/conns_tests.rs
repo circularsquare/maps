@@ -52,9 +52,14 @@ fn t4826_converting_a_node_keeps_its_moves() {
         let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
         lay(&mut a, xm, &xm_ways, &[]);
         lay(&mut a, my, &my_ways, &loose);
+        // Simulate an unconverted old joint to test `convert_node` itself.
+        for r in a.w.net.edge_recs[xm as usize].recs_mut() { r.end[1] = 0; }
+        for r in a.w.net.edge_recs[my as usize].recs_mut() { r.end[0] = 0; }
+        a.w.net.set_conns(m, vec![]);
+        a.w.reload();
         let before = moves(&a, m);
         let bytes0 = a.save();
-        assert!(convert(&mut a, m), "{case}");
+        a.unchecked(|a| assert!(convert(a, m), "{case}"));
         assert_eq!(moves(&a, m), before, "{case}: the same moves after");
         assert!(a.w.net.node_ends(m).iter().all(|e| e.at.id != 0), "{case}: every end has an id");
         assert!(!convert(&mut a, m), "{case}: nothing left to convert");
@@ -79,7 +84,7 @@ fn t4826_a_pair_decides_the_move() {
     let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
     lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
     lay(&mut a, my, &[WAY_BA, WAY_AB], &[]);
-    assert!(convert(&mut a, m));
+    assert!(!convert(&mut a, m), "T-6551: joint already converted on lay");
     let all = moves(&a, m);
     assert_eq!(all, vec![((xm, 1), (my, 1)), ((my, 0), (xm, 0))], "slot to slot, each way");
     let (p, q) = (id_of(&a, xm, 1, m), id_of(&a, my, 1, m));
@@ -106,6 +111,9 @@ fn t4826_a_level_7_link_folds_into_a_pair() {
     lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
     lay(&mut a, my, &[WAY_AB, WAY_AB], &[]);
     let net = &mut a.w.net;
+    for r in net.edge_recs[xm as usize].recs_mut() { r.end[1] = 0; }
+    for r in net.edge_recs[my as usize].recs_mut() { r.end[0] = 0; }
+    net.set_conns(m, vec![]);
     net.edge_recs[xm as usize].recs_mut()[1].join[1] = Join::Link;
     net.edge_recs[my as usize].recs_mut()[0].join[0] = Join::Link;
     a.w.reload();
@@ -125,7 +133,7 @@ fn t4826_construct_keeps_the_ends() {
     let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
     lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
     lay(&mut a, my, &[WAY_BA, WAY_AB], &[]);
-    assert!(convert(&mut a, m));
+    assert!(!convert(&mut a, m), "T-6551: joint already converted on lay");
     let (before, pairs) = (moves(&a, m), a.w.net.conns_at(m).to_vec());
     assert!(!pairs.is_empty() && !a.w.net.edge_data(xm).unwrap().built);
     assert_eq!(a.construct(&[xm, my], &[]), 0, "{}", a.issues());
@@ -167,7 +175,7 @@ fn t4826_pairs_survive_a_frame_conversion() {
     let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
     lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
     lay(&mut a, my, &[WAY_BA, WAY_AB], &[]);
-    assert!(convert(&mut a, m));
+    assert!(!convert(&mut a, m), "T-6551: joint already converted on lay");
     let bytes = a.save();
     let pairs = a.w.net.conns_at(m).to_vec();
     assert!(!pairs.is_empty());
@@ -213,7 +221,7 @@ fn t4826_unjoin_reads_each_joint_by_its_own_ends() {
         let m = node_near(&a, 4000.0, 0.0);
         assert_eq!(a.add_route(&ends(at_node(&a, m), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let (wx, mx, my) = (piece(&a, node_near(&a, 0.0, 0.0), x), piece(&a, m, x), piece(&a, m, node_near(&a, 6000.0, 0.0)));
-        assert!(convert(&mut a, x) && convert(&mut a, m));
+        assert!(!convert(&mut a, x) && !convert(&mut a, m), "T-6551: joints already converted on lay");
         if extra {
             // drop one of the two straight pairs at M so only one track connects across: M is no longer a plain
             // slot-for-slot continuation, while still obeying R13/I6
@@ -1064,7 +1072,7 @@ fn t4914_rebuild_keeps_converted_pairs() {
     let m = node_near(&a, 2000.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, m), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     let (p1, p2) = (piece(&a, node_near(&a, 0.0, 0.0), m), piece(&a, m, node_near(&a, 4000.0, 0.0)));
-    assert!(convert(&mut a, m));
+    assert!(!convert(&mut a, m), "T-6551: joint already converted on lay");
     assert_eq!(a.construct(&[p1, p2], &[]), 0, "{}", a.issues());
     assert_eq!(a.rebuild_parts(&[p1, p2], &[], &[], 99.0, 0, 2), 0, "{}", a.issues());
     assert_eq!(mates(&a, p1, 0, m), vec![id_of(&a, p2, 0, m)]);
@@ -1301,54 +1309,36 @@ fn t6150_a_wider_end_meets_a_narrower_one_in_a_fan() {
             assert!(full.contains(pr), "{wide}x{narrow}: off_track pair {pr:?} not in full mesh");
         }
 
-        // Paste as an old clip (below FAN_TRACK_LEVEL): keeps Auto's fan, I6 clean, no crossover-like lead.
+        // Paste as an old clip (below STORED_JOINS_LEVEL): extra non-meeting merges drop, leaving `narrow` 1-to-1 pairs, I6 clean.
         let clip = a.save();
         let mut b = api();
-        assert_eq!(b.paste(&clip, crate::track::save::FAN_TRACK_LEVEL - 1), 0, "{}", b.issues());
+        assert_eq!(b.paste(&clip, crate::track::save::STORED_JOINS_LEVEL - 1), 0, "{}", b.issues());
         let pn = node_near(&b, 2000.0, 0.0);
         assert!(b.w.net.off_track_pairs(pn).is_empty(), "{wide}x{narrow}: I6 clean after paste: {:?}", b.w.net.off_track_pairs(pn));
+        assert!(b.w.net.non_meeting_multi_joins(pn).is_empty(), "{wide}x{narrow}: no non-meeting multi-joins after paste");
 
         let ends_p = b.w.net.node_ends(pn);
         let pw = ends_p.iter().find(|e| b.w.net.edge_tracks[e.edge as usize] == wide).unwrap().edge;
         let pnr = ends_p.iter().find(|e| b.w.net.edge_tracks[e.edge as usize] == narrow).unwrap().edge;
         let pairs = b.w.net.conns_at(pn);
-        assert_eq!(pairs.len(), wide as usize, "{wide}x{narrow}: Auto's fan has {wide} pairs, got {pairs:?}");
+        assert_eq!(pairs.len(), narrow as usize, "{wide}x{narrow}: settled 1-to-1 pairs has {narrow} pairs, got {pairs:?}");
 
         let rank_of = |id: u32| {
             let me = ends_p.iter().find(|x| x.at.id == id).unwrap();
             ends_p.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count()
         };
         let mut mapped = vec![];
-        for s in 0..wide as usize {
-            let wid = id_of(&b, pw, s, pn);
-            let ms: Vec<u32> = pairs.iter().filter_map(|&(x, y)| if x == wid { Some(y) } else if y == wid { Some(x) } else { None }).collect();
-            assert_eq!(ms.len(), 1, "{wide}x{narrow}: wider slot {s} meets 1 narrower track, got {ms:?}");
-            mapped.push((rank_of(wid), rank_of(ms[0])));
+        for s in 0..narrow as usize {
+            let nid = id_of(&b, pnr, s, pn);
+            let ms: Vec<u32> = pairs.iter().filter_map(|&(x, y)| if x == nid { Some(y) } else if y == nid { Some(x) } else { None }).collect();
+            assert_eq!(ms.len(), 1, "{wide}x{narrow}: narrower slot {s} meets 1 wider track, got {ms:?}");
+            mapped.push((rank_of(ms[0]), rank_of(nid)));
         }
         mapped.sort_unstable();
         for w in mapped.windows(2) {
-            assert!(w[0].1 <= w[1].1, "{wide}x{narrow}: fan meetings cross: {mapped:?}");
+            assert!(w[0].1 < w[1].1, "{wide}x{narrow}: settled meetings cross: {mapped:?}");
         }
-        for s in 0..narrow as usize {
-            let nid = id_of(&b, pnr, s, pn);
-            assert!(pairs.iter().any(|&(x, y)| x == nid || y == nid), "{wide}x{narrow}: narrower slot {s} met");
-        }
-
-        // No lead at `pn` joins two tracks that each meet another of the other piece.
-        let leads = b.w.net.leads_at(&[pw, pnr]);
-        for l in leads.iter().filter(|l| l.node == pn) {
-            let p_deg = pairs.iter().filter(|&&(x, y)| {
-                let tr = b.w.net.track(l.track);
-                let id = tr.end[l.end as usize];
-                x == id || y == id
-            }).count();
-            // Every track of the wider piece has degree 1, so no pair has both ends with degree >= 2.
-            let other_has_deg2 = (0..wide as usize).any(|s| {
-                let wid = id_of(&b, pw, s, pn);
-                pairs.iter().filter(|&&(x, y)| x == wid || y == wid).count() >= 2
-            });
-            assert!(!(p_deg >= 2 && other_has_deg2), "{wide}x{narrow}: crossover-like lead {l:?}");
-        }
+        assert!(b.w.net.leads_at(&[pw, pnr]).iter().all(|l| l.node != pn), "{wide}x{narrow}: no diagonal lead at pn");
     }
 
     // T-6150: Auto 2-3-2 corridor (two doubles flanking a triple, unconverted): the odd extra track stays on the same
@@ -1627,4 +1617,450 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
         (vec![id_of(&w, q_beh, 1, jw)], vec![id_of(&w, q_beh, 2, jw)]),
         "16 m double off 4 m quad joins picked window (1, 2) in order"
     );
+}
+
+/// T-6551: adding tracks beside a 6-track station and deleting some again leaves lines running,
+/// with no diagonal links, no shifted rails, and undo restoring everything.
+#[test]
+fn t6551_station_add_and_delete_keeps_lines() {
+    for add_side in [-1i32, 1] {
+        for del_count in [1usize, 2] {
+            let mut a = api_rich_side(true);
+            // Three 6-track pieces end to end: W --(e0)-- A --(e1)-- B --(e2)-- E
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 6, false), 0, "{}", a.issues());
+            let na = node_near(&a, 1000.0, 0.0);
+            assert_eq!(a.add_route(&ends(at_node(&a, na), free(2000.0, 0.0)), &[], 6, false), 0, "{}", a.issues());
+            let nb = node_near(&a, 2000.0, 0.0);
+            assert_eq!(a.add_route(&ends(at_node(&a, nb), free(3000.0, 0.0)), &[], 6, false), 0, "{}", a.issues());
+            let nw = node_near(&a, 0.0, 0.0);
+            let ne = node_near(&a, 3000.0, 0.0);
+            let e0 = piece(&a, nw, na);
+            let e1 = piece(&a, na, nb);
+            let e2 = piece(&a, nb, ne);
+            // Stations on all three pieces
+            assert_eq!(a.add_station_as(2, e0, 500.0, 0.0, 200, "W".into(), 1, 6, 500.0, 0.0), 0, "{}", a.issues());
+            assert_eq!(a.add_station_as(2, e1, 1500.0, 0.0, 200, "M".into(), 1, 6, 1500.0, 0.0), 0, "{}", a.issues());
+            assert_eq!(a.add_station_as(2, e2, 2500.0, 0.0, 200, "E".into(), 1, 6, 2500.0, 0.0), 0, "{}", a.issues());
+            let sw = node_near(&a, 500.0, 0.0);
+            let sm = node_near(&a, 1500.0, 0.0);
+            let se = node_near(&a, 2500.0, 0.0);
+            // Three lines on the 3 pairs of tracks
+            let mut lines = vec![];
+            for k in 0..3u32 {
+                let l = a.new_line_id();
+                assert_eq!(a.set_line_with_trains(l, &[sw, sm, se], 4, 2, 0, 30.0, 180.0, 0, 0, format!("L{k}")), 0, "add line failed: {}", a.issues());
+                lines.push(l);
+            }
+            a.set_auto_crossovers(false);
+            for &l in &lines {
+                assert!(!a.w.net.line_broken[l as usize], "line {l} runs before");
+            }
+            // Add 3 tracks beside the middle piece e1
+            for _ in 0..3 {
+                assert_eq!(a.add_track(&[e1], add_side), 0, "add_track side={add_side}: {}", a.issues());
+            }
+            assert_eq!(a.w.net.edge_tracks[e1 as usize], 9);
+            for &l in &lines {
+                assert!(!a.w.net.line_broken[l as usize], "line {l} runs after adding 3 tracks (side={add_side})");
+            }
+            let before_paths: Vec<_> = lines.iter().map(|&l| a.w.net.line_path(l).to_vec()).collect();
+            // Delete 1 or 2 of the newly added outer tracks on e1 (`add_side == 1` is left/slot 0, `-1` is right/slot n-1)
+            let slots: Vec<u8> = if add_side > 0 {
+                (0..del_count as u8).collect()
+            } else {
+                (9 - del_count as u8..9).collect()
+            };
+            let del_edges = vec![e1; del_count];
+            assert_eq!(a.delete_tracks(&del_edges, &slots), 0, "delete_tracks side={add_side} cnt={del_count}: {}", a.issues());
+            assert!(a.w.net.leads_at(&[e0, e1, e2]).is_empty(), "side={add_side} cnt={del_count}: no diagonal leads: {:?}", a.w.net.leads_at(&[e0, e1, e2]));
+            for (idx, &l) in lines.iter().enumerate() {
+                assert!(!a.w.net.line_broken[l as usize], "side={add_side} cnt={del_count}: line {l} stays running");
+                assert_eq!(a.w.net.line_path(l), &before_paths[idx][..], "side={add_side} cnt={del_count}: line {l} keeps path");
+            }
+            for j in [na, nb] {
+                assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "joint {j} has all end ids");
+            }
+            // Undo restores 9 tracks and lines
+            assert_eq!(a.undo(), 0, "undo: {}", a.issues());
+            assert_eq!(a.w.net.edge_tracks[e1 as usize], 9);
+            for &l in &lines {
+                assert!(!a.w.net.line_broken[l as usize], "line {l} runs after undo");
+            }
+        }
+    }
+}
+
+/// T-6551: two 6-track strokes end to end, deleting slots 4 and 5 of the second piece leaves
+/// no diagonal links, keeps tracks 0..3 running straight on, and refuses track 5 -> track 3.
+#[test]
+fn t6551_delete_tracks_keeps_straight_joins() {
+    let mut a = api_rich_side(true);
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 6, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 6, false), 0, "{}", a.issues());
+    let n0 = node_near(&a, 0.0, 0.0);
+    let n2 = node_near(&a, 2000.0, 0.0);
+    let e0 = piece(&a, n0, j);
+    let e1 = piece(&a, j, n2);
+    // Make all tracks two-way so moves can be checked directly
+    let all_edges = vec![e0; 6];
+    let all_slots: Vec<u8> = (0..6).collect();
+    let all_both = vec![WAY_AB | WAY_BA; 6];
+    assert_eq!(a.set_tracks_way(&all_edges, &all_slots, &all_both), 0, "{}", a.issues());
+    let all_edges1 = vec![e1; 6];
+    assert_eq!(a.set_tracks_way(&all_edges1, &all_slots, &all_both), 0, "{}", a.issues());
+    // Delete slots 4 and 5 of e1
+    assert_eq!(a.delete_tracks(&[e1, e1], &[4, 5]), 0, "{}", a.issues());
+    assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "no diagonal leads: {:?}", a.w.net.leads_at(&[e0, e1]));
+    let mv = moves(&a, j);
+    for s in 0..4usize {
+        assert!(mv.contains(&((e0, s), (e1, s))), "track {s} runs straight on: {mv:?}");
+    }
+    assert!(!mv.contains(&((e0, 5), (e1, 3))), "diagonal 5 -> 3 refused: {mv:?}");
+    assert!(!mv.contains(&((e0, 4), (e1, 3))), "diagonal 4 -> 3 refused: {mv:?}");
+    assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "all end ids stored");
+
+    // 3 to 8 tracks, 1 or 2 outer tracks deleted, either side, either piece, blueprint and built, undo
+    for n in 3u8..=8 {
+        for built in [false, true] {
+            for left_side in [true, false] {
+                for del_first in [false, true] {
+                    let mut a = api_rich_side(true);
+                    a.set_auto_crossovers(false);
+                    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], n, false), 0, "{}", a.issues());
+                    let j = node_near(&a, 1000.0, 0.0);
+                    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], n, false), 0, "{}", a.issues());
+                    let e0 = piece(&a, node_near(&a, 0.0, 0.0), j);
+                    let e1 = piece(&a, j, node_near(&a, 2000.0, 0.0));
+                    if built {
+                        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+                    }
+                    let target = if del_first { e0 } else { e1 };
+                    let del_cnt = if n >= 4 { 2usize } else { 1 };
+                    let slots: Vec<u8> = if left_side { (0..del_cnt as u8).collect() } else { (n - del_cnt as u8..n).collect() };
+                    assert_eq!(a.delete_tracks(&vec![target; del_cnt], &slots), 0, "n={n} built={built}: {}", a.issues());
+                    assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "n={n} built={built}: no leads");
+                    assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "n={n} built={built}: no non-meeting multi-joins");
+                    assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "n={n} built={built}: all end ids stored");
+                    if !built {
+                        assert_eq!(a.undo(), 0, "undo n={n}: {}", a.issues());
+                        assert_eq!(a.w.net.edge_tracks[target as usize], n);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// T-6551: shift sequences (delete, add, add-then-delete on opposite side) on 4 and 6 tracks
+/// leave no diagonal links and never move rails of tracks that stayed.
+#[test]
+fn t6551_shift_sequences_keep_rails_and_joins() {
+    for n in [4u8, 6] {
+        let mut a = api_rich_side(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], n, false), 0, "{}", a.issues());
+        let j = node_near(&a, 1000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], n, false), 0, "{}", a.issues());
+        let e0 = piece(&a, node_near(&a, 0.0, 0.0), j);
+        let e1 = piece(&a, j, node_near(&a, 2000.0, 0.0));
+        // Record initial rail offsets of e1's middle tracks (keys 1..n-1) that are never deleted
+        let kept_keys: Vec<(u8, f64)> = (1..n - 1)
+            .map(|s| {
+                let k = a.w.net.edge_recs[e1 as usize].recs()[s as usize].key;
+                (k, a.w.net.track_off_at(e1, k, 0.0))
+            })
+            .collect();
+        // Add 1 track on left (+1), then delete 1 track on right (slot n)
+        assert_eq!(a.add_track(&[e1], 1), 0, "{}", a.issues());
+        assert_eq!(a.delete_tracks(&[e1], &[n]), 0, "{}", a.issues());
+        assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "n={n}: no diagonal leads after add-left + delete-right");
+        assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "n={n}: no non-meeting multi-joins");
+        for &(k, want_off) in &kept_keys {
+            let got = a.w.net.track_off_at(e1, k, 0.0);
+            assert!((got - want_off).abs() <= 1e-3, "n={n} key={k}: rail moved from {want_off} to {got}");
+        }
+    }
+}
+
+/// T-6551: panel track count changes (6->4, 4->2, 6->3, 4->3, 2->4, 4->6, 2->1, 1->2):
+/// kept tracks keep joins and rails, newly widened outer tracks never merge into already-joined tracks,
+/// 2->1 still joins both tracks of a double, and 1->2 clears the single's old ends.
+#[test]
+fn t6551_panel_track_count_changes() {
+    for (from, to) in [(6u8, 4u8), (4, 2), (6, 3), (4, 3), (2, 4), (4, 6)] {
+        let mut a = api_rich_side(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], from, false), 0, "{}", a.issues());
+        let j = node_near(&a, 1000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], from, false), 0, "{}", a.issues());
+        let e0 = piece(&a, node_near(&a, 0.0, 0.0), j);
+        let e1 = piece(&a, j, node_near(&a, 2000.0, 0.0));
+        assert_eq!(a.set_edges_tracks(&[e1], to), 0, "{from}->{to}: {}", a.issues());
+        assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "{from}->{to}: no diagonal leads: {:?}", a.w.net.leads_at(&[e0, e1]));
+        assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "{from}->{to}: no non-meeting multi-joins");
+        assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "{from}->{to}: all end ids stored");
+        let kept_n = from.min(to) as usize;
+        let live_ids: Vec<u32> = a.w.net.node_ends(j).into_iter().map(|x| x.at.id).collect();
+        let live_pairs: Vec<(u32, u32)> = a.w.net.conns_at(j).iter().copied().filter(|(u, v)| live_ids.contains(u) && live_ids.contains(v)).collect();
+        assert_eq!(live_pairs.len(), kept_n, "{from}->{to}: expected {kept_n} live pairs, got {live_pairs:?}");
+    }
+    // 2 -> 1 still joins both tracks of a double; 1 -> 2 pairs 1-to-1 with the double
+    let mut a = api_rich_side(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e1 = piece(&a, j, node_near(&a, 2000.0, 0.0));
+    assert_eq!(a.set_edges_tracks(&[e1], 1), 0, "2->1: {}", a.issues());
+    let live_ids: Vec<u32> = a.w.net.node_ends(j).into_iter().map(|x| x.at.id).collect();
+    let live_pairs: Vec<(u32, u32)> = a.w.net.conns_at(j).iter().copied().filter(|(u, v)| live_ids.contains(u) && live_ids.contains(v)).collect();
+    assert_eq!(live_pairs.len(), 2, "2->1 joins both tracks of double: {live_pairs:?}");
+    assert_eq!(a.set_edges_tracks(&[e1], 2), 0, "1->2: {}", a.issues());
+    assert!(a.w.net.off_track_pairs(j).is_empty(), "1->2 off_track_pairs empty");
+    assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "1->2 non_meeting_multi_joins empty");
+    let live_ids2: Vec<u32> = a.w.net.node_ends(j).into_iter().map(|x| x.at.id).collect();
+    let live_pairs2: Vec<(u32, u32)> = a.w.net.conns_at(j).iter().copied().filter(|(u, v)| live_ids2.contains(u) && live_ids2.contains(v)).collect();
+    assert_eq!(live_pairs2.len(), 2, "1->2 pairs 1-to-1: {live_pairs2:?}");
+}
+
+/// T-6551: after deleting slots 4 and 5 of the south 6-track piece, drawing a double from the loose pair
+/// succeeds with no unusable badge (`node_unusable == 0`), joins the 2 loose tracks, and keeps all 4 straight tracks running.
+#[test]
+fn t6551_redraw_from_loose_pair_no_badge() {
+    let mut a = api_rich_side(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 6, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 6, false), 0, "{}", a.issues());
+    let e0 = piece(&a, node_near(&a, 0.0, 0.0), j);
+    let e1 = piece(&a, j, node_near(&a, 2000.0, 0.0));
+    assert_eq!(a.delete_tracks(&[e1, e1], &[4, 5]), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, -400.0)), &[], 2, false), 0, "{}", a.issues());
+    let br = piece(&a, j, node_near(&a, 2000.0, -400.0));
+    assert_eq!(a.w.net.node_unusable(j), 0, "no converging/diverging badge at joint");
+    assert!(a.w.net.leads_at(&[e0, e1, br]).is_empty(), "no diagonal leads");
+    assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "all end ids stored");
+}
+
+/// T-6551 (check item 5): two new tracks of one edit following the same neighbour across a joint join each other
+/// whatever their spacing (10 m out beside a side platform, 4 m past it).
+#[test]
+fn t6551_add_track_joins_across_plain_joint_beside_side_platform() {
+    let mut a = api_rich_side(true);
+    // Two 2-track pieces meeting at plain joint j, side-platform station 130 m before j (platform end 30 m before j)
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(600.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 600.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(1200.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e0 = piece(&a, node_near(&a, 0.0, 0.0), j);
+    let e1 = piece(&a, j, node_near(&a, 1200.0, 0.0));
+    // Side platforms (template 0 = side) on e0, 200 m platform centred at 470 m -> ends at 570 m (30 m before j)
+    assert_eq!(a.add_station_as(2, e0, 470.0, 0.0, 200, "S".into(), 0, 2, 470.0, 0.0), 0, "{}", a.issues());
+    // Add one track along the segment [e0, e1] on the left (side = 1)
+    assert_eq!(a.add_track(&[e0, e1], 1), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_tracks[e0 as usize], 3);
+    assert_eq!(a.w.net.edge_tracks[e1 as usize], 3);
+    let new0 = id_of(&a, e0, 0, j);
+    let new1 = id_of(&a, e1, 0, j);
+    assert_ne!(new0, 0);
+    assert_ne!(new1, 0);
+    assert!(
+        a.w.net.conns_at(j).contains(&(new0.min(new1), new0.max(new1))),
+        "new track on e0 ({new0}) and e1 ({new1}) must join across plain joint j: {:?}",
+        a.w.net.conns_at(j)
+    );
+}
+
+/// T-6551 (check item 5): Add passing tracks still joins the line at both ends, even when snapped to existing plain joints.
+/// Joints are placed 150 m past the 120 m platform so the station spread closes before them (avoiding T-6570's near-joint double-push).
+#[test]
+fn t6551_add_passing_tracks_still_joins_line_at_both_ends() {
+    let mut a = api_rich_side(true);
+    // Middle piece 420 m (500..920) between two existing plain joints, 120 m island platform centred at 710 (150 m to each joint)
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let ja = node_near(&a, 500.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, ja), free(920.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let jb = node_near(&a, 920.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, jb), free(1500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e0 = piece(&a, node_near(&a, 0.0, 0.0), ja);
+    let e1 = piece(&a, ja, jb);
+    let e2 = piece(&a, jb, node_near(&a, 1500.0, 0.0));
+    assert_eq!(a.add_station_as(2, e0, 250.0, 0.0, 120, "W".into(), 1, 2, 250.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(2, e1, 710.0, 0.0, 120, "M".into(), 1, 2, 710.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(2, e2, 1200.0, 0.0, 120, "E".into(), 1, 2, 1200.0, 0.0), 0, "{}", a.issues());
+    let sm = node_near(&a, 710.0, 0.0);
+    // Add passing tracks at M
+    assert_eq!(a.add_passing_tracks(&[sm]), 0, "add_passing_tracks: {}", a.issues());
+    let m_edge = a.w.net.anchor_of(sm).unwrap().0;
+    assert_eq!(a.w.net.edge_tracks[m_edge as usize], 4, "passing tracks added");
+    let na = a.w.net.edge_a[m_edge as usize];
+    let nb = a.w.net.edge_b[m_edge as usize];
+    for &(node, slot) in &[(na, 0usize), (na, 3), (nb, 0), (nb, 3)] {
+        let pid = id_of(&a, m_edge, slot, node);
+        assert_ne!(pid, 0, "passing track slot {slot} at node {node} has id");
+        let partners: Vec<u32> = a.w.net.conns_at(node).iter().filter_map(|&(u, v)| if u == pid { Some(v) } else if v == pid { Some(u) } else { None }).collect();
+        assert!(!partners.is_empty(), "passing track slot {slot} at node {node} must join the line across, not be a dead end");
+    }
+}
+
+/// T-6551: a circle of two pieces where both ends of one piece meet the same other piece stores joins at both ends
+/// in one edit (`store_joins` merges end `a` and end `b` on the same edge), and deleting a track on one piece leaves
+/// no diagonal leads and keeps straight-through joins at both joints.
+#[test]
+fn t6551_two_piece_circle_keeps_joins() {
+    let mut a = api_rich_side(true);
+    a.set_auto_crossovers(false);
+    // Top arc (0,0) -> (800,800) -> (1600,0) and bottom arc (1600,0) -> (800,-800) -> (0,0) (one piece each, 1 PI stride 4)
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1600.0, 0.0)), &[800.0, 800.0, 500.0, 0.0], 4, false), 0, "{}", a.issues());
+    let nw = node_near(&a, 0.0, 0.0);
+    let ne = node_near(&a, 1600.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, ne), at_node(&a, nw)), &[800.0, -800.0, 500.0, 0.0], 4, false), 0, "{}", a.issues());
+    let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    assert_eq!(edges.len(), 2, "two-piece circle");
+    for j in [nw, ne] {
+        assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "joint {j} has all end ids after closing circle");
+        assert_eq!(a.w.net.conns_at(j).len(), 4, "joint {j} has 4 stored pairs");
+    }
+    // Delete outer track (slot 3) on the second piece
+    let e1 = edges[1];
+    assert_eq!(a.delete_tracks(&[e1], &[3]), 0, "delete outer track on circle piece: {}", a.issues());
+    assert!(a.w.net.leads_at(&edges).is_empty(), "no diagonal leads on two-piece circle: {:?}", a.w.net.leads_at(&edges));
+    for j in [nw, ne] {
+        assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "joint {j} has no non-meeting multi-joins");
+        assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "joint {j} keeps all end ids");
+    }
+}
+
+/// T-6551 (review finding 1): a 0.5.0.2-shaped passing-track station near a plain joint (where passing and line rails
+/// meet each other at the joint while the outer track is pushed aside by T-6570's double push), island and side,
+/// opened as an old save (`< STORED_JOINS_LEVEL`), keeps both joins and keeps every line running on its own track.
+#[test]
+fn t6551_old_save_0502_passing_tracks_stay_joined() {
+    for template in [0u8, 1] {
+        let mut a = api_rich_side(true);
+        // Short middle piece (280 m) between two existing plain joints, 120 m platform (80 m to each joint -> triggers
+        // T-6570 double push so passing + line rails meet each other at the joint while outer track is pushed away).
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let ja = node_near(&a, 500.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, ja), free(780.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let jb = node_near(&a, 780.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, jb), free(1300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e0 = piece(&a, node_near(&a, 0.0, 0.0), ja);
+        let e1 = piece(&a, ja, jb);
+        let e2 = piece(&a, jb, node_near(&a, 1300.0, 0.0));
+        assert_eq!(a.add_station_as(2, e0, 250.0, 0.0, 120, "W".into(), template, 2, 250.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(2, e1, 640.0, 0.0, 120, "M".into(), template, 2, 640.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(2, e2, 1050.0, 0.0, 120, "E".into(), template, 2, 1050.0, 0.0), 0, "{}", a.issues());
+        let sw = node_near(&a, 250.0, 0.0);
+        let sm = node_near(&a, 640.0, 0.0);
+        let se = node_near(&a, 1050.0, 0.0);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[sw, sm, se], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_passing_tracks(&[sm]), 0, "template={template}: {}", a.issues());
+        let m_edge = a.w.net.anchor_of(sm).unwrap().0;
+        let na = a.w.net.edge_a[m_edge as usize];
+        let nb = a.w.net.edge_b[m_edge as usize];
+        let conns_a_before = a.w.net.conns_at(na).to_vec();
+        let conns_b_before = a.w.net.conns_at(nb).to_vec();
+        let path_slots = |api: &TrackApi, l: u32| -> Vec<(u32, Option<u8>)> {
+            api.w.net.line_path(l).iter().map(|&p| {
+                let e = path_edge(p);
+                let slot = api.w.net.entry_track(p).and_then(|t| api.w.net.edge_recs[e as usize].slot_of(api.w.net.track(t).key));
+                (e, slot)
+            }).collect()
+        };
+        let path_before = path_slots(&a, l);
+        assert!(!a.w.net.line_broken[l as usize], "template={template}: line runs before save");
+
+        // Open as an old save (< STORED_JOINS_LEVEL): co-located fan-ins stay joined, line keeps its track.
+        let saved = a.save();
+        let mut b = api_rich_side(true);
+        b.set_load_level(crate::track::save::STORED_JOINS_LEVEL - 1);
+        assert!(b.load(&saved), "template={template}: old save loads");
+        assert!(!b.w.net.line_broken[l as usize], "template={template}: line stays running after old-save load");
+        assert_eq!(path_slots(&b, l), path_before, "template={template}: line keeps its track");
+        assert_eq!(b.w.net.conns_at(na), &conns_a_before[..], "template={template}: node na keeps passing+line joins");
+        assert_eq!(b.w.net.conns_at(nb), &conns_b_before[..], "template={template}: node nb keeps passing+line joins");
+        assert!(b.w.net.non_meeting_multi_joins(na).is_empty(), "template={template}: I6 accepts co-located fan-in at na");
+        assert!(b.w.net.non_meeting_multi_joins(nb).is_empty(), "template={template}: I6 accepts co-located fan-in at nb");
+    }
+}
+
+/// T-6551 (review finding 2): after shifting a joint (deleting on opposite sides so counts are equal again, shifted by
+/// one slot), `track_trace`, `way_conns`, `joint_slot`, `home_mate`, and `corridor_step` all follow the stored joins.
+#[test]
+fn t6551_shifted_joint_reverse_and_station_follow_stored_joins() {
+    let mut a = api_rich_side(true);
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let e0 = piece(&a, node_near(&a, 0.0, 0.0), j);
+    let e1 = piece(&a, j, node_near(&a, 2000.0, 0.0));
+    // Shift the joint: delete slot 0 on e0 (keeps old slots 1,2,3 -> new 0,1,2) and slot 3 on e1 (keeps old slots 0,1,2 -> new 0,1,2).
+    // Now e0(0) joins e1(1), e0(1) joins e1(2); e0(2) and e1(0) are loose.
+    assert_eq!(a.delete_tracks(&[e0, e1], &[0, 3]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.joint_slot(e0, 1, e1, 0, 0), Some(1), "joint_slot follows shifted pair 0 -> 1");
+    assert_eq!(a.w.net.joint_slot(e0, 1, e1, 0, 1), Some(2), "joint_slot follows shifted pair 1 -> 2");
+    assert_eq!(a.w.net.joint_slot(e0, 1, e1, 0, 2), None, "joint_slot returns None for loose outer track");
+    assert_eq!(a.w.net.corridor_step(e0, 1), None, "corridor_step does not invent slot-to-slot across shifted joint");
+    assert_eq!(a.w.net.track_trace(e0, 0), vec![(e0, 0, true), (e1, 1, true)], "track_trace follows shifted pair");
+    assert_eq!(a.w.net.track_trace(e0, 2), vec![(e0, 2, true)], "track_trace stops at loose shifted track");
+
+    // Reverse track slot 0 on e0: flips e0(0) and e1(1) (NOT e1(0)), and `way_conns` adds no diagonal pair.
+    let before_e1_0 = a.w.net.slot_ways(e1)[0];
+    let before_e1_1 = a.w.net.slot_ways(e1)[1];
+    let flip = a.w.net.slot_ways(e0)[0] ^ (WAY_AB | WAY_BA);
+    assert_eq!(a.set_tracks_way(&[e0], &[0], &[flip]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.slot_ways(e1)[0], before_e1_0, "unpaired e1(0) keeps its direction");
+    assert_eq!(a.w.net.slot_ways(e1)[1], before_e1_1 ^ (WAY_AB | WAY_BA), "paired e1(1) flips with e0(0)");
+    assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "way_conns adds no diagonal lead on reverse");
+    assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "no non-meeting multi-joins after reverse");
+
+    // Repeat with a station on the joint: `home_mate` maps e1(1) to e0(0) and e1(2) to e0(1).
+    let (c_from, c_to) = (e1 << 1, e0 << 1 | 1);
+    assert_eq!(a.w.net.home_mate(j, c_from, 1, c_to), Some(0), "home_mate maps e1(1) -> e0(0)");
+    assert_eq!(a.w.net.home_mate(j, c_from, 2, c_to), Some(1), "home_mate maps e1(2) -> e0(1)");
+    assert_eq!(a.w.net.home_mate(j, c_from, 0, c_to), None, "home_mate returns None for loose e1(0)");
+}
+
+/// T-6551 (review finding 3): Add passing tracks on one-way double track (fresh cuts, 3 vs 2 tracks) pairs the line's
+/// original tracks by track key (never shifting the line) and joins the new passing track to its neighbour's partner.
+#[test]
+fn t6551_passing_tracks_fresh_cut_on_oneway_double_keeps_line() {
+    for rh in [true, false] {
+        let mut a = api_rich_side(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let nw = node_near(&a, 0.0, 0.0);
+        let ne = node_near(&a, 2000.0, 0.0);
+        let e = piece(&a, nw, ne);
+        // Set both tracks one-way WAY_AB so `passing_sides` adds only 1 passing track (3 vs 2 at fresh cuts).
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[WAY_AB, WAY_AB]), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(2, e, 1000.0, 0.0, 120, "M".into(), 1, 2, 1000.0, 0.0), 0, "{}", a.issues());
+        let sm = node_near(&a, 1000.0, 0.0);
+        assert_eq!(a.add_passing_tracks(&[sm]), 0, "rh={rh}: {}", a.issues());
+        let m_edge = a.w.net.anchor_of(sm).unwrap().0;
+        assert_eq!(a.w.net.edge_tracks[m_edge as usize], 3, "rh={rh}: 1 passing track added");
+        let na = a.w.net.edge_a[m_edge as usize];
+        let nb = a.w.net.edge_b[m_edge as usize];
+        for (node, w, opp_w) in [(na, 0usize, 1usize), (nb, 1usize, 0usize)] {
+            let (oe, _) = a.w.net.plain_joint_other(node, m_edge).expect("fresh cut plain joint");
+            let conns = a.w.net.conns_at(node);
+            // Both original keys (0 and 1) on m_edge must pair with the exact same key on oe.
+            for k in [0u8, 1] {
+                let ms = a.w.net.edge_recs[m_edge as usize].slot_of(k).unwrap() as usize;
+                let os = a.w.net.edge_recs[oe as usize].slot_of(k).unwrap() as usize;
+                let mid = a.w.net.edge_recs[m_edge as usize].recs()[ms].end[w];
+                let oid = a.w.net.edge_recs[oe as usize].recs()[os].end[opp_w];
+                assert!(
+                    conns.contains(&(mid.min(oid), mid.max(oid))),
+                    "rh={rh} node={node}: original key {k} must stay paired with key {k} across fresh cut: {conns:?}"
+                );
+            }
+            // The new passing track (key 2) must also be joined to oe.
+            let ps = a.w.net.edge_recs[m_edge as usize].slot_of(2).unwrap() as usize;
+            let pid = a.w.net.edge_recs[m_edge as usize].recs()[ps].end[w];
+            assert!(
+                conns.iter().any(|&(u, v)| u == pid || v == pid),
+                "rh={rh} node={node}: passing track key 2 must join across fresh cut"
+            );
+        }
+    }
 }

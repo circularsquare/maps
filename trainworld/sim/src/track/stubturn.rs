@@ -80,9 +80,7 @@ fn flip(p: PathEntry) -> PathEntry {
 }
 
 impl Network {
-    /// The stub turns again, from every crossover single (T-5415) and every single track's end that splits onto the
-    /// tracks of one 2+ track piece: a Y is a crossover between them there, so a train turned at a
-    /// passing loop's platform runs back down its track to the Y and out onto the single track.
+    /// A taper can have several stored pairs onto one piece without providing a fork to turn through.
     pub(crate) fn compile_stub_turns(&mut self) {
         let mut st = StubTurns::default();
         for s in 0..self.edge_count() as u32 {
@@ -91,9 +89,26 @@ impl Network {
             }
             let xo = self.crossover(s).is_some();
             for w in 0..2 {
-                let ends = self.linked_ends(s << 1 | w, 0);
-                let y = !xo && ends.len() >= 2 && ends.iter().all(|&(c, _)| c >> 1 == ends[0].0 >> 1);
-                for &(c, slot) in if xo { &ends[..ends.len().min(1)] } else if y { &ends[..] } else { &[] } {
+                let mut ends = self.linked_ends(s << 1 | w, 0);
+                if xo {
+                    ends.truncate(1);
+                } else {
+                    // A stored pair survives a reversal even when trains can no longer run through it.
+                    let way = self.edge_way(s);
+                    if way != 0 {
+                        let away = (way == 1) == (w == 0);
+                        ends.retain(|&(c, slot)| super::ways::fits_single(away, (c & 1) as usize, self.slot_way(c >> 1, slot)));
+                    }
+                    if ends.len() < 2 {
+                        continue;
+                    }
+                    let piece = ends[0].0 >> 1;
+                    let fork = ends.iter().any(|&(c, _)| c >> 1 != piece);
+                    if !fork && !super::loops::passing_loop_end(self, piece) {
+                        continue;
+                    }
+                }
+                for (c, slot) in ends {
                     self.stub_at(s, w, c, slot, &mut st);
                 }
             }
@@ -305,6 +320,39 @@ impl Network {
             }
         }
         walks
+    }
+
+    /// Two Ys can offer opposite halves of a stub turn on the same track. Between reversals a
+    /// wrong-way leg must actually reach the single, even if part of the walk runs both ways.
+    pub(crate) fn stubs_use_single(&self, reversed: impl Iterator<Item = PathEntry>) -> bool {
+        if self.stubs.legs.is_empty() {
+            return true;
+        }
+        enum Walk { Normal, NeedsSingle, HasSingle }
+        let mut walk = Walk::Normal;
+        let mut next = None;
+        for p in reversed {
+            if let Some(q) = next {
+                if self.edge_tracks[path_edge(p) as usize] == 1 {
+                    if matches!(walk, Walk::NeedsSingle) && self.stub_w(p, q).is_none() && !self.stub_shunt_in_ok(p, q) {
+                        return false;
+                    }
+                    walk = Walk::Normal;
+                } else if self.edge_tracks[path_edge(q) as usize] == 1 {
+                    walk = if self.stub_w(p, q).is_some() || self.stub_shunt_out_ok(p, q) { Walk::HasSingle } else { Walk::Normal };
+                } else if !matches!(walk, Walk::Normal) && self.turns_back(p, q) {
+                    if matches!(walk, Walk::NeedsSingle) {
+                        return false;
+                    }
+                    walk = Walk::Normal;
+                }
+            }
+            if matches!(walk, Walk::Normal) && self.track_of(p).is_none() {
+                walk = Walk::NeedsSingle;
+            }
+            next = Some(p);
+        }
+        !matches!(walk, Walk::NeedsSingle)
     }
 
     /// The track path entry `p` runs on: its own (`track_of`), or where it is a stub turn's wrong-way leg, that leg's.

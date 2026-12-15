@@ -453,16 +453,16 @@ pub const BALLOON_LEVEL: u32 = 78;
 /// T-6029: the first level whose `LRS1` flag 16 stores `RunStop::one` (a player's one-way stop); a save below it sets
 /// `one` once from its pins on load (`runs::ones_from_old_pins`).
 pub const ONES_LEVEL: u32 = 81;
-/// T-6111 / T-6146 / T-6150: the first level whose stored node pairs obey all R13 rules (same-count 2+ track-for-track,
-/// a single beside a continuing 2+ piece meets one track, and different-count 2+ pieces meet in fans); a save or clip
-/// below it drops `off_track_pairs` once after its first derive (`Network::drop_cross_pairs`).
-pub const FAN_TRACK_LEVEL: u32 = 90;
+/// T-6111 / T-6146 / T-6150 / T-6551: the first level whose joints all store their track-end ids and pairs (no guessed
+/// pairs or non-meeting multi-joins between 2+ pieces); a save or clip below it settles joins once after its first derive
+/// (`Network::settle_old_joins`).
+pub const STORED_JOINS_LEVEL: u32 = 94;
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// T-6070: the first level whose stored track eases hold no station push; a save below it has its ramped ends stored
 /// again once on load and stations re-spread onto plain continuations (`TrackWorld::ends_push_free`).
 pub const PUSHFREE_LEVEL: u32 = 87;
-const _: () = assert!(LEVEL >= FAN_TRACK_LEVEL);
+const _: () = assert!(LEVEL >= STORED_JOINS_LEVEL);
 const _: () = assert!(LEVEL >= LEGACY_LEVEL);
 /// How many blocks `BLOCKS` held at save-levels/BASE; each `*.level` file that adds one lists it.
 #[cfg(test)]

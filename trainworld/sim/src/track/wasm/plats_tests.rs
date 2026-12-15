@@ -198,24 +198,9 @@ fn runs(a: &TrackApi, l: u32) -> bool {
 /// of its platforms (the second on one no line uses), and each leaves T on the platform it arrives at, its pick there.
 #[test]
 fn t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal() {
-    use crate::track::net::{path_edge, path_key, Join, Tracks};
-    use crate::track::tracks::TrackRec;
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let j = node_near(&a, 2000.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-    assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
-    let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
-    // T-6150: fan (two-way W-J plus crossover so trains reach all 4 platforms of q and reverse via J through Auto's 4x2 fan).
-    let wj = piece(&a, w, j);
-    assert_eq!(a.set_tracks_way(&[wj, wj], &[0, 1], &[3, 3]), 0, "{}", a.issues());
-    TrackApi::lay_test_turnback(&mut a.w, wj, false);
-    let q = piece(&a, j, end);
-    let mut d = a.w.net.edge_data(q).unwrap();
-    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
-    assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
-    station(&mut a, w);
-    let t = anchor_on_every_track(&mut a, q, 1600.0);
+    use crate::track::net::{path_edge, path_key};
+    let (mut a, w, anchors) = quad_stations(&[1600.0]);
+    let t = anchors[0];
     let l1 = line(&mut a, &[w, t]);
     let from_w = a.w.net.arrive_side(*a.w.net.line_path(l1).last().unwrap()).unwrap();
     assert_eq!(a.w.net.side_places(t, from_w).len(), 4, "four platforms serve trains from W");
@@ -277,8 +262,6 @@ fn t4772_a_loop_from_an_aa_anchor_closes_on_its_own_platform() {
 /// Not yet on `scenes::straight(4, ..)` with `set_tracks_way` (T-5806): there, t5199's Exact click on s[1]'s other
 /// platform is taken by laying track past s[1] with auto crossovers off, where this layout refuses it.
 fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
-    use crate::track::net::{Join, Tracks};
-    use crate::track::tracks::TrackRec;
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let j = node_near(&a, 2000.0, 0.0);
@@ -291,7 +274,10 @@ fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
     TrackApi::lay_test_turnback(&mut a.w, wj, false);
     let q = piece(&a, j, end);
     let mut d = a.w.net.edge_data(q).unwrap();
-    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
+    for r in d.tracks.recs_mut() {
+        r.way = 3;
+        r.set = true;
+    }
     assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
     station(&mut a, w);
     let anchors = mids.iter().map(|&m| anchor_on_every_track(&mut a, q, m)).collect();

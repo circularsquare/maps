@@ -1155,14 +1155,23 @@ them, and the unpaired one-way tracks pair in slot order, each with the nearest 
 other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; A B A leaves one unpaired, its
 lines' returns routed). A line's path names a track by its key (T-4033), and routing runs over track ends. At a
 plain joint (two pieces end to end) each track carries on only onto its own, in order across the node, whatever ways
-they run (T-4757, T-6150): every slot as the same slot where the pieces have one count, and where the counts differ
-(both 2+) by Auto's fan on non-loose tracks (narrower's tracks carry on rank to rank into a
-centred window of the wider's, odd toward the running side looking from the wider piece's end a to end b (same at both ends), and extra tracks outside it
-merge into the narrower's outer track on their side); a single meets every active track across. At any node, two pieces
-of the same count of 2+ tracks on opposite sides meet track for track (1-to-1 and in `pos` order, `auto_rank` /
-`off_track_pairs`, T-6111); where counts differ and the wider piece carries on, the narrower branch meets its tracks
-1-to-1 in order (Auto flush on the branch's side, no merges); where the wider piece ends, they meet in a fan (T-6150),
-so no track change appears between them without a crossover. A station on a track end or a joint is stored on its home piece
+they run (T-4757, T-6150, T-6551): every joint stores its track-end ids and pairs when track is laid (`store_joins` in
+`apply_rerouted_inner` and `mend_one`, and once on load/paste below `STORED_JOINS_LEVEL` via `settle_old_joins`), so
+deleting or adding a track changes no other track's joins and never shifts or merges placed tracks. A new track laid
+beside placed tracks joins only a free rail across that lines up within `LEAD_M` (or a new track of the same edit
+following the same paired neighbour across the joint, or a lone non-branch single). Passing tracks inherit joins
+only where one piece lies across. Before a fan they merge on the approach where there is room to cut, so the fork
+keeps its width. Legacy passing stations use Auto until the batch is complete. Load preserves one-to-one hand
+links, including crossover hosts, even when the rails need a diagonal lead.
+Between multi-track pieces of different widths, a fresh cut on both sides pairs
+aligned rails one to one. A new narrower piece takes only the matching tracks of a placed wider piece. A new wider
+piece can fan into a narrower piece. Storing a join creates no turning place. A stub turn through a single uses a
+crossover, a direction-compatible fork or a passing loop end, including a built loop beside blueprint tracks and the
+loop approach on the single-track side of a through station. Two pieces of the same count of 2+ tracks on opposite sides
+meet track for track (1-to-1 and in `pos` order, `auto_rank` / `off_track_pairs`, T-6111); where counts differ and the
+wider piece carries on, the narrower branch meets its tracks 1-to-1 in order (no merges); between two 2+ pieces, no end
+holds two joins where one fails to meet within `LEAD_M` (`non_meeting_multi_joins`, I6), so no track change appears
+between them without a crossover. A station on a track end or a joint is stored on its home piece
 (`Where::End`, T-5481): the piece ending there with the most tracks (the lowest id on a tie), picked once, when it is
 placed, when its track is drawn back after it had none, or when it is pasted, and never picked again (`TrackRemap::home`,
 T-5861). Its pieces may differ in count: a train on the other piece stops at the platform of the home track its stored

@@ -126,6 +126,35 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
     }
 }
 
+/// A single can meet the loop several pieces away from the station on a split loop.
+pub(crate) fn passing_loop_end(net: &Network, piece: u32) -> bool {
+    // Blueprint tracks beside a built loop must not take away its turn.
+    [false, true].into_iter().any(|built| {
+        let tracks = if built { net.built_tracks(piece) } else { net.edge_tracks[piece as usize] };
+        if tracks != 2 {
+            return false;
+        }
+        let pieces = loop_run(net, piece, built);
+        pieces.iter().any(|&e| {
+            (0..2).any(|w| {
+                let n = net.end_node(e, w);
+                if on_loop(net, n, built) {
+                    return true;
+                }
+                // A through station can have a loop laid only on its single-track approach.
+                // The double beyond the station counts for pricing, not for this turn.
+                let ports = &net.node_ports[n as usize];
+                if ports.n != 2 || ports.side[0] == ports.side[1] || net.node_platforms(n).count() < 2
+                    || !matches!(net.home_of(n), Some((h, super::net::Where::End(end))) if h == e && end as u32 == w) {
+                    return false;
+                }
+                let len = pieces.iter().map(|&p| net.edge_len[p as usize]).sum::<f64>();
+                snap_window(len, (0.0, net.platform_reach(n) + RUN_OUT_M)).1 == len
+            }) || net.platforms_on(e, 0.0).iter().any(|p| on_loop(net, p.node, built))
+        })
+    })
+}
+
 /// Every piece in `e`'s contiguous run of `loop_joint`s (degree-2 plain joints of matching track count and ways, with
 /// no station on the joint; built tracks only when `built`). Symmetric for every piece in the run, so all stations on
 /// a split loop see the same pieces and `kept.rs` invalidates every anchor on the run.
@@ -297,10 +326,10 @@ fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
     let r = single.recs()[0];
     let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
     let key = if r.key == 0 { 1 } else { 0 };
-    // (the old track keeps its end ids; `loop_link_ops` gives the new track and any unlinked ends at
-    // the loop's end nodes explicit end ids and node pairs, T-4932)
+    // T-6551: widening 1 -> 2 clears the old single's end ids (as `rebuild`'s `1 -> 2+` does) so `store_joins_ops`
+    // replaces any 1-to-2 fan with clean 1-to-1 joins at the loop's ends.
     let new = TrackRec { key, way: 0, partner: Some(r.key), join, end: [0; 2], planned: hold, held: false, set: false, opened: 0, off: None };
-    let old = TrackRec { way: 0, partner: Some(key), join, planned: false, held: hold, ..r };
+    let old = TrackRec { way: 0, partner: Some(key), join, end: [0; 2], planned: false, held: hold, ..r };
     let cm = |t: &Tracks| (0..t.n() as usize).map(|s| (t.slot_off_m(s) * 100.0).round() as i32).collect::<Vec<_>>();
     let lines_up = |t: &Tracks| {
         [0usize, 1].into_iter().any(|end| {
@@ -403,13 +432,12 @@ pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Ve
 
 /// T-4977: piece `single`'s tracks doubled to match `target` (a loop piece's two tracks, already oriented along
 /// `single`), so the doubled stretch joins the loop slot-for-slot in `unjoin_near` (matching `planned`, `held`, `way`,
-/// `only`, `set`); the old track stays where it lies and the new one is laid beside it (R3, `laid_beside`). `clear[w]`
-/// zeroes the old track's end id at end `w` (an end being absorbed into the loop, where the single track's end pair
-/// would otherwise clash with `joint_slot` on two tracks).
-pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks, clear: [bool; 2]) -> Tracks {
+/// `only`, `set`); the old track stays where it lies and the new one is laid beside it (R3, `laid_beside`).
+pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks) -> Tracks {
     let r = single.recs()[0];
     let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
-    let end = [if clear[0] { 0 } else { r.end[0] }, if clear[1] { 0 } else { r.end[1] }];
+    // T-6551: widening 1 -> 2 clears both end ids so `store_joins` replaces any 1-to-2 fan at either end.
+    let end = [0; 2];
     let key = if r.key == 0 { 1 } else { 0 };
     let t = target.recs();
     // the old track carries on as the loop track nearest its rail, a tie as `loop_tracks` laid it (new one planned)

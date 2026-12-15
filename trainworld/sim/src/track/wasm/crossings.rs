@@ -266,7 +266,7 @@ impl TrackApi {
                 let node = if w == 0 { d.a } else { d.b };
                 let p = &net.node_ports[node as usize];
                 let Some(mine) = p.find(e, w as u32) else { return false };
-                (0..p.n as usize).any(|j| p.side[j] != p.side[mine] && net.edge_tracks[(p.end[j] >> 1) as usize] == 2)
+                (0..p.n as usize).any(|j| p.side[j] != p.side[mine] && net.edge_tracks[(p.end[j] >> 1) as usize] >= 2)
             };
             let clear = [clear_end(0), clear_end(1)];
             let (widened, new_slot, new_key, _, strip) = self.widen_piece(e, d, left_side, join, &all, hold, clear)?;

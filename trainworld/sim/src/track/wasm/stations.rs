@@ -1666,7 +1666,7 @@ impl TrackApi {
             return None;
         }
         // Walk out along compatible two-way single-track pieces from each loop end that needs room.
-        let mut by_piece: Vec<(u32, Vec<(f64, f64)>, crate::track::tracks::Tracks, [bool; 2])> = vec![];
+        let mut by_piece: Vec<(u32, Vec<(f64, f64)>, crate::track::tracks::Tracks)> = vec![];
         for &(e, side_k, need) in &extends {
             let Some(ed) = net.edge_data(e) else { continue };
             if !ed.thru.is_empty() || ed.tracks.n() != 2 {
@@ -1677,7 +1677,6 @@ impl TrackApi {
             let mut cur_node = net.end_node(e, side_k);
             let mut rem = need;
             let mut seen = vec![e];
-            let mut prev: Option<(u32, usize)> = None;
             while rem > 0.0 {
                 let Some((o, which)) = net.plain_joint_other(cur_node, cur) else { break };
                 let Some(od) = net.edge_data(o) else { break };
@@ -1719,23 +1718,14 @@ impl TrackApi {
                         (w, false)
                     }
                 };
-                if let Some((po, pfar)) = prev {
-                    if let Some(pe) = by_piece.iter_mut().find(|x| x.0 == po) {
-                        pe.3[pfar] = true;
-                    }
-                }
                 if let Some(entry) = by_piece.iter_mut().find(|x| x.0 == o) {
                     entry.1.push(win);
-                    entry.3[which as usize] = true;
                 } else {
-                    let mut clear = [false; 2];
-                    clear[which as usize] = true;
-                    by_piece.push((o, vec![win], target, clear));
+                    by_piece.push((o, vec![win], target));
                 }
                 if !whole {
                     break;
                 }
-                prev = Some((o, 1 - which as usize));
                 rem -= o_len;
                 seen.push(o);
                 cur = o;
@@ -1747,7 +1737,7 @@ impl TrackApi {
             return None;
         }
         let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
-        for (o, mut wins, target, clear) in by_piece {
+        for (o, mut wins, target) in by_piece {
             let o_len = self.w.net.edge_len[o as usize];
             wins.sort_by(|a, b| a.0.total_cmp(&b.0));
             let mut merged: Vec<(f64, f64)> = vec![];
@@ -1762,7 +1752,7 @@ impl TrackApi {
             let (s, q, f) = self.w.loop_splits(&plan);
             splits.extend(s);
             for part in q {
-                parts.push((part, target.clone(), clear));
+                parts.push((part, target.clone()));
             }
             fresh.0.extend(f.0);
             fresh.1.extend(f.1);
@@ -1784,9 +1774,9 @@ impl TrackApi {
         };
         let edges: Vec<Op> = parts
             .iter()
-            .filter_map(|(p, target, clear)| {
+            .filter_map(|(p, target)| {
                 let ed = self.w.net.edge_data(*p)?;
-                let tracks = loops::extend_tracks(&ed.tracks, target, *clear);
+                let tracks = loops::extend_tracks(&ed.tracks, target);
                 Some(Op::Edge { id: *p, data: Some(EdgeData { tracks, ..ed }) })
             })
             .collect();

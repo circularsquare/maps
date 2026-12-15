@@ -921,7 +921,10 @@ impl<'a> Pass<'a> {
                     if c2 >= ub {
                         cut.set(true);
                     } else if best.as_ref().is_none_or(|b| rank < b.0) {
-                        best = Some((rank, i, cand));
+                        let reversed = std::iter::successors(Some(i), |&j| labels[j].prev).map(|j| labels[j].st.p);
+                        if net.stubs_use_single(reversed) {
+                            best = Some((rank, i, cand));
+                        }
                     }
                     continue;
                 }

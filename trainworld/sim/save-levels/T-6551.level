@@ -1,0 +1,1 @@
+T-6551: every joint stores its track-end ids and pairs; old saves settle non-meeting merges on load

@@ -469,6 +469,7 @@ impl Network {
     pub fn path_runs(&self, path: &[PathEntry]) -> bool {
         path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.entry_d(p).is_some() && !self.edge_busway(path_edge(p)))
             && (1..path.len()).all(|k| self.steps_on_at(path, k))
+            && self.stubs_use_single(path.iter().rev().copied())
     }
 
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live

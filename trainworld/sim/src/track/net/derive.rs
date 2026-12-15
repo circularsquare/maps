@@ -178,8 +178,12 @@ impl Network {
         pieces.extend_from_slice(&d.ways);
         pieces.sort_unstable();
         pieces.dedup();
-        // Clear old stub-turn legs before compile_piece frees TrackIds so nothing in the compile window reads dead ids via entry_track (I0).
-        self.stubs = Default::default();
+        // Line-only sketches leave the whole network's stub turns unchanged. Clear them before
+        // compile_piece can free TrackIds so nothing in the compile window reads dead ids (I0).
+        let recompile_stubs = !nodes.is_empty() || !pieces.is_empty() || !recut.is_empty() || !t.stations.is_empty();
+        if recompile_stubs {
+            self.stubs = Default::default();
+        }
         for &e in &pieces {
             self.compile_piece(e);
             self.derive_parts(e);
@@ -219,7 +223,9 @@ impl Network {
                 refit.push(e);
             }
         }
-        self.compile_stub_turns();
+        if recompile_stubs {
+            self.compile_stub_turns();
+        }
         // (an anchor's piece is recut when it is touched: its parts and the moves at its cuts are new)
         let mut moved: Vec<u32> = t.edges.iter().chain(&refit).chain(&d.ways).chain(&recut).copied().collect();
         for (&n, (before, built)) in &seen {

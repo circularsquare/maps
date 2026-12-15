@@ -474,6 +474,15 @@ impl EditProbe {
                 if !bad.is_empty() {
                     note(Break { inv: "I6", line: NONE, node: n, detail: format!("off-track pairs {bad:?}") });
                 }
+                if net.node_ok(n) && net.node_ports[n as usize].n >= 2 {
+                    if net.node_ends(n).iter().any(|x| x.at.id == 0) {
+                        note(Break { inv: "I6", line: NONE, node: n, detail: "unstored track end id at joint".into() });
+                    }
+                    let multi = net.non_meeting_multi_joins(n);
+                    if !multi.is_empty() {
+                        note(Break { inv: "I6", line: NONE, node: n, detail: format!("non-meeting multi-joins {multi:?}") });
+                    }
+                }
             }
         }
         let kinds = kinds_of(r);

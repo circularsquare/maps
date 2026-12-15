@@ -199,7 +199,7 @@ impl TrackApi {
                                     || self.w.net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| has_auto_off_track_step(&self.w.net, &b.path)))
                         })
                         .collect();
-                    if !self.w.net.drop_cross_pairs().is_empty() {
+                    if !self.w.net.settle_old_joins().is_empty() {
                         let t = self.w.net.take_touch();
                         self.w.net.derive(&t);
                         link_broken.extend(was_ok.into_iter().filter(|&l| self.w.net.check_line(l).is_err()));

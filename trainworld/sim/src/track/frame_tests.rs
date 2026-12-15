@@ -89,9 +89,15 @@ fn world_frame_saves_are_twt5_and_legacy_ones_stay_twt4_byte_for_byte() {
         let c = node(&mut w, 9000.0, 3000.0, 0);
         edge(&mut w, a, b, &[], 0).unwrap();
         edge(&mut w, b, c, &[(6000.0, 0.0)], 0).unwrap();
-        // (by their nodes' axes, as the old formats hold stations, T-5861)
+        // (by their nodes' axes and without stored TWT7 joins, as the old formats hold stations/joints, T-5861 / T-6551)
         old_station(&mut w, a, 200);
         old_station(&mut w, c, 200);
+        for e in 0..w.net.edge_count() {
+            if w.net.edge_ok(e as u32) {
+                for r in w.net.edge_recs[e].recs_mut() { r.end = [0; 2]; }
+            }
+        }
+        w.net.node_conns.clear();
         (super::save::encode_old(&w.net), super::save::encode(&w.net))
     };
     let ((old, old7), (new, new7)) = (build(FrameKind::Equirect), build(FrameKind::Lcc));

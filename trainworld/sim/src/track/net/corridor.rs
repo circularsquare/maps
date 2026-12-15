@@ -191,10 +191,8 @@ impl Network {
                     }
                 }
                 found?
-            } else if w != ow {
-                s
             } else {
-                n - 1 - s
+                self.joint_slot(e, w as usize, oe, ow as usize, s)?
             };
             if os >= n || seen[os] {
                 return None;

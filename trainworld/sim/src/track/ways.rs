@@ -6,6 +6,12 @@
 
 use super::net::{Join, Network, Side};
 
+pub(crate) fn fits_single(single_leaves: bool, end: usize, way: u8) -> bool {
+    use super::compile::{WAY_AB, WAY_BA};
+    let need = if single_leaves == (end == 1) { WAY_AB } else { WAY_BA };
+    way & need != 0
+}
+
 impl Network {
     /// Single track's way: the player's `oneway` where set (3 pins both ways), else the way its run
     /// takes by itself (`derive_ways`). 0 both, 1 a to b, 2 b to a.
@@ -265,26 +271,25 @@ impl Network {
         if !ok(e) || slot >= self.edge_tracks[e as usize] {
             return vec![];
         }
-        let k = self.edge_tracks[e as usize];
         let mut seen = std::collections::HashSet::from([e]);
         let (mut ahead, mut behind) = (vec![(e, slot, true)], vec![]);
         for back in [false, true] {
-            // the walk leaves `cur` by its end b when `fwd`; `left` is the track's slot from the left looking along the
-            // walk, the same on every piece (a continue carries slot i on as slot i)
-            let (mut cur, mut fwd, left) = (e, !back, if back { k - 1 - slot } else { slot });
+            // T-6551: follow stored joins (`joint_slot`) across each 2-port joint instead of assuming slot i -> slot i.
+            let (mut cur, mut fwd, mut cur_slot) = (e, !back, slot as usize);
             loop {
                 let n = self.end_node(cur, fwd as u32) as usize;
                 let p = &self.node_ports[n];
                 let here = cur << 1 | fwd as u32;
                 let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| p.n == 2) else { break };
-                if !ok(o >> 1) || !seen.insert(o >> 1) {
+                let (oe, ow) = (o >> 1, (o & 1) as usize);
+                if !ok(oe) || !seen.insert(oe) {
                     break;
                 }
+                let Some(s) = self.joint_slot(cur, fwd as usize, oe, ow, cur_slot) else { break };
                 // entered by its end a: walked a to b
-                let f = o & 1 == 0;
-                let s = if f { left } else { k - 1 - left };
-                if back { behind.push((o >> 1, s, !f)) } else { ahead.push((o >> 1, s, f)) }
-                (cur, fwd) = (o >> 1, f);
+                let f = ow == 0;
+                if back { behind.push((oe, s as u8, !f)) } else { ahead.push((oe, s as u8, f)) }
+                (cur, fwd, cur_slot) = (oe, f, s);
             }
         }
         behind.reverse();

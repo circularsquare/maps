@@ -163,8 +163,12 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
             }
         }
     }
-    // Derive once so routing can see edge times and ports.
     let mut w = TrackWorld::new(net);
+    let nodes: Vec<_> = (0..w.net.node_count() as u32).collect();
+    let joins = w.store_joins_ops(&nodes);
+    if !joins.is_empty() {
+        w.apply(Op::Batch(joins)).unwrap();
+    }
     let station_nodes = |net: &Network, path: &[PathEntry]| {
         let mut v = vec![net.path_nodes(path[0]).0];
         v.extend(path.iter().map(|&p| net.path_nodes(p).1));

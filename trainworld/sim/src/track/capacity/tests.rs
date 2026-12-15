@@ -988,11 +988,24 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     let (s1, a, b, s2) = (node(&mut w, -1000.0, 0.0, 0), node(&mut w, 0.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0), node(&mut w, 5000.0, 0.0, 0));
     let (c, d) = (node(&mut w, 2000.0, -2000.0, 0), node(&mut w, 2000.0, 2000.0, 0));
     // T-6150: align double approaches with `wide`'s left-hand [AB, AB, BA, BA] so Auto's 4x2 fan connects each way.
-    let approach = || Tracks::from_recs((0..2).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
-    edge_with(&mut w, s1, a, &[], 0, approach(), true).unwrap();
-    edge_with(&mut w, b, s2, &[], 0, approach(), true).unwrap();
+    // Number the placed approaches so the new middle piece meets a fan at each end.
+    let mut next = w.net.next_end;
+    let mut approach = |end: usize| {
+        let mut tracks = Tracks::new(2);
+        for (r, way) in tracks.recs_mut().iter_mut().zip([WAY_AB, WAY_BA]) {
+            r.way = way;
+            r.set = true;
+            r.end[end] = next;
+            next += 1;
+        }
+        tracks
+    };
+    let west = edge_with(&mut w, s1, a, &[], 0, approach(1), true).unwrap();
+    edge_with(&mut w, b, s2, &[], 0, approach(0), true).unwrap();
     let four = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
-    let wide = edge_with(&mut w, a, b, &[], 0, four, true).unwrap();
+    let wide = w.net.alloc_edge();
+    let data = super::super::net::EdgeData { a, b, tracks: four, ..w.net.edge_data(west).unwrap() };
+    w.apply(Op::Batch(Op::lay(wide, data).into())).unwrap();
     let cross = edge(&mut w, c, d, &[], 0).unwrap();
     for n in [s1, s2, c, d] {
         station(&mut w, n, 200);

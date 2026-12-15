@@ -1049,6 +1049,7 @@ fn t5170_stored_spreads_lss1_round_trip_legacy_load_and_rejects_bad() {
 fn standin_plat_scene() -> (crate::track::wasm::TrackApi, u32, u32, u32, u8) {
     use crate::track::wasm::test_util::{plat_of, stand_in_of};
     use crate::track::wasm::TrackApi;
+    use crate::track::world::Op;
 
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e9);
@@ -1074,7 +1075,7 @@ fn standin_plat_scene() -> (crate::track::wasm::TrackApi, u32, u32, u32, u8) {
     let t1 = join(&mut a, hub_e, [0.0, 0.0, 5300.0, 30.0, 0.0], 2);
     let mut qd = a.w.net.edge_data(e_quad).unwrap();
     qd.tracks = Tracks::new(4);
-    a.w.apply(crate::track::world::Op::Edge { id: e_quad, data: Some(qd) }).unwrap();
+    assert_eq!(a.run(Op::Batch(Op::lay(e_quad, qd).into())), 0, "{}", a.issue_kinds());
     for t in [t0, t1] {
         assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, format!("T{t}")), 0, "{}", a.issue_kinds());
     }

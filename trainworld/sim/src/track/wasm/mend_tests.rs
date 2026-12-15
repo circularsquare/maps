@@ -1285,7 +1285,11 @@ fn t6111_her_day105_crossover_nodes() {
             }
             total_dropped += gone.len();
             for pr in &gone {
-                assert!(before_off[n as usize].contains(pr), "T6111 node {n}: dropped pair {pr:?} not in off_track_pairs {:?}", before_off[n as usize]);
+                assert!(
+                    before_off[n as usize].contains(pr) || before_net.non_meeting_multi_joins(n).contains(pr) || is_non_meeting_2plus(&before_net, n, *pr),
+                    "T6111 node {n}: dropped pair {pr:?} not in off_track_pairs {:?} or non-meeting 2+ join",
+                    before_off[n as usize]
+                );
             }
         }
     }
@@ -1528,7 +1532,11 @@ fn t6146_her_day107_branch_singles() {
             eprintln!("T6146 node {n}: dropped {} pairs {gone:?} (kept {})", gone.len(), now.len());
             dropped_nodes.push((n, gone.clone()));
             for pr in &gone {
-                assert!(before_off[n as usize].contains(pr), "T6146 node {n}: dropped pair {pr:?} not in off_track_pairs {:?}", before_off[n as usize]);
+                assert!(
+                    before_off[n as usize].contains(pr) || before_net.non_meeting_multi_joins(n).contains(pr) || is_non_meeting_2plus(&before_net, n, *pr),
+                    "T6146 node {n}: dropped pair {pr:?} not in off_track_pairs {:?} or non-meeting 2+ join",
+                    before_off[n as usize]
+                );
             }
         }
     }
@@ -1712,7 +1720,11 @@ fn t6150_her_day107_tapers() {
         if !gone.is_empty() {
             eprintln!("T6150 node {n}: dropped {} pairs {gone:?} (kept {})", gone.len(), now.len());
             for pr in &gone {
-                assert!(before_off[n as usize].contains(pr), "T6150 node {n}: dropped pair {pr:?} not in off_track_pairs {:?}", before_off[n as usize]);
+                assert!(
+                    before_off[n as usize].contains(pr) || before_net.non_meeting_multi_joins(n).contains(pr) || is_non_meeting_2plus(&before_net, n, *pr),
+                    "T6150 node {n}: dropped pair {pr:?} not in off_track_pairs {:?} or non-meeting 2+ join",
+                    before_off[n as usize]
+                );
                 dropped_set.insert((n, *pr));
             }
         }
@@ -2033,4 +2045,98 @@ fn t6451_a_built_real_network_line_turns_back_on_laid_crossovers() {
     assert!(!api.line_tram(rail_l) && api.line_tram(tram_l));
     assert!(api.w.svc.lines[rail_l as usize].running && api.w.svc.lines[tram_l as usize].running);
     assert!(api.cars_needed() > 0 && api.trams_needed() > 0);
+}
+
+fn is_non_meeting_2plus(net: &Network, n: u32, pr: (u32, u32)) -> bool {
+    if !net.node_ok(n) {
+        return false;
+    }
+    let ends = net.node_ends(n);
+    let (Some(a), Some(b)) = (ends.iter().find(|e| e.at.id == pr.0), ends.iter().find(|e| e.at.id == pr.1)) else {
+        return false;
+    };
+    if net.edge_tracks[a.edge as usize] < 2 || net.edge_tracks[b.edge as usize] < 2 {
+        return false;
+    }
+    let off = |x: &crate::track::net::conns::NodeEnd| {
+        let key = net.edge_recs[x.edge as usize].recs()[x.slot].key;
+        let s = if x.w == 0 { 0.0 } else { net.edge_len[x.edge as usize] };
+        let p = &net.node_ports[n as usize];
+        let sign = if (p.end[x.at.port as usize] & 1 == 0) == (p.side[x.at.port as usize] == 1) { 1.0 } else { -1.0 };
+        sign * net.track_off_at(x.edge, key, s)
+    };
+    (off(a) - off(b)).abs() > crate::track::ends::LEAD_M
+}
+
+#[test]
+#[ignore = "Berlin day 2 save via --save"]
+fn t6551_berlin_passing_tracks() {
+    let path = std::env::var("T6179_SAVE").expect("Berlin day 2 save");
+    let mut refused = vec![];
+    for station in [37, 41] {
+        let mut a = load_real(&path).unwrap();
+        a.set_cash(1e12);
+        a.set_invariants(true);
+        if a.add_passing_tracks(&[station]) != 0 {
+            refused.push((station, a.issues()));
+        }
+    }
+    assert!(refused.is_empty(), "{refused:?}");
+}
+
+/// T-6551: her Berlin save settles node 1 on load (tracks 1..4 straight on, 5..6 into the double, no diagonal links,
+/// no unusable badge, Line 2 runs straight on piece 45 without crossover 50, drawn forks at 36 and 40 kept, reload idempotent).
+#[test]
+#[ignore = "real save in artifacts/trainworld/scratch/orchestrator/berlin"]
+fn t6551_her_berlin_save_node1() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
+    let path = std::env::var("T6551_SAVE")
+        .or_else(|_| std::env::var("T6179_SAVE"))
+        .unwrap_or_else(|_| format!("{root}/artifacts/trainworld/scratch/t6551/fetched/trainsworld-berlin-day-2.save"));
+    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("T6551: no save at {path}"));
+    let c = TrackApi::convert_save_frame(&raw, 2);
+    let bytes = if c.is_empty() { raw } else { c };
+    let (raw_net_bytes, _) = super::saves::split_eras(&bytes);
+    let mut before_net = crate::track::save::decode_at(raw_net_bytes, level).expect("decode before load");
+    before_net.touch_all();
+    let t = before_net.take_touch();
+    before_net.derive(&t);
+    let before_36 = before_net.conns_at(36).to_vec();
+    let before_40 = before_net.conns_at(40).to_vec();
+
+    let mut a = TrackApi::new(13.4, 52.52, true);
+    a.set_load_level(level);
+    assert!(a.load(&bytes), "{path} loads");
+    let net = &a.w.net;
+
+    // Every joint of 2+ pieces has all end ids stored and no non-meeting multi-joins
+    for n in 0..net.node_count() as u32 {
+        if net.node_ok(n) && net.node_ports[n as usize].n >= 2 {
+            assert!(net.node_ends(n).iter().all(|x| x.at.id != 0), "node {n} has unstored end id");
+            assert!(net.non_meeting_multi_joins(n).is_empty(), "node {n} has non-meeting multi-joins: {:?}", net.non_meeting_multi_joins(n));
+        }
+    }
+    // Node 1: no diagonal leads, no unusable badge
+    let n1_edges: Vec<u32> = net.node_ports[1].ends().iter().map(|&c| c >> 1).collect();
+    assert!(net.leads_at(&n1_edges).iter().all(|l| l.node != 1), "node 1 has leads: {:?}", net.leads_at(&n1_edges));
+    assert_eq!(net.node_unusable(1), 0, "node 1 has no unusable badge");
+    // Drawn forks at 36 and 40 keep their pairs
+    assert_eq!(net.conns_at(36), &before_36[..], "node 36 keeps pairs");
+    assert_eq!(net.conns_at(40), &before_40[..], "node 40 keeps pairs");
+    // Line 2 runs, northbound uses piece 45 and not crossover 50
+    let l2 = (0..net.line_count() as u32)
+        .find(|&l| net.line_ok(l) && net.line_name[l as usize] == "Line 2")
+        .expect("Line 2 exists");
+    assert!(!net.line_broken[l2 as usize] && net.check_line(l2).is_ok(), "Line 2 runs");
+    let fwd_edges: Vec<u32> = net.line_path(l2).iter().map(|&p| path_edge(p)).collect();
+    let back_edges: Vec<u32> = net.line_back.get(l2 as usize).and_then(|b| b.as_ref()).map_or(vec![], |b| b.path.iter().map(|&p| path_edge(p)).collect());
+    assert!(fwd_edges.contains(&45) || back_edges.contains(&45), "Line 2 uses piece 45: fwd={fwd_edges:?} back={back_edges:?}");
+    assert!(!fwd_edges.contains(&50) && !back_edges.contains(&50), "Line 2 does not use crossover 50: fwd={fwd_edges:?} back={back_edges:?}");
+
+    // Save and load again: nothing changes
+    let saved = a.save();
+    let mut b = TrackApi::new(13.4, 52.52, true);
+    assert!(b.load(&saved), "reload succeeds");
+    assert_eq!(b.w.net.conns_at(1), net.conns_at(1), "node 1 conns unchanged on reload");
+    assert!(b.load_mended().is_empty(), "reload mends nothing: {:?}", b.load_mended());
 }

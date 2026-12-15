@@ -619,12 +619,23 @@ fn t4067_delete_share_and_old_tracks() {
     let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
     let net = &a.w.net;
     let oe = net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == east).unwrap().off as f64 * k;
-    let (ends_at_x, next) = (a.w.net.node_ends(x).len() as u32, a.w.net.next_end);
-    connect(&mut a, x, oe, 1300.0, -2.0, 1700.0, 60.0);
-    assert_eq!(a.w.net.next_end - next, ends_at_x + 1, "an id for each end at X and the new one, none given twice");
+    let ids_at = |a: &TrackApi, n| {
+        let ends = a.w.net.node_ends(n);
+        let ids: std::collections::HashSet<_> = ends.iter().map(|e| e.at.id).collect();
+        assert!(!ids.contains(&0) && ids.len() == ends.len(), "unique end ids at {n}: {ids:?}");
+        ids
+    };
+    let before = ids_at(&a, x);
+    let single = connect(&mut a, x, oe, 1300.0, -2.0, 1700.0, 60.0);
+    let after = ids_at(&a, x);
+    let end = usize::from(a.w.net.edge_a[single as usize] != x);
+    let new_id = a.w.net.edge_recs[single as usize].recs()[0].end[end];
+    assert_eq!(after.difference(&before).copied().collect::<Vec<_>>(), [new_id]);
+    assert!(before.is_subset(&after));
+    let cut = a.w.net.end_node(single, 1 - end as u32);
+    assert_eq!(ids_at(&a, cut).len(), 5);
     let link = join_at(&a, xm, east, x);
     assert!(link.is_link());
-    let single = a.route_pieces[0];
     assert_eq!(a.w.net.edge_recs[single as usize].single_join(if a.w.net.edge_a[single as usize] == x { 0 } else { 1 }), link);
     // a second single from the same end: the same link
     connect(&mut a, x, oe, 1000.0, -2.0, 1500.0, 30.0);

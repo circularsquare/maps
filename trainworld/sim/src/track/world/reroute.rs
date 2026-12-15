@@ -32,6 +32,20 @@ impl TrackWorld {
         Ok((inv, t, der))
     }
 
+    /// T-6551 (R13): ops storing track-end ids and pairs for any un-id'd track ends at `nodes`.
+    pub(crate) fn store_joins_ops(&self, nodes: &[u32]) -> Vec<Op> {
+        let (edges, conns) = self.net.store_joins(nodes);
+        let mut ops: Vec<Op> = edges
+            .into_iter()
+            .filter_map(|(id, tracks)| {
+                let d = self.net.edge_data(id)?;
+                Some(Op::Edge { id, data: Some(EdgeData { tracks, ..d }) })
+            })
+            .collect();
+        ops.extend(conns.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
+        ops
+    }
+
     pub(super) fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, manual_xo: bool, allow_mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
         let watch = !trial || allow_mend;
         fn has_move_plan_op(op: &Op) -> bool {
@@ -83,6 +97,24 @@ impl TrackWorld {
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch, !trial)?;
         if let Some((frozen, _)) = pre.as_mut() {
             frozen.carry(&t.handed);
+        }
+        // T-6551 (R13): store joins for any un-id'd track ends at touched joints before `end_ops` reads them.
+        // Legacy station cuts use Auto until the whole batch settles. A newly laid loop
+        // needs its ends sooner so the line can turn before the loop is accepted.
+        if rerouted && (!self.net.conns_old || laid.as_ref().is_some_and(|l| !l.ends.is_empty())) {
+            let join_nodes: Vec<u32> = der
+                .nodes
+                .iter()
+                .copied()
+                .chain(der.edges.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]))
+                .collect();
+            let ops = self.store_joins_ops(&join_nodes);
+            if !ops.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
+                }
+            }
         }
         // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
         // they meet the rails across, in the same edit; undo and redo put back the records as they were

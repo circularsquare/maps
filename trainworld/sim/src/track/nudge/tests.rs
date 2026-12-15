@@ -126,7 +126,7 @@ fn a_master_save_with_held_rows_opens_here() {
     let mut w = world();
     let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0)];
     single(&mut w, n[0], n[1], &[], 0).unwrap();
-    for &x in &n { station(&mut w, x, 200); }
+    for &x in &n { super::super::tests::single_platform_terminus(&mut w, x, 200); }
     headway_line(&mut w, &n, [2.0, 2.0, 1.0]);
     let b = headway_line(&mut w, &n, [2.0, 2.0, 1.0]);
     nudge(&mut w, b, 0, -75.0);

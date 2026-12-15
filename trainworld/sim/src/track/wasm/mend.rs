@@ -274,6 +274,12 @@ impl TrackApi {
         if keep {
             let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
             laid.sketched.clear();
+            // T-6551 (R13): store joins for kept sketches before `end_ops` reads them
+            let join_nodes: Vec<u32> = laid.edges.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| [self.w.net.edge_a[e as usize], self.w.net.edge_b[e as usize]]).collect();
+            let joins = self.w.store_joins_ops(&join_nodes);
+            if !joins.is_empty() {
+                let _ = self.w.sketch(Op::Batch(joins), false);
+            }
             // R4: the sketches are kept as laid, so the ends an edit stores on what it lays (`end_ops`) are stored here
             let ends = self.w.end_ops(&laid_ends, crate::track::ends::EndFrame::Laid);
             if !ends.is_empty() {

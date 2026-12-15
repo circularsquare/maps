@@ -245,9 +245,9 @@ fn single_bypass_line() -> (TrackApi, u32, [u32; 4], u32, Vec<u32>) {
     let mut t = TrackApi::new(-73.985, 40.758, true);
     t.set_cash(1e9);
     t.w = w;
-    // T-6146: bypass ends linked as drawn (an unlinked single on the centre line is a pre-join shape).
-    assert!(super::conns_tests::convert(&mut t, ja));
-    assert!(super::conns_tests::convert(&mut t, jb));
+    // T-6146 / T-6551: bypass ends linked as drawn (`store_joins_ops` already stores joins on lay).
+    let _ = super::conns_tests::convert(&mut t, ja);
+    let _ = super::conns_tests::convert(&mut t, jb);
     let mut ops = vec![];
     for (e, n) in [(d1, ja), (d3, jb)] {
         let mut d = t.w.net.edge_data(e).unwrap();
@@ -279,7 +279,7 @@ fn stop_twice_line_binds_waypoint_to_exact_hop_occurrence() {
     let far = single_edge(&mut w, x1, x2, &[]);
     single_edge(&mut w, x2, jb, &[(9500.0, 15000.0), (9500.0, 0.0)]);
     for n in [a, b] {
-        station(&mut w, n, 200);
+        crate::track::tests::single_platform_terminus(&mut w, n, 200);
     }
     let mut t = TrackApi::new(-73.985, 40.758, true);
     t.set_cash(1e9);

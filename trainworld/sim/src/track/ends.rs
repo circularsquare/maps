@@ -23,7 +23,7 @@ use super::params::TRACK_PITCH_M;
 /// Placement precision, m: rails this close meet.
 pub(crate) const MEET_M: f64 = 1e-3;
 /// I5's join tolerance, m: a drawn gap this small is joined (polylines_tests.rs `JOIN_M`).
-const LEAD_M: f64 = 0.5;
+pub(crate) const LEAD_M: f64 = 0.5;
 
 /// Which rail frame `end_eases` reads on both sides of a node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

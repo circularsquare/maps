@@ -670,15 +670,9 @@ fn t4932_node_station_both_sides_loop_pairs_straight_through_only() {
         let mid = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 2000.0).abs() < 1.0).unwrap();
         let second = [1.0, mid as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
         assert_eq!(a.add_route(&second, &[], 1, false), 0, "{}", a.issues());
-        // Convert the joint at `mid` so both single ends already have explicit end ids and 1 pair
+        // T-6551: `mid` already stores its explicit end ids and 1 pair on lay.
         let mut next = a.w.net.next_end;
-        let cv = a.w.net.convert_node(mid, &mut next).expect("plain joint converts");
-        let mut cv_ops: Vec<Op> = cv.edges.into_iter().map(|(id, tracks)| {
-            let d = a.w.net.edge_data(id).unwrap();
-            Op::Edge { id, data: Some(EdgeData { tracks, ..d }) }
-        }).collect();
-        cv_ops.push(Op::Conns { node: mid, conns: cv.conns });
-        assert_eq!(a.run(Op::Batch(cv_ops)), 0, "{}", a.issues());
+        assert!(a.w.net.convert_node(mid, &mut next).is_none());
         assert_eq!(a.w.net.conns_at(mid).len(), 1, "converted joint before station");
         assert_eq!(a.add_station(1, mid, 2000.0, 0.0, 200, "Mid".into()), 0, "opposite={opposite}: {}", a.issues());
         assert!(a.w.net.anchor_of(mid).is_none(), "station stands on the node itself");
