@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-15 06:35
+Updated: 2026-12-15 08:55
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -40,7 +40,12 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
 
 ## Next
 
-1. After Sumatra: Java's and the east's census waves run on their own (queue), then the `--merged-solve` one-row rebuilds (Bolivia first).
+1. Indonesia's census (T-2106): Sumatra passed 07:20 (freeze 20261215-071950), Java 08:09 (20261215-080829). The east's first try
+   parked kee (pop_vs_plan 1.57, top_cell_jobs_vs_size 616) and mle (pop_vs_plan 1.52), both census-right island zones: stopped at
+   @groups 08:44, relaxed (t2106-kee-relax1/2, t2106-mle-relax), t2106-id-east re-gates on its packs (no --rebuild). When it passes,
+   close T-2106 and T-3434. Then the `--merged-solve` one-row rebuilds (Bolivia first).
+2. **T-6629** (filed by orchestrator 8, mine, P2): a run whose row parks leaves that row's group unsolved. World-run tooling: Astra
+   (codex_agent.py) after a plan, per docs/orchestrator.md. Until it lands, stop such runs with world-tools/stop_at_groups.ps1.
    - **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "for the next 20 hours or so just go ahead unless something
      looks clearly wrong AND it needs my input to help resolve it": run `fit_board.py yes <cc>` for a held country
      yourself. After 09:00 a held country waits for her look at http://localhost:8800/twfit/.
