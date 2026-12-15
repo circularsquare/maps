@@ -1,5 +1,5 @@
 // T-6135: Direction-view clicks on track (right-click flips or turns one way, shift-click toggles one-way/two-way,
-// shift-right-click restores automatic), sharing the TrackPicture actions in game/blueprintPick.ts.
+// Alt-click restores automatic), sharing the TrackPicture actions in game/blueprintPick.ts.
 
 import { canMakeAuto, directionGesture, directTracks, type DirectionTarget } from "../game/blueprintPick";
 import { display } from "../game/ui";
@@ -26,8 +26,8 @@ export function directionTargetAt(ov: Overlay, x: number, y: number): DirectionT
 }
 
 /** Handle a Direction-view gesture at `(x, y)` (CSS px). Returns true when handled on a track. */
-export function directionClick(ov: Overlay, x: number, y: number, right: boolean, shift: boolean): boolean {
-  const act = directionGesture(right, shift);
+export function directionClick(ov: Overlay, x: number, y: number, right: boolean, e: MouseEvent): boolean {
+  const act = directionGesture(right, e);
   if (!act) return false;
   const target = directionTargetAt(ov, x, y);
   if (!target) return false;

@@ -106,7 +106,7 @@ export class CapacityMarkers {
   demandClick: ((px: number, py: number, add: boolean) => Selection | undefined) | null = null;
   /** The select tool's click at a map point (px), for a click on a dot that opens nothing of its
    * own: the station, train or track under the dot is selected as if the dot were not there (T-256). */
-  selectClick: ((px: number, py: number, add: boolean) => void) | null = null;
+  selectClick: ((px: number, py: number, e: MouseEvent) => void) | null = null;
   private box: HTMLDivElement;
   private plane: HTMLDivElement;
   /** `node`: the track node the dot is nearest, by which it hides with what the player hid (T-4400); `off`: hidden so */
@@ -181,7 +181,7 @@ export class CapacityMarkers {
           e.stopPropagation();
         } else if (this.selectClick) {
           // T-256: otherwise what is drawn under the dot (its station, a train, the track)
-          this.selectClick(x, y, e.shiftKey);
+          this.selectClick(x, y, e);
           e.stopPropagation();
         }
       };

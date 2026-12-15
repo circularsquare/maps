@@ -3,7 +3,7 @@
 // ways, the picked ones bold, each with a small arrowhead at the end its trains head to (both ends two way, T-4848). A
 // click on a stroke picks that one track; on the one picked, the whole place again.
 // T-5457/T-5469/T-6080: Shift-click makes a track one way or two way; right-click turns a one-way one around;
-// shift-right-click makes a set or non-default track automatic again.
+// Alt-click makes a set or non-default track automatic again.
 // T-4024: with the whole place picked, a + above and below adds a track on that side (Add a track).
 
 import { t } from "../i18n";

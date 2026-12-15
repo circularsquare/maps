@@ -682,7 +682,7 @@ map.on("click", (e) => {
   else if (pickingBubbles()) pickBubble(e.point.x, e.point.y, e.originalEvent.shiftKey);
   else if (tool.peek() === "blueprint" || tool.peek() === "fares") return; // their pointer handlers pick (map/blueprintBox.ts, map/fareZoneTool.ts)
   else if (tool.peek() !== "select") touchInput.peek() ? tools.tap(e) : tools.click(e);
-  else selectAt(e.point.x, e.point.y, e.originalEvent.shiftKey, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
+  else selectAt(e.point.x, e.point.y, e.originalEvent);
 });
 // T-3361: a double click on a train follows it with the camera (and a finger's double tap does not zoom there)
 map.on("dblclick", (e) => {
@@ -702,12 +702,12 @@ map.on("dblclick", (e) => {
   startFollow();
 });
 /** The select tool's click at a map point (px): from the map, or from a capacity tag over it (T-256). */
-function selectAt(x: number, y: number, add: boolean, ctrl = false) {
+function selectAt(x: number, y: number, e: MouseEvent) {
+  const add = e.shiftKey, ctrl = e.ctrlKey || e.metaKey;
   // linking a station into a complex (T-197): the station clicked is the other end
   if (linking.peek() !== null) void linkPicked(pick(overlay, x, y, false, selection.peek()));
+  else if (directionClick(overlay, x, y, false, e)) return;
   else if (!add && !ctrl && routeMarks.dismissAt(x, y)) return;
-  // T-6135: Shift+click in Direction view sets or toggles the track's direction instead of adding to the pick
-  else if (add && directionClick(overlay, x, y, false, true)) return;
   // T-3746: Shift with track picked adds to the pick by the Select tool's rule (the track between, a line on it
   // or not); one piece left opens its panel, more only their lines'. A Shift+click that misses keeps the pick, as in the tool.
   else if (add && hasPick()) {
@@ -759,9 +759,8 @@ map.on("mousedown", (e) => {
     e.preventDefault();
   }
 });
-// T-6135: right-click (and shift-right-click) on track in Direction view sets or resets its direction
 map.on("contextmenu", (e) => {
-  if (tool.peek() === "select" && linking.peek() === null && directionClick(overlay, e.point.x, e.point.y, true, e.originalEvent.shiftKey)) {
+  if (tool.peek() === "select" && linking.peek() === null && directionClick(overlay, e.point.x, e.point.y, true, e.originalEvent)) {
     e.preventDefault();
   }
 });

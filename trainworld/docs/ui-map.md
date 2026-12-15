@@ -450,7 +450,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
     (omitted on 2+ track zoomed out where tracks share one stroke), and with the Select tool or no tool lists the
     direction clicks (`map/directionClicks.ts`, `game/blueprintPick.ts` `directTracks` [T-6135]): right-click flips a
     one-way track, shift-click makes it two-way, either click on a two-way track sets the way its one-way neighbours
-    agree on (R65), and shift-right-click restores automatic direction (each acting out to the junctions with the same
+    agree on (R65), and Alt-click (Option-click on Mac) restores automatic direction (each acting out to the junctions with the same
     confirmations as the track picture; shift-click there no longer adds to the pick).
   In Elevation, Speed, Profit and Direction the width is uniform and trains keep their line colours. Bus and ferry
   lines [T-2452] are drawn in every display but Elevation, keeping their own width, casing and dashes; in

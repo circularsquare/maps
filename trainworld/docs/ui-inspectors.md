@@ -974,7 +974,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   track", "Two way track"), each track's stopping lines as bullets at its right end. A mouse click selects the
   track. Both strokes of a passing loop select the same single track [T-6448]. On other tracks,
   tap a stroke on a phone to open the directions box. With a mouse, right-click to flip, Shift-click to switch
-  between one-way and two-way, or Shift-right-click to restore automatic direction where available [T-6389, T-6429]. If a track
+  between one-way and two-way, or Alt-click (Option-click on Mac) to restore automatic direction where available [T-6389, T-6429]. If a track
   runs both ways until Construct, its stroke stays grey and the box edits its planned direction.
   A platform is a grey block
   beside its track (hover "Click to remove the platform"), a place one could go a dashed box ("Click to add a

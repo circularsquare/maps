@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { t, type MessageKey } from "../i18n";
 import { TripSplitGraph } from "./TripSplitGraph";
 import { mobileDevice } from "../workers/deviceMemory";
+import { autoClickKey } from "../game/blueprintPick";
 import { marketOff } from "../game/ui";
 import { MODES, modeShown } from "../game/modes";
 import { tripView } from "../game/trip";
@@ -127,6 +128,8 @@ function sections(): [string, [string, string][]][] {
   const all: [string, [string, string][]][] = [
     [t("help.mapHead"), [
       [t("help.rightDragCtrl"), t("help.rotate")],
+      [t("help.shiftClick"), t("help.shiftTrack")],
+      [t("help.autoClick", { key: autoClickKey() }), t("help.autoTrack")],
     ]],
     [t("help.bubblesHead"), [
       [t("help.shiftDrag"), t("help.boxSelect")],

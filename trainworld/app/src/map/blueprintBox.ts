@@ -502,7 +502,7 @@ export class BlueprintBox {
     if (d.pan) {
       if (d.right && !d.moved) {
         const [px, py] = this.point(e);
-        directionClick(this.overlay, px, py, true, e.shiftKey);
+        directionClick(this.overlay, px, py, true, e);
       }
       return;
     }
@@ -513,8 +513,7 @@ export class BlueprintBox {
       bpPicked.value = unionPicked(d.base, this.within([Math.min(d.x0, x), Math.min(d.y0, y), Math.max(d.x0, x), Math.max(d.y0, y)]));
       return;
     }
-    // T-6135: Shift+click on track in Direction view sets its direction instead of adding to the pick
-    if (d.add && directionClick(this.overlay, x, y, false, true)) return;
+    if (directionClick(this.overlay, x, y, false, e)) return;
     // a click: the piece under the pointer
     const hit = this.under(x, y, true), ctrl = e.ctrlKey || e.metaKey;
     if (!hit.edges.length && !hit.stations.length) {

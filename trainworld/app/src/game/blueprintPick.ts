@@ -384,13 +384,17 @@ export function directionActs(oneWay: boolean, canAuto: boolean): DirAct[] {
   return acts;
 }
 
-export function directionGesture(right: boolean, shift: boolean): DirAct | null {
-  return right ? (shift ? "auto" : "turn") : shift ? "toggle" : null;
+export function directionGesture(right: boolean, { shiftKey, altKey }: MouseEvent): DirAct | null {
+  // Firefox reserves Shift-right-click for its own menu.
+  if (right) return shiftKey ? null : "turn";
+  return shiftKey ? "toggle" : altKey ? "auto" : null;
 }
+
+export const autoClickKey = () => navigator.platform.startsWith("Mac") ? "Option" : "Alt";
 
 export function directionHint(act: DirAct, oneWay: boolean) {
   if (act === "turn") return t("trackPicture.reverse");
-  if (act === "auto") return t("trackPicture.makeAuto");
+  if (act === "auto") return t("trackPicture.makeAuto", { key: autoClickKey() });
   return t(oneWay ? "trackPicture.makeTwoWay" : "trackPicture.makeOneWay");
 }
 
@@ -407,7 +411,7 @@ export function canMakeAuto(target: DirectionTarget): boolean {
 }
 
 /** T-5457, T-6080, T-6135: apply a direction gesture to `target` — `turn` (right-click) flips one-way track or turns
- * two-way track one way (R65); `toggle` (shift-click) flips between one-way (R65) and two-way; `auto` (shift-right-click)
+ * two-way track one way (R65); `toggle` (shift-click) flips between one-way (R65) and two-way; `auto` (Alt-click)
  * restores automatic direction. */
 export function directTracks(target: DirectionTarget, action: DirAct) {
   if ("single" in target) {

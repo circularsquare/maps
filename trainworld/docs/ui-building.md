@@ -161,7 +161,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   arrow picker (`WayPicker`, `TrackApi::set_route_ways`, `buildWays`, not saved) [T-6080]: one arrow per track from left to right looking the
   way you draw (red forward, blue back, grey two-way). Untouched arrows are pale and show automatic directions (the running side's default,
   two-way on single track, or the preview's effective ways); right-click flips a one-way arrow, Shift-click toggles one-way/two-way,
-  Shift-right-click returns a touched arrow to automatic, and changing the track count resets them. Touched arrows lay player-set tracks
+  Alt-click (Option-click on Mac) returns a touched arrow to automatic, and changing the track count resets them. Touched arrows lay player-set tracks
   (`TrackRec::set` on 2+, stored `way` on single); untouched arrows lay automatic tracks, and price follows the arrows. The count buttons are Single, Double and
   More (named with the count last picked, **6 tracks** say), each setting its count from any other; More lights for 3 to 16
   and shows the count, which the stepper sets [T-5033, T-5047]. Then **Track spacing** (hover "Space between parallel tracks."),
@@ -980,7 +980,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   ways, each with a small arrowhead at the end its trains head to (both ends two way; T-4848), the picked ones bold; a
   click on a stroke picks that track, on the picked one the whole again. Right-click flips a one-way track or turns a
   two-way track one way (taking the way its one-way neighbours agree on, R65 [T-6135]); Shift-click toggles one-way and
-  two-way; Shift-right-click makes a set track automatic again. With one track of a double picked, Remove
+  two-way; Alt-click (Option-click on Mac) makes a set track automatic again. With one track of a double picked, Remove
   takes that track alone (`TrackApi::delete_tracks`, by slot, on any count; T-4797): a double becomes single track running the other track's way, set as the player's, joined to that track at nodes of double track, and staying at that track's offset (`TrackRec::off`, T-5006); a piece of 3 or more keeps the other tracks' keys, ways and joins, and a station across it keeps its surviving platforms by key; its lines take
   another way through their stops, or it is refused naming the line ("{line} has no other way between its
   stations."). The bar's 1, 2 and 4 hide while one track is picked. Changing direction on a picked

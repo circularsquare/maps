@@ -35,16 +35,16 @@ const colour = (h: -1 | 0 | 1) => (h === 0 ? "var(--none-grey)" : h > 0 ? "var(-
 type Rows = { rows: readonly TrackArrowRow[] };
 
 export function directionMouse(r: TrackArrowRow, click = r.pick) {
-  const gesture = (right: boolean, shift: boolean) => {
-    const a = directionGesture(right, shift);
-    if (!a) click?.();
-    else if (a !== "auto" || r.canAuto) r.act(a);
+  const gesture = (right: boolean, e: MouseEvent) => {
+    const a = directionGesture(right, e);
+    if (!a) return right ? undefined : click?.();
+    if (a !== "auto" || r.canAuto) r.act(a);
   };
   return {
     role: "button" as const,
     "data-tip": [r.label, ...directionActs(r.oneWay, r.canAuto).map((a) => directionHint(a, r.oneWay))].join("\n"),
-    onClick: (e: MouseEvent) => gesture(false, e.shiftKey),
-    onContextMenu: (e: MouseEvent) => { e.preventDefault(); gesture(true, e.shiftKey); },
+    onClick: (e: MouseEvent) => gesture(false, e),
+    onContextMenu: (e: MouseEvent) => { e.preventDefault(); gesture(true, e); },
   };
 }
 
