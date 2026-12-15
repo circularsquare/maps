@@ -177,10 +177,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
-- T-6462 [P2] {L:edit-speed} The map shows a stop click's path before trains update (taking, 2026-12-14, agent t6462)
-  - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
-  - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
-  - Other: Plan: notes/T-6460-plan.md
 - T-6558 [P2] {L:edit-speed} {goal:P1} A guard that times one edit at three save sizes
   - Context: Landing 3 of 12 (Neon, about 120 min). Nothing stops an edit from growing with the save again. The guard runs the same edit at one, two and four New Yorks and lists what still grows, worst first.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, worst first
@@ -193,7 +189,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 5 of 12 (Neon, about 70 min). Once a blueprint click does no train work, undoing or redoing it should cost the same. Undo of a click takes 227 ms on her North America save today.
   - Goal: Undo and redo of a blueprint edit are as fast as the click itself
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6561 [P2] {L:edit-speed} {goal:P1} {after:T-6462} Panel stop edits show their rows first
+- T-6561 [P2] {L:edit-speed} {goal:P1} Panel stop edits show their rows first (taking, 2026-12-15, agent t6561)
   - Context: Landing 6 of 12 (Astra, about 45 min plus a 15 min bench). Measured on her North America save, line rows cost about 3 ms of a 387 ms click, so that part was cut. A stop edit made in a panel should answer with its rows before its train work and network, like a stop click.
   - Goal: Panel stop edits show their new rows sooner on big saves, with the same rows as now
   - Other: Plan notes/T-6561-plan.md, check notes/T-6561-check.md. Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Also closes the leftover of T-6321
@@ -217,7 +213,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11 of 12 (Neon, about 110 min). A station drawn on or beside built track cuts the piece and can push built rails aside, so it triggers train work for every line there. Her 12-14: built rails stay, but 'the blueprint should visually definitely show what the new shape would be'.
   - Goal: A station placed on a busy trunk is as fast as one on empty track
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 2
-- T-6567 [P2] {L:edit-speed} {goal:P1} {after:T-6563 and T-6543} Construct, New line and Delete line use the change set
+- T-6567 [P2] {L:edit-speed} {goal:P1} {after:T-6563} Construct, New line and Delete line use the change set
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
@@ -743,11 +739,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6543 [P2] {L:track-simplify} A line's end uses one platform or any
-  - Context: Landing 2 of T-5456. Her 12-14: 'one or any is fine', any being an extra bubble with an A. Needs an ack before it builds. About 100 min.
-  - Goal: The player picks one platform or any at a line's end, and any uses every platform's turning room
-  - Other: Plan: notes/T-5456-L2-plan.md
-- T-6544 [P2] {L:track-simplify} {after:T-6543, T-6462 and T-6537} End loops run both ways again
+- T-6544 [P2] {L:track-simplify} {after:T-6537} End loops run both ways again
   - Context: Landing 3 of T-5456. Her 12-14: 'we do def want to restore 0.4 saves.' Saves from 0.5 load as one way. About 115 min.
   - Goal: An end loop set to both ways runs trains around it in both directions, at one or both ends, and 0.4 saves that had it get it back
   - Other: Plan: notes/T-5456-L3-plan.md
@@ -877,11 +869,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
-- T-6518 [P3] {L:track-rework} {goal:T1,T4} Old saves keep their station curves without a re-lay (taking, 2026-12-15, agent t6518)
+- T-6518 [P3] {L:track-rework} {goal:T1,T4} Old saves keep their station curves without a re-lay (taking, 2026-12-15, agent t6518b)
   - Context: First landing of the track rework plan (was landing 2 of T-6501's plan), about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station's curve after track edits. Deletes that step and its refusal, 'Too close to a station for its tracks to come back together.'
   - Goal: Old saves load with the same running lines and every rail where it was, and nothing re-lays a station for new track.
   - Other: notes/T-6501-plan.md, Landing 2; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6518
-- T-6522 [P2] {L:track-rework} {after:T-6462} Trains never stand over track that isn't built
+- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built (taking, 2026-12-15, agent tb6522)
   - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
   - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
   - Other: notes/T-6362-plan.md, 'The lie'
@@ -889,7 +881,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'i think we should probably allow ramping on tracks that ahve not come together.' The check is a leftover: room_out counts a ramp as an obstacle, so a straight stroke up is refused until about 313 m. About 40 min, Neon.
   - Goal: Track drawn up or down from a station's end, or a station placed beside a ramp, is built from 120 m of ramp on
   - Other: artifacts/trainworld/claude-reviews/ramp-near-station.md; beside T-6501
-- T-6537 [P2] {L:track-rework} {after:T-6462} A line that loops without reversing has no turnaround waits
+- T-6537 [P2] {L:track-rework} A line that loops without reversing has no turnaround waits
   - Context: Her 12-14, Line 62: 'it also says it's turning at 2 stations but idk what that means, its just looping'. Its out and back make one lap, so trains wait 3 min at both ends, and distance and running cost count only the outward part twice. 8 of her 55 lines do this. Plan first.
   - Goal: Trains wait to turn only where they reverse; length, speed and running cost use the whole lap
   - Other: artifacts/trainworld/claude-reviews/line62-diag.md, parts B and C
@@ -912,6 +904,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found 12-15 by T-6519's moved-rail check: in high_speed_and_tram_track_go_single_and_back, widening a high-speed single to a double moves the kept ramp 3.7 m, because wasm/rebuild.rs edge_ops_strip and ends.rs end_eases rewrite it. No rework task removes this step. About 45 min; needs a plan.
   - Goal: Widening or narrowing a track leaves every placed rail it keeps exactly where it was
   - Other: notes/T-6519.md
+- T-6626 [P3] {L:track-rework} Korea day 1737 loads with a 3 mm track gap
+  - Context: Found by T-6518's held-save test: in the Korea day 1737 held save (level 41, before level 73), pieces 1795 and 1821 meet 3.05-3.12 mm apart at four keys on master too, with no station push carried. Joint geometry from the old save, not a push (review/T-6518-diagnosis.md).
+  - Goal: Korea day 1737 loads with every joint meeting within 1 mm, and the cause is fixed for other old saves
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -943,7 +938,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'someone has an unrealistic score on profit leaderboard. maybe worth looking into and patching as an exploit of some sort', not high priority. Tokyo board: $1.19T a weekday, second place $5.83B. The page sends its own profit figure (T-3879).
   - Goal: The cause is known, and a score like it can't be posted again
   - Other: artifacts/trainworld/review/profit-leaderboard-tokyo-2026-12-14.png
-- T-6535 [P3] {L:accounts-server} {after:T-6462} A stop click right before a reload is always saved
+- T-6535 [P3] {L:accounts-server} A stop click right before a reload is always saved
   - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
   - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
   - Other: artifacts/trainworld/gemini/b0502-saves-review.md
@@ -1048,6 +1043,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6624 [P2] {L:checks} edit_bench names the step behind an invariant banner
   - Context: The 12-15 NYC run flagged 'I3, found later: piece 1720 rail moved 119.9 cm (preview)' in Queens, but play.mjs prints the banner once with no step name and nothing kept the log, so the edit that moved a rail can't be found. The moved-rail check is new (4ddaa5010, 12-15).
   - Goal: An invariant banner during edit_bench names the step and edit that raised it, and that rail move is traced to its edit
+- T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
+  - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
+  - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
