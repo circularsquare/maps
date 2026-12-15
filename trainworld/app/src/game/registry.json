@@ -126972,32 +126972,6 @@
       "realm": "bolivia"
     },
     {
-      "id": "wae",
-      "name": "Warnes",
-      "kind": "zone",
-      "origin": {
-        "lon": -63.1416,
-        "lat": -17.6041
-      },
-      "center": [
-        -63.16472,
-        -17.51008
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -63.288,
-        -17.703,
-        -61.549,
-        -17.008
-      ],
-      "place": 7650,
-      "country": "BO",
-      "localTrips": 433748.0,
-      "realm": "bolivia"
-    },
-    {
       "id": "hav",
       "name": "Havana",
       "origin": {
