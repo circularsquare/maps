@@ -357,10 +357,14 @@ Web first, so it can be shared as a link.
   (`wasm/kept.rs`): a record's old part comes off and its new one goes on, summed exactly (steps of 2^-64), so a
   fresh build gives the same bits and the old float sums agree to a part in 1e9. Parts move for the records an edit names (applied edits, the ends of
   their edges, re-priced edges, the lines the service noted), the lines whose price factor the app moved and the
-  passages and buildings (set outside an edit); a load, a reload or a water mask change builds them whole. Each state's
+  passages and buildings (set outside an edit). A station with platform faces follows nearby track before and after
+  the edit, changed spread pushes and both its old and current spread groups. Built stations with held sides and
+  their partners need fresh prices after any edge or node change because planned curves can reach farther.
+  Fleet needs and running costs follow service notes and changes to line money. A load, a reload or a water mask
+  change builds everything whole. Each state's
   first read also compares every line's money key and the passages and buildings, a net for a namer missing. The worker patches its flag lists from the
   model's log of records whose flags moved (`take_flag_changes`). The track limits, markers, full track and turn limits
-  are still worked out whole, once per change. `?patch=check` compares all of it, as the reads between states read it,
+  are still worked out whole when requested, at most once per change. `?patch=check` compares all of it, as the reads between states read it,
   with a whole build (`kept_check`), and reports anything that net caught [T-4299]. The construct-all quote and
   a planned line's price each run a trial construction, so they are no part of a state: the Build
   tab and the line panel ask for them (T-1171).

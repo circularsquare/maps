@@ -3,9 +3,10 @@
 //! named since the last read (notes/T-4299.md "What names a change"):
 //!  - an edge or node: in an applied edit's `Dirty` (undo, redo and owed services too), re-priced outside an edit
 //!    (`Network::take_priced`), or at an end of an edge named (a node's junction, kind and one-platform rule read the
-//!    edges at it);
+//!    edges at it). Spread prices follow nearby pieces and old and current groups. Held sides need a fresh
+//!    spread on any edge or node edit because their curves can reach beyond the stored pushes;
 //!  - a line: noted by the service (`Service::take_kept`: rebuilt, rescheduled, re-timed, a weekend setting), or whose
-//!    price factor the app moved (`set_line_run_factors`, `note_lines`);
+//!    price factor the app moved (`set_line_run_factors`, `note_lines`). Fleet needs and running costs follow noted lines and changed line money;
 //!  - the passages and station buildings, set outside the undo history (`ModelChange::Extras`);
 //!  - everything: a new model, a load or reload (`Service` noting every line), the water mask changed.
 //! The edge and node totals are exact sums (`Fx`), so taking a record's old part off and adding its new one gives
@@ -17,9 +18,10 @@
 
 use super::lines::Limits;
 use super::*;
-use crate::track::net::{app_entry, with_part, PathEntry};
+use crate::track::net::{app_entry, with_part, PathEntry, Spreads};
 use crate::track::timing::PROFILE_VARS;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 use std::hash::{Hash, Hasher};
 
 /// An exact sum of US$M figures: each term in whole steps of 2^-64 in an i128, so terms come off and go on in any
@@ -54,6 +56,7 @@ const REST: u32 = u32::MAX;
 struct EdgeK {
     /// its ends while alive
     ends: Option<[u32; 2]>,
+    bbox: Option<[f64; 4]>,
     /// its upkeep and its route-km where upkept (`edge_upkeep`)
     up: Fx,
     km: Fx,
@@ -75,8 +78,8 @@ struct NodeK {
     own: f64,
     /// its station, upgrades and junction to the total and the built cost (`Network::node_cost_parts`)
     cost: [Fx; 2],
-    /// a station with a platform face: its price reads the pieces beside its own (`Network::spread_split`)
-    faced: bool,
+    /// A member may leave its group before the old owner's price is refreshed.
+    owner: Option<u32>,
     /// the piece an anchor station stands on: where the stations beside it are found once it is gone (`loops::on_loop`)
     piece: Option<u32>,
 }
@@ -130,6 +133,8 @@ pub(super) struct Kept {
     mask: u32,
     e: Vec<EdgeK>,
     n: Vec<NodeK>,
+    spreads: Arc<Spreads>,
+    held: BTreeSet<u32>,
     money: Vec<LineMoney>,
     l: Vec<LineK>,
     // the edge and node totals
@@ -143,7 +148,6 @@ pub(super) struct Kept {
     cost: [Fx; 2],
     /// moves on whenever a refresh found anything named: the lines' money and the track limits are of one model state
     pub(super) gen: u64,
-    lines_gen: u64,
     fleet: [u32; FLEETS],
     /// per kind of day (`DAY_ROWS`) and period, the running cost an hour (`running_cost_period`)
     running: [f64; DAY_ROWS * 5],
@@ -203,7 +207,7 @@ pub(super) struct Kept {
 
 impl Default for Kept {
     fn default() -> Self {
-        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, lines_gen: u64::MAX, fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], limits: None, hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], empty: Fx::default() }
+        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], limits: None, hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], empty: Fx::default() }
     }
 }
 
@@ -217,7 +221,10 @@ fn edge_now(n: &Network, e: usize) -> EdgeK {
     };
     let c = n.edge_cost[e];
     // (a constructed piece's tracks still in the blueprint are not in the built cost, as `total_and_built_cost`)
-    EdgeK { ends: Some([n.edge_a[e], n.edge_b[e]]), up, km, cost: [Fx::of(c), if n.edge_built[e] { Fx::of(n.built_edge_cost(e as u32)) } else { Fx::default() }] }
+    let bbox = n.edge_pieces(e as u32).iter().map(|p| p.bbox()).reduce(|a, b| {
+        [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
+    });
+    EdgeK { bbox, ends: Some([n.edge_a[e], n.edge_b[e]]), up, km, cost: [Fx::of(c), if n.edge_built[e] { Fx::of(n.built_edge_cost(e as u32)) } else { Fx::default() }] }
 }
 
 /// The nodes whose station reads node `v`: the stations at the ends of the pieces at `v` or among `pieces`, the
@@ -242,7 +249,8 @@ fn beside_node(n: &Network, v: u32, pieces: &[u32], out: &mut Vec<u32>) {
     out.extend(n.anchors_near(&ys));
 }
 
-fn node_now(n: &Network, i: usize) -> NodeK {
+fn node_now(n: &Network, i: usize, held: &mut BTreeSet<u32>) -> NodeK {
+    held.remove(&(i as u32));
     if i >= n.node_alive.len() || !n.node_alive[i] {
         return NodeK::default();
     }
@@ -261,7 +269,11 @@ fn node_now(n: &Network, i: usize) -> NodeK {
         }
         s
     };
-    NodeK { kind, station: upkeep, ups, port: n.station_berth(v).is_some(), own, cost: [sum(t), sum(b)], faced: station && n.station_faced(v), piece: n.anchor_of(v).map(|a| a.0) }
+    let owner = (station && n.station_faced(v)).then(|| n.stored_spread_group(v).0);
+    if owner.is_some() && n.spread_node(v) == v && n.station_built(v) && n.station_planned(v) {
+        held.insert(v);
+    }
+    NodeK { kind, station: upkeep, ups, port: n.station_berth(v).is_some(), own, cost: [sum(t), sum(b)], owner, piece: n.anchor_of(v).map(|a| a.0) }
 }
 
 /// what a line's money reads of it, and its weight for the shares at `slot_hours`
@@ -526,6 +538,8 @@ impl Kept {
         self.edges.clear();
         self.nodes.clear();
         self.lines.clear();
+        self.spreads = Arc::default();
+        self.held.clear();
         self.all = true;
     }
 
@@ -575,9 +589,13 @@ impl Kept {
         // an anchor station reads every piece its platform could reach
         nodes.extend(n.anchors_touching(&edges));
         // the edges' parts, their ends before and after named
+        let mut old_boxes = vec![];
         for &e in &edges {
             let (i, now) = (e as usize, edge_now(n, e as usize));
             let Some(was) = self.e.get(i).copied() else { continue };
+            if was.bbox != now.bbox {
+                old_boxes.extend(was.bbox);
+            }
             for k in [was.ends, now.ends].into_iter().flatten() {
                 nodes.extend(k);
                 // a passing loop station is priced by what lies beyond its piece's ends (`loops::on_loop`): the stations
@@ -599,12 +617,25 @@ impl Kept {
             self.cost[1] += now.cost[1];
             self.e[i] = now;
         }
-        // a spread station (T-3976) is priced at its first stop node from the faces of all its stop nodes, the pieces beside its own
-        // wherever they are now (a piece gone leaves no place to look) and the stations in its S zones: any edit may move it
         if !edges.is_empty() || !nodes.is_empty() {
             let mates: Vec<u32> = nodes.iter().filter_map(|&v| n.station_of(v)).flat_map(|s| n.station_nodes(s).iter().copied()).collect();
             nodes.extend(mates);
-            nodes.extend(self.n.iter().enumerate().filter(|(_, k)| k.faced).map(|(i, _)| i as u32));
+            nodes.sort_unstable();
+            nodes.dedup();
+            let mut pieces: BTreeSet<_> = edges.iter().copied().collect();
+            for &v in &nodes {
+                pieces.extend(self.n.get(v as usize).and_then(|k| k.piece));
+                if n.node_ok(v) {
+                    pieces.extend(n.node_ports[v as usize].ends().iter().map(|c| c >> 1));
+                    pieces.extend(n.anchor_of(v).map(|a| a.0));
+                    pieces.extend(n.platform_cover(v).into_iter().map(|c| c.piece));
+                }
+            }
+            let readers = n.spread_readers(pieces, old_boxes, &nodes, &self.spreads, &self.held,
+                |e| self.e.get(e as usize).and_then(|k| k.bbox),
+                |v| self.n.get(v as usize).and_then(|k| k.owner));
+            nodes.extend(readers);
+            self.spreads = n.spread_all();
         }
         // (the same for a station placed, removed or changed with no edge edited: those beside the node it stood on)
         for v in nodes.clone() {
@@ -613,11 +644,13 @@ impl Kept {
         }
         nodes.sort_unstable();
         nodes.dedup();
+        #[cfg(test)]
+        crate::track::scans::count("kept.nodes", nodes.len());
         let mut named_nodes = vec![];
         for &v in &nodes {
             let i = v as usize;
             let Some(was) = self.n.get(i).copied() else { continue };
-            let now = node_now(n, i);
+            let now = node_now(n, i, &mut self.held);
             if now == was {
                 continue;
             }
@@ -631,6 +664,9 @@ impl Kept {
         // after, are worked out again
         let (mut unit_edges, mut unit_nodes) = (edges, named_nodes);
         self.lines_moved(w, run_factor, &mut noted);
+        if !noted.is_empty() {
+            self.fleets_and_running(w, run_factor);
+        }
         self.lines_noted(w, &noted, &mut unit_edges, &mut unit_nodes);
         self.platforms_noted(w, &noted, &nodes);
         self.meta_noted(w, &noted);
@@ -663,7 +699,8 @@ impl Kept {
         let n = &w.net;
         self.hours = hours;
         self.e = (0..n.edge_alive.len()).map(|e| edge_now(n, e)).collect();
-        self.n = (0..n.node_alive.len()).map(|i| node_now(n, i)).collect();
+        self.spreads = n.spread_all();
+        self.n = (0..n.node_alive.len()).map(|i| node_now(n, i, &mut self.held)).collect();
         for k in self.e.clone() {
             self.track += k.up;
             self.km += k.km;
@@ -674,6 +711,7 @@ impl Kept {
             self.add_node(&k, 1);
         }
         self.lines_moved(w, run_factor, &mut vec![]);
+        self.fleets_and_running(w, run_factor);
         self.weighed.clear();
         self.lines_all(w);
         self.meta_all(w);
@@ -890,7 +928,7 @@ impl Kept {
     }
 
     /// Every line's money worked out again (a pass over the lines: each one's few numbers) and the lines whose money
-    /// numbers moved added to `moved`; the fleets' needs and the running costs with them.
+    /// numbers moved added to `moved`.
     fn lines_moved(&mut self, w: &TrackWorld, run_factor: &[f64], moved: &mut Vec<u32>) {
         let sh = self.slot_hours(&w.net);
         let nl = w.svc.lines.len();
@@ -906,6 +944,9 @@ impl Kept {
         moved.sort_unstable();
         moved.dedup();
         self.money = now;
+    }
+
+    fn fleets_and_running(&mut self, w: &TrackWorld, run_factor: &[f64]) {
         let mut most = self.take_limits();
         self.fleet = cars_needed_with(w, &mut most);
         self.put_limits(most);
@@ -915,7 +956,6 @@ impl Kept {
             *r = super::money::running_cost_with(w, run_factor, row, w.net.period_slot()[k % 5], f64::NAN);
         }
         self.running = running;
-        self.lines_gen = self.gen;
     }
 
     /// The track limits (`Capacity::line_limits`) as worked out for this model state (`gen`), None until a weekend count

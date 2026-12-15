@@ -6,6 +6,9 @@ use super::*;
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
 mod parting;
+mod readers;
+
+const LANE_REACH_M: f64 = MAX_TRACKS as f64 * LANE_GAP_M;
 mod way;
 use way::{Leg, Way, WayOut};
 
@@ -282,7 +285,7 @@ impl Network {
         let place = |r: &TrackRec, i: usize, n: usize| r.off.map_or(((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * pitch, |c| c as f64 / 100.0 * k);
         let n = self.edge_recs[e as usize].recs().len();
         let mut lanes: Vec<Lane> = self.edge_recs[e as usize].recs().iter().enumerate().map(|(i, r)| Lane { piece: e, chain: s, slot: i, key: r.key, off: place(r, i, n), turned: false }).collect();
-        let reach = MAX_TRACKS as f64 * LANE_GAP_M * k;
+        let reach = LANE_REACH_M * k;
         // T-5418: split track is the same track, so spans and the parallel test run on across inline nodes; `e`'s own
         // corridor is `e`, and of a piece beside split near the click only the half nearest it counts
         let span_e = self.corridor_span(e, s, half + reach).0;

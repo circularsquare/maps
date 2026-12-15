@@ -697,6 +697,137 @@ fn kept_same(a: &mut TrackApi, what: &str) {
     let d = a.kept_check(&HOURS);
     assert!(d.is_empty(), "{what}: {d}");
 }
+
+fn t6557_double(a: &mut TrackApi, x: f64, end: f64, y: f64) -> u32 {
+    assert_eq!(a.add_route(&[0.0, 0.0, x, y, 0.0, 0.0, 0.0, end, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    a.route_pieces[0]
+}
+
+fn t6557_undo(a: &mut TrackApi, what: &str) {
+    assert_eq!(a.undo(), 0, "{what}: {}", a.issues());
+    kept_same(a, what);
+}
+
+// Construct clears history. Record its batch to check the inverse against a whole build too.
+fn t6557_record_construction(a: &mut TrackApi) {
+    let batch = a.construct_batch(a.construct_all_ops()).unwrap();
+    assert_eq!(a.run(batch), 0, "{}", a.issues());
+}
+
+#[test]
+fn t6557_open_ground_click_names_the_same_nodes() {
+    use crate::track::scans;
+    let click = |more: bool, x, end, y| {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+        for i in 0..8 {
+            let y = 5000.0 + i as f64 * 100.0;
+            let p = t6557_double(&mut a, 0.0, 4000.0, y);
+            if more {
+                assert_eq!(a.add_station_as(3, p, 2000.0, y, 200, "Far".into(), TEMPLATE_ISLAND, 2, 2000.0, y), 0, "{}", a.issues());
+            }
+        }
+        a.settle_owed();
+        kept_same(&mut a, "before click");
+        scans::take_steps();
+        t6557_double(&mut a, x, end, y);
+        kept_same(&mut a, "open ground");
+        let count = scans::take_steps().into_iter().find(|s| s.name == "kept.nodes").unwrap().count;
+        t6557_undo(&mut a, "undo open ground");
+        count
+    };
+    for (x, end, y) in [(1200.0, 1800.0, -4500.0), (0.0, 12000.0, -4000.0)] {
+        let one = click(false, x, end, y);
+        assert_eq!(one, 2);
+        assert_eq!(one, click(true, x, end, y));
+    }
+}
+
+#[test]
+fn t6557_faced_prices_follow_their_reach() {
+    let (mut a, e, _, st) = island_across_joint();
+    kept_same(&mut a, "island");
+    let push = a.w.net.stored_spread(st).iter().find(|p| p.piece != e).unwrap().piece;
+    t6557_record_construction(&mut a);
+    kept_same(&mut a, "built push");
+    assert_eq!(a.set_edges_limit(&[push], 80), 0, "{}", a.issues());
+    kept_same(&mut a, "push speed");
+    t6557_undo(&mut a, "undo speed");
+    t6557_undo(&mut a, "undo construction");
+    assert_eq!(a.set_station_props(st, 400, "Mid".into()), 0, "{}", a.issues());
+    assert!(a.w.net.platform_cover(st).iter().any(|c| c.piece == push));
+    kept_same(&mut a, "platform over joint");
+    let beside = t6557_double(&mut a, 1085.0, 2000.0, -12.0);
+    kept_same(&mut a, "track beside platform beyond anchor piece");
+    assert_eq!(a.delete_edge(beside), 0, "{}", a.issues());
+    kept_same(&mut a, "deleted beside track");
+    t6557_undo(&mut a, "undo deletion");
+    t6557_undo(&mut a, "undo beside track");
+
+    let mut a = api();
+    let e = route(&mut a, 2);
+    let other = parallel_south(&mut a, 0.0);
+    kept_same(&mut a, "parallel doubles");
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let owner = station_on(&a, e);
+    assert!(a.w.net.stored_spread(owner).iter().any(|p| p.piece == other));
+    kept_same(&mut a, "push on the other double");
+    assert_eq!(a.remove_station(owner), 0, "{}", a.issues());
+    kept_same(&mut a, "removed owner");
+    t6557_undo(&mut a, "undo removal");
+    t6557_undo(&mut a, "undo placement");
+
+    let mut a = api();
+    let (e, other) = quad(&mut a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place_on(&mut a, e, 2000.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+    let owner = station_on(&a, e);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place_on(&mut a, other, 2030.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+    let member = station_on(&a, other);
+    assert_eq!(a.w.net.stored_spread_group(member).0, owner);
+    kept_same(&mut a, "mixed group");
+    assert_eq!(a.set_blueprint_off(&[], &[member], true), 0, "{}", a.issues());
+    kept_same(&mut a, "member off");
+    t6557_undo(&mut a, "undo off");
+    t6557_record_construction(&mut a);
+    kept_same(&mut a, "member built");
+    t6557_undo(&mut a, "undo member construction");
+
+    // A joined member's far stop lies outside the owner's padded box.
+    for i in 1..=6 {
+        let y = -250.0 * i as f64;
+        let p = t6557_double(&mut a, 0.0, 4000.0, y);
+        assert_eq!(place_on(&mut a, p, 2030.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+        let stop = station_on(&a, p);
+        assert_eq!(a.join_station(stop, member), 0, "{}", a.issues());
+    }
+    assert_eq!(a.w.net.stored_spread_group(member).0, owner);
+    kept_same(&mut a, "joined group");
+    parallel_south(&mut a, -1500.0);
+    kept_same(&mut a, "lane beside far stop");
+    t6557_undo(&mut a, "undo far lane");
+
+    let mut a = api();
+    let (m, _) = built_side(&mut a, 2000.0);
+    kept_same(&mut a, "built sides");
+    drag(&mut a, m, true);
+    assert!(a.w.net.station_planned(m));
+    kept_same(&mut a, "held island");
+    t6557_double(&mut a, 2160.0, 3000.0, -12.0);
+    kept_same(&mut a, "track near held curve");
+    t6557_undo(&mut a, "undo near curve");
+    parallel_south(&mut a, 0.0);
+    kept_same(&mut a, "track beside held platform");
+    t6557_undo(&mut a, "undo parallel");
+    Network::omit_spread_readers(true);
+    parallel_south(&mut a, 0.0);
+    let diff = a.kept_check(&HOURS);
+    Network::omit_spread_readers(false);
+    assert!(diff.contains("costs kept"), "missing spread readers should leave a stale price: {diff}");
+}
+
 /// What Construct all is quoted and what it charges, US$M.
 fn paid(a: &mut TrackApi) -> (f64, f64) {
     let (quote, cash) = (a.blueprint_cost(), a.cash());
@@ -2298,19 +2429,20 @@ fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
     assert!(near(pc[0].d.abs(), 6.0), "{pc:?}");
 }
 
+fn place_on(a: &mut TrackApi, e: u32, x: f64, tpl: u8) -> u32 {
+    let y0 = a.w.net.node_y[a.w.net.edge_a[e as usize] as usize];
+    let k = a.w.net.k_at(y0);
+    // aim at e's current drawn centre (accounting for any spread already pushing e aside)
+    let recs = a.w.net.edge_recs[e as usize].recs();
+    let shift: f64 = recs.iter().map(|r| a.pushed_at(e, r.key, x)).sum::<f64>() / recs.len() as f64;
+    let y = y0 + shift * k;
+    a.add_station_as(3, e, x, y0, 200, "S".into(), tpl, 2, x, y)
+}
+
 /// T-4941: side-by-side stations on adjacent parallel pieces coordinate their spread together as one cluster instead of
 /// each pushing the other's tracks and double-counting shared strips.
 #[test]
 fn t4941_side_by_side_stations_on_parallel_pieces_share_one_strip() {
-    let place_on = |a: &mut TrackApi, e: u32, x: f64, tpl: u8| {
-        let y0 = a.w.net.node_y[a.w.net.edge_a[e as usize] as usize];
-        let k = a.w.net.k_at(y0);
-        // aim at e's current drawn centre (accounting for any spread already pushing e aside)
-        let recs = a.w.net.edge_recs[e as usize].recs();
-        let shift: f64 = recs.iter().map(|r| a.pushed_at(e, r.key, x)).sum::<f64>() / recs.len() as f64;
-        let y = y0 + shift * k;
-        a.add_station_as(3, e, x, y0, 200, "S".into(), tpl, 2, x, y)
-    };
     let top_bot = |a: &TrackApi, e1: u32, e2: u32| {
         let y1 = a.w.net.node_y[a.w.net.edge_a[e1 as usize] as usize];
         let y2 = a.w.net.node_y[a.w.net.edge_a[e2 as usize] as usize];
