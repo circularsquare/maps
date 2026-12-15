@@ -96,6 +96,7 @@ class CodexAgentTests(unittest.TestCase):
         path = "trainworld/checks/t6231-probe.mjs"
         prompt = codex_agent.worker_prompt("worker", self.maps / "t6231", "t6231", None, "", "")
         self.assertIn(path, prompt)
+        self.assertIn("trainworld/tools/question.py", prompt)
         with mock.patch.object(worker_allowlist, "checks_scripts", return_value=[]):
             rules = worker_allowlist.codex_rules("t6231")
             self.assertNotIn("-probe.mjs", worker_allowlist.codex_rules(None))
@@ -104,6 +105,13 @@ class CodexAgentTests(unittest.TestCase):
             f'prefix_rule(pattern=["node", {json.dumps(p)}], decision="allow")'
             for p in (path, path.replace("/", "\\"))
         ])
+
+    def test_claude_protects_settings_recursively_and_files_individually(self):
+        deny = claude_agent.worker_deny_rules()
+        for tool in ("Edit", "Write"):
+            self.assertIn(f"{tool}(.codex/**)", deny)
+            self.assertIn(f"{tool}(trainworld/TASKS.md)", deny)
+            self.assertNotIn(f"{tool}(trainworld/TASKS.md/**)", deny)
 
     def test_codex_rules_allows_trusted_entry_points_and_forbids_denies(self):
         rules = worker_allowlist.codex_rules("t6231")
@@ -197,9 +205,51 @@ class CodexAgentTests(unittest.TestCase):
             effort="medium", resume=SEEN_THREAD_ID, read_only=True,
         )
         self.assertEqual(wrapup[:4], ["node", "codex.js", "exec", "resume"])
+        for cmd in (fresh, resumed):
+            self.assertTrue(any("worker_messages.py hook" in arg for arg in cmd))
+        self.assertNotIn("--dangerously-bypass-hook-trust", wrapup)
         self.assertIn("--ignore-rules", wrapup)
         self.assertIn('sandbox_mode="read-only"', wrapup)
         self.assertNotIn('default_permissions="astra"', wrapup)
+
+    def test_resumed_worker_delivers_a_late_message_in_the_same_thread(self):
+        _make_fake_tree(self.maps, "demo")
+        run = codex_agent.runs_dir() / "demo-1"
+        run.mkdir(parents=True)
+        state_path = run / "state.json"
+        gemini_agent.save_json(state_path, {"name": "demo", "tree": "demo", "status": "stopped",
+                                            "thread_id": SEEN_THREAD_ID, "questions": [{"n": 1}]})
+        for file in ("question.json", "reply.json"):
+            gemini_agent.save_json(run / file, {"n": 1})
+        prompts = []
+
+        def execute(cmd, prompt, tree, env, rdir, until, **kwargs):
+            prompts.append(prompt)
+            self.assertIn(SEEN_THREAD_ID, cmd)
+            self.assertEqual(env[twpaths.WORKER_QUESTION], str(run / "question.json"))
+            self.assertEqual(env[twpaths.WORKER_DELIVERED], str(run / "delivered.json"))
+            if len(prompts) == 1:
+                (run / "messages.jsonl").write_text('{"text":"PLUM"}\n', encoding="utf-8")
+            (run / "codex.jsonl").write_text(SEEN_EVENTS, encoding="utf-8")
+            (run / "last.md").write_text("All done.\nFate: done\nEND OF REPORT\n", encoding="utf-8")
+            return 0, False
+
+        with (
+            mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")),
+            mock.patch.object(claude_agent, "run_until", side_effect=execute),
+            mock.patch.object(codex_audit, "read_rollout_stats", return_value=None),
+            mock.patch.object(gemini_agent, "prepare_run", return_value=("Task", "")),
+            mock.patch.object(gemini_agent, "report_held", return_value=None),
+            mock.patch.object(gemini_agent, "release_cores"),
+        ):
+            rc = codex_agent.run(self._args(name="demo", run_dir=run, resume=True))
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(prompts), 2)
+        self.assertIn("PLUM", prompts[1])
+        self.assertTrue(gemini_agent.load_json(state_path, {})["hook"])
+        for stem in ("question", "reply"):
+            self.assertFalse((run / f"{stem}.json").exists())
+            self.assertTrue((run / f"{stem}-1.json").exists())
 
     def test_finished_run_records_largest_token_usage_and_cleans_rules(self):
         tree = _make_fake_tree(self.maps, "demo")
@@ -232,6 +282,9 @@ class CodexAgentTests(unittest.TestCase):
             rules_seen.append(rules_path.read_text(encoding="utf-8") if rules_path.is_file() else "")
             env_seen.update(_env)
             (rdir / out_name).write_text(SEEN_EVENTS, encoding="utf-8")
+            with mock.patch.object(gemini_agent, "pump_spinning"):
+                tick()
+            self.assertEqual(gemini_agent.load_json(rdir / "state.json", {})["thread_id"], SEEN_THREAD_ID)
             (rdir / err_name).write_text("", encoding="utf-8")
             Path(cmd[cmd.index("-o") + 1]).write_text("All done.\nFate: done\nEND OF REPORT\n", encoding="utf-8")
             return 0, None

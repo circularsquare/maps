@@ -116,6 +116,13 @@ class WriteGuard(unittest.TestCase):
                              TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"))
         self.assertEqual(got, ["ok", "ok", "refused", "refused"])
 
+    def test_worker_hook_can_replace_the_delivery_count(self):
+        got = self.run_child([("write", "outside/delivered.json.tmp"), ("write", "outside/delivered.json"),
+                              ("write", "outside/delivered.json.lock"), ("write", "outside/state.json")],
+                             TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"),
+                             TW_WORKER_DELIVERED=str(self.base / "outside" / "delivered.json"))
+        self.assertEqual(got, ["ok", "ok", "ok", "refused"])
+
     def test_a_worker_run_writes_its_question_file(self):
         got = self.run_child([("write", "outside/question.json"), ("write", "outside/question.json.tmp"),
                               ("write", "outside/reply.json")],

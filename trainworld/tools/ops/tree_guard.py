@@ -13,7 +13,6 @@ import json
 import os
 import re
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -94,17 +93,9 @@ def main():
         sys.stderr.write(msg + "\n")
         return 2
     try:
-        warn_at = float(os.environ.get("TW_WORKER_WARN_AT") or 0)
-        dl = float(os.environ.get("TW_WORKER_DEADLINE") or 0)
-        flag = os.environ.get("TW_WORKER_WARNED") or ""
-        now_t = time.time()
-        # Only before the limit: claude_agent's notes-only write-up reuses this hook and env.
-        if warn_at and dl and flag and warn_at <= now_t < dl and not Path(flag).exists():
-            import worker_clock
-            Path(flag).write_text(f"{int(now_t)}\n", encoding="utf-8")
-            task = os.environ.get("TW_WORKER_TASK") or ""
-            note_path = f"trainworld/notes/{task}.md" if task else "trainworld/notes/T-xxxx.md"
-            note = worker_clock.warning((dl - now_t) / 60, dl, note_path)
+        import worker_clock
+        note = worker_clock.warn_once(os.environ)
+        if note:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note}}))
     except Exception:
         pass

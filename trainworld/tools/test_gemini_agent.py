@@ -22,6 +22,7 @@ if str(TOOLS) not in sys.path:
 
 import agy_session  # noqa: E402
 import gemini_agent  # noqa: E402
+import worker_messages  # noqa: E402
 import inbox  # noqa: E402
 import question  # noqa: E402
 import testroot  # noqa: E402
@@ -81,8 +82,8 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(len(sess.sent), 2)
         self.assertIn("A message from the orchestrator (2026-12-09 10:05:00):\nuse the cheaper fixture", sess.sent[1])
         self.assertIn(agy_session.CARRY_ON, sess.sent[1])
-        self.assertEqual(self.state["messages_delivered"], 1)
-        self.assertEqual(gemini_agent.load_json(self.state_path, {})["messages_delivered"], 1)
+        self.assertEqual(worker_messages.delivered(self.run_dir, self.state), 1)
+        self.assertEqual(gemini_agent.load_json(self.run_dir / worker_messages.DELIVERED, None), 1)
         self.assertEqual(sess.notes, ["orchestrator message 1: use the cheaper fixture"])
         self.assertNotIn(" user message ", sess.notes[0])
 
@@ -96,7 +97,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("also check the footer", sess.sent[1])
         self.assertIn("reply with your report again", sess.sent[1])
         self.assertIn(gemini_agent.MARK, sess.sent[1])
-        self.assertEqual(self.state["messages_delivered"], 1)
+        self.assertEqual(worker_messages.delivered(self.run_dir, self.state), 1)
 
     def test_at_report_with_held_and_message_carries_both_in_one_turn(self):
         calls = []
@@ -195,7 +196,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(len(sess.sent), 1)
         self.assertEqual(sess.ended, "stopped")
         self.assertEqual(why, ["timeout"])
-        self.assertEqual(self.state.get("messages_delivered", 0), 0)
+        self.assertEqual(worker_messages.delivered(self.run_dir, self.state), 0)
         self.assertIsNotNone(res)
 
     def test_session_busy_tracks_active_tool_steps(self):
@@ -439,7 +440,7 @@ class QuestionTests(unittest.TestCase):
         self.assertIn("earlier note", rep["text"])
         self.assertIn("pick option (b)", rep["text"])
         self.assertIn("Carry on with your task in this session.", rep["text"])
-        self.assertEqual(self.state["messages_delivered"], 2)
+        self.assertEqual(worker_messages.delivered(self.run_dir, self.state), 2)
         self.assertEqual(self.state["questions"][0]["reply"], "answer")
         self.assertIsNone(gemini_agent.turn_end(False, self.run_dir, self.state, self.state_path, sess, self.root, self.said.append))
 
@@ -527,7 +528,7 @@ class QuestionTests(unittest.TestCase):
                            env=env, capture_output=True, text=True, encoding="utf-8", timeout=10,
                            **gemini_agent.hidden())
         self.assertEqual(r.returncode, 2)
-        self.assertIn("only inside a Gemini worker run", r.stdout)
+        self.assertIn("only inside a Neon or Astra worker run", r.stdout)
 
         env2 = dict(env, **{twpaths.WORKER_QUESTION: str(self.run_dir / question.QUESTION)})
         r2 = subprocess.run([sys.executable, str(TOOLS / "question.py"), "too short"],
@@ -849,7 +850,7 @@ class InterruptTests(unittest.TestCase):
                 sess.ended = "stopped"
                 return None, 0
             state_now = gemini_agent.load_json(self.run_dir / "state.json", {})
-            delivered_before_second_turn.append(state_now.get("messages_delivered", 0))
+            delivered_before_second_turn.append(worker_messages.delivered(self.run_dir, state_now))
             # Second session's first stop_check must not loop on the already-delivered message.
             checks.append(("second_turn_check", sess.stop_check()))
             return {"response": "acted on message\n" + marker}, 0
@@ -870,7 +871,7 @@ class InterruptTests(unittest.TestCase):
         self.assertEqual(s2.notes, ["orchestrator message 1: stop patching and read the spec"])
         state = gemini_agent.load_json(self.run_dir / "state.json", {})
         self.assertEqual(state["status"], "done")
-        self.assertEqual(state["messages_delivered"], 1)
+        self.assertEqual(worker_messages.delivered(self.run_dir, state), 1)
 
     def test_two_messages_go_in_one_turn(self):
         def fake_work(sess, prompt, marker, _deadline, **_kw):
@@ -890,7 +891,7 @@ class InterruptTests(unittest.TestCase):
         self.assertIn("second note", sessions[1].sent[0])
         self.assertIn(gemini_agent.INTERRUPTED, sessions[1].sent[0])
         state = gemini_agent.load_json(self.run_dir / "state.json", {})
-        self.assertEqual(state["messages_delivered"], 2)
+        self.assertEqual(worker_messages.delivered(self.run_dir, state), 2)
 
     def test_warn_and_message_together_give_one_turn_with_both(self):
         def fake_work(sess, prompt, marker, _deadline, **_kw):
@@ -913,7 +914,7 @@ class InterruptTests(unittest.TestCase):
         self.assertIn("Time warning:", sent)
         self.assertIn(gemini_agent.INTERRUPTED, sent)
         state = gemini_agent.load_json(self.run_dir / "state.json", {})
-        self.assertEqual(state["messages_delivered"], 1)
+        self.assertEqual(worker_messages.delivered(self.run_dir, state), 1)
 
     def test_past_limit_message_does_not_restart_and_footer_notes_undelivered(self):
         def fake_work(sess, prompt, marker, _deadline, **_kw):
@@ -935,7 +936,7 @@ class InterruptTests(unittest.TestCase):
         report_text = (self.run_dir / "report.md").read_text(encoding="utf-8")
         self.assertIn("1 message not delivered", report_text)
         state = gemini_agent.load_json(self.run_dir / "state.json", {})
-        self.assertEqual(state.get("messages_delivered", 0), 0)
+        self.assertEqual(worker_messages.delivered(self.run_dir, state), 0)
 
 
 if __name__ == "__main__":

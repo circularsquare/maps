@@ -31,3 +31,19 @@ def warning(left_min, limit_epoch, note_path):
 
 def limit_reason(limit_min):
     return f"your time limit of {limit_min} min is up"
+
+
+def warn_once(env):
+    warn_at = float(env.get("TW_WORKER_WARN_AT") or 0)
+    deadline = float(env.get("TW_WORKER_DEADLINE") or 0)
+    flag = env.get("TW_WORKER_WARNED")
+    now = time.time()
+    if not (flag and warn_at and warn_at <= now < deadline):
+        return None
+    try:
+        with open(flag, "x", encoding="utf-8") as f:
+            f.write(f"{int(now)}\n")
+    except FileExistsError:
+        return None
+    task = env.get("TW_WORKER_TASK") or "T-xxxx"
+    return warning((deadline - now) / 60, deadline, f"trainworld/notes/{task}.md")

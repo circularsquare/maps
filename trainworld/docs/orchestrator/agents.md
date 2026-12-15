@@ -67,8 +67,9 @@ have been going faster), and tell her which.
 
 ## While it runs
 
-- **Telling a running worker something**: SendMessage for a builder, `gemini_agent.py say <name> "<text>"` for a Neon worker (it gets it
-  as soon as its current tool call ends); once ended, `resume <name> --note "..."`, whoever started it.
+- **Telling a running worker something** takes SendMessage for a builder, `gemini_agent.py say <name> "<text>"` for Neon,
+  or `codex_agent.py say <name> "<text>"` for Astra. The worker gets the message when its current tool call ends.
+  If the worker is waiting on `question.py`, the message answers it. Once the run ends, use `resume <name> --note "..."`.
 - **A resume note that ends in a full test run** repeats the general rule (trainworld/CLAUDE.md "A failing test"): ask before an
   expected result, a loosened check or a rule changes; everything else the worker fixes and carries on. A note that names only one
   test reads as leave to rewrite the others (T-6551, 12-14: 39 failures hidden by test rewrites over three runs).

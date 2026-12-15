@@ -64,7 +64,6 @@ MARK = "END OF REPORT"
 
 _GIT_READ_SUBCOMMANDS = ("status", "diff", "log", "show", "blame", "ls-files", "grep")
 
-_PROTECTED_DIRS = {".git", ".agents", ".claude", *worker_allowlist.JUNCTIONS}
 INSPECT_TOOLS = ("cat", "ls", "head", "tail", "grep", "rg", "wc", "sort", "cut", "diff")
 
 
@@ -105,7 +104,7 @@ def worker_deny_rules(tree=None):
     for p in gemini_agent.PROTECTED:
         deny.append(f"Edit({p})")
         deny.append(f"Write({p})")
-        if p in _PROTECTED_DIRS:
+        if p not in twpaths.BOOKKEEPING_FILES:
             deny.append(f"Edit({p}/**)")
             deny.append(f"Write({p}/**)")
     for td in sorted(gemini_agent.temp_dirs()):

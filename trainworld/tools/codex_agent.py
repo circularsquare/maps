@@ -6,6 +6,7 @@
     venv\\Scripts\\python.exe trainworld/tools/codex_agent.py start <name> --brief <file> ...
     venv\\Scripts\\python.exe trainworld/tools/codex_agent.py resume <name> [--note "what changed"] [--timeout MIN]
     venv\\Scripts\\python.exe trainworld/tools/codex_agent.py list [--all]   (as gemini_agent.py list)
+    venv\\Scripts\\python.exe trainworld/tools/codex_agent.py say <name> "<text>"
     venv\\Scripts\\python.exe trainworld/tools/codex_agent.py stop <name>
 
 Invokes the npm Codex CLI (`@openai/codex`) via `codex_audit.codex_cmd` inside maps/.tw-trees/<tree> with
@@ -19,6 +20,7 @@ exit 3) and refuses `start`/`resume` while `artifacts/trainworld/codex/limit.jso
 """
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -31,12 +33,14 @@ import claude_agent  # noqa: E402
 import claude_audit  # noqa: E402
 import codex_audit  # noqa: E402
 import gemini_agent  # noqa: E402
+import question  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
 import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 import worker_clock  # noqa: E402
+import worker_messages  # noqa: E402
 
 
 def trees_dir():
@@ -70,7 +74,7 @@ PROMPT = (
   CLAUDE.md, GEMINI.md) and shared folders (trainworld/data, trainworld/app/node_modules, artifacts/trainworld, venv)
   are read-only: say in your report what should change there. Detail goes in trainworld/notes/{note} in your tree
   (create if needed).
-{game}
+""" + worker_messages.QUESTION_LINE + """{game}
 """
     + gemini_agent.WORKER_CORES + "\n"
     + gemini_agent.WORKER_REPORT + "\n\nThe brief:\n\n{brief}\n"
@@ -154,6 +158,7 @@ def build_codex_cmd(node, codex_js, out_last, tree, run_dir, model=codex_audit.D
         sandbox="workspace-write", ignore_rules=False,
         write_dirs=worker_allowlist.sandbox_roots(tree, run_dir),
         trust_dir=tree, read_only_paths=twpaths.BOOKKEEPING,
+        hook_cmd=subprocess.list2cmdline([sys.executable, HERE / "worker_messages.py", "hook", run_dir]),
     )
 
 
@@ -275,9 +280,11 @@ def run(a):
         state = {**gemini_agent.continued(old, a.note, gemini_agent.now()), "timeout": a.timeout}
         gemini_agent.set_aside(
             run_dir, len(state["continued"]),
-            ("codex.jsonl", "codex-stderr.txt", "last.md", "codex-wrapup.jsonl", "codex-wrapup-last.md", "report.md"),
+            ("codex.jsonl", "codex-stderr.txt", "last.md", "codex-wrapup.jsonl", "codex-wrapup-last.md",
+             "report.md", question.QUESTION, question.REPLY),
             a.note,
         )
+    state["hook"] = True
     gemini_agent.save_json(state_path, state)
     runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
 
@@ -310,7 +317,9 @@ def run(a):
         say("%s codex exec (model=%s, timeout=%dm)" % ("resuming" if a.resume else "starting", a.model, a.timeout))
 
         warn_at, until, stop = worker_clock.times(t0, a.timeout)
-        run_env = gemini_agent.worker_env(run_dir, tree, a.game, task=a.task, pool=getattr(a, "pool", None))
+        run_env = gemini_agent.worker_env(
+            run_dir, tree, a.game, task=a.task, pool=getattr(a, "pool", None), question=run_dir / question.QUESTION,
+        )
         run_env["TW_WORKER_WARN_AT"] = str(warn_at)
         run_env["TW_WORKER_DEADLINE"] = str(until)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
@@ -321,6 +330,18 @@ def run(a):
         limit_hit = False
         done = False
 
+        def remember_thread(events):
+            nonlocal thread_id
+            if events["thread_id"] and events["thread_id"] != thread_id:
+                thread_id = state["thread_id"] = events["thread_id"]
+                gemini_agent.save_json(state_path, state)
+
+        def tick():
+            if not thread_id:
+                remember_thread(codex_audit.read_events(log_path))
+            worker_messages.pump_question(run_dir, state, state_path, a, until, say, runner="codex_agent.py")
+            gemini_agent.pump_spinning(run_dir, tree, a.name, a.task)
+
         while True:
             cmd = build_codex_cmd(
                 node, codex_js, last_path, tree, run_dir, model=a.model, effort=a.effort,
@@ -328,14 +349,11 @@ def run(a):
             )
             rc, timed_out = claude_agent.run_until(
                 cmd, prompt, tree, run_env, run_dir, until,
-                tick=lambda: gemini_agent.pump_spinning(run_dir, tree, a.name, a.task),
+                tick=tick,
                 out_name="codex.jsonl", err_name="codex-stderr.txt",
             )
             events_info = codex_audit.read_events(log_path)
-            if events_info["thread_id"]:
-                thread_id = events_info["thread_id"]
-                state["thread_id"] = thread_id
-                gemini_agent.save_json(state_path, state)
+            remember_thread(events_info)
             if timed_out:
                 break
             say("codex exited %s" % rc)
@@ -353,18 +371,20 @@ def run(a):
             raw = last_path.read_text(encoding="utf-8", errors="replace") if last_path.is_file() else ""
             done, text = parse_result(rc, raw, events_info, stderr_text)
             held = done and (reports.report_refusal(text) or gemini_agent.report_held(tree, say))
-            if not held:
-                break
-            say("report held: %s" % held.splitlines()[0])
-            holds.append(held)
-            if len(holds) >= gemini_agent.MAX_HOLDS or not thread_id:
-                say("report held %d times; ending run" % len(holds))
-                text, done = gemini_agent.held_stop_report(text, held), False
+            if held:
+                say("report held: %s" % held.splitlines()[0])
+                holds.append(held)
+                if len(holds) >= gemini_agent.MAX_HOLDS or not thread_id:
+                    say("report held %d times; ending run" % len(holds))
+                    text, done = gemini_agent.held_stop_report(text, held), False
+                    break
+            elif rc != 0 or events_info["errors"] or not thread_id or not worker_messages.unread(run_dir, state):
                 break
             if time.time() >= until:
                 timed_out = True
                 break
-            prompt, resume_now = gemini_agent.held_prompt(held), True
+            parts = worker_messages.deliver(run_dir, state, say, say)
+            prompt, resume_now = gemini_agent.followup_prompt(parts, held, done), True
 
         if limit_hit:
             pass
@@ -497,7 +517,8 @@ def resume(a):
 
 
 def stop(a):
-    return gemini_agent.stop_runs(runs_dir(), a.name, "codex", "codex.jsonl", "Astra", session="codex")
+    return gemini_agent.stop_runs(runs_dir(), a.name, "codex", "codex.jsonl", "Astra",
+                                  session="codex", on_stop=cleanup_rules)
 
 
 def _add_codex_args(s):
@@ -506,7 +527,7 @@ def _add_codex_args(s):
 
 def main():
     a = gemini_agent.parse_agent_cli(
-        __doc__, default_model=codex_audit.DEFAULT_MODEL, add_extra=_add_codex_args,
+        __doc__, default_model=codex_audit.DEFAULT_MODEL, add_extra=_add_codex_args, say=True,
     )
     if a.cmd in ("start", "run"):
         return start(a) if a.cmd == "start" else run(a)
@@ -514,6 +535,8 @@ def main():
         return resume(a)
     if a.cmd == "stop":
         return stop(a)
+    if a.cmd == "say":
+        return worker_messages.say_cmd(a, runs_dir(), "Astra")
     gemini_agent.list_runs(runs_dir(), a.all)
     return 0
 

@@ -63,7 +63,7 @@ def find_codex():
 
 
 def codex_cmd(node, codex_js, out_last, cwd, model=DEFAULT_MODEL, effort="medium", resume=None,
-              sandbox="read-only", ignore_rules=True, write_dirs=(), trust_dir=None, read_only_paths=()):
+              sandbox="read-only", ignore_rules=True, write_dirs=(), trust_dir=None, read_only_paths=(), hook_cmd=None):
     """Build the `node codex.js exec ...` command; all Codex flags live here only."""
     shared = [
         "--json",
@@ -80,6 +80,10 @@ def codex_cmd(node, codex_js, out_last, cwd, model=DEFAULT_MODEL, effort="medium
     if effort:
         shared += ["-c", f'model_reasoning_effort="{effort}"']
     shared += ["-c", 'windows.sandbox="elevated"']
+    if hook_cmd:
+        command = json.dumps(hook_cmd, ensure_ascii=False)
+        shared += ["-c", 'hooks.PostToolUse=[{hooks=[{type="command",command=' + command + ',timeout=10}]}]',
+                   "--dangerously-bypass-hook-trust"]
     if trust_dir is not None:
         shared += ["-c", f"projects={{'{str(trust_dir)}'={{trust_level=\"trusted\"}}}}"]
     use_profile = bool(read_only_paths or write_dirs)

@@ -30,15 +30,19 @@ OVERRIDE = "TW_TEST_ROOT"
 _TESTING = False   # testroot.make() was called in this process: never the real tree again, even if the env var goes
 WORKER_TREE = "TW_WORKER_TREE"   # the runners set it beside TW_WORKER_RUN: the worker's tree, the only one it may write
 SANDBOXED_RUN = "TW_SANDBOXED_RUN"   # set by codex_agent.py so cores.py#Locked can name the fix on sandbox EACCES
-WORKER_QUESTION = "TW_WORKER_QUESTION"   # the question file a Gemini run names (question.py)
-WORKER_FLAGS = ("TW_WORKER_WARNED", WORKER_QUESTION)   # files the runner names for the worker's tools to write
+WORKER_QUESTION = "TW_WORKER_QUESTION"
+WORKER_DELIVERED = "TW_WORKER_DELIVERED"
+WORKER_FLAGS = ("TW_WORKER_WARNED", WORKER_QUESTION, WORKER_DELIVERED)   # files the runner names for the worker's tools to write
 # Latched at import like _TESTING (T-5743): a worker's Python that clears the variables stays a worker run.
 _WORKER_RUN = os.environ.get("TW_WORKER_RUN", "")
 _WORKER_TREE = os.environ.get(WORKER_TREE, "")
 # Edited in the main tree only (the orchestrator lands them), and the agents' settings folders (gemini_agent.PROTECTED).
-BOOKKEEPING = ("trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARCHIVE.md", "trainworld/ARCHIVE-to-2026-10-19.md",
-               "trainworld/LINES.md", "trainworld/TODO.md", "trainworld/notes/handoff.md", "trainworld/notes/asks.json",
-               "trainworld/CLAUDE.md", "CLAUDE.md", "GEMINI.md", ".agents", ".claude", ".git")
+BOOKKEEPING_FILES = (
+    "trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARCHIVE.md", "trainworld/ARCHIVE-to-2026-10-19.md",
+    "trainworld/LINES.md", "trainworld/TODO.md", "trainworld/notes/handoff.md", "trainworld/notes/asks.json",
+    "trainworld/CLAUDE.md", "CLAUDE.md", "GEMINI.md",
+)
+BOOKKEEPING = (*BOOKKEEPING_FILES, ".agents", ".claude", ".codex", ".git")
 # What a worker's Python writes in its tree's git dir (agent_cargo.py): never config.worktree, hooks or the index, which
 # git would act on in the orchestrator's own runs.
 GIT_DIR_FILES = ("tw-sim-tested", "tw-sim-checked", "tw-test-record.jsonl")

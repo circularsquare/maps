@@ -68,7 +68,7 @@ What the agent can do (agy 1.5 on Windows 10, which has no terminal sandbox):
 - File writes: inside its tree and its scratch folder only (not through the tree's links to the main tree's data,
   node_modules, venv and artifacts, which PROTECTED denies by name; anywhere else agy asks and print mode refuses), and
   not to TASKS, DECISIONS, ARCHIVE, LINES, TODO, the handoff, asks.json, the CLAUDE.md and GEMINI.md files, .git,
-  .agents or .claude, nor the temp folder.
+  .agents, .codex or .claude, nor the temp folder.
 Not enforced: an allowed command runs whatever the tree holds, so an agent that edits a check, package.json or build.rs
 can run anything as Anita's user. The rules in GEMINI.md and trainworld/CLAUDE.md are asked, not enforced.
 """
@@ -95,11 +95,16 @@ import inbox  # noqa: E402
 import question  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
-import tasks  # noqa: E402
 import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 import worker_clock  # noqa: E402
+import worker_messages  # noqa: E402
+from worker_messages import (  # noqa: E402
+    INTERRUPTED, MESSAGE_PROMPT, _waiting_question, deliver, load_json, now, pump_question, runs_in,
+    save_json, task_pool, unread,
+)
+from worker_messages import MESSAGES as MESSAGES, messages as messages  # noqa: E402
 
 TW = HERE.parent
 ROUNDS = TW / "notes" / "gemini-agent-rounds.json"
@@ -122,7 +127,7 @@ TOOLS = ["view_file", "write_to_file", "replace_file_content", "run_command", "c
 AGENT_BODY = """You are a code agent working unattended in a git worktree of Anita's maps repository, for the trainworld
 orchestrator. Follow the worker rules and command limits in the user prompt. Work carefully, change only what the task
 needs, and finish with the report asked for."""
-PROTECTED = [*twpaths.BOOKKEEPING, ".git", *worker_allowlist.JUNCTIONS]
+PROTECTED = [*twpaths.BOOKKEEPING, *worker_allowlist.JUNCTIONS]
 
 
 def temp_dirs():
@@ -191,11 +196,7 @@ PROMPT = (
   Search for alternatives with several -e patterns or one pattern in double quotes: git grep -n -e "a" -e "b" dir/,
   git grep -n -E "a|b" dir/ (single quotes work too; a | outside quotes is a pipe and is refused).
   Anything else is refused, and a refused command ends your turn; you will be told to carry on.
-- When the brief or plan leaves a choice open that matters, or the code disagrees with the plan, ask before you guess
-  or stop: `venv/Scripts/python.exe trainworld/tools/question.py '<what is unclear, the options, which you would pick
-  and why>'` (single quotes, no ' inside). It waits up to 15 minutes and prints the orchestrator's answer; then carry
-  on in this session.
-{game}
+""" + worker_messages.QUESTION_LINE + """{game}
 """
     + WORKER_CORES + "\n"
     + """- The file tools can't write to TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md,
@@ -208,10 +209,6 @@ PROMPT = (
 QUESTION = """One more question before you finish, from Anita, for the first few Gemini agent runs: are there permissions
 you should have had that you didn't, or permissions you had that you shouldn't? Answer from what happened in this run,
 in a few lines, without running anything. End the reply with the line {mark}."""
-
-
-def now():
-    return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
 def hidden():
@@ -228,22 +225,6 @@ def end_tree(pid):
     """End pid and every process descended from it (by parent pid, never by name). Killing a runner alone leaves its
     agent working (T-5694)."""
     return sh(["taskkill", "/F", "/T", "/PID", str(pid)], timeout=60)
-
-
-def load_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
-
-
-def save_json(path, obj):
-    path = Path(path)
-    tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(obj, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
 
 
 def final_reply(log_path, res, marker):
@@ -467,23 +448,6 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
 PLAY_COUNT = "play-count.txt"
 
 
-def task_pool(task, explicit=None):
-    """Core pool for a worker run: explicit --pool, else 'world' when any task id is on tasks.WORLD_LINES."""
-    if explicit:
-        return explicit
-    if not task:
-        return None
-    try:
-        r = tasks.Root(str(twpaths.main()))
-        for tid in (t.strip() for t in str(task).split(",") if t.strip()):
-            block = tasks.task_block(r, tid)
-            if block and tasks.world_task(block.splitlines()[0]):
-                return "world"
-    except (OSError, twpaths.Refused):
-        pass
-    return None
-
-
 # Inbox pipe/token env vars are the orchestrator's only; workers never inherit them (T-6002).
 STRIPPED_ENV = ("CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN")
 
@@ -507,8 +471,10 @@ def worker_env(run_dir, tree, game, base=None, task=None, pool=None, question=No
         env.pop("TW_CORE_POOL", None)
     if question:
         env[twpaths.WORKER_QUESTION] = str(question)
+        env[twpaths.WORKER_DELIVERED] = str(Path(run_dir) / worker_messages.DELIVERED)
     else:
         env.pop(twpaths.WORKER_QUESTION, None)
+        env.pop(twpaths.WORKER_DELIVERED, None)
     if game:
         env["TW_PLAY_COUNT_FILE"] = str(Path(run_dir) / PLAY_COUNT)   # play.mjs caps a worker's calls (soft 3, hard 10)
     return twpaths.dedupe_path(env, worker_allowlist.venv_scripts())
@@ -631,126 +597,6 @@ def held_prompt(why):
     return HELD_PROMPT.format(why=why, mark=MARK)
 
 
-MESSAGES = "messages.jsonl"
-MESSAGE_PROMPT = ("Your report was not taken yet. Act on the message in this session, then reply with your report "
-                  "again, covering the whole task, ending with the line {mark}.")
-INTERRUPTED = ("The orchestrator interrupted your turn to give you the message above. Anything you had running "
-               "in the background was stopped. Act on the message in this session; if it doesn't change your "
-               "task, carry on where you were. End with your report as the instructions say.")
-
-
-def messages(run_dir):
-    """Complete JSON lines in <run_dir>/messages.jsonl; a trailing line without a newline is still being written."""
-    try:
-        raw = (Path(run_dir) / MESSAGES).read_text(encoding="utf-8")
-    except OSError:
-        return []
-    out = []
-    for line in raw.splitlines(True):
-        if not line.endswith("\n"):
-            continue
-        try:
-            out.append(json.loads(line))
-        except ValueError:
-            pass
-    return out
-
-
-def unread(run_dir, state):
-    return messages(run_dir)[state.get("messages_delivered", 0):]
-
-
-def _waiting_question(state):
-    qs = state.get("questions") or []
-    return bool(qs) and not qs[-1].get("reply")
-
-
-def ask_roles(a):
-    return ("world", "main") if task_pool(getattr(a, "task", None), getattr(a, "pool", None)) == "world" else ("main", "world")
-
-
-def question_msg(a, q, until, q_path=None, replaced=False):
-    raw = " ".join(str(q.get("text") or "").split())
-    clipped = len(raw) > question.TEXT_MAX
-    body = raw[:question.TEXT_MAX]
-    wait_end = min(time.time() + question.WAIT_MIN * 60, until - question.END_BEFORE_S)
-    hhmm = time.strftime("%H:%M", time.localtime(wait_end))
-    rep = " (replaces earlier question)" if replaced else ""
-    msg = (
-        '[question, automatic] %s (%s)%s: "%s" | '
-        'answer: venv\\Scripts\\python.exe trainworld/tools/gemini_agent.py say %s "<answer>" | waits until %s'
-        % (a.name, getattr(a, "task", None) or "-", rep, body, a.name, hhmm)
-    )
-    if clipped and q_path:
-        msg += " | full text: %s" % q_path
-    return msg
-
-
-def pump_question(run_dir, state, state_path, a, until, say, sess=None):
-    """Forward a worker's question.json to the orchestrator's inbox and write reply.json on say or timeout (T-6014)."""
-    run_dir = Path(run_dir)
-    q_path = run_dir / question.QUESTION
-    q = load_json(q_path, None)
-    if not isinstance(q, dict) or not isinstance(q.get("n"), int):
-        return
-    qs = state.setdefault("questions", [])
-    reply_path = run_dir / question.REPLY
-    note = sess.note if sess is not None else (lambda _m: None)
-
-    if not qs or qs[-1].get("n") != q["n"]:
-        prev = qs[-1] if qs and not qs[-1].get("reply") else None
-        replaced = prev is not None
-        if replaced:
-            prev["reply"] = "replaced"
-            save_json(reply_path, {"n": prev["n"], "at": now(), "text": "Replaced by your next question."})
-            say("question %d: replaced" % prev["n"])
-            note("question %d: replaced" % prev["n"])
-        now_t = time.time()
-        entry = {"n": q["n"], "asked": now(), "asked_at": now_t, "seen": len(messages(run_dir))}
-        qs.append(entry)
-        if now_t >= until - question.END_BEFORE_S:
-            entry["sent_to"] = "skipped"
-            entry["reply"] = "none"
-            save_json(reply_path, {"n": q["n"], "at": now(), "text": question.NO_ANSWER})
-            save_json(state_path, state)
-            say("question %d: none" % q["n"])
-            note("question %d: none" % q["n"])
-            return
-        save_json(state_path, state)
-        sent = inbox.send(question_msg(a, q, until, q_path=q_path, replaced=replaced), roles=ask_roles(a))
-        entry["sent_to"] = sent or "backlog"
-        save_json(state_path, state)
-        say("question %d: sent to %s" % (q["n"], entry["sent_to"]))
-        note("question %d: sent to %s" % (q["n"], entry["sent_to"]))
-        return
-
-    entry = qs[-1]
-    if entry.get("reply"):
-        return
-    msgs = messages(run_dir)
-    if len(msgs) > entry.get("seen", 0):
-        start = state.get("messages_delivered", 0)
-        waiting = msgs[start:]
-        state["messages_delivered"] = start + len(waiting)
-        parts = ["Answer from the orchestrator (%s):\n%s" % (m.get("at", ""), m.get("text", "")) for m in waiting]
-        parts.append("Carry on with your task in this session.")
-        entry["reply"] = "answer"
-        save_json(reply_path, {"n": entry["n"], "at": now(), "text": "\n\n".join(parts)})
-        save_json(state_path, state)
-        say("question %d: answer" % entry["n"])
-        note("question %d: answer" % entry["n"])
-        return
-    asked_at = entry.get("asked_at")
-    if asked_at is None:
-        asked_at = run_history.local_epoch(entry.get("asked")) or 0
-    if time.time() >= min(asked_at + question.WAIT_MIN * 60, until - question.END_BEFORE_S):
-        entry["reply"] = "none"
-        save_json(reply_path, {"n": entry["n"], "at": now(), "text": question.NO_ANSWER})
-        save_json(state_path, state)
-        say("question %d: none" % entry["n"])
-        note("question %d: none" % entry["n"])
-
-
 SPINNING_TOLD = "spinning-told.json"
 SPINNING_KEY_MAX = 80
 
@@ -791,24 +637,6 @@ def pump_spinning(run_dir, tree, name, task):
     return to_send
 
 
-def deliver(run_dir, state, state_path, sess, say):
-    """Mark unread messages delivered, note them in agy.log, and return their prompt parts."""
-    waiting = unread(run_dir, state)
-    if not waiting:
-        return []
-    start = state.get("messages_delivered", 0)
-    state["messages_delivered"] = start + len(waiting)
-    save_json(state_path, state)
-    parts = []
-    for i, m in enumerate(waiting, start + 1):
-        text = m.get("text", "")
-        snippet = " ".join(text.splitlines())[:200]
-        sess.note("orchestrator message %d: %s" % (i, snippet))
-        parts.append("A message from the orchestrator (%s):\n%s" % (m.get("at", ""), text))
-    say("delivered %d message(s)" % len(waiting))
-    return parts
-
-
 def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, holds=None):
     """Deliver waiting orchestrator messages and (at a report) hold for unchecked sim/ changes (capped at MAX_HOLDS)."""
     held = None
@@ -829,7 +657,11 @@ def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, 
             sess.stop_check()
         sess.ended = "stopped"
         return None
-    parts = deliver(run_dir, state, state_path, sess, say)
+    parts = deliver(run_dir, state, sess.note, say)
+    return followup_prompt(parts, held, reported)
+
+
+def followup_prompt(parts, held, reported):
     if held:
         parts.append(held_prompt(held))
     elif reported:
@@ -870,6 +702,7 @@ def run(a):
     changed_before = []
     if a.resume:
         old = load_json(state_path, {})
+        worker_messages.migrate_count(run_dir, old)
         changed_before = old.get("changed")
         state = {**continued(old, a.note, now()), "timeout": a.timeout}
         set_aside(run_dir, len(state["continued"]),
@@ -957,7 +790,7 @@ def run(a):
                 sess.stop_check = check
                 agy_pid = sess.start()
                 # Mark delivered before the new turn starts so its first stop_check cannot see the same unread messages.
-                msg_parts = deliver(run_dir, state, state_path, sess, say)
+                msg_parts = deliver(run_dir, state, sess.note, say)
                 parts = list(msg_parts)
                 if warn_now:
                     left_min = max(1, round((until - time.time()) / 60))
@@ -1051,15 +884,6 @@ def release_from_board(name, tw=None):
         reports.Box(str(tw or TW)).release_from_board([name])
     except Exception:
         pass
-
-
-def runs_in(runs_dir):
-    out = []
-    for p in sorted(Path(runs_dir).glob("*/state.json")):
-        st = load_json(p, {})
-        st["dir"] = str(p.parent)
-        out.append(st)
-    return out
 
 
 def runs():
@@ -1176,7 +1000,7 @@ def resume(a):
     return resume_run(a, runs_dir(), __file__, "Gemini", "conversation", extra=lambda r: ["--trial"] if r.get("trial") else [])
 
 
-def stop_runs(runs_dir, name, kind, log_name, label, session=None):
+def stop_runs(runs_dir, name, kind, log_name, label, session=None, on_stop=None):
     live = [r for r in runs_in(runs_dir) if r.get("name") == name and r.get("status") == "running"]
     if not live:
         print("no running %s agent named %s" % (label, name))
@@ -1184,6 +1008,8 @@ def stop_runs(runs_dir, name, kind, log_name, label, session=None):
     for r in live:
         if run_history.run_alive(r):
             end_tree(r["pid"])
+        if on_stop:
+            on_stop(trees_dir() / r["tree"])
         close_game(trees_dir() / r["tree"], r.get("game"), lambda m: print(m))
         text = "Stopped by the orchestrator before it reported. Log: %s" % (Path(r["dir"]) / log_name)
         extra = {"session": session} if session else {}
@@ -1202,29 +1028,7 @@ def stop(a):
 
 
 def say_cmd(a):
-    """Leave a message for a running Gemini worker; delivered when its current tool call ends (or at turn end)."""
-    mine = [r for r in runs_in(runs_dir()) if r.get("name") == a.name]
-    if not mine:
-        print("no Gemini agent run named %s" % a.name)
-        return 1
-    r = max(mine, key=lambda r: run_history.latest_start(r) or 0)
-    live = run_history.run_alive(r)
-    if not live:
-        st = "dead?" if r.get("status") == "running" else (r.get("status") or "unknown")
-        print('%s is not running (%s, run folder %s): use resume %s --note "..."' % (a.name, st, r["dir"], a.name))
-        return 1
-    run_dir = Path(r["dir"])
-    line = json.dumps({"at": now(), "text": a.text}, ensure_ascii=False) + "\n"
-    with open(run_dir / MESSAGES, "a", encoding="utf-8", newline="\n") as f:
-        f.write(line)
-    n = len(unread(run_dir, r))
-    if _waiting_question(r):
-        print("message left for %s: a question is waiting, so it gets this within 5 seconds as its answer. "
-              "Run folder: %s" % (a.name, run_dir))
-    else:
-        print("message left for %s (%d unread); it reaches the worker within seconds of its current "
-              "tool call ending (a long test holds it), in the same conversation. Run folder: %s" % (a.name, n, run_dir))
-    return 0
+    return worker_messages.say_cmd(a, runs_dir(), "Gemini")
 
 
 def parse_agent_cli(description, default_model, model_choices=None, add_extra=None, say=False):

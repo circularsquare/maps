@@ -54,6 +54,17 @@ class CodexAuditTests(unittest.TestCase):
         self.sessions = self.work / "sessions"
         self.sessions.mkdir()
 
+    def test_hook_trust_only_with_an_explicit_command(self):
+        args = ("node", "codex.js", "last.md", self.work)
+        for command in (None, "python worker_messages.py hook demo"):
+            cmd = codex_audit.codex_cmd(*args, hook_cmd=command)
+            overrides = [arg for arg in cmd if arg.startswith("hooks.PostToolUse=")]
+            self.assertEqual("--dangerously-bypass-hook-trust" in cmd, bool(command))
+            self.assertEqual(len(overrides), int(bool(command)))
+            if command:
+                self.assertIn(command, overrides[0])
+                self.assertIn("timeout=10", overrides[0])
+
     def test_codex_cmd_fresh_and_resume(self):
         fresh = codex_audit.codex_cmd(
             "node", "C:/npm/codex.js", Path("out.md"), Path("C:/maps"),
