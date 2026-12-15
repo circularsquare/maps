@@ -159,7 +159,11 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, r
             questions.append(f"Write one line: goal {gid}: true OR goal {gid} still untrue: <what>; held by <T-x or nobody>")
     if catalog:
         questions.extend([
-            "Does this change make ANY goal in GOALS.md less true than before? Include every goal above and below.",
+            # her 12-14: performance measurements are noisy; only a big measured step that most likely reaches
+            # at least 10% of players counts, the rest benchmarks track
+            "Does this change make ANY goal in GOALS.md less true than before? Include every goal above and below. "
+            "For a Performance (P) goal, count only a measured, step-sized slowdown (about 2x or worse) in something "
+            "at least about 10% of players would hit; anything smaller, unmeasured, or limited to rare saves is not further away.",
             *(f"Goal {gid}: {goal.sentence}" for gid, goal in catalog.items() if gid not in tagged),
             "Write 'further away: none' or 'further away: <goal id> <how it got worse>'.",
             "Any regression requires a final 'not done: further away: <goal id> <how>', even with --rest.",

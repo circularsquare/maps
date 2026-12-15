@@ -193,7 +193,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3 of 12 (Neon, about 120 min). Nothing stops an edit from growing with the save again. The guard runs the same edit at one, two and four New Yorks and lists what still grows, worst first.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
-- T-6559 [P2] {L:edit-speed} {goal:P1} {after:T-6551 and T-6522} Blueprint track clicks do no train work
+- T-6559 [P2] {L:edit-speed} {goal:P1} {after:T-6522} Blueprint track clicks do no train work
   - Context: Landing 4 of 12 (Neon, about 110 min), the biggest relief. Drawing blueprint track in open ground, across built track or on from a built end takes 350-400 ms on her North America save, nearly all of it train work that nothing needs.
   - Goal: A blueprint click in open ground, across built track or from a built end does no train work
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, sections 2 and 4
@@ -770,10 +770,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6551 [P1] {L:track-simplify} {goal:T2,T3,T7} Joints store which track joins which (taking, 2026-12-14, agent t6551)
-  - Context: Her 12-14, with her Berlin save: 'it made a diagonal fake crossover that i cant select!', then a line 'gets forced along these fake crossovers'. Track drawn on from a loose end stores no joins; the game guesses again at each edit. About 60 min.
-  - Goal: Deleting or adding tracks changes no join of a track that stays, so lines run straight on through her Berlin spot
-  - Other: notes/fake-crossover-2026-12-14.md, landing 1
 - T-6576 [P2] {L:track-simplify} {goal:T1,T4,T5} {after:T-6518} New track starts on the rail as drawn
   - Context: New track by a station is first laid as if the station's curve weren't there, then the curve is copied onto it. When that copy can't decide, the edit is refused ('Track can't join both tracks...') or the new end lands metres off the rail. Her 12-14: each track stores its own shape.
   - Goal: New track always starts exactly on the rail it joins, near stations too, and that refusal is gone. A double drawn off a station still runs straight on.
@@ -794,7 +790,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track joined onto one track of a double doesn't store where its end lies. It follows that track live, so deleting that track makes the single's end jump sideways. It is the last rail position the game doesn't store. Needs a save change; old saves keep every rail where it is.
   - Goal: A single joined onto one track keeps its own end, and no edit to other track moves it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task E
-- T-6590 [P1] {L:track-simplify} {after:T-6551} NYC load time and size checked after stored joins
+- T-6590 [P1] {L:track-simplify} NYC load time and size checked after stored joins
   - Context: T-6551's plan asks for an NYC load time and bytes check after it lands (stored joins add data to every joint; save level 94). Its close check found it not run. It folds into 0.5.0.3 release prep's perf_bench run on the three saves. About 20 min, a Sonnet bench builder.
   - Goal: NYC's load time and save bytes on master after T-6551 are within the usual run-to-run spread of 0.5.0.2's, or the difference goes to Anita
 - T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
@@ -1039,7 +1035,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6581 [P2] {L:checks} Occasional long fare run catches fares going stale
   - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. About 60 min.
   - Goal: Each release prep runs it once; a fare charged that differs from the fare riders chose by, or one that drifts over days, fails it.
-- T-6583 [P2] {L:checks} {after:T-6551} Tests lay track only the way the game does
+- T-6583 [P2] {L:checks} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
 - T-6600 [P2] {L:checks} No task waits on a phrase that never ends

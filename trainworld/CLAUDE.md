@@ -103,7 +103,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   - **Goals** are hers, in `GOALS.md` (id: section initial and number, as T5). A task that serves one carries its tag
     (`tasks.py add --serves T5`). Tasks close freely; a goal is marked achieved only by her answered ask
     (`asks.py answer <id> --yes T5`), and `tasks.py check` lists open goals no open task serves. Nothing lands that
-    makes a goal less true (the close check refuses it).
+    makes a goal less true (the close check refuses it), and for a Performance goal only a measured, step-sized
+    slowdown (about 2x) in something at least about 10% of players hit counts; benchmarks and the perf ledger track the
+    rest, since measurements are noisy (her 12-14).
   - Use only the ids your brief gives you. A new task joins an existing line or adds one. A worker gives its line, title, context and goal in its report; the orchestrator files it with `tasks.py add` (flags in its help; it checks format, limits and ids).
   - Before proposing a follow-up, judge whether it is worth doing: what a player would see, or what breaks, without it (her 12-10). If you aren't sure, say so, and the orchestrator files it as an ack for her instead of a task.
   - The orchestrator runs `tasks.py start <ids> --agent <name>` only for a task picked up beyond the brief's (launch marks that one), `done <id> --outcome "..."` when done, and `check` at the end of a round.
