@@ -93,6 +93,13 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   12-07, after Spain sat blocked two weeks: a failed run of an ask of hers reaches her); a job she asks for gets an
   `asked` field (`{"on": "YYYY-MM-DD", "words": "..."}`).
 - To her, a rebuild is named by country and city ("the Spain rebuild"), never by a job id alone (her 12-07).
+- **Before a region's run** (her 12-15, after Indonesia's join swept in Mexico and two zones parked mid-group): (1) read
+  each of its queue jobs again (age, row ids still in the plan, `--merged-solve` where members lack res-9 copies, no flag
+  its mode ignores: `join --reseam` takes `--ids`, never `--countries`, until T-6646); (2) a `--dry` of the run or join,
+  and check its solve units are the region's only; (3) the country's fit-board "before" measured if it isn't on the
+  board (`fit_board.py measure <cc> --label "..."`); (4) note in the handoff which seamless factors moved since its last
+  solve (the dry prints them) and expect those zones to move. While T-6629 is open, a row that parks mid-run gets its run
+  stopped at `@groups` (world-tools/stop_at_groups.ps1). After: the three fit numbers' change, to her before it ships.
 
 ## Cycling
 At about 500k, bring notes/handoff-world.md current and SendMessage a

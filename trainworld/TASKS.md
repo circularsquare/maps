@@ -1104,7 +1104,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Other: Plan: notes/no-cut-plan.md; detail notes/T-5548-europe-plan.md
 - T-6293 [P2] {L:borders} More countries' commute reach, and the default for the rest
   - Context: Her 12-12: one commute reach per country (pow 1.0, no flat near end), from its survey or census, about 10 km where there is none. Japan 10 km, Italy 9, surveyed Europe 16. Add the US (sparse), India (census 2011 workers by distance to work) and one more developing country, then compare reaches on the fit board.
-  - Goal: Each surveyed country's reach measured, and a default for countries with no figures that the fit board bears out
+  - Goal: Reach fitted for India (B-28), Indonesia (Sakernas 2.7 per 100 as a ceiling), Mexico and Brazil (census microdata summed to our zones), then the default reach for countries with no figures follows GDP per head through those points and Europe's and Japan's (her 12-15: "its probably correct to have default reach shrink with income"); started 12-15 with India and Indonesia. Sources: research/travel-evidence-world.md, artifacts/trainworld/scratch/t6293/
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
