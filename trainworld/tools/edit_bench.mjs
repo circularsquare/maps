@@ -33,8 +33,8 @@
 //
 // Actions (times in ms, median of --runs repeats; shows = the first frame that changes, built = the frame that
 // draws the edit as built): ghost trail (px the drawn ghost trails the pointer at a steady speed, and the answer
-// time of each move), a track piece, a station, Construct a line, a stop click (removed, added back), a stop
-// reorder, undo, deleting a line, and a click run (T-4267: four stations pressed 0.3 s apart on a line's track, 0.2-0.8 of a stretch clear of stations; each
+// time of each move), a track piece, a station, Construct a line, a stop click (removed, added back), undo
+// after a stop click (--only undo or reorder), deleting a line, and a click run (T-4267: four stations pressed 0.3 s apart on a line's track, 0.2-0.8 of a stretch clear of stations; each
 // click's confirm is its press to the worker's word or refusal in the page, a press that tries several spots timed by
 // the try that decided it (its edits found by the press's naming ticket), the first click apart from the later ones,
 // which wait on the ones before), and Double up's price on the selection bar for a pick of the save's 20 longest runs of
@@ -314,7 +314,7 @@ function PLACES(burst) {
       candidates.push({ ...lineOf(l), stops: l.stops });
     candidates.reverse();
   }
-  return { line: lineOf(L), candidates, top: rail.slice(0, 3).map((l) => l.stops.length), stations: byId.size, sites, ghost: at(at(e0, u, 2.0), perp, -1.6), mid: pick(n >> 1), swaps: Array.from({ length: 8 }, (_, k) => Math.min((n >> 1) + 2 * k, n - 3)) };
+  return { line: lineOf(L), candidates, top: rail.slice(0, 3).map((l) => l.stops.length), stations: byId.size, sites, ghost: at(at(e0, u, 2.0), perp, -1.6), mid: pick(n >> 1) };
 }
 
 /** T-4267: up to `n` built edges on running rail lines other than `skip` (the line the stop actions use) with a stretch
@@ -497,7 +497,7 @@ async function play(g, runs, only, acc, note, records) {
       return null;
     }
     if (e.ok === false) note('  ' + label + ': refused');
-    if (STEPS && ops === stopOps) {
+    if (STEPS && ops === stopOps && Object.keys(keys).length) {
       e.split = splitOf(e, e.work);
       records.push({ label, clicks: [e] });
     }
@@ -669,9 +669,10 @@ async function play(g, runs, only, acc, note, records) {
     return page.waitForFunction((num) => window.tw.tools.stops?.line?.num === num, line.num, { timeout: 10000 }).then(() => true, () => false);
   };
 
-  if (want('stop') || want('reorder') || want('undo')) {
+  const wantUndo = want('reorder') || want('undo');
+  if (want('stop') || wantUndo) {
     const editing = await openStops(C.line);
-    if (!editing && want('stop')) note('  stop: Edit stops is not on line ' + C.line.name + ' (' + JSON.stringify(await page.evaluate(STOP_WHY, [0, 0, C.mid.id])) + '): its stop clicks are not sampled');
+    if (!editing) note('  stop: Edit stops is not on line ' + C.line.name + ' (' + JSON.stringify(await page.evaluate(STOP_WHY, [0, 0, C.mid.id])) + '): its stop clicks are not sampled');
     await g.act.camera([C.mid.lng, C.mid.lat], 15);
     await sleep(1500);
     // T-4234: every click brings its station to the middle of the map first, as a player pans to a stop before clicking
@@ -686,25 +687,22 @@ async function play(g, runs, only, acc, note, records) {
       why = await page.evaluate(STOP_WHY, [s.x, s.y, C.mid.id]);
       return g.act.press([C.mid.lng, C.mid.lat]);
     };
-    const stopSample = async (keys, label) => { if (!(await sample(() => pressStop(), stopOps, keys, label))) note('    the press, as the markers stood: ' + JSON.stringify(why)); };
+    const stopSample = async (keys, label) => {
+      const e = await sample(pressStop, stopOps, keys, label);
+      if (!e) note('    the press, as the markers stood: ' + JSON.stringify(why));
+      return e;
+    };
     for (let k = 0; k < runs && want('stop') && editing; k++) {
       await stopSample({ shows: 'stop click, removed: shows', rows: 'stop click, removed: panel rows', built: 'stop click, removed: line path' }, 'stop remove ' + (k + 1));
       await stopSample({ shows: 'stop click, added: shows', rows: 'stop click, added: panel rows', built: 'stop click, added: line path' }, 'stop add ' + (k + 1));
     }
     if (records.length) summarize('single stops', records.flatMap((r) => r.clicks), note);
+    for (let k = 0; k < runs && wantUndo && editing; k++) {
+      const e = await stopSample({}, 'stop before undo ' + (k + 1));
+      if (e?.ok) await sample(() => g.act.key('Control+Z'), ['undo'], { shows: 'undo after stop click: shows', built: 'undo after stop click: built' }, 'undo ' + (k + 1));
+    }
     await g.act.click('Stop editing', { exact: false }).catch(() => {});
     await g.act.key('Escape');
-    for (let k = 0; k < runs && (want('reorder') || want('undo')); k++) {
-      const i = C.swaps[k];
-      const e = await sample(() => page.evaluate(async ([num, i]) => {
-        let edit;
-        try { edit = (await import('/src/game/world.ts')).edit; } catch { edit = (op) => window.tw.client.edit(op); }
-        const l = window.tw.world.value.save.lines.find((x) => x.num === num);
-        const s = l.stops.map(Number); const t = s[i]; s[i] = s[i + 1]; s[i + 1] = t;
-        return edit({ op: 'setStops', line: num, stops: s });
-      }, [C.line.num, i]), ['setStops'], { shows: 'stop reorder: shows', built: 'stop reorder: built' }, 'reorder ' + (k + 1));
-      if (e) await sample(() => g.act.key('Control+Z'), ['undo'], { shows: 'undo: shows', built: 'undo: built' }, 'undo ' + (k + 1));
-    }
   }
 
   if (only?.includes('burst')) {
