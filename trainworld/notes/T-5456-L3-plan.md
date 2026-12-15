@@ -1,5 +1,9 @@
 # T-5456 L3 plan: end loops run both ways
 
+**Settled 12-15 mid-build (orchestrator 11, T-6544):** terminalBays.ts's terminalEnds includes balloons (end loops)
+only, reading the same-run arrival and departure rows and next trip as service.after does; loop joins the clockBays
+cache key; circles stay excluded.
+
 Read only, 2026-12-14, against master 694901340. No build, test or game was run; saves were read with a small script. Sim paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`.
 An **end loop** is a stem with a loop at its far end (`LoopKind::Balloon` in code). Two landings: this one makes both laps run and settles old saves; **L3b** (notes/T-5456-L3b-plan.md) spaces the two
 laps half a headway apart on the stem and tells riders. Together they are about 185 minutes, over one run.
