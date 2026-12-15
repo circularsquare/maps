@@ -51,15 +51,9 @@ let crossoverOfferHandler: ((offer: CrossoverOffer, accept: () => Promise<EditAn
 export function setCrossoverOfferHandler(f: (offer: CrossoverOffer, accept: () => Promise<EditAnswer>, decline?: () => void) => void) {
   crossoverOfferHandler = f;
 }
-/** Ops that run `run_line_turnbacks` and may leave auto-placed blueprint crossovers (T-5049). */
-const TURNBACK_OPS = new Set<EditOp["op"]>([
-  "setStops", "insertStop", "toggleStop", "oneWayStop", "platformStop", "dropExactStop", "addExactStopAfter",
-  "dropStop", "endLineAt", "lineExact",
-  "lineVia", "dropVia", "dropCrossover", "turnEnd", "openLoop", "stopPassed", "stopPick",
-]);
 /** Stop/route edits whose success supersedes any prior error notice in `ToolNotes` (T-5181). */
 const CLEAR_BAD_OPS = new Set<EditOp["op"]>([
-  ...TURNBACK_OPS, "moveVia", "busHandStop", "acceptCrossoverOffer", "finalizeLineCrossovers",
+  "moveVia", "busHandStop", "acceptCrossoverOffer", "finalizeLineCrossovers",
 ]);
 
 /** T-1659: told of every refusal (map/buildSound.ts plays the knock). */
@@ -200,7 +194,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   const a = await asRun(run, () => sink!(op, early, game));
   // The clock can post a previous edit's follow-up after a refusal.
   if (a.ok && refusedRaise.peek()?.need === null) refusedRaise.value = null;
-  const wantFinalize = a.ok && early !== "rows" && TURNBACK_OPS.has(op.op) && "line" in op && typeof op.line === "number";
+  const wantFinalize = a.ok && early !== "rows" && TRAITS[op.op].lineStops && "line" in op && typeof op.line === "number";
   const shouldFinalizeOutside = () => {
     if (!wantFinalize) return false;
     const ctx = editContext?.();
@@ -238,7 +232,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
     if (a.ok && !silent) afterEdit?.(op, a);
   } else if (!a.ok && !quiet && a.issues.length) say(refusalText(op, a.issues), true);
   else if (a.ok) {
-    if (CLEAR_BAD_OPS.has(op.op)) clearBadNotice();
+    if (TRAITS[op.op].lineStops || CLEAR_BAD_OPS.has(op.op)) clearBadNotice();
     if (!silent) afterEdit?.(op, a);
   }
   // T-5237: never quiet, as `quiet` is the edit's own refusal, which its caller words: the crossovers this builds and

@@ -387,10 +387,9 @@ interface CostPart { run: number[]; tail: number[][] | undefined; rowOf: (day: n
  * demand level and its fare income per kind of day and period, split by country (T-872, T-262: each
  * country's holidays and weekend decide its kinds of day). With one local time and one country
  * (every game in the Northeast) the network's totals. */
-function localGroups(): { shift: number; costs: CostPart[]; parts: CountryPart[] }[] {
+function localGroups(costs = regionLines().costs): { shift: number; costs: CostPart[]; parts: CountryPart[] }[] {
   const a = cs.api!;
   const shifts = [...a.running_shifts()];
-  const costs = regionLines().costs;
   // lines in several countries have no one holiday calendar between them, so such a group takes the
   // week's
   const countries = [...new Set([...cs.lineIncome.keys(), ...cs.lineRides.keys()].map((id) => lineCountries.get(id) ?? ""))];
@@ -444,7 +443,7 @@ export function settle(): boolean {
     cs.partHour = Math.floor(now / 3600); cs.partCost = 0; cs.partFare = 0;
     return ended;
   }
-  const groups = localGroups(), rl = regionLines(), up = upkeepPerHour();
+  const rl = regionLines(), groups = localGroups(rl.costs), up = upkeepPerHour();
   const upShares: [string, number][] = cs.upkeepRegions.length ? cs.upkeepRegions : [["", 1]];
   const pl = [...cs.linePoints].map(([id, regs]) => ({ shift: a.line_shift(id), kindOf: kindOfLine(id), regs }));
   let cash = a.cash(), ended = false;

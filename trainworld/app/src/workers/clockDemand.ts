@@ -610,7 +610,8 @@ export function buildSnapshot(): NetworkSnapshot {
   }
   if (keepOf) joinConnected(links, stations, keepOf);
   if (fz.size) busStopFares(stations);
-  snapStations = stationsKey(ni);
+  const ids = new Set<number>();
+  snapStations = { key: stationsKey(ni, ids), ids, read: stateRows.lastRead, hasZones: !!cs.fares.zones, connections: links.join(",") };
   tidyLineFares(a);
   return { version: ++snapVersion, city, frame: frameSpec(), stations, lines, fare: demandFares(), ...(passages.length ? { passages } : {}), ...(apart.length ? { apart } : {}) };
 }
@@ -858,17 +859,36 @@ function busSnapshot(a: TrackApi, id: number, stations: NetworkSnapshot["station
 /** T-1368: the built stations as the last snapshot had them. An edit that changes only them (a
  * station removed after its line, one built or moved on no line) changes no line's service for
  * demand, yet demand's reach and nearby markets read them. */
-export let snapStations = "";
-export function stationsKey(ni = cs.api!.nodes_info()): string {
+let snapStations: { key: string; ids: Set<number>; read: number; hasZones: boolean; connections: string } | undefined;
+function stationsKey(ni = cs.api!.nodes_info(), ids?: Set<number>): string {
   const out: (number | string)[] = [];
   // T-1805: a station's heading is its axis here; a branch splitting the track beside it can turn
   // the heading round, and a few microradians off (it follows the node's first edge end), which
   // moves nothing demand reads: the axis as its doubled angle, to a milliradian
   const axis = (h: number) => `${Math.round(Math.cos(2 * h) * 1e3)};${Math.round(Math.sin(2 * h) * 1e3)}`;
-  for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0 && ni[i + NODE_COL.built] === 1) out.push(ni[i], ni[i + NODE_COL.x], ni[i + NODE_COL.y], ni[i + NODE_COL.level], ni[i + NODE_COL.platform], axis(ni[i + NODE_COL.heading]));
+  for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0) {
+    ids?.add(ni[i]);
+    if (ni[i + NODE_COL.built] === 1) out.push(ni[i], ni[i + NODE_COL.x], ni[i + NODE_COL.y], ni[i + NODE_COL.level], ni[i + NODE_COL.platform], axis(ni[i + NODE_COL.heading]));
+  }
   // T-3740: and their fare zones, where the fares have areas (the snapshot's only then)
-  // T-4083: and the connections from bus stops (their complexes are the snapshot's)
-  return `${out.join(",")}|${cs.api!.station_upgrades().join(",")}${cs.fares.zones ? `|${cs.api!.station_fares().join(",")}` : ""}|${cs.api!.keep_connections().join(",")}`;
+  return `${out.join(",")}|${cs.api!.station_upgrades().join(",")}${cs.fares.zones ? `|${cs.api!.station_fares().join(",")}` : ""}`;
+}
+
+export function stationsMoved(op: EditOp["op"]): boolean {
+  const snap = snapStations;
+  if (!snap) return true;
+  // Bus stop connections are outside the node change log.
+  const connectionsMoved = cs.api!.keep_connections().join(",") !== snap.connections;
+  const since = stateRows.behind || !!cs.fares.zones !== snap.hasZones ? null : stateRows.changedSince(snap.read, 1);
+  const whole = () => stationsKey() !== snap.key || connectionsMoved;
+  if (!since) return whole();
+  for (const id of since) {
+    if (snap.ids.has(id) || (stateRows.nodeRow(id)?.platform ?? 0) > 0) return whole();
+  }
+  if (postCfg.patchMode === "check" && whole() !== connectionsMoved) {
+    console.error(`T-6561 check: station changes missed after ${op}`);
+  }
+  return connectionsMoved;
 }
 
 /** T-1168, T-4300: each node's station complex for `line_related`, the drawn network and the schematic, over every

@@ -18,6 +18,10 @@ export interface Traits {
   nameOnly?: true | "when";
   /** Its panel and list entries are all in the rows: they go before the full state, and the answer with them (T-4147) */
   rowsFirst?: true;
+  /** Turnbacks may leave blueprint crossovers to finalize outside Edit stops. The panel can answer from rows alone. */
+  lineStops?: true;
+  /** Going ahead could discard the triggering edit's unfinished network even for a no-op. */
+  tidyUp?: true;
   /** Demand's snapshot is asked again after it: always, or when it paid ("paid": a Construct turns BRT on, T-3944) */
   snapshot?: true | "paid";
   /** ownState only: how the crash copy's journal stands after it ("unjournalled": a model change it does not hold;
@@ -43,7 +47,8 @@ const FARE_NARROW: Traits = { ownState: true, snapshot: true, journal: "unjourna
 const BUILDING: Traits = { ownState: true, snapshot: true, journal: "kept", history: "drawn", demand: "wide" };
 const SERVICE: Traits = { service: true };
 const TRAINS: Traits = { buys: "trains" };
-const STOP: Traits = { ...TRAINS, replayable: true };
+const LINE_STOPS: Traits = { ...TRAINS, lineStops: true };
+const STOP: Traits = { ...LINE_STOPS, replayable: true };
 const BUILD: Traits = { buys: "construction" };
 const NAME: Traits = { nameOnly: true };
 const LINE_ROWS: Traits = { rowsFirst: true };
@@ -114,30 +119,30 @@ export const TRAITS: Record<OpName, Traits> = {
   // (one with stops answers with its rows too: the line tool it opens reads the line from the world, not the patch)
   addLine: { nameOnly: "when", ...LINE_ROWS },
   copyLine: { ...LINE_ROWS, buys: "trains" },
-  setStops: TRAINS,
+  setStops: LINE_STOPS,
   insertStop: STOP,
-  oneWayStop: TRAINS,
-  lineVia: TRAINS,
-  dropVia: TRAINS,
+  oneWayStop: LINE_STOPS,
+  lineVia: LINE_STOPS,
+  dropVia: LINE_STOPS,
   moveVia: TRAINS,
-  platformStop: TRAINS,
+  platformStop: LINE_STOPS,
   toggleStop: STOP,
-  toggleStops: STOP,
+  toggleStops: { ...TRAINS, replayable: true },
   stopOnly: {},
   stationOnly: {},
-  stopPick: {},
+  stopPick: { lineStops: true },
   dropStop: STOP,
-  endLineAt: TRAINS,
-  stopPassed: TRAINS,
-  lineExact: { ...LINE_ROWS, demand: "neutral" },
-  dropExactStop: TRAINS,
-  addExactStopAfter: TRAINS,
-  finalizeLineCrossovers: BUILD,
+  endLineAt: LINE_STOPS,
+  stopPassed: LINE_STOPS,
+  lineExact: { lineStops: true, demand: "neutral" },
+  dropExactStop: LINE_STOPS,
+  addExactStopAfter: LINE_STOPS,
+  finalizeLineCrossovers: { ...BUILD, tidyUp: true },
   retryLegacy: { history: "drawn" },
   acceptCrossoverOffer: TRAINS,
-  dropCrossover: TRAINS,
-  turnEnd: TRAINS,
-  openLoop: TRAINS,
+  dropCrossover: LINE_STOPS,
+  turnEnd: LINE_STOPS,
+  openLoop: LINE_STOPS,
   setTrainCount: { ...SERVICE, ...TRAINS },
   setHeadway: { ...SERVICE, ...TRAINS },
   weekendShare: { ...SERVICE, ...TRAINS },

@@ -45,7 +45,7 @@ export const HOLD_MS = 5000;
 interface StateAsk { net: boolean; name: boolean; service: boolean; effectiveAt?: number; trips: boolean; early: boolean; at: number; board?: boolean }
 /** T-3803: an edit in a follow-up that still waits for a world holding it (its answer, or the page's split of an early
  * answer's money, which it reads off the next state it takes), and what to do once one went */
-export interface Waiting { owes: () => boolean; worldSent: () => void }
+export interface Waiting { shareRows: boolean; owes: () => boolean; worldSent: () => void }
 /** `after`: the edits' work after the state (each answers its edit once). `step`: work that can go ahead of the state
  * a few ms a task (the boarding account's lines), true while more is left; previews asked meanwhile are answered
  * between the steps. `job`: the state being built a piece a task (T-3803), `rows` the rows it has built. `carry`: an
@@ -85,7 +85,12 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
   cs.timing.fromApply = performance.now() - f.ask.at;
   const model = cs.api!;
   const a = f.ask, light = !a.net && !(a.name && mainState.shiftFrom);
-  const state = (trips: boolean) => stateSteps(light, a.effectiveAt, trips, a.early, true, (s) => { f.rows = s; }, a.service ? a.at : undefined);
+  const state = (trips: boolean) => stateSteps(light, a.effectiveAt, trips, a.early, true, (s, post) => {
+    if (f.waiting.some((w) => w.shareRows)) {
+      post();
+      worldSent(f);
+    } else f.rows = s;
+  }, a.service ? a.at : undefined);
   // The route is ready. Keep the current trips until the new services and boarding agree.
   if (!light && model.owes_trains()) {
     yield* state(false);
@@ -230,8 +235,18 @@ async function guardedAfter(fn: () => void, g: number) {
 /** `cb` takes the kept messages once no follow-up waits (into the message queue, in order, each dropped there if its
  * game is gone) */
 export function whenStateWent(cb: (msgs: Kept[]) => void) { onStateWent = cb; }
+// A crossover edit must keep its place ahead of a later undo. Only the head of the message queue can wait here.
+let resumeQueue: (() => void) | undefined;
+export function waitForState() {
+  return new Promise<void>((resolve) => { resumeQueue = resolve; });
+}
+function resume() {
+  resumeQueue?.();
+  resumeQueue = undefined;
+}
 function stateWent() {
   if (followUp) return;
+  resume();
   if (afterState.length) {
     const fs = afterState, g = game;
     afterState = [];
@@ -271,6 +286,8 @@ export function takeForced(): Record<string, number> {
 /** the follow-up into the message queue; a failure there never leaves the queue rejected, which
  * would skip the next message (and an edit's answer with it) */
 function queueFollowUp() {
+  // The waiting edit will retry the failed follow-up itself before applying.
+  if (resumeQueue) return resume();
   cs.messages = cs.messages.then(() => guardedFollowUp("again")).catch((err) => send({ kind: "error", message: String(err) }));
 }
 export async function guardedFollowUp(why: string) {

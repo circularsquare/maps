@@ -821,10 +821,16 @@ export { SHIFT_REACH } from "../map/network";
  * which a full state brings after it. False, nothing sent, before the first network or while the drawn pieces are to
  * move to a new anchor (that state must be a full one). */
 export function sendRows(built?: ClockState): boolean {
-  if (!posted.net || mainState.shiftFrom) return false;
+  if (!rowsCanGo()) return false;
   const t0 = performance.now();
   // T-3803: rows a follow-up built before an edit came between its pieces, with the money as it is now
-  const s: ClockState = built ? { ...built, ...nowMoney(), effectiveAt: undefined, ghostFirst: undefined } : buildState(true);
+  const s = built ? { ...built, ...nowMoney() } : buildState(true);
+  postRows(s, t0);
+  return true;
+}
+function postRows(s: ClockState, t0: number) {
+  s.effectiveAt = undefined;
+  s.ghostFirst = undefined;
   s.rows = true;
   s.noTrips = true;
   s.render = { phases: NO_PHASES, meta: NO_PHASES, samples: NO_PHASES, lineTable: NO_PHASES };
@@ -833,7 +839,6 @@ export function sendRows(built?: ClockState): boolean {
   const t1 = performance.now();
   postState(s, []);
   cs.timing.rowsPost = performance.now() - t1;
-  return true;
 }
 /** T-4114: whether a rows state can go now (`sendRows`'s own test) */
 export const rowsCanGo = () => !!posted.net && !mainState.shiftFrom;
@@ -855,9 +860,9 @@ const NET_PIECES = ["network: counts and splits", "network: track", "network: li
 /** `sendState` in pieces of about 0.1 s on the biggest saves (T-3803): the rows, then the network's pieces
  * (`networkSteps`), then its post with the trips, the last never split (T-648: a state's trips follow it before
  * anything else). It yields only where an edit may come between (a first network posted, no anchor move pending);
- * `rowsBuilt` is told the rows, which go out as a rows state if one does. `boardAt`: a service edit's follow-up, begun
+ * `rowsBuilt` can post the rows now or keep them in case another edit comes. `boardAt`: a service edit's follow-up, begun
  * then (`loadsLater`, T-3655). */
-export function* stateSteps(service = false, effectiveAt?: number, trips = true, ghostFirst = false, split = false, rowsBuilt?: (s: ClockState) => void, boardAt?: number): Generator<void, void, void> {
+export function* stateSteps(service = false, effectiveAt?: number, trips = true, ghostFirst = false, split = false, rowsBuilt?: (s: ClockState, post: () => void) => void, boardAt?: number): Generator<void, void, void> {
   if (cs.midLoad) return; // (`restart` sends the loaded game's)
   if (trips && postCfg.patchMode === "check" && cs.api!.owes()) console.error("T-4272 check: a state with trips was built while answered edits still owe their services");
   freezeCheckpoint("build-state-start");
@@ -890,12 +895,17 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
     if (trips) sendTrips(split, undefined, !later);
     return;
   }
+  const shifted = !!mainState.shiftFrom;
+  const pieces = rowsCanGo();
+  if (pieces) rowsBuilt?.(s, () => {
+    // The network and its trips need their own version, but the same row read and money still hold.
+    postRows({ ...s, platforms: undefined }, t0);
+    s.version = ++version;
+  });
   // The renderer's buffers are built here too, so the main thread only uploads them (T-063).
   // the complexes: a waiting room or car park is drawn once for one (T-1528), and members whose boxes
   // do not touch are drawn joined (T-1859)
   const complexOf = timed("cxOf", complexOfNodes);
-  const shifted = !!mainState.shiftFrom;
-  const pieces = !shifted && !!posted.net;
   if (mainState.shiftFrom) {
     shiftNetCache(netCache, mainState.shiftWas, edgeDrawn, railDrawn, ...anchorShift(mainState.shiftFrom, anchor()));
     mainState.shiftFrom = null;
@@ -909,7 +919,6 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   /** the time between pieces, no part of the build's */
   let between = 0;
   if (pieces) {
-    rowsBuilt?.(s);
     for (let k = 0; ; k++) {
       const ty = performance.now();
       yield;

@@ -223,13 +223,15 @@ assert.equal(goesAheadRule(sampleMsg('stationName', { game: 7 }), { ...baseEnv, 
 const opNames = Object.keys(TRAITS);
 assert.ok(opNames.length > 30, `expected >30 EditOp entries in TRAITS, found ${opNames.length}`);
 for (const op of opNames) {
-  const ownState = !!TRAITS[op].ownState;
+  const { ownState, tidyUp } = TRAITS[op];
+  assert.equal(!!tidyUp, op === 'finalizeLineCrossovers', `edit:${op} tidyUp`);
+  const ahead = !ownState && !tidyUp;
   const msgSame = sampleMsg('edit', { op, game: 7 });
   const msgUndef = sampleMsg('edit', { op });
   const msgWrong = sampleMsg('edit', { op, game: 8 });
 
-  assert.equal(goesAheadRule(msgSame, baseEnv), !ownState, `edit:${op} (same game, non-service)`);
-  assert.equal(goesAheadRule(msgUndef, baseEnv), !ownState, `edit:${op} (no game stamp, non-service)`);
+  assert.equal(goesAheadRule(msgSame, baseEnv), ahead, `edit:${op} (same game, non-service)`);
+  assert.equal(goesAheadRule(msgUndef, baseEnv), ahead, `edit:${op} (no game stamp, non-service)`);
   assert.equal(goesAheadRule(msgWrong, baseEnv), false, `edit:${op} (wrong game)`);
   assert.equal(goesAheadRule(msgSame, { ...baseEnv, isService: () => true }), false, `edit:${op} (service)`);
   assert.equal(goesAheadRule(msgSame, { ...baseEnv, net: false }), false, `edit:${op} (!net)`);

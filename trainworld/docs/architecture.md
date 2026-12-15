@@ -169,6 +169,8 @@ Web first, so it can be shared as a link.
   It places them in one undo step, skips a group that cancels out, or asks the worker to retry each click in order
   [T-6426]. A click already being placed cannot join a group. Its
   network, trips and boarding follow at once in pieces (T-4463 removed T-2766's 500 ms stop-click hold).
+  Panel stop edits answer from the rows of the first network build before its drawing steps. Crossover
+  finalization waits in queue order while the follow-up finishes in pieces, so a later undo cannot pass it.
   **Every edit's word goes first of all** [T-4145, T-4114]: right after an edit is applied, before anything else it
   sends, the worker posts `applied` (workers/clockWord.ts, one file per kind of edit: a line's new edges, edges and
   stations hidden or with a new look, station boxes, colours, the charge). The page shows edits ahead of the network

@@ -31,10 +31,10 @@ import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay,
 import { setBetaChannel } from "../game/trackBuild";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
-import { bookCharge, buildSnapshot, demandState, editSteps, groundK, nameOnly, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour } from "./clockDemand";
+import { bookCharge, buildSnapshot, demandState, editSteps, groundK, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, FOLD_SPLIT, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
+import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { edgeDrawn, forget, forgetDrawn, game, mainState, planeToLocal, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
@@ -426,6 +426,7 @@ async function dispatch(msg: ToClock) {
     return;
   }
   await ready;
+  if (followUp && msg.kind === "edit" && TRAITS[msg.op.op].tidyUp) await waitForState();
   if (!cs.api) await repairPending();
   // T-4214: a name its stations took when applied (or for a station refused, or another game's) has nothing left to do
   if (msg.kind === "stationName" && !nameOwed(msg.ticket, game)) return;
@@ -756,7 +757,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // follow at once)
   const tP = performance.now();
   let settled = false;
-  const patch = service || named || msg.rows ? undefined : mapPatch(a, [], () => { settled = settleOwedNow(); });
+  const patch = service || named || msg.rows ? undefined : mapPatch(a, [], TRAITS[op.op].lineStops ? undefined : () => { settled = settleOwedNow(); });
   cs.timing.patch = performance.now() - tP;
   if (!patch) cs.timing.noPatch = 1;
   if (import.meta.env.DEV && !patch && !service && !named && !msg.rows) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
@@ -793,12 +794,14 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // unheld. T-3803: that state leaves the renderer's network as it is, as a train count's does (nothing drawn in it
   // has a name, and on a big save building it took most of a second, which the next edit waited behind)
   // T-4147: and a line edit's list and panel entries (`rowsFirst`), its network still to come
-  const renamed = (named || rowsFirst(op)) && !early && !service && !msg.rows && sendRows();
+  const panelRows = (named || rowsFirst(op)) && !early && !service && !msg.rows;
+  const shareRows = panelRows && !!TRAITS[op.op].lineStops;
+  const renamed = panelRows && !shareRows && sendRows();
   if (renamed) answer();
   // A map click's patched edit (`click`: a station, a delete, a Construct) is answered now: the map the tools pick on
   // holds it, and paid edits require a non-empty rail patch so `chargeShares` reads an exact patched click-world pair
   // (empty patches and bus/BRT/building edits wait cleanly for their own full state).
-  const patched = !!patch && !!msg.click && (charge <= 0 || patch.edges.length + patch.nodes.length > 0) && !early && !renamed && !stops;
+  const patched = !!patch && !!msg.click && (charge <= 0 || patch.edges.length + patch.nodes.length > 0) && !early && !panelRows && !stops;
   if (patched) answer();
   // T-1407: the state, the trips and the boarding hour (and the answer, so the world is up to
   // date when it arrives) after the previews asked meanwhile
@@ -809,13 +812,13 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     // T-3758: a line's fare mode changes no train's run, yet demand reads it (`snapshot`); T-3892: nor need a boat size (its riders, fares);
     // T-3915: nor BRT on a route with no road in town (its fares); T-3944: which a Construct turns on (`snapshot: "paid"`)
     const snap = TRAITS[op.op].snapshot;
-    if (demand.length || snap === true || (snap === "paid" && charge > 0) || stationsKey() !== snapStations) scheduleSnapshot("edit " + op.op);
+    if (demand.length || snap === true || (snap === "paid" && charge > 0) || stationsMoved(op.op)) scheduleSnapshot("edit " + op.op);
     if (!answered) { answered = true; answer(); }
     keep(charge > 0 ? undefined : { op, n: applyN, at: appliedAt });
     // Paid for something: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)
     if (charge > 0) saves.due = true;
   };
-  const waiting: Waiting = { owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
+  const waiting: Waiting = { shareRows, owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
   later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, early, at: tA }, rest, () => { if (!answered) { answered = true; failAnswer(msg); } }, waiting, early ? EARLY_WAIT_MS : 0,
   // the boarding account's lines the edit moved (~1.5 ms a line; a train count on New York's
   // real save moves ~90 of them), a few a task, so a ghost asked meanwhile waits for one step;

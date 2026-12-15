@@ -149,5 +149,6 @@ export function goesAheadRule(m: ToClock, env: GoesAheadEnv): boolean {
   if (m.kind === "stationName") return env.net && env.hasPostedNet && !env.hasShift && m.game === env.game;
   if (m.kind !== "edit" || !env.net || !env.hasPostedNet || env.hasShift) return false;
   if (m.game !== undefined && m.game !== env.game) return false;
-  return !TRAITS[m.op.op].ownState && !env.isService(m.op);
+  const t = TRAITS[m.op.op];
+  return !t.ownState && !t.tidyUp && !env.isService(m.op);
 }
