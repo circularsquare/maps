@@ -76,11 +76,22 @@ impl FanCosts {
         // per station a and port j, the best way to leave the ferry at j: the ordinary way to a
         // port i (none from i itself, whose boarding is the first and so has no change cost)
         let chg = p.change_min();
+        let has_base_at = !g.st_base_at.is_empty();
         let mut to_j = vec![f32::INFINITY; s * np];
         let mut first = vec![NO_FAN; s * np];
         for a in 0..s {
             for (i, &pi) in ports.iter().enumerate() {
-                let to = if a == pi as usize { -chg } else { sk.r[a * s + pi as usize] };
+                let p_st = pi as usize;
+                let to = if a == p_st {
+                    -chg
+                } else {
+                    // Strip the partial route's station base delta; the full trip's (a, b) base is added below
+                    let mut c = sk.r[a * s + p_st];
+                    if has_base_at && c.is_finite() {
+                        c -= base_extra(g, g.base_pair(a, p_st));
+                    }
+                    c
+                };
                 if !to.is_finite() {
                     continue;
                 }
@@ -108,9 +119,15 @@ impl FanCosts {
                 if !best.is_finite() {
                     continue;
                 }
+                let trip_base = if has_base_at { base_extra(g, g.base_pair(a, b)) } else { 0.0 };
                 let mut bj = NO_FAN;
                 for &(j, q, v) in &js {
-                    let v = if b == q { v } else { v + chg + sk.r[q * s + b] };
+                    let v = if b == q {
+                        v + trip_base
+                    } else {
+                        let onward = sk.r[q * s + b] - if has_base_at { base_extra(g, g.base_pair(q, b)) } else { 0.0 };
+                        v + chg + onward + trip_base
+                    };
                     if v < best {
                         best = v;
                         bj = j as u16;

@@ -45,7 +45,7 @@ pub(crate) fn network(n: &Network) -> usize {
 /// every holder's together count each once.
 pub(crate) fn graph(g: &Graph) -> usize {
     let u = [&g.rn_station, &g.rn_line, &g.st_walk_off, &g.st_walk_to, &g.rev_off, &g.rev_from, &g.rev_edge, &g.adj_off, &g.adj_to, &g.adj_seg, &g.rn_next, &g.rn_even, &g.rn_island].map(|v| v.heap_share()).iter().sum::<usize>();
-    let f = [&g.rn_ride, &g.rn_fare, &g.rn_tph, &g.rn_left, &g.rn_busw, &g.rn_span, &g.rn_in, &g.rn_out, &g.rn_dx, &g.rn_dy, &g.st_wait, &g.st_walk_min, &g.adj_cost, &g.rn_km, &g.rn_fare_mul, &g.rn_kmw, &g.rn_base_mul, &g.rn_gap].map(|v| v.heap_share()).iter().sum::<usize>();
+    let f = [&g.rn_ride, &g.rn_fare, &g.rn_tph, &g.rn_left, &g.rn_busw, &g.rn_span, &g.rn_in, &g.rn_out, &g.rn_dx, &g.rn_dy, &g.st_wait, &g.st_walk_min, &g.adj_cost, &g.rn_km, &g.rn_fare_mul, &g.rn_kmw, &g.rn_base_mul, &g.st_base_at, &g.rn_gap].map(|v| v.heap_share()).iter().sum::<usize>();
     u + f + vb(&g.st_spread) + vb(&g.st_bld) + vb(&g.st_island)
         + vb(&g.fare_curve.km) + vb(&g.fare_curve.min) + vb(&g.fare_curve.zones.st) + vb(&g.fare_curve.zones.off) + vb(&g.fare_curve.zones.min) + vb(&g.fare_curve.zones.dist) + vb(&g.fare_curve.zones.pass_off) + vb(&g.fare_curve.zones.pass)
 }

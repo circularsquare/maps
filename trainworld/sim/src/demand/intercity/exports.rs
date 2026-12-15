@@ -165,7 +165,7 @@ impl IntercityApi {
         };
         let net = DemandApi::period_net(svc, q);
         let mut g = build_graph(&net, &p);
-        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, self.base.fare_min, self.fare_per_km, self.base.fare_w);
+        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w);
         let no_crowding = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &no_crowding);
         let (mut fac, mut uniform) = (no_crowding, true);
@@ -328,6 +328,16 @@ impl IntercityApi {
         }
         Ok(())
     }
+    /// `DemandApi::set_base_at`.
+    pub fn set_base_at(&mut self, mul: &[f32]) -> Result<(), String> {
+        check_fare_mul(mul, self.svc.as_ref().map_or(0, |s| s.st_map.len()))?;
+        let base_at = self.svc.as_ref().map_or_else(Vec::new, |s| crate::demand::api::demand_base_at(&s.st_map, s.st_x.len(), mul));
+        if !same_bits(&base_at, &self.base_at) {
+            self.base_at = base_at;
+            self.per.iter_mut().for_each(|p| *p = None);
+        }
+        Ok(())
+    }
     /// T-3740: `DemandApi::set_fare_zones`, at the curve's fares as set (as the market's curve).
     #[allow(clippy::too_many_arguments)]
     pub fn set_fare_zones(&mut self, st: &[u32], off: &[u32], usd: &[f32], dist: &[u8], pass_off: &[u32], pass: &[u32]) -> Result<(), String> {
@@ -364,26 +374,19 @@ impl IntercityApi {
         Ok(())
     }
     /// T-1286: the factor each country's riders weigh the market's fares at, as JSON
-    /// `{"US": 1.25, ...}` (countries left out: 1): the player's fare scale there over its income's.
-    /// Each trip takes its origin's (a commute or outing its home's).
+    /// `{"US": 1.25, ...}` (countries left out: 1): their country's minutes a dollar over the
+    /// market's fare weight. Each trip takes its origin's (a commute or outing its home's).
     pub fn set_fare_factors(&mut self, json: &str) -> Result<(), String> {
-        self.set_fare_factors_by(json, "{}")
-    }
-    /// T-3766: `set_fare_factors` with some places' own factors (`by_zone`, JSON by zone id, as
-    /// `{"nyc": 1.4}`) in place of their country's: a game whose fares are set by city.
-    pub fn set_fare_factors_by(&mut self, json: &str, by_zone: &str) -> Result<(), String> {
         let by: HashMap<String, f32> = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        let own: HashMap<String, f32> = serde_json::from_str(by_zone).map_err(|e| e.to_string())?;
-        if by.values().chain(own.values()).any(|f| !(f.is_finite() && *f > 0.)) {
+        if by.values().any(|f| !(f.is_finite() && *f > 0.)) {
             return Err("invalid fare factor".into());
         }
         let m = &self.m;
         let of_country: Vec<f32> = m.countries.iter().map(|c| by.get(c).copied().unwrap_or(1.) - 1.).collect();
-        let of_place = |p: &Place| own.get(&p.zone).map_or_else(|| of_country.get(p.country as usize).copied().unwrap_or(0.), |f| f - 1.);
-        let fx: Vec<f32> = if of_country.iter().all(|&d| d == 0.) && own.is_empty() {
+        let fx: Vec<f32> = if of_country.iter().all(|&d| d == 0.) {
             vec![]
         } else {
-            m.zones.iter().map(|z| of_place(&m.places[z.place])).collect()
+            m.zones.iter().map(|z| of_country.get(m.places[z.place].country as usize).copied().unwrap_or(0.)).collect()
         };
         if !same_bits(&fx, &self.zone_fx) {
             self.zone_fx = fx;

@@ -16,6 +16,7 @@
 // T-5453: so does a provisional result (`standIn`), the figures on screen kept under an edited network.
 
 import type { CityId } from "../game/cities";
+import { cityFareScales } from "../game/fareDefault";
 import type { CorridorBook, CorridorRows, DayDemand, DemandView, IntercityDemand, LineDemand, PurposeDemand, StationDemand } from "../game/demand";
 import type { DemandDay } from "../game/days";
 import type { PurposeKey } from "../game/purposes";
@@ -117,7 +118,7 @@ function withoutEras(track: Uint8Array): Uint8Array {
 interface Svc {
   frame: unknown;
   fare: unknown;
-  stations: { id: string; x: number; y: number; level?: number; complex?: number; upgrades?: number; fare?: number; street?: boolean }[];
+  stations: { id: string; x: number; y: number; level?: number; complex?: number; upgrades?: number; fare?: number; street?: boolean; zone?: string }[];
   lines: { id: string; stops: string[]; back?: string[]; tph: unknown; hopS: unknown; hopKm?: unknown; fast?: boolean; ferry?: boolean; boat?: number; brt?: boolean; catches?: unknown; tram?: boolean; fareDist?: boolean; passFares?: unknown; dwellS: unknown; wrapS?: number; cars: number; span?: unknown; gaps?: unknown; islands?: number[] }[];
   passages?: [string, string][];
   apart?: [string, string][];
@@ -161,7 +162,16 @@ export function canonical(svc: Svc): Ids & { text: string } {
   const apart = svc.apart?.length ? { apart: svc.apart.map(([a, b]) => [place.get(a) ?? -1, place.get(b) ?? -1]) } : {};
   // T-4617: a sandbox's border table alike (another table is other trips)
   const borders = svc.borders ? { borders: svc.borders } : {};
-  return { text: JSON.stringify({ frame: svc.frame, fare: svc.fare, stations, lines, ...passages, ...apart, ...borders }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
+  // T-6525: station zones in the key only where stops' fare multiples are not all the same
+  let zones: { zones?: string[] } = {};
+  if (svc.stations.length > 1 && svc.fare && typeof svc.fare === "object") {
+    const f = svc.fare as Parameters<typeof cityFareScales>[1];
+    const m0 = cityFareScales(svc.stations[0].zone ?? null, f);
+    if (svc.stations.some((s) => { const m = cityFareScales(s.zone ?? null, f); return m.base !== m0.base || m.rate !== m0.rate; })) {
+      zones = { zones: svc.stations.map((s) => s.zone ?? "") };
+    }
+  }
+  return { text: JSON.stringify({ frame: svc.frame, fare: svc.fare, stations, lines, ...passages, ...apart, ...borders, ...zones }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
 }
 
 /** The ids of each place in a network now. T-5453: `lineStops`, each line's stop count, for figures that may be of an

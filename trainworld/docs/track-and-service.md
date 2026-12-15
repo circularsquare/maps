@@ -2665,9 +2665,10 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   applies: a city with none charges its country's default (the rounded default included). One resolver
   does it for every reader (`faresIn`, `cityFareScales`, game/fareDefault.ts: the fares with only the
   start and every-country keys plus the city's own under its country's key), so a trip between cities
-  pays as one between countries: the base at the boarding stop's city, each stretch at the city of the
-  stop it leaves, each population's riders weigh their own city's, and the market's trips their origin
-  city's (`set_fare_factors_by`). Zone prices are charged times the city's rate multiple, as a country's.
+  pays and is weighed as one between countries: the base at the mean of the first and last stops'
+  multiples (`base_pair`, `lineBaseScale`), each stretch at the mean of its two stops' multiples
+  (`meanScale`, `scalesOf`, `set_fare_mul`), and a stop outside every city zone takes its nearest
+  city's (`stationFareCity`). Zone prices are charged times the population's own rate multiple, as a country's.
   Both lists are kept whichever is in use (switching changes no stored number), and demand sees only the
   one in use (`demandFares`). The multiples read against the reference country's default fares then,
   since its own multiple does not apply.
@@ -2685,20 +2686,16 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   base and rate, loads as the three nodes on their line (one below $0 at 0 km starting at $0 instead),
   any other count as the line through its first and last node (`simpleNodes`).
   The curve's fares are kept to a hundredth of a cent, so a fare typed where the scale is not 1
-  reads back as typed. A trip that changes lines pays it once on its whole length. Riders weigh it at
-  their own country's scale (each zone's populations get the curve times their country's scale, the
-  regional market the curve itself), but **income charges every ride by the stops it uses**: the
-  base at the stop it boards at, each stretch at the scale of the stop it leaves (`stopFareScales`,
-  game/money.ts, from `countryFareScales`, game/fareDefault.ts), and so does the split between regions.
-  The curve extra and base extra each population's trips add come back in its own dollars (a zone's at
-  its country's scale, the market's in the curve's) and are converted to the same rule, each route
-  node's at the scale of the stop it leaves (`DemandNetwork` `fareS` and `baseS`, the demand worker's
-  `sumAll`; T-3748, T-3753), so a transfer fare is charged at the scale of the stop where the rider
-  changes, and income is the curve times the stop's scale on every ride, a cross-border one too. Two
-  approximations are left (DECISIONS 2026-11-19, T-3753): a base extra (a line's own multiple, T-3578)
-  spread over a line's later stretches pays the stop each leaves, not the boarding stop; and a
-  country on its rounded default fares charges trips other than its own zones' the curve times its
-  rounded first stretch's ratios, not its rounded curve. In
+  reads back as typed. A trip that changes lines pays it once on its whole length, and costs the same
+  in both directions (T-6525): **riders weigh the exact fare income charges** — the base at the mean of
+  the first and last stops' multiples (`set_base_at`, `base_pair`, `lineBaseScale`), and each stretch at
+  the mean of its two stops' multiples (`meanScale`, `scalesOf`, `set_fare_mul`; a stop outside every
+  city zone takes its nearest city's, `stationFareCity`). Each population's `fare_extra` and `base_extra`
+  come back in dollars charged directly (`DemandNetwork` per-station `fareS` and `baseS`, `setUpPops`; no
+  `sumAll` conversion); the transfer fare stays at the rider's own multiple in choice and income. On the
+  regional market, `set_fare_weight` and `fareFactors` scale charged dollars to each origin country's
+  value of time without multiplying by its fare scale. The region split (`regionRules.ts`) still divides
+  a line's base fares by each boarding stop's multiple (the line's total is unaffected). In
   demand, route search charges the first stretch as a base and a rate per km on each ride
   (`set_fares`; T-3739: a first stretch shorter than 10 km charges no more a km than the curve's average
   over its first 10 km, `firstStretch`, so a step 0.1 km out does not price every long ride at the step's

@@ -122,20 +122,21 @@ export const marketCurveWeight = (scales: Record<string, number> | undefined): n
  * at: a longer trip's, `LONG_TRIP_MONEY` of a local one's (every country's three income groups average
  * 0.40 by their trips). Commutes and outings between zones share that route search. */
 export const marketFareWeight = (scales: Record<string, number> | undefined): number => marketCurveWeight(scales) * LONG_TRIP_MONEY;
-/** T-1286: per country, the factor over `marketFareWeight` that the regional market's commutes weigh
- * fares from there at, a local trip's: its scale over its default's, over `LONG_TRIP_MONEY` (a longer
- * trip's group factor carries that again). Every country with an income figure, which every market
- * row's country is (checks/t3239-hsr-market-route.mjs). */
-export function fareFactors(scales: Record<string, number> | undefined): Record<string, number> {
+/** T-1286, T-6525: per country, the factor over `marketFareWeight / own` that the regional market's
+ * commutes weigh charged dollars from there at: their country's minutes a dollar over that weight
+ * (`(own * curveUnit) / incomeScale(c) / LONG_TRIP_MONEY`, preserving exact 2.5 on single-country
+ * defaults). Every country with an income figure, which every market row's country is
+ * (checks/t3239-hsr-market-route.mjs). */
+export function fareFactors(scales: Record<string, number> | undefined, own = 1): Record<string, number> {
   const out: Record<string, number> = {};
   for (const c of new Set([...Object.keys(GDP), ...Object.keys(scales ?? {})])) {
     if (c === START || c === EVERY) continue;
-    out[c] = fareFactor(c, scales);
+    out[c] = fareFactor(c, scales, own);
   }
   return out;
 }
 /** One country's `fareFactors`. */
-export const fareFactor = (c: string, scales: Record<string, number> | undefined): number => (fareScale(c, scales) * curveUnit(scales)) / incomeScale(c) / LONG_TRIP_MONEY;
+export const fareFactor = (c: string, scales: Record<string, number> | undefined, own = 1): number => (own * curveUnit(scales)) / incomeScale(c) / LONG_TRIP_MONEY;
 /** T-2679: a country's scale in the panel's terms, a multiple of the reference country's (`refScale`),
  * to 0.01x, and back to what is stored: the multiple to 0.01x, so it charges exactly that many times
  * the reference's scale. */

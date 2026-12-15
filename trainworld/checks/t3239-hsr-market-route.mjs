@@ -26,13 +26,13 @@ for (const [name, scales] of [['a US start', { '@': 11.6 }], ['a Japan start', {
   const w = inc.marketFareWeight(scales), f = inc.fareFactors(scales);
   let worstRoute = 0, worstMode = 0;
   for (const c of rowCountries) {
-    const own = inc.fareWeight(c) * inc.defaultScale(c, scales), set = inc.fareWeight(c) * inc.fareScale(c, scales);
+    const own = inc.fareWeight(c) * inc.defaultScale(c, scales);
     worstRoute = Math.max(worstRoute, Math.abs(w / (inc.LONG_TRIP_MONEY * own) - 1));
-    const e = Math.abs((w * (f[c] ?? NaN)) / set - 1);
+    const e = Math.abs((w * (f[c] ?? NaN)) / inc.fareWeight(c) - 1);
     worstMode = Math.max(worstMode, Number.isNaN(e) ? Infinity : e);
   }
   report(`${name}: the market's route search weighs a curve dollar at 0.4 of riders' own`, worstRoute < 0.06, `(${w.toFixed(2)} min a dollar, worst ${(100 * worstRoute).toFixed(1)}% off over ${rowCountries.length} countries)`);
-  report(`${name}: commutes between zones weigh each country's fares at their scale`, worstMode < 0.06, `(worst ${(100 * worstMode).toFixed(1)}% off)`);
+  report(`${name}: commutes between zones weigh charged dollars at their country's value of time`, worstMode < 0.06, `(worst ${(100 * worstMode).toFixed(1)}% off)`);
 }
 
 const SENDAI = [140.8822, 38.2601], OMIYA = [139.6239, 35.9063], TOKYO = [139.7671, 35.6812];

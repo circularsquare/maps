@@ -45,6 +45,16 @@ export function around(lon: number, lat: number): CityId[] {
   return zonesTouching(lon, lat, lon, lat, ZONE_REACH_M).map((c) => c.id);
 }
 
+/** T-6525: invalidate cached stand-in answers right away (after `loadFootprints` finishes) while keeping settled entries. */
+export function flushZonesIn() {
+  arrivals++;
+}
+
+/** T-6525: true when any boundary that could hold (lon, lat) is missing or failed (so `placeAt` used a stand-in). */
+export function zoneUnsettled(lon: number, lat: number): boolean {
+  return around(lon, lat).some((id) => !footprintOf(id));
+}
+
 export function nearestZone(fs: Footprint[], lon: number, lat: number): { id: CityId; d: number } | null {
   // T-1348: the first zone at distance 0 wins (none before it can, and the walk below stops there),
   // so look for it before measuring any distance

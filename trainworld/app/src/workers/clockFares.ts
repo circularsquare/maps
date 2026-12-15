@@ -3,6 +3,7 @@
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { cityById, cityWithin, HOME_CITY, isCity } from "../game/cities";
 import { baseFareIn } from "../game/fareDefault";
+import { stationFareCity } from "../game/moneyRules";
 import { areaOfCode, zonesOf } from "../game/fareZones";
 import { capTransfer, FARE_MAX, faresOf, kindFares, simpleNodes, START_FARE, START_NODES, tidyLineFare, tidyTransfer, type Fares } from "../game/fareCurve";
 import { EVERY, FARE_BASELINE, FARE_E, keepOwn, OLD_FARE_E, oldCurveFactor, oldIncomeScale, scaleFromOld, START, startFromOld, tidyOwn } from "../game/income";
@@ -75,7 +76,7 @@ export function setLineFare(a: TrackApi, line: number, mul: number): boolean {
   // T-4253: refuse a higher multiple that pushes the line's base fare over FARE_MAX (old saves keep theirs on load)
   const cur = own[String(line)] ?? 1;
   const p = cs.lineFirstStops.get(line);
-  const base = baseFareIn(cs.fares, p ? cityWithin(p[0], p[1]) : null);
+  const base = baseFareIn(cs.fares, p ? stationFareCity({ id: `line:${line}`, lng: p[0], lat: p[1] }) : null);
   if (v > cur && base * v > FARE_MAX + 1e-6) return false;
   if (v === 1) delete own[String(line)];
   else own[String(line)] = v;

@@ -400,6 +400,8 @@ pub(crate) struct Leg {
     pub fare: f32,
     /// a ride's fare km, while the fare curve is not a straight line (`Graph::rn_km`)
     pub km: f32,
+    /// a ride's multiplier-weighted fare km (`Graph::rn_kmw`, else `km`)
+    pub kmw: f32,
     /// a ride's wait at its boarding station: real minutes (half the combined headway of the
     /// useful departures there, plus the line's average extra wait for full trains there, T-188)
     /// and perceived minutes (the same, T-585, plus `Graph::rn_span` where some of the period's
@@ -456,7 +458,7 @@ pub(crate) fn routes(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_
         Some(&(_, b)) => {
             let i = (g.st_walk_off[a] as usize..g.st_walk_off[a + 1] as usize).find(|&i| g.st_walk_to[i] == b).unwrap();
             let min = g.st_walk_min[i];
-            legs.push(Leg { kind: 2, rn_from: rep[a], rn_to: rep[b as usize], st_from: a as u32, st_to: b, min, perc: min * p.w_xfer, fare: 0.0, km: 0.0, wait_min: 0.0, wait_perc: 0.0, full_wait: 0.0, stops: 0, change: 0.0, base_mul: 1.0, free: false, ends: 0.0 });
+            legs.push(Leg { kind: 2, rn_from: rep[a], rn_to: rep[b as usize], st_from: a as u32, st_to: b, min, perc: min * p.w_xfer, fare: 0.0, km: 0.0, kmw: 0.0, wait_min: 0.0, wait_perc: 0.0, full_wait: 0.0, stops: 0, change: 0.0, base_mul: 1.0, free: false, ends: 0.0 });
             walk(&at, b as usize, None, true, 1.0, &mut legs, &mut out);
         }
         None => walk(&at, a, None, false, 1.0, &mut legs, &mut out),
@@ -464,7 +466,7 @@ pub(crate) fn routes(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_
     if !g.fare_curve.zones.is_empty() {
         // T-3758: under fare zones each route's fare follows its rides, as `ZoneWork` prices one route
         for (_, legs) in &mut out {
-            let rides: Vec<(usize, usize, f32, f32)> = legs.iter().filter(|l| l.kind == 1).map(|l| (l.rn_from as usize, l.rn_to as usize, l.km, l.km * g.fare_mul(l.rn_from as usize))).collect();
+            let rides: Vec<(usize, usize, f32, f32)> = legs.iter().filter(|l| l.kind == 1).map(|l| (l.rn_from as usize, l.rn_to as usize, l.km, l.kmw)).collect();
             let (fares, free) = route_fares(g, &rides);
             for ((l, x), f) in legs.iter_mut().filter(|l| l.kind == 1).zip(fares).zip(free) {
                 l.fare += x;
@@ -477,15 +479,20 @@ pub(crate) fn routes(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_
             let extra = g.fare_curve.extra(total);
             let rides = legs.iter().filter(|l| l.kind == 1).count() as f32;
             for l in legs.iter_mut().filter(|l| l.kind == 1) {
-                // T-1626: a leg's share by km, times its line's fare multiplier
-                l.fare += extra * if total > 0.0 { l.km * g.fare_mul(l.rn_from as usize) / total } else { 1.0 / rides };
+                // T-1626: a leg's share by weighted km
+                l.fare += extra * if total > 0.0 { l.kmw / total } else { 1.0 / rides };
             }
         }
     }
     // T-3578: each route's base multiplier on every leg (a leg's fare never carries a share of the base)
-    if !g.rn_base_mul.is_empty() {
+    if !g.rn_base_mul.is_empty() || !g.st_base_at.is_empty() {
         for (_, legs) in &mut out {
-            let m = legs.iter().filter(|l| l.kind == 1).map(|l| g.rn_base_mul.get(l.rn_from as usize).copied().unwrap_or(1.0)).fold(0.0f32, f32::max);
+            let at = match (legs.iter().find(|l| l.kind == 1), legs.iter().rfind(|l| l.kind == 1)) {
+                (Some(f), Some(l)) => g.base_pair(f.st_from as usize, l.st_to as usize),
+                _ => 1.0,
+            };
+            let mb = if g.rn_base_mul.is_empty() { 1.0 } else { legs.iter().filter(|l| l.kind == 1).map(|l| g.rn_base_mul.get(l.rn_from as usize).copied().unwrap_or(1.0)).fold(0.0f32, f32::max) };
+            let m = at * mb;
             for l in legs.iter_mut() {
                 l.base_mul = m;
             }
@@ -550,14 +557,16 @@ fn walk(at: &At, v: usize, came: Option<usize>, walked: bool, share: f32, legs: 
         // T-717: a change walks to this train's platform, as part of the walk into the station if
         // there was one
         let plat = arrived.map_or(0.0, |a| platform_walk_to(p, a, g.rn_dx[r0 - s], g.rn_dy[r0 - s]));
-        let (mut r, mut min, mut perc, mut fare, mut km, mut stops) = (r0, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0u32);
+        let (mut r, mut min, mut perc, mut fare, mut km, mut kmw, mut stops) = (r0, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0u32);
         // a boarding rides at least one stop, even where riders on board leave (T-1055)
         let mut nx = if (next[r] as usize) >= s && (next[r] as usize) < g.n { next[r] } else { g.rn_next[r - s] };
         while nx != NONE && (nx as usize) >= s && (nx as usize) < g.n && stops as usize <= g.n {
             let ride = (g.adj_off[r] as usize..g.adj_off[r + 1] as usize).find(|&k| g.adj_seg[k] != NONE).unwrap();
             min += g.rn_ride[r - s];
             fare += g.rn_fare[r - s];
-            km += g.rn_km.get(r - s).copied().unwrap_or(0.0);
+            let k = g.rn_km.get(r - s).copied().unwrap_or(0.0);
+            km += k;
+            kmw += if g.rn_kmw.is_empty() { k } else { g.rn_kmw[r - s] };
             perc += g.adj_cost[ride] - g.rn_fare[r - s];
             stops += 1;
             r = nx as usize;
@@ -580,7 +589,7 @@ fn walk(at: &At, v: usize, came: Option<usize>, walked: bool, share: f32, legs: 
                 }
                 _ => {
                     let c = came.unwrap();
-                    legs.push(Leg { kind: 2, rn_from: (c - s) as u32, rn_to: (r0 - s) as u32, st_from: v as u32, st_to: v as u32, min: plat / p.w_xfer, perc: plat, fare: 0.0, km: 0.0, wait_min: 0.0, wait_perc: 0.0, full_wait: 0.0, stops: 0, change: 0.0, base_mul: 1.0, free: false, ends: 0.0 });
+                    legs.push(Leg { kind: 2, rn_from: (c - s) as u32, rn_to: (r0 - s) as u32, st_from: v as u32, st_to: v as u32, min: plat / p.w_xfer, perc: plat, fare: 0.0, km: 0.0, kmw: 0.0, wait_min: 0.0, wait_perc: 0.0, full_wait: 0.0, stops: 0, change: 0.0, base_mul: 1.0, free: false, ends: 0.0 });
                     pushed += 1;
                 }
             }
@@ -602,13 +611,13 @@ fn walk(at: &At, v: usize, came: Option<usize>, walked: bool, share: f32, legs: 
         } else {
             0.0
         };
-        legs.push(Leg { kind: 1, rn_from: (r0 - s) as u32, rn_to: (r - s) as u32, st_from: v as u32, st_to: here, min, perc, fare, km, wait_min: wait_min + left - span, wait_perc: g.st_wait[v] * wait_min + left, full_wait: left - span, stops, change, base_mul: 1.0, free: false, ends: 0.0 });
+        legs.push(Leg { kind: 1, rn_from: (r0 - s) as u32, rn_to: (r - s) as u32, st_from: v as u32, st_to: here, min, perc, fare, km, kmw, wait_min: wait_min + left - span, wait_perc: g.st_wait[v] * wait_min + left, full_wait: left - span, stops, change, base_mul: 1.0, free: false, ends: 0.0 });
         pushed += 1;
         let to = if (nx as usize) < s { nx } else { cn.station(nx as usize - g.n) as u32 };
         if to != here {
             // a walking transfer from this route node to a station nearby
             let cost = (g.adj_off[r] as usize..g.adj_off[r + 1] as usize).find(|&k| g.adj_to[k] == to).map_or(0.0, |k| g.adj_cost[k]);
-            legs.push(Leg { kind: 2, rn_from: (r - s) as u32, rn_to: rep[to as usize], st_from: here, st_to: to, min: cost / p.w_xfer, perc: cost, fare: 0.0, km: 0.0, wait_min: 0.0, wait_perc: 0.0, full_wait: 0.0, stops: 0, change: 0.0, base_mul: 1.0, free: false, ends: 0.0 });
+            legs.push(Leg { kind: 2, rn_from: (r - s) as u32, rn_to: rep[to as usize], st_from: here, st_to: to, min: cost / p.w_xfer, perc: cost, fare: 0.0, km: 0.0, kmw: 0.0, wait_min: 0.0, wait_perc: 0.0, full_wait: 0.0, stops: 0, change: 0.0, base_mul: 1.0, free: false, ends: 0.0 });
             pushed += 1;
         }
         walk(at, nx as usize, Some(r), false, sh, legs, out);

@@ -64,11 +64,13 @@ poorer countries than before (below). The car's money stays at `FARE_MIN_PER_USD
 except on the regional market's longer trips, whose riders come in income groups that weigh every
 mode's money alike (T-1431, docs/regional.md 5.1). The
 fare is the player's curve of trip length (T-883, T-1112, T-1143, track-and-service.md, fares;
-a new game's matches real fares, T-1521)
-times the trip's country's fare scale (with fares by city, its city's, T-3766), charged once per trip including transfers on actual track
-length. **A transfer fare** (T-1801, `Params::xfer_fare`, $0 in a new game) is paid on each
+a new game's matches real fares, T-1521), charged once per trip including transfers on actual track
+length: the base times the mean of the fare scales of the first and last stops (`set_base_at`,
+`base_pair`), and each stretch times the mean of its two stops' fare scales (`set_fare_mul`,
+`meanScale`), so both directions cost the same and riders weigh the exact fare income charges
+(T-6525; a stop outside every city zone takes its nearest city's). **A transfer fare** (T-1801, `Params::xfer_fare`, $0 in a new game) is paid on each
 boarding after a trip's first, a change within a station complex included and a circle line ridden
-round not one, in the curve's units times the trip's country's scale like the curve, at `fare_w`.
+round not one, in the curve's units times the rider's country's (or city's) scale, at `fare_w`.
 It is in each boarding's cost with the change's fixed minutes (`Params::change_min`), which the
 trip's first boarding takes off again, so route choice sees it on each strategy's expected
 changes and mode choice on the skim; fare income counts it at the route node boarded after the
@@ -76,8 +78,7 @@ change (`fare_extra`, from `transfers_in`). A change between two zone rides of o
 pays none (T-3784): `ZoneWork` counts each station's expected such changes on its strategy, the
 route cost takes the fare off for them, and the assignment takes it off the route node boarded
 there; route choice still sees it on every change. The regional market's trips change free: its fares
-weigh by origin and income group on the base and km, which a cost inside the skim would miss. The regional market takes the curve unscaled at `curveWeight` (India's weight times its scale, the
-same perceived fare as every country at its default scale, T-2670), times each income group's factor on the longer trips, and the plane's fare at the group's weight. Route choice sees its first stretch as a base plus a rate per km on each ride; mode choice
+weigh by origin's value of time and income group on the base and km, which a cost inside the skim would miss. The regional market sets its base curve at the stop multiple most common in its network (`own`, `marketFareWeight / own`), with each country's `fareFactors` scaling charged dollars to that country's minutes a dollar (T-2670, T-6525), times each income group's factor on the longer trips, and the plane's fare at the group's weight. Route choice sees its first stretch as a base plus a rate per km on each ride; mode choice
 sees the whole curve, each station pair's cost corrected to the curve's fare at the expected km of
 its strategy (the riders' split over lines by their departures), and the assignment counts that
 correction on the lines the trips ride, by their km on each, for fare income (T-1516). Crowding multiplies ride time

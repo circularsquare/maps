@@ -53,10 +53,10 @@ export function localOrder(lines: ArrayLike<number>, a: NetIds | null, b: NetIds
 }
 
 export function fareOf(n: DemandNetwork, ids: NetIds): FareOf {
-  const lines = new Map<string, string>(), stations = new Map<string, number>();
+  const lines = new Map<string, string>(), stations = new Map<string, string>();
   let o = 0;
   ids.lines.forEach((id, l) => { const k = 2 * o; lines.set(id, `${n.fareW?.[k] ?? 1},${n.baseW?.[k] ?? 1},${n.fzDist?.[k] ?? 0}`); o += n.lineN[l]; });
-  if (n.fz) ids.stations.forEach((id, k) => stations.set(id, n.fz![k]));
+  if (n.fz || n.fareS || n.baseS) ids.stations.forEach((id, k) => stations.set(id, `${n.fz?.[k] ?? 0},${n.fareS?.[k] ?? 1},${n.baseS?.[k] ?? 1}`));
   return { fare: JSON.stringify(n.fare), lines, stations };
 }
 /** T-2188: `b` prices a line or station both networks have otherwise than `a` (a fare edit) */

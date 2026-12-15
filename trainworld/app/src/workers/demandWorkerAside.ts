@@ -9,7 +9,7 @@ import { cityReach, clusterView, reachView, splitClusters, type PopView } from "
 import { ASIDE_MAX_ZONES, SNAP_MAX_BYTES, ShownPop, type AsideAnswer, type AsideRefusal, type AsideShown, type SnapIds, type SnapOn, type SnapPeriod, type SnapPop } from "./demandShown";
 import { disturbed, editedStations, fareOf, faresMoved, lastNet, nodeMap, NONE, RUN_SHIFT_MIN, WINDOW_EDIT_MIN } from "./demandWorkerNet";
 import { jobTools, type JobCtx } from "./demandWorkerTools";
-import { boards, boardsOf, cities, CITY_ORDER, cityOn, everyday, held, heldQ, keptIn, marketFare, marketOn, passByRound, passPrior, popScales, sendMessage, shownIntact, state, sumsDays, sumsNow, trail, viewOf, windowShown, type FareOf, type JobCluster, type NetIds, type Population, type Reader, type SolveJob } from "./demandWorkerState";
+import { boards, boardsOf, cities, CITY_ORDER, cityOn, everyday, held, heldQ, keptIn, marketFare, marketOn, passByRound, passPrior, sendMessage, shownIntact, state, sumsDays, sumsNow, trail, viewOf, windowShown, type FareOf, type JobCluster, type NetIds, type Population, type Reader, type SolveJob } from "./demandWorkerState";
 
 /**
  * T-4220: copies of what this worker holds of the populations of `cs` whose figures are on screen, each period it holds,
@@ -63,8 +63,8 @@ export function snapPops(cs: JobCluster[]): { pops: SnapPop[]; transfer: ArrayBu
     });
     if (market) pops.push({ kind: "market", key: shown.marketKey, periods });
     else {
-      const zone = c.cities.find((id) => cities.get(id) === p || everyday.get(id) === p)!, sc = popScales.get(p);
-      pops.push({ kind: p instanceof EverydayApi ? "everyday" : "commute", key: zone, ...(sc ? { scales: { ...sc } } : {}), ...(p instanceof EverydayApi ? { purposes: p.purpose_count() } : {}), periods });
+      const zone = c.cities.find((id) => cities.get(id) === p || everyday.get(id) === p)!;
+      pops.push({ kind: p instanceof EverydayApi ? "everyday" : "commute", key: zone, ...(p instanceof EverydayApi ? { purposes: p.purpose_count() } : {}), periods });
     }
     if (bytes > SNAP_MAX_BYTES) return { pops: [], transfer: [], bytes, over: true };
   }
@@ -72,8 +72,8 @@ export function snapPops(cs: JobCluster[]): { pops: SnapPop[]; transfer: ArrayBu
 }
 
 /**
- * T-4220 stage 2: a stand-in for a population snapshot `p` holds, for a cluster's readers. Its trail, boardings, fare
- * multiples and passes go where those look for a population's (`trail`, `boards`, `popScales`, `passByRound`, all weak);
+ * T-4220 stage 2: a stand-in for a population snapshot `p` holds, for a cluster's readers. Its trail, boardings
+ * and passes go where those look for a population's (`trail`, `boards`, `passByRound`, all weak);
  * `keptOf` reads its period signatures from it (`psig`). Never put in a strong map of the worker's (`held`, `heldQ`,
  * `cityOn`, `marketOn`), which outlive a job.
  */
@@ -88,7 +88,6 @@ function standIn(p: SnapPop): ShownPop {
   });
   trail.set(s, t);
   passByRound.set(s, pass);
-  if (p.scales) popScales.set(s, p.scales);
   return s;
 }
 /** T-4220 stage 3: the snapshot of the figures on screen the last side job was planned against, each population's

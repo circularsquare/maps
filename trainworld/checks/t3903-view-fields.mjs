@@ -27,7 +27,7 @@ const SHAPE = {
   lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], ferry: ['line', 1], tram: ['line', 1], pierLines: ['line', 1],
   stops: ['stop', 1], back: ['stop', 1], streetStops: ['stop', 1], catchN: ['stop', 1], catchXY: 'part', times: ['stop', 6],
   hopKm: ['node', 1], fareW: ['node', 1], baseW: ['node', 1], fzDist: ['node', 1], span: ['node', 3], fzPassOff: 'part', fzPass: 'part',
-  fareS: 'skip', baseS: 'skip',
+  fareS: ['station', 1], baseS: ['station', 1],
 };
 
 try {
@@ -62,7 +62,7 @@ try {
     ferry: set(Uint8Array, 3, [1]), tram: set(Uint8Array, 3, [1]), pierLines: set(Uint8Array, 3, [1]), streetStops: set(Uint8Array, nStops, [3, 4]),
     fzDist: set(Uint8Array, nodes, [6, 7, 8]),
     fzPassOff: Uint32Array.from({ length: nodes + 1 }, (_, r) => (r <= 6 ? 0 : Math.min(2, r - 6))), fzPass: Uint32Array.from([7, 7]),
-    fareS: new Float32Array(nodes).fill(1), baseS: new Float32Array(nodes).fill(1),
+    fareS: new Float32Array(S).fill(1.5), baseS: new Float32Array(S).fill(1.25),
   };
   const missing = Object.keys(SHAPE).filter((k) => n[k] === undefined);
   check(!missing.length, 'the fixture sets every field', missing.join(', '));

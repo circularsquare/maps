@@ -4,15 +4,12 @@
 // train's routes are the market's own through the period's strategies; the walks or drives to the
 // stations are known only as felt minutes, averaged over the area.
 
-import { activeCity, CITIES, cityById } from "../../game/cities";
-import { faresIn } from "../../game/fareDefault";
+import { activeCity, cityById } from "../../game/cities";
 import { count, distance, distUnit, exact, moneyWhole, perDistance, roughDistance, smallMoney, speed, unitWeight, usingUsd } from "../../game/format";
 import {
   AIR_FARE_USD, AIR_FIXED_MIN, AIR_KMH, AIR_NO_DIRECT_MIN, AIR_TERMINAL_MIN, AIR_USD_PER_KM, AIR_WAIT_MIN, CAR_KMH, CAR_SHARED_BY, carPartsOf, corridorOf,
   crossingsOf, DRIVE_FIXED_MIN, driveOf, loadMarketRows, marketRow, marketRowsReady, pairCarUsd, ROAD_DETOUR, travelWeight, type CarCost, type Crossing, type Drive, type FlightCost,
 } from "../../game/marketRule";
-import { fareScale } from "../../game/income";
-import { moneyState } from "../../game/money";
 import { modeColours } from "../../game/palette";
 import { PERIODS } from "../../game/periods";
 import { LONG_LEGS } from "../../game/purposes";
@@ -66,12 +63,11 @@ function carEquation(c: CarCost): string {
  * minutes the market knows them by. T-3936: their sum is the route's own figure; the model's (`railPerceived`)
  * is the mean over every trip between the two ends, by trips, not riders, on zone pairs that each pool their own
  * stations and routes (T-3822), so no term takes the route to it. */
-function trainTerms(t: MarketPeriod, r: TripRoute, sc: number, w: number): Term[] {
+function trainTerms(t: MarketPeriod, r: TripRoute, w: number): Term[] {
   const felt = { ...t, pairs: t.pairs.map((p) => ({ ...p, accessMin: p.accessPerceived, egressMin: p.egressPerceived })) };
   return routeTerms(felt, r).filter((x) => x.perceived !== 0 || x.unit === "usd").map((x) => {
-    // T-3622: the fare in the money the rider pays (the Fare row's), not in the curve's dollars. T-3627: at the
-    // travellers' weight, as the choice weighs it and the car and plane rows show it, not the route search's
-    if (x.id === "fare") return { label: termLabel(x.id), real: usd(x.real * sc), weight: w, perceived: x.real * sc * w, usd: true }; // i18n-ignore: term id
+    // T-3627, T-6525: `x.real` is already in dollars charged; weigh at the travellers' value of time
+    if (x.id === "fare") return { label: termLabel(x.id), real: usd(x.real), weight: w, perceived: x.real * w, usd: true }; // i18n-ignore: term id
     return {
       label: termLabel(x.id, x.vehicle),
       real: x.unit === "usd" ? usd(x.real) : x.real > 0 ? num1(x.real) : "",
@@ -404,12 +400,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
     .map((p) => ({ ...p, tip: tr("tripText.modeOf", { mode: p.name, share: pctShare(p.share), of }) }));
   const main = t.routes[0];
   const tm = main ? stationTimes(main) : null;
-  // T-1277: the market prices the curve as set; a trip pays it times its starting country's scale
-  const start = m.end === "work" ? one : ends.near;
-  // T-3766: with fares by city, its starting city's
-  const startFares = moneyState.value?.fares;
-  const sc = fareScale(start >= 0 ? marketRow(start)?.country : undefined, startFares && faresIn(startFares, start >= 0 ? CITIES.find((c) => c.place === start)?.id : null).scales);
-  const fare = main ? (sc * (baseFareOf(t, main) + main.legs.reduce((s, l) => s + l.farePerceived, 0))) / t.minPerUsd : 0;
+  const fare = main ? (baseFareOf(t, main) + main.legs.reduce((s, l) => s + l.farePerceived, 0)) / t.minPerUsd : 0;
   const periodLow = lowerWord(period);
   // T-3374: the routes are the longer trips' while any ride, else every kind's (the sim's
   // `market_trip`); with commutes or outings beside them the period is the one with most trips of all
@@ -425,7 +416,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   const cities = m.near && m.near.gid < 0 && (m.fars ?? [m.far]).every((f) => f.gid < 0);
   const tripsDay = tr("tripInspector.tripsDay", { trips, day });
   // i18n-ignore: term ids
-  const ownTerms = main ? trainTerms(t, main, sc, travelWeight(startCountry)) : [];
+  const ownTerms = main ? trainTerms(t, main, travelWeight(startCountry)) : [];
   const stationTerms = ([["wait", tm?.wait ?? 0], ["ride", tm?.ride ?? 0], ["walk between stations", tm?.xfer ?? 0]] as [string, number][]).filter(([, v]) => v > 0).map(([l, v]) => `${termLabel(l)} ${num1(v)}`).join(" + "); // i18n-ignore: term ids
   return (
     <>
@@ -460,7 +451,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
         <>
           <Legs t={t} r={main} />
           <ul class="rows">
-            <li data-tip={tr("tripText.baseFare", { fare: usd((sc * baseFareOf(t, main)) / t.minPerUsd), xfer: false, xferFare: "" })}>
+            <li data-tip={tr("tripText.baseFare", { fare: usd(baseFareOf(t, main) / t.minPerUsd), xfer: false, xferFare: "" })}>
               <span class="grow">{tr("tripText.fare")}</span>
               <span class="val">{usd(fare)}</span>
             </li>

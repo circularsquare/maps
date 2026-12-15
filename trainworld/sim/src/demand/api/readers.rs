@@ -279,6 +279,7 @@ impl DemandApi {
             fare_km: vec![],
             fare_mul: vec![],
             base_mul: vec![],
+            base_at: vec![],
             fare_zones: FareZones::default(),
             fare_curve: vec![],
             open_ms: 0.0,

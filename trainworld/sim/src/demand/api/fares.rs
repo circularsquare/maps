@@ -67,11 +67,30 @@ pub(crate) fn check_fare_zones(st: &[u32], off: &[u32], usd: &[f32], dist: &[u8]
     if ok { Ok(()) } else { Err("invalid fare zones".into()) }
 }
 
+/// Per-station base fare multiplier mapped through `st_map` (as `demand_fare_zones`); empty when
+/// `mul` does not match or every value is 1.
+pub(crate) fn demand_base_at(st_map: &[u32], n: usize, mul: &[f32]) -> Vec<f32> {
+    if mul.len() != st_map.len() || mul.iter().all(|&v| v == 1.0) {
+        return vec![];
+    }
+    let mut out = vec![1.0f32; n];
+    let mut set = vec![false; n];
+    for (i, &v) in mul.iter().enumerate() {
+        let d = st_map[i] as usize;
+        if !set[d] {
+            out[d] = v;
+            set[d] = true;
+        }
+    }
+    if out.iter().all(|&v| v == 1.0) { vec![] } else { out }
+}
+
 /// Each ride edge's distance fare (`per_km` a fare km, perceived minutes) times its route node's
-/// multiplier in `mul` (T-1626; empty: all 1), the fare curve and fare zones (`put_fare_curve`), and
-/// the base's multiplier per route node in `base_mul` (T-3578, each line's own; empty: all 1).
+/// multiplier in `mul` (T-1626; empty: all 1), the fare curve and fare zones (`put_fare_curve`),
+/// the base's multiplier per route node in `base_mul` (T-3578, each line's own; empty: all 1), and
+/// the base's multiplier per station in `base_at` (empty: all 1).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn put_fares(g: &mut Graph, knots: &[f32], zones: &FareZones, hop_km: &[f32], mul: &[f32], base_mul: &[f32], fare_min: f32, per_km: f32, fare_w: f32) {
+pub(crate) fn put_fares(g: &mut Graph, knots: &[f32], zones: &FareZones, hop_km: &[f32], mul: &[f32], base_mul: &[f32], base_at: &[f32], fare_min: f32, per_km: f32, fare_w: f32) {
     let km = |r: usize| hop_km.get(r).copied().unwrap_or(0.0);
     let m = |r: usize| mul.get(r).copied().unwrap_or(1.0);
     g.rn_fare = (0..g.rn_fare.len()).map(|r| km(r) * per_km * m(r)).collect();
@@ -88,6 +107,10 @@ pub(crate) fn put_fares(g: &mut Graph, knots: &[f32], zones: &FareZones, hop_km:
         if g.rn_km.is_empty() {
             g.rn_km = (0..n).map(km).collect();
         }
+    }
+    if base_at.iter().any(|&v| v != 1.0) {
+        g.st_base_at = (0..g.n_st).map(|s| base_at.get(s).copied().unwrap_or(1.0)).collect();
+        g.base_min = fare_min;
     }
 }
 

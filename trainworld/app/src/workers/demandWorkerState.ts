@@ -321,8 +321,6 @@ export function keepCapRatio(sig: string, q: number, before: Float32Array, after
 /** T-1862: per population, the cluster it holds whole-solved (`sig` and `psig` as `held` and `heldQ`
  * hold them, re-keyed by a keep within noise), its `shape`, and the network it was solved on */
 export const heldOn = new WeakMap<Population, { sig: string; psig: string[]; shape: string; net: DemandNetwork }>();
-/** T-3753: each city population's multiples of the curve as set (`countryFareScales`), the fares its riders pay */
-export const popScales = new WeakMap<Reader, { base: number; rate: number }>();
 /** T-1733: at most this long waiting for `whole` (a worker that never sends its local result) */
 export const WHOLE_WAIT_MS = 300_000;
 /** T-1733: the network the last solve started on, to map route nodes from it to the next one's */

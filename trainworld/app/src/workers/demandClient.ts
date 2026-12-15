@@ -89,11 +89,13 @@ import { Holding, MARKET_UNIT, type SavedCosts } from "./demandPlan";
 import { setMarketTripQuery, setTripQuery } from "../game/trip";
 import type { NetworkSnapshot } from "./protocol";
 import { borderRatios, bordersJson, bordersPending } from "../game/borderTable";
-import { awaitFirstState, onFirstState } from "./clockClient";
+import { awaitFirstState, gameStamp, onFirstState } from "./clockClient";
 import { CACHE_VERSION } from "./demandCache";
 import { DemandProgress, type LoadJob } from "./demandProgress";
 import { DemandQueries } from "./demandQueries";
 import { ROUNDS, HOLD_ROUND, isMarket } from "./demandLoadModel";
+import { loadFootprints } from "./cityReach";
+import { flushZonesIn, onZonesIn } from "../game/zonePlace";
 import {
   coresMax,
   coresPicked,
@@ -101,6 +103,7 @@ import {
   forgetPoolCapAtLeave,
   keyOf,
   marketsOfWorkers,
+  missingStationFootprints,
   poolBytes,
   poolSize,
   rememberPoolCap,
@@ -316,6 +319,11 @@ export class DemandClient {
       const s = this.lastSnap, held = this.borderHeld;
       this.borderHeld = false;
       if (s) queueMicrotask(() => { if (held || !gameLoadArmed()) this.submitNetwork(s); });
+    });
+    // T-6525: when zone boundaries arrive or recover, re-submit the last network so station zones settle
+    onZonesIn(() => {
+      const s = this.lastSnap;
+      if (s && !gameLoadArmed()) queueMicrotask(() => { if (this.lastSnap === s && !gameLoadArmed()) this.submitNetwork(s); });
     });
     // T-1904: the day shown and the zones with bubbles, for the sums a solve sends unasked
     effect(() => {
@@ -582,6 +590,16 @@ export class DemandClient {
     this.lastSnap = snap;
     if (bordersPending.peek()) { this.borderHeld = true; return; }
     this.borderHeld = false;
+    // T-6525: settle each station's zone before packing its fare scales into the service
+    const missing = missingStationFootprints(snap);
+    if (missing.length) {
+      const stamp = gameStamp.peek(), seq = gameLoadSeq.peek(), armed = gameLoadArmed();
+      void loadFootprints(missing).then(() => {
+        flushZonesIn();
+        if (this.lastSnap === snap && gameStamp.peek() === stamp && gameLoadSeq.peek() === seq && (armed || !gameLoadArmed())) this.submitNetwork(snap);
+      });
+      return;
+    }
     this.packs.releaseView();
     let svc = serviceFromSnapshot(snap);
     const key = keyOf(svc);

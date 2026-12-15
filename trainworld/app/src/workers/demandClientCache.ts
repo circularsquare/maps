@@ -4,9 +4,10 @@ import { activeCity, cityById, type CityId } from "../game/cities";
 import { DEMAND_DAYS } from "../game/days";
 import { marketOff } from "../game/ui";
 import { demandUpdating, heldRows, INTERCITY_PLACES, seedRows, type CorridorBook, type Corridors } from "../game/demand";
-import { gameLoadArmed } from "../game/loading";
+import { gameLoadArmed, gameLoadSeq } from "../game/loading";
 import { perfOff } from "../perfFlags";
 import { loadFootprints } from "./cityReach";
+import { flushZonesIn } from "../game/zonePlace";
 import { LOD_COARSE } from "./demandLod";
 import { concat } from "./demandQueries";
 import type { DemandClient } from "./demandClient";
@@ -17,7 +18,7 @@ import type { ToDemand } from "./demandProtocol";
 import type { NetworkSnapshot } from "./protocol";
 import { readDemandAhead, readDemandCache, readDemandNet, writeDemandAhead, writeDemandCache } from "./saveFile";
 import { BETA_BUILD } from "../game/trackBuild";
-import { saveSlotsState } from "./clockClient";
+import { gameStamp, saveSlotsState } from "./clockClient";
 import { netDigest, netDiff, type NetDigest } from "./netDigest";
 import {
   BUILD,
@@ -40,7 +41,7 @@ import {
   type Ids,
   type StoredDemand,
 } from "./demandCache";
-import { CACHED_ROWS, keyOf, serviceFromSnapshot, type Service, type Solve } from "./demandClientCores";
+import { CACHED_ROWS, keyOf, missingStationFootprints, serviceFromSnapshot, type Service, type Solve } from "./demandClientCores";
 
 export interface CacheLog {
   at: number;
@@ -262,6 +263,7 @@ export class DemandClientCache {
     const slots = saveSlotsState.peek();
     const skip = (why: string) => void ((this.cacheLog ??= { at: performance.now() }).skip = why);
     if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active) return skip("off");
+    if (s.svc.standInZone) return skip("standInZone");
     const days = this.h.pub.days;
     if (days.some((d) => d.view?.version !== s.version)) return skip("days");
     // (the last asked writes: one asked before it can finish its reads after it, T-4266)
@@ -314,14 +316,14 @@ export class DemandClientCache {
    */
   async writeStandIn() {
     const slots = saveSlotsState.peek(), days = this.h.pub.days, svc = this.h.latest();
-    if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active || !svc || this.h.bars.job || this.h.failed) return;
+    if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active || !svc || svc.standInZone || this.h.bars.job || this.h.failed) return;
     // (a final being kept is the newer, and what is shown is its network's already)
     if (this.finalsInFlight) return;
     // (only figures a final solve left: a cold load's estimates are not kept)
     const v = days[0]?.view?.version;
     if (v === undefined || !days.every((d) => d.view?.final)) return;
     const s = this.h.log.find((x) => x.version === v);
-    if (!s || s.svc === svc) return;
+    if (!s || s.svc === svc || s.svc.standInZone) return;
     const wait = this.standInAt + STAND_IN_GAP_MS - performance.now();
     if (wait > 0) return void (clearTimeout(this.standInTimer), this.standInTimer = window.setTimeout(() => void this.writeStandIn(), wait));
     // (not bumped: a final's write supersedes this one, never this one a final's)
@@ -398,6 +400,12 @@ export class DemandClientCache {
       const stored = await readDemandAhead<StoredDemand>(key);
       if (!stored) this.cacheLogs.push({ at: performance.now(), ahead: true, miss: "none", hash: key });
       if (!stored?.ahead || stored.ahead.save !== key || this.loadKey?.key !== key || !gameLoadArmed()) return;
+      const missing = missingStationFootprints(stored.ahead.snapshot);
+      if (missing.length) {
+        await loadFootprints(missing);
+        flushZonesIn();
+        if (this.loadKey?.key !== key || !gameLoadArmed()) return;
+      }
       const svc = serviceFromSnapshot(stored.ahead.snapshot);
       const early: { svc: Service; key: string; shown?: boolean } = { svc, key: keyOf(svc) };
       this.early = early;
@@ -413,7 +421,15 @@ export class DemandClientCache {
    */
   async netSaved(key: string, snap: NetworkSnapshot) {
     if (!this.cacheOn || this.h.bars.job) return;
+    const was = this.loadKey, seq = gameLoadSeq.peek(), stamp = gameStamp.peek();
+    const missing = missingStationFootprints(snap);
+    if (missing.length) {
+      await loadFootprints(missing);
+      flushZonesIn();
+      if (this.loadKey !== was || gameLoadSeq.peek() !== seq || gameStamp.peek() !== stamp) return;
+    }
     const svc = serviceFromSnapshot(snap), svcKey = keyOf(svc);
+    if (svc.standInZone) return;
     this.loadKey = { key, svcKey, snapshot: snap };
     const slots = saveSlotsState.peek(), kept = this.cachedHash;
     // (a final being written puts the slot's pointer itself)

@@ -25,7 +25,7 @@ import type { MoneyState, RegionNow } from "../workers/protocol";
 import type { DayLedger, HourLedger } from "../workers/saveFile";
 
 export type { MoneyState };
-export { baseTrips, busUpkeepDay, keptFor, lineBaseScale, lineGeo, scalesOf, SNAP_CHECK, stationCity, stationCountry, stopFareScales, stopScales } from "./moneyRules";
+export { baseTrips, busUpkeepDay, keptFor, lineBaseScale, lineGeo, scalesOf, SNAP_CHECK, stationCity, stationCountry, stationFareCity, stopFareScales, stopScales } from "./moneyRules";
 export type { Income, LineGeo, LineMoney, MoneyTerms } from "./moneyRules";
 
 export const moneyState = signal<MoneyState | null>(null);

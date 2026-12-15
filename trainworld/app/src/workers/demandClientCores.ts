@@ -1,7 +1,10 @@
 // Pool sizing, Cores slider helpers, shared types, constants and service conversion (T-2374).
 
 import { CITIES, LEGACY_FRAME, type CityId } from "../game/cities";
-import type { FrameSpec } from "../game/frame";
+import { makeFrame, type FrameSpec } from "../game/frame";
+import { stationFareCity } from "../game/moneyRules";
+import { around, zoneUnsettled } from "../game/zonePlace";
+import { footprintOf } from "./cityReach";
 import { BACK_DAY, DEMAND_DAYS, OUT_DAY, rushRun, type DemandDay } from "../game/days";
 import { display } from "../game/ui";
 import type { WorkPart } from "../game/demand";
@@ -186,8 +189,9 @@ export interface Service {
   frame: FrameSpec;
   fare: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; lines?: Record<string, number>; zones?: FareArea[] };
   /** `complex`: the station's complex (T-161); absent = a complex of its own; `fare`: its fare zone's code (T-3740) */
-  /** `level`: T-3888, the station's level where not at grade (0); `street`: T-4041, a tram stop on the street */
-  stations: { id: string; x: number; y: number; level?: number; complex?: number; upgrades?: number; fare?: number; street?: boolean }[];
+  /** `level`: T-3888, the station's level where not at grade (0); `street`: T-4041, a tram stop on the street;
+   * `zone`: T-6525, the city whose fares the stop charges (its own zone, else nearest city), settled once boundaries load */
+  stations: { id: string; x: number; y: number; level?: number; complex?: number; upgrades?: number; fare?: number; street?: boolean; zone?: CityId }[];
   /** `wrapS`: a circle's stand at its first stop, riding on round (T-798); `back`: run 1's stations
    * where a stop's way back is at a platform beside it (T-3348, `SnapshotLine.backStops`); `backRun`: T-4897
    * asymmetric exact line's return run in travel order, packed as a second one-way line */
@@ -201,14 +205,16 @@ export interface Service {
   alone?: [number, number][];
   /** T-4632: the border table (`DemandNetwork.borders`), in the key, so a change solves again as a fare change does */
   borders?: string;
+  /** T-6525: true when any station's zone was resolved on a stand-in (missing, failed, or pending boundary): never written to the saved cache */
+  standInZone?: true;
 }
 
 /** A network's stations as lon, lat pairs, the zones whose boxes they come near (T-404), and the
  * zones whose market riders reach any (T-396, T-377); `key`: the frame and positions they follow from */
 export interface Near { key: string; ll: Float64Array; near: CityId[]; markets: CityId[] }
 
-/** A service's key: what demand reads of it (not `alone`). */
-export const keyOf = (svc: Service) => JSON.stringify({ ...svc, alone: undefined });
+/** A service's key: what demand reads of it (not `alone` or `standInZone`). */
+export const keyOf = (svc: Service) => JSON.stringify({ ...svc, alone: undefined, standInZone: undefined });
 
 /** `corridorDay`: a kind of day's factors for the corridors' longer trips and commutes (`dayResult`) */
 export type Result = Extract<FromDemand, { kind: "result" }> & { corridorDay?: [number, number] };
@@ -433,24 +439,46 @@ export const fetchCorridorFile = async (): Promise<Uint8Array | null> => {
 export const CLOSE_MS = 60_000;
 export const KEEP_SPARE = 2;
 
+/** T-6525: zone boundaries around `s`'s used stations that are not loaded yet. */
+export function missingStationFootprints(s: NetworkSnapshot): CityId[] {
+  const used = new Set(s.lines.flatMap((l) => [...l.stops, ...(l.backStops ?? []), ...(l.backRun?.stops ?? [])].map(String)));
+  const frame = makeFrame(s.frame ?? LEGACY_FRAME);
+  const need = new Set<CityId>();
+  for (const st of s.stations) {
+    if (!used.has(String(st.id))) continue;
+    const [lng, lat] = frame.toLonLat(st.x, st.y);
+    for (const id of around(lng, lat)) if (footprintOf(id) === undefined) need.add(id);
+  }
+  return [...need];
+}
+
 /** T-2410: a station no line stops at changes no figure, so building stations ahead of their line
  * starts no solve (it would set every population on its network, and the line after it could not be
  * solved locally) */
 export function serviceFromSnapshot(s: NetworkSnapshot): Service {
   const used = new Set(s.lines.flatMap((l) => [...l.stops, ...(l.backStops ?? []), ...(l.backRun?.stops ?? [])].map(String)));
+  const frame = makeFrame(s.frame ?? LEGACY_FRAME);
   const alone = s.stations.filter((st) => !used.has(String(st.id))).map((st): [number, number] => [st.x, st.y]);
   const passages = (s.passages ?? []).filter(([a, b]) => used.has(String(a)) && used.has(String(b)));
   const apart = (s.apart ?? []).filter(([a, b]) => used.has(String(a)) && used.has(String(b)));
   const borders = bordersJson();
+  let standInZone = false;
+  const stations = s.stations.filter((st) => used.has(String(st.id))).map((st) => {
+    const [lng, lat] = frame.toLonLat(st.x, st.y);
+    if (zoneUnsettled(lng, lat)) standInZone = true;
+    const zone = stationFareCity({ id: String(st.id), lng, lat });
+    return { id: String(st.id), x: st.x, y: st.y, complex: st.complex, zone, ...(st.level ? { level: st.level } : {}), ...(st.upgrades ? { upgrades: st.upgrades } : {}), ...(st.fare ? { fare: st.fare } : {}), ...(st.street ? { street: true } : {}) };
+  });
   return {
     frame: s.frame ?? LEGACY_FRAME,
     fare: s.fare ?? { base: 2, perKm: 0 }, // legacy fixed 6 perceived minutes
-    stations: s.stations.filter((st) => used.has(String(st.id))).map((st) => ({ id: String(st.id), x: st.x, y: st.y, complex: st.complex, ...(st.level ? { level: st.level } : {}), ...(st.upgrades ? { upgrades: st.upgrades } : {}), ...(st.fare ? { fare: st.fare } : {}), ...(st.street ? { street: true } : {}) })),
+    stations,
     lines: s.lines.map((l) => ({ id: String(l.id), stops: l.stops.map(String), ...(l.backStops?.length === l.stops.length ? { back: l.backStops.map(String) } : {}), ...(l.backRun ? { backRun: { ...l.backRun, stops: l.backRun.stops.map(String) } } : {}), tph: l.tph, hopS: l.hopS, hopKm: l.hopKm, ...(l.fast ? { fast: true } : {}), ...(l.ferry ? { ferry: true } : {}), ...(l.boat !== undefined ? { boat: l.boat } : {}), ...(l.brt ? { brt: true } : {}), ...(l.tram ? { tram: true } : {}), ...(l.fareDist ? { fareDist: true } : {}), ...(l.passFares ? { passFares: l.passFares } : {}), dwellS: l.dwellS, ...(l.wrapS ? { wrapS: l.wrapS } : {}), cars: l.cars, ...(l.span ? { span: l.span } : {}), ...(l.gaps ? { gaps: l.gaps } : {}), ...(l.islands ? { islands: l.islands } : {}), ...(l.catches ? { catches: l.catches } : {}) })),
     ...(passages.length ? { passages: passages.map(([a, b]) => [String(a), String(b)] as [string, string]) } : {}),
     ...(apart.length ? { apart: apart.map(([a, b]) => [String(a), String(b)] as [string, string]) } : {}),
     ...(alone.length ? { alone } : {}),
     ...(borders ? { borders } : {}),
+    ...(standInZone ? { standInZone: true as const } : {}),
   };
 }
 

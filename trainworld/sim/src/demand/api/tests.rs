@@ -716,6 +716,26 @@ fn a_lines_own_base_multiplier_reaches_the_solve_and_the_fares() {
         let xf: f32 = api.base_extra(0).iter().sum();
         assert!(api.summary(0).iter().all(|v| v.is_finite()), "bent {bent}: {:?}", api.summary(0));
         assert!(free > high && xf < 0.0 && xf.is_finite(), "bent {bent}: rail {free} against {high}, extra {xf}");
+
+        // T-6525: per-station base multiple (`set_base_at`): all 1 is bit-identical, higher cuts riders,
+        // and with no line base_mul `base_extra` stays 0.
+        api.set_base_mul(&[]).unwrap();
+        api.set_fares(1.5, 0.1, &km).unwrap();
+        api.solve(0);
+        let base_plain = api.summary(0)[2];
+        let n_st = xy.len() / 2;
+        api.set_base_at(&vec![1.0; n_st]).unwrap();
+        api.solve(0);
+        assert_eq!(api.summary(0)[2].to_bits(), base_plain.to_bits(), "bent {bent}: all-1 set_base_at is bit-identical");
+        assert!(api.set_base_at(&[2.0]).is_err());
+        let mut st_base = vec![1.0; n_st];
+        for v in st_base.iter_mut().skip(n_st / 2) { *v = 4.0; }
+        api.set_base_at(&st_base).unwrap();
+        api.solve(0);
+        let dear_at = api.summary(0)[2];
+        assert!(dear_at < base_plain, "bent {bent}: dearer station base cuts rail ({dear_at} vs {base_plain})");
+        assert!(api.base_extra(0).iter().all(|&v| v == 0.0), "bent {bent}: set_base_at alone adds no base_extra");
+        api.set_base_at(&[]).unwrap();
     }
 }
 

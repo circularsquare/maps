@@ -2114,37 +2114,37 @@ impl EverydayApi {
         }
         Ok(now_ms() - t)
     }
-    pub fn set_fares(&mut self, base: f32, per_km: f32, hop_km: &[f32]) -> Result<(), String> {
-        self.engine.set_fares(base, per_km, hop_km)?;
+    fn sync_fare(&mut self, r: Result<(), String>) -> Result<(), String> {
+        r?;
         if self.engine.same == 0 {
             self.per.iter_mut().for_each(|v| *v = None);
         }
         Ok(())
+    }
+    pub fn set_fares(&mut self, base: f32, per_km: f32, hop_km: &[f32]) -> Result<(), String> {
+        let r = self.engine.set_fares(base, per_km, hop_km);
+        self.sync_fare(r)
     }
     /// T-1626: `DemandApi::set_fare_mul`.
     pub fn set_fare_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        self.engine.set_fare_mul(mul)?;
-        if self.engine.same == 0 {
-            self.per.iter_mut().for_each(|v| *v = None);
-        }
-        Ok(())
+        let r = self.engine.set_fare_mul(mul);
+        self.sync_fare(r)
     }
     /// T-3578: `DemandApi::set_base_mul`.
     pub fn set_base_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        self.engine.set_base_mul(mul)?;
-        if self.engine.same == 0 {
-            self.per.iter_mut().for_each(|v| *v = None);
-        }
-        Ok(())
+        let r = self.engine.set_base_mul(mul);
+        self.sync_fare(r)
+    }
+    /// `DemandApi::set_base_at`.
+    pub fn set_base_at(&mut self, mul: &[f32]) -> Result<(), String> {
+        let r = self.engine.set_base_at(mul);
+        self.sync_fare(r)
     }
     /// T-3740: `DemandApi::set_fare_zones`.
     #[allow(clippy::too_many_arguments)]
     pub fn set_fare_zones(&mut self, st: &[u32], off: &[u32], usd: &[f32], dist: &[u8], pass_off: &[u32], pass: &[u32]) -> Result<(), String> {
-        self.engine.set_fare_zones(st, off, usd, dist, pass_off, pass)?;
-        if self.engine.same == 0 {
-            self.per.iter_mut().for_each(|v| *v = None);
-        }
-        Ok(())
+        let r = self.engine.set_fare_zones(st, off, usd, dist, pass_off, pass);
+        self.sync_fare(r)
     }
     /// T-2196: which lines are ferries, a byte a line in `set_network`'s order (1 a ferry), after
     /// it; empty with none. Their fans ride them (`Purpose::fan_share`).
@@ -2203,7 +2203,7 @@ impl EverydayApi {
         };
         let net = DemandApi::period_net(svc, q);
         let mut g = build_graph(&net, &p);
-        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w);
+        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, &self.engine.base_at, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w);
         let fac = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &fac);
         let xi = xfer_index(&g);
@@ -2261,7 +2261,7 @@ impl EverydayApi {
         if g.rn_ride.len() != src.g.rn_ride.len() || g.n != src.g.n {
             return false;
         }
-        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w);
+        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, &self.engine.base_at, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w);
         let fac = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &fac);
         let xi = xfer_index(&g);

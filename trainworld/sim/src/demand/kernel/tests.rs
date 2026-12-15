@@ -698,6 +698,140 @@ fn a_lines_own_multiplier_scales_the_base_by_the_largest_on_the_trip() {
     let sk = skims(&g, &p);
     let want = base * ((3.0 + 2.0 * 1.5) / 3.0 - 1.0);
     assert!((at(&sk.r, 0, 2) - at(&plain.r, 0, 2) - want).abs() < 1e-4, "{} against {want}", at(&sk.r, 0, 2) - at(&plain.r, 0, 2));
+
+    // T-6525: symmetric mean fare rule — each stretch takes the mean of its two stops' multiples and
+    // the base takes the mean of the first and last stops' multiples (`base_pair`), so both directions
+    // cost the same, one-fare networks are bit-identical, and a change at a dearer station adds no base.
+    let net2 = common_test_net(&[&[0, 1], &[1, 2, 3]], &[12.0, 12.0], &[3.0, 3.0]);
+    let km2 = vec![5.0, 0.0, 5.0, 0.0, 20.0, 20.0, 0.0, 20.0, 20.0, 0.0];
+    let mk2 = |bent: bool| {
+        let mut g = build_graph(&net2, &p);
+        g.rn_fare = km2.iter().map(|&k| k * rate).collect();
+        let ones = vec![1.0; g.rn_ride.len()];
+        set_crowding(&mut g, &ones);
+        if bent {
+            g.fare_curve = FareCurve { km: vec![0.0, 5.0, 200.0], min: vec![base, base + 5.0 * rate, base + 5.0 * rate], base, rate, ..Default::default() };
+            g.rn_km = km2.clone().into();
+        }
+        g
+    };
+    let stretch_mul = |g: &Graph, st_mul: &[f32]| -> Vec<f32> {
+        let s = g.n_st;
+        (0..g.rn_station.len()).map(|r| {
+            let a = st_mul[g.rn_station[r] as usize];
+            let nx = g.rn_next[r] as usize;
+            let b = if nx >= s && nx < g.n { st_mul[g.rn_station[nx - s] as usize] } else { a };
+            if a == b { a } else { 0.5 * (a + b) }
+        }).collect()
+    };
+    for bent in [false, true] {
+        let g0 = mk2(bent);
+        let sk0 = skims(&g0, &p);
+        let mut g_eq = mk2(bent);
+        g_eq.st_base_at = vec![1.0; g0.n_st].into();
+        g_eq.base_min = base;
+        let sk_eq = skims(&g_eq, &p);
+        assert!(sk0.r.iter().zip(&sk_eq.r).all(|(a, b)| a.to_bits() == b.to_bits()), "bent {bent}: all-1 st_base_at is bit-identical");
+        let mut od_eq = vec![0.0f32; 16];
+        od_eq[3] = 1.0;
+        od_eq[12] = 1.0;
+        let l0 = assign(&g0, &sk0, &od_eq);
+        let l_eq = assign(&g_eq, &sk_eq, &od_eq);
+        assert!(l0.seg.iter().zip(&l_eq.seg).all(|(a, b)| a.to_bits() == b.to_bits()), "bent {bent}: all-1 seg bit-identical");
+        assert!(l0.rn_fare_x.iter().zip(&l_eq.rn_fare_x).all(|(a, b)| a.to_bits() == b.to_bits()), "bent {bent}: all-1 fare_x bit-identical");
+
+        // Station 0 at 1x, stations 1..3 at 2x (change at station 1 adds no base; 0->3 and 3->0 pay the same).
+        let mut g = mk2(bent);
+        let st_mul = [1.0f32, 2.0, 2.0, 2.0];
+        let rn_mul = stretch_mul(&g, &st_mul);
+        g.rn_fare = km2.iter().zip(&rn_mul).map(|(&k, &m)| k * rate * m).collect();
+        g.rn_fare_mul = rn_mul.clone().into();
+        g.rn_kmw = km2.iter().zip(&rn_mul).map(|(&k, &m)| k * m).collect();
+        g.st_base_at = st_mul.to_vec().into();
+        g.base_min = base;
+        g.rn_km = km2.clone().into();
+        let ones2 = vec![1.0; g.rn_ride.len()];
+        set_crowding(&mut g, &ones2);
+        let sk = skims(&g, &p);
+        let l = assign(&g, &sk, &od_eq);
+        assert!(l.rn_base_x.iter().all(|&v| v == 0.0), "bent {bent}: no line base_mul means no base_x");
+        // Both directions: 5 km across 1x-2x border (mean 1.5x) + 40 km in 2x = 87.5 weighted km; base mean(1, 2) = 1.5x.
+        let km_w: f32 = 5.0 * 1.5 + 20.0 * 2.0 + 20.0 * 2.0;
+        let extra_45 = if bent { g.fare_curve.extra(45.0) } else { 0.0 };
+        let fare_both = base * 1.5 + rate * km_w + extra_45 * (km_w / 45.0);
+        let base_fare_plain = base + rate * 45.0 + extra_45;
+        assert!(((at(&sk.r, 0, 3) - at(&sk0.r, 0, 3)) - (fare_both - base_fare_plain)).abs() < 1e-3, "bent {bent}: 0->3 fare mismatch");
+        assert!(((at(&sk.r, 3, 0) - at(&sk0.r, 3, 0)) - (fare_both - base_fare_plain)).abs() < 1e-3, "bent {bent}: 3->0 fare mismatch");
+        let income = base * (1.5 + 1.5)
+            + l.seg.iter().zip(&g.rn_fare).map(|(&s, &f)| s * f).sum::<f32>()
+            + l.rn_fare_x.iter().sum::<f32>();
+        assert!((income - 2.0 * fare_both).abs() < 1e-3, "bent {bent}: income {income} vs 2x route fare {}", 2.0 * fare_both);
+    }
+
+    // T-6525: commute across a 19.9x border (36.95 km, two stops: 1x and 19.9x): round trip charged == 2 * fare weighed.
+    let border_net = common_test_net(&[&[0, 1]], &[12.0], &[30.0]);
+    for bent in [false, true] {
+        let km_b = [36.95f32, 0.0, 36.95, 0.0];
+        let mut g0 = build_graph(&border_net, &p);
+        g0.rn_fare = km_b.iter().map(|&k| k * rate).collect();
+        let ones = vec![1.0; g0.rn_ride.len()];
+        set_crowding(&mut g0, &ones);
+        if bent {
+            g0.fare_curve = FareCurve { km: vec![0.0, 10.0, 100.0], min: vec![base, base + 10.0 * rate, base + 10.0 * rate + 45.0 * rate], base, rate, ..Default::default() };
+            g0.rn_km = km_b.to_vec().into();
+        }
+        let sk0 = skims(&g0, &p);
+        let mut g = build_graph(&border_net, &p);
+        let st_mul = [1.0f32, 19.9, 1.0, 1.0];
+        let rn_mul = stretch_mul(&g, &st_mul); // [10.45, 19.9, 10.45, 1.0]
+        g.rn_fare = km_b.iter().zip(&rn_mul).map(|(&k, &m)| k * rate * m).collect();
+        g.rn_fare_mul = rn_mul.clone().into();
+        g.rn_kmw = km_b.iter().zip(&rn_mul).map(|(&k, &m)| k * m).collect();
+        g.st_base_at = st_mul.to_vec().into();
+        g.base_min = base;
+        g.rn_km = km_b.to_vec().into();
+        if bent {
+            g.fare_curve = g0.fare_curve.clone();
+        }
+        set_crowding(&mut g, &ones);
+        let sk = skims(&g, &p);
+        let extra = if bent { g.fare_curve.extra(36.95) } else { 0.0 };
+        let mean_m = 0.5 * (1.0 + 19.9);
+        let weighed = (base + rate * 36.95 + extra) * mean_m;
+        let plain_f = base + rate * 36.95 + extra;
+        // Both directions weigh identically and match the mean fare
+        assert!(((at(&sk.r, 0, 1) - at(&sk0.r, 0, 1)) - (weighed - plain_f)).abs() < 1e-2, "bent {bent}: 0->1 weighed mismatch");
+        assert!((at(&sk.r, 0, 1) - at(&sk.r, 1, 0)).abs() < 1e-4, "bent {bent}: 0->1 ({}) != 1->0 ({})", at(&sk.r, 0, 1), at(&sk.r, 1, 0));
+        let mut od = vec![0.0f32; 16];
+        od[1] = 1.0; // 0 -> 1
+        od[4] = 1.0; // 1 -> 0
+        let l = assign(&g, &sk, &od);
+        let round_trip_income = 2.0 * base * mean_m
+            + l.seg.iter().zip(&g.rn_fare).map(|(&s, &f)| s * f).sum::<f32>()
+            + l.rn_fare_x.iter().sum::<f32>();
+        assert!((round_trip_income - 2.0 * weighed).abs() < 1e-2, "bent {bent}: round trip charged {round_trip_income} != 2 * weighed {}", 2.0 * weighed);
+    }
+
+    // T-6525: ferry fan boarding at a 19.9x port (ferry 0-1, rail 1-2; port 0 at 19.9x, stations 1 and 2 at 1x)
+    // weighs the full trip's mean base once for both 0->1 (boarding at dear port) and 0->2 (onward rail from far port).
+    let ferry_net = common_test_net(&[&[0, 1], &[1, 2]], &[6.0, 12.0], &[20.0, 5.0]);
+    let mut fg0 = build_graph(&ferry_net, &p);
+    let fones = vec![1.0; fg0.rn_ride.len()];
+    set_crowding(&mut fg0, &fones);
+    let fsk0 = skims(&fg0, &p);
+    let fc0 = FanCosts::new(&fg0, &p, &fsk0, &[true, false]).unwrap();
+    let mut fg = build_graph(&ferry_net, &p);
+    fg.st_base_at = vec![19.9, 1.0, 1.0, 1.0].into();
+    fg.base_min = base;
+    set_crowding(&mut fg, &fones);
+    let fsk = skims(&fg, &p);
+    let fc = FanCosts::new(&fg, &p, &fsk, &[true, false]).unwrap();
+    let want_delta = base * (0.5 * (19.9 + 1.0) - 1.0);
+    for (a, b) in [(0usize, 1usize), (0, 2), (2, 0)] {
+        assert_ne!(fc.via[a * 4 + b], NO_FAN, "ferry fan should use ferry for {a}->{b}");
+        let d = fc.cost[a * 4 + b] - fc0.cost[a * 4 + b];
+        assert!((d - want_delta).abs() < 1e-3, "ferry fan {a}->{b}: base delta {d}, want {want_delta}");
+    }
 }
 
 /// T-798: a circle 0-1-2-3-4-5-0, 12 tph, 2 minutes a stop and half a minute standing at 0.

@@ -72,7 +72,9 @@ pub struct Graph {
     /// the base times the largest of the lines it rides (`trip_base_mul`). Empty while every
     /// line's is 1; with it, `rn_km` is filled whatever the curve.
     pub rn_base_mul: Shared<f32>,
-    /// The base fare `rn_base_mul` scales, perceived minutes (`Params::fare_min`).
+    /// Per-station base fare multiplier (`set_base_at`, relative to the population's own); empty: all 1.
+    pub st_base_at: Shared<f32>,
+    /// The base fare `rn_base_mul` and `st_base_at` scale, perceived minutes (`Params::fare_min`).
     pub base_min: f32,
     /// T-3784: the transfer fare in the boarding edges' costs (`Params::xfer_fare`), which a change
     /// inside a fare zone run does not pay (`ZoneWork`)
@@ -95,6 +97,12 @@ impl Graph {
     #[inline]
     pub fn fare_mul(&self, r: usize) -> f32 {
         self.rn_fare_mul.get(r).copied().unwrap_or(1.0)
+    }
+    /// Mean of the first and last stations' base fare multiples (exact when equal).
+    #[inline]
+    pub fn base_pair(&self, a: usize, b: usize) -> f32 {
+        let (x, y) = (self.st_base_at.get(a).copied().unwrap_or(1.0), self.st_base_at.get(b).copied().unwrap_or(1.0));
+        if x == y { x } else { 0.5 * (x + y) }
     }
     /// How much of a change's fixed minutes count at station `v` (T-2220).
     #[inline]
@@ -536,6 +544,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
         rn_fare_mul: Shared::default(),
         rn_kmw: Shared::default(),
         rn_base_mul: Shared::default(),
+        st_base_at: Shared::default(),
         base_min: 0.0,
         xfer_fare: p.xfer_fare,
     }
@@ -957,13 +966,19 @@ pub fn trip_km(g: &Graph, st: Strategy, dst: usize, km: &mut Vec<f32>, dep: &mut
     trip_km_on(g, st, dst, &g.rn_km, km, dep)
 }
 
+macro_rules! with_ids {
+    ($st:expr, |$next:ident, $order:ident| $body:expr) => {
+        match ($st.next, $st.order) {
+            (NodeIds::Short($next), NodeIds::Short($order)) => $body,
+            (NodeIds::Long($next), NodeIds::Long($order)) => $body,
+            _ => unreachable!("a destination's ids in two widths"),
+        }
+    };
+}
+
 /// `trip_km` with each route node's fare km to the next stop given (`Graph::rn_km`'s layout).
 pub fn trip_km_on(g: &Graph, st: Strategy, dst: usize, hop_km: &[f32], km: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
-    match (st.next, st.order) {
-        (NodeIds::Short(next), NodeIds::Short(order)) => trip_km_in(g, st, dst, next, order, hop_km, km, dep),
-        (NodeIds::Long(next), NodeIds::Long(order)) => trip_km_in(g, st, dst, next, order, hop_km, km, dep),
-        _ => unreachable!("a destination's ids in two widths"),
-    }
+    with_ids!(st, |next, order| trip_km_in(g, st, dst, next, order, hop_km, km, dep))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1008,11 +1023,7 @@ pub(super) fn trip_km_in<I: Id>(g: &Graph, st: Strategy, dst: usize, next: &[I],
 /// mean of the branches' largest is taken before that line's own, a little under the mean of each
 /// rider's largest. Needs `g.rn_base_mul`.
 pub fn trip_base_mul(g: &Graph, st: Strategy, dst: usize, mb: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
-    match (st.next, st.order) {
-        (NodeIds::Short(next), NodeIds::Short(order)) => trip_base_mul_in(g, st, dst, next, order, mb, dep),
-        (NodeIds::Long(next), NodeIds::Long(order)) => trip_base_mul_in(g, st, dst, next, order, mb, dep),
-        _ => unreachable!("a destination's ids in two widths"),
-    }
+    with_ids!(st, |next, order| trip_base_mul_in(g, st, dst, next, order, mb, dep))
 }
 
 pub(super) fn trip_base_mul_in<I: Id>(g: &Graph, st: Strategy, dst: usize, next: &[I], order: &[I], mb: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
@@ -1055,11 +1066,7 @@ pub(super) fn trip_base_mul_in<I: Id>(g: &Graph, st: Strategy, dst: usize, next:
 /// departures the strategy accepts by frequency as the riders split (`trip_km`). `last`: scratch,
 /// per node the last ride's `rn_out` from it on. Needs `g.rn_in`.
 pub fn trip_ends(g: &Graph, st: Strategy, dst: usize, out: &mut Vec<f32>, last: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
-    match (st.next, st.order) {
-        (NodeIds::Short(next), NodeIds::Short(order)) => trip_ends_in(g, st, dst, next, order, out, last, dep),
-        (NodeIds::Long(next), NodeIds::Long(order)) => trip_ends_in(g, st, dst, next, order, out, last, dep),
-        _ => unreachable!("a destination's ids in two widths"),
-    }
+    with_ids!(st, |next, order| trip_ends_in(g, st, dst, next, order, out, last, dep))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1125,15 +1132,8 @@ pub fn fare_mul_of(km: f32, kmw: f32) -> f32 {
 /// its base and rate (T-1516): each trip's extra a km goes along its strategy as `assign` splits
 /// the riders and as `trip_km` counts the km. `q`: scratch.
 pub fn board_extra(g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f32, km: &[f32], dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
-    // T-1626: a trip's extra a km lands on each km times its multiplier, so the trip pays it times
-    // its km-weighted multiplier, as `DestSearch::run` priced it
     let hops = if g.rn_kmw.is_empty() { &g.rn_km } else { &g.rn_kmw };
-    let extra = |src: usize| g.fare_curve.extra(km[src]);
-    match (st.next, st.order) {
-        (NodeIds::Short(next), NodeIds::Short(order)) => board_extra_in(g, st, dst, next, order, col, km, extra, hops, dep, q, out),
-        (NodeIds::Long(next), NodeIds::Long(order)) => board_extra_in(g, st, dst, next, order, col, km, extra, hops, dep, q, out),
-        _ => unreachable!("a destination's ids in two widths"),
-    }
+    with_ids!(st, |next, order| board_extra_in(g, st, dst, next, order, col, km, |src| g.fare_curve.extra(km[src]), hops, dep, q, out))
 }
 
 /// T-3578: the base multiplier's part of the trips towards `dst` (`base_extra` on each start
@@ -1141,12 +1141,7 @@ pub fn board_extra(g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f
 /// the plain km ridden from each route node, so a line at 0 still takes its share.
 #[allow(clippy::too_many_arguments)]
 pub fn board_base(g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f32, km: &[f32], mb: &[f32], dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
-    let extra = |src: usize| base_extra(g, mb[src]);
-    match (st.next, st.order) {
-        (NodeIds::Short(next), NodeIds::Short(order)) => board_extra_in(g, st, dst, next, order, col, km, extra, &g.rn_km, dep, q, out),
-        (NodeIds::Long(next), NodeIds::Long(order)) => board_extra_in(g, st, dst, next, order, col, km, extra, &g.rn_km, dep, q, out),
-        _ => unreachable!("a destination's ids in two widths"),
-    }
+    with_ids!(st, |next, order| board_extra_in(g, st, dst, next, order, col, km, |src| g.base_pair(src, dst) * base_extra(g, mb[src]), &g.rn_km, dep, q, out))
 }
 
 /// Each trip's `extra(src)` spread along its strategy by `hops` a km of its `km`.
@@ -1491,8 +1486,9 @@ impl<'a> DestSearch<'a> {
             if weighed {
                 trip_km_on(q.g, d.view(), dst, &q.g.rn_kmw, &mut self.kmw, &mut self.dep);
             }
-            // T-3578: the base times the trip's largest own multiplier, less the base mode choice adds
+            // T-3578: the base times the boarding station's multiple and the trip's largest own multiplier, less the base mode choice adds
             let based = !q.g.rn_base_mul.is_empty();
+            let base_at = !q.g.st_base_at.is_empty();
             if based {
                 trip_base_mul(q.g, d.view(), dst, &mut self.mb, &mut self.dep);
             }
@@ -1518,7 +1514,7 @@ impl<'a> DestSearch<'a> {
                 // The first boarding is not a transfer; the trip's base fare is added later.
                 let x = if zoned { self.zw.extra_less_free(src, q.g.xfer_fare) } else if bent { curve.extra(self.km[src]) * if weighed { fare_mul_of(self.km[src], self.kmw[src]) } else { 1.0 } } else { 0.0 };
                 let change = q.p.change_at(q.g.change_f(src));
-                let b = if based { base_extra(q.g, self.mb[src]) } else { 0.0 };
+                let b = if based || base_at { base_extra(q.g, q.g.base_pair(src, dst) * if based { self.mb[src] } else { 1.0 }) } else { 0.0 };
                 let b = if ends { b + self.ends[src] } else { b };
                 col.push(q.dist[src] - change + x + b);
                 if entries {
@@ -3683,6 +3679,7 @@ pub(super) struct SkimKey {
     pub(super) rn_km: Shared<f32>,
     pub(super) rn_kmw: Shared<f32>,
     pub(super) rn_base_mul: Shared<f32>,
+    pub(super) st_base_at: Shared<f32>,
     pub(super) base_min: f32,
     pub(super) st_walk_to: Shared<u32>,
     pub(super) st_walk_min: Shared<f32>,
@@ -3695,7 +3692,7 @@ pub(super) struct SkimKey {
 
 impl SkimKey {
     pub(super) fn of(g: &Graph, p: &Params) -> SkimKey {
-        SkimKey { n_st: g.n_st, n: g.n, adj_off: g.adj_off.clone(), adj_to: g.adj_to.clone(), adj_cost: g.adj_cost.clone(), rn_tph: g.rn_tph.clone(), rn_left: g.rn_left.clone(), rn_dx: g.rn_dx.clone(), rn_dy: g.rn_dy.clone(), transfer_min: p.change_min(), xfer_fare: g.xfer_fare, st_wait: g.st_wait.clone(), st_bld: g.st_bld.clone(), fare_curve: g.fare_curve.clone(), rn_km: g.rn_km.clone(), rn_kmw: g.rn_kmw.clone(), rn_base_mul: g.rn_base_mul.clone(), base_min: g.base_min, st_walk_to: g.st_walk_to.clone(), st_walk_min: g.st_walk_min.clone(), rn_in: g.rn_in.clone(), rn_out: g.rn_out.clone(), rn_even: g.rn_even.clone(), rn_gap: g.rn_gap.clone(), rn_island: g.rn_island.clone() }
+        SkimKey { n_st: g.n_st, n: g.n, adj_off: g.adj_off.clone(), adj_to: g.adj_to.clone(), adj_cost: g.adj_cost.clone(), rn_tph: g.rn_tph.clone(), rn_left: g.rn_left.clone(), rn_dx: g.rn_dx.clone(), rn_dy: g.rn_dy.clone(), transfer_min: p.change_min(), xfer_fare: g.xfer_fare, st_wait: g.st_wait.clone(), st_bld: g.st_bld.clone(), fare_curve: g.fare_curve.clone(), rn_km: g.rn_km.clone(), rn_kmw: g.rn_kmw.clone(), rn_base_mul: g.rn_base_mul.clone(), st_base_at: g.st_base_at.clone(), base_min: g.base_min, st_walk_to: g.st_walk_to.clone(), st_walk_min: g.st_walk_min.clone(), rn_in: g.rn_in.clone(), rn_out: g.rn_out.clone(), rn_even: g.rn_even.clone(), rn_gap: g.rn_gap.clone(), rn_island: g.rn_island.clone() }
     }
     pub(super) fn same(&self, g: &Graph, p: &Params) -> bool {
         self.n_st == g.n_st
@@ -3710,6 +3707,7 @@ impl SkimKey {
             && self.rn_km == g.rn_km
             && self.rn_kmw == g.rn_kmw
             && self.rn_base_mul == g.rn_base_mul
+            && self.st_base_at == g.st_base_at
             && self.base_min.to_bits() == g.base_min.to_bits()
             && self.rn_dx == g.rn_dx
             && self.rn_dy == g.rn_dy

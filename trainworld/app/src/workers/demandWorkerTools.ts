@@ -6,7 +6,7 @@ import { PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
 import { DEMAND_DAYS } from "../game/days";
 import { curveKnots, scaledKnots, transferFare } from "../game/fareCurve";
-import { countryFareScales, faresIn, marketFareFactors, roundedDefault } from "../game/fareDefault";
+import { countryFareScales, faresIn, meanScale, roundedDefault } from "../game/fareDefault";
 import { demandZones } from "../game/fareZones";
 import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
 import { comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
@@ -16,7 +16,7 @@ import { disturbed, NONE } from "./demandWorkerNet";
 import { addSummary } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { layoutAt } from "./demandLayoutSpan";
-import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, held, heldQ, heldSum, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, onSide, popScales, ready, sendMessage, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, held, heldQ, heldSum, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, onSide, ready, sendMessage, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 let dayTable: ReturnType<typeof day_factors> | null = null;
 
@@ -79,15 +79,24 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
     p.set_gaps(m.gaps ?? new Float32Array(0)); // T-4514, before set_network
     p.set_islands(m.islands ?? new Uint32Array(0)); // T-3978, before set_network
     p.set_back_stops(m.back ?? new Uint32Array(0)); // T-3348, before set_network
-    // T-1277: riders weigh fares by their country's income and pay the curve times its scale;
-    // the market takes the curve as set, at `marketFareWeight` (T-2670, T-3239: its route
-    // search charges that), and (T-1286) each trip's at its origin's scale over its default's
-    let scale = 1, rounded: ReturnType<typeof roundedDefault> = null;
+    // T-1277, T-6525: riders weigh each km and boarding at the fare charged at its stop (`fareS`, `baseS`)
+    // relative to this population's own multiple (`own`), so one-multiple networks send all 1s.
+    let scale = 1, rounded: ReturnType<typeof roundedDefault> = null, own = { base: 1, rate: 1 };
     if (p instanceof IntercityApi) {
-      p.set_fare_weight(marketFareWeight(m.fare.scales));
-      // T-3766: with fares by city, a city with a multiple of its own weighs at its own
-      if (m.fare.byCity) { const fx = marketFareFactors(m.fare); p.set_fare_factors_by(JSON.stringify(fx.byCountry), JSON.stringify(fx.byZone)); }
-      else p.set_fare_factors(JSON.stringify(fareFactors(m.fare.scales)));
+      // Pick the rate multiple with the most stops in this part of the network (ties by smaller value)
+      if (m.fareS) {
+        const counts = new Map<number, number>();
+        for (let k = 0; k < m.stops.length; k++) {
+          const r = m.fareS[m.stops[k]];
+          counts.set(r, (counts.get(r) ?? 0) + 1);
+        }
+        let best = 1, bestN = -1;
+        for (const [r, n] of counts) if (n > bestN || (n === bestN && r < best)) { best = r; bestN = n; }
+        own = { base: best, rate: best };
+        scale = best;
+      }
+      p.set_fare_weight(marketFareWeight(m.fare.scales) / own.rate);
+      p.set_fare_factors(JSON.stringify(fareFactors(m.fare.scales, own.rate)));
       p.set_sampled(!ctx.exactMarket);
       // T-377: the market takes stations as longitude and latitude, each zone in its own frame
       const ll = new Float64Array(m.stXY.length);
@@ -106,7 +115,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       const here = faresIn(m.fare, city);
       scale = fareScale(country, here.scales);
       rounded = roundedDefault(here, country); // T-1662
-      popScales.set(p, countryFareScales(country, here));
+      own = countryFareScales(country, here);
       const xy = m.stXY.slice();
       for (let k = 0; k < xy.length; k += 2) {
         const w = worldToCity(xy[k], xy[k + 1], city);
@@ -123,12 +132,40 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       p.set_ferry(m.ferry ?? new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
     }
     p.set_fares(rounded ? rounded.base : m.fare.base * scale, rounded ? rounded.perKm : m.fare.perKm * scale, m.hopKm);
-    p.set_fare_mul(m.fareW ?? new Float32Array(0));
+    const nSt = m.stXY.length / 2, ownRateF = Math.fround(own.rate), ownBaseF = Math.fround(own.base);
+    let anyRate = false, anyBase = false;
+    for (let s = 0; s < nSt; s++) {
+      if (Math.fround(m.fareS ? m.fareS[s] : 1) !== ownRateF) anyRate = true;
+      if (Math.fround(m.baseS ? m.baseS[s] : 1) !== ownBaseF) anyBase = true;
+    }
+    if (anyRate) {
+      const mul = new Float32Array(2 * m.stops.length), bk = m.back ?? m.stops;
+      let o = 0;
+      for (let l = 0; l < m.lineN.length; l++) {
+        const n = m.lineN[l];
+        for (let k = 0; k < n; k++) {
+          const s0 = m.stops[o + k], s0Next = k + 1 < n ? m.stops[o + k + 1] : s0, r0 = 2 * o + k;
+          const f0 = meanScale(m.fareS ? m.fareS[s0] : 1, m.fareS ? m.fareS[s0Next] : 1), w0 = m.fareW ? m.fareW[r0] : 1;
+          mul[r0] = Math.fround(f0) === ownRateF ? w0 : w0 * (f0 / own.rate);
+          const s1 = bk[o + n - 1 - k], s1Next = k + 1 < n ? bk[o + n - 2 - k] : s1, r1 = 2 * o + n + k;
+          const f1 = meanScale(m.fareS ? m.fareS[s1] : 1, m.fareS ? m.fareS[s1Next] : 1), w1 = m.fareW ? m.fareW[r1] : 1;
+          mul[r1] = Math.fround(f1) === ownRateF ? w1 : w1 * (f1 / own.rate);
+        }
+        o += n;
+      }
+      p.set_fare_mul(mul);
+    } else p.set_fare_mul(m.fareW ?? new Float32Array(0));
     p.set_base_mul(m.baseW ?? new Float32Array(0)); // T-3578
+    if (anyBase) {
+      const baseAt = new Float32Array(nSt);
+      for (let s = 0; s < nSt; s++) {
+        const sb = m.baseS ? m.baseS[s] : 1;
+        baseAt[s] = Math.fround(sb) === ownBaseF ? 1 : sb / own.base;
+      }
+      p.set_base_at(baseAt);
+    } else p.set_base_at(new Float32Array(0));
     p.set_fare_curve(rounded ? curveKnots(rounded) : scaledKnots(m.fare, scale));
-    // T-3740: a city's at its country's multiple of the curve, as its extras are charged (`popScales`); the
-    // market's as set
-    const fz = demandZones(m.fare, m.fz, p instanceof IntercityApi ? 1 : popScales.get(p)?.rate ?? scale, { dist: m.fzDist, passOff: m.fzPassOff, pass: m.fzPass });
+    const fz = demandZones(m.fare, m.fz, own.rate, { dist: m.fzDist, passOff: m.fzPassOff, pass: m.fzPass });
     p.set_fare_zones(fz.st, fz.off, fz.usd, fz.dist, fz.passOff, fz.pass);
     // T-1801: the market's trips change lines free (its fares weigh by income group)
     if (!(p instanceof IntercityApi)) p.set_transfer_fare(Math.min(transferFare(m.fare) * scale, rounded ? rounded.base : m.fare.base * scale)); // T-3689: never above the base fare charged
@@ -136,22 +173,13 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
 }
 
 // the clusters' loads, all their populations', per route node of the whole network
-// (`pick`: only those populations, T-1607; `market`: the market's times this per route node, T-3748)
-// `fare`: the values are a fare extra, in the population's own dollars (a city's: the curve at its country's
-// multiple, `popScales`; the market's: the curve as set). T-3753: each route node's is charged at the multiple
-// of the stop it leaves (`fare.at`, absent: all 1), the base's or the rate's (`fare.of`)
-function sumAll(ctx: JobCtx, cs: JobCluster<Reader>[], read: (a: Reader) => Float32Array, out: PartSum = newSum(ctx.nodes), at = 0, pick?: (a: Reader) => boolean, fare?: { at?: Float32Array; of: "base" | "rate" }, step?: number): PartSum {
-  const scale = step ?? (fare ? FARE_SCALE : LOAD_SCALE);
+// (`pick`: only those populations, T-1607)
+function sumAll(ctx: JobCtx, cs: JobCluster<Reader>[], read: (a: Reader) => Float32Array, out: PartSum = newSum(ctx.nodes), at = 0, pick?: (a: Reader) => boolean, step = LOAD_SCALE): PartSum {
   for (const c of inOrder(cs)) {
     for (const a of inOrder(c.pops)) {
       if (pick && !pick(a)) continue;
       const map = viewOf(c, a).nodeGlobal, v = read(a);
-      const own = fare && kindOf(a) !== "market" ? popScales.get(a)?.[fare.of] ?? 1 : 1, s = fare?.at;
-      if (s || own !== 1) {
-        // a stop in the population's own country adds its value as it is (f32 multiples, so compared as f32)
-        const o = Math.fround(own);
-        for (let k = 0; k < map.length; k++) { const x = s ? s[map[k]] : 1; out[at + map[k]] += termOf(x === o ? v[k] ?? 0 : (v[k] ?? 0) * x / own, scale); }
-      } else for (let k = 0; k < map.length; k++) out[at + map[k]] += termOf(v[k] ?? 0, scale);
+      for (let k = 0; k < map.length; k++) out[at + map[k]] += termOf(v[k] ?? 0, step);
     }
   }
   return out;
@@ -230,7 +258,7 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   // (T-4220: none where its part is a stand-in, which holds no corridors; its loads still go in by purpose)
   const hasMarket = cs.some((c) => !!c.part && (!pick || pick(c.part)));
   const market = hasMarket && !part?.noMarket && !cs.some((c) => c.part instanceof ShownPop) ? marketFigures(state.jobClusters.flatMap((c) => c.part ? [c.part] : []), q) : null;
-  const seg = sumAll(ctx, cs, a => a.seg(q), undefined, 0, pick), board = sumAll(ctx, cs, a => a.board(q), undefined, 0, pick), alight = sumAll(ctx, cs, a => a.alight(q), undefined, 0, pick), loadOfCrush = sumAll(ctx, cs, a => a.load_of_crush(q), undefined, 0, pick, undefined, CRUSH_SCALE), fareX = sumAll(ctx, cs, a => a.fare_extra(q), undefined, 0, pick, { at: n.fareS, of: "rate" }), baseX = sumAll(ctx, cs, a => a.base_extra(q), undefined, 0, pick, { at: n.baseS, of: "base" }), xferIn = xferDays(ctx, cs, q, pick);
+  const seg = sumAll(ctx, cs, a => a.seg(q), undefined, 0, pick), board = sumAll(ctx, cs, a => a.board(q), undefined, 0, pick), alight = sumAll(ctx, cs, a => a.alight(q), undefined, 0, pick), loadOfCrush = sumAll(ctx, cs, a => a.load_of_crush(q), undefined, 0, pick, CRUSH_SCALE), fareX = sumAll(ctx, cs, a => a.fare_extra(q), undefined, 0, pick, FARE_SCALE), baseX = sumAll(ctx, cs, a => a.base_extra(q), undefined, 0, pick, FARE_SCALE), xferIn = xferDays(ctx, cs, q, pick);
   // T-5901: the riders the hold turned away from each stop, its trains full: its boardings before the hold less after.
   // A plain sum, so parts add; the loads added below (`extra`, `delta`) carry no such riders
   const arriveSum = beforeHold(ctx, cs, q, pick);
@@ -570,7 +598,7 @@ export function jobTools(ctx: JobCtx) {
   return {
     setUpOrder,
     setUpPops: (c: JobCluster<Reader>, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) => setUpPops(ctx, c, pops, beside),
-    sumAll: (cs: JobCluster<Reader>[], read: (a: Reader) => Float32Array, out?: PartSum, at?: number, pick?: (a: Reader) => boolean, fare?: { at?: Float32Array; of: "base" | "rate" }, step?: number) => sumAll(ctx, cs, read, out, at, pick, fare, step),
+    sumAll: (cs: JobCluster<Reader>[], read: (a: Reader) => Float32Array, out?: PartSum, at?: number, pick?: (a: Reader) => boolean, step?: number) => sumAll(ctx, cs, read, out, at, pick, step),
     ownOfIn: (c: JobCluster<Reader>, a: Reader, total: PartSum) => ownOfIn(ctx, c, a, total),
     comeRaw: (cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean) => comeRaw(ctx, cs, q, pick),
     comeOf: (cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean) => comeOf(ctx, cs, q, pick),

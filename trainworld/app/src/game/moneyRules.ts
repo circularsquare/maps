@@ -9,10 +9,10 @@
 // (`LineDemand.fareX`, T-1143, T-1516), so income is what demand charged and no line's is below its
 // base and rate.
 
-import { cityById, isCity } from "./cities";
+import { cityById, cityNear, isCity, type CityId } from "./cities";
 import { faresFor, faresOf, lineFareMul, ownLineFare, type Fares } from "./fareCurve";
 import { boatOf } from "./boats";
-import { cityFareScales, cityScale } from "./fareDefault";
+import { cityFareScales, cityScale, meanScale } from "./fareDefault";
 import { lineFares } from "./fareInEffect";
 import { lineLoadsFor } from "./carryLoads";
 import { stationZone, zonesIn } from "./zonePlace";
@@ -164,11 +164,25 @@ function ownMoney(own: IncomeOwn, based: number, tpb: number, x: number): Income
   return { own, old: false, based, tpb, x, per, rode, money: { perHour, rides: ridesHour } };
 }
 
-/** A line's boardings' mean base fare multiplier, by the stop each boards at (T-1277). */
-export function lineBaseScale(boardings: readonly number[], sc: readonly number[]): number {
-  let boarded = 0, scaled = 0;
-  for (let k = 0; k < boardings.length; k++) { boarded += boardings[k]; scaled += boardings[k] * (sc[k] ?? 1); }
-  return boarded > 0 ? scaled / boarded : (sc[0] ?? 1);
+/** A line's mean base fare multiplier: the mean of its boardings' stops' scales and (when known) its
+ * alightings' stops' scales (`meanScale`), matching the rule that a trip's base is the mean of its
+ * first and last stops' multiples (T-1277, T-6525). */
+export function lineBaseScale(boardings: readonly number[], sc: readonly number[], alight?: readonly Float32Array[]): number {
+  let boarded = 0, bScaled = 0;
+  for (let k = 0; k < boardings.length; k++) { boarded += boardings[k]; bScaled += boardings[k] * (sc[k] ?? 1); }
+  const bMean = boarded > 0 ? bScaled / boarded : (sc[0] ?? 1);
+  if (!alight?.length) return bMean;
+  const n = sc.length;
+  let alighted = 0, aScaled = 0;
+  for (const q of alight) {
+    if (q.length !== 2 * n) continue;
+    for (let k = 0; k < n; k++) {
+      const v = q[k] + q[2 * n - 1 - k];
+      alighted += v;
+      aScaled += v * (sc[k] ?? 1);
+    }
+  }
+  return alighted > 0 ? meanScale(bMean, aScaled / alighted) : bMean;
 }
 
 /** Half of what the network's base fares are shared out by boardings, half by passenger-km. */
@@ -269,7 +283,7 @@ function basePart(w: WorldView, l: LineInput, dv: DemandView, fares: MoneyTerms[
   if (!st || st.status !== "running" || !dm || st.stopS[0]?.length !== n || st.stopS[1]?.length !== n) return null;
   const byId = stopsById(w), g = lineGeo(w, l, byId);
   const km = g.km, lf = lineFares(dm, fares as Fares);
-  const sc = lineBaseScale(dm.boardings, scalesOf(g, l, byId, lf).sc);
+  const sc = lineBaseScale(dm.boardings, scalesOf(g, l, byId, lf).sc, dm.alight);
   // T-3578: what the trips riding it paid past one base, in base fares of its curve
   const ex: number[] = [];
   if (dm.baseX && lf.base > 0) for (const x of dm.baseX) ex.push(x / lf.base);
@@ -335,22 +349,27 @@ export function scalesOf(g: LineGeo, l: LineInput, byId: Map<string, StationInpu
     let byZone = zoneScales.get(fares);
     if (!byZone) zoneScales.set(fares, (byZone = new Map()));
     for (const id of l.stops) {
-      const s = byId.get(id), city = s ? stationCity(s) : null;
+      const s = byId.get(id), city = s ? stationFareCity(s) : null;
       let m = byZone.get(city);
-      if (!m) byZone.set(city, (m = stopFareScales(s, fares)));
+      if (!m) byZone.set(city, (m = cityFareScales(city, fares)));
       sc.push(m.base);
       rate.push(m.rate);
     }
-    g.scales = { of: fares, sc, from: [...rate.slice(0, n - 1), ...[...rate].reverse().slice(0, n - 1)] };
+    const fwd: number[] = [];
+    for (let k = 0; k + 1 < n; k++) fwd.push(meanScale(rate[k], rate[k + 1]));
+    g.scales = { of: fares, sc, from: [...fwd, ...[...fwd].reverse()] };
   }
   return g.scales;
 }
 /** A stop's multipliers on the curve as set: its zone's (`cityFareScales`: its country's, or with fares by city its
- * city's), on the base of a boarding there and on the rate of a stretch from there. T-3748, T-3753: every trip's
- * curve extra and base extra are charged at these too, each route node's at the stop it leaves (demandClient
- * `packService`, the demand worker's `sumAll`). */
+ * city's), on the base of a boarding there and on the rate of a stretch from there. A stop outside every city zone
+ * takes its nearest city's fares (`stationFareCity`). */
 export function stopFareScales(s: Pick<StationInput, "id" | "lng" | "lat"> | undefined, fares: Pick<Fares, "base" | "perKm" | "scales" | "byCity" | "cityScales"> & { nodes?: Fares["nodes"] }): { base: number; rate: number } {
-  return cityFareScales(s ? stationCity(s) : null, fares);
+  return cityFareScales(s ? stationFareCity(s) : null, fares);
+}
+/** T-6525: the city whose fares a station charges: its own city zone, else its nearest city. */
+export function stationFareCity(s: Pick<StationInput, "id" | "lng" | "lat">): CityId {
+  return (stationCity(s) as CityId | null) ?? cityNear(s.lng, s.lat);
 }
 /** T-3766: the zone a station is in, null outside every zone. */
 export function stationCity(s: Pick<StationInput, "id" | "lng" | "lat">): string | null {
@@ -364,10 +383,10 @@ export function stationCountry(s: Pick<StationInput, "id" | "lng" | "lat">): str
   return z && isCity(z) ? cityById(z).country ?? null : null;
 }
 /** T-1277: each stop's fare scale, by the country it is in (T-3766: or with fares by city its city); a stop outside
- * every zone takes the baseline's. */
+ * every zone takes its nearest city's. */
 export function stopScales(stops: string[], byId: Map<string, StationInput>, fares: Pick<Fares, "scales" | "byCity" | "cityScales">): number[] {
   return stops.map((id) => {
     const s = byId.get(id);
-    return cityScale(s ? stationCity(s) : null, fares);
+    return cityScale(s ? stationFareCity(s) : null, fares);
   });
 }

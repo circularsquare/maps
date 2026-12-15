@@ -10,7 +10,7 @@ A new game starts with a base of US$2.5 where you start in the US. The fare at 2
 
 **Fares by city.** The Advanced fares panel can switch the multiples from countries to cities, one or the other. Then each city has its own multiple, a city you haven't set charges its country's default, and the country multiples you set are kept for when you switch back but not used.
 
-A trip that changes lines still pays the curve once, on its whole length. Each part of it pays the scale of the country (or city) it leaves from: the base fare at the stop where it boards, each stretch at the stop where that stretch starts.
+A trip that changes lines still pays the curve once, on its whole length, and costs the same in both directions. The base fare uses the average of the scales at the first and last stops, each stretch uses the average of the scales at its two stops, and riders weigh that same fare when choosing whether to ride and which route to take.
 
 **Faster lines.** A line with high-speed trains charges the part of the curve above the base times 1.25, unless you set another. A ferry line has its own multiplier by boat size, 1.5 for small boats and 1 for medium and large ones to start ([ferries](ferries.md)). A bus line's is 0.8 and a BRT line's 1. Any one line can also get its own fare multiple, from nothing up to 10 (refused if it would push the base fare over $1,000), at the bottom of its panel; it works the same way, on top of the others, and it scales the base too. The base is paid once a trip, times the highest multiple among the lines the trip rides, so a trip that changes onto a dearer line pays that line's base.
 

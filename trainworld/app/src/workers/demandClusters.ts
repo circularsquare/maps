@@ -381,6 +381,8 @@ function backOf(back: Uint32Array | null, stops: Uint32Array): { back?: Uint32Ar
 export const SLICED = {
   ups: "station", // T-1281, T-3740: upgrades
   fz: "station", // fare zones
+  fareS: "station", // T-6525: per-station rate fare multiple (default 1)
+  baseS: "station", // T-6525: per-station base fare multiple (default 1)
   ferry: "line", // T-2196
   tram: "line", // T-2926
   pierLines: "line", // T-3888
@@ -390,14 +392,16 @@ export const SLICED = {
 /** The whole network's `SLICED` fields for a view's `lines`, stops `at` (whole-network stop indices, in the view's
  * stop order) and `stations`. An array that is not one per line, stop or station is logged and left out. */
 function slicedOf(n: DemandNetwork, lines: number[], at: number[], stations: number[]): Pick<DemandNetwork, keyof typeof SLICED> {
-  const out: Record<string, Uint8Array | Uint32Array> = {};
+  const out: Record<string, Uint8Array | Uint32Array | Float32Array> = {};
   const size = { line: n.lineN.length, stop: n.stops.length, station: n.stXY.length / 2 };
   for (const [name, kind] of Object.entries(SLICED)) {
     const all = n[name as keyof typeof SLICED];
     if (!all) continue;
     if (all.length !== size[kind]) { console.error(`demand network: ${name} has ${all.length} entries, one per ${kind} wants ${size[kind]}`); continue; }
     const idx = kind === "line" ? lines : kind === "stop" ? at : stations;
-    if (idx.some((i) => all[i])) out[name] = all instanceof Uint8Array ? Uint8Array.from(idx, (i) => all[i]) : Uint32Array.from(idx, (i) => all[i]);
+    if (all instanceof Float32Array) {
+      if (idx.some((i) => all[i] !== 1)) out[name] = Float32Array.from(idx, (i) => all[i]);
+    } else if (idx.some((i) => all[i])) out[name] = all instanceof Uint8Array ? Uint8Array.from(idx, (i) => all[i]) : Uint32Array.from(idx, (i) => all[i]);
   }
   return out;
 }
@@ -473,7 +477,7 @@ function subNetwork(n: DemandNetwork, lineOff: Uint32Array, cities: CityId[], ma
   const head = `${cities.join(",")}|${market}|${marketKey}|${rounds}|${n.fare.base}|${n.fare.perKm}|${frameKey}${curveKnots(n.fare).join(",")}|${JSON.stringify(n.fare.scales ?? {})}${n.fare.byCity ? `|c${JSON.stringify(n.fare.cityScales ?? {})}` : ""}${transferFare(n.fare) ? `|x${transferFare(n.fare)}` : ""}${net.fz && n.fare.zones?.length ? `|z${JSON.stringify(n.fare.zones.map((a) => [a.id, chargedPrices(n.fare, a)]))}` : ""}`;
   // the optional parts only where there are any, each after its name: two of one shape (passages and separated
   // pairs, T-4048) never read as each other
-  const opt = { ups: net.ups, passages: net.passages, apart: net.apart, catchN: net.catchN, catchXY: net.catchXY, fareW: net.fareW, baseW: net.baseW, ferry: net.ferry, tram: net.tram, pierLines: net.pierLines, streetStops: net.streetStops, back: net.back, fz: net.fz, fzDist: net.fzDist, fzPassOff: net.fzPassOff, fzPass: net.fzPass, islands: net.islands };
+  const opt = { ups: net.ups, passages: net.passages, apart: net.apart, catchN: net.catchN, catchXY: net.catchXY, fareW: net.fareW, baseW: net.baseW, fareS: net.fareS, baseS: net.baseS, ferry: net.ferry, tram: net.tram, pierLines: net.pierLines, streetStops: net.streetStops, back: net.back, fz: net.fz, fzDist: net.fzDist, fzPassOff: net.fzPassOff, fzPass: net.fzPass, islands: net.islands };
   const ups = Object.entries(opt).flatMap(([k, v]) => (v ? [k, v] : []));
   // (T-4514: the gaps only where there are any, so other networks keep their keys)
   const sig = hashOf([head, stXY, complex, ...ups, lineN, stops, times, tph, cars, hopKm, span, ...(net.gaps ? ["gaps", net.gaps] : [])]);

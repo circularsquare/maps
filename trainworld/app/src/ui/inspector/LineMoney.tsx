@@ -8,7 +8,7 @@ import { dateName, shortDate } from "../../game/days";
 import { FARE_MAX, LINE_FARE_MAX, lineFareMul, ownLineFare, tidyLineFare } from "../../game/fareCurve";
 import { baseFareIn } from "../../game/fareDefault";
 import { money, moneyWhole } from "../../game/format";
-import { liveMoney, moneyState, stationCity } from "../../game/money";
+import { liveMoney, moneyState, stationFareCity } from "../../game/money";
 import { boatOf } from "../../game/boats";
 import { busStopsById, edit, setLineFare, stationsById, world } from "../../game/world";
 import { shown as pendingShown } from "../../game/pending";
@@ -43,7 +43,7 @@ export function LineFare({ l }: { l: LineInput }) {
     const stAt = stationsById(w), busAt = busStopsById(w);
     for (const id of l.stops) {
       const s = stAt.get(id) ?? busAt.get(id);
-      baseUsd = Math.max(baseUsd, baseFareIn(m.fares, s ? stationCity(s) : null));
+      baseUsd = Math.max(baseUsd, baseFareIn(m.fares, s ? stationFareCity(s) : null));
     }
   } else baseUsd = baseFareIn(m.fares, null);
   const set = (v: number): boolean => {

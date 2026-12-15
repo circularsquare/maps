@@ -5,7 +5,7 @@
 // had as a new game's. Demand, income and the Money tab all read this one curve.
 
 import { firstStretch, scaleNodes, START_NODES, type FareNode } from "./fareCurve";
-import { EVERY, fareFactor, fareFactors, fareScale, incomeScale, START } from "./income";
+import { EVERY, fareScale, incomeScale, START } from "./income";
 import { zoneCountry } from "./cities";
 
 /** `v` to the step for its size: a cent under $0.25, 5 cents under $10, 50 cents under $100, then a dollar, 5 dollars from $1,000. */
@@ -66,6 +66,9 @@ export function faresIn<F extends Scaled>(f: F, city: string | null | undefined)
   }
   return out;
 }
+/** T-6525: mean of two stops' fare multiples (exact when equal), used by both route choice and income. */
+export const meanScale = (a: number, b: number): number => (a === b ? a : 0.5 * (a + b));
+
 /** T-3766: the multipliers on the curve in zone `city` (its country's, or with fares by city its own): the one rule
  * every reader charges by. */
 export const cityFareScales = (city: string | null | undefined, f: Parameters<typeof countryFareScales>[1] & Scaled): { base: number; rate: number } =>
@@ -76,19 +79,6 @@ export const cityScale = (city: string | null | undefined, f: Scaled): number =>
 export function baseFareIn(f: Parameters<typeof countryFareScales>[1] & Scaled, city: string | null | undefined): number {
   const country = zoneCountry(city) ?? undefined, here = faresIn(f, city);
   return roundedDefault(here, country)?.base ?? (f.nodes?.[0]?.[1] ?? f.base) * fareScale(country, here.scales);
-}
-
-/** T-3766: the market's fare factors (`IntercityApi.set_fare_factors_by`): by country, and with fares by city each
- * city's that has a multiple of its own (the rest take their country's default). */
-export function marketFareFactors(f: Scaled): { byCountry: Record<string, number>; byZone: Record<string, number> } {
-  const byZone: Record<string, number> = {};
-  if (f.byCity) {
-    for (const city of Object.keys(f.cityScales ?? {})) {
-      const c = zoneCountry(city), s = faresIn(f, city).scales;
-      if (c && s?.[c] !== undefined) byZone[city] = fareFactor(c, s);
-    }
-  }
-  return { byCountry: fareFactors(faresIn(f, null).scales), byZone };
 }
 
 /** T-1906: a new game's base fare in the US, US$. */

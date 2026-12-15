@@ -15,8 +15,8 @@ export const SNAP_MAX_BYTES = 120 * 2 ** 20;
 export const ASIDE_MAX_ZONES = 5;
 
 /** A network's fare settings the market prices by (`FareOf` in demand.worker.ts): the fares, each line's own multiples
- * and distance fare, each station's fare zone, by id */
-export interface SnapFares { fare: string; lines: Map<string, string>; stations: Map<string, number> }
+ * and distance fare, each station's fare zone and stop multiples, by id */
+export interface SnapFares { fare: string; lines: Map<string, string>; stations: Map<string, string> }
 
 /** A network's line and station ids and what its route nodes are (`NetIds` in demand.worker.ts): route nodes on it
  * are carried to another network's by line and station ids (`nodeMap`) */
@@ -73,8 +73,6 @@ export interface SnapPop {
   kind: "commute" | "everyday" | "market";
   /** a city population's zone, a market part's key */
   key: string;
-  /** a city population's fare multiples (`popScales`) */
-  scales?: { base: number; rate: number };
   /** an everyday layer's purposes (`purpose_count`) */
   purposes?: number;
   /** by period, those the worker holds */

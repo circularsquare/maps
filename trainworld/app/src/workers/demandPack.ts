@@ -4,9 +4,10 @@
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import { perfOff } from "../perfFlags";
 import { lineFareMul, ownLineFare } from "../game/fareCurve";
-import { stopFareScales } from "../game/money";
+import { cityFareScales } from "../game/fareDefault";
+import { makeFrame } from "../game/frame";
+import { stationFareCity } from "../game/moneyRules";
 import { LEVEL } from "./demandClusters";
-import { stopsById, world } from "../game/world";
 import type { DemandNetwork } from "./demandProtocol";
 import type { Service, Solve } from "./demandClient";
 
@@ -130,23 +131,17 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
   // T-3578: the line's own multiple scales the base too, a trip paying it times the largest of its lines'
   const own = lines.map((l) => ownLineFare(svc.fare, l.id));
   if (own.some((m) => m !== 1)) net.baseW = perNode(own);
-  // T-3748, T-3753: every trip's extras are charged at the scale of the stop each route node leaves
-  const w = world.peek();
-  if (w) {
-    const byId = stopsById(w), fareS = new Float32Array(2 * nStops).fill(1), baseS = new Float32Array(2 * nStops).fill(1);
-    let o = 0;
-    for (const l of lines) {
-      const n = l.stops.length, at = l.stops.map((id) => stopFareScales(byId.get(id), svc.fare));
-      // run 1's k-th route node leaves stop n - 1 - k
-      for (let k = 0; k < n; k++) {
-        fareS[2 * o + k] = at[k].rate; fareS[2 * o + n + k] = at[n - 1 - k].rate;
-        baseS[2 * o + k] = at[k].base; baseS[2 * o + n + k] = at[n - 1 - k].base;
-      }
-      o += n;
-    }
-    if (fareS.some((v) => v !== 1)) net.fareS = fareS;
-    if (baseS.some((v) => v !== 1)) net.baseS = baseS;
-  }
+  // T-6525: per-station fare multiples from each station's settled zone, so riders weigh the exact fares charged
+  const fareS = new Float32Array(svc.stations.length), baseS = new Float32Array(svc.stations.length);
+  const frame = svc.stations.some((s) => s.zone === undefined) ? makeFrame(svc.frame) : null;
+  svc.stations.forEach((s, i) => {
+    const z = s.zone ?? (() => { const [lng, lat] = frame!.toLonLat(s.x, s.y); return stationFareCity({ id: s.id, lng, lat }); })();
+    const m = cityFareScales(z, svc.fare);
+    fareS[i] = m.rate;
+    baseS[i] = m.base;
+  });
+  if (fareS.some((v) => v !== 1)) net.fareS = fareS;
+  if (baseS.some((v) => v !== 1)) net.baseS = baseS;
   const span = net.span!;
   const passAt = new Map<number, number[]>();
   const layout: Solve["layout"] = [];

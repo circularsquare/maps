@@ -86,10 +86,15 @@ impl IntercityApi {
                 }
             });
         }
-        // T-3578: and the base times the trip's base multiplier less the base `FareX` adds
-        if !g.rn_base_mul.is_empty() {
-            trip_base_mul(g, st, dst, kw, dep);
-            for (v, &m) in col.iter_mut().zip(kw.iter()) {
+        // T-3578: and the base times the boarding station's and trip's base multipliers less the base `FareX` adds
+        let based = !g.rn_base_mul.is_empty();
+        let base_at = !g.st_base_at.is_empty();
+        if based || base_at {
+            if based {
+                trip_base_mul(g, st, dst, kw, dep);
+            }
+            for (i, v) in col.iter_mut().enumerate() {
+                let m = g.base_pair(i, dst) * if based { kw[i] } else { 1.0 };
                 *v += base_extra(g, m);
             }
         }
