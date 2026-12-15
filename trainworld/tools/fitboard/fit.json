@@ -1543,28 +1543,28 @@
       "accepted": {
         "trips": {
           "real": 1.933,
-          "model": 2.441767785911561,
+          "model": 2.426746840982969,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
           "lower_bound": false
         },
         "far": {
           "real": 0.2322814278323849,
-          "model": 0.19709848620646936,
+          "model": 0.19593768563000516,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
           "lower_bound": false
         },
         "between": {
           "real": 1.9177293203963832,
-          "model": 2.7459764366240496,
+          "model": 3.7104722795167273,
           "source": "ISTAT Matrice del pendolarismo, daily work trips between communes (L)",
           "year": 2011,
           "lower_bound": false
         }
       },
-      "accepted_chosen": false,
-      "held": true,
+      "accepted_chosen": true,
+      "held": false,
       "ranges": {},
       "off": [
         "between"

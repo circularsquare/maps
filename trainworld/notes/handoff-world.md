@@ -22,9 +22,10 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    **A STOP file does not stop a join** (world_run reads it once, at start): to split a chain, end the @groups step before any join.group-* log exists.
    Nothing from either half ships before her look at the riders report. Freeze 20261214-114527 (live in beta 0.5.0.2) is kept (`freeze.py keep`)
    as that report's before side; release it after she has seen it.
-2. **Her standing OK for held countries ended 09:00 on 12-14.** Held since the first half, asked her 12-14 18:15 (http://localhost:8800/twfit/), all on
-   commuters to another zone per 100 people: Italy 3.7 (census 1.9, accepted 2.75; its plan expected about 1.9x), Sweden 0.78 (accepted 0.60) and
-   Norway 1.11 (accepted 0.73), both below Europe's 1.9-11.1 but closer than before. On her yes: `fit_board.py yes IT`, NO, SE.
+2. **Her standing OK for held countries ended 09:00 on 12-14.** Italy accepted on her yes 12-14 19:40 (3.71 commuters to another zone per 100
+   people, 1.93x its census, as planned; `fit_board.py yes IT` froze 20261214-193958). Still held, asked her 12-14 18:15 (http://localhost:8800/twfit/):
+   Sweden 0.78 (accepted 0.60) and Norway 1.11 (accepted 0.73), both below Europe's 1.9-11.1 but closer than before. On her yes: `fit_board.py yes SE`, NO
+   (run it without -I).
 3. **T-6498 (Indonesia solved by island group) is done**: landed 887636d6f, every row marked in world_plan.json. After eu-rest, T-6053: png first, then tak
    and jak, with --merged-solve (no other row is rebuilt), and Kepulauan Seribu added to jak's units; lift the holds on t3033-id-w1 and t2869-jak then.
    Told her 2-3 h, after Europe ("ok shore"). Tell her when the islands are in, and if the split shifts any trips much.
