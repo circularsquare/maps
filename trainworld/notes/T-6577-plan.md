@@ -179,3 +179,5 @@ trainworld/sim/src/track/invariants.rs#StationEdit#own_station_edit#split_parts#
   landing 2 about 50. Nearest: T-6443 84 and T-6414 101 launch to land; T-6519 (I3, same files) 148. Builder: Astra.
 
 VERDICT: simplest
+
+**Settled 12-15 mid-build (orchestrator 8):** the new test t6577_a_station_two_along_keeps_its_curves splits in two: the six-track t6443 pair keeps place, delete, held Construct and quotes; a second test checks station A stays byte-stable after deleting a middle track and placing C, with no five-track shape asserted (the game can't make it).
