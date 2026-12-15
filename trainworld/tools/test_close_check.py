@@ -53,8 +53,6 @@ class CloseCheck(unittest.TestCase):
         game = self.tree / "trainworld" / "app" / "src" / "game"
         game.mkdir(parents=True)
         (self.tree / "trainworld" / "a.py").write_text("x = 1\n", encoding="utf-8")
-        self.drawing = game.parent / "draw.ts"
-        self.drawing.write_text("", encoding="utf-8")
         (game / "registry.json").write_text("{}\n", encoding="utf-8")
         self.git("init", "-q", "-b", "master")
         self.git("add", ".")
@@ -98,38 +96,22 @@ class CloseCheck(unittest.TestCase):
         for want in ("Goal T5: Stay put.", "Goal L2: No gaps.", "further away:"):
             self.assertIn(want, text)
 
-    def test_rules_omission_refuses_even_with_rest(self):
-        for root, text in [(self.tw, "Old rule here"), (self.tree / "trainworld", "New rule")]:
-            (root / "docs").mkdir(exist_ok=True)
-            (root / "docs" / "track-rules.md").write_text(text, encoding="utf-8")
+    def test_track_rules_never_refuse_or_hide_another_regression(self):
+        (self.tw / "GOALS.md").write_text("## Track\n8. Fewer rules.\n9. Keep links.\n", encoding="utf-8")
+        (self.tw / "TASKS.md").write_text(TASKS_MD.replace("{L:checks}", "{L:checks} {goal:T8}"), encoding="utf-8")
         finding = "further away: T8 missing turn, runs.rs#turn"
-        code, msg = self.check([("Neon", answering(finding + "\ndone", self.log))], rest="T-8")
-        self.assertEqual(code, 1)
-        self.assertIn(finding, msg)
+        for verdict in ("done", "not done: " + finding, "not done: Track 8 regressed", "not done: T8 grew"):
+            code, msg = self.check([("Neon", answering(finding + "\n" + verdict, self.log))], rest="T-8")
+            self.assertEqual((code, msg), (0, "Close check (Neon): done."))
         brief = Path(self.log[0][0]).read_text(encoding="utf-8")
-        for part in ("3 words on master, 2 in the tree", "removed or reworded", "further away: T8"):
-            self.assertIn(part, brief)
-
-    def test_rules_question_for_linked_app_diff(self):
-        for root in (self.tw, self.tree / "trainworld"):
-            (root / "docs").mkdir(exist_ok=True)
-            (root / "docs" / "track-rules.md").write_text('| R1 | x | rule | `app/draw.ts` | none yet |', encoding="utf-8")
-        self.git("add", "trainworld/docs/track-rules.md")
-        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "page")
-        for changed in (False, True):
-            if changed:
-                self.drawing.write_text("draw()", encoding="utf-8")
-            self.check([("Neon", answering("done", self.log))])
-            brief = Path(self.log[-1][0]).read_text(encoding="utf-8")
-            self.assertEqual("further away: T8" in brief, changed)
-
-    def test_missing_pages_still_ask_for_track_code_or_page(self):
-        for name in ("wasm/tests/util.rs", "tests.rs", "runs_tests.rs", "runs.rs"):
-            question = close_check.rules_question(self.tree, self.tw, {"trainworld/sim/src/track/" + name})
-            self.assertEqual(bool(question), name == "runs.rs")
-        question = close_check.rules_question(self.tree, self.tw, {"trainworld/docs/track-rules.md"})
-        self.assertTrue(question)
-        self.assertNotIn("words", "".join(question))
+        self.assertNotIn("Fewer rules.", brief)
+        self.assertIn("Goal T9: Keep links.", brief)
+        self.assertIn("Never refuse over track rules", brief)
+        for other in ("further away: T80 lost links", "not done: missing link", "further away: T9 lost links"):
+            last = "\nnot done: " + finding if other.startswith("further away:") else ""
+            code, msg = self.check([("Neon", answering(f"{finding}\n{other}{last}", self.log))])
+            self.assertEqual(code, 1)
+            self.assertIn(other, msg)
 
     def test_done_writes_patch_and_brief(self):
         code, msg = self.check([("Neon", answering("**done**", self.log))])

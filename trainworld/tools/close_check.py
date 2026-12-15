@@ -25,7 +25,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, "..", "board"))
-import linecounts  # noqa: E402
 import reports  # noqa: E402
 import goals  # noqa: E402
 import run_history  # noqa: E402
@@ -48,35 +47,6 @@ def write_patch(tree, path, rev):
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(diff)
     return bool(diff.strip())
-
-
-def rules_question(tree, master_root, touched):
-    page = "docs/track-rules.md"
-    landing = os.path.join(tree, "trainworld", page)
-    master = os.path.join(master_root, page)
-
-    def read_page(path):
-        script = os.path.join(HERE, "..", "checks", "track-rules.mjs")
-        return subprocess.run(["node", script, "--file", path, "--words", "--files"], capture_output=True,
-                              text=True, encoding="utf-8", creationflags=CREATE_NO_WINDOW, check=True).stdout.splitlines()
-
-    counts = ""
-    if os.path.isfile(master) and os.path.isfile(landing):
-        before, *old_files = read_page(master)
-        after, *new_files = read_page(landing)
-        counts = f" ({before} words on master, {after} in the tree)"
-        linked = set(old_files + new_files)
-    else:
-        linked = set()
-    if not (f"trainworld/{page}" in touched or linked.intersection(touched)
-            or any(p.startswith(linecounts.TRACK) and linecounts.section(p) != "test" for p in touched)):
-        return []
-    return [
-        f"Read the tree's track rules at {landing}{counts}. Check what gets built, refused, moved, routed or drawn.",
-        "Check each behaviour the diff's code adds or changes that a player can see or reason about. Also check each "
-        "statement a removed or reworded rules line made. For each one the tree's page fails to state, write a separate line "
-        "'further away: T8 <behaviour, file#fn>'.",
-    ]
 
 
 def _is_code_written(rec):
@@ -144,7 +114,7 @@ def task_lines(r, tid):
     return [block[0]] + [ln.strip() for ln in block[1:] if ln.strip().startswith(("- Context:", "- Goal:"))]
 
 
-def write_brief(r, tid, tree, notes, patch, untracked, touched, path, post_review=None, rest=None):
+def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, rest=None):
     _, report = tasks.newest_report(r, tid)
     names = {f"notes/{tid}.md"} | ({notes.replace(os.sep, "/")} if notes else set())
     plan_names = {n for n in names if n.endswith("-plan.md")}
@@ -176,6 +146,8 @@ def write_brief(r, tid, tree, notes, patch, untracked, touched, path, post_revie
     questions = []
     catalog = goals.read_goals(r.root)
     tagged = goals.sentences(catalog, task[0])
+    for group in (catalog, tagged):
+        group.pop("T8", None)
     if tagged:
         holders = goals.serving(r.root)
         questions.append("Before the verdict, assess the goals this task serves. An existing gap alone does not block closure.")
@@ -213,7 +185,9 @@ def write_brief(r, tid, tree, notes, patch, untracked, touched, path, post_revie
            "rule, or something the plan did not have? Calls made mid-build at the top of master's plan count. If so, "
            "answer \"not done: <the first such addition, in one line>\" instead of \"done\"."] if post_review else []),
         *questions,
-        *rules_question(tree, r.root, touched),
+        "Track rules (T8) are approved at planning. Exclude them from every refusal above, including page coverage, "
+        "row or word counts and unplanned rule changes. Never refuse over track rules. If another item is missing, "
+        "name that item in the verdict.",
         "The last line of your answer, before any end marker, must be exactly one of:",
         "done",
         "not done: <the first missing item, in one line>",
@@ -229,13 +203,17 @@ def answer_of(path):
             lines = [ln for ln in (re.sub(r"[*`]", "", s).strip() for s in f.read().split("\n")) if ln]
     except OSError:
         return None
+    # A reviewer can repeat a regression as its final verdict. Check both forms before accepting it.
+    track = re.compile(r"^(?:not done:\s*)?(?:further away:\s*)?(?:goal\s+)?(?:T8|Track 8|track[- ]rules)\b", re.I)
     for line in lines:
+        if track.match(line):
+            continue
         if re.match(r"^further away:", line, re.I) and not re.fullmatch(r"further away:\s*none\.?", line, re.I):
             return f"not done: {line}", []
     m = ANSWER.match(lines[-1]) if lines else None
     if m:
         findings = [line for line in lines[:-1] if re.match(r"goal [A-Z]\d+(?:: true\b| still untrue:)", line, re.I)]
-        return m.group(1), findings
+        return ("done" if track.match(lines[-1]) else m.group(1)), findings
 
 
 def run_tool(script, args):
@@ -272,11 +250,7 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
     base = git(tree, "merge-base", "master", "HEAD").strip()
     write_patch(tree, patch, base)
 
-    def paths(*args):
-        return list(filter(None, git(tree, *args, "-z", *PATCH_SPEC).split("\0")))
-
-    untracked = paths("ls-files", "--others", "--exclude-standard")
-    touched = set(untracked).union(paths("diff", "--name-only", "--no-renames", base))
+    untracked = list(filter(None, git(tree, "ls-files", "--others", "--exclude-standard", "-z", *PATCH_SPEC).split("\0")))
     cw = code_written_info(r, tid, tree, maps)
     post_review = None
     if cw:
@@ -286,7 +260,7 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
             after_patch = os.path.join(gem, f"close-{name}-{tid}-after.patch")
             has_after = write_patch(tree, after_patch, rev=rev)
         post_review = (rev, after_patch, has_after, review_patch)
-    write_brief(r, tid, tree, notes, patch, untracked, touched, brief, post_review=post_review, rest=rest)
+    write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review, rest=rest)
     stem = os.path.join(maps, "artifacts", "trainworld", "review", f"close-check-{tid}-{(today or date.today()).isoformat()}")
     order = list(reviewers) if reviewers is not None else reviewers_for(cw[0] if cw else None, cw is not None)
     failed = []

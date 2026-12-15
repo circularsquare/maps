@@ -96,8 +96,21 @@ test('growth in rule rows or words prompts a direct alert with both landed count
   assert.match(trackRulesNotice(cwd, base, compact), /Tell Anita .*grew from 0 to 1 rule rows \(3 to 2 words\)/);
   assert.match(trackRulesNotice(cwd, compact, expanded), /grew from 1 to 2 rule rows \(2 to 6 words\)/);
   assert.match(trackRulesNotice(cwd, compact, base), /grew from 2 to 3 words \(1 to 0 rule rows\)/);
-  assert.equal(trackRulesNotice(cwd, longer, same), '');
-  assert.equal(trackRulesNotice(cwd, base, same), '');
+  assert.match(trackRulesNotice(cwd, longer, same), /0 to 0 rule rows \(4 to 3 words\)/);
+  assert.match(trackRulesNotice(cwd, base, same), /0 to 0 rule rows \(3 to 3 words\)/);
+  const replaced = snapshot('|R1|z|rule||none yet|\n|D2|d|divergence||none yet|');
+  const plans = path.join(cwd, 'trainworld/notes');
+  fs.mkdirSync(plans);
+  fs.writeFileSync(path.join(plans, 'T-1-plan.md'), 'R10 E10 D20');
+  const finish = { tasks: ['T-1'], left: [{ id: 'T-2' }] };
+  const report = () => trackRulesNotice(cwd, expanded, replaced, finish, cwd);
+  assert.match(report(), /2 to 2 rule rows .*changed R1 \(z\), removed E1 \(y\), added D2 \(d\)/);
+  fs.writeFileSync(path.join(plans, 'T-1-plan.md'), 'Change R1.');
+  fs.writeFileSync(path.join(plans, 'T-2-plan.md'), 'Remove E1.');
+  assert.match(report(), /plan did not list added D2 \(d\)/);
+  fs.writeFileSync(path.join(plans, 'other-plan.md'), 'Add D2.');
+  finish.notes = 'notes/other-plan.md';
+  assert.doesNotMatch(report(), /did not list/);
 });
 
 test('dayLine sums only the given day, by kind, gross and net', () => {

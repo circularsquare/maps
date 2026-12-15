@@ -51,7 +51,7 @@ import { changedFiles } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
-import { parseDoc, wordCount } from './track-rules.mjs';
+import { ruleChanges } from './track-rules.mjs';
 import { parseDeletes } from './deletes.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
@@ -986,18 +986,10 @@ function testBeforeLock(dir, files, skipChecks, finish) {
 }
 
 const TRACK_RULES = 'trainworld/docs/track-rules.md';
-export function trackRulesNotice(dir, base, tip) {
-  const count = (ref) => {
-    const text = git(dir, 'ls-tree', '--name-only', ref, '--', TRACK_RULES)
-      ? gitRaw(dir, 'show', `${ref}:${TRACK_RULES}`) : '';
-    return { rows: parseDoc(text).length, words: wordCount(text) };
-  };
-  const before = count(base), after = count(tip);
-  const rows = `${before.rows} to ${after.rows} rule rows`;
-  const words = `${before.words} to ${after.words} words`;
-  const prompt = 'Tell Anita in this landing message that docs/track-rules.md grew from';
-  if (after.rows > before.rows) return `${prompt} ${rows} (${words}).`;
-  return after.words > before.words ? `${prompt} ${words} (${rows}).` : '';
+export function trackRulesNotice(dir, base, tip, finish, main = maps) {
+  const read = ref => git(dir, 'ls-tree', '--name-only', ref, '--', TRACK_RULES)
+    ? gitRaw(dir, 'show', `${ref}:${TRACK_RULES}`) : '';
+  return ruleChanges(read(base), read(tip), main, finish);
 }
 
 const LAND_ATTEMPTS = 4;
@@ -1068,10 +1060,9 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
     }
     if (landedTw.includes(TRACK_RULES)) {
       try {
-        const notice = trackRulesNotice(dir, base, 'HEAD');
-        if (notice) tell(`${treeName}: ${notice}`);
+        tell(`${treeName}: ${trackRulesNotice(dir, base, 'HEAD', finish)}`);
       } catch (e) {
-        tell(`${treeName}: Count the rule rows and words in docs/track-rules.md manually before reporting to Anita. ${e.message.split('\n')[0]}`);
+        tell(`${treeName}: Check row and word counts and compare docs/track-rules.md with the plan manually before reporting to Anita. ${e.message.split('\n')[0]}`);
       }
     }
     say(`master is now ${git(maps, 'log', '-1', '--format=%h %s')}`);
